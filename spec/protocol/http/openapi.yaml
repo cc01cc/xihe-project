@@ -5989,6 +5989,75 @@ paths:
         '429':
           description: WEBHOOK_RATE_LIMITED (per-workspace 60 requests/minute)
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
+  /api/v1/workspaces/{workspaceId}/guards/applications:
+    get:
+      tags: [agent]
+      operationId: listGuardSurfaceApplications
+      summary: List applied guard-surface narrowings for a workspace
+      description: |
+        task-1912: one row per applied guard-surface advice delivery. The projection
+        exposes the changed field names only (`beforeFields` / `afterFields`), never the
+        surface body values, so a governance reader cannot see user content through it.
+        `runId` narrows the result to one run; `limit` defaults to 50 and is capped at 200.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - name: runId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+          description: Values below 1 use the default 50; values above 200 are capped.
+      responses:
+        "200":
+          description: Applied guard-surface narrowings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuardSurfaceApplicationList"
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/workspaces/{workspaceId}/guards/applications/{id}/revert:
+    post:
+      tags: [agent]
+      operationId: revertGuardSurfaceApplication
+      summary: Mark one applied guard-surface narrowing reverted
+      description: |
+        task-1912: a one-way, audited mark. The row is never deleted; consumers skip it
+        once `status` is `reverted`. A second revert returns 409
+        `GUARD_SURFACE_ALREADY_REVERTED`. `reason` is optional and is recorded in the
+        durable audit row together with the actor and application id.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: workspaceId, required: true, schema: { type: string, format: uuid } }
+        - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuardSurfaceApplicationRevertRequest"
+      responses:
+        "200":
+          description: Reverted application and its durable audit id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuardSurfaceApplicationRevertResult"
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { description: GUARD_SURFACE_APPLICATION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        "409": { description: GUARD_SURFACE_ALREADY_REVERTED, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/workspaces/{workspaceId}/execution-mode:
      patch: { tags: [workspace], operationId: updateWorkspaceExecutionMode, summary: Update the execution mode of one workspace, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { type: object, required: [executionMode], properties: { executionMode: { type: string, enum: [docker, windows-mxc, windows-host] } } } } } }, responses: { '200': { description: Updated execution mode }, '404': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/Problem' }, '503': { $ref: '#/components/responses/Problem' } } }
   /api/v1/workspaces/{workspaceId}/materialize:
@@ -7413,6 +7482,82 @@ paths:
         '200': { description: 'Instance identity view', content: { application/json: { schema: { $ref: '#/components/schemas/InstanceIdentityView' } } } }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /api/v1/instance/manifest:
+    get:
+      tags: [admin]
+      operationId: readInstanceManifest
+      summary: Read the launcher-owned instance manifest
+      description: |
+        task-2031: a typed projection of the launcher's `instance.json`, not a second
+        schema owner. Reading requires `READ_INSTANCE_CONTENT`; the response carries
+        the manifest revision and SHA-256 as an `ETag` so a later patch can use CAS.
+        `instanceId`, `dataRoot`, `versions` and `ports` are immutable here.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Instance manifest
+          headers:
+            ETag:
+              schema:
+                type: string
+              description: Quoted manifest SHA-256, for example `"<64 hex>"`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstanceManifestView"
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { description: FORBIDDEN, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        "503": { description: INSTANCE_MANIFEST_UNAVAILABLE, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        "504": { description: INSTANCE_MANIFEST_TIMEOUT, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+    patch:
+      tags: [admin]
+      operationId: patchInstanceManifest
+      summary: Apply one typed, audited instance-manifest patch
+      description: |
+        task-2031: only the whitelisted mutable fields are accepted. A write must carry
+        an expectation through `If-Match` or `expectedRevision` / `expectedSha256`;
+        `If-Match` wins when both are present. The launcher remains the schema and
+        atomic-writer authority; the CP only translates the patch and records hashes,
+        field names and the actor in the audit row. A stale revision or hash is 409
+        `INSTANCE_MANIFEST_CONFLICT`, never a partially applied write.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          schema:
+            type: string
+          description: Quoted or bare manifest SHA-256; overrides the body expectation.
+        - name: reason
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Optional audit reason; recorded escape-field-safe, never as a manifest value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstanceManifestPatch"
+      responses:
+        "200":
+          description: Manifest after the applied patch
+          headers:
+            ETag:
+              schema:
+                type: string
+              description: Quoted new manifest SHA-256.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstanceManifestView"
+        "400": { description: INVALID_REQUEST, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        "401": { $ref: '#/components/responses/Problem' }
+        "403": { description: FORBIDDEN, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        "409": { description: INSTANCE_MANIFEST_CONFLICT, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        "503": { description: INSTANCE_MANIFEST_UNAVAILABLE, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        "504": { description: INSTANCE_MANIFEST_TIMEOUT, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/instance/mcp/budget-caps:
     get:
       tags: [mcp]
@@ -9161,6 +9306,164 @@ paths:
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createCalendar
+      summary: Create a human or Agent calendar
+      description: |
+        task-1856: a calendar is an identity-bearing subject, not a workspace filter.
+        A human may create only its own calendar; an Agent calendar may be created only
+        by the Agent owner. The first calendar for a principal becomes its default.
+        `workspaceId` is an optional sharing/filter scope and must be readable by the caller.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalendarSubjectCreateRequest"
+      responses:
+        "201":
+          description: Created calendar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarView"
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/calendar/calendars/{calendarId}:
+    patch:
+      operationId: updateCalendar
+      summary: Update a calendar's name, timezone or default visibility
+      description: |
+        task-1856: only a calendar manager may change these fields. Omitted fields keep
+        their current value; `visibility` is normalized by the server and becomes the
+        calendar default. `ownerPrincipalKind` and `ownerPrincipalId` are immutable.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: calendarId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalendarSubjectPatchRequest"
+      responses:
+        "200":
+          description: Updated calendar
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarView"
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/calendar/calendars/{calendarId}/events:
+    get:
+      operationId: listCalendarEvents
+      summary: List occurrences visible in one calendar
+      description: |
+        task-2021: the per-calendar subscription read. A calendar the caller cannot read
+        contributes an empty list; an unknown calendar id is 404 `CALENDAR_NOT_FOUND`.
+        Supplying `reason` turns this into the same explicit break-glass read as
+        `/break-glass` and writes exactly one calendar audit row.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: calendarId, required: true, schema: { type: string, format: uuid } }
+        - name: view
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CalendarViewKind"
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: reason
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 500
+      responses:
+        "200":
+          description: Occurrences in the calendar, after visibility projection
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events]
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CalendarEventView"
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/calendar/calendars/{calendarId}/break-glass:
+    get:
+      operationId: breakGlassCalendar
+      summary: Read one calendar under an explicit break-glass reason
+      description: |
+        task-2021: the explicit instance-administrator read. `reason` is required; the
+        request is scoped to exactly one calendar and writes one audit row. A denied
+        attempt writes no successful-read audit row.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: calendarId, required: true, schema: { type: string, format: uuid } }
+        - name: view
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CalendarViewKind"
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: reason
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 500
+      responses:
+        "200":
+          description: Occurrences in the calendar, after break-glass projection
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events]
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CalendarEventView"
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/calendar/events:
     get:
       summary: List the caller's schedule or actual calendar occurrences
@@ -9500,6 +9803,115 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '409': { description: 'NODE_RUNTIME_INSTALL_BUSY / NODE_RUNTIME_CHECKSUM_MISMATCH', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '502': { description: 'NODE_RUNTIME_DOWNLOAD_FAILED / NODE_RUNTIME_ARCHIVE_INVALID / NODE_RUNTIME_PROBE_FAILED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+
+  /api/v1/instance/mcp/runtimes/node/proxy:
+    get:
+      tags: [mcp]
+      operationId: getNodeDownloadProxy
+      summary: Read the effective managed-Node download proxy
+      description: |
+        task-1990: the effective decision plus the instance default/boundary, legacy
+        config/environment presence and the stored policy revision. The response never
+        contains a credential value, only a credential id reference.
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Effective Node download proxy view
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstanceMcpNodeDownloadProxyView"
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { description: NODE_PROXY_CONFIG_INVALID, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+    put:
+      tags: [mcp]
+      operationId: putNodeDownloadProxy
+      summary: Replace the instance Node download default and boundary
+      description: |
+        task-1990: writes the instance default and approved-key boundary through the
+        task-1989 policy store. A blank/omitted `defaultSelection` means `direct`.
+        A default outside the approved set, a boundary that disallows direct with no
+        approved proxy, or a disabled/missing key is 409, never silently widened.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstanceMcpNodeDownloadProxyWriteRequest"
+      responses:
+        "200":
+          description: Effective proxy view after the write
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstanceMcpNodeDownloadProxyView"
+        "400": { description: INVALID_REQUEST, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { description: PROXY_OUTSIDE_INSTANCE_BOUNDARY / PROXY_DIRECT_FORBIDDEN / PROXY_DISABLED / PROXY_CREDENTIAL_UNAVAILABLE, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/instance/mcp/runtimes/node/proxy/entry:
+    put:
+      tags: [mcp]
+      operationId: putNodeDownloadProxyEntry
+      summary: Upsert one Node download proxy entry and select it
+      description: |
+        task-1990: saves the registry entry and the instance default in one transaction.
+        Managed Node downloads currently accept only `http` proxies. The credential is
+        referenced by id and is resolved by the credential manager; its value is never
+        accepted, logged or returned here.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstanceMcpNodeDownloadProxyEntryRequest"
+      responses:
+        "200":
+          description: Effective proxy view after the upsert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstanceMcpNodeDownloadProxyView"
+        "400": { description: INVALID_REQUEST, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { description: PROXY_CREDENTIAL_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        "409": { description: PROXY_KEY_CONFLICT / PROXY_CREDENTIAL_UNAVAILABLE, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/instance/mcp/runtimes/node/proxy/test:
+    post:
+      tags: [mcp]
+      operationId: testNodeDownloadProxy
+      summary: Test the saved or candidate Node download proxy
+      description: |
+        task-1990: with no body, tests the currently resolved decision. With a candidate
+        body, the candidate is used for this request only and is not persisted. The test
+        is an absolute-form HTTP GET through the proxy; CONNECT/HTTPS/SOCKS5 report 501
+        `NODE_PROXY_TEST_UNSUPPORTED` rather than a false success. A failed attempt is
+        502 `NODE_PROXY_TEST_FAILED`.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstanceMcpNodeDownloadProxyTestRequest"
+      responses:
+        "200":
+          description: Proxy test result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstanceMcpNodeDownloadProxyTestResult"
+        "400": { description: INVALID_REQUEST, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "501": { description: NODE_PROXY_TEST_UNSUPPORTED, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        "502": { description: NODE_PROXY_TEST_FAILED, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
 
   /api/v1/agent-principals/{principalId}/persona/revisions:
     get:
@@ -9909,6 +10321,67 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
 
+  /api/v1/harness/imports:
+    post:
+      tags: [harness]
+      operationId: runHarnessImport
+      summary: Import configured harness history into the current workspace
+      description: |
+        task-1819: the CP-owned harness importer. With no configured adapter the route
+        answers 501 `HARNESS_ADAPTER_UNAVAILABLE`; with several adapters `sourceKind` is
+        required. The scan runs off the request thread and returns the completed import
+        report as JSON. `dryRun=true` lists and classifies sessions without writing them.
+        The caller needs the workspace `WRITE_WORKSPACE_CONTENT` action atom; the report
+        never echoes attachment bytes.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: sourceKind
+          in: query
+          required: false
+          schema:
+            type: string
+          description: |
+            Configured adapter kind (for example `codex`, `opencode`, `kilo`, `dsh` or
+            `pi`). Omit only when exactly one adapter is available.
+        - name: dryRun
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Completed import report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HarnessImportReport"
+        "400":
+          description: WORKSPACE_CONTEXT_REQUIRED / INVALID_WORKSPACE_ID / HARNESS_SOURCE_KIND_REQUIRED
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404":
+          description: HARNESS_SOURCE_UNAVAILABLE
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "501":
+          description: HARNESS_ADAPTER_UNAVAILABLE
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "503":
+          description: HARNESS_IMPORT_BUSY
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
   /api/v1/harness/sessions/{sourceSessionId}/replay:
     post:
       tags: [harness]
@@ -10867,6 +11340,199 @@ components:
         instanceId: { type: string, format: uuid, description: 'Immutable UUID; the database row is the authority (env only seeds the first boot)' }
         createdAt: { type: string, format: date-time, description: 'First-boot instant when the identity row was written' }
         schemaVersion: { type: [string, 'null'], description: 'Flyway schema version; null during M1 (not reported yet) and filled from M2 — null is not an error' }
+    InstanceManifestVersions:
+      type: object
+      additionalProperties: false
+      required: [app, pg, node, mxc]
+      properties:
+        app: { type: string }
+        pg: { type: string }
+        node: { type: string }
+        mxc: { type: string }
+    InstanceManifestPorts:
+      type: object
+      additionalProperties: false
+      required: [ui, cp, agent, runtime, pg]
+      properties:
+        ui: { type: integer }
+        cp: { type: integer }
+        agent: { type: integer }
+        runtime: { type: integer }
+        pg: { type: integer }
+    InstanceManifestStorageRoot:
+      type: object
+      additionalProperties: false
+      required: [rootId, kind, path, quotaBytes, priority, enabled]
+      properties:
+        rootId:
+          type: string
+        kind:
+          type: string
+        path:
+          type: string
+        quotaBytes:
+          type: integer
+          format: int64
+        priority:
+          type: integer
+        enabled:
+          type: boolean
+    InstanceManifestNote:
+      type: object
+      additionalProperties: false
+      required: [id, path, text, author, createdAt]
+      properties:
+        id:
+          type: string
+        path:
+          type: [string, "null"]
+        text:
+          type: string
+        author:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    InstanceManifestView:
+      type: object
+      additionalProperties: false
+      description: |
+        task-2031: the launcher-owned instance manifest projection. The launcher schema
+        and atomic writer remain authoritative; the CP does not invent a second schema
+        or parse instance.json itself. `revision` and `sha256` are the CAS expectation
+        for a later patch, also exposed as the response ETag.
+      required:
+        - schemaVersion
+        - instanceId
+        - purpose
+        - description
+        - dataRoot
+        - versions
+        - ports
+        - storageRoots
+        - labels
+        - notes
+        - revision
+        - sha256
+        - createdAt
+        - updatedAt
+      properties:
+        schemaVersion:
+          type: integer
+        instanceId:
+          type: string
+          format: uuid
+        purpose:
+          type: string
+        description:
+          type: string
+        dataRoot:
+          type: string
+        versions:
+          $ref: "#/components/schemas/InstanceManifestVersions"
+        ports:
+          $ref: "#/components/schemas/InstanceManifestPorts"
+        storageRoots:
+          type: array
+          items:
+            $ref: "#/components/schemas/InstanceManifestStorageRoot"
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/InstanceManifestNote"
+        revision:
+          type: integer
+          format: int64
+        sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    InstanceManifestStorageRootPatch:
+      type: object
+      additionalProperties: false
+      description: |
+        task-2031: an additive storage-root write. Only `rootId` and `path` reach the
+        launcher; existing metadata is preserved for an existing id. Sending an empty
+        `storageRoots` array is refused — roots are removed explicitly by id.
+      required: [rootId, path]
+      properties:
+        rootId:
+          type: string
+          minLength: 1
+        path:
+          type: string
+          minLength: 1
+    InstanceManifestNotePatch:
+      type: object
+      additionalProperties: false
+      description: |
+        task-2031: a note write. With `id`, edits the existing note text; without `id`,
+        creates a new note. Author and creation time are server-owned on create and are
+        preserved on edit. A new note requires non-empty text; an existing note may be
+        edited to an empty string.
+      required: [text]
+      properties:
+        id:
+          type: [string, "null"]
+        text:
+          type: string
+          maxLength: 2048
+    InstanceManifestPatch:
+      type: object
+      additionalProperties: false
+      description: |
+        task-2031: the whitelisted mutable manifest fields. At least one mutation is
+        required, and either `If-Match` or `expectedRevision` / `expectedSha256` must be
+        supplied. `instanceId`, `dataRoot`, `versions` and `ports` are intentionally
+        absent because the launcher keeps them immutable.
+      properties:
+        expectedRevision:
+          type: integer
+          format: int64
+          minimum: 0
+        expectedSha256:
+          type: string
+          pattern: "^(sha256:)?[0-9a-f]{64}$"
+        description:
+          type: [string, "null"]
+        purpose:
+          type: [string, "null"]
+        storageRoots:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/InstanceManifestStorageRootPatch"
+        removeStorageRootIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+            minLength: 1
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/InstanceManifestNotePatch"
+        removeLabelKeys:
+          type: array
+          items:
+            type: string
+        removeNoteIds:
+          type: array
+          items:
+            type: string
     RoleAtomView:
       type: object
       description: 'PLAN-0610 W3-2a: one permission atom of the access-role vocabulary, projected from PermissionAtomCatalog (the SSOT). scopeClass=instance atoms may only be bound at instance scope; scopeClass=both atoms are bindable in either scope (decision #27).'
@@ -14162,6 +14828,106 @@ components:
       required: [subscriptions]
       properties:
         subscriptions: { type: array, items: { $ref: '#/components/schemas/AutomationSubscription' } }
+    GuardSurfaceApplication:
+      type: object
+      additionalProperties: false
+      description: |
+        task-1912: the read projection of one applied guard-surface narrowing. The
+        before/after documents stay durable but are reduced to sorted field names here;
+        user content is never handed to a governance reader.
+      required:
+        - id
+        - workspaceId
+        - runId
+        - sessionId
+        - advisorKind
+        - surface
+        - eventType
+        - grantRefs
+        - status
+        - reason
+        - appliedAt
+        - revertedAt
+        - beforeFields
+        - afterFields
+      properties:
+        id:
+          type: string
+          format: uuid
+        workspaceId:
+          type: string
+          format: uuid
+        runId:
+          type: string
+          format: uuid
+        sessionId:
+          type: string
+          format: uuid
+        advisorKind:
+          type: string
+          maxLength: 64
+          description: The advisor implementation kind, for example `tool-guard` or `skill-guard`.
+        surface:
+          type: string
+          enum: [context, tool, skill]
+        eventType:
+          type: string
+          enum: [run.context.assembled, tool.surface.assembled, skill.surface.assembled]
+        grantRefs:
+          type: array
+          items:
+            type: string
+          description: Bounded identifiers of the org-unit bindings that supplied the grant.
+        status:
+          type: string
+          enum: [applied, reverted]
+        reason:
+          type: [string, "null"]
+          maxLength: 200
+        appliedAt:
+          type: string
+          format: date-time
+        revertedAt:
+          type: [string, "null"]
+          format: date-time
+        beforeFields:
+          type: array
+          items:
+            type: string
+          description: Sorted field names of the surface document before the narrowing.
+        afterFields:
+          type: array
+          items:
+            type: string
+          description: Sorted field names of the narrowed surface document.
+    GuardSurfaceApplicationList:
+      type: object
+      additionalProperties: false
+      required: [applications]
+      properties:
+        applications:
+          type: array
+          items:
+            $ref: "#/components/schemas/GuardSurfaceApplication"
+    GuardSurfaceApplicationRevertRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: [string, "null"]
+          maxLength: 200
+          description: Optional audit reason for the revert.
+    GuardSurfaceApplicationRevertResult:
+      type: object
+      additionalProperties: false
+      required: [application, auditId]
+      properties:
+        application:
+          $ref: "#/components/schemas/GuardSurfaceApplication"
+        auditId:
+          type: string
+          format: uuid
+          description: Durable audit row id for this exact revert.
     WebhookEndpointCreateRequest:
       type: object
       additionalProperties: false
@@ -14525,6 +15291,87 @@ components:
         todos: { type: integer }
         subagents: { type: integer }
         frameCount: { type: integer }
+    HarnessImportSessionStatus:
+      type: string
+      enum: [IMPORTED, WOULD_IMPORT, SKIPPED, WOULD_SKIP, METADATA_ONLY, FAILED]
+    HarnessImportSessionOutcome:
+      type: object
+      additionalProperties: false
+      required: [sourceSessionId, status, eventCount, chunkCount, attachmentCount, errorCode, errorDetail]
+      properties:
+        sourceSessionId:
+          type: string
+        status:
+          $ref: "#/components/schemas/HarnessImportSessionStatus"
+        eventCount:
+          type: integer
+        chunkCount:
+          type: integer
+        attachmentCount:
+          type: integer
+        errorCode:
+          type: [string, "null"]
+        errorDetail:
+          type: [string, "null"]
+    HarnessImportIssue:
+      type: object
+      additionalProperties: false
+      required: [sourceSessionId, sourceEventId, code, detail]
+      properties:
+        sourceSessionId:
+          type: string
+        sourceEventId:
+          type: string
+        code:
+          type: string
+        detail:
+          type: string
+    HarnessImportReport:
+      type: object
+      additionalProperties: false
+      description: |
+        task-1819: the completed import report. `dryRun` reports WOULD_IMPORT/WOULD_SKIP
+        instead of writing. Counts and outcomes cover only the sessions actually scanned
+        before the run budget; issues carry per-session or per-event failures.
+      required:
+        - dryRun
+        - sourceKind
+        - listed
+        - imported
+        - skipped
+        - failed
+        - eventCount
+        - chunkCount
+        - attachmentCount
+        - outcomes
+        - issues
+      properties:
+        dryRun:
+          type: boolean
+        sourceKind:
+          type: string
+        listed:
+          type: integer
+        imported:
+          type: integer
+        skipped:
+          type: integer
+        failed:
+          type: integer
+        eventCount:
+          type: integer
+        chunkCount:
+          type: integer
+        attachmentCount:
+          type: integer
+        outcomes:
+          type: array
+          items:
+            $ref: "#/components/schemas/HarnessImportSessionOutcome"
+        issues:
+          type: array
+          items:
+            $ref: "#/components/schemas/HarnessImportIssue"
     McpBudgetCapExceededProblem:
       type: object
       description: '429 MCP_BUDGET_CAP_EXCEEDED (task-1524, DEV-018 §5.1). The refusal names the layer that is at its cap; used/cap/remaining refer to the metric that overflowed, while usage carries all three dimensions for the same node. The rejected call is still written to mcp_budget_entries with outcome=rejected and cap_level set.'
@@ -15607,6 +16454,86 @@ components:
           format: date-time
         timezone:
           type: string
+    CalendarVisibilityRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        task-1856: a calendar-visibility write body. Omitted or null fields are normalized
+        server-side; `details` and `management` are explicit booleans rather than a single
+        all-or-nothing flag. An explicit empty `audiences` removes all sharing.
+      properties:
+        timeVisibility:
+          allOf:
+            - $ref: "#/components/schemas/CalendarTimeVisibility"
+          nullable: true
+        details:
+          allOf:
+            - $ref: "#/components/schemas/CalendarVisibilityDetails"
+          nullable: true
+        management:
+          allOf:
+            - $ref: "#/components/schemas/CalendarVisibilityManagement"
+          nullable: true
+        audiences:
+          type: array
+          nullable: true
+          items:
+            $ref: "#/components/schemas/CalendarAudience"
+        explicitPrincipals:
+          type: array
+          nullable: true
+          items:
+            type: string
+            format: uuid
+    CalendarSubjectCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [ownerPrincipalKind, ownerPrincipalId, name, visibility]
+      description: |
+        task-1856: create one identity-bearing calendar. A human may only create its own
+        calendar; only the Agent owner may create an Agent calendar. The first calendar
+        for a principal becomes its default.
+      properties:
+        ownerPrincipalKind:
+          type: string
+          enum: [human, agent]
+        ownerPrincipalId:
+          type: string
+          format: uuid
+        workspaceId:
+          type: [string, "null"]
+          format: uuid
+          description: Optional sharing/filter scope; must be readable by the caller.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        timezone:
+          type: [string, "null"]
+          maxLength: 64
+          default: UTC
+          description: IANA zone; blank or null means UTC.
+        visibility:
+          $ref: "#/components/schemas/CalendarVisibilityRequest"
+    CalendarSubjectPatchRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        task-1856: only a calendar manager may update these fields. Omitted or null
+        fields keep their current value, so an empty object is a no-op accepted by the
+        server. Owner identity is immutable.
+      properties:
+        name:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 200
+        timezone:
+          type: [string, "null"]
+          maxLength: 64
+        visibility:
+          allOf:
+            - $ref: "#/components/schemas/CalendarVisibilityRequest"
+          nullable: true
     CalendarEventView:
       type: object
       required:
@@ -15988,6 +16915,180 @@ components:
       required: [confirm]
       properties:
         confirm: { type: boolean, description: 'Must be true; the status face exposes version and downloadBytes for the confirmation step.' }
+    InstanceMcpNodeDownloadProxyView:
+      type: object
+      additionalProperties: false
+      description: |
+        task-1990: effective managed-Node download proxy plus the instance boundary and
+        legacy sources. The response deliberately carries a `credentialId` reference,
+        never a credential username, password or decrypted value.
+      required:
+        - source
+        - selection
+        - proxyKey
+        - protocol
+        - host
+        - port
+        - credentialId
+        - noProxy
+        - legacyConfig
+        - environment
+        - direct
+        - instanceDefaultSelection
+        - approvedProxyKeys
+        - allowDirect
+        - revision
+        - configError
+      properties:
+        source:
+          type: string
+          enum: [instance, legacy_config, environment, direct]
+        selection:
+          type: [string, "null"]
+          description: 'Persisted spelling: `direct`, `proxy:<key>`, or a legacy source label.'
+        proxyKey:
+          type: [string, "null"]
+          maxLength: 64
+        protocol:
+          type: [string, "null"]
+          enum: [http, https, connect, socks5, null]
+        host:
+          type: [string, "null"]
+        port:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 65535
+        credentialId:
+          type: [string, "null"]
+          format: uuid
+        noProxy:
+          type: array
+          items:
+            type: string
+        legacyConfig:
+          type: [string, "null"]
+        environment:
+          type: [string, "null"]
+        direct:
+          type: boolean
+        instanceDefaultSelection:
+          type: [string, "null"]
+        approvedProxyKeys:
+          type: array
+          items:
+            type: string
+        allowDirect:
+          type: [boolean, "null"]
+        revision:
+          type: integer
+          format: int64
+        configError:
+          type: [string, "null"]
+          description: 'Present when the stored policy points at a broken entry; the page stays readable.'
+    InstanceMcpNodeDownloadProxyWriteRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        defaultSelection:
+          type: [string, "null"]
+          description: '`direct` or `proxy:<key>`; blank or null means direct.'
+        approvedProxyKeys:
+          type: array
+          nullable: true
+          items:
+            type: string
+          description: 'Omitted inherits the existing approved set; an explicit list replaces it.'
+        allowDirect:
+          type: [boolean, "null"]
+          description: 'Omitted inherits the existing boundary flag.'
+    InstanceMcpNodeDownloadProxyEntryRequest:
+      type: object
+      additionalProperties: false
+      required: [proxyKey, protocol, host, port]
+      description: |
+        task-1990: one product form that upserts the `node_download` registry entry and
+        selects it as the instance default in the same transaction.
+      properties:
+        proxyKey:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          description: Must not end with `.` or `-` (the registry validates the same shape).
+        label:
+          type: [string, "null"]
+          maxLength: 255
+          description: Defaults to `proxyKey` when blank.
+        protocol:
+          type: string
+          enum: [http]
+          description: Managed Node downloads currently support only `http`.
+        host:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Bare hostname or IP literal; no scheme, path or userinfo.
+        port:
+          type: integer
+          minimum: 1
+          maximum: 65535
+        credentialId:
+          type: [string, "null"]
+          format: uuid
+          description: Reference to an active credential; the secret is never accepted here.
+        noProxy:
+          type: array
+          nullable: true
+          items:
+            type: string
+    InstanceMcpNodeDownloadProxyTestRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        A test candidate used for this request only. Omit the body to test the currently
+        resolved decision. A candidate requires `host`; omitted `port` defaults to 80 and
+        omitted `protocol` defaults to `http`. Only `http` is testable in this version.
+      properties:
+        host:
+          type: [string, "null"]
+        port:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 65535
+        protocol:
+          type: [string, "null"]
+          enum: [http, null]
+        credentialId:
+          type: [string, "null"]
+          format: uuid
+        noProxy:
+          type: array
+          nullable: true
+          items:
+            type: string
+    InstanceMcpNodeDownloadProxyTestResult:
+      type: object
+      additionalProperties: false
+      required: [source, proxyKey, endpoint, result, httpStatus, elapsedMs, errorCode]
+      properties:
+        source:
+          type: string
+          description: '`candidate`, the persisted source, or `direct`.'
+        proxyKey:
+          type: [string, "null"]
+        endpoint:
+          type: [string, "null"]
+        result:
+          type: string
+          enum: [direct, reachable]
+        httpStatus:
+          type: [integer, "null"]
+        elapsedMs:
+          type: integer
+          format: int64
+        errorCode:
+          type: [string, "null"]
+          description: '`NODE_PROXY_TEST_FAILED` is returned as a 502 problem, not a 200 result.'
     InstanceMcpCatalogAddResult:
       type: object
       required: [server, credentialRequired, availability]

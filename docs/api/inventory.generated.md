@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**500** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 399 · 服务间 101
+- 规模：**513** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 412 · 服务间 101
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（495 / 500 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（504 / 513 个操作带 tag）。
 
-## public（379 operations · 公开 · 17 tags）
+## public（387 operations · 公开 · 17 tags）
 
 ### auth（19）
 
@@ -35,7 +35,7 @@
 | `POST /api/v1/oauth/sessions` | `startOAuthSession` | `bearerAuth` | Start an OAuth session for a provider | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions` | `workspaceMemberEffectivePermissions` | `bearerAuth` | Effective capabilities of one workspace member (task-52) | 公开 |
 
-### admin（33）
+### admin（35）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -46,6 +46,8 @@
 | `GET /api/v1/bindings` | `listRoleBindings` | `bearerAuth` | Read the binding set of one scope (PLAN-0610 W3-2a) | 公开 |
 | `PUT /api/v1/bindings` | `replaceRoleBindings` | `bearerAuth` | Replace the binding set of one scope (PLAN-0610 W3-2a) | 公开 |
 | `GET /api/v1/instance/identity` | `getInstanceIdentity` | `bearerAuth` | Read the deployment instance identity (PLAN-0767 M1) | 公开 |
+| `GET /api/v1/instance/manifest` | `readInstanceManifest` | `bearerAuth` | Read the launcher-owned instance manifest | 公开 |
+| `PATCH /api/v1/instance/manifest` | `patchInstanceManifest` | `bearerAuth` | Apply one typed, audited instance-manifest patch | 公开 |
 | `GET /api/v1/instance/user-usage` | `getInstanceUserUsage` | `bearerAuth` | Read the instance multiuser usage overview (MULTIUSER-001) | 公开 |
 | `GET /api/v1/org-units` | `listOrgUnits` | `bearerAuth` | List org-unit nodes (tree top, lazy-loaded children, or name search) | 公开 |
 | `POST /api/v1/org-units` | `createOrgUnit` | `bearerAuth` | Create an org unit (a root when parentId is null) | 公开 |
@@ -152,7 +154,7 @@
 | `GET /api/v1/workspaces/{workspaceId}/tools` | `listWorkspaceTools` | `bearerAuth` | List tool descriptors with workspace defaults and narrower bounds | 公开 |
 | `PUT /api/v1/workspaces/{workspaceId}/tools/{toolId}` | `putWorkspaceTool` | `bearerAuth` | Write a workspace default and/or narrower bounds for one tool | 公开 |
 
-### agent（49）
+### agent（51）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -205,6 +207,8 @@
 | `PATCH /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories/{memoryId}` | `updateWorkspaceAgentMemory` | `bearerAuth` | [DEPRECATED] Edit one agent memory assertion (subject-level route preferred) | 公开 |
 | `DELETE /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories/{memoryId}` | `deleteWorkspaceAgentMemory` | `bearerAuth` | [DEPRECATED] Archive (soft-delete) one agent memory assertion (subject-level route preferred) | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/spawn-sessions` | `listWorkspaceAgentSpawnSessions` | `bearerAuth` | List sessions delegated to this Workspace Agent | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/guards/applications` | `listGuardSurfaceApplications` | `bearerAuth` | List applied guard-surface narrowings for a workspace | 公开 |
+| `POST /api/v1/workspaces/{workspaceId}/guards/applications/{id}/revert` | `revertGuardSurfaceApplication` | `bearerAuth` | Mark one applied guard-surface narrowing reverted | 公开 |
 
 ### session（42）
 
@@ -360,7 +364,7 @@
 | `DELETE /api/v1/instance/credentials/{id}` | `deleteInstanceCredential` | `bearerAuth` | Soft-delete an instance-owned credential and return the reference report | 公开 |
 | `POST /api/v1/instance/credentials/{id}/reveal` | `revealInstanceCredential` | `bearerAuth` | 'Reveal an instance credential — no-store delivery (repeatable reads) (instance admin + credential_… | 公开 |
 
-### mcp（30）
+### mcp（34）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -380,6 +384,10 @@
 | `GET /api/v1/instance/mcp/runtimes/node` | `getInstanceMcpNodeRuntime` | `bearerAuth` | Read the managed Node runtime status (instance admin only) | 公开 |
 | `DELETE /api/v1/instance/mcp/runtimes/node` | `uninstallInstanceMcpNodeRuntime` | `bearerAuth` | Uninstall the managed Node runtime (instance admin only) | 公开 |
 | `POST /api/v1/instance/mcp/runtimes/node/install` | `installInstanceMcpNodeRuntime` | `bearerAuth` | Install the pinned Node runtime after explicit confirmation (instance admin only) | 公开 |
+| `GET /api/v1/instance/mcp/runtimes/node/proxy` | `getNodeDownloadProxy` | `bearerAuth` | Read the effective managed-Node download proxy | 公开 |
+| `PUT /api/v1/instance/mcp/runtimes/node/proxy` | `putNodeDownloadProxy` | `bearerAuth` | Replace the instance Node download default and boundary | 公开 |
+| `PUT /api/v1/instance/mcp/runtimes/node/proxy/entry` | `putNodeDownloadProxyEntry` | `bearerAuth` | Upsert one Node download proxy entry and select it | 公开 |
+| `POST /api/v1/instance/mcp/runtimes/node/proxy/test` | `testNodeDownloadProxy` | `bearerAuth` | Test the saved or candidate Node download proxy | 公开 |
 | `PATCH /api/v1/instance/mcp/{name}` | `updateInstanceMcpServer` | `bearerAuth` | Update one instance MCP server (instance admin only) | 公开 |
 | `DELETE /api/v1/instance/mcp/{name}` | `deleteInstanceMcpServer` | `bearerAuth` | Remove one instance MCP server from the registry (instance admin only) | 公开 |
 | `POST /api/v1/instance/mcp/{name}/probe` | `probeInstanceMcpServer` | `bearerAuth` | Probe one instance MCP server's connectivity (instance admin only) | 公开 |
@@ -593,22 +601,27 @@
 | `GET /internal/v1/queries/tier2/access` | `tier2ContentAccess` | `bearerAuth` | Tier-2 content access decision through the single grant kernel | 服务间 |
 | `GET /internal/v1/workspaces/{workspaceId}/stdio-servers` | `getInternalWorkspaceStdioServers` | `bearerAuth` | — | 服务间 |
 
-## 其它（20 operations · 未归组，按 path 前缀兜底）
+## 其它（25 operations · 未归组，按 path 前缀兜底）
 
-### /api/v1（5）
+### /api/v1（9）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
 | `GET /api/v1/calendar/calendars` | `listCalendars` | `bearerAuth` | List the calendars the caller may read | 公开 |
+| `POST /api/v1/calendar/calendars` | `createCalendar` | `bearerAuth` | Create a human or Agent calendar | 公开 |
+| `PATCH /api/v1/calendar/calendars/{calendarId}` | `updateCalendar` | `bearerAuth` | Update a calendar's name, timezone or default visibility | 公开 |
+| `GET /api/v1/calendar/calendars/{calendarId}/break-glass` | `breakGlassCalendar` | `bearerAuth` | Read one calendar under an explicit break-glass reason | 公开 |
+| `GET /api/v1/calendar/calendars/{calendarId}/events` | `listCalendarEvents` | `bearerAuth` | List occurrences visible in one calendar | 公开 |
 | `GET /api/v1/calendar/events` | `` | — | List the caller's schedule or actual calendar occurrences | 公开 |
 | `POST /api/v1/calendar/events` | `` | — | Create a human schedule occurrence or record an actual occurrence | 公开 |
 | `PATCH /api/v1/calendar/events/{eventId}` | `` | — | Accept, decline, reschedule, or cancel an owned schedule occurrence | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/calendar/availability` | `` | — | Read the masked team-busy projection for a workspace | 公开 |
 
-### harness（1）
+### harness（2）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
+| `POST /api/v1/harness/imports` | `runHarnessImport` | `bearerAuth` | Import configured harness history into the current workspace | 公开 |
 | `POST /api/v1/harness/sessions/{sourceSessionId}/replay` | `replayHarnessSession` | `bearerAuth` | Replay one imported harness session from its CP raw snapshot | 公开 |
 
 ### instance（2）

@@ -180,34 +180,11 @@ class RouteContractParityTest extends AbstractReusableIntegrationTest {
         EXEMPT_DOCUMENTED.put("/api/v1/config/model-config", KEPT_BY_DESIGN);
         EXEMPT_DOCUMENTED.put("/api/v1/config/{}/model-config", KEPT_BY_DESIGN);
 
-        // task-1819: the harness importer is a CP-owned public surface, but the OpenAPI
-        // owner has not merged the delta yet. Keep the route visible as debt instead of
-        // silently documenting it in a parallel contract file.
-        KNOWN_GAPS.put("/api/v1/harness/imports", "task-1819");
-
-        // task-2010 (D-2006) + task-2009 B2: the single-notebook surface is now both served and
-        // documented, and the retired multi-note paths are neither. The twelve shape entries that
-        // carried this debt were deleted in f0e0663c6; do not re-add them without a served route.
-        // task-2021: the calendar management/break-glass surface lands before task-2009 opens the
-        // contract window for the calendar surface. Remove these four entries in that batch.
-        KNOWN_GAPS.put("/api/v1/calendar/calendars", "task-2021");
-        KNOWN_GAPS.put("/api/v1/calendar/calendars/{}", "task-2021");
-        KNOWN_GAPS.put("/api/v1/calendar/calendars/{}/events", "task-2021");
-        KNOWN_GAPS.put("/api/v1/calendar/calendars/{}/break-glass", "task-2021");
-
-        // task-1990: the managed Node download proxy read/write/test surface is live in CP.
-        // task-2009 owns the OpenAPI window; remove these three entries when it lands.
-        KNOWN_GAPS.put("/api/v1/instance/mcp/runtimes/node/proxy", "task-1990");
-        KNOWN_GAPS.put("/api/v1/instance/mcp/runtimes/node/proxy/entry", "task-1990");
-        KNOWN_GAPS.put("/api/v1/instance/mcp/runtimes/node/proxy/test", "task-1990");
-
-        // task-1912: the read/revert face of applied guard-surface narrowings is live in CP.
-        // task-2009 owns the OpenAPI window; remove these two shapes when it lands.
-        KNOWN_GAPS.put("/api/v1/workspaces/{}/guards/applications", "task-1912");
-        KNOWN_GAPS.put("/api/v1/workspaces/{}/guards/applications/{}/revert", "task-1912");
-
-        // task-2031: the typed instance-manifest route is live before its task-2009 window.
-        KNOWN_GAPS.put("/api/v1/instance/manifest", "task-2031");
+        // task-2009 B4 closed the last eleven route-contract gaps in one batch: harness imports,
+        // the calendar management/break-glass surface, the managed Node download proxy,
+        // guard-surface applications and the typed instance manifest are all documented now.
+        // Keep this table empty; re-add an entry only together with a served route that still
+        // lacks its contract, never to relax the parity assertion.
 
         // ---- BL-320 冻结清单：批 1 把 8 条真缺契约补进 openapi.yaml，批 2 把
         //      principal-grants 退役面记为 deprecated 契约；批 5（PLAN-0763 M5）由 METHOD+path
