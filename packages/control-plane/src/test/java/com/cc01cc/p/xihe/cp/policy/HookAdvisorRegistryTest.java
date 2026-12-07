@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -166,5 +167,31 @@ class HookAdvisorRegistryTest {
                 checked, HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED).isEmpty());
         assertTrue(appender.list.stream().noneMatch(event -> event.getFormattedMessage()
                 .contains("event=hook_advisor_kind_unregistered")));
+    }
+
+    @Test
+    void enabledGuardDeclarationIsRecognizedForTemplateGrantConsumption() throws Exception {
+        assertTrue(HookAdvisorRegistry.hasEnabledGuard(hooks(
+                "{\"advisors\":[{\"kind\":\"context-guard\","
+                        + "\"on\":[\"run.context.assembled\"],\"enabled\":true}]}")));
+        assertTrue(HookAdvisorRegistry.hasEnabledGuard(hooks(
+                "{\"advisors\":[{\"kind\":\"guard\","
+                        + "\"on\":[\"approval.requested\"],\"enabled\":true}]}")));
+    }
+
+    @Test
+    void disabledAbsentOrNonGuardAdvisorDoesNotEnableTemplateGrants() throws Exception {
+        assertFalse(HookAdvisorRegistry.hasEnabledGuard(hooks(
+                "{\"advisors\":[{\"kind\":\"tool-guard\","
+                        + "\"on\":[\"tool.surface.assembled\"],\"enabled\":false}]}")));
+        assertFalse(HookAdvisorRegistry.hasEnabledGuard(hooks(
+                "{\"advisors\":[{\"kind\":\"skill-guard\","
+                        + "\"on\":[\"skill.surface.assembled\"]}]}")));
+        assertFalse(HookAdvisorRegistry.hasEnabledGuard(hooks(
+                "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.requested\"]}]}")),
+                "template grants require the explicit enabled=true opt-in");
+        assertFalse(HookAdvisorRegistry.hasEnabledGuard(hooks(
+                "{\"advisors\":[{\"kind\":\"future-plugin\","
+                        + "\"on\":[\"approval.requested\"],\"enabled\":true}]}")));
     }
 }

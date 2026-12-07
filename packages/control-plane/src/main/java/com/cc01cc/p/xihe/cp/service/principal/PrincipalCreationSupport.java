@@ -309,6 +309,7 @@ class PrincipalCreationSupport {
             detail.put("source", GrantSources.TEMPLATE);
             detail.put("created", created);
             detail.put("deleted", deleted);
+            detail.set("atoms", s.cap.toJson(atoms));
             s.auditLogger.recordDurableChange(actorId.toString(), null,
                     "agent_template_default_grants_materialized", "agent_principal",
                     principalId.toString(), detail.toString());

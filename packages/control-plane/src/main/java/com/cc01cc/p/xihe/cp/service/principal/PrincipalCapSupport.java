@@ -11,6 +11,7 @@ import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
 import com.cc01cc.p.xihe.cp.policy.PermissionAtomCatalog;
 import com.cc01cc.p.xihe.cp.policy.GrantSources;
+import com.cc01cc.p.xihe.cp.policy.HookAdvisorRegistry;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -144,15 +145,44 @@ class PrincipalCapSupport {
                 List.of(GrantSources.ASSIGNED, GrantSources.CREDENTIAL_BINDING), workspaceId);
         java.util.Collection<AuthorizationGrant> expanded =
                 s.orgUnitGrants.forPrincipal(GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId);
+        AgentPrincipal principal = s.agentPrincipalRepository.findById(principalId).orElse(null);
+        boolean templateGrantsEnabled = templateGrantsEnabled(principal);
         if (!roleRows.isEmpty()) {
-            return new AgentPrincipalService.AtomEvaluation(s.evaluator.union(s.orgUnitGrants.merge(roleRows, expanded)),
-                    grantIds(roleRows, expanded), s.grantSources(roleRows, expanded));
+            // task-2075: this is the one explicit exception to the task-946 narrow branch. A
+            // SYSTEM_PRESET guard whose own hooks declaration is enabled consumes its template
+            // default_grants alongside its role rows. Ordinary agents never enter this branch.
+            List<AuthorizationGrant> evaluatedRows = roleRows;
+            if (templateGrantsEnabled) {
+                List<AuthorizationGrant> templateRows = s.grantRepository.findScopedGrants(
+                        GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId,
+                        List.of(GrantSources.TEMPLATE), workspaceId);
+                if (!templateRows.isEmpty()) {
+                    evaluatedRows = new java.util.ArrayList<>(roleRows);
+                    evaluatedRows.addAll(templateRows);
+                }
+            }
+            return new AgentPrincipalService.AtomEvaluation(
+                    s.evaluator.union(s.orgUnitGrants.merge(evaluatedRows, expanded)),
+                    grantIds(evaluatedRows, expanded), s.grantSources(evaluatedRows, expanded));
         }
+        List<String> fallbackSources = templateGrantsEnabled || !isSystemPreset(principal)
+                ? GrantSources.EVALUATION_SOURCES
+                : GrantSources.EVALUATION_SOURCES.stream()
+                        .filter(source -> !GrantSources.TEMPLATE.equals(source))
+                        .toList();
         List<AuthorizationGrant> evaluationRows = s.grantRepository.findScopedGrants(
                 GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId,
-                GrantSources.EVALUATION_SOURCES, workspaceId);
+                fallbackSources, workspaceId);
         return new AgentPrincipalService.AtomEvaluation(s.evaluator.union(s.orgUnitGrants.merge(evaluationRows, expanded)),
                 grantIds(evaluationRows, expanded), s.grantSources(evaluationRows, expanded));
+    }
+
+    private static boolean templateGrantsEnabled(AgentPrincipal principal) {
+        return isSystemPreset(principal) && HookAdvisorRegistry.hasEnabledGuard(principal.getHooks());
+    }
+
+    private static boolean isSystemPreset(AgentPrincipal principal) {
+        return principal != null && AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin());
     }
 
     Set<GrantIntersectionEvaluator.PermissionAtom> roleBaselineAtoms(UUID principalId,

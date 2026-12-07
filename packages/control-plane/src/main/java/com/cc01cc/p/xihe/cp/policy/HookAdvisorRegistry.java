@@ -240,6 +240,38 @@ public class HookAdvisorRegistry {
         return ACTION_APPROVAL_REQUESTED.equals(actionClass);
     }
 
+    /**
+     * task-2075: whether this hooks document contains a guard advisor that the task-1912
+     * projection would enable for at least one declared event. This is a read-only predicate on
+     * the same declaration that drives {@code trigger_subscriptions.enabled}; it is not a second
+     * subscription registry.
+     */
+    public static boolean hasEnabledGuard(JsonNode hooks) {
+        if (hooks == null || !hooks.isObject()) {
+            return false;
+        }
+        for (JsonNode entry : hooks.path("advisors")) {
+            String kind = entry.path("kind").asText("");
+            if (!isGuardKind(kind)) {
+                continue;
+            }
+            JsonNode enabled = entry.get(ENABLED_FIELD);
+            if (enabled == null || !enabled.isBoolean() || !enabled.asBoolean()) {
+                continue;
+            }
+            for (JsonNode action : entry.path("on")) {
+                if (isEnabled(entry, action.asText())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean isGuardKind(String kind) {
+        return "guard".equals(kind) || kind.endsWith("-guard");
+    }
+
     private static boolean declares(JsonNode advisorEntry, String actionClass) {
         for (JsonNode action : advisorEntry.path("on")) {
             if (actionClass.equals(action.asText())) {
