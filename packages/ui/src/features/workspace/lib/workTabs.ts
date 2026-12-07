@@ -21,7 +21,7 @@ export type SessionView = (typeof SESSION_VIEWS)[number];
  * 工作区视图：与具体会话无关。**必须是 `DOCK_TAB_IDS` 的子集**（本文件不复制面板 IA 清单，
  * 单测 `workTabs.spec.ts` 有一条集合包含断言把两者钉在一起）。
  */
-export const PANEL_VIEWS = ["files", "code"] as const;
+export const PANEL_VIEWS = ["files", "code", "notes"] as const;
 export type PanelView = (typeof PANEL_VIEWS)[number];
 
 /** main 行可见上限（工作台 `max-visible-tabs`）；right 行沿用 `DOCK_MAX_TABS`。 */
