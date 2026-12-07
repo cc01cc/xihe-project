@@ -1,97 +1,150 @@
 package com.cc01cc.p.xihe.cp.status;
 
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Metrics;
+import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
+import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class CircuitBreaker {
 
     private static final Logger logger = LoggerFactory.getLogger(CircuitBreaker.class);
+    private static final String STATE_METRIC = "resilience4j.circuitbreaker.state";
+    private static final String CALLS_METRIC = "resilience4j.circuitbreaker.calls";
+    private static final String NOT_PERMITTED_METRIC = "resilience4j.circuitbreaker.not.permitted.calls";
+    private static final RuntimeException RECORDED_FAILURE = new RecordedFailure();
 
     public enum State { CLOSED, OPEN, HALF_OPEN }
 
     private final String serviceName;
-    private final int failureThreshold;
     private final Duration openTimeout;
-    private final int halfOpenMaxProbes;
-
-    private volatile State state = State.CLOSED;
-    private volatile int failureCount = 0;
-    private volatile Instant openedAt = Instant.now();
-    private volatile int halfOpenProbes = 0;
+    private final io.github.resilience4j.circuitbreaker.CircuitBreaker delegate;
+    private final AtomicInteger failureCount = new AtomicInteger();
+    private final Timer successfulCalls;
+    private final Timer failedCalls;
+    private final Counter notPermittedCalls;
 
     public CircuitBreaker(String serviceName, int failureThreshold, Duration openTimeout) {
         this(serviceName, failureThreshold, openTimeout, 1);
     }
 
     public CircuitBreaker(String serviceName, int failureThreshold, Duration openTimeout, int halfOpenMaxProbes) {
+        this(serviceName, failureThreshold, openTimeout, halfOpenMaxProbes, Metrics.globalRegistry, Clock.systemUTC());
+    }
+
+    CircuitBreaker(String serviceName, int failureThreshold, Duration openTimeout, int halfOpenMaxProbes,
+            MeterRegistry meterRegistry, Clock clock) {
         this.serviceName = serviceName;
-        this.failureThreshold = failureThreshold;
         this.openTimeout = openTimeout;
-        this.halfOpenMaxProbes = halfOpenMaxProbes;
+
+        CircuitBreakerConfig config = CircuitBreakerConfig.custom()
+                .slidingWindowType(CircuitBreakerConfig.SlidingWindowType.COUNT_BASED)
+                .slidingWindowSize(failureThreshold)
+                .minimumNumberOfCalls(failureThreshold)
+                .failureRateThreshold(100.0f)
+                .permittedNumberOfCallsInHalfOpenState(halfOpenMaxProbes)
+                .waitDurationInOpenState(openTimeout)
+                .automaticTransitionFromOpenToHalfOpenEnabled(false)
+                .clock(clock)
+                .build();
+        this.delegate = io.github.resilience4j.circuitbreaker.CircuitBreaker.of(serviceName, config);
+        this.delegate.getEventPublisher().onStateTransition(event -> logTransition(event.getStateTransition()));
+
+        this.successfulCalls = Timer.builder(CALLS_METRIC)
+                .description("Total number of successful calls")
+                .tag("name", serviceName)
+                .tag("kind", "successful")
+                .register(meterRegistry);
+        this.failedCalls = Timer.builder(CALLS_METRIC)
+                .description("Total number of failed calls")
+                .tag("name", serviceName)
+                .tag("kind", "failed")
+                .register(meterRegistry);
+        this.notPermittedCalls = Counter.builder(NOT_PERMITTED_METRIC)
+                .description("Total number of not permitted calls")
+                .tag("name", serviceName)
+                .tag("kind", "not_permitted")
+                .register(meterRegistry);
+        for (State state : State.values()) {
+            Gauge.builder(STATE_METRIC, delegate, breaker -> mapState(breaker.getState()) == state ? 1 : 0)
+                    .description("The states of the circuit breaker")
+                    .tag("name", serviceName)
+                    .tag("state", state.name().toLowerCase(Locale.ROOT))
+                    .register(meterRegistry);
+        }
     }
 
     public boolean allowRequest() {
-        if (state == State.CLOSED) {
-            return true;
+        boolean permitted = delegate.tryAcquirePermission();
+        if (!permitted) {
+            notPermittedCalls.increment();
         }
-        if (state == State.OPEN) {
-            if (Duration.between(openedAt, Instant.now()).compareTo(openTimeout) >= 0) {
-                transitionTo(State.HALF_OPEN);
-                return true;
-            }
-            return false;
-        }
-        // HALF_OPEN: allow limited probes
-        return halfOpenProbes < halfOpenMaxProbes;
+        return permitted;
     }
 
-    public void recordSuccess() {
-        if (state == State.HALF_OPEN) {
-            halfOpenProbes++;
-            if (halfOpenProbes >= halfOpenMaxProbes) {
-                reset();
-                logger.info("[LIFECYCLE] service=cp event=circuitBreakerClose service={}", serviceName);
+    public synchronized void recordSuccess() {
+        State stateBefore = getState();
+        successfulCalls.record(Duration.ZERO);
+        if (stateBefore == State.CLOSED) {
+            int failuresBefore = failureCount.getAndSet(0);
+            delegate.onSuccess(0, TimeUnit.NANOSECONDS);
+            if (failuresBefore > 0 && getState() == State.CLOSED) {
+                delegate.reset();
             }
-        } else if (state == State.CLOSED) {
-            failureCount = 0;
-        }
-    }
-
-    public void recordFailure() {
-        if (state == State.HALF_OPEN) {
-            transitionTo(State.OPEN);
             return;
         }
-        failureCount++;
-        if (failureCount >= failureThreshold) {
-            transitionTo(State.OPEN);
+        if (stateBefore == State.HALF_OPEN) {
+            failureCount.set(0);
         }
+        delegate.onSuccess(0, TimeUnit.NANOSECONDS);
     }
 
-    private void transitionTo(State newState) {
-        State oldState = this.state;
-        this.state = newState;
-        if (newState == State.OPEN) {
-            this.openedAt = Instant.now();
-            this.halfOpenProbes = 0;
+    public synchronized void recordFailure() {
+        failedCalls.record(Duration.ZERO);
+        failureCount.incrementAndGet();
+        delegate.onError(0, TimeUnit.NANOSECONDS, RECORDED_FAILURE);
+    }
+
+    public synchronized void reset() {
+        failureCount.set(0);
+        delegate.reset();
+    }
+
+    private void logTransition(io.github.resilience4j.circuitbreaker.CircuitBreaker.StateTransition transition) {
+        if (transition.getToState() == io.github.resilience4j.circuitbreaker.CircuitBreaker.State.OPEN) {
             logger.info("[LIFECYCLE] service=cp event=circuitBreakerOpen service={} failureCount={} timeoutSeconds={}",
-                serviceName, failureCount, openTimeout.getSeconds());
-        } else if (newState == State.HALF_OPEN) {
-            this.halfOpenProbes = 0;
+                    serviceName, delegate.getMetrics().getNumberOfFailedCalls(), openTimeout.getSeconds());
+        } else if (transition.getToState() == io.github.resilience4j.circuitbreaker.CircuitBreaker.State.HALF_OPEN) {
             logger.info("[LIFECYCLE] service=cp event=circuitBreakerHalfOpen service={}", serviceName);
+        } else if (transition.getToState() == io.github.resilience4j.circuitbreaker.CircuitBreaker.State.CLOSED) {
+            logger.info("[LIFECYCLE] service=cp event=circuitBreakerClose service={}", serviceName);
         }
     }
 
-    private void reset() {
-        this.state = State.CLOSED;
-        this.failureCount = 0;
-        this.halfOpenProbes = 0;
+    private static State mapState(io.github.resilience4j.circuitbreaker.CircuitBreaker.State state) {
+        return switch (state) {
+            case CLOSED, DISABLED, METRICS_ONLY -> State.CLOSED;
+            case OPEN, FORCED_OPEN -> State.OPEN;
+            case HALF_OPEN -> State.HALF_OPEN;
+        };
     }
 
-    public State getState() { return state; }
-    public int failureCount() { return failureCount; }
+    private static final class RecordedFailure extends RuntimeException {
+        private RecordedFailure() {
+            super("circuit breaker failure", null, false, false);
+        }
+    }
+
+    public State getState() { return mapState(delegate.getState()); }
+    public int failureCount() { return failureCount.get(); }
     public String getServiceName() { return serviceName; }
 }
