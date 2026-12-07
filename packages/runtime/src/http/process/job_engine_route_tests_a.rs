@@ -55,6 +55,7 @@
             "storageMode": "direct_attach",
             "hostPath": host_path,
             "executionMode": execution_mode,
+            "roots": [{"rootId": ws_id, "hostPath": host_path, "access": "write"}],
         });
         let route_body = spec_body.clone();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
@@ -649,6 +650,7 @@
                 env: None,
                 env_allowlist: Vec::new(),
                 root_grants: None,
+                working_root_id: Some(ws_id.clone()),
             }),
         )
         .await
@@ -672,6 +674,7 @@
                 env: None,
                 env_allowlist: Vec::new(),
                 root_grants: None,
+                working_root_id: Some(ws_id.clone()),
             }),
         )
         .await

@@ -5,7 +5,6 @@ import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.RunCheckpoint;
 import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
 import com.cc01cc.p.xihe.cp.chat.SseEmitterManager;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.RunCheckpointRepository;
@@ -14,6 +13,7 @@ import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
 import com.cc01cc.p.xihe.cp.util.AuditFailOpenMetricSource;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeCheckpointClient;
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
@@ -172,7 +172,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     private final java.util.Set<String> captureInFlight = ConcurrentHashMap.newKeySet();
     private final ExecutorService captureExecutor;
 
-    /** PLAN-0641 F1 warm (contract §3): best-effort cache warm from primary-root captures. */
+    /** PLAN-0641 F1 warm (contract §3): best-effort cache warm from every captured root. */
     private final WorkspaceNestedReposService nestedReposService;
 
     public RunCheckpointService(RunCheckpointRepository checkpoints,
@@ -223,15 +223,15 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
      *
      * <p>Before M8 this method issued exactly one capture, so a workspace with a
      * second declared root got no slice for it (the "silent no-op" M7 exposed).
-     * Now the Run is captured once per root: the primary root first
-     * ({@code root_id == workspaceId}), then every other active declared root in
-     * stable root-id order. Each root is independent — a failing root records its
+     * Now the Run is captured once per frozen permission root: the Run's frozen
+     * working root first, then every other declared root in stable root-id order.
+     * Each root is independent — a failing root records its
      * own {@code degraded} row and never blocks the remaining roots — and the
      * aggregate is one {@code run_checkpoint_capture_summary} log line.</p>
      *
      * <p>Idempotent per (run, root): an already captured root is skipped. The
-     * boolean result keeps its pre-M8 meaning = "this call persisted the primary
-     * root's captured row". task-578: that is **not** the same fact as "how many
+     * boolean result means "this call persisted the frozen working root's captured
+     * row". task-578: that is **not** the same fact as "how many
      * rows this round wrote" — a multi-root Run can persist a secondary root while
      * its primary root degrades — so the startup sweep no longer derives its
      * counter from this boolean; it reads {@link CaptureOutcome#rowsCaptured()}.</p>
@@ -262,7 +262,8 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
                 return CaptureOutcome.NONE;
             }
             String workspaceId = run.getWorkspaceId();
-            List<String> roots = captureRoots(workspaceId);
+            List<String> roots = captureRoots(run);
+            String workingRootId = run.getWorkingRoot().getRootId().toString();
             Set<String> alreadyCaptured = capturedRoots(runId, workspaceId);
             boolean abnormal = isAbnormalStatus(run.getStatus());
             boolean primaryPersisted = false;
@@ -277,7 +278,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
                 boolean rootPersisted = captureOneRoot(run, rootId, abnormal);
                 if (rootPersisted) {
                     captured++;
-                    if (rootId.equals(workspaceId)) {
+                    if (rootId.equals(workingRootId)) {
                         primaryPersisted = true;
                     }
                 } else {
@@ -307,12 +308,9 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
         String runId = run.getId().toString();
         String workspaceId = run.getWorkspaceId();
         try {
-            // Primary root keeps the 5-argument (pre-M8) call so its request body stays
-            // byte-identical; only a declared non-primary root adds `rootId`.
-            RuntimeCheckpointClient.CaptureResult result = rootId.equals(workspaceId)
-                    ? runtime.capture(workspaceId, runId, run.getUserId(), captureCallId(runId), abnormal)
-                    : runtime.capture(workspaceId, rootId, runId, run.getUserId(),
-                            captureCallId(runId), abnormal);
+            RuntimeCheckpointClient.CaptureResult result = runtime.capture(
+                    workspaceId, rootId, runId, run.getUserId(),
+                    captureCallId(runId), abnormal);
             return switch (result.outcome()) {
                 case OK -> {
                     // PLAN-0641 F1 warm (contract §3): best-effort, never fails the capture.
@@ -357,47 +355,47 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     }
 
     /**
-     * The ordered roots one Run must be captured for: the primary root first
-     * ({@code root_id == workspaceId}, the primary-root invariant), then the other
-     * active declared roots sorted by root id so the capture order is stable
-     * across runs and processes.
-     *
-     * <p>A workspace with no declared-root rows degrades to the single primary root,
-     * which is exactly the pre-M8 behaviour for legacy and unmaterialized
-     * workspaces.</p>
-     *
-     * <p>A **read failure is not degraded**: if the root set cannot be read we cannot
-     * know which roots this Run owns, and capturing only the primary root would
-     * silently leave the other roots without a slice. The exception propagates to
-     * {@link #captureCheckpoint}'s outer catch, which aborts this capture and leaves
-     * the Run for the next terminal/sweep attempt (fail-closed, pre-M8 shape).</p>
+     * The declared roots frozen into this Run. The working root is captured first
+     * for a stable summary, but it is not a privilege class; derived {@code :git}
+     * metadata roots never become checkpoint trees.
      */
-    private List<String> captureRoots(String workspaceId) {
-        if (isBlank(workspaceId)) {
-            return List.of();
+    private List<String> captureRoots(ChatRun run) {
+        JsonNode snapshot = run.getPermissionSnapshot();
+        JsonNode frozen = snapshot == null ? null : snapshot.path("roots");
+        UUID workingRootId = run.getWorkingRoot().getRootId();
+        if (workingRootId == null || frozen == null || !frozen.isArray()) {
+            throw new IllegalStateException(
+                    "Run checkpoint requires a frozen working root and permission roots");
         }
         LinkedHashSet<String> ordered = new LinkedHashSet<>();
-        ordered.add(workspaceId);
-        List<WorkspaceRoot> roots =
-                workspaceRoots.findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(
-                        UUID.fromString(workspaceId));
-        roots.stream()
-                .map(root -> root.getId() == null ? null : root.getId().toString())
-                .filter(Objects::nonNull)
-                .filter(rootId -> !rootId.equals(workspaceId))
-                .sorted()
-                .forEach(ordered::add);
+        List<String> others = new ArrayList<>();
+        boolean workingRootFrozen = false;
+        for (JsonNode root : frozen) {
+            String rootId = root.path("rootId").asText("");
+            if (rootId.isBlank() || rootId.endsWith(":git")) {
+                continue;
+            }
+            if (rootId.equals(workingRootId.toString())) {
+                workingRootFrozen = true;
+            } else {
+                others.add(rootId);
+            }
+        }
+        if (!workingRootFrozen) {
+            throw new IllegalStateException(
+                    "Run working root is not part of the frozen permission roots");
+        }
+        ordered.add(workingRootId.toString());
+        others.sort(String::compareTo);
+        ordered.addAll(others);
         return List.copyOf(ordered);
     }
 
     /**
      * Roots of this Run that already hold a captured row (per-root idempotency).
      *
-     * <p>A row without {@code root_id} is read as the primary root: the database has
-     * enforced {@code NOT NULL} since V76 and backfilled every legacy row from
-     * {@code workspace_id}, so a null here can only come from an unmigrated dev
-     * database or an in-memory fixture — treating it as "unknown root" would
-     * re-capture a root that already has a slice.</p>
+     * <p>A row without {@code root_id} has no attributable root and is ignored for
+     * idempotency; it can never suppress an explicit root's capture.</p>
      *
      * <p>A read failure propagates for the same reason as {@link #captureRoots}:
      * without the idempotency view a capture could duplicate an existing row.</p>
@@ -405,7 +403,8 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     private Set<String> capturedRoots(String runId, String workspaceId) {
         return checkpoints.findBySourceRunIdAndWorkspaceId(runId, workspaceId).stream()
                 .filter(row -> isCapturedState(row.getState()))
-                .map(row -> isBlank(row.getRootId()) ? workspaceId : row.getRootId())
+                .map(RunCheckpoint::getRootId)
+                .filter(rootId -> !isBlank(rootId))
                 .collect(java.util.stream.Collectors.toSet());
     }
 
@@ -596,15 +595,11 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
                 .findByIdAndDeletedAtIsNull(UUID.fromString(workspaceId))
                 .orElse(null);
         String primaryPath = workspace == null ? null : workspace.getHostPath();
-        // legacy hostPath 形态没有持久化的主根行：先合成主根（rootId = workspaceId），否则
-        // 分界函数拿不到切片根路径；声明根的 workspace 相对路径按主根解析为绝对路径。
         java.util.List<LegacySliceBoundary.RootRef> roots = new java.util.ArrayList<>();
-        roots.add(new LegacySliceBoundary.RootRef(workspaceId, primaryPath,
-                workspace == null ? null : workspace.getCreatedAt()));
         roots.addAll(workspaceRoots
                 .findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(UUID.fromString(workspaceId))
                 .stream()
-                .filter(root -> root.getId() != null && !root.getId().toString().equals(workspaceId))
+                .filter(root -> root.getId() != null)
                 .map(root -> new LegacySliceBoundary.RootRef(
                         root.getId() == null ? null : root.getId().toString(),
                         absoluteRootPath(primaryPath, root.getHostPath()),
@@ -644,14 +639,11 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
             return new PreviewOutcome(verdict.gate(), verdict.reason(), null, Map.of());
         }
         RunCheckpoint capturedRow = Objects.requireNonNull(row);
-        // PLAN-0639 D39-3: preview stays allowed for a soft-deleted root — its slices are frozen
-        // readable (the shadow repo is archived in place); only execute-revert is refused.
-        // PLAN-0639 M8: the primary root keeps the pre-M8 call shape (and wire body);
-        // only a declared non-primary root switches to the root-routed overload.
+        // Preview stays allowed for a soft-deleted root; every wire call still names
+        // the root explicitly, including the working root.
         String previewRoot = wireRootId(capturedRow);
-        RuntimeCheckpointClient.RevertPreview preview = previewRoot == null
-                ? runtime.previewRevert(workspaceId, sliceRef)
-                : runtime.previewRevert(workspaceId, previewRoot, sliceRef);
+        RuntimeCheckpointClient.RevertPreview preview =
+                runtime.previewRevert(workspaceId, previewRoot, sliceRef);
         return switch (preview.outcome()) {
             case OK -> {
                 Map<String, Object> details = new LinkedHashMap<>();
@@ -725,11 +717,9 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
                     null, details);
         }
         String revertRoot = wireRootId(capturedRow);
-        RuntimeCheckpointClient.RevertResult result = revertRoot == null
-                ? runtime.revert(workspaceId, sliceRef, acknowledgeTypeChanges, force,
-                        acknowledgeNestedRepos)
-                : runtime.revert(workspaceId, revertRoot, sliceRef, acknowledgeTypeChanges, force,
-                        acknowledgeNestedRepos);
+        RuntimeCheckpointClient.RevertResult result = runtime.revert(
+                workspaceId, revertRoot, sliceRef, acknowledgeTypeChanges, force,
+                acknowledgeNestedRepos);
         return switch (result.outcome()) {
             case OK -> {
                 recordRevert(capturedRow, result, actorUserId);
@@ -781,9 +771,8 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
             return new FileOutcome(verdict.gate(), verdict.reason(), null, null, Map.of());
         }
         String blobRoot = wireRootId(row);
-        RuntimeCheckpointClient.BlobResult blob = blobRoot == null
-                ? runtime.checkpointBlob(workspaceId, sliceRef, path)
-                : runtime.checkpointBlob(workspaceId, blobRoot, sliceRef, path);
+        RuntimeCheckpointClient.BlobResult blob =
+                runtime.checkpointBlob(workspaceId, blobRoot, sliceRef, path);
         return switch (blob.outcome()) {
             case OK -> new FileOutcome(Gate.OK, null, blob.content(), blob.path(), Map.of());
             case INVALID_REQUEST -> new FileOutcome(Gate.INVALID_REQUEST, REASON_INVALID_REQUEST,
@@ -868,6 +857,9 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
             return new GateVerdict(Gate.NOT_AVAILABLE, REASON_EXPIRED);
         }
         if (!isCapturedState(row.getState())) {
+            return new GateVerdict(Gate.NOT_AVAILABLE, REASON_MISSING);
+        }
+        if (isBlank(row.getRootId())) {
             return new GateVerdict(Gate.NOT_AVAILABLE, REASON_MISSING);
         }
         return null;
@@ -1048,14 +1040,9 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
                 .orElse(null);
     }
 
-    /**
-     * PLAN-0639 M8: the `rootId` to put on the Runtime wire for one row — {@code null}
-     * when the row belongs to the primary root, so a single-root workspace keeps the
-     * pre-M8 request body and the pre-M8 Runtime path.
-     */
     private static String wireRootId(RunCheckpoint row) {
-        if (row == null || isBlank(row.getRootId()) || row.getRootId().equals(row.getWorkspaceId())) {
-            return null;
+        if (row == null || isBlank(row.getRootId())) {
+            throw new IllegalStateException("Run checkpoint row has no explicit root identity");
         }
         return row.getRootId();
     }
@@ -1063,24 +1050,22 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     /**
      * PLAN-0639 D39-3: whether the slice's root is **known and soft-deleted**.
      *
-     * <p>A row without {@code root_id}, a malformed id, or an id with no {@code workspace_roots}
-     * row (legacy/unmigrated fixture) is <b>not</b> treated as deleted: those predate root CRUD and
-     * must keep the pre-M8 revert behaviour. Only a persisted row that belongs to this workspace
-     * and carries {@code deleted_at} blocks the restore.</p>
+     * <p>A missing historical root row is not a fallback opportunity: execute-revert
+     * fails closed with the same ROOT_DELETED gate used for a soft-deleted root.</p>
      */
     private boolean rootWasDeleted(RunCheckpoint row) {
-        if (row == null || isBlank(row.getRootId())) {
-            return false;
+        if (row == null || isBlank(row.getRootId()) || isBlank(row.getWorkspaceId())) {
+            return true;
         }
         try {
             UUID rootId = UUID.fromString(row.getRootId());
             UUID workspaceId = UUID.fromString(row.getWorkspaceId());
             return workspaceRoots.findById(rootId)
                     .map(root -> root.getDeletedAt() != null
-                            && workspaceId.equals(root.getWorkspaceId()))
-                    .orElse(false);
+                            || !workspaceId.equals(root.getWorkspaceId()))
+                    .orElse(true);
         } catch (IllegalArgumentException malformedId) {
-            return false;
+            return true;
         }
     }
 
@@ -1272,10 +1257,8 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
             row.setSourceSessionId(run.getSessionId());
             row.setCreatedAt(now);
         }
-        // PLAN-0639 M7 (VM11): the root the Runtime actually captured instead of a
-        // hardcoded workspace guess. A pre-M7 Runtime reports no root, and a
-        // primary-root capture reports the workspace id, so single-root rows keep
-        // the historical attribution byte-for-byte.
+        // attribute to the root the Runtime actually captured. A missing echo uses
+        // the explicit root this attempt targeted, never workspaceId.
         row.setRootId(valueOrDefault(result.rootId(), rootId));
         row.setState(state);
         row.setSliceRef(result.sliceRef());
@@ -1316,9 +1299,8 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
             row.setId(UUID.randomUUID());
             row.setSourceRunId(runId);
             row.setWorkspaceId(workspaceId);
-            // PLAN-0639 M8: the row is attributed to the root this capture attempt
-            // targeted (not the workspace), so a failed secondary root keeps its own
-            // degraded row while the primary root stays independent.
+            // attribute to the explicit root this attempt targeted, so one failed
+            // root keeps its own degraded row without affecting the others.
             row.setRootId(rootId);
             row.setSourceSessionId(run.getSessionId());
             row.setChangedFiles("[]");

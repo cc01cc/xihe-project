@@ -111,23 +111,11 @@ impl ShadowGit {
         Ok(probe)
     }
 
-    /// Read-only restore dry-run for one slice: every difference between the
-    /// slice tree and the current workspace tree, with type changes flagged.
-    pub async fn restore_preview(
-        &self,
-        workspace_id: &str,
-        slice_ref: &str,
-    ) -> Result<RestorePreview> {
-        self.restore_preview_for_root(workspace_id, None, slice_ref)
-            .await
-    }
-
-    /// PLAN-0639 M8: restore dry-run for a slice of one **declared root**.
-    /// `root_id = None` (or the workspace id) keeps the primary-root behavior.
+    /// Restore dry-run for a slice of one explicit declared root.
     pub async fn restore_preview_for_root(
         &self,
         workspace_id: &str,
-        root_id: Option<&str>,
+        root_id: &str,
         slice_ref: &str,
     ) -> Result<RestorePreview> {
         let context = self
@@ -172,31 +160,6 @@ impl ShadowGit {
         })
     }
 
-    /// Execute the restore of one slice, path by path.
-    ///
-    /// Every `type_conflict` entry must be acknowledged
-    /// ([`RestoreError::TypeChangesUnacknowledged`] otherwise); a second
-    /// concurrent restore fails fast with [`RestoreError::RestoreLocked`]. Per-path
-    /// failures are returned inside the result; only engine-level failures are
-    /// `Err`. After execution each touched path is re-checked against the slice and
-    /// reported as `suspect` when it no longer matches (concurrent write).
-    pub async fn restore_execute(
-        &self,
-        workspace_id: &str,
-        slice_ref: &str,
-        acknowledge_type_changes: &[String],
-    ) -> Result<RestoreResult> {
-        self.restore_execute_for_root(
-            workspace_id,
-            None,
-            slice_ref,
-            acknowledge_type_changes,
-            false,
-            &[],
-        )
-        .await
-    }
-
     /// PLAN-0639 M8: execute the restore of one slice of a **declared root**.
     ///
     /// The shadow repo and the work tree are both resolved from `root_id`, so a
@@ -205,7 +168,7 @@ impl ShadowGit {
     pub async fn restore_execute_for_root(
         &self,
         workspace_id: &str,
-        root_id: Option<&str>,
+        root_id: &str,
         slice_ref: &str,
         acknowledge_type_changes: &[String],
         force: bool,
@@ -376,27 +339,11 @@ impl ShadowGit {
         })
     }
 
-    /// Read one blob out of a slice tree (slice detail endpoint).
-    ///
-    /// The path must be workspace-relative and normal, and must name a regular
-    /// file in the slice tree; blobs above `max_bytes` are rejected before any
-    /// content is read.
-    pub async fn slice_blob(
-        &self,
-        workspace_id: &str,
-        slice_ref: &str,
-        path: &str,
-        max_bytes: u64,
-    ) -> Result<SliceBlob> {
-        self.slice_blob_for_root(workspace_id, None, slice_ref, path, max_bytes)
-            .await
-    }
-
     /// PLAN-0639 M8: read one file out of a slice of a **declared root**.
     pub async fn slice_blob_for_root(
         &self,
         workspace_id: &str,
-        root_id: Option<&str>,
+        root_id: &str,
         slice_ref: &str,
         path: &str,
         max_bytes: u64,
@@ -442,13 +389,12 @@ impl ShadowGit {
     /// Git availability, workspace directory and shadow resolution shared by every
     /// restore read (the slice ref is resolved by the caller against `context.env`).
     ///
-    /// PLAN-0639 M8: `root_id` selects the **declared root** whose shadow repo and
-    /// work tree this restore works on. `None` (or the workspace id itself, the
-    /// primary-root invariant) keeps the pre-M8 resolution byte-for-byte.
+    /// `root_id` selects the declared root whose shadow repo and work tree this
+    /// restore works on. The id must be non-blank and currently registered.
     pub(super) async fn resolve_restore_context(
         &self,
         workspace_id: &str,
-        root_id: Option<&str>,
+        root_id: &str,
         slice_ref: &str,
     ) -> Result<RestoreContext> {
         let capability = self.probe().await;
@@ -461,25 +407,16 @@ impl ShadowGit {
         if validate_workspace_id(workspace_id).is_err() {
             return Err(RestoreError::SliceNotFound(slice_ref.to_string()));
         }
-        let root = match root_id.map(str::trim).filter(|value| !value.is_empty()) {
-            Some(root) if root != workspace_id => {
-                if validate_workspace_id(root).is_err()
-                    || !self.is_routable_root(workspace_id, root)
-                {
-                    // Unknown/undeclared root: fail closed as "no such slice" instead
-                    // of joining an unregistered directory under the host root.
-                    return Err(RestoreError::SliceNotFound(slice_ref.to_string()));
-                }
-                Some(root)
-            }
-            // Primary root: no per-root routing, exactly the pre-M8 path.
-            _ => None,
-        };
-        let work_tree = match root {
-            Some(root) => self.work_tree_for_root(root),
-            None => self.work_tree(workspace_id),
+        let root_id = root_id.trim();
+        if root_id.is_empty()
+            || validate_workspace_id(root_id).is_err()
+            || !self.is_routable_root(workspace_id, root_id)
+        {
+            return Err(RestoreError::SliceNotFound(slice_ref.to_string()));
         }
-        .map_err(|error| RestoreError::Failed(error.to_string()))?;
+        let work_tree = self
+            .work_tree_for_root(root_id)
+            .map_err(|error| RestoreError::Failed(error.to_string()))?;
         if !work_tree.is_dir() {
             return Err(RestoreError::Unavailable {
                 reason: RESTORE_REASON_WORKSPACE_UNKNOWN,
@@ -490,13 +427,13 @@ impl ShadowGit {
             });
         }
         let shadow = self
-            .shadow_git_dir(root.unwrap_or(workspace_id))
+            .shadow_git_dir(root_id)
             .map_err(|error| RestoreError::Failed(error.to_string()))?;
         if !shadow.is_dir() {
             return Err(RestoreError::SliceNotFound(slice_ref.to_string()));
         }
         let env = self.isolated_env(&shadow, &work_tree, None);
-        let exclude_profile = ExcludeProfile::for_root(workspace_id, root.unwrap_or(workspace_id));
+        let exclude_profile = ExcludeProfile::AllRoots;
         Ok(RestoreContext {
             shadow,
             work_tree,

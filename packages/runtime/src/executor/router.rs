@@ -9,7 +9,7 @@ impl WorkspaceExecutionRouter {
         &self,
         workspace_id: &str,
         primary_path: &str,
-        root_id: Option<&str>,
+        root_id: &str,
         operation: &str,
         mut payload: Value,
         binary: Option<&[u8]>,
@@ -21,11 +21,9 @@ impl WorkspaceExecutionRouter {
         // `scoped`.
         let roots = self.ensurer.declared_roots(workspace_id).await?;
         let root_paths = roots.paths();
-        let boundary = fs::select_root_boundary(primary_path, &root_paths, root_id)?;
+        let boundary = fs::select_root_boundary(&root_paths, root_id)?;
         let target_path = boundary.host_path.to_string_lossy().into_owned();
-        if let Some(root_id) = root_id {
-            payload["rootId"] = Value::String(root_id.to_string());
-        }
+        payload["rootId"] = Value::String(root_id.to_string());
         preflight_file_operation(&target_path, operation, &payload)?;
         let capability = crate::process_guard::probe_direct_attach(
             crate::process_guard::DirectAttachProbeRequest {
@@ -46,7 +44,7 @@ impl WorkspaceExecutionRouter {
         let frame = if let Some(data) = binary {
             file_worker::encode_binary_request(
                 payload.get("path").and_then(Value::as_str).unwrap_or(""),
-                root_id,
+                Some(root_id),
                 data,
             )?
         } else {
@@ -292,14 +290,9 @@ impl WorkspaceExecutionRouter {
             .await
     }
 
-    /// PLAN-0639 M7 (VM12) / task-958: route one file operation to a declared
-    /// root boundary instead of assuming the primary root.
-    ///
-    /// * `boundary.root_id == None` → primary root: delegates to [`Self::exec_oneshot`],
-    ///   byte-identical to pre-M7 (the caller already validated that path).
-    /// * non-primary root → the operation resolves against the root's own host
-    ///   path, so a path declared in root B is served from root B (D39-5: serving
-    ///   it from the primary root would be a boundary lie).
+    /// task-2089: route one file operation to its explicitly selected declared
+    /// root. The operation resolves against that root's own host path; there is
+    /// no first-root fallback (serving another root would be a boundary lie).
     ///
     /// task-958 (R50/R54/R55): there is no primary/secondary privilege split.
     /// `declared_root_operation_support` decides by `(execution mode, access)`;
@@ -314,30 +307,34 @@ impl WorkspaceExecutionRouter {
         operation: &str,
         payload: Value,
     ) -> Result<Value> {
-        let Some(root_id) = boundary.root_id.as_deref() else {
-            return self.exec_oneshot(workspace_id, operation, payload).await;
-        };
+        let root_id = boundary.root_id.as_str();
         validate_file_operation_payload(operation, &payload)?;
         let instance = self.ensure(workspace_id).await?;
-        // An explicit rootId naming the primary root is not a new surface: delegate
-        // to the unchanged path so an MXC/docker request keeps working exactly as it
-        // did before M7 (the primary root is reachable on every execution mode).
-        if same_host_path(&boundary.host_path, Path::new(&instance.workspace_path)) {
-            return self.exec_oneshot(workspace_id, operation, payload).await;
-        }
-        declared_root_operation_support(&instance.execution_mode, false, operation).map_err(
-            |reason| RuntimeError::Unsupported {
+        declared_root_operation_support(&instance.execution_mode, operation).map_err(|reason| {
+            RuntimeError::Unsupported {
                 capability: format!("file-operation:{operation}:root:{root_id}"),
                 reason,
-            },
-        )?;
+            }
+        })?;
         let root_path = boundary.host_path.to_string_lossy().into_owned();
+        if matches!(operation, "execute_command" | "start_background_process") {
+            return self
+                .execute_direct_attach_operation(
+                    workspace_id,
+                    &root_path,
+                    Some(root_id),
+                    &instance.execution_mode,
+                    operation,
+                    payload,
+                )
+                .await;
+        }
         if instance.execution_mode == "windows-mxc" {
             return self
                 .execute_mxc_file_operation(
                     workspace_id,
                     &instance.workspace_path,
-                    Some(root_id),
+                    root_id,
                     operation,
                     payload,
                     None,
@@ -347,7 +344,7 @@ impl WorkspaceExecutionRouter {
         self.execute_direct_attach_operation(
             workspace_id,
             &root_path,
-            None,
+            Some(root_id),
             &instance.execution_mode,
             operation,
             payload,
@@ -365,13 +362,21 @@ impl WorkspaceExecutionRouter {
         payload: Value,
     ) -> Result<Value> {
         validate_file_operation_payload(operation, &payload)?;
+        if !matches!(operation, "execute_command" | "start_background_process") && root_id.is_none()
+        {
+            return Err(RuntimeError::InvalidPath("ROOT_ID_REQUIRED".into()));
+        }
         if matches!(operation, "watch_directory" | "extract_pdf_text") {
             return Err(RuntimeError::Unsupported {
                 capability: format!("file-operation:{operation}"),
                 reason: "UNSUPPORTED".into(),
             });
         }
-        if execution_mode == "windows-mxc" {
+        if execution_mode == "windows-mxc"
+            && !matches!(operation, "execute_command" | "start_background_process")
+        {
+            let root_id =
+                root_id.ok_or_else(|| RuntimeError::InvalidPath("ROOT_ID_REQUIRED".into()))?;
             return self
                 .execute_mxc_file_operation(
                     workspace_id,

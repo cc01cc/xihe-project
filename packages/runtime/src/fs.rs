@@ -354,13 +354,11 @@ fn windows_path_within(path: &Path, root: &Path) -> bool {
 
 /// PLAN-0639 D39-5 (先定根、再解析): the declared root selected for one path
 /// operation. `host_path` is the declared root's host path and becomes the
-/// resolution boundary for both validation stages — it is NOT necessarily the
-/// workspace's primary root.
+/// resolution boundary for both validation stages.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RootBoundary {
-    /// Selected declared root id. `None` marks the primary root for legacy
-    /// callers that never saw a rootId (root[0].id == workspaceId invariant).
-    pub root_id: Option<String>,
+    /// Selected declared root id. Root routing is always explicit.
+    pub root_id: String,
     /// Host path of the selected root — pass this as the `workspace` argument
     /// of `resolve_read_path_for_root` / `resolve_write_path_for_root`.
     pub host_path: PathBuf,
@@ -368,37 +366,26 @@ pub struct RootBoundary {
 
 /// PLAN-0639 D39-5 先定根: select the declared root boundary for a path op.
 ///
-/// * `workspace` — the materialized primary root path (root[0], id ==
-///   workspaceId), always available from the Workspace registry.
-/// * `roots` — ordered `spec.roots` as `(root_id, host_path)` pairs. Ignored
-///   when `root_id` is `None`.
-/// * `root_id = None` — primary root (legacy single-root callers): the
-///   boundary is `workspace` itself, byte-identical to pre-0639 behavior.
-/// * `root_id = Some(id)` — the declared root with that id; its hostPath
-///   becomes the boundary, NOT the primary root. Unknown ids, blank ids, and
-///   empty/relative hostPaths all fail closed (`InvalidPath`).
+/// * `roots` — the declared `(root_id, host_path)` set. Order is not authority.
+/// * `root_id` — the declared root with that id; its hostPath becomes the
+///   boundary. Unknown ids, blank ids, and empty/relative hostPaths all fail
+///   closed (`InvalidPath`).
 ///
 /// D39-5: a relative path declared in root A must never resolve into root B —
 /// the returned boundary is the single source of truth handed to the
 /// two-stage resolution.
-pub fn select_root_boundary(
-    workspace: &str,
-    roots: &[(String, String)],
-    root_id: Option<&str>,
-) -> Result<RootBoundary> {
-    let Some(root_id) = root_id else {
-        if workspace.trim().is_empty() {
-            return Err(RuntimeError::InvalidPath(
-                "primary root boundary is empty".into(),
-            ));
-        }
-        return Ok(RootBoundary {
-            root_id: None,
-            host_path: PathBuf::from(workspace),
-        });
-    };
+pub fn select_root_boundary(roots: &[(String, String)], root_id: &str) -> Result<RootBoundary> {
     if root_id.trim().is_empty() {
-        return Err(RuntimeError::InvalidPath("rootId must not be blank".into()));
+        return Err(RuntimeError::InvalidPath("ROOT_ID_REQUIRED".into()));
+    }
+    if root_id != root_id.trim()
+        || root_id.contains('/')
+        || root_id.contains('\\')
+        || root_id.contains("..")
+    {
+        return Err(RuntimeError::InvalidPath(
+            "rootId must be an opaque root identifier".into(),
+        ));
     }
     let (_, host_path) = roots
         .iter()
@@ -409,24 +396,48 @@ pub fn select_root_boundary(
             "declared root {root_id:?} has an empty hostPath"
         )));
     }
-    let path = PathBuf::from(host_path);
+    let raw = Path::new(host_path.trim());
+    let text = raw.to_string_lossy().replace('\\', "/");
+    if text.starts_with("//") || text.split('/').any(|part| part == "..") {
+        return Err(RuntimeError::InvalidPath(format!(
+            "declared root {root_id:?} hostPath is ambiguous: {host_path:?}"
+        )));
+    }
+    let path = PathBuf::from(host_path.trim());
     if !path.is_absolute() {
         return Err(RuntimeError::InvalidPath(format!(
             "declared root {root_id:?} hostPath is not absolute: {host_path:?}"
         )));
     }
+    let canonical = path.canonicalize().map_err(|_| {
+        RuntimeError::WorkspaceNotFound(format!(
+            "declared root {root_id:?} is unavailable: {host_path:?}"
+        ))
+    })?;
+    if !canonical.is_dir() {
+        return Err(RuntimeError::InvalidPath(format!(
+            "declared root {root_id:?} is not a directory: {host_path:?}"
+        )));
+    }
     Ok(RootBoundary {
-        root_id: Some(root_id.to_string()),
-        host_path: path,
+        root_id: root_id.to_string(),
+        host_path: canonical,
     })
 }
 
 /// PLAN-0639 D39-5: reject malformed root ids before resolution (fail closed).
-fn reject_malformed_root_id(root_id: Option<&str>) -> Result<()> {
-    if let Some(id) = root_id
-        && id.trim().is_empty()
+fn reject_malformed_root_id(root_id: &str) -> Result<()> {
+    if root_id.trim().is_empty() {
+        return Err(RuntimeError::InvalidPath("ROOT_ID_REQUIRED".into()));
+    }
+    if root_id != root_id.trim()
+        || root_id.contains('/')
+        || root_id.contains('\\')
+        || root_id.contains("..")
     {
-        return Err(RuntimeError::InvalidPath("rootId must not be blank".into()));
+        return Err(RuntimeError::InvalidPath(
+            "rootId must be an opaque root identifier".into(),
+        ));
     }
     Ok(())
 }
@@ -434,21 +445,17 @@ fn reject_malformed_root_id(root_id: Option<&str>) -> Result<()> {
 /// Resolve a path for read operations.
 /// Two-stage check: lexical ⇒ filesystem (canonicalize).
 pub fn resolve_read_path(path: &str, workspace: &str) -> Result<PathBuf> {
-    resolve_read_path_for_root(path, workspace, None)
+    let ws = Path::new(workspace);
+    let normalized = lexically_safe(path, ws)?;
+    resolve_canonical(&normalized, ws)
 }
 
 /// PLAN-0639 D39-5 (先定根、再解析): resolve a read path against the DECLARED
 /// ROOT boundary. `workspace` must be the declared root's host path (see
-/// [`select_root_boundary`]) — for `root_id = None` that is the primary root
-/// and behavior is byte-identical to pre-0639. The two-stage validation is
-/// unchanged; only the boundary root moved from "always the primary root" to
-/// "the root the path was declared in". `root_id` is validated (blank ids fail
-/// closed) and carried as the attribution for this resolution.
-pub fn resolve_read_path_for_root(
-    path: &str,
-    workspace: &str,
-    root_id: Option<&str>,
-) -> Result<PathBuf> {
+/// [`select_root_boundary`]). The two-stage validation is unchanged; the
+/// boundary root is always the explicitly selected declaration. `root_id` is
+/// validated (blank ids fail closed) and carried as the attribution.
+pub fn resolve_read_path_for_root(path: &str, workspace: &str, root_id: &str) -> Result<PathBuf> {
     reject_malformed_root_id(root_id)?;
     let ws = Path::new(workspace);
     let normalized = lexically_safe(path, ws)?;
@@ -459,16 +466,23 @@ pub fn resolve_read_path_for_root(
 /// Since the target file may not exist yet, we canonicalize the first existing
 /// ancestor directory instead, then re-check the ancestor lies within workspace.
 pub fn resolve_write_path(path: &str, workspace: &str) -> Result<PathBuf> {
-    resolve_write_path_for_root(path, workspace, None)
+    let ws = Path::new(workspace);
+    let target = lexically_safe(path, ws)?;
+    let mut ancestor = target
+        .parent()
+        .ok_or_else(|| RuntimeError::InvalidPath("no parent".into()))?;
+    while !ancestor.exists() {
+        ancestor = ancestor
+            .parent()
+            .ok_or_else(|| RuntimeError::InvalidPath("no parent".into()))?;
+    }
+    resolve_canonical(ancestor, ws)?;
+    Ok(target)
 }
 
 /// PLAN-0639 D39-5 (先定根、再解析): write-side variant of
 /// [`resolve_read_path_for_root`] — same declared-root boundary semantics.
-pub fn resolve_write_path_for_root(
-    path: &str,
-    workspace: &str,
-    root_id: Option<&str>,
-) -> Result<PathBuf> {
+pub fn resolve_write_path_for_root(path: &str, workspace: &str, root_id: &str) -> Result<PathBuf> {
     reject_malformed_root_id(root_id)?;
     let ws = Path::new(workspace);
     let target = lexically_safe(path, ws)?;

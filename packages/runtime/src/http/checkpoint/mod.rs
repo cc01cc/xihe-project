@@ -40,8 +40,7 @@ pub(crate) struct CaptureCheckpointRequest {
     call_id: String,
     #[serde(default)]
     abnormal: bool,
-    /// PLAN-0639 M7 (VM11): declared root to capture. Absent = primary root
-    /// (`root_id = workspaceId`), i.e. byte-identical to the pre-M7 wire.
+    /// Declared root to capture. Required on every Run checkpoint request.
     #[serde(default, rename = "rootId")]
     root_id: Option<String>,
 }
@@ -53,6 +52,15 @@ pub(crate) fn checkpoint_problem_response(
     detail: &str,
 ) -> Response {
     checkpoint_problem_response_with(status, code, reason, detail, serde_json::Map::new())
+}
+
+fn root_id_required_response() -> Response {
+    checkpoint_problem_response(
+        StatusCode::BAD_REQUEST,
+        "ROOT_ID_REQUIRED",
+        None,
+        "rootId is required",
+    )
 }
 
 /// Single busy token for capture/restore/GC/cleanup contention. The operation
@@ -105,21 +113,22 @@ pub(crate) fn checkpoint_problem_response_with(
 /// `POST .../checkpoints/capture` — the single capture point (Run terminal,
 /// abnormal re-capture and the C0 baseline). `noChange` responses carry no ref.
 ///
-/// PLAN-0639 M7 (VM11): an optional `rootId` selects the declared root to capture;
-/// absent keeps the primary-root behavior (`root_id = workspaceId`), which is what
-/// every pre-M7 caller sends — the wire stays backward compatible.
+/// task-2089: `rootId` is required and names the declared root to capture.
+/// Missing/blank values fail closed; there is no `workspaceId` fallback.
 pub(crate) async fn capture_checkpoint_handler(
     Path(ws_id): Path<String>,
     State(app): State<Arc<AppState>>,
     AxumJson(request): AxumJson<CaptureCheckpointRequest>,
 ) -> Response {
     app.refresh_checkpoint_work_tree(&ws_id).await;
-    let root_id = request
+    let Some(root_id) = request
         .root_id
         .as_deref()
         .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .unwrap_or(ws_id.as_str());
+        .filter(|root_id| !root_id.is_empty())
+    else {
+        return root_id_required_response();
+    };
     match app
         .checkpoints
         .capture_for_root(
@@ -285,7 +294,7 @@ pub(crate) fn restore_failure_response(failure: RestoreFailure) -> Response {
 pub(crate) struct RestorePreviewRequest {
     #[serde(rename = "sliceRef")]
     slice_ref: String,
-    /// PLAN-0639 M8: slice of one declared root; absent = primary root.
+    /// Slice of one explicit declared root.
     #[serde(default, rename = "rootId")]
     root_id: Option<String>,
     /// T2.2 self-only literal path/subtree scope.
@@ -302,6 +311,14 @@ pub(crate) async fn restore_preview_handler(
     AxumJson(request): AxumJson<RestorePreviewRequest>,
 ) -> Response {
     app.refresh_checkpoint_work_tree(&ws_id).await;
+    let Some(root_id) = request
+        .root_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|root_id| !root_id.is_empty())
+    else {
+        return root_id_required_response();
+    };
     if request.path_prefix.is_some() && !request.paths.is_empty() {
         return checkpoint_problem_response(
             StatusCode::BAD_REQUEST,
@@ -313,12 +330,7 @@ pub(crate) async fn restore_preview_handler(
     if !request.paths.is_empty() {
         return match app
             .checkpoints
-            .restore_preview_for_root_paths(
-                &ws_id,
-                request.root_id.as_deref(),
-                &request.slice_ref,
-                &request.paths,
-            )
+            .restore_preview_for_root_paths(&ws_id, root_id, &request.slice_ref, &request.paths)
             .await
         {
             Ok(outcome) => AxumJson(outcome).into_response(),
@@ -329,7 +341,7 @@ pub(crate) async fn restore_preview_handler(
         .checkpoints
         .restore_preview_for_root_path(
             &ws_id,
-            request.root_id.as_deref(),
+            root_id,
             &request.slice_ref,
             request.path_prefix.as_deref(),
         )
@@ -352,7 +364,7 @@ pub(crate) struct RestoreExecuteRequest {
     /// PLAN-0641 M3 (T4.2): every head-drifted nested repo path must be listed.
     #[serde(rename = "acknowledgeNestedRepos", default)]
     acknowledge_nested_repos: Vec<String>,
-    /// PLAN-0639 M8: slice of one declared root; absent = primary root.
+    /// Slice of one explicit declared root.
     #[serde(default, rename = "rootId")]
     root_id: Option<String>,
     /// T2.2 self-only literal path/subtree scope.
@@ -369,6 +381,14 @@ pub(crate) async fn restore_execute_handler(
     AxumJson(request): AxumJson<RestoreExecuteRequest>,
 ) -> Response {
     app.refresh_checkpoint_work_tree(&ws_id).await;
+    let Some(root_id) = request
+        .root_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|root_id| !root_id.is_empty())
+    else {
+        return root_id_required_response();
+    };
     if request.path_prefix.is_some() && !request.paths.is_empty() {
         return checkpoint_problem_response(
             StatusCode::BAD_REQUEST,
@@ -382,7 +402,7 @@ pub(crate) async fn restore_execute_handler(
             .checkpoints
             .restore_execute_for_root_paths(
                 &ws_id,
-                request.root_id.as_deref(),
+                root_id,
                 &request.slice_ref,
                 &request.acknowledge_type_changes,
                 request.force,
@@ -399,7 +419,7 @@ pub(crate) async fn restore_execute_handler(
         .checkpoints
         .restore_execute_for_root_path(
             &ws_id,
-            request.root_id.as_deref(),
+            root_id,
             &request.slice_ref,
             &request.acknowledge_type_changes,
             request.force,
@@ -418,7 +438,7 @@ pub(crate) struct CheckpointBlobQuery {
     #[serde(rename = "sliceRef")]
     slice_ref: String,
     path: String,
-    /// PLAN-0639 M8: slice of one declared root; absent = primary root.
+    /// Slice of one explicit declared root.
     #[serde(default, rename = "rootId")]
     root_id: Option<String>,
 }
@@ -473,14 +493,17 @@ pub(crate) async fn checkpoint_blob_handler(
         );
     };
     app.refresh_checkpoint_work_tree(&ws_id).await;
+    let Some(root_id) = query
+        .root_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|root_id| !root_id.is_empty())
+    else {
+        return root_id_required_response();
+    };
     match app
         .checkpoints
-        .slice_blob_for_root(
-            &ws_id,
-            query.root_id.as_deref(),
-            &query.slice_ref,
-            &query.path,
-        )
+        .slice_blob_for_root(&ws_id, root_id, &query.slice_ref, &query.path)
         .await
     {
         Ok(blob) => {

@@ -473,6 +473,23 @@ public class McpInvocationService {
         return runRootGrants == null ? Optional.empty() : runRootGrants.headerForRun(runId);
     }
 
+    /**
+     * task-2089: the Run's frozen working root, sent as a trusted Runtime
+     * header so a tool call without an explicit {@code rootId} resolves to the
+     * Run's default root instead of a first/primary fallback.
+     */
+    public Optional<String> workingRootIdForRun(String runId) {
+        Optional<UUID> runUuid = canonicalUuid(runId);
+        if (runUuid.isEmpty()) {
+            return Optional.empty();
+        }
+        return chatRuns.findById(runUuid.get())
+                .map(ChatRun::getWorkingRoot)
+                .map(root -> root.getRootId())
+                .filter(java.util.Objects::nonNull)
+                .map(UUID::toString);
+    }
+
     /** task-1745: the per-call subset of the CP-frozen roots for this tool call. */
     public Optional<String> rootGrantsHeaderForCall(String runId, String toolName,
                                                     tools.jackson.databind.JsonNode arguments) {

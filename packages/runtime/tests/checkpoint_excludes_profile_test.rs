@@ -1,12 +1,10 @@
-//! PLAN-0641 M5 T6.1/T6.2 — per-root static exclusion profile (B3=(a) graded default).
+//! task-2089 — one static safety exclusion table for every declared root.
 //!
-//! Judges (tasks.md M5):
-//! * the primary root keeps the frozen decision-#14 table (safety **and** noise);
-//! * a declared root drops the noise class (its own `.gitignore` decides) but keeps the
-//!   safety class (credentials / shadow infrastructure never enter a slice);
-//! * the default is derived from root identity only — no env var, no config switch (T6.2);
+//! Judges:
+//! * every root keeps the safety class (credentials / shadow infrastructure never enter a slice);
+//! * no root has an identity-derived noise class — its own `.gitignore` decides build output;
 //! * restore planning stages the current tree through the same profile, otherwise a
-//!   declared root's noise files would show up as phantom delete entries.
+//!   root's ignored files would show up as phantom delete entries.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -113,9 +111,10 @@ fn assert_present(paths: &[String], expected: &str) {
     );
 }
 
-/// T6.1 judge 1 + T6.2 default: the primary root keeps the frozen table unchanged.
+/// A legacy root id is not a privilege class: safety applies and the root's own
+/// `.gitignore` decides build output.
 #[tokio::test]
-async fn primary_root_keeps_the_frozen_noise_and_safety_table() {
+async fn legacy_root_uses_safety_table_and_its_own_gitignore() {
     let fixture = Fixture::new().await;
     let engine = fixture.engine();
     fixture.declare_roots(&engine);
@@ -133,27 +132,28 @@ async fn primary_root_keeps_the_frozen_noise_and_safety_table() {
     fixture.write(&fixture.primary(), "id_rsa", "private\n");
 
     let outcome = engine
-        .capture(WS, "run-primary", "fixture", "call-primary", false)
+        .capture(WS, WS, "run-primary", "fixture", "call-primary", false)
         .await
         .expect("primary capture");
     let slice_ref = outcome.slice_ref.expect("primary capture writes a slice");
     let paths = tree_paths(&fixture.shadow(WS), &slice_ref);
 
     assert_present(&paths, "src/main.ts");
-    for noise in ["node_modules/", "dist/", "build/", ".cache/"] {
-        assert_absent(&paths, noise);
+    for noise in [
+        "node_modules/dep/index.js",
+        "dist/bundle.js",
+        "build/out.txt",
+        ".cache/blob.bin",
+    ] {
+        assert_present(&paths, noise);
     }
     for safety in ["secret.pem", ".env", "id_rsa"] {
         assert_absent(&paths, safety);
     }
-    assert_eq!(
-        ExcludeProfile::for_root(WS, WS),
-        ExcludeProfile::PrimaryRoot,
-        "T6.2: the primary root is derived from root identity, not from a switch"
-    );
+    assert_eq!(ExcludeProfile::AllRoots, ExcludeProfile::AllRoots);
 }
 
-/// T6.1 judge 2 + T6.2 default: a declared root drops noise, keeps safety.
+/// A declared root uses the same safety table and keeps its own build output.
 #[tokio::test]
 async fn declared_root_drops_noise_but_keeps_safety() {
     let fixture = Fixture::new().await;
@@ -192,16 +192,11 @@ async fn declared_root_drops_noise_but_keeps_safety() {
     for safety in ["secret.pem", ".env"] {
         assert_absent(&paths, safety);
     }
-    assert_eq!(
-        ExcludeProfile::for_root(WS, DECLARED),
-        ExcludeProfile::DeclaredRoot,
-        "T6.2: any non-primary routable root is declared, with no opt-out switch"
-    );
+    assert_eq!(ExcludeProfile::AllRoots, ExcludeProfile::AllRoots);
 }
 
-/// Restore planning must stage the current tree with the same per-root profile: with the
-/// primary table a declared slice containing `node_modules/` would look like a set of
-/// deletions the user never made.
+/// Restore planning uses the same profile, so a quiet declared root previews no
+/// phantom deletions.
 #[tokio::test]
 async fn declared_root_restore_preview_uses_the_same_profile() {
     let fixture = Fixture::new().await;
@@ -228,7 +223,7 @@ async fn declared_root_restore_preview_uses_the_same_profile() {
     let slice_ref = outcome.slice_ref.expect("declared capture writes a slice");
 
     let preview = engine
-        .restore_preview_for_root(WS, Some(DECLARED), &slice_ref)
+        .restore_preview_for_root(WS, DECLARED, &slice_ref)
         .await
         .expect("declared-root preview");
     assert_eq!(

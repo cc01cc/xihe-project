@@ -108,7 +108,7 @@ async fn revert_of_a_secondary_root_restores_only_that_root() {
     fixture.write(&fixture.secondary(), "secondary.txt", "secondary dirty\n");
 
     let result = engine
-        .restore_execute_for_root(WS, Some("root-b"), &secondary_slice, &[], false, &[])
+        .restore_execute_for_root(WS, "root-b", &secondary_slice, &[], false, &[])
         .await
         .expect("restore of the secondary root must succeed");
     assert_eq!(
@@ -126,10 +126,9 @@ async fn revert_of_a_secondary_root_restores_only_that_root() {
     );
 }
 
-/// Equivalence guard: no `rootId` (or the workspace id itself) keeps the pre-M8
-/// primary-root behavior byte-for-byte.
+/// The primary root is selected by its explicit id, not by omission.
 #[tokio::test]
-async fn revert_without_a_root_id_stays_on_the_primary_root() {
+async fn revert_with_the_primary_root_id_stays_on_the_primary_root() {
     let fixture = Fixture::new().await;
     fixture.write(&fixture.primary(), "primary.txt", "v1\n");
     let engine = fixture.engine();
@@ -149,7 +148,7 @@ async fn revert_without_a_root_id_stays_on_the_primary_root() {
     fixture.write(&fixture.primary(), "primary.txt", "dirty\n");
 
     let result = engine
-        .restore_execute(WS, &slice, &[])
+        .restore_execute_for_root(WS, WS, &slice, &[], false, &[])
         .await
         .expect("primary restore");
     assert_eq!(result.counts.restored, 1);
@@ -158,7 +157,7 @@ async fn revert_without_a_root_id_stays_on_the_primary_root() {
     // An explicit primary root id is the same request, not a new surface.
     fixture.write(&fixture.primary(), "primary.txt", "dirty again\n");
     let again = engine
-        .restore_execute_for_root(WS, Some(WS), &slice, &[], false, &[])
+        .restore_execute_for_root(WS, WS, &slice, &[], false, &[])
         .await
         .expect("explicit primary root restore");
     assert_eq!(again.counts.restored, 1);
@@ -182,7 +181,7 @@ async fn revert_of_an_unknown_root_fails_closed() {
         .expect("slice ref");
 
     let error = engine
-        .restore_preview_for_root(WS, Some("root-unknown"), &slice)
+        .restore_preview_for_root(WS, "root-unknown", &slice)
         .await
         .expect_err("unknown root must not resolve");
     assert!(

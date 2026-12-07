@@ -261,25 +261,31 @@ pub(crate) async fn run() -> anyhow::Result<()> {
                     let instance = service_ensurer
                         .ensure_workspace_materialized(&ws_id)
                         .await?;
-                    // PLAN-0639 M7 (VM14): same declared-root handoff as the HTTP path.
                     let declared_roots = service_ensurer
                         .declared_roots(&ws_id)
                         .await
                         .unwrap_or_default();
-                    if let Err(error) = service_workspace_event_watchers
-                        .ensure(
-                            &ws_id,
-                            &ws_id,
-                            &instance.workspace_path,
-                            declared_roots.paths(),
-                        )
-                        .await
-                    {
-                        tracing::warn!(
-                            "workspace filesystem watcher unavailable workspaceId={} error={}",
-                            ws_id,
-                            error
-                        );
+                    let declared_paths = declared_roots.paths();
+                    for (root_id, host_path) in &declared_paths {
+                        if root_id.ends_with(":git") {
+                            continue;
+                        }
+                        if let Err(error) = service_workspace_event_watchers
+                            .ensure(
+                                &ws_id,
+                                root_id,
+                                host_path,
+                                declared_paths.clone(),
+                            )
+                            .await
+                        {
+                            tracing::warn!(
+                                "workspace filesystem watcher unavailable workspaceId={} rootId={} error={}",
+                                ws_id,
+                                root_id,
+                                error
+                            );
+                        }
                     }
                     Ok::<_, xihe_runtime::error::RuntimeError>(instance)
                 })

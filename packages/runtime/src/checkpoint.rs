@@ -187,40 +187,18 @@ pub const SAFETY_EXCLUDE_PATTERNS: &[&str] = &[
     ".xhs-restore-trash/",
 ];
 
-/// B3 noise class (PLAN-0641 M5 T6.1): generated output. Kept on the primary root (the
-/// historical decision-#14 table); a declared root is an independent repository, so its
-/// products are judged by **that root's own `.gitignore`** instead of XH's global guess.
-pub const NOISE_EXCLUDE_PATTERNS: &[&str] =
-    &["node_modules/", "dist/", "build/", ".cache/", ".tmp/"];
-
-/// PLAN-0641 M5 T6.1/T6.2 (B3=(a) graded default): which static-exclusion class one root
-/// takes. Derived from root identity only — no env var, no config switch (T6.2).
+/// Every declared root uses the same safety table; build-output noise is not a
+/// hidden second profile. Each root's own `.gitignore` remains authoritative for
+/// its products.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExcludeProfile {
-    /// Root[0]: keeps both classes (pre-M5 behaviour unchanged).
-    PrimaryRoot,
-    /// Any declared root: safety class only.
-    DeclaredRoot,
+    AllRoots,
 }
 
 impl ExcludeProfile {
-    /// Default derivation (T6.2): `root_id == workspaceId` is the primary root; every other
-    /// routable root is declared. No call site can opt out of the grading.
-    pub fn for_root(workspace_id: &str, root_id: &str) -> Self {
-        if root_id == workspace_id {
-            Self::PrimaryRoot
-        } else {
-            Self::DeclaredRoot
-        }
-    }
-
     /// The static patterns this profile applies, in the frozen order (safety first).
     pub fn patterns(self) -> impl Iterator<Item = &'static str> {
-        let noise: &[&'static str] = match self {
-            Self::PrimaryRoot => NOISE_EXCLUDE_PATTERNS,
-            Self::DeclaredRoot => &[],
-        };
-        SAFETY_EXCLUDE_PATTERNS.iter().chain(noise.iter()).copied()
+        SAFETY_EXCLUDE_PATTERNS.iter().copied()
     }
 }
 
@@ -356,10 +334,9 @@ pub(crate) struct SliceRef {
 #[serde(rename_all = "camelCase")]
 pub struct CaptureOutcome {
     pub run_id: String,
-    /// PLAN-0639 M7 (VM11): the root this slice was captured from. Equals
-    /// `workspaceId` for the primary root (primary-root invariant), so a
-    /// single-root body is unchanged; `#[serde(default)]` keeps old readers and
-    /// pre-M7 fixtures deserializing.
+    /// task-2089: the explicit declared root this slice was captured from.
+    /// There is no implied primary root; the value is the caller's selected
+    /// `rootId`. `#[serde(default)]` keeps historical slice readers working.
     #[serde(default)]
     pub root_id: String,
     /// `true` when the captured tree equals the chain tail: no ref was written.
@@ -616,6 +593,17 @@ pub use paths::{validate_run_id, validate_workspace_id};
 mod tests {
     use super::*;
     use tempfile::TempDir;
+
+    fn declare_workspace_root(engine: &ShadowGit, workspace_id: &str) {
+        let work_tree = engine.work_tree(workspace_id).expect("workspace work tree");
+        engine.set_declared_roots(
+            workspace_id,
+            vec![(
+                workspace_id.to_string(),
+                work_tree.to_string_lossy().into_owned(),
+            )],
+        );
+    }
 
     include!("checkpoint/tests_engine.rs");
     include!("checkpoint/tests_store.rs");

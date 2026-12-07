@@ -27,9 +27,8 @@ use crate::browser_tools;
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ReadFileRequest {
     pub path: String,
-    /// task-85: declared root that owns `path`. Absent = primary root
-    /// (root[0].id == workspaceId), i.e. byte-identical to the pre-0639 wire.
-    /// Same shape as PLAN-0639 M7 VM11 (CaptureCheckpointRequest).
+    /// task-2089: declared root that owns `path`. An omitted value uses the
+    /// trusted Run working-root header and otherwise fails closed.
     #[serde(default, rename = "rootId")]
     pub root_id: Option<String>,
 }
@@ -38,14 +37,15 @@ pub struct ReadFileRequest {
 pub struct WriteFileRequest {
     pub path: String,
     pub content: String,
+    #[serde(default, rename = "rootId")]
+    pub root_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ListDirectoryRequest {
     pub path: String,
-    /// task-85: declared root that owns `path`. Absent = primary root
-    /// (root[0].id == workspaceId), i.e. byte-identical to the pre-0639 wire.
-    /// Same shape as PLAN-0639 M7 VM11 (CaptureCheckpointRequest).
+    /// task-2089: declared root that owns `path`. An omitted value uses the
+    /// trusted Run working-root header and otherwise fails closed.
     #[serde(default, rename = "rootId")]
     pub root_id: Option<String>,
 }
@@ -54,9 +54,8 @@ pub struct ListDirectoryRequest {
 pub struct GlobRequest {
     pub pattern: String,
     pub path: String,
-    /// task-85: declared root that owns `path`. Absent = primary root
-    /// (root[0].id == workspaceId), i.e. byte-identical to the pre-0639 wire.
-    /// Same shape as PLAN-0639 M7 VM11 (CaptureCheckpointRequest).
+    /// task-2089: declared root that owns `path`. An omitted value uses the
+    /// trusted Run working-root header and otherwise fails closed.
     #[serde(default, rename = "rootId")]
     pub root_id: Option<String>,
 }
@@ -65,9 +64,8 @@ pub struct GlobRequest {
 pub struct GrepRequest {
     pub pattern: String,
     pub path: String,
-    /// task-85: declared root that owns `path`. Absent = primary root
-    /// (root[0].id == workspaceId), i.e. byte-identical to the pre-0639 wire.
-    /// Same shape as PLAN-0639 M7 VM11 (CaptureCheckpointRequest).
+    /// task-2089: declared root that owns `path`. An omitted value uses the
+    /// trusted Run working-root header and otherwise fails closed.
     #[serde(default, rename = "rootId")]
     pub root_id: Option<String>,
 }
@@ -124,6 +122,10 @@ pub struct ExecuteCommandRequest {
     pub args: Vec<String>,
     pub timeout: Option<u64>,
     pub truncate_limit: Option<u64>,
+    #[serde(default)]
+    pub cwd: Option<String>,
+    #[serde(default, rename = "rootId")]
+    pub root_id: Option<String>,
 }
 
 /// Background-process parameters (task-241, PLAN-0763 follow-up).
@@ -141,6 +143,10 @@ pub struct StartBackgroundProcessRequest {
     #[schemars(default)]
     pub args: Vec<String>,
     pub timeout: Option<u64>,
+    #[serde(default)]
+    pub cwd: Option<String>,
+    #[serde(default, rename = "rootId")]
+    pub root_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -155,9 +161,8 @@ pub struct ReadCommandOutputRequest {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct GetFileInfoRequest {
     pub path: String,
-    /// task-85: declared root that owns `path`. Absent = primary root
-    /// (root[0].id == workspaceId), i.e. byte-identical to the pre-0639 wire.
-    /// Same shape as PLAN-0639 M7 VM11 (CaptureCheckpointRequest).
+    /// task-2089: declared root that owns `path`. An omitted value uses the
+    /// trusted Run working-root header and otherwise fails closed.
     #[serde(default, rename = "rootId")]
     pub root_id: Option<String>,
 }
@@ -174,6 +179,8 @@ pub struct JobIdRequest {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct WatchDirectoryRequest {
     pub path: String,
+    #[serde(default, rename = "rootId")]
+    pub root_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -182,11 +189,15 @@ pub struct EditFileRequest {
     pub old_string: String,
     pub new_string: String,
     pub replace_all: Option<bool>,
+    #[serde(default, rename = "rootId")]
+    pub root_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct ApplyPatchRequest {
     pub patches: Vec<ApplyPatchEntry>,
+    #[serde(default, rename = "rootId")]
+    pub root_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
@@ -214,34 +225,46 @@ pub struct ApplyPatchResult {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct DeleteFileRequest {
     pub path: String,
+    #[serde(default, rename = "rootId")]
+    pub root_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct DeleteDirectoryRequest {
     pub path: String,
     pub recursive: Option<bool>,
+    #[serde(default, rename = "rootId")]
+    pub root_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct MoveFileRequest {
     pub from: String,
     pub to: String,
+    #[serde(default, rename = "rootId")]
+    pub root_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct CopyFileRequest {
     pub from: String,
     pub to: String,
+    #[serde(default, rename = "rootId")]
+    pub root_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct MkdirRequest {
     pub path: String,
+    #[serde(default, rename = "rootId")]
+    pub root_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ExtractPdfTextRequest {
     pub path: String,
+    #[serde(default, rename = "rootId")]
+    pub root_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -249,9 +272,8 @@ pub struct ReadFileRangeRequest {
     pub path: String,
     pub offset: Option<usize>,
     pub limit: Option<usize>,
-    /// task-85: declared root that owns `path`. Absent = primary root
-    /// (root[0].id == workspaceId), i.e. byte-identical to the pre-0639 wire.
-    /// Same shape as PLAN-0639 M7 VM11 (CaptureCheckpointRequest).
+    /// task-2089: declared root that owns `path`. An omitted value uses the
+    /// trusted Run working-root header and otherwise fails closed.
     #[serde(default, rename = "rootId")]
     pub root_id: Option<String>,
 }
@@ -360,6 +382,43 @@ fn trusted_terminal_run_id() -> Result<String, String> {
     terminal_run_id_with(&tool_timeout::current_correlation(), None)
 }
 
+fn execution_cwd(boundary: &fs::RootBoundary, cwd: Option<&str>) -> Result<String, String> {
+    let raw = cwd.map(str::trim).filter(|value| !value.is_empty());
+    let candidate = match raw {
+        None => boundary.host_path.clone(),
+        Some(value) => {
+            if value.split(['/', '\\']).any(|segment| segment == "..") {
+                return Err("CWD_INVALID: parent traversal is not allowed".to_string());
+            }
+            let path = std::path::Path::new(value);
+            if path.is_absolute() {
+                path.to_path_buf()
+            } else {
+                boundary.host_path.join(path)
+            }
+        }
+    };
+    let canonical = candidate
+        .canonicalize()
+        .map_err(|error| format!("CWD_INVALID: {}", error.kind()))?;
+    if !canonical.is_dir() {
+        return Err("CWD_INVALID: cwd is not a directory".to_string());
+    }
+    let canonical_text = canonical.to_string_lossy();
+    let boundary_text = boundary.host_path.to_string_lossy();
+    let normalized_cwd = xihe_runtime::call_scope::normalize_path(&canonical_text)
+        .map_err(|error| format!("CWD_INVALID: {error}"))?;
+    let normalized_root = xihe_runtime::call_scope::normalize_path(&boundary_text)
+        .map_err(|error| format!("CWD_INVALID: {error}"))?;
+    if !xihe_runtime::call_scope::path_within(&normalized_cwd, &normalized_root) {
+        return Err(format!(
+            "CWD_OUTSIDE_ROOT: cwd must remain inside rootId={}",
+            boundary.root_id
+        ));
+    }
+    Ok(canonical.to_string_lossy().into_owned())
+}
+
 #[derive(Clone)]
 pub struct XiheRuntime {
     #[allow(dead_code)]
@@ -414,13 +473,29 @@ impl XiheRuntime {
 
     /// task-85: resolve the root boundary for a file tool call.
     ///
-    /// Every rootId-aware file tool goes through here so the policy lives in ONE
-    /// place: a `rootId` is resolved against the declared roots (unknown ids fail
-    /// closed inside fs::select_root_boundary), and an absent one yields the
-    /// primary-root boundary, which the executor then serves exactly as before.
+    /// Every file tool goes through here so root policy lives in one place. An
+    /// explicit `rootId` wins; otherwise the trusted Run working-root header is
+    /// used. A call with neither fails closed with `ROOT_ID_REQUIRED`.
+    pub(crate) fn tool_root_id(&self, explicit: Option<&str>) -> Result<String, String> {
+        if let Some(root_id) = explicit {
+            let root_id = root_id.trim();
+            if root_id.is_empty() {
+                return Err("ROOT_ID_REQUIRED: rootId must not be blank".to_string());
+            }
+            if root_id.contains('/') || root_id.contains('\\') || root_id.contains("..") {
+                return Err("ROOT_ID_INVALID: rootId must be an opaque identifier".to_string());
+            }
+            return Ok(root_id.to_string());
+        }
+        xihe_runtime::run_scope::current_working_root_id().ok_or_else(|| {
+            "ROOT_ID_REQUIRED: this tool has no explicit rootId and the Run has no frozen working root"
+                .to_string()
+        })
+    }
+
     pub(crate) async fn root_boundary_for(
         &self,
-        root_id: Option<&str>,
+        root_id: &str,
     ) -> Result<fs::RootBoundary, String> {
         self.router
             .resolve_root_boundary(&self.ws_id, root_id)
@@ -433,16 +508,10 @@ impl XiheRuntime {
         &self,
         Parameters(ReadFileRequest { path, root_id }): Parameters<ReadFileRequest>,
     ) -> Result<String, String> {
-        if root_id.is_some() {
-            let boundary = self.root_boundary_for(root_id.as_deref()).await?;
-            return self
-                .router
-                .read_file_in_root(&self.ws_id, &boundary, &path)
-                .await
-                .map_err(|e| e.to_string());
-        }
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
         self.router
-            .read_file(&self.ws_id, &path)
+            .read_file_in_root(&self.ws_id, &boundary, &path)
             .await
             .map_err(|e| e.to_string())
     }
@@ -462,18 +531,13 @@ impl XiheRuntime {
         // PLAN-292 T6: wire the tool to the sandbox's binary-safe
         // fs::read_file_range instead of the text-only duplicate that
         // hardcoded is_binary=false and failed on binary content.
-        let val = if root_id.is_some() {
-            let boundary = self.root_boundary_for(root_id.as_deref()).await?;
-            self.router
-                .read_file_range_in_root(&self.ws_id, &boundary, &path, offset, limit)
-                .await
-                .map_err(|e| e.to_string())?
-        } else {
-            self.router
-                .read_file_range(&self.ws_id, &path, offset, limit)
-                .await
-                .map_err(|e| e.to_string())?
-        };
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
+        let val = self
+            .router
+            .read_file_range_in_root(&self.ws_id, &boundary, &path, offset, limit)
+            .await
+            .map_err(|e| e.to_string())?;
         let result: ReadFileRangeResult = serde_json::from_value(val).map_err(|e| e.to_string())?;
         Ok(Json(result))
     }
@@ -481,10 +545,16 @@ impl XiheRuntime {
     #[tool(description = "Write file (creates parent directories as needed)")]
     pub(crate) async fn write_file(
         &self,
-        Parameters(WriteFileRequest { path, content }): Parameters<WriteFileRequest>,
+        Parameters(WriteFileRequest {
+            path,
+            content,
+            root_id,
+        }): Parameters<WriteFileRequest>,
     ) -> Result<String, String> {
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
         self.router
-            .write_file(&self.ws_id, &path, &content)
+            .write_file_in_root(&self.ws_id, &boundary, &path, &content)
             .await
             .map_err(|e| e.to_string())
     }
@@ -494,18 +564,13 @@ impl XiheRuntime {
         &self,
         Parameters(ListDirectoryRequest { path, root_id }): Parameters<ListDirectoryRequest>,
     ) -> Result<Json<fs::DirectoryListing>, String> {
-        let val = if root_id.is_some() {
-            let boundary = self.root_boundary_for(root_id.as_deref()).await?;
-            self.router
-                .list_directory_in_root(&self.ws_id, &boundary, &path)
-                .await
-                .map_err(|e| e.to_string())?
-        } else {
-            self.router
-                .list_directory(&self.ws_id, &path)
-                .await
-                .map_err(|e| e.to_string())?
-        };
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
+        let val = self
+            .router
+            .list_directory_in_root(&self.ws_id, &boundary, &path)
+            .await
+            .map_err(|e| e.to_string())?;
         let entries: Vec<fs::FileInfo> =
             serde_json::from_value(val.get("entries").cloned().unwrap_or(val))
                 .map_err(|e| format!("deserialize list: {e}"))?;
@@ -521,18 +586,13 @@ impl XiheRuntime {
             root_id,
         }): Parameters<GlobRequest>,
     ) -> Result<Json<fs::GlobResults>, String> {
-        let val = if root_id.is_some() {
-            let boundary = self.root_boundary_for(root_id.as_deref()).await?;
-            self.router
-                .glob_in_root(&self.ws_id, &boundary, &pattern, &path)
-                .await
-                .map_err(|e| e.to_string())?
-        } else {
-            self.router
-                .glob(&self.ws_id, &pattern, &path)
-                .await
-                .map_err(|e| e.to_string())?
-        };
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
+        let val = self
+            .router
+            .glob_in_root(&self.ws_id, &boundary, &pattern, &path)
+            .await
+            .map_err(|e| e.to_string())?;
         let matches: Vec<String> =
             serde_json::from_value(val.get("matches").cloned().unwrap_or(val))
                 .map_err(|e| format!("deserialize glob: {e}"))?;
@@ -548,18 +608,13 @@ impl XiheRuntime {
             root_id,
         }): Parameters<GrepRequest>,
     ) -> Result<Json<fs::GrepResults>, String> {
-        let val = if root_id.is_some() {
-            let boundary = self.root_boundary_for(root_id.as_deref()).await?;
-            self.router
-                .grep_in_root(&self.ws_id, &boundary, &pattern, &path)
-                .await
-                .map_err(|e| e.to_string())?
-        } else {
-            self.router
-                .grep(&self.ws_id, &pattern, &path)
-                .await
-                .map_err(|e| e.to_string())?
-        };
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
+        let val = self
+            .router
+            .grep_in_root(&self.ws_id, &boundary, &pattern, &path)
+            .await
+            .map_err(|e| e.to_string())?;
         let matches: Vec<fs::MatchResult> =
             serde_json::from_value(val.get("matches").cloned().unwrap_or(val))
                 .map_err(|e| format!("deserialize grep: {e}"))?;
@@ -574,12 +629,24 @@ impl XiheRuntime {
             args,
             timeout,
             truncate_limit,
+            cwd,
+            root_id,
         }): Parameters<ExecuteCommandRequest>,
     ) -> Result<Json<CommandResult>, String> {
-        let args_vec = args;
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
+        let cwd = execution_cwd(&boundary, cwd.as_deref())?;
         let val = self
             .router
-            .execute_command(&self.ws_id, &command, args_vec, timeout, truncate_limit)
+            .execute_command_in_root(
+                &self.ws_id,
+                &boundary,
+                &cwd,
+                &command,
+                args,
+                timeout,
+                truncate_limit,
+            )
             .await
             .map_err(|e| e.to_string())?;
         let result: CommandResult = serde_json::from_value(val).map_err(|e| e.to_string())?;
@@ -614,18 +681,13 @@ impl XiheRuntime {
         &self,
         Parameters(GetFileInfoRequest { path, root_id }): Parameters<GetFileInfoRequest>,
     ) -> Result<Json<FileInfo>, String> {
-        let val = if root_id.is_some() {
-            let boundary = self.root_boundary_for(root_id.as_deref()).await?;
-            self.router
-                .get_file_info_in_root(&self.ws_id, &boundary, &path)
-                .await
-                .map_err(|e| e.to_string())?
-        } else {
-            self.router
-                .get_file_info(&self.ws_id, &path)
-                .await
-                .map_err(|e| e.to_string())?
-        };
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
+        let val = self
+            .router
+            .get_file_info_in_root(&self.ws_id, &boundary, &path)
+            .await
+            .map_err(|e| e.to_string())?;
         let info: FileInfo = serde_json::from_value(val).map_err(|e| e.to_string())?;
         Ok(Json(info))
     }
@@ -633,11 +695,13 @@ impl XiheRuntime {
     #[tool(description = "Watch a directory for file system events (2s poll)")]
     pub(crate) async fn watch_directory(
         &self,
-        Parameters(WatchDirectoryRequest { path }): Parameters<WatchDirectoryRequest>,
+        Parameters(WatchDirectoryRequest { path, root_id }): Parameters<WatchDirectoryRequest>,
     ) -> Result<Json<fs::FileEventList>, String> {
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
         let val = self
             .router
-            .watch_directory(&self.ws_id, &path)
+            .watch_directory_in_root(&self.ws_id, &boundary, &path)
             .await
             .map_err(|e| e.to_string())?;
         let events: Vec<fs::FileEvent> =
@@ -656,12 +720,16 @@ impl XiheRuntime {
             old_string,
             new_string,
             replace_all,
+            root_id,
         }): Parameters<EditFileRequest>,
     ) -> Result<Json<EditFileResult>, String> {
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
         let val = self
             .router
-            .edit_file(
+            .edit_file_in_root(
                 &self.ws_id,
+                &boundary,
                 &file_path,
                 &old_string,
                 &new_string,
@@ -676,12 +744,14 @@ impl XiheRuntime {
     #[tool(description = "Apply an atomic multi-file patch with expected content hashes")]
     pub(crate) async fn apply_patch(
         &self,
-        Parameters(ApplyPatchRequest { patches }): Parameters<ApplyPatchRequest>,
+        Parameters(ApplyPatchRequest { patches, root_id }): Parameters<ApplyPatchRequest>,
     ) -> Result<Json<ApplyPatchResult>, String> {
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
         let patch_values = serde_json::to_value(patches).map_err(|e| e.to_string())?;
         let val = self
             .router
-            .apply_patch(&self.ws_id, patch_values)
+            .apply_patch_in_root(&self.ws_id, &boundary, patch_values)
             .await
             .map_err(|e| e.to_string())?;
         let result: ApplyPatchResult = serde_json::from_value(val).map_err(|e| e.to_string())?;
@@ -691,10 +761,12 @@ impl XiheRuntime {
     #[tool(description = "Delete a file")]
     pub(crate) async fn delete_file(
         &self,
-        Parameters(DeleteFileRequest { path }): Parameters<DeleteFileRequest>,
+        Parameters(DeleteFileRequest { path, root_id }): Parameters<DeleteFileRequest>,
     ) -> Result<String, String> {
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
         self.router
-            .delete_file(&self.ws_id, &path)
+            .delete_file_in_root(&self.ws_id, &boundary, &path)
             .await
             .map_err(|e| e.to_string())
     }
@@ -702,10 +774,16 @@ impl XiheRuntime {
     #[tool(description = "Delete a directory (requires recursive=true for non-empty dirs)")]
     pub(crate) async fn delete_directory(
         &self,
-        Parameters(DeleteDirectoryRequest { path, recursive }): Parameters<DeleteDirectoryRequest>,
+        Parameters(DeleteDirectoryRequest {
+            path,
+            recursive,
+            root_id,
+        }): Parameters<DeleteDirectoryRequest>,
     ) -> Result<String, String> {
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
         self.router
-            .delete_directory(&self.ws_id, &path, recursive.unwrap_or(false))
+            .delete_directory_in_root(&self.ws_id, &boundary, &path, recursive.unwrap_or(false))
             .await
             .map_err(|e| e.to_string())
     }
@@ -713,10 +791,12 @@ impl XiheRuntime {
     #[tool(description = "Move or rename a file or directory")]
     pub(crate) async fn move_file(
         &self,
-        Parameters(MoveFileRequest { from, to }): Parameters<MoveFileRequest>,
+        Parameters(MoveFileRequest { from, to, root_id }): Parameters<MoveFileRequest>,
     ) -> Result<String, String> {
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
         self.router
-            .move_file(&self.ws_id, &from, &to)
+            .move_file_in_root(&self.ws_id, &boundary, &from, &to)
             .await
             .map_err(|e| e.to_string())
     }
@@ -724,10 +804,12 @@ impl XiheRuntime {
     #[tool(description = "Copy a file")]
     pub(crate) async fn copy_file(
         &self,
-        Parameters(CopyFileRequest { from, to }): Parameters<CopyFileRequest>,
+        Parameters(CopyFileRequest { from, to, root_id }): Parameters<CopyFileRequest>,
     ) -> Result<String, String> {
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
         self.router
-            .copy_file(&self.ws_id, &from, &to)
+            .copy_file_in_root(&self.ws_id, &boundary, &from, &to)
             .await
             .map_err(|e| e.to_string())
     }
@@ -735,10 +817,12 @@ impl XiheRuntime {
     #[tool(description = "Create a directory (recursive, creates parents as needed)")]
     pub(crate) async fn mkdir(
         &self,
-        Parameters(MkdirRequest { path }): Parameters<MkdirRequest>,
+        Parameters(MkdirRequest { path, root_id }): Parameters<MkdirRequest>,
     ) -> Result<String, String> {
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
         self.router
-            .mkdir(&self.ws_id, &path)
+            .mkdir_in_root(&self.ws_id, &boundary, &path)
             .await
             .map_err(|e| e.to_string())
     }
@@ -746,10 +830,12 @@ impl XiheRuntime {
     #[tool(description = "Extract text content from a PDF file")]
     pub(crate) async fn extract_pdf_text(
         &self,
-        Parameters(ExtractPdfTextRequest { path }): Parameters<ExtractPdfTextRequest>,
+        Parameters(ExtractPdfTextRequest { path, root_id }): Parameters<ExtractPdfTextRequest>,
     ) -> Result<String, String> {
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
         self.router
-            .extract_pdf_text(&self.ws_id, &path)
+            .extract_pdf_text_in_root(&self.ws_id, &boundary, &path)
             .await
             .map_err(|e| e.to_string())
     }
@@ -842,11 +928,15 @@ impl XiheRuntime {
             command,
             args,
             timeout,
+            cwd,
+            root_id,
         }): Parameters<StartBackgroundProcessRequest>,
     ) -> Result<String, String> {
-        let args_vec = args;
+        let root_id = self.tool_root_id(root_id.as_deref())?;
+        let boundary = self.root_boundary_for(&root_id).await?;
+        let cwd = execution_cwd(&boundary, cwd.as_deref())?;
         self.router
-            .start_background_process(&self.ws_id, &command, args_vec, timeout)
+            .start_background_process_in_root(&self.ws_id, &boundary, &cwd, &command, args, timeout)
             .await
             .map_err(|e| e.to_string())
     }
@@ -1137,6 +1227,34 @@ impl ServerHandler for XiheRuntime {
             ),
             None => None,
         };
+        let working_root_id = match context
+            .extensions
+            .get::<axum::http::request::Parts>()
+            .and_then(|parts| {
+                parts
+                    .headers
+                    .get(xihe_runtime::run_scope::WORKING_ROOT_HEADER)
+            })
+            .map(|value| {
+                value.to_str().map_err(|_| {
+                    rmcp::ErrorData::invalid_params("working-root header is not valid ASCII", None)
+                })
+            })
+            .transpose()?
+        {
+            Some(raw) => xihe_runtime::run_scope::parse_working_root_header(Some(raw))
+                .map_err(|detail| rmcp::ErrorData::invalid_params(detail, None))?,
+            None => None,
+        };
+        if let (Some(grants), Some(working_root_id)) =
+            (root_grants.as_ref(), working_root_id.as_ref())
+            && !grants.iter().any(|grant| &grant.root_id == working_root_id)
+        {
+            return Err(rmcp::ErrorData::invalid_params(
+                "working root is not part of the frozen root grants",
+                None,
+            ));
+        }
         tracing::info!(
             target: "timeout",
             tool = %request.name,
@@ -1155,9 +1273,15 @@ impl ServerHandler for XiheRuntime {
             tool_router.call(tool_call_context),
         );
         let call = fetch::scope_request_headers(request_headers, scoped_router);
-        match root_grants {
-            Some(grants) => xihe_runtime::run_scope::scope_root_grants(grants, call).await,
-            None => call.await,
+        let scoped = async move {
+            match root_grants {
+                Some(grants) => xihe_runtime::run_scope::scope_root_grants(grants, call).await,
+                None => call.await,
+            }
+        };
+        match working_root_id {
+            Some(root_id) => xihe_runtime::run_scope::scope_working_root(root_id, scoped).await,
+            None => scoped.await,
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
 import com.cc01cc.p.xihe.cp.entity.McpInvocation;
+import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.McpAttemptRepository;
@@ -86,6 +87,28 @@ class McpInvocationReadProjectionTest {
                 "run-id", "write_file",
                 new tools.jackson.databind.ObjectMapper()
                         .readTree("{\"path\":\"C:/ws/a.ts\"}")));
+    }
+
+    @Test
+    void workingRootHeaderUsesTheRunsFrozenSnapshot() {
+        UUID runId = UUID.randomUUID();
+        UUID rootId = UUID.randomUUID();
+        ChatRun run = new ChatRun();
+        run.setId(runId);
+        run.getWorkingRoot().setRootId(rootId);
+        ChatRunRepository runs = mock(ChatRunRepository.class);
+        when(runs.findById(runId)).thenReturn(Optional.of(run));
+        McpInvocationService service = new McpInvocationService(
+                mock(McpInvocationRepository.class),
+                mock(McpAttemptRepository.class),
+                mock(McpDispatchHistoryRepository.class),
+                runs,
+                mock(DbLockTimeout.class),
+                mock(org.springframework.transaction.PlatformTransactionManager.class));
+
+        assertEquals(Optional.of(rootId.toString()),
+                service.workingRootIdForRun(runId.toString()));
+        assertEquals(Optional.empty(), service.workingRootIdForRun("not-a-uuid"));
     }
 
     private static McpInvocation invocation(String toolCallId, String toolName) {

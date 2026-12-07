@@ -200,6 +200,7 @@
                 env: None,
                 env_allowlist: Vec::new(),
                 root_grants: None,
+                working_root_id: Some(ws_id.to_string()),
             }),
         )
         .await
@@ -623,6 +624,7 @@
                 env: Some(env),
                 env_allowlist: vec!["XIHE_IT_MARKER".to_string()],
                 root_grants: None,
+                working_root_id: Some(ws_id.clone()),
             }),
         )
         .await

@@ -5,7 +5,7 @@
 use super::*;
 
 impl ShadowGit {
-    /// Capture the workspace as one checkpoint slice.
+    /// Capture one explicitly selected declared root.
     ///
     /// A single short-lived temp index (`GIT_INDEX_FILE`) stages the whole
     /// workspace with the usual exclusions (`add -A`), `write-tree` produces the
@@ -13,19 +13,16 @@ impl ShadowGit {
     /// is written as `refs/xihe/slices/<epochMs>-<hash>`. A capture that detects
     /// no change writes no commit and no ref.
     ///
-    /// PLAN-0639 M7 (VM11): this is the **primary-root** form; it delegates to
-    /// [`Self::capture_for_root`] with `root_id = workspace_id`, which is
-    /// byte-for-byte the pre-M7 behavior (primary-root invariant
-    /// `root[0].id == workspaceId`).
     pub async fn capture(
         &self,
         workspace_id: &str,
+        root_id: &str,
         run_id: &str,
         actor: &str,
         call_id: &str,
         abnormal: bool,
     ) -> Result<CaptureOutcome> {
-        self.capture_for_root(workspace_id, workspace_id, run_id, actor, call_id, abnormal)
+        self.capture_for_root(workspace_id, root_id, run_id, actor, call_id, abnormal)
             .await
     }
 
@@ -33,8 +30,8 @@ impl ShadowGit {
     ///
     /// `root_id` selects both the shadow repository
     /// (`<hostRoot>/.xihe-shadow/<rootId>.git`) and the work tree
-    /// ([`Self::work_tree_for_root`]), so a declared non-primary root gets its own
-    /// slice chain instead of silently re-capturing the primary root.
+    /// ([`Self::work_tree_for_root`]), so every declared root gets its own
+    /// slice chain and is never inferred from a first/primary root.
     ///
     /// VM13 (D39-5b①): declared roots nested **inside** the captured root are
     /// excluded from this root's slice, because each of them is captured by its own

@@ -1,7 +1,6 @@
-    /// task-958 (R50/R54/R55): the executable matrix is
-    /// `execution mode × primary/declared root × read/write`.
+    /// task-958 (R50/R54/R55) / task-2089: the executable matrix is
+    /// `execution mode × declared root × read/write`.
     ///
-    /// * primary root → supported on every mode (delegation keeps pre-M7 behavior);
     /// * any declared root → supported on `windows-host` and `windows-mxc`;
     /// * `docker` declared-root → explicit per-root code, never a silent
     ///   primary-root fallback.
@@ -24,30 +23,27 @@
             "edit_file",
         ];
         for mode in ["windows-host", "windows-mxc", "docker"] {
-            for is_primary in [true, false] {
-                for (access, operations) in [
-                    (RootAccess::ReadOnly, read_ops.as_slice()),
-                    (RootAccess::Write, write_ops.as_slice()),
-                ] {
-                    for operation in operations {
-                        let expected_supported =
-                            is_primary || MULTI_ROOT_EXECUTION_MODES.contains(&mode);
-                        let result = declared_root_operation_support(mode, is_primary, operation);
-                        assert_eq!(
-                            result.is_ok(),
-                            expected_supported,
-                            "mode={mode} primary={is_primary} access={access:?} op={operation}"
+            for (access, operations) in [
+                (RootAccess::ReadOnly, read_ops.as_slice()),
+                (RootAccess::Write, write_ops.as_slice()),
+            ] {
+                for operation in operations {
+                    let expected_supported = MULTI_ROOT_EXECUTION_MODES.contains(&mode);
+                    let result = declared_root_operation_support(mode, operation);
+                    assert_eq!(
+                        result.is_ok(),
+                        expected_supported,
+                        "mode={mode} access={access:?} op={operation}"
+                    );
+                    if let Err(code) = result {
+                        let prefix = match access {
+                            RootAccess::ReadOnly => "PER_ROOT_READ_UNSUPPORTED:",
+                            RootAccess::Write => "PER_ROOT_WRITE_UNSUPPORTED:",
+                        };
+                        assert!(
+                            code.starts_with(prefix) && code.ends_with(mode),
+                            "unsupported cell must carry an explicit code, got {code}"
                         );
-                        if let Err(code) = result {
-                            let prefix = match access {
-                                RootAccess::ReadOnly => "PER_ROOT_READ_UNSUPPORTED:",
-                                RootAccess::Write => "PER_ROOT_WRITE_UNSUPPORTED:",
-                            };
-                            assert!(
-                                code.starts_with(prefix) && code.ends_with(mode),
-                                "unsupported cell must carry an explicit code, got {code}"
-                            );
-                        }
                     }
                 }
             }

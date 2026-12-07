@@ -50,11 +50,9 @@ impl WorkspaceEventWatchers {
     /// PLAN-0639 M1: install one watcher per root.  `key` = `workspace_id + ":" + root_id`.
     ///
     /// `declared_roots` is the ordered `(root_id, host_path)` set of the workspace.
-    /// PLAN-0639 M7 (VM14): the watcher is installed on the primary root, so an
-    /// event under a *nested* declared root must be attributed to that deeper root
-    /// (and reported with a path relative to it) instead of being reported as a
-    /// primary-root change — otherwise the UI routes the refresh to the wrong tree
-    /// group and the parent's slice no longer owns those files.
+    /// task-2089: one watcher is installed per declared root, so an event under a
+    /// nested root is attributed to that deeper root (with a path relative to it)
+    /// instead of being reported as a parent-root change.
     pub(crate) async fn ensure(
         &self,
         workspace_id: &str,

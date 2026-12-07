@@ -27,6 +27,47 @@ impl WorkspaceExecutionRouter {
             .await
     }
 
+    pub async fn execute_command_in_root(
+        &self,
+        workspace_id: &str,
+        boundary: &fs::RootBoundary,
+        cwd: &str,
+        command: &str,
+        args: Vec<String>,
+        timeout: Option<u64>,
+        truncate_limit: Option<u64>,
+    ) -> Result<Value> {
+        let roots = self.ensurer.declared_roots(workspace_id).await?;
+        let scope = crate::call_scope::narrow_to_cwd(&roots, cwd)
+            .map_err(|error| RuntimeError::InvalidPath(format!("call scope {error}: cwd={cwd}")))?;
+        let cwd_root = scope
+            .roots
+            .roots
+            .first()
+            .ok_or_else(|| RuntimeError::InvalidPath("CWD_ROOT_REQUIRED".into()))?;
+        if cwd_root.root_id != boundary.root_id {
+            return Err(RuntimeError::InvalidPath(format!(
+                "CWD_ROOT_MISMATCH: cwd selects rootId={} but the call selected rootId={}",
+                cwd_root.root_id, boundary.root_id
+            )));
+        }
+        let guard_seconds =
+            tool_timeout::time_guard(tool_timeout::current_or_resolve().seconds, timeout);
+        let guard_limit =
+            tool_timeout::output_limit_guard(tool_timeout::current_output_limit(), truncate_limit);
+        let payload = serde_json::json!({
+            "workspaceId": workspace_id,
+            "rootId": boundary.root_id,
+            "cwd": cwd,
+            "command": command,
+            "args": args,
+            "timeout": guard_seconds,
+            "truncate_limit": guard_limit
+        });
+        self.exec_oneshot_in_root(workspace_id, boundary, "execute_command", payload)
+            .await
+    }
+
     pub async fn start_background_process(
         &self,
         workspace_id: &str,
@@ -42,6 +83,49 @@ impl WorkspaceExecutionRouter {
         }
         let val = self
             .exec_oneshot(workspace_id, "start_background_process", payload)
+            .await?;
+        Ok(val
+            .get("jobId")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string())
+    }
+
+    pub async fn start_background_process_in_root(
+        &self,
+        workspace_id: &str,
+        boundary: &fs::RootBoundary,
+        cwd: &str,
+        command: &str,
+        args: Vec<String>,
+        timeout_secs: Option<u64>,
+    ) -> Result<String> {
+        let roots = self.ensurer.declared_roots(workspace_id).await?;
+        let scope = crate::call_scope::narrow_to_cwd(&roots, cwd)
+            .map_err(|error| RuntimeError::InvalidPath(format!("call scope {error}: cwd={cwd}")))?;
+        let cwd_root = scope
+            .roots
+            .roots
+            .first()
+            .ok_or_else(|| RuntimeError::InvalidPath("CWD_ROOT_REQUIRED".into()))?;
+        if cwd_root.root_id != boundary.root_id {
+            return Err(RuntimeError::InvalidPath(format!(
+                "CWD_ROOT_MISMATCH: cwd selects rootId={} but the call selected rootId={}",
+                cwd_root.root_id, boundary.root_id
+            )));
+        }
+        let mut payload = serde_json::json!({
+            "workspaceId": workspace_id,
+            "rootId": boundary.root_id,
+            "cwd": cwd,
+            "command": command,
+            "args": args
+        });
+        if let Some(timeout_secs) = timeout_secs {
+            payload["timeoutSecs"] = serde_json::json!(timeout_secs);
+        }
+        let val = self
+            .exec_oneshot_in_root(workspace_id, boundary, "start_background_process", payload)
             .await?;
         Ok(val
             .get("jobId")

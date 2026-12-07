@@ -17,9 +17,9 @@ impl ShadowGit {
         let capture_started = Instant::now();
         validate_run_id(run_id)?;
         validate_workspace_id(root_id)?;
-        // PLAN-0639 M8: only the primary root and registered declared roots are
-        // routable. Without this, a caller-supplied id would be joined under the host
-        // root and could capture an unrelated directory.
+        // task-2089: only explicitly declared roots are routable. Without this,
+        // a caller-supplied id would be joined under the host root and could
+        // capture an unrelated directory.
         if !self.is_routable_root(workspace_id, root_id) {
             return Err(CheckpointError::InvalidIdentifier {
                 kind: "rootId",
@@ -82,9 +82,9 @@ impl ShadowGit {
                 &work_tree,
             )));
         }
-        // PLAN-0641 M5 T6.1/T6.2 (B3=(a)): the exclusion table follows the root class —
-        // the primary root keeps the frozen noise table, a declared root only the safety class.
-        let exclude_profile = ExcludeProfile::for_root(workspace_id, root_id);
+        // task-2089: every declared root uses the same safety-only exclusion
+        // table; each root's own `.gitignore` owns build-output noise.
+        let exclude_profile = ExcludeProfile::AllRoots;
         self.ensure_initialized(&shadow, &work_tree, exclude_profile)
             .await?;
 

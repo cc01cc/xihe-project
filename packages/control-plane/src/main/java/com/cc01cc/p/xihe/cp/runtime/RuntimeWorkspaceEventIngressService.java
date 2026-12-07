@@ -41,7 +41,7 @@ public class RuntimeWorkspaceEventIngressService {
         UUID workspaceUuid = requireUuid(workspaceId, "workspaceId");
         UUID sourceEventId = requireUuid(event.sourceEventId(), "sourceEventId");
         String path = requireRelativePath(event.path());
-        String rootId = requireRootId(event.rootId(), workspaceId);
+        String rootId = requireRootId(event.rootId());
         String changeType = requireChangeType(event.changeType());
 
         ObjectNode payload = JSON.createObjectNode();
@@ -96,9 +96,12 @@ public class RuntimeWorkspaceEventIngressService {
         return value;
     }
 
-    private static String requireRootId(String value, String workspaceId) {
+    private static String requireRootId(String value) {
         if (value == null || value.isBlank()) {
-            return workspaceId;
+            throw new CpApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "ROOT_ID_REQUIRED",
+                    "rootId is required for a workspace file event");
         }
         if (value.length() > 64
                 || value.contains("/")

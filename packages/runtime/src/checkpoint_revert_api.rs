@@ -210,22 +210,11 @@ pub enum GitStatusFailure {
 }
 
 impl CheckpointService {
-    /// Read-only restore dry-run for one slice (no lock taken).
-    pub async fn restore_preview(
-        &self,
-        workspace_id: &str,
-        slice_ref: &str,
-    ) -> Result<RestorePreviewOutcome, RestoreFailure> {
-        self.restore_preview_for_root(workspace_id, None, slice_ref)
-            .await
-    }
-
-    /// PLAN-0639 M8: preview the restore of a slice that belongs to **one declared
-    /// root** (`rootId` absent = primary root, pre-M8 wire).
+    /// Read-only restore dry-run for a slice of one explicit declared root.
     pub async fn restore_preview_for_root(
         &self,
         workspace_id: &str,
-        root_id: Option<&str>,
+        root_id: &str,
         slice_ref: &str,
     ) -> Result<RestorePreviewOutcome, RestoreFailure> {
         self.restore_preview_for_root_path(workspace_id, root_id, slice_ref, None)
@@ -237,7 +226,7 @@ impl CheckpointService {
     pub async fn restore_preview_for_root_path(
         &self,
         workspace_id: &str,
-        root_id: Option<&str>,
+        root_id: &str,
         slice_ref: &str,
         path_prefix: Option<&str>,
     ) -> Result<RestorePreviewOutcome, RestoreFailure> {
@@ -262,7 +251,7 @@ impl CheckpointService {
     pub async fn restore_preview_for_root_paths(
         &self,
         workspace_id: &str,
-        root_id: Option<&str>,
+        root_id: &str,
         slice_ref: &str,
         paths: &[String],
     ) -> Result<RestorePreviewOutcome, RestoreFailure> {
@@ -279,36 +268,15 @@ impl CheckpointService {
             .await
     }
 
-    /// Execute the restore of one slice.
-    ///
-    /// The engine holds the fail-fast restore lock for the execution only; every
-    /// `type_conflict` entry must be acknowledged explicitly.
-    pub async fn restore_execute(
-        &self,
-        workspace_id: &str,
-        slice_ref: &str,
-        acknowledge_type_changes: &[String],
-    ) -> Result<RestoreExecuteOutcome, RestoreFailure> {
-        self.restore_execute_for_root(
-            workspace_id,
-            None,
-            slice_ref,
-            acknowledge_type_changes,
-            false,
-            &[],
-        )
-        .await
-    }
-
-    /// PLAN-0639 M8: execute the restore of a slice of **one declared root**, so the
-    /// shadow repo and work tree come from that root instead of the primary root.
+    /// task-2089: execute the restore of a slice of one explicitly declared root,
+    /// using that root's shadow repo and work tree.
     ///
     /// PLAN-0641 M3: `force` overrides the dirty-nested-repo gate;
     /// `acknowledge_nested_repos` must cover every head-drifted repo.
     pub async fn restore_execute_for_root(
         &self,
         workspace_id: &str,
-        root_id: Option<&str>,
+        root_id: &str,
         slice_ref: &str,
         acknowledge_type_changes: &[String],
         force: bool,
@@ -333,7 +301,7 @@ impl CheckpointService {
     pub async fn restore_execute_for_root_path(
         &self,
         workspace_id: &str,
-        root_id: Option<&str>,
+        root_id: &str,
         slice_ref: &str,
         acknowledge_type_changes: &[String],
         force: bool,
@@ -386,7 +354,7 @@ impl CheckpointService {
     pub async fn restore_execute_for_root_paths(
         &self,
         workspace_id: &str,
-        root_id: Option<&str>,
+        root_id: &str,
         slice_ref: &str,
         acknowledge_type_changes: &[String],
         force: bool,
@@ -420,22 +388,11 @@ impl CheckpointService {
         .await
     }
 
-    /// Read one regular file out of the slice tree.
-    pub async fn slice_blob(
-        &self,
-        workspace_id: &str,
-        slice_ref: &str,
-        path: &str,
-    ) -> Result<BlobOutcome, BlobFailure> {
-        self.slice_blob_for_root(workspace_id, None, slice_ref, path)
-            .await
-    }
-
-    /// PLAN-0639 M8: read one file out of a slice of **one declared root**.
+    /// Read one file out of a slice of one explicit declared root.
     pub async fn slice_blob_for_root(
         &self,
         workspace_id: &str,
-        root_id: Option<&str>,
+        root_id: &str,
         slice_ref: &str,
         path: &str,
     ) -> Result<BlobOutcome, BlobFailure> {
@@ -471,11 +428,11 @@ impl CheckpointService {
         &self,
         store: &Store,
         workspace_id: &str,
-        root_id: Option<&str>,
+        root_id: &str,
         slice_ref: &str,
     ) -> Result<refs::RefRecord, RestoreFailure> {
-        let root = root_id.unwrap_or(workspace_id);
-        refs::read_ref(store, root, slice_ref)
+        let _ = workspace_id;
+        refs::read_ref(store, root_id, slice_ref)
             .map_err(|error| RestoreFailure::Unavailable {
                 reason: "STORE_IO".into(),
                 detail: error.to_string(),
@@ -498,7 +455,7 @@ impl CheckpointService {
     fn self_restore_preview(
         &self,
         workspace_id: &str,
-        root_id: Option<&str>,
+        root_id: &str,
         slice_ref: &str,
         path_prefix: Option<&str>,
         paths: &[String],
@@ -563,7 +520,7 @@ impl CheckpointService {
     fn self_restore_execute(
         &self,
         workspace_id: &str,
-        root_id: Option<&str>,
+        root_id: &str,
         slice_ref: &str,
         _acknowledge_type_changes: &[String],
         path_prefix: Option<&str>,
@@ -659,7 +616,7 @@ impl CheckpointService {
     fn self_slice_blob(
         &self,
         workspace_id: &str,
-        root_id: Option<&str>,
+        root_id: &str,
         slice_ref: &str,
         path: &str,
     ) -> Result<BlobOutcome, BlobFailure> {
@@ -1059,19 +1016,19 @@ mod tests {
             .expect("self service");
         std::fs::write(work.join("a.txt"), "changed").expect("mutate");
         let preview = service
-            .restore_preview_for_root("ws-1", None, slice_ref)
+            .restore_preview_for_root("ws-1", "ws-1", slice_ref)
             .await
             .expect("preview");
         assert_eq!(preview.counts.restore, 2);
         assert_eq!(preview.counts.delete, 0);
         assert!(preview.entries.iter().any(|entry| entry.path == "a.txt"));
         let blob = service
-            .slice_blob_for_root("ws-1", None, slice_ref, "a.txt")
+            .slice_blob_for_root("ws-1", "ws-1", slice_ref, "a.txt")
             .await
             .expect("blob");
         assert_eq!(blob.content, b"store-a");
         let executed = service
-            .restore_execute_for_root("ws-1", None, slice_ref, &[], false, &[])
+            .restore_execute_for_root("ws-1", "ws-1", slice_ref, &[], false, &[])
             .await
             .expect("restore");
         assert_eq!(executed.counts.restored, 2);
@@ -1082,7 +1039,15 @@ mod tests {
         std::fs::write(work.join("a.txt"), "changed-again").expect("mutate a");
         std::fs::write(work.join("b.txt"), "changed-b").expect("mutate b");
         let scoped = service
-            .restore_execute_for_root_path("ws-1", None, slice_ref, &[], false, &[], Some("a.txt"))
+            .restore_execute_for_root_path(
+                "ws-1",
+                "ws-1",
+                slice_ref,
+                &[],
+                false,
+                &[],
+                Some("a.txt"),
+            )
             .await
             .expect("path restore");
         assert_eq!(scoped.counts.restored, 1);
@@ -1097,12 +1062,12 @@ mod tests {
         );
         let paths = vec!["a.txt".to_string(), "b.txt".to_string()];
         let batch_preview = service
-            .restore_preview_for_root_paths("ws-1", None, slice_ref, &paths)
+            .restore_preview_for_root_paths("ws-1", "ws-1", slice_ref, &paths)
             .await
             .expect("batch preview");
         assert_eq!(batch_preview.counts.restore, 2);
         let batch = service
-            .restore_execute_for_root_paths("ws-1", None, slice_ref, &[], false, &[], &paths)
+            .restore_execute_for_root_paths("ws-1", "ws-1", slice_ref, &[], false, &[], &paths)
             .await
             .expect("batch restore");
         assert_eq!(batch.counts.restored, 2);

@@ -16,6 +16,7 @@
         std::fs::write(workspace.join("dir/b.txt"), "beta").expect("b");
         std::fs::write(workspace.join("dir/c.txt"), "gamma").expect("c");
         let mut engine = ShadowGit::new(temp.path());
+        declare_workspace_root(&engine, "ws1");
         if !require_git(&engine).await {
             return;
         }
@@ -33,6 +34,7 @@
             }
             let outcome = engine
                 .capture(
+                    "ws1",
                     "ws1",
                     &format!("legacy-{round}"),
                     "tester",
@@ -161,6 +163,7 @@
         std::fs::write(workspace.join("dir/00/c.txt"), "gamma").expect("c");
         let store_root = temp.path().join(".xihe-store");
         let mut engine = ShadowGit::new(temp.path());
+        declare_workspace_root(&engine, "ws1");
         if !require_git(&engine).await {
             return;
         }
@@ -183,6 +186,7 @@
             }
             let outcome = engine
                 .capture(
+                    "ws1",
                     "ws1",
                     &format!("migrate-{round}"),
                     "tester",
@@ -288,6 +292,7 @@
         let store_root = temp.path().join(".xihe-store");
         let mut engine =
             ShadowGit::new(temp.path()).with_nested_repo_policy(NestedRepoPolicy::Opaque);
+        declare_workspace_root(&engine, "ws1");
         if !require_git(&engine).await {
             return;
         }
@@ -295,12 +300,12 @@
             .configure_checkpoint_storage(CheckpointStorageMode::Dual, &store_root)
             .expect("configure dual");
         engine
-            .capture("ws1", "real-1", "tester", "real-call-1", false)
+            .capture("ws1", "ws1", "real-1", "tester", "real-call-1", false)
             .await
             .expect("capture 1");
         std::fs::write(workspace.join("b.txt"), "two").expect("b");
         engine
-            .capture("ws1", "real-2", "tester", "real-call-2", false)
+            .capture("ws1", "ws1", "real-2", "tester", "real-call-2", false)
             .await
             .expect("capture 2");
         let audit = engine
@@ -501,10 +506,12 @@
         std::fs::create_dir_all(host.join("ws-v6")).expect("worktree");
         let mut self_engine =
             ShadowGit::new(&host).with_nested_repo_policy(NestedRepoPolicy::Opaque);
+        declare_workspace_root(&self_engine, "ws-v6");
         self_engine
             .configure_checkpoint_storage(CheckpointStorageMode::Self_, &store_root)
             .expect("self store");
         let git_engine = ShadowGit::new(&host).with_nested_repo_policy(NestedRepoPolicy::Opaque);
+        declare_workspace_root(&git_engine, "ws-v6");
         if !require_git(&self_engine).await {
             return;
         }
@@ -517,6 +524,7 @@
             std::fs::write(work.join("version.txt"), &first).expect("a");
             let first_capture = self_engine
                 .capture(
+                    "ws-v6",
                     "ws-v6",
                     &format!("v6-{round}-a"),
                     "v6",
@@ -536,6 +544,7 @@
             let git_capture = git_engine
                 .capture(
                     "ws-v6",
+                    "ws-v6",
                     &format!("v6-{round}-git"),
                     "v6",
                     &format!("v6-call-{round}-git"),
@@ -549,6 +558,7 @@
             std::fs::write(work.join("version.txt"), &second).expect("b");
             let second_capture = self_engine
                 .capture(
+                    "ws-v6",
                     "ws-v6",
                     &format!("v6-{round}-b"),
                     "v6",
@@ -617,6 +627,7 @@
         let walker_store_dir = temp.path().join("walker-store");
         let mut engine =
             ShadowGit::new(temp.path()).with_nested_repo_policy(NestedRepoPolicy::Opaque);
+        declare_workspace_root(&engine, "ws1");
         if !require_git(&engine).await {
             return;
         }
@@ -624,7 +635,7 @@
             .configure_checkpoint_storage(CheckpointStorageMode::Dual, &store_root)
             .expect("configure dual");
         engine
-            .capture("ws1", "run-gitfed", "tester", "call-gitfed", false)
+            .capture("ws1", "ws1", "run-gitfed", "tester", "call-gitfed", false)
             .await
             .expect("git-fed capture");
 
@@ -669,7 +680,7 @@
         // Second capture exercises the incremental git-tree cache.
         std::fs::write(workspace.join("root.txt"), "root-2\n").expect("root change");
         engine
-            .capture("ws1", "run-gitfed-2", "tester", "call-gitfed-2", false)
+            .capture("ws1", "ws1", "run-gitfed-2", "tester", "call-gitfed-2", false)
             .await
             .expect("incremental git-fed capture");
         let mut slices: Vec<_> = std::fs::read_dir(store.slice_dir("ws1"))
@@ -725,6 +736,7 @@
         let store_root = temp.path().join(".xihe-store");
         let mut engine =
             ShadowGit::new(temp.path()).with_nested_repo_policy(NestedRepoPolicy::Opaque);
+        declare_workspace_root(&engine, "ws1");
         if !require_git(&engine).await {
             return;
         }
@@ -732,7 +744,7 @@
             .configure_checkpoint_storage(CheckpointStorageMode::Dual, &store_root)
             .expect("configure dual");
         engine
-            .capture("ws1", "audit-warm", "tester", "audit-warm-call", false)
+            .capture("ws1", "ws1", "audit-warm", "tester", "audit-warm-call", false)
             .await
             .expect("warm capture");
         for iteration in 0..200usize {
@@ -743,6 +755,7 @@
             .expect("change");
             engine
                 .capture(
+                    "ws1",
                     "ws1",
                     &format!("audit-{iteration}"),
                     "tester",
@@ -815,6 +828,8 @@
         let git_engine = ShadowGit::new(git_root.path());
         let mut dual_engine =
             ShadowGit::new(dual_root.path()).with_nested_repo_policy(NestedRepoPolicy::Opaque);
+        declare_workspace_root(&git_engine, "ws1");
+        declare_workspace_root(&dual_engine, "ws1");
         if !require_git(&git_engine).await {
             return;
         }
@@ -824,11 +839,11 @@
             .expect("configure dual");
 
         let _ = git_engine
-            .capture("ws1", "run-warm", "tester", "call-warm", false)
+            .capture("ws1", "ws1", "run-warm", "tester", "call-warm", false)
             .await
             .expect("git warm capture");
         let _ = dual_engine
-            .capture("ws1", "run-warm", "tester", "call-warm", false)
+            .capture("ws1", "ws1", "run-warm", "tester", "call-warm", false)
             .await
             .expect("dual warm capture");
 
@@ -844,13 +859,13 @@
 
             let started = Instant::now();
             let git_capture = git_engine
-                .capture("ws1", &run_id, "tester", "call-git", false)
+                .capture("ws1", "ws1", &run_id, "tester", "call-git", false)
                 .await
                 .expect("git capture");
             let git_ms = started.elapsed().as_millis();
             let started = Instant::now();
             let dual_capture = dual_engine
-                .capture("ws1", &run_id, "tester", "call-dual", false)
+                .capture("ws1", "ws1", &run_id, "tester", "call-dual", false)
                 .await
                 .expect("dual capture");
             let dual_ms = started.elapsed().as_millis();

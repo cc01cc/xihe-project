@@ -94,7 +94,6 @@ class CheckpointRevertAuditIntegrationTest extends AbstractIntegrationTest {
                 5L, List.of(), List.of(), Map.of(), null);
         when(runtime.revert(anyString(), anyString(), anyString(), any(), anyBoolean(), any()))
                 .thenReturn(ok);
-        when(runtime.revert(anyString(), anyString(), any(), anyBoolean(), any())).thenReturn(ok);
 
         TenantContext.setUserId(userId.toString());
         service.revert(workspaceId, SLICE_REF, List.of(), false, List.of());

@@ -11,6 +11,9 @@ use std::process::Command;
 use tempfile::TempDir;
 use xihe_runtime::checkpoint::ShadowGit;
 
+mod checkpoint_test_support;
+use checkpoint_test_support::declare_primary_root;
+
 const WS: &str = "ws1";
 
 fn null_device() -> &'static str {
@@ -48,6 +51,7 @@ impl Fixture {
         let temp = TempDir::new().expect("fixture tempdir");
         std::fs::create_dir_all(temp.path().join(WS)).expect("workspace dir");
         let engine = ShadowGit::new(temp.path());
+        declare_primary_root(&engine, WS, &temp.path().join(WS));
         let capability = engine.probe().await;
         assert!(capability.available, "host git required: {capability:?}");
         Self { temp, engine }
@@ -78,7 +82,7 @@ impl Fixture {
     async fn capture_commit(&self, run_id: &str) -> String {
         let outcome = self
             .engine
-            .capture(WS, run_id, "fixture", "call-fixture", false)
+            .capture(WS, WS, run_id, "fixture", "call-fixture", false)
             .await
             .expect("capture");
         outcome.commit.expect("first capture writes a slice")

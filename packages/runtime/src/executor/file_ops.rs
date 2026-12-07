@@ -17,8 +17,8 @@ impl WorkspaceExecutionRouter {
             .to_string())
     }
 
-    /// PLAN-0639 M7 (VM12): declared-root-aware read. `boundary.root_id == None`
-    /// delegates to [`Self::read_file`] unchanged (primary root, byte-identical).
+    /// task-2089: declared-root-aware read. The boundary is explicit and this
+    /// method never falls back to a first or implicit primary root.
     pub async fn read_file_in_root(
         &self,
         workspace_id: &str,
@@ -87,37 +87,6 @@ impl WorkspaceExecutionRouter {
             .to_string())
     }
 
-    /// Writes raw bytes through the same Router seam as every other Workspace
-    /// file operation. MXC uses the one-shot framed worker; Docker and the
-    /// explicit unrestricted host mode retain their existing host-storage path.
-    pub async fn write_file_binary(
-        &self,
-        workspace_id: &str,
-        path: &str,
-        data: &[u8],
-    ) -> Result<String> {
-        file_worker::ensure_payload_size(data.len())?;
-        let instance = self.ensure(workspace_id).await?;
-        if instance.execution_mode == "windows-mxc" {
-            let result = self
-                .execute_mxc_file_operation(
-                    workspace_id,
-                    &instance.workspace_path,
-                    None,
-                    "write_binary",
-                    serde_json::json!({"path": path}),
-                    Some(data),
-                )
-                .await?;
-            return Ok(result
-                .get("message")
-                .and_then(Value::as_str)
-                .unwrap_or("ok")
-                .to_string());
-        }
-        fs::write_file_binary(path, data, &instance.workspace_path).await
-    }
-
     /// task-958 (R54/R55): declared-root-aware binary write. Binary writes do
     /// not pass through `exec_oneshot_in_root`, so the support matrix is
     /// applied here with the same codes.
@@ -128,15 +97,10 @@ impl WorkspaceExecutionRouter {
         path: &str,
         data: &[u8],
     ) -> Result<String> {
-        let Some(root_id) = boundary.root_id.as_deref() else {
-            return self.write_file_binary(workspace_id, path, data).await;
-        };
+        let root_id = boundary.root_id.as_str();
         file_worker::ensure_payload_size(data.len())?;
         let instance = self.ensure(workspace_id).await?;
-        if same_host_path(&boundary.host_path, Path::new(&instance.workspace_path)) {
-            return self.write_file_binary(workspace_id, path, data).await;
-        }
-        declared_root_operation_support(&instance.execution_mode, false, "write_binary").map_err(
+        declared_root_operation_support(&instance.execution_mode, "write_binary").map_err(
             |reason| RuntimeError::Unsupported {
                 capability: format!("file-operation:write_binary:root:{root_id}"),
                 reason,
@@ -147,7 +111,7 @@ impl WorkspaceExecutionRouter {
                 .execute_mxc_file_operation(
                     workspace_id,
                     &instance.workspace_path,
-                    Some(root_id),
+                    root_id,
                     "write_binary",
                     serde_json::json!({"path": path}),
                     Some(data),
@@ -189,23 +153,17 @@ impl WorkspaceExecutionRouter {
     /// run, so requiring a pre-materialized instance would turn the first
     /// root-scoped read into a spurious "workspace not materialized".
     ///
-    /// root_id = None returns the primary-root boundary and loads no declarations,
-    /// keeping legacy callers byte-identical to pre-0639 behavior.
     pub async fn resolve_root_boundary(
         &self,
         workspace_id: &str,
-        root_id: Option<&str>,
+        root_id: &str,
     ) -> Result<fs::RootBoundary> {
-        let instance = match self.registry.get(workspace_id).await {
-            Some(instance) => instance,
-            None => self.ensure(workspace_id).await?,
-        };
-        let roots = if root_id.is_none() {
-            Vec::new()
-        } else {
-            self.ensurer.declared_roots(workspace_id).await?.paths()
-        };
-        fs::select_root_boundary(&instance.workspace_path, &roots, root_id)
+        let root_id = root_id.trim();
+        if root_id.is_empty() {
+            return Err(RuntimeError::InvalidPath("ROOT_ID_REQUIRED".into()));
+        }
+        let roots = self.ensurer.declared_roots(workspace_id).await?.paths();
+        fs::select_root_boundary(&roots, root_id)
     }
 
     /// PLAN-0639 M7 (VM12): declared-root-aware directory listing.
@@ -293,6 +251,17 @@ impl WorkspaceExecutionRouter {
             .await
     }
 
+    pub async fn watch_directory_in_root(
+        &self,
+        workspace_id: &str,
+        boundary: &fs::RootBoundary,
+        path: &str,
+    ) -> Result<Value> {
+        let payload = serde_json::json!({"path": path});
+        self.exec_oneshot_in_root(workspace_id, boundary, "watch_directory", payload)
+            .await
+    }
+
     pub async fn edit_file(
         &self,
         workspace_id: &str,
@@ -305,9 +274,39 @@ impl WorkspaceExecutionRouter {
         self.exec_oneshot(workspace_id, "edit_file", payload).await
     }
 
+    pub async fn edit_file_in_root(
+        &self,
+        workspace_id: &str,
+        boundary: &fs::RootBoundary,
+        file_path: &str,
+        old_string: &str,
+        new_string: &str,
+        replace_all: bool,
+    ) -> Result<Value> {
+        let payload = serde_json::json!({
+            "file_path": file_path,
+            "old_string": old_string,
+            "new_string": new_string,
+            "replace_all": replace_all
+        });
+        self.exec_oneshot_in_root(workspace_id, boundary, "edit_file", payload)
+            .await
+    }
+
     pub async fn apply_patch(&self, workspace_id: &str, patches: Value) -> Result<Value> {
         let payload = serde_json::json!({"patches": patches});
         self.exec_oneshot(workspace_id, "apply_patch", payload)
+            .await
+    }
+
+    pub async fn apply_patch_in_root(
+        &self,
+        workspace_id: &str,
+        boundary: &fs::RootBoundary,
+        patches: Value,
+    ) -> Result<Value> {
+        let payload = serde_json::json!({"patches": patches});
+        self.exec_oneshot_in_root(workspace_id, boundary, "apply_patch", payload)
             .await
     }
 
@@ -359,6 +358,24 @@ impl WorkspaceExecutionRouter {
             .to_string())
     }
 
+    pub async fn delete_directory_in_root(
+        &self,
+        workspace_id: &str,
+        boundary: &fs::RootBoundary,
+        path: &str,
+        recursive: bool,
+    ) -> Result<String> {
+        let payload = serde_json::json!({"path": path, "recursive": recursive});
+        let val = self
+            .exec_oneshot_in_root(workspace_id, boundary, "delete_directory", payload)
+            .await?;
+        Ok(val
+            .get("message")
+            .and_then(|v| v.as_str())
+            .unwrap_or("deleted")
+            .to_string())
+    }
+
     pub async fn move_file(&self, workspace_id: &str, from: &str, to: &str) -> Result<String> {
         let payload = serde_json::json!({"from": from, "to": to});
         let val = self
@@ -371,10 +388,46 @@ impl WorkspaceExecutionRouter {
             .to_string())
     }
 
+    pub async fn move_file_in_root(
+        &self,
+        workspace_id: &str,
+        boundary: &fs::RootBoundary,
+        from: &str,
+        to: &str,
+    ) -> Result<String> {
+        let payload = serde_json::json!({"from": from, "to": to});
+        let val = self
+            .exec_oneshot_in_root(workspace_id, boundary, "move_file", payload)
+            .await?;
+        Ok(val
+            .get("message")
+            .and_then(|v| v.as_str())
+            .unwrap_or("moved")
+            .to_string())
+    }
+
     pub async fn copy_file(&self, workspace_id: &str, from: &str, to: &str) -> Result<String> {
         let payload = serde_json::json!({"from": from, "to": to});
         let val = self
             .exec_oneshot(workspace_id, "copy_file", payload)
+            .await?;
+        Ok(val
+            .get("message")
+            .and_then(|v| v.as_str())
+            .unwrap_or("copied")
+            .to_string())
+    }
+
+    pub async fn copy_file_in_root(
+        &self,
+        workspace_id: &str,
+        boundary: &fs::RootBoundary,
+        from: &str,
+        to: &str,
+    ) -> Result<String> {
+        let payload = serde_json::json!({"from": from, "to": to});
+        let val = self
+            .exec_oneshot_in_root(workspace_id, boundary, "copy_file", payload)
             .await?;
         Ok(val
             .get("message")
@@ -415,6 +468,23 @@ impl WorkspaceExecutionRouter {
         let payload = serde_json::json!({"path": path});
         let val = self
             .exec_oneshot(workspace_id, "extract_pdf_text", payload)
+            .await?;
+        Ok(val
+            .get("content")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string())
+    }
+
+    pub async fn extract_pdf_text_in_root(
+        &self,
+        workspace_id: &str,
+        boundary: &fs::RootBoundary,
+        path: &str,
+    ) -> Result<String> {
+        let payload = serde_json::json!({"path": path});
+        let val = self
+            .exec_oneshot_in_root(workspace_id, boundary, "extract_pdf_text", payload)
             .await?;
         Ok(val
             .get("content")

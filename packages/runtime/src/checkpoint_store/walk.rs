@@ -191,9 +191,9 @@ fn symlink_entry(path: &Path, root: &Path) -> Result<WalkEntry, WalkIssue> {
 
 fn static_exclude_matcher(root: &Path) -> Result<Gitignore, WalkError> {
     let mut builder = GitignoreBuilder::new(root);
-    // PLAN-0641 M5: the store walk (self/storage mode, explicit-only dev/gray) keeps the
-    // primary-root table; the graded per-root profile is the git-path capture surface.
-    for pattern in crate::checkpoint::ExcludeProfile::PrimaryRoot.patterns() {
+    // task-2089: the store walk and git-path capture share the same safety-only
+    // table; build-output noise comes from each root's own `.gitignore`.
+    for pattern in crate::checkpoint::ExcludeProfile::AllRoots.patterns() {
         builder
             .add_line(None, pattern)
             .map_err(|error| WalkError::ExcludeMatcher {
@@ -408,11 +408,6 @@ mod tests {
             ".npmrc",
             ".netrc",
             "id_rsa*",
-            "node_modules/",
-            "dist/",
-            "build/",
-            ".cache/",
-            ".tmp/",
             ".env",
             ".xihe-sentinel",
             ".xihe-probe-writable",
@@ -424,12 +419,11 @@ mod tests {
             ".xhs-restore-inprogress",
             ".xhs-restore-trash/",
         ];
-        // PLAN-0641 M5: the profile composition is safety-then-noise, and none of the frozen
-        // patterns carries a `!` negation, so exclude order is not semantic — the frozen
-        // contract is the SET of patterns the walker applies.
+        // Every root uses the same safety table; build output belongs to that
+        // root's .gitignore instead of a hidden primary-root noise profile.
         let mut expected = expected.to_vec();
         expected.sort_unstable();
-        let mut actual: Vec<&str> = crate::checkpoint::ExcludeProfile::PrimaryRoot
+        let mut actual: Vec<&str> = crate::checkpoint::ExcludeProfile::AllRoots
             .patterns()
             .collect();
         actual.sort_unstable();
@@ -440,7 +434,7 @@ mod tests {
     fn walk_applies_gitignore_negation_and_static_patterns() {
         let dir = tempfile::tempdir().expect("tempdir");
         let root = dir.path();
-        write_file(root, ".gitignore", b"*.log\n!keep.log\n");
+        write_file(root, ".gitignore", b"*.log\n!keep.log\nnode_modules/\n");
         write_file(root, "keep.log", b"keep");
         write_file(root, "drop.log", b"drop");
         write_file(root, "src/main.rs", b"fn main() {}");

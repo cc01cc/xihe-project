@@ -19,6 +19,9 @@ use std::time::Instant;
 use tempfile::TempDir;
 use xihe_runtime::checkpoint::{CaptureOutcome, ShadowGit};
 
+mod checkpoint_test_support;
+use checkpoint_test_support::{TestRestoreAliases, declare_primary_root};
+
 const WS: &str = "ws-perf-m0";
 
 struct Fixture {
@@ -31,6 +34,7 @@ impl Fixture {
         let temp = TempDir::new().expect("fixture tempdir");
         std::fs::create_dir_all(temp.path().join(WS)).expect("fixture workspace dir");
         let engine = ShadowGit::new(temp.path());
+        declare_primary_root(&engine, WS, &temp.path().join(WS));
         let capability = engine.probe().await;
         assert!(
             capability.available,
@@ -70,7 +74,7 @@ impl Fixture {
 
     async fn capture(&self, run_id: &str) -> CaptureOutcome {
         self.engine
-            .capture(WS, run_id, "perf-m0", "call-perf-m0", false)
+            .capture(WS, WS, run_id, "perf-m0", "call-perf-m0", false)
             .await
             .expect("capture")
     }
@@ -570,13 +574,14 @@ async fn m0_s6_self_10k() {
     let fixture = Fixture::new().await;
     let store_root = fixture.temp.path().join("self-store");
     let mut self_engine = ShadowGit::new(fixture.temp.path());
+    declare_primary_root(&self_engine, WS, &fixture.ws());
     self_engine
         .configure_checkpoint_storage(CheckpointStorageMode::Self_, &store_root)
         .expect("self store");
     let store = Store::open(&store_root).expect("store");
     fixture.write_bytes("seed.txt", 16);
     let _ = self_engine
-        .capture(WS, "m0-s6-seed", "perf-m0", "m0-s6-seed-call", false)
+        .capture(WS, WS, "m0-s6-seed", "perf-m0", "m0-s6-seed-call", false)
         .await
         .expect("seed capture");
 
@@ -607,7 +612,7 @@ async fn m0_s6_self_10k() {
 
     let first_started = Instant::now();
     let first = self_engine
-        .capture(WS, "m0-s6-first", "perf-m0", "m0-s6-first-call", false)
+        .capture(WS, WS, "m0-s6-first", "perf-m0", "m0-s6-first-call", false)
         .await
         .expect("first capture");
     let first_ms = first_started.elapsed().as_millis();
@@ -619,7 +624,7 @@ async fn m0_s6_self_10k() {
     }
     let incr_started = Instant::now();
     let incr = self_engine
-        .capture(WS, "m0-s6-incr", "perf-m0", "m0-s6-incr-call", false)
+        .capture(WS, WS, "m0-s6-incr", "perf-m0", "m0-s6-incr-call", false)
         .await
         .expect("incremental capture");
     let incr_ms = incr_started.elapsed().as_millis();
@@ -650,6 +655,7 @@ async fn m0_s6_self_10k() {
         fixture.write_bytes(&format!("src/small/s{index:05}.ts"), 700 + index);
     }
     let git_engine = ShadowGit::new(fixture.temp.path());
+    declare_primary_root(&git_engine, WS, &fixture.ws());
     let git_restore_started = Instant::now();
     let git_restore = git_engine
         .restore_execute(WS, &slice_ref, &[])

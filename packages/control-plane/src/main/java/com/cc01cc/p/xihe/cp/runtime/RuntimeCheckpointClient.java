@@ -216,27 +216,12 @@ public class RuntimeCheckpointClient {
     }
 
     /**
-     * Captures the terminal Run into one slice (Runtime-side idempotent per run;
-     * no-change answers {@code noChange=true} without writing a ref).
-     *
-     * <p>PLAN-0639 M7 (VM11): the primary-root form — {@code rootId} is omitted
-     * from the wire, so a single-root workspace sends exactly the pre-M7 payload.</p>
-     */
-    public CaptureResult capture(String workspaceId, String runId, String actor, String callId,
-                                 boolean abnormal) {
-        return capture(workspaceId, null, runId, actor, callId, abnormal);
-    }
-
-    /**
-     * PLAN-0639 M7 (VM11): capture one declared root of the workspace.
-     *
-     * <p>{@code rootId} blank ⇒ field omitted (primary root, byte-identical wire).
-     * A non-blank value routes the Runtime to that root's own shadow repo; the
-     * response then reports the captured root in {@link CaptureResult#rootId()}.</p>
+     * Capture one explicit declared root of the workspace. `rootId` is always on
+     * the wire; there is no primary-root omission path.
      */
     public CaptureResult capture(String workspaceId, String rootId, String runId, String actor,
                                  String callId, boolean abnormal) {
-        if (isBlank(workspaceId) || isBlank(runId)) {
+        if (isBlank(workspaceId) || isBlank(rootId) || isBlank(runId)) {
             return transportCapture(runId, "invalid_request");
         }
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -244,9 +229,7 @@ public class RuntimeCheckpointClient {
         payload.put("actor", actor);
         payload.put("callId", callId);
         payload.put("abnormal", abnormal);
-        if (!isBlank(rootId)) {
-            payload.put("rootId", rootId);
-        }
+        payload.put("rootId", rootId);
         String url = baseUrl(workspaceId) + "/capture";
         try {
             HttpResponse<String> response = send("capture", url, payload, CAPTURE_TIMEOUT);
@@ -333,28 +316,15 @@ public class RuntimeCheckpointClient {
         }
     }
 
-    /**
-     * Read-only revert dry-run against one target slice ref. 404 means the slice
-     * ref is gone (the caller flips the projection row to expired once).
-     */
-    public RevertPreview previewRevert(String workspaceId, String sliceRef) {
-        return previewRevert(workspaceId, null, sliceRef);
-    }
-
-    /**
-     * PLAN-0639 M8: preview the revert of one slice **of a declared root**. A blank
-     * {@code rootId} omits the field (primary root, pre-M8 wire unchanged).
-     */
+    /** Preview one slice of an explicit declared root. */
     public RevertPreview previewRevert(String workspaceId, String rootId, String sliceRef) {
-        if (isBlank(workspaceId) || isBlank(sliceRef)) {
+        if (isBlank(workspaceId) || isBlank(rootId) || isBlank(sliceRef)) {
             return transportPreview("invalid_request");
         }
         String url = baseUrl(workspaceId) + "/revert/preview";
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("sliceRef", sliceRef);
-        if (!isBlank(rootId)) {
-            payload.put("rootId", rootId);
-        }
+        payload.put("rootId", rootId);
         try {
             HttpResponse<String> response = send("revert_preview", url, payload, PREVIEW_TIMEOUT);
             int status = response.statusCode();
@@ -376,34 +346,17 @@ public class RuntimeCheckpointClient {
         }
     }
 
-    /**
-     * Executes the restore back to one target slice ref. The Runtime serializes
-     * restores itself (a concurrent restore answers 409 {@code CHECKPOINT_RESTORE_LOCKED});
-     * type changes must be acknowledged explicitly in {@code acknowledgeTypeChanges}.
-     */
-    public RevertResult revert(String workspaceId, String sliceRef,
-                               List<String> acknowledgeTypeChanges, boolean force,
-                               List<String> acknowledgeNestedRepos) {
-        return revert(workspaceId, null, sliceRef, acknowledgeTypeChanges, force,
-                acknowledgeNestedRepos);
-    }
-
-    /**
-     * PLAN-0639 M8: execute the revert of one slice **of a declared root**, so the
-     * Runtime resolves that root's own shadow repo and work tree.
-     */
+    /** Execute one slice of an explicit declared root. */
     public RevertResult revert(String workspaceId, String rootId, String sliceRef,
                                List<String> acknowledgeTypeChanges, boolean force,
                                List<String> acknowledgeNestedRepos) {
-        if (isBlank(workspaceId) || isBlank(sliceRef)) {
+        if (isBlank(workspaceId) || isBlank(rootId) || isBlank(sliceRef)) {
             return transportRevert("invalid_request");
         }
         String url = baseUrl(workspaceId) + "/revert";
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("sliceRef", sliceRef);
-        if (!isBlank(rootId)) {
-            payload.put("rootId", rootId);
-        }
+        payload.put("rootId", rootId);
         payload.put("acknowledgeTypeChanges",
                 acknowledgeTypeChanges == null ? List.of() : acknowledgeTypeChanges);
         // PLAN-0641 M3 (T4.2): force overrides the dirty gate; the acknowledgement
@@ -435,19 +388,13 @@ public class RuntimeCheckpointClient {
         }
     }
 
-    /** Reads one plain-text file out of a slice tree (≤ 1 MiB). */
-    public BlobResult checkpointBlob(String workspaceId, String sliceRef, String path) {
-        return checkpointBlob(workspaceId, null, sliceRef, path);
-    }
-
-    /** PLAN-0639 M8: read one file out of a slice that belongs to a declared root. */
+    /** Read one file out of a slice that belongs to an explicit declared root. */
     public BlobResult checkpointBlob(String workspaceId, String rootId, String sliceRef, String path) {
-        if (isBlank(workspaceId) || isBlank(sliceRef) || isBlank(path)) {
+        if (isBlank(workspaceId) || isBlank(rootId) || isBlank(sliceRef) || isBlank(path)) {
             return new BlobResult(Outcome.INVALID_REQUEST, path, sliceRef, null, "invalid_request", Map.of());
         }
         String url = baseUrl(workspaceId) + "/blob?sliceRef=" + encodeQuery(sliceRef)
-                + "&path=" + encodeQuery(path)
-                + (isBlank(rootId) ? "" : "&rootId=" + encodeQuery(rootId));
+                + "&path=" + encodeQuery(path) + "&rootId=" + encodeQuery(rootId);
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))

@@ -26,6 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class RuntimeCheckpointClientTest {
 
+    private static final String ROOT_ID = "root-1";
+
     private HttpServer server;
     private final AtomicReference<String> lastMethod = new AtomicReference<>();
     private final AtomicReference<String> lastPath = new AtomicReference<>();
@@ -76,7 +78,7 @@ class RuntimeCheckpointClientTest {
         RuntimeCheckpointClient client = new RuntimeCheckpointClient(url, "test-token");
 
         RuntimeCheckpointClient.CaptureResult result =
-                client.capture("ws-1", "run-1", "user-1", "call-1", false);
+                client.capture("ws-1", ROOT_ID, "run-1", "user-1", "call-1", false);
 
         assertEquals(RuntimeCheckpointClient.Outcome.OK, result.outcome());
         assertEquals("run-1", result.runId());
@@ -97,6 +99,7 @@ class RuntimeCheckpointClientTest {
         assertTrue(lastBody.get().contains("\"actor\":\"user-1\""));
         assertTrue(lastBody.get().contains("\"callId\":\"call-1\""));
         assertTrue(lastBody.get().contains("\"abnormal\":false"));
+        assertTrue(lastBody.get().contains("\"rootId\":\"root-1\""));
     }
 
     @Test
@@ -107,7 +110,7 @@ class RuntimeCheckpointClientTest {
         RuntimeCheckpointClient client = new RuntimeCheckpointClient(url, "test-token");
 
         RuntimeCheckpointClient.CaptureResult result =
-                client.capture("ws-1", "run-1", "user-1", "call-1", true);
+                client.capture("ws-1", ROOT_ID, "run-1", "user-1", "call-1", true);
 
         assertEquals(RuntimeCheckpointClient.Outcome.OK, result.outcome());
         assertTrue(result.noChange());
@@ -123,7 +126,7 @@ class RuntimeCheckpointClientTest {
                 "{\"code\":\"CHECKPOINT_INVALID_REQUEST\"}"));
         RuntimeCheckpointClient.CaptureResult invalid =
                 new RuntimeCheckpointClient(invalidUrl, "test-token")
-                        .capture("ws-1", "run-1", "user-1", "call-1", false);
+                        .capture("ws-1", ROOT_ID, "run-1", "user-1", "call-1", false);
         assertEquals(RuntimeCheckpointClient.Outcome.INVALID_REQUEST, invalid.outcome());
 
         server.stop(0);
@@ -131,7 +134,7 @@ class RuntimeCheckpointClientTest {
                 "{\"code\":\"CHECKPOINT_UNAVAILABLE\",\"reason\":\"git_unavailable\"}"));
         RuntimeCheckpointClient.CaptureResult unavailable =
                 new RuntimeCheckpointClient(unavailableUrl, "test-token")
-                        .capture("ws-1", "run-1", "user-1", "call-1", false);
+                        .capture("ws-1", ROOT_ID, "run-1", "user-1", "call-1", false);
         assertEquals(RuntimeCheckpointClient.Outcome.UNAVAILABLE, unavailable.outcome());
         assertEquals("git_unavailable", unavailable.reason());
 
@@ -139,7 +142,7 @@ class RuntimeCheckpointClientTest {
         String notFoundUrl = startServer((method, path) -> new Stub(404, "{\"code\":\"RUN_NOT_FOUND\"}"));
         RuntimeCheckpointClient.CaptureResult missing =
                 new RuntimeCheckpointClient(notFoundUrl, "test-token")
-                        .capture("ws-1", "run-1", "user-1", "call-1", false);
+                        .capture("ws-1", ROOT_ID, "run-1", "user-1", "call-1", false);
         assertEquals(RuntimeCheckpointClient.Outcome.NOT_FOUND, missing.outcome());
     }
 
@@ -149,7 +152,7 @@ class RuntimeCheckpointClientTest {
         RuntimeCheckpointClient client = new RuntimeCheckpointClient(url, "test-token");
 
         assertEquals(RuntimeCheckpointClient.Outcome.TRANSPORT,
-                client.capture("ws-1", "run-1", "user-1", "call-1", false).outcome());
+                client.capture("ws-1", ROOT_ID, "run-1", "user-1", "call-1", false).outcome());
 
         int closedPort;
         try (ServerSocket socket = new ServerSocket(0)) {
@@ -158,7 +161,7 @@ class RuntimeCheckpointClientTest {
         RuntimeCheckpointClient unreachable =
                 new RuntimeCheckpointClient("http://127.0.0.1:" + closedPort, "test-token");
         RuntimeCheckpointClient.CaptureResult result =
-                unreachable.capture("ws-1", "run-1", "user-1", "call-1", false);
+                unreachable.capture("ws-1", ROOT_ID, "run-1", "user-1", "call-1", false);
         assertEquals(RuntimeCheckpointClient.Outcome.TRANSPORT, result.outcome());
         assertEquals("unreachable", result.reason());
     }
@@ -210,14 +213,15 @@ class RuntimeCheckpointClientTest {
         RuntimeCheckpointClient client = new RuntimeCheckpointClient("http://127.0.0.1:1", "test-token");
 
         assertEquals(RuntimeCheckpointClient.Outcome.TRANSPORT,
-                client.capture(" ", "run-1", "user-1", "call-1", false).outcome());
+                client.capture(" ", ROOT_ID, "run-1", "user-1", "call-1", false).outcome());
         assertEquals(RuntimeCheckpointClient.Outcome.TRANSPORT, client.gc(null).outcome());
         assertEquals(RuntimeCheckpointClient.Outcome.INVALID_REQUEST, client.cleanup(" ").outcome());
-        assertEquals(RuntimeCheckpointClient.Outcome.TRANSPORT, client.previewRevert("ws-1", " ").outcome());
         assertEquals(RuntimeCheckpointClient.Outcome.TRANSPORT,
-                client.revert(" ", "refs/xihe/slices/1-a", List.of(), false, List.of()).outcome());
+                client.previewRevert("ws-1", ROOT_ID, " ").outcome());
+        assertEquals(RuntimeCheckpointClient.Outcome.TRANSPORT,
+                client.revert(" ", ROOT_ID, "refs/xihe/slices/1-a", List.of(), false, List.of()).outcome());
         assertEquals(RuntimeCheckpointClient.Outcome.INVALID_REQUEST,
-                client.checkpointBlob("ws-1", "refs/xihe/slices/1-a", " ").outcome());
+                client.checkpointBlob("ws-1", ROOT_ID, "refs/xihe/slices/1-a", " ").outcome());
         assertEquals(RuntimeCheckpointClient.Outcome.INVALID_REQUEST,
                 client.workspaceGitStatus("").outcome());
     }
@@ -238,7 +242,7 @@ class RuntimeCheckpointClientTest {
                         + "\"truncated\":false}"));
         RuntimeCheckpointClient client = new RuntimeCheckpointClient(url, "test-token");
 
-        RuntimeCheckpointClient.RevertPreview preview = client.previewRevert("ws-1", sliceRef);
+        RuntimeCheckpointClient.RevertPreview preview = client.previewRevert("ws-1", ROOT_ID, sliceRef);
 
         assertEquals(RuntimeCheckpointClient.Outcome.OK, preview.outcome());
         assertEquals(sliceRef, preview.sliceRef());
@@ -262,7 +266,8 @@ class RuntimeCheckpointClientTest {
         String conflictsUrl = startServer((method, path) -> new Stub(409,
                 "{\"code\":\"CHECKPOINT_TYPE_CHANGES_UNACKNOWLEDGED\",\"paths\":[\"a.txt\"]}"));
         RuntimeCheckpointClient.RevertPreview conflicts =
-                new RuntimeCheckpointClient(conflictsUrl, "test-token").previewRevert("ws-1", sliceRef);
+                new RuntimeCheckpointClient(conflictsUrl, "test-token")
+                        .previewRevert("ws-1", ROOT_ID, sliceRef);
         assertEquals(RuntimeCheckpointClient.Outcome.TYPE_CHANGES_UNACKNOWLEDGED, conflicts.outcome());
         assertEquals(List.of("a.txt"), conflicts.problem().get("paths"));
 
@@ -270,14 +275,16 @@ class RuntimeCheckpointClientTest {
         String lockedUrl = startServer((method, path) -> new Stub(409,
                 "{\"code\":\"CHECKPOINT_RESTORE_LOCKED\"}"));
         RuntimeCheckpointClient.RevertPreview locked =
-                new RuntimeCheckpointClient(lockedUrl, "test-token").previewRevert("ws-1", sliceRef);
+                new RuntimeCheckpointClient(lockedUrl, "test-token")
+                        .previewRevert("ws-1", ROOT_ID, sliceRef);
         assertEquals(RuntimeCheckpointClient.Outcome.RESTORE_LOCKED, locked.outcome());
 
         server.stop(0);
         String notSealedUrl = startServer((method, path) -> new Stub(409,
                 "{\"code\":\"CHECKPOINT_NOT_SEALED\"}"));
         assertEquals(RuntimeCheckpointClient.Outcome.NOT_SEALED,
-                new RuntimeCheckpointClient(notSealedUrl, "test-token").previewRevert("ws-1", sliceRef)
+                new RuntimeCheckpointClient(notSealedUrl, "test-token")
+                        .previewRevert("ws-1", ROOT_ID, sliceRef)
                         .outcome());
     }
 
@@ -287,14 +294,14 @@ class RuntimeCheckpointClientTest {
                 "{\"code\":\"CHECKPOINT_NOT_FOUND\"}"));
         assertEquals(RuntimeCheckpointClient.Outcome.NOT_FOUND,
                 new RuntimeCheckpointClient(notFoundUrl, "test-token")
-                        .previewRevert("ws-1", "refs/xihe/slices/1-a").outcome());
+                        .previewRevert("ws-1", ROOT_ID, "refs/xihe/slices/1-a").outcome());
 
         server.stop(0);
         String unavailableUrl = startServer((method, path) -> new Stub(503,
                 "{\"code\":\"CHECKPOINT_UNAVAILABLE\",\"reason\":\"git_unavailable\"}"));
         RuntimeCheckpointClient.RevertPreview unavailable =
                 new RuntimeCheckpointClient(unavailableUrl, "test-token")
-                        .previewRevert("ws-1", "refs/xihe/slices/1-a");
+                        .previewRevert("ws-1", ROOT_ID, "refs/xihe/slices/1-a");
         assertEquals(RuntimeCheckpointClient.Outcome.UNAVAILABLE, unavailable.outcome());
         assertEquals("git_unavailable", unavailable.reason());
 
@@ -304,7 +311,7 @@ class RuntimeCheckpointClientTest {
         }
         RuntimeCheckpointClient.RevertPreview transport =
                 new RuntimeCheckpointClient("http://127.0.0.1:" + closedPort, "test-token")
-                        .previewRevert("ws-1", "refs/xihe/slices/1-a");
+                        .previewRevert("ws-1", ROOT_ID, "refs/xihe/slices/1-a");
         assertEquals(RuntimeCheckpointClient.Outcome.TRANSPORT, transport.outcome());
         assertEquals("unreachable", transport.reason());
     }
@@ -321,7 +328,7 @@ class RuntimeCheckpointClientTest {
         RuntimeCheckpointClient client = new RuntimeCheckpointClient(url, "test-token");
 
         RuntimeCheckpointClient.RevertResult result =
-                client.revert("ws-1", sliceRef, List.of("b.txt"), false, List.of());
+                client.revert("ws-1", ROOT_ID, sliceRef, List.of("b.txt"), false, List.of());
 
         assertEquals(RuntimeCheckpointClient.Outcome.OK, result.outcome());
         assertEquals(sliceRef, result.sliceRef());
@@ -343,7 +350,7 @@ class RuntimeCheckpointClientTest {
                 "{\"code\":\"CHECKPOINT_RESTORE_LOCKED\"}"));
         RuntimeCheckpointClient.RevertResult locked =
                 new RuntimeCheckpointClient(lockedUrl, "test-token")
-                        .revert("ws-1", "refs/xihe/slices/1-a", List.of(), false, List.of());
+                        .revert("ws-1", ROOT_ID, "refs/xihe/slices/1-a", List.of(), false, List.of());
         assertEquals(RuntimeCheckpointClient.Outcome.RESTORE_LOCKED, locked.outcome());
 
         server.stop(0);
@@ -351,7 +358,7 @@ class RuntimeCheckpointClientTest {
                 "{\"code\":\"CHECKPOINT_TYPE_CHANGES_UNACKNOWLEDGED\",\"paths\":[\"a.txt\"]}"));
         RuntimeCheckpointClient.RevertResult conflicts =
                 new RuntimeCheckpointClient(conflictsUrl, "test-token")
-                        .revert("ws-1", "refs/xihe/slices/1-a", List.of(), false, List.of());
+                        .revert("ws-1", ROOT_ID, "refs/xihe/slices/1-a", List.of(), false, List.of());
         assertEquals(RuntimeCheckpointClient.Outcome.TYPE_CHANGES_UNACKNOWLEDGED, conflicts.outcome());
         assertTrue(lastBody.get().contains("\"acknowledgeTypeChanges\":[]"));
 
@@ -360,7 +367,8 @@ class RuntimeCheckpointClientTest {
                 "{\"code\":\"CHECKPOINT_NOT_FOUND\"}"));
         assertEquals(RuntimeCheckpointClient.Outcome.NOT_FOUND,
                 new RuntimeCheckpointClient(notFoundUrl, "test-token")
-                        .revert("ws-1", "refs/xihe/slices/1-a", List.of(), false, List.of()).outcome());
+                        .revert("ws-1", ROOT_ID, "refs/xihe/slices/1-a", List.of(), false, List.of())
+                        .outcome());
     }
 
     @Test
@@ -369,20 +377,21 @@ class RuntimeCheckpointClientTest {
         RuntimeCheckpointClient client = new RuntimeCheckpointClient(url, "test-token");
 
         RuntimeCheckpointClient.BlobResult ok =
-                client.checkpointBlob("ws-1", "refs/xihe/slices/1-a", "src/a b.txt");
+                client.checkpointBlob("ws-1", ROOT_ID, "refs/xihe/slices/1-a", "src/a b.txt");
 
         assertEquals(RuntimeCheckpointClient.Outcome.OK, ok.outcome());
         assertEquals("hello blob", ok.content());
         assertEquals("GET", lastMethod.get());
         assertEquals("/internal/v1/runtime/workspaces/ws-1/checkpoints/blob", lastPath.get());
-        assertEquals("sliceRef=refs%2Fxihe%2Fslices%2F1-a&path=src%2Fa%20b.txt", lastQuery.get());
+        assertEquals("sliceRef=refs%2Fxihe%2Fslices%2F1-a&path=src%2Fa%20b.txt&rootId=root-1",
+                lastQuery.get());
 
         server.stop(0);
         String tooLargeUrl = startServer((method, path) -> new Stub(413,
                 "{\"code\":\"CHECKPOINT_BLOB_TOO_LARGE\",\"path\":\"big.bin\",\"size\":9,\"max\":5}"));
         RuntimeCheckpointClient.BlobResult tooLarge =
                 new RuntimeCheckpointClient(tooLargeUrl, "test-token")
-                        .checkpointBlob("ws-1", "refs/xihe/slices/1-a", "big.bin");
+                        .checkpointBlob("ws-1", ROOT_ID, "refs/xihe/slices/1-a", "big.bin");
         assertEquals(RuntimeCheckpointClient.Outcome.TOO_LARGE, tooLarge.outcome());
         assertEquals(9, ((Number) tooLarge.problem().get("size")).intValue());
 
@@ -391,14 +400,15 @@ class RuntimeCheckpointClientTest {
                 "{\"code\":\"CHECKPOINT_INVALID_REQUEST\"}"));
         assertEquals(RuntimeCheckpointClient.Outcome.INVALID_REQUEST,
                 new RuntimeCheckpointClient(invalidUrl, "test-token")
-                        .checkpointBlob("ws-1", "refs/xihe/slices/1-a", "../x").outcome());
+                        .checkpointBlob("ws-1", ROOT_ID, "refs/xihe/slices/1-a", "../x").outcome());
 
         server.stop(0);
         String notFoundUrl = startServer((method, path) -> new Stub(404,
                 "{\"code\":\"CHECKPOINT_NOT_FOUND\"}"));
         assertEquals(RuntimeCheckpointClient.Outcome.NOT_FOUND,
                 new RuntimeCheckpointClient(notFoundUrl, "test-token")
-                        .checkpointBlob("ws-1", "refs/xihe/slices/1-a", "gone.txt").outcome());
+                        .checkpointBlob("ws-1", ROOT_ID, "refs/xihe/slices/1-a", "gone.txt")
+                        .outcome());
     }
 
     @Test

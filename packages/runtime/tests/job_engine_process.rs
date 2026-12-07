@@ -508,6 +508,7 @@ fn mxc_command_bypass_matrix_rejects_outside_writes() {
                 cwd: Some(root.to_string_lossy().into_owned()),
                 env: BTreeMap::new(),
                 timeout_secs: 30,
+                narrowing: xihe_runtime::call_scope::Narrowing::TargetPath,
             },
             &output_dir,
         )
@@ -579,6 +580,7 @@ fn mxc_path_normalization_and_missing_tool_are_classified() {
                 cwd: Some(root.to_string_lossy().into_owned()),
                 env: BTreeMap::new(),
                 timeout_secs: 30,
+                narrowing: xihe_runtime::call_scope::Narrowing::TargetPath,
             },
             &output_dir,
         )
@@ -603,6 +605,7 @@ fn mxc_path_normalization_and_missing_tool_are_classified() {
             cwd: Some(root.to_string_lossy().into_owned()),
             env: BTreeMap::new(),
             timeout_secs: 5,
+            narrowing: xihe_runtime::call_scope::Narrowing::TargetPath,
         },
         &output_dir,
     )
@@ -676,6 +679,7 @@ fn mxc_path_normalization_and_missing_tool_are_classified() {
                 ("npm_config_audit".to_string(), "false".to_string()),
             ]),
             timeout_secs: 30,
+            narrowing: xihe_runtime::call_scope::Narrowing::TargetPath,
         },
         &root.join("job-output").join("package"),
     )

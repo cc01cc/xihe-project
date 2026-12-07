@@ -66,6 +66,10 @@ pub struct JobStartRequest {
     /// D-1982: the CP-frozen root set for a `scoped` run. Absent = workspace mode.
     #[serde(default)]
     pub root_grants: Option<Vec<xihe_runtime::run_scope::RootGrant>>,
+    /// The Run's frozen working root. Required when `cwd` is omitted; a
+    /// relative cwd is resolved against it.
+    #[serde(default)]
+    pub working_root_id: Option<String>,
 }
 
 pub(crate) fn job_not_found_problem(
@@ -423,26 +427,124 @@ pub(crate) async fn workspace_job_start_handler(
         env,
         env_allowlist,
         root_grants,
+        working_root_id,
     } = req;
     // PLAN-0393 T1.8: non-Docker workspaces start through the process job
     // engine; Docker keeps the container launcher.
     if let Some(context) = direct_attach_job_context(&app, &ws_id).await? {
-        let start = start_direct_attach_job(
-            &app,
-            &ws_id,
-            &context.mode,
-            &context.workspace_path,
-            &job_id,
-            &command,
-            args,
-            cwd,
-            env,
-            env_allowlist,
-            timeout_secs,
-        );
-        return match root_grants {
-            Some(grants) => xihe_runtime::run_scope::scope_root_grants(grants, start).await,
-            None => start.await,
+        // Workspace-scoped jobs have no Run snapshot to resolve; they keep the
+        // established workspace-path cwd. Run-scoped jobs must name the frozen
+        // working root instead of falling back to a first/primary root.
+        if working_root_id.is_none() && root_grants.is_none() {
+            return start_direct_attach_job(
+                &app,
+                &ws_id,
+                &context.mode,
+                &context.workspace_path,
+                &job_id,
+                &command,
+                args,
+                cwd,
+                env,
+                env_allowlist,
+                timeout_secs,
+            )
+            .await;
+        }
+        let working_root_for_start = working_root_id.clone();
+        let working_root_for_scope = working_root_id.clone();
+        let root_grants_for_scope = root_grants.clone();
+        let app_for_start = app.clone();
+        let start = async move {
+            let roots = app_for_start
+                .workspace_ensurer
+                .declared_roots(&ws_id)
+                .await
+                .map_err(runtime_problem)?;
+            let marker = working_root_for_start.as_deref().ok_or_else(|| {
+                runtime_problem(RuntimeError::InvalidPath("ROOT_ID_REQUIRED".into()))
+            })?;
+            let boundary = xihe_runtime::fs::select_root_boundary(&roots.paths(), marker)
+                .map_err(runtime_problem)?;
+            let cwd = match cwd {
+                Some(value) if value.trim().is_empty() => {
+                    boundary.host_path.to_string_lossy().into_owned()
+                }
+                Some(value) if std::path::Path::new(&value).is_absolute() => value,
+                Some(value) => {
+                    if value.split(['/', '\\']).any(|part| part == "..") {
+                        return Err(runtime_problem(RuntimeError::InvalidPath(
+                            "CWD_INVALID".into(),
+                        )));
+                    }
+                    boundary
+                        .host_path
+                        .join(value)
+                        .to_string_lossy()
+                        .into_owned()
+                }
+                None => boundary.host_path.to_string_lossy().into_owned(),
+            };
+            let scope = xihe_runtime::call_scope::narrow_to_cwd(&roots, &cwd).map_err(|error| {
+                runtime_problem(RuntimeError::InvalidPath(format!("call scope {error}")))
+            })?;
+            let cwd_root = scope.roots.roots.first().ok_or_else(|| {
+                runtime_problem(RuntimeError::InvalidPath("CWD_ROOT_REQUIRED".into()))
+            })?;
+            if cwd_root.root_id != boundary.root_id {
+                return Err(runtime_problem(RuntimeError::InvalidPath(format!(
+                    "CWD_ROOT_MISMATCH: cwd selects rootId={} but the working root is {}",
+                    cwd_root.root_id, boundary.root_id
+                ))));
+            }
+            let canonical_cwd = std::path::Path::new(&cwd).canonicalize().map_err(|error| {
+                runtime_problem(RuntimeError::InvalidPath(format!(
+                    "CWD_INVALID: {}",
+                    error.kind()
+                )))
+            })?;
+            if !canonical_cwd.is_dir() {
+                return Err(runtime_problem(RuntimeError::InvalidPath(
+                    "CWD_INVALID: cwd is not a directory".into(),
+                )));
+            }
+            let canonical_text = canonical_cwd.to_string_lossy();
+            let boundary_text = boundary.host_path.to_string_lossy();
+            let normalized_cwd = xihe_runtime::call_scope::normalize_path(&canonical_text)
+                .map_err(|error| runtime_problem(RuntimeError::InvalidPath(error.to_string())))?;
+            let normalized_root = xihe_runtime::call_scope::normalize_path(&boundary_text)
+                .map_err(|error| runtime_problem(RuntimeError::InvalidPath(error.to_string())))?;
+            if !xihe_runtime::call_scope::path_within(&normalized_cwd, &normalized_root) {
+                return Err(runtime_problem(RuntimeError::InvalidPath(format!(
+                    "CWD_OUTSIDE_ROOT: cwd must remain inside rootId={}",
+                    boundary.root_id
+                ))));
+            }
+            let cwd = canonical_cwd.to_string_lossy().into_owned();
+            start_direct_attach_job(
+                &app_for_start,
+                &ws_id,
+                &context.mode,
+                &context.workspace_path,
+                &job_id,
+                &command,
+                args,
+                Some(cwd),
+                env,
+                env_allowlist,
+                timeout_secs,
+            )
+            .await
+        };
+        let scoped = async move {
+            match root_grants_for_scope {
+                Some(grants) => xihe_runtime::run_scope::scope_root_grants(grants, start).await,
+                None => start.await,
+            }
+        };
+        return match working_root_for_scope {
+            Some(root_id) => xihe_runtime::run_scope::scope_working_root(root_id, scoped).await,
+            None => scoped.await,
         };
     }
     if root_grants.is_some() {

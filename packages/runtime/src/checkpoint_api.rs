@@ -384,23 +384,20 @@ impl CheckpointService {
         self.engine.clear_work_tree_override(workspace_id);
     }
 
-    /// Capture the workspace as one checkpoint slice (the single capture point).
-    ///
-    /// PLAN-0639 M7 (VM11): the primary-root form; delegates to
-    /// [`Self::capture_for_root`] with `root_id = workspace_id`, so a single-root
-    /// workspace keeps the exact pre-M7 behavior (root[0].id == workspaceId).
+    /// Capture one explicitly selected declared root.
     ///
     /// Idempotent per `(workspace, root, run)` within this process: a replay whose
     /// slice ref still resolves returns the recorded outcome unchanged.
     pub async fn capture(
         &self,
         workspace_id: &str,
+        root_id: &str,
         run_id: &str,
         actor: &str,
         call_id: &str,
         abnormal: bool,
     ) -> Result<CaptureOutcome, CaptureFailure> {
-        self.capture_for_root(workspace_id, workspace_id, run_id, actor, call_id, abnormal)
+        self.capture_for_root(workspace_id, root_id, run_id, actor, call_id, abnormal)
             .await
     }
 
@@ -1024,9 +1021,13 @@ mod tests {
             .with_git_binary("xihe-git-missing-binary")
             .with_checkpoint_storage(CheckpointStorageMode::Self_, &store_root)
             .expect("self store");
+        service.set_declared_roots(
+            "ws-1",
+            vec![("ws-1".to_string(), work.to_string_lossy().into_owned())],
+        );
 
         let capture = service
-            .capture("ws-1", "run-nogit-1", "tester", "call-1", false)
+            .capture("ws-1", "ws-1", "run-nogit-1", "tester", "call-1", false)
             .await
             .expect("capture must not need git");
         let slice_ref = capture.slice_ref.expect("slice ref");
@@ -1073,12 +1074,16 @@ mod tests {
         let service = CheckpointService::new(&host)
             .with_checkpoint_storage(CheckpointStorageMode::Self_, &store_root)
             .expect("self store");
+        service.set_declared_roots(
+            "ws-1",
+            vec![("ws-1".to_string(), work.to_string_lossy().into_owned())],
+        );
         if !service.engine().git_binary_available() {
             return;
         }
 
         let capture = service
-            .capture("ws-1", "run-backup-1", "tester", "call-1", false)
+            .capture("ws-1", "ws-1", "run-backup-1", "tester", "call-1", false)
             .await
             .expect("capture");
         let slice_ref = capture.slice_ref.expect("slice ref");
@@ -1159,10 +1164,14 @@ mod tests {
         let service = CheckpointService::new(&host)
             .with_checkpoint_storage(CheckpointStorageMode::Self_, &store_root)
             .expect("self store");
+        service.set_declared_roots(
+            "ws-1",
+            vec![("ws-1".to_string(), work.to_string_lossy().into_owned())],
+        );
 
         // capture #1
         let first = service
-            .capture("ws-1", "t35-run-1", "tester", "call-1", false)
+            .capture("ws-1", "ws-1", "t35-run-1", "tester", "call-1", false)
             .await
             .expect("capture #1 must not need git");
         let first_ref = first.slice_ref.expect("slice #1");
@@ -1170,7 +1179,7 @@ mod tests {
         // capture #2 after a change
         std::fs::write(work.join("a.txt"), "alpha-modified").expect("mutate a");
         let second = service
-            .capture("ws-1", "t35-run-2", "tester", "call-2", false)
+            .capture("ws-1", "ws-1", "t35-run-2", "tester", "call-2", false)
             .await
             .expect("capture #2 must not need git");
         let second_ref = second.slice_ref.expect("slice #2");
@@ -1207,7 +1216,7 @@ mod tests {
 
         // restore full: workspace must return to slice #1 contents.
         let full = service
-            .restore_execute_for_root("ws-1", None, &first_ref, &[], false, &[])
+            .restore_execute_for_root("ws-1", "ws-1", &first_ref, &[], false, &[])
             .await
             .expect("full restore");
         assert!(full.counts.restored >= 2);
@@ -1221,7 +1230,7 @@ mod tests {
         let scoped = service
             .restore_execute_for_root_paths(
                 "ws-1",
-                None,
+                "ws-1",
                 &second_ref,
                 &[],
                 false,

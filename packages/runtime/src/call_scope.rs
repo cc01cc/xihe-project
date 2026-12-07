@@ -30,8 +30,7 @@ use std::path::Path;
 use crate::hydrate::{DeclaredRoot, ResolvedRoots, RootAccess};
 
 /// Filesystem tools receive one root: the most specific root that contains the
-/// target. Paths outside the frozen set fail closed instead of falling back to
-/// the primary root.
+/// target. Paths outside the frozen set fail closed with no implicit root.
 pub const FILE_TARGET_TOOLS: &[&str] = &[
     "read_file",
     "read_file_range",
@@ -95,7 +94,7 @@ pub enum CallScopeError {
     EmptyTarget,
     ParentTraversal,
     DuplicateRoot,
-    ParentChildConflict,
+    WorkingRootRequired,
     GitMetadataRootRequired,
     TargetOutsideFrozenRoots,
     InvalidRootPath,
@@ -109,7 +108,7 @@ impl std::fmt::Display for CallScopeError {
             Self::EmptyTarget => "CALL_SCOPE_EMPTY_TARGET",
             Self::ParentTraversal => "CALL_SCOPE_PARENT_TRAVERSAL",
             Self::DuplicateRoot => "CALL_SCOPE_DUPLICATE_ROOT",
-            Self::ParentChildConflict => "CALL_SCOPE_PARENT_CHILD_CONFLICT",
+            Self::WorkingRootRequired => "CALL_SCOPE_WORKING_ROOT_REQUIRED",
             Self::GitMetadataRootRequired => "CALL_SCOPE_GIT_METADATA_ROOT_REQUIRED",
             Self::TargetOutsideFrozenRoots => "CALL_SCOPE_TARGET_OUTSIDE_GRANTS",
             Self::InvalidRootPath => "CALL_SCOPE_INVALID_ROOT_PATH",
@@ -209,19 +208,19 @@ pub fn validate_frozen(roots: &ResolvedRoots) -> Result<(), CallScopeError> {
         }) {
             return Err(CallScopeError::DuplicateRoot);
         }
-        // `.git` (and any other repository-metadata child root) is an
-        // intentional child of the work tree. Every other parent/child pair is
-        // ambiguous for a root+access decision, so it fails closed instead of
-        // letting the deeper list entry silently win.
+        // Declared roots may legitimately nest. The deepest containing root wins
+        // for one target; checkpoint capture excludes the child from the parent.
+        // `.git` remains an independent metadata root.
         for (existing_id, existing_path) in &paths_by_root {
-            let parent_child =
-                path_within(&normalized, existing_path) || path_within(existing_path, &normalized);
             let self_git = is_git_root(root) || is_git_metadata_root_by_path(&normalized);
             let existing_git =
                 existing_id.ends_with(":git") || is_git_metadata_root_by_path(existing_path);
-            let git_pair = self_git != existing_git;
-            if parent_child && !git_pair {
-                return Err(CallScopeError::ParentChildConflict);
+            if self_git
+                && existing_git
+                && (path_within(&normalized, existing_path)
+                    || path_within(existing_path, &normalized))
+            {
+                return Err(CallScopeError::DuplicateRoot);
             }
         }
         paths_by_root.push((root.root_id.clone(), normalized));
@@ -337,8 +336,8 @@ fn target_paths_for<'a>(
         }
     };
     match tool {
-        "read_file" | "read_file_range" | "list_directory" | "glob" | "grep"
-        | "get_file_info" | "watch_directory" | "extract_pdf_text" => {
+        "read_file" | "read_file_range" | "list_directory" | "glob" | "grep" | "get_file_info"
+        | "watch_directory" | "extract_pdf_text" => {
             push(RootAccess::Read, "path");
         }
         "write_file" | "mkdir" => push(RootAccess::Write, "path"),
@@ -368,31 +367,43 @@ fn target_paths_for<'a>(
 ///
 /// All target paths must resolve into the frozen set; the result is the union
 /// of the selected roots (write access wins for a path present as both sides of
-/// a move/copy). A relative target is resolved against the Run's primary root
-/// only (`roots[0]`), never against an arbitrary declared root.
+/// a move/copy). A relative target is resolved against the Run's frozen working
+/// root, never against the first grant or the workspace host path.
 pub fn narrow_target_paths(
     roots: &ResolvedRoots,
+    working_root_id: &str,
     tool: &str,
     arguments: &serde_json::Map<String, serde_json::Value>,
 ) -> Result<CallScope, CallScopeError> {
     validate_frozen(roots)?;
     let targets = target_paths_for(tool, arguments);
     if targets.is_empty() {
-        return Ok(run_default(roots));
+        return narrow_to_target(roots, working_root_id, None);
     }
-    let base = roots.roots.first().map(|root| root.host_path.as_str());
+    let base = roots
+        .roots
+        .iter()
+        .find(|root| root.root_id == working_root_id)
+        .map(|root| root.host_path.as_str())
+        .ok_or(CallScopeError::WorkingRootRequired)?;
     let mut selected: Vec<DeclaredRoot> = Vec::new();
     let mut matched_path: Option<String> = None;
     for (access, target) in targets {
-        let scope = narrow_to_target(roots, target, base)?;
-        let root = scope.roots.roots[0].clone();
+        let scope = narrow_to_target(roots, target, Some(base))?;
+        let root = scope
+            .roots
+            .roots
+            .first()
+            .cloned()
+            .ok_or(CallScopeError::InvalidRootPath)?;
         if access.is_write() && !root.access.is_write() {
             return Err(CallScopeError::ReadOnlyRoot);
         }
         matched_path = Some(scope.matched_path.unwrap_or_else(|| target.to_string()));
-        if !selected.iter().any(|existing| {
-            existing.root_id == root.root_id && existing.access == root.access
-        }) {
+        if !selected
+            .iter()
+            .any(|existing| existing.root_id == root.root_id && existing.access == root.access)
+        {
             selected.push(root);
         }
     }
@@ -406,6 +417,16 @@ pub fn narrow_target_paths(
     })
 }
 
+/// Select one declared root by id for a directoryless file operation.
+pub fn root_by_id(roots: &ResolvedRoots, root_id: &str) -> Result<DeclaredRoot, CallScopeError> {
+    validate_frozen(roots)?;
+    roots
+        .roots
+        .iter()
+        .find(|root| root.root_id == root_id)
+        .cloned()
+        .ok_or(CallScopeError::TargetOutsideFrozenRoots)
+}
 
 /// A stable `(rootId, access)` projection for logs. Never includes a path
 /// outside the frozen set, and never includes a secret.
@@ -479,6 +500,7 @@ mod tests {
     fn file_tool_target_uses_own_path_not_whole_frozen_set() {
         let scope = narrow_target_paths(
             &roots(),
+            "ws",
             "write_file",
             &serde_json::json!({"path": "C:/ws/src/a.ts", "content": "x"})
                 .as_object()
@@ -501,10 +523,10 @@ mod tests {
             .unwrap()
             .clone();
         assert_eq!(
-            narrow_target_paths(&read_only, "write_file", &arguments).unwrap_err(),
+            narrow_target_paths(&read_only, "ws", "write_file", &arguments).unwrap_err(),
             CallScopeError::ReadOnlyRoot
         );
-        assert!(narrow_target_paths(&read_only, "read_file", &arguments).is_ok());
+        assert!(narrow_target_paths(&read_only, "ws", "read_file", &arguments).is_ok());
     }
 
     #[test]
@@ -518,7 +540,7 @@ mod tests {
             .unwrap()
             .clone();
         assert_eq!(
-            narrow_target_paths(&read_only, "move_file", &arguments).unwrap_err(),
+            narrow_target_paths(&read_only, "ws", "move_file", &arguments).unwrap_err(),
             CallScopeError::ReadOnlyRoot
         );
     }
@@ -538,7 +560,7 @@ mod tests {
         .as_object()
         .unwrap()
         .clone();
-        let scope = narrow_target_paths(&patched, "apply_patch", &arguments).expect("both");
+        let scope = narrow_target_paths(&patched, "ws", "apply_patch", &arguments).expect("both");
         assert_eq!(scope.roots.roots.len(), 2);
         let outside = serde_json::json!({"patches": [
             {"path": "C:/ws/a.ts"}, {"path": "C:/third/b.ts"}
@@ -547,7 +569,7 @@ mod tests {
         .unwrap()
         .clone();
         assert_eq!(
-            narrow_target_paths(&patched, "apply_patch", &outside).unwrap_err(),
+            narrow_target_paths(&patched, "ws", "apply_patch", &outside).unwrap_err(),
             CallScopeError::TargetOutsideFrozenRoots
         );
     }
@@ -577,7 +599,7 @@ mod tests {
     }
 
     #[test]
-    fn sibling_parent_child_conflict_still_fails_closed() {
+    fn nested_declared_roots_select_the_deepest_boundary() {
         let conflicted = ResolvedRoots {
             isolation: crate::hydrate::IsolationMode::Scoped,
             roots: vec![
@@ -585,10 +607,9 @@ mod tests {
                 root("inner", "C:/ws/src", RootAccess::Write),
             ],
         };
-        assert_eq!(
-            validate_frozen(&conflicted).unwrap_err(),
-            CallScopeError::ParentChildConflict
-        );
+        validate_frozen(&conflicted).expect("nested declared roots are first-class");
+        let inner = narrow_to_target(&conflicted, "C:/ws/src/a.ts", None).expect("deepest root");
+        assert_eq!(inner.roots.roots[0].root_id, "inner");
     }
 
     #[test]

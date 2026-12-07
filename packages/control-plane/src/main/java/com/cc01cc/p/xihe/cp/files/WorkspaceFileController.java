@@ -246,7 +246,13 @@ public class WorkspaceFileController {
                 return ProblemDetailsHandler.problemResponse(
                         HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Filename is required");
             }
-            if (!runtimeFileClient.writeBinary(workspaceId, originalName, file.getBytes())) {
+            if (workspace.getDefaultWorkingRootId() == null) {
+                return ProblemDetailsHandler.problemResponse(
+                        HttpStatus.CONFLICT, "WORKING_ROOT_REQUIRED",
+                        "Workspace has no default working root");
+            }
+            if (!runtimeFileClient.writeBinary(workspaceId,
+                    workspace.getDefaultWorkingRootId().toString(), originalName, file.getBytes())) {
                 return ProblemDetailsHandler.problemResponse(
                         HttpStatus.BAD_GATEWAY, "RUNTIME_UNAVAILABLE", "Runtime rejected the upload");
             }

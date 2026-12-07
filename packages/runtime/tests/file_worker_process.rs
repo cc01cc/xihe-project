@@ -49,8 +49,8 @@ fn assert_worker_succeeded(output: &std::process::Output) {
 fn real_worker_process_preserves_binary_bytes() {
     let workspace = TempDir::new().expect("workspace");
     let payload = [0x00, 0x01, 0x7f, 0x80, 0xfe, 0xff];
-    let frame = encode_binary_request("nested/data.bin", None, &payload).expect("frame");
-    let output = run_worker(workspace.path(), &[], &frame);
+    let frame = encode_binary_request("nested/data.bin", Some("main"), &payload).expect("frame");
+    let output = run_worker(workspace.path(), &[("main", workspace.path())], &frame);
     assert_worker_succeeded(&output);
     assert_eq!(
         std::fs::read(workspace.path().join("nested/data.bin")).expect("binary output"),

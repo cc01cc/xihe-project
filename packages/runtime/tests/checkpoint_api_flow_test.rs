@@ -27,6 +27,10 @@ async fn slice_flow_capture_write_capture_reports_changes_and_no_change() {
     let ws = temp.path().join(WS);
     std::fs::write(ws.join("notes.md"), "before\n").expect("fixture notes");
     let service = CheckpointService::new(temp.path());
+    service.set_declared_roots(
+        WS,
+        vec![(WS.to_string(), ws.to_string_lossy().into_owned())],
+    );
     let diagnostics = service.diagnostics().await;
     assert!(
         diagnostics.capable,
@@ -35,7 +39,7 @@ async fn slice_flow_capture_write_capture_reports_changes_and_no_change() {
 
     // C0 (workspace materialization baseline) uses the reserved run id.
     let c0 = service
-        .capture(WS, C0_RUN_ID, "materialize", "materialize", false)
+        .capture(WS, WS, C0_RUN_ID, "materialize", "materialize", false)
         .await
         .expect("C0 capture");
     assert!(!c0.no_change);
@@ -57,7 +61,7 @@ async fn slice_flow_capture_write_capture_reports_changes_and_no_change() {
     std::fs::write(ws.join("notes.md"), "after\n").expect("modify notes");
 
     let captured = service
-        .capture(WS, "run-flow", "integration", "call-flow", false)
+        .capture(WS, WS, "run-flow", "integration", "call-flow", false)
         .await
         .expect("capture the run");
     assert!(!captured.no_change);
@@ -75,7 +79,7 @@ async fn slice_flow_capture_write_capture_reports_changes_and_no_change() {
 
     // Same-run replay within this process is idempotent.
     let replay = service
-        .capture(WS, "run-flow", "integration", "call-flow", false)
+        .capture(WS, WS, "run-flow", "integration", "call-flow", false)
         .await
         .expect("idempotent replay");
     assert_eq!(
@@ -85,7 +89,7 @@ async fn slice_flow_capture_write_capture_reports_changes_and_no_change() {
 
     // An unchanged workspace captured under another run writes no slice.
     let no_change = service
-        .capture(WS, "run-clean", "integration", "call-clean", false)
+        .capture(WS, WS, "run-clean", "integration", "call-clean", false)
         .await
         .expect("no-change capture");
     assert!(no_change.no_change);
@@ -96,7 +100,7 @@ async fn slice_flow_capture_write_capture_reports_changes_and_no_change() {
     // Abnormal captures are ordinary slices with a different state marker.
     std::fs::write(ws.join("notes.md"), "abnormal\n").expect("modify notes");
     let abnormal = service
-        .capture(WS, "run-abnormal", "integration", "call-abnormal", true)
+        .capture(WS, WS, "run-abnormal", "integration", "call-abnormal", true)
         .await
         .expect("abnormal capture");
     assert_eq!(abnormal.state, "abnormal-captured");
@@ -126,8 +130,15 @@ async fn slice_flow_capture_without_git_reports_unavailable() {
     std::fs::create_dir_all(temp.path().join(WS)).expect("fixture workspace");
     let service =
         CheckpointService::new(temp.path()).with_git_binary("xihe-runtime-missing-git-binary");
+    service.set_declared_roots(
+        WS,
+        vec![(
+            WS.to_string(),
+            temp.path().join(WS).to_string_lossy().into_owned(),
+        )],
+    );
     match service
-        .capture(WS, "run-1", "integration", "call-1", false)
+        .capture(WS, WS, "run-1", "integration", "call-1", false)
         .await
     {
         Err(xihe_runtime::checkpoint_api::CaptureFailure::Unavailable { reason, .. }) => {

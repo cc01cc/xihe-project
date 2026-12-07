@@ -13,6 +13,7 @@ use tokio::task_local;
 use crate::hydrate::{DeclaredRoot, IsolationMode, ResolvedRoots, RootAccess};
 
 pub const ROOT_GRANTS_HEADER: &str = "x-xh-root-grants";
+pub const WORKING_ROOT_HEADER: &str = "x-xh-working-root-id";
 const MAX_ROOT_GRANTS: usize = 64;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -29,6 +30,7 @@ fn default_access() -> RootAccess {
 
 task_local! {
     static ROOT_GRANTS: Vec<RootGrant>;
+    static WORKING_ROOT_ID: String;
 }
 
 /// Run `future` with the CP-issued root grants visible to `declared_roots()`.
@@ -41,6 +43,36 @@ where
 
 pub fn current_root_grants() -> Option<Vec<RootGrant>> {
     ROOT_GRANTS.try_with(Clone::clone).ok()
+}
+
+/// Scope the Run's frozen working-root id for the duration of one tool call.
+pub async fn scope_working_root<F>(working_root_id: String, future: F) -> F::Output
+where
+    F: std::future::Future,
+{
+    WORKING_ROOT_ID.scope(working_root_id, future).await
+}
+
+pub fn current_working_root_id() -> Option<String> {
+    WORKING_ROOT_ID
+        .try_with(Clone::clone)
+        .ok()
+        .filter(|root_id| !root_id.trim().is_empty())
+}
+
+/// Parse the trusted CP header. Absence is allowed for non-Run surfaces; a
+/// present but blank or path-shaped identifier fails closed.
+pub fn parse_working_root_header(raw: Option<&str>) -> Result<Option<String>, String> {
+    match raw {
+        None => Ok(None),
+        Some(value) if value.trim().is_empty() => {
+            Err("working-root header is present but blank".to_string())
+        }
+        Some(value) if value.len() > 128 || value.contains(['/', '\\']) || value.contains("..") => {
+            Err("working-root header is not an opaque root identifier".to_string())
+        }
+        Some(value) => Ok(Some(value.trim().to_string())),
+    }
 }
 
 /// Scope one tool call's concrete target path (or `cwd`) inside the Run grant.
@@ -116,6 +148,31 @@ pub fn apply(grants: &[RootGrant], declared: ResolvedRoots) -> Result<ResolvedRo
         isolation: IsolationMode::Scoped,
         roots,
     })
+}
+
+/// The working root is an execution default, never an extra permission root.
+pub fn require_working_root_in_grants(
+    working_root_id: &str,
+    roots: &ResolvedRoots,
+) -> Result<(), String> {
+    let working_root_id = working_root_id.trim();
+    if working_root_id.is_empty() {
+        return Err("working root id is blank".to_string());
+    }
+    if working_root_id.ends_with(":git") {
+        return Err("derived .git metadata roots cannot be working roots".to_string());
+    }
+    if roots
+        .roots
+        .iter()
+        .any(|root| root.root_id == working_root_id)
+    {
+        Ok(())
+    } else {
+        Err(format!(
+            "working root {working_root_id} is not part of the frozen permission roots"
+        ))
+    }
 }
 
 #[cfg(test)]
@@ -220,5 +277,39 @@ mod tests {
         .expect_err("declared read must be a ceiling");
 
         assert!(error.contains("widens"), "{error}");
+    }
+
+    #[test]
+    fn working_root_must_be_a_declared_grant_and_never_git_metadata() {
+        let declared = ResolvedRoots {
+            isolation: IsolationMode::Scoped,
+            roots: vec![DeclaredRoot {
+                root_id: "root-work".to_string(),
+                host_path: "H:/work".to_string(),
+                access: RootAccess::Write,
+            }],
+        };
+        require_working_root_in_grants("root-work", &declared).expect("declared working root");
+        assert!(
+            require_working_root_in_grants("root-other", &declared)
+                .expect_err("unknown working root")
+                .contains("not part")
+        );
+        assert!(
+            require_working_root_in_grants("root-work:git", &declared)
+                .expect_err("git metadata root")
+                .contains("cannot be working roots")
+        );
+    }
+
+    #[test]
+    fn working_root_header_is_opaque_and_fails_closed_when_blank() {
+        assert_eq!(
+            parse_working_root_header(Some(" root-a ")).expect("opaque id"),
+            Some("root-a".to_string())
+        );
+        assert!(parse_working_root_header(None).expect("absent").is_none());
+        assert!(parse_working_root_header(Some("  ")).is_err());
+        assert!(parse_working_root_header(Some("../escape")).is_err());
     }
 }

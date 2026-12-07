@@ -46,6 +46,7 @@ class RunCheckpointServiceTest {
 
     private static final String RUN_ID = "11111111-1111-1111-1111-111111111111";
     private static final String WORKSPACE_ID = "22222222-2222-2222-2222-222222222222";
+    private static final String WORKING_ROOT_ID = "66666666-6666-6666-6666-666666666666";
     private static final String USER_ID = "55555555-5555-5555-5555-555555555555";
     private static final String SESSION_ID = "44444444-4444-4444-4444-444444444444";
     private static final String SLICE_REF = "refs/xihe/slices/1757980000000-ab12cd";
@@ -133,6 +134,8 @@ class RunCheckpointServiceTest {
         org.springframework.test.util.ReflectionTestUtils.setField(service, "workspaceRepository",
                 workspaceRepository);
         when(workspaceRepository.findByIdAndDeletedAtIsNull(any())).thenReturn(Optional.empty());
+        when(workspaceRootRepository.findById(UUID.fromString(WORKING_ROOT_ID)))
+                .thenReturn(Optional.of(rootRow(WORKING_ROOT_ID, (Instant) null)));
     }
 
     @AfterEach
@@ -150,6 +153,7 @@ class RunCheckpointServiceTest {
         row.setId(UUID.randomUUID());
         row.setSourceRunId(RUN_ID);
         row.setWorkspaceId(WORKSPACE_ID);
+        row.setRootId(WORKING_ROOT_ID);
         row.setState(RunCheckpoint.STATE_CAPTURED);
         row.setSliceRef(SLICE_REF);
         row.setChangedFiles("[{\"status\":\"M\",\"path\":\"src/a.txt\"}]");
@@ -162,9 +166,32 @@ class RunCheckpointServiceTest {
         return row;
     }
 
-    private ChatRun runWithStatus(String status) {
-        return new ChatRun(RUN_ID, SESSION_ID, USER_ID, WORKSPACE_ID,
-                "idem-" + status, "hash", "openai", "gpt-test", "none", status);
+    private ChatRun runWithStatus(String status, String... extraRoots) {
+        return runWithIdAndStatus(RUN_ID, status, extraRoots);
+    }
+
+    private ChatRun runWithIdAndStatus(String runId, String status, String... extraRoots) {
+        ChatRun run = new ChatRun(runId, SESSION_ID, USER_ID, WORKSPACE_ID,
+                "idem-" + status + "-" + runId, "hash", "openai", "gpt-test", "none", status);
+        com.cc01cc.p.xihe.cp.entity.RunWorkingRootSnapshot workingRoot = run.getWorkingRoot();
+        workingRoot.setRootId(UUID.fromString(WORKING_ROOT_ID));
+        workingRoot.setHostPath("H:/ws/working");
+        workingRoot.setSource("workspace_default");
+        workingRoot.setResolvedAt(Instant.parse("2026-09-15T00:00:00Z"));
+        var permissionSnapshot = tools.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        var roots = permissionSnapshot.putArray("roots");
+        addFrozenRoot(roots, WORKING_ROOT_ID);
+        for (String extraRoot : extraRoots) {
+            addFrozenRoot(roots, extraRoot);
+        }
+        run.setPermissionSnapshot(permissionSnapshot);
+        return run;
+    }
+
+    private static void addFrozenRoot(tools.jackson.databind.node.ArrayNode roots, String rootId) {
+        var root = roots.addObject();
+        root.put("rootId", rootId);
+        root.put("access", "write");
     }
 
     private RuntimeCheckpointClient.CaptureResult captureOk(String sliceRef) {
@@ -189,35 +216,48 @@ class RunCheckpointServiceTest {
     void terminalCaptureWritesCapturedRow() {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(captureOk(SLICE_REF));
 
         assertTrue(service.captureCheckpoint(RUN_ID));
 
         assertEquals(1, rows.size());
         RunCheckpoint row = rows.get(0);
+        assertEquals(WORKING_ROOT_ID, row.getRootId());
         assertEquals(RunCheckpoint.STATE_CAPTURED, row.getState());
         assertEquals(SLICE_REF, row.getSliceRef());
         assertTrue(row.getChangedFiles().contains("src/a.txt"));
         assertFalse(row.getSourceSessionId().isBlank());
         assertNotNull(row.getCapturedAt());
-        verify(client).capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false);
+        verify(client).capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false);
 
+    }
+
+    @Test
+    void captureWithoutFrozenWorkingRootFailsClosed() {
+        ChatRun run = runWithStatus("succeeded");
+        run.getWorkingRoot().setRootId(null);
+        when(chatRunRepository.findById(UUID.fromString(RUN_ID))).thenReturn(Optional.of(run));
+
+        assertFalse(service.captureCheckpoint(RUN_ID));
+        assertTrue(rows.isEmpty());
+        verify(client, never()).capture(anyString(), anyString(), anyString(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void captureRejectsWorkingRootOutsideTheFrozenPermissionRoots() {
+        ChatRun run = runWithStatus("succeeded");
+        var permissionSnapshot = tools.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        addFrozenRoot(permissionSnapshot.putArray("roots"), SECONDARY_ROOT_ID);
+        run.setPermissionSnapshot(permissionSnapshot);
+        when(chatRunRepository.findById(UUID.fromString(RUN_ID))).thenReturn(Optional.of(run));
+
+        assertFalse(service.captureCheckpoint(RUN_ID));
+        assertTrue(rows.isEmpty());
+        verify(client, never()).capture(anyString(), anyString(), anyString(), any(), any(), anyBoolean());
     }
 
     // ── PLAN-0639 M8: one slice row per declared root ───────────────────────
-
-    private com.cc01cc.p.xihe.cp.entity.WorkspaceRoot rootRow(String rootId, String hostPath,
-                                                              int position) {
-        com.cc01cc.p.xihe.cp.entity.WorkspaceRoot root =
-                new com.cc01cc.p.xihe.cp.entity.WorkspaceRoot();
-        root.setId(UUID.fromString(rootId));
-        root.setWorkspaceId(UUID.fromString(WORKSPACE_ID));
-        root.setPosition(position);
-        root.setHostPath(hostPath);
-        root.setCreatedBy("user:" + USER_ID);
-        return root;
-    }
 
     /**
      * M8's reason for existing: the same Run is captured once per declared root and
@@ -229,13 +269,8 @@ class RunCheckpointServiceTest {
         String secondaryRoot = "33333333-3333-3333-3333-333333333333";
         String secondarySlice = "refs/xihe/slices/1757980000001-cd34ef";
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
-                .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(workspaceRootRepository
-                .findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(UUID.fromString(WORKSPACE_ID)))
-                .thenReturn(List.of(
-                        rootRow(WORKSPACE_ID, "H:/ws/primary", 0),
-                        rootRow(secondaryRoot, "H:/ws/vendor-lib", 1)));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+                .thenReturn(Optional.of(runWithStatus("succeeded", secondaryRoot)));
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(captureOk(SLICE_REF));
         when(client.capture(WORKSPACE_ID, secondaryRoot, RUN_ID, USER_ID,
                 captureCallId(RUN_ID), false))
@@ -249,7 +284,7 @@ class RunCheckpointServiceTest {
 
         assertEquals(2, rows.size(), "one captured row per declared root");
         RunCheckpoint primaryRow = rows.stream()
-                .filter(row -> WORKSPACE_ID.equals(row.getRootId())).findFirst().orElseThrow();
+                .filter(row -> WORKING_ROOT_ID.equals(row.getRootId())).findFirst().orElseThrow();
         RunCheckpoint secondaryRow = rows.stream()
                 .filter(row -> secondaryRoot.equals(row.getRootId())).findFirst().orElseThrow();
         assertEquals(SLICE_REF, primaryRow.getSliceRef());
@@ -268,13 +303,8 @@ class RunCheckpointServiceTest {
     void aFailingSecondaryRootDoesNotBlockThePrimaryRoot() {
         String secondaryRoot = "33333333-3333-3333-3333-333333333333";
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
-                .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(workspaceRootRepository
-                .findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(UUID.fromString(WORKSPACE_ID)))
-                .thenReturn(List.of(
-                        rootRow(WORKSPACE_ID, "H:/ws/primary", 0),
-                        rootRow(secondaryRoot, "H:/ws/missing", 1)));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+                .thenReturn(Optional.of(runWithStatus("succeeded", secondaryRoot)));
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(captureOk(SLICE_REF));
         when(client.capture(WORKSPACE_ID, secondaryRoot, RUN_ID, USER_ID,
                 captureCallId(RUN_ID), false))
@@ -284,42 +314,34 @@ class RunCheckpointServiceTest {
 
         assertEquals(2, rows.size());
         assertEquals(RunCheckpoint.STATE_CAPTURED, rows.stream()
-                .filter(row -> WORKSPACE_ID.equals(row.getRootId())).findFirst().orElseThrow()
+                .filter(row -> WORKING_ROOT_ID.equals(row.getRootId())).findFirst().orElseThrow()
                 .getState());
         assertEquals(RunCheckpoint.STATE_DEGRADED, rows.stream()
                 .filter(row -> secondaryRoot.equals(row.getRootId())).findFirst().orElseThrow()
                 .getState());
     }
 
-    /**
-     * Equivalence guard: a workspace with no declared-root rows (every legacy
-     * single-root workspace) captures exactly once, with the pre-M8 five-argument
-     * call, and writes exactly one row.
-     */
+    /** A single-root Run captures once at its frozen working root, never at workspaceId by convention. */
     @Test
-    void singleRootCaptureKeepsThePreM8Shape() {
+    void singleRootCaptureUsesTheFrozenWorkingRoot() {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(workspaceRootRepository
-                .findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(UUID.fromString(WORKSPACE_ID)))
-                .thenReturn(List.of());
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(captureOk(SLICE_REF));
 
         assertTrue(service.captureCheckpoint(RUN_ID));
 
         assertEquals(1, rows.size());
-        assertEquals(WORKSPACE_ID, rows.get(0).getRootId());
-        verify(client, times(1)).capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false);
-        verify(client, never()).capture(anyString(), anyString(), anyString(), anyString(),
-                anyString(), anyBoolean());
+        assertEquals(WORKING_ROOT_ID, rows.get(0).getRootId());
+        verify(client, times(1)).capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID,
+                captureCallId(RUN_ID), false);
     }
 
     @Test
     void terminalCapturePersistsOpaqueNestedRepos() {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(new RuntimeCheckpointClient.CaptureResult(RuntimeCheckpointClient.Outcome.OK,
                         RUN_ID, false, SLICE_REF, "ab12cd", "2026-09-15T00:00:00Z",
                         RunCheckpoint.STATE_CAPTURED,
@@ -337,7 +359,7 @@ class RunCheckpointServiceTest {
     void abnormalTerminalCapturesAbnormalState() {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("ambiguous")));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), true))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), true))
                 .thenReturn(new RuntimeCheckpointClient.CaptureResult(RuntimeCheckpointClient.Outcome.OK,
                         RUN_ID, false, SLICE_REF, "ab12cd", "2026-09-15T00:00:00Z",
                         RunCheckpoint.STATE_ABNORMAL_CAPTURED,
@@ -353,19 +375,19 @@ class RunCheckpointServiceTest {
     void succeededAndCancelledAreNormalTerminals() {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("cancelled")));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(captureOk(SLICE_REF));
 
         assertTrue(service.captureCheckpoint(RUN_ID));
 
-        verify(client).capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false);
+        verify(client).capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false);
     }
 
     @Test
     void noChangeCaptureWritesRowWithoutSliceRef() {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(new RuntimeCheckpointClient.CaptureResult(RuntimeCheckpointClient.Outcome.OK,
                         RUN_ID, true, null, null, null, RunCheckpoint.STATE_CAPTURED,
                         List.of(), List.of(), null, null));
@@ -378,7 +400,7 @@ class RunCheckpointServiceTest {
     void unavailableCaptureDegradesWithFrozenReason() {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(new RuntimeCheckpointClient.CaptureResult(
                         RuntimeCheckpointClient.Outcome.UNAVAILABLE, RUN_ID, false, null, null, null,
                         null, List.of(), List.of(), null, "git_unavailable"));
@@ -394,7 +416,7 @@ class RunCheckpointServiceTest {
     void nestedRepoLimitCaptureDegradesWithItsOwnReason() {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(new RuntimeCheckpointClient.CaptureResult(
                         RuntimeCheckpointClient.Outcome.UNAVAILABLE, RUN_ID, false, null, null, null,
                         null, List.of(), List.of(), null, "NESTED_REPO_LIMIT"));
@@ -430,7 +452,7 @@ class RunCheckpointServiceTest {
     void transportOutcomeDoesNotPropagateAnAllowlistedReason() {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(new RuntimeCheckpointClient.CaptureResult(
                         RuntimeCheckpointClient.Outcome.TRANSPORT, RUN_ID, false, null, null, null,
                         null, List.of(), List.of(), null, "GIT_FAILED"));
@@ -444,7 +466,7 @@ class RunCheckpointServiceTest {
     void invalidRequestOutcomeIgnoresAnAllowlistedReason() {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(new RuntimeCheckpointClient.CaptureResult(
                         RuntimeCheckpointClient.Outcome.INVALID_REQUEST, RUN_ID, false, null, null, null,
                         null, List.of(), List.of(), null, "GIT_FAILED"));
@@ -457,7 +479,7 @@ class RunCheckpointServiceTest {
     private void assertPropagatedUnavailableReason(String reason) {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(new RuntimeCheckpointClient.CaptureResult(
                         RuntimeCheckpointClient.Outcome.UNAVAILABLE, RUN_ID, false, null, null, null,
                         null, List.of(), List.of(), null, reason));
@@ -472,7 +494,7 @@ class RunCheckpointServiceTest {
     @Test
     void transportFailureDegradesInsteadOfThrowing() {        when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(new RuntimeCheckpointClient.CaptureResult(
                         RuntimeCheckpointClient.Outcome.TRANSPORT, RUN_ID, false, null, null, null,
                         null, List.of(), List.of(), null, "unreachable"));
@@ -487,7 +509,7 @@ class RunCheckpointServiceTest {
     void invalidCaptureRequestDegradesWithInvalidReason() {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(new RuntimeCheckpointClient.CaptureResult(
                         RuntimeCheckpointClient.Outcome.INVALID_REQUEST, RUN_ID, false, null, null, null,
                         null, List.of(), List.of(), null, "CHECKPOINT_INVALID_REQUEST"));
@@ -502,13 +524,14 @@ class RunCheckpointServiceTest {
     void captureIsIdempotentPerRun() {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(captureOk(SLICE_REF));
 
         assertTrue(service.captureCheckpoint(RUN_ID));
         assertFalse(service.captureCheckpoint(RUN_ID), "a captured row must not capture twice");
 
-        verify(client, times(1)).capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false);
+        verify(client, times(1)).capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID,
+                captureCallId(RUN_ID), false);
         assertEquals(1, rows.size());
     }
 
@@ -518,7 +541,7 @@ class RunCheckpointServiceTest {
 
         assertFalse(service.captureCheckpoint(RUN_ID));
 
-        verify(client, never()).capture(anyString(), anyString(), any(), any(), anyBoolean());
+        verify(client, never()).capture(anyString(), anyString(), anyString(), any(), any(), anyBoolean());
         assertTrue(rows.isEmpty());
     }
 
@@ -531,25 +554,26 @@ class RunCheckpointServiceTest {
 
         assertFalse(service.captureCheckpoint(RUN_ID));
 
-        verify(client, never()).capture(anyString(), anyString(), any(), any(), anyBoolean());
+        verify(client, never()).capture(anyString(), anyString(), anyString(), any(), any(), anyBoolean());
     }
 
     @Test
     void requestCaptureRunsAsynchronouslyAndNeverThrows() {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(captureOk(SLICE_REF));
 
         service.requestCapture(RUN_ID);
 
-        verify(client, timeout(3000)).capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false);
+        verify(client, timeout(3000)).capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID,
+                captureCallId(RUN_ID), false);
     }
 
     @Test
     void requestCaptureForMissingRunNeverThrows() {
         service.requestCapture(RUN_ID);
-        verify(client, never()).capture(anyString(), anyString(), any(), any(), anyBoolean());
+        verify(client, never()).capture(anyString(), anyString(), anyString(), any(), any(), anyBoolean());
     }
 
     @Test
@@ -558,13 +582,14 @@ class RunCheckpointServiceTest {
         when(chatRunRepository.findTerminalRunsWithoutPrimaryCheckpoint(any(), any()))
                 .thenReturn(List.of(terminal));
         when(chatRunRepository.findById(UUID.fromString(RUN_ID))).thenReturn(Optional.of(terminal));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), true))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), true))
                 .thenReturn(captureOk(SLICE_REF));
 
         assertEquals(1, service.captureTerminalRuns());
         assertEquals(0, service.captureTerminalRuns(), "the sweep is idempotent");
 
-        verify(client, times(1)).capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), true);
+        verify(client, times(1)).capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID,
+                captureCallId(RUN_ID), true);
         assertEquals(RunCheckpoint.STATE_CAPTURED, rows.get(0).getState());
     }
 
@@ -578,7 +603,7 @@ class RunCheckpointServiceTest {
 
         assertEquals(0, service.captureTerminalRuns());
 
-        verify(client, never()).capture(anyString(), anyString(), any(), any(), anyBoolean());
+        verify(client, never()).capture(anyString(), anyString(), anyString(), any(), any(), anyBoolean());
     }
 
     @Test
@@ -597,16 +622,11 @@ class RunCheckpointServiceTest {
     @Test
     void sweepCountsARunWhereOnlyTheSecondaryRootWasCaptured() {
         String secondaryRoot = "44444444-4444-4444-4444-444444444444";
-        ChatRun terminal = runWithStatus("succeeded");
+        ChatRun terminal = runWithStatus("succeeded", secondaryRoot);
         when(chatRunRepository.findTerminalRunsWithoutPrimaryCheckpoint(any(), any()))
                 .thenReturn(List.of(terminal));
         when(chatRunRepository.findById(UUID.fromString(RUN_ID))).thenReturn(Optional.of(terminal));
-        when(workspaceRootRepository
-                .findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(UUID.fromString(WORKSPACE_ID)))
-                .thenReturn(List.of(
-                        rootRow(WORKSPACE_ID, "H:/ws/primary", 0),
-                        rootRow(secondaryRoot, "H:/ws/secondary", 1)));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(captureUnavailable("root_unavailable"));
         when(client.capture(WORKSPACE_ID, secondaryRoot, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(captureOk("refs/xihe/slices/secondary-root"));
@@ -641,25 +661,21 @@ class RunCheckpointServiceTest {
         secondary.setUpdatedAt(Instant.now());
         rows.add(secondary);
 
-        ChatRun terminal = runWithStatus("succeeded");
+        ChatRun terminal = runWithStatus("succeeded", secondaryRoot);
         when(chatRunRepository.findTerminalRunsWithoutPrimaryCheckpoint(any(), any()))
                 .thenReturn(List.of(terminal));
         when(chatRunRepository.findById(UUID.fromString(RUN_ID))).thenReturn(Optional.of(terminal));
-        when(workspaceRootRepository
-                .findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(UUID.fromString(WORKSPACE_ID)))
-                .thenReturn(List.of(
-                        rootRow(WORKSPACE_ID, "H:/ws/primary", 0),
-                        rootRow(secondaryRoot, "H:/ws/secondary", 1)));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(captureOk(SLICE_REF));
 
         assertEquals(1, service.captureTerminalRuns());
 
-        verify(client, times(1)).capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false);
+        verify(client, times(1)).capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID,
+                captureCallId(RUN_ID), false);
         verify(client, never()).capture(WORKSPACE_ID, secondaryRoot, RUN_ID, USER_ID,
                 captureCallId(RUN_ID), false);
         assertEquals(2, rows.size(), "only the missing primary root row is appended");
-        assertTrue(rows.stream().anyMatch(row -> WORKSPACE_ID.equals(row.getRootId())
+        assertTrue(rows.stream().anyMatch(row -> WORKING_ROOT_ID.equals(row.getRootId())
                         && RunCheckpoint.STATE_CAPTURED.equals(row.getState())),
                 "the primary root row is what the re-run repairs");
     }
@@ -668,7 +684,7 @@ class RunCheckpointServiceTest {
     void checkpointCaptureDependsOnlyOnRunAndWorkspaceOwnership() {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(captureOk(SLICE_REF));
 
         assertTrue(service.captureCheckpoint(RUN_ID));
@@ -762,7 +778,7 @@ class RunCheckpointServiceTest {
 
         degraded.setState(RunCheckpoint.STATE_CAPTURED);
         degraded.setUnrollableReason(null);
-        verify(client, never()).previewRevert(anyString(), anyString());
+        verify(client, never()).previewRevert(anyString(), anyString(), anyString());
     }
 
     @Test
@@ -778,8 +794,8 @@ class RunCheckpointServiceTest {
         assertEquals("RUN_ACTIVE", revert.reason());
 
         // The gate precedes slice resolution: no Runtime call is made.
-        verify(client, never()).previewRevert(anyString(), anyString());
-        verify(client, never()).revert(anyString(), anyString(), any(), anyBoolean(), any());
+        verify(client, never()).previewRevert(anyString(), anyString(), anyString());
+        verify(client, never()).revert(anyString(), anyString(), anyString(), any(), anyBoolean(), any());
     }
 
     /**
@@ -811,27 +827,27 @@ class RunCheckpointServiceTest {
                             && queried.contains("awaiting_approval"),
                     "both in-flight runs must be inside the frozen non-terminal set: " + queried);
         }
-        verify(client, never()).previewRevert(anyString(), anyString());
-        verify(client, never()).revert(anyString(), anyString(), any(), anyBoolean(), any());
+        verify(client, never()).previewRevert(anyString(), anyString(), anyString());
+        verify(client, never()).revert(anyString(), anyString(), anyString(), any(), anyBoolean(), any());
     }
 
     @Test
     void previewRevertPassesSliceRefToRuntimePreview() {
         seedCapturedRow();
-        when(client.previewRevert(WORKSPACE_ID, SLICE_REF)).thenReturn(previewOk());
+        when(client.previewRevert(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF)).thenReturn(previewOk());
 
         RunCheckpointService.PreviewOutcome outcome = service.previewRevert(WORKSPACE_ID, SLICE_REF);
 
         assertEquals(RunCheckpointService.Gate.OK, outcome.gate());
         assertEquals(1, outcome.preview().counts().restore());
         assertEquals("planned", outcome.preview().entries().get(0).state());
-        verify(client).previewRevert(WORKSPACE_ID, SLICE_REF);
+        verify(client).previewRevert(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF);
     }
 
     @Test
     void previewRevertFlipsCapturedRowToExpiredOnceWhenRuntimeSliceIsGone() {
         seedCapturedRow();
-        when(client.previewRevert(WORKSPACE_ID, SLICE_REF)).thenReturn(
+        when(client.previewRevert(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF)).thenReturn(
                 new RuntimeCheckpointClient.RevertPreview(RuntimeCheckpointClient.Outcome.NOT_FOUND,
                         null, null, List.of(), false, Map.of(), "http_404", List.of()));
 
@@ -844,7 +860,7 @@ class RunCheckpointServiceTest {
         assertEquals(RunCheckpointService.Gate.NOT_AVAILABLE, second.gate());
         assertEquals(RunCheckpointService.REASON_EXPIRED, second.reason());
         verify(repository, times(1)).markExpired(any(), any());
-        verify(client, times(1)).previewRevert(WORKSPACE_ID, SLICE_REF);
+        verify(client, times(1)).previewRevert(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF);
     }
 
     @Test
@@ -880,7 +896,7 @@ class RunCheckpointServiceTest {
         seedCapturedRow();
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(client.revert(WORKSPACE_ID, SLICE_REF, List.of(RAW_REQUEST_MARKER), false, List.of()))
+        when(client.revert(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF, List.of(RAW_REQUEST_MARKER), false, List.of()))
                 .thenReturn(revertOk(2, 0, 0));
 
         RunCheckpointService.RevertOutcome outcome = service.revert(
@@ -921,7 +937,8 @@ class RunCheckpointServiceTest {
     @Test
     void revertPartialRecordsPartialStateAndCappedSuspects() {
         seedCapturedRow();
-        when(client.revert(WORKSPACE_ID, SLICE_REF, List.of("c0.txt", RAW_REQUEST_MARKER), false, List.of()))
+        when(client.revert(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF,
+                List.of("c0.txt", RAW_REQUEST_MARKER), false, List.of()))
                 .thenReturn(revertOk(1, 2, 25));
 
         RunCheckpointService.RevertOutcome outcome = service.revert(
@@ -943,7 +960,8 @@ class RunCheckpointServiceTest {
     @Test
     void revertWithFailuresStoresDomainSummary() {
         seedCapturedRow();
-        when(client.revert(WORKSPACE_ID, SLICE_REF, List.of(), false, List.of())).thenReturn(revertOk(1, 2, 0));
+        when(client.revert(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF, List.of(), false, List.of()))
+                .thenReturn(revertOk(1, 2, 0));
 
         RunCheckpointService.RevertOutcome outcome = service.revert(WORKSPACE_ID, SLICE_REF, List.of(), false, List.of());
 
@@ -963,7 +981,8 @@ class RunCheckpointServiceTest {
         com.cc01cc.p.xihe.cp.audit.CheckpointRevertAudit audit =
                 mock(com.cc01cc.p.xihe.cp.audit.CheckpointRevertAudit.class);
         service.setRevertAudit(audit);
-        when(client.revert(WORKSPACE_ID, SLICE_REF, List.of(), false, List.of())).thenReturn(revertOk(1, 2, 0));
+        when(client.revert(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF, List.of(), false, List.of()))
+                .thenReturn(revertOk(1, 2, 0));
 
         RunCheckpointService.RevertOutcome outcome =
                 service.revert(WORKSPACE_ID, SLICE_REF, List.of(), false, List.of());
@@ -984,7 +1003,8 @@ class RunCheckpointServiceTest {
         com.cc01cc.p.xihe.cp.audit.CheckpointRevertAudit audit =
                 mock(com.cc01cc.p.xihe.cp.audit.CheckpointRevertAudit.class);
         service.setRevertAudit(audit);
-        when(client.revert(WORKSPACE_ID, SLICE_REF, List.of(), false, List.of())).thenReturn(revertOk(0, 0, 0));
+        when(client.revert(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF, List.of(), false, List.of()))
+                .thenReturn(revertOk(0, 0, 0));
         when(repository.markReverted(any(), anyString(), any(), any(), any())).thenReturn(0);
 
         service.revert(WORKSPACE_ID, SLICE_REF, List.of(), false, List.of());
@@ -997,7 +1017,8 @@ class RunCheckpointServiceTest {
     @Test
     void unwiredAuditComponentIsCounted() {
         seedCapturedRow();
-        when(client.revert(WORKSPACE_ID, SLICE_REF, List.of(), false, List.of())).thenReturn(revertOk(1, 0, 0));
+        when(client.revert(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF, List.of(), false, List.of()))
+                .thenReturn(revertOk(1, 0, 0));
 
         service.revert(WORKSPACE_ID, SLICE_REF, List.of(), false, List.of());
 
@@ -1011,7 +1032,8 @@ class RunCheckpointServiceTest {
         com.cc01cc.p.xihe.cp.audit.CheckpointRevertAudit audit =
                 mock(com.cc01cc.p.xihe.cp.audit.CheckpointRevertAudit.class);
         service.setRevertAudit(audit);
-        when(client.revert(WORKSPACE_ID, SLICE_REF, List.of(), false, List.of())).thenReturn(revertOk(1, 0, 0));
+        when(client.revert(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF, List.of(), false, List.of()))
+                .thenReturn(revertOk(1, 0, 0));
         when(repository.markReverted(any(), anyString(), any(), any(), any()))
                 .thenThrow(new IllegalStateException("db down"));
 
@@ -1027,7 +1049,7 @@ class RunCheckpointServiceTest {
     void revertMapsRuntimeFailureGates() {
         RunCheckpoint row = seedCapturedRow();
 
-        when(client.revert(WORKSPACE_ID, SLICE_REF, List.of(), false, List.of())).thenReturn(
+        when(client.revert(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF, List.of(), false, List.of())).thenReturn(
                 new RuntimeCheckpointClient.RevertResult(
                         RuntimeCheckpointClient.Outcome.TYPE_CHANGES_UNACKNOWLEDGED,
                         null, null, List.of(), 0L, List.of(), List.of(), Map.of(),
@@ -1035,13 +1057,13 @@ class RunCheckpointServiceTest {
         RunCheckpointService.RevertOutcome conflicts = service.revert(WORKSPACE_ID, SLICE_REF, List.of(), false, List.of());
         assertEquals(RunCheckpointService.Gate.TYPE_CHANGES_UNACKNOWLEDGED, conflicts.gate());
 
-        when(client.revert(WORKSPACE_ID, SLICE_REF, List.of(), false, List.of())).thenReturn(
+        when(client.revert(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF, List.of(), false, List.of())).thenReturn(
                 new RuntimeCheckpointClient.RevertResult(RuntimeCheckpointClient.Outcome.RESTORE_LOCKED,
                         null, null, List.of(), 0L, List.of(), List.of(), Map.of(), "CHECKPOINT_RESTORE_LOCKED"));
         RunCheckpointService.RevertOutcome locked = service.revert(WORKSPACE_ID, SLICE_REF, List.of(), false, List.of());
         assertEquals(RunCheckpointService.Gate.RESTORE_LOCKED, locked.gate());
 
-        when(client.revert(WORKSPACE_ID, SLICE_REF, List.of(), false, List.of())).thenReturn(
+        when(client.revert(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF, List.of(), false, List.of())).thenReturn(
                 new RuntimeCheckpointClient.RevertResult(RuntimeCheckpointClient.Outcome.TRANSPORT,
                         null, null, List.of(), 0L, List.of(), List.of(), Map.of(), "unreachable"));
         RunCheckpointService.RevertOutcome transport = service.revert(WORKSPACE_ID, SLICE_REF, List.of(), false, List.of());
@@ -1057,7 +1079,7 @@ class RunCheckpointServiceTest {
 
         assertEquals(RunCheckpointService.Gate.NOT_AVAILABLE, outcome.gate());
         assertEquals(RunCheckpointService.REASON_MISSING, outcome.reason());
-        verify(client, never()).revert(anyString(), anyString(), any(), anyBoolean(), any());
+        verify(client, never()).revert(anyString(), anyString(), anyString(), any(), anyBoolean(), any());
     }
 
     // ── PLAN-0639 D39-3: a soft-deleted root freezes execute-revert, preview stays readable ──
@@ -1093,18 +1115,17 @@ class RunCheckpointServiceTest {
     }
 
     @Test
-    void revertOfAnUnknownRootKeepsTheLegacyBehaviour() {
+    void revertOfAnUnknownRootFailsClosed() {
         RunCheckpoint row = seedCapturedRow();
         row.setRootId(SECONDARY_ROOT_ID);
         when(workspaceRootRepository.findById(UUID.fromString(SECONDARY_ROOT_ID)))
                 .thenReturn(Optional.empty());
-        when(client.revert(WORKSPACE_ID, SECONDARY_ROOT_ID, SLICE_REF, List.of(), false, List.of()))
-                .thenReturn(revertOk(1, 0, 0));
 
         RunCheckpointService.RevertOutcome outcome = service.revert(WORKSPACE_ID, SLICE_REF, List.of(), false, List.of());
 
-        assertEquals(RunCheckpointService.Gate.OK, outcome.gate(),
-                "a root without a workspace_roots row predates root CRUD and must keep pre-M8 revert");
+        assertEquals(RunCheckpointService.Gate.ROOT_DELETED, outcome.gate(),
+                "a historical root that no longer exists must not be restored");
+        verify(client, never()).revert(anyString(), anyString(), anyString(), any(), anyBoolean(), any());
     }
 
     @Test
@@ -1125,14 +1146,14 @@ class RunCheckpointServiceTest {
     @Test
     void checkpointFileMapsOutcomes() {
         seedCapturedRow();
-        when(client.checkpointBlob(WORKSPACE_ID, SLICE_REF, "src/a.txt")).thenReturn(
+        when(client.checkpointBlob(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF, "src/a.txt")).thenReturn(
                 new RuntimeCheckpointClient.BlobResult(RuntimeCheckpointClient.Outcome.OK, "src/a.txt",
                         SLICE_REF, "hello", null, Map.of()));
         RunCheckpointService.FileOutcome ok = service.checkpointFile(WORKSPACE_ID, "src/a.txt", SLICE_REF);
         assertEquals(RunCheckpointService.Gate.OK, ok.gate());
         assertEquals("hello", ok.content());
 
-        when(client.checkpointBlob(WORKSPACE_ID, SLICE_REF, "big.bin")).thenReturn(
+        when(client.checkpointBlob(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF, "big.bin")).thenReturn(
                 new RuntimeCheckpointClient.BlobResult(RuntimeCheckpointClient.Outcome.TOO_LARGE,
                         "big.bin", SLICE_REF, null, "http_413",
                         Map.of("path", "big.bin", "size", 2, "max", 1)));
@@ -1140,7 +1161,7 @@ class RunCheckpointServiceTest {
         assertEquals(RunCheckpointService.Gate.TOO_LARGE, tooLarge.gate());
         assertEquals("big.bin", tooLarge.details().get("path"));
 
-        when(client.checkpointBlob(WORKSPACE_ID, SLICE_REF, "missing.txt")).thenReturn(
+        when(client.checkpointBlob(WORKSPACE_ID, WORKING_ROOT_ID, SLICE_REF, "missing.txt")).thenReturn(
                 new RuntimeCheckpointClient.BlobResult(RuntimeCheckpointClient.Outcome.NOT_FOUND,
                         "missing.txt", SLICE_REF, null, "http_404", Map.of()));
         RunCheckpointService.FileOutcome missing = service.checkpointFile(WORKSPACE_ID, "missing.txt", SLICE_REF);
@@ -1195,7 +1216,7 @@ class RunCheckpointServiceTest {
     void capturedAndDegradedRowsEmitRunCheckpointSse() {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
                 .thenReturn(captureOk(SLICE_REF));
 
         assertTrue(service.captureCheckpoint(RUN_ID));
@@ -1207,9 +1228,8 @@ class RunCheckpointServiceTest {
 
         String otherRun = "99999999-9999-9999-9999-999999999999";
         when(chatRunRepository.findById(UUID.fromString(otherRun)))
-                .thenReturn(Optional.of(new ChatRun(otherRun, SESSION_ID, USER_ID, WORKSPACE_ID,
-                        "idem", "hash", "openai", "gpt-test", "none", "succeeded")));
-        when(client.capture(WORKSPACE_ID, otherRun, USER_ID, captureCallId(otherRun), false))
+                .thenReturn(Optional.of(runWithIdAndStatus(otherRun, "succeeded")));
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, otherRun, USER_ID, captureCallId(otherRun), false))
                 .thenReturn(new RuntimeCheckpointClient.CaptureResult(
                         RuntimeCheckpointClient.Outcome.UNAVAILABLE, otherRun, false, null, null, null,
                         null, List.of(), List.of(), null, "git_unavailable"));

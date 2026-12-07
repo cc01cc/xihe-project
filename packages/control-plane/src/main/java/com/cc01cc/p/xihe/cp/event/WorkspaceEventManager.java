@@ -89,7 +89,7 @@ public class WorkspaceEventManager {
         if (lastEventId < currentSequence) {
             WorkspaceEvent snapshotRequired = new WorkspaceEvent(
                     workspaceId,
-                    workspaceId,
+                    null,
                     currentSequence,
                     EventKeys.SNAPSHOT_REQUIRED.key(),
                     null,
@@ -123,12 +123,9 @@ public class WorkspaceEventManager {
     /**
      * PLAN-0639 M7 (VM14): publish with an explicit root attribution.
      *
-     * <p>{@code rootId} is the declared root that owns the relative {@code path}
-     * ({@code null}/blank ⇒ the workspace id, i.e. the single-root shape). The
-     * Runtime already attributes host events to the deepest declared root; without
-     * this parameter CP dropped that attribution and re-labelled every event with
-     * the workspace id, which made the multi-root file tree refresh the wrong
-     * group.</p>
+     * <p>{@code rootId} is the declared root that owns the relative {@code path}.
+     * File-change callers must supply it; non-file lifecycle events may omit it.
+     * This manager never substitutes the workspace id.</p>
      */
     public WorkspaceEvent publish(
             String workspaceId,
@@ -140,16 +137,17 @@ public class WorkspaceEventManager {
             String reason,
             String status) {
         validateWorkspaceId(workspaceId);
-        validateRootId(rootId);
+        if (rootId != null) {
+            validateRootId(rootId);
+        }
         validateKind(kind);
         validateSource(source);
         validatePath(path);
-        String attributedRoot = rootId == null || rootId.isBlank() ? workspaceId : rootId;
         WorkspaceChannel channel = channels.computeIfAbsent(workspaceId, ignored -> new WorkspaceChannel());
         long sequence = channel.sequence.incrementAndGet();
         WorkspaceEvent event = new WorkspaceEvent(
                 workspaceId,
-                attributedRoot,
+                rootId,
                 sequence,
                 kind,
                 path,
@@ -310,8 +308,9 @@ public class WorkspaceEventManager {
 
     /**
      * PLAN-0639 M7 (VM14): a root id is an opaque attribution token, never a path.
-     * Blank = primary root (caller substitutes the workspace id); anything that
-     * could be read as a path or exceed the column budget fails closed.
+     * Blank means no root attribution (lifecycle events); anything that could be
+     * read as a path or exceed the column budget fails closed. File events are
+     * required to carry a non-blank root before they reach this manager.
      */
     private void validateRootId(String rootId) {
         if (rootId == null || rootId.isBlank()) {

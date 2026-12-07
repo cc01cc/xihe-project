@@ -42,6 +42,7 @@ class ChatRunRecoveryServiceTest {
 
     private static final String RUN_ID = "11111111-1111-1111-1111-111111111111";
     private static final String WORKSPACE_ID = "22222222-2222-2222-2222-222222222222";
+    private static final String WORKING_ROOT_ID = "66666666-6666-6666-6666-666666666666";
     private static final String USER_ID = "55555555-5555-5555-5555-555555555555";
     private static final String SESSION_ID = "44444444-4444-4444-4444-444444444444";
     private static final String SLICE_REF = "refs/xihe/slices/1757980000000-ab12cd";
@@ -82,8 +83,18 @@ class ChatRunRecoveryServiceTest {
     }
 
     private ChatRun runWithStatus(String status) {
-        return new ChatRun(RUN_ID, SESSION_ID, USER_ID, WORKSPACE_ID,
+        ChatRun run = new ChatRun(RUN_ID, SESSION_ID, USER_ID, WORKSPACE_ID,
                 "idem-" + status, "hash", "openai", "gpt-test", "none", status);
+        run.getWorkingRoot().setRootId(UUID.fromString(WORKING_ROOT_ID));
+        run.getWorkingRoot().setHostPath("H:/ws/working");
+        run.getWorkingRoot().setSource("workspace_default");
+        run.getWorkingRoot().setResolvedAt(Instant.parse("2026-09-15T00:00:00Z"));
+        var snapshot = tools.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        var root = snapshot.putArray("roots").addObject();
+        root.put("rootId", WORKING_ROOT_ID);
+        root.put("access", "write");
+        run.setPermissionSnapshot(snapshot);
+        return run;
     }
 
     @Test
@@ -268,7 +279,8 @@ class ChatRunRecoveryServiceTest {
             rows.add(row);
             return row;
         });
-        when(client.capture(WORKSPACE_ID, RUN_ID, USER_ID, "run-terminal-capture:" + RUN_ID, true))
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID,
+                "run-terminal-capture:" + RUN_ID, true))
                 .thenReturn(new RuntimeCheckpointClient.CaptureResult(RuntimeCheckpointClient.Outcome.OK,
                         RUN_ID, false, SLICE_REF, "ab12cd", "2026-09-15T00:00:00Z",
                         RunCheckpoint.STATE_CAPTURED,
@@ -294,7 +306,7 @@ class ChatRunRecoveryServiceTest {
             recovery.captureRecoveredRuns();
             recovery.captureRecoveredRuns();
 
-            verify(client, times(1)).capture(WORKSPACE_ID, RUN_ID, USER_ID,
+            verify(client, times(1)).capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID,
                     "run-terminal-capture:" + RUN_ID, true);
             assertEquals(RunCheckpoint.STATE_CAPTURED, rows.get(0).getState());
             assertEquals(SLICE_REF, rows.get(0).getSliceRef());

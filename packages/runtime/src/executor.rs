@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 
@@ -540,39 +539,23 @@ pub const MULTI_ROOT_EXECUTION_MODES: &[&str] = &["windows-host", "windows-mxc"]
 
 /// task-958: can `operation` be served from the selected declared root?
 ///
-/// `Ok(())` for the primary root on every mode (delegation keeps pre-M7
-/// behavior byte-identical) and for any operation on a multi-root-capable
-/// mode. Everything else fails closed with the explicit code the REST layer
-/// maps to 501: reads keep `PER_ROOT_READ_UNSUPPORTED:<mode>`, writes answer
+/// Every root is evaluated by the same matrix: `windows-host` and
+/// `windows-mxc` can address declared roots; unsupported modes fail closed
+/// with the explicit code the REST layer maps to 501. Reads keep
+/// `PER_ROOT_READ_UNSUPPORTED:<mode>`, writes answer
 /// `PER_ROOT_WRITE_UNSUPPORTED:<mode>`. Unknown modes are never treated as
 /// multi-root capable.
 pub fn declared_root_operation_support(
     execution_mode: &str,
-    is_primary: bool,
     operation: &str,
 ) -> std::result::Result<(), String> {
-    if is_primary || MULTI_ROOT_EXECUTION_MODES.contains(&execution_mode) {
+    if MULTI_ROOT_EXECUTION_MODES.contains(&execution_mode) {
         return Ok(());
     }
     Err(match root_access_for_operation(operation) {
         RootAccess::ReadOnly => format!("PER_ROOT_READ_UNSUPPORTED:{execution_mode}"),
         RootAccess::Write => format!("PER_ROOT_WRITE_UNSUPPORTED:{execution_mode}"),
     })
-}
-
-/// Two host paths denote the same directory. Canonicalize first (the declared
-/// `hostPath` and the materialized instance path are written by different owners),
-/// and fall back to a normalized textual comparison when the path does not exist.
-fn same_host_path(left: &Path, right: &Path) -> bool {
-    if let (Ok(a), Ok(b)) = (left.canonicalize(), right.canonicalize()) {
-        return a == b;
-    }
-    let normalize = |path: &Path| {
-        let raw = path.to_string_lossy();
-        let stripped = raw.strip_prefix(r"\\?\").unwrap_or(&raw);
-        stripped.replace('\\', "/").to_lowercase()
-    };
-    normalize(left) == normalize(right)
 }
 
 #[allow(dead_code)]

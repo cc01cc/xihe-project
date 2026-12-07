@@ -116,27 +116,43 @@
     // ---- PLAN-0639 D39-5: per-root resolution (先定根、再解析) ----
 
     #[test]
-    fn select_root_boundary_defaults_to_primary_root() {
-        let boundary = select_root_boundary("H:/ws/primary", &[], None).unwrap();
-        assert_eq!(boundary.root_id, None);
-        assert_eq!(boundary.host_path, PathBuf::from("H:/ws/primary"));
+    fn select_root_boundary_requires_an_explicit_root_id() {
+        let primary = tempfile::tempdir().unwrap();
+        let roots = vec![(
+            "root-a".to_string(),
+            primary.path().to_string_lossy().into_owned(),
+        )];
+        let err = select_root_boundary(&roots, " ").unwrap_err();
+        assert!(err.to_string().contains("ROOT_ID_REQUIRED"), "got {err}");
     }
 
     #[test]
     fn select_root_boundary_picks_declared_root_not_primary() {
+        let primary = tempfile::tempdir().unwrap();
+        let declared = tempfile::tempdir().unwrap();
         let roots = vec![
-            ("ws-1".to_string(), "H:/ws/primary".to_string()),
-            ("root-b".to_string(), "H:/other/root-b".to_string()),
+            (
+                "ws-1".to_string(),
+                primary.path().to_string_lossy().into_owned(),
+            ),
+            (
+                "root-b".to_string(),
+                declared.path().to_string_lossy().into_owned(),
+            ),
         ];
-        let boundary = select_root_boundary("H:/ws/primary", &roots, Some("root-b")).unwrap();
-        assert_eq!(boundary.root_id, Some("root-b".to_string()));
-        assert_eq!(boundary.host_path, PathBuf::from("H:/other/root-b"));
+        let boundary = select_root_boundary(&roots, "root-b").unwrap();
+        assert_eq!(boundary.root_id, "root-b".to_string());
+        assert_eq!(boundary.host_path, declared.path().canonicalize().unwrap());
     }
 
     #[test]
     fn select_root_boundary_rejects_unknown_root_id() {
-        let roots = vec![("ws-1".to_string(), "H:/ws/primary".to_string())];
-        let err = select_root_boundary("H:/ws/primary", &roots, Some("root-x")).unwrap_err();
+        let primary = tempfile::tempdir().unwrap();
+        let roots = vec![(
+            "ws-1".to_string(),
+            primary.path().to_string_lossy().into_owned(),
+        )];
+        let err = select_root_boundary(&roots, "root-x").unwrap_err();
         assert!(
             err.to_string().contains("unknown rootId"),
             "unknown rootId must fail closed, got {err}"
@@ -145,13 +161,13 @@
 
     #[test]
     fn select_root_boundary_rejects_blank_and_malformed_declarations() {
-        let err = select_root_boundary("H:/ws/primary", &[], Some("   ")).unwrap_err();
-        assert!(err.to_string().contains("blank"), "got {err}");
+        let err = select_root_boundary(&[], "   ").unwrap_err();
+        assert!(err.to_string().contains("ROOT_ID_REQUIRED"), "got {err}");
         let roots = vec![("r".to_string(), String::new())];
-        let err = select_root_boundary("H:/ws/primary", &roots, Some("r")).unwrap_err();
+        let err = select_root_boundary(&roots, "r").unwrap_err();
         assert!(err.to_string().contains("empty hostPath"), "got {err}");
         let roots = vec![("r".to_string(), "relative/path".to_string())];
-        let err = select_root_boundary("H:/ws/primary", &roots, Some("r")).unwrap_err();
+        let err = select_root_boundary(&roots, "r").unwrap_err();
         assert!(err.to_string().contains("not absolute"), "got {err}");
     }
 
@@ -161,10 +177,10 @@
         let ws = dir.path().to_str().unwrap();
         fs::write(dir.path().join("bar.txt"), "data").unwrap();
         let legacy = resolve_read_path("bar.txt", ws).unwrap();
-        let per_root = resolve_read_path_for_root("bar.txt", ws, None).unwrap();
+        let per_root = resolve_read_path_for_root("bar.txt", ws, "root-a").unwrap();
         assert_eq!(
             legacy, per_root,
-            "root_id = None must be byte-identical to the legacy shim"
+            "an explicit root id must resolve the same path inside that root"
         );
     }
 
@@ -174,7 +190,6 @@
         let declared = tempfile::tempdir().unwrap();
         fs::write(declared.path().join("in-root.txt"), "data").unwrap();
         let boundary = select_root_boundary(
-            primary.path().to_str().unwrap(),
             &[
                 (
                     "ws-1".to_string(),
@@ -185,13 +200,13 @@
                     declared.path().to_string_lossy().into_owned(),
                 ),
             ],
-            Some("root-b"),
+            "root-b",
         )
         .unwrap();
         let resolved = resolve_read_path_for_root(
             "in-root.txt",
             boundary.host_path.to_str().unwrap(),
-            Some("root-b"),
+            "root-b",
         )
         .unwrap();
         assert!(
@@ -210,18 +225,17 @@
         std::fs::create_dir_all(&declared).unwrap();
         fs::write(base.path().join("outside.txt"), "data").unwrap();
         let boundary = select_root_boundary(
-            base.path().to_str().unwrap(),
             &[(
                 "root-b".to_string(),
                 declared.to_string_lossy().into_owned(),
             )],
-            Some("root-b"),
+            "root-b",
         )
         .unwrap();
         let err = resolve_read_path_for_root(
             "../outside.txt",
             boundary.host_path.to_str().unwrap(),
-            Some("root-b"),
+            "root-b",
         )
         .unwrap_err();
         assert!(
@@ -233,9 +247,9 @@
     #[test]
     fn resolve_read_path_for_root_rejects_blank_root_id() {
         let dir = tempfile::tempdir().unwrap();
-        let err = resolve_read_path_for_root("x.txt", dir.path().to_str().unwrap(), Some("  "))
-            .unwrap_err();
-        assert!(err.to_string().contains("blank"), "got {err}");
+        let err =
+            resolve_read_path_for_root("x.txt", dir.path().to_str().unwrap(), "  ").unwrap_err();
+        assert!(err.to_string().contains("ROOT_ID_REQUIRED"), "got {err}");
     }
 
     // D39-5 #2/#3: a symlink inside the declared root that points into another
@@ -256,18 +270,17 @@
             return;
         }
         let boundary = select_root_boundary(
-            primary.path().to_str().unwrap(),
             &[(
                 "root-b".to_string(),
                 declared.path().to_string_lossy().into_owned(),
             )],
-            Some("root-b"),
+            "root-b",
         )
         .unwrap();
         let err = resolve_read_path_for_root(
             "link-to-primary/secret.txt",
             boundary.host_path.to_str().unwrap(),
-            Some("root-b"),
+            "root-b",
         )
         .unwrap_err();
         assert!(
@@ -276,8 +289,11 @@
         );
         // The symlink target itself resolves fine under the primary-root
         // boundary: the boundary, not the path string, is what D39-5 pins down.
-        let legacy =
-            resolve_read_path_for_root("secret.txt", primary.path().to_str().unwrap(), None);
+        let legacy = resolve_read_path_for_root(
+            "secret.txt",
+            primary.path().to_str().unwrap(),
+            "ws-1",
+        );
         assert!(
             legacy.is_ok(),
             "primary-root resolution of its own file must succeed: {legacy:?}"
@@ -289,6 +305,6 @@
         let dir = tempfile::tempdir().unwrap();
         let ws = dir.path().to_str().unwrap();
         let legacy = resolve_write_path("new_file.txt", ws).unwrap();
-        let per_root = resolve_write_path_for_root("new_file.txt", ws, None).unwrap();
+        let per_root = resolve_write_path_for_root("new_file.txt", ws, "root-a").unwrap();
         assert_eq!(legacy, per_root);
     }

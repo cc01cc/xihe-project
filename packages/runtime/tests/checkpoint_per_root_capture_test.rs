@@ -1,7 +1,7 @@
 //! PLAN-0639 M7 (VM11/VM13) — per-root capture routing against real host git.
 //!
-//! VM11: `capture_for_root` routes to the declared root's own shadow repo and work
-//! tree, and the primary form stays byte-for-byte identical to pre-M7.
+//! VM11: `capture_for_root` routes to one explicitly declared root's own shadow
+//! repo and work tree; there is no workspaceId primary-root fallback.
 //! VM13: a declared root nested inside the captured root is excluded from that
 //! root's slice (it is captured by its own chain), so the parent never flattens or
 //! overwrites the child.
@@ -56,6 +56,16 @@ impl Fixture {
 
     /// Register the declared roots the way production does (one ordered set handed
     /// to the engine before any capture).
+    fn declare_primary_root(&self, engine: &ShadowGit) {
+        engine.set_declared_roots(
+            WS,
+            vec![(
+                WS.to_string(),
+                self.primary().to_string_lossy().into_owned(),
+            )],
+        );
+    }
+
     fn declare_nested_root(&self, engine: &ShadowGit) {
         engine.set_declared_roots(
             WS,
@@ -89,21 +99,21 @@ fn shadow_refs(shadow_dir: &Path) -> Vec<String> {
         .collect()
 }
 
-/// VM11: the primary capture path reports the workspace id as its root and writes
-/// the legacy `<wsId>.git` shadow repo — the pre-M7 shape.
+/// The explicitly declared working root keeps its stable rootId and legacy shadow name.
 #[tokio::test]
-async fn primary_capture_reports_the_workspace_root_and_legacy_shadow() {
+async fn explicit_workspace_root_capture_uses_the_legacy_shadow() {
     let fixture = Fixture::new().await;
     fixture.write(&fixture.primary(), "src/main.ts", "export const a = 1;\n");
     let engine = fixture.engine();
+    fixture.declare_primary_root(&engine);
 
     let outcome = engine
-        .capture(WS, "run-1", "fixture", "call-1", false)
+        .capture(WS, WS, "run-1", "fixture", "call-1", false)
         .await
         .expect("primary capture");
     assert_eq!(
         outcome.root_id, WS,
-        "primary capture keeps root_id = workspaceId"
+        "explicit root keeps the requested root id"
     );
     assert!(outcome.slice_ref.is_some());
 
@@ -219,14 +229,14 @@ async fn parent_capture_excludes_a_nested_declared_root() {
     );
 }
 
-/// VM13 guard: with **no** declared roots (every legacy single-root workspace and
-/// every pre-M7 fixture) the parent capture is unchanged — the nested directory is
-/// ordinary content that still belongs to the primary slice.
+/// VM13 guard: when no **nested** root is declared, the nested directory is
+/// ordinary content that still belongs to the explicit working-root slice.
 #[tokio::test]
-async fn without_declared_roots_nested_directory_stays_in_the_parent_slice() {
+async fn without_a_nested_root_directory_stays_in_the_parent_slice() {
     let fixture = Fixture::new().await;
     fixture.write(&fixture.primary(), "top.txt", "top\n");
     let engine = fixture.engine();
+    fixture.declare_primary_root(&engine);
 
     engine
         .capture_for_root(WS, WS, "run-1", "fixture", "call-1", false)
@@ -246,6 +256,6 @@ async fn without_declared_roots_nested_directory_stays_in_the_parent_slice() {
         .collect();
     assert!(
         changed.iter().any(|path| path.contains("child.txt")),
-        "no declared roots ⇒ byte-identical to pre-M7 capture: {changed:?}"
+        "without a nested root the parent owns ordinary child paths: {changed:?}"
     );
 }

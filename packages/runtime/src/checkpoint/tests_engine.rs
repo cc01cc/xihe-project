@@ -211,11 +211,12 @@
         std::fs::write(workspace.join("src/main.txt"), "hello\n").expect("fixture file");
 
         let engine = ShadowGit::new(&relative_root);
+        declare_workspace_root(&engine, "ws1");
         if !require_git(&engine).await {
             return;
         }
         let outcome = engine
-            .capture("ws1", "run-relative-root", "tester", "call-relative", false)
+            .capture("ws1", "ws1", "run-relative-root", "tester", "call-relative", false)
             .await
             .expect("capture must work with a relative host root");
         assert!(
@@ -229,8 +230,9 @@
         let temp = TempDir::new().expect("tempdir");
         std::fs::create_dir_all(temp.path().join("ws1")).expect("workspace");
         let engine = ShadowGit::new(temp.path()).with_git_binary("xihe-runtime-missing-git-binary");
+        declare_workspace_root(&engine, "ws1");
         let error = engine
-            .capture("ws1", "run-1", "tester", "call-1", false)
+            .capture("ws1", "ws1", "run-1", "tester", "call-1", false)
             .await
             .expect_err("capture must fail without git");
         assert!(matches!(error, CheckpointError::GitUnavailable(_)));
@@ -245,8 +247,9 @@
     async fn checkpoint_invalid_run_id_fails_before_any_git_work() {
         let temp = TempDir::new().expect("tempdir");
         let engine = ShadowGit::new(temp.path()).with_git_binary("xihe-runtime-missing-git-binary");
+        declare_workspace_root(&engine, "ws1");
         let error = engine
-            .capture("ws1", "../escape", "tester", "call", false)
+            .capture("ws1", "ws1", "../escape", "tester", "call", false)
             .await
             .expect_err("invalid run id must fail");
         assert!(matches!(
@@ -313,12 +316,13 @@
         std::fs::create_dir_all(workspace.join("src")).expect("workspace");
         std::fs::write(workspace.join("src/main.txt"), "hello\n").expect("fixture file");
         let engine = ShadowGit::new(temp.path());
+        declare_workspace_root(&engine, "ws1");
         if !require_git(&engine).await {
             return;
         }
 
         let first = engine
-            .capture("ws1", "run-smoke", "tester", "call-1", false)
+            .capture("ws1", "ws1", "run-smoke", "tester", "call-1", false)
             .await
             .expect("first capture");
         assert!(!first.no_change);
@@ -340,7 +344,7 @@
 
         // A second capture of the same tree: no change, no ref.
         let second = engine
-            .capture("ws1", "run-second", "tester", "call-2", false)
+            .capture("ws1", "ws1", "run-second", "tester", "call-2", false)
             .await
             .expect("second capture");
         assert!(second.no_change, "identical tree must not write a slice");
@@ -353,7 +357,7 @@
         std::fs::write(workspace.join("src/main.txt"), "hello again\n").expect("write");
         std::fs::write(workspace.join("added.txt"), "added\n").expect("write");
         let third = engine
-            .capture("ws1", "run-third", "tester", "call-3", true)
+            .capture("ws1", "ws1", "run-third", "tester", "call-3", true)
             .await
             .expect("third capture");
         assert!(!third.no_change);
@@ -400,6 +404,7 @@
         let workspace = temp.path().join("ws1");
         std::fs::create_dir_all(&workspace).expect("workspace");
         let engine = ShadowGit::new(temp.path());
+        declare_workspace_root(&engine, "ws1");
         if !require_git(&engine).await {
             return;
         }
@@ -409,7 +414,14 @@
             std::fs::write(workspace.join("file.txt"), format!("version {index}\n"))
                 .expect("fixture write");
             let outcome = engine
-                .capture("ws1", &format!("run-{index:02}"), "tester", "call", false)
+                .capture(
+                    "ws1",
+                    "ws1",
+                    &format!("run-{index:02}"),
+                    "tester",
+                    "call",
+                    false,
+                )
                 .await
                 .expect("capture");
             slice_refs.push(outcome.slice_ref.expect("slice written"));
@@ -504,12 +516,13 @@
         std::fs::write(workspace.join("a.txt"), "alpha\n").expect("file");
         let store_root = temp.path().join(".xihe-store");
         let mut engine = ShadowGit::new(temp.path());
+        declare_workspace_root(&engine, "ws1");
         if !require_git(&engine).await {
             return;
         }
 
         let first = engine
-            .capture("ws1", "run-git", "tester", "call-git", false)
+            .capture("ws1", "ws1", "run-git", "tester", "call-git", false)
             .await
             .expect("git capture");
         assert!(!first.no_change);
@@ -522,7 +535,7 @@
             .expect("configure dual store");
         let store = Store::open(&store_root).expect("open store");
         let second = engine
-            .capture("ws1", "run-dual", "tester", "call-dual", false)
+            .capture("ws1", "ws1", "run-dual", "tester", "call-dual", false)
             .await
             .expect("dual capture");
         assert!(
@@ -550,6 +563,7 @@
         std::fs::write(workspace.join("a.txt"), "alpha\n").expect("file");
         let store_root = temp.path().join(".xihe-store");
         let mut engine = ShadowGit::new(temp.path());
+        declare_workspace_root(&engine, "ws1");
         if !require_git(&engine).await {
             return;
         }
@@ -560,7 +574,7 @@
         let guard = store.lock_root("ws1").expect("hold root store lock");
 
         let outcome = engine
-            .capture("ws1", "run-locked", "tester", "call-locked", false)
+            .capture("ws1", "ws1", "run-locked", "tester", "call-locked", false)
             .await
             .expect("git capture must remain authoritative");
         assert!(!outcome.no_change);
@@ -572,7 +586,7 @@
         drop(guard);
 
         let retry = engine
-            .capture("ws1", "run-retry", "tester", "call-retry", false)
+            .capture("ws1", "ws1", "run-retry", "tester", "call-retry", false)
             .await
             .expect("retry capture");
         assert!(retry.no_change);
@@ -594,6 +608,7 @@
         let store_root = temp.path().join(".xihe-store");
         let mut engine =
             ShadowGit::new(temp.path()).with_nested_repo_policy(NestedRepoPolicy::Opaque);
+        declare_workspace_root(&engine, "ws1");
         if !require_git(&engine).await {
             return;
         }
@@ -601,7 +616,7 @@
             .configure_checkpoint_storage(CheckpointStorageMode::Self_, &store_root)
             .expect("configure self");
         let outcome = engine
-            .capture("ws1", "run-self-1", "tester", "call-self-1", false)
+            .capture("ws1", "ws1", "run-self-1", "tester", "call-self-1", false)
             .await
             .expect("self capture");
         let git_ref = outcome.slice_ref.expect("git ref");
@@ -644,6 +659,7 @@
         std::fs::write(workspace.join("a.txt"), "self").expect("file");
         let store_root = temp.path().join(".xihe-store");
         let mut engine = ShadowGit::new(temp.path());
+        declare_workspace_root(&engine, "ws1");
         if !require_git(&engine).await {
             return;
         }
@@ -652,7 +668,7 @@
             .expect("configure self");
         std::fs::remove_dir_all(&store_root).expect("remove store");
         let error = engine
-            .capture("ws1", "run-self-fail", "tester", "call-self-fail", false)
+            .capture("ws1", "ws1", "run-self-fail", "tester", "call-self-fail", false)
             .await
             .expect_err("store failure must fail capture");
         assert!(
@@ -671,6 +687,7 @@
         let store_root = temp.path().join(".xihe-store");
         let mut engine =
             ShadowGit::new(temp.path()).with_nested_repo_policy(NestedRepoPolicy::Opaque);
+        declare_workspace_root(&engine, "ws1");
         if !require_git(&engine).await {
             return;
         }
@@ -679,7 +696,7 @@
             .expect("configure self");
         std::fs::write(store_root.join("index/refs"), "not a directory").expect("refs blocker");
         let error = engine
-            .capture("ws1", "run-refs-fail", "tester", "call-refs-fail", false)
+            .capture("ws1", "ws1", "run-refs-fail", "tester", "call-refs-fail", false)
             .await
             .expect_err("refs failure must fail capture");
         assert!(
@@ -697,6 +714,7 @@
 
         let repaired = engine
             .capture(
+                "ws1",
                 "ws1",
                 "run-refs-repair",
                 "tester",

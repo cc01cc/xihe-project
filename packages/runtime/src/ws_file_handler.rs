@@ -335,14 +335,22 @@ pub(crate) async fn start_workspace_event_spool() {
 /// when the event surface is unavailable; UI will recover through snapshot
 /// refresh after reconnect or a sequence gap.
 ///
-/// PLAN-0639 M1: `root_id` is the declared root that owns this path (defaults to the
-/// workspace id for the legacy single-root shape).
+/// `root_id` is the declared root that owns this path. A blank id is dropped;
+/// the event surface never substitutes the workspace id.
 pub(crate) async fn report_workspace_event(
     workspace_id: &str,
     root_id: &str,
     path: &str,
     change_type: &str,
 ) {
+    let root_id = root_id.trim();
+    if root_id.is_empty() {
+        warn!(
+            "workspace event skipped due to missing root attribution workspaceId={} errorCode=ROOT_ID_REQUIRED",
+            workspace_id
+        );
+        return;
+    }
     let endpoint = WorkspaceEventEndpoint::from_env();
     let spool = workspace_event_spool();
     report_workspace_event_with(&spool, &endpoint, workspace_id, root_id, path, change_type).await;
@@ -511,8 +519,8 @@ pub(crate) async fn report_workspace_snapshot_required(workspace_id: &str) {
 /// match wins; the emitted `path` is then relative to that root, which is the
 /// only shape CP accepts (`report_workspace_event` validates it as relative).
 ///
-/// `fallback_root` is the watcher's own root, used when no declared root matches
-/// (legacy specs where the declared set is synthesized to just the primary root).
+/// `fallback_root` is the watcher's own declared root, used when no deeper
+/// declared root contains the changed path.
 pub(crate) async fn report_workspace_event_attributed(
     workspace_id: &str,
     spec_roots: &[(String, PathBuf)],
@@ -886,16 +894,13 @@ async fn ensure_workspace_consistent(
 pub struct ReadFileRestRequest {
     pub path: String,
     pub max_bytes: Option<usize>,
-    /// PLAN-0639 D39-5: declared root that owns `path`. Absent = primary root
-    /// (root[0].id == workspaceId, legacy callers).
+    /// Declared root that owns `path`. Required on every root-routed request.
     #[serde(default, rename = "rootId")]
     pub root_id: Option<String>,
 }
 
 /// PLAN-0639 D39-5: shared REST wire shape for single-path file endpoints
-/// (list / delete / mkdir / stat). `rootId` selects the declared root; absent
-/// = primary root (legacy callers). These are the REST twins of the MCP tool
-/// request structs in `main.rs`, extended with the optional rootId.
+/// (list / delete / mkdir / stat). `rootId` is required.
 /// task-77: request body for `POST .../files/search`.
 ///
 /// `query` is a case-insensitive substring on the entry NAME. There is
@@ -932,11 +937,9 @@ pub struct WriteBinaryQuery {
 /// file request and hand it to the executor (which owns the executable-surface
 /// policy, task-958).
 ///
-/// * No `rootId` → primary root: the boundary is the materialized workspace
-///   path, no extra spec fetch, byte-identical to pre-0639 behavior.
-/// * `rootId` present → declared roots are read from the ExecutionSpec and the
-///   requested root selected; unknown ids fail closed (`400`, via
-///   `fs::select_root_boundary`).
+/// A request without `rootId` fails closed with `ROOT_ID_REQUIRED`. A
+/// `rootId` is resolved against the declared roots and unknown ids fail closed
+/// (`400`, via `fs::select_root_boundary`).
 /// * task-958/task-979 (R50/R54/R55): there is no read/write split at this
 ///   layer. The mode matrix lives one layer down
 ///   (`WorkspaceExecutionRouter::declared_root_operation_support`):
@@ -950,23 +953,30 @@ async fn resolve_request_root(
     ws_id: &str,
     root_id: Option<&str>,
 ) -> Result<fs::RootBoundary, (StatusCode, Json<Value>)> {
-    let instance = app.registry.get(ws_id).await.ok_or_else(|| {
+    let root_id = root_id
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| {
+            problem(
+                StatusCode::BAD_REQUEST,
+                "ROOT_ID_REQUIRED",
+                "rootId is required",
+            )
+        })?;
+    let _instance = app.registry.get(ws_id).await.ok_or_else(|| {
         problem(
             StatusCode::NOT_FOUND,
             "WORKSPACE_NOT_FOUND",
             "workspace is not materialized in this runtime",
         )
     })?;
-    let roots = if root_id.is_none() {
-        Vec::new()
-    } else {
-        app.workspace_ensurer
-            .declared_roots(ws_id)
-            .await
-            .map_err(map_error)?
-            .paths()
-    };
-    fs::select_root_boundary(&instance.workspace_path, &roots, root_id).map_err(map_error)
+    let roots = app
+        .workspace_ensurer
+        .declared_roots(ws_id)
+        .await
+        .map_err(map_error)?
+        .paths();
+    fs::select_root_boundary(&roots, root_id).map_err(map_error)
 }
 
 /// PLAN-0639 M7 (VM12): a routed read hit a mode that cannot address the declared
@@ -977,7 +987,7 @@ fn per_root_read_unsupported(
     boundary: &fs::RootBoundary,
     error: &RuntimeError,
 ) -> (StatusCode, Json<Value>) {
-    let root_id = boundary.root_id.as_deref().unwrap_or("");
+    let root_id = boundary.root_id.as_str();
     let reason = match error {
         RuntimeError::Unsupported { reason, .. } => reason.as_str(),
         _ => "PER_ROOT_READ_UNSUPPORTED",
@@ -1001,7 +1011,7 @@ fn per_root_write_unsupported(
     boundary: &fs::RootBoundary,
     error: &RuntimeError,
 ) -> (StatusCode, Json<Value>) {
-    let root_id = boundary.root_id.as_deref().unwrap_or("");
+    let root_id = boundary.root_id.as_str();
     let reason = match error {
         RuntimeError::Unsupported { reason, .. } => reason.as_str(),
         _ => "PER_ROOT_WRITE_UNSUPPORTED",
@@ -1028,7 +1038,7 @@ fn preflight_read_path(
     match fs::resolve_read_path_for_root(
         path,
         &boundary.host_path.to_string_lossy(),
-        boundary.root_id.as_deref(),
+        &boundary.root_id,
     ) {
         Ok(_) | Err(RuntimeError::FileNotFound(_)) => Ok(()),
         Err(error) => Err(map_error(error)),
@@ -1043,7 +1053,7 @@ fn preflight_write_path(
     fs::resolve_write_path_for_root(
         path,
         &boundary.host_path.to_string_lossy(),
-        boundary.root_id.as_deref(),
+        &boundary.root_id,
     )
     .map(|_| ())
     .map_err(map_error)
@@ -1136,9 +1146,8 @@ pub async fn handle_read_file(
     // response shape is unchanged for REST consumers.
     app.ensure_workspace(&ws_id).await.map_err(map_error)?;
     ensure_workspace_consistent(&app, &ws_id).await?;
-    // PLAN-0639 D39-5: rootId (absent = primary root) selects the declared
-    // root boundary; the per-root two-stage check runs here, authoritatively,
-    // before the executor dispatch.
+    // task-2089: rootId is required and selects the declared root boundary;
+    // the per-root two-stage check runs here, authoritatively, before dispatch.
     let boundary = resolve_request_root(&app, &ws_id, req.root_id.as_deref()).await?;
     preflight_read_path(&req.path, &boundary)?;
     // PLAN-0427 T2.1: absence is a domain fact, not an error — FileNotFound

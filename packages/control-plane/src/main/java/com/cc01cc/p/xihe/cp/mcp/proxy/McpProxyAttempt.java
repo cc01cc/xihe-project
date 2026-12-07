@@ -229,6 +229,16 @@ public class McpProxyAttempt {
                 .orElse(null);
     }
 
+    /** task-2089: the Run's frozen working root for default-root tool calls. */
+    public String workingRootHeader(HttpHeaders headers) {
+        if (headers == null) {
+            return null;
+        }
+        return mcpInvocationService
+                .workingRootIdForRun(headers.getFirst("X-Chat-Run-Id"))
+                .orElse(null);
+    }
+
     /** task-1745: CP narrows by this call's tool + target inside the frozen Run set. */
     public String rootGrantsHeaderForCall(HttpHeaders headers, String body) {
         if (headers == null) {

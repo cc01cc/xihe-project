@@ -159,45 +159,70 @@ impl Default for ResolvedRoots {
     }
 }
 
-/// BL-415: resolve the declared root list from a fetched ExecutionSpec.
+/// Resolve the declared root list from a fetched ExecutionSpec.
 ///
-/// `roots: []` is not a valid declaration: the CP emits `[]` for legacy specs whose
-/// `roots` column was never backfilled (V104 added the column without a default value).
-/// Treating the empty list as a real list and indexing `raw_paths[0]` panicked
-/// (`index out of bounds: len is 0`), which closed the connection and surfaced as a 503
-/// on every MCP call. An empty list is therefore handled exactly like an absent one:
-/// fall back to `hostPath` (primary root id = workspace id). A spec that declares
-/// neither still fails closed instead of inventing a boundary.
+/// Root routing has no positional or workspace-id fallback. An absent/empty
+/// root list, a blank id, a duplicate id/path, or a non-absolute path fails
+/// closed before any tool can select a boundary.
 fn declared_root_list(spec: &WorkspaceExecutionSpec) -> Result<ResolvedRoots> {
-    if let Some(roots) = spec.roots.as_deref().filter(|roots| !roots.is_empty()) {
-        let isolation = spec.isolation();
-        return Ok(ResolvedRoots {
-            isolation,
-            roots: roots
-                .iter()
-                .map(|root| DeclaredRoot {
-                    root_id: root.root_id.clone(),
-                    host_path: root.host_path.clone(),
-                    access: root.access,
-                })
-                .collect(),
-        });
-    }
-    match spec.host_path.as_deref().map(str::trim) {
-        Some(host_path) if !host_path.is_empty() => Ok(ResolvedRoots {
-            isolation: spec.isolation(),
-            // Legacy specs predate the access axis; read is the fail-closed default.
-            roots: vec![DeclaredRoot {
-                root_id: spec.workspace_id.clone(),
-                host_path: host_path.to_string(),
-                access: RootAccess::Read,
-            }],
-        }),
-        _ => Err(RuntimeError::InvalidExecutionSpec {
+    let roots = spec
+        .roots
+        .as_deref()
+        .filter(|roots| !roots.is_empty())
+        .ok_or_else(|| RuntimeError::InvalidExecutionSpec {
             workspace_id: spec.workspace_id.clone(),
             detail: "execution spec declares no roots".to_string(),
-        }),
-    }
+        })?;
+    let resolved = ResolvedRoots {
+        isolation: spec.isolation(),
+        roots: roots
+            .iter()
+            .map(|root| DeclaredRoot {
+                root_id: root.root_id.clone(),
+                host_path: root.host_path.clone(),
+                access: root.access,
+            })
+            .collect(),
+    };
+    crate::call_scope::validate_frozen(&resolved).map_err(|error| {
+        RuntimeError::InvalidExecutionSpec {
+            workspace_id: spec.workspace_id.clone(),
+            detail: error.to_string(),
+        }
+    })?;
+    Ok(resolved)
+}
+
+fn direct_attach_default_root<'a>(
+    spec: &WorkspaceExecutionSpec,
+    declared: &'a ResolvedRoots,
+) -> Result<&'a DeclaredRoot> {
+    let host_path = spec
+        .host_path
+        .as_deref()
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+        .ok_or_else(|| RuntimeError::InvalidExecutionSpec {
+            workspace_id: spec.workspace_id.clone(),
+            detail: "direct_attach execution spec has no default root hostPath".to_string(),
+        })?;
+    let host_path = crate::call_scope::normalize_path(host_path).map_err(|error| {
+        RuntimeError::InvalidExecutionSpec {
+            workspace_id: spec.workspace_id.clone(),
+            detail: error.to_string(),
+        }
+    })?;
+    declared
+        .roots
+        .iter()
+        .find(|root| {
+            crate::call_scope::normalize_path(&root.host_path)
+                .is_ok_and(|candidate| candidate == host_path)
+        })
+        .ok_or_else(|| RuntimeError::InvalidExecutionSpec {
+            workspace_id: spec.workspace_id.clone(),
+            detail: "direct_attach default hostPath is not a declared root".to_string(),
+        })
 }
 
 impl WorkspaceExecutionSpec {
@@ -472,12 +497,8 @@ impl WorkspaceEnsurer {
             .is_some_and(|instance| instance.state == InstanceState::Paused)
     }
 
-    /// PLAN-0639 D39-5 先定根: ordered declared roots `(root_id, host_path)`
-    /// from the targeted ExecutionSpec. Legacy specs without `roots` synthesize
-    /// a single primary root (id = workspaceId) from `hostPath`; specs with
-    /// neither fail closed. Callers feed the result to
-    /// `fs::select_root_boundary` — this is the only Runtime read of the
-    /// root declaration outside materialization.
+    /// The declared roots from the targeted ExecutionSpec. Missing roots fail
+    /// closed; there is no hostPath-derived primary-root synthesis.
     pub async fn declared_roots(&self, workspace_id: &str) -> Result<ResolvedRoots> {
         let spec = self.client.fetch_for_workspace(workspace_id).await?;
         let declared = declared_root_list(&spec)?;
@@ -616,23 +637,23 @@ impl WorkspaceEnsurer {
             Err(error) => return self.failure(workspace_id, error).await,
         };
         let workspace_path = if spec.storage_mode == "direct_attach" {
-            // PLAN-0639 M1: read spec.roots[] (ordered root absolute paths).  Fall back to
-            // spec.host_path for legacy single-root specs that predate the roots field.
-            // BL-415: `roots: []` is the CP's encoding of "column was never backfilled";
-            // it must reach the same fallback instead of being indexed at [0].
             let declared = match declared_root_list(&spec) {
                 Ok(declared) => declared,
                 Err(error) => return self.failure(workspace_id, error).await,
             };
-            let primary = PathBuf::from(&declared.roots[0].host_path);
-            match tokio::fs::canonicalize(&primary).await {
+            let default_root = match direct_attach_default_root(&spec, &declared) {
+                Ok(root) => root,
+                Err(error) => return self.failure(workspace_id, error).await,
+            };
+            let default_root_path = PathBuf::from(&default_root.host_path);
+            match tokio::fs::canonicalize(&default_root_path).await {
                 Ok(path) if path.is_dir() => path,
                 Ok(_) => {
                     return self
                         .failure(
                             workspace_id,
                             RuntimeError::InvalidPath(
-                                "direct-attach root[0] is not a directory".to_string(),
+                                "direct-attach default root is not a directory".to_string(),
                             ),
                         )
                         .await;
@@ -642,7 +663,7 @@ impl WorkspaceEnsurer {
                         .failure(
                             workspace_id,
                             RuntimeError::InvalidPath(format!(
-                                "direct-attach root[0] is not accessible: {error}"
+                                "direct-attach default root is not accessible: {error}"
                             )),
                         )
                         .await;

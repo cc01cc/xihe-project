@@ -123,30 +123,28 @@ impl AppState {
             .workspace_ensurer
             .ensure_workspace_materialized_with_guard(&operation_guard)
             .await?;
-        // PLAN-0639 M1: watcher key = workspace_id:root_id; root_id defaults to workspace_id
-        // for the legacy single-root shape (primary root invariant root[0].id = workspace.id).
-        // PLAN-0639 M7 (VM14): hand the watcher the declared-root set so events under a
-        // nested declared root are attributed to that root (D39-5b③).
         let declared_roots = self
             .workspace_ensurer
             .declared_roots(workspace_id)
             .await
             .unwrap_or_default();
-        if let Err(error) = self
-            .workspace_event_watchers
-            .ensure(
-                workspace_id,
-                workspace_id,
-                &instance.workspace_path,
-                declared_roots.paths(),
-            )
-            .await
-        {
-            tracing::warn!(
-                "workspace filesystem watcher unavailable workspaceId={} error={}",
-                workspace_id,
-                error
-            );
+        let declared_paths = declared_roots.paths();
+        for (root_id, host_path) in &declared_paths {
+            if root_id.ends_with(":git") {
+                continue;
+            }
+            if let Err(error) = self
+                .workspace_event_watchers
+                .ensure(workspace_id, root_id, host_path, declared_paths.clone())
+                .await
+            {
+                tracing::warn!(
+                    "workspace filesystem watcher unavailable workspaceId={} rootId={} error={}",
+                    workspace_id,
+                    root_id,
+                    error
+                );
+            }
         }
         Ok(instance)
     }
@@ -163,15 +161,11 @@ impl AppState {
 
     /// PLAN-0470 (decision #17): point the checkpoint engine at the validated
     /// ExecutionSpec/materialized path for this workspace before any checkpoint
-    /// operation; falls back to the legacy `<hostRoot>/<workspaceId>` layout
-    /// when the workspace is not materialized in this Runtime process.
+    /// operation. An unmaterialized workspace has no checkpoint root set.
     ///
-    /// PLAN-0639 M7 (VM11/VM13): also refreshes the workspace's declared roots into
-    /// the same engine, which is what makes `capture_for_root` route to a real
-    /// per-root shadow repo and work tree instead of the workspace path. A spec
-    /// fetch failure is non-fatal here (the engine keeps the primary root and the
-    /// capture degrades exactly as before), but it is logged because it silently
-    /// downgrades multi-root checkpointing to primary-only.
+    /// task-2089: refreshes the workspace's declared roots into the same engine.
+    /// A spec fetch failure clears the set instead of preserving an implicit
+    /// first-root route; later checkpoint requests fail closed until it refreshes.
     pub async fn refresh_checkpoint_work_tree(&self, workspace_id: &str) {
         match self.registry.get(workspace_id).await {
             Some(instance) => {
@@ -185,7 +179,7 @@ impl AppState {
                         tracing::warn!(
                             workspace_id,
                             error = %error,
-                            "declared roots unavailable; checkpoint routing stays primary-root only"
+                            "declared roots unavailable; checkpoint root routing cleared"
                         );
                         self.checkpoints.clear_declared_roots(workspace_id);
                     }

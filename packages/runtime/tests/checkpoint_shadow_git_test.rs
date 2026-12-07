@@ -11,6 +11,9 @@ use std::process::Command;
 use tempfile::TempDir;
 use xihe_runtime::checkpoint::{CaptureOutcome, SLICE_REF_PREFIX, ShadowGit};
 
+mod checkpoint_test_support;
+use checkpoint_test_support::declare_primary_root;
+
 const WS: &str = "ws1";
 
 struct Fixture {
@@ -34,6 +37,7 @@ impl Fixture {
         let temp = TempDir::new().expect("fixture tempdir");
         std::fs::create_dir_all(temp.path().join(WS)).expect("fixture workspace dir");
         let engine = engine_for(temp.path());
+        declare_primary_root(&engine, WS, &temp.path().join(WS));
         let capability = engine.probe().await;
         assert!(
             capability.available,
@@ -64,14 +68,14 @@ impl Fixture {
 
     async fn capture(&self, run_id: &str) -> CaptureOutcome {
         self.engine
-            .capture(WS, run_id, "fixture", "call-fixture", false)
+            .capture(WS, WS, run_id, "fixture", "call-fixture", false)
             .await
             .expect("capture")
     }
 
     async fn capture_abnormal(&self, run_id: &str) -> CaptureOutcome {
         self.engine
-            .capture(WS, run_id, "fixture", "call-fixture", true)
+            .capture(WS, WS, run_id, "fixture", "call-fixture", true)
             .await
             .expect("abnormal capture")
     }
@@ -375,22 +379,17 @@ async fn spike_b2_no_change_writes_no_ref_and_reports_the_chain_tail() {
 }
 
 #[tokio::test]
-async fn spike_c_excluded_patterns_never_appear_in_changed_files() {
+async fn spike_c_safety_patterns_stay_hidden_while_root_gitignore_owns_noise() {
     let fixture = Fixture::with_max_untracked(1024).await;
     fixture.write(".gitignore", "user-ignored.log\n");
     fixture.write("regular.txt", "regular\n");
-    let excluded = [
+    let safety_excluded = [
         "secret.pem",
         "private.key",
         "cert.p12",
         ".npmrc",
         ".netrc",
         "id_rsa",
-        "node_modules/pkg/index.js",
-        "dist/bundle.js",
-        "build/out.js",
-        ".cache/cache.bin",
-        ".tmp/tmp.bin",
         ".env",
         ".xihe-sentinel",
         ".xihe-probe-writable",
@@ -401,22 +400,32 @@ async fn spike_c_excluded_patterns_never_appear_in_changed_files() {
         "user-ignored.log",
         "big-untracked.bin",
     ];
-    for path in excluded {
+    let build_outputs = [
+        ".cache/cache.bin",
+        ".tmp/tmp.bin",
+        "build/out.js",
+        "dist/bundle.js",
+        "node_modules/pkg/index.js",
+    ];
+    for path in safety_excluded.iter().chain(build_outputs.iter()) {
         fixture.write(path, "seed\n");
     }
     fixture.write("big-untracked.bin", &"x".repeat(4096));
 
     let first = fixture.capture("run-c1").await;
     assert!(!first.no_change);
-    for path in excluded {
+    for path in safety_excluded.iter().chain(build_outputs.iter()) {
         fixture.write(path, "changed content\n");
     }
     fixture.write("big-untracked.bin", &"y".repeat(4096));
     let second = fixture.capture("run-c2").await;
-    assert!(
-        second.no_change,
-        "excluded paths leaked into changed_files: {:?}",
-        second.changed_files
+    assert_eq!(
+        sorted(&second),
+        build_outputs
+            .iter()
+            .map(|path| ("M".to_string(), path.to_string()))
+            .collect::<Vec<_>>(),
+        "only the root-owned build-output noise is visible; the safety table stays hidden",
     );
 
     fixture.write("regular.txt", "regular modified\n");

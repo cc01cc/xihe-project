@@ -68,7 +68,7 @@ pub fn ensure_payload_size(size: usize) -> Result<()> {
 
 /// Runs the worker mode of `xihe-runtime`.
 pub async fn run(args: &[String]) -> anyhow::Result<()> {
-    let workspace = args
+    let _workspace = args
         .windows(2)
         .find(|pair| pair[0] == "--workspace")
         .map(|pair| pair[1].clone())
@@ -104,7 +104,7 @@ pub async fn run(args: &[String]) -> anyhow::Result<()> {
         None
     };
 
-    let response = match dispatch(&request, binary.as_deref(), &workspace, &roots).await {
+    let response = match dispatch(&request, binary.as_deref(), &roots).await {
         Ok(result) => OperationResponse {
             ok: true,
             result,
@@ -150,38 +150,27 @@ fn parse_root_table(args: &[String]) -> anyhow::Result<Vec<(String, PathBuf)>> {
     Ok(roots)
 }
 
-/// task-979: select the declared root boundary for one operation. No `rootId`
-/// keeps the pre-979 primary-root behavior; an unknown id fails closed.
-fn resolve_boundary<'a>(
-    workspace: &'a str,
-    roots: &'a [(String, PathBuf)],
-    root_id: Option<&str>,
-) -> Result<&'a Path> {
-    match root_id {
-        None => Ok(Path::new(workspace)),
-        Some(root_id) if root_id.trim().is_empty() => {
-            Err(RuntimeError::InvalidPath("rootId must not be blank".into()))
-        }
-        Some(root_id) => roots
-            .iter()
-            .find(|(id, _)| id == root_id)
-            .map(|(_, path)| path.as_path())
-            .ok_or_else(|| RuntimeError::InvalidPath(format!("unknown rootId {root_id:?}"))),
-    }
+/// task-2089: select the explicitly declared root boundary for one operation.
+/// A missing/blank `rootId` or an unknown id fails closed.
+fn resolve_boundary<'a>(roots: &'a [(String, PathBuf)], root_id: Option<&str>) -> Result<&'a Path> {
+    let root_id = root_id
+        .map(str::trim)
+        .filter(|root_id| !root_id.is_empty())
+        .ok_or_else(|| RuntimeError::InvalidPath("ROOT_ID_REQUIRED".into()))?;
+    roots
+        .iter()
+        .find(|(id, _)| id == root_id)
+        .map(|(_, path)| path.as_path())
+        .ok_or_else(|| RuntimeError::InvalidPath(format!("unknown rootId {root_id:?}")))
 }
 
 async fn dispatch(
     request: &OperationRequest,
     binary: Option<&[u8]>,
-    workspace: &str,
     roots: &[(String, PathBuf)],
 ) -> Result<Value> {
     let payload = &request.payload;
-    let boundary = resolve_boundary(
-        workspace,
-        roots,
-        payload.get("rootId").and_then(Value::as_str),
-    )?;
+    let boundary = resolve_boundary(roots, payload.get("rootId").and_then(Value::as_str))?;
     let workspace = boundary.to_string_lossy().into_owned();
     let path = || payload.get("path").and_then(Value::as_str).unwrap_or("");
     match request.operation.as_str() {
@@ -406,7 +395,7 @@ mod tests {
             operation: "write_file".to_string(),
             payload: serde_json::json!({"path": "probe.txt", "content": "from-root-b", "rootId": "root-b"}),
         };
-        dispatch(&write, None, primary.path().to_str().unwrap(), &roots)
+        dispatch(&write, None, &roots)
             .await
             .expect("write through root-b");
         assert_eq!(
@@ -419,7 +408,7 @@ mod tests {
             operation: "read_file".to_string(),
             payload: serde_json::json!({"path": "probe.txt", "rootId": "root-b"}),
         };
-        let value = dispatch(&read, None, primary.path().to_str().unwrap(), &roots)
+        let value = dispatch(&read, None, &roots)
             .await
             .expect("read through root-b");
         assert_eq!(value["content"], "from-root-b");
@@ -429,8 +418,19 @@ mod tests {
             payload: serde_json::json!({"path": "probe.txt", "rootId": "root-unknown"}),
         };
         assert!(matches!(
-            dispatch(&unknown, None, primary.path().to_str().unwrap(), &roots).await,
+            dispatch(&unknown, None, &roots).await,
             Err(RuntimeError::InvalidPath(_))
         ));
+
+        let missing = OperationRequest {
+            operation: "read_file".to_string(),
+            payload: serde_json::json!({"path": "probe.txt"}),
+        };
+        match dispatch(&missing, None, &roots).await {
+            Err(RuntimeError::InvalidPath(detail)) => {
+                assert_eq!(detail, "ROOT_ID_REQUIRED");
+            }
+            other => panic!("missing rootId must fail closed: {other:?}"),
+        }
     }
 }

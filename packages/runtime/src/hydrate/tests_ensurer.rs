@@ -371,10 +371,9 @@
         mock.assert_async().await;
     }
 
-    /// PLAN-0639 D39-5: legacy specs without roots synthesize the primary root
-    /// from hostPath (id = workspaceId), preserving the root[0] invariant.
+    /// A hostPath without an explicit root declaration is not routable.
     #[tokio::test]
-    async fn declared_roots_synthesizes_primary_root_for_legacy_specs() {
+    async fn declared_roots_rejects_host_path_only_legacy_specs() {
         let mut server = Server::new_async().await;
         let hash = "a".repeat(64);
         let body = serde_json::json!({
@@ -406,31 +405,24 @@
             Some(host_root.path().to_path_buf()),
         );
 
-        let roots = ensurer.declared_roots("ws-1").await.unwrap();
-        assert_eq!(
-            roots.paths(),
-            vec![("ws-1".to_string(), "C:/ws/legacy".to_string())]
-        );
-        assert_eq!(roots.roots[0].access, RootAccess::Read);
+        let error = ensurer
+            .declared_roots("ws-1")
+            .await
+            .expect_err("hostPath must not synthesize a root");
+        assert!(matches!(error, RuntimeError::InvalidExecutionSpec { .. }));
         mock.assert_async().await;
     }
 
-    /// BL-415: `roots: []` is how the CP encodes a NULL roots column (V104 never
-    /// backfilled legacy rows). It must reach the same fallback as an absent list
-    /// instead of being indexed at [0] (that panicked in materialization).
+    /// An empty roots list is not a declaration, even when hostPath exists.
     #[test]
-    fn declared_root_list_falls_back_to_host_path_for_empty_roots() {
+    fn declared_root_list_rejects_empty_roots_even_with_host_path() {
         let mut spec = valid_spec();
         spec.storage_mode = "direct_attach".to_string();
         spec.execution_mode = "windows-host".to_string();
         spec.roots = Some(Vec::new());
         spec.host_path = Some("C:/ws/legacy".to_string());
-        let roots = declared_root_list(&spec).unwrap();
-        assert_eq!(
-            roots.paths(),
-            vec![("ws-1".to_string(), "C:/ws/legacy".to_string())]
-        );
-        assert_eq!(roots.roots[0].access, RootAccess::Read);
+        let error = declared_root_list(&spec).expect_err("empty roots must fail closed");
+        assert!(matches!(error, RuntimeError::InvalidExecutionSpec { .. }));
     }
 
     /// BL-415: empty roots plus no hostPath is a hard error, not a panic and not an
@@ -450,9 +442,9 @@
         );
     }
 
-    /// BL-415: the CP's `[]` reaches declared_roots as the synthesized primary root.
+    /// The CP's `[]` reaches declared_roots as a hard failure.
     #[tokio::test]
-    async fn declared_roots_synthesizes_primary_root_for_empty_roots_array() {
+    async fn declared_roots_rejects_empty_roots_array() {
         let mut server = Server::new_async().await;
         let hash = "a".repeat(64);
         let body = serde_json::json!({
@@ -485,12 +477,11 @@
             Some(host_root.path().to_path_buf()),
         );
 
-        let roots = ensurer.declared_roots("ws-1").await.unwrap();
-        assert_eq!(
-            roots.paths(),
-            vec![("ws-1".to_string(), "C:/ws/legacy".to_string())]
-        );
-        assert_eq!(roots.roots[0].access, RootAccess::Read);
+        let error = ensurer
+            .declared_roots("ws-1")
+            .await
+            .expect_err("empty roots must fail closed");
+        assert!(matches!(error, RuntimeError::InvalidExecutionSpec { .. }));
         mock.assert_async().await;
     }
 

@@ -13,6 +13,9 @@ use std::process::Command;
 use tempfile::TempDir;
 use xihe_runtime::checkpoint::{CaptureOutcome, SHADOW_DIR_NAME, ShadowGit};
 
+mod checkpoint_test_support;
+use checkpoint_test_support::declare_primary_root;
+
 const WS: &str = "ws1";
 
 fn null_device() -> &'static str {
@@ -70,6 +73,7 @@ impl Fixture {
         let temp = TempDir::new().expect("fixture tempdir");
         std::fs::create_dir_all(temp.path().join(WS)).expect("primary root dir");
         let engine = ShadowGit::new(temp.path());
+        declare_primary_root(&engine, WS, &temp.path().join(WS));
         let capability = engine.probe().await;
         assert!(
             capability.available,
@@ -102,7 +106,7 @@ impl Fixture {
 
     async fn capture(&self, run_id: &str) -> CaptureOutcome {
         self.engine
-            .capture(WS, run_id, "t21", "call-t21", false)
+            .capture(WS, WS, run_id, "t21", "call-t21", false)
             .await
             .expect("capture")
     }

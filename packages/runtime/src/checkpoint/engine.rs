@@ -260,15 +260,11 @@ impl ShadowGit {
 
     /// PLAN-0639 M8: is `root_id` routable for this workspace?
     ///
-    /// Accepts the primary root (`root_id == workspace_id`, the primary-root
-    /// invariant) and any **registered declared root**. Restore/preview call this so
+    /// Accepts any **registered declared root**. Restore/preview call this so
     /// a caller-supplied id cannot address an unregistered directory under the host
     /// root: without the check the resolver would join `<hostRoot>/<id>`
     /// unconditionally, which turns a bad `rootId` into a path probe.
     pub(crate) fn is_routable_root(&self, workspace_id: &str, root_id: &str) -> bool {
-        if root_id == workspace_id {
-            return true;
-        }
         self.declared_roots(workspace_id)
             .iter()
             .any(|(id, _)| id == root_id)

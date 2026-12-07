@@ -60,6 +60,11 @@ public class RuntimeWorkspaceFileClient {
     }
 
     public boolean writeBinary(String workspaceId, String path, byte[] data) {
+        return writeBinary(workspaceId, null, path, data);
+    }
+
+    /** task-2089: write into one explicit declared root (Runtime requires rootId). */
+    public boolean writeBinary(String workspaceId, String rootId, String path, byte[] data) {
         if (data.length > MAX_WORKSPACE_FILE_BYTES) {
             logger.warn("Runtime file write rejected before transport workspaceId={} path={} size={}",
                     workspaceId, path, data.length);
@@ -69,10 +74,15 @@ public class RuntimeWorkspaceFileClient {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
             headers.setBearerAuth(serviceToken);
+            String uri = runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId
+                    + "/files/write/" + org.springframework.web.util.UriUtils.encodePathSegment(
+                            path, java.nio.charset.StandardCharsets.UTF_8);
+            if (rootId != null && !rootId.isBlank()) {
+                uri += "?rootId=" + org.springframework.web.util.UriUtils.encodeQueryParam(
+                        rootId, java.nio.charset.StandardCharsets.UTF_8);
+            }
             var response = restClient.post()
-                    .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId
-                            + "/files/write/" + org.springframework.web.util.UriUtils.encodePathSegment(
-                                    path, java.nio.charset.StandardCharsets.UTF_8))
+                    .uri(uri)
                     .headers(requestHeaders -> requestHeaders.addAll(headers))
                     .body(data)
                     .retrieve()

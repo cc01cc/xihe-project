@@ -33,7 +33,8 @@ pub(crate) struct CreateWorkspaceRequest {
     /// 一致的模式（宿主路径 ⇒ windows-host / windows-mxc），客户端不能借此绕过托管校验。
     #[serde(rename = "executionMode")]
     pub(crate) execution_mode: Option<String>,
-    /// PLAN-0641 T7.5：有序根集合；`roots[0]` 是主根且必须携带 workspaceId。
+    /// PLAN-0641 T7.5 / task-2089：显式声明根集合；注册必须至少包含一项，
+    /// 根之间的路由只按 `rootId`，不再把首项视为主根。
     #[serde(default)]
     pub(crate) roots: Option<Vec<RegisterRoot>>,
 }
@@ -194,23 +195,7 @@ pub(crate) async fn workspace_materialize_handler(
         // while the workspace stays Ready, so this fast path must still
         // bootstrap a fresh C0 slice (best-effort, same as the spawn path).
         app.refresh_checkpoint_work_tree(&ws_id).await;
-        match app
-            .checkpoints
-            .capture(&ws_id, C0_RUN_ID, "materialize", "materialize", false)
-            .await
-        {
-            Ok(outcome) => tracing::info!(
-                workspace_id = %ws_id,
-                no_change = outcome.no_change,
-                slice_ref = outcome.slice_ref.as_deref().unwrap_or("none"),
-                "C0 checkpoint capture completed on fast path"
-            ),
-            Err(error) => tracing::warn!(
-                workspace_id = %ws_id,
-                error = ?error,
-                "C0 checkpoint capture skipped on fast path (materialization unaffected)"
-            ),
-        }
+        capture_c0_roots(&app, &ws_id).await;
         return Ok((
             StatusCode::ACCEPTED,
             AxumJson(serde_json::to_value(status).map_err(|error| {
@@ -242,23 +227,7 @@ pub(crate) async fn workspace_materialize_handler(
                 // materialization; the reserved run id `c0` passes the regular
                 // run-id validation unchanged.
                 app_clone.refresh_checkpoint_work_tree(&ws_id_clone).await;
-                match app_clone
-                    .checkpoints
-                    .capture(&ws_id_clone, C0_RUN_ID, "materialize", "materialize", false)
-                    .await
-                {
-                    Ok(outcome) => tracing::info!(
-                        "C0 checkpoint capture completed: ws_id={} noChange={} sliceRef={}",
-                        ws_id_clone,
-                        outcome.no_change,
-                        outcome.slice_ref.as_deref().unwrap_or("none")
-                    ),
-                    Err(error) => tracing::warn!(
-                        "C0 checkpoint capture skipped (materialization unaffected): ws_id={} error={:?}",
-                        ws_id_clone,
-                        error
-                    ),
-                }
+                capture_c0_roots(&app_clone, &ws_id_clone).await;
             }
             Err(error) => {
                 tracing::warn!(
@@ -284,6 +253,40 @@ pub(crate) async fn workspace_materialize_handler(
             })
         })?),
     ))
+}
+
+async fn capture_c0_roots(app: &Arc<AppState>, workspace_id: &str) {
+    for (root_id, _) in app.checkpoints.declared_roots(workspace_id) {
+        if root_id.ends_with(":git") {
+            continue;
+        }
+        match app
+            .checkpoints
+            .capture_for_root(
+                workspace_id,
+                &root_id,
+                C0_RUN_ID,
+                "materialize",
+                "materialize",
+                false,
+            )
+            .await
+        {
+            Ok(outcome) => tracing::info!(
+                workspace_id = %workspace_id,
+                root_id = %root_id,
+                no_change = outcome.no_change,
+                slice_ref = outcome.slice_ref.as_deref().unwrap_or("none"),
+                "C0 checkpoint capture completed"
+            ),
+            Err(error) => tracing::warn!(
+                workspace_id = %workspace_id,
+                root_id = %root_id,
+                error = ?error,
+                "C0 checkpoint capture skipped (materialization unaffected)"
+            ),
+        }
+    }
 }
 
 pub(crate) fn registration_invalid(
@@ -351,50 +354,47 @@ pub(crate) async fn create_workspace_handler(
                 "workspacePath must be an existing directory",
             ));
         }
+        let roots = req
+            .roots
+            .as_deref()
+            .filter(|roots| !roots.is_empty())
+            .ok_or_else(|| {
+                registration_invalid(&req.ws_id, "roots must contain at least one declared root")
+            })?;
         let mut declared_roots: Vec<(String, String)> = Vec::new();
-        if let Some(roots) = req.roots.as_deref() {
-            if roots.is_empty() {
+        for (index, root) in roots.iter().enumerate() {
+            if root.root_id.trim().is_empty()
+                || root.root_id.contains('/')
+                || root.root_id.contains('\\')
+                || root.root_id.contains("..")
+            {
                 return Err(registration_invalid(
                     &req.ws_id,
-                    "roots must contain the primary root when provided",
+                    format!("roots[{index}].rootId must be an opaque identifier"),
                 ));
             }
-            if roots[0].root_id != req.ws_id {
+            if declared_roots.iter().any(|(id, _)| id == &root.root_id) {
                 return Err(registration_invalid(
                     &req.ws_id,
-                    "roots[0].rootId must equal workspaceId (primary root invariant)",
+                    format!("roots[{index}].rootId is duplicated"),
                 ));
             }
-            let normalized_primary = workspace_path.replace('\\', "/").to_ascii_lowercase();
-            let normalized_root = roots[0]
-                .host_path
-                .trim()
-                .replace('\\', "/")
-                .to_ascii_lowercase();
-            if normalized_primary != normalized_root {
+            let path = std::path::Path::new(root.host_path.trim());
+            if !path.is_absolute() {
                 return Err(registration_invalid(
                     &req.ws_id,
-                    "roots[0].hostPath must equal workspacePath",
+                    format!("roots[{index}].hostPath must be an absolute host path"),
                 ));
             }
-            for (index, root) in roots.iter().enumerate().skip(1) {
-                let path = std::path::Path::new(root.host_path.trim());
-                if !path.is_absolute() {
-                    return Err(registration_invalid(
-                        &req.ws_id,
-                        format!("roots[{index}].hostPath must be an absolute host path"),
-                    ));
-                }
-                if !path.is_dir() {
-                    return Err(registration_invalid(
-                        &req.ws_id,
-                        format!("roots[{index}].hostPath must be an existing directory"),
-                    ));
-                }
-                declared_roots.push((root.root_id.clone(), root.host_path.trim().to_string()));
+            if !path.is_dir() {
+                return Err(registration_invalid(
+                    &req.ws_id,
+                    format!("roots[{index}].hostPath must be an existing directory"),
+                ));
             }
+            declared_roots.push((root.root_id.clone(), root.host_path.trim().to_string()));
         }
-        let root_count = 1 + declared_roots.len();
+        let root_count = declared_roots.len();
         app.registry
             .register_external(&req.ws_id, workspace_path, &execution_mode)
             .await;

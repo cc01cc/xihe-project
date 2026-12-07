@@ -371,7 +371,7 @@ impl ShadowGit {
         // index-free enumeration per root — bounded by the declared-root count).
         for (_, host_path) in self.declared_roots(workspace_id) {
             let Some(prefix) = Self::workspace_relative_path(&work_tree, &host_path) else {
-                continue; // the primary root itself or a path outside the tree
+                continue; // the captured root itself or a path outside the tree
             };
             let declared_tree = PathBuf::from(&host_path);
             if prefix.is_empty() || !declared_tree.is_dir() {
@@ -456,7 +456,7 @@ impl ShadowGit {
         // Same exclusion table as `stage_index`: PrimaryRoot static/noise patterns
         // plus declared-root prefixes (declared repos are labelled, not re-offered).
         let declared = self.nested_declared_root_prefixes(work_tree);
-        self.write_excludes_file(&excludes, &declared, ExcludeProfile::PrimaryRoot)
+        self.write_excludes_file(&excludes, &declared, ExcludeProfile::AllRoots)
             .await?;
         // No GIT_INDEX_FILE: git treats the index as empty, so every work-tree
         // entry is untracked and an embedded repository is a single `?? dir/`
@@ -565,7 +565,7 @@ impl ShadowGit {
     }
 
     /// PLAN-0641 M2 T3.5: workspace-relative POSIX prefix of a declared root's host
-    /// path, or [`None`] when it IS the primary root or sits outside the tree.
+    /// path, or [`None`] when it IS the captured root or sits outside the tree.
     /// Windows paths are normalised before the case-insensitive comparison.
     fn workspace_relative_path(base: &Path, candidate_host: &str) -> Option<String> {
         let normalized_base = normalize_path_for_git(base).replace('\\', "/");

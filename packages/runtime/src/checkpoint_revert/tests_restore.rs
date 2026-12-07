@@ -3,6 +3,69 @@
 
     const WS: &str = "ws1";
 
+    #[allow(async_fn_in_trait)]
+    trait TestRestoreAliases {
+        async fn restore_preview(
+            &self,
+            workspace_id: &str,
+            slice_ref: &str,
+        ) -> Result<RestorePreview>;
+
+        async fn restore_execute(
+            &self,
+            workspace_id: &str,
+            slice_ref: &str,
+            acknowledge_type_changes: &[String],
+        ) -> Result<RestoreResult>;
+
+        async fn slice_blob(
+            &self,
+            workspace_id: &str,
+            slice_ref: &str,
+            path: &str,
+            max_bytes: u64,
+        ) -> Result<SliceBlob>;
+    }
+
+    impl TestRestoreAliases for ShadowGit {
+        async fn restore_preview(
+            &self,
+            workspace_id: &str,
+            slice_ref: &str,
+        ) -> Result<RestorePreview> {
+            self.restore_preview_for_root(workspace_id, workspace_id, slice_ref)
+                .await
+        }
+
+        async fn restore_execute(
+            &self,
+            workspace_id: &str,
+            slice_ref: &str,
+            acknowledge_type_changes: &[String],
+        ) -> Result<RestoreResult> {
+            self.restore_execute_for_root(
+                workspace_id,
+                workspace_id,
+                slice_ref,
+                acknowledge_type_changes,
+                false,
+                &[],
+            )
+            .await
+        }
+
+        async fn slice_blob(
+            &self,
+            workspace_id: &str,
+            slice_ref: &str,
+            path: &str,
+            max_bytes: u64,
+        ) -> Result<SliceBlob> {
+            self.slice_blob_for_root(workspace_id, workspace_id, slice_ref, path, max_bytes)
+                .await
+        }
+    }
+
     struct Fixture {
         temp: TempDir,
         engine: ShadowGit,
@@ -13,6 +76,10 @@
             let temp = TempDir::new().expect("fixture tempdir");
             std::fs::create_dir_all(temp.path().join(WS)).expect("fixture workspace dir");
             let engine = ShadowGit::new(temp.path());
+            engine.set_declared_roots(
+                WS,
+                vec![(WS.to_string(), temp.path().join(WS).to_string_lossy().into_owned())],
+            );
             let capability = engine.probe().await;
             assert!(
                 capability.available,
@@ -61,7 +128,7 @@
 
         async fn capture(&self, run_id: &str) -> String {
             self.engine
-                .capture(WS, run_id, "fixture", "call-fixture", false)
+                .capture(WS, WS, run_id, "fixture", "call-fixture", false)
                 .await
                 .expect("fixture capture")
                 .slice_ref
@@ -80,7 +147,7 @@
         /// the same explicit override a user confirms (force=true).
         async fn execute_forced(&self, slice_ref: &str) -> RestoreResult {
             self.engine
-                .restore_execute_for_root(WS, None, slice_ref, &[], true, &[])
+                .restore_execute_for_root(WS, WS, slice_ref, &[], true, &[])
                 .await
                 .expect("fixture forced restore")
         }
@@ -366,6 +433,7 @@
     async fn checkpoint_restore_reports_a_failed_nested_path_without_masking_partial_success() {
         let fixture = Fixture::new().await;
         fixture.write("top.txt", "top-base");
+        fixture.write(".gitignore", "node_modules/\n");
         fixture.write("sub/nested/ok.txt", "ok-base");
         fixture.write("sub/nested/blocked", "blocked-base");
         let nested = fixture.ws().join("sub").join("nested");
@@ -403,7 +471,7 @@
             .engine
             .restore_execute_for_root(
                 WS,
-                None,
+                WS,
                 &slice,
                 &[String::from("sub/nested/blocked")],
                 true,
@@ -452,6 +520,7 @@
     async fn checkpoint_restore_never_touches_excluded_paths() {
         let fixture = Fixture::new().await;
         fixture.write(".env", "SECRET=base");
+        fixture.write(".gitignore", "node_modules/\n");
         fixture.write("node_modules/dep.txt", "dependency-base");
         fixture.write("tracked.txt", "tracked-base");
         let slice = fixture.capture("run-1").await;
@@ -529,7 +598,7 @@
 
         let context = fixture
             .engine
-            .resolve_restore_context(WS, None, &slice)
+            .resolve_restore_context(WS, WS, &slice)
             .await
             .expect("context");
         let target = fixture
@@ -738,6 +807,13 @@
         // A missing workspace is an explicit unavailable, not an empty plan.
         let missing = TempDir::new().expect("tempdir");
         let missing_engine = ShadowGit::new(missing.path());
+        missing_engine.set_declared_roots(
+            WS,
+            vec![(
+                WS.to_string(),
+                missing.path().join(WS).to_string_lossy().into_owned(),
+            )],
+        );
         match missing_engine.restore_preview(WS, &slice).await {
             Err(RestoreError::Unavailable { reason, .. }) => {
                 assert_eq!(reason, RESTORE_REASON_WORKSPACE_UNKNOWN);

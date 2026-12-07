@@ -81,20 +81,19 @@ pub fn absolutize_path(path: &Path) -> PathBuf {
     }
 }
 
-/// Resolve a Workspace's roots to validated host directories (PLAN-0639 M1).
+/// Resolve a Workspace's roots to validated host directories.
 ///
-/// Multi-root: `roots` is the ordered list of root **absolute host paths** (already
-/// canonicalised by CP).  Root[0] is the primary root (id = workspaceId); the old
-/// ownership weld (`ws_id == storage_ref`) is replaced by a root[0] identity check so
-/// per-root shadow repos and path resolution work without changing the legacy single-root
-/// path shape (`<hostRoot>/.xihe-shadow/<workspaceId>.git`).
+/// `roots` is an ordered list of root host paths, but position carries no
+/// identity or privilege. Each entry is validated independently against
+/// `hostRoot`.
 pub async fn resolve_hosts(host_root: &str, roots: &[String], ws_id: &str) -> Result<Vec<PathBuf>> {
     if roots.is_empty() {
         return Err(RuntimeError::InvalidPath("workspace has no roots".into()));
     }
+    let _ = ws_id;
     let mut resolved = Vec::with_capacity(roots.len());
-    for (index, root_path) in roots.iter().enumerate() {
-        resolved.push(resolve_one(host_root, root_path, ws_id, index).await?);
+    for root_path in roots {
+        resolved.push(resolve_one(host_root, root_path).await?);
     }
     Ok(resolved)
 }
@@ -107,24 +106,11 @@ pub async fn resolve_host_path(host_root: &str, storage_ref: &str, ws_id: &str) 
 
 /// Resolve one root absolute path to a validated host directory.
 ///
-/// PLAN-0639 M1: root[0] must equal `ws_id` (the primary-root invariant); roots[1..] are
-/// additional declared roots, each validated as an absolute canonical path within `hostRoot`.
-async fn resolve_one(
-    host_root: &str,
-    root_path: &str,
-    ws_id: &str,
-    index: usize,
-) -> Result<PathBuf> {
+/// Each declared root is validated as an absolute canonical path within `hostRoot`.
+async fn resolve_one(host_root: &str, root_path: &str) -> Result<PathBuf> {
     if root_path.contains('\0') {
         return Err(RuntimeError::InvalidPath(format!(
             "root path contains NUL: {root_path:?}"
-        )));
-    }
-
-    // Primary-root invariant: roots[0] must be the workspace identity.
-    if index == 0 && ws_id != root_path {
-        return Err(RuntimeError::InvalidPath(format!(
-            "primary root {root_path:?} must equal workspace id {ws_id:?}"
         )));
     }
 
@@ -196,9 +182,10 @@ pub fn resolve_hosts_sync(host_root: &str, roots: &[String], ws_id: &str) -> Res
     if roots.is_empty() {
         return Err(RuntimeError::InvalidPath("workspace has no roots".into()));
     }
+    let _ = ws_id;
     let mut resolved = Vec::with_capacity(roots.len());
     for storage_ref in roots {
-        resolved.push(resolve_one_sync(host_root, storage_ref, ws_id)?);
+        resolved.push(resolve_one_sync(host_root, storage_ref)?);
     }
     Ok(resolved)
 }
@@ -210,15 +197,10 @@ pub fn resolve_host_path_sync(host_root: &str, storage_ref: &str, ws_id: &str) -
     Ok(hosts.remove(0))
 }
 
-fn resolve_one_sync(host_root: &str, storage_ref: &str, ws_id: &str) -> Result<PathBuf> {
+fn resolve_one_sync(host_root: &str, storage_ref: &str) -> Result<PathBuf> {
     if !is_valid_storage_ref(storage_ref) {
         return Err(RuntimeError::InvalidPath(format!(
             "invalid storageRef {storage_ref:?}: must match {STORAGE_REF_RE}"
-        )));
-    }
-    if ws_id != storage_ref {
-        return Err(RuntimeError::InvalidPath(format!(
-            "workspaceId {ws_id:?} != storageRef {storage_ref:?}: ownership mismatch"
         )));
     }
     let host_root_path = Path::new(host_root);
@@ -304,12 +286,12 @@ mod tests {
     }
 
     #[test]
-    fn test_ownership_mismatch_rejected() {
+    fn test_storage_ref_is_independent_from_workspace_id() {
         let dir = TempDir::new().unwrap();
         let host_root = dir.path().to_str().unwrap();
-        let r = resolve_host_path_sync(host_root, "ws_abc", "ws_other");
-        assert!(r.is_err());
-        assert!(r.unwrap_err().to_string().contains("ownership"));
+        let resolved = resolve_host_path_sync(host_root, "root_abc", "ws_other")
+            .expect("root identity is not derived from workspace identity");
+        assert!(resolved.ends_with("root_abc"));
     }
 
     #[test]

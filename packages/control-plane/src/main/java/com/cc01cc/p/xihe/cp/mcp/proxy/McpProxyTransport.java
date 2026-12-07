@@ -170,6 +170,10 @@ public class McpProxyTransport {
             if (rootGrants != null) {
                 requestBuilder.header("X-XH-Root-Grants", rootGrants);
             }
+            String workingRoot = attempt.workingRootHeader(headers);
+            if (workingRoot != null) {
+                requestBuilder.header("X-XH-Working-Root-Id", workingRoot);
+            }
             protocol.copyDomainCorrelationHeaders(headers, requestBuilder);
             McpProxyProtocol.copyOutboundPolicyHeaders(headers, requestBuilder);
             String outboundToolCallId = dispatch == null ? null : dispatch.toolCallId();
@@ -367,6 +371,10 @@ public class McpProxyTransport {
             String rootGrants = attempt.rootGrantsHeaderForCall(headers, body);
             if (rootGrants != null) {
                 forwardBuilder.header("X-XH-Root-Grants", rootGrants);
+            }
+            String workingRoot = attempt.workingRootHeader(headers);
+            if (workingRoot != null) {
+                forwardBuilder.header("X-XH-Working-Root-Id", workingRoot);
             }
             protocol.copyDomainCorrelationHeaders(headers, forwardBuilder);
             protocol.copyOutboundPolicyHeaders(headers, forwardBuilder);

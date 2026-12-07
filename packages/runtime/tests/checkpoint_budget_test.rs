@@ -12,6 +12,9 @@ use std::time::Instant;
 use tempfile::TempDir;
 use xihe_runtime::checkpoint::{CaptureOutcome, ShadowGit};
 
+mod checkpoint_test_support;
+use checkpoint_test_support::{TestRestoreAliases, declare_primary_root};
+
 const WS: &str = "ws-budget";
 const MIB: u64 = 1024 * 1024;
 
@@ -25,6 +28,7 @@ impl Fixture {
         let temp = TempDir::new().expect("fixture tempdir");
         std::fs::create_dir_all(temp.path().join(WS)).expect("fixture workspace dir");
         let engine = ShadowGit::new(temp.path());
+        declare_primary_root(&engine, WS, &temp.path().join(WS));
         let capability = engine.probe().await;
         assert!(
             capability.available,
@@ -65,7 +69,7 @@ impl Fixture {
 
     async fn capture(&self, run_id: &str) -> CaptureOutcome {
         self.engine
-            .capture(WS, run_id, "budget", "call-budget", false)
+            .capture(WS, WS, run_id, "budget", "call-budget", false)
             .await
             .expect("capture")
     }

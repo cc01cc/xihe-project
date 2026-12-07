@@ -86,6 +86,7 @@ fn run_worker(root: &Path, frame: Vec<u8>) -> (JobStatus, Value, PathBuf) {
             cwd: Some(root.to_string_lossy().into_owned()),
             env: BTreeMap::new(),
             timeout_secs: 30,
+            narrowing: xihe_runtime::call_scope::Narrowing::TargetPath,
         },
         &engine.output_dir(&job_id),
     )

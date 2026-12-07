@@ -400,9 +400,9 @@ fn fast_no_change(
 }
 
 fn exclusion_patterns(root: &Path) -> (Vec<String>, Vec<String>) {
-    // PLAN-0641 M5: the store capture (self mode) keeps the primary-root table; per-root
-    // grading is applied on the git-path capture surface (T6.1 scope).
-    let mut patterns: Vec<String> = crate::checkpoint::ExcludeProfile::PrimaryRoot
+    // task-2089: every root uses the shared safety-only exclusion table and
+    // contributes its own `.gitignore`; there is no primary-root noise profile.
+    let mut patterns: Vec<String> = crate::checkpoint::ExcludeProfile::AllRoots
         .patterns()
         .map(str::to_owned)
         .collect();
