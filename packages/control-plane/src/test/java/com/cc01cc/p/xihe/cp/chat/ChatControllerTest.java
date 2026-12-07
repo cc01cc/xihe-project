@@ -41,6 +41,7 @@ import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentTestData;
 import com.cc01cc.p.xihe.cp.files.FileBindingService;
 import com.cc01cc.p.xihe.cp.files.FileStorageService;
@@ -51,6 +52,7 @@ import com.cc01cc.p.xihe.cp.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
 import com.cc01cc.p.xihe.cp.status.HealthMonitor;
 import com.cc01cc.p.xihe.cp.repository.McpInvocationRepository;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
@@ -102,6 +104,9 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
     @Autowired
     private WorkspaceRepository workspaceRepository;
+
+    @Autowired
+    private WorkspaceRootRepository workspaceRootRepository;
 
     @Autowired
     private WorkspaceFixture workspaceFixture;
@@ -287,6 +292,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Workspace ws = workspaceFixture.createOwnedWorkspace("chat-test-workspace", userId);
         workspaceId = ws.getId().toString();
         workspaceFixture.bindWorkspaceRole(workspaceId, userId, WorkspaceRole.OWNER);
+        bindDefaultWorkingRoot(ws);
         authToken = jwtTokenProvider.createAccessToken(userId, email, "USER", workspaceId, 0);
 
         var defaultTemplate = agentTemplateService.resolveForCreation(userId, workspaceId, null);
@@ -304,6 +310,21 @@ class ChatControllerTest extends AbstractIntegrationTest {
         sessionRepository.save(session);
         bindPrimaryParticipant(sessionId, sessionPrincipal.getId().toString());
         branchId = branchPathService.ensureRootBranchId(sessionId);
+    }
+
+    /**
+     * task-2088: ChatControllerTest predates the working-root admission and used a direct-attach
+     * Workspace with hostPath only. Materialize the root row the product now requires; admission
+     * remains fail-closed for every Workspace that lacks this explicit default.
+     */
+    private void bindDefaultWorkingRoot(Workspace workspace) {
+        WorkspaceRoot root = new WorkspaceRoot(UUID.randomUUID(), workspace.getId(), 0,
+                workspace.getHostPath(), "test:ChatControllerTest");
+        root.setAccess(WorkspaceRoot.ACCESS_WRITE);
+        workspaceRootRepository.saveAndFlush(root);
+        workspace.setDefaultWorkingRootId(root.getId());
+        workspace.setAccess(root.getAccess());
+        workspaceRepository.saveAndFlush(workspace);
     }
 
     @AfterEach
