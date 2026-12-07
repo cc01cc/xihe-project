@@ -28,8 +28,15 @@ import {
     type PackagedLaneOptions,
     type PackagedPorts,
 } from "./lib/packaged-first-install.mts";
+import { loadEnvFileChain } from "./lib/env-file.mts";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+
+// The packaged runner is often invoked directly by a human, not through the CP's
+// DotenvLoader. Fill process.env gaps from the same .env chain so
+// XIHE_DEEPSEEK_API_KEY in .env.local reaches the child spec process; OS env wins.
+loadEnvFileChain({ cwd: REPO_ROOT });
+
 const LAUNCHER_MAIN = "com.cc01cc.xihe.pkg.Launcher";
 const START_TIMEOUT_MS = 5 * 60_000;
 const BUILD_TIMEOUT_MS = 20 * 60_000;
