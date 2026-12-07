@@ -22,6 +22,10 @@
         <java.version>25</java.version>
         <springdoc.version>3.2.1</springdoc.version>
         <resilience4j.version>2.4.0</resilience4j.version>
+        <!-- task-2076: 1.6.0-1 released 2026-11-25; +7d cooling passed 2026-12-02. -->
+        <zstd-jni.version>1.6.0-1</zstd-jni.version>
+        <!-- task-2077: 3.54.1.0 released 2026-10-29; +7d cooling passed 2026-11-05. -->
+        <sqlite-jdbc.version>3.54.1.0</sqlite-jdbc.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <!-- task-1292（LEAD 裁定）: 13.12.2 -> 13.13.0（发布 2026-11-19T10:39:41Z，+7d =
              2026-11-26T10:39:41Z，已过冷却）。parent 4.1.2 -> 4.1.3 是**另一笔**提交，
@@ -228,6 +232,20 @@
             <groupId>io.github.resilience4j</groupId>
             <artifactId>resilience4j-retry</artifactId>
             <version>${resilience4j.version}</version>
+        </dependency>
+
+        <!-- Harness history codecs. Both artifacts bundle their platform natives in the
+             application jar, so clean Windows/Linux hosts do not depend on Git for Windows,
+             winsqlite3.dll, or a system libsqlite3/libzstd installation. -->
+        <dependency>
+            <groupId>com.github.luben</groupId>
+            <artifactId>zstd-jni</artifactId>
+            <version>${zstd-jni.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.xerial</groupId>
+            <artifactId>sqlite-jdbc</artifactId>
+            <version>${sqlite-jdbc.version}</version>
         </dependency>
         
         <!-- MapStruct (DTO mapping) -->
