@@ -295,7 +295,16 @@ class ApiSender:
         # No retry loop, redirect replay or SDK retry. Total deadline covers reading
         # the entire response, independently of HTTPX's per-hop timeout.
         try:
-            async with asyncio.timeout(self.timeout), httpx.AsyncClient(follow_redirects=False) as client:  # noqa: SIM117 -- client owns nested streamed response
+            # task-1993 / D-2004: this is the internal Agent->CP hop. Never let an
+            # inherited env proxy intercept it; the internal route must stay direct
+            # even when the host sets HTTP(S)_PROXY without NO_PROXY.
+            async with (  # noqa: SIM117 -- client owns nested streamed response
+                asyncio.timeout(self.timeout),
+                httpx.AsyncClient(
+                    follow_redirects=False,
+                    trust_env=False,
+                ) as client,
+            ):
                 async with client.stream(
                     "POST", self.url, headers=self.headers, content=content, timeout=self.timeout
                 ) as response:
