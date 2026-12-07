@@ -1,4 +1,4 @@
-package com.cc01cc.p.xihe.cp.agent;
+package com.cc01cc.p.xihe.cp.agent.model;
 
 import com.cc01cc.p.xihe.cp.entity.AgentTemplate;
 import tools.jackson.databind.JsonNode;

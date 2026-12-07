@@ -6,7 +6,6 @@ import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ResourceNamespaces;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.logging.LogRedactor;
-import com.cc01cc.p.xihe.cp.trigger.HumanNotificationStore;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -28,11 +27,11 @@ public class AgentUserDataReadGuard {
     private final AgentUserDataConsentStore consents;
     private final RequesterAuthority requesterAuthority;
     private final AuditLogger audit;
-    private final HumanNotificationStore notifications;
+    private final OwnerAccessNoticePort notifications;
 
     public AgentUserDataReadGuard(JdbcTemplate jdbc, AgentUserDataConsentStore consents,
                                   RequesterAuthority requesterAuthority, AuditLogger audit,
-                                  HumanNotificationStore notifications) {
+                                  OwnerAccessNoticePort notifications) {
         this.jdbc = jdbc;
         this.consents = consents;
         this.requesterAuthority = requesterAuthority;
@@ -68,10 +67,49 @@ public class AgentUserDataReadGuard {
                 + " result=allowed";
         UUID auditId = audit.recordDurableChange(request.ownerActorUserId().toString(), null,
                 OWNER_ACCESS_ACTION, OWNER_ACCESS_RESOURCE_TYPE, null, auditDetail);
-        notifications.insertSecurityAccess(auditId, request.targetUserId(),
+        notifications.recordOwnerAccess(auditId, request.targetUserId(),
                 OWNER_ACCESS_NOTIFICATION, request.ownerActorUserId(), request.agentPrincipalId(),
                 request.resourceType(), request.resourceId(), reason, Instant.now());
         return content;
+    }
+
+    /**
+     * Evaluate the same server-derived facts and four-tier policy as {@link #read}, but without
+     * invoking a content supplier and without writing the durable audit row or the security
+     * access notification. Callers that only need "may this viewer see the body?" use this; the
+     * single-resource read path still goes through {@link #read} so one allowed read yields
+     * exactly one audit row and one notice.
+     *
+     * @throws CpApiException 400 when the request facts are incomplete/invalid,
+     *         403 when the policy or the caller's authority refuses the read
+     */
+    @Transactional(readOnly = true)
+    public void authorize(ReadRequest request) {
+        validate(request, () -> null);
+        requireActiveTargetUser(request.targetUserId());
+        String effectivePolicy = requireOwnedAgent(
+                request.ownerActorUserId(), request.agentPrincipalId());
+        if (!effectivePolicy.equals(request.contentVisibilityPolicy())) {
+            throw new CpApiException(HttpStatus.CONFLICT, "AGENT_CONTENT_POLICY_CHANGED",
+                    "The Agent content visibility policy changed; retry the read");
+        }
+        authorizeContent(request, effectivePolicy);
+    }
+
+    /**
+     * Metadata-only evaluation for a viewer who is allowed to know that a protected row exists
+     * but not its body. It answers the narrow question the calendar list asks: "may this Owner
+     * even see that this partition has a row?" It deliberately does not check the content atom,
+     * the consent table or break-glass, because all of those gate the body, not the existence of
+     * a masked row. It writes nothing.
+     *
+     * @throws CpApiException 403 when the viewer is not the active Owner of an acting-user Agent
+     */
+    @Transactional(readOnly = true)
+    public void authorizeMetadata(ReadRequest request) {
+        validate(request, () -> null);
+        requireActiveTargetUser(request.targetUserId());
+        requireOwnedAgent(request.ownerActorUserId(), request.agentPrincipalId());
     }
 
     private void authorizeContent(ReadRequest request, String effectivePolicy) {

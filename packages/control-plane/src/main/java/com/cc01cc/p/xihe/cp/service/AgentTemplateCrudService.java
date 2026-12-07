@@ -1,10 +1,10 @@
 package com.cc01cc.p.xihe.cp.service;
 
-import com.cc01cc.p.xihe.cp.agent.AgentTemplateCreateRequest;
-import com.cc01cc.p.xihe.cp.agent.AgentTemplateScope;
-import com.cc01cc.p.xihe.cp.agent.AgentTemplateUpdateRequest;
-import com.cc01cc.p.xihe.cp.agent.AgentTemplateView;
-import com.cc01cc.p.xihe.cp.agent.AgentSaveAsTemplateRequest;
+import com.cc01cc.p.xihe.cp.agent.model.AgentTemplateCreateRequest;
+import com.cc01cc.p.xihe.cp.agent.model.AgentTemplateScope;
+import com.cc01cc.p.xihe.cp.agent.model.AgentTemplateUpdateRequest;
+import com.cc01cc.p.xihe.cp.agent.model.AgentTemplateView;
+import com.cc01cc.p.xihe.cp.agent.model.AgentSaveAsTemplateRequest;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;

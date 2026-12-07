@@ -2,8 +2,8 @@ package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
-import com.cc01cc.p.xihe.cp.trigger.HumanNotificationStore;
 import com.cc01cc.p.xihe.cp.trigger.TriggerSubscriptionAuthorityPort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
@@ -14,14 +14,14 @@ public class WorkspaceTriggerSubscriptionAuthority implements TriggerSubscriptio
 
     private final WorkspaceService workspaces;
     private final RequesterAuthority requesterAuthority;
-    private final HumanNotificationStore notifications;
+    private final JdbcTemplate jdbc;
 
     public WorkspaceTriggerSubscriptionAuthority(WorkspaceService workspaces,
                                                  RequesterAuthority requesterAuthority,
-                                                 HumanNotificationStore notifications) {
+                                                 JdbcTemplate jdbc) {
         this.workspaces = workspaces;
         this.requesterAuthority = requesterAuthority;
-        this.notifications = notifications;
+        this.jdbc = jdbc;
     }
 
     @Override
@@ -43,6 +43,14 @@ public class WorkspaceTriggerSubscriptionAuthority implements TriggerSubscriptio
 
     @Override
     public boolean activeAgent(UUID workspaceId, UUID ownerId) {
-        return notifications.activeAgent(workspaceId, ownerId);
+        Boolean active = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM workspace_agents wa
+                    JOIN agent_principals ap ON ap.id = wa.principal_id
+                    WHERE wa.workspace_id = ? AND wa.principal_id = ? AND ap.disabled_at IS NULL
+                )
+                """, Boolean.class, workspaceId, ownerId);
+        return Boolean.TRUE.equals(active);
     }
 }

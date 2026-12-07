@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.agent;
 
+import com.cc01cc.p.xihe.cp.agent.model.AgentCloneRequest;
+import com.cc01cc.p.xihe.cp.agent.model.AgentSaveAsTemplateRequest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;

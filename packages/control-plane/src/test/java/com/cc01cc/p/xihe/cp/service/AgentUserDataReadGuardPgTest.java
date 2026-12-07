@@ -234,6 +234,29 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
         assertEquals("memory-1", notice.resourceId());
     }
 
+    /**
+     * task-1920/task-2001: the calendar projector asks the same facts without a body supplier.
+     * `authorize` must refuse exactly where `read` refuses and must never write the audit row or
+     * the security-access notice when it allows; list reads rely on that.
+     */
+    @Test
+    void authorizeEvaluatesTheSamePolicyWithoutWritingAuditOrNotice() {
+        setPolicy(AgentPrincipal.CONTENT_VISIBILITY_OWNER_METADATA_ONLY);
+        int auditBefore = countOwnerAccessAudits();
+        int noticesBefore = countNotices();
+        assertThrows(RuntimeException.class,
+                () -> readGuard.authorize(readRequest(
+                        AgentPrincipal.CONTENT_VISIBILITY_OWNER_METADATA_ONLY, null)));
+
+        setPolicy(AgentPrincipal.CONTENT_VISIBILITY_OWNER_CONTENT_ALWAYS);
+        readGuard.authorize(readRequest(
+                AgentPrincipal.CONTENT_VISIBILITY_OWNER_CONTENT_ALWAYS, null));
+        assertEquals(auditBefore, countOwnerAccessAudits(),
+                "evaluate-only must not write the durable owner-access audit row");
+        assertEquals(noticesBefore, countNotices(),
+                "evaluate-only must not write the security-access notice");
+    }
+
     @Test
     void failedResourceReadWritesNeitherAuditNorNotice() {
         setPolicy(AgentPrincipal.CONTENT_VISIBILITY_OWNER_CONTENT_ALWAYS);

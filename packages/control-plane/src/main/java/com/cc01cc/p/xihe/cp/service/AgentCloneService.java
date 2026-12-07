@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.service;
 
-import com.cc01cc.p.xihe.cp.agent.AgentCloneRequest;
-import com.cc01cc.p.xihe.cp.agent.AgentSaveAsTemplateRequest;
-import com.cc01cc.p.xihe.cp.agent.AgentTemplateView;
+import com.cc01cc.p.xihe.cp.agent.model.AgentCloneRequest;
+import com.cc01cc.p.xihe.cp.agent.model.AgentSaveAsTemplateRequest;
+import com.cc01cc.p.xihe.cp.agent.model.AgentTemplateView;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;

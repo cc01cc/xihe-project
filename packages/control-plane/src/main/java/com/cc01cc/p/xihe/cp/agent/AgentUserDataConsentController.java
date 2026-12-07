@@ -2,9 +2,7 @@ package com.cc01cc.p.xihe.cp.agent;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.auth.AgentRunTokenAuthentication;
 import tools.jackson.databind.JsonNode;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -56,8 +54,7 @@ public class AgentUserDataConsentController {
     }
 
     private static UUID callerId() {
-        if (AgentRunTokenAuthentication.contextOf(
-                SecurityContextHolder.getContext().getAuthentication()).isPresent()) {
+        if (AgentRunCaller.currentRequestIsAgentRun()) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "HUMAN_CONSENT_REQUIRED",
                     "Only an authenticated human may manage user-data consent");
         }
