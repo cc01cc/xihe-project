@@ -57,7 +57,7 @@ const GENERATED = [
 const stamped = (sha) => `// api-type-drift-source-sha256: ${sha}\n${GENERATED}`;
 
 function git(dir, ...args) {
-  return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" }).trim();
+  return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", windowsHide: true }).trim();
 }
 
 function makeFixture(opts = {}) {
@@ -205,7 +205,7 @@ test("D/F13 迁移自举：HEAD 缺新契约时只回退到 legacy blob，提交
   mkdirSync(join(dir, "spec", "protocol", "http"), { recursive: true });
   writeFileSync(legacyAbs, "legacy-contract\n", "utf8");
   writeFileSync(newAbs, "worktree-contract-must-not-be-read\n", "utf8");
-  const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+  const git = (...args) => execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", windowsHide: true });
   const commit = (message) => git("-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", message);
   try {
     git("init", "-q");

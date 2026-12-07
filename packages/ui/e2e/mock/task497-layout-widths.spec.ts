@@ -131,6 +131,7 @@ async function geometry(page: Page): Promise<Geometry> {
 async function storedDockWidth(page: Page): Promise<number | null> {
     return page.evaluate(async (workspaceId) => {
         try {
+            // read-only: 读回持久化的 dockWidth，只用于断言布局宽度落盘值与几何一致
             const response = await fetch(
                 `/api/v1/user-layouts/workspaces/${encodeURIComponent(workspaceId)}`,
                 { headers: { Authorization: "Bearer mock-token" } },

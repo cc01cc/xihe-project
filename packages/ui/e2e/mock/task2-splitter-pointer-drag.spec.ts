@@ -63,6 +63,7 @@ async function read(page: Page): Promise<Reading> {
             null;
         let stored: number | null = null;
         try {
+            // read-only: 读回持久化的 navWidth，只用于断言落盘值与面板几何一致
             const response = await fetch("/api/v1/user-layouts/global", {
                 headers: { Authorization: "Bearer mock-token" },
             });

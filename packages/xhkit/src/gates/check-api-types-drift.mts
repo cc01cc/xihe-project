@@ -99,7 +99,7 @@ export function sourceIdentity(abs) {
     return { ok: true, sha: sha256(readFileSync(abs)), how: "file-bytes(仓外路径)" };
   }
   try {
-    const buf = spawnSync("git", ["-C", loc.repo, "show", "HEAD:" + loc.rel], { maxBuffer: 64 << 20 });
+    const buf = spawnSync("git", ["-C", loc.repo, "show", "HEAD:" + loc.rel], { maxBuffer: 64 << 20, windowsHide: true });
     if (buf.error) {
       return { ok: false, why: `git show HEAD:${loc.rel} 失败于 ${loc.repo}: ${String(buf.stderr ?? buf.error?.message ?? "").trim().slice(0, 160)}` };
     }
@@ -108,7 +108,7 @@ export function sourceIdentity(abs) {
       // remains authoritative for --generate and must still be the new path; this reads only the
       // already-committed legacy blob, so the fallback disappears as soon as HEAD has the new path.
       for (const legacyRel of LEGACY_HEAD_OPENAPI_PATHS) {
-        const legacy = spawnSync("git", ["-C", loc.repo, "show", "HEAD:" + legacyRel], { maxBuffer: 64 << 20 });
+        const legacy = spawnSync("git", ["-C", loc.repo, "show", "HEAD:" + legacyRel], { maxBuffer: 64 << 20, windowsHide: true });
         if (!legacy.error && legacy.status === 0) {
           return { ok: true, sha: sha256(legacy.stdout), how: `git HEAD:${legacyRel} (legacy fallback)` };
         }
@@ -187,7 +187,7 @@ export function readStamp(text) {
 export function trackedInHead(abs) {
   const loc = gitLocation(abs);
   if (!loc) return false;
-  const r = spawnSync("git", ["-C", loc.repo, "cat-file", "-e", "HEAD:" + loc.rel], { encoding: "utf8" });
+  const r = spawnSync("git", ["-C", loc.repo, "cat-file", "-e", "HEAD:" + loc.rel], { encoding: "utf8", windowsHide: true });
   return !r.error && r.status === 0;
 }
 
@@ -702,7 +702,7 @@ function run(opts) {
   } else {
     const tscAbs = resolve(WORKSPACE_ROOT, opts.tsc);
     if (!existsSync(tscAbs)) return bail("E_TSC_MISSING", "找不到 tsc: " + opts.tsc + "（先装 UI 依赖，或 --tsc 指定）");
-    const r = spawnSync(process.execPath, [tscAbs, "-p", tsconfigPath], { cwd: WORKSPACE_ROOT, encoding: "utf8" });
+    const r = spawnSync(process.execPath, [tscAbs, "-p", tsconfigPath], { cwd: WORKSPACE_ROOT, encoding: "utf8", windowsHide: true });
     if (r.error) return bail("E_TSC_CRASH", String(r.error.message || r.error));
     if (r.status !== 0 && r.status !== 1 && r.status !== 2) {
       return bail("E_TSC_CRASH", "tsc 退出码 " + r.status + ": " + String(r.stdout || "").slice(0, 300) + String(r.stderr || "").slice(0, 300));

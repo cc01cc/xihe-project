@@ -249,14 +249,14 @@ const TERMINAL_LLM_READY_STATES = new Set([
 function listeningPid(port: number): number | null {
     try {
         if (process.platform === "win32") {
-            const out = execSync("netstat -ano -p tcp", { encoding: "utf8" });
+            const out = execSync("netstat -ano -p tcp", { encoding: "utf8", windowsHide: true });
             const line = out
                 .split(/\r?\n/)
                 .find((entry) => entry.includes(`:${port} `) && entry.includes("LISTENING"));
             const pid = line?.trim().split(/\s+/).pop();
             return pid ? Number(pid) : null;
         }
-        const out = execSync(`lsof -ti tcp:${port} -sTCP:LISTEN`, { encoding: "utf8" });
+        const out = execSync(`lsof -ti tcp:${port} -sTCP:LISTEN`, { encoding: "utf8", windowsHide: true });
         return out.trim() ? Number(out.trim().split(/\s+/)[0]) : null;
     } catch {
         return null;
@@ -265,7 +265,7 @@ function listeningPid(port: number): number | null {
 
 function killPidTree(pid: number): void {
     if (process.platform === "win32") {
-        execSync(`taskkill /PID ${pid} /T /F`, { stdio: "ignore" });
+        execSync(`taskkill /PID ${pid} /T /F`, { stdio: "ignore", windowsHide: true });
     } else {
         process.kill(pid, "SIGTERM");
     }

@@ -69,7 +69,7 @@ try {
 const alreadySet = typeof env.CARGO_TARGET_DIR === 'string' && env.CARGO_TARGET_DIR.trim() !== '';
 if (!alreadySet && typeof target === 'string' && target !== '') env.CARGO_TARGET_DIR = target;
 
-const result = spawnSync('cargo', args, { stdio: 'inherit', env });
+const result = spawnSync('cargo', args, { stdio: 'inherit', env, windowsHide: true });
 if (result.error) {
   console.error(`error: failed to spawn cargo: ${result.error.message}`);
   process.exit(result.error.code === 'ENOENT' ? 127 : 1);

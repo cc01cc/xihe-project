@@ -96,6 +96,14 @@ export const REGISTERED = Object.freeze([
             '同上，卡片实测 472px；四档视口（含 900×600）cardBottomClipped 全 false。' +
             '读数同 measure-auth.json。',
     },
+    {
+        route: '/:pathMatch(.*)*',
+        component: 'src/views/NotFoundView.vue',
+        reason:
+            'D-02 顶层 404 兜底页：独立全屏居中卡片（min-h-dvh），内容只有短说明与两个按钮，' +
+            '没有可增长的长列表；它不挂在 AppLayout 的工作台舞台内，外层没有会裁剪内容的滚动容器。' +
+            '若将来加入长内容，必须重新实测再判。',
+    },
 ]);
 
 export function resolveUiDir(env = process.env) {

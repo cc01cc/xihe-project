@@ -25,7 +25,7 @@ test('filtered environment reaches a real child without provider secrets', () =>
   const child = spawnSync(process.execPath, ['-e',
     'process.stdout.write(JSON.stringify([Boolean(process.env.XIHE_DEEPSEEK_API_KEY),'
       + 'Boolean(process.env.XIHE_PG_DSN),Boolean(process.env.XIHE_CP_API_TOKEN)]))'],
-  { env, encoding: 'utf8' });
+  { env, encoding: 'utf8', windowsHide: true });
   assert.equal(child.status, 0);
   assert.deepEqual(JSON.parse(child.stdout), [false, false, true]);
 });

@@ -23,40 +23,64 @@ function cleanTreeCheck(result) {
     return result.json.checks.find((check) => check.id === "clean-tree");
 }
 
+/**
+ * dirty 夹具必须自带 .git：preflight 的 clean-tree 判据读的是传入 --root 的实时
+ * `git status`。测试不能假设主树上恰好有别的 lane WIP —— clean checkout 上那会把
+ * 判据本身测成「不可判定」而不是「能拦 dirty」。
+ */
+function makeDirtyRepo() {
+    const dir = mkdtempSync(join(tmpdir(), "round3-preflight-dirty-"));
+    mkdirSync(join(dir, "packages"), { recursive: true });
+    writeFileSync(join(dir, "mise.toml"), "[tasks]\n", "utf8");
+    writeFileSync(join(dir, "README.md"), "fixture\n", "utf8");
+    const git = (args) =>
+        spawnSync("git", ["-C", dir, ...args], { encoding: "utf8", windowsHide: true });
+    assert.equal(git(["init", "-q"]).status, 0);
+    assert.equal(git(["add", "README.md", "mise.toml"]).status, 0);
+    const commit = git([
+        "-c",
+        "user.name=preflight-test",
+        "-c",
+        "user.email=preflight-test@example.invalid",
+        "commit",
+        "-q",
+        "-m",
+        "fixture",
+    ]);
+    assert.equal(commit.status, 0, commit.stderr);
+    writeFileSync(join(dir, "lane-wip.txt"), "other lane WIP\n", "utf8");
+    const head = git(["rev-parse", "HEAD"]).stdout.trim();
+    return { dir, head, entries: ["?? lane-wip.txt"] };
+}
+
 test("preflight: dirty 主树默认仍阻断 clean-tree", () => {
-    const result = runPreflight(["--expect-sha", "HEAD", "--root", A03, "--json"]);
-    assert.notEqual(result.status, 0, result.stderr);
-    const parsed = JSON.parse(result.stdout);
-    assert.equal(parsed.mode, "main-tree");
-    const cleanTree = cleanTreeCheck({ json: parsed });
-    assert.equal(cleanTree.ok, false);
-    assert.match(cleanTree.detail, /DIRTY/);
+    const fixture = makeDirtyRepo();
+    try {
+        const result = runPreflight(["--expect-sha", fixture.head, "--root", fixture.dir, "--json"]);
+        assert.notEqual(result.status, 0, result.stderr);
+        const parsed = JSON.parse(result.stdout);
+        assert.equal(parsed.mode, "main-tree");
+        const cleanTree = cleanTreeCheck({ json: parsed });
+        assert.equal(cleanTree.ok, false);
+        assert.match(cleanTree.detail, /DIRTY/);
+        assert.match(cleanTree.detail, /lane-wip\.txt/);
+    } finally {
+        rmSync(fixture.dir, { recursive: true, force: true });
+    }
 });
 
 test("preflight: baseline 必须逐行精确匹配，多一行也失败", () => {
-    const status = spawnSync(
-        "git",
-        ["-C", A03, "status", "--short", "--untracked-files=all"],
-        { encoding: "utf8", windowsHide: true },
-    );
-    const entries = status.stdout
-        .split("\n")
-        .map((line) => line.replace(/\s+/u, " ").trim())
-        .filter(Boolean);
-    assert.ok(entries.length > 0, "该用例要求主树有别的 lane WIP；clean 树上无法构造 baseline 反例");
-    const head = spawnSync("git", ["-C", A03, "rev-parse", "HEAD"], {
-        encoding: "utf8",
-        windowsHide: true,
-    }).stdout.trim();
-    const dir = mkdtempSync(join(tmpdir(), "round3-preflight-"));
+    const fixture = makeDirtyRepo();
+    const { head, entries } = fixture;
+    const dir = mkdtempSync(join(tmpdir(), "round3-preflight-baseline-"));
     try {
         const exact = join(dir, "exact.json");
         writeFileSync(exact, JSON.stringify({ head, entries }), "utf8");
         const exactResult = runPreflight([
             "--expect-sha",
-            "HEAD",
+            head,
             "--root",
-            A03,
+            fixture.dir,
             "--baseline-file",
             exact,
             "--json",
@@ -74,9 +98,9 @@ test("preflight: baseline 必须逐行精确匹配，多一行也失败", () => 
         );
         const extraResult = runPreflight([
             "--expect-sha",
-            "HEAD",
+            head,
             "--root",
-            A03,
+            fixture.dir,
             "--baseline-file",
             extraLine,
             "--json",
@@ -94,9 +118,9 @@ test("preflight: baseline 必须逐行精确匹配，多一行也失败", () => 
         );
         const missingResult = runPreflight([
             "--expect-sha",
-            "HEAD",
+            head,
             "--root",
-            A03,
+            fixture.dir,
             "--baseline-file",
             missingLine,
             "--json",
@@ -106,6 +130,7 @@ test("preflight: baseline 必须逐行精确匹配，多一行也失败", () => 
         assert.match(cleanTreeCheck({ json: missingParsed }).detail, /未登记 WIP/);
     } finally {
         rmSync(dir, { recursive: true, force: true });
+        rmSync(fixture.dir, { recursive: true, force: true });
     }
 });
 

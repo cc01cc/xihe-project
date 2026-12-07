@@ -23,6 +23,9 @@ export const BUILD_INFO_RELATIVE_PATH = join('classes', 'META-INF', 'build-info.
 /** The three fields the gate reads; anything else in the file is preserved as-is on rewrite. */
 export const BUILD_INFO_KEYS = Object.freeze(['commit', 'builtAt', 'dirty']);
 
+/** Control (Cc) or private-use (Co) code points; matches the guard's original explicit ranges. */
+const CONTROL_OR_PRIVATE_USE = new RegExp('[\\p{Cc}\\p{Co}]', 'u');
+
 /**
  * Resolve CP's Maven build directory exactly like the pom does: `XIHE_CP_TARGET_DIR` wins (the
  * launcher forwards it as `-Dxihe.target.dir`), otherwise `packages/control-plane/target`.
@@ -52,7 +55,7 @@ export function cpTargetDir({ projectRoot, env = process.env }) {
 export function mavenTargetDirArg(value) {
   const raw = typeof value === 'string' ? value.trim() : '';
   if (!raw) throw new Error('xihe.target.dir cannot be empty');
-  if (/[\u0000-\u001f\u007f-\u009f\uf000-\uf8ff]/u.test(raw)) {
+  if (CONTROL_OR_PRIVATE_USE.test(raw)) {
     throw new Error(`xihe.target.dir contains a control or private-use character: ${JSON.stringify(raw)}`);
   }
   const normalized = raw.replaceAll('\\', '/');

@@ -110,7 +110,7 @@ function psql(sql: string): string[][] {
             "-c",
             sql,
         ],
-        { encoding: "utf8" },
+        { encoding: "utf8", windowsHide: true },
     ).trim();
     if (!out) return [];
     return out

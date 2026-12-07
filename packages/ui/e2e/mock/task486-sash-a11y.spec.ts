@@ -110,6 +110,7 @@ const dockSash = (page: Page) => page.getByTestId("dock-resizer");
 async function storedDockWidth(page: Page): Promise<number | null> {
     return page.evaluate(async (workspaceId) => {
         try {
+            // read-only: 读回持久化的 dockWidth，只用于断言 aria-valuenow 与实际几何一致
             const response = await fetch(
                 `/api/v1/user-layouts/workspaces/${encodeURIComponent(workspaceId)}`,
                 { headers: { Authorization: "Bearer mock-token" } },

@@ -20,6 +20,7 @@ function envJsonAt(root, extraEnv = {}) {
     cwd: root,
     env,
     encoding: "utf8",
+    windowsHide: true,
   });
   return { result, env };
 }
@@ -50,6 +51,7 @@ test("stack-run env-json exposes an absolute hostRootResolved", () => {
     cwd: projectRoot,
     env,
     encoding: "utf8",
+    windowsHide: true,
   });
   assert.equal(result.status, 0, result.stderr);
   const parsed = JSON.parse(result.stdout);
@@ -64,6 +66,7 @@ test("stack-run env-json resolves a relative env override against the checkout",
     cwd: projectRoot,
     env,
     encoding: "utf8",
+    windowsHide: true,
   });
   assert.equal(result.status, 0, result.stderr);
   const parsed = JSON.parse(result.stdout);
@@ -122,6 +125,7 @@ test("stack-run fills XIHE_SEED_ADMIN=true for dev lanes when the operator did n
     cwd: projectRoot,
     env,
     encoding: "utf8",
+    windowsHide: true,
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(JSON.parse(result.stdout).env.XIHE_SEED_ADMIN, "true");
@@ -132,6 +136,7 @@ test("stack-run keeps an explicit XIHE_SEED_ADMIN (the lane default never overri
     cwd: projectRoot,
     env: { ...process.env, XIHE_SEED_ADMIN: "false" },
     encoding: "utf8",
+    windowsHide: true,
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(JSON.parse(result.stdout).env.XIHE_SEED_ADMIN, "false");
