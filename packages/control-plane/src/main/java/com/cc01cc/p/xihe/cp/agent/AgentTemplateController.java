@@ -7,6 +7,7 @@ import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.service.AgentTemplateService;
 import com.cc01cc.p.xihe.cp.service.AgentTemplateCrudService;
+import com.cc01cc.p.xihe.cp.service.AgentTemplateReadService;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,13 +35,16 @@ public class AgentTemplateController {
 
     private final AgentTemplateService agentTemplateService;
     private final AgentTemplateCrudService templateCrud;
+    private final AgentTemplateReadService templateRead;
     private final ObjectMapper objectMapper;
 
     public AgentTemplateController(AgentTemplateService agentTemplateService,
                                    AgentTemplateCrudService templateCrud,
+                                   AgentTemplateReadService templateRead,
                                    ObjectMapper objectMapper) {
         this.agentTemplateService = agentTemplateService;
         this.templateCrud = templateCrud;
+        this.templateRead = templateRead;
         this.objectMapper = objectMapper;
     }
 
@@ -84,7 +88,45 @@ public class AgentTemplateController {
         }
     }
 
-    /** task-1914: one template read (scope visibility is the same rule as the list). */
+    /**
+     * task-1926: version history of one template. Reads only; the previous versions stay visible
+     * after {@code bump-version}, so a caller can compare what changed and when.
+     */
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/{templateId}/versions")
+    public ResponseEntity<?> versions(@PathVariable String templateId) {
+        String actorUserId = TenantContext.getUserId();
+        if (actorUserId == null || actorUserId.isBlank()) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.UNAUTHORIZED,
+                    "AUTHORIZATION_REQUIRED", "Authentication required");
+        }
+        try {
+            return ResponseEntity.ok(templateRead.versionHistory(actorUserId, parseUuid(templateId)));
+        } catch (CpApiException e) {
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        } catch (com.cc01cc.p.xihe.cp.config.ConfigService.ConfigAccessException e) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN", e.getMessage());
+        }
+    }
+
+    /** task-1926: principals that reference this template (ids + count, no principal content). */
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/{templateId}/references")
+    public ResponseEntity<?> references(@PathVariable String templateId) {
+        String actorUserId = TenantContext.getUserId();
+        if (actorUserId == null || actorUserId.isBlank()) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.UNAUTHORIZED,
+                    "AUTHORIZATION_REQUIRED", "Authentication required");
+        }
+        try {
+            return ResponseEntity.ok(templateRead.references(actorUserId, parseUuid(templateId)));
+        } catch (CpApiException e) {
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        } catch (com.cc01cc.p.xihe.cp.config.ConfigService.ConfigAccessException e) {
+            return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN", e.getMessage());
+        }
+    }
+
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{templateId}")
     public ResponseEntity<?> get(@PathVariable String templateId) {

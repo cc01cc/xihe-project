@@ -219,9 +219,14 @@ public class AgentTemplateCrudService {
     public AgentTemplateView archive(String actorUserId, UUID templateId) {
         AgentTemplate row = loadWritable(actorUserId, templateId);
         AgentTemplateScope scope = new AgentTemplateScope(row.getScope(), row.getScopeId());
+        // task-1926: archiving a template that live principals still reference is allowed — their
+        // frozen snapshot keeps working — but the count goes into the audit row so "why did this
+        // disappear from the picker while N agents still run it" is answerable later.
+        long referencedBy = principals.findByTemplateId(templateId.toString()).size();
         row.setStatus(AgentTemplate.STATUS_ARCHIVED);
         AgentTemplate saved = templates.saveAndFlush(row);
-        recordAudit(parseUuid(actorUserId, "INVALID_ACTOR"), "agent_template_archived", scope, saved);
+        recordAudit(parseUuid(actorUserId, "INVALID_ACTOR"), "agent_template_archived", scope, saved,
+                referencedBy);
         return AgentTemplateView.from(saved);
     }
 
@@ -433,6 +438,11 @@ public class AgentTemplateCrudService {
     }
 
     private void recordAudit(UUID actorId, String action, AgentTemplateScope scope, AgentTemplate row) {
+        recordAudit(actorId, action, scope, row, null);
+    }
+
+    private void recordAudit(UUID actorId, String action, AgentTemplateScope scope, AgentTemplate row,
+                             Long referencedByCount) {
         ObjectNode details = objectMapper.createObjectNode();
         details.put("authorizationAction", ToolFaceRegistry.ACTION_CREATE_TEMPLATE);
         details.put("scope", scope.name());
@@ -442,6 +452,9 @@ public class AgentTemplateCrudService {
         details.put("templateId", row.getId().toString());
         details.put("presetId", row.getPresetId().toString());
         details.put("version", row.getVersion());
+        if (referencedByCount != null) {
+            details.put("referencedByCount", referencedByCount);
+        }
         audit.recordDurableChange(actorId.toString(),
                 AgentTemplateScope.WORKSPACE.equals(scope.name()) ? scope.id().toString() : null,
                 action, "agent_template", row.getId().toString(), details.toString());

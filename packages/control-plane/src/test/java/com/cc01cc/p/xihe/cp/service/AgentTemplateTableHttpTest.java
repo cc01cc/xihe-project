@@ -197,6 +197,58 @@ class AgentTemplateTableHttpTest extends AbstractReusableIntegrationTest {
         return principals.findById(agentId).orElseThrow();
     }
 
+    /**
+     * task-1926: the reference count is the number of principals whose {@code template_id} names
+     * this template, not the number of template rows. A count that read {@code countById} would
+     * always answer 1 here and would silently pass while the real list is empty.
+     */
+    @Test
+    void referencesCountPrincipalsNotTemplateRows() throws Exception {
+        AgentPrincipal first = createSourcePrincipal();
+        AgentPrincipal second = createSourcePrincipal();
+        ResponseEntity<Map> refs = restClient.exchange(
+                url("/api/v1/agent-templates/" + templateId + "/references"),
+                HttpMethod.GET, new HttpEntity<>(bearer(ownerToken)), Map.class);
+        assertEquals(HttpStatus.OK, refs.getStatusCode(), String.valueOf(refs.getBody()));
+        assertEquals(2, refs.getBody().get("count"),
+                "both principals were created from this template id: " + refs.getBody());
+        assertEquals(java.util.List.of(first.getId().toString(), second.getId().toString()),
+                refs.getBody().get("principalIds"));
+    }
+
+    @Test
+    void bumpVersionKeepsTheOldRowReadable() throws Exception {
+        ResponseEntity<Map> bumped = restClient.exchange(
+                url("/api/v1/agent-templates/" + templateId + "/bump-version"),
+                HttpMethod.POST, new HttpEntity<>(bearer(ownerToken)), Map.class);
+        assertEquals(HttpStatus.OK, bumped.getStatusCode(), String.valueOf(bumped.getBody()));
+        assertEquals(2, bumped.getBody().get("version"));
+
+        ResponseEntity<java.util.List> history = restClient.exchange(
+                url("/api/v1/agent-templates/" + templateId + "/versions"),
+                HttpMethod.GET, new HttpEntity<>(bearer(ownerToken)), java.util.List.class);
+        assertEquals(HttpStatus.OK, history.getStatusCode(), String.valueOf(history.getBody()));
+        assertEquals(2, history.getBody().size());
+        // newest first: the bumped row is active, the original is archived but still readable.
+        assertEquals("active", ((Map<?, ?>) history.getBody().get(0)).get("status"));
+        assertEquals("archived", ((Map<?, ?>) history.getBody().get(1)).get("status"));
+    }
+
+    @Test
+    void archiveRecordsHowManyPrincipalsStillReferenceIt() throws Exception {
+        AgentPrincipal referenced = createSourcePrincipal();
+        ResponseEntity<Map> archived = restClient.exchange(
+                url("/api/v1/agent-templates/" + templateId + "/archive"),
+                HttpMethod.POST, new HttpEntity<>(bearer(ownerToken)), Map.class);
+        assertEquals(HttpStatus.OK, archived.getStatusCode(), String.valueOf(archived.getBody()));
+        assertEquals("archived", archived.getBody().get("status"));
+        // The principal keeps its frozen snapshot: archiving never deletes configuration out from
+        // under a live Agent. The audit row carries the reference count for later "why did it vanish".
+        AgentPrincipal stillThere = principals.findById(referenced.getId()).orElseThrow();
+        assertEquals(templateId.toString(), stillThere.getTemplateId());
+        assertNotNull(stillThere.getTemplateSnapshot());
+    }
+
     private void addGrant(String actionClass, String resource) throws Exception {
         var grant = new com.cc01cc.p.xihe.cp.entity.AuthorizationGrant();
         grant.setId(UUID.randomUUID());

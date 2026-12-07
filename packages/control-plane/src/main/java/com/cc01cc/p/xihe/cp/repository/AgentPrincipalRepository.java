@@ -26,4 +26,11 @@ public interface AgentPrincipalRepository extends JpaRepository<AgentPrincipal, 
     /** D-2002: the owner field is the visibility/governance relation, never the creator audit. */
     List<AgentPrincipal> findByAgentOwnerUserId(UUID agentOwnerUserId);
 
+    /**
+     * task-1926: the principals a template is actually referenced by. {@code templateId} is a TEXT
+     * column holding the template id string, so the caller passes the string form it stored — the
+     * query never casts a uuid into text (that would defeat the index and could match a prefix).
+     */
+    List<AgentPrincipal> findByTemplateId(String templateId);
+
 }

@@ -42,7 +42,15 @@ public interface AgentTemplateRepository extends JpaRepository<AgentTemplate, UU
     int maxVersion(@Param("scope") String scope, @Param("scopeId") UUID scopeId,
                    @Param("name") String name);
 
-    /** A template referenced by a live principal may be archived but not hard-deleted. */
-    @Query("select count(t) from AgentTemplate t where t.id = :id")
-    long countById(@Param("id") UUID id);
+    /**
+     * task-1926: every version row with this name in this scope, newest first. The version history
+     * read face uses it; the old name is not unique on its own, so scope + name is the key.
+     */
+    @Query("select t from AgentTemplate t where t.scope = :scope"
+            + " and ((:scopeId is null and t.scopeId is null) or t.scopeId = :scopeId)"
+            + " and t.name = :name"
+            + " order by t.version desc")
+    List<AgentTemplate> findVersions(@Param("scope") String scope,
+                                     @Param("scopeId") UUID scopeId,
+                                     @Param("name") String name);
 }
