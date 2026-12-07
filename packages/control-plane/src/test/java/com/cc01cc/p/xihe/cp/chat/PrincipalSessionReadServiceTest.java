@@ -38,6 +38,7 @@ class PrincipalSessionReadServiceTest {
     private static final String OUTSIDER = "22222222-2222-2222-2222-222222222222";
     private static final UUID PRINCIPAL =
             UUID.fromString("33333333-3333-3333-3333-333333333333");
+    private static final UUID HUMAN = UUID.fromString("44444444-4444-4444-4444-444444444444");
 
     private SessionRepository sessions;
     private SessionParticipantRepository participants;
@@ -151,6 +152,61 @@ class PrincipalSessionReadServiceTest {
     }
 
     @Test
+    void humanCohortDeduplicatesOwnerAndParticipantAndRedactsUnreadableTitles() {
+        Session owned = session("eeeeeeee-0000-4000-8000-000000000001", "owned",
+                Instant.parse("2026-11-23T10:00:00Z"), false);
+        owned.setUserId(HUMAN.toString());
+        Session invited = session("eeeeeeee-0000-4000-8000-000000000002", "private colleague",
+                Instant.parse("2026-11-22T10:00:00Z"), false);
+        invited.setUserId(OWNER);
+        when(sessions.findByWorkspaceIdAndUserIdAndArchivedFalseOrderByCreatedAtDesc(
+                WORKSPACE.toString(), HUMAN.toString())).thenReturn(List.of(owned));
+        when(sessions.findAllById(any())).thenReturn(List.of(owned, invited));
+        when(participants.findByPrincipalKindAndPrincipalIdAndRole(
+                eq(SessionParticipant.KIND_HUMAN), eq(HUMAN),
+                eq(SessionParticipant.ROLE_MEMBER)))
+                .thenReturn(List.of(humanParticipant(owned.getId()),
+                        humanParticipant(invited.getId())));
+
+        PrincipalSessionReadService.HumanResponse response =
+                service.readHuman(OUTSIDER, WORKSPACE, HUMAN, null);
+
+        assertEquals(new PrincipalSessionReadService.HumanCounts(2, 1, 1), response.counts());
+        assertEquals(2, response.sessions().size());
+        assertNull(response.sessions().get(0).title());
+        assertFalse(response.sessions().get(0).readable());
+        assertNull(response.sessions().get(1).title(),
+                "roster access must not become conversation content access");
+        assertFalse(response.sessions().get(1).readable());
+        verify(memberService).requireRosterRead(WORKSPACE.toString(), OUTSIDER);
+
+        PrincipalSessionReadService.HumanResponse hidden =
+                service.readHuman(HUMAN.toString(), WORKSPACE, HUMAN, 1);
+        assertEquals(2, hidden.counts().all(), "limit never caps human counts");
+        assertEquals(1, hidden.sessions().size());
+        assertEquals("owned", hidden.sessions().get(0).title());
+    }
+
+    @Test
+    void humanCohortKeepsUnreadableRowsButDropsTheirTitlesAndDisabledParticipants() {
+        Session hidden = session("eeeeeeee-0000-4000-8000-000000000003", "secret",
+                Instant.parse("2026-11-24T10:00:00Z"), false);
+        hidden.setUserId(OWNER);
+        when(sessions.findAllById(any())).thenReturn(List.of(hidden));
+        SessionParticipant disabled = humanParticipant(hidden.getId());
+        disabled.setDisabledAt(Instant.parse("2026-11-24T11:00:00Z"));
+        when(participants.findByPrincipalKindAndPrincipalIdAndRole(
+                eq(SessionParticipant.KIND_HUMAN), eq(HUMAN),
+                eq(SessionParticipant.ROLE_MEMBER))).thenReturn(List.of(disabled));
+
+        PrincipalSessionReadService.HumanResponse response =
+                service.readHuman(OUTSIDER, WORKSPACE, HUMAN, null);
+
+        assertEquals(0, response.counts().all());
+        assertTrue(response.sessions().isEmpty());
+    }
+
+    @Test
     void rejectsLimitOutsideTheContractRange() {
         CpApiException tooSmall = assertThrows(CpApiException.class,
                 () -> service.read(OWNER, WORKSPACE, PRINCIPAL, false, 0));
@@ -172,6 +228,14 @@ class PrincipalSessionReadServiceTest {
                 SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS);
         participant.setId(UUID.randomUUID());
         participant.setDisabledAt(disabledAt);
+        return participant;
+    }
+
+    private static SessionParticipant humanParticipant(UUID sessionId) {
+        SessionParticipant participant = new SessionParticipant(sessionId,
+                SessionParticipant.KIND_HUMAN, HUMAN, SessionParticipant.ROLE_MEMBER, 10,
+                SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS);
+        participant.setId(UUID.randomUUID());
         return participant;
     }
 

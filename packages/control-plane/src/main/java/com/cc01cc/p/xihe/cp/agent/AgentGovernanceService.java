@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.agent;
 
+import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.chat.PrincipalSessionReadService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
@@ -45,6 +46,7 @@ public class AgentGovernanceService {
     private final AgentSpawnSessionReadService spawnSessions;
     private final RequesterAuthority requesterAuthority;
     private final NamedParameterJdbcTemplate jdbc;
+    private final AuditLogger audit;
 
     public AgentGovernanceService(AgentPrincipalRepository principals,
                                   WorkspaceAgentRepository bindings,
@@ -54,7 +56,8 @@ public class AgentGovernanceService {
                                   SessionReadAccess sessionReadAccess,
                                   AgentSpawnSessionReadService spawnSessions,
                                   RequesterAuthority requesterAuthority,
-                                  NamedParameterJdbcTemplate jdbc) {
+                                  NamedParameterJdbcTemplate jdbc,
+                                  AuditLogger audit) {
         this.principals = principals;
         this.bindings = bindings;
         this.principalSessions = principalSessions;
@@ -64,6 +67,7 @@ public class AgentGovernanceService {
         this.spawnSessions = spawnSessions;
         this.requesterAuthority = requesterAuthority;
         this.jdbc = jdbc;
+        this.audit = audit;
     }
 
     public AgentGovernanceWireView.Governance read(UUID actorId, UUID workspaceId,
@@ -113,7 +117,8 @@ public class AgentGovernanceService {
                         AgentSpawnSessionReadService.DEPTH_ALL, false,
                         AgentSpawnSessionReadService.MAX_LIMIT).counts();
 
-        return new AgentGovernanceWireView.Governance(
+        List<AgentGovernanceWireView.DecisionSummary> decisions = readDecisions(principalId);
+        AgentGovernanceWireView.Governance result = new AgentGovernanceWireView.Governance(
                 principal.getId(), principal.getName(), principal.getAgentOwnerUserId(),
                 principal.getDisabledAt() != null, principal.getDisabledAt(),
                 principal.getOrigin(), principal.getDefaultModelProvider(),
@@ -121,7 +126,18 @@ public class AgentGovernanceService {
                 new AgentGovernanceWireView.Binding(workspaceId, binding != null,
                         binding == null ? null : binding.getCapSource()),
                 participation.counts(), participation.sessions(), delegatedCounts, runs,
-                readDecisions(principalId));
+                decisions);
+        long readable = participation.sessions().stream()
+                .filter(PrincipalSessionReadService.Row::readable)
+                .count();
+        audit.recordDurableChange(actorId.toString(), workspaceId.toString(),
+                "agent_governance_read", "agent_principal", principalId.toString(),
+                "sessions=" + participation.counts().all()
+                        + ";readable=" + readable
+                        + ";redacted=" + (participation.sessions().size() - readable)
+                        + ";runs=" + runs.size()
+                        + ";decisions=" + decisions.size());
+        return result;
     }
 
     /**

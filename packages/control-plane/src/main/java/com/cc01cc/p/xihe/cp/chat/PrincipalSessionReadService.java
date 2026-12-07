@@ -107,6 +107,18 @@ public class PrincipalSessionReadService {
         }
     }
 
+    /** Human participation counts: owners and invited participants are disjoint by Session. */
+    public record HumanCounts(int all, int owned, int participant) {
+    }
+
+    /** Human-scoped response; kept separate so the Agent wire keeps its role breakdown. */
+    public record HumanResponse(UUID workspaceId, UUID subjectUserId, HumanCounts counts,
+                                List<Row> sessions, boolean truncated, int limit) {
+        public HumanResponse {
+            sessions = List.copyOf(sessions);
+        }
+    }
+
     /**
      * Resolve one Agent principal's participating Sessions in one Workspace.
      *
@@ -151,6 +163,79 @@ public class PrincipalSessionReadService {
                     session.getCreatedAt(), session.getUpdatedAt()));
         }
         return new Response(workspaceId, principalId, includeArchived, counts, rows, truncated, limit);
+    }
+
+    /**
+     * Resolve one HUMAN subject's participating Sessions in one Workspace.
+     *
+     * <p>The cohort is the union of Sessions the human owns and Sessions where they hold an
+     * enabled HUMAN participant row. It is materialized once; the page is redacted with the same
+     * per-Session read primitive as the Agent face. Archived Sessions follow the same default:
+     * excluded. The response carries no conversation body and no participant records.</p>
+     */
+    @Transactional(readOnly = true)
+    public HumanResponse readHuman(String actorUserId, UUID workspaceId, UUID subjectUserId,
+                                   Integer limitParam) {
+        int limit = normalizeLimit(limitParam);
+        memberService.requireRosterRead(workspaceId == null ? null : workspaceId.toString(),
+                actorUserId);
+        if (workspaceId == null || subjectUserId == null) {
+            return new HumanResponse(workspaceId, subjectUserId, new HumanCounts(0, 0, 0),
+                    List.of(), false, limit);
+        }
+
+        String workspace = workspaceId.toString();
+        String subject = subjectUserId.toString();
+        Map<UUID, String> roleBySession = new LinkedHashMap<>();
+        for (Session owned : sessions
+                .findByWorkspaceIdAndUserIdAndArchivedFalseOrderByCreatedAtDesc(workspace, subject)) {
+            if (owned.getId() != null) {
+                roleBySession.putIfAbsent(owned.getId(), "OWNER");
+            }
+        }
+        for (String role : ROLES) {
+            for (SessionParticipant participant
+                    : participants.findByPrincipalKindAndPrincipalIdAndRole(
+                            SessionParticipant.KIND_HUMAN, subjectUserId, role)) {
+                if (participant.getSessionId() != null && participant.getDisabledAt() == null) {
+                    roleBySession.putIfAbsent(participant.getSessionId(), role);
+                }
+            }
+        }
+        if (roleBySession.isEmpty()) {
+            return new HumanResponse(workspaceId, subjectUserId, new HumanCounts(0, 0, 0),
+                    List.of(), false, limit);
+        }
+
+        List<Candidate> cohort = new ArrayList<>(roleBySession.size());
+        for (Session session : sessions.findAllById(roleBySession.keySet())) {
+            if (!workspace.equals(session.getWorkspaceId()) || session.isArchived()) {
+                continue;
+            }
+            cohort.add(new Candidate(session, roleBySession.get(session.getId())));
+        }
+        cohort.sort(CANDIDATE_ORDER);
+        int owned = 0;
+        for (Candidate candidate : cohort) {
+            if ("OWNER".equals(candidate.role())) {
+                owned++;
+            }
+        }
+        HumanCounts counts = new HumanCounts(cohort.size(), owned, cohort.size() - owned);
+        boolean truncated = cohort.size() > limit;
+        List<Candidate> page = truncated ? List.copyOf(cohort.subList(0, limit))
+                : List.copyOf(cohort);
+        Set<UUID> readable = readableSessionIds(actorUserId, page);
+        List<Row> rows = new ArrayList<>(page.size());
+        for (Candidate candidate : page) {
+            Session session = candidate.session();
+            boolean canRead = readable.contains(session.getId());
+            rows.add(new Row(session.getId(), canRead ? session.getTitle() : null, canRead,
+                    session.isArchived(), candidate.role(), session.getKind(),
+                    session.getSpawnedFromSessionId(), session.getSpawnedAt(),
+                    session.getCreatedAt(), session.getUpdatedAt()));
+        }
+        return new HumanResponse(workspaceId, subjectUserId, counts, rows, truncated, limit);
     }
 
     /** Newest Session first; a null createdAt (legacy) sorts last; id breaks ties deterministically. */

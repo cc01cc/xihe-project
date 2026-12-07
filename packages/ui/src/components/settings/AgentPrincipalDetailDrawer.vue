@@ -44,6 +44,7 @@ import { chatModelNamesOf } from "../../services/providerConnectionService";
 import DelegationPolicyFields from "./DelegationPolicyFields.vue";
 import ErrorBlock from "./AgentPrincipalDetailErrorBlock.vue";
 import AgentPersonaSection from "./AgentPersonaSection.vue";
+import InstanceAgentSkillsDialog from "../resources/InstanceAgentSkillsDialog.vue";
 import {
     buildDelegationPolicy,
     delegationPolicyDirty,
@@ -242,6 +243,10 @@ const memoryRetryTarget = ref<boolean | null>(null);
 const roles = ref<AgentRoleBinding[] | null>(null);
 const rolesError = ref<ErrorPresentation | null>(null);
 const rolesLoading = ref(false);
+const skillsOpen = ref(false);
+const skillsPrincipal = computed(() =>
+    props.principal ? { id: props.principal.principalId, name: props.principal.name } : null,
+);
 
 const sectionErrors = reactive<{
     model: ErrorPresentation | null;
@@ -336,6 +341,7 @@ watch(
         // task-921：关闭态/无主体也要重置一次（见 resetDrafts 注释）——工作副本与基线必须
         // 始终同源，否则 dirty 会在抽屉根本没打开时成立，离开守卫随之悬挂。
         resetDrafts();
+        skillsOpen.value = false;
         if (props.open && props.principal) {
             loadRoles();
         }
@@ -547,10 +553,11 @@ const modelBinding = computed<AgentModelBindingDraft>({
     },
 });
 
-const delegationDirty = computed(() =>
-    delegationPolicyDirty(delegationBaseline.value, delegationDraft.value) ||
-    (!acceptsDelegationUnknown.value &&
-        acceptsDelegation.value !== acceptsDelegationBaseline.value),
+const delegationDirty = computed(
+    () =>
+        delegationPolicyDirty(delegationBaseline.value, delegationDraft.value) ||
+        (!acceptsDelegationUnknown.value &&
+            acceptsDelegation.value !== acceptsDelegationBaseline.value),
 );
 /** 校验与子组件用同一纯函数 —— 规则只有一份，不复制第二套。 */
 const delegationValid = computed(() => delegationPolicyValid(delegationDraft.value));
@@ -1076,9 +1083,7 @@ function discardAndClose() {
                                 class="text-xs text-muted-foreground"
                                 data-testid="apd-accepts-delegation-unknown"
                             >
-                                {{
-                                    t(K + "acceptsDelegationUnknown")
-                                }}
+                                {{ t(K + "acceptsDelegationUnknown") }}
                             </p>
                             <p v-else class="text-xs text-muted-foreground">
                                 {{ t(K + "acceptsDelegationHint") }}
@@ -1304,6 +1309,25 @@ function discardAndClose() {
                     <p class="text-xs leading-5 text-muted-foreground">
                         {{ t(K + "rolesHelp") }}
                     </p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            data-testid="apd-skills-open"
+                            :disabled="!skillsPrincipal"
+                            @click="skillsOpen = true"
+                        >
+                            {{ t("orgMembers.agentAbilitySkills") }}
+                        </Button>
+                        <a
+                            :href="ROLES_BIND_HREF"
+                            class="text-xs text-primary underline underline-offset-2"
+                            data-testid="apd-presets-link"
+                        >
+                            {{ t("settings.presetsTitle") }}
+                        </a>
+                    </div>
                     <p
                         v-if="rolesLoading"
                         class="flex items-center gap-2 text-sm text-muted-foreground"
@@ -1593,6 +1617,13 @@ function discardAndClose() {
             </AlertDialog>
         </DialogContent>
     </Dialog>
+
+    <InstanceAgentSkillsDialog
+        v-if="skillsOpen && skillsPrincipal"
+        :open="true"
+        :principal="skillsPrincipal"
+        @update:open="skillsOpen = $event"
+    />
 </template>
 
 <style scoped>

@@ -71,6 +71,19 @@ interface AgentGovernanceRunSummary {
     errorCode: string | null;
 }
 
+interface AgentGovernanceSessionRow {
+    id: string;
+    title: string | null;
+    readable: boolean;
+    archived: boolean;
+    role: string;
+    kind: string | null;
+    spawnedFromSessionId: string | null;
+    spawnedAt: string | null;
+    createdAt: string | null;
+    updatedAt: string | null;
+}
+
 interface AgentGovernance {
     principalId: string;
     name: string;
@@ -83,7 +96,7 @@ interface AgentGovernance {
     acceptsDelegation: boolean;
     binding: { workspaceId: string; bound: boolean; capSource: string | null };
     participationCounts: { all: number; primary: number; member: number; guard: number };
-    sessions: Array<{ readable: boolean }>;
+    sessions: AgentGovernanceSessionRow[];
     delegatedSessionCounts: { all: number; direct: number };
     runs: AgentGovernanceRunSummary[];
 }
@@ -154,9 +167,38 @@ function parseAgentGovernance(raw: unknown): AgentGovernance {
     ) {
         throw new Error("governance response is malformed (AgentGovernanceView)");
     }
-    const sessions = raw.sessions.flatMap((row) =>
-        isRecord(row) && typeof row.readable === "boolean" ? [{ readable: row.readable }] : [],
-    );
+    const sessions = raw.sessions.flatMap((row): AgentGovernanceSessionRow[] => {
+        if (!isRecord(row)) return [];
+        if (
+            typeof row.id !== "string" ||
+            row.id === "" ||
+            typeof row.readable !== "boolean" ||
+            typeof row.archived !== "boolean" ||
+            typeof row.role !== "string" ||
+            !(row.title === null || typeof row.title === "string") ||
+            !(row.kind === null || typeof row.kind === "string") ||
+            !(row.spawnedFromSessionId === null || typeof row.spawnedFromSessionId === "string") ||
+            !(row.spawnedAt === null || typeof row.spawnedAt === "string") ||
+            !(row.createdAt === null || typeof row.createdAt === "string") ||
+            !(row.updatedAt === null || typeof row.updatedAt === "string")
+        ) {
+            return [];
+        }
+        return [
+            {
+                id: row.id,
+                title: row.readable ? textOrNull(row.title) : null,
+                readable: row.readable,
+                archived: row.archived,
+                role: row.role,
+                kind: textOrNull(row.kind),
+                spawnedFromSessionId: textOrNull(row.spawnedFromSessionId),
+                spawnedAt: textOrNull(row.spawnedAt),
+                createdAt: textOrNull(row.createdAt),
+                updatedAt: textOrNull(row.updatedAt),
+            },
+        ];
+    });
     const runs = raw.runs.flatMap((row): AgentGovernanceRunSummary[] => {
         if (!isRecord(row)) return [];
         if (
@@ -269,6 +311,9 @@ const hasProxyRead = computed<boolean>(
 const hasProxyActivity = computed<boolean>(() => hasProxyRead.value);
 
 const participation = computed(() => governance.value?.participationCounts ?? null);
+const participationSessions = computed<AgentGovernanceSessionRow[]>(
+    () => governance.value?.sessions ?? [],
+);
 const delegated = computed(() => governance.value?.delegatedSessionCounts ?? null);
 const redactedCount = computed<number>(
     () => (governance.value?.sessions ?? []).filter((row) => !row.readable).length,
@@ -606,6 +651,34 @@ function retry(): void {
             >
                 {{ t(K + "redactedHint", { count: redactedCount }) }}
             </p>
+
+            <ul
+                v-if="participationSessions.length > 0"
+                class="space-y-1.5"
+                data-testid="agent-governance-sessions"
+            >
+                <li
+                    v-for="row in participationSessions"
+                    :key="row.id"
+                    class="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-xs"
+                    :data-testid="`agent-governance-session-${row.id}`"
+                >
+                    <span class="font-medium">
+                        {{
+                            row.readable
+                                ? row.title || t("agentBindings.principalSessionsUntitled")
+                                : t("agentBindings.principalSessionsTitleHidden")
+                        }}
+                    </span>
+                    <ShortIdText :uuid="row.id" :copyable="false" />
+                    <Badge v-if="row.archived" variant="outline">
+                        {{ t("agentBindings.principalSessionsArchived") }}
+                    </Badge>
+                    <span class="ms-auto text-muted-foreground">
+                        {{ formatDateTime(row.updatedAt, DATE_FALLBACK) }}
+                    </span>
+                </li>
+            </ul>
 
             <div
                 v-if="runs.length > 0"

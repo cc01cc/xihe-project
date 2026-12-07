@@ -13,6 +13,7 @@ import {
 import { Button } from "../../../components/ui/button";
 import { logger } from "../../../lib/logger";
 import { workspacePath } from "../../../lib/routes";
+import OrgMemberActivitySection from "./OrgMemberActivitySection.vue";
 import OrgMemberWorkspaceRow from "./OrgMemberWorkspaceRow.vue";
 import OrgMemberWorkspacePicker from "./OrgMemberWorkspacePicker.vue";
 
@@ -323,6 +324,7 @@ function openWorkspace(workspaceId: string): void {
 const addedRows = computed(() =>
     workspaces.value.filter((workspace) => statusOf(workspace.id) === "added"),
 );
+const addedWorkspaceIds = computed(() => addedRows.value.map((workspace) => workspace.id));
 
 const statuses = computed(() => {
     const result: Record<string, Probe["status"] | "unknown"> = {};
@@ -492,6 +494,12 @@ watch(
                 :busy="addBusy"
                 :problem="addProblem"
                 @submit="void addSelected()"
+            />
+
+            <OrgMemberActivitySection
+                :member="member"
+                :workspaces="workspaces"
+                :preferred-workspace-ids="addedWorkspaceIds"
             />
         </template>
     </section>

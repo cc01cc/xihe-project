@@ -80,7 +80,7 @@ function governanceView(overrides: Record<string, unknown> = {}) {
             },
             {
                 id: "s-hidden",
-                title: null,
+                title: "hidden-title-must-not-render",
                 readable: false,
                 archived: false,
                 role: "MEMBER",
@@ -198,7 +198,13 @@ describe("AgentPrincipalGovernanceSummary（task-1986）", () => {
         expect(wrapper.find('[data-testid="agent-governance-redacted"]').text()).toContain(
             "其中 1 个会话",
         );
-        expect(wrapper.text()).not.toContain("可读会话");
+        expect(
+            wrapper.find('[data-testid="agent-governance-session-s-readable"]').text(),
+        ).toContain("可读会话");
+        expect(wrapper.find('[data-testid="agent-governance-session-s-hidden"]').text()).toContain(
+            "该会话对你不可见",
+        );
+        expect(wrapper.text()).not.toContain("hidden-title-must-not-render");
         const run = wrapper.find('[data-testid="agent-governance-run-r-1"]');
         expect(run.exists()).toBe(true);
         expect(run.text()).toContain("成功");
