@@ -12,8 +12,10 @@ import {
     getInstanceManifest,
     normalizeManifestPath,
     patchInstanceManifest,
+    validateStorageRoots,
     type InstanceManifestPatch,
     type ManifestStorageRoot,
+    type ManifestValidationIssue,
 } from "../../services/instanceManifest";
 import { useAuthStore } from "../../stores/auth";
 import InstanceReadonlyNotice from "./InstanceReadonlyNotice.vue";
@@ -45,6 +47,23 @@ const readDenied = computed(
 
 const dirty = computed(() => JSON.stringify(roots.value) !== JSON.stringify(initial.value));
 const canSave = computed(() => canWrite.value && dirty.value && !saving.value && !loading.value);
+
+function storageRootIssueCopy(issue: ManifestValidationIssue): string {
+    switch (issue.code) {
+        case "default-missing":
+            return t("files.storage.issueDefaultMissing");
+        case "default-disabled":
+            return t("files.storage.issueDefaultDisabled");
+        case "quota-not-positive":
+            return t("files.storage.issueQuota", { index: issue.index + 1 });
+        case "root-id-format":
+            return t("files.storage.issueRootIdFormat", { index: issue.index + 1 });
+        case "root-id-duplicate":
+            return t("files.storage.issueRootIdDuplicate", { index: issue.index + 1 });
+        default:
+            return t("files.storage.issuePath", { index: issue.index + 1 });
+    }
+}
 
 function errorPresentation(cause: unknown, fallback: string): ErrorPresentation {
     if (
@@ -93,10 +112,15 @@ async function load(options: { preserveError?: boolean } = {}) {
 
 async function save() {
     if (!canSave.value) return;
-    saving.value = true;
     error.value = null;
     result.value = null;
     conflict.value = false;
+    const issue = validateStorageRoots(roots.value)[0];
+    if (issue) {
+        error.value = presentCauseError(t, null, storageRootIssueCopy(issue));
+        return;
+    }
+    saving.value = true;
     try {
         const initialById = new Map(initial.value.map((root) => [root.rootId, root]));
         const currentIds = new Set(roots.value.map((root) => root.rootId));
@@ -127,11 +151,7 @@ async function save() {
                 ? {
                       storageRoots: addedRoots.map((root) => ({
                           rootId: root.rootId.trim(),
-                          kind: "local",
                           path: normalizeManifestPath(root.path),
-                          quotaBytes: root.quotaBytes,
-                          priority: root.priority,
-                          enabled: root.enabled,
                       })),
                   }
                 : {}),

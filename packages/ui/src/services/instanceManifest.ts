@@ -13,6 +13,7 @@ import type { components } from "../types/generated/openapi";
 type ManifestWire = components["schemas"];
 
 export type ManifestStorageRoot = ManifestWire["InstanceManifestStorageRoot"];
+export type ManifestStorageRootAdd = ManifestWire["InstanceManifestStorageRootPatch"];
 
 export type InstanceManifestView = Omit<
     ManifestWire["InstanceManifestView"],
@@ -28,7 +29,7 @@ export type InstanceManifestView = Omit<
 export interface InstanceManifestPatch {
     expectedRevision: number;
     expectedSha256: string;
-    storageRoots?: ManifestStorageRoot[];
+    storageRoots?: ManifestStorageRootAdd[];
     removeStorageRootIds?: string[];
 }
 

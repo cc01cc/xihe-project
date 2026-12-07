@@ -96,6 +96,9 @@ export const messages = {
                 issueRootIdDuplicate: "第 {index} 个 rootId 与前面重复。",
                 issuePath:
                     "第 {index} 个路径必须是绝对路径（盘符或根斜杠开头）、不能包含 ..，也不能与其他 root 重叠。",
+                issueQuota: "第 {index} 个 root 的配额必须是大于 0 的整数。",
+                issueDefaultMissing: "storageRoots 必须包含启用的 default root。",
+                issueDefaultDisabled: "default root 必须保持启用。",
             },
         },
     },
@@ -200,6 +203,9 @@ export const messages = {
                 issueRootIdDuplicate: "Root {index}: rootId duplicates an earlier entry.",
                 issuePath:
                     "Root {index}: path must be absolute (drive letter or leading slash), must not contain .., and must not overlap another root.",
+                issueQuota: "Root {index}: quotaBytes must be an integer greater than zero.",
+                issueDefaultMissing: "storageRoots must include an enabled default root.",
+                issueDefaultDisabled: "The default root must stay enabled.",
             },
         },
     },

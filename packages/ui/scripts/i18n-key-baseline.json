@@ -4,8 +4,8 @@
         "en",
         "zh-Hans"
     ],
-    "total": 10840,
-    "unique": 5420,
+    "total": 10846,
+    "unique": 5423,
     "keys": [
         "agentBindings.badgeDefault",
         "agentBindings.crumbBindings",
@@ -1122,7 +1122,10 @@
         "files.storage.emptyBody",
         "files.storage.emptyTitle",
         "files.storage.enabled",
+        "files.storage.issueDefaultDisabled",
+        "files.storage.issueDefaultMissing",
         "files.storage.issuePath",
+        "files.storage.issueQuota",
         "files.storage.issueRootIdDuplicate",
         "files.storage.issueRootIdFormat",
         "files.storage.loadFailed",

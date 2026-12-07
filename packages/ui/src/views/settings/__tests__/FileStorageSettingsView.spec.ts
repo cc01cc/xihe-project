@@ -128,7 +128,7 @@ describe("FileStorageSettingsView", () => {
             {
                 expectedRevision: 4,
                 expectedSha256: SHA,
-                storageRoots: [EXTRA],
+                storageRoots: [{ rootId: "extra", path: "G:/xihe/extra" }],
             },
             `"${SHA}"`,
         );
@@ -161,6 +161,57 @@ describe("FileStorageSettingsView", () => {
             `"${SHA}"`,
         );
         expect(wrapper.get('[data-testid="file-storage-revision"]').text()).toContain("revision 5");
+    });
+
+    it("rejects a missing default root before sending a write", async () => {
+        manifestApi.getInstanceManifest.mockResolvedValue({
+            view: manifest({ storageRoots: [EXTRA] }),
+            etag: `"${SHA}"`,
+        });
+        const wrapper = await mountView();
+        addRoot(wrapper, { ...EXTRA, rootId: "archive", path: "G:/xihe/archive" });
+        await flushPromises();
+        await wrapper.get('[data-testid="file-storage-save"]').trigger("click");
+        await flushPromises();
+
+        expect(manifestApi.patchInstanceManifest).not.toHaveBeenCalled();
+        expect(wrapper.get('[data-testid="file-storage-error"]').text()).toContain(
+            i18n.global.t("files.storage.issueDefaultMissing"),
+        );
+    });
+
+    it("rejects a disabled default root before sending a write", async () => {
+        manifestApi.getInstanceManifest.mockResolvedValue({
+            view: manifest({ storageRoots: [{ ...ROOT, enabled: false }] }),
+            etag: `"${SHA}"`,
+        });
+        const wrapper = await mountView();
+        addRoot(wrapper, EXTRA);
+        await flushPromises();
+        await wrapper.get('[data-testid="file-storage-save"]').trigger("click");
+        await flushPromises();
+
+        expect(manifestApi.patchInstanceManifest).not.toHaveBeenCalled();
+        expect(wrapper.get('[data-testid="file-storage-error"]').text()).toContain(
+            i18n.global.t("files.storage.issueDefaultDisabled"),
+        );
+    });
+
+    it("rejects a non-positive quota before sending a write", async () => {
+        manifestApi.getInstanceManifest.mockResolvedValue({
+            view: manifest({ storageRoots: [{ ...ROOT, quotaBytes: 0 }] }),
+            etag: `"${SHA}"`,
+        });
+        const wrapper = await mountView();
+        addRoot(wrapper, EXTRA);
+        await flushPromises();
+        await wrapper.get('[data-testid="file-storage-save"]').trigger("click");
+        await flushPromises();
+
+        expect(manifestApi.patchInstanceManifest).not.toHaveBeenCalled();
+        expect(wrapper.get('[data-testid="file-storage-error"]').text()).toContain(
+            i18n.global.t("files.storage.issueQuota", { index: 1 }),
+        );
     });
 
     it("keeps the add form reachable when the manifest has no roots", async () => {
