@@ -260,6 +260,19 @@ export const shardMessages = {
         agentMemoryMineDeleteMissing: "这条记忆已不存在，或已不在你的数据分区",
         agentMemoryOthersUnavailable:
             "其他用户的记忆目前只有治理元数据读面；没有正文读接口，因此这里不显示任何行。",
+        agentMemoryInjectionTitle: "我的记忆注入",
+        agentMemoryInjectionHint:
+            "关闭后，你的个人记忆与 Agent 代管记忆不再自动注入上下文；Agent 私有记忆不受影响。",
+        agentMemoryInjectionAllowed: "允许注入",
+        agentMemoryInjectionOptedOut: "已停止注入",
+        agentMemoryInjectionChecking: "读取中…",
+        agentMemoryInjectionUnknown: "状态未知",
+        agentMemoryInjectionAria: "停止将我的记忆注入 Agent 上下文",
+        agentMemoryInjectionResumeAria: "恢复将我的记忆注入 Agent 上下文",
+        agentMemoryInjectionLoading: "正在读取记忆注入偏好…",
+        agentMemoryInjectionLoadFailed: "记忆注入偏好读取失败，当前状态未知。",
+        agentMemoryInjectionSaveFailed: "记忆注入偏好保存失败，已保持原状态。",
+        agentMemoryInjectionRetry: "重试",
         agentMemoryDisclosureTitle: "记忆与数据披露",
         agentMemoryDisclosureOwner: "Owner",
         agentMemoryDisclosureOwnerMissing: "Owner 未填充",
@@ -277,6 +290,9 @@ export const shardMessages = {
         agentMemoryDisclosureUnknown: "未提供",
         agentMemoryDisclosureForbidden: "当前成员无权读取该 Agent 的治理披露。",
         agentMemoryDisclosureFailed: "治理披露读取失败，未展示任何推断值。",
+        agentMemoryBreakGlassAction: "查看用户分区正文",
+        agentMemoryBreakGlassUnavailable:
+            "break-glass 正文读取尚未开放：需同时具备逐次原因、durable audit 与数据主体通知。",
         agentDisabledSuccess: "智能体已禁用",
         agentDisableForbidden:
             "缺少禁用权限：请让管理员为本工作区授予 MANAGE_WORKSPACE_AGENTS，或由该智能体的属主操作。",
@@ -609,6 +625,21 @@ export const shardMessages = {
         agentMemoryMineDeleteMissing: "This memory no longer exists or is outside your partitions",
         agentMemoryOthersUnavailable:
             "Other users' memory currently has only a governance metadata read face; there is no content route, so no rows are shown here.",
+        agentMemoryInjectionTitle: "My memory injection",
+        agentMemoryInjectionHint:
+            "When stopped, your personal memories and memories this Agent maintains for you are no longer injected automatically. Agent-private memory is unaffected.",
+        agentMemoryInjectionAllowed: "Injection allowed",
+        agentMemoryInjectionOptedOut: "Injection stopped",
+        agentMemoryInjectionChecking: "Checking…",
+        agentMemoryInjectionUnknown: "Status unknown",
+        agentMemoryInjectionAria: "Stop injecting my memory into Agent context",
+        agentMemoryInjectionResumeAria: "Resume injecting my memory into Agent context",
+        agentMemoryInjectionLoading: "Reading your memory injection preference…",
+        agentMemoryInjectionLoadFailed:
+            "Could not read the memory injection preference; the current state is unknown.",
+        agentMemoryInjectionSaveFailed:
+            "Could not save the memory injection preference; the previous state was kept.",
+        agentMemoryInjectionRetry: "Retry",
         agentMemoryDisclosureTitle: "Memory and data disclosure",
         agentMemoryDisclosureOwner: "Owner",
         agentMemoryDisclosureOwnerMissing: "Owner not populated",
@@ -628,6 +659,9 @@ export const shardMessages = {
             "This member may not read the Agent's governance disclosure.",
         agentMemoryDisclosureFailed:
             "Failed to read the governance disclosure; no inferred value is shown.",
+        agentMemoryBreakGlassAction: "View user-partition content",
+        agentMemoryBreakGlassUnavailable:
+            "Break-glass content reads are not available yet: each read must carry a reason, a durable audit, and a notice to the data subject.",
         agentDisabledSuccess: "Agent disabled",
         agentDisableForbidden:
             "Missing permission: ask an administrator to grant MANAGE_WORKSPACE_AGENTS here, or let the Personal Agent's owner do it.",

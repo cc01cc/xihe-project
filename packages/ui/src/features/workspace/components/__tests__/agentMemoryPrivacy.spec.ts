@@ -14,7 +14,20 @@ const mocked = vi.hoisted(() => ({
     exportMyAgentMemories: vi.fn<(principalId: string) => Promise<unknown>>(),
     deleteMyAgentMemory: vi.fn<(principalId: string, memoryId: string) => Promise<void>>(),
     getAgentPrincipal: vi.fn<(principalId: string) => Promise<unknown>>(),
-    request: vi.fn<(path: string) => Promise<unknown>>(),
+    request: vi.fn<(path: string, init?: RequestInit) => Promise<unknown>>(),
+}));
+
+const configMock = vi.hoisted(() => ({
+    fetchDomain: vi.fn<(domain: string) => Promise<Record<string, string>>>(),
+    putLayerConfig:
+        vi.fn<
+            (
+                layer: string,
+                domain: string,
+                body: Record<string, string>,
+                options?: { workspaceId?: string | null },
+            ) => Promise<void>
+        >(),
 }));
 
 vi.mock("../../../../composables/api", async (importOriginal) => {
@@ -31,6 +44,10 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
         ApiError: actual.ApiError,
     };
 });
+
+vi.mock("../../../../stores/config", () => ({
+    useConfigStore: () => configMock,
+}));
 
 const exportMyAgentMemories = mocked.exportMyAgentMemories;
 const deleteMyAgentMemory = mocked.deleteMyAgentMemory;
@@ -123,6 +140,8 @@ beforeEach(() => {
     deleteMyAgentMemory.mockReset();
     getAgentPrincipal.mockReset();
     request.mockReset();
+    configMock.fetchDomain.mockReset();
+    configMock.putLayerConfig.mockReset();
     getAgentPrincipal.mockResolvedValue({
         principalId: PRINCIPAL_ID,
         name: "privacy agent",
@@ -132,6 +151,8 @@ beforeEach(() => {
         contentVisibilityPolicy: "owner_metadata_only",
     });
     request.mockResolvedValue({ ownerUserId: OWNER_ID });
+    configMock.fetchDomain.mockResolvedValue({ memoryInjectionOptOut: "false" });
+    configMock.putLayerConfig.mockResolvedValue(undefined);
 
     exportMyAgentMemories.mockResolvedValue(bundle([ownShared as unknown, ownPersonal as unknown]));
     deleteMyAgentMemory.mockResolvedValue(undefined);
@@ -153,11 +174,106 @@ describe("task-1918 agent memory privacy partitions", () => {
         expect(others.attributes("disabled")).toBeDefined();
         expect(others.attributes("aria-disabled")).toBe("true");
         expect(wrapper.find('[data-testid="agent-memory-item-other"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="agent-memory-others-disabled-reason"]').text()).toContain(
+            "没有正文读接口",
+        );
 
         await others.trigger("click");
         expect(
             wrapper.find('[data-testid="agent-memory-partition-other_users-body"]').exists(),
         ).toBe(false);
+    });
+
+    it("shows the owner, partition, visibility policy and undeclared retention without content", async () => {
+        const wrapper = await mountPartitions(panelFixture());
+        await flushPromises();
+
+        const disclosure = wrapper.get('[data-testid="agent-memory-disclosure"]').text();
+        expect(disclosure).toContain("Owner");
+        expect(disclosure).toContain("代当前用户操作");
+        expect(disclosure).toContain("Owner 仅治理元数据");
+        expect(disclosure).toContain("契约未声明");
+        expect(disclosure).not.toContain(ownShared.content);
+    });
+
+    it("reads memory injection opt-out from user-preference and writes only that key", async () => {
+        const wrapper = await mountPartitions(panelFixture());
+        await flushPromises();
+
+        expect(configMock.fetchDomain).toHaveBeenCalledWith("user-preference");
+        const control = wrapper.get('[data-testid="agent-memory-injection-opt-out"]');
+        expect(control.attributes("data-state")).toBe("unchecked");
+
+        await control.trigger("click");
+        await flushPromises();
+
+        expect(configMock.putLayerConfig).toHaveBeenCalledWith("user", "user-preference", {
+            memoryInjectionOptOut: "true",
+        });
+        expect(wrapper.get('[data-testid="agent-memory-injection-preference"]').text()).toContain(
+            "已停止注入",
+        );
+    });
+
+    it("shows an unknown state and retry when the injection preference cannot be read", async () => {
+        configMock.fetchDomain.mockRejectedValueOnce(new Error("config unavailable"));
+        const wrapper = await mountPartitions(panelFixture());
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="agent-memory-injection-failed"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="agent-memory-injection-preference"]').text()).toContain(
+            "状态未知",
+        );
+        expect(
+            wrapper
+                .get('[data-testid="agent-memory-injection-opt-out"]')
+                .attributes("data-disabled"),
+        ).toBeDefined();
+
+        configMock.fetchDomain.mockResolvedValueOnce({ memoryInjectionOptOut: "true" });
+        await wrapper.get('[data-testid="agent-memory-injection-retry"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="agent-memory-injection-failed"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="agent-memory-injection-preference"]').text()).toContain(
+            "已停止注入",
+        );
+    });
+
+    it("keeps the previous opt-out state when the preference write fails", async () => {
+        configMock.putLayerConfig.mockRejectedValueOnce(new Error("write rejected"));
+        const wrapper = await mountPartitions(panelFixture());
+        await flushPromises();
+
+        await wrapper.get('[data-testid="agent-memory-injection-opt-out"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="agent-memory-injection-preference"]').text()).toContain(
+            "允许注入",
+        );
+        expect(wrapper.get('[data-testid="agent-memory-injection-action-error"]').text()).toContain(
+            "已保持原状态",
+        );
+    });
+
+    it("renders break-glass only as a disabled action with its prerequisites", async () => {
+        getAgentPrincipal.mockResolvedValue({
+            principalId: PRINCIPAL_ID,
+            name: "privacy agent",
+            origin: "USER",
+            createdAt: "2026-12-06T00:00:00Z",
+            dataPartition: "acting_user",
+            contentVisibilityPolicy: "break_glass_only",
+        });
+        const wrapper = await mountPartitions(panelFixture());
+        await flushPromises();
+
+        expect(
+            wrapper.get('[data-testid="agent-memory-break-glass-action"]').attributes("disabled"),
+        ).toBeDefined();
+        expect(wrapper.get('[data-testid="agent-memory-break-glass-disabled"]').text()).toContain(
+            "durable audit",
+        );
     });
 
     it("reads the current user export and labels only matching agent_user rows as agent-maintained", async () => {
@@ -212,11 +328,11 @@ describe("task-1918 agent memory privacy partitions", () => {
         const originalCreateObjectURL = globalThis.URL.createObjectURL;
         const originalRevokeObjectURL = globalThis.URL.revokeObjectURL;
 
-        document.createElement = (function (this: Document, tag: string) {
+        document.createElement = function (this: Document, tag: string) {
             const element = originalCreate.call(this, tag);
             if (tag === "a") element.click = anchorClick;
             return element;
-        }) as typeof document.createElement;
+        } as typeof document.createElement;
         globalThis.URL.createObjectURL = createObjectURL;
         globalThis.URL.revokeObjectURL = revokeObjectURL;
 

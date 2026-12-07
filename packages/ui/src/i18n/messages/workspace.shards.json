@@ -2,7 +2,7 @@
     "$comment": "task-1062 i18n 大域分片清单（分组与键归属的单一来源）。由 flatten-keys.ts 与 index.ts 读取；只能由 node scripts/split-i18n-messages.mjs --shard <domain> --write 消费、--write-manifest 回填。禁止手改键清单。",
     "domain": "workspace",
     "root": "workspace",
-    "expectedLeaves": 1041,
+    "expectedLeaves": 1096,
     "source": "workspace.ts",
     "groups": [
         {
@@ -115,7 +115,9 @@
                 "cpAgoMinutes",
                 "cpAgoHours",
                 "recipientSearchHint",
-                "panelScratchpad"
+                "panelScratchpad",
+                "userEventsLimitTitle",
+                "userEventsLimitHint"
             ]
         },
         {
@@ -550,7 +552,21 @@
                 "agentAtomManageOrgUnits",
                 "agentAtomManageOrgUnitMembers",
                 "agentAtomReadOrgUnitMembers",
-                "agentEffectiveCapSource"
+                "agentEffectiveCapSource",
+                "agentMemoryInjectionTitle",
+                "agentMemoryInjectionHint",
+                "agentMemoryInjectionAllowed",
+                "agentMemoryInjectionOptedOut",
+                "agentMemoryInjectionChecking",
+                "agentMemoryInjectionUnknown",
+                "agentMemoryInjectionAria",
+                "agentMemoryInjectionLoading",
+                "agentMemoryInjectionLoadFailed",
+                "agentMemoryInjectionSaveFailed",
+                "agentMemoryInjectionRetry",
+                "agentMemoryBreakGlassAction",
+                "agentMemoryBreakGlassUnavailable",
+                "agentMemoryInjectionResumeAria"
             ]
         },
         {

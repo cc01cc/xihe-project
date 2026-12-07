@@ -124,10 +124,7 @@ function policyLabel(value: Policy | null): string {
 </script>
 
 <template>
-    <div
-        class="rounded-md border bg-muted/20 p-2 text-xs"
-        data-testid="agent-memory-disclosure"
-    >
+    <div class="rounded-md border bg-muted/20 p-2 text-xs" data-testid="agent-memory-disclosure">
         <p class="font-medium">{{ t(K + "agentMemoryDisclosureTitle") }}</p>
         <p
             v-if="state === 'loading'"
@@ -177,5 +174,22 @@ function policyLabel(value: Policy | null): string {
                 <dd>{{ t(K + "agentMemoryDisclosureRetentionUndeclared") }}</dd>
             </div>
         </dl>
+        <div
+            v-if="state === 'ready' && facts?.policy === 'break_glass_only'"
+            class="mt-2 flex flex-wrap items-center gap-2 border-t pt-2"
+            data-testid="agent-memory-break-glass-disabled"
+        >
+            <button
+                type="button"
+                class="rounded-md border px-2 py-1 text-xs disabled:opacity-50"
+                disabled
+                data-testid="agent-memory-break-glass-action"
+            >
+                {{ t(K + "agentMemoryBreakGlassAction") }}
+            </button>
+            <span class="text-xs text-muted-foreground">
+                {{ t(K + "agentMemoryBreakGlassUnavailable") }}
+            </span>
+        </div>
     </div>
 </template>

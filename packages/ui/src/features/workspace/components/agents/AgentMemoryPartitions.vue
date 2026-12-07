@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, toRef } from "vue";
+import { computed, onMounted, ref, toRef } from "vue";
 import { useI18n } from "vue-i18n";
 import type { WorkspaceAgentBinding } from "../../../../composables/api";
 import type { WorkspaceAgentsPanelReactive } from "../../composables/useWorkspaceAgentsPanel";
 import AgentMemorySection from "./AgentMemorySection.vue";
 import AgentMemoryDisclosure from "./AgentMemoryDisclosure.vue";
 import { formatDateTime } from "../../../../lib/dateFormat";
+import { logger } from "../../../../lib/logger";
+import { useConfigStore } from "../../../../stores/config";
+import { Switch } from "../../../../components/ui/switch";
 import {
     AGENT_MEMORY_PARTITIONS,
     downloadMemoryExport,
@@ -39,15 +42,74 @@ const exportMyMemories = props.panel.exportMyMemories;
 const requestDeleteMyMemory = props.panel.requestDeleteMyMemory;
 const cancelDeleteMyMemory = props.panel.cancelDeleteMyMemory;
 const confirmDeleteMyMemory = props.panel.confirmDeleteMyMemory;
+const configStore = useConfigStore();
 
 const openPartition = ref<AgentMemoryPartition>("agent_private");
 const pendingDeleteId = ref<string | null>(null);
 
 const mineRows = computed<MyMemoryRow[]>(() => myMemories.value ?? []);
 const agentPrincipalId = computed(() => props.agent.principalId);
+const MEMORY_INJECTION_OPT_OUT_KEY = "memoryInjectionOptOut";
+const memoryInjectionOptOut = ref<boolean | null>(null);
+const memoryInjectionState = ref<"loading" | "ready" | "failed">("loading");
+const memoryInjectionError = ref("");
+const memoryInjectionActionError = ref("");
+const memoryInjectionBusy = ref(false);
+let memoryInjectionGeneration = 0;
 
 function partitionTestId(partition: AgentMemoryPartition): string {
     return `agent-memory-partition-${partition}`;
+}
+
+function readMemoryInjectionOptOut(entries: Record<string, string>): boolean {
+    const raw = entries[MEMORY_INJECTION_OPT_OUT_KEY]?.trim().toLowerCase();
+    if (raw === undefined || raw === "" || raw === "false") return false;
+    if (raw === "true") return true;
+    throw new Error("user-preference.memoryInjectionOptOut is not a boolean string");
+}
+
+async function loadMemoryInjectionOptOut(): Promise<void> {
+    const ticket = ++memoryInjectionGeneration;
+    memoryInjectionState.value = "loading";
+    memoryInjectionError.value = "";
+    memoryInjectionActionError.value = "";
+    try {
+        const entries = await configStore.fetchDomain("user-preference");
+        if (ticket !== memoryInjectionGeneration) return;
+        memoryInjectionOptOut.value = readMemoryInjectionOptOut(entries);
+        memoryInjectionState.value = "ready";
+    } catch (cause) {
+        if (ticket !== memoryInjectionGeneration) return;
+        memoryInjectionOptOut.value = null;
+        memoryInjectionError.value = t("workspace.agentMemoryInjectionLoadFailed");
+        memoryInjectionState.value = "failed";
+        logger.warn("Load memory injection opt-out failed", cause);
+    }
+}
+
+async function setMemoryInjectionOptOut(next: boolean): Promise<void> {
+    if (
+        memoryInjectionBusy.value ||
+        memoryInjectionState.value !== "ready" ||
+        memoryInjectionOptOut.value === null
+    ) {
+        return;
+    }
+    const previous = memoryInjectionOptOut.value;
+    memoryInjectionBusy.value = true;
+    memoryInjectionActionError.value = "";
+    try {
+        await configStore.putLayerConfig("user", "user-preference", {
+            [MEMORY_INJECTION_OPT_OUT_KEY]: next ? "true" : "false",
+        });
+        memoryInjectionOptOut.value = next;
+    } catch (cause) {
+        memoryInjectionOptOut.value = previous;
+        memoryInjectionActionError.value = t("workspace.agentMemoryInjectionSaveFailed");
+        logger.warn("Save memory injection opt-out failed", cause);
+    } finally {
+        memoryInjectionBusy.value = false;
+    }
 }
 
 function isActive(partition: AgentMemoryPartition): boolean {
@@ -90,11 +152,87 @@ function cancelDelete(): void {
     pendingDeleteId.value = null;
     cancelDeleteMyMemory();
 }
+
+onMounted(() => {
+    void loadMemoryInjectionOptOut();
+});
 </script>
 
 <template>
     <div class="space-y-3 border-t pt-3" data-testid="agent-memory-partitions">
         <AgentMemoryDisclosure :workspace-id="workspaceId" :agent="agent" />
+        <section
+            class="rounded-md border bg-muted/20 p-2"
+            data-testid="agent-memory-injection-preference"
+        >
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="text-xs font-medium">
+                        {{ t("workspace.agentMemoryInjectionTitle") }}
+                    </p>
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        {{ t("workspace.agentMemoryInjectionHint") }}
+                    </p>
+                </div>
+                <div class="flex shrink-0 items-center gap-2 text-xs">
+                    <span class="text-muted-foreground">
+                        {{
+                            memoryInjectionState === "loading"
+                                ? t("workspace.agentMemoryInjectionChecking")
+                                : memoryInjectionState === "failed"
+                                  ? t("workspace.agentMemoryInjectionUnknown")
+                                  : memoryInjectionOptOut
+                                    ? t("workspace.agentMemoryInjectionOptedOut")
+                                    : t("workspace.agentMemoryInjectionAllowed")
+                        }}
+                    </span>
+                    <Switch
+                        :model-value="memoryInjectionOptOut === true"
+                        :disabled="memoryInjectionState !== 'ready' || memoryInjectionBusy"
+                        :aria-label="
+                            memoryInjectionOptOut === true
+                                ? t('workspace.agentMemoryInjectionResumeAria')
+                                : t('workspace.agentMemoryInjectionAria')
+                        "
+                        data-testid="agent-memory-injection-opt-out"
+                        @update:model-value="(next: boolean) => void setMemoryInjectionOptOut(next)"
+                    />
+                </div>
+            </div>
+            <p
+                v-if="memoryInjectionState === 'loading'"
+                role="status"
+                class="mt-1 text-xs text-muted-foreground"
+                data-testid="agent-memory-injection-loading"
+            >
+                {{ t("workspace.agentMemoryInjectionLoading") }}
+            </p>
+            <div
+                v-else-if="memoryInjectionState === 'failed'"
+                class="mt-1 space-y-1"
+                data-testid="agent-memory-injection-failed"
+            >
+                <p role="alert" class="text-xs text-destructive">
+                    {{ memoryInjectionError }}
+                </p>
+                <button
+                    type="button"
+                    class="rounded-md border px-2 py-1 text-xs"
+                    data-testid="agent-memory-injection-retry"
+                    @click="loadMemoryInjectionOptOut"
+                >
+                    {{ t("workspace.agentMemoryInjectionRetry") }}
+                </button>
+            </div>
+            <p
+                v-if="memoryInjectionActionError"
+                role="alert"
+                class="mt-1 text-xs text-destructive"
+                data-testid="agent-memory-injection-action-error"
+            >
+                {{ memoryInjectionActionError }}
+            </p>
+        </section>
         <div
             class="flex flex-wrap gap-2"
             role="tablist"
@@ -106,7 +244,9 @@ function cancelDelete(): void {
                 type="button"
                 role="tab"
                 class="rounded-md border px-2 py-1 text-xs disabled:opacity-50"
-                :class="isActive(partition) ? 'border-primary text-primary' : 'text-muted-foreground'"
+                :class="
+                    isActive(partition) ? 'border-primary text-primary' : 'text-muted-foreground'
+                "
                 :aria-selected="isActive(partition)"
                 :aria-disabled="partition === 'other_users'"
                 :disabled="partition === 'other_users'"
@@ -116,6 +256,10 @@ function cancelDelete(): void {
                 {{ t(partitionLabelKey(partition)) }}
             </button>
         </div>
+        <p class="text-xs text-muted-foreground" data-testid="agent-memory-others-disabled-reason">
+            <span class="font-medium">{{ t(partitionLabelKey("other_users")) }}</span>
+            <span> · {{ t("workspace.agentMemoryOthersUnavailable") }}</span>
+        </p>
 
         <div
             v-if="openPartition === 'agent_private'"
