@@ -152,4 +152,17 @@ describe("EntityPeekPopover", () => {
         expect(wrapper.find('[data-testid="entity-peek-popover"]').exists()).toBe(false);
         expect(document.activeElement).toBe(after);
     });
+
+    it("does not prevent default on Enter/Space for the caller button", async () => {
+        const wrapper = mountPopover();
+        const trigger = wrapper.get('[data-testid="calendar-event-trigger"]');
+        (trigger.element as HTMLElement).focus();
+        await flushPromises();
+
+        const enter = keydown(trigger.element, "Enter");
+        expect(enter.defaultPrevented).toBe(false);
+
+        const space = keydown(trigger.element, " ");
+        expect(space.defaultPrevented).toBe(false);
+    });
 });

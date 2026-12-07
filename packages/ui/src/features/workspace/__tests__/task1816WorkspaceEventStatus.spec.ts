@@ -9,7 +9,28 @@ import {
     WORKSPACE_EVENT_CONNECT_TIMEOUT_CODE,
     WORKSPACE_EVENT_CONNECT_TIMEOUT_MS,
     WORKSPACE_EVENT_FIRST_READY_TIMEOUT_MS,
+    WORKSPACE_EVENT_HEARTBEAT_INTERVAL_MS,
 } from "../../../stores/workspaceConnection";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+/**
+ * 服务端首心跳常量的唯一事实源是 CP 源码，不是 UI 自洽常量。测试直接读
+ * `WorkspaceEventManager.java`，这样服务端调大/调小窗口时这里会立刻暴露，
+ * 而不是继续比较两个 UI 常量。
+ */
+function serverHeartbeatIntervalMs(): number {
+    const source = readFileSync(
+        resolve(
+            __dirname,
+            "../../../../../control-plane/src/main/java/com/cc01cc/p/xihe/cp/event/WorkspaceEventManager.java",
+        ),
+        "utf8",
+    );
+    const match = source.match(/HEARTBEAT_INTERVAL_MS\s*=\s*([0-9_]+)L?/);
+    if (!match) throw new Error("WorkspaceEventManager.HEARTBEAT_INTERVAL_MS not found");
+    return Number(match[1]!.replaceAll("_", ""));
+}
 import { useWorkspaceEventStatus } from "../composables/useWorkspaceEventStatus";
 import WorkspaceStatusBar from "../components/WorkspaceStatusBar.vue";
 
@@ -82,9 +103,12 @@ function mountStatusBar() {
 
 describe("task-1816 文件事件连接状态机", () => {
     it("首连窗口覆盖 CP 15 s 首心跳，不能在第 5 秒误报断线", () => {
-        // 来源：WorkspaceEventManager HEARTBEAT_INTERVAL_MS = 15_000。UI 看门狗必须
-        // 大于该窗口，否则 HTTP 200 的正常连接会在首心跳前被伪造成断线。
-        expect(WORKSPACE_EVENT_FIRST_READY_TIMEOUT_MS).toBeGreaterThan(15_000);
+        // 来源：服务端源码中的 HEARTBEAT_INTERVAL_MS。UI 看门狗必须大于该窗口，
+        // 否则 HTTP 200 的正常连接会在首心跳前被伪造成断线。
+        expect(WORKSPACE_EVENT_HEARTBEAT_INTERVAL_MS).toBe(serverHeartbeatIntervalMs());
+        expect(WORKSPACE_EVENT_FIRST_READY_TIMEOUT_MS).toBeGreaterThan(
+            serverHeartbeatIntervalMs(),
+        );
         expect(WORKSPACE_EVENT_CONNECT_TIMEOUT_MS).toBe(WORKSPACE_EVENT_FIRST_READY_TIMEOUT_MS);
     });
 
