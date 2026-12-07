@@ -10,8 +10,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -42,7 +40,6 @@ final class NodeArchiveInstaller {
     private static final int MAX_ENTRIES = 20_000;
     private static final long MAX_ENTRY_BYTES = 128L * 1024 * 1024;
     private static final long MAX_UNCOMPRESSED_BYTES = 512L * 1024 * 1024;
-    private static final int DOWNLOAD_ATTEMPTS = 3;
     private static final String INSTALL_MARKER = "install.json";
 
     private final NodeRelease release;
@@ -59,39 +56,60 @@ final class NodeArchiveInstaller {
         this(release, json, HttpClient.newHttpClient());
     }
 
-    void download(Path archive, HttpClient http, ProgressListener progress)
+    /**
+     * Downloads the pinned archive into a stable cache entry, so an interrupted install keeps a
+     * resumable {@code .partial} across process restarts instead of a random staging directory.
+     */
+    Path downloadResumable(Path cacheDirectory, HttpClient http, ProgressListener progress)
             throws IOException, InterruptedException {
-        Files.createDirectories(archive.getParent());
+        Files.createDirectories(cacheDirectory);
+        ResumableDownloadRequest request = downloadRequest(cacheDirectory);
         if ("file".equalsIgnoreCase(release.sourceUri().getScheme())) {
-            copyLocal(archive, progress);
-            return;
+            return copyLocal(request, progress);
         }
         if (!"https".equalsIgnoreCase(release.sourceUri().getScheme())) {
             throw new CpApiException(HttpStatus.BAD_REQUEST,
                     NodeRuntimeManager.NODE_RUNTIME_DOWNLOAD_FAILED,
                     "The Node runtime mirror must use https.");
         }
-        Exception lastFailure = null;
-        for (int attempt = 1; attempt <= DOWNLOAD_ATTEMPTS; attempt++) {
-            try {
-                downloadOnce(archive, http, progress);
-                return;
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                throw interrupted;
-            } catch (Exception failure) {
-                lastFailure = failure;
-                if (Files.exists(archive) && Files.size(archive) > release.archiveBytes()) {
-                    Files.deleteIfExists(archive);
-                }
-                log.warn("Node runtime download attempt {} failed errorType={}",
-                        attempt, failure.getClass().getSimpleName());
-            }
+        ResumableDownloader downloader = new ResumableDownloader(json, http);
+        try {
+            return downloader.download(request, (bytes, total) ->
+                    progress.update(ManagedRuntimeService.STATE_DOWNLOADING, bytes,
+                            total > 0 ? total : release.archiveBytes()));
+        } catch (ResumableDownloadException failure) {
+            log.warn("Node runtime download failed code={} kind={}",
+                    failure.code(), failure.failureKind());
+            throw new CpApiException(
+                    failure.code().equals(ResumableDownloader.DIGEST_MISMATCH)
+                            ? HttpStatus.CONFLICT : HttpStatus.BAD_GATEWAY,
+                    failure.code().equals(ResumableDownloader.DIGEST_MISMATCH)
+                            ? NodeRuntimeManager.NODE_RUNTIME_CHECKSUM_MISMATCH
+                            : NodeRuntimeManager.NODE_RUNTIME_DOWNLOAD_FAILED,
+                    "Node runtime download failed: " + failure.code(), failure);
         }
-        throw new CpApiException(HttpStatus.BAD_GATEWAY,
-                NodeRuntimeManager.NODE_RUNTIME_DOWNLOAD_FAILED,
-                "Node runtime download failed after " + DOWNLOAD_ATTEMPTS + " attempts.",
-                lastFailure);
+    }
+
+    ResumableDownloadRequest downloadRequest(Path cacheDirectory) {
+        String key = cacheKey();
+        return new ResumableDownloadRequest(release.sourceUri(), cacheDirectory,
+                key + ".partial", key + ".zip", release.archiveBytes(),
+                release.archiveBytes(), release.archiveSha256(), Duration.ofMinutes(10), null);
+    }
+
+    ResumableDownloader.DownloadState downloadState(Path cacheDirectory) {
+        return new ResumableDownloader(json, NodeHttpSupport.newHttpClient((String) null))
+                .state(downloadRequest(cacheDirectory));
+    }
+
+    void clearCachedDownload(Path cacheDirectory) throws IOException {
+        new ResumableDownloader(json, NodeHttpSupport.newHttpClient((String) null))
+                .clear(downloadRequest(cacheDirectory));
+    }
+
+    private String cacheKey() {
+        return release.version() + "-" + release.platform() + "-"
+                + release.archiveSha256().substring(0, 12).toLowerCase(java.util.Locale.ROOT);
     }
 
     Path extractValidated(Path archive, Path staging) throws IOException {
@@ -189,7 +207,8 @@ final class NodeArchiveInstaller {
         }
     }
 
-    private void copyLocal(Path archive, ProgressListener progress) throws IOException {
+    private Path copyLocal(ResumableDownloadRequest request, ProgressListener progress)
+            throws IOException {
         Path local = Path.of(release.sourceUri()).toAbsolutePath().normalize();
         if (!Files.isRegularFile(local)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST,
@@ -203,71 +222,21 @@ final class NodeArchiveInstaller {
                     "Local Node archive size mismatch; expected " + release.archiveBytes()
                             + " bytes, got " + size + ".");
         }
-        Files.copy(local, archive, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        progress.update(ManagedRuntimeService.STATE_DOWNLOADING, size, release.archiveBytes());
-    }
-
-    private void downloadOnce(Path archive, HttpClient http, ProgressListener progress)
-            throws IOException, InterruptedException {
-        long offset = Files.isRegularFile(archive) ? Files.size(archive) : 0L;
-        if (offset > release.archiveBytes()) {
-            Files.deleteIfExists(archive);
-            offset = 0L;
-        }
-        if (offset == release.archiveBytes()) {
-            progress.update(ManagedRuntimeService.STATE_DOWNLOADING, offset,
-                    release.archiveBytes());
-            return;
-        }
-        HttpRequest.Builder builder = HttpRequest.newBuilder(release.sourceUri())
-                .timeout(Duration.ofMinutes(10))
-                .GET();
-        if (offset > 0) {
-            builder.header("Range", "bytes=" + offset + "-");
-        }
-        HttpResponse<InputStream> response =
-                http.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
-        int status = response.statusCode();
-        boolean append = false;
-        if (status == 206 && offset > 0) {
-            append = true;
-        } else if (status == 200) {
-            offset = 0L;
-        } else if (status == 416 && offset == release.archiveBytes()) {
-            return;
+        ResumableDownloadCache.Paths paths = ResumableDownloadCache.paths(request);
+        Files.createDirectories(paths.cacheDirectory());
+        Files.copy(local, paths.partialFile(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        if (ResumableDownloadCache.sha256(paths.partialFile())
+                .equalsIgnoreCase(release.archiveSha256())) {
+            ResumableDownloadCache.publish(paths);
         } else {
-            throw new IOException("Node archive answered HTTP " + status);
+            ResumableDownloadCache.discard(paths);
+            throw new CpApiException(HttpStatus.CONFLICT,
+                    NodeRuntimeManager.NODE_RUNTIME_CHECKSUM_MISMATCH,
+                    "Node archive checksum mismatch; nothing was installed.");
         }
-        long written = offset;
-        StandardOpenOption[] options = append
-                ? new StandardOpenOption[] {
-                    StandardOpenOption.CREATE, StandardOpenOption.APPEND
-                }
-                : new StandardOpenOption[] {
-                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
-                    StandardOpenOption.WRITE
-                };
-        try (InputStream input = response.body();
-                OutputStream output = Files.newOutputStream(archive, options)) {
-            byte[] buffer = new byte[64 * 1024];
-            int read;
-            while ((read = input.read(buffer)) >= 0) {
-                if (read == 0) {
-                    continue;
-                }
-                written += read;
-                if (written > release.archiveBytes()) {
-                    throw new IOException("Node archive exceeded the pinned size");
-                }
-                output.write(buffer, 0, read);
-                progress.update(ManagedRuntimeService.STATE_DOWNLOADING, written,
-                        release.archiveBytes());
-            }
-        }
-        if (written != release.archiveBytes()) {
-            throw new IOException("Node archive ended at " + written + " of "
-                    + release.archiveBytes() + " bytes");
-        }
+        progress.update(ManagedRuntimeService.STATE_DOWNLOADING, size, release.archiveBytes());
+        return paths.finalFile();
     }
 
     private void extractZip(Path archive, Path targetRoot) throws IOException {

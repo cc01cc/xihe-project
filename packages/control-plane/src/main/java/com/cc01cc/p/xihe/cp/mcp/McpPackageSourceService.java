@@ -1,6 +1,10 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.runtime.ResumableDownloadRequest;
+import com.cc01cc.p.xihe.cp.runtime.ResumableDownloader;
+import com.cc01cc.p.xihe.cp.runtime.ResumableDownloadException;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -10,8 +14,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,10 +41,12 @@ public class McpPackageSourceService {
     private static final int MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
     private static final int MAX_ENTRY_BYTES = 32 * 1024 * 1024;
     private static final int MAX_ENTRIES = 10_000;
+    private static final String DOWNLOAD_DIR = ".downloads";
 
     private final InstanceMcpRegistryService registry;
     private final String packageRootValue;
     private final String sourceRootValue;
+    private final ObjectMapper json;
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NEVER)
@@ -50,9 +54,11 @@ public class McpPackageSourceService {
 
     public McpPackageSourceService(
             InstanceMcpRegistryService registry,
+            ObjectMapper json,
             @Value("${cp.mcp.package-root:${XIHE_DATA_DIR:/data/xihe}/mcp-packages}") String packageRoot,
             @Value("${cp.mcp.package-source-root:}") String sourceRoot) {
         this.registry = registry;
+        this.json = json;
         this.packageRootValue = packageRoot;
         this.sourceRootValue = sourceRoot;
     }
@@ -92,25 +98,25 @@ public class McpPackageSourceService {
         if (!registry.isAllowedEndpoint(source)) {
             throw invalid("source url is not an allowed outbound endpoint");
         }
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(source))
-                .timeout(Duration.ofSeconds(60))
-                .GET()
-                .build();
-        HttpResponse<InputStream> response =
-                http.send(request, HttpResponse.BodyHandlers.ofInputStream());
-        if (!response.headers().firstValue("location").isEmpty()) {
-            throw invalid("source url redirected; redirects are not followed");
+        URI uri = URI.create(source.trim());
+        ResumableDownloadRequest download = new ResumableDownloadRequest(
+                uri,
+                downloadDirectory(packageRoot()),
+                fileBaseName(expectedDigest) + ".part",
+                fileBaseName(expectedDigest) + ".zip",
+                0L,
+                MAX_ARCHIVE_BYTES,
+                expectedDigest,
+                Duration.ofSeconds(60),
+                candidate -> registry.isAllowedEndpoint(candidate.toString()));
+        Path archive;
+        try {
+            archive = new ResumableDownloader(json, http).download(download,
+                    (written, total) -> { });
+        } catch (ResumableDownloadException failure) {
+            throw mapDownloadFailure(failure);
         }
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new CpApiException(HttpStatus.BAD_GATEWAY, "MCP_PACKAGE_DOWNLOAD_FAILED",
-                    "source url answered HTTP " + response.statusCode());
-        }
-        Path archive = staging.resolve("package.zip");
-        long bytes;
-        try (InputStream body = response.body()) {
-            bytes = copyBounded(body, archive, MAX_ARCHIVE_BYTES);
-        }
+        long bytes = Files.size(archive);
         if (bytes > MAX_ARCHIVE_BYTES) {
             throw invalid("source archive is larger than " + MAX_ARCHIVE_BYTES + " bytes");
         }
@@ -267,6 +273,45 @@ public class McpPackageSourceService {
         } catch (IOException atomicFailed) {
             Files.move(from, to);
         }
+    }
+
+    /**
+     * Clear the retained partial for a URL package. Explicit admin action only; a successful
+     * install removes it as part of extracting the package.
+     */
+    public void clearDownload(String source, String expectedDigest) throws IOException {
+        String key = digestKey(expectedDigest);
+        new ResumableDownloader(json, http).clear(new ResumableDownloadRequest(
+                URI.create(source.trim()), downloadDirectory(packageRoot()),
+                key + ".part", key + ".zip", 0L, MAX_ARCHIVE_BYTES, expectedDigest,
+                Duration.ofSeconds(60), candidate -> registry.isAllowedEndpoint(candidate.toString())));
+    }
+
+    private Path downloadDirectory(Path base) {
+        return base.resolve(DOWNLOAD_DIR).toAbsolutePath().normalize();
+    }
+
+    private static String digestKey(String expectedDigest) {
+        return expectedDigest == null || expectedDigest.isBlank()
+                ? "package" : "package-" + expectedDigest.substring(0, 12).toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static String fileBaseName(String expectedDigest) {
+        return digestKey(expectedDigest);
+    }
+
+    private static CpApiException mapDownloadFailure(ResumableDownloadException failure) {
+        return switch (failure.failureKind()) {
+            case RETRYABLE -> new CpApiException(HttpStatus.BAD_GATEWAY,
+                    "MCP_PACKAGE_DOWNLOAD_FAILED",
+                    "source url download failed and can be resumed: " + failure.code(), failure);
+            case RESTART_REQUIRED -> new CpApiException(HttpStatus.BAD_GATEWAY,
+                    "MCP_PACKAGE_DOWNLOAD_FAILED",
+                    "source url download must restart: " + failure.code(), failure);
+            case PERMANENT -> new CpApiException(HttpStatus.BAD_REQUEST,
+                    "MCP_PACKAGE_SOURCE_INVALID",
+                    "source url is not a valid package source: " + failure.code(), failure);
+        };
     }
 
     public static long directorySize(Path root) throws IOException {

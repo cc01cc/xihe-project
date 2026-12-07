@@ -38,6 +38,7 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
 
     private static final Logger log = LoggerFactory.getLogger(NodeRuntimeManager.class);
     private static final String STAGING_DIR = ".staging";
+    private static final String DOWNLOAD_CACHE_DIR = ".downloads";
     private static final String AUDIT_RESOURCE = "managed_runtime";
 
     public static final String NODE_RUNTIME_MISSING = "NODE_RUNTIME_MISSING";
@@ -181,8 +182,8 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
                             NodeDownloadProxyResolver.SOURCE_DIRECT, "direct", null, null,
                             null, 0, null, null, List.of())
                     : proxies.resolve();
-            Path archive = staging.resolve(release.archiveName());
-            archiveInstaller.download(archive, NodeHttpSupport.newHttpClient(proxy),
+            Path archive = archiveInstaller.downloadResumable(
+                    root.resolve(DOWNLOAD_CACHE_DIR), NodeHttpSupport.newHttpClient(proxy),
                     (state, downloaded, total) ->
                             progress = new OperationProgress(state, downloaded, total, null, null));
             progress = new OperationProgress(STATE_VERIFYING, release.archiveBytes(),
@@ -227,13 +228,15 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
             return installed;
         } catch (CpApiException error) {
             progress = new OperationProgress(STATE_FAILED,
-                    currentDownloaded(staging.resolve(release.archiveName())),
+                    currentDownloaded(downloadCache().resolve(
+                            archiveInstaller.downloadRequest(downloadCache()).partialFileName())),
                     release.archiveBytes(), error.getCode(), error.getMessage());
             restoreFailedInstall(backup, backupCreated, payloadMoved, published);
             throw error;
         } catch (Exception error) {
             progress = new OperationProgress(STATE_FAILED,
-                    currentDownloaded(staging.resolve(release.archiveName())),
+                    currentDownloaded(downloadCache().resolve(
+                            archiveInstaller.downloadRequest(downloadCache()).partialFileName())),
                     release.archiveBytes(), NODE_RUNTIME_DOWNLOAD_FAILED,
                     "Node runtime installation failed.");
             restoreFailedInstall(backup, backupCreated, payloadMoved, published);
@@ -243,7 +246,6 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
                     "Node runtime installation failed.", error);
         } finally {
             NodeFileOps.deleteTree(staging);
-            NodeFileOps.pruneEmpty(root.resolve(STAGING_DIR));
             installLock.unlock();
         }
     }
@@ -342,6 +344,7 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
             String probedVersion,
             String errorCode,
             String errorDetail) {
+        ResumableDownloader.DownloadState download = downloadState();
         return new RuntimeStatus(
                 kind(),
                 release.version(),
@@ -352,13 +355,27 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
                 release.sourceKind(),
                 release.sourceDisplay(),
                 release.archiveBytes(),
-                Math.max(0L, Math.min(downloadedBytes, release.archiveBytes())),
+                Math.max(0L, Math.min(
+                        Math.max(downloadedBytes, download.partialBytes()),
+                        release.archiveBytes())),
                 NodeFileOps.directorySize(installDir),
                 probedVersion,
                 true,
                 errorCode,
                 errorDetail,
+                download.resumable(),
+                download.partialBytes(),
+                download.lastAttemptAt(),
                 Instant.now());
+    }
+
+    private ResumableDownloader.DownloadState downloadState() {
+        try {
+            return archiveInstaller.downloadState(downloadCache());
+        } catch (RuntimeException ignored) {
+            return new ResumableDownloader.DownloadState(
+                    false, false, 0L, release.archiveBytes(), null, null);
+        }
     }
 
     private void restoreFailedInstall(
@@ -392,6 +409,10 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
 
     private Path installDir() {
         return root.resolve(release.version()).normalize();
+    }
+
+    private Path downloadCache() {
+        return root.resolve(DOWNLOAD_CACHE_DIR).normalize();
     }
 
     private Path npmCli(String name) {

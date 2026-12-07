@@ -42,7 +42,8 @@ class McpPackageInstallerServiceTest {
         AuditLogger audit = mock(AuditLogger.class);
         ObjectMapper json = new ObjectMapper();
         McpPackageSourceService sources = new McpPackageSourceService(
-                registry, temp.resolve("packages").toString(), temp.resolve("sources").toString());
+                registry, json, temp.resolve("packages").toString(),
+                temp.resolve("sources").toString());
         McpPackageInstallerService installer = new McpPackageInstallerService(
                 packages, servers, registry, sources, audit, json);
 

@@ -50,6 +50,9 @@ public interface ManagedRuntimeService {
             boolean pathIsolated,
             String errorCode,
             String errorDetail,
+            boolean resumable,
+            long partialBytes,
+            Instant lastAttemptAt,
             Instant checkedAt) {}
 
     record ResolvedCommand(String command, List<String> arguments) {}

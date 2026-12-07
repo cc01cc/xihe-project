@@ -172,6 +172,55 @@ class ResumableDownloaderTest {
         assertArrayEquals(BODY, Files.readAllBytes(cache.resolve("payload.bin")));
     }
 
+    @Test
+    void anUnsatisfiedFourSixteenAtTheWrongOffsetRestartsFromZero() throws Exception {
+        startServer();
+        URI uri = uri("/plain");
+        Path cache = temp.resolve("cache");
+        Files.createDirectories(cache);
+        Files.writeString(cache.resolve("payload.bin.part"), "stale-prefix");
+        Files.writeString(cache.resolve("payload.bin.part.json"), sidecar(uri, 12));
+
+        downloader(1).download(request(uri, cache, SHA256), (written, total) -> { });
+
+        assertArrayEquals(BODY, Files.readAllBytes(cache.resolve("payload.bin")));
+        assertEquals(1, rangeRequests.get());
+    }
+
+    @Test
+    void aTransientShortReadIsRetriedAndKeepsThePartial() throws Exception {
+        startServer();
+        URI uri = uri("/flaky");
+        Path cache = temp.resolve("cache");
+
+        ResumableDownloadException failure = assertThrows(ResumableDownloadException.class,
+                () -> downloader(1).download(request(uri, cache, SHA256),
+                        (written, total) -> { }));
+
+        assertEquals(ResumableDownloader.SIZE_MISMATCH, failure.code());
+        assertTrue(failure.retryable());
+        assertTrue(Files.isRegularFile(cache.resolve("payload.bin.part")));
+    }
+
+    @Test
+    void aStateReadReportsTheResumablePartialAndItsLastAttempt() throws Exception {
+        startServer();
+        URI uri = uri("/plain");
+        Path cache = temp.resolve("cache");
+        Files.createDirectories(cache);
+        Files.write(cache.resolve("payload.bin.part"), Arrays.copyOf(BODY, 20));
+        Files.writeString(cache.resolve("payload.bin.part.json"),
+                sidecarWithAttempt(uri, 20, "2026-12-07T00:00:00Z"));
+
+        ResumableDownloader.DownloadState state =
+                downloader(1).state(request(uri, cache, SHA256));
+
+        assertTrue(state.resumable());
+        assertEquals(20L, state.partialBytes());
+        assertEquals(BODY.length, state.totalBytes());
+        assertEquals("2026-12-07T00:00:00Z", state.lastAttemptAt().toString());
+    }
+
     private void startServer() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
@@ -215,6 +264,14 @@ class ResumableDownloaderTest {
                     exchange.getResponseHeaders().add("Content-Range", "bytes 0-3/" + BODY.length);
                     exchange.sendResponseHeaders(206, 4);
                     exchange.getResponseBody().write(BODY, 0, 4);
+                    return;
+                }
+                if ("/flaky".equals(path)) {
+                    exchange.getResponseHeaders().add("ETag", "\"v1\"");
+                    exchange.sendResponseHeaders(200, BODY.length);
+                    exchange.getResponseBody().write(BODY, 0, 20);
+                    exchange.getResponseBody().flush();
+                    exchange.close();
                     return;
                 }
                 if ("/etag".equals(path)) {
@@ -262,6 +319,12 @@ class ResumableDownloaderTest {
         return """
                 {"source":"%s","etag":"\\"v1\\"","totalBytes":43,"downloadedBytes":%d}
                 """.formatted(uri, downloaded);
+    }
+
+    private static String sidecarWithAttempt(URI uri, int downloaded, String at) {
+        return """
+                {"source":"%s","etag":"\\"v1\\"","totalBytes":43,"downloadedBytes":%d,"lastAttemptAt":"%s"}
+                """.formatted(uri, downloaded, at);
     }
 
     private static ResumableDownloadRequest request(URI uri, Path cache, String sha256) {

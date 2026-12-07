@@ -96,8 +96,10 @@ public final class ResumableDownloader {
                 }
                 pause(failure.retryAfter().orElse(backoff(attempt)));
             } catch (IOException failure) {
-                throw new ResumableDownloadException(IO_ERROR, failure.getMessage(),
-                        true, false, failure);
+                // A body that ends before the pinned size is a short read, not an unrecoverable
+                // transport error. Keep the partial so the next attempt resumes from it.
+                throw new ResumableDownloadException(SIZE_MISMATCH,
+                        failure.getMessage(), true, false, failure);
             }
         }
         throw last == null

@@ -6,6 +6,16 @@ import java.util.Optional;
 /** Stable failure codes for a resumable download. */
 public class ResumableDownloadException extends RuntimeException {
 
+    /** How the caller should react to this failure without inspecting the message. */
+    public enum FailureKind {
+        /** Retrying the same request can resume from the retained partial. */
+        RETRYABLE,
+        /** The partial is unusable; retrying must start from byte zero. */
+        RESTART_REQUIRED,
+        /** Retrying cannot succeed until the input changes. */
+        PERMANENT
+    }
+
     private final String code;
     private final boolean retryable;
     private final boolean discardPartial;
@@ -52,6 +62,16 @@ public class ResumableDownloadException extends RuntimeException {
 
     public boolean discardPartial() {
         return discardPartial;
+    }
+
+    public FailureKind failureKind() {
+        if (retryable && !discardPartial) {
+            return FailureKind.RETRYABLE;
+        }
+        if (discardPartial) {
+            return FailureKind.RESTART_REQUIRED;
+        }
+        return FailureKind.PERMANENT;
     }
 
     Optional<Duration> retryAfter() {
