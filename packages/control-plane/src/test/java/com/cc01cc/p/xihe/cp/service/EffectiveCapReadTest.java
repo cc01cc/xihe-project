@@ -465,8 +465,8 @@ class EffectiveCapReadTest extends AbstractReusableIntegrationTest {
      */
     private void bindOrgUnitGovernanceRole() {
         orgUnitId = UUID.randomUUID();
-        jdbcTemplate.update("INSERT INTO org_units (id, parent_id, name, path, depth)"
-                        + " VALUES (?, NULL, ?, ?::ltree, 0)",
+        jdbcTemplate.update("INSERT INTO org_units (id, parent_id, name, path, depth, kind)"
+                        + " VALUES (?, NULL, ?, ?::ltree, 0, 'root')",
                 orgUnitId, "task57-unit-" + orgUnitId.toString().substring(0, 8),
                 orgUnitId.toString().replace("-", ""));
         jdbcTemplate.update("INSERT INTO org_unit_members (org_unit_id, member_kind, member_id)"
