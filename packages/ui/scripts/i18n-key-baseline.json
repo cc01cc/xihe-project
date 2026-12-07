@@ -4,8 +4,8 @@
         "en",
         "zh-Hans"
     ],
-    "total": 10510,
-    "unique": 5255,
+    "total": 10514,
+    "unique": 5257,
     "keys": [
         "agentBindings.badgeDefault",
         "agentBindings.crumbBindings",
@@ -2486,7 +2486,9 @@
         "settings.downloadProxy.approvedKeysHint",
         "settings.downloadProxy.configError",
         "settings.downloadProxy.credential",
+        "settings.downloadProxy.credentialKeyPair",
         "settings.downloadProxy.credentialNone",
+        "settings.downloadProxy.credentialTokenUnsupported",
         "settings.downloadProxy.defaultDirect",
         "settings.downloadProxy.defaultSelection",
         "settings.downloadProxy.edit",
