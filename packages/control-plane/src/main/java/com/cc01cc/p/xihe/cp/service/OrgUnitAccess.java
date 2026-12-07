@@ -57,11 +57,11 @@ public class OrgUnitAccess {
                     "authentication required");
         }
         Optional<OrgUnitReadRepository.MembershipRow> membership = units.findHumanMembership(caller);
-        if (membership.isEmpty()) {
-            if (authority.holdsActionAtom(atom)) {
-                return new Scope(null, null);
-            }
+        if (membership.isEmpty() && !authority.holdsActionAtom(atom)) {
             throw notFound();
+        }
+        if (membership.isEmpty()) {
+            return new Scope(null, null);
         }
         if (!authority.holdsActionAtom(atom)) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
