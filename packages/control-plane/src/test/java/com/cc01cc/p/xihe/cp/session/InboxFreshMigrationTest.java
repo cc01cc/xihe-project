@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.session;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
+import com.cc01cc.p.xihe.cp.support.SessionConfigSnapshotFixtures;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 
@@ -122,12 +123,14 @@ class InboxFreshMigrationTest {
             execute(connection, "INSERT INTO grant_preset_bindings (id, role_id, subject_type, subject_id,"
                     + " scope_type, scope_id) SELECT gen_random_uuid(), r.id, 'user', '" + userId
                     + "'::uuid, 'workspace', '" + workspaceId + "'::uuid FROM grant_presets r WHERE r.name = 'WS_OWNER'");
-            execute(connection, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('"
-                    + parentSessionId + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
-                    + "'::uuid, 'inbox-parent')");
-            execute(connection, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('"
-                    + childSessionId + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
-                    + "'::uuid, 'inbox-child')");
+            execute(connection, "INSERT INTO sessions (id, workspace_id, user_id, title, config_snapshot)"
+                    + " VALUES ('" + parentSessionId + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
+                    + "'::uuid, 'inbox-parent', '" + SessionConfigSnapshotFixtures.minimalJsonLiteral()
+                    + "'::jsonb)");
+            execute(connection, "INSERT INTO sessions (id, workspace_id, user_id, title, config_snapshot)"
+                    + " VALUES ('" + childSessionId + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
+                    + "'::uuid, 'inbox-child', '" + SessionConfigSnapshotFixtures.minimalJsonLiteral()
+                    + "'::jsonb)");
             execute(connection, "INSERT INTO session_branches (id, session_id, created_at) VALUES ('"
                     + UUID.randomUUID() + "'::uuid, '" + childSessionId + "'::uuid, NOW())");
             UUID branchId = scalarBranchId(connection, childSessionId);

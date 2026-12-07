@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.migration;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
+import com.cc01cc.p.xihe.cp.support.SessionConfigSnapshotFixtures;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -335,8 +336,10 @@ class UserQuestionsMigrationTest {
     /** A session plus its root branch (V43 made chat_runs.branch_id NOT NULL). */
     private static UUID insertSession() throws SQLException {
         UUID sessionId = UUID.randomUUID();
-        execute("INSERT INTO sessions (id, workspace_id, user_id, title) VALUES (?, ?, ?, 'uq')",
-                sessionId, WORKSPACE_ID, USER_ID);
+        execute("INSERT INTO sessions (id, workspace_id, user_id, title, config_snapshot)"
+                + " VALUES (?, ?, ?, 'uq', ?::jsonb)",
+                sessionId, WORKSPACE_ID, USER_ID,
+                SessionConfigSnapshotFixtures.minimalJsonLiteral());
         execute("INSERT INTO session_branches (id, session_id) VALUES (?, ?)",
                 UUID.randomUUID(), sessionId);
         return sessionId;

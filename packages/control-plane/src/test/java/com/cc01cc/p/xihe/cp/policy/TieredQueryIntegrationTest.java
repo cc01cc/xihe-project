@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.policy;
 
+import com.cc01cc.p.xihe.cp.support.SessionConfigSnapshotFixtures;
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
@@ -168,6 +169,7 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
                 TestDataFactory.directAttachWorkspace("Tier1 foreign ws")).getId().toString();
         Session foreign = new Session(otherWorkspaceId, userId, "Tier1 foreign");
         foreign.setId(UUID.randomUUID());
+        foreign.setConfigSnapshot(SessionConfigSnapshotFixtures.minimal());
         sessionRepository.saveAndFlush(foreign);
         assertEquals(HttpStatus.FORBIDDEN, tier1(SERVICE_TOKEN,
                 root.getId().toString(), foreign.getId().toString()).getStatusCode(),
@@ -186,8 +188,10 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
 
         Session cycleA = new Session(workspaceId, userId, "Tier1 cycle A");
         cycleA.setId(UUID.randomUUID());
+        cycleA.setConfigSnapshot(SessionConfigSnapshotFixtures.minimal());
         Session cycleB = new Session(workspaceId, userId, "Tier1 cycle B");
         cycleB.setId(UUID.randomUUID());
+        cycleB.setConfigSnapshot(SessionConfigSnapshotFixtures.minimal());
         sessionRepository.saveAndFlush(cycleA);
         sessionRepository.saveAndFlush(cycleB);
         ChatRun runA = newRun(cycleA, "running");
@@ -332,6 +336,7 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
     private Session newRootSession(String title) {
         Session session = new Session(workspaceId, userId, title);
         session.setId(UUID.randomUUID());
+        session.setConfigSnapshot(SessionConfigSnapshotFixtures.minimal());
         return sessionRepository.saveAndFlush(session);
     }
 
@@ -343,6 +348,7 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         child.setSpawnedFromSessionId(parent.getId());
         child.setSpawnedFromRunId(parentRun.getId());
         child.setSpawnedAt(Instant.now());
+        child.setConfigSnapshot(SessionConfigSnapshotFixtures.minimal());
         Session saved = sessionRepository.saveAndFlush(child);
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         return saved;

@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
+import com.cc01cc.p.xihe.cp.support.SessionConfigSnapshotFixtures;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -75,8 +76,9 @@ class ChatRunSessionLockOrderIntegrationTest {
             s.execute("insert into users (id, email, password_hash, username) values ('" + userId
                     + "', 'lockorder2@example.test', 'x', 'lockorder2')");
             s.execute("insert into workspaces (id, name) values ('" + workspaceId + "', 'lock order 2')");
-            s.execute("insert into sessions (id, workspace_id, user_id) values ('" + sessionId
-                    + "', '" + workspaceId + "', '" + userId + "')");
+            s.execute("insert into sessions (id, workspace_id, user_id, config_snapshot) values ('"
+                    + sessionId + "', '" + workspaceId + "', '" + userId + "', '"
+                    + SessionConfigSnapshotFixtures.minimalJsonLiteral() + "'::jsonb)");
             s.execute("insert into session_branches (id, session_id) values ('" + branchId
                     + "', '" + sessionId + "')");
             s.execute("insert into chat_runs (id, session_id, user_id, workspace_id, idempotency_key,"

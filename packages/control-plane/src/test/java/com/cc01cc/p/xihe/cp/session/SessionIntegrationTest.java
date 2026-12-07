@@ -176,6 +176,8 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
     void mcpSessionOwnerReadPreservesInternalAndUserPredicates() {
         Session session = new Session(workspaceId, userId, "MCP Session");
         session.setId(UUID.randomUUID());
+        session.setConfigSnapshot(
+                com.cc01cc.p.xihe.cp.support.SessionConfigSnapshotFixtures.minimal());
         sessionRepository.saveAndFlush(session);
 
         assertEquals(userId, sessionService.findMcpSessionOwner(session.getId(), workspaceId, null).orElseThrow());

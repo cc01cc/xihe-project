@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.migration;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
+import com.cc01cc.p.xihe.cp.support.SessionConfigSnapshotFixtures;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -80,8 +81,10 @@ class FollowUpItemSourceMigrationTest {
         execute("INSERT INTO workspaces (id, name) VALUES ('" + workspaceId + "', 'fixture ws')");
         // kind is NULL for an ordinary (non-derived) Session — V40's CHECK only allows spawn/fork,
         // so writing 'chat' here would be inventing a fourth value the schema rejects.
-        execute("INSERT INTO sessions (id, user_id, workspace_id, title) VALUES ('" + id
-                + "', '" + userId + "', '" + workspaceId + "', 'fixture session')");
+        execute("INSERT INTO sessions (id, user_id, workspace_id, title, config_snapshot)"
+                + " VALUES ('" + id + "', '" + userId + "', '" + workspaceId
+                + "', 'fixture session', '" + SessionConfigSnapshotFixtures.minimalJsonLiteral()
+                + "'::jsonb)");
         return id;
     }
 

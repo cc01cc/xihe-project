@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.session;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
+import com.cc01cc.p.xihe.cp.support.SessionConfigSnapshotFixtures;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
 import org.flywaydb.core.api.MigrationVersion;
@@ -118,9 +119,10 @@ class SessionBranchMigrationIntegrationTest {
                     + "'::uuid, 'branch-fresh-" + userId + "@test.local', 'hash', 'x' || left(md5(random()::text), 31))");
             execute(connection, "INSERT INTO workspaces (id, name) VALUES ('" + workspaceId
                     + "'::uuid, 'branch-fresh-ws')");
-            execute(connection, "INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('"
-                    + sessionId + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
-                    + "'::uuid, 'fresh-session')");
+            execute(connection, "INSERT INTO sessions (id, workspace_id, user_id, title, config_snapshot)"
+                    + " VALUES ('" + sessionId + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
+                    + "'::uuid, 'fresh-session', '" + SessionConfigSnapshotFixtures.minimalJsonLiteral()
+                    + "'::jsonb)");
 
             UUID rootId = UUID.randomUUID();
             execute(connection, "INSERT INTO session_branches (id, session_id, created_at) VALUES ('"

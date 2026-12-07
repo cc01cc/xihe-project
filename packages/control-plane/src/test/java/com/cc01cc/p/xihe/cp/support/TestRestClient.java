@@ -107,7 +107,16 @@ public final class TestRestClient implements RestClient {
                 }
             });
         } else if (errorHandler != null) {
-            builder.defaultStatusHandler(errorHandler);
+            // Spring 7 evaluates defaultStatusHandlers first and then appends its own throwing
+            // handler, so a custom predicate that answers true for a status ends the chain (no
+            // throw); one that answers false does NOT — the built-in throw still runs. The
+            // "noErrorClient" idiom therefore needs a positive match on every status when its
+            // hasError(...) says "not an error". hasError=true stops at the custom status handler
+            // and never reaches the built-in throw.
+            builder.defaultStatusHandler(
+                    status -> !hasError(errorHandler, status),
+                    (request, response) -> {
+                    });
         } else {
             builder.defaultStatusHandler(new DefaultResponseErrorHandler());
         }
@@ -289,6 +298,54 @@ public final class TestRestClient implements RestClient {
 
     private static HttpEntity<?> asEntity(@Nullable Object request) {
         return request instanceof HttpEntity<?> entity ? entity : new HttpEntity<>(request);
+    }
+
+    private static boolean hasError(ResponseErrorHandler handler,
+                                    org.springframework.http.HttpStatusCode status) {
+        try {
+            return handler.hasError(new StatusOnlyClientHttpResponse(status));
+        } catch (java.io.IOException failure) {
+            throw new java.io.UncheckedIOException(failure);
+        }
+    }
+
+    /**
+     * The status predicate only needs the status code. Tests write {@code hasError} against
+     * either {@code HttpStatusCode} or {@code ClientHttpResponse}; this proxy satisfies both
+     * without re-reading the body or closing the real response.
+     */
+    private static final class StatusOnlyClientHttpResponse
+            implements org.springframework.http.client.ClientHttpResponse {
+
+        private final org.springframework.http.HttpStatusCode status;
+
+        StatusOnlyClientHttpResponse(org.springframework.http.HttpStatusCode status) {
+            this.status = status;
+        }
+
+        @Override
+        public org.springframework.http.HttpStatusCode getStatusCode() {
+            return status;
+        }
+
+        @Override
+        public String getStatusText() {
+            return "";
+        }
+
+        @Override
+        public void close() {
+        }
+
+        @Override
+        public org.springframework.http.HttpHeaders getHeaders() {
+            return new org.springframework.http.HttpHeaders();
+        }
+
+        @Override
+        public java.io.InputStream getBody() {
+            return java.io.InputStream.nullInputStream();
+        }
     }
 
     private static void applyRequestEntity(

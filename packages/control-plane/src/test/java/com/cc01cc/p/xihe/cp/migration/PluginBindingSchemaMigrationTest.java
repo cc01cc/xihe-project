@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.migration;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
+import com.cc01cc.p.xihe.cp.support.SessionConfigSnapshotFixtures;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -406,8 +407,10 @@ class PluginBindingSchemaMigrationTest {
     private static UUID seedSession(UUID workspaceId) throws SQLException {
         UUID userId = scalarUuid("SELECT id FROM users ORDER BY created_at DESC LIMIT 1");
         UUID sessionId = UUID.randomUUID();
-        execute("INSERT INTO sessions (id, workspace_id, user_id) VALUES (?, ?, ?)",
-                sessionId, workspaceId, userId);
+        execute("INSERT INTO sessions (id, workspace_id, user_id, config_snapshot)"
+                + " VALUES (?, ?, ?, ?::jsonb)",
+                sessionId, workspaceId, userId,
+                SessionConfigSnapshotFixtures.minimalJsonLiteral());
         return sessionId;
     }
 

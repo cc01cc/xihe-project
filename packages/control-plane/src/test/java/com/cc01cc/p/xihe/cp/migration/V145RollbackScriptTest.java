@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.migration;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
+import com.cc01cc.p.xihe.cp.support.SessionConfigSnapshotFixtures;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -88,8 +89,9 @@ class V145RollbackScriptTest {
             try (Statement statement = connection.createStatement()) {
                 statement.execute("INSERT INTO users (id, email, username, password_hash) VALUES ('"
                         + userId + "', 'r145-" + userId + "@test.local', 'r145-" + userId.toString().substring(0, 8) + "', 'x')");
-                statement.execute("INSERT INTO sessions (id, user_id, title, workspace_id) VALUES ('"
-                        + sessionId + "', '" + userId + "', 'rollback drill', NULL)");
+                statement.execute("INSERT INTO sessions (id, user_id, title, workspace_id, config_snapshot)"
+                        + " VALUES ('" + sessionId + "', '" + userId + "', 'rollback drill', NULL, '"
+                        + SessionConfigSnapshotFixtures.minimalJsonLiteral() + "'::jsonb)");
             }
 
             SQLException blocked = assertThrows(SQLException.class, () -> execute(connection, script));

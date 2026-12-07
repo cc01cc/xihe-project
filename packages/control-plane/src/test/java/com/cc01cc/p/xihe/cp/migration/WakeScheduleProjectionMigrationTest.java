@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.migration;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
+import com.cc01cc.p.xihe.cp.support.SessionConfigSnapshotFixtures;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.BeforeAll;
@@ -44,6 +45,9 @@ class WakeScheduleProjectionMigrationTest {
         execute("INSERT INTO users (id, email, password_hash, username) VALUES ('" + USER_ID
                 + "', 'plan0624-wake@test.local', 'x', 'plan0624wake')");
         execute("INSERT INTO workspaces (id, name) VALUES ('" + WORKSPACE_ID + "', 'wake ws')");
+        // V94 seed; config_snapshot only exists from V203, and V208 refuses to freeze a legacy NULL
+        // row. The legacy task row is inserted before V94 and re-read later, so the Session is
+        // stamped as soon as the column exists instead of at seed time.
         execute("INSERT INTO sessions (id, workspace_id, user_id, title) VALUES ('" + SESSION_ID
                 + "', '" + WORKSPACE_ID + "', '" + USER_ID + "', 'wake session')");
         execute("INSERT INTO scheduled_tasks (id, workspace_id, user_id, trigger_kind, timezone,"
@@ -52,6 +56,10 @@ class WakeScheduleProjectionMigrationTest {
                 + "', 'delay_once', 'UTC', 'session_wakeup', '" + SESSION_ID
                 + "', 'legacy prompt', 'scheduled', NOW() + INTERVAL '1 hour',"
                 + " NOW() + INTERVAL '2 hours')");
+        migrate(url, "203");
+        execute("UPDATE sessions SET config_snapshot = '"
+                + SessionConfigSnapshotFixtures.minimalJsonLiteral() + "'::jsonb WHERE id = '"
+                + SESSION_ID + "'");
         migrate(url, null);
     }
 

@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
+import com.cc01cc.p.xihe.cp.support.SessionConfigSnapshotFixtures;
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
@@ -191,17 +192,19 @@ class ForkPropagationTest extends AbstractIntegrationTest {
 
         DataAccessException invalidKind = assertThrows(DataAccessException.class, () ->
                 jdbcTemplate.execute("INSERT INTO sessions (id, workspace_id, user_id, title, "
-                        + "spawned_from_session_id, spawned_from_run_id, spawned_at, kind) VALUES ('"
+                        + "spawned_from_session_id, spawned_from_run_id, spawned_at, kind, config_snapshot) VALUES ('"
                         + UUID.randomUUID() + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
                         + "'::uuid, 'bad-kind', '" + UUID.randomUUID() + "'::uuid, '"
-                        + UUID.randomUUID() + "'::uuid, NOW(), 'clone')"));
+                        + UUID.randomUUID() + "'::uuid, NOW(), 'clone', '"
+                        + SessionConfigSnapshotFixtures.minimalJsonLiteral() + "'::jsonb)"));
         assertTrue(messagesContain(invalidKind, "ck_sessions_kind"),
                 "an out-of-enum kind must be rejected by ck_sessions_kind: " + invalidKind);
 
         DataAccessException provenanceless = assertThrows(DataAccessException.class, () ->
-                jdbcTemplate.execute("INSERT INTO sessions (id, workspace_id, user_id, title, kind) VALUES ('"
+                jdbcTemplate.execute("INSERT INTO sessions (id, workspace_id, user_id, title, kind, config_snapshot) VALUES ('"
                         + UUID.randomUUID() + "'::uuid, '" + workspaceId + "'::uuid, '" + userId
-                        + "'::uuid, 'provenanceless-fork', 'fork')"));
+                        + "'::uuid, 'provenanceless-fork', 'fork', '"
+                        + SessionConfigSnapshotFixtures.minimalJsonLiteral() + "'::jsonb)"));
         assertTrue(messagesContain(provenanceless, "ck_sessions_provenance_shape"),
                 "kind without full provenance must be rejected by ck_sessions_provenance_shape: "
                         + provenanceless);
