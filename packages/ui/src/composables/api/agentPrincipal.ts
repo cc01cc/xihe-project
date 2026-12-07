@@ -240,6 +240,23 @@ export const agentPrincipalApi = {
             .map(normalizeWorkspaceAgentMemory)
             .filter((row): row is WorkspaceAgentMemory => row !== null);
     },
+    /**
+     * task-1918: the current subject's own `user` + `agent_user` memories. The path principal is a
+     * shape/route carrier only — CP derives the target user from the authenticated subject, and
+     * `agent`-private rows are never included.
+     */
+    exportMyAgentMemories(principalId: string): Promise<unknown> {
+        return request<unknown>(
+            `/agent-principals/${encodeURIComponent(principalId)}/memories/export`,
+        );
+    },
+    /** task-1918: soft-delete one own memory; Agent-private ids answer the same 404. */
+    async deleteMyAgentMemory(principalId: string, memoryId: string): Promise<void> {
+        await request<void>(
+            `/agent-principals/${encodeURIComponent(principalId)}/memories/own/${encodeURIComponent(memoryId)}`,
+            { method: "DELETE" },
+        );
+    },
     async createAgentMemory(
         workspaceId: string,
         principalId: string,

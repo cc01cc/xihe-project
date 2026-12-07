@@ -14,6 +14,11 @@ import {
 } from "../../../composables/api";
 import { causeErrorToastText, withErrorCode } from "../../../lib/errorMessages";
 import type { AgentsPanelState } from "./agentsPanelState";
+import {
+    parseMyMemoryExport,
+    type MyMemoryExport,
+    type MyMemoryRow,
+} from "../components/agentMemoryPartitions";
 
 /**
  * PLAN-0629：记忆区（只读 + M1-5 写入面）与「启用记忆」开关（task-1098 tranche2 外移）。
@@ -39,6 +44,13 @@ export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: A
         memoryToggleError,
         showArchivedMemories,
         archiveStatusSupported,
+        myMemories,
+        myMemoryExport,
+        myMemoryState,
+        myMemoryError,
+        myMemoryBusyId,
+        myMemoryActionError,
+        myMemoryExportBusy,
     } = opts.state;
     let memoryRequestGeneration = 0;
 
@@ -76,7 +88,102 @@ export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: A
         memories.value = [];
         memoryState.value = "idle";
         memoryError.value = "";
+        myMemories.value = [];
+        myMemoryExport.value = null;
+        myMemoryState.value = "idle";
+        myMemoryError.value = "";
+        myMemoryBusyId.value = null;
+        myMemoryActionError.value = "";
+        myMemoryExportBusy.value = false;
         clearMemoryWriteDrafts();
+    }
+
+    /**
+     * task-1918: `GET /agent-principals/{principalId}/memories/export` is subject-scoped, not
+     * principal-scoped. CP deliberately does not partition that export by `principalId`, so the
+     * panel shows the returned owner metadata and never re-labels rows as this agent's memory.
+     */
+    async function loadMyMemories(): Promise<void> {
+        if (myMemoryState.value === "loading") return;
+        const targetPrincipal = memoryPrincipalId.value;
+        if (!targetPrincipal) return;
+        myMemoryState.value = "loading";
+        myMemoryError.value = "";
+        myMemoryActionError.value = "";
+        try {
+            const bundle = parseMyMemoryExport(await api.exportMyAgentMemories(targetPrincipal));
+            myMemoryExport.value = bundle;
+            myMemories.value = bundle.memories;
+            myMemoryState.value = "ready";
+        } catch (cause) {
+            logger.warn("Load own agent memories failed", cause);
+            myMemoryExport.value = null;
+            myMemories.value = [];
+            myMemoryError.value =
+                cause instanceof ApiError && cause.problem.status === 403
+                    ? withErrorCode(t("workspace.agentMemoryMineForbidden"), cause.problem.code)
+                    : causeErrorToastText(t, cause, t("workspace.agentMemoryMineLoadFailed"));
+            myMemoryState.value = "failed";
+        }
+    }
+
+    async function exportMyMemories(): Promise<MyMemoryExport | null> {
+        const targetPrincipal = memoryPrincipalId.value;
+        if (!targetPrincipal || myMemoryExportBusy.value) return null;
+        myMemoryExportBusy.value = true;
+        myMemoryActionError.value = "";
+        try {
+            const bundle = parseMyMemoryExport(await api.exportMyAgentMemories(targetPrincipal));
+            myMemoryExport.value = bundle;
+            myMemories.value = bundle.memories;
+            myMemoryState.value = "ready";
+            return bundle;
+        } catch (cause) {
+            logger.warn("Export own agent memories failed", cause);
+            myMemoryActionError.value = causeErrorToastText(
+                t,
+                cause,
+                t("workspace.agentMemoryMineExportFailed"),
+            );
+            return null;
+        } finally {
+            myMemoryExportBusy.value = false;
+        }
+    }
+
+    async function requestDeleteMyMemory(memoryId: string): Promise<void> {
+        myMemoryActionError.value = "";
+        myMemoryBusyId.value = null;
+        if (!memoryId) return;
+    }
+
+    function cancelDeleteMyMemory(): void {
+        myMemoryActionError.value = "";
+    }
+
+    async function confirmDeleteMyMemory(memoryId: string): Promise<MyMemoryRow | null> {
+        const targetPrincipal = memoryPrincipalId.value;
+        if (!targetPrincipal || !memoryId || myMemoryBusyId.value !== null) return null;
+        myMemoryBusyId.value = memoryId;
+        myMemoryActionError.value = "";
+        try {
+            await api.deleteMyAgentMemory(targetPrincipal, memoryId);
+            const removed = myMemories.value.find((row) => row.id === memoryId) ?? null;
+            myMemories.value = myMemories.value.filter((row) => row.id !== memoryId);
+            return removed;
+        } catch (cause) {
+            logger.warn("Delete own agent memory failed", cause);
+            myMemoryActionError.value =
+                cause instanceof ApiError && cause.problem.status === 404
+                    ? withErrorCode(
+                          t("workspace.agentMemoryMineDeleteMissing"),
+                          cause.problem.code,
+                      )
+                    : causeErrorToastText(t, cause, t("workspace.agentMemoryMineDeleteFailed"));
+            return null;
+        } finally {
+            myMemoryBusyId.value = null;
+        }
     }
 
     /** 来源 chip：只有 CP 透出受支持的 `origin` 才渲染（缺字段不显示、不猜默认）。 */
@@ -296,5 +403,10 @@ export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: A
         requestArchiveMemory,
         cancelArchiveMemory,
         confirmArchiveMemory,
+        loadMyMemories,
+        exportMyMemories,
+        requestDeleteMyMemory,
+        cancelDeleteMyMemory,
+        confirmDeleteMyMemory,
     };
 }

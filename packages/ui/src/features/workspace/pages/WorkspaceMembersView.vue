@@ -38,7 +38,7 @@ import WorkspaceAgentsPanel from "../components/WorkspaceAgentsPanel.vue";
 import WorkspaceMembersPanel from "../components/WorkspaceMembersPanel.vue";
 import AgentCapSnapshotSection from "../components/agents/AgentCapSnapshotSection.vue";
 import AgentCapEditorSection from "../components/agents/AgentCapEditorSection.vue";
-import AgentMemorySection from "../components/agents/AgentMemorySection.vue";
+import AgentMemoryPartitions from "../components/agents/AgentMemoryPartitions.vue";
 import AgentDelegatedSection from "../components/agents/AgentDelegatedSection.vue";
 import MemberPermissionDefaultsDialog from "../components/MemberPermissionDefaultsDialog.vue";
 
@@ -731,10 +731,11 @@ function openPermissionDefaults(row: MemberRow): void {
                                 :panel="agentsPanel"
                                 :agent="row.agent"
                             />
-                            <AgentMemorySection
+                            <AgentMemoryPartitions
                                 v-if="agentsPanel"
                                 :panel="agentsPanel"
                                 :agent="row.agent"
+                                :workspace-id="workspaceId"
                             />
                             <AgentDelegatedSection
                                 v-if="agentsPanel"

@@ -10,6 +10,7 @@ import type {
     WorkspaceAgentPermission,
 } from "../../../composables/api";
 import type { AgentSkillCandidate } from "../components/agentSkillCandidates";
+import type { MyMemoryExport, MyMemoryRow } from "../components/agentMemoryPartitions";
 
 /**
  * WorkspaceAgentsPanel 的**状态容器**（task-1098 tranche2）。
@@ -69,6 +70,17 @@ export function createAgentsPanelState() {
         memoryToggleBusy: ref(false),
         memoryToggleError: ref(""),
         showArchivedMemories: ref(false),
+        /**
+         * task-1918: the "mine" partition comes from the subject export face. It is current-user
+         * scoped and may contain rows of several agents, so it is never merged into `memories`.
+         */
+        myMemories: ref<MyMemoryRow[]>([]),
+        myMemoryExport: ref<MyMemoryExport | null>(null),
+        myMemoryState: ref<"idle" | "loading" | "ready" | "failed">("idle"),
+        myMemoryError: ref(""),
+        myMemoryBusyId: ref<string | null>(null),
+        myMemoryActionError: ref(""),
+        myMemoryExportBusy: ref(false),
 
         rbacPrincipalId: ref<string | null>(null),
         agentRoles: ref<AgentRoleBinding[]>([]),

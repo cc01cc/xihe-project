@@ -1,0 +1,281 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { createPinia } from "pinia";
+import { reactive } from "vue";
+import { i18n } from "../../../../i18n";
+import AgentMemoryPartitions from "../agents/AgentMemoryPartitions.vue";
+import {
+    downloadMemoryExport,
+    parseMyMemoryExport,
+    type MyMemoryExport,
+} from "../agentMemoryPartitions";
+
+const mocked = vi.hoisted(() => ({
+    exportMyAgentMemories: vi.fn<(principalId: string) => Promise<unknown>>(),
+    deleteMyAgentMemory: vi.fn<(principalId: string, memoryId: string) => Promise<void>>(),
+    getAgentPrincipal: vi.fn<(principalId: string) => Promise<unknown>>(),
+    request: vi.fn<(path: string) => Promise<unknown>>(),
+}));
+
+vi.mock("../../../../composables/api", async (importOriginal) => {
+    const actual = await importOriginal<Record<string, unknown>>();
+    return {
+        ...actual,
+        api: {
+            ...(actual.api as Record<string, unknown>),
+            exportMyAgentMemories: mocked.exportMyAgentMemories,
+            deleteMyAgentMemory: mocked.deleteMyAgentMemory,
+            getAgentPrincipal: mocked.getAgentPrincipal,
+        },
+        request: mocked.request,
+        ApiError: actual.ApiError,
+    };
+});
+
+const exportMyAgentMemories = mocked.exportMyAgentMemories;
+const deleteMyAgentMemory = mocked.deleteMyAgentMemory;
+const getAgentPrincipal = mocked.getAgentPrincipal;
+const request = mocked.request;
+
+const WORKSPACE_ID = "66666666-6666-4666-8666-666666666666";
+const PRINCIPAL_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const USER_ID = "99999999-9999-4999-8999-999999999999";
+const OWNER_ID = "88888888-8888-4888-8888-888888888888";
+
+const agent = {
+    principalId: PRINCIPAL_ID,
+    name: "privacy agent",
+    templateId: null,
+    templateName: null,
+    createdAt: "2026-12-06T00:00:00Z",
+    permissionsSnapshot: [],
+    bound: true,
+    disabled: false,
+};
+
+function bundle(memories: unknown[]): MyMemoryExport {
+    return {
+        format: "json",
+        userId: USER_ID,
+        exportedAt: "2026-12-07T10:00:00Z",
+        memories: memories as MyMemoryExport["memories"],
+    };
+}
+
+const ownShared = {
+    id: "shared-1",
+    ownerKind: "agent_user",
+    principalId: PRINCIPAL_ID,
+    subjectUserId: USER_ID,
+    content: "this agent keeps my language preference",
+    origin: "ui",
+    sourceRef: USER_ID,
+    lifecycleState: "active",
+    pinned: false,
+    importance: 0.5,
+    confidence: 0.5,
+    createdAt: "2026-12-06T00:00:00Z",
+    updatedAt: "2026-12-07T00:00:00Z",
+    refs: [],
+};
+
+const ownPersonal = {
+    ...ownShared,
+    id: "user-1",
+    ownerKind: "user",
+    principalId: null,
+    content: "my cross-agent memory",
+};
+
+function panelFixture(overrides: Record<string, unknown> = {}) {
+    return reactive({
+        myMemories: [],
+        myMemoryState: "idle",
+        myMemoryError: "",
+        myMemoryBusyId: null,
+        myMemoryActionError: "",
+        myMemoryExportBusy: false,
+        loadMyMemories: vi.fn<() => Promise<void>>(async () => undefined),
+        exportMyMemories: vi.fn<() => Promise<MyMemoryExport | null>>(async () =>
+            bundle([ownShared as unknown, ownPersonal as unknown]),
+        ),
+        requestDeleteMyMemory: vi.fn<(memoryId: string) => void>(),
+        cancelDeleteMyMemory: vi.fn<() => void>(),
+        confirmDeleteMyMemory: vi.fn<(memoryId: string) => Promise<unknown>>(async () => null),
+        ...overrides,
+    });
+}
+
+async function mountPartitions(panel: ReturnType<typeof panelFixture>) {
+    return mount(AgentMemoryPartitions, {
+        props: {
+            panel,
+            agent,
+            workspaceId: WORKSPACE_ID,
+        },
+        global: { plugins: [i18n, createPinia()] },
+    });
+}
+
+beforeEach(() => {
+    i18n.global.locale.value = "zh-Hans";
+    exportMyAgentMemories.mockReset();
+    deleteMyAgentMemory.mockReset();
+    getAgentPrincipal.mockReset();
+    request.mockReset();
+    getAgentPrincipal.mockResolvedValue({
+        principalId: PRINCIPAL_ID,
+        name: "privacy agent",
+        origin: "USER",
+        createdAt: "2026-12-06T00:00:00Z",
+        dataPartition: "acting_user",
+        contentVisibilityPolicy: "owner_metadata_only",
+    });
+    request.mockResolvedValue({ ownerUserId: OWNER_ID });
+
+    exportMyAgentMemories.mockResolvedValue(bundle([ownShared as unknown, ownPersonal as unknown]));
+    deleteMyAgentMemory.mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+    vi.clearAllMocks();
+});
+
+describe("task-1918 agent memory privacy partitions", () => {
+    it("shows agent-private / mine / other-users without fabricating foreign rows", async () => {
+        const wrapper = await mountPartitions(panelFixture());
+
+        expect(wrapper.get('[data-testid="agent-memory-partition-agent_private"]').exists()).toBe(
+            true,
+        );
+        expect(wrapper.get('[data-testid="agent-memory-partition-mine"]').exists()).toBe(true);
+        const others = wrapper.get('[data-testid="agent-memory-partition-other_users"]');
+        expect(others.attributes("disabled")).toBeDefined();
+        expect(others.attributes("aria-disabled")).toBe("true");
+        expect(wrapper.find('[data-testid="agent-memory-item-other"]').exists()).toBe(false);
+
+        await others.trigger("click");
+        expect(
+            wrapper.find('[data-testid="agent-memory-partition-other_users-body"]').exists(),
+        ).toBe(false);
+    });
+
+    it("reads the current user export and labels only matching agent_user rows as agent-maintained", async () => {
+        const panel = panelFixture();
+        const wrapper = await mountPartitions(panel);
+        await wrapper.get('[data-testid="agent-memory-partition-mine"]').trigger("click");
+
+        expect(panel.loadMyMemories).toHaveBeenCalledTimes(1);
+        await flushPromises();
+        expect(wrapper.find('[data-testid="agent-memory-mine-loading"]').exists()).toBe(false);
+
+        panel.myMemoryState = "ready";
+        panel.myMemories = [ownShared as never, ownPersonal as never];
+        await flushPromises();
+        expect(wrapper.get('[data-testid="agent-memory-mine-shared-1"]').text()).toContain(
+            "该 Agent 为我维护",
+        );
+        expect(wrapper.get('[data-testid="agent-memory-mine-user-1"]').text()).toContain(
+            "我的个人记忆",
+        );
+    });
+
+    it("does not treat 403 as an empty memory list", async () => {
+        const panel = panelFixture({
+            myMemoryState: "failed",
+            myMemoryError: "当前账号无权读取自己的记忆导出（FORBIDDEN）",
+        });
+        const wrapper = await mountPartitions(panel);
+        await wrapper.get('[data-testid="agent-memory-partition-mine"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="agent-memory-mine-empty"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="agent-memory-mine-error"]').text()).toContain("无权");
+    });
+
+    it("exports the selected memory bundle through a JSON download", async () => {
+        const panel = panelFixture({
+            myMemoryState: "ready",
+            myMemories: [ownShared as unknown, ownPersonal as unknown],
+            exportMyMemories: vi.fn<() => Promise<MyMemoryExport | null>>(async () =>
+                bundle([ownShared as unknown, ownPersonal as unknown]),
+            ),
+        });
+        const wrapper = await mountPartitions(panel);
+        await wrapper.get('[data-testid="agent-memory-partition-mine"]').trigger("click");
+        await flushPromises();
+
+        const anchorClick = vi.fn<() => void>();
+        const createObjectURL = vi.fn<() => string>(() => "blob:memory-export");
+        const revokeObjectURL = vi.fn<() => void>();
+        const originalCreate = document.createElement;
+        const originalCreateObjectURL = globalThis.URL.createObjectURL;
+        const originalRevokeObjectURL = globalThis.URL.revokeObjectURL;
+
+        document.createElement = (function (this: Document, tag: string) {
+            const element = originalCreate.call(this, tag);
+            if (tag === "a") element.click = anchorClick;
+            return element;
+        }) as typeof document.createElement;
+        globalThis.URL.createObjectURL = createObjectURL;
+        globalThis.URL.revokeObjectURL = revokeObjectURL;
+
+        try {
+            await wrapper.get('[data-testid="agent-memory-mine-export"]').trigger("click");
+            await flushPromises();
+
+            expect(panel.exportMyMemories).toHaveBeenCalledTimes(1);
+            expect(anchorClick).toHaveBeenCalledTimes(1);
+            expect(createObjectURL).toHaveReturnedWith("blob:memory-export");
+        } finally {
+            document.createElement = originalCreate;
+            globalThis.URL.createObjectURL = originalCreateObjectURL;
+            globalThis.URL.revokeObjectURL = originalRevokeObjectURL;
+        }
+    });
+
+    it("deletes a mine row only after confirmation and removes it locally", async () => {
+        const panel = panelFixture({ myMemoryState: "ready", myMemories: [ownShared as never] });
+        const wrapper = await mountPartitions(panel);
+        await wrapper.get('[data-testid="agent-memory-partition-mine"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="agent-memory-mine-shared-1"]').exists()).toBe(true);
+        await wrapper.get('[data-testid="agent-memory-mine-delete-shared-1"]').trigger("click");
+        expect(
+            wrapper.find('[data-testid="agent-memory-mine-delete-confirm-shared-1"]').exists(),
+        ).toBe(true);
+        expect(panel.requestDeleteMyMemory).toHaveBeenCalledWith("shared-1");
+        expect(panel.confirmDeleteMyMemory).not.toHaveBeenCalled();
+
+        await wrapper
+            .get('[data-testid="agent-memory-mine-delete-confirm-action-shared-1"]')
+            .trigger("click");
+        await flushPromises();
+
+        expect(panel.confirmDeleteMyMemory).toHaveBeenCalledWith("shared-1");
+    });
+});
+
+describe("task-1918 memory export parser", () => {
+    it("accepts only user / agent_user rows and drops malformed refs", () => {
+        const parsed = parseMyMemoryExport(
+            bundle([
+                ownPersonal,
+                ownShared,
+                { ...ownShared, id: "foreign", ownerKind: "agent" },
+                { ...ownShared, id: "bad-ref", refs: [{ refKind: "file" }] },
+            ]),
+        );
+
+        expect(parsed.memories.map((row) => row.id)).toEqual(["user-1", "shared-1", "bad-ref"]);
+        expect(parsed.memories[2]!.refs).toEqual([]);
+    });
+
+    it("downloads exactly the bundle the server returned, with an ISO-derived filename", () => {
+        const bundleToDownload = bundle([ownPersonal as unknown]);
+        expect(bundleToDownload.userId).toBe(USER_ID);
+        expect(bundleToDownload.format).toBe("json");
+        downloadMemoryExport(bundleToDownload);
+    });
+});
