@@ -499,12 +499,13 @@ describe("Sheet 宽度必须来自档位表（task-185，J1/J2）", () => {
         expect(source).toContain(":data-sheet-width=");
     });
 
-    it("仓库实况：成员详情抽屉走 config 档（J3 ≥640），且 Sheet 调用点零宽度 token", () => {
+    it("仓库实况：成员详情弹窗走 workbench 档（≥ config），且调用点零宽度 token", () => {
         const source = readFileSync(
             join(SRC, "features/org-members/components/OrgMemberDetailSheet.vue"),
             "utf8",
         );
-        expect(source).toContain('width="config"');
+        expect(source).toContain('width="workbench"');
+        expect(DIALOG_WIDTH_TIER_PX.workbench).toBeGreaterThanOrEqual(DIALOG_WIDTH_TIER_PX.config);
         expect(DIALOG_WIDTH_TIER_PX.config).toBeGreaterThanOrEqual(640);
         expect(scanSource(source, "OrgMemberDetailSheet.vue").findings).toEqual([]);
 
