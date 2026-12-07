@@ -7,6 +7,7 @@ import com.cc01cc.p.xihe.cp.entity.AgentMemory;
 import com.cc01cc.p.xihe.cp.service.AgentMemoryService;
 import com.cc01cc.p.xihe.cp.service.AgentMemoryWriteAuthorizer;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.service.MemoryExportService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -63,18 +64,21 @@ public class AgentPrincipalMemoryController {
     private final AgentPrincipalService agentPrincipalService;
     private final AgentMemoryService agentMemoryService;
     private final AgentMemoryWriteAuthorizer memoryWriteAuthorizer;
+    private final MemoryExportService memoryExportService;
 
     public AgentPrincipalMemoryController(AgentPrincipalService agentPrincipalService,
                                           AgentMemoryService agentMemoryService,
-                                          AgentMemoryWriteAuthorizer memoryWriteAuthorizer) {
+                                          AgentMemoryWriteAuthorizer memoryWriteAuthorizer,
+                                          MemoryExportService memoryExportService) {
         this.agentPrincipalService = agentPrincipalService;
         this.agentMemoryService = agentMemoryService;
         this.memoryWriteAuthorizer = memoryWriteAuthorizer;
+        this.memoryExportService = memoryExportService;
     }
 
     @PreAuthorize("isAuthenticated()")
     @GetMapping
-    public ResponseEntity<?> list(@PathVariable String principalId,
+    public ResponseEntity<?> list(@PathVariable("principalId") String principalId,
                                   @RequestParam("workspaceId") String workspaceId,
                                   @RequestParam(value = "status", defaultValue = "active") String status) {
         try {
@@ -94,7 +98,7 @@ public class AgentPrincipalMemoryController {
 
     @PreAuthorize("isAuthenticated()")
     @PostMapping
-    public ResponseEntity<?> create(@PathVariable String principalId,
+    public ResponseEntity<?> create(@PathVariable("principalId") String principalId,
                                     @RequestParam("workspaceId") String workspaceId,
                                     @RequestBody(required = false) Map<String, Object> body) {
         try {
@@ -122,8 +126,8 @@ public class AgentPrincipalMemoryController {
 
     @PreAuthorize("isAuthenticated()")
     @PatchMapping("/{memoryId}")
-    public ResponseEntity<?> update(@PathVariable String principalId,
-                                    @PathVariable String memoryId,
+    public ResponseEntity<?> update(@PathVariable("principalId") String principalId,
+                                    @PathVariable("memoryId") String memoryId,
                                     @RequestParam("workspaceId") String workspaceId,
                                     @RequestBody(required = false) Map<String, Object> body) {
         try {
@@ -162,8 +166,8 @@ public class AgentPrincipalMemoryController {
      */
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/{memoryId}")
-    public ResponseEntity<?> forget(@PathVariable String principalId,
-                                    @PathVariable String memoryId,
+    public ResponseEntity<?> forget(@PathVariable("principalId") String principalId,
+                                    @PathVariable("memoryId") String memoryId,
                                     @RequestParam("workspaceId") String workspaceId) {
         try {
             UUID workspace = parseUuid(workspaceId);
@@ -172,6 +176,54 @@ public class AgentPrincipalMemoryController {
             String actor = requireActor();
             requireMemoryWrite(workspace, principal);
             agentMemoryService.forget(principal, workspace, memory, actor);
+            return ResponseEntity.noContent().build();
+        } catch (CpApiException e) {
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        }
+    }
+
+    /**
+     * task-2008 draft: export the authenticated user's own memories ({@code user} + {@code agent_user}).
+     *
+     * <p>The path carries a principal id only because this controller is the existing memory face.
+     * That id is <b>not</b> the target: export is user-scoped, so a caller cannot ask for someone
+     * else's data by naming their principal. The endpoint stays a draft until task-2009 freezes the
+     * wire and generated client.</p>
+     *
+     * <p>No request body is accepted. A body that tries to name {@code userId}/{@code subjectUserId}
+     * is rejected rather than silently ignored, which makes the "target only from the authenticated
+     * subject" rule observable.</p>
+     */
+    @PreAuthorize("isAuthenticated()")
+    @GetMapping("/export")
+    public ResponseEntity<?> exportOwn(@PathVariable("principalId") String principalId,
+                                       @RequestBody(required = false) Map<String, Object> body) {
+        try {
+            parseUuid(principalId);
+            if (body != null && !body.isEmpty()) {
+                return AgentMemoryWire.invalidRequest(
+                        "Export takes no body; the target user comes from the authenticated subject");
+            }
+            return ResponseEntity.ok(memoryExportService.export(currentUserId()));
+        } catch (CpApiException e) {
+            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        }
+    }
+
+    /**
+     * task-2008 draft: delete one memory owned by the authenticated user.
+     *
+     * <p>Unlike the archive endpoint above, this route is <b>user</b>-owned: it is reachable for a
+     * {@code user}/{@code agent_user} row only, not for an Agent-private row. The principal path
+     * segment is still shape-checked for a stable 400, but it cannot select the target.</p>
+     */
+    @PreAuthorize("isAuthenticated()")
+    @DeleteMapping("/own/{memoryId}")
+    public ResponseEntity<?> deleteOwn(@PathVariable("principalId") String principalId,
+                                       @PathVariable("memoryId") String memoryId) {
+        try {
+            parseUuid(principalId);
+            memoryExportService.delete(currentUserId(), parseUuid(memoryId));
             return ResponseEntity.noContent().build();
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
@@ -204,6 +256,10 @@ public class AgentPrincipalMemoryController {
                     "Authentication required");
         }
         return actor;
+    }
+
+    private UUID currentUserId() {
+        return parseUuid(requireActor());
     }
 
     private UUID parseUuid(String value) {

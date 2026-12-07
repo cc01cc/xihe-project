@@ -2,8 +2,10 @@ package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
+import com.cc01cc.p.xihe.cp.entity.AgentMemory;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.entity.MemoryRef;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
@@ -13,6 +15,7 @@ import com.cc01cc.p.xihe.cp.policy.GrantSources;
 import com.cc01cc.p.xihe.cp.repository.AgentMemoryRepository;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.repository.MemoryRefRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
@@ -59,6 +62,8 @@ class WorkspaceAgentMemoryControllerContractTest extends AbstractReusableIntegra
     @Autowired private WorkspaceAgentRepository bindingRepository;
     @Autowired private AuthorizationGrantRepository grantRepository;
     @Autowired private AgentMemoryRepository memories;
+    @Autowired private MemoryRefRepository memoryRefs;
+    @Autowired private AgentMemoryService memoryService;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
 
@@ -464,6 +469,127 @@ class WorkspaceAgentMemoryControllerContractTest extends AbstractReusableIntegra
         assertEquals("manual", view.get("origin"));
         assertFalse(view.containsKey("workspaceId"), "no workspace semantics on the wire (V107)");
     }
+
+    // ── task-2008: user-owned export/delete (draft wire) ────────────────────────────────
+
+    @Test
+    void userExportsOnlyOwnUserAndAgentUserRowsWithoutLocators() throws Exception {
+        fixture();
+        AgentMemory ownUser = memoryService.remember(memoryWrite(
+                AgentMemoryService.MemoryOwner.user(userId), "Own user memory", List.of()));
+        AgentMemory ownShared = memoryService.remember(memoryWrite(
+                AgentMemoryService.MemoryOwner.agentUser(principalId, userId), "Own shared memory",
+                List.of(new MemoryWriteService.Ref(MemoryRef.REF_KIND_FILE, "docs/own.md",
+                        workspaceId, null, null, "file:///srv/secret/own.md", null))));
+        memoryService.remember(memoryWrite(
+                AgentMemoryService.MemoryOwner.agent(principalId), "Agent private memory", List.of()));
+        AgentMemory otherUser = memoryService.remember(memoryWrite(
+                AgentMemoryService.MemoryOwner.user(otherUserId), "Other user memory", List.of()));
+
+        ResponseEntity<Map> exported = exportOwnMemories();
+
+        assertEquals(HttpStatus.OK, exported.getStatusCode(), String.valueOf(exported.getBody()));
+        assertEquals(userId.toString(), exported.getBody().get("userId"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) exported.getBody().get("memories");
+        assertNotNull(rows, "the draft envelope is {format,userId,exportedAt,memories}: "
+                + exported.getBody());
+        assertEquals(2, rows.size(), String.valueOf(rows));
+        assertEquals(ownUser.getId().toString(), rows.get(0).get("id"));
+        assertEquals(ownShared.getId().toString(), rows.get(1).get("id"));
+        assertFalse(rows.stream().anyMatch(row -> otherUser.getId().toString().equals(row.get("id"))));
+        assertFalse(rows.stream().anyMatch(row -> "Agent private memory".equals(row.get("content"))));
+        assertFalse(exported.getBody().toString().contains("file:///srv/secret/own.md"),
+                "ref locator is internal and must not be exported");
+    }
+
+    @Test
+    void userExportRejectsABodyThatNamesTheTargetUser() throws Exception {
+        fixture();
+
+        ResponseEntity<Map> rejected = exchangeWithBody(HttpMethod.GET,
+                "/api/v1/agent-principals/" + principalId + "/memories/export",
+                Map.of("userId", otherUserId.toString()));
+
+        assertEquals(HttpStatus.BAD_REQUEST, rejected.getStatusCode(), String.valueOf(rejected.getBody()));
+        assertEquals("INVALID_REQUEST", rejected.getBody().get("code"));
+    }
+
+    @Test
+    void userCannotDeleteAnotherUsersOrAgentPrivateMemoryOverHttp() throws Exception {
+        fixture();
+        AgentMemory otherUser = memoryService.remember(memoryWrite(
+                AgentMemoryService.MemoryOwner.user(otherUserId), "Other user memory", List.of()));
+        AgentMemory agentPrivate = memoryService.remember(memoryWrite(
+                AgentMemoryService.MemoryOwner.agent(principalId), "Agent private memory", List.of()));
+
+        ResponseEntity<Map> otherRejected = deleteOwnMemory(otherUser.getId());
+        assertEquals(HttpStatus.NOT_FOUND, otherRejected.getStatusCode(), String.valueOf(otherRejected.getBody()));
+        assertEquals("MEMORY_NOT_FOUND", otherRejected.getBody().get("code"));
+        assertNull(memories.findById(otherUser.getId()).orElseThrow().getDeletedAt());
+
+        ResponseEntity<Map> privateRejected = deleteOwnMemory(agentPrivate.getId());
+        assertEquals(HttpStatus.NOT_FOUND, privateRejected.getStatusCode(), String.valueOf(privateRejected.getBody()));
+        assertEquals("MEMORY_NOT_FOUND", privateRejected.getBody().get("code"));
+        assertNull(memories.findById(agentPrivate.getId()).orElseThrow().getDeletedAt());
+    }
+
+    @Test
+    void userDeleteSoftDeletesInvalidatesRefsAndAuditsWithoutContent() throws Exception {
+        fixture();
+        AgentMemory own = memoryService.remember(memoryWrite(
+                AgentMemoryService.MemoryOwner.user(userId), "Delete from HTTP",
+                List.of(new MemoryWriteService.Ref(MemoryRef.REF_KIND_FILE, "docs/delete.md",
+                        workspaceId, null, null, "file:///srv/secret/delete.md", null))));
+
+        ResponseEntity<Map> deleted = deleteOwnMemory(own.getId());
+        assertEquals(HttpStatus.NO_CONTENT, deleted.getStatusCode(), String.valueOf(deleted.getBody()));
+
+        AgentMemory row = memories.findById(own.getId()).orElseThrow();
+        assertNotNull(row.getDeletedAt());
+        assertEquals(0, exportOwnMemories().getBody().get("memories") instanceof List<?> rows ? rows.size() : -1);
+        List<MemoryRef> refs = memoryRefs.findByMemoryIdOrderByCreatedAtAsc(own.getId());
+        assertEquals(1, refs.size(), "the ref row stays as provenance evidence");
+        assertNull(refs.getFirst().getLocator());
+        assertNull(refs.getFirst().getExcerptHash());
+
+        Map<String, Object> audit = jdbcTemplate.queryForMap(
+                "SELECT details FROM audit_logs WHERE action = 'memory_deleted'"
+                        + " AND resource_type = 'agent_memory' AND resource_id = ?",
+                own.getId().toString());
+        String details = String.valueOf(audit.get("details"));
+        assertFalse(details.contains("Delete from HTTP"), "the audit must never copy memory content");
+        assertFalse(details.contains("file:///srv/secret/delete.md"));
+
+        ResponseEntity<Map> deletedTwice = deleteOwnMemory(own.getId());
+        assertEquals(HttpStatus.NOT_FOUND, deletedTwice.getStatusCode(),
+                "a second delete must not create a second audit trail");
+    }
+
+    private AgentMemoryService.MemoryWrite memoryWrite(AgentMemoryService.MemoryOwner owner,
+                                                       String content,
+                                                       List<MemoryWriteService.Ref> refs) {
+        return new AgentMemoryService.MemoryWrite(owner, workspaceId, content, AgentMemory.ORIGIN_UI,
+                userId.toString(), false, userId.toString(), refs);
+    }
+
+    private ResponseEntity<Map> exportOwnMemories() {
+        return exchange(HttpMethod.GET,
+                "/api/v1/agent-principals/" + principalId + "/memories/export", null);
+    }
+
+    private ResponseEntity<Map> deleteOwnMemory(UUID memoryId) {
+        return exchange(HttpMethod.DELETE,
+                "/api/v1/agent-principals/" + principalId + "/memories/own/" + memoryId, null);
+    }
+
+    private ResponseEntity<Map> exchangeWithBody(HttpMethod method, String path, Object body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return patchClient.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
+    }
+
     @SuppressWarnings("unchecked")
     private <T> ResponseEntity<T> exchange(HttpMethod method, String path, Object body) {
         HttpHeaders headers = new HttpHeaders();

@@ -2,6 +2,8 @@ package com.cc01cc.p.xihe.cp.repository;
 
 import com.cc01cc.p.xihe.cp.entity.AgentMemory;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -47,6 +49,33 @@ public interface AgentMemoryRepository extends JpaRepository<AgentMemory, UUID> 
     /** D29-34 injection read: pinned first, then freshest; only the requested status. */
     List<AgentMemory> findByOwnerKindAndPrincipalIdAndLifecycleStateAndDeletedAtIsNullOrderByPinnedDescUpdatedAtDesc(
             String ownerKind, UUID principalId, String lifecycleState);
+
+    /**
+     * task-1917 decay sweep: the live rows that may still expire. Pinned rows are filtered in the
+     * service so "pinned never decays" is visible next to the expiry rule rather than hidden in a
+     * repository name.
+     */
+    List<AgentMemory> findByLifecycleStateInAndDeletedAtIsNull(List<String> lifecycleStates);
+
+    /**
+     * task-2007 injection read: the one predicate the read face uses. Active is the only injectable
+     * lifecycle state; {@code stale}/{@code superseded}/{@code invalidated}/{@code candidate} are
+     * deliberately absent. {@code injectable} is kept here as well so a later sensitive-class gate
+     * cannot be bypassed by a direct repository call.
+     */
+    @Query("""
+            SELECT memory FROM AgentMemory memory
+            WHERE memory.ownerKind = :ownerKind
+              AND memory.principalId = :principalId
+              AND memory.lifecycleState = :lifecycleState
+              AND memory.deletedAt IS NULL
+              AND memory.injectable = true
+            ORDER BY memory.pinned DESC, memory.updatedAt DESC
+            """)
+    List<AgentMemory> findInjectableAgentMemories(
+            @Param("ownerKind") String ownerKind,
+            @Param("principalId") UUID principalId,
+            @Param("lifecycleState") String lifecycleState);
 
     /**
      * PLAN-0629 M1-5 "归档" view: the same ordering but <b>including</b> soft-deleted rows, so the API

@@ -1,16 +1,25 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentMemory;
+import com.cc01cc.p.xihe.cp.entity.MemoryRef;
 import com.cc01cc.p.xihe.cp.repository.AgentMemoryRepository;
+import com.cc01cc.p.xihe.cp.repository.MemoryRefRepository;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -33,8 +42,9 @@ import java.util.UUID;
  *
  * <p>Three mechanical guarantees, in order of authority:</p>
  * <ol>
- *   <li><b>Database</b> (V99): {@code active ⇔ non-passive origin}, {@code pinned_by ∈ ui|cli},
- *       {@code pinned ⇒ active}, the dedupe unique index and the content bound;</li>
+ *   <li><b>Database</b> (V267/V269): the owner tuple, {@code passive origin ⇒ non-active},
+ *       {@code pinned_by ∈ ui|cli}, {@code pinned ⇒ active}, the dedupe partial index and the content
+ *       bound;</li>
  *   <li><b>This service</b>: the explicit path refuses passive origins and the passive path refuses
  *       explicit ones, the tool channel can never pin, {@code content_sha256} is computed from the
  *       normalised text and never taken from a caller;</li>
@@ -63,6 +73,8 @@ public class AgentMemoryService {
     public static final String AUDIT_DELETED = "memory_deleted";
     /** PLAN-0629 M1-5: in-place edit of an already visible assertion (content and/or pin). */
     public static final String AUDIT_UPDATED = "memory_updated";
+    /** task-2007: a source resource disappeared, so every memory that referenced it was invalidated. */
+    public static final String AUDIT_INVALIDATED = "memory_invalidated";
     public static final String RESOURCE_TYPE = "agent_memory";
 
     /** Only these channels may set {@code pinned} (an agent tool must never pin its own memory). */
@@ -71,10 +83,20 @@ public class AgentMemoryService {
 
     private final AgentMemoryRepository memories;
     private final MemoryWriteService writes;
+    private final MemoryReadService reads;
+    private final MemoryRefRepository refs;
+    private final AuditLogger auditLogger;
+    private final ObjectMapper objectMapper;
 
-    public AgentMemoryService(AgentMemoryRepository memories, MemoryWriteService writes) {
+    public AgentMemoryService(AgentMemoryRepository memories, MemoryWriteService writes,
+                              MemoryReadService reads, MemoryRefRepository refs,
+                              AuditLogger auditLogger, ObjectMapper objectMapper) {
         this.memories = memories;
         this.writes = writes;
+        this.reads = reads;
+        this.refs = refs;
+        this.auditLogger = auditLogger;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -320,6 +342,194 @@ public class AgentMemoryService {
     public record MemoryUpdate(UUID principalId, UUID authzWorkspaceId, UUID memoryId, String content,
                                Boolean pinned, String actorId) {}
 
+    /**
+     * task-2007: one source resource that no longer exists. Exactly one coordinate mode is valid:
+     * a structured {@code (ref_kind, ref_id)} pair, a session column, or a run column. The session and
+     * run modes are column lookups because their values are server-side foreign keys; a caller must not
+     * have to stringify a UUID into {@code ref_id} to find them.
+     */
+    public record RefInvalidation(String refKind, String refId, UUID sessionId, UUID runId,
+                                  String reason) {
+
+        public static RefInvalidation forRef(String refKind, String refId) {
+            return new RefInvalidation(refKind, refId, null, null, null);
+        }
+
+        public static RefInvalidation forSession(UUID sessionId) {
+            return new RefInvalidation(null, null, sessionId, null, null);
+        }
+
+        public static RefInvalidation forRun(UUID runId) {
+            return new RefInvalidation(null, null, null, runId, null);
+        }
+
+        public RefInvalidation withReason(String reason) {
+            return new RefInvalidation(refKind, refId, sessionId, runId, reason);
+        }
+    }
+
+    /**
+     * Invalidates every live memory that referenced a source resource that has been deleted or is no
+     * longer valid.
+     *
+     * <p>{@code invalidated}, not {@code stale}, is the terminal state here: V269 / D-2009 keeps
+     * {@code stale} inside the dedupe key, while {@code invalidated} releases it. A source that is gone
+     * cannot revive, so keeping its content key occupied would block the legitimate re-write of the same
+     * assertion from another surviving source. The memory row and all of its ref rows stay in place; the
+     * audit row records the old state and pin without copying raw memory content.</p>
+     *
+     * <p>A pinned row must be unpinned in the same update. V267 requires {@code pinned ⇒ active}, and
+     * there is no "pinned invalidated" state to preserve; the audit carries {@code pinnedBefore} so the
+     * history is still observable.</p>
+     *
+     * <p>Rows already in a terminal state ({@code invalidated}/{@code superseded}) and soft-deleted
+     * rows are left untouched. Calling the entry twice is therefore a no-op, not a second audit trail
+     * for the same disappearance.</p>
+     *
+     * @return the number of memory rows that changed from a live state to {@code invalidated}
+     */
+    @Transactional
+    public int invalidateReferencedMemories(RefInvalidation invalidation, UUID authzWorkspaceId,
+                                            String actorId) {
+        return invalidateReferencedMemories(invalidation, null, authzWorkspaceId, actorId);
+    }
+
+    /**
+     * The explicit-owner overload of {@link #invalidateReferencedMemories(RefInvalidation, UUID,
+     * String)}.
+     *
+     * <p>When the caller has already authenticated the source owner (for example a file or run delete
+     * that belongs to one user), passing that owner here prevents a same-named ref from another
+     * principal from being invalidated by coincidence. The three V267 owner shapes are the only
+     * accepted values; {@code null} keeps the historical "match every owner" behavior for maintenance
+     * sweeps that are explicitly global.</p>
+     */
+    @Transactional
+    public int invalidateReferencedMemories(RefInvalidation invalidation,
+                                            AgentMemoryService.MemoryOwner owner,
+                                            UUID authzWorkspaceId, String actorId) {
+        Objects.requireNonNull(invalidation, "invalidation");
+        if (authzWorkspaceId == null) {
+            throw invalid("memory invalidation requires an authorization workspace");
+        }
+        String actor = requireActor(actorId);
+        String reason = optionalBounded("memory invalidation reason", invalidation.reason(), 128);
+
+        Set<UUID> memoryIds = new HashSet<>();
+        for (MemoryRef ref : matchingRefs(invalidation)) {
+            if (ref.getMemoryId() != null) {
+                memoryIds.add(ref.getMemoryId());
+            }
+        }
+        if (memoryIds.isEmpty()) {
+            return 0;
+        }
+
+        List<AgentMemory> rows = memories.findAllById(memoryIds);
+        List<AgentMemory> changed = new ArrayList<>();
+        LinkedHashMap<UUID, String> previousStates = new LinkedHashMap<>();
+        LinkedHashMap<UUID, Boolean> previousPins = new LinkedHashMap<>();
+        for (AgentMemory memory : rows) {
+            if (owner != null && !ownedBy(memory, owner)) {
+                // The source owner is a real boundary: a same-named ref of another principal must not
+                // become collateral of this call, even when a maintenance sweep has no per-row auth.
+                continue;
+            }
+            if (memory.getDeletedAt() != null) {
+                continue;
+            }
+            String state = memory.getLifecycleState();
+            if (AgentMemory.STATE_INVALIDATED.equals(state)
+                    || AgentMemory.STATE_SUPERSEDED.equals(state)) {
+                continue;
+            }
+            previousStates.put(memory.getId(), state);
+            previousPins.put(memory.getId(), memory.isPinned());
+            memory.setLifecycleState(AgentMemory.STATE_INVALIDATED);
+            if (memory.isPinned()) {
+                memory.setPinned(false);
+                memory.setPinnedBy(null);
+            }
+            changed.add(memory);
+        }
+        if (changed.isEmpty()) {
+            return 0;
+        }
+
+        memories.saveAllAndFlush(changed);
+        for (AgentMemory memory : changed) {
+            auditInvalidated(memory, previousStates.get(memory.getId()),
+                    previousPins.get(memory.getId()), invalidation, reason, authzWorkspaceId, actor);
+        }
+        return changed.size();
+    }
+
+    private static boolean ownedBy(AgentMemory memory, AgentMemoryService.MemoryOwner owner) {
+        String kind = owner.ownerKind();
+        if (AgentMemory.OWNER_KIND_USER.equals(kind)) {
+            return AgentMemory.OWNER_KIND_USER.equals(memory.getOwnerKind())
+                    && Objects.equals(memory.getUserId(), owner.userId());
+        }
+        if (AgentMemory.OWNER_KIND_AGENT.equals(kind)) {
+            return AgentMemory.OWNER_KIND_AGENT.equals(memory.getOwnerKind())
+                    && Objects.equals(memory.getPrincipalId(), owner.principalId());
+        }
+        if (AgentMemory.OWNER_KIND_AGENT_USER.equals(kind)) {
+            return AgentMemory.OWNER_KIND_AGENT_USER.equals(memory.getOwnerKind())
+                    && Objects.equals(memory.getPrincipalId(), owner.principalId())
+                    && Objects.equals(memory.getSubjectUserId(), owner.subjectUserId());
+        }
+        throw invalid("unsupported memory owner kind");
+    }
+
+    private List<MemoryRef> matchingRefs(RefInvalidation invalidation) {
+        if (invalidation.sessionId() != null) {
+            if (invalidation.refKind() != null || invalidation.refId() != null
+                    || invalidation.runId() != null) {
+                throw invalid("memory invalidation must use exactly one ref coordinate");
+            }
+            return refs.findBySessionId(invalidation.sessionId());
+        }
+        if (invalidation.runId() != null) {
+            if (invalidation.refKind() != null || invalidation.refId() != null) {
+                throw invalid("memory invalidation must use exactly one ref coordinate");
+            }
+            return refs.findByRunId(invalidation.runId());
+        }
+        if (invalidation.refKind() == null || invalidation.refId() == null) {
+            throw invalid("memory invalidation requires a ref kind and ref id, a session id, or a run id");
+        }
+        if (!MemoryRef.REF_KINDS.contains(invalidation.refKind())) {
+            throw invalid("memory ref kind must be one of " + MemoryRef.REF_KINDS);
+        }
+        String refId = requireBounded("memory ref id", invalidation.refId(),
+                MemoryRef.MAX_REF_ID_LENGTH);
+        return refs.findByRefKindAndRefId(invalidation.refKind(), refId);
+    }
+
+    private void auditInvalidated(AgentMemory memory, String previousState, boolean pinnedBefore,
+                                  RefInvalidation invalidation, String reason,
+                                  UUID authzWorkspaceId, String actorId) {
+        ObjectNode detail = objectMapper.createObjectNode();
+        detail.put("previousState", previousState);
+        detail.put("pinnedBefore", pinnedBefore);
+        if (invalidation.refKind() != null) {
+            detail.put("refKind", invalidation.refKind());
+        }
+        if (invalidation.refId() != null) {
+            detail.put("refId", invalidation.refId());
+        }
+        if (invalidation.sessionId() != null) {
+            detail.put("sessionId", invalidation.sessionId().toString());
+        }
+        if (invalidation.runId() != null) {
+            detail.put("runId", invalidation.runId().toString());
+        }
+        detail.put("reason", reason == null ? "source_deleted" : reason);
+        auditLogger.recordDurableChange(actorId, authzWorkspaceId.toString(), AUDIT_INVALIDATED,
+                RESOURCE_TYPE, memory.getId().toString(), detail.toString());
+    }
+
     /** Live + active, or the same 404 a missing id gets. */
     private AgentMemory requireEditable(UUID principalId, UUID memoryId) {
         AgentMemory memory = memories
@@ -341,20 +551,16 @@ public class AgentMemoryService {
     }
 
     /**
-     * D29-34 injection read: active, live rows of one <b>subject</b>, pinned first.
+     * D29-34 injection read: active, live, injectable rows of one <b>subject</b>, pinned first.
      *
-     * <p>No workspace parameter on purpose (V107): an agent's memory is one set across every workspace
-     * it is bound to, so an injection read that took a workspace could silently reintroduce the
-     * partitioning this ruling removed.</p>
+     * <p>Delegates to {@link MemoryReadService} so there is one lifecycle predicate. No workspace
+     * parameter on purpose (V107): an agent's memory is one set across every workspace it is bound to,
+     * so an injection read that took a workspace could silently reintroduce the partitioning this
+     * ruling removed.</p>
      */
     @Transactional(readOnly = true)
     public List<AgentMemory> activeMemories(UUID principalId) {
-        if (principalId == null) {
-            throw invalid("memory subject (principalId) is required");
-        }
-        return memories
-                .findByOwnerKindAndPrincipalIdAndLifecycleStateAndDeletedAtIsNullOrderByPinnedDescUpdatedAtDesc(
-                        AgentMemory.OWNER_KIND_AGENT, principalId, AgentMemory.STATE_ACTIVE);
+        return reads.injectableAgentMemories(principalId);
     }
 
     /**
@@ -425,5 +631,29 @@ public class AgentMemoryService {
 
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
+    }
+
+    private static String requireActor(String actorId) {
+        if (actorId == null || actorId.isBlank()) {
+            throw invalid("memory invalidation requires an audit actor");
+        }
+        return actorId;
+    }
+
+    private static String requireBounded(String label, String value, int maxLength) {
+        if (value == null || value.isBlank() || value.length() > maxLength) {
+            throw invalid(label + " must be 1.." + maxLength + " characters");
+        }
+        return value;
+    }
+
+    private static String optionalBounded(String label, String value, int maxLength) {
+        if (value == null) {
+            return null;
+        }
+        if (value.isBlank() || value.length() > maxLength) {
+            throw invalid(label + " must be 1.." + maxLength + " characters");
+        }
+        return value;
     }
 }

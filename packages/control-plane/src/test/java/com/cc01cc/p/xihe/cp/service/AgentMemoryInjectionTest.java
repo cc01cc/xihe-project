@@ -171,6 +171,45 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         assertTrue(entries(view).isEmpty());
     }
 
+    @Test
+    void staleRowsAreNotInjected() {
+        fixture();
+        saveMemory("stale assertion", AgentMemory.ORIGIN_UI, AgentMemory.STATE_STALE, false, 1, null);
+        Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 4_000);
+        assertEquals(AgentMemoryInjectionService.STATUS_EMPTY, view.get("status"));
+        assertTrue(entries(view).isEmpty(), "a stale row is a lifecycle read failure, not injectable text");
+        assertTrue(diagnostics(view).contains(AgentMemoryInjectionService.DIAGNOSTIC_NO_MEMORIES));
+    }
+
+    @Test
+    void supersededRowsAreNotInjected() {
+        fixture();
+        saveMemory("superseded assertion", AgentMemory.ORIGIN_UI, AgentMemory.STATE_SUPERSEDED,
+                false, 1, null);
+        Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 4_000);
+        assertEquals(AgentMemoryInjectionService.STATUS_EMPTY, view.get("status"));
+        assertTrue(entries(view).isEmpty(), "superseded text must never reach the system slot");
+    }
+
+    @Test
+    void invalidatedRowsAreNotInjectedAndNonInjectableActiveRowsAreAlsoExcluded() {
+        fixture();
+        saveMemory("invalidated assertion", AgentMemory.ORIGIN_UI, AgentMemory.STATE_INVALIDATED,
+                false, 1, null);
+        saveMemory("explicitly non-injectable", AgentMemory.ORIGIN_UI, AgentMemory.STATE_ACTIVE,
+                false, 2, null);
+        List<AgentMemory> rows = memories.findByOwnerKindAndPrincipalIdAndLifecycleStateAndDeletedAtIsNullOrderByPinnedDescUpdatedAtDesc(
+                AgentMemory.OWNER_KIND_AGENT, principalId, AgentMemory.STATE_ACTIVE);
+        AgentMemory active = rows.getFirst();
+        active.setInjectable(false);
+        memories.saveAndFlush(active);
+
+        Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 4_000);
+        assertEquals(AgentMemoryInjectionService.STATUS_EMPTY, view.get("status"));
+        assertTrue(entries(view).isEmpty(),
+                "the read face excludes invalidated rows and honors the injectable marker");
+    }
+
     // ---------------------------------------------------------------------------------------
     // fixtures / helpers
     // ---------------------------------------------------------------------------------------

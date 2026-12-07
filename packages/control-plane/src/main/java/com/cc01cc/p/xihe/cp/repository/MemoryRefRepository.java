@@ -20,4 +20,13 @@ public interface MemoryRefRepository extends JpaRepository<MemoryRef, UUID> {
     List<MemoryRef> findByMemoryIdOrderByCreatedAtAsc(UUID memoryId);
 
     long countByMemoryId(UUID memoryId);
+
+    /** task-2007: the source-resource deletion lookup (for example {@code file:/docs/release.md}). */
+    List<MemoryRef> findByRefKindAndRefId(String refKind, String refId);
+
+    /** task-2007: every memory that recorded this session as a source. */
+    List<MemoryRef> findBySessionId(UUID sessionId);
+
+    /** task-2007: every memory that recorded this run as a source. */
+    List<MemoryRef> findByRunId(UUID runId);
 }

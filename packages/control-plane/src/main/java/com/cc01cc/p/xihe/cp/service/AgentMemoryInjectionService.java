@@ -1,12 +1,10 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.entity.AgentMemory;
-import com.cc01cc.p.xihe.cp.repository.AgentMemoryRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,23 +65,13 @@ public class AgentMemoryInjectionService {
     public static final String DIAGNOSTIC_ENTRY_CAP = "memory_entry_cap";
     public static final String DIAGNOSTIC_TOKEN_CAP = "memory_token_cap";
 
-    private final AgentMemoryRepository memories;
+    private final MemoryReadService reads;
+    private final MemoryRetrievalService retrieval;
 
-    public AgentMemoryInjectionService(AgentMemoryRepository memories) {
-        this.memories = memories;
+    public AgentMemoryInjectionService(MemoryReadService reads, MemoryRetrievalService retrieval) {
+        this.reads = reads;
+        this.retrieval = retrieval;
     }
-
-    /**
-     * The injection order: pinned first, freshest second, then the id as a deterministic tiebreak.
-     *
-     * <p>PLAN-0629 M1-5 (V106) removed the {@code profile}/{@code fact} classification, so the old
-     * "profile before fact inside a pinned group" key is gone; ordering no longer claims anything about
-     * the assertion itself.</p>
-     */
-    private static final Comparator<AgentMemory> INJECTION_ORDER = Comparator
-            .comparingInt((AgentMemory memory) -> memory.isPinned() ? 0 : 1)
-            .thenComparing(AgentMemory::getUpdatedAt, Comparator.reverseOrder())
-            .thenComparing(memory -> memory.getId().toString());
 
     /**
      * @param maxEntries positive entry cap (already bounded by the caller)
@@ -98,40 +86,28 @@ public class AgentMemoryInjectionService {
             diagnostics.add(DIAGNOSTIC_MISSING_PRINCIPAL);
             return view(STATUS_FAILED, List.of(), false, diagnostics, maxEntries, maxTokens, 0);
         }
-        List<AgentMemory> rows = memories
-                .findByOwnerKindAndPrincipalIdAndLifecycleStateAndDeletedAtIsNullOrderByPinnedDescUpdatedAtDesc(
-                        AgentMemory.OWNER_KIND_AGENT, principalId, AgentMemory.STATE_ACTIVE);
+        List<AgentMemory> rows = reads.injectableAgentMemories(principalId);
         if (rows.isEmpty()) {
             // PLAN-0678 T2.3: "nothing to inject" must be distinguishable from "injection skipped".
             diagnostics.add(DIAGNOSTIC_NO_MEMORIES);
             return view(STATUS_EMPTY, List.of(), false, diagnostics, maxEntries, maxTokens, 0);
         }
-        // The repository orders by (pinned, updated_at); the final order is decided here, once, so
-        // the tiebreak is identical for every caller.
-        List<AgentMemory> ordered = new ArrayList<>(rows);
-        ordered.sort(INJECTION_ORDER);
-        boolean truncated = false;
+        MemoryRetrievalService.Selection selection = retrieval.select(rows, maxEntries, maxTokens,
+                java.time.Instant.now());
         List<Map<String, Object>> entries = new ArrayList<>();
-        int used = 0;
-        for (AgentMemory memory : ordered) {
-            if (entries.size() >= maxEntries) {
-                truncated = true;
-                diagnostics.add(DIAGNOSTIC_BUDGET_TRIMMED);
-                diagnostics.add(DIAGNOSTIC_ENTRY_CAP);
-                break;
-            }
-            int tokens = estimateTokens(memory.getContent());
-            if (used + tokens > maxTokens) {
-                truncated = true;
-                diagnostics.add(DIAGNOSTIC_BUDGET_TRIMMED);
-                diagnostics.add(DIAGNOSTIC_TOKEN_CAP);
-                break;
-            }
-            used += tokens;
-            entries.add(entry(memory, tokens));
+        for (MemoryRetrievalService.Admission admission : selection.admitted()) {
+            entries.add(entry(admission.memory(), admission.tokens()));
         }
-        return view(truncated ? STATUS_TRUNCATED : STATUS_READY, entries, truncated, diagnostics,
-                maxEntries, maxTokens, used);
+        if (selection.truncated()) {
+            diagnostics.add(DIAGNOSTIC_BUDGET_TRIMMED);
+            if (entries.size() >= maxEntries) {
+                diagnostics.add(DIAGNOSTIC_ENTRY_CAP);
+            } else {
+                diagnostics.add(DIAGNOSTIC_TOKEN_CAP);
+            }
+        }
+        return view(selection.truncated() ? STATUS_TRUNCATED : STATUS_READY, entries,
+                selection.truncated(), diagnostics, maxEntries, maxTokens, selection.usedTokens());
     }
 
     /**
