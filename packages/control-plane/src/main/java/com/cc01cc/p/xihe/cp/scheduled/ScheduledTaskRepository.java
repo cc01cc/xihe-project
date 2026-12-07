@@ -144,6 +144,9 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
     /**
      * Legacy time-source stall marker. task-1712 no longer calls it from the scanner; it remains
      * only because the nullability contract pins this predicate against the real JPQL.
+     *
+     * @deprecated retain only for the nullability contract; production uses
+     *     {@link #expireDueOnceTasks(Instant)} and the trigger-bus path.
      */
     @Deprecated
     @Modifying
@@ -161,6 +164,9 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
      * Legacy name kept only for the nullability contract. task-1712's production claim is
      * {@link #claimDueByNextFireAt(UUID, Instant)}: it is a CAS on the time-source row without
      * borrowing the retired {@code firing} action state.
+     *
+     * @deprecated production uses {@link #claimDueByNextFireAt(UUID, Instant)}; retain only
+     *     for the nullability contract.
      */
     @Deprecated
     @Modifying

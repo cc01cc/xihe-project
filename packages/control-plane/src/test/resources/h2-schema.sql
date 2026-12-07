@@ -856,11 +856,11 @@ MERGE INTO config_keys (
     'string',
     NULL,
     JSON '{"mode":"reject"}',
-    ARRAY['instance', 'user', 'workspace'],
+    ARRAY['instance', 'user', 'workspace-default', 'workspace'],
     TRUE,
     TRUE,
-    FALSE,
-    FALSE
+    TRUE,
+    TRUE
 );
 
 MERGE INTO config_keys (
@@ -871,11 +871,11 @@ MERGE INTO config_keys (
     'array',
     NULL,
     JSON '{"mode":"reject"}',
-    ARRAY['instance', 'user', 'workspace'],
+    ARRAY['instance', 'user', 'workspace-default', 'workspace'],
     TRUE,
     TRUE,
-    FALSE,
-    FALSE
+    TRUE,
+    TRUE
 );
 
 MERGE INTO config_keys (
@@ -886,11 +886,11 @@ MERGE INTO config_keys (
     'array',
     NULL,
     JSON '{"locked":"clear","mode":"reject"}',
-    ARRAY['instance', 'user', 'workspace'],
+    ARRAY['instance', 'user', 'workspace-default', 'workspace'],
     TRUE,
     TRUE,
-    FALSE,
-    FALSE
+    TRUE,
+    TRUE
 );
 
 MERGE INTO config_keys (
@@ -901,11 +901,11 @@ MERGE INTO config_keys (
     'string',
     NULL,
     JSON '{"mode":"reject"}',
-    ARRAY['instance', 'user', 'workspace'],
+    ARRAY['instance', 'user', 'workspace-default', 'workspace'],
     TRUE,
     TRUE,
-    FALSE,
-    FALSE
+    TRUE,
+    TRUE
 );
 
 MERGE INTO config_keys (

@@ -32,6 +32,18 @@ doc_type: architecture
 读取时按 `workspace → workspace-default → user → instance → built-in` 解析。
 读面返回的是某一层的原始值，不等于合并后的 effective 结果；排查时先确认当前读的是哪一层。
 
+配置键按继承语义分为五类：scalar、collection、whole-unit、guardrail、session-only。
+scalar 与 collection 按键继承，whole-unit 只取首个已定义层的完整文档，不做字段合并。
+guardrail 只存在于实例层，低层只能表达期望值，不能放宽实例硬边界。
+session-only 进入 Session 快照；只有声明为 `session_overridable` 的键才可保存 Session 期望值。
+完整域矩阵与 `context-templates` 的 workspace-default 落点见
+[`spec/configuration/layer-matrix.md`](../../../spec/configuration/layer-matrix.md)。
+
+`ConfigKeyRegistry` 启动时执行矩阵一致性检查：
+同一顶层单元的嵌套声明必须在层集合与 Session 标志上一致；
+`session_overridable` 必须带 `session_surface`；
+实例层 guardrail 不得可被 Session 覆盖。
+
 ### 1.1 工作区配置走工作区作用域路由
 
 per-workspace 配置不再走全局 `/api/v1/config/...` 路由；它只挂在工作区资源下：

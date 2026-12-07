@@ -135,6 +135,9 @@ public class ScheduledTaskApiService {
     /**
      * Compatibility constructor for the existing service tests. Production wiring uses the
      * occurrence publisher above; the legacy dispatcher is a loud RETIRED stub.
+     *
+     * @deprecated production wiring uses the occurrence publisher constructor; this overload is
+     *     only for the existing service tests.
      */
     @Deprecated(forRemoval = true)
     ScheduledTaskApiService(ScheduledTaskRepository scheduledTaskRepository,

@@ -132,6 +132,11 @@ public class ConfigKeyRegistry implements ApplicationRunner {
             rows.set(index, ConfigKeySchemaSupport.withResolvedTopLevel(rows, rows.get(index)));
         }
         validate(rows, constraintProblems);
+        constraintProblems.addAll(ConfigMatrix.validate(rows));
+        if (!constraintProblems.isEmpty()) {
+            throw new IllegalStateException("config_keys validation failed:\n- "
+                    + String.join("\n- ", constraintProblems));
+        }
 
         Map<String, KeyDecl> keyed = new LinkedHashMap<>();
         Map<String, List<KeyDecl>> grouped = new LinkedHashMap<>();
@@ -346,6 +351,15 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         return row != null && row.sessionOverridable();
     }
 
+    /** task-1862: the declaration's inheritance class, derived only from the declaration row. */
+    ConfigMatrix.KeyClass matrixClass(String domain, String topLevelKey) {
+        KeyDecl row = declaration(domain, topLevelKey);
+        if (row == null) {
+            return null;
+        }
+        return ConfigMatrix.classify(row, layers(domain, topLevelKey));
+    }
+
     /** {@code constraint.locked=clear} means a whole-row clear is forbidden. */
     public String blockedClearReason(String domain, String topLevelKey) {
         for (KeyDecl row : rows(domain)) {
@@ -399,9 +413,7 @@ public class ConfigKeyRegistry implements ApplicationRunner {
                 problems.add(required + ": required declaration has no default");
             }
         }
-        if (!problems.isEmpty()) {
-            throw new IllegalStateException("config_keys validation failed:\n- " + String.join("\n- ", problems));
-        }
+        // Matrix consistency is appended by load(), after every row has a resolved top-level key.
     }
 
     /** task-1537 item 2: member-type validation lives in {@link ConfigKeyValueValidator#parse}. */

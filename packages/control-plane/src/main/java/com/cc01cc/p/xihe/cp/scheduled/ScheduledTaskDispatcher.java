@@ -7,6 +7,9 @@ package com.cc01cc.p.xihe.cp.scheduled;
  * bus through {@code TriggerScheduleOccurrenceService}; any call to these methods is a wiring bug,
  * not a fallback. The methods remain callable only so the existing test seam keeps compiling and
  * fails loudly if a future change tries to resurrect the old path.</p>
+ *
+ * @deprecated production uses {@link com.cc01cc.p.xihe.cp.trigger.TriggerScheduleOccurrenceService};
+ *     this class remains only as a loud test seam.
  */
 @Deprecated(forRemoval = true)
 public final class ScheduledTaskDispatcher {

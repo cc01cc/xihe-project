@@ -138,42 +138,44 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void put_contextTemplatesDomain_answers400BecauseItHasNoGenericConfigReadFace() {
-        // task-183: context-templates owns a dedicated template API but has NO generic config
-        // read face (no meta view), so accepting a workspace-default write here would persist a
-        // layer no generic read surface could serve. Same 400 shape as model-config.
+    void put_contextTemplatesDomain_acceptsWorkspaceDefaultWholeUnit() {
+        // task-1862: ContextTemplateService already resolves workspace-default between
+        // workspace and user. The declaration table now exposes that same layer, so the
+        // dedicated service can store and read the whole unit instead of being rejected by
+        // the generic layer gate.
         ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/workspace-default/context-templates"), HttpMethod.PUT,
-            new HttpEntity<>(Map.of("templates", "[]"), authHeaders(adminToken())), Map.class);
+            new HttpEntity<>(Map.of(), authHeaders(adminToken())), Map.class);
 
-        assertEquals(HttpStatus.BAD_REQUEST, resp.getStatusCode());
-        assertEquals("DOMAIN_NOT_WORKSPACE_WRITABLE", resp.getBody().get("code"));
+        assertEquals(HttpStatus.OK, resp.getStatusCode());
     }
 
     @Test
-    void put_contextTemplatesDomain_answers400DomainNotWorkspaceWritableEvenWhenBodyFailsTemplateSchema() {
-        // task-196 regression (real-stack F1): a body that the template schema would reject must
-        // still answer the LAYER verdict, not the template validator's code. Before the guard moved
-        // to writeLayer's entry, {"anything":"x"} answered 400 INVALID_CONTEXT_TEMPLATE while the
-        // status matched and only the code was wrong.
+    void put_contextTemplatesDomain_returnsTemplateValidationAfterLayerGatePasses() {
+        // task-1862 reverses the old task-183 rejection: once the layer is declared, an
+        // invalid template body must reach the dedicated validator rather than being masked
+        // by DOMAIN_NOT_WORKSPACE_WRITABLE.
         ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/workspace-default/context-templates"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("anything", "x"), authHeaders(adminToken())), Map.class);
 
         assertEquals(HttpStatus.BAD_REQUEST, resp.getStatusCode());
-        assertEquals("DOMAIN_NOT_WORKSPACE_WRITABLE", resp.getBody().get("code"));
+        assertEquals("INVALID_CONTEXT_TEMPLATE", resp.getBody().get("code"));
     }
 
     @Test
-    void delete_contextTemplatesDomain_answers400Too() {
-        // README-183 requirement 1 covers DELETE as well: the service guards the layer before the
-        // template-specific checks, so a clear on this domain cannot slip past the narrowed set.
+    void delete_contextTemplatesWorkspaceDefaultKey_isAccepted() {
+        // The workspace-default whole unit now participates in the same delete path as the
+        // other inherited layers.
+        String admin = adminToken();
+        restClient.exchange(
+            url("/api/v1/config/workspace-default/context-templates"), HttpMethod.PUT,
+            new HttpEntity<>(Map.of(), authHeaders(admin)), Map.class);
         ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/workspace-default/context-templates/templates"), HttpMethod.DELETE,
-            new HttpEntity<>(authHeaders(adminToken())), Map.class);
+            new HttpEntity<>(authHeaders(admin)), Map.class);
 
-        assertEquals(HttpStatus.BAD_REQUEST, resp.getStatusCode());
-        assertEquals("DOMAIN_NOT_WORKSPACE_WRITABLE", resp.getBody().get("code"));
+        assertEquals(HttpStatus.OK, resp.getStatusCode());
     }
 
     @Test

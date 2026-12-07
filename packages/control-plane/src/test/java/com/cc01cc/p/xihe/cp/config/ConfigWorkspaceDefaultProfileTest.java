@@ -115,16 +115,16 @@ class ConfigWorkspaceDefaultProfileTest {
     }
 
     @Test
-    void workspaceDefaultWritableSet_isTheFourBehaviorDomains_andWorkspaceLayerHoldsFour() {
+    void workspaceDefaultWritableSet_includesContextTemplatesButExcludesModelDomains() {
         // T2.4 (D-1122 49A): the model 4 domains left BOTH workspace-scoped layers.
-        // workspace-default = the four behavior domains (WORKSPACE_WRITABLE ∩ UI_DOMAINS).
+        // task-1862 adds context-templates as an inheritable whole unit.
         for (String domain : java.util.List.of("agent-config", "approval-policy", "job-policy")) {
             assertTrue(ConfigService.isLayerWritable("workspace-default", domain), domain);
         }
         for (String domain : java.util.List.of("model-config", "embedding", "rag")) {
             assertFalse(ConfigService.isLayerWritable("workspace-default", domain), domain);
         }
-        assertFalse(ConfigService.isLayerWritable("workspace-default", "context-templates"));
+        assertTrue(ConfigService.isLayerWritable("workspace-default", "context-templates"));
         assertFalse(ConfigService.isLayerWritable("workspace-default", "model-config"));
         assertFalse(ConfigService.isLayerWritable("workspace-default", "pricing"));
 

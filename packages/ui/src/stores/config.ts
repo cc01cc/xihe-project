@@ -21,7 +21,8 @@ import { useSessionStore } from "./session";
  * UI 可读写的配置层。task-253（用户 2026-11-10 裁定）：**全局设置不再暴露 workspace 层** ——
  * 工作区层是每工作区的覆盖层，编辑面在工作区设置页，不在全局设置左栏。
  * 这里收窄不是文档美化：任何还想在全局设置传 "workspace" 的调用点会在 typecheck 当场失败，
- * 是「全局面不写 workspace 层」的编译期保证（CP 契约侧该层仍在，只按 deprecated 处理）。
+ * 是「全局面不写 workspace 层」的编译期保证。CP 的全局读面也拒绝 `layer=workspace`
+ * （task-1863）；per-workspace 行集只走 `/workspaces/{workspaceId}/config/...`。
  *
  * PLAN-0766（D-928/D-931，task-160）：新增的是**共享的 workspace-default 层**，不是
  * per-workspace 层。wire 值小写 `workspace-default`（契约 b05aad952: GET
@@ -32,9 +33,8 @@ import { useSessionStore } from "./session";
  * PLAN-0773 M4-1（task-190）：**新增的是 per-workspace 层** `workspace` —— 与上面那个
  * `workspace-default` **不是一回事**，两者并存且命名必须能一眼区分：
  * - `workspace-default` = **部署级共享默认值**（一份行集，对所有没显式覆盖的工作区生效，`D-928`）；
- * - `workspace` = **某一个工作区自己的行集**（身份由 `X-Workspace-Id` 头承载，CP 侧
- *   `ConfigController.java:172-180` 解析，契约 `PUT /api/v1/config/workspace/{domain}` 现为
- *   `deprecated: true` 但仍在服务；退役前置条件「工作区设置重构落地」= 本条）。
+ * - `workspace` = **某一个工作区自己的行集**（身份由 path 的 `workspaceId` 承载；
+ *   `PUT /api/v1/workspaces/{workspaceId}/config/{domain}` 是唯一写面，task-1863）。
  *
  * 设置区**不得**因此变成四层：`lib/settingsIa.ts` 的 `SettingsLayer` 同批收窄为
  * `Exclude<ConfigLayer, "workspace">` —— 加层与收窄**必须同一批**，否则中间态会让
@@ -139,21 +139,15 @@ export function isDomainReadableWithoutAdmin(domain: ConfigDomain): boolean {
 
 /**
  * `workspace-default`（部署级共享默认，PLAN-0766/D-928）与 `workspace`（per-workspace，
- * PLAN-0773 M4-1）**共用**这张矩阵：CP 侧两者都由 `WORKSPACE_WRITABLE_DOMAINS` 约束。
+ * PLAN-0773 M4-1）**共用**这张设置页矩阵：两者都由 `config_keys.layers` 约束。
  *
- * <p><b>2026-11-13 D-1122 49A / PLAN-0766 T2.4</b>：模型 4 域（model-config / model-config /
- * embedding / rag）**退出工作区层** —— 它们在实例层与用户层仍可写、工作区层仍可读合并值，但
- * 不再是工作区层（含 workspace-default）的可写面。CP 侧 `ConfigService.java:102-103` 的
- * `WORKSPACE_WRITABLE_DOMAINS` 是 5 域（4 个行为域 + service-only 的 `context-templates`），
- * 通用 config API 只能服务 12 个 UI 域 ⇒ T2.4 后交集 = 4 域（`ConfigService.java:115-118`）。</p>
+ * <p><b>D-1122 49A / task-1862</b>：`embedding` 与 `rag` 退出所有工作区面；
+ * `model-config` 在工作区只开放三个模板键，profile/defaults 等仍归实例/用户层。
+ * `context-templates` 是可继承 whole-unit，但它由资源区专用页面承载，不进本通用设置矩阵。</p>
  *
- * <p><b>2026-11-14 task-485 / task-226（用户裁定）</b>：`agent-config` 也**撤下工作区层**
- * ⇒ 交集 = **3 域**。用户原话「工作区没有智能体模板与角色，工作区（能）有的是能用的智能体」：
- * 模板与角色归**智能体配置**（实例/用户层），工作区只做**绑定**（绑定面 = task-226 P1，未实施）。
- * CP 侧 `WORKSPACE_WRITABLE_DOMAINS` **本轮未改**（仍含 `agent-config`，那是 P1 的事）——
- * 本数组是「UI 有哪些域」的事实镜像，UI 不再出现的域不必等 CP 收缩。判据：
- * `stores/__tests__/configStore.spec.ts` 的矩阵事实断言 + 矩阵 v2 正文
- * `internal/A03-xihe/docs/settings-layer-domain-matrix-v2.md` §3。</p>
+ * <p><b>task-485 / task-226（用户裁定）</b>：工作区设置只暴露
+ * `agent-config`、`approval-policy`、`job-policy` 三个行为域；工作区没有智能体模板与角色，
+ * 只有能用的智能体。矩阵正文见 `spec/configuration/layer-matrix.md`。</p>
  */
 const GENERIC_WORKSPACE_DOMAINS = ["agent-config", "approval-policy", "job-policy"] as const;
 

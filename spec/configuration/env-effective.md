@@ -4,12 +4,14 @@
 > 实现状态：`partial`  
 > Owner：CP ConfigService + process-specific consumers  
 > 消费者：CP、Agent、Runtime、UI、Audit  
-> 来源：PLAN-0389、DEV-003、ConfigService、config-management、PLAN-0574
-> 更新日期：2026-10-29
+> 来源：PLAN-0389、DEV-003、ConfigService、config-management、PLAN-0574、task-1862
+> 更新日期：2026-12-08
+
+继承类别与逐层域矩阵见 [`layer-matrix.md`](layer-matrix.md)。
 
 ## 层与优先级
 
-目标 effective chain：`per-call > CLI --set > env > workspace > user > instance > code default`。`env` 命中后锁定对应 key；workspace/user/instance 仍可展示原值和被覆盖原因，不静默合并。**业务链 `CLI --set` 为 deferred（PLAN-0574 裁定）**：该层当前没有消费方语义（业务域键以 DB 为权威，env 兜底已单独登记），先在 spec 定义语义再实现，CLI 不提供业务域 `--set` 入口。
+目标 effective chain：`per-call > CLI --set > env > admin-lock > workspace > workspace-default > user > instance > code default`。`env` 命中后锁定对应 key；workspace/workspace-default/user/instance 仍可展示原值和被覆盖原因，不静默合并。**业务链 `CLI --set` 为 deferred（PLAN-0574 裁定）**：该层当前没有消费方语义（业务域键以 DB 为权威，env 兜底已单独登记），先在 spec 定义语义再实现，CLI 不提供业务域 `--set` 入口。
 
 ## bootstrap `--set`（已实现，PLAN-0574 M4）
 
