@@ -1,16 +1,49 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
 
 export const PACKAGED_PORT_KEYS = ["ui", "cp", "agent", "runtime", "postgres"] as const;
 export type PackagedPortKey = (typeof PACKAGED_PORT_KEYS)[number];
 export type PackagedPorts = Record<PackagedPortKey, number>;
 
+export const DEFAULT_INSTANCE_NAME = "default";
 export const E2E_PORT_MIN = 27_000;
 export const E2E_PORT_MAX = 29_999;
 export const PACKAGED_PORT_WIDTH = PACKAGED_PORT_KEYS.length;
 export const DEV_STACK_PORT_MIN = 12_630;
 export const DEV_STACK_PORT_MAX = 12_654;
+
+const INSTANCE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+
+export function normalizeInstanceName(value?: string): string {
+    const instance = value ?? DEFAULT_INSTANCE_NAME;
+    if (instance.trim() !== instance || instance.includes("..") || !INSTANCE_NAME.test(instance)) {
+        throw new Error(
+            "--instance must use 1-128 letters, digits, dots, underscores or hyphens; " +
+                "start with a letter or digit and contain no path separators or '..'",
+        );
+    }
+    return instance;
+}
+
+export function launcherInstanceArgs(instance?: string): string[] {
+    return ["--instance", normalizeInstanceName(instance)];
+}
+
+export function instanceRunRoot(baseRoot: string, instance?: string): string {
+    const name = normalizeInstanceName(instance);
+    const root = resolve(baseRoot);
+    return name === DEFAULT_INSTANCE_NAME ? root : resolve(root, "instances", name);
+}
+
+export function instanceDataRoot(localAppData: string, instance?: string): string {
+    return resolve(localAppData, "Xihe", "instances", normalizeInstanceName(instance));
+}
+
+export function packagedPortSeed(runId: string, instance?: string): string {
+    const name = normalizeInstanceName(instance);
+    return name === DEFAULT_INSTANCE_NAME ? runId : `${runId}:${name}`;
+}
 
 export interface PackagedPortsDocument {
     stackId?: string;
@@ -18,6 +51,7 @@ export interface PackagedPortsDocument {
 }
 
 export interface PackagedLaneOptions {
+    instance: string;
     root: string;
     stage: string;
     portBase: number;
@@ -232,19 +266,13 @@ export function isFirstRunPending(payload: unknown): boolean {
  * instance directory (`instances/<slug>/secrets`), not the global LOCALAPPDATA/Xihe root.
  * Read the manifest so the lane proves the real write location instead of a stale path.
  */
-export function resolveInstanceDataRoot(localAppData: string): string {
-    const instancesRoot = resolve(localAppData, "Xihe", "instances");
-    if (!existsSync(instancesRoot)) {
-        throw new Error(`instances root missing: ${instancesRoot}`);
+export function resolveInstanceDataRoot(localAppData: string, instance?: string): string {
+    const dataRoot = instanceDataRoot(localAppData, instance);
+    const manifestPath = resolve(dataRoot, "instance.json");
+    if (!existsSync(manifestPath)) {
+        throw new Error(`instance manifest missing: ${manifestPath}`);
     }
-    const entries = readdirSync(instancesRoot, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => resolve(instancesRoot, entry.name))
-        .filter((candidate) => existsSync(resolve(candidate, "instance.json")));
-    if (entries.length === 0) {
-        throw new Error(`no instance manifest under ${instancesRoot}`);
-    }
-    return entries.find((candidate) => candidate.endsWith("default")) ?? entries[0]!;
+    return dataRoot;
 }
 
 export function instanceSecretPath(

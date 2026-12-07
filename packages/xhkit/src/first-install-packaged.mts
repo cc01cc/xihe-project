@@ -15,9 +15,14 @@ import {
     coverageLocalAppData,
     firstInstallSpecCoverage,
     firstInstallSpecEnv,
+    instanceDataRoot,
+    instanceRunRoot,
     instanceSecretPath,
     isFirstRunPending,
     launcherChildEnv,
+    launcherInstanceArgs,
+    normalizeInstanceName,
+    packagedPortSeed,
     parsePackagedPorts,
     resolveInstanceDataRoot,
     type PackagedLaneOptions,
@@ -38,6 +43,7 @@ interface CliOptions extends PackagedLaneOptions {
 
 interface RunResult {
     runId: string;
+    instance: string;
     root: string;
     stage: string;
     dataRoot: string;
@@ -60,6 +66,7 @@ LOCALAPPDATA data root and 27000-29999 ports, proves first-run.pending, then run
 goldpath-first-install.spec.ts and always stops the stack.
 
 Options:
+  --instance <id>              packaged instance id (default: default)
   --root <dir>                 isolated root outside the checkout
   --stage <dir>                explicit packaged stage (default <root>/pkg/stage)
   --port-base <n>              first of five contiguous ports
@@ -93,6 +100,7 @@ export function parseCliOptions(argv: string[], runId = "preview"): CliOptions {
     let root: string | undefined;
     let stage: string | undefined;
     let portBase: number | undefined;
+    let instance: string | undefined;
     let cpJar: string | undefined;
     let agentDir: string | undefined;
     let runtimeExe: string | undefined;
@@ -115,6 +123,10 @@ export function parseCliOptions(argv: string[], runId = "preview"): CliOptions {
         switch (token) {
             case "--root":
                 root = requireValue(argv, index, token);
+                index += 1;
+                break;
+            case "--instance":
+                instance = requireValue(argv, index, token);
                 index += 1;
                 break;
             case "--stage":
@@ -202,8 +214,13 @@ export function parseCliOptions(argv: string[], runId = "preview"): CliOptions {
         throw new Error("--reuse-stage needs --stage or --root");
     }
 
-    const resolvedRoot = resolve(root ?? join("G:/zeotmp", "xh-first-install", runId));
+    const resolvedInstance = normalizeInstanceName(instance);
+    const resolvedRoot = instanceRunRoot(
+        resolve(root ?? join("G:/zeotmp", "xh-first-install", runId)),
+        resolvedInstance,
+    );
     return {
+        instance: resolvedInstance,
         root: resolvedRoot,
         stage: resolve(stage ?? join(resolvedRoot, "pkg", "stage")),
         portBase: portBase ?? 0,
@@ -398,6 +415,7 @@ function pnpmCommand(): string {
 
 async function stopStack(
     stage: string,
+    instance: string,
     dataRoot: string,
     env: NodeJS.ProcessEnv,
     logPath: string,
@@ -413,6 +431,7 @@ async function stopStack(
             "stop",
             "--install",
             stage,
+            ...launcherInstanceArgs(instance),
             "--data-root",
             dataRoot,
             "--quiet",
@@ -426,6 +445,7 @@ async function stopStack(
 
 async function startStack(input: {
     stage: string;
+    instance: string;
     dataRoot: string;
     env: NodeJS.ProcessEnv;
     logPath: string;
@@ -440,6 +460,7 @@ async function startStack(input: {
             "start",
             "--install",
             input.stage,
+            ...launcherInstanceArgs(input.instance),
             "--data-root",
             input.dataRoot,
             "--no-browser",
@@ -455,6 +476,7 @@ async function startStack(input: {
 
 async function waitForFirstRunReady(input: {
     cpPort: number;
+    instance: string;
     dataRoot: string;
     localAppData: string;
 }): Promise<void> {
@@ -465,14 +487,14 @@ async function waitForFirstRunReady(input: {
         isFirstRunPending,
     );
     if (!isFirstRunPending(status)) throw new Error("first-run status did not report pending=true");
-    const instanceDataRoot = resolveInstanceDataRoot(input.localAppData);
-    requireFile(instanceSecretPath(instanceDataRoot, "first-run.pending"), "first-run.pending");
+    const resolvedDataRoot = resolveInstanceDataRoot(input.localAppData, input.instance);
+    requireFile(instanceSecretPath(resolvedDataRoot, "first-run.pending"), "first-run.pending");
     requireFile(
-        instanceSecretPath(instanceDataRoot, "admin-credentials.json"),
+        instanceSecretPath(resolvedDataRoot, "admin-credentials.json"),
         "admin-credentials.json",
     );
-    if (resolve(input.dataRoot) !== resolve(instanceDataRoot)) {
-        throw new Error(`instance data root drifted: ${instanceDataRoot} != ${input.dataRoot}`);
+    if (resolve(input.dataRoot) !== resolve(resolvedDataRoot)) {
+        throw new Error(`instance data root drifted: ${resolvedDataRoot} != ${input.dataRoot}`);
     }
 }
 
@@ -500,7 +522,7 @@ async function runOne(input: {
 }> {
     const label = `${input.coverage.locale}/${input.coverage.viewport}`;
     const localAppData = coverageLocalAppData(input.options.root, input.coverage);
-    const dataRoot = join(localAppData, "Xihe", "instances", "default");
+    const dataRoot = instanceDataRoot(localAppData, input.options.instance);
     if (existsSync(dataRoot)) {
         throw new Error(`refusing to reuse data root ${dataRoot}; use a new --root`);
     }
@@ -508,10 +530,11 @@ async function runOne(input: {
     const suffix = `${input.index + 1}-${input.coverage.locale}-${input.coverage.viewport}`;
     const startLog = join(input.options.root, "logs", `launcher-start-${suffix}.log`);
     process.stdout.write(
-        `[first-install] launcher start stage=${input.options.stage} cp=${input.ports.cp} data=${dataRoot} (${label})\n`,
+        `[first-install] launcher start instance=${input.options.instance} stage=${input.options.stage} cp=${input.ports.cp} data=${dataRoot} (${label})\n`,
     );
     const startExit = await startStack({
         stage: input.options.stage,
+        instance: input.options.instance,
         dataRoot,
         env,
         logPath: startLog,
@@ -529,7 +552,12 @@ async function runOne(input: {
         stopExitCode: number;
     } | null = null;
     try {
-        await waitForFirstRunReady({ cpPort: input.ports.cp, dataRoot, localAppData });
+        await waitForFirstRunReady({
+            cpPort: input.ports.cp,
+            instance: input.options.instance,
+            dataRoot,
+            localAppData,
+        });
         if (!input.options.spec) {
             outcome = {
                 dataRoot,
@@ -594,6 +622,7 @@ async function runOne(input: {
     try {
         stopExitCode = await stopStack(
             input.options.stage,
+            input.options.instance,
             dataRoot,
             env,
             join(input.options.root, "logs", `launcher-stop-${suffix}.log`),
@@ -636,13 +665,12 @@ async function main(argv: string[]): Promise<number> {
     const coverage = firstInstallSpecCoverage(options);
     const result: RunResult = {
         runId,
+        instance: options.instance,
         root: options.root,
         stage: options.stage,
-        dataRoot: join(
+        dataRoot: instanceDataRoot(
             coverageLocalAppData(options.root, coverage[0]!),
-            "Xihe",
-            "instances",
-            "default",
+            options.instance,
         ),
         ports: null,
         firstRunPending: false,
@@ -658,7 +686,12 @@ async function main(argv: string[]): Promise<number> {
     try {
         if (options.build) {
             const portBase =
-                options.portBase > 0 ? options.portBase : await choosePortBase(runId, portIsFree);
+                options.portBase > 0
+                    ? options.portBase
+                    : await choosePortBase(
+                          packagedPortSeed(runId, options.instance),
+                          portIsFree,
+                      );
             options.portBase = portBase;
             process.stdout.write(
                 `[first-install] build stage root=${pkgRoot} portBase=${portBase}\n`,

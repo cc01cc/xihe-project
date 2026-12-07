@@ -10,11 +10,17 @@ import {
     buildStageArgs,
     choosePortBase,
     coverageLocalAppData,
+    DEFAULT_INSTANCE_NAME,
     firstInstallSpecCoverage,
     firstInstallSpecEnv,
+    instanceDataRoot,
+    instanceRunRoot,
     instanceSecretPath,
     isFirstRunPending,
     launcherChildEnv,
+    launcherInstanceArgs,
+    normalizeInstanceName,
+    packagedPortSeed,
     parsePackagedPorts,
     resolveInstanceDataRoot,
     type PackagedLaneOptions,
@@ -24,6 +30,7 @@ const PORTS = { ui: 28_100, cp: 28_101, agent: 28_102, runtime: 28_103, postgres
 
 function options(overrides: Partial<PackagedLaneOptions> = {}): PackagedLaneOptions {
     return {
+        instance: "default",
         root: "G:\\zeotmp\\first-install",
         stage: "G:\\zeotmp\\first-install\\pkg\\stage",
         portBase: PORTS.ui,
@@ -203,4 +210,64 @@ test("CLI accepts repeatable viewport and locale coverage", () => {
     );
     assert.deepEqual(parsed.viewports, ["1440x900"]);
     assert.deepEqual(parsed.locales, ["en"]);
+});
+
+test("instance names default, isolate paths, and reject traversal", () => {
+    assert.equal(DEFAULT_INSTANCE_NAME, "default");
+    assert.equal(normalizeInstanceName(), "default");
+    assert.equal(normalizeInstanceName("alpha-2"), "alpha-2");
+    assert.deepEqual(launcherInstanceArgs(), ["--instance", "default"]);
+    assert.deepEqual(launcherInstanceArgs("alpha"), ["--instance", "alpha"]);
+    assert.equal(instanceRunRoot("G:\\zeotmp\\run", "default"), "G:\\zeotmp\\run");
+    assert.equal(
+        instanceRunRoot("G:\\zeotmp\\run", "alpha"),
+        "G:\\zeotmp\\run\\instances\\alpha",
+    );
+    assert.equal(
+        instanceDataRoot("G:\\localappdata", "alpha"),
+        "G:\\localappdata\\Xihe\\instances\\alpha",
+    );
+    assert.equal(packagedPortSeed("run-1", "default"), "run-1");
+    assert.notEqual(packagedPortSeed("run-1", "alpha"), "run-1");
+    for (const invalid of ["", "alpha/beta", "alpha\\beta", "..", "alpha..beta", ".hidden"]) {
+        assert.throws(() => normalizeInstanceName(invalid), /--instance/);
+    }
+});
+
+test("CLI keeps the default paths and isolates a custom instance lane", () => {
+    const base = parseCliOptions(["--no-spec"], "run");
+    assert.equal(base.instance, "default");
+    assert.equal(base.root, "G:\\zeotmp\\xh-first-install\\run");
+    assert.equal(base.stage, "G:\\zeotmp\\xh-first-install\\run\\pkg\\stage");
+
+    const custom = parseCliOptions(["--instance", "alpha", "--no-spec"], "run");
+    assert.equal(custom.instance, "alpha");
+    assert.equal(custom.root, "G:\\zeotmp\\xh-first-install\\run\\instances\\alpha");
+    assert.equal(custom.stage, `${custom.root}\\pkg\\stage`);
+});
+
+test("instance data root resolves only the requested manifest", (t) => {
+    const localAppData = mkdtempSync(join(tmpdir(), "xh-instance-selection-"));
+    t.after(() => rmSync(localAppData, { recursive: true, force: true }));
+    for (const instance of ["default", "alpha"]) {
+        const root = join(localAppData, "Xihe", "instances", instance);
+        mkdirSync(root, { recursive: true });
+        writeFileSync(
+            join(root, "instance.json"),
+            `${JSON.stringify({ dataRoot: root }, null, 2)}\n`,
+            "utf8",
+        );
+    }
+    assert.equal(
+        resolveInstanceDataRoot(localAppData, "alpha"),
+        join(localAppData, "Xihe", "instances", "alpha"),
+    );
+    assert.equal(
+        resolveInstanceDataRoot(localAppData),
+        join(localAppData, "Xihe", "instances", "default"),
+    );
+    assert.throws(
+        () => resolveInstanceDataRoot(localAppData, "missing"),
+        /instance manifest missing/,
+    );
 });
