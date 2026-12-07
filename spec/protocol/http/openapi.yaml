@@ -1498,6 +1498,60 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/agent-principals/{principalId}/clone:
+    post:
+      tags: [agent]
+      operationId: cloneAgentPrincipal
+      summary: Clone an Agent principal or derive a template from it
+      description: >-
+        task-1914: mode=runtime creates a sibling Agent whose frozen template snapshot is copied
+        from the source principal and records cloned_from_principal_id / clone_root_principal_id;
+        mode=template derives a template and creates no Agent. Neither mode copies memory, calendar,
+        notebook, token, run, session, audit or credential rows. Both modes use the existing
+        principal-creation and template-scope authority checks; the source snapshot must be readable.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: principalId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AgentCloneRequest' } } }
+      responses:
+        '201':
+          description: 'mode=runtime returns AgentPrincipalCreateView; mode=template returns AgentTemplateView'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: '#/components/schemas/AgentPrincipalCreateView' }
+                  - { $ref: '#/components/schemas/AgentTemplateView' }
+        '400': { description: 'INVALID_REQUEST / INVALID_CLONE_MODE', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'AGENT_TEMPLATE_SNAPSHOT_MISSING / AGENT_PRINCIPAL_DISABLED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/agent-principals/{principalId}/save-as-template:
+    post:
+      tags: [agent]
+      operationId: saveAgentPrincipalAsTemplate
+      summary: Save an Agent principal as a template (configuration only)
+      description: >-
+        task-1914: derives one template row from the principal's frozen snapshot. Memory, calendar,
+        notebook, credentials, tokens, runs, sessions and audit rows are never read. The current
+        controller forwards name; description/scope/scopeId are accepted by the DTO but do not change
+        the derived row in this slice. Name defaults to the principal name; scope defaults to user.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: principalId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AgentSaveAsTemplateRequest' } } }
+      responses:
+        '201': { description: Created template row, content: { application/json: { schema: { $ref: '#/components/schemas/AgentTemplateView' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'AGENT_TEMPLATE_SNAPSHOT_MISSING', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/agent-principals/{principalId}/disable:
     post:
       tags: [agent]
@@ -1721,17 +1775,194 @@ paths:
       tags: [agent]
       operationId: listAgentTemplates
       summary: Read one caller-readable Agent template config layer
-      description: layer selects a single raw config layer (instance=ADMIN only, user=caller only, workspace=Workspace member only, workspace-default=any authenticated caller - the shared workspace default layer of PLAN-0766) with the fail-closed rules of AgentTemplateService; workspaceId is optional for the workspace layer and falls back to the tenant workspace context. Never returns a merged-effective or cross-layer view, presets[], or secret fields; denied responses carry no template content.
+      description: layer selects a single raw config layer (instance=ADMIN only, user=caller only, workspace=Workspace member only, workspace-default=any authenticated caller - the shared workspace default layer of PLAN-0766) with the fail-closed rules of AgentTemplateService; workspaceId is optional for the workspace layer and falls back to the tenant workspace context. Only active rows are returned by default; includeArchived=true adds archived versions. Never returns a merged-effective or cross-layer view, presets[], or secret fields; denied responses carry no template content.
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: query, name: layer, required: true, schema: { type: string, enum: [instance, user, workspace, workspace-default] }, description: 'Agent templates keep their own per-workspace read face; this is not the generic config route (that one rejects layer=workspace and uses the path workspace id).' }
         - { in: query, name: workspaceId, required: false, schema: { type: string, format: uuid, description: Required for the workspace layer when the token carries no workspace context; ignored for other layers. } }
+        - { in: query, name: includeArchived, required: false, schema: { type: boolean, default: false }, description: 'false (default) returns active rows only; true includes archived versions.' }
       responses:
         '200': { description: 'Raw templates[] entries of the requested layer', content: { application/json: { schema: { $ref: '#/components/schemas/AgentTemplateListView' } } } }
         '400': { description: 'INVALID_REQUEST — layer missing/unknown, workspaceId malformed, or workspace layer without any workspace context', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { description: 'FORBIDDEN — non-ADMIN instance read or non-member workspace read (no template content in the body)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '404': { description: 'WORKSPACE_NOT_FOUND — the requested workspace does not exist', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+    post:
+      tags: [agent]
+      operationId: createAgentTemplate
+      summary: Create one Agent template row
+      description: >-
+        task-1914: creates one row in agent_templates. The scope is authorised server-side; scopeId is
+        forbidden for deployment-wide layers and required for user/workspace layers. The default
+        grants are a ceiling and must stay within the writer's current grants. category/templateKind
+        are system-seed concerns and are not writable on this route. A second active template with
+        the same name in the same scope is refused with 409 AGENT_TEMPLATE_NAME_EXISTS.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AgentTemplateCreateRequest' } } }
+      responses:
+        '201': { description: Created template row, content: { application/json: { schema: { $ref: '#/components/schemas/AgentTemplateView' } } } }
+        '400': { description: 'INVALID_REQUEST / INVALID_TEMPLATE', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'AGENT_TEMPLATE_CONFIG_INVALID / AGENT_TEMPLATE_NAME_EXISTS', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/agent-templates/{templateId}:
+    get:
+      tags: [agent]
+      operationId: getAgentTemplate
+      summary: Read one Agent template row
+      description: >-
+        task-1914: returns one AgentTemplateView. Readability is resolved against the caller's
+        readable scopes (workspace-default, the caller's user layer, instance when the caller holds
+        READ_INSTANCE_CONTENT, and the current workspace layer when a workspace context is present).
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: templateId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: One template row, content: { application/json: { schema: { $ref: '#/components/schemas/AgentTemplateView' } } } }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { description: 'AGENT_TEMPLATE_NOT_FOUND / USER_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+    patch:
+      tags: [agent]
+      operationId: updateAgentTemplate
+      summary: Publish one new Agent template version from field-wise changes
+      description: >-
+        task-1926: field-wise change set that publishes a new active row and archives the previous
+        row; an unchanged request returns the current row without creating a version. Absent or null
+        fields stay as stored. Scope, preset and the system-only category/templateKind are immutable
+        here. Archived versions are read-only and answer 409 AGENT_TEMPLATE_ARCHIVED. A system
+        template additionally requires WRITE_INSTANCE_CONTENT.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: templateId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AgentTemplateUpdateRequest' } } }
+      responses:
+        '200': { description: New active version, or the unchanged current row when nothing changed, content: { application/json: { schema: { $ref: '#/components/schemas/AgentTemplateView' } } } }
+        '400': { description: 'INVALID_REQUEST / INVALID_TEMPLATE', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { description: 'AGENT_TEMPLATE_CONFIG_INVALID / AGENT_TEMPLATE_ARCHIVED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/agent-templates/{templateId}/versions:
+    get:
+      tags: [agent]
+      operationId: listAgentTemplateVersions
+      summary: List every registered version of one Agent template
+      description: >-
+        task-1926: returns the full AgentTemplateView history for the template name in its scope,
+        newest first. A bump-version archives the old row and creates a new row; both stay readable.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: templateId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Template versions, newest first, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AgentTemplateView' } } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/agent-templates/{templateId}/references:
+    get:
+      tags: [agent]
+      operationId: listAgentTemplateReferences
+      summary: List principals whose template_id names one Agent template
+      description: >-
+        task-1926: the count is the number of live principals referencing this template id, not the
+        number of template rows. Archived templates remain readable because principals keep their
+        frozen snapshots.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: templateId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Template reference count and principal ids, content: { application/json: { schema: { $ref: '#/components/schemas/AgentTemplateReferencesView' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+  /api/v1/agent-templates/{templateId}/sync-diff:
+    get:
+      tags: [agent]
+      operationId: previewAgentTemplateSync
+      summary: Preview the field-level diff before syncing one template to an Agent
+      description: >-
+        task-1926: read-only preview. The response names every field's before/after value,
+        whether it changed and whether it applies, plus the protected permissions field, the
+        blocked fields and a confirmToken bound to this template version and Agent snapshot.
+        Only active, non-system templates and non-disabled, non-SYSTEM_PRESET Agent principals
+        are syncable. The preview writes nothing.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: templateId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: principalId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Field-level sync preview, content: { application/json: { schema: { $ref: '#/components/schemas/AgentTemplateSyncDiff' } } } }
+        '400': { description: 'INVALID_REQUEST — malformed template/principal UUID', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN / WORKSPACE_ACCESS_DENIED / AGENT_PRINCIPAL_MANAGE_FORBIDDEN', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: 'AGENT_TEMPLATE_NOT_FOUND / AGENT_PRINCIPAL_NOT_FOUND / USER_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'AGENT_TEMPLATE_ARCHIVED / AGENT_TEMPLATE_SYNC_SYSTEM_TEMPLATE / AGENT_PRINCIPAL_DISABLED / AGENT_TEMPLATE_SYNC_GUARD_IMMUTABLE', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/agent-templates/{templateId}/sync:
+    post:
+      tags: [agent]
+      operationId: applyAgentTemplateSync
+      summary: Confirm and apply a previewed Agent template sync
+      description: >-
+        task-1926: explicit confirmation write. principalId and the confirmToken from the preview
+        are required. The token is recomputed against the current template version and Agent
+        snapshot; a changed row answers 409 AGENT_TEMPLATE_SYNC_STALE. Permissions are never
+        copied from the template, and tool/skill/model widening rejects with
+        409 AGENT_TEMPLATE_SYNC_PRIVILEGE_ESCALATION. Only the Agent configuration and frozen
+        template snapshot are updated; an in-flight run keeps its context-template snapshot.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: templateId, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AgentTemplateSyncRequest' } } }
+      responses:
+        '200': { description: Applied sync receipt, content: { application/json: { schema: { $ref: '#/components/schemas/AgentTemplateSyncResult' } } } }
+        '400': { description: 'INVALID_REQUEST / AGENT_TEMPLATE_SYNC_CONFIRMATION_REQUIRED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN / WORKSPACE_ACCESS_DENIED / AGENT_PRINCIPAL_MANAGE_FORBIDDEN', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: 'AGENT_TEMPLATE_NOT_FOUND / AGENT_PRINCIPAL_NOT_FOUND / USER_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'AGENT_TEMPLATE_SYNC_STALE / AGENT_TEMPLATE_SYNC_PRIVILEGE_ESCALATION / AGENT_TEMPLATE_ARCHIVED / AGENT_TEMPLATE_SYNC_SYSTEM_TEMPLATE / AGENT_PRINCIPAL_DISABLED / AGENT_TEMPLATE_SYNC_GUARD_IMMUTABLE', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/agent-templates/{templateId}/bump-version:
+    post:
+      tags: [agent]
+      operationId: bumpAgentTemplateVersion
+      summary: Create the next registered version of one Agent template
+      description: >-
+        task-1914: copies the current row, increments version, marks the previous row archived, and
+        returns the new active row. Existing Agents keep their frozen template_snapshot.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: templateId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: New active template version, content: { application/json: { schema: { $ref: '#/components/schemas/AgentTemplateView' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/agent-templates/{templateId}/archive:
+    post:
+      tags: [agent]
+      operationId: archiveAgentTemplate
+      summary: Archive one Agent template
+      description: >-
+        task-1914: terminal template action; there is no hard-delete route. Principals that still
+        reference the template keep their frozen snapshot and template id.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: templateId, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Archived template row, content: { application/json: { schema: { $ref: '#/components/schemas/AgentTemplateView' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
   /api/v1/credentials:
     get:
       tags: [credential]
@@ -3480,7 +3711,7 @@ paths:
       tags: [chat]
       operationId: answerUserQuestion
       summary: Answer a pending question (addressee only)
-      description: 'PLAN-0660 T5.10/T5.12. Addressee only: any other caller — including a session-visible reader — gets the uniform 404 `QUESTION_NOT_FOUND`, and visibility is decided *before* body validation so the route cannot be used as a validation oracle. On success the response is the **settled projection** (`state=answered` plus the `settledAt` stamp), not an empty body. The answer is durable only if the waiting run received it: a failed CP→Agent callback is `502 AGENT_QUESTION_DELIVERY_FAILED` and the row stays `pending` (fail-closed, retryable). Conflicts keep their frozen codes: `409 QUESTION_ALREADY_SETTLED`, `409 QUESTION_EXPIRED`.'
+      description: 'PLAN-0660 T5.10/T5.12. Addressee only: any other caller — including a session-visible reader — gets the uniform 404 `QUESTION_NOT_FOUND`, and visibility is decided *before* body validation so the route cannot be used as a validation oracle. task-1913: the same request/response shape is also the server-side on-behalf answer path when a decision guard holds an explicit enabled `DECIDE_ON_BEHALF` grant for the question addressee; the represented user is server-derived from that grant and the authenticated guard principal, and the request body never accepts an `onBehalfOfUserId` override. On success the response is the **settled projection** (`state=answered` plus the `settledAt` stamp), not an empty body. The answer is durable only if the waiting run received it: a failed CP→Agent callback is `502 AGENT_QUESTION_DELIVERY_FAILED` and the row stays `pending` (fail-closed, retryable). Conflicts keep their frozen codes: `409 QUESTION_ALREADY_SETTLED`, `409 QUESTION_EXPIRED`.'
       security: [{ bearerAuth: [] }]
       parameters:
         - in: path
@@ -11158,7 +11389,7 @@ components:
     AgentGovernanceView:
       type: object
       additionalProperties: false
-      required: [principalId, name, ownerUserId, disabled, disabledAt, origin, defaultModelProvider, defaultModelName, acceptsDelegation, binding, participationCounts, sessions, delegatedSessionCounts, runs]
+      required: [principalId, name, ownerUserId, disabled, disabledAt, origin, defaultModelProvider, defaultModelName, acceptsDelegation, binding, participationCounts, sessions, delegatedSessionCounts, runs, decisions]
       properties:
         principalId: { type: string, format: uuid }
         name: { type: string }
@@ -11174,6 +11405,7 @@ components:
         sessions: { type: array, items: { $ref: '#/components/schemas/PrincipalSessionRow' } }
         delegatedSessionCounts: { $ref: '#/components/schemas/AgentDelegatedSessionCounts' }
         runs: { type: array, items: { $ref: '#/components/schemas/AgentGovernanceRunSummary' } }
+        decisions: { type: array, items: { $ref: '#/components/schemas/AgentGovernanceDecisionSummary' } }
     AgentGovernanceBinding:
       type: object
       additionalProperties: false
@@ -11212,6 +11444,26 @@ components:
         origin: { type: [string, 'null'] }
         parentRunId: { type: [string, 'null'], format: uuid }
         errorCode: { type: [string, 'null'] }
+    AgentGovernanceDecisionSummary:
+      type: object
+      additionalProperties: false
+      required: [id, principalId, onBehalfOfUserId, subjectKind, subjectId, outcome, confidence, reversible, basisRefs, reason, createdAt]
+      description: >-
+        task-1913: one append-only decision-ledger row projected into the Agent governance read.
+        It carries audit-level identifiers only; the ask body, prompt and tool payload never enter
+        this shape.
+      properties:
+        id: { type: string, format: uuid }
+        principalId: { type: string, format: uuid }
+        onBehalfOfUserId: { type: string, format: uuid }
+        subjectKind: { type: string, enum: [approval, user_question] }
+        subjectId: { type: string }
+        outcome: { type: string, enum: [allow, deny, defer] }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        reversible: { type: boolean }
+        basisRefs: { type: array, maxItems: 8, items: { type: string, maxLength: 200 } }
+        reason: { type: [string, 'null'], maxLength: 500 }
+        createdAt: { type: string, format: date-time }
     AgentPrincipalListResponse: { type: object, required: [principals], properties: { principals: { type: array, items: { $ref: '#/components/schemas/AgentPrincipalView' } } } }
     AgentPrincipalUpdateRequest: { type: object, additionalProperties: false, minProperties: 1, description: 'PLAN-0625 M2 (D25-14) + PLAN-0629 M1 (D29-21) + PLAN-0630 M1: the subject-document update body. Every key is optional, at least one is required, and an explicit null clears that document while an absent key leaves it untouched. task-413 (G1 edit half): the model-intent triple is writable on this same PATCH. defaultModelProvider and defaultModelName are both-or-neither on the MERGED result (present key replaces, absent key keeps the stored value, explicit null clears), so changing only the model name is legal while clearing one half alone answers 400 INVALID_AGENT_PRINCIPAL. allowedModels is an array of {provider, model} (every entry needs both halves; an empty array clears the list). A preset guard (origin=SYSTEM_PRESET) refuses with 403 GUARD_MODEL_INTENT_IMMUTABLE, the same system-asset reasoning as its hooks/cap. task-1889: acceptsDelegation is the target-side consent boolean; absent keeps it, and an explicit null is refused because the column is NOT NULL. It is not a caller grant and does not replace CLONE. No new authority: the write gate is unchanged.', properties: { systemPrompt: { type: [string, 'null'], description: 'task-974 / R35 (user ruling 2026-11-24): the editable persona stored at template_snapshot.systemPrompt. PATCH accepts string|null (null clears); every other snapshot key is preserved verbatim. The read faces project only this key. A write takes effect on the NEXT run (resolveSystemInstructionsForRun reads the snapshot per dispatch); an in-flight run keeps its prompt. A preset guard refuses with 403 GUARD_SYSTEM_PROMPT_IMMUTABLE.' }, defaultModelProvider: { type: [string, 'null'], description: 'task-413: model intent provider half; both-or-neither with defaultModelName on the merged result. null clears (only legal together with defaultModelName null).' }, defaultModelName: { type: [string, 'null'], description: 'task-413: model intent model half; both-or-neither with defaultModelProvider on the merged result. null clears (only legal together with defaultModelProvider null).' }, allowedModels: { type: [array, 'null'], items: { type: object, required: [provider, model], additionalProperties: false, properties: { provider: { type: string }, model: { type: string } } }, description: 'task-413: optional allow-list of {provider, model}; every entry needs both halves, an empty array or null clears the column. The principal declares intent only and never holds a connection (PLAN-0622 §2).' }, hooks: { type: [object, 'null'], description: 'D25-12: {advisors:[{kind,on:[actionClass]}]} or null (clears every subscription). Each advisors[].kind is a non-blank open string (implementing HookAdvisor is the plugin contract) and each advisors[].on value must be approval.requested — otherwise the write is rejected 400 INVALID_REQUEST instead of storing a subscription that can never fire.' }, contextPolicy: { type: [object, 'null'], description: 'PLAN-0629 D29-25/D29-26 memory policy {memory:{enabled?,writeMode?,passive?,types?}} or null (clears the column). enabled: boolean (default false = no memory until the user switches it on). writeMode: off|tool; judge is reserved for M2 and answers 400 with an explicit detail. passive: off|summary|judge (default off) = the system-side write path; summary derives one memory from the existing compaction summary, judge additionally asks the existing judge seam, and both only ever land status=candidate (never injected, never listed as active until an explicit channel promotes the content). types: subset of profile|fact (empty array = no type, i.e. memory effectively off); the passive writer additionally requires fact in types. Unknown keys at either level are 400 (additionalProperties:false). There is no auto write channel that takes effect: D29-24 rejected auto-summarising writes, and the durable origin enum is tool|ui|cli plus the candidate-only passive.summary|passive.judge. task-16: the same document carries the second top-level key `derivedRunToolMode`, the tool surface of a delegation-derived run (`none`|`workspace`, enumerated identically to `DerivedRunToolSurfaceResolver`); any other value — including a non-string — answers 400 INVALID_REQUEST with the offending value in the detail, and an absent key means no grant (the wake is refused with `not_granted/no_key`).' }, delegationPolicy: { type: [object, 'null'], description: 'PLAN-0630 M1: the delegation budget {maxCount:int>=1,maxDepth:int>=1} stored in agent_principals.delegation_policy (V100), or null (clears it -> code defaults 8/3). 0 is NOT unlimited: each present value must be >= 1 and unknown keys are 400 (additionalProperties:false). Only the ROOT subject of a delegation tree is ever read; a sub-agent own limits are inert as a subagent.' }, acceptsDelegation: { type: boolean, description: 'task-1889: target-side spawn consent. true (default) allows others to select this Agent as a spawn target; false refuses with TARGET_REFUSED before any approval stop. Only the Agent Owner, instance administrator, or a workspace OWNER with MANAGE_WORKSPACE_AGENTS may write it; the Agent itself and ordinary members cannot. It is governance on the target, never a caller grant and never CLONE.' } } }
     AgentPrincipalUpdateView: { type: object, required: [principalId, hooks, contextPolicy, delegationPolicy, defaultModelProvider, defaultModelName, allowedModels, systemPrompt, acceptsDelegation], description: 'PLAN-0625 M2 + PLAN-0629 M1 + PLAN-0630 M1 + task-413 + task-1889: every persisted document, the model-intent triple, and target-side spawn consent are echoed (read back from the row), never the caller raw input. An untouched field reports its stored value, not a stale null.', properties: { principalId: { type: string, format: uuid }, systemPrompt: { type: [string, 'null'], description: 'task-974 / R35 (user ruling 2026-11-24): the editable persona stored at template_snapshot.systemPrompt. PATCH accepts string|null (null clears); every other snapshot key is preserved verbatim. The read faces project only this key. A write takes effect on the NEXT run (resolveSystemInstructionsForRun reads the snapshot per dispatch); an in-flight run keeps its prompt. A preset guard refuses with 403 GUARD_SYSTEM_PROMPT_IMMUTABLE.' }, defaultModelProvider: { type: [string, 'null'], description: 'The stored model intent provider; null when unset / after a clear.' }, defaultModelName: { type: [string, 'null'], description: 'The stored model intent model; null when unset / after a clear.' }, allowedModels: { type: [array, 'null'], items: { type: object, properties: { provider: { type: string }, model: { type: string } } }, description: 'The stored allow-list, normalized (trimmed, empty list stored as null).' }, hooks: { type: [object, 'null'], description: 'The stored subscription document; null when none / after a clear.' }, contextPolicy: { type: [object, 'null'], description: 'The stored memory policy; null when none / after a clear.' }, delegationPolicy: { type: [object, 'null'], description: 'The stored delegation budget; null when none / after a clear (code defaults then apply).' }, acceptsDelegation: { type: boolean, description: 'task-1889: the stored target-side spawn consent. true by default; false refuses a spawn with TARGET_REFUSED before any approval stop.' } } }
@@ -11219,7 +11471,239 @@ components:
     ResourceExhaustedProblem: { type: object, allOf: [{ $ref: '#/components/schemas/ProblemDetails' }, { type: object, required: [code, retryAfterSeconds], properties: { code: { type: string, enum: [RESOURCE_EXHAUSTED] }, retryAfterSeconds: { type: integer, minimum: 1, description: 'Mirrors the Retry-After header.' }, resourceKind: { type: string, enum: [CONNECTION, MODEL, FILE_WRITE, PROCESS, JOB, MCP], description: 'PLAN-0622: which resource class refused admission.' }, scope: { type: string, description: 'Resource key scope (for example connection:<uuid> or workspace:<uuid>/server:<id>).' } } }] }
     WorkspaceAgentCapView: { type: object, required: [principalId, workspaceId, permissions, capSource], properties: { principalId: { type: string, format: uuid }, workspaceId: { type: string, format: uuid }, permissions: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentPermission' } }, capSource: { type: string, enum: [baseline, explicit], description: 'D-1109 guard 1: how the stored cap came to be. explicit = the caller sent the permissions array (an empty array means a zero cap); baseline = the caller omitted it and the cap was derived from the principal''s role baseline in this Workspace. Persisted on workspace_agents.cap_source so "the field was forgotten" stays distinguishable from "inherit on purpose".' } } }
     WorkspaceAgentDefaultView: { type: object, required: [workspaceId, principalId, isDefault], properties: { workspaceId: { type: string, format: uuid }, principalId: { type: string, format: uuid, description: 'task-106: the Agent that is the Workspace default after this call.' }, isDefault: { type: boolean, enum: [true], description: 'Always true on success — the endpoint exists to set the flag; clearing it is the DELETE method on the same path.' }, previousPrincipalId: { type: [string, 'null'], format: uuid, description: 'task-106: the Agent that was the default before this call; null when the Workspace had no default.' } } }
-    AgentTemplateListView: { type: object, required: [layer, workspaceId, templates], properties: { layer: { type: string, enum: [instance, user, workspace, workspace-default] }, workspaceId: { type: [string, 'null'], format: uuid, description: Present only for the workspace layer; null for instance/user/workspace-default layers. }, templates: { type: array, description: 'Raw agent-config.templates[] entries of exactly one layer, returned as stored. Presets and secret-like fields are never part of this response.', items: { type: object, additionalProperties: false, required: [id, name, description, systemPrompt, toolMode, presetId], properties: { id: { type: string, format: uuid }, name: { type: string }, description: { type: string }, systemPrompt: { type: string }, toolMode: { type: string, enum: [none, workspace] }, provider: { type: string }, model: { type: string }, presetId: { type: string, format: uuid } } } } } }
+    AgentTemplateListView:
+      type: object
+      additionalProperties: false
+      required: [layer, workspaceId, templates]
+      properties:
+        layer: { type: string, enum: [instance, user, workspace, workspace-default] }
+        workspaceId: { type: [string, 'null'], format: uuid, description: Present only for the workspace layer; null for instance/user/workspace-default layers. }
+        templates:
+          type: array
+          description: Agent template rows of exactly one layer, ordered by creation time.
+          items: { $ref: '#/components/schemas/AgentTemplateListRow' }
+    AgentTemplateListRow:
+      type: object
+      additionalProperties: false
+      required: [id, name, description, systemPrompt, toolMode, presetId, scope, version, status]
+      description: >-
+        The list projection implemented by AgentTemplateService.toListView. It keeps the historical
+        template fields, adds the independent-table fields, and exposes the system-only guard
+        projection. The single-row CRUD face uses AgentTemplateView instead.
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string }
+        systemPrompt: { type: string }
+        toolMode: { type: string, enum: [none, workspace] }
+        presetId: { type: string, format: uuid }
+        scope: { type: string, enum: [instance, workspace-default, user, workspace] }
+        version: { type: integer, minimum: 1 }
+        status: { type: string, enum: [active, archived] }
+        category: { type: string }
+        template_kind: { type: string }
+        provider: { type: string }
+        model: { type: string }
+        hooks: { type: object }
+        enabled: { type: boolean }
+        default_grants: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentPermission' } }
+        trigger_subscriptions: { type: array, items: { $ref: '#/components/schemas/AgentTemplateTriggerSubscription' } }
+    AgentTemplateView:
+      type: object
+      additionalProperties: false
+      required:
+        [id, scope, scopeId, category, templateKind, name, description, persona, systemPrompt,
+         modelIntent, toolMode, allowedTools, allowedSkills, hooks, contextPolicy, delegationPolicy,
+         defaultGrants, presetId, version, status, createdFrom, sourcePrincipalId, createdBy,
+         createdAt, updatedAt]
+      description: >-
+        task-1914: the full wire view of one agent_templates row. It carries configuration only;
+        memory, calendar, notebook, token, run, session, audit and credential rows have no field here.
+      properties:
+        id: { type: string, format: uuid }
+        scope: { type: string, enum: [instance, workspace-default, user, workspace] }
+        scopeId: { type: [string, 'null'], format: uuid }
+        category: { type: [string, 'null'] }
+        templateKind: { type: [string, 'null'] }
+        name: { type: string }
+        description: { type: string }
+        persona: { type: [string, 'null'] }
+        systemPrompt: { type: string }
+        modelIntent:
+          type: [object, 'null']
+          properties:
+            provider: { type: string }
+            model: { type: string }
+          additionalProperties: true
+        toolMode: { type: string, enum: [none, workspace] }
+        allowedTools: { type: [array, object, 'null'] }
+        allowedSkills: { type: [array, object, 'null'] }
+        hooks: { type: [object, 'null'] }
+        contextPolicy: { type: [object, 'null'] }
+        delegationPolicy: { type: [object, 'null'] }
+        defaultGrants: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentPermission' } }
+        presetId: { type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+        status: { type: string, enum: [active, archived] }
+        createdFrom: { type: string }
+        sourcePrincipalId: { type: [string, 'null'], format: uuid }
+        createdBy: { type: [string, 'null'], format: uuid }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AgentTemplateCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [scope, name, systemPrompt, presetId]
+      properties:
+        scope: { type: string, enum: [instance, workspace-default, user, workspace] }
+        scopeId: { type: [string, 'null'], format: uuid, description: Required for user/workspace scopes; forbidden for instance/workspace-default. }
+        name: { type: string, minLength: 1 }
+        description: { type: [string, 'null'] }
+        persona: { type: [string, 'null'] }
+        systemPrompt: { type: string, minLength: 1 }
+        modelIntent:
+          type: [object, 'null']
+          properties:
+            provider: { type: string }
+            model: { type: string }
+          additionalProperties: true
+        toolMode: { type: string, enum: [none, workspace], default: none }
+        allowedTools: { type: [array, object, 'null'] }
+        allowedSkills: { type: [array, object, 'null'] }
+        hooks: { type: [object, 'null'], description: 'Hook subscriptions validated by HookAdvisorRegistry; the closed guard event vocabulary applies.' }
+        contextPolicy: { type: [object, 'null'] }
+        delegationPolicy: { type: [object, 'null'] }
+        defaultGrants: { type: array, items: { $ref: '#/components/schemas/WorkspaceAgentPermission' }, default: [] }
+        presetId: { type: string, format: uuid }
+    AgentTemplateUpdateRequest:
+      type: object
+      additionalProperties: false
+      description: >-
+        task-1926: field-wise change set that publishes a new active version and archives the
+        previous row. Absent and null fields stay as stored; an all-unchanged body returns the
+        current row without a version bump. Scope, preset, name, category and templateKind are
+        immutable on this route; archived rows are read-only.
+      properties:
+        description: { type: [string, 'null'] }
+        persona: { type: [string, 'null'] }
+        systemPrompt: { type: [string, 'null'] }
+        modelIntent: { type: [object, 'null'] }
+        toolMode: { type: [string, 'null'], enum: [none, workspace, null] }
+        allowedTools: { type: [array, object, 'null'] }
+        allowedSkills: { type: [array, object, 'null'] }
+        hooks: { type: [object, 'null'] }
+        contextPolicy: { type: [object, 'null'] }
+        delegationPolicy: { type: [object, 'null'] }
+        defaultGrants: { type: [array, 'null'], items: { $ref: '#/components/schemas/WorkspaceAgentPermission' } }
+    AgentCloneRequest:
+      type: object
+      additionalProperties: false
+      required: [mode]
+      properties:
+        name: { type: [string, 'null'] }
+        mode: { type: string, enum: [runtime, template] }
+        presetIds: { type: [array, 'null'], items: { type: string, format: uuid } }
+    AgentSaveAsTemplateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: [string, 'null'] }
+        description: { type: [string, 'null'] }
+        scope: { type: [string, 'null'], enum: [instance, workspace-default, user, workspace, null] }
+        scopeId: { type: [string, 'null'], format: uuid }
+    AgentTemplateReferencesView:
+      type: object
+      additionalProperties: false
+      required: [templateId, count, principalIds]
+      properties:
+        templateId: { type: string, format: uuid }
+        count: { type: integer, minimum: 0 }
+        principalIds: { type: array, items: { type: string, format: uuid } }
+    AgentTemplateSyncValue:
+      description: 'One JSON value in a sync diff: string, number, boolean, object, array or null.'
+      oneOf:
+        - { type: string }
+        - { type: number }
+        - { type: boolean }
+        - { type: object, additionalProperties: true }
+        - { type: array, items: {} }
+        - { type: 'null' }
+    AgentTemplateSyncFieldName:
+      type: string
+      enum:
+        [templateId, templateVersion, templateName, description, persona, systemPrompt,
+         toolMode, modelProvider, modelName, hooks, contextPolicy, delegationPolicy,
+         allowedTools, allowedSkills, permissions]
+    AgentTemplateSyncField:
+      type: object
+      additionalProperties: false
+      required: [field, before, after, changed, applies, note]
+      description: 'task-1926: one field-level before/after row in a template-to-Agent sync preview.'
+      properties:
+        field: { $ref: '#/components/schemas/AgentTemplateSyncFieldName' }
+        before: { $ref: '#/components/schemas/AgentTemplateSyncValue' }
+        after: { $ref: '#/components/schemas/AgentTemplateSyncValue' }
+        changed: { type: boolean }
+        applies: { type: boolean }
+        note: { type: string }
+    AgentTemplateSyncDiff:
+      type: object
+      additionalProperties: false
+      required:
+        [templateId, principalId, templateVersion, canApply, confirmToken, touchesPermissions,
+         touchesTools, touchesSkills, touchesModel, blockedFields, fields]
+      description: >-
+        task-1926: the read-only sync preview. confirmToken binds a later apply to exactly this
+        template version and Agent snapshot; permissions is always present in fields with
+        applies=false, so the Agent's frozen permission snapshot is visibly protected.
+      properties:
+        templateId: { type: string, format: uuid }
+        principalId: { type: string, format: uuid }
+        templateVersion: { type: integer, minimum: 1 }
+        canApply: { type: boolean, description: 'false when blockedFields is non-empty.' }
+        confirmToken: { type: string, minLength: 64, maxLength: 64, pattern: '^[0-9a-f]{64}$' }
+        touchesPermissions: { type: boolean }
+        touchesTools: { type: boolean }
+        touchesSkills: { type: boolean }
+        touchesModel: { type: boolean }
+        blockedFields: { type: array, items: { $ref: '#/components/schemas/AgentTemplateSyncFieldName' } }
+        fields: { type: array, items: { $ref: '#/components/schemas/AgentTemplateSyncField' } }
+    AgentTemplateSyncRequest:
+      type: object
+      additionalProperties: false
+      required: [principalId, confirmToken]
+      properties:
+        principalId: { type: string, format: uuid }
+        confirmToken: { type: string, minLength: 64, maxLength: 64, pattern: '^[0-9a-f]{64}$' }
+    AgentTemplateSyncResult:
+      type: object
+      additionalProperties: false
+      required: [templateId, principalId, templateVersion, appliedFields, preservedFields, appliedAt]
+      properties:
+        templateId: { type: string, format: uuid }
+        principalId: { type: string, format: uuid }
+        templateVersion: { type: integer, minimum: 1 }
+        appliedFields: { type: array, items: { $ref: '#/components/schemas/AgentTemplateSyncFieldName' } }
+        preservedFields: { type: array, items: { $ref: '#/components/schemas/AgentTemplateSyncFieldName' } }
+        appliedAt: { type: string, format: date-time }
+    AgentTemplateTriggerSubscription:
+      type: object
+      additionalProperties: false
+      required: [eventType, handlerKind, actionKind, advisorKind]
+      description: 'task-1924: the read projection of a guard template trigger subscription.'
+      properties:
+        eventType:
+          type: string
+          enum:
+            [approval.requested, user.question.asked, run.context.assembled,
+             tool.surface.assembled, skill.surface.assembled, chat.run.terminal, job.terminal,
+             workspace.file.changed, schedule.due, calendar.event.starting_soon,
+             workspace_task.completed, webhook.received]
+        handlerKind: { type: string, enum: [advice, decision, automation] }
+        actionKind:
+          type: string
+          enum: [advise, decide_on_behalf, notify_human, wake_agent, start_agent_run, start_workspace_job]
+        advisorKind: { type: string, minLength: 1, maxLength: 64 }
     CheckpointChangedFile:
        type: object
        additionalProperties: false
@@ -13624,6 +14108,11 @@ components:
       type: object
       additionalProperties: false
       required: [eventType, actionKind, actionSpec]
+      description: >-
+        Public automation creation is deliberately narrower than the trigger vocabulary:
+        `ADVISE` and `DECIDE_ON_BEHALF` are projected from guard hooks/templates and are rejected
+        here, and the five guard input events are not automation events. The closed sets below are
+        the actual create face.
       properties:
         ownerPrincipalKind: { type: string, enum: [user, agent], default: user }
         ownerPrincipalId: { type: [string, 'null'], format: uuid, description: 'Defaults to the caller; another owner requires AUTOMATION_MANAGE.' }
@@ -13631,12 +14120,13 @@ components:
           type: string
           enum: [chat.run.terminal, job.terminal, workspace.file.changed, schedule.due, calendar.event.starting_soon, workspace_task.completed, webhook.received]
         filter: { $ref: '#/components/schemas/AutomationSubscriptionFilter' }
-        actionKind: { type: string, enum: [notify_human, wake_agent, start_agent_run, start_workspace_job] }
+        actionKind: { type: string, enum: [notify_human, wake_agent, start_agent_run, start_workspace_job], description: 'Guard-only ADVISE / DECIDE_ON_BEHALF are not accepted by this route.' }
         actionSpec: { $ref: '#/components/schemas/AutomationActionSpec' }
     AutomationSubscriptionUpdateRequest:
       type: object
       additionalProperties: false
       required: [expectedRevision]
+      description: 'task-1911: the update face keeps the automation-only action set; advice/decision subscriptions are projected from guard templates and are not editable as automation.'
       properties:
         ownerPrincipalKind: { type: [string, 'null'], enum: [user, agent, null] }
         ownerPrincipalId: { type: [string, 'null'], format: uuid }
@@ -13644,13 +14134,14 @@ components:
           type: [string, 'null']
           enum: [chat.run.terminal, job.terminal, workspace.file.changed, schedule.due, calendar.event.starting_soon, workspace_task.completed, webhook.received, null]
         filter: { oneOf: [{ $ref: '#/components/schemas/AutomationSubscriptionFilter' }, { type: 'null' }] }
-        actionKind: { type: [string, 'null'], enum: [notify_human, wake_agent, start_agent_run, start_workspace_job, null] }
+        actionKind: { type: [string, 'null'], enum: [notify_human, wake_agent, start_agent_run, start_workspace_job, null], description: 'Guard-only ADVISE / DECIDE_ON_BEHALF are not accepted by this route.' }
         actionSpec: { oneOf: [{ $ref: '#/components/schemas/AutomationActionSpec' }, { type: 'null' }] }
         enabled: { type: [boolean, 'null'] }
         expectedRevision: { type: integer, minimum: 0 }
     AutomationSubscription:
       type: object
       required: [id, workspaceId, ownerPrincipalKind, ownerPrincipalId, eventType, filter, handlerKind, actionKind, actionSpec, enabled, enabledSince, revision, createdByPrincipalKind, createdByPrincipalId]
+      description: 'The automation subscription list projection; guard advice/decision subscriptions are template projections, not rows returned here.'
       properties:
         id: { type: string, format: uuid }
         workspaceId: { type: string, format: uuid }

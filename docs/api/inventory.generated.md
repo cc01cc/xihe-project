@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**489** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 388 · 服务间 101
+- 规模：**500** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 399 · 服务间 101
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（484 / 489 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（495 / 500 个操作带 tag）。
 
-## public（368 operations · 公开 · 17 tags）
+## public（379 operations · 公开 · 17 tags）
 
 ### auth（19）
 
@@ -152,7 +152,7 @@
 | `GET /api/v1/workspaces/{workspaceId}/tools` | `listWorkspaceTools` | `bearerAuth` | List tool descriptors with workspace defaults and narrower bounds | 公开 |
 | `PUT /api/v1/workspaces/{workspaceId}/tools/{toolId}` | `putWorkspaceTool` | `bearerAuth` | Write a workspace default and/or narrower bounds for one tool | 公开 |
 
-### agent（38）
+### agent（49）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -160,6 +160,7 @@
 | `POST /api/v1/agent-principals` | `createAgentPrincipal` | `bearerAuth` | Create an Agent principal from a readable template snapshot | 公开 |
 | `GET /api/v1/agent-principals/{principalId}` | `getAgentPrincipal` | `bearerAuth` | Read one Agent principal visible to the caller | 公开 |
 | `PATCH /api/v1/agent-principals/{principalId}` | `updateAgentPrincipalDocuments` | `bearerAuth` | Replace an Agent principal's hook subscriptions and/or memory policy | 公开 |
+| `POST /api/v1/agent-principals/{principalId}/clone` | `cloneAgentPrincipal` | `bearerAuth` | Clone an Agent principal or derive a template from it | 公开 |
 | `POST /api/v1/agent-principals/{principalId}/disable` | `disableAgentPrincipal` | `bearerAuth` | Disable an Agent principal (bodies are never hard-deleted) | 公开 |
 | `POST /api/v1/agent-principals/{principalId}/enable` | `enableAgentPrincipal` | `bearerAuth` | Re-enable a disabled Agent principal | 公开 |
 | `GET /api/v1/agent-principals/{principalId}/governance` | `getAgentPrincipalGovernance` | `bearerAuth` | Read Agent governance and privacy-safe participation summaries | 公开 |
@@ -175,6 +176,7 @@
 | `GET /api/v1/agent-principals/{principalId}/presets` | `listAgentPrincipalRoles` | `bearerAuth` | List one agent principal's role bindings (PLAN-0667) | 公开 |
 | `POST /api/v1/agent-principals/{principalId}/presets` | `bindAgentPrincipalRole` | `bearerAuth` | Bind one role to an agent principal (PLAN-0667) | 公开 |
 | `DELETE /api/v1/agent-principals/{principalId}/presets/{bindingId}` | `unbindAgentPrincipalRole` | `bearerAuth` | Remove one role binding from an agent principal (PLAN-0667) | 公开 |
+| `POST /api/v1/agent-principals/{principalId}/save-as-template` | `saveAgentPrincipalAsTemplate` | `bearerAuth` | Save an Agent principal as a template (configuration only) | 公开 |
 | `GET /api/v1/agent-principals/{principalId}/sessions` | `listAgentPrincipalSessions` | `bearerAuth` | List every Session this Agent principal participates in (any participant role, honest counts) | 公开 |
 | `GET /api/v1/agent-principals/{principalId}/skills` | `listAgentPrincipalSkills` | `bearerAuth` | List one agent principal's skill bindings (PLAN-0667) | 公开 |
 | `POST /api/v1/agent-principals/{principalId}/skills` | `bindAgentPrincipalSkill` | `bearerAuth` | Bind one skill to an agent principal (PLAN-0667) | 公开 |
@@ -183,6 +185,15 @@
 | `PUT /api/v1/agent-principals/{principalId}/user-data-consents` | `grantAgentUserDataConsent` | `bearerAuth` | Grant or renew one per-resource consent | 公开 |
 | `DELETE /api/v1/agent-principals/{principalId}/user-data-consents/{consentId}` | `revokeAgentUserDataConsent` | `bearerAuth` | Revoke one of the caller's own per-resource consents | 公开 |
 | `GET /api/v1/agent-templates` | `listAgentTemplates` | `bearerAuth` | Read one caller-readable Agent template config layer | 公开 |
+| `POST /api/v1/agent-templates` | `createAgentTemplate` | `bearerAuth` | Create one Agent template row | 公开 |
+| `GET /api/v1/agent-templates/{templateId}` | `getAgentTemplate` | `bearerAuth` | Read one Agent template row | 公开 |
+| `PATCH /api/v1/agent-templates/{templateId}` | `updateAgentTemplate` | `bearerAuth` | Publish one new Agent template version from field-wise changes | 公开 |
+| `POST /api/v1/agent-templates/{templateId}/archive` | `archiveAgentTemplate` | `bearerAuth` | Archive one Agent template | 公开 |
+| `POST /api/v1/agent-templates/{templateId}/bump-version` | `bumpAgentTemplateVersion` | `bearerAuth` | Create the next registered version of one Agent template | 公开 |
+| `GET /api/v1/agent-templates/{templateId}/references` | `listAgentTemplateReferences` | `bearerAuth` | List principals whose template_id names one Agent template | 公开 |
+| `POST /api/v1/agent-templates/{templateId}/sync` | `applyAgentTemplateSync` | `bearerAuth` | Confirm and apply a previewed Agent template sync | 公开 |
+| `GET /api/v1/agent-templates/{templateId}/sync-diff` | `previewAgentTemplateSync` | `bearerAuth` | Preview the field-level diff before syncing one template to an Agent | 公开 |
+| `GET /api/v1/agent-templates/{templateId}/versions` | `listAgentTemplateVersions` | `bearerAuth` | List every registered version of one Agent template | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/agents` | `listWorkspaceAgents` | `bearerAuth` | List the Agent principals a Workspace can use | 公开 |
 | `PUT /api/v1/workspaces/{workspaceId}/agents/{principalId}` | `setWorkspaceAgentCap` | `bearerAuth` | Add or update one Workspace Agent binding cap | 公开 |
 | `DELETE /api/v1/workspaces/{workspaceId}/agents/{principalId}` | `unbindWorkspaceAgent` | `bearerAuth` | Remove one Workspace Agent binding | 公开 |

@@ -206,17 +206,7 @@ class RouteContractParityTest extends AbstractReusableIntegrationTest {
         KNOWN_GAPS.put("/api/v1/workspaces/{}/guards/applications", "task-1912");
         KNOWN_GAPS.put("/api/v1/workspaces/{}/guards/applications/{}/revert", "task-1912");
 
-        // task-1914/2031: the agent-template CRUD and typed instance-manifest routes are live in
-        // this working tree before the task-2009 contract window. They are not 1912's debt; list
-        // them so this parity gate reports only genuinely unexplained routes.
-        KNOWN_GAPS.put("/api/v1/agent-templates", "task-1914");
-        KNOWN_GAPS.put("/api/v1/agent-templates/{}", "task-1914");
-        KNOWN_GAPS.put("/api/v1/agent-templates/{}/versions", "task-1914");
-        KNOWN_GAPS.put("/api/v1/agent-templates/{}/references", "task-1914");
-        KNOWN_GAPS.put("/api/v1/agent-templates/{}/archive", "task-1914");
-        KNOWN_GAPS.put("/api/v1/agent-templates/{}/bump-version", "task-1914");
-        KNOWN_GAPS.put("/api/v1/agent-principals/{}/clone", "task-1915");
-        KNOWN_GAPS.put("/api/v1/agent-principals/{}/save-as-template", "task-1915");
+        // task-2031: the typed instance-manifest route is live before its task-2009 window.
         KNOWN_GAPS.put("/api/v1/instance/manifest", "task-2031");
 
         // ---- BL-320 冻结清单：批 1 把 8 条真缺契约补进 openapi.yaml，批 2 把
