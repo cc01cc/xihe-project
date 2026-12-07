@@ -201,6 +201,24 @@ class RouteContractParityTest extends AbstractReusableIntegrationTest {
         KNOWN_GAPS.put("/api/v1/instance/mcp/runtimes/node/proxy/entry", "task-1990");
         KNOWN_GAPS.put("/api/v1/instance/mcp/runtimes/node/proxy/test", "task-1990");
 
+        // task-1912: the read/revert face of applied guard-surface narrowings is live in CP.
+        // task-2009 owns the OpenAPI window; remove these two shapes when it lands.
+        KNOWN_GAPS.put("/api/v1/workspaces/{}/guards/applications", "task-1912");
+        KNOWN_GAPS.put("/api/v1/workspaces/{}/guards/applications/{}/revert", "task-1912");
+
+        // task-1914/2031: the agent-template CRUD and typed instance-manifest routes are live in
+        // this working tree before the task-2009 contract window. They are not 1912's debt; list
+        // them so this parity gate reports only genuinely unexplained routes.
+        KNOWN_GAPS.put("/api/v1/agent-templates", "task-1914");
+        KNOWN_GAPS.put("/api/v1/agent-templates/{}", "task-1914");
+        KNOWN_GAPS.put("/api/v1/agent-templates/{}/versions", "task-1914");
+        KNOWN_GAPS.put("/api/v1/agent-templates/{}/references", "task-1914");
+        KNOWN_GAPS.put("/api/v1/agent-templates/{}/archive", "task-1914");
+        KNOWN_GAPS.put("/api/v1/agent-templates/{}/bump-version", "task-1914");
+        KNOWN_GAPS.put("/api/v1/agent-principals/{}/clone", "task-1915");
+        KNOWN_GAPS.put("/api/v1/agent-principals/{}/save-as-template", "task-1915");
+        KNOWN_GAPS.put("/api/v1/instance/manifest", "task-2031");
+
         // ---- BL-320 冻结清单：批 1 把 8 条真缺契约补进 openapi.yaml，批 2 把
         //      principal-grants 退役面记为 deprecated 契约；批 5（PLAN-0763 M5）由 METHOD+path
         //      升级抓到的两条债（setWorkspaceAgentCap 轴错位、files/{fileId} 的 delete 残留）
