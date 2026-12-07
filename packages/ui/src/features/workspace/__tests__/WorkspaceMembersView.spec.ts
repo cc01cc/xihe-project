@@ -754,24 +754,40 @@ describe("WorkspaceMembersView 390px 移动卡片（P1-1）", () => {
 
     /**
      * task-1942：390px 证据里的“表单叠在卡片/表头上”不是隐藏内容能修的。
-     * 判据是：加人表单与成员区之间有独立分隔，表单在移动端全宽堆叠，
+     * 判据是：加人表单在成员区**之前**（首屏动作无需先滚过整张表），移动端全宽堆叠，
      * 且桌面端仍保留三段横排；宽屏五列表头由桌面用例继续钉住。
+     * 反证：把表单移回表后时，下面的 DOM 顺序断言和首屏几何断言都会红。
      */
-    it("加人表单在移动端全宽堆叠，并在成员区之后独立分隔", async () => {
+    it("加人表单在移动端全宽堆叠，并在成员表之前独立分隔", async () => {
         mockMembersWithOneHuman();
+        grantWorkspaceAdmin();
         const wrapper = await mountPage();
 
-        const formRegion = wrapper.get('[data-testid="ws-members-panel"]').element.parentElement;
-        expect(formRegion?.className).toContain("border-t");
-        expect(formRegion?.className).toContain("pt-5");
-        expect(formRegion?.className).toContain("md:border-0");
-        expect(formRegion?.className).toContain("md:pt-0");
+        const formRegion = wrapper.get('[data-testid="ws-members-add-region"]');
+        expect(formRegion.exists()).toBe(true);
+        expect(formRegion.classes()).toContain("mb-4");
+        expect(formRegion.classes()).toContain("md:mb-6");
+        // task-1942：加人表单必须在成员表**之前**（DOM 顺序就是首屏可达性）。
+        expect(
+            wrapper
+                .get('[data-testid="ws-members-panel"]')
+                .element.compareDocumentPosition(
+                    wrapper.get('[data-testid="workspace-members-list"]').element,
+                ) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
         const addGrid = wrapper.get('[data-testid="ws-members-add"]').find(String.raw`div.grid`);
         expect(addGrid.classes()).toContain("min-w-0");
         expect(addGrid.classes()).toContain("sm:grid-cols-[minmax(0,1fr)_auto_auto]");
+        expect(addGrid.classes()).toContain("grid-cols-[minmax(0,1fr)_auto]");
         expect(wrapper.get('[data-testid="ws-members-add-role"]').classes()).toContain("sm:w-auto");
         expect(wrapper.get('[data-testid="ws-members-add-btn"]').classes()).toContain("sm:w-auto");
+        // 空输入态：按钮仍是 disabled（保留输入缺失语义），但原因可见，位置在首屏之前。
+        expect(
+            (wrapper.get('[data-testid="ws-members-add-btn"]').element as HTMLButtonElement)
+                .disabled,
+        ).toBe(true);
+        expect(wrapper.get('[data-testid="ws-members-add-empty-hint"]').isVisible()).toBe(true);
         wrapper.unmount();
     });
 });

@@ -340,33 +340,46 @@ watch(workspaceId, () => {
         <WorkspaceOverviewView
             @open-session="openWorkspaceSession"
             @new-session="createSessionForWorkspace()"
-        />
-        <WorkspaceAgentSessionNotices
-            :notice="agentSessionNotice"
-            :unavailable-copy="agentUnavailableReason ? agentUnavailableCopy : ''"
-            :unavailable-action-label="agentUnavailableActionLabel"
-            :unavailable-action-visible="showAgentUnavailableRecovery"
-            :action-label="agentSessionActionLabel"
-            :recover-action-visible="showNoticeRecovery"
-            :provider-settings-label="t('workspace.openProviderSettings')"
-            :provider-settings-hint="providerNoticeMemberPath"
-            :can-manage-provider-connections="canManageProviderConnections"
-            :provider-member-hint="providerNoticeMemberHint"
-            :provider-my-settings-label="t('workspace.openMyModelSettings')"
-            :provider-request-admin-label="t('workspace.requestProviderAdminAction')"
-            :provider-request-admin-copied-label="t('workspace.providerNoticeCopied')"
-            :provider-view-access-label="t('workspace.providerNoticeViewRole')"
-            :provider-missing-connection-copy="t('workspace.providerNoticeMissingConnection')"
-            :provider-ambiguous-connection-copy="t('workspace.providerNoticeAmbiguousConnection')"
-            :provider-profile-conflict-copy="t('workspace.providerNoticeProfileConflict')"
-            :technical-detail-label="t('errors.technicalDetail')"
-            :error-code-label="t('errors.errorCodeLabel')"
-            @manage-agents="recoverAgentSession"
-            @recover="recoverAgentSession"
-            @open-provider-settings="openProviderDefaultsSettings"
-            @open-my-settings="openMemberSettings"
-            @view-my-access="openMyAccess"
-        />
+        >
+            <!--
+                task-1939 P1-02：通知必须跟新建会话动作同屏。修前它排在整页概览之后，
+                1440×900 下 notice y=888–985、390×844 下 y=856–992，鼠标点击后首屏没有任何
+                可见反馈（只有键盘聚焦把动作滚入视口）。放进概览头部下方的动作区后，
+                provider-required 失败发生在用户按下按钮的位置，1440/390 均首屏可见。
+            -->
+            <template #primary-notice>
+                <WorkspaceAgentSessionNotices
+                    :notice="agentSessionNotice"
+                    :unavailable-copy="agentUnavailableReason ? agentUnavailableCopy : ''"
+                    :unavailable-action-label="agentUnavailableActionLabel"
+                    :unavailable-action-visible="showAgentUnavailableRecovery"
+                    :action-label="agentSessionActionLabel"
+                    :recover-action-visible="showNoticeRecovery"
+                    :provider-settings-label="t('workspace.openProviderSettings')"
+                    :provider-settings-hint="providerNoticeMemberPath"
+                    :can-manage-provider-connections="canManageProviderConnections"
+                    :provider-member-hint="providerNoticeMemberHint"
+                    :provider-my-settings-label="t('workspace.openMyModelSettings')"
+                    :provider-request-admin-label="t('workspace.requestProviderAdminAction')"
+                    :provider-request-admin-copied-label="t('workspace.providerNoticeCopied')"
+                    :provider-view-access-label="t('workspace.providerNoticeViewRole')"
+                    :provider-missing-connection-copy="
+                        t('workspace.providerNoticeMissingConnection')
+                    "
+                    :provider-ambiguous-connection-copy="
+                        t('workspace.providerNoticeAmbiguousConnection')
+                    "
+                    :provider-profile-conflict-copy="t('workspace.providerNoticeProfileConflict')"
+                    :technical-detail-label="t('errors.technicalDetail')"
+                    :error-code-label="t('errors.errorCodeLabel')"
+                    @manage-agents="recoverAgentSession"
+                    @recover="recoverAgentSession"
+                    @open-provider-settings="openProviderDefaultsSettings"
+                    @open-my-settings="openMemberSettings"
+                    @view-my-access="openMyAccess"
+                />
+            </template>
+        </WorkspaceOverviewView>
 
         <WorkspaceSourceImportDialog
             :open="showSourceImportDialog"

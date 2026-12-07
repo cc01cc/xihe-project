@@ -223,6 +223,13 @@ const settingsPath = computed(() => workspaceSettingsPath(workspaceId.value));
                         {{ t("workspace.overviewEditEntry") }}
                     </button>
                 </div>
+                <div
+                    v-if="$slots['primary-notice']"
+                    data-testid="workspace-overview-primary-notice"
+                    class="max-w-3xl"
+                >
+                    <slot name="primary-notice" />
+                </div>
             </header>
 
             <div

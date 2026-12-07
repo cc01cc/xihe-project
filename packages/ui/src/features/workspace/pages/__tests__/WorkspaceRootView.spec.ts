@@ -280,6 +280,21 @@ describe("WorkspaceRootView hierarchy (task-1870)", () => {
         expect(member.text()).toContain(
             i18n.global.t("workspace.providerNoticeMemberHint", {}, { locale: "zh-Hans" }),
         );
+        // task-1939 P1-02：notice 必须在概览头部的主动作区内，而不是排在整页概览之后。
+        // 修前 1440×900 跑到 y=888（越过 900 视口），鼠标点击后首屏没有任何可见反馈。
+        const notice = wrapper.get('[data-testid="workspace-agent-session-notice"]');
+        const primaryNoticeRegion = wrapper.get(
+            '[data-testid="workspace-overview-primary-notice"]',
+        );
+        expect(
+            primaryNoticeRegion.find('[data-testid="workspace-agent-session-notice"]').exists(),
+        ).toBe(true);
+        // DOM 顺序：notice 必须先于概览摘要（首屏动作点附近），不能落在最近会话之后。
+        expect(
+            notice.element.compareDocumentPosition(
+                wrapper.get('[data-testid="workspace-overview-summaries"]').element,
+            ) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
         expect(
             wrapper.get('[data-testid="workspace-agent-provider-open-my-settings"]').text(),
         ).toBe(i18n.global.t("workspace.openMyModelSettings", {}, { locale: "zh-Hans" }));
@@ -383,5 +398,78 @@ describe("WorkspaceRootView hierarchy (task-1870)", () => {
         expect(wrapper.get('[data-testid="workspace-agent-unavailable-manage"]').text()).toBe(
             i18n.global.t("workspace.returnToWorkspaceOverview", {}, { locale: "zh-Hans" }),
         );
+    });
+
+    /**
+     * task-1939 P1-02：provider-required 失败必须与「新建会话」动作同屏。
+     * jsdom 不求值 Tailwind，不能量真实像素；这里钉**区域归属**（notice 在概览头部动作区，
+     * 且先于摘要/最近会话），真实 1440/390 视口由 e2e 几何用例补。
+     */
+    it("provider-required 通知挂在新建会话动作区，先于概览摘要与最近会话", async () => {
+        // 与「权限分流」用例同一失败路径：默认 Agent 缺失时点入口先走选择器；
+        // 本用例要验的是 provider 失败后的通知位置，所以直接驱动选择器的创建动作。
+        apiMock.getSelfPermissions.mockResolvedValue({
+            userId: "user-1",
+            instanceCapabilities: [],
+            instancePermissions: [],
+            workspaces: [
+                {
+                    workspaceId: WORKSPACE_ID,
+                    workspaceAdmin: true,
+                    permissions: [
+                        { actionClass: "WRITE_WORKSPACE_CONTENT", resource: "*" },
+                        { actionClass: "MANAGE_WORKSPACE_AGENTS", resource: "*" },
+                    ],
+                },
+            ],
+        } as never);
+        apiMock.getWorkspaceAgents.mockResolvedValue([
+            {
+                principalId: "agent-default",
+                name: "Lead",
+                templateId: null,
+                templateName: null,
+                createdAt: "2026-12-01T00:00:00Z",
+                origin: "USER",
+                permissionsSnapshot: [],
+                bound: true,
+                disabled: false,
+                isDefault: true,
+            },
+        ]);
+        const sessionStore = useSessionStore();
+        const createSpy = vi.spyOn(sessionStore, "createSession").mockRejectedValue(
+            new ApiError({
+                status: 400,
+                code: "PROVIDER_REQUIRED",
+                detail: "No provider binding",
+                requestId: "req-provider-required",
+            }),
+        );
+
+        const wrapper = mount(WorkspaceRootView, { global: { plugins: [i18n] } });
+        await flushPromises();
+        // 直接驱动「默认 Agent」的直接创建路径：列表已声明默认，单点入口就会提交，
+        // 不经过选择器的空态（空态是另一条已有用例）。这里是同一失败路径的真实 UI 调用。
+        await wrapper.get('[data-testid="workspace-overview-open-sessions"]').trigger("click");
+        await flushPromises();
+
+        // 反证门槛：没有 notice 时区域仍挂载（slot 本身在），所以先钉通知真的产生，
+        // 再钉它落在动作区。修前失败的形态是「notice 只存在于页面最底部」。
+        expect(wrapper.find('[data-testid="workspace-agent-session-notice"]').exists()).toBe(true);
+        const region = wrapper.get('[data-testid="workspace-overview-primary-notice"]');
+        expect(region.find('[data-testid="workspace-agent-session-notice"]').exists()).toBe(true);
+        const notice = region.get('[data-testid="workspace-agent-session-notice"]');
+        expect(notice.text()).toContain(
+            i18n.global.t("workspace.providerNoticeMissingConnection", {}, { locale: "zh-Hans" }),
+        );
+        expect(
+            notice.element.compareDocumentPosition(
+                wrapper.get('[data-testid="workspace-overview-recent-sessions"]').element,
+            ) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+        createSpy.mockRestore();
+        wrapper.unmount();
     });
 });

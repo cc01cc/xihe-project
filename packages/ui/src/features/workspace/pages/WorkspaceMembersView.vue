@@ -182,10 +182,6 @@ const agentsLoading = computed(() => agentsPanel.value?.loading ?? false);
 type WorkspaceAgentsPanelReactive =
     import("../composables/useWorkspaceAgentsPanel").WorkspaceAgentsPanelReactive;
 
-function focusAddMemberInput(): void {
-    membersPanelRef.value?.focusAddInput();
-}
-
 /* ------------------------------------------------------------------ 合并行模型 */
 type MemberRowKind = "human" | "agent";
 
@@ -402,6 +398,19 @@ const permissionDefaultsTarget = ref<{
     name: string;
 } | null>(null);
 
+/**
+ * task-1942 P1-01：空态主行动落到加人表单时，先把它滚进视口再聚焦。
+ * 修前这段只调 `focusAddInput()`：输入框在 1481px 成员表之后，`focus()` 只能命中
+ * 外层未命名的滚动 DIV（`scrollIntoView` 命中的是 DIV，不是按钮/输入框）。
+ * 这里显式滚动页面自己的路由滚动器（`workspace-route-viewport`），让 390 首屏也能
+ * 把「添加第一个成员」变成可执行动作，而不是把用户留在一条无反馈的按钮上。
+ */
+function focusAddMemberInput(): void {
+    const input = membersPanelRef.value?.addInputElement?.();
+    input?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    membersPanelRef.value?.focusAddInput();
+}
+
 function openPermissionDefaults(row: MemberRow): void {
     if (panelReadonly.value !== false) return;
     if (row.human) {
@@ -439,6 +448,21 @@ function openPermissionDefaults(row: MemberRow): void {
             </div>
         </header>
         <div class="mx-auto w-full min-w-0 max-w-6xl px-6 py-6">
+            <!--
+                task-1942 P1-01：加人表单必须在成员表之前。修前它排在 1481px 高的成员表
+                之后：390×844 首屏 `Add Member` 在 y=1408.5，指针到不了，页面 scrollHeight
+                仍只有 844（滚动发生在外层未命名的 DIV）。把同一份表单提到首屏并保持
+                成员表在下，既保留「识别成员 → 看角色 → 操作」的主序，也让新增动作无需
+                先滚过整张表。
+            -->
+            <div class="mb-4 border-b pb-4 md:mb-6 md:pb-6" data-testid="ws-members-add-region">
+                <WorkspaceMembersPanel
+                    ref="membersPanelRef"
+                    :workspace-id="workspaceId"
+                    :readonly="panelReadonly"
+                    @added="loadMembers()"
+                />
+            </div>
             <!--
                 task-1561：一份合并的成员表。`workspace-members-list` 保留原 testid 作为整张表的容器；
                 「类型」列由列定义给出（不再有外层手写的 list-header 行）。
@@ -823,16 +847,6 @@ function openPermissionDefaults(row: MemberRow): void {
                         </div>
                     </template>
                 </DataTable>
-            </div>
-
-            <!-- 加人表单：清单之后（task-1561 不并入表格；实时搜索归 task-1562）。 -->
-            <div class="mt-6 border-t pt-5 md:mt-4 md:border-0 md:pt-0">
-                <WorkspaceMembersPanel
-                    ref="membersPanelRef"
-                    :workspace-id="workspaceId"
-                    :readonly="panelReadonly"
-                    @added="loadMembers()"
-                />
             </div>
         </div>
 

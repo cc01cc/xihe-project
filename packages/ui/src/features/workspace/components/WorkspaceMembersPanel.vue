@@ -48,13 +48,19 @@ const addRowContainer = useTemplateRef<HTMLElement>("addRowContainer");
 /** 空态主行动的落点：只聚焦既有输入，不新增第二份加人表单。 */
 function focusAddInput(): void {
     if (!addFormInteractive.value) return;
-    const input = addRowContainer.value?.querySelector<HTMLInputElement>(
-        '[data-testid="ws-members-add-input"]',
-    );
-    input?.focus();
+    addInputElement()?.focus();
 }
 
-defineExpose({ focusAddInput });
+/** task-1942：空态主行动需要同时滚动并聚焦同一输入，元素查找只保留这一份。 */
+function addInputElement(): HTMLInputElement | null {
+    return (
+        addRowContainer.value?.querySelector<HTMLInputElement>(
+            '[data-testid="ws-members-add-input"]',
+        ) ?? null
+    );
+}
+
+defineExpose({ focusAddInput, addInputElement });
 
 const addUsername = ref(""),
     addRole = ref<MemberAssignableRole>("EDITOR"),
@@ -142,46 +148,63 @@ async function handleAdd() {
              - `readonly === true`（确定只读）⇒ 不可见但留在 DOM；
              - `readonly === undefined`（未知/首帧）⇒ 可见但控件 disabled（未解析 ≠ 只读）。 -->
         <div
-            class="border rounded-lg p-4 space-y-3"
+            class="border rounded-lg p-3 space-y-2 sm:p-4 sm:space-y-3"
             :class="{ hidden: props.readonly === true }"
             data-testid="ws-members-add"
         >
+            <!--
+                task-1942 P1-01：390px 下成员页把加人表单提到成员表之前；输入框与提交按钮
+                必须同时落进 844 首屏。修前表单 210px 高且被整张表推到 y=1279.5，首屏只能
+                看到表尾。这里把同一张表单压成移动两行（输入+添加、角色），桌面仍恢复原
+                p-4 / space-y-3 与三段横排，空输入提示紧贴输入，不额外制造第二份控件。
+            -->
             <div :id="addRoleLabelId" class="text-sm font-medium">
                 {{ t("workspace.membersAddTitle") }}
             </div>
+            <!--
+                task-1942 P1-01：390 空输入态要让「添加」按钮与必填原因同屏。修前表单标题、
+                输入、角色、按钮与提示的顺序使按钮落在首屏之外；移动端把按钮紧跟输入、
+                角色移到第二行（桌面仍恢复三段横排）。这是同一份表单的响应式排布，不是第二个表单。
+            -->
             <label :id="addUsernameLabelId" class="sr-only">
                 {{ t("workspace.membersAddUsernameLabel") }}
             </label>
             <div
                 ref="addRowContainer"
-                class="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]"
+                class="grid min-w-0 gap-2 grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_auto_auto]"
             >
                 <WorkspaceMemberCandidateCombobox
                     v-model="addUsername"
                     :workspace-id="props.workspaceId"
                     :disabled="!addFormInteractive"
                     :labelled-by="addUsernameLabelId"
+                    class="min-w-0"
                 />
-                <Select v-model="addRole" :disabled="!addFormInteractive" class="w-full sm:w-auto">
-                    <SelectTrigger
-                        class="w-full text-sm border rounded px-2 py-1 bg-background disabled:opacity-50 sm:w-auto"
-                        data-testid="ws-members-add-role"
-                        :aria-labelledby="addRoleLabelId"
-                    >
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="EDITOR">{{
-                            t("workspace.membersRoleEditor")
-                        }}</SelectItem>
-                        <SelectItem value="VIEWER">{{
-                            t("workspace.membersRoleViewer")
-                        }}</SelectItem>
-                    </SelectContent>
-                </Select>
+                <div
+                    class="col-span-2 col-start-1 row-start-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:row-start-1"
+                    data-testid="ws-members-add-role-slot"
+                >
+                    <Select v-model="addRole" :disabled="!addFormInteractive">
+                        <SelectTrigger
+                            class="w-full text-sm border rounded px-2 py-1 bg-background disabled:opacity-50 sm:w-auto"
+                            data-testid="ws-members-add-role"
+                            :aria-labelledby="addRoleLabelId"
+                        >
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="EDITOR">{{
+                                t("workspace.membersRoleEditor")
+                            }}</SelectItem>
+                            <SelectItem value="VIEWER">{{
+                                t("workspace.membersRoleViewer")
+                            }}</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
                 <Button
                     :disabled="!addFormInteractive || adding || !addUsername || !!addUsernameError"
-                    class="w-full sm:w-auto"
+                    class="col-start-2 row-start-1 w-full sm:col-start-3 sm:row-start-1 sm:w-auto"
                     data-testid="ws-members-add-btn"
                     @click="() => void handleAdd()"
                 >
@@ -192,7 +215,7 @@ async function handleAdd() {
             <!-- 空输入时按钮禁用是「结果」，这里必须给「原因」，不能只留一个坏掉的按钮。 -->
             <p
                 v-if="addFormInteractive && !addUsername"
-                class="text-sm text-muted-foreground"
+                class="text-xs text-muted-foreground sm:text-sm"
                 data-testid="ws-members-add-empty-hint"
             >
                 {{ t("workspace.membersAddEmptyHint") }}
