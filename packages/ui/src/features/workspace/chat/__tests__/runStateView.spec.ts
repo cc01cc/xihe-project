@@ -59,7 +59,7 @@ describe("runStateView", () => {
             "cancelled",
         ] as const;
 
-        for (const locale of ["zh-CN", "en-US"] as const) {
+        for (const locale of ["zh-Hans", "en"] as const) {
             for (const status of statuses) {
                 const key = runStateLabelKey(status);
                 expect(key, status).toBeTruthy();
@@ -72,10 +72,10 @@ describe("runStateView", () => {
 
     // PLAN-0631 M1-C: the two end states that now get a visible row-end marker.
     it.each([
-        ["zh-CN", "partial", "部分完成"],
-        ["zh-CN", "cancelled", "已取消"],
-        ["en-US", "partial", "Partial"],
-        ["en-US", "cancelled", "Cancelled"],
+        ["zh-Hans", "partial", "部分完成"],
+        ["zh-Hans", "cancelled", "已取消"],
+        ["en", "partial", "Partial"],
+        ["en", "cancelled", "Cancelled"],
     ])("renders %s wording for the %s marker", (locale, status, expected) => {
         const key = runStateLabelKey(status);
         expect(key).toBeTruthy();

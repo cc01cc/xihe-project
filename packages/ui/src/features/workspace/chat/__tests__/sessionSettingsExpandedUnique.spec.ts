@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { defineComponent, h } from "vue";
+import { createMemoryHistory, createRouter } from "vue-router";
 import SessionSettingsPanel from "../components/SessionSettingsPanel.vue";
 import { i18n } from "../../../../i18n";
 import { api } from "../../../../composables/api";
@@ -80,6 +81,10 @@ const ContextSourcesStub = defineComponent({
 });
 
 function mountPanel(isMobile: boolean) {
+    const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: "/", component: { template: "<div />" } }],
+    });
     return mount(SessionSettingsPanel, {
         props: {
             sessionId: SESSION_ID,
@@ -92,7 +97,7 @@ function mountPanel(isMobile: boolean) {
             isMobile,
         },
         global: {
-            plugins: [i18n],
+            plugins: [i18n, router],
             stubs: {
                 SessionPolicyControls: PolicyStub,
                 SessionContextTemplate: TemplateStub,

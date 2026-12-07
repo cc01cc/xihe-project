@@ -24,7 +24,12 @@ vi.mock("../../../../services/apiRequestTemplates", async (original) => ({
 vi.mock("../../../../services/providerConnectionService", () => ({
     listProviderConnections: vi.fn<typeof listProviderConnections>(),
 }));
-vi.mock("vue-i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("vue-i18n", () => ({
+    useI18n: () => ({
+        t: (key: string, params?: Record<string, unknown>) =>
+            params?.name ? `${key}:${String(params.name)}` : key,
+    }),
+}));
 vi.mock("vue-sonner", () => ({ toast: { success: vi.fn<(message: string) => void>() } }));
 
 const option = {
@@ -34,6 +39,11 @@ const option = {
     name: "Template",
     apiTypeId: "openai-chat-completions",
     apiTypeVersion: 1,
+};
+const newTemplateOption = {
+    ...option,
+    templateId: "new-template",
+    name: "new-template",
 };
 function session(id: string, templateId = "template"): ApiSession {
     return {
@@ -53,7 +63,7 @@ beforeEach(() => {
         { id: "a", updatedAt: "1" },
         { id: "b", updatedAt: "1" },
     ];
-    vi.mocked(listVisibleTemplates).mockResolvedValue([option]);
+    vi.mocked(listVisibleTemplates).mockResolvedValue([option, newTemplateOption]);
     vi.mocked(listProviderConnections).mockResolvedValue({
         connections: [
             { id: "connection", revision: 1, apiTypeId: option.apiTypeId, apiTypeVersion: 1 },

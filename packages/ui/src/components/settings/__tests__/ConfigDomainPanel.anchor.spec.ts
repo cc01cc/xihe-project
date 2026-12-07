@@ -4,6 +4,7 @@ import { createI18n } from "vue-i18n";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import ConfigDomainPanel, { type DomainField } from "../ConfigDomainPanel.vue";
 import type { ConfigKeyMeta } from "../../../stores/config";
+import { messages as realMessages } from "@/i18n";
 
 /**
  * PLAN-0752 T2.4 / T2.5（task-133）：继承层徽标可点 + 锚点落地。
@@ -18,27 +19,7 @@ const i18n = createI18n({
     legacy: false,
     locale: "en",
     messages: {
-        en: {
-            settings: {
-                configGroupBasic: "Basics",
-                configGroupLoop: "Loop protection",
-                configGroupBudget: "Run budgets",
-                configGroupCeiling: "Hard ceilings",
-                configGroupCount: "{count} items",
-                notSet: "(not set)",
-                empty: "(empty)",
-                resetToDefault: "Reset",
-                configKeyInstanceOnlyBadge: "Instance only",
-                configKeyInstanceOnlyHint: "Instance-only key",
-                configSourceInstance: "instance",
-                configSourceUser: "user",
-                configSourceInherited: "Inherited from {source}",
-                configSourceInstanceDefault: "Instance default",
-                configSourceInheritedAbove: "Inherited from the layer above",
-                configSourceOverridable: "Overridable below",
-            },
-            common: { save: "Save" },
-        },
+        en: realMessages.en,
     },
 });
 
@@ -154,10 +135,14 @@ describe("ConfigDomainPanel anchor jump (T2.4 / T2.5)", () => {
             "生效层不得有跳转按钮",
         ).toBe(false);
         // 来源文字仍在（纯文本徽标），既有断言不受影响
-        expect(wrapper.find('[data-testid="config-source-rag-topK"]').text()).toContain("user");
-        // 继承行文案已按 design.md:105 收窄（badge = 来源类型短语）——这里只验「来源文字仍在」
+        expect(wrapper.find('[data-testid="config-source-rag-topK"]').text()).toContain(
+            i18n.global.t("settings.configSourceThisLayer"),
+        );
+        // 继承行文案：badge = 「继承自 <具体层名>」，hint = 可覆盖说明。
         expect(wrapper.find('[data-testid="config-source-rag-chunkSize"]').text()).toContain(
-            "Instance default",
+            i18n.global.t("settings.configSourceInherited", {
+                source: i18n.global.t("settings.configSourceInstance"),
+            }),
         );
         wrapper.unmount();
     });
@@ -172,9 +157,13 @@ describe("ConfigDomainPanel anchor jump (T2.4 / T2.5)", () => {
         const inherited = wrapper.find('[data-testid="config-source-rag-chunkSize"]');
         const badge = wrapper.find('[data-testid="config-source-jump-rag-chunkSize"]');
         expect(badge.exists(), "design.md:105：继承行仍要有来源 badge").toBe(true);
-        expect(badge.text(), "badge = 来源类型短语，不是纯层名").toBe("Instance default");
-        expect(inherited.text(), "badge + hint 两句并存、层名不重复").toBe(
-            "Instance defaultInherited from the layer above",
+        expect(badge.text(), "badge = 继承自具体层名").toBe(
+            i18n.global.t("settings.configSourceInherited", {
+                source: i18n.global.t("settings.configSourceInstance"),
+            }),
+        );
+        expect(inherited.text(), "badge + hint 两句并存").toBe(
+            badge.text() + i18n.global.t("settings.configSourceOverridable"),
         );
         expect(inherited.text(), "不再出现「instanceInherited」式拼接").not.toContain(
             "instanceInherited",

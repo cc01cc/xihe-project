@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
 import ContextModelOverrides from "../ContextModelOverrides.vue";
+import { messages as realMessages } from "@/i18n";
 
 /**
  * task-285 判据 ①②③④ 的组件面：每行只暴露该行真实可用的键；未登记键要**看得见**；
@@ -12,7 +13,9 @@ const i18n = createI18n({
     locale: "en",
     messages: {
         en: {
+            ...realMessages.en,
             settings: {
+                ...realMessages.en.settings,
                 notSet: "(not set)",
                 fieldCompactionModels: "Per-model overrides",
                 ctxModelsHint: "hint",
@@ -61,10 +64,16 @@ function mountPanel(raw = RAW) {
     });
 }
 
+async function beginEdit(wrapper: ReturnType<typeof mountPanel>) {
+    await wrapper.get("[data-testid='ctx-model-edit-0']").trigger("click");
+    await flushPromises();
+}
+
 describe("ContextModelOverrides（按模型覆盖子表）", () => {
-    it("每行按 catalog 的覆盖键渲染，且不再是一个 JSON 文本框", () => {
+    it("每行按 catalog 的覆盖键渲染，且不再是一个 JSON 文本框", async () => {
         const wrapper = mountPanel();
         expect(wrapper.findAll("[data-testid='ctx-model-row']")).toHaveLength(1);
+        await beginEdit(wrapper);
         // 该行真实可用的键（catalog mapValueFields）逐个有控件；defaults 独有的 fingerprintEnabled 不出现。
         expect(wrapper.find("[data-testid='ctx-model-0-summaryTimeoutMs']").exists()).toBe(true);
         expect(wrapper.find("[data-testid='ctx-model-0-tokenizerRef']").exists()).toBe(true);
@@ -81,9 +90,10 @@ describe("ContextModelOverrides（按模型覆盖子表）", () => {
 
     it("不改就不 emit；改了才 emit 且保留未登记键", async () => {
         const wrapper = mountPanel();
-        await wrapper.find("[data-testid='ctx-models-save']").trigger("click");
+        expect(wrapper.find("[data-testid='ctx-models-save']").exists()).toBe(false);
         expect(wrapper.emitted("save")).toBeUndefined();
 
+        await beginEdit(wrapper);
         await wrapper.find("[data-testid='ctx-model-0-summaryTimeoutMs']").setValue("12345");
         await wrapper.find("[data-testid='ctx-models-save']").trigger("click");
         const events = wrapper.emitted("save") as Record<string, string>[][];
@@ -105,6 +115,7 @@ describe("ContextModelOverrides（按模型覆盖子表）", () => {
         const wrapper = mountPanel();
         expect(wrapper.emitted("dirty")?.at(-1)).toEqual([false]);
 
+        await beginEdit(wrapper);
         await wrapper.find("[data-testid='ctx-model-0-summaryTimeoutMs']").setValue("12345");
         expect(wrapper.emitted("dirty")?.at(-1)).toEqual([true]);
 
@@ -123,6 +134,7 @@ describe("ContextModelOverrides（按模型覆盖子表）", () => {
 
     it("task-26：保存后父层回填新值 ⇒ 回落 false；卸载时归零", async () => {
         const wrapper = mountPanel();
+        await beginEdit(wrapper);
         await wrapper.find("[data-testid='ctx-model-0-summaryTimeoutMs']").setValue("12345");
         expect(wrapper.emitted("dirty")?.at(-1)).toEqual([true]);
         await wrapper.setProps({

@@ -4,6 +4,7 @@ import ConfigDomainPanel, { type DomainField } from "../settings/ConfigDomainPan
 import { jsonDocText, setJsonDoc } from "../settings/__tests__/jsonEditorAsserts";
 import { createI18n } from "vue-i18n";
 import { createMemoryHistory, createRouter } from "vue-router";
+import { messages as realMessages } from "@/i18n";
 import { openSelectAt, selectCount, selectItemTexts, selectValueAt } from "../../test-utils/select";
 
 const i18n = createI18n({
@@ -11,7 +12,9 @@ const i18n = createI18n({
     locale: "en",
     messages: {
         en: {
+            ...realMessages.en,
             settings: {
+                ...realMessages.en.settings,
                 notSet: "(not set)",
                 empty: "(empty)",
                 resetToDefault: "Reset",
@@ -55,7 +58,7 @@ const i18n = createI18n({
                 jsonValid: "Valid JSON",
                 jsonFormat: "Format",
             },
-            common: { save: "Save" },
+            common: { ...realMessages.en.common, save: "Save" },
         },
     },
 });
@@ -120,21 +123,19 @@ describe("ConfigDomainPanel", () => {
 
         // ① 默认态 = 展开：不看 class，看「字段行是否已在 DOM 里」
         expect(toggle.attributes("aria-expanded")).toBe("true");
-        expect(toggle.text()).toContain("▾");
+        expect(toggle.get("svg").classes()).toContain("rotate-90");
         expect(toggle.text()).toContain("Test Domain");
         expect(wrapper.findAll('[data-testid^="config-field-"]')).toHaveLength(4);
-        expect(wrapper.find('[data-testid="config-domain-preview-test"]').exists()).toBe(false);
+        expect(toggle.text()).not.toContain("Expand to see all settings");
         expect(wrapper.find('[data-testid="config-domain-field-count-test"]').exists()).toBe(false);
 
         // ② 用户显式收起：箭头与标签同行（不再是一个远在 1080 px 卡右端的 ▸）
         await toggle.trigger("click");
         expect(toggle.attributes("aria-expanded")).toBe("false");
-        expect(toggle.text()).toContain("▸");
+        expect(toggle.get("svg").classes()).not.toContain("rotate-90");
         expect(wrapper.findAll('[data-testid^="config-field-"]')).toHaveLength(0);
         // 摘要行：没有级联摘要时回落成「展开查看全部设置」
-        expect(toggle.get('[data-testid="config-domain-preview-test"]').text()).toBe(
-            "Expand to see all settings",
-        );
+        expect(toggle.text()).toContain("Expand to see all settings");
         // 计数徽标 = 本卡字段数（H4 行徽标口径）
         expect(toggle.get('[data-testid="config-domain-field-count-test"]').text()).toBe(
             "4 fields",
@@ -143,7 +144,7 @@ describe("ConfigDomainPanel", () => {
         // 给了 summary 就显示 summary（用户偏好那类域有内容可给）—— 同样只在收起态可见
         const withSummary = mountPanel({ entries: {}, summary: "deepseek / model" });
         await withSummary.get('[data-testid="config-domain-toggle-test"]').trigger("click");
-        expect(withSummary.get('[data-testid="config-domain-preview-test"]').text()).toBe(
+        expect(withSummary.get('[data-testid="config-domain-toggle-test"]').text()).toContain(
             "deepseek / model",
         );
 

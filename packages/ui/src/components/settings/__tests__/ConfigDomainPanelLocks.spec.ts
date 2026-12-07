@@ -4,43 +4,13 @@ import { createI18n } from "vue-i18n";
 import { createMemoryHistory, createRouter } from "vue-router";
 import ConfigDomainPanel from "../ConfigDomainPanel.vue";
 import type { ConfigKeyMeta } from "../../../stores/config";
+import { messages as realMessages } from "@/i18n";
 
 const i18n = createI18n({
     legacy: false,
-    locale: "zh-CN",
+    locale: "zh-Hans",
     messages: {
-        "zh-CN": {
-            // task-105：面板整树会渲染这些键；缺了它们 `t()` 会原样回显键名（裸键护栏会红）。
-            common: {
-                save: "保存",
-            },
-            settings: {
-                configGroupBasic: "基础设置",
-                configGroupLoop: "循环保护",
-                configGroupBudget: "运行预算",
-                configGroupCeiling: "硬上限",
-                configGroupCount: "{count} 项",
-                adminLockedBadge: "由管理员锁定",
-                adminLockReason: "由管理员锁定：{reason}",
-                configCardExpandHint: "展开查看全部设置",
-                configCardFieldCount: "{count} 项",
-                configSourceEnv: "环境变量锁定",
-                configSourceInstance: "instance",
-                configSourceInstanceOnly: "仅 instance",
-                configSourceOverridable: "可被覆盖",
-                configSourceReadonly: "只读",
-                envLockedHint: "env 覆盖",
-                empty: "空",
-                notSet: "未设置",
-                customOption: "自定义",
-                customPlaceholder: "输入",
-                driftedBadge: "漂移",
-                driftedHint: "漂移",
-                driftedClear: "清除",
-                driftedOption: "漂移：{value}",
-                resetToDefault: "重置为系统默认",
-            },
-        },
+        "zh-Hans": realMessages["zh-Hans"],
     },
 });
 

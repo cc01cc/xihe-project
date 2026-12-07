@@ -320,7 +320,7 @@ describe("task-59 ③ 原因判定与 i18n 键覆盖", () => {
             "other",
             "unknown",
         ];
-        for (const locale of ["zh-CN", "en-US"]) {
+        for (const locale of ["zh-Hans", "en"]) {
             const block = messages[locale].workspace;
             for (const kind of kinds) {
                 const key = fileOpTitleKey(kind).split(".")[1];

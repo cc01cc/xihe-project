@@ -11,7 +11,7 @@ import MarkdownEditor from "../MarkdownEditor.vue";
 import { i18n } from "../../../../i18n";
 
 beforeEach(() => {
-    i18n.global.locale.value = "zh-CN";
+    i18n.global.locale.value = "zh-Hans";
 });
 
 describe("PLAN-0755 MarkdownEditor（CM6 宿主）", () => {

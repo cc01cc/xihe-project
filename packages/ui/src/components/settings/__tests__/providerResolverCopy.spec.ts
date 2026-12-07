@@ -11,8 +11,8 @@ import { i18n } from "../../../i18n";
  */
 type Dict = { [key: string]: unknown };
 
-const zh = i18n.global.getLocaleMessage("zh-CN") as Dict;
-const en = i18n.global.getLocaleMessage("en-US") as Dict;
+const zh = i18n.global.getLocaleMessage("zh-Hans") as Dict;
+const en = i18n.global.getLocaleMessage("en") as Dict;
 
 const ZH_FINAL =
     "模型配置按 工作区 > 工作区默认 > 个人 > 实例 的顺序取第一组存在的配置；连接归属提供该配置的那一层，仅当该层连接不可用时才回退到实例共享连接，不会改用其他层的个人或工作区连接。";

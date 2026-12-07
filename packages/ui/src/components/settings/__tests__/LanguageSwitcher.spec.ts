@@ -21,18 +21,18 @@ describe("LanguageSwitcher (PLAN-0602)", () => {
     it("renders both locales and marks the active one", async () => {
         const wrapper = mountSwitcher();
         expect(
-            wrapper.get('[data-testid="settings-language-zh-CN"]').attributes("aria-pressed"),
+            wrapper.get('[data-testid="settings-language-zh-Hans"]').attributes("aria-pressed"),
         ).toBe("true");
-        expect(
-            wrapper.get('[data-testid="settings-language-en-US"]').attributes("aria-pressed"),
-        ).toBe("false");
+        expect(wrapper.get('[data-testid="settings-language-en"]').attributes("aria-pressed")).toBe(
+            "false",
+        );
         expect(wrapper.text()).toContain("界面语言");
 
-        await wrapper.get('[data-testid="settings-language-en-US"]').trigger("click");
+        await wrapper.get('[data-testid="settings-language-en"]').trigger("click");
 
-        expect(
-            wrapper.get('[data-testid="settings-language-en-US"]').attributes("aria-pressed"),
-        ).toBe("true");
+        expect(wrapper.get('[data-testid="settings-language-en"]').attributes("aria-pressed")).toBe(
+            "true",
+        );
         expect(wrapper.text()).toContain("Interface language");
     });
 
@@ -40,21 +40,21 @@ describe("LanguageSwitcher (PLAN-0602)", () => {
         const wrapper = mountSwitcher(),
             settings = useSettingsStore();
 
-        await wrapper.get('[data-testid="settings-language-en-US"]').trigger("click");
+        await wrapper.get('[data-testid="settings-language-en"]').trigger("click");
         await nextTick();
 
-        expect(settings.language).toBe("en-US");
-        expect(i18n.global.locale.value).toBe("en-US");
-        expect(document.documentElement.lang).toBe("en-US");
-        expect(localStorage.getItem("xihe-language")).toBe("en-US");
+        expect(settings.language).toBe("en");
+        expect(i18n.global.locale.value).toBe("en");
+        expect(document.documentElement.lang).toBe("en");
+        expect(localStorage.getItem("xihe-language")).toBe("en");
 
-        await wrapper.get('[data-testid="settings-language-zh-CN"]').trigger("click");
+        await wrapper.get('[data-testid="settings-language-zh-Hans"]').trigger("click");
         await nextTick();
 
-        expect(settings.language).toBe("zh-CN");
-        expect(i18n.global.locale.value).toBe("zh-CN");
-        expect(document.documentElement.lang).toBe("zh-CN");
-        expect(localStorage.getItem("xihe-language")).toBe("zh-CN");
+        expect(settings.language).toBe("zh-Hans");
+        expect(i18n.global.locale.value).toBe("zh-Hans");
+        expect(document.documentElement.lang).toBe("zh-Hans");
+        expect(localStorage.getItem("xihe-language")).toBe("zh-Hans");
     });
 });
 

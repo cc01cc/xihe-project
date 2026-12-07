@@ -3,12 +3,15 @@ import {
     Bot,
     Database,
     Gauge,
+    Globe,
+    HardDrive,
     KeyRound,
     Languages,
     ListChecks,
     LockKeyhole,
     MessageSquare,
     Network,
+    NotebookPen,
     ScrollText,
     ShieldCheck,
     SlidersHorizontal,
@@ -60,6 +63,8 @@ const ICONS: Record<string, typeof Wrench> = {
     "job-policy": Gauge,
     monitoring: Gauge,
     data: Database,
+    "browser-tools": Globe,
+    "file-storage": HardDrive,
     "config-locks": LockKeyhole,
     // task-901：安全组的 `roles` 页改名 `presets`（`settingsIa.ts:719`）；
     // 元数据键必须同批跟，否则 `missingNavMeta` 会把新页记成「无图标」。
@@ -77,6 +82,7 @@ const ICONS: Record<string, typeof Wrench> = {
     mcp: Wrench,
     credentials: KeyRound,
     skills: ScrollText,
+    scratchpad: NotebookPen,
     knowledge: Database,
 };
 
@@ -92,6 +98,8 @@ const LABELS: Record<string, string> = {
     "job-policy": "任务策略",
     monitoring: "监控",
     data: "数据管理",
+    "browser-tools": "浏览器工具",
+    "file-storage": "文件存储",
     "config-locks": "配置锁定",
     // 标签与页面 h1 一致（`settings.presetsTitle` = 「授权预设与绑定」）。
     presets: "授权预设与绑定",
@@ -103,6 +111,7 @@ const LABELS: Record<string, string> = {
     mcp: "MCP 服务",
     credentials: "凭据",
     skills: "技能",
+    scratchpad: "记事本",
     knowledge: "知识库",
 };
 

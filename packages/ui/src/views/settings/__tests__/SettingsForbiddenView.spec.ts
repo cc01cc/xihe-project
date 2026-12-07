@@ -13,11 +13,11 @@ import SettingsForbiddenView from "../SettingsForbiddenView.vue";
  * 这里是 `role="alert"`（阻断态）。两个 testid 也各自独立（settings-forbidden / settings-no-atom-notice）。
  */
 const messages = {
-    "zh-CN": sourceI18n.global.getLocaleMessage("zh-CN"),
+    "zh-Hans": sourceI18n.global.getLocaleMessage("zh-Hans"),
 };
 
 function mountView() {
-    const i18n = createI18n({ legacy: false, locale: "zh-CN", messages });
+    const i18n = createI18n({ legacy: false, locale: "zh-Hans", messages });
     return mount(SettingsForbiddenView, {
         global: {
             plugins: [i18n],
@@ -73,7 +73,7 @@ describe("SettingsForbiddenView（task-227 ⑨ 类 H-11）", () => {
      * 这条同时钉住「机器码原样输出」：未登记词表的原子**回退原码**，不许拿中文名吞掉它。
      */
     it("atom prop 可换，且机器码原样输出（未登记词表时回退原码，不吞）", () => {
-        const i18n = createI18n({ legacy: false, locale: "zh-CN", messages });
+        const i18n = createI18n({ legacy: false, locale: "zh-Hans", messages });
         const wrapper = mount(
             {
                 components: { SettingsForbiddenView },

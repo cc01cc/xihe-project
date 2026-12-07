@@ -23,7 +23,7 @@ import type * as apiModule from "../../../../composables/api";
  * `task-352` 卡面硬约束①的判据就是这条读数。</p>
  */
 const zhSidebar = (
-    appI18n.global.getLocaleMessage("zh-CN") as unknown as {
+    appI18n.global.getLocaleMessage("zh-Hans") as unknown as {
         sidebar: Record<string, unknown>;
     }
 ).sidebar;

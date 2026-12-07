@@ -31,43 +31,43 @@ function objectOf(value: unknown, key: string): unknown {
 }
 
 /** `monitor.trace` 子树：本卡的三个键都在这里，扫描面也只取这一段。 */
-function traceOf(locale: "zh-CN" | "en-US"): unknown {
+function traceOf(locale: "zh-Hans" | "en"): unknown {
     return objectOf(objectOf(i18n.global.getLocaleMessage(locale), "monitor"), "trace");
 }
 
-function copyOf(locale: "zh-CN" | "en-US", path: string): string {
+function copyOf(locale: "zh-Hans" | "en", path: string): string {
     return leaves(traceOf(locale)).find((leaf) => leaf.path === path)?.value ?? "";
 }
 
 describe("task-1420：运行追踪把 API 请求模板 pin 说成上下文模板", () => {
     it("zh 三个值用「请求模板」（层 / ID / 版本）", () => {
-        expect(copyOf("zh-CN", "contextTemplateLayer")).toBe("请求模板层");
-        expect(copyOf("zh-CN", "contextTemplateId")).toBe("请求模板 ID");
-        expect(copyOf("zh-CN", "contextTemplateVersion")).toBe("请求模板版本");
+        expect(copyOf("zh-Hans", "contextTemplateLayer")).toBe("请求模板层");
+        expect(copyOf("zh-Hans", "contextTemplateId")).toBe("请求模板 ID");
+        expect(copyOf("zh-Hans", "contextTemplateVersion")).toBe("请求模板版本");
     });
 
     it("en 三个值用 Request template", () => {
-        expect(copyOf("en-US", "contextTemplateLayer")).toBe("Request template layer");
-        expect(copyOf("en-US", "contextTemplateId")).toBe("Request template ID");
-        expect(copyOf("en-US", "contextTemplateVersion")).toBe("Request template version");
+        expect(copyOf("en", "contextTemplateLayer")).toBe("Request template layer");
+        expect(copyOf("en", "contextTemplateId")).toBe("Request template ID");
+        expect(copyOf("en", "contextTemplateVersion")).toBe("Request template version");
     });
 
     it("键名本卡不动（改名归 task-1411），只改值", () => {
-        const keys = new Set(leaves(traceOf("zh-CN")).map((leaf) => leaf.path));
+        const keys = new Set(leaves(traceOf("zh-Hans")).map((leaf) => leaf.path));
         expect(keys.has("contextTemplateLayer")).toBe(true);
         expect(keys.has("contextTemplateId")).toBe(true);
         expect(keys.has("contextTemplateVersion")).toBe(true);
     });
 
     it("zh 整棵 monitor.trace 不残留「上下文模板」", () => {
-        const offenders = leaves(traceOf("zh-CN"))
+        const offenders = leaves(traceOf("zh-Hans"))
             .filter((leaf) => leaf.value.includes("上下文模板"))
             .map((leaf) => `${leaf.path}: ${leaf.value}`);
         expect(offenders).toEqual([]);
     });
 
     it("en 整棵 monitor.trace 不残留 Context template", () => {
-        const offenders = leaves(traceOf("en-US"))
+        const offenders = leaves(traceOf("en"))
             .filter((leaf) => /context template/i.test(leaf.value))
             .map((leaf) => `${leaf.path}: ${leaf.value}`);
         expect(offenders).toEqual([]);

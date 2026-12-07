@@ -4,6 +4,7 @@ import { createI18n } from "vue-i18n";
 import { provideSidebarContext } from "@/components/ui/sidebar/utils";
 import { resourceGroups } from "../../../lib/settingsIa";
 import SettingsResourceNav from "../SettingsResourceNav.vue";
+import { messages as realMessages } from "@/i18n";
 
 /**
  * PLAN-0772 M2：资源模块左栏（`/resources/*`，5 资源条目）。
@@ -14,27 +15,11 @@ import SettingsResourceNav from "../SettingsResourceNav.vue";
  * ②缺口项**不可点**（task-156 / P0-N-09：不是 button），说明走组级 hint + title
  * ③有后端承载的项是真链接，且路径一律 `/resources/<id>`（层进 `?layer=`，不进路径段）
  */
-const messages = {
-    "zh-CN": {
-        // task-96：`nameAgents` 随资源区智能体页一起删（夹具不再替过期文案背书）。
-        resources: { navGroup: "资源", navGroupTools: "工具" },
-        settings: {
-            ia: {
-                resourceCredentials: "凭据",
-                resourceMcp: "MCP 服务器",
-                resourceSkills: "技能",
-                resourceAgents: "平台智能体",
-                resourceKnowledge: "知识库",
-                // task-509（T-02）：徽标只说「暂不可用」，缺口编号不进用户可见文本。
-                backendGapBadgeGeneric: "暂不可用",
-                backendGapHint: "灰显条目暂不可用，悬停查看原因。",
-                gapNoteKnowledge: "知识库目前只能按工作区访问：控制面没有可管理的知识库实体。",
-            },
-        },
-    },
-};
-
-const i18n = createI18n({ legacy: false, locale: "zh-CN", messages });
+const i18n = createI18n({
+    legacy: false,
+    locale: "zh-Hans",
+    messages: { "zh-Hans": realMessages["zh-Hans"] },
+});
 
 const pushed = vi.fn<(to: unknown) => void>();
 vi.mock("vue-router", () => ({
@@ -102,13 +87,14 @@ describe("SettingsResourceNav（资源模块左栏）", () => {
     });
 
     // task-96：资源由 5 → 4（智能体撤出资源区）⇒ 真链接由 4 → 3，计数徽标由 5 → 4。
-    it("routes all four registered resources, including the gap explanation", () => {
+    it("routes all five registered resources, including the gap explanation", () => {
         const wrapper = mountNav();
         const real = wrapper.findAll('[data-testid^="settings-nav-resource-"]').filter((node) => {
             const id = node.attributes("data-testid") ?? "";
             return id !== "settings-nav-resource-group";
         });
         expect(real.map((node) => node.attributes("data-testid"))).toEqual([
+            "settings-nav-resource-scratchpad",
             "settings-nav-resource-mcp",
             "settings-nav-resource-credentials",
             "settings-nav-resource-skills",
@@ -117,16 +103,18 @@ describe("SettingsResourceNav（资源模块左栏）", () => {
         // 路径形态的判据在 `settingsIa.spec` 里（`resourceGroups()` 的 path 与 `resourcePath()` 同源）：
         // 这里只锁「哪几条是真链接」，不复制第二份路径字面量（复制就会漂）。
         expect(real.map((node) => node.text())).toEqual([
-            "MCP 服务器",
-            "凭据",
-            "技能",
-            "知识库暂不可用",
+            i18n.global.t("workspaceNav.scratchpad"),
+            i18n.global.t("settings.ia.resourceMcp"),
+            i18n.global.t("settings.ia.resourceCredentials"),
+            i18n.global.t("settings.ia.resourceSkills"),
+            i18n.global.t("settings.ia.resourceKnowledge") +
+                i18n.global.t("settings.ia.backendGapBadgeGeneric"),
         ]);
         // task-293：组标签的条目计数与 `resourceGroups()` 实际条数一致
-        // （工具 1 + 资源 3 = 4；资源组内四条都能点，其中知识库带缺口标记）。
+        // （个人 1 + 工具 1 + 资源 3 = 5；资源组内五条都能点，其中知识库带缺口标记）。
         const counts = wrapper.findAll('[data-testid^="resources-nav-count-"]');
-        expect(counts.map((node) => node.text())).toEqual(["1", "3"]);
-        expect(counts.reduce((sum, node) => sum + Number(node.text()), 0)).toBe(4);
+        expect(counts.map((node) => node.text())).toEqual(["1", "1", "3"]);
+        expect(counts.reduce((sum, node) => sum + Number(node.text()), 0)).toBe(5);
         wrapper.unmount();
     });
 

@@ -169,7 +169,7 @@ describe("AgentRoleBindingsSection (PLAN-0651 T5.2)", () => {
         await wrapper.find('[data-testid="agent-preset-bindings-save"]').trigger("click");
         await flushPromises();
 
-        const zh = i18n.global.getLocaleMessage("zh-CN") as {
+        const zh = i18n.global.getLocaleMessage("zh-Hans") as {
             settings: { presetsError: Record<string, string> };
         };
         const text = wrapper.get('[data-testid="agent-preset-bindings-error"]').text();
@@ -195,10 +195,10 @@ describe("AgentRoleBindingsSection (PLAN-0651 T5.2)", () => {
         await flushPromises();
 
         const text = wrapper.get('[data-testid="agent-preset-bindings-error"]').text();
-        const zh = i18n.global.getLocaleMessage("zh-CN") as {
+        const zh = i18n.global.getLocaleMessage("zh-Hans") as {
             settings: { presetsError: Record<string, string> };
         };
-        const en = i18n.global.getLocaleMessage("en-US") as {
+        const en = i18n.global.getLocaleMessage("en") as {
             settings: { presetsError: Record<string, string> };
         };
         expect(text).toBe(

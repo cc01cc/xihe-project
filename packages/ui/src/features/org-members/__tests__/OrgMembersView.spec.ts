@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
+import { createMemoryHistory, createRouter } from "vue-router";
 import { i18n } from "../../../i18n";
+import { useAuthStore } from "../../../stores/auth";
 import { ORG_TREE_EXPANDED_KEY, orgUnitNames } from "../composables/useOrgUnitTree";
 
 /**
@@ -84,6 +86,20 @@ function happyHandler(url: URL) {
     return { status: 200, body: { nodes: [], members: [] } };
 }
 
+function grantOrgWrites() {
+    const auth = useAuthStore();
+    auth.selfPermissionsStatus = "ready";
+    auth.selfPermissions = {
+        userId: "u-1",
+        instanceCapabilities: ["instance:admin"],
+        instancePermissions: [
+            { actionClass: "MANAGE_ROLES", resource: "*" },
+            { actionClass: "MANAGE_ORG_UNIT_MEMBERS", resource: "*" },
+        ],
+        workspaces: [],
+    };
+}
+
 /**
  * task-1010：本页不再挂 `AgentPrincipalsPanel`，只留一个 `RouterLink` 去实例设置
  * 「平台智能体」页。jsdom 里没有 router 注入 ⇒ 用透传属性的 `<a>` 替身，
@@ -97,8 +113,14 @@ const routerLinkStub = {
 
 async function mountView() {
     const { default: OrgMembersView } = await import("../pages/OrgMembersView.vue");
+    const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [{ path: "/members", component: { template: "<div />" } }],
+    });
+    await router.push("/members");
+    await router.isReady();
     const wrapper = mount(OrgMembersView, {
-        global: { plugins: [i18n], stubs: { RouterLink: routerLinkStub } },
+        global: { plugins: [i18n, router], stubs: { RouterLink: routerLinkStub } },
         attachTo: document.body,
     });
     await flushPromises();
@@ -141,21 +163,11 @@ describe("OrgMembersView — 智能体主体区块移除、只留设置入口（
         wrapper.unmount();
     });
 
-    it("正断言：保留一个去「设置 → 平台智能体」的轻量入口", async () => {
+    it("平台智能体入口已迁出组织成员页", async () => {
         mockFetch(happyHandler);
         const wrapper = await mountView();
-        const link = wrapper.get('[data-testid="org-members-agents-link"]');
-        expect(link.text()).toContain(i18n.global.t("settings.instanceResources.agents.title"));
-        expect(link.text()).toContain(i18n.global.t("orgMembers.platformAgentsHint"));
-        // task-1018：「平台级智能体」与设置页的「平台智能体」曾是两个名字 ⇒ 统一成后者。
-        expect(link.text()).not.toContain("平台级智能体");
-        // 目标必须是路由名（不是手写路径）：改名/改层段时由 router 解析，链接不会漂成 404。
-        const routerLink = wrapper.findComponent({ name: "RouterLink" });
-        expect(routerLink.exists()).toBe(true);
-        expect(routerLink.props("to")).toEqual({ name: "settings-instance-agent-principals" });
-        // task-1018 要求 1：0 个平台智能体 vs 本页成员列表的矛盾要有用户语言解释（个人智能体在哪）。
-        expect(link.text()).toContain("个人智能体");
-        expect(link.text()).toContain("工作区 → 智能体");
+        expect(wrapper.find('[data-testid="org-members-agents-link"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain("平台智能体");
         wrapper.unmount();
     });
 });
@@ -274,16 +286,18 @@ describe("OrgMembersView 主链路（PLAN-0773 M3-1/M3-2）", () => {
         const wrapper = await mountView();
         await selectRoot(wrapper);
 
-        const label = wrapper.findAll("label").find((node) => node.text().includes("含子单元成员"));
-        expect(label, "标签文案不是「含子单元成员」").toBeDefined();
+        const label = wrapper.get('[id^="org-member-descendants-label-"]');
+        expect(label.text()).toBe("含子单元成员");
         // 非空即"不是裸 key"：vue-i18n 缺键时渲染的是 `orgMembers.includeDescendantsTitle` 字面量。
-        const title = label?.attributes("title") ?? "";
-        expect(title, "标签缺 title 或 key 未落地").toBe("包含该单元下所有层级单元的成员");
+        const title = label.element.parentElement?.getAttribute("title") ?? "";
+        expect(title, "标签缺 title 或 key 未落地").toBe(
+            i18n.global.t("orgMembers.includeDescendantsTitle"),
+        );
 
         const switchComp = wrapper.findComponent(
             (await import("../../../components/ui/switch")).Switch,
         );
-        switchComp.vm.$emit("update:checked", false);
+        switchComp.vm.$emit("update:modelValue", false);
         await flushPromises();
 
         const persisted = Object.keys(localStorage).filter(
@@ -296,38 +310,31 @@ describe("OrgMembersView 主链路（PLAN-0773 M3-1/M3-2）", () => {
     });
 
     /**
-     * task-136 取代 task-240 的 ③「写面一律禁用」：契约已接（api.ts 六写函数），
-     * 判据反过来 —— 六个入口**都可点**、点开只是本地窗口（零请求）、提交才发写请求。
+     * task-1449 后写入口已下沉到树行与成员表 footer；打开行内编辑器仍是纯本地状态，
+     * 写请求只在提交时发。
      */
-    it("写面六个入口都可点，且打开窗口不发任何请求（task-136 J1，取代旧「一律禁用」）", async () => {
+    it("行内写入口都可点，且打开编辑器不发任何请求", async () => {
         mockFetch(happyHandler);
         const wrapper = await mountView();
         await selectRoot(wrapper);
         const requestsAfterLoad = calls.length;
 
         const ids = [
-            "org-write-new-unit",
-            "org-write-rename",
-            "org-write-move",
-            "org-write-add-member",
-            "org-write-remove-member",
-            "org-write-change-role",
+            "org-tree-add-child-u-root",
+            "org-tree-rename-u-root",
+            "org-member-add-new",
+            "org-member-add-existing",
         ];
         for (const id of ids) {
             const button = wrapper.get(`[data-testid="${id}"]`);
             expect(button.attributes("disabled"), `${id} 仍是 disabled`).toBeUndefined();
         }
-        // 「只读预览」现在是假话，必须消失（写接口已接真实契约）。
-        expect(wrapper.get('[data-testid="org-write-actions"]').text()).not.toContain("只读预览");
 
-        await wrapper.get('[data-testid="org-write-new-unit"]').trigger("click");
+        await wrapper.get('[data-testid="org-tree-add-child-u-root"]').trigger("click");
         await flushPromises();
-        // 打开窗口只是本地状态：一个请求都不发（写请求只在提交时发）。
+        // 打开行内编辑器只是本地状态：一个请求都不发（写请求只在提交时发）。
         expect(calls.length).toBe(requestsAfterLoad);
-        await vi.waitFor(() => {
-            expect(document.body.querySelector('[data-testid="org-write-dialog"]')).toBeTruthy();
-        });
-        expect(document.body.querySelector('[data-testid="org-write-name"]')).toBeTruthy();
+        expect(wrapper.find('[data-testid="org-tree-node-name-u-root"]').exists()).toBe(true);
         wrapper.unmount();
     });
 
@@ -337,20 +344,13 @@ describe("OrgMembersView 主链路（PLAN-0773 M3-1/M3-2）", () => {
         const wrapper = await mountView();
         await selectRoot(wrapper);
         const before = methods.length;
-        await wrapper.get('[data-testid="org-write-new-unit"]').trigger("click");
+        await wrapper.get('[data-testid="org-tree-add-child-u-root"]').trigger("click");
         await flushPromises();
 
-        const input = document.body.querySelector(
-            '[data-testid="org-write-name"]',
-        ) as HTMLInputElement;
-        input.value = "数据平台";
-        input.dispatchEvent(new Event("input", { bubbles: true }));
+        await wrapper.get('[data-testid="org-tree-node-name-u-root"]').setValue("数据平台");
         await flushPromises();
 
-        const submit = document.body.querySelector(
-            '[data-testid="org-write-submit"]',
-        ) as HTMLButtonElement;
-        submit.click();
+        await wrapper.get('[data-testid="org-tree-node-submit-u-root"]').trigger("click");
         await vi.waitFor(() => {
             expect(methods.slice(before)).toContain("POST");
         });
@@ -400,18 +400,11 @@ describe("OrgMembersView 主链路（PLAN-0773 M3-1/M3-2）", () => {
         // 刻意不展开根：childrenLoaded=false ⇒ 重取时 ensureChildren 不会覆盖到 u-root。
         await wrapper.get('[data-testid="org-tree-label-u-root"]').trigger("click");
         await flushPromises();
-        await wrapper.get('[data-testid="org-write-new-unit"]').trigger("click");
+        await wrapper.get('[data-testid="org-tree-add-child-u-root"]').trigger("click");
         await flushPromises();
-        const input = document.body.querySelector(
-            '[data-testid="org-write-name"]',
-        ) as HTMLInputElement;
-        input.value = "数据平台";
-        input.dispatchEvent(new Event("input", { bubbles: true }));
+        await wrapper.get('[data-testid="org-tree-node-name-u-root"]').setValue("数据平台");
         await flushPromises();
-        const submit = document.body.querySelector(
-            '[data-testid="org-write-submit"]',
-        ) as HTMLButtonElement;
-        submit.click();
+        await wrapper.get('[data-testid="org-tree-node-submit-u-root"]').trigger("click");
         await vi.waitFor(() => {
             expect(wrapper.find('[data-testid="org-tree-label-u-new"]').exists()).toBe(true);
         });
@@ -646,30 +639,33 @@ describe("OrgMembersView 层级缩进与 aria-level（task-33）", () => {
  * 与 e2e 复核——在 jsdom 里假造 scrollHeight 只会得到一条永远绿的假断言。
  */
 describe("OrgMembersView — 自持滚动与两栏等高（task-135）", () => {
-    it("页面根自己扛滚动：flex-1 + min-h-0 + overflow-y-auto，且不再用 min-h-full", async () => {
+    it("页面根是固定工作台，滚动交给成员表内部容器", async () => {
         mockFetch(happyHandler);
         const wrapper = await mountView();
         const main = wrapper.get('[data-testid="org-members-page"]');
         expect(main.classes()).toEqual(
-            expect.arrayContaining(["flex", "flex-col", "flex-1", "min-h-0", "overflow-y-auto"]),
+            expect.arrayContaining(["flex", "flex-col", "flex-1", "min-h-0", "overflow-hidden"]),
         );
-        // 改前的 min-h-full 是「盒子随内容长」：舞台 overflow-hidden，照样裁掉且没有滚动条。
         expect(main.classes()).not.toContain("min-h-full");
+        expect(
+            wrapper.find('[data-testid="org-member-list"] .overflow-y-auto').exists(),
+            "成员表内部必须保留自己的滚动容器",
+        ).toBe(true);
         wrapper.unmount();
     });
 
-    it("两栏在 lg 下同高：容器给确定行高，两格是 min-h-0 栅格单元", async () => {
+    it("两栏沿用可拖拽工作台布局，树与成员表共享剩余高度", async () => {
         mockFetch(happyHandler);
         const wrapper = await mountView();
         const treeScope = wrapper.get('[data-testid="org-tree-scope"]');
-        const grid = treeScope.element.parentElement as HTMLElement;
-        expect(grid.className).toContain("lg:h-[420px]");
-        // shrink-0 不是装饰：页面根是 flex 列容器，grid 作为 flex item 默认会收缩，
-        // 下方智能体段（实测 3726px）能把它压到 min-height 上 —— 真机首测就量到 420 而非 776。
-        expect(grid.className).toContain("lg:shrink-0");
-        expect(grid.className).toContain("lg:grid-cols-[320px_1fr]");
-        // 面板根是 h-full：行高不确定时它退化成内容高（改前树随内容塌、两栏不等高）。
+        const workspace = wrapper.get('[data-testid="org-members-workspace"]');
+        expect(workspace.classes()).toEqual(
+            expect.arrayContaining(["flex", "min-h-0", "w-full", "flex-1", "gap-4"]),
+        );
+        expect(workspace.classes()).toContain("max-lg:flex-col");
+        expect(treeScope.attributes("style")).toContain("width:");
         expect(treeScope.classes()).toContain("min-h-0");
+        expect(wrapper.find('[data-testid="org-tree-resizer"]').exists()).toBe(true);
         expect(wrapper.get('[data-testid="org-member-list"]').classes()).toContain("h-full");
         wrapper.unmount();
     });
@@ -712,11 +708,11 @@ describe("OrgMembersView — 选中态 / 默认选中 / 展开恢复（task-1400
 });
 
 /**
- * task-1407 F1/F3：详情（抽屉）与写面（Dialog）容器语义统一 —— 点「改角色」时
- * 抽屉**不得收起**，写窗口叠在抽屉之上；两个入口仍只有一个实现（页面写窗口）。
+ * task-1449 后「改角色」从详情抽屉跳回成员行内角色编辑器：抽屉关闭，编辑态只保留一处。
  */
-describe("OrgMembersView — 详情动作不收起抽屉（task-1407）", () => {
-    it("点「改角色」⇒ 抽屉仍在、写窗口同时打开", async () => {
+describe("OrgMembersView — 详情动作跳到行内角色编辑", () => {
+    it("点「改角色」⇒ 详情关闭、该成员角色编辑器打开", async () => {
+        grantOrgWrites();
         mockFetch(happyHandler);
         const wrapper = await mountView();
         await selectRoot(wrapper);
@@ -728,10 +724,12 @@ describe("OrgMembersView — 详情动作不收起抽屉（task-1407）", () => 
         await wrapper.get('[data-testid="org-member-detail-change-role"]').trigger("click");
         await flushPromises();
 
-        // F3 反证：改前这里恒为 null（detailOpen=false）。
-        expect(document.body.querySelector('[data-testid="org-member-detail"]')).toBeTruthy();
-        // F1：写窗口是 Dialog，叠在抽屉上，而不是把抽屉换掉。
-        expect(document.body.querySelector('[data-testid="org-write-dialog"]')).toBeTruthy();
+        expect(document.body.querySelector('[data-testid="org-member-detail"]')).toBeNull();
+        await vi.waitFor(() => {
+            expect(
+                document.body.querySelector('[data-testid="org-member-role-save-m-1"]'),
+            ).toBeTruthy();
+        });
         wrapper.unmount();
     });
 });

@@ -4,6 +4,7 @@ import { createI18n } from "vue-i18n";
 import { createMemoryHistory, createRouter, type Router } from "vue-router";
 import ConfigDomainPanel, { type DomainField } from "../ConfigDomainPanel.vue";
 import type { ConfigKeyMeta } from "../../../stores/config";
+import { messages as realMessages } from "@/i18n";
 
 /**
  * task-31（用户复审「我改了用户层配置，实例层看不出被覆盖」）：实例层「被个人层覆盖」徽标。
@@ -21,31 +22,7 @@ const i18n = createI18n({
     legacy: false,
     locale: "en",
     messages: {
-        en: {
-            settings: {
-                configGroupBasic: "Basics",
-                configGroupLoop: "Loop protection",
-                configGroupBudget: "Run budgets",
-                configGroupCeiling: "Hard ceilings",
-                configGroupCount: "{count} items",
-                notSet: "(not set)",
-                empty: "(empty)",
-                resetToDefault: "Reset",
-                configKeyInstanceOnlyBadge: "Instance only",
-                configKeyInstanceOnlyHint: "Instance-only key",
-                configSourceInstance: "instance",
-                configSourceUser: "user",
-                configSourceUserOverride: "Personal override",
-                // task-225（默认展开）暴露的夹具缺口：本行原先被折叠挡住 ⇒ 裸键守卫空过。
-                configSourceInheritedAbove: "Inherited from above",
-                configSourceInstanceDefault: "Instance default",
-                configSourceOverridable: "Overridable below",
-                configCardFieldCount: "{count} fields",
-                configCardExpandHint: "Expand",
-                configSourceInstanceOnly: "Instance only",
-            },
-            common: { save: "Save" },
-        },
+        en: realMessages.en,
     },
 });
 

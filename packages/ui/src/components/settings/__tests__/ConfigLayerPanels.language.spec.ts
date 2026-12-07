@@ -92,17 +92,17 @@ describe("ConfigLayerPanels user-preference.language（task-125 方案 B）", ()
 
     it("save：language 从 CP payload 剥离并走 setLanguage，其余键照常 PUT", async () => {
         const { wrapper, settings, putSpy } = await mountPanels();
-        expect(settings.language).toBe("zh-CN");
+        expect(settings.language).toBe("zh-Hans");
 
         wrapper.findComponent(DomainPanelStub).vm.$emit("save", {
-            language: "en-US",
+            language: "en",
             theme: "dark",
         });
         await flushPromises();
 
-        expect(settings.language).toBe("en-US");
-        expect(i18n.global.locale.value).toBe("en-US");
-        expect(localStorage.getItem("xihe-language")).toBe("en-US");
+        expect(settings.language).toBe("en");
+        expect(i18n.global.locale.value).toBe("en");
+        expect(localStorage.getItem("xihe-language")).toBe("en");
         expect(putSpy).toHaveBeenCalledTimes(1);
         const [, , body] = putSpy.mock.calls[0]!;
         expect(body).toEqual({ theme: "dark" });
@@ -112,32 +112,32 @@ describe("ConfigLayerPanels user-preference.language（task-125 方案 B）", ()
     it("save：剥离后 payload 为空 ⇒ 跳过 putLayerConfig（空 PUT 有清库语义风险）", async () => {
         const { wrapper, settings, putSpy } = await mountPanels();
 
-        wrapper.findComponent(DomainPanelStub).vm.$emit("save", { language: "en-US" });
+        wrapper.findComponent(DomainPanelStub).vm.$emit("save", { language: "en" });
         await flushPromises();
 
-        expect(settings.language).toBe("en-US");
+        expect(settings.language).toBe("en");
         expect(putSpy).not.toHaveBeenCalled();
     });
 
     it("reset：language 重置 = setLanguage(DEFAULT_LOCALE)，不写 CP", async () => {
         const { wrapper, settings, putSpy } = await mountPanels();
-        settings.setLanguage("en-US");
+        settings.setLanguage("en");
 
         wrapper.findComponent(DomainPanelStub).vm.$emit("reset", "language");
         await flushPromises();
 
-        expect(settings.language).toBe("zh-CN");
+        expect(settings.language).toBe("zh-Hans");
         expect(putSpy).not.toHaveBeenCalled();
     });
 
     it("entriesFor 薄皮肤：面板显示的 language 取 settings.language，不从 CP entries", async () => {
         const { wrapper, settings } = await mountPanels();
-        settings.setLanguage("en-US");
+        settings.setLanguage("en");
         await flushPromises();
         await wrapper.vm.$nextTick();
 
         const { entries } = wrapper.findComponent(DomainPanelStub).props();
-        expect((entries as Record<string, string>).language).toBe("en-US");
+        expect((entries as Record<string, string>).language).toBe("en");
     });
 });
 
@@ -159,7 +159,7 @@ function labelIn(locale: string, key: string): string {
     return typeof value === "string" ? value : "";
 }
 
-function expectedSaveToast(locale: "zh-CN" | "en-US"): string {
+function expectedSaveToast(locale: "zh-Hans" | "en"): string {
     return `${labelIn(locale, DOMAIN_LABEL_KEY["user-preference"])} ${labelIn(locale, "common.saved")}`;
 }
 
@@ -172,9 +172,9 @@ describe("ConfigLayerPanels 域名文案随语言重算（task-47）", () => {
     beforeEach(() => {
         localStorage.clear();
         mockFetch();
-        // 同一文件的其它用例会把全局 locale 切到 en-US 且不回滚（i18n 是模块级单例）
+        // 同一文件的其它用例会把全局 locale 切到 en 且不回滚（i18n 是模块级单例）
         // ⇒ 本组每条都从明确的语言起点开始；用产品唯一入口 `applyLocale`，不手写 `i18n.global.locale`。
-        applyLocale("zh-CN");
+        applyLocale("zh-Hans");
     });
 
     it("中文界面保存 ⇒ toast 用中文域名，且不含拉丁域名词", async () => {
@@ -185,21 +185,21 @@ describe("ConfigLayerPanels 域名文案随语言重算（task-47）", () => {
 
         const message = vi.mocked(toast.success).mock.calls.at(-1)?.[0];
         expect(typeof message).toBe("string");
-        expect(message).toBe(expectedSaveToast("zh-CN"));
+        expect(message).toBe(expectedSaveToast("zh-Hans"));
         expect(String(message)).not.toMatch(LATIN);
     });
 
     it("切到英文后保存 ⇒ toast 不得含中文字符，且等于英文域名文案（反向断言）", async () => {
         const { wrapper, settings } = await mountPanels();
 
-        settings.setLanguage("en-US");
+        settings.setLanguage("en");
         await flushPromises();
 
         wrapper.findComponent(DomainPanelStub).vm.$emit("save", { theme: "dark" });
         await flushPromises();
 
         const message = String(vi.mocked(toast.success).mock.calls.at(-1)?.[0] ?? "");
-        expect(message).toBe(expectedSaveToast("en-US"));
+        expect(message).toBe(expectedSaveToast("en"));
         // 本卡的价值：切语言后**不得**再看到中文域名（原缺陷是「用户偏好 Saved」）
         expect(message).not.toMatch(CJK);
     });
@@ -208,22 +208,22 @@ describe("ConfigLayerPanels 域名文案随语言重算（task-47）", () => {
         const { wrapper, settings } = await mountPanels();
 
         expect(wrapper.findComponent(DomainPanelStub).props().title).toBe(
-            labelIn("zh-CN", DOMAIN_LABEL_KEY["user-preference"]),
+            labelIn("zh-Hans", DOMAIN_LABEL_KEY["user-preference"]),
         );
 
-        settings.setLanguage("en-US");
+        settings.setLanguage("en");
         await flushPromises();
         await wrapper.vm.$nextTick();
 
         expect(wrapper.findComponent(DomainPanelStub).props().title).toBe(
-            labelIn("en-US", DOMAIN_LABEL_KEY["user-preference"]),
+            labelIn("en", DOMAIN_LABEL_KEY["user-preference"]),
         );
     });
 
     it("英文界面整块面板可见文本不含中文字符（域名词条是唯一入口）", async () => {
         const { wrapper, settings } = await mountPanels();
 
-        settings.setLanguage("en-US");
+        settings.setLanguage("en");
         await flushPromises();
         await wrapper.vm.$nextTick();
 

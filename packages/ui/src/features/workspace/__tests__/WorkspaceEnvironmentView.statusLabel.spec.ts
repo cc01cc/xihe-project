@@ -99,8 +99,8 @@ beforeEach(() => {
     sessionStorage.clear();
     localStorage.setItem("xihe-token", "mock-token");
     setActivePinia(createPinia());
-    // 同目录既有 spec 的经验：applyLocale 是全局态，本族用例自钉 zh-CN。
-    applyLocale("zh-CN");
+    // 同目录既有 spec 的经验：applyLocale 是全局态，本族用例自钉 zh-Hans。
+    applyLocale("zh-Hans");
     mockedApi.getWorkspaceEnvironment.mockResolvedValue(environment() as never);
     mockedApi.getWorkspaceJobs.mockResolvedValue([] as never);
 });
@@ -114,7 +114,7 @@ describe("statusLabel 可空兜底（task-57）", () => {
         const wrapper = await mountView();
         const badge = wrapper.get('[data-testid="workspace-environment-status"]');
 
-        expect(badge.text()).toBe(messageIn("zh-CN", "workspace.environmentStatusUnknown"));
+        expect(badge.text()).toBe(messageIn("zh-Hans", "workspace.environmentStatusUnknown"));
         // 定位到具体那格：整页渲染没有中断（不是「抛了但某处吞掉」）。
         expect(wrapper.find('[data-testid="workspace-environment-heading"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="workspace-environment-recovery"]').exists()).toBe(true);
@@ -133,7 +133,7 @@ describe("statusLabel 可空兜底（task-57）", () => {
         );
 
         const wrapper = await mountView();
-        const unknown = messageIn("zh-CN", "workspace.environmentStatusUnknown");
+        const unknown = messageIn("zh-Hans", "workspace.environmentStatusUnknown");
 
         expect(wrapper.get('[data-testid="workspace-environment-status"]').text()).toBe(unknown);
         expect(wrapper.get('[data-testid="workspace-runtime-status"]').text()).toBe(unknown);
@@ -152,7 +152,7 @@ describe("statusLabel 可空兜底（task-57）", () => {
         const wrapper = await mountView();
 
         expect(wrapper.get('[data-testid="workspace-runtime-status"]').text()).toBe(
-            messageIn("zh-CN", "workspace.environmentStatusUnknown"),
+            messageIn("zh-Hans", "workspace.environmentStatusUnknown"),
         );
     });
 
@@ -170,7 +170,7 @@ describe("statusLabel 可空兜底（task-57）", () => {
         const wrapper = await mountView();
 
         const cell = wrapper.get('[data-testid="workspace-execution-spec-status"]');
-        expect(cell.text()).toContain(messageIn("zh-CN", "workspace.environmentStatusUnprobed"));
+        expect(cell.text()).toContain(messageIn("zh-Hans", "workspace.environmentStatusUnprobed"));
         // 提示句也在场 —— 证明走的是「未探测」整条分支，不是把空值当未知值糊过去。
         expect(
             wrapper.find('[data-testid="workspace-execution-spec-unprobed-hint"]').exists(),
@@ -191,13 +191,13 @@ describe("statusLabel 可空兜底（task-57）", () => {
         );
 
         const wrapper = await mountView();
-        const unknown = messageIn("zh-CN", "workspace.environmentStatusUnknown");
+        const unknown = messageIn("zh-Hans", "workspace.environmentStatusUnknown");
 
         expect(wrapper.get('[data-testid="workspace-environment-status"]').text()).toBe(
-            messageIn("zh-CN", "workspace.environmentStatus.ready"),
+            messageIn("zh-Hans", "workspace.environmentStatus.ready"),
         );
         expect(wrapper.get('[data-testid="workspace-execution-spec-status"]').text()).toBe(
-            messageIn("zh-CN", "workspace.environmentStatus.assigned"),
+            messageIn("zh-Hans", "workspace.environmentStatus.assigned"),
         );
         expect(wrapper.get('[data-testid="workspace-environment-status"]').text()).not.toBe(
             unknown,
@@ -212,7 +212,7 @@ describe("statusLabel 可空兜底（task-57）", () => {
         const wrapper = await mountView();
         const badge = wrapper.get('[data-testid="workspace-environment-status"]');
 
-        expect(badge.text()).toBe(messageIn("zh-CN", "workspace.environmentStatusUnknown"));
+        expect(badge.text()).toBe(messageIn("zh-Hans", "workspace.environmentStatusUnknown"));
         expect(badge.attributes("data-value")).toBe("hibernating");
     });
 });

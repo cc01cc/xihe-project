@@ -19,45 +19,37 @@ import router from "../index";
  * 而 meta 留着，测试照样绿 —— 那就退回到「靠 meta 单点判据」的旧形状了。</p>
  */
 
-const BINDINGS_PATH = "/settings/instance/agent-principals/:id/bindings";
-const BINDINGS_NAME = "settings-agent-principal-bindings";
-
-function record() {
-    const found = router.getRoutes().find((route) => route.path === BINDINGS_PATH);
-    expect(found, "缺少路由记录：" + BINDINGS_PATH).toBeTruthy();
-    return found!;
-}
-
-describe("主体绑定整页路由（task-153）", () => {
-    it("已注册：name / 懒加载组件 / props:true", () => {
-        const route = record();
-        expect(route.name).toBe(BINDINGS_NAME);
-        expect(typeof route.components?.default).toBe("function");
-        expect(route.props.default).toBe(true);
+describe("主体绑定整页路由退役（task-153 → 成员页）", () => {
+    it("不再注册旧绑定路由", () => {
+        expect(
+            router
+                .getRoutes()
+                .some((route) => route.path === "/settings/instance/agent-principals/:id/bindings"),
+        ).toBe(false);
     });
 
-    it("路径推导层 = instance（不依赖 meta，单看 path 也要对）", () => {
-        expect(settingsLayerForPath(BINDINGS_PATH.replace(":id", "p-1"))).toBe("instance");
-        expect(settingsLayerForPath(record().path.replace(":id", "p-1"))).toBe("instance");
+    it("路径推导层仍可识别为 instance（兼容旧书签的层语义）", () => {
+        expect(settingsLayerForPath("/settings/instance/agent-principals/p-1/bindings")).toBe(
+            "instance",
+        );
     });
 
-    it("meta.settingsLayer 显式是 instance（冗余护栏，与路径推导分开断言）", () => {
-        expect(record().meta.settingsLayer).toBe("instance");
-    });
-
-    it("深链可解析：命中真实路由而不是设置区 404 兜底", () => {
+    it("旧绑定深链落设置区 404，而不是命中已删除页面", () => {
         const resolved = router.resolve("/settings/instance/agent-principals/p-1/bindings");
-        expect(resolved.name).toBe(BINDINGS_NAME);
-        expect(resolved.params.id).toBe("p-1");
-        expect(resolved.name).not.toBe("settings-not-found");
+        expect(resolved.name).toBe("settings-not-found");
         expect(resolved.matched.length).toBeGreaterThan(1);
-        // 挂在 /settings 壳下（父级链里有设置布局那一条）。
         expect(resolved.matched[0]?.path).toBe("/settings");
     });
 
-    it("面包屑第二段的目标 /settings/instance/agent-principals 真实存在", () => {
-        const resolved = router.resolve("/settings/instance/agent-principals");
-        expect(resolved.name).toBe("settings-instance-agent-principals");
-        expect(resolved.name).not.toBe("settings-not-found");
+    it("旧列表入口同样退役", () => {
+        expect(router.resolve("/settings/instance/agent-principals").name).toBe(
+            "settings-not-found",
+        );
+    });
+
+    it("新家 /members 是组织成员页", () => {
+        const resolved = router.resolve("/members");
+        expect(resolved.name).toBe("org-members");
+        expect(resolved.matched.length).toBeGreaterThan(0);
     });
 });

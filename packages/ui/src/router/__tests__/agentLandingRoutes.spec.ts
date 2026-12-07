@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import router from "../index";
-import { instanceOpsGroups } from "../../lib/settingsIa";
 import { LEGACY_RESOURCE_PATHS } from "../../lib/legacyRoutes";
 
 /**
@@ -53,17 +52,13 @@ function assertResolvable(target: { name?: string; path?: string }, label: strin
 }
 
 describe("智能体落点（task-91）", () => {
-    it("实例层：平台智能体页已注册，且左栏入口指向它", () => {
-        const route = router
-            .getRoutes()
-            .find((record) => record.path === "/settings/instance/agent-principals");
-        expect(route?.name).toBe("settings-instance-agent-principals");
-        const item = instanceOpsGroups()
-            .flatMap((group) => group.items)
-            .find((entry) => entry.id === "agent-principals");
-        expect(item?.path).toBe("/settings/instance/agent-principals");
-        // 复用既有键而不是新造：「平台智能体」这个概念在 i18n 里已经存在（迁移不是新概念）。
-        expect(item?.labelKey).toBe("settings.ia.resourceAgents");
+    it("实例层旧平台智能体页已退役，唯一新家是组织成员页", () => {
+        expect(
+            router
+                .getRoutes()
+                .some((record) => record.path === "/settings/instance/agent-principals"),
+        ).toBe(false);
+        expect(router.resolve("/members").name).toBe("org-members");
     });
 
     it("用户层：两条 agent-profile 旧路径仍 302 到组织成员页", () => {
@@ -83,9 +78,9 @@ describe("智能体落点（task-91）", () => {
 });
 
 describe("资源区智能体页摘除后的 302 分流（task-96 / D-1456）", () => {
-    it("?layer=INSTANCE ⇒ 实例层平台智能体页", () => {
+    it("?layer=INSTANCE ⇒ 组织成员页", () => {
         const target = targetOf(redirectOf("/resources/agents")({ query: { layer: "INSTANCE" } }));
-        expect(target).toEqual({ name: "settings-instance-agent-principals", query: {} });
+        expect(target).toEqual({ name: "org-members", query: {} });
         assertResolvable(target, "?layer=INSTANCE");
     });
 
@@ -116,7 +111,7 @@ describe("资源区智能体页摘除后的 302 分流（task-96 / D-1456）", (
         const byInstance = targetOf(
             redirectOf("/resources/agents/:pk")({ query: { layer: "INSTANCE" } }),
         );
-        expect(byInstance).toEqual({ name: "settings-instance-agent-principals", query: {} });
+        expect(byInstance).toEqual({ name: "org-members", query: {} });
         assertResolvable(byInstance, "详情 + INSTANCE");
         const byUser = targetOf(redirectOf("/resources/agents/:pk")({ query: {} }));
         expect(byUser).toEqual({ name: "org-members", query: {} });

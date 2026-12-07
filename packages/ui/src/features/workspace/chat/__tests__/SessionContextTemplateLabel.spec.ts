@@ -8,6 +8,7 @@ import { listVisibleTemplates, templateLabel } from "../../../../services/apiReq
 import { listProviderConnections } from "../../../../services/providerConnectionService";
 import { openSelect, selectItemTextsFor } from "../../../../test-utils/select";
 import type * as apiRequestTemplatesModule from "../../../../services/apiRequestTemplates";
+import { i18n } from "../../../../i18n";
 
 // DSD-1508 ③：用户现场看到「openai-chat-completions default v2 v2」——
 // 模板名自带版本后缀，组件又拼了一遍 `v{version}`。这里锁两件事：
@@ -24,22 +25,6 @@ vi.mock("../../../../services/apiRequestTemplates", async (original) => ({
 }));
 vi.mock("../../../../services/providerConnectionService", () => ({
     listProviderConnections: vi.fn<typeof listProviderConnections>(),
-}));
-vi.mock("vue-i18n", () => ({
-    useI18n: () => ({
-        t: (key: string) => {
-            const messages: Record<string, string> = {
-                "settings.contextTemplate.layerInstance": "实例层",
-                "settings.contextTemplate.layerUser": "个人层",
-                "settings.contextTemplate.layerWorkspace": "工作区层",
-                "chat.contextTemplateLabel": "请求模板",
-                "sessionSettings.templateUnbound": "未绑定模板",
-                "sessionSettings.templateSelectPlaceholder": "选择模板",
-            };
-            // 缺 key 必须返回真文案而不是 key 本身：mount 包装器会把裸 key 当夹具缺陷报红。
-            return messages[key] ?? "missing-key:" + key;
-        },
-    }),
 }));
 vi.mock("vue-sonner", () => ({ toast: { success: vi.fn<(message: string) => void>() } }));
 
@@ -108,12 +93,18 @@ describe("templateLabel (DSD-1508 ③)", () => {
 
 describe("SessionContextTemplate labels and width (DSD-1508 ③)", () => {
     it("renders the current label once, without a duplicated version", async () => {
-        const wrapper = mount(Panel, { props: { sessionId: "a" } });
+        const wrapper = mount(Panel, {
+            props: { sessionId: "a" },
+            global: { plugins: [i18n] },
+        });
         await flushPromises();
+        const display = i18n.global.t("chat.contextTemplateLocked", {
+            name: versionedOption.name,
+        });
         const trigger = wrapper.get('[data-testid="session-context-template-select"]');
-        expect(trigger.attributes("title")).toBe("openai-chat-completions default v2");
+        expect(trigger.attributes("title")).toBe(display);
         // 触发器只渲染一行标签：选项的「层 + API 类型」次级行不得被 SelectValue 镜像进来。
-        expect(trigger.text()).toBe("openai-chat-completions default v2");
+        expect(trigger.text()).toBe(display);
         expect(trigger.find('[data-testid="session-context-template-option-meta"]').exists()).toBe(
             false,
         );
@@ -124,7 +115,10 @@ describe("SessionContextTemplate labels and width (DSD-1508 ③)", () => {
     });
 
     it("gives each option a layer + API type secondary line", async () => {
-        const wrapper = mount(Panel, { props: { sessionId: "a" } });
+        const wrapper = mount(Panel, {
+            props: { sessionId: "a" },
+            global: { plugins: [i18n] },
+        });
         await flushPromises();
         await openSelect(wrapper, '[data-testid="session-context-template-select"]');
         const texts = selectItemTextsFor(
@@ -140,7 +134,10 @@ describe("SessionContextTemplate labels and width (DSD-1508 ③)", () => {
     });
 
     it("lets the trigger follow its container instead of capping at 176px", async () => {
-        const wrapper = mount(Panel, { props: { sessionId: "a" } });
+        const wrapper = mount(Panel, {
+            props: { sessionId: "a" },
+            global: { plugins: [i18n] },
+        });
         await flushPromises();
         const classes = wrapper
             .get('[data-testid="session-context-template-select"]')
