@@ -11,8 +11,8 @@ export interface CalendarIdentity {
 
 export interface CalendarStatusStyle {
     badgeClass: string;
-    chipClass: string;
     mark: string;
+    lineClass: string;
 }
 
 export const CALENDAR_STATUSES: readonly CalendarStatus[] = [
@@ -100,7 +100,7 @@ export function identityDotClass(identity: CalendarIdentity): string {
 
 export function identityChipClass(identity: CalendarIdentity): string {
     void identity;
-    return "border-[color:var(--calendar-identity-border)] bg-[color:var(--calendar-identity-background)] text-foreground";
+    return "border-[color:var(--calendar-identity-border)] bg-[color:var(--calendar-identity-background)] text-[color:var(--calendar-identity-text)]";
 }
 
 export function identityAccentClass(identity: CalendarIdentity): string {
@@ -114,6 +114,7 @@ export function identityChipStyle(identity: CalendarIdentity): Record<string, st
         "--calendar-identity-background": `color-mix(in srgb, ${color} 10%, transparent)`,
         "--calendar-identity-border": `color-mix(in srgb, ${color} 40%, transparent)`,
         "--calendar-identity-accent": color,
+        "--calendar-identity-text": `color-mix(in srgb, ${color} 75%, var(--foreground))`,
     };
 }
 
@@ -200,28 +201,28 @@ export function calendarStatusStyle(status: CalendarStatus): CalendarStatusStyle
     if (status === "proposed") {
         return {
             badgeClass,
-            chipClass: "border-dashed",
-            mark: "",
+            lineClass: "border-dashed",
+            mark: "○",
         };
     }
     if (status === "declined" || status === "cancelled") {
         return {
             badgeClass,
-            chipClass: "border-solid opacity-70 line-through",
-            mark: "",
+            lineClass: "border-solid opacity-70 line-through",
+            mark: "✕",
         };
     }
     if (status === "confirmed") {
         return {
             badgeClass,
-            chipClass: "border-solid",
-            mark: "—",
+            lineClass: "border-solid",
+            mark: "✓",
         };
     }
     return {
         badgeClass,
-        chipClass: "border-solid",
-        mark: "",
+        lineClass: "border-solid",
+        mark: "·",
     };
 }
 

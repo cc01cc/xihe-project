@@ -132,6 +132,75 @@ afterEach(() => {
 });
 
 describe("CalendarView", () => {
+    it("offers a reachable month layout and whole-hour scroll on a 390 viewport", async () => {
+        const original = window.matchMedia;
+        window.matchMedia = vi.fn<(query: string) => MediaQueryList>(() => ({
+            matches: true,
+            media: "(max-width: 1023px)",
+            onchange: null,
+            addEventListener: () => undefined,
+            removeEventListener: () => undefined,
+            addListener: () => undefined,
+            removeListener: () => undefined,
+            dispatchEvent: () => false,
+        })) as never;
+        try {
+            setRouteQuery({ workspaceId: "ws-1", anchor: "2026-12-02" });
+            const view = await mountView();
+
+            expect(view.get('[data-testid="calendar-page"]').attributes("data-compact")).toBe(
+                "true",
+            );
+            await view.get('[data-testid="calendar-layout-month"]').trigger("click");
+            await flushPromises();
+            expect(view.find('[data-testid="calendar-month-view"]').exists()).toBe(true);
+            expect(view.find('[data-testid="calendar-month-grid-frame"]').exists()).toBe(true);
+            expect(view.find('[data-testid="calendar-mini-month"]').exists()).toBe(true);
+            const row = view
+                .get('[data-testid="calendar-month-view"]')
+                .attributes("data-first-visible-row");
+            expect(Number(row)).toBeGreaterThanOrEqual(0);
+            expect(Number(row)).toBeLessThanOrEqual(5);
+            const cells = view.findAll('[data-testid^="calendar-month-day-"]');
+            expect(cells.length).toBe(42);
+        } finally {
+            window.matchMedia = original;
+        }
+    });
+
+    it("keeps month/week initial scroll on whole-hour rows", async () => {
+        setRouteQuery({ workspaceId: "ws-1", anchor: "2026-12-02" });
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.startsWith("/calendar/events?")) {
+                return {
+                    events: [
+                        event({
+                            startsAt: "2026-12-02T01:30:00Z",
+                            endsAt: "2026-12-02T02:30:00Z",
+                        }),
+                    ],
+                };
+            }
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            return event();
+        }) as never);
+
+        const view = await mountView();
+
+        expect(view.get('[data-testid="calendar-month-grid-frame"]').classes()).toContain(
+            "relative",
+        );
+        expect(
+            view.get('[data-testid="calendar-month-day-2026-12-02"]').attributes("data-today"),
+        ).toBe("false");
+        await view.get('[data-testid="calendar-layout-week"]').trigger("click");
+        await flushPromises();
+        const minute = Number(
+            view.get('[data-testid="calendar-week-view"]').attributes("data-initial-minute"),
+        );
+        expect(minute % 60).toBe(0);
+    });
+
     it("colors month chips by calendar identity and uses status line style", async () => {
         setRouteQuery({ workspaceId: "ws-1", anchor: "2026-12-02" });
         mockedRequest.mockImplementation((async (path: string) => {
@@ -173,6 +242,12 @@ describe("CalendarView", () => {
         expect(proposed.attributes("aria-label")).toContain("待接受");
         expect(cancelled.classes()).toContain("line-through");
         expect(proposed.classes()).toContain("border-dashed");
+        expect(
+            view.get('[data-testid="calendar-month-event-mark-2026-12-02-cancelled-chip"]').text(),
+        ).toBe("✕");
+        expect(
+            view.get('[data-testid="calendar-month-event-mark-2026-12-02-proposed-chip"]').text(),
+        ).toBe("○");
         const identityColorClasses =
             /(?:^|\s)(?:bg|border|text)-(?:sky|emerald|amber|violet|rose|cyan|lime|orange|teal)(?:-|\/|$)/;
         expect(cancelled.classes().join(" ")).not.toMatch(identityColorClasses);
@@ -493,7 +568,8 @@ describe("CalendarView", () => {
         const dayCells = view.findAll('[data-testid^="calendar-month-day-"]');
         expect(dayCells.length).toBe(42);
         for (const cell of dayCells) {
-            expect(cell.classes()).toContain("min-h-16");
+            expect(cell.classes()).toContain("min-h-14");
+            expect(cell.classes()).toContain("sm:min-h-16");
             expect(cell.classes()).not.toContain("min-h-24");
         }
     });

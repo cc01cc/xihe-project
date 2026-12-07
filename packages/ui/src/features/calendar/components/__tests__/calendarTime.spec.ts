@@ -4,6 +4,8 @@ import {
     calendarWeekDays,
     clockLabel,
     eventClockLabel,
+    floorScrollMinute,
+    monthFirstVisibleRow,
     resolveWeekInitialScrollTarget,
 } from "../calendarTime";
 import type { CalendarEventRow } from "../calendarTypes";
@@ -74,10 +76,7 @@ describe("calendarTime minute consistency", () => {
     });
 
     it("keeps an event ending at the next midnight on 24:00 in both views", () => {
-        const event = localEvent(
-            new Date(2026, 11, 2, 23, 30),
-            new Date(2026, 11, 3, 0, 0),
-        );
+        const event = localEvent(new Date(2026, 11, 2, 23, 30), new Date(2026, 11, 3, 0, 0));
         const segment = buildCalendarDayLayouts([event], [new Date(2026, 11, 2)])[0]!.segments[0]!;
 
         expect(eventClockLabel(event)).toBe("23:30–24:00");
@@ -90,21 +89,19 @@ describe("resolveWeekInitialScrollTarget", () => {
     const week = calendarWeekDays(anchor);
 
     it("anchors on today's upcoming event instead of 01:00", () => {
-        const event = localEvent(
-            new Date(2026, 11, 2, 14, 0),
-            new Date(2026, 11, 2, 15, 0),
-        );
+        const event = localEvent(new Date(2026, 11, 2, 14, 0), new Date(2026, 11, 2, 15, 0));
         const target = resolveWeekInitialScrollTarget([event], week, anchor);
 
         expect(target.reason).toBe("now");
-        expect(target.minute).toBe(9 * 60 + 30);
+        expect(target.minute).toBe(9 * 60);
+        expect(target.minute % 60).toBe(0);
         expect(target.eventId).toBe("evt-time");
     });
 
     it("uses current time when today is in the week and there are no events", () => {
         const target = resolveWeekInitialScrollTarget([], week, anchor);
 
-        expect(target).toEqual({ minute: 9 * 60 + 30, reason: "now" });
+        expect(target).toEqual({ minute: 9 * 60, reason: "now" });
     });
 
     it("falls back to the first event when today is outside the week", () => {
@@ -112,34 +109,50 @@ describe("resolveWeekInitialScrollTarget", () => {
             new Date(2026, 11, 4, 14, 23, 40),
             new Date(2026, 11, 4, 15, 23, 40),
         );
-        const target = resolveWeekInitialScrollTarget(
-            [event],
-            week,
-            new Date(2027, 0, 15, 10, 0),
-        );
+        const target = resolveWeekInitialScrollTarget([event], week, new Date(2027, 0, 15, 10, 0));
 
         expect(target.reason).toBe("event");
-        expect(target.minute).toBe(14 * 60 + 23 - 30);
+        expect(target.minute).toBe(13 * 60);
+        expect(target.minute % 60).toBe(0);
         expect(target.eventId).toBe("evt-time");
     });
 
     it("stops at the workday start when the week has no events and today is away", () => {
-        const target = resolveWeekInitialScrollTarget(
-            [],
-            week,
-            new Date(2027, 0, 15, 10, 0),
-        );
+        const target = resolveWeekInitialScrollTarget([], week, new Date(2027, 0, 15, 10, 0));
 
         expect(target).toEqual({ minute: 8 * 60, reason: "workday" });
     });
 
     it("avoids 01:00 for an empty day outside working hours", () => {
-        const target = resolveWeekInitialScrollTarget(
-            [],
-            week,
-            new Date(2026, 11, 2, 2, 0),
-        );
+        const target = resolveWeekInitialScrollTarget([], week, new Date(2026, 11, 2, 2, 0));
 
         expect(target).toEqual({ minute: 8 * 60, reason: "workday" });
+    });
+
+    it("rounds every scroll reason down to a whole hour", () => {
+        expect(floorScrollMinute(0)).toBe(0);
+        expect(floorScrollMinute(59 + 59)).toBe(60);
+        expect(floorScrollMinute(10 * 60 + 30)).toBe(10 * 60);
+        expect(floorScrollMinute(24 * 60)).toBe(23 * 60);
+        expect(floorScrollMinute(-30)).toBe(0);
+    });
+
+    it("never opens the week on the half-hour 01:00 offset", () => {
+        const halfPastOne = new Date(2026, 11, 2, 1, 30);
+        const target = resolveWeekInitialScrollTarget([], week, halfPastOne);
+
+        expect(target).toEqual({ minute: 8 * 60, reason: "workday" });
+        expect(target.minute % 60).toBe(0);
+    });
+});
+
+describe("monthFirstVisibleRow", () => {
+    it("opens the month on today's full week", () => {
+        const today = new Date(2026, 11, 16);
+        expect(monthFirstVisibleRow(new Date(2026, 11, 1), today)).toBe(2);
+    });
+
+    it("falls back to the first row when today is outside the anchored month", () => {
+        expect(monthFirstVisibleRow(new Date(2026, 10, 1), new Date(2026, 11, 16))).toBe(0);
     });
 });

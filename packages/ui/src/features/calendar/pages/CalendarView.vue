@@ -2,15 +2,10 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from "@lucide/vue";
+import { CalendarDays, RefreshCw } from "@lucide/vue";
 import LoadingSurface from "@/components/LoadingSurface.vue";
 import { request, workspaceHeaders } from "../../../composables/api";
 import { Button } from "../../../components/ui/button";
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from "../../../components/ui/collapsible";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../components/ui/tabs";
 import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
@@ -19,7 +14,9 @@ import CalendarEventForm from "../components/CalendarEventForm.vue";
 import CalendarEventList from "../components/CalendarEventList.vue";
 import CalendarDayPeek from "../components/CalendarDayPeek.vue";
 import CalendarLayoutSwitcher from "../components/CalendarLayoutSwitcher.vue";
+import CalendarLoadError from "../components/CalendarLoadError.vue";
 import CalendarMonthView from "../components/CalendarMonthView.vue";
+import CalendarPeriodControls from "../components/CalendarPeriodControls.vue";
 import CalendarSidebar from "../components/CalendarSidebar.vue";
 import CalendarWeekView from "../components/CalendarWeekView.vue";
 import {
@@ -527,8 +524,9 @@ onMounted(() => {
     <main
         id="main-content"
         tabindex="-1"
-        class="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 sm:p-6"
+        class="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-3 sm:gap-4 sm:p-6"
         data-testid="calendar-page"
+        :data-compact="compactCalendarViewport ? 'true' : 'false'"
     >
         <header class="flex flex-wrap items-start justify-between gap-2">
             <div class="min-w-0">
@@ -536,7 +534,7 @@ onMounted(() => {
                     <CalendarDays class="size-5 text-muted-foreground" aria-hidden="true" />
                     {{ t("workspaceNav.calendarPage.title") }}
                 </h1>
-                <p class="mt-1 max-w-3xl text-sm text-muted-foreground">
+                <p class="mt-1 hidden max-w-3xl text-sm text-muted-foreground sm:block">
                     {{ t("workspaceNav.calendarPage.description") }}
                 </p>
             </div>
@@ -589,54 +587,7 @@ onMounted(() => {
             />
 
             <div class="min-w-0">
-                <div
-                    v-if="error"
-                    class="flex items-center gap-2 text-sm text-destructive"
-                    role="alert"
-                    data-testid="calendar-error"
-                >
-                    <div class="min-w-0">
-                        <p>{{ t("workspaceNav.calendarPage.loadFailed") }}</p>
-                        <p
-                            v-if="error.copy !== t('workspaceNav.calendarPage.loadFailed')"
-                            class="mt-0.5 text-xs"
-                        >
-                            {{ error.copy }}
-                        </p>
-                        <Collapsible v-if="error.code || error.technicalDetail">
-                            <CollapsibleTrigger as-child>
-                                <button
-                                    type="button"
-                                    class="mt-1 rounded text-xs text-muted-foreground underline underline-offset-2"
-                                    data-testid="calendar-error-detail-toggle"
-                                >
-                                    {{ t("errors.technicalDetail") }}
-                                </button>
-                            </CollapsibleTrigger>
-                            <CollapsibleContent>
-                                <p
-                                    v-if="error.code"
-                                    class="mt-1 text-xs text-muted-foreground"
-                                    data-testid="calendar-error-code"
-                                >
-                                    {{ t("errors.errorCodeLabel") }}
-                                    <code
-                                        class="select-all rounded border bg-muted/40 px-1 py-0.5 font-mono text-[11px] text-foreground"
-                                        >{{ error.code }}</code
-                                    >
-                                </p>
-                                <pre
-                                    v-if="error.technicalDetail"
-                                    class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
-                                    data-testid="calendar-error-detail-body"
-                                    >{{ error.technicalDetail }}</pre>
-                            </CollapsibleContent>
-                        </Collapsible>
-                    </div>
-                    <Button variant="outline" size="sm" @click="load">{{
-                        t("common.retry")
-                    }}</Button>
-                </div>
+                <CalendarLoadError v-if="error" :error="error" @retry="load" />
                 <Tabs v-else v-model="activeView" class="min-h-0 flex-1">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <TabsList class="w-fit">
@@ -696,52 +647,18 @@ onMounted(() => {
                     <TabsContent value="schedule" class="mt-3">
                         <div class="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
                             <CalendarLayoutSwitcher
-                                v-if="!compactCalendarViewport"
                                 :model-value="scheduleLayout"
                                 :label="t('workspaceNav.calendarPage.layoutLabel')"
                                 test-id-prefix="calendar-layout"
                                 @update:model-value="selectLayout"
                             />
-                            <div
+                            <CalendarPeriodControls
                                 v-if="scheduleLayout !== 'list'"
-                                class="flex min-w-0 items-center gap-1"
-                            >
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    type="button"
-                                    :aria-label="t('workspaceNav.calendarPage.previousPeriod')"
-                                    data-testid="calendar-period-prev"
-                                    @click="shiftPeriod(-1)"
-                                >
-                                    <ChevronLeft aria-hidden="true" />
-                                </Button>
-                                <span
-                                    class="min-w-0 truncate text-xs text-muted-foreground"
-                                    data-testid="calendar-period-label"
-                                >
-                                    {{ layoutLabel }}
-                                </span>
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    type="button"
-                                    :aria-label="t('workspaceNav.calendarPage.nextPeriod')"
-                                    data-testid="calendar-period-next"
-                                    @click="shiftPeriod(1)"
-                                >
-                                    <ChevronRight aria-hidden="true" />
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    type="button"
-                                    data-testid="calendar-period-today"
-                                    @click="jumpToToday"
-                                >
-                                    {{ t("workspaceNav.calendarPage.today") }}
-                                </Button>
-                            </div>
+                                :label="layoutLabel"
+                                @previous="shiftPeriod(-1)"
+                                @next="shiftPeriod(1)"
+                                @today="jumpToToday"
+                            />
                         </div>
 
                         <LoadingSurface
@@ -781,6 +698,7 @@ onMounted(() => {
                             :events="visibleEvents"
                             :anchor="anchorDate"
                             :selected-key="selectedGridKey"
+                            :compact="compactCalendarViewport"
                             @select="selectDate"
                             @open="selectGridEventAt"
                         />
@@ -833,52 +751,19 @@ onMounted(() => {
                     <TabsContent value="actual" class="mt-3">
                         <div class="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
                             <CalendarLayoutSwitcher
-                                v-if="!compactCalendarViewport"
                                 :model-value="actualLayout"
                                 :label="t('workspaceNav.calendarPage.actualLayoutLabel')"
                                 test-id-prefix="calendar-actual-layout"
                                 @update:model-value="selectActualLayout"
                             />
-                            <div
+                            <CalendarPeriodControls
                                 v-if="actualLayout === 'month'"
-                                class="flex min-w-0 items-center gap-1"
-                            >
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    type="button"
-                                    :aria-label="t('workspaceNav.calendarPage.previousPeriod')"
-                                    data-testid="calendar-actual-period-prev"
-                                    @click="shiftPeriod(-1)"
-                                >
-                                    <ChevronLeft aria-hidden="true" />
-                                </Button>
-                                <span
-                                    class="min-w-0 truncate text-xs text-muted-foreground"
-                                    data-testid="calendar-actual-period-label"
-                                >
-                                    {{ layoutLabel }}
-                                </span>
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    type="button"
-                                    :aria-label="t('workspaceNav.calendarPage.nextPeriod')"
-                                    data-testid="calendar-actual-period-next"
-                                    @click="shiftPeriod(1)"
-                                >
-                                    <ChevronRight aria-hidden="true" />
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    type="button"
-                                    data-testid="calendar-actual-period-today"
-                                    @click="jumpToToday"
-                                >
-                                    {{ t("workspaceNav.calendarPage.today") }}
-                                </Button>
-                            </div>
+                                prefix="calendar-actual"
+                                :label="layoutLabel"
+                                @previous="shiftPeriod(-1)"
+                                @next="shiftPeriod(1)"
+                                @today="jumpToToday"
+                            />
                         </div>
                         <LoadingSurface
                             v-if="loading"
@@ -901,6 +786,7 @@ onMounted(() => {
                                 :show-event-source="true"
                                 :empty-title="t('workspaceNav.calendarPage.month.emptyActualTitle')"
                                 :empty-body="t('workspaceNav.calendarPage.month.emptyActualBody')"
+                                :compact="compactCalendarViewport"
                                 @select="syncMonthSelection"
                                 @open="selectGridEventAt"
                             />

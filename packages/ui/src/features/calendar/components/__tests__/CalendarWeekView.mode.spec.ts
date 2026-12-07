@@ -166,6 +166,9 @@ describe("CalendarWeekView empty-state mode", () => {
         );
         expect(proposed.classes()).toContain("border-dashed");
         expect(accepted.classes()).toContain("border-solid");
+        expect(
+            view.get('[data-testid="calendar-week-event-status-proposed-2026-12-02"]').text(),
+        ).toBe("待接受");
         const source = view.get('[data-testid="calendar-week-event-source-proposed-2026-12-02"]');
         expect(source.text()).toContain("智能体上报");
         expect(source.text()).toContain("↗");

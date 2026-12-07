@@ -50,6 +50,7 @@ const WEEK_START = new Date(2024, 0, 1);
 const WORKDAY_START_MINUTE = 8 * 60;
 const NOW_SCROLL_WINDOW = { start: 7 * 60, end: 21 * 60 };
 const SCROLL_PADDING_MINUTES = 30;
+const SCROLL_BLOCK_MINUTES = 60;
 
 function intlLocale(locale: string): string {
     return locale.startsWith("zh") ? "zh-Hans" : "en";
@@ -194,10 +195,7 @@ export function buildCalendarDayLayouts(
                 }
                 const clampedStart = Math.max(start.getTime(), dayStartMs);
                 const clampedEnd = Math.min(end.getTime(), dayEnd.getTime());
-                const startMinute = Math.max(
-                    0,
-                    minuteIntoDay(dayStart, new Date(clampedStart)),
-                );
+                const startMinute = Math.max(0, minuteIntoDay(dayStart, new Date(clampedStart)));
                 const endMinute = Math.min(
                     Math.round(dayMinutes),
                     minuteIntoDay(dayStart, new Date(clampedEnd)),
@@ -297,6 +295,26 @@ function clampScrollMinute(minute: number): number {
     return Math.max(0, Math.min(24 * 60 - 60, Math.round(minute)));
 }
 
+/**
+ * Month and week must share one scroll grid: round down to the hour so the
+ * initial viewport never opens on a half-hour row (`01:00` offset symptom).
+ */
+export function floorScrollMinute(minute: number): number {
+    const clamped = clampScrollMinute(minute);
+    return Math.floor(clamped / SCROLL_BLOCK_MINUTES) * SCROLL_BLOCK_MINUTES;
+}
+
+/**
+ * Month first-screen contract: the selected row starts a full week and
+ * contains today when today is in the anchored month.
+ */
+export function monthFirstVisibleRow(anchor: Date, today: Date = new Date()): number {
+    const cells = calendarMonthCells(anchor);
+    const todayIndex = cells.findIndex((cell) => cell.inMonth && sameCalendarDay(cell.date, today));
+    if (todayIndex >= 0) return Math.floor(todayIndex / 7);
+    return 0;
+}
+
 export function resolveWeekInitialScrollTarget(
     events: CalendarEventRow[],
     weekDays: Date[],
@@ -324,7 +342,7 @@ export function resolveWeekInitialScrollTarget(
         if (upcoming) {
             const minute = Math.min(clampedNow, clampScrollMinute(upcoming.startMinute));
             return {
-                minute,
+                minute: floorScrollMinute(minute),
                 reason: minute <= upcoming.startMinute ? "now" : "event",
                 eventId: upcoming.event.id,
             };
@@ -332,14 +350,17 @@ export function resolveWeekInitialScrollTarget(
         const lastToday = todaySegments[todaySegments.length - 1];
         if (lastToday) {
             return {
-                minute: clampScrollMinute(lastToday.startMinute - SCROLL_PADDING_MINUTES),
+                minute: floorScrollMinute(lastToday.startMinute - SCROLL_PADDING_MINUTES),
                 reason: "event",
                 eventId: lastToday.event.id,
             };
         }
-        if (earliest && (nowMinute < NOW_SCROLL_WINDOW.start || nowMinute > NOW_SCROLL_WINDOW.end)) {
+        if (
+            earliest &&
+            (nowMinute < NOW_SCROLL_WINDOW.start || nowMinute > NOW_SCROLL_WINDOW.end)
+        ) {
             return {
-                minute: clampScrollMinute(earliest.startMinute - SCROLL_PADDING_MINUTES),
+                minute: floorScrollMinute(earliest.startMinute - SCROLL_PADDING_MINUTES),
                 reason: "event",
                 eventId: earliest.event.id,
             };
@@ -347,12 +368,12 @@ export function resolveWeekInitialScrollTarget(
         if (nowMinute < NOW_SCROLL_WINDOW.start || nowMinute > NOW_SCROLL_WINDOW.end) {
             return { minute: WORKDAY_START_MINUTE, reason: "workday" };
         }
-        return { minute: clampedNow, reason: "now" };
+        return { minute: floorScrollMinute(clampedNow), reason: "now" };
     }
 
     if (earliest) {
         return {
-            minute: clampScrollMinute(earliest.startMinute - SCROLL_PADDING_MINUTES),
+            minute: floorScrollMinute(earliest.startMinute - SCROLL_PADDING_MINUTES),
             reason: "event",
             eventId: earliest.event.id,
         };

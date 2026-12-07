@@ -9,6 +9,7 @@ import {
     calendarWeekDays,
     clockLabel,
     eventClockLabel,
+    floorScrollMinute,
     resolveWeekInitialScrollTarget,
     sameCalendarDay,
     weekdayLabel,
@@ -122,7 +123,8 @@ async function positionInitialScroll(reset = false): Promise<void> {
         return;
     }
     const gridTop = gridRect.top - scrollerRect.top + scroller.scrollTop;
-    const targetTop = gridTop + (scrollTarget.value.minute / DAY_MINUTES) * gridRect.height;
+    const targetTop =
+        gridTop + (floorScrollMinute(scrollTarget.value.minute) / DAY_MINUTES) * gridRect.height;
     scroller.scrollTop = Math.max(0, targetTop);
     positioned = true;
 }
@@ -184,14 +186,14 @@ function eventAriaLabel(title: string): string {
 }
 
 function segmentStatusStyle(event: CalendarEventRow): {
-    chipClass: string;
+    lineClass: string;
     badgeClass: string;
     mark: string;
     status: CalendarStatus;
 } {
     const style = calendarStatusStyle(event.status);
     return {
-        chipClass: style.chipClass,
+        lineClass: style.lineClass,
         badgeClass: style.badgeClass,
         mark: style.mark,
         status: event.status,
@@ -325,7 +327,7 @@ function busyStyle(segment: (typeof busySegments.value)[number]): Record<string,
                             class="absolute z-10 min-w-0 cursor-pointer overflow-hidden rounded border border-l-2 px-1 py-0.5 text-left text-[11px] leading-tight shadow-sm focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                             :class="[
                                 segmentIdentityChip(segment.event),
-                                segmentStatusStyle(segment.event).chipClass,
+                                segmentStatusStyle(segment.event).lineClass,
                             ]"
                             :style="segmentStyle(segment)"
                             :data-testid="segmentTestId(segment)"
