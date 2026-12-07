@@ -33,6 +33,7 @@ class LlmSummaryProviderTest {
     private static final String SESSION_ID = "11111111-1111-1111-1111-111111111111";
     private static final String WORKSPACE_ID = "22222222-2222-2222-2222-222222222222";
     private static final String USER_ID = "33333333-3333-3333-3333-333333333333";
+    private static final String RUN_ID = "55555555-5555-5555-5555-555555555555";
 
     private final ConfigService configService = mock(ConfigService.class);
     private final SessionReadService sessionReadService = mock(SessionReadService.class);
@@ -235,6 +236,66 @@ class LlmSummaryProviderTest {
         assertThat(captor.getValue().get("userId")).isEqualTo(USER_ID);
     }
 
+    @Test
+    void runScopedSummaryUsesFrozenConfigAfterLiveConfigChanges() {
+        // The live layer is deliberately different: the run-scoped path must
+        // never read it.
+        when(configService.resolveDomain("model-config", UUID.fromString(USER_ID), UUID.fromString(WORKSPACE_ID)))
+                .thenReturn(Map.of("defaults", "{\"summaryProvider\":\"rule\"}"));
+        when(configService.effectiveLlmProfile(UUID.fromString(USER_ID), UUID.fromString(WORKSPACE_ID)))
+                .thenReturn(new ConfigService.EffectiveLlmProfile(
+                        new ConfigService.LlmProfile("live-provider", "default", "live-model"), "user"));
+        givenLease();
+        when(agentClient.summarize(any(), anyLong())).thenReturn(new AgentSummarizeClient.Result(
+                "[Goal] frozen path", Map.of("source", "real")));
+
+        SummaryProvider.RunSummaryConfig frozen = frozenConfig();
+        SummaryProvider.SummaryResult result = provider.summarize(runRequest(frozen));
+
+        assertThat(result.provider()).isEqualTo("llm");
+        assertThat(result.model()).isEqualTo("frozen-provider/frozen-model");
+        assertThat(result.fallbackReason()).isNull();
+        verify(sessionReadService, never()).findSummaryRouting(any());
+        verify(configService, never()).resolveDomain(anyString(), any(), any());
+        verify(configService, never()).effectiveLlmProfile(any(), any());
+
+        org.mockito.ArgumentCaptor<Map<String, Object>> captor = org.mockito.ArgumentCaptor.forClass(Map.class);
+        verify(agentClient).summarize(captor.capture(), anyLong());
+        assertThat(captor.getValue().get("runConfig")).isEqualTo(frozen.payload());
+        assertThat(captor.getValue()).doesNotContainKeys("userOverrides", "workspaceOverrides");
+    }
+
+    @Test
+    void runScopedSummaryWithoutSnapshotFailsClosedBeforeLiveLookup() {
+        SummaryProvider.SummaryResult result = provider.summarize(runRequest(null));
+
+        assertThat(result.provider()).isEqualTo("rule");
+        assertThat(result.fallbackReason()).isEqualTo("run_config_missing");
+        verify(sessionReadService, never()).findSummaryRouting(any());
+        verify(configService, never()).resolveDomain(anyString(), any(), any());
+        verify(configService, never()).effectiveLlmProfile(any(), any());
+        verify(credentialLeases, never()).issue(any(), any(), any(), any(), any(), any(), any(), any(), any());
+        verify(agentClient, never()).summarize(any(), anyLong());
+    }
+
+    @Test
+    void runScopedSummaryWithCorruptSnapshotFailsClosed() {
+        SummaryProvider.RunSummaryConfig corrupt = new SummaryProvider.RunSummaryConfig(
+                "frozen-provider", "frozen-model",
+                "44444444-4444-4444-4444-444444444444", 7L,
+                Map.of("values", Map.of("model-config", Map.of("defaults", "not-json")),
+                        "digest", "sha256:frozen", "boundsRevision", "bounds-7"));
+
+        SummaryProvider.SummaryResult result = provider.summarize(runRequest(corrupt));
+
+        assertThat(result.provider()).isEqualTo("rule");
+        assertThat(result.fallbackReason()).isEqualTo("run_config_invalid");
+        verify(sessionReadService, never()).findSummaryRouting(any());
+        verify(configService, never()).resolveDomain(anyString(), any(), any());
+        verify(configService, never()).effectiveLlmProfile(any(), any());
+        verify(agentClient, never()).summarize(any(), anyLong());
+    }
+
     private void givenSession(Session session) {
         SessionReadService.SummaryRoutingView view = new SessionReadService.SummaryRoutingView(
                 session.getProviderConnectionId(),
@@ -266,12 +327,33 @@ class LlmSummaryProviderTest {
     }
 
     private SummaryProvider.SummaryRequest request(String previousSummary) {
+        return new SummaryProvider.SummaryRequest(
+                SESSION_ID, WORKSPACE_ID, USER_ID, context(), previousSummary, 0L, "auto", null, null);
+    }
+
+    private SummaryProvider.SummaryRequest runRequest(SummaryProvider.RunSummaryConfig runConfig) {
+        return new SummaryProvider.SummaryRequest(
+                SESSION_ID, WORKSPACE_ID, USER_ID, context(), null, 0L, "auto", RUN_ID, runConfig);
+    }
+
+    private ObjectNode context() {
         ObjectMapper mapper = new ObjectMapper();
         ObjectNode context = mapper.createObjectNode();
         var messages = context.putArray("messages");
         messages.addObject().put("role", "human").put("content", "hello world");
         messages.addObject().put("role", "ai").put("content", "hi");
-        return new SummaryProvider.SummaryRequest(
-                SESSION_ID, WORKSPACE_ID, USER_ID, context, previousSummary, 0L, "auto", null);
+        return context;
+    }
+
+    private SummaryProvider.RunSummaryConfig frozenConfig() {
+        Map<String, String> modelConfig = Map.of(
+                "defaults", "{\"summaryProvider\":\"llm\",\"summaryTimeoutMs\":9000,\"pruneWindowChars\":64000}",
+                "models", "{\"frozen-model\":{\"summaryProvider\":\"llm\"}}");
+        return new SummaryProvider.RunSummaryConfig(
+                "frozen-provider", "frozen-model",
+                "44444444-4444-4444-4444-444444444444", 7L,
+                Map.of("values", Map.of("model-config", modelConfig),
+                        "digest", "sha256:frozen", "boundsRevision", "bounds-7",
+                        "capturedAt", "2026-12-08T00:00:00Z"));
     }
 }

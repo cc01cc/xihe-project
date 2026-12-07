@@ -76,12 +76,32 @@ public class LlmSummaryProvider implements SummaryProvider {
     @Override
     public SummaryResult summarize(SummaryRequest request) {
         long started = System.currentTimeMillis();
-        SessionReadService.SummaryRoutingView routing = lookupRouting(request.sessionId());
-        SummarySettings settings = resolveSettings(request, routing);
+        boolean runScoped = !isBlank(request.runId());
+        RunSummaryConfig runConfig;
+        if (runScoped) {
+            runConfig = request.runConfig();
+            if (runConfig == null) {
+                logger.warn("[LIFECYCLE] service=cp event=compaction_summary_fallback sessionId={} runId={} trigger={} reason=run_config_missing",
+                        request.sessionId(), request.runId(), request.trigger());
+                return ruleFallback(request, started, "run_config_missing", null);
+            }
+        } else {
+            // task-2093: manual compaction keeps the live path; Run entries are frozen.
+            runConfig = resolveManualRunConfig(request);
+        }
+        SummarySettings settings;
+        try {
+            settings = resolveSettings(runConfig, runScoped);
+        } catch (InvalidRunConfig invalid) {
+            logger.warn("[LIFECYCLE] service=cp event=compaction_summary_fallback sessionId={} runId={} trigger={} reason=run_config_invalid detail={}",
+                    request.sessionId(), request.runId(), request.trigger(), invalid.getMessage());
+            return ruleFallback(request, started, "run_config_invalid", null);
+        }
         if (!"llm".equals(settings.provider())) {
             return ruleDirect(request, started);
         }
-        String connectionId = routing == null ? null : routing.providerConnectionId();
+        String connectionId = runConfig.providerConnectionId();
+        Long connectionRevision = runConfig.connectionRevision();
         if (isBlank(settings.providerId()) || isBlank(settings.model())
                 || "mock".equals(settings.providerId()) || isBlank(connectionId)) {
             logger.warn("[LIFECYCLE] service=cp event=compaction_summary_fallback sessionId={} trigger={} reason=no_credential",
@@ -93,7 +113,7 @@ public class LlmSummaryProvider implements SummaryProvider {
             lease = credentialLeases.issue(
                     request.userId(), request.workspaceId(), request.sessionId(), request.runId(),
                     connectionId, settings.providerId(), settings.model(),
-                    routing.connectionRevision(), SUMMARY_LEASE_TTL);
+                    connectionRevision, SUMMARY_LEASE_TTL);
         } catch (Exception e) {
             logger.warn("[LIFECYCLE] service=cp event=compaction_summary_fallback sessionId={} trigger={} reason=lease_failed error={}",
                     request.sessionId(), request.trigger(), e.getMessage());
@@ -116,7 +136,8 @@ public class LlmSummaryProvider implements SummaryProvider {
         payload.put("model", settings.model());
         payload.put("credentialLease", lease.token());
         payload.put("providerConnectionId", connectionId);
-        payload.put("connectionRevision", routing.connectionRevision() == null ? 0L : routing.connectionRevision());
+        payload.put("connectionRevision", connectionRevision == null ? 0L : connectionRevision);
+        payload.put("runConfig", runConfig.payload());
         payload.put("text", buildInput(request, settings.inputBudgetChars()));
         String prior = SummarySections.withoutSection(request.previousSummary(), SummarySections.CONSTRAINTS);
         if (prior != null && !prior.isBlank()) {
@@ -261,14 +282,13 @@ public class LlmSummaryProvider implements SummaryProvider {
         }
     }
 
-    private SummarySettings resolveSettings(SummaryRequest request, SessionReadService.SummaryRoutingView routing) {
+    // task-2093: manual compaction (no Run) keeps the live path and projects it.
+    private RunSummaryConfig resolveManualRunConfig(SummaryRequest request) {
+        SessionReadService.SummaryRoutingView routing = lookupRouting(request.sessionId());
         Map<String, String> domain = resolveDomainSafely(
                 "model-config", uuidOrNull(request.userId()), uuidOrNull(request.workspaceId()));
         ConfigService.EffectiveLlmProfile llmProfile = resolveLlmProfileSafely(
                 uuidOrNull(request.userId()), uuidOrNull(request.workspaceId()));
-        JsonNode defaults = parseObject(domain.get("defaults"));
-        JsonNode models = parseObject(domain.get("models"));
-
         // PLAN-0504: the default identity is the resolved profile unit; the
         // legacy defaultProvider/defaultModel/{provider}Model reads are retired.
         String profileProvider = llmProfile.profile() == null
@@ -279,6 +299,28 @@ public class LlmSummaryProvider implements SummaryProvider {
                 ? routing.modelProvider() : text(profileProvider);
         String baseModel = routing != null && !isBlank(routing.modelName())
                 ? routing.modelName() : text(profileModel);
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("model-config", new LinkedHashMap<>(domain));
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("values", values);
+        payload.put("digest", "manual");
+        payload.put("boundsRevision", "manual");
+        payload.put("capturedAt", "");
+        return new RunSummaryConfig(
+                providerId, baseModel,
+                routing == null ? null : routing.providerConnectionId(),
+                routing == null ? null : routing.connectionRevision(),
+                payload);
+    }
+    private SummarySettings resolveSettings(RunSummaryConfig runConfig, boolean strict) {
+        Map<String, String> domain = modelConfigEntries(runConfig);
+        JsonNode defaults = strict ? parseObjectStrict(domain.get("defaults")) : parseObject(domain.get("defaults"));
+        JsonNode models = strict ? parseObjectStrict(domain.get("models")) : parseObject(domain.get("models"));
+        if (defaults == null || models == null) {
+            throw new InvalidRunConfig("model-config JSON is malformed");
+        }
+        String providerId = text(runConfig.provider());
+        String baseModel = text(runConfig.model());
         JsonNode modelCfg = !isBlank(baseModel) ? models.path(baseModel) : objectMapper.createObjectNode();
 
         // PLAN-0355 M2 (2026-09-19): gate outcome = reject → shipped default is
@@ -298,6 +340,46 @@ public class LlmSummaryProvider implements SummaryProvider {
         return new SummarySettings(providerMode, providerId, model, modelKey, timeoutMs, budget);
     }
 
+    /** Validate the frozen document before any setting is read from it. */
+    private Map<String, String> modelConfigEntries(RunSummaryConfig runConfig) {
+        JsonNode root = objectMapper.valueToTree(runConfig.payload());
+        if (!root.isObject()) {
+            throw new InvalidRunConfig("runConfig payload is not an object");
+        }
+        if (isBlank(root.path("digest").asText("")) || isBlank(root.path("boundsRevision").asText(""))) {
+            throw new InvalidRunConfig("runConfig digest/boundsRevision is absent");
+        }
+        JsonNode values = root.path("values");
+        if (!values.isObject()) {
+            throw new InvalidRunConfig("runConfig values is not an object");
+        }
+        JsonNode modelConfig = values.path("model-config");
+        if (modelConfig.isMissingNode() || modelConfig.isNull()) {
+            return Map.of();
+        }
+        if (!modelConfig.isObject()) {
+            throw new InvalidRunConfig("model-config is not an object");
+        }
+        Map<String, String> entries = new LinkedHashMap<>();
+        modelConfig.properties().forEach(entry -> {
+            if (!entry.getValue().isTextual()) {
+                throw new InvalidRunConfig("model-config." + entry.getKey() + " is not a string");
+            }
+            entries.put(entry.getKey(), entry.getValue().asText());
+        });
+        return entries;
+    }
+    private JsonNode parseObjectStrict(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return objectMapper.createObjectNode();
+        }
+        try {
+            JsonNode node = objectMapper.readTree(raw);
+            return node.isObject() ? node : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
     private int clampTimeout(int value, String model) {
         if (value < MIN_TIMEOUT_MS || value > MAX_TIMEOUT_MS) {
             int clamped = Math.max(MIN_TIMEOUT_MS, Math.min(MAX_TIMEOUT_MS, value));
@@ -407,5 +489,11 @@ public class LlmSummaryProvider implements SummaryProvider {
 
     record SummarySettings(String provider, String providerId, String model, String modelKey,
                            int timeoutMs, int inputBudgetChars) {
+    }
+
+    private static final class InvalidRunConfig extends RuntimeException {
+        InvalidRunConfig(String message) {
+            super(message);
+        }
     }
 }

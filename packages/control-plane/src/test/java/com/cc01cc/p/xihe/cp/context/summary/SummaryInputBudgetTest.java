@@ -62,7 +62,7 @@ class SummaryInputBudgetTest {
                 "11111111-1111-1111-1111-111111111111",
                 "22222222-2222-2222-2222-222222222222",
                 "33333333-3333-3333-3333-333333333333",
-                context, null, 0L, "auto", null);
+                context, null, 0L, "auto", null, null);
         // buildInput is deterministic and does not touch config/HTTP; a bare
         // provider instance with null collaborators keeps the test unit-level.
         LlmSummaryProvider provider = new LlmSummaryProvider(

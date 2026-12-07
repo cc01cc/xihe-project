@@ -35,7 +35,24 @@ public interface SummaryProvider {
             String previousSummary,
             long previousCursor,
             String trigger,
-            String runId) {
+            String runId,
+            RunSummaryConfig runConfig) {
+    }
+
+    /**
+     * task-2093: the Run's admission-frozen summary configuration.
+     *
+     * <p>{@code payload} is the projected Agent {@code runConfig} document
+     * ({@code values}/{@code digest}/{@code boundsRevision}/{@code capturedAt});
+     * provider/model/connection are the {@code chat_runs} columns frozen at
+     * admission. A run-scoped summary must not resolve any of these live.
+     */
+    record RunSummaryConfig(
+            String provider,
+            String model,
+            String providerConnectionId,
+            Long connectionRevision,
+            Map<String, Object> payload) {
     }
 
     /**

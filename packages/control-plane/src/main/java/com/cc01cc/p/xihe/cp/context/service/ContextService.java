@@ -286,15 +286,20 @@ public class ContextService {
     }
 
     public ContextEvent compactForOverflow(String sessionId, String workspaceId, String userId, String runId) {
+        return compactForOverflow(sessionId, workspaceId, userId, runId, null);
+    }
+
+    public ContextEvent compactForOverflow(String sessionId, String workspaceId, String userId, String runId,
+                                           SummaryProvider.RunSummaryConfig runConfig) {
         logger.info("[LIFECYCLE] service=cp event=context_overflow_compaction sessionId={}", sessionId);
         // Overflow bypasses the recovery-band circuit (I4) and the cooldown gate.
         // Shrink failure still records the attempt; preflight decides the retry.
-        return compact(sessionId, workspaceId, userId, null, "overflow", runId);
+        return compact(sessionId, workspaceId, userId, null, "overflow", runId, null, runConfig);
     }
 
     public ContextEvent compact(String sessionId, String workspaceId, String userId, Long upToSequence,
                                 String trigger, String runId) {
-        return compact(sessionId, workspaceId, userId, upToSequence, trigger, runId, null);
+        return compact(sessionId, workspaceId, userId, upToSequence, trigger, runId, null, null);
     }
 
     /**
@@ -305,6 +310,12 @@ public class ContextService {
      */
     public ContextEvent compact(String sessionId, String workspaceId, String userId, Long upToSequence,
                                 String trigger, String runId, String branchId) {
+        return compact(sessionId, workspaceId, userId, upToSequence, trigger, runId, branchId, null);
+    }
+
+    public ContextEvent compact(String sessionId, String workspaceId, String userId, Long upToSequence,
+                                String trigger, String runId, String branchId,
+                                SummaryProvider.RunSummaryConfig runConfig) {
         BranchScope scope = resolveScope(sessionId, runId, branchId);
         // PLAN-0410 T2.2: the cursor is clamped to this branch path's latest
         // visible sequence — sibling Run events never enter the compacted
@@ -328,7 +339,8 @@ public class ContextService {
         // hop; summary text remains in the existing `summary` field only.
         long beforeTokens = estimateInputTokens(context);
         SummaryProvider.SummaryResult result = summaryProvider.summarize(new SummaryProvider.SummaryRequest(
-                sessionId, workspaceId, userId, context, previousSummary, previousCursor, effectiveTrigger, runId));
+                sessionId, workspaceId, userId, context, previousSummary, previousCursor, effectiveTrigger, runId,
+                runConfig));
         String summary = result.summary();
         String provider = result.provider();
         String model = result.model() == null ? "" : result.model();

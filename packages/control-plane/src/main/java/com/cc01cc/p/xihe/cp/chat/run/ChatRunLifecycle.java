@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.context.summary.SummaryProvider;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
@@ -347,11 +348,12 @@ class ChatRunLifecycle {
 
     boolean tryOverflowRecovery(String sessionId, String workspaceId, String userId,
                                         String requestId, String runId, String model,
-                                        AtomicBoolean terminalSent) {
+                                        AtomicBoolean terminalSent,
+                                        SummaryProvider.RunSummaryConfig summaryConfig) {
         try {
             WindowConfig window = resolveMaxInputTokens(userId, workspaceId, model);
             Long maxInputTokens = window.configured() ? window.tokens() : null;
-            c.contextService.compactForOverflow(sessionId, workspaceId, userId, runId);
+            c.contextService.compactForOverflow(sessionId, workspaceId, userId, runId, summaryConfig);
             // PLAN-0410 T2.3 (matrix §4): overflow_retry is run-scoped — the
             // durable correlation lets CP derive its branch on append.
             c.contextService.appendEvent(sessionId, workspaceId, userId, "context.overflow_retry", Map.of(

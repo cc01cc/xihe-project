@@ -20,10 +20,9 @@ from xihe_agent.app_state import (
     config_client,
     get_llm_initialization_status,
     run_cancel_registry,
-    run_config_resolver,
     user_question_tool,
 )
-from xihe_agent.config_snapshot import ConfigSnapshotUnavailableError, RunConfigSnapshot, snapshot_metrics
+from xihe_agent.config_snapshot import RunConfigSnapshot, run_payload_snapshot, snapshot_metrics
 from xihe_agent.llm.api_request import chat_type
 from xihe_agent.llm.api_sender import CpDispatch
 from xihe_agent.llm.base import LLMConfig, parse_model_params
@@ -33,27 +32,36 @@ from xihe_agent.version import agent_version, build_commit
 router = APIRouter()
 
 
-async def _summarize_config_snapshot(workspace_id: str | None, user_id: str | None) -> RunConfigSnapshot | None:
-    """PLAN-0590 spec §7: summarize resolves its own (ws,user) snapshot.
+def _summarize_run_config(
+    data: dict[str, Any], workspace_id: str | None, user_id: str | None
+) -> tuple[RunConfigSnapshot | None, str | None]:
+    """task-2093: summarize consumes only the CP-frozen runConfig.
 
-    A compaction summary must never block the run (PLAN-0354 I1), so an absent
-    identity or an unavailable snapshot degrades to code defaults with a WARN
-    instead of failing. The process-wide effective cache is NOT used: it is
-    bound to the process workspace and would reintroduce cross-workspace bleed.
+    The Agent must not resolve a live (workspace,user) snapshot on this hop:
+    a missing or structurally damaged document fails closed before the provider
+    lease is redeemed. Manual compaction keeps its CP-side live path and sends
+    a self-contained document with ``digest=manual``.
     """
-    if not workspace_id and not user_id:
-        logger.warning("[LIFECYCLE] service=agent event=summarize_config_unscoped reason=identity_absent")
-        return None
-    try:
-        return await run_config_resolver.resolve(workspace_id, user_id)
-    except ConfigSnapshotUnavailableError as exc:
-        logger.warning(
-            "[LIFECYCLE] service=agent event=summarize_config_unavailable workspaceId={} userId={} reason={}",
-            workspace_id or "none",
-            user_id or "none",
-            exc.detail,
-        )
-        return None
+    raw = data.get("runConfig")
+    if not isinstance(raw, dict):
+        return None, "missing"
+    values = raw.get("values")
+    if not isinstance(values, dict):
+        return None, "invalid"
+    for domain, domain_values in values.items():
+        if not isinstance(domain, str) or not isinstance(domain_values, dict):
+            return None, "invalid"
+        for key, value in domain_values.items():
+            if not isinstance(key, str) or not isinstance(value, str):
+                return None, "invalid"
+    if not str(raw.get("digest") or "").strip():
+        return None, "invalid"
+    if not str(raw.get("boundsRevision") or "").strip():
+        return None, "invalid"
+    snapshot = run_payload_snapshot(raw, workspace_id, user_id)
+    if snapshot is None:
+        return None, "invalid"
+    return snapshot, None
 
 
 @router.post("/internal/v1/agent/runs/{run_id}/cancel", dependencies=[Depends(verify_api_token)])
@@ -148,6 +156,23 @@ async def summarize(request: Request):
     if not text.strip():
         return problem_details(request_id, 400, "INVALID_REQUEST", "text is required")
 
+    summarize_snapshot, config_error = _summarize_run_config(data, workspace_id, user_id)
+    if summarize_snapshot is None:
+        code = "RUN_CONFIG_MISSING" if config_error == "missing" else "RUN_CONFIG_INVALID"
+        detail = (
+            "Run configuration is missing from the summarize payload"
+            if config_error == "missing"
+            else "Run configuration is malformed"
+        )
+        logger.error(
+            "[LIFECYCLE] service=agent event=summarize_run_config_rejected requestId={} sessionId={} runId={} code={}",
+            request_id,
+            session_id,
+            run_id,
+            code,
+        )
+        return problem_details(request_id, 400, code, detail)
+
     try:
         grant = await config_client.redeem_provider_lease(
             {
@@ -166,11 +191,14 @@ async def summarize(request: Request):
             type(exc).__name__,
         )
         return problem_details(
-            request_id, 503, "PROVIDER_CONNECTION_UNAVAILABLE",
-            "The selected provider connection is unavailable", retryable=True)
+            request_id,
+            503,
+            "PROVIDER_CONNECTION_UNAVAILABLE",
+            "The selected provider connection is unavailable",
+            retryable=True,
+        )
 
-    summarize_snapshot = await _summarize_config_snapshot(workspace_id, user_id)
-    run_llm_entries = summarize_snapshot.domain_entries("model-config") if summarize_snapshot else {}
+    run_llm_entries = summarize_snapshot.domain_entries("model-config")
     run_llm_config = LLMConfig.from_entries(run_llm_entries)
     # PLAN-0590 spec §7: sampling values come from the run snapshot's per-model
     # `modelParams` (the only live sampling source since PLAN-0523 T3.6), with

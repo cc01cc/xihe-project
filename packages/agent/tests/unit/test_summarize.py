@@ -203,6 +203,15 @@ def _install_lease(monkeypatch, error: Exception | None = None) -> None:
     monkeypatch.setattr(main_module.config_client, "redeem_provider_lease", fake_redeem)
 
 
+def _run_config() -> dict[str, Any]:
+    return {
+        "values": {"model-config": {}},
+        "digest": "digest-fixture",
+        "boundsRevision": "bounds-fixture",
+        "capturedAt": "2026-12-08T00:00:00Z",
+    }
+
+
 def test_summarize_endpoint_returns_summary_and_usage(monkeypatch):
     """task-1203: the route no longer builds an `llm` object (`create_llm` is not
     called on this hop). It dispatches through CP, so the double is a CP endpoint
@@ -211,9 +220,7 @@ def test_summarize_endpoint_returns_summary_and_usage(monkeypatch):
     captured: dict[str, Any] = {}
 
     async def fake_summarize(api_type, grant, dispatch, text, prior_summary, **kwargs):
-        captured.update(
-            {"api_type": api_type, "grant": grant, "dispatch": dispatch, "text": text, **kwargs}
-        )
+        captured.update({"api_type": api_type, "grant": grant, "dispatch": dispatch, "text": text, **kwargs})
         return "[Goal] ship it\n[Recent] r", {
             "source": "real",
             "inputTokens": 20,
@@ -235,6 +242,7 @@ def test_summarize_endpoint_returns_summary_and_usage(monkeypatch):
             "providerConnectionId": "conn-1",
             "connectionRevision": 1,
             "text": "human: hello",
+            "runConfig": _run_config(),
         },
         headers=DEV_TOKEN,
     )
@@ -276,6 +284,7 @@ def test_summarize_endpoint_does_not_build_a_provider_llm(monkeypatch):
             "credentialLease": "pl_test",
             "connectionRevision": 1,
             "text": "human: hello",
+            "runConfig": _run_config(),
         },
         headers=DEV_TOKEN,
     )
@@ -301,9 +310,55 @@ def test_summarize_endpoint_maps_lease_failure_to_503(monkeypatch):
 
     resp = client.post(
         "/internal/v1/agent/summarize",
-        json={"sessionId": "s-1", "text": "human: hello", "credentialLease": "pl_dead"},
+        json={
+            "sessionId": "s-1",
+            "text": "human: hello",
+            "credentialLease": "pl_dead",
+            "runConfig": _run_config(),
+        },
         headers=DEV_TOKEN,
     )
 
     assert resp.status_code == 503
     assert resp.json()["code"] == "PROVIDER_CONNECTION_UNAVAILABLE"
+
+
+def test_summarize_endpoint_fails_closed_without_run_config(monkeypatch):
+    _install_lease(monkeypatch)
+
+    resp = TestClient(agent_app).post(
+        "/internal/v1/agent/summarize",
+        json={
+            "sessionId": "s-1",
+            "provider": "deepseek",
+            "model": "m1",
+            "credentialLease": "pl_test",
+            "connectionRevision": 1,
+            "text": "human: hello",
+        },
+        headers=DEV_TOKEN,
+    )
+
+    assert resp.status_code == 400
+    assert resp.json()["code"] == "RUN_CONFIG_MISSING"
+
+
+def test_summarize_endpoint_fails_closed_with_corrupt_run_config(monkeypatch):
+    _install_lease(monkeypatch)
+
+    resp = TestClient(agent_app).post(
+        "/internal/v1/agent/summarize",
+        json={
+            "sessionId": "s-1",
+            "provider": "deepseek",
+            "model": "m1",
+            "credentialLease": "pl_test",
+            "connectionRevision": 1,
+            "text": "human: hello",
+            "runConfig": {"values": "not-an-object", "digest": "d", "boundsRevision": "b"},
+        },
+        headers=DEV_TOKEN,
+    )
+
+    assert resp.status_code == 400
+    assert resp.json()["code"] == "RUN_CONFIG_INVALID"

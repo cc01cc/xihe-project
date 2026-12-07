@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.context.summary.SummaryProvider;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import java.io.InputStream;
 import java.net.URI;
@@ -121,6 +122,9 @@ final class ChatRunExecution {
     }
 
     void prepareRun(ChatRunExecContext ctx) throws Exception {
+                ctx.persistedRun = c.chatRunReadService.findExecutionRun(ctx.runId)
+                        .orElseThrow(() -> new IllegalStateException("Chat run not found"));
+                SummaryProvider.RunSummaryConfig summaryConfig = summaryConfig(ctx.persistedRun);
                 // PLAN-294 M3 (decisions #4/#18): pre-run compaction gate — the gate
                 // compresses history before the run consumes it. Context service owns the
                 // cooldown/anti-thrash rules. PLAN-0645 removed the implicit "one run per
@@ -133,7 +137,8 @@ final class ChatRunExecution {
                     if (ctx.workspaceId != null && ctx.continuationContext == null
                             && c.contextService.shouldAutoCompact(ctx.sessionId, ctx.runId)) {
                         // Auto-compaction is a workspace-context feature; pure chat has no workspace projection.
-                        c.contextService.compact(ctx.sessionId, ctx.workspaceId, ctx.userId, null, "auto", ctx.runId);
+                        c.contextService.compact(ctx.sessionId, ctx.workspaceId, ctx.userId, null, "auto",
+                                ctx.runId, null, summaryConfig);
                         ChatController.logger.info("[LIFECYCLE] service=cp event=chat_pre_run_compaction sessionId={} runId={}", ctx.sessionId, ctx.runId);
                     }
                 } catch (Exception gateError) {
@@ -143,8 +148,6 @@ final class ChatRunExecution {
                     ChatController.logger.warn("[LIFECYCLE] service=cp event=chat_pre_run_compaction_failed sessionId={} runId={} error={}",
                             ctx.sessionId, ctx.runId, gateError.getMessage());
                 }
-                ctx.persistedRun = c.chatRunReadService.findExecutionRun(ctx.runId)
-                        .orElseThrow(() -> new IllegalStateException("Chat run not found"));
                 ctx.refreshRootAgentsMd = c.diagnostics.shouldRefreshRootAgentsMd(ctx.persistedRun.context());
                 // PLAN-0340/0415: the source policy is fixed by the admission
                 // template. per_chat_run refreshes each turn; per_session pins
@@ -193,6 +196,18 @@ final class ChatRunExecution {
                             c.lifecycle.leaseCapFor(ctx.effectiveResponder, ctx.workspaceId, ctx.sessionId),
                             ctx.continuationContext == null ? ctx.admission : null);
                 }
+    }
+
+    /**
+     * task-2093: project the Run's admission-frozen config once for the pre-run
+     * summary hop. The projection never re-reads a config layer; it is the same
+     * document dispatch sends to the Agent.
+     */
+    private static SummaryProvider.RunSummaryConfig summaryConfig(
+            ChatRunReadService.ExecutionRun run) {
+        return new SummaryProvider.RunSummaryConfig(
+                run.provider(), run.model(), run.providerConnectionId(), run.connectionRevision(),
+                RunConfigPayload.project(run.configSnapshot()));
     }
 
     void buildAgentRequest(ChatRunExecContext ctx) throws Exception {
@@ -377,7 +392,7 @@ final class ChatRunExecution {
                         String upstreamCode = c.diagnostics.safeErrorCode(c.diagnostics.stringValue(upstreamProblem, "code"));
                         if (!ctx.directApiRequest && "CONTEXT_OVERFLOW".equals(upstreamCode) && !ctx.overflowRetried
                                 && c.lifecycle.tryOverflowRecovery(ctx.sessionId, ctx.workspaceId, ctx.userId, ctx.requestId, ctx.runId,
-                                        ctx.effectiveModel, ctx.terminalSent)) {
+                                        ctx.effectiveModel, ctx.terminalSent, summaryConfig(ctx.persistedRun))) {
                             ctx.overflowRetried = true;
                             continue;
                         }
@@ -401,7 +416,7 @@ final class ChatRunExecution {
                     if (!ctx.directApiRequest && "CONTEXT_OVERFLOW".equals(ctx.relayResult.errorCode()) && !ctx.overflowRetried) {
                         ctx.terminalSent.set(false);
                         if (c.lifecycle.tryOverflowRecovery(ctx.sessionId, ctx.workspaceId, ctx.userId, ctx.requestId, ctx.runId,
-                                ctx.effectiveModel, ctx.terminalSent)) {
+                                ctx.effectiveModel, ctx.terminalSent, summaryConfig(ctx.persistedRun))) {
                             ctx.overflowRetried = true;
                             continue;
                         }
