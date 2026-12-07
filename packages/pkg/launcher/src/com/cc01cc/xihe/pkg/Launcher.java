@@ -236,6 +236,7 @@ public final class Launcher {
         Launcher launcher = new Launcher();
         int code;
         try {
+            launcher.acquireManagerCommandLock(args);
             code = launcher.run(args);
         } catch (LauncherException error) {
             System.err.println("[launcher] FAILED: " + error.getMessage());
@@ -258,6 +259,8 @@ public final class Launcher {
             }
             launcher.writeDiagnostic("startup", String.valueOf(error), "看 logs/launcher.log", List.of());
             code = 2;
+        } finally {
+            launcher.releaseManagerCommandLock();
         }
         if (code != 0 && !args.quiet) {
             pauseForDiagnosis();
@@ -286,6 +289,8 @@ public final class Launcher {
     private String instanceSlug;
     private FileChannel instanceLockChannel;
     private FileLock instanceLock;
+    private FileChannel managerCommandLockChannel;
+    private FileLock managerCommandLock;
 
     private int run(Args parsed) throws Exception {
         this.args = parsed;
@@ -414,8 +419,10 @@ public final class Launcher {
         List<String> cacheRequired = new ArrayList<>();
         List<String> browserOrigins = new ArrayList<>();
         List<String> storageRoots = new ArrayList<>();
+        List<String> removedStorageRoots = new ArrayList<>();
         List<String> labels = new ArrayList<>();
         List<String> notes = new ArrayList<>();
+        List<String> updatedNotes = new ArrayList<>();
         List<String> removedLabels = new ArrayList<>();
         List<String> removedNotes = new ArrayList<>();
         String expectedManifest;
@@ -490,8 +497,10 @@ public final class Launcher {
                     case "--required" -> args.cacheRequired.add(requireValue(argv, ++i, token));
                     case "--browser-origin" -> args.browserOrigins.add(requireValue(argv, ++i, token));
                     case "--storage-root" -> args.storageRoots.add(requireValue(argv, ++i, token));
+                    case "--remove-storage-root" -> args.removedStorageRoots.add(requireValue(argv, ++i, token));
                     case "--label" -> args.labels.add(requireValue(argv, ++i, token));
                     case "--note" -> args.notes.add(requireValue(argv, ++i, token));
+                    case "--update-note" -> args.updatedNotes.add(requireValue(argv, ++i, token));
                     case "--remove-label" -> args.removedLabels.add(requireValue(argv, ++i, token));
                     case "--remove-note" -> args.removedNotes.add(requireValue(argv, ++i, token));
                     case "--expect" -> args.expectedManifest = requireValue(argv, ++i, token);
@@ -557,8 +566,10 @@ public final class Launcher {
                   --auto-start <bool>    manager 状态：登录后是否恢复
                   --desired-state <s>    manager 状态：running | stopped
                   --storage-root <id>=<absolute-path> 追加实例 blob root（可重复）
+                  --remove-storage-root <id> 删除实例 blob root（可重复；default 不可删）
                   --label <key=value>    instance.json label（可重复）
                   --note <text>          instance.json note（可重复）
+                  --update-note <id>=<text> 更新已有 note 正文（可重复）
                   --json                 instance edit：只读输出 manifest JSON（不改盘）
                   --app-version <v>      显式记录/升级 app 版本
                   --git-commit <sha>     写入清单的构建提交
@@ -863,9 +874,6 @@ public final class Launcher {
     }
 
     private int instanceEdit(Args parsed) throws IOException {
-        if (parsed.expectedManifest != null && !parsed.expectedManifest.isBlank()) {
-            writeInstanceManifest(instance);
-        }
         System.out.println("[launcher] instance edit id=" + instance.id + " slug=" + instance.slug
                 + " revision=" + instance.revision + " sha256=" + instance.manifestSha256
                 + " description=" + instance.description + " purpose=" + instance.purpose
@@ -1628,7 +1636,10 @@ public final class Launcher {
                 refreshRuntimeVersions(existing, parsed);
             }
             enforceVersionPolicy(existing);
-            writeInstanceManifest(existing);
+            String expectedForWrite = "instance".equals(parsed.action)
+                    && "edit".equals(parsed.instanceAction)
+                    ? parsed.expectedManifest : null;
+            writeInstanceManifest(existing, expectedForWrite);
             return existing;
         }
 
@@ -1717,6 +1728,9 @@ public final class Launcher {
         if (parsed.purpose != null && !parsed.purpose.isBlank()) {
             existing.purpose = normalizePurpose(parsed.purpose);
         }
+        for (String rootId : parsed.removedStorageRoots) {
+            existing.storageRoots.removeIf(item -> item.rootId().equals(rootId));
+        }
         for (String raw : parsed.storageRoots) {
             StorageRoot root = parseStorageRoot(raw, dataRoot);
             existing.storageRoots.removeIf(item -> item.rootId().equals(root.rootId()));
@@ -1730,6 +1744,9 @@ public final class Launcher {
         for (String id : parsed.removedNotes) {
             existing.notes.removeIf(note -> note.id().equals(id));
         }
+        for (String raw : parsed.updatedNotes) {
+            updateNote(existing.notes, raw);
+        }
         existing.notes.addAll(parseNotes(parsed.notes));
     }
 
@@ -1737,9 +1754,11 @@ public final class Launcher {
         return parsed.description != null
                 || parsed.purpose != null
                 || !parsed.storageRoots.isEmpty()
+                || !parsed.removedStorageRoots.isEmpty()
                 || !parsed.labels.isEmpty()
                 || !parsed.removedLabels.isEmpty()
                 || !parsed.notes.isEmpty()
+                || !parsed.updatedNotes.isEmpty()
                 || !parsed.removedNotes.isEmpty();
     }
 
@@ -1846,7 +1865,9 @@ public final class Launcher {
             throw new LauncherException("storageRoots 不能为空", "至少保留 rootId=default");
         }
         Set<String> ids = new HashSet<>();
-        List<StorageRoot> paths = new ArrayList<>(manifest.storageRoots);
+        List<ValidatedRoot> roots = new ArrayList<>();
+        String installKey = pathKey(existingRealPath(installDir));
+        String cacheKey = pathKey(existingRealPath(runtimeCacheRoot));
         boolean hasDefault = false;
         for (StorageRoot root : manifest.storageRoots) {
             if (!ids.add(root.rootId())) {
@@ -1857,21 +1878,32 @@ public final class Launcher {
                 throw new LauncherException("storageRoot 路径必须是绝对路径：" + root.path(),
                         "storageRoots[].path 只接受绝对路径");
             }
-            if (root.path().startsWith(installDir) || root.path().startsWith(runtimeCacheRoot)) {
+            if (Files.exists(root.path()) && !Files.isDirectory(root.path())) {
+                throw new LauncherException("storageRoot 必须是目录：" + root.path(),
+                        "storageRoots[].path 指向已存在的文件；改用目录");
+            }
+            Path real = existingRealPath(root.path());
+            String rootKey = pathKey(real);
+            if (isSameOrNested(rootKey, installKey)) {
                 throw new LauncherException("storageRoot 不能指向安装/payload/runtime cache：" + root.path(),
                         "共享只读代码目录不能承载实例可写文件数据");
             }
+            if (isSameOrNested(rootKey, cacheKey)) {
+                throw new LauncherException("storageRoot 不能指向安装/payload/runtime cache：" + root.path(),
+                        "共享只读代码目录不能承载实例可写文件数据");
+            }
+            roots.add(new ValidatedRoot(real, rootKey));
             hasDefault |= "default".equals(root.rootId());
         }
         if (!hasDefault) {
             throw new LauncherException("storageRoots 缺 default root", "至少保留 rootId=default");
         }
-        for (int i = 0; i < paths.size(); i++) {
-            for (int j = i + 1; j < paths.size(); j++) {
-                Path left = paths.get(i).path();
-                Path right = paths.get(j).path();
-                if (left.startsWith(right) || right.startsWith(left)) {
-                    throw new LauncherException("storageRoot 路径重叠：" + left + " / " + right,
+        for (int i = 0; i < roots.size(); i++) {
+            for (int j = i + 1; j < roots.size(); j++) {
+                ValidatedRoot left = roots.get(i);
+                ValidatedRoot right = roots.get(j);
+                if (isSameOrNested(left.key(), right.key())) {
+                    throw new LauncherException("storageRoot 路径重叠：" + left.real() + " / " + right.real(),
                             "不同 storage root 不能是父子目录");
                 }
             }
@@ -1891,15 +1923,57 @@ public final class Launcher {
                 throw new LauncherException("无法校验其他实例的 storageRoots：" + error.getMessage(),
                         "先修复 " + peerFile + "；共享可写 blob root 不能被实例静默复用");
             }
-            for (StorageRoot left : manifest.storageRoots) {
+            String peerDataKey = pathKey(existingRealPath(peer.dataRoot));
+            for (ValidatedRoot left : roots) {
+                if (isSameOrNested(left.key(), peerDataKey)) {
+                    throw new LauncherException("storageRoot 与实例 " + peer.slug + " 的 dataRoot 重叠："
+                                    + left.real() + " / " + peer.dataRoot,
+                            "每个实例的文件数据根必须独立；只允许共享只读 runtime cache");
+                }
                 for (StorageRoot right : peer.storageRoots) {
-                    if (left.path().startsWith(right.path()) || right.path().startsWith(left.path())) {
+                    String rightKey = pathKey(existingRealPath(right.path()));
+                    if (isSameOrNested(left.key(), rightKey)) {
                         throw new LauncherException("storageRoot 与实例 " + peer.slug + " 重叠："
-                                        + left.path() + " / " + right.path(),
+                                        + left.real() + " / " + right.path(),
                                 "每个实例的文件数据根必须独立；只允许共享只读 runtime cache");
                     }
                 }
             }
+        }
+    }
+
+    private record ValidatedRoot(Path real, String key) {
+    }
+
+    private static boolean isSameOrNested(String left, String right) {
+        if (left.equals(right)) {
+            return true;
+        }
+        String leftPrefix = left.endsWith("/") ? left : left + "/";
+        String rightPrefix = right.endsWith("/") ? right : right + "/";
+        return leftPrefix.startsWith(rightPrefix) || rightPrefix.startsWith(leftPrefix);
+    }
+
+    private static String pathKey(Path path) {
+        return path.toAbsolutePath().normalize().toString().replace('\\', '/').toLowerCase(Locale.ROOT);
+    }
+
+    private static Path existingRealPath(Path path) {
+        Path absolute = path.toAbsolutePath().normalize();
+        Path existing = absolute;
+        while (existing != null && !Files.exists(existing)) {
+            existing = existing.getParent();
+        }
+        if (existing == null) {
+            return absolute;
+        }
+        try {
+            Path real = existing.toRealPath();
+            Path remainder = existing.relativize(absolute);
+            return real.resolve(remainder).normalize();
+        } catch (IOException error) {
+            throw new LauncherException("无法解析 storageRoot 的真实路径：" + absolute,
+                    "检查路径、junction/symlink 目标与访问权限");
         }
     }
 
@@ -1925,6 +1999,31 @@ public final class Launcher {
             notes.add(new Note(UUID.randomUUID().toString(), null, text, "launcher", now));
         }
         return notes;
+    }
+
+    private static void updateNote(List<Note> notes, String raw) {
+        int separator = raw.indexOf('=');
+        if (separator <= 0) {
+            throw new LauncherException("update-note 格式错误：" + raw,
+                    "使用 --update-note <noteId>=<text>");
+        }
+        String id = raw.substring(0, separator).trim();
+        String text = raw.substring(separator + 1);
+        if (id.isBlank()) {
+            throw new LauncherException("update-note 缺 note id：" + raw,
+                    "使用 --update-note <noteId>=<text>");
+        }
+        if (text.length() > 2048) {
+            throw new LauncherException("note 超过 2048 字符", "缩短备注");
+        }
+        for (int i = 0; i < notes.size(); i++) {
+            Note note = notes.get(i);
+            if (note.id().equals(id)) {
+                notes.set(i, new Note(note.id(), note.path(), text, note.author(), note.createdAt()));
+                return;
+            }
+        }
+        throw new LauncherException("note 不存在：" + id, "先读取 instance.json 的 notes[].id 再更新正文");
     }
 
     private void enforceVersionPolicy(InstanceManifest manifest) {
@@ -2332,6 +2431,43 @@ public final class Launcher {
         return parsed;
     }
 
+    /**
+     * Serializes the bounded {@code instance edit} commands before the launcher opens manager.db.
+     * The manifest itself is already CAS-guarded under its own file lock; this lock keeps the
+     * manager SQLite connection setup and short writes from racing each other.
+     */
+    private void acquireManagerCommandLock(Args parsed) throws IOException {
+        if (!"instance".equals(parsed.action) || !"edit".equals(parsed.instanceAction)) {
+            return;
+        }
+        Path lockFile = ManagerState.defaultDbPath().resolveSibling("manager.command.lock");
+        Files.createDirectories(lockFile.getParent());
+        managerCommandLockChannel = FileChannel.open(lockFile, StandardOpenOption.CREATE,
+                StandardOpenOption.WRITE);
+        managerCommandLock = managerCommandLockChannel.lock();
+    }
+
+    private void releaseManagerCommandLock() {
+        try {
+            if (managerCommandLock != null) {
+                managerCommandLock.release();
+            }
+        } catch (IOException ignored) {
+            // best effort
+        } finally {
+            managerCommandLock = null;
+            try {
+                if (managerCommandLockChannel != null) {
+                    managerCommandLockChannel.close();
+                }
+            } catch (IOException ignored) {
+                // best effort
+            } finally {
+                managerCommandLockChannel = null;
+            }
+        }
+    }
+
     private void acquireInstanceLock() throws IOException {
         Files.createDirectories(runDir);
         Path lockFile = runDir.resolve("launcher.lock");
@@ -2436,6 +2572,10 @@ public final class Launcher {
     }
 
     private void writeInstanceManifest(InstanceManifest manifest) throws IOException {
+        writeInstanceManifest(manifest, null);
+    }
+
+    private void writeInstanceManifest(InstanceManifest manifest, String expected) throws IOException {
         validateStorageRoots(manifest);
         installDefaultPaths(manifest);
         validateManifestPaths(manifest, dataRoot.resolve(INSTANCE_FILE).toString());
@@ -2458,6 +2598,7 @@ public final class Launcher {
                 StandardOpenOption.WRITE);
                 FileLock lock = lockChannel.lock()) {
             ManagerState.State previous = manager.get(manifest.id);
+            requireExpectedManifestAtWrite(expected, file, previous);
             boolean contentChanged = previous == null || !hash.equals(previous.manifestSha256());
             boolean stateChanged = previous == null || managerStateChanged(previous, manifest, hash);
             if (!contentChanged && !stateChanged) {
@@ -2502,6 +2643,36 @@ public final class Launcher {
                 System.out.println("[launcher] manifest id=" + manifest.id + " slug=" + instanceSlug
                         + " revision=" + revision + " sha256=" + hash);
             }
+        }
+    }
+
+    private static void requireExpectedManifestAtWrite(
+            String expected, Path file, ManagerState.State previous) throws IOException {
+        if (expected == null || expected.isBlank()) {
+            return;
+        }
+        String token = expected.trim();
+        if (token.matches("[0-9]{1,18}")) {
+            long actualRevision = previous == null ? 0 : previous.revision();
+            if (Long.parseLong(token) != actualRevision) {
+                throw new LauncherException("instance.json revision 冲突：expected=" + token
+                        + " actual=" + actualRevision,
+                        "重新读取 instance.json 后再提交；不要覆盖其他 launcher/manager 的更新");
+            }
+            return;
+        }
+        String expectedSha = token.startsWith("sha256:")
+                ? token.substring("sha256:".length()) : token;
+        String actualSha = Files.isRegularFile(file)
+                ? InstanceJson.sha256(Files.readString(file, StandardCharsets.UTF_8)) : "";
+        if (!expectedSha.matches("[0-9a-f]{64}")) {
+            throw new LauncherException("--expect 只接受 revision 整数或 sha256:",
+                    "例如 --expect 3 或 --expect sha256:" + actualSha);
+        }
+        if (!expectedSha.equals(actualSha)) {
+            throw new LauncherException("instance.json sha256 冲突：expected=" + expectedSha
+                    + " actual=" + actualSha,
+                    "重新读取 instance.json 后再提交；.bak 保留上一次内容");
         }
     }
 
@@ -4092,6 +4263,11 @@ public final class Launcher {
      * browser. The console output stays as the second, always-available channel.
      */
     private void writeDiagnostic(String phase, String reason, String hint, List<ProcessRecord> started) {
+        if (logsDir == null) {
+            System.err.println("[launcher] diagnostic unavailable before instance paths were resolved: "
+                    + phase + ": " + reason);
+            return;
+        }
         try {
             Files.createDirectories(logsDir);
             StringBuilder services = new StringBuilder();

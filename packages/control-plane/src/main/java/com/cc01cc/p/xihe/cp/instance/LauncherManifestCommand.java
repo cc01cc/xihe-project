@@ -34,12 +34,13 @@ public class LauncherManifestCommand {
     private static final String UNAVAILABLE = "INSTANCE_MANIFEST_UNAVAILABLE";
     private static final String TIMEOUT = "INSTANCE_MANIFEST_TIMEOUT";
     private static final String CONFLICT = "INSTANCE_MANIFEST_CONFLICT";
-    private static final String INVALID = "INSTANCE_MANIFEST_INVALID";
 
     private final ObjectMapper objectMapper;
     private final Path launcherJar;
     private final Path installDir;
     private final Path dataRoot;
+    private final Path managerDb;
+    private final Path runtimeCacheRoot;
     private final long timeoutSeconds;
 
     public LauncherManifestCommand(
@@ -47,11 +48,15 @@ public class LauncherManifestCommand {
             @Value("${xihe.launcher.jar:}") String launcherJar,
             @Value("${xihe.install.dir:}") String installDir,
             @Value("${xihe.data.dir:}") String dataRoot,
+            @Value("${xihe.manager.db:}") String managerDb,
+            @Value("${xihe.runtime.cache.root:}") String runtimeCacheRoot,
             @Value("${xihe.launcher.timeout-seconds:30}") long timeoutSeconds) {
         this.objectMapper = objectMapper;
         this.launcherJar = resolvePath(launcherJar);
         this.installDir = resolvePath(installDir);
         this.dataRoot = resolvePath(dataRoot);
+        this.managerDb = resolvePath(managerDb);
+        this.runtimeCacheRoot = resolvePath(runtimeCacheRoot);
         this.timeoutSeconds = Math.max(1, Math.min(timeoutSeconds, 120));
     }
 
@@ -70,6 +75,7 @@ public class LauncherManifestCommand {
                 "--install", installDir.toString(),
                 "--data-root", dataRoot.toString(),
                 "--json",
+                "--no-browser",
                 "--quiet"));
         if (expected != null && !expected.isBlank()) {
             command.add("--expect");
@@ -77,7 +83,7 @@ public class LauncherManifestCommand {
         }
         ProcessOutput output = run(command, "read instance manifest");
         if (output.exitCode() != 0) {
-            throw mapFailure(output);
+            throw mapFailure(output, false);
         }
         return parseView(output.stdout());
     }
@@ -100,6 +106,7 @@ public class LauncherManifestCommand {
                 "--install", installDir.toString(),
                 "--data-root", dataRoot.toString(),
                 "--expect", request.expected(),
+                "--no-browser",
                 "--quiet"));
         if (request.description() != null) {
             command.add("--description");
@@ -108,6 +115,10 @@ public class LauncherManifestCommand {
         if (request.purpose() != null) {
             command.add("--purpose");
             command.add(request.purpose());
+        }
+        for (String rootId : request.storageRootRemoves()) {
+            command.add("--remove-storage-root");
+            command.add(rootId);
         }
         for (String root : request.storageRootAdds()) {
             command.add("--storage-root");
@@ -125,13 +136,17 @@ public class LauncherManifestCommand {
             command.add("--note");
             command.add(note);
         }
+        for (String note : request.notesUpdate()) {
+            command.add("--update-note");
+            command.add(note);
+        }
         for (String noteId : request.notesRemove()) {
             command.add("--remove-note");
             command.add(noteId);
         }
         ProcessOutput output = run(command, "write instance manifest");
         if (output.exitCode() != 0) {
-            throw mapFailure(output);
+            throw mapFailure(output, true);
         }
         return read();
     }
@@ -260,6 +275,12 @@ public class LauncherManifestCommand {
                     environment.put(key, value);
                 }
             }
+            if (managerDb != null) {
+                environment.put("XIHE_MANAGER_DB", managerDb.toString());
+            }
+            if (runtimeCacheRoot != null) {
+                environment.put("XIHE_RUNTIME_CACHE_ROOT", runtimeCacheRoot.toString());
+            }
             process = builder.start();
             Process processRef = process;
             CompletableFuture<String> stdout = CompletableFuture.supplyAsync(
@@ -287,13 +308,14 @@ public class LauncherManifestCommand {
         }
     }
 
-    private CpApiException mapFailure(ProcessOutput output) {
+    private CpApiException mapFailure(ProcessOutput output, boolean write) {
         String combined = output.stdout() + "\n" + output.stderr();
-        int marker = combined.indexOf(JSON_MARKER);
+        String marked = output.stdout().contains(JSON_MARKER) ? output.stdout() : output.stderr();
+        int marker = marked.indexOf(JSON_MARKER);
         if (marker >= 0) {
             try {
                 JsonNode root = objectMapper.readTree(
-                        combined.substring(marker + JSON_MARKER.length()).trim());
+                        marked.substring(marker + JSON_MARKER.length()).trim());
                 JsonNode error = root == null ? null : root.get("error");
                 if (error != null) {
                     return failureFromPayload(error.path("code").asText(UNAVAILABLE),
@@ -303,14 +325,31 @@ public class LauncherManifestCommand {
                 // fall through to the stable unavailable error
             }
         }
+        if (write && (combined.contains("revision 冲突")
+                || combined.contains("sha256 冲突")
+                || combined.contains("必须携带 --expect")
+                || combined.contains("乐观并发校验失败"))) {
+            return conflict();
+        }
+        if (write && (combined.contains("storageRoot")
+                || combined.contains("instance.json 无效")
+                || combined.contains("note 不存在")
+                || combined.contains("update-note"))) {
+            return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                    "The instance manifest change was rejected by the launcher schema");
+        }
         return new CpApiException(HttpStatus.SERVICE_UNAVAILABLE, UNAVAILABLE,
                 "Launcher refused the instance manifest operation");
     }
 
+    private static CpApiException conflict() {
+        return new CpApiException(HttpStatus.CONFLICT, CONFLICT,
+                "The instance manifest changed since the supplied revision/sha256");
+    }
+
     private static CpApiException failureFromPayload(String code, String detail) {
         if (detail.contains("revision 冲突") || detail.contains("sha256 冲突")) {
-            return new CpApiException(HttpStatus.CONFLICT, CONFLICT,
-                    "The instance manifest changed since the supplied revision/sha256");
+            return conflict();
         }
         if ("INSTANCE_MANIFEST_READ_FAILED".equals(code)) {
             return new CpApiException(HttpStatus.SERVICE_UNAVAILABLE, UNAVAILABLE,
@@ -367,22 +406,27 @@ public class LauncherManifestCommand {
             String description,
             String purpose,
             List<String> storageRootAdds,
+            List<String> storageRootRemoves,
             List<String> labelsAdd,
             List<String> labelsRemove,
             List<String> notesAdd,
+            List<String> notesUpdate,
             List<String> notesRemove) {
         public WriteRequest {
             storageRootAdds = storageRootAdds == null ? List.of() : List.copyOf(storageRootAdds);
+            storageRootRemoves = storageRootRemoves == null ? List.of() : List.copyOf(storageRootRemoves);
             labelsAdd = labelsAdd == null ? List.of() : List.copyOf(labelsAdd);
             labelsRemove = labelsRemove == null ? List.of() : List.copyOf(labelsRemove);
             notesAdd = notesAdd == null ? List.of() : List.copyOf(notesAdd);
+            notesUpdate = notesUpdate == null ? List.of() : List.copyOf(notesUpdate);
             notesRemove = notesRemove == null ? List.of() : List.copyOf(notesRemove);
         }
 
         public boolean hasMutation() {
             return description != null || purpose != null || !storageRootAdds.isEmpty()
+                    || !storageRootRemoves.isEmpty()
                     || !labelsAdd.isEmpty() || !labelsRemove.isEmpty()
-                    || !notesAdd.isEmpty() || !notesRemove.isEmpty();
+                    || !notesAdd.isEmpty() || !notesUpdate.isEmpty() || !notesRemove.isEmpty();
         }
     }
 

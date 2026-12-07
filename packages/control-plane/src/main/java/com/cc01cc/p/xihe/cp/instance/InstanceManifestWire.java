@@ -61,6 +61,7 @@ public final class InstanceManifestWire {
             String description,
             String purpose,
             List<StorageRoot> storageRoots,
+            List<String> removeStorageRootIds,
             Map<String, String> labels,
             List<Note> notes,
             List<String> removeLabelKeys,

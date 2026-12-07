@@ -97,7 +97,8 @@ public class InstanceManifestController {
                     "Manifest patch must be a JSON object");
         }
         Set<String> allowed = Set.of("expectedRevision", "expectedSha256", "description", "purpose",
-                "storageRoots", "labels", "notes", "removeLabelKeys", "removeNoteIds");
+                "storageRoots", "removeStorageRootIds", "labels", "notes",
+                "removeLabelKeys", "removeNoteIds");
         Set<String> unknown = new java.util.LinkedHashSet<>();
         root.properties().forEach(entry -> {
             if (!allowed.contains(entry.getKey())) {

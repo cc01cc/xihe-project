@@ -150,6 +150,22 @@ function launcher(box, argv) {
   return { code: result.status, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
 }
 
+function launcherAsync(box, argv) {
+  return new Promise((resolve) => {
+    const child = spawn(java, ['-cp', classes, MAIN_CLASS, ...argv], {
+      env: launcherEnv(box),
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.on('close', (code) => resolve({ code, stdout, stderr }));
+  });
+}
+
 function managerRow(box, slug) {
   const db = new DatabaseSync(box.managerDb, { readOnly: true });
   try {
@@ -455,6 +471,140 @@ test('task-2031: instance edit --json is a stable read-only manifest projection'
   assert.equal(unknownError.error.code, 'INSTANCE_MANIFEST_READ_FAILED');
   assert.match(unknownError.error.detail, /unknown key extensions/);
   assert.ok(!unknown.stdout.includes(root), 'schema errors must not leak the instance host path');
+});
+
+test('task-2031 D-2014: root add/edit/remove and note body edit are the narrowed contract', () => {
+  const box = sandbox('manifest-d2014');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'narrow',
+    '--no-browser', '--quiet']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'narrow');
+  const file = join(root, 'instance.json');
+  const revision = managerRow(box, 'narrow').revision;
+  const extra = join(box.root, 'extra-blobs');
+
+  const added = launcher(box, ['instance', 'edit', '--install', box.install, '--instance', 'narrow',
+    '--storage-root', `extra=${extra}`, '--note', 'first body', '--expect', String(revision),
+    '--quiet']);
+  assert.equal(added.code, 0, added.stderr);
+  let manifest = manifestAt(root);
+  assert.equal(manifest.storageRoots.length, 2);
+  assert.equal(manifest.storageRoots.find((entry) => entry.rootId === 'extra').path,
+    extra.replaceAll('\\', '/'));
+  assert.equal(manifest.notes.length, 1);
+  const note = manifest.notes[0];
+  assert.equal(note.text, 'first body');
+  assert.equal(note.author, 'launcher');
+
+  const editedSha = sha256File(file);
+  const edited = launcher(box, ['instance', 'edit', '--install', box.install, '--instance', 'narrow',
+    '--storage-root', `extra=${join(box.root, 'extra-blobs-renamed')}`,
+    '--update-note', `${note.id}=edited body`, '--expect', `sha256:${editedSha}`, '--quiet']);
+  assert.equal(edited.code, 0, edited.stderr);
+  manifest = manifestAt(root);
+  assert.equal(manifest.storageRoots.find((entry) => entry.rootId === 'extra').path,
+    join(box.root, 'extra-blobs-renamed').replaceAll('\\', '/'));
+  assert.equal(manifest.notes[0].text, 'edited body');
+  assert.equal(manifest.notes[0].author, note.author);
+  assert.equal(manifest.notes[0].createdAt, note.createdAt);
+  assert.equal(manifest.notes[0].id, note.id);
+
+  const beforeRemoveDefault = readFileSync(file, 'utf8');
+  const removeDefault = launcher(box, ['instance', 'edit', '--install', box.install,
+    '--instance', 'narrow', '--remove-storage-root', 'default',
+    '--expect', `sha256:${sha256File(file)}`, '--quiet']);
+  assert.equal(removeDefault.code, 2);
+  assert.match(removeDefault.stderr, /缺 default root/);
+  assert.equal(readFileSync(file, 'utf8'), beforeRemoveDefault);
+
+  const removed = launcher(box, ['instance', 'edit', '--install', box.install, '--instance', 'narrow',
+    '--remove-storage-root', 'extra', '--expect', `sha256:${sha256File(file)}`, '--quiet']);
+  assert.equal(removed.code, 0, removed.stderr);
+  manifest = manifestAt(root);
+  assert.deepEqual(manifest.storageRoots.map((entry) => entry.rootId), ['default']);
+  assert.equal(manifest.notes[0].text, 'edited body');
+  assert.ok(existsSync(`${file}.bak`));
+});
+
+test('task-2031: schemaVersion above 1, overlapping roots and junction escape refuse without writing', () => {
+  const box = sandbox('manifest-negative');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'negative',
+    '--no-browser', '--quiet']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'negative');
+  const file = join(root, 'instance.json');
+  const initial = readFileSync(file, 'utf8');
+
+  const future = JSON.parse(initial);
+  future.schemaVersion = 2;
+  writeFileSync(file, `${JSON.stringify(future, null, 2)}\n`, 'utf8');
+  const futureBytes = readFileSync(file, 'utf8');
+  const futureEdit = launcher(box, ['instance', 'edit', '--install', box.install,
+    '--instance', 'negative', '--label', 'future=no',
+    '--expect', `sha256:${sha256File(file)}`, '--quiet']);
+  assert.equal(futureEdit.code, 2);
+  assert.match(futureEdit.stderr, /schemaVersion|only version 1/);
+  assert.equal(readFileSync(file, 'utf8'), futureBytes);
+
+  writeFileSync(file, initial, 'utf8');
+  const overlap = launcher(box, ['instance', 'edit', '--install', box.install,
+    '--instance', 'negative', '--storage-root',
+    `nested=${join(root, 'data', 'blobs', 'nested')}`,
+    '--expect', `sha256:${sha256File(file)}`, '--quiet']);
+  assert.equal(overlap.code, 2);
+  assert.match(overlap.stderr, /storageRoot 路径重叠/);
+  assert.equal(readFileSync(file, 'utf8'), initial);
+
+  const junctionPath = join(box.root, 'junction-to-install');
+  const made = spawnSync('cmd.exe', ['/c', 'mklink', '/J', junctionPath, box.install],
+    { encoding: 'utf8' });
+  assert.equal(made.status, 0, made.stderr);
+  try {
+    const escaped = launcher(box, ['instance', 'edit', '--install', box.install,
+      '--instance', 'negative', '--storage-root', `escape=${junctionPath}`,
+      '--expect', `sha256:${sha256File(file)}`, '--quiet']);
+    assert.equal(escaped.code, 2);
+    assert.match(escaped.stderr, /storageRoot 不能指向安装/);
+    assert.equal(readFileSync(file, 'utf8'), initial);
+  } finally {
+    spawnSync('cmd.exe', ['/c', 'rmdir', junctionPath], { encoding: 'utf8' });
+  }
+  assert.ok(!existsSync(`${file}.bak`), 'none of the refused edits may write a .bak');
+});
+
+test('task-2031: concurrent edits with one expectation keep one winner and one valid manifest', async () => {
+  const box = sandbox('manifest-cas');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'cas',
+    '--no-browser', '--quiet']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'cas');
+  const file = join(root, 'instance.json');
+  const initial = readFileSync(file, 'utf8');
+  const revision = managerRow(box, 'cas').revision;
+  const expected = `sha256:${sha256File(file)}`;
+
+  const [first, second] = await Promise.all([
+    launcherAsync(box, ['instance', 'edit', '--install', box.install, '--instance', 'cas',
+      '--label', 'writer=first', '--expect', expected, '--quiet']),
+    launcherAsync(box, ['instance', 'edit', '--install', box.install, '--instance', 'cas',
+      '--label', 'writer=second', '--expect', expected, '--quiet']),
+  ]);
+  assert.deepEqual([first.code, second.code].sort(), [0, 2],
+    `first=${first.code}:${first.stderr}\nsecond=${second.code}:${second.stderr}`);
+  const rejected = first.code === 0 ? second : first;
+  assert.match(rejected.stderr, /conflict|冲突/i);
+
+  const manifest = manifestAt(root);
+  assert.equal(manifest.labels.writer === 'first' || manifest.labels.writer === 'second', true);
+  assert.equal(Object.keys(manifest.labels).length, 1);
+  assert.equal(managerRow(box, 'cas').revision, revision + 1);
+  assert.equal(readFileSync(`${file}.bak`, 'utf8'), initial);
+  assert.equal(sha256File(file), managerRow(box, 'cas').manifest_sha256);
+
+  const read = launcher(box, ['instance', 'edit', '--install', box.install, '--instance', 'cas',
+    '--json', '--quiet']);
+  assert.equal(read.code, 0, read.stderr);
+  const marker = '__XIHE_JSON__ ';
+  const projected = JSON.parse(read.stdout.slice(read.stdout.indexOf(marker) + marker.length).trim());
+  assert.equal(projected.revision, revision + 1);
+  assert.equal(projected.sha256, sha256File(file));
 });
 
 test('task-1825 D-2001: instanceId is read as a canonical lowercase UUID', () => {

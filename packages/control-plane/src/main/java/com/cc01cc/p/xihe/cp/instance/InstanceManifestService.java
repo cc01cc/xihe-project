@@ -87,9 +87,11 @@ public class InstanceManifestService {
     private WriteTranslation translate(InstanceManifestWire.Patch patch, String expected) {
         List<String> fields = new ArrayList<>();
         List<String> storageRootAdds = new ArrayList<>();
+        List<String> storageRootRemoves = new ArrayList<>();
         List<String> labelsAdd = new ArrayList<>();
         List<String> labelsRemove = new ArrayList<>();
         List<String> notesAdd = new ArrayList<>();
+        List<String> notesUpdate = new ArrayList<>();
         List<String> notesRemove = new ArrayList<>();
 
         if (patch.description() != null) {
@@ -113,6 +115,16 @@ public class InstanceManifestService {
                 storageRootAdds.add(root.rootId() + "=" + root.path());
             }
         }
+        if (patch.removeStorageRootIds() != null) {
+            fields.add("storageRoots");
+            for (String rootId : patch.removeStorageRootIds()) {
+                if (rootId == null || rootId.isBlank()) {
+                    throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                            "removeStorageRootIds entries must be non-empty strings");
+                }
+                storageRootRemoves.add(rootId);
+            }
+        }
         if (patch.labels() != null) {
             fields.add("labels");
             for (Map.Entry<String, String> entry : patch.labels().entrySet()) {
@@ -127,11 +139,19 @@ public class InstanceManifestService {
         if (patch.notes() != null) {
             fields.add("notes");
             for (InstanceManifestWire.Note note : patch.notes()) {
-                if (note == null || note.text() == null || note.text().isBlank()) {
+                if (note == null || note.text() == null || note.text().length() > 2048) {
                     throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                            "notes entries require non-empty text");
+                            "notes entries require text of at most 2048 characters");
                 }
-                notesAdd.add(note.text());
+                if (note.id() != null && !note.id().isBlank()) {
+                    notesUpdate.add(note.id() + "=" + note.text());
+                } else {
+                    if (note.text().isBlank()) {
+                        throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
+                                "new notes entries require non-empty text");
+                    }
+                    notesAdd.add(note.text());
+                }
             }
         }
         if (patch.removeLabelKeys() != null) {
@@ -145,8 +165,8 @@ public class InstanceManifestService {
 
         LauncherManifestCommand.WriteRequest request = new LauncherManifestCommand.WriteRequest(
                 expected,
-                patch.description(), patch.purpose(), storageRootAdds,
-                labelsAdd, labelsRemove, notesAdd, notesRemove);
+                patch.description(), patch.purpose(), storageRootAdds, storageRootRemoves,
+                labelsAdd, labelsRemove, notesAdd, notesUpdate, notesRemove);
         return new WriteTranslation(request, fields);
     }
 
@@ -173,13 +193,6 @@ public class InstanceManifestService {
     private static boolean isValidExpectation(String expected) {
         return expected.matches("[0-9]{1,18}")
                 || expected.matches("sha256:[0-9a-f]{64}");
-    }
-
-    private static boolean matchesExpected(InstanceManifestWire.View view, String expected) {
-        if (expected.matches("[0-9]{1,18}")) {
-            return Long.parseLong(expected) == view.revision();
-        }
-        return expected.equals("sha256:" + view.sha256());
     }
 
     private static CpApiException conflict() {
