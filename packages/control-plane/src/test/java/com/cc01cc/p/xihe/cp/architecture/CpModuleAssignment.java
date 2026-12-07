@@ -10,6 +10,15 @@ final class CpModuleAssignment implements SliceAssignment {
 
     private static final String ROOT = "com.cc01cc.p.xihe.cp";
     private static final Set<String> MIXED = Set.of("controller", "service", "entity", "repository");
+    /**
+     * The non-Agent half of the memory family that reaches the mixed packages. Listed by name, not by
+     * prefix: a {@code Memory*} prefix also captures retrieval/memory types whose edges do not belong to
+     * this boundary.
+     */
+    private static final Set<String> MEMORY_FAMILY = Set.of(
+            "MemoryWriteService", "MemoryReadService", "MemoryRetrievalService",
+            "MemoryDecaySweeper", "MemoryExportService", "MemoryInjectionAudit",
+            "MemoryInjectionPrivacyService", "MemoryRef", "MemoryRefRepository");
 
     String ownerOf(JavaClass type) {
         if (type.isArray()) {
@@ -78,20 +87,13 @@ final class CpModuleAssignment implements SliceAssignment {
         if (name.equals("PassiveMemoryJudge")) {
             return "principal";
         }
-        // task-2008: the user-owned export/delete face sits in `cp.service` beside the rest of the
-        // memory family, and its only caller is the subject-level memory controller; it joins the
-        // same principal slice as AgentMemory*/MemoryWrite*. Without this registration the
-        // architecture import aborts with "Unassigned mixed-package production type:
-        // ...MemoryExportService".
-        if (name.startsWith("MemoryExportService")) {
-            return "principal";
-        }
-        // task-2006 (D-2009): the structured write face lives in `cp.service` next to the memory
-        // family (`AgentMemory*`, which the "Agent" prefix above already sends to `principal`).
-        // Its only callers are AgentMemoryService and the passive writer, so it joins the same
-        // slice. Without this the architecture import aborts with "Unassigned mixed-package
-        // production type: ...MemoryWriteService$ExplicitWrite" (and Ref/RefTuple siblings).
-        if (name.startsWith("MemoryWriteService") || name.startsWith("MemoryRef")) {
+        // The memory family is one capability. `AgentMemory*` resolves above through the "Agent"
+        // prefix, while its collaborators sit in the mixed `cp.service`/`cp.entity`/`cp.repository`
+        // packages. They share one owner, one persistence model and one subject-partition rule.
+        // Per-class registrations are what let this gate fail one class at a time (task-2006, then
+        // task-2008, then `MemoryRetrievalService$Resolution`), so each family member is named here
+        // at the package boundary it actually crosses.
+        if (MEMORY_FAMILY.contains(name)) {
             return "principal";
         }
         // MULTIUSER-001 (f86ba8389): account lifecycle, usage aggregates and the hard-quota guard
