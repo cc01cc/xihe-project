@@ -32,7 +32,11 @@ public class PdfSplitService {
         this.fileProxy = fileProxy;
     }
 
-    public List<String> splitPdf(Path pdfPath, String originalName, String wsId) throws IOException {
+    public List<String> splitPdf(Path pdfPath, String originalName, String wsId, String rootId)
+            throws IOException {
+        if (rootId == null || rootId.isBlank()) {
+            throw new IllegalArgumentException("rootId is required");
+        }
         long fileSize = Files.size(pdfPath);
         if (fileSize > MAX_FILE_SIZE) {
             throw new IllegalArgumentException("File too large for splitting: " + fileSize
@@ -62,7 +66,7 @@ public class PdfSplitService {
                         chunkDoc.save(baos);
 
                         String chunkName = generateChunkName(originalName, start + 1, end);
-                        if (!fileProxy.writeBinary(wsId, chunkName, baos.toByteArray())) {
+                        if (!fileProxy.writeBinary(wsId, rootId, chunkName, baos.toByteArray())) {
                             throw new IOException("Runtime rejected PDF chunk " + chunkName);
                         }
                         chunks.add(chunkName);
@@ -70,7 +74,7 @@ public class PdfSplitService {
                     }
                 }
             } catch (Exception e) {
-                fileProxy.deleteAll(wsId, chunks);
+                fileProxy.deleteAll(wsId, rootId, chunks);
                 throw new IOException("Split failed, rolled back " + chunks.size() + " chunks", e);
             }
             return chunks;
@@ -92,7 +96,7 @@ public class PdfSplitService {
 
     /** Thin seam so tests can stub the file transport. */
     public interface FileProxy {
-        boolean writeBinary(String workspaceId, String path, byte[] data);
-        void deleteAll(String workspaceId, List<String> paths);
+        boolean writeBinary(String workspaceId, String rootId, String path, byte[] data);
+        void deleteAll(String workspaceId, String rootId, List<String> paths);
     }
 }

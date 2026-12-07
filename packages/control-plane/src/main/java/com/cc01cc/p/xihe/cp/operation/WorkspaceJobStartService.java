@@ -141,6 +141,20 @@ public class WorkspaceJobStartService {
         if (replayRow.isPresent()) {
             return replayOutcome(replayRow.get(), inputHash);
         }
+        String workingRootId = null;
+        if (JobStateService.SCOPE_RUN.equals(scope)) {
+            if (runId == null) {
+                throw new CpApiException(HttpStatus.CONFLICT, "WORKING_ROOT_REQUIRED",
+                        "A run-scoped Workspace job requires a frozen working root");
+            }
+            workingRootId = runRootGrants == null
+                    ? null
+                    : runRootGrants.workingRootIdForRun(runId).orElse(null);
+            if (workingRootId == null) {
+                throw new CpApiException(HttpStatus.CONFLICT, "WORKING_ROOT_REQUIRED",
+                        "A run-scoped Workspace job requires a frozen working root");
+            }
+        }
         // 2) 建立 canonical domain row before dispatch so retries have one identity.
         UUID jobId;
         try {
@@ -164,11 +178,11 @@ public class WorkspaceJobStartService {
         // 3) Runtime receives the same canonical domain jobId.
         var scopedRoots = runRootGrants == null ? java.util.Optional.<java.util.List<Map<String, String>>>empty()
                 : runRootGrants.forCall(runId, "execute_command", jobCwdArguments(request.cwd()));
-        RuntimeJobClient.JobStartResult result = scopedRoots.isPresent()
+        RuntimeJobClient.JobStartResult result = workingRootId != null || scopedRoots.isPresent()
                 ? runtimeJobClient.startJob(
                         workspaceId, jobId.toString(), request.command(), args,
                         request.cwd(), request.timeoutSecs(), resolvedEnv.env(),
-                        resolvedEnv.envAllowlist(), scopedRoots.get())
+                        resolvedEnv.envAllowlist(), scopedRoots.orElse(null), workingRootId)
                 : runtimeJobClient.startJob(
                         workspaceId, jobId.toString(), request.command(), args,
                         request.cwd(), request.timeoutSecs(), resolvedEnv.env(),

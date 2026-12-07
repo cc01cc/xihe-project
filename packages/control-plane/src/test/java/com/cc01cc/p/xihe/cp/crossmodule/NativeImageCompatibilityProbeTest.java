@@ -172,21 +172,24 @@ class NativeImageCompatibilityProbeTest {
         List<byte[]> writtenBytes = new ArrayList<>();
         PdfSplitService service = new PdfSplitService(new PdfSplitService.FileProxy() {
             @Override
-            public boolean writeBinary(String workspaceId, String path, byte[] bytes) {
+            public boolean writeBinary(String workspaceId, String rootId, String path, byte[] bytes) {
                 assertEquals("probe-workspace", workspaceId);
+                assertEquals("probe-root", rootId);
                 writtenPaths.add(path);
                 writtenBytes.add(bytes.clone());
                 return true;
             }
 
             @Override
-            public void deleteAll(String workspaceId, List<String> paths) {
+            public void deleteAll(String workspaceId, String rootId, List<String> paths) {
                 assertEquals("probe-workspace", workspaceId);
+                assertEquals("probe-root", rootId);
                 assertTrue(paths.isEmpty());
             }
         });
 
-        List<String> chunks = service.splitPdf(input, "native-image-probe.pdf", "probe-workspace");
+        List<String> chunks = service.splitPdf(
+                input, "native-image-probe.pdf", "probe-workspace", "probe-root");
 
         assertEquals(List.of("native-image-probe.p1-1.pdf"), chunks);
         assertEquals(chunks, writtenPaths);

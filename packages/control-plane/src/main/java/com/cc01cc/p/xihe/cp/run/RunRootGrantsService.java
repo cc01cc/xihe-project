@@ -445,6 +445,15 @@ public class RunRootGrantsService implements RunRootGrants {
         }
     }
 
+    @Override
+    public Optional<String> workingRootIdForRun(String runId) {
+        if (runId == null || runId.isBlank()) {
+            return Optional.empty();
+        }
+        return snapshots.workingRootIdForRun(runId)
+                .filter(rootId -> !rootId.isBlank());
+    }
+
     /** task-1745: serialized per-call grants for the Runtime MCP header. */
     public Optional<String> headerForCall(String runId, String toolName, JsonNode arguments,
                                           List<Map<String, String>> declaredRoots) {

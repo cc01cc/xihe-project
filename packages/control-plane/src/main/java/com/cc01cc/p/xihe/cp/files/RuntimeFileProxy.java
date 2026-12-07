@@ -20,15 +20,15 @@ public class RuntimeFileProxy implements PdfSplitService.FileProxy {
     }
 
     @Override
-    public boolean writeBinary(String workspaceId, String path, byte[] data) {
-        return client.writeBinary(workspaceId, path, data);
+    public boolean writeBinary(String workspaceId, String rootId, String path, byte[] data) {
+        return client.writeBinary(workspaceId, rootId, path, data);
     }
 
     @Override
-    public void deleteAll(String workspaceId, List<String> paths) {
+    public void deleteAll(String workspaceId, String rootId, List<String> paths) {
         for (String path : paths) {
             try {
-                client.deleteFile(workspaceId, path);
+                client.deleteFile(workspaceId, rootId, path);
             } catch (Exception e) {
                 logger.warn("Failed to clean up chunk {}: {}", path, e.getMessage());
             }

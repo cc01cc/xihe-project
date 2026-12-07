@@ -20,9 +20,10 @@
     use std::sync::atomic::AtomicBool;
     use tokio::sync::Mutex;
     use xihe_runtime::gateway::WorkspaceRegistry;
-    use xihe_runtime::hydrate::{ExecutionSpecClient, WorkspaceEnsurer};
+    use xihe_runtime::hydrate::{ExecutionSpecClient, RootAccess, WorkspaceEnsurer};
     use xihe_runtime::job_engine::{JobEngine, JobStatus};
     use xihe_runtime::lifecycle::Lifecycle;
+    use xihe_runtime::run_scope::RootGrant;
     use xihe_runtime::sandbox::SecurityProfile;
     use xihe_runtime::workspace::WorkspaceManager;
 
@@ -770,6 +771,102 @@
         .expect_err("missing job must 404");
         assert_eq!(missing.0, StatusCode::NOT_FOUND);
         drop(dir);
+    }
+
+    #[tokio::test]
+    async fn run_scoped_job_requires_a_frozen_working_root() {
+        let DirectAttachApp {
+            app,
+            ws_id,
+            dir: _dir,
+            _server,
+        } = direct_attach_app().await;
+
+        let error = workspace_job_start_handler(
+            Path(ws_id.clone()),
+            State(app),
+            axum::Json(JobStartRequest {
+                job_id: uuid::Uuid::new_v4().to_string(),
+                command: "cmd".to_string(),
+                args: vec!["/C".to_string(), "exit 0".to_string()],
+                timeout_secs: 30,
+                cwd: None,
+                env: None,
+                env_allowlist: Vec::new(),
+                root_grants: Some(vec![RootGrant {
+                    root_id: ws_id.clone(),
+                    access: RootAccess::Write,
+                }]),
+                working_root_id: None,
+            }),
+        )
+        .await
+        .expect_err("a run-scoped job without a working root must fail closed");
+
+        assert_eq!(error.0, StatusCode::BAD_REQUEST);
+        let body = &error.1.0;
+        let code = body["code"].as_str().unwrap_or_default();
+        let detail = body["detail"].as_str().unwrap_or_default();
+        assert!(
+            code == "ROOT_ID_REQUIRED" || detail.contains("ROOT_ID_REQUIRED"),
+            "missing working root must be explicit: {body}"
+        );
+    }
+
+    #[tokio::test]
+    async fn run_scoped_job_executes_with_a_frozen_working_root() {
+        let DirectAttachApp {
+            app,
+            ws_id,
+            dir: _dir,
+            _server,
+        } = direct_attach_app().await;
+        let job_id = uuid::Uuid::new_v4().to_string();
+
+        let started = workspace_job_start_handler(
+            Path(ws_id.clone()),
+            State(app.clone()),
+            axum::Json(JobStartRequest {
+                job_id: job_id.clone(),
+                command: "cmd".to_string(),
+                args: vec!["/C".to_string(), "echo run-scoped-root & exit 0".to_string()],
+                timeout_secs: 30,
+                cwd: None,
+                env: None,
+                env_allowlist: Vec::new(),
+                root_grants: Some(vec![RootGrant {
+                    root_id: ws_id.clone(),
+                    access: RootAccess::Write,
+                }]),
+                working_root_id: Some(ws_id.clone()),
+            }),
+        )
+        .await
+        .expect("run-scoped job with a frozen working root must start");
+        assert_eq!(started.0, StatusCode::ACCEPTED);
+
+        let mut status = String::new();
+        for _ in 0..200 {
+            let response = workspace_job_status_handler(
+                Path(ws_id.clone()),
+                State(app.clone()),
+                axum::Json(JobStatusRequest {
+                    job_id: job_id.clone(),
+                }),
+            )
+            .await
+            .expect("status");
+            let body = body_json(response.into_response()).await;
+            status = body["status"].as_str().unwrap_or_default().to_string();
+            if matches!(
+                status.as_str(),
+                "succeeded" | "failed" | "cancelled" | "timeout"
+            ) {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+        assert_eq!(status, "succeeded");
     }
 
     /// BL-568: `XIHE_MXC_EXECUTABLE` is process-global, so tests that pin it must

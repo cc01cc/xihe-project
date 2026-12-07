@@ -65,13 +65,15 @@ class RuntimeFileIntegrationTest extends AbstractWireMockTest {
         String chunkName = PdfSplitService.generateChunkName("test-split.pdf", 1, 1);
         String encodedPath = URLEncoder.encode(chunkName, StandardCharsets.UTF_8)
                 .replace("+", "%20");
-        String expectedUrl = "/internal/v1/runtime/workspaces/" + tempWsId + "/files/write/" + encodedPath;
+        String rootId = "root-" + tempWsId;
+        String expectedUrl = "/internal/v1/runtime/workspaces/" + tempWsId + "/files/write/"
+                + encodedPath + "?rootId=" + URLEncoder.encode(rootId, StandardCharsets.UTF_8);
 
         wireMock.stubFor(post(urlPathMatching("/internal/v1/runtime/workspaces/.*/files/write/.*"))
                 .willReturn(aResponse().withStatus(200)));
 
         try {
-            pdfSplitService.splitPdf(tempPdf, "test-split.pdf", tempWsId);
+            pdfSplitService.splitPdf(tempPdf, "test-split.pdf", tempWsId, rootId);
         } catch (Exception e) {
             throw new RuntimeException("PDF split failed", e);
         }
@@ -92,13 +94,15 @@ class RuntimeFileIntegrationTest extends AbstractWireMockTest {
         String chunkName = PdfSplitService.generateChunkName("ct-test.pdf", 1, 1);
         String encodedPath = URLEncoder.encode(chunkName, StandardCharsets.UTF_8)
                 .replace("+", "%20");
-        String expectedUrl = "/internal/v1/runtime/workspaces/" + tempWsId + "/files/write/" + encodedPath;
+        String rootId = "root-" + tempWsId;
+        String expectedUrl = "/internal/v1/runtime/workspaces/" + tempWsId + "/files/write/"
+                + encodedPath + "?rootId=" + URLEncoder.encode(rootId, StandardCharsets.UTF_8);
 
         wireMock.stubFor(post(urlPathMatching("/internal/v1/runtime/workspaces/.*/files/write/.*"))
                 .willReturn(aResponse().withStatus(200)));
 
         try {
-            pdfSplitService.splitPdf(tempPdf, "ct-test.pdf", tempWsId);
+            pdfSplitService.splitPdf(tempPdf, "ct-test.pdf", tempWsId, rootId);
         } catch (Exception e) {
             throw new RuntimeException("PDF split failed", e);
         }
@@ -121,7 +125,8 @@ class RuntimeFileIntegrationTest extends AbstractWireMockTest {
                 .willReturn(aResponse().withStatus(500)));
 
         Exception ex = assertThrows(Exception.class, () ->
-                pdfSplitService.splitPdf(tempPdf, "error-test.pdf", tempWsId));
+                pdfSplitService.splitPdf(
+                        tempPdf, "error-test.pdf", tempWsId, "root-" + tempWsId));
 
         assertNotNull(ex.getMessage());
     }

@@ -27,4 +27,12 @@ public interface RunPermissionSnapshotReader {
     default String workspaceIdForRun(String runId) {
         return null;
     }
+
+    /**
+     * The Run's frozen working-root id. This is read from the Run snapshot and
+     * must never be re-resolved from the Workspace default or root order.
+     */
+    default Optional<String> workingRootIdForRun(String runId) {
+        return Optional.empty();
+    }
 }

@@ -90,6 +90,15 @@ class RunRootGrantsServiceTest {
     }
 
     @Test
+    void frozenWorkingRootIsReadFromTheRunSnapshotReader() {
+        String runId = UUID.randomUUID().toString();
+        when(snapshots.workingRootIdForRun(runId)).thenReturn(Optional.of("root-frozen"));
+
+        assertEquals(Optional.of("root-frozen"), service.workingRootIdForRun(runId));
+        assertEquals(Optional.empty(), service.workingRootIdForRun(" "));
+    }
+
+    @Test
     void scopedWithoutRootsIsPresentAndEmptySoRuntimeFailsClosed() throws Exception {
         UUID runId = UUID.randomUUID();
         when(snapshots.snapshotForRun(runId.toString())).thenReturn(Optional.of(run(

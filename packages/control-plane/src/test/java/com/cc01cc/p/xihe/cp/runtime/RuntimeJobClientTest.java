@@ -215,6 +215,25 @@ class RuntimeJobClientTest {
     }
 
     @Test
+    void runScopedStartSendsTheFrozenWorkingRoot() throws IOException {
+        String url = startServer((method, path) -> new Stub(202,
+                "{\"jobId\":\"domain-run-job\",\"runtimeJobId\":\"runtime-run-job\","
+                        + "\"status\":\"running\",\"bootId\":\"boot-1\"}"));
+        RuntimeJobClient client = new RuntimeJobClient(url, "test-token");
+
+        RuntimeJobClient.JobStartResult result = client.startJob(
+                "ws-1", "domain-run-job", "echo", java.util.List.of("ok"), null, 0L,
+                java.util.Map.of(), java.util.List.of(),
+                java.util.List.of(java.util.Map.of("rootId", "root-1", "access", "write")),
+                "root-1");
+
+        assertTrue(result.launched());
+        assertTrue(lastBody.get().contains("\"rootGrants\":["));
+        assertTrue(lastBody.get().contains("\"rootId\":\"root-1\""));
+        assertTrue(lastBody.get().contains("\"workingRootId\":\"root-1\""));
+    }
+
+    @Test
     void startRejectsResponseForDifferentDomainJobId() throws IOException {
         String url = startServer((method, path) -> new Stub(202,
                 "{\"jobId\":\"other-job\",\"runtimeJobId\":\"runtime-handle-1\","

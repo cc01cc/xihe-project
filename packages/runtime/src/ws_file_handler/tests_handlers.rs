@@ -10,7 +10,7 @@
 
     /// Create a targeted-spec test server and a cached workspace instance.
     async fn setup_ws() -> (Arc<AppState>, String, TempDir, TestCp) {
-        setup_ws_with(serde_json::Value::Null, None, true).await
+        setup_ws_with(serde_json::Value::Null, Some("windows-host"), false).await
     }
 
     /// PLAN-0639 D39-5: light variant — the spec carries `roots` and no Sandbox
@@ -37,6 +37,20 @@
     ) -> (Arc<AppState>, String, TempDir, TestCp) {
         let dir = TempDir::new().unwrap();
         let ws_id = uuid::Uuid::new_v4().to_string();
+        let workspace_path =
+            xihe_runtime::storage::resolve_host_path(dir.path().to_str().unwrap(), &ws_id, &ws_id)
+                .await
+                .unwrap();
+        tokio::fs::create_dir_all(&workspace_path).await.unwrap();
+        let resolved_roots = if roots.is_null() {
+            serde_json::json!([{
+                "rootId": ws_id,
+                "hostPath": workspace_path.to_string_lossy(),
+                "access": "write",
+            }])
+        } else {
+            roots.clone()
+        };
         let hash = "a".repeat(64);
         let route_path = format!("/internal/v1/runtime/workspaces/{ws_id}/execution-spec");
         let mut spec_body = serde_json::json!({
@@ -46,15 +60,13 @@
             "sandboxSpec": {"profile": "strict"},
             "storageBackend": "host_directory",
             "storageRef": ws_id,
+            "roots": resolved_roots,
         });
-        if !roots.is_null() {
-            spec_body["roots"] = roots.clone();
-        }
         if let Some(mode) = execution_mode {
             spec_body["executionMode"] = serde_json::Value::String(mode.to_string());
             // A windows-host/windows-mxc spec is direct_attach and must carry hostPath.
             spec_body["storageMode"] = serde_json::Value::String("direct_attach".to_string());
-            let host_path = roots
+            let host_path = spec_body["roots"]
                 .get(0)
                 .and_then(|root| root.get("hostPath"))
                 .and_then(serde_json::Value::as_str)
@@ -81,11 +93,6 @@
         });
 
         let registry = Arc::new(WorkspaceRegistry::new());
-        let workspace_path =
-            xihe_runtime::storage::resolve_host_path(dir.path().to_str().unwrap(), &ws_id, &ws_id)
-                .await
-                .unwrap();
-        tokio::fs::create_dir_all(&workspace_path).await.unwrap();
         let lifecycle = Arc::new(xihe_runtime::lifecycle::Lifecycle::new(
             registry.clone(),
             Arc::new(xihe_runtime::lifecycle::WorkspaceOperationLock::new()),
@@ -174,8 +181,9 @@
     async fn search_http(
         app: Arc<AppState>,
         ws_id: String,
-        body: serde_json::Value,
+        mut body: serde_json::Value,
     ) -> (StatusCode, serde_json::Value) {
+        body["rootId"] = serde_json::Value::String(ws_id.clone());
         let request = axum::http::Request::builder()
             .method(axum::http::Method::POST)
             .uri(format!(
@@ -343,11 +351,11 @@
 
         // Now call the handler
         let state = State(app);
-        let path = Path(ws_id);
+        let path = Path(ws_id.clone());
         let json = Json(ReadFileRestRequest {
             path: "hello.txt".into(),
             max_bytes: None,
-            root_id: None,
+            root_id: Some(ws_id),
         });
         let result = handle_read_file(state, path, json).await.unwrap();
         assert!(result.found);
@@ -362,11 +370,11 @@
         let (app, ws_id, _dir, _cp) = setup_ws().await;
 
         let state = State(app);
-        let path = Path(ws_id);
+        let path = Path(ws_id.clone());
         let json = Json(ReadFileRestRequest {
             path: "does-not-exist.txt".into(),
             max_bytes: None,
-            root_id: None,
+            root_id: Some(ws_id),
         });
         let result = handle_read_file(state, path, json).await.unwrap();
         assert!(!result.found, "missing file must answer found:false");
@@ -384,11 +392,11 @@
             .unwrap();
 
         let state = State(app);
-        let path = Path(ws_id);
+        let path = Path(ws_id.clone());
         let json = Json(ReadFileRestRequest {
             path: "empty.txt".into(),
             max_bytes: None,
-            root_id: None,
+            root_id: Some(ws_id),
         });
         let result = handle_read_file(state, path, json).await.unwrap();
         assert!(result.found, "empty file must answer found:true");
@@ -404,7 +412,7 @@
         let json = Json(ReadFileRestRequest {
             path: "x.txt".into(),
             max_bytes: None,
-            root_id: None,
+            root_id: Some("root-test".into()),
         });
         let result = handle_read_file(state, path, json).await;
         match result {
@@ -419,8 +427,8 @@
 
         // URL-encoded path "test/hello.txt"
         let state = State(app);
+        let query = Query(WriteBinaryQuery { root_id: Some(ws_id.clone()) });
         let path = Path((ws_id, "test%2Fhello.txt".to_string()));
-        let query = Query(WriteBinaryQuery { root_id: None });
         let body = Body::from("Hello, Binary!");
         let result = handle_write_binary(state, path, query, body).await.unwrap();
         assert!(
@@ -430,6 +438,36 @@
                 .unwrap()
                 .contains("Written")
         );
+    }
+
+    #[tokio::test]
+    async fn test_write_binary_without_root_id_fails_closed() {
+        let (app, ws_id, _dir, _cp) = setup_ws().await;
+        let state = State(app);
+        let path = Path((ws_id, "rootless.txt".to_string()));
+        let query = Query(WriteBinaryQuery { root_id: None });
+
+        let error = handle_write_binary(state, path, query, Body::from("nope"))
+            .await
+            .expect_err("a rootless binary write must fail closed");
+
+        assert_eq!(error.0, StatusCode::BAD_REQUEST);
+        assert_eq!(error.1.0["code"], "ROOT_ID_REQUIRED");
+    }
+
+    #[tokio::test]
+    async fn test_write_binary_rejects_parent_traversal_inside_explicit_root() {
+        let (app, ws_id, _dir, _cp) = setup_ws().await;
+        let state = State(app);
+        let path = Path((ws_id.clone(), "..%2Fescape.txt".to_string()));
+        let query = Query(WriteBinaryQuery { root_id: Some(ws_id) });
+
+        let error = handle_write_binary(state, path, query, Body::from("nope"))
+            .await
+            .expect_err("parent traversal must stay outside the declared root");
+
+        assert_eq!(error.0, StatusCode::FORBIDDEN);
+        assert_eq!(error.1.0["code"], "FORBIDDEN");
     }
 
     #[tokio::test]
@@ -445,11 +483,11 @@
 
         // Read with max_bytes=10
         let state = State(app);
-        let path = Path(ws_id);
+        let path = Path(ws_id.clone());
         let json = Json(ReadFileRestRequest {
             path: "large.txt".into(),
             max_bytes: Some(10),
-            root_id: None,
+            root_id: Some(ws_id),
         });
         let result = handle_read_file(state, path, json).await.unwrap();
         assert_eq!(result.content.len(), 10);
@@ -471,10 +509,10 @@
 
         // List via handler
         let state = State(app);
-        let path = Path(ws_id);
+        let path = Path(ws_id.clone());
         let json = Json(RootFileRequest {
             path: ".".into(),
-            root_id: None,
+            root_id: Some(ws_id),
         });
         let result = handle_list_directory(state, path, json).await.unwrap();
         let names: Vec<&str> = result.entries.iter().map(|e| e.name.as_str()).collect();
@@ -499,10 +537,10 @@
         // test sandbox container is running, so the delete must succeed and the
         // file be gone afterwards (no host-direct fallback exists).
         let state = State(app);
-        let path = Path(ws_id);
+        let path = Path(ws_id.clone());
         let json = Json(RootFileRequest {
             path: "del.txt".into(),
-            root_id: None,
+            root_id: Some(ws_id),
         });
         let _ = handle_delete_file(state, path, json)
             .await
@@ -519,10 +557,10 @@
         let ws = app.registry.get(&ws_id).await.unwrap();
 
         let state = State(app);
-        let path = Path(ws_id);
+        let path = Path(ws_id.clone());
         let json = Json(RootFileRequest {
             path: "sub/dir".into(),
-            root_id: None,
+            root_id: Some(ws_id),
         });
         let _ = handle_mkdir(state, path, json)
             .await
@@ -546,10 +584,10 @@
 
         // Stat via handler
         let state = State(app);
-        let path = Path(ws_id);
+        let path = Path(ws_id.clone());
         let json = Json(RootFileRequest {
             path: "metrics.txt".into(),
-            root_id: None,
+            root_id: Some(ws_id),
         });
         let result = handle_stat(state, path, json).await.unwrap();
         assert_eq!(result.name, "metrics.txt");
@@ -563,17 +601,17 @@
         // Write via handler
         let state = State(app.clone());
         let path = Path((ws_id.clone(), "binary.bin".to_string()));
-        let query = Query(WriteBinaryQuery { root_id: None });
+        let query = Query(WriteBinaryQuery { root_id: Some(ws_id.clone()) });
         let bin_data: Vec<u8> = vec![0x00, 0x01, 0x02, 0xFF, 0xFE];
         let body = Body::from(bin_data.clone());
         let _ = handle_write_binary(state, path, query, body).await.unwrap();
 
         // Stat via handler
         let state = State(app);
-        let path = Path(ws_id);
+        let path = Path(ws_id.clone());
         let json = Json(RootFileRequest {
             path: "binary.bin".into(),
-            root_id: None,
+            root_id: Some(ws_id),
         });
         let result = handle_stat(state, path, json).await.unwrap();
         assert_eq!(result.size as usize, bin_data.len());

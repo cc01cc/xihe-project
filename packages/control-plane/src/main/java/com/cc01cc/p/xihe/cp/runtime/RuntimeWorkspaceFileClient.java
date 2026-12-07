@@ -59,12 +59,13 @@ public class RuntimeWorkspaceFileClient {
         }
     }
 
-    public boolean writeBinary(String workspaceId, String path, byte[] data) {
-        return writeBinary(workspaceId, null, path, data);
-    }
-
     /** task-2089: write into one explicit declared root (Runtime requires rootId). */
     public boolean writeBinary(String workspaceId, String rootId, String path, byte[] data) {
+        if (rootId == null || rootId.isBlank()) {
+            logger.warn("Runtime file write rejected without rootId workspaceId={} path={}",
+                    workspaceId, path);
+            return false;
+        }
         if (data.length > MAX_WORKSPACE_FILE_BYTES) {
             logger.warn("Runtime file write rejected before transport workspaceId={} path={} size={}",
                     workspaceId, path, data.length);
@@ -77,10 +78,8 @@ public class RuntimeWorkspaceFileClient {
             String uri = runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId
                     + "/files/write/" + org.springframework.web.util.UriUtils.encodePathSegment(
                             path, java.nio.charset.StandardCharsets.UTF_8);
-            if (rootId != null && !rootId.isBlank()) {
-                uri += "?rootId=" + org.springframework.web.util.UriUtils.encodeQueryParam(
-                        rootId, java.nio.charset.StandardCharsets.UTF_8);
-            }
+            uri += "?rootId=" + org.springframework.web.util.UriUtils.encodeQueryParam(
+                    rootId, java.nio.charset.StandardCharsets.UTF_8);
             var response = restClient.post()
                     .uri(uri)
                     .headers(requestHeaders -> requestHeaders.addAll(headers))
@@ -95,12 +94,17 @@ public class RuntimeWorkspaceFileClient {
         }
     }
 
-    public boolean deleteFile(String workspaceId, String path) {
+    public boolean deleteFile(String workspaceId, String rootId, String path) {
+        if (rootId == null || rootId.isBlank()) {
+            logger.warn("Runtime file delete rejected without rootId workspaceId={} path={}",
+                    workspaceId, path);
+            return false;
+        }
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
             headers.setBearerAuth(serviceToken);
-            Map<String, Object> body = Map.of("path", path);
+            Map<String, Object> body = Map.of("path", path, "rootId", rootId);
             var response = restClient.post()
                     .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/files/delete")
                     .headers(requestHeaders -> requestHeaders.addAll(headers))

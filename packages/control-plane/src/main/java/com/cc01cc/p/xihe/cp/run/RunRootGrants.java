@@ -11,4 +11,9 @@ public interface RunRootGrants {
     Optional<List<Map<String, String>>> forCall(String runId, String toolName, JsonNode arguments);
 
     Optional<String> headerForCall(String runId, String toolName, JsonNode arguments);
+
+    /** The Run's frozen working-root id, never a Workspace-default re-resolution. */
+    default Optional<String> workingRootIdForRun(String runId) {
+        return Optional.empty();
+    }
 }

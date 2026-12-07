@@ -138,7 +138,10 @@ pub fn normalize_path(raw: &str) -> Result<String, CallScopeError> {
     if trimmed.is_empty() {
         return Err(CallScopeError::EmptyTarget);
     }
-    let normalized_separators = trimmed.replace('\\', "/");
+    let raw_separators = trimmed.replace('\\', "/");
+    let normalized_separators = raw_separators
+        .strip_prefix("//?/")
+        .unwrap_or(&raw_separators);
     if normalized_separators
         .split('/')
         .any(|segment| segment == "..")
@@ -146,7 +149,7 @@ pub fn normalize_path(raw: &str) -> Result<String, CallScopeError> {
         return Err(CallScopeError::ParentTraversal);
     }
     let mut drive_prefix = String::new();
-    let mut rest = normalized_separators.as_str();
+    let mut rest = normalized_separators;
     let bytes = normalized_separators.as_bytes();
     if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
         drive_prefix = format!("{}:", (bytes[0] as char).to_ascii_uppercase());
@@ -470,6 +473,14 @@ mod tests {
     fn normalizes_drive_separator_and_case() {
         assert_eq!(normalize_path(r"C:\WS\SRC\A.ts").unwrap(), "C:/ws/src/a.ts");
         assert_eq!(normalize_path("c:/ws/src/a.ts").unwrap(), "C:/ws/src/a.ts");
+    }
+
+    #[test]
+    fn normalizes_windows_verbatim_prefix_for_boundary_matching() {
+        assert_eq!(
+            normalize_path(r"\\?\C:\WS\SRC\A.ts").unwrap(),
+            "C:/ws/src/a.ts"
+        );
     }
 
     #[test]

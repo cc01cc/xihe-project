@@ -158,10 +158,12 @@ class WorkspaceJobStartServiceTest {
         RunRootGrantsService runRootGrants = Mockito.mock(RunRootGrantsService.class);
         List<Map<String, String>> grants = List.of(
                 Map.of("rootId", WORKSPACE_ID, "access", "read"));
+        when(runRootGrants.workingRootIdForRun("run-1"))
+                .thenReturn(Optional.of(WORKSPACE_ID));
         when(runRootGrants.forCall(eq("run-1"), eq("execute_command"), any()))
                 .thenReturn(Optional.of(grants));
         when(runtimeJobClient.startJob(any(), any(), any(), any(), any(), any(), any(), any(),
-                eq(grants)))
+                eq(grants), eq(WORKSPACE_ID)))
                 .thenReturn(new RuntimeJobClient.JobStartResult(true, true, false, "scoped-job", null));
         when(jobStateService.wireViewById(any()))
                 .thenReturn(Optional.of(Map.of("jobId", "domain-scoped", "status", "running")));
@@ -178,7 +180,29 @@ class WorkspaceJobStartServiceTest {
 
         verify(runtimeJobClient).startJob(
                 eq(WORKSPACE_ID), any(), eq("echo"), any(), any(), any(), any(), any(),
-                eq(grants));
+                eq(grants), eq(WORKSPACE_ID));
+    }
+
+    @Test
+    void runScopedJobWithoutFrozenWorkingRootFailsClosedBeforeDispatch() {
+        RunRootGrantsService runRootGrants = Mockito.mock(RunRootGrantsService.class);
+        when(runRootGrants.workingRootIdForRun("run-1")).thenReturn(Optional.empty());
+
+        WorkspaceJobStartService scoped = new WorkspaceJobStartService(
+                jobStateService, runtimeJobClient, applicationContext, envPolicy, runRootGrants);
+        when(applicationContext.getBean(WorkspaceJobStartService.class)).thenReturn(scoped);
+
+        CpApiException error = assertThrows(CpApiException.class, () ->
+                scoped.startForWorkspace(
+                        WORKSPACE_ID, USER_ID,
+                        new WorkspaceJobStartService.StartRequest("echo", List.of("hi"), null, 0L,
+                                "run", null, "run-1", "ui", null),
+                        "key-scoped-missing", workspaceForMode("windows-host")));
+
+        assertEquals("WORKING_ROOT_REQUIRED", error.getCode());
+        verify(jobStateService, never()).createJob(any(), any());
+        verify(runtimeJobClient, never()).startJob(any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any());
     }
 
     @Test

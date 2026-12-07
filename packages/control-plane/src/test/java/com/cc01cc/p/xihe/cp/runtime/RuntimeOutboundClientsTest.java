@@ -33,20 +33,21 @@ class RuntimeOutboundClientsTest {
                 .andExpect(header("Authorization", "Bearer service-secret"))
                 .andExpect(content().json("{\"path\":\"README.md\"}"))
                 .andRespond(withSuccess("{\"content\":\"hello\"}", MediaType.APPLICATION_JSON));
-        server.expect(requestTo("http://runtime/internal/v1/runtime/workspaces/ws-1/files/write/data.bin"))
+        server.expect(requestTo(
+                        "http://runtime/internal/v1/runtime/workspaces/ws-1/files/write/data.bin?rootId=root-1"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("Authorization", "Bearer service-secret"))
                 .andExpect(header("Content-Type", MediaType.APPLICATION_OCTET_STREAM_VALUE))
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
         server.expect(requestTo("http://runtime/internal/v1/runtime/workspaces/ws-1/files/delete"))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(content().json("{\"path\":\"README.md\"}"))
+                .andExpect(content().json("{\"path\":\"README.md\",\"rootId\":\"root-1\"}"))
                 .andRespond(withStatus(HttpStatus.CONFLICT));
         RuntimeWorkspaceFileClient client = new RuntimeWorkspaceFileClient(
                 builder.build(), "http://runtime", "service-secret");
         assertEquals("hello", client.readText("ws-1", "README.md").orElseThrow());
-        assertTrue(client.writeBinary("ws-1", "data.bin", new byte[] {1, 2, 3}));
-        assertFalse(client.deleteFile("ws-1", "README.md"));
+        assertTrue(client.writeBinary("ws-1", "root-1", "data.bin", new byte[] {1, 2, 3}));
+        assertFalse(client.deleteFile("ws-1", "root-1", "README.md"));
         server.verify();
     }
 
