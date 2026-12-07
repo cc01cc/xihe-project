@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
+import { formatDateTimeMedium } from "../../../lib/dateFormat";
 
 const props = defineProps<{
     stats: {
@@ -15,11 +16,7 @@ const props = defineProps<{
 const { t } = useI18n();
 const formatNumber = (value: number) => new Intl.NumberFormat().format(value);
 const formatDate = (value: string | null) =>
-    value
-        ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
-              new Date(value),
-          )
-        : t("workspaceNav.scratchpadPage.neverExpires");
+    value ? formatDateTimeMedium(value) : t("workspaceNav.scratchpadPage.neverExpires");
 </script>
 
 <template>
