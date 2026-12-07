@@ -6,7 +6,7 @@
 > Owner：CP files owner  
 > 消费者：CP 聊天附件、harness 导入、CP 生成证据、统一文件下载面  
 > 来源：FILE-001 文件托管基础  
-> 更新：2026-12-04
+> 更新：2026-12-07
 
 ## 1. 范围
 
@@ -77,9 +77,12 @@ canonical `files` 表 MUST NOT 包含 `storage_path`。
 - `session_draft_files(session_id, file_id, position)`；
 - `harness_attachment_links(...)`。
 
-`harness_attachment_links` 当前没有 `workspace_id`，也没有已落地的 harness event 父表。
-其 manifest scope MUST 保持 `instance`，不能从可空的 `file_id` 伪造 workspace 关系。
-harness event 域落地后，再通过事件所有者/导入者补足授权链。
+`harness_attachment_links` 当前以 `workspace_id + harness_event_id` 为父子范围；
+`workspace_id`、`harness_event_id` 均已 NOT NULL，且分别受
+`fk_harness_attachment_links_workspace` 与 `fk_harness_attachment_links_event` 约束。
+`file_id` 在 `status='materialized'` 时必须非空，其他状态必须为空（`V239`）。
+其 manifest scope MUST 为 `workspace`，不能从 `file_id` 伪造 workspace 关系。
+授权链由 harness event 所有者与导入者共同承载。
 
 Session fork MUST 复制 binding，不复制 blob 字节。
 同一 file 的重复字节只在物理层去重；逻辑绑定各自保留来源与顺序。
@@ -247,7 +250,9 @@ SHA-256。重复恢复 MUST 幂等，不得因已有同内容对象而产生第�
 - 所有文件写入、下载、删除与 GC 必须可审计；审计不记录正文或绝对路径。
 
 本阶段只在 CP service 层声明权限边界。
-`files` 与 binding 表的 RLS 尚未启用；不得把本阶段实现声明为表级隔离完成。
+`files`、`message_attachments`、`session_draft_files` 的 RLS 尚未启用；
+`harness_attachment_links` 已在 `V243` 启用并 force workspace RLS。
+不得把本阶段实现声明为表级隔离完成。
 
 ## 6. 当前实现与后续
 
@@ -269,11 +274,18 @@ SHA-256。重复恢复 MUST 幂等，不得因已有同内容对象而产生第�
 
 尚未实现：
 
-- harness importer 与文件浏览 UI；
-- `files` / binding 表的 workspace RLS。
-- manager 侧数据库 dump、备份编排、保留策略与恢复后的实例启动验证。
-- packaged launcher / manifest generator 尚未把 `storageRoots[]` 自动投影为
-  `XIHE_BLOB_STORAGE_ROOTS`；当前仅消费该 env 或 `XIHE_FILES_BASE_PATH` 默认根。
+- harness 历史浏览 UI 与 Agent 历史检索工具面（`task-1840`）；CP 侧 importer 已有入口，
+  但 `harness_attachment_links` 的真导入链与 UI 读取仍未验收。
+- `files` / `message_attachments` / `session_draft_files` 表的 workspace RLS；
+  `harness_attachment_links` 的 workspace RLS 已由 `V243` 启用。
+- 主动内容同源内联防护目前只覆盖 SVG：`WorkspaceFileController.java:263-270`
+  对 `image/svg*` 强制 `Content-Disposition: attachment`，其他 HTML 系 MIME 仍走
+  `inline`；本契约要求的所有主动内容 MIME 清单化与负例仍 `UNVERIFIED`。
+- manager 侧数据库 dump、备份编排、保留策略与恢复后的实例启动验证（`task-2030`）。
+- WebUI 的 `storageRoots[]` 配置面与 typed manifest 编辑 API（`task-2031`、`task-2032`）。
+  packaged launcher 已把 `instance.json.storageRoots[]` 投影为 `XIHE_BLOB_STORAGE_ROOTS`
+  （`packages/pkg/launcher/src/com/cc01cc/xihe/pkg/Launcher.java:3682`）；
+  真实 packaged 双实例与 backup/restore 仍未实测（`task-2030`）。
 
 ## 决策
 
