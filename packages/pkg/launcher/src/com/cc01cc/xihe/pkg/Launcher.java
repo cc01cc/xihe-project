@@ -98,6 +98,8 @@ public final class Launcher {
     private static final String FIRST_RUN_ACKNOWLEDGED_FILE = "first-run.acknowledged";
     private static final String INSTANCE_FILE = "instance.json";
     private static final String RUNTIME_FILE = "runtime.json";
+    private static final String JSON_MARKER = "__XIHE_JSON__ ";
+    private static final String LAUNCHER_JAR_NAME = "xihe-launcher.jar";
     private static final int INSTANCE_SCHEMA_VERSION = 1;
     private static final long MAX_BACKOFF_MS = 30_000;
     private static final long DEFAULT_STORAGE_QUOTA_BYTES = 50L * 1024 * 1024 * 1024;
@@ -311,6 +313,10 @@ public final class Launcher {
         if ("instance".equals(parsed.action) && "remove-shortcuts".equals(parsed.instanceAction)) {
             return instanceRemoveShortcuts(parsed);
         }
+        if ("instance".equals(parsed.action) && "edit".equals(parsed.instanceAction)
+                && parsed.jsonManifest) {
+            return instanceEditJson(parsed);
+        }
         parsed.instanceId = resolveInstanceId(parsed.instanceId);
         this.instanceSlug = parsed.instanceId;
         this.dataRoot = resolveDataRoot(parsed.instanceId, parsed.dataRoot);
@@ -413,6 +419,7 @@ public final class Launcher {
         List<String> removedLabels = new ArrayList<>();
         List<String> removedNotes = new ArrayList<>();
         String expectedManifest;
+        boolean jsonManifest;
 
         static Args parse(String[] argv) {
             Args args = new Args();
@@ -488,6 +495,7 @@ public final class Launcher {
                     case "--remove-label" -> args.removedLabels.add(requireValue(argv, ++i, token));
                     case "--remove-note" -> args.removedNotes.add(requireValue(argv, ++i, token));
                     case "--expect" -> args.expectedManifest = requireValue(argv, ++i, token);
+                    case "--json" -> args.jsonManifest = true;
                     case "--help", "-h" -> args.help = true;
                     default -> throw new IllegalArgumentException("unknown argument " + token);
                 }
@@ -551,6 +559,7 @@ public final class Launcher {
                   --storage-root <id>=<absolute-path> 追加实例 blob root（可重复）
                   --label <key=value>    instance.json label（可重复）
                   --note <text>          instance.json note（可重复）
+                  --json                 instance edit：只读输出 manifest JSON（不改盘）
                   --app-version <v>      显式记录/升级 app 版本
                   --git-commit <sha>     写入清单的构建提交
                   --pg-version <v>       显式记录/升级 PostgreSQL 版本
@@ -863,6 +872,41 @@ public final class Launcher {
                 + " labels=" + instance.labels.size() + " notes=" + instance.notes.size()
                 + " storageRoots=" + instance.storageRoots.size());
         return 0;
+    }
+
+    /**
+     * D-2001 / task-2031: the typed read face for the control plane. This branch runs before
+     * loadOrCreateInstance() on purpose: the normal edit path rewrites the manifest, and a read must
+     * never bump revision or create a .bak.
+     */
+    private int instanceEditJson(Args parsed) throws IOException {
+        parsed.instanceId = resolveInstanceId(parsed.instanceId);
+        Path root = resolveDataRoot(parsed.instanceId, parsed.dataRoot);
+        Path file = root.resolve(INSTANCE_FILE);
+        if (!Files.isRegularFile(file)) {
+            throw new LauncherException("实例不存在：" + parsed.instanceId,
+                    "先用 start --instance " + parsed.instanceId + " 创建，或检查 --instance / --data-root");
+        }
+        try {
+            InstanceManifest manifest = readInstanceManifest(file);
+            ManagerState state = new ManagerState(ManagerState.defaultDbPath());
+            ManagerState.State registered = state.get(manifest.id);
+            if (registered != null) {
+                applyManagerState(manifest, registered);
+            }
+            String raw = Files.readString(file, StandardCharsets.UTF_8);
+            if (parsed.expectedManifest != null && !parsed.expectedManifest.isBlank()) {
+                requireExpectedManifest(manifest, parsed);
+            }
+            System.out.println(JSON_MARKER + instanceManifestJson(manifest, raw));
+            return 0;
+        } catch (LauncherException error) {
+            emitJsonError(redactManifestPath(error.getMessage(), file));
+            return 2;
+        } catch (RuntimeException error) {
+            emitJsonError(redactManifestPath(String.valueOf(error.getMessage()), file));
+            return 2;
+        }
     }
 
     private int instanceRemoveShortcuts(Args parsed) {
@@ -1738,8 +1782,10 @@ public final class Launcher {
     }
 
     private void applyManagerState(InstanceManifest manifest, ManagerState.State state) {
-        if (!Path.of(state.dataRoot()).toAbsolutePath().normalize().equals(dataRoot)) {
-            throw new LauncherException("manager 状态 dataRoot 不匹配：" + state.dataRoot() + " != " + dataRoot,
+        if (!Path.of(state.dataRoot()).toAbsolutePath().normalize()
+                .equals(manifest.dataRoot.toAbsolutePath().normalize())) {
+            throw new LauncherException("manager 状态 dataRoot 不匹配：" + state.dataRoot() + " != "
+                    + InstanceJson.portable(manifest.dataRoot),
                     "不要手工改写 manager.db；用 launcher 创建或迁移实例");
         }
         manifest.name = state.displayName();
@@ -2585,6 +2631,108 @@ public final class Launcher {
                     .append(",\"enabled\":").append(root.enabled()).append('}');
         }
         return json.append(']').toString();
+    }
+
+    /**
+     * Stable machine view for task-2031. Only the D-2001 deployment topology is exposed: no
+     * secrets, no runtime health, no actual/observed ports, and no absolute-host-only path beyond
+     * dataRoot/storageRoots (which the admin manifest itself owns). Keys and nesting are fixed so a
+     * typed client can diff the output byte-for-byte.
+     */
+    private static String instanceManifestJson(InstanceManifest manifest, String raw) {
+        StringBuilder json = new StringBuilder("{\n");
+        json.append("  \"schemaVersion\": ").append(manifest.schemaVersion).append(",\n");
+        json.append("  \"instanceId\": ").append(InstanceJson.quote(manifest.id)).append(",\n");
+        json.append("  \"purpose\": ").append(InstanceJson.quote(manifest.purpose)).append(",\n");
+        json.append("  \"description\": ").append(InstanceJson.quote(manifest.description)).append(",\n");
+        json.append("  \"dataRoot\": ").append(InstanceJson.quote(InstanceJson.portable(manifest.dataRoot)))
+                .append(",\n");
+        json.append("  \"versions\": {\n");
+        json.append("    \"app\": ").append(InstanceJson.quote(manifest.appVersion)).append(",\n");
+        json.append("    \"pg\": ").append(InstanceJson.quote(manifest.pgVersion)).append(",\n");
+        json.append("    \"node\": ").append(InstanceJson.quote(manifest.nodeVersion)).append(",\n");
+        json.append("    \"mxc\": ").append(InstanceJson.quote(manifest.mxcVersion)).append("\n");
+        json.append("  },\n");
+        json.append("  \"ports\": {\n");
+        List<String> ports = new ArrayList<>();
+        for (String key : PORT_ORDER) {
+            ports.add("    " + InstanceJson.quote(key) + ": " + manifest.ports.get(key));
+        }
+        json.append(String.join(",\n", ports)).append("\n  },\n");
+        json.append("  \"storageRoots\": ").append(storageRootsJson(manifest)).append(",\n");
+        json.append("  \"labels\": ").append(labelsJson(manifest.labels)).append(",\n");
+        json.append("  \"notes\": ").append(notesJson(manifest.notes)).append(",\n");
+        json.append("  \"revision\": ").append(manifest.revision).append(",\n");
+        json.append("  \"sha256\": ").append(InstanceJson.quote(InstanceJson.sha256(raw))).append(",\n");
+        json.append("  \"createdAt\": ").append(InstanceJson.quote(manifest.createdAt)).append(",\n");
+        json.append("  \"updatedAt\": ").append(InstanceJson.quote(manifest.updatedAt)).append("\n");
+        return json.append("}").toString();
+    }
+
+    private static String labelsJson(Map<String, String> labels) {
+        StringBuilder json = new StringBuilder("{");
+        List<String> keys = new ArrayList<>(labels.keySet());
+        keys.sort(String::compareTo);
+        for (int i = 0; i < keys.size(); i++) {
+            if (i > 0) {
+                json.append(',');
+            }
+            String key = keys.get(i);
+            json.append(InstanceJson.quote(key)).append(':')
+                    .append(InstanceJson.quote(labels.get(key)));
+        }
+        return json.append('}').toString();
+    }
+
+    private static String notesJson(List<Note> notes) {
+        StringBuilder json = new StringBuilder("[");
+        List<Note> ordered = new ArrayList<>(notes);
+        ordered.sort(Comparator.comparing(Note::createdAt).thenComparing(Note::id));
+        for (int i = 0; i < ordered.size(); i++) {
+            if (i > 0) {
+                json.append(',');
+            }
+            Note note = ordered.get(i);
+            json.append("{\"id\":").append(InstanceJson.quote(note.id()));
+            if (note.path() != null) {
+                json.append(",\"path\":").append(InstanceJson.quote(note.path()));
+            }
+            json.append(",\"text\":").append(InstanceJson.quote(note.text()))
+                    .append(",\"author\":").append(InstanceJson.quote(note.author()))
+                    .append(",\"createdAt\":").append(InstanceJson.quote(note.createdAt()))
+                    .append('}');
+        }
+        return json.append(']').toString();
+    }
+
+    private static String instanceManifestErrorJson(String detail) {
+        String safe = detail == null || detail.isBlank() ? "instance manifest read failed" : detail;
+        return "{\"error\":{\"code\":\"INSTANCE_MANIFEST_READ_FAILED\",\"detail\":"
+                + InstanceJson.quote(safe) + "}}";
+    }
+
+    /**
+     * javac/JVM startup warnings (for example the restricted FFM notice on JDK 25) can precede our
+     * output. The marker line lets a caller consume exactly one JSON document while stderr remains
+     * untouched for diagnosis.
+     */
+    private static void emitJsonError(String detail) {
+        String json = instanceManifestErrorJson(detail);
+        System.out.println(JSON_MARKER + json);
+        System.err.println(json);
+    }
+
+    private static String redactManifestPath(String detail, Path file) {
+        if (detail == null) {
+            return "instance manifest read failed";
+        }
+        String normalized = detail;
+        for (Path candidate : List.of(file.toAbsolutePath().normalize(),
+                file.toAbsolutePath().normalize().getParent())) {
+            normalized = normalized.replace(candidate.toString(), "<instance>");
+            normalized = normalized.replace(InstanceJson.portable(candidate), "<instance>");
+        }
+        return normalized;
     }
 
     private static void installDefaultPaths(InstanceManifest manifest) {
@@ -3661,6 +3809,9 @@ public final class Launcher {
         Map<String, String> cpEnv = new LinkedHashMap<>(common);
         cpEnv.put("XIHE_CP_PORT", String.valueOf(cpPort));
         cpEnv.put("SERVER_ADDRESS", "127.0.0.1");
+        cpEnv.put("XIHE_LAUNCHER_JAR", appDir.resolve(LAUNCHER_JAR_NAME).toString());
+        cpEnv.put("XIHE_INSTALL_DIR", installDir.toString());
+        cpEnv.put("XIHE_DATA_DIR", dataRoot.toString());
         cpEnv.put("XIHE_CP_DATASOURCE_URL", "jdbc:postgresql://127.0.0.1:" + pgPort + "/" + instance.databaseName);
         cpEnv.put("XIHE_CP_DATASOURCE_USERNAME", "xihe_cp_app");
         cpEnv.put("XIHE_CP_DATASOURCE_PASSWORD", requireSecret(secrets, "pg.cp.password"));

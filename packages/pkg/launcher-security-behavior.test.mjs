@@ -396,6 +396,67 @@ test('task-1825 D-2001: instance edit requires an explicit manifest expectation'
   assert.deepEqual(cleared.notes, []);
 });
 
+test('task-2031: instance edit --json is a stable read-only manifest projection', () => {
+  const box = sandbox('manifest-json');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'json', '--no-browser', '--quiet']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'json');
+  const file = join(root, 'instance.json');
+
+  const first = launcher(box, ['instance', 'edit', '--install', box.install, '--instance', 'json', '--json']);
+  assert.equal(first.code, 0, first.stderr);
+  const beforeSha = sha256File(file);
+  const beforeMtime = statSync(file).mtimeMs;
+  const marker = '__XIHE_JSON__ ';
+  const readJson = (text) => {
+    const index = text.indexOf(marker);
+    assert.ok(index >= 0, `expected one ${marker} marker in launcher output: ${text}`);
+    return JSON.parse(text.slice(index + marker.length).trim());
+  };
+  const manifest = readJson(first.stdout);
+
+  assert.deepEqual(Object.keys(manifest), [
+    'schemaVersion', 'instanceId', 'purpose', 'description', 'dataRoot', 'versions', 'ports',
+    'storageRoots', 'labels', 'notes', 'revision', 'sha256', 'createdAt', 'updatedAt',
+  ]);
+  assert.equal(manifest.schemaVersion, 1);
+  assert.equal(manifest.revision, managerRow(box, 'json').revision);
+  assert.equal(manifest.sha256, beforeSha);
+  assert.equal(manifest.dataRoot, root.replaceAll('\\', '/'));
+  assert.equal(manifest.storageRoots[0].path, join(root, 'data', 'blobs').replaceAll('\\', '/'));
+  assert.equal(manifest.ports.cp, manifestAt(root).ports.cp);
+  assert.ok(first.stdout.trimEnd().endsWith('}'),
+    'the JSON projection must not be followed by a human summary');
+  assert.ok(!/secrets?=|runtime health|actual port/i.test(first.stdout),
+    'the read face must not expose secrets, health or observed ports');
+
+  const second = launcher(box, ['instance', 'edit', '--install', box.install, '--instance', 'json',
+    '--json', '--expect', String(manifest.revision)]);
+  assert.equal(second.code, 0, second.stderr);
+  assert.deepEqual(readJson(second.stdout), manifest, 'a repeated read must be semantic-stable');
+  assert.equal(sha256File(file), beforeSha, 'a --json read must not rewrite instance.json');
+  assert.equal(statSync(file).mtimeMs, beforeMtime, 'a --json read must not touch the manifest mtime');
+  assert.ok(!existsSync(`${file}.bak`), 'a --json read must not create .bak');
+
+  const stale = launcher(box, ['instance', 'edit', '--install', box.install, '--instance', 'json',
+    '--json', '--expect', String(manifest.revision - 1)]);
+  assert.equal(stale.code, 2, stale.stderr);
+  const error = readJson(stale.stdout);
+  assert.equal(error.error.code, 'INSTANCE_MANIFEST_READ_FAILED');
+  assert.match(error.error.detail, /revision 冲突/);
+  assert.ok(!stale.stdout.includes(root), 'the error payload must not leak the instance host path');
+  assert.equal(sha256File(file), beforeSha, 'a rejected read must not write');
+
+  const invalidManifest = manifestAt(root);
+  invalidManifest.extensions = { future: true };
+  writeFileSync(file, `${JSON.stringify(invalidManifest, null, 2)}\n`, 'utf8');
+  const unknown = launcher(box, ['instance', 'edit', '--install', box.install, '--instance', 'json', '--json']);
+  assert.equal(unknown.code, 2, unknown.stderr);
+  const unknownError = readJson(unknown.stdout);
+  assert.equal(unknownError.error.code, 'INSTANCE_MANIFEST_READ_FAILED');
+  assert.match(unknownError.error.detail, /unknown key extensions/);
+  assert.ok(!unknown.stdout.includes(root), 'schema errors must not leak the instance host path');
+});
+
 test('task-1825 D-2001: instanceId is read as a canonical lowercase UUID', () => {
   const box = sandbox('canonical-uuid');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'uuid',
@@ -480,6 +541,10 @@ test('task-1825 D-2001: storageRoots are instance-owned and passed to CP as a ro
   const source = readFileSync(LAUNCHER, 'utf8');
   assert.ok(source.includes('cpEnv.put("XIHE_BLOB_STORAGE_ROOTS", storageRootsJson(instance))'),
     'CP must receive the root array, not a single-tenant base path');
+  for (const key of ['XIHE_LAUNCHER_JAR', 'XIHE_INSTALL_DIR', 'XIHE_DATA_DIR']) {
+    assert.ok(source.includes(`cpEnv.put("${key}"`),
+      `task-2031: the CP must receive ${key} from the launcher, not guess it`);
+  }
   const overlap = launcher(box, ['status', '--install', box.install, '--instance', 'two',
     '--storage-root', `extra=${extra}`, '--no-browser', '--quiet']);
   assert.equal(overlap.code, 2);
