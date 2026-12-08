@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import Dialog from "../../ui/dialog/Dialog.vue";
 import DialogContent from "../../ui/dialog/DialogContent.vue";
@@ -15,11 +15,13 @@ import type {
     ApiTypeOperation,
     ProviderConnection,
     ProviderDefinition,
+    ProviderProxySelection,
 } from "../../../types/providerConnection";
 import type { ConnectionTypeImpact } from "../../../services/providerConnectionService";
 import { templateKey, type TemplateOption } from "../../../services/apiRequestTemplates";
 import {
     adapterLabel,
+    providerProxyOptions,
     templateOptionLabel,
     type ProviderHubDiscoveryOption,
 } from "./providerHubDisplay";
@@ -34,6 +36,7 @@ export interface ProviderConnectionFormModel {
     modelDiscoveryUrl: string;
     manualModels: string;
     apiType: string;
+    proxySelection: ProviderProxySelection;
 }
 
 export interface ProviderResourceLimitsDraft {
@@ -97,6 +100,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const limitsRef = ref<InstanceType<typeof ConnectionResourceLimits> | null>(null);
+const proxyOptions = computed(() => providerProxyOptions(t));
 
 function setField(field: keyof ProviderConnectionFormModel, value: string) {
     emit("update:form", field, value);
@@ -383,7 +387,7 @@ defineExpose({
                         <!-- task-1402（Q2）：卡面实测「这一栏只有下拉与说明，没有任何拉取动作」。
                          拉取能力本来就在（`loadModels()` → `GET /models` → `modelCatalogs`/`modelsError`），
                          这里把出口接上，并把**条数**与**错误态**就地读回：条数走同一份目录、
-                         失败落既有 `modelsError` 文案。零新增叶子键，标签复用 `common.refresh`。 -->
+                         失败落既有 `modelsError` 文案。零新增叶子键，标签复用既有刷新文案。 -->
                         <div class="mt-1.5 flex flex-wrap items-center gap-2">
                             <Button
                                 type="button"
@@ -473,6 +477,40 @@ defineExpose({
                             {{ t("settings.providerHub.modelDiscoveryUrlUnsupported") }}
                         </span>
                     </label>
+                    <!-- D-2034：连接级出网代理只有 system / direct 两档；系统未配置代理时
+                     system 等价直连。PAC、认证与自建代理注册表属于后 MVP，不在本表单出现。 -->
+                    <fieldset class="mt-4" data-testid="provider-proxy-selection">
+                        <legend class="mb-1.5 block text-xs font-semibold">
+                            {{ t("settings.providerHub.fieldProxySelection") }}
+                        </legend>
+                        <div class="flex flex-wrap gap-2">
+                            <label
+                                v-for="option in proxyOptions"
+                                :key="option.value"
+                                class="flex cursor-pointer items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm"
+                                :class="
+                                    props.form.proxySelection === option.value
+                                        ? 'border-primary'
+                                        : ''
+                                "
+                            >
+                                <input
+                                    type="radio"
+                                    name="provider-proxy-selection"
+                                    :value="option.value"
+                                    :checked="props.form.proxySelection === option.value"
+                                    :disabled="props.readonly"
+                                    :data-testid="`provider-proxy-${option.value}`"
+                                    class="size-3.5 accent-primary"
+                                    @change="setField('proxySelection', option.value)"
+                                />
+                                <span>{{ option.label }}</span>
+                            </label>
+                        </div>
+                        <p class="mt-1.5 text-xs text-muted-foreground">
+                            {{ t("settings.providerHub.proxySelectionHint") }}
+                        </p>
+                    </fieldset>
                     <!-- PLAN-0622 Resource Governor：连接级限额（只在编辑已有连接时出现；
                      无编辑权限时组件自身只读，保存时随 PATCH 一起提交）。 -->
                     <ConnectionResourceLimits

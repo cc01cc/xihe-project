@@ -1,5 +1,5 @@
 import type { ModelPricing } from "../../../types/provider";
-import type { ProviderDefinition } from "../../../types/providerConnection";
+import type { ProviderDefinition, ProviderProxySelection } from "../../../types/providerConnection";
 import type { TemplateOption } from "../../../services/apiRequestTemplates";
 import type { Translate } from "../providerHubUx";
 
@@ -63,4 +63,28 @@ export function templateOptionLabel(item: TemplateOption): string {
     const existing = /(?:^|[\s·])v([\w.]+)$/.exec(name);
     if (existing && existing[1] === version) return name;
     return name + " v" + version;
+}
+
+/**
+ * D-2034：MVP 只暴露 `system` / `direct` 两档，缺省（null）按 `system` 解析。
+ *
+ * <p>`proxy:<key>` 注册表值只在后 MVP 出现；MVP 表单没有对应入口，因此这里收敛到
+ * `system` 展示，保存行为仍由 CP 的 `validateProviderConnectionSelection` 复核。</p>
+ */
+export function normalizeProviderProxySelection(
+    value: string | null | undefined,
+): ProviderProxySelection {
+    return value === "direct" ? "direct" : "system";
+}
+
+export interface ProviderProxyOption {
+    value: ProviderProxySelection;
+    label: string;
+}
+
+export function providerProxyOptions(t: Translate): ProviderProxyOption[] {
+    return [
+        { value: "system", label: t("settings.providerHub.proxySystem") },
+        { value: "direct", label: t("settings.providerHub.proxyDirect") },
+    ];
 }

@@ -15,6 +15,7 @@ import type {
     ProviderConnection,
     ProviderConnectionInput,
     ProviderDefinition,
+    ProviderProxySelection,
     ProviderScope,
 } from "../../types/providerConnection";
 import { Button } from "../ui/button";
@@ -31,6 +32,10 @@ import ConnectionResourceLimits from "./ConnectionResourceLimits.vue";
 import ProviderCredentialSource from "./ProviderCredentialSource.vue";
 import ResourceDetailLink from "../resources/ResourceDetailLink.vue";
 import { createProviderHubLabels } from "./providerHubUx";
+import {
+    normalizeProviderProxySelection,
+    providerProxyOptions,
+} from "./provider-hub/providerHubDisplay";
 
 const props = defineProps<{
     connection: ProviderConnection;
@@ -77,6 +82,7 @@ const draft = reactive({
     baseUrl: "",
     modelDiscovery: "remote-models" as ProviderDefinition["modelDiscovery"],
     manualModels: "",
+    proxySelection: "system" as ProviderProxySelection,
 });
 const credentialChoice = ref<CredentialChoice>("keep");
 const apiKey = ref("");
@@ -98,6 +104,7 @@ const discoveryOptions = computed<
     { value: "curated", label: t("settings.providerHub.discoveryCurated") },
     { value: "manual", label: t("settings.providerHub.discoveryManual") },
 ]);
+const proxyOptions = computed(() => providerProxyOptions(t));
 const discoveryLabel = computed(
     () =>
         discoveryOptions.value.find((option) => option.value === draft.modelDiscovery)?.label ??
@@ -161,6 +168,7 @@ function resetDraft(connection: ProviderConnection) {
     draft.baseUrl = connection.baseUrl ?? "";
     draft.modelDiscovery = connection.modelDiscovery;
     draft.manualModels = connection.manualModels.join("\n");
+    draft.proxySelection = normalizeProviderProxySelection(connection.proxySelection);
     credentialChoice.value = "keep";
     apiKey.value = "";
     credentialId.value = "";
@@ -259,6 +267,7 @@ function save() {
         expectedRevision: props.connection.revision,
         baseUrl: draft.baseUrl.trim(),
         modelDiscovery: draft.modelDiscovery,
+        proxySelection: draft.proxySelection,
         manualModels: draft.manualModels
             .split(/[,\n]/)
             .map((item) => item.trim())
@@ -414,6 +423,34 @@ watch(() => props.connection, resetDraft, { immediate: true });
                 />
             </label>
         </div>
+
+        <fieldset data-testid="provider-connection-detail-proxy">
+            <legend class="mb-1.5 block text-xs font-semibold">
+                {{ t("settings.providerHub.fieldProxySelection") }}
+            </legend>
+            <div class="flex flex-wrap gap-2">
+                <label
+                    v-for="option in proxyOptions"
+                    :key="option.value"
+                    class="flex items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm"
+                    :class="draft.proxySelection === option.value ? 'border-primary' : ''"
+                >
+                    <input
+                        v-model="draft.proxySelection"
+                        type="radio"
+                        name="provider-detail-proxy-selection"
+                        :value="option.value"
+                        :disabled="readonly"
+                        :data-testid="`provider-detail-proxy-${option.value}`"
+                        class="size-3.5 accent-primary"
+                    />
+                    <span>{{ option.label }}</span>
+                </label>
+            </div>
+            <p class="mt-1.5 text-xs text-muted-foreground">
+                {{ t("settings.providerHub.proxySelectionHint") }}
+            </p>
+        </fieldset>
 
         <section v-if="provider" ref="credentialSectionRef" class="space-y-2">
             <h5 class="text-sm font-semibold">{{ t("settings.providerHub.credential") }}</h5>

@@ -32,6 +32,7 @@ import type {
 import type { ProviderCatalog } from "../../../types/provider";
 import type { CredentialOwnerType, CredentialSummary } from "../../../types";
 import { verifyFailureText } from "../providerHubUx";
+import { normalizeProviderProxySelection } from "./providerHubDisplay";
 
 type Layer = "instance" | "user";
 type CredentialChoice = "keep" | "bind" | "inline";
@@ -46,6 +47,7 @@ interface FormModel {
     modelDiscoveryUrl: string;
     manualModels: string;
     apiType: string;
+    proxySelection: "system" | "direct";
 }
 
 export interface UseProviderConnectionsInput {
@@ -273,6 +275,7 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
             connection?.modelDiscovery ?? pair?.modelDiscovery ?? provider.modelDiscovery;
         input.form.modelDiscoveryUrl = connection?.modelDiscoveryUrl ?? "";
         input.form.manualModels = connection?.manualModels.join("\n") ?? "";
+        input.form.proxySelection = normalizeProviderProxySelection(connection?.proxySelection);
     }
 
     async function previewTypeChange() {
@@ -544,6 +547,7 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
                     : {}),
                 baseUrl: input.form.baseUrl.trim(),
                 modelDiscovery: input.form.modelDiscovery,
+                proxySelection: input.form.proxySelection,
                 manualModels: input.form.manualModels
                     .split(/[,\n]/)
                     .map((item) => item.trim())

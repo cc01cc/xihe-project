@@ -217,6 +217,13 @@ export const shardMessages = {
             modelDiscoveryUrlCrossOrigin:
                 "模型列表地址与 Base URL 不同源，请确认 Provider 允许跨域访问",
             modelDiscoveryUrlUnsupported: "当前后端未支持自定义模型列表地址；请留空使用默认地址",
+            fieldProxySelection: "网络代理",
+            proxySystem: "跟随系统（默认）",
+            proxyDirect: "直连",
+            proxySelectionHint:
+                "跟随系统：使用操作系统代理，系统未配置代理时等同直连；直连：始终绕过系统代理。",
+            proxyEgressNote:
+                "Provider 出网代理按连接选择“跟随系统”或“直连”；实例页的运行时下载代理只影响 Node/MCP 下载，不是全局出网代理。",
             fieldManualModels: "模型列表",
             manualModelsPlaceholder: "每行一个模型 ID",
             saving: "保存中...",
@@ -497,6 +504,13 @@ export const shardMessages = {
                 "This model list URL is cross-origin from the Base URL; ensure the provider allows cross-origin requests",
             modelDiscoveryUrlUnsupported:
                 "The backend does not support a custom model list URL yet; leave it empty to use the default",
+            fieldProxySelection: "Network proxy",
+            proxySystem: "Follow system (default)",
+            proxyDirect: "Direct",
+            proxySelectionHint:
+                "Follow system uses the OS proxy; with no system proxy configured it behaves as direct. Direct always bypasses the system proxy.",
+            proxyEgressNote:
+                "Each provider connection chooses Follow system or Direct for outbound traffic. The runtime download proxy on the instance page only affects Node/MCP downloads and is not a global egress proxy.",
             fieldManualModels: "Model list",
             manualModelsPlaceholder: "One model ID per line",
             saving: "Saving...",

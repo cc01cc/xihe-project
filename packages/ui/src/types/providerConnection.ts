@@ -12,6 +12,13 @@ export type ProviderScope = "USER" | "WORKSPACE" | "INSTANCE";
 export type ProviderAdapter = "native-litellm" | "openai-compatible" | "manual-model";
 export type ProviderCredentialType = "api-key" | "none";
 export type ApiTypeOperation = "chat" | "embedding";
+/**
+ * Provider 出网代理档位（D-2034）：`system` 为 MVP 默认，`direct` 显式绕过。
+ *
+ * <p>MVP 只提供这两档；PAC、自动发现、认证与 `proxy:<key>` 注册表选择属于后 MVP 能力，
+ * UI 不提供入口。系统未配置代理时 `system` 等价直连（语义由 CP 解析器保证）。</p>
+ */
+export type ProviderProxySelection = "system" | "direct";
 export type ProviderConnectionStatus =
     | "UNVERIFIED"
     | "VERIFYING"
@@ -148,6 +155,8 @@ export interface ProviderConnection {
     capabilityEvidence?: string;
     /** Non-sensitive static headers; authentication headers are rejected by CP. */
     transportHeaders?: Record<string, string>;
+    /** D-2034：连接级出网代理档位；null/缺省按 system 解析。 */
+    proxySelection?: string | null;
 }
 
 export interface ConnectionModelLimit {
@@ -183,6 +192,8 @@ export interface ProviderConnectionInput {
     windowSeconds?: number | null;
     modelLimits?: ConnectionModelLimit[] | null;
     transportHeaders?: Record<string, string>;
+    /** D-2034：连接级出网代理档位；缺省按 system 解析。 */
+    proxySelection?: ProviderProxySelection | null;
     capabilityOverride?: {
         streaming?: boolean | null;
         tools?: boolean | null;

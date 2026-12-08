@@ -211,6 +211,7 @@ const form = reactive({
     modelDiscoveryUrl: "",
     manualModels: "",
     apiType: "",
+    proxySelection: "system" as "system" | "direct",
 });
 const modelDiscoveryUrlState = computed(() =>
     inspectModelDiscoveryUrl(form.baseUrl, form.modelDiscoveryUrl),
@@ -590,6 +591,15 @@ const {
                     {{ t("settings.providerHub.connect") }}
                 </button>
             </div>
+
+            <!-- D-2034：MVP 只有“跟随系统 / 直连”两档，按连接配置；这里给出 IA 级说明，
+                 避免把实例页的 Node 运行时下载代理误当成全局出网代理。 -->
+            <p
+                data-testid="provider-proxy-egress-note"
+                class="text-xs leading-relaxed text-muted-foreground"
+            >
+                {{ t("settings.providerHub.proxyEgressNote") }}
+            </p>
 
             <div
                 v-if="needsKeyConnections.length > 0"
