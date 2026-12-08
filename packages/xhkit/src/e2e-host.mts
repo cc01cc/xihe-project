@@ -3926,6 +3926,14 @@ async function main() {
       // chat-side error line to look at.
       XIHE_CHANNEL_ENABLED: 'true',
       ...(cpEgressAllowedHostsValue ? { XIHE_CP_EGRESS_ALLOWED_HOSTS: cpEgressAllowedHostsValue } : {}),
+      // The browser UI and the CP listen on *different* ports in this lane, so every UI call is
+      // cross-origin. `SecurityConfig.parseCorsAllowedOrigins` keeps CORS closed unless the
+      // launcher supplies exact origins; the packaged path does, the host lane did not. Measured
+      // 2026-12-08: `POST /workspaces/{id}/sessions` was answered by Spring with a 20-byte
+      // "Invalid CORS request" body, which the UI surfaced as `API error 403` — the last
+      // approval-lane failure stayed hidden behind that. Supply both loopback spellings the
+      // lane actually serves the UI from; nothing else is granted.
+      XIHE_CP_CORS_ALLOWED_ORIGINS: `http://localhost:${uiPort},http://127.0.0.1:${uiPort}`,
     }
     if (useCpJar) console.log(`[e2e-host] CP boot via fat jar ${cpBootPlan.jar.name} (${cpBootPlan.reason})`)
     else if (useCpNative) console.log(`[e2e-host] CP boot via native executable ${cpBootPlan.executable.name} (${cpBootPlan.reason})`)
