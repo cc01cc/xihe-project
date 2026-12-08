@@ -298,9 +298,15 @@ const portBasePromise = chooseBindablePortBase({
   portMin: 27000,
   portMax: 29112,
   // A busy host can have a handful of blocks pinned; scanning the whole
-  // 2111-base range would mean 16k+ probes. 16 candidates is enough for a
-  // serial host lane and keeps startup bounded.
-  maxCandidates: 16,
+  // 2111-base range would mean 16k+ probes. A cap is still needed so a fully
+  // blocked range fails fast instead of probing every base, but 16 was too low
+  // for a real workstation: on 2026-12-08 879 of the 2111 bases here were
+  // reserved by the proxy/virtual adapters (invisible to
+  // `netsh ... show excludedportrange`, so the `excluded` list could not name
+  // them) and the lane failed with "no fully bindable 13-port block".
+  // The walk is deterministic from the hash origin, so a larger cap only costs
+  // extra probes when the machine really is full.
+  maxCandidates: 256,
   probe: probePortBindByBinding,
 })
 let uiPort = ''

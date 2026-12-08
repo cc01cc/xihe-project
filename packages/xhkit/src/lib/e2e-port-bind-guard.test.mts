@@ -126,3 +126,24 @@ test("chooseBindablePortBase never returns an OS-excluded port", async () => {
         "block whose offset collides with an excluded port must be skipped",
     );
 });
+
+test("chooseBindablePortBase escapes a wide reserved range instead of giving up", async () => {
+    // Measured shape (2026-12-08): a workstation had 879 of 2111 bases reserved
+    // by proxy/virtual adapters that `netsh` does not list. The walk must keep
+    // looking past a large pinned cluster rather than fail after a short cap.
+    const reserved = new Set<number>();
+    for (let port = 31_000; port <= 31_180; port += 1) reserved.add(port);
+    const base = await chooseBindablePortBase({
+        seed: "wide-reserved-cluster",
+        offsets: [0, 1, 2, 3, 4, 10, 11, 12],
+        portMin: 31_000,
+        portMax: 31_400,
+        maxCandidates: 256,
+        probe: async (port) =>
+            reserved.has(port) ? { state: "in-use", port } : { state: "free" },
+    });
+    assert.ok(base > 31_180, `walker stopped inside the reserved cluster: ${base}`);
+    for (const offset of [0, 1, 2, 3, 4, 10, 11, 12]) {
+        assert.ok(!reserved.has(base + offset), `block ${base} overlaps a reserved port`);
+    }
+});
