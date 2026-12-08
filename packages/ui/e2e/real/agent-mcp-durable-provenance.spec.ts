@@ -15,6 +15,7 @@ import { chooseFirstRekaOption } from "./helpers/reka-select";
 import { ensureWorkspace } from "./helpers/workspace";
 import { generateE2EPassword } from "./helpers/password";
 import { seedUserGrant } from "./helpers/user-grants";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
 test.describe.configure({ mode: "serial", retries: 0 });
@@ -72,37 +73,20 @@ test("@host PLAN-0387 T3.2 — CP checks durable Agent MCP tool-call provenance"
         { actionClass: "write", resource: "*" },
     ]);
 
-    const presetId = randomUUID(),
-        templateId = randomUUID();
-    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-        headers,
-        data: {
-            presets: JSON.stringify([
-                {
-                    id: presetId,
-                    name: "ProvenanceWriter",
-                    permissions: [
-                        { actionClass: "read", resource: "*" },
-                        { actionClass: "write", resource: "*" },
-                    ],
-                },
-            ]),
-            templates: JSON.stringify([
-                {
-                    id: templateId,
-                    name: "ProvenanceWriter",
-                    description: "Workspace tool permissions for the T3.2 flow",
-                    systemPrompt:
-                        "Use the Workspace tool named write_file for the requested marker.",
-                    toolMode: "workspace",
-                    provider: "openai",
-                    model: "fake-openai",
-                    presetId,
-                },
-            ]),
-        },
+    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // answer 410. Preset row is seeded directly (CP exposes no preset write face).
+    const { templateId } = await seedUserAgentTemplate(request, headers, {
+        userId,
+        name: "ProvenanceWriter",
+        description: "Workspace tool permissions for the T3.2 flow",
+        systemPrompt: "Use the Workspace tool named write_file for the requested marker.",
+        toolMode: "workspace",
+        modelIntent: { provider: "openai", model: "fake-openai" },
+        presetPermissions: [
+            { actionClass: "read", resource: "*" },
+            { actionClass: "write", resource: "*" },
+        ],
     });
-    expect(templateWrite.status(), await templateWrite.text()).toBe(200);
 
     const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers,

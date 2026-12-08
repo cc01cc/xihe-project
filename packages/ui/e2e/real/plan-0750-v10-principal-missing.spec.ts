@@ -23,6 +23,7 @@ import { ensureWorkspace } from "./helpers/workspace";
 import { ensureFakeUserProvider } from "./helpers/fake-provider";
 import { seedUserGrant } from "./helpers/user-grants";
 import { chooseWorkspacePrincipalById } from "./helpers/agent-principal";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import {
     ensureAgentWorkspaceBinding,
     getRootBranchId,
@@ -110,33 +111,18 @@ async function bootstrapUnboundPrincipalSession(
     // ⚠️ 模板的 model 必须与上面 profile 里的 model **同一个串**（helpers/fake-provider.ts
     // 的 FAKE_MODEL），否则 profile 解析不到连接，仍是同一个 409。
     const FAKE_MODEL = "fake-m2d-probe";
-    const presetId = randomUUID(),
-        templateId = randomUUID();
-    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-        headers,
-        data: {
-            presets: JSON.stringify([
-                {
-                    id: presetId,
-                    name: "V10E2ERole",
-                    permissions: [{ actionClass: "delete", resource: "*" }],
-                },
-            ]),
-            templates: JSON.stringify([
-                {
-                    id: templateId,
-                    name: "V10E2EAgent",
-                    description: "PLAN-0750 V10 submission-refusal fixture",
-                    systemPrompt: "Use only the Workspace tools provided by CP.",
-                    toolMode: "workspace",
-                    provider: "openai",
-                    model: FAKE_MODEL,
-                    presetId,
-                },
-            ]),
-        },
+    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // answer 410. Preset row is seeded directly (CP exposes no preset write face).
+    const { templateId } = await seedUserAgentTemplate(request, headers, {
+        userId,
+        name: "V10E2EAgent",
+        description: "PLAN-0750 V10 submission-refusal fixture",
+        systemPrompt: "Use only the Workspace tools provided by CP.",
+        toolMode: "workspace",
+        modelIntent: { provider: "openai", model: FAKE_MODEL },
+        presetName: "V10E2ERole",
+        presetPermissions: [{ actionClass: "delete", resource: "*" }],
     });
-    expect(templateWrite.status(), await templateWrite.text()).toBe(200);
 
     const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers,

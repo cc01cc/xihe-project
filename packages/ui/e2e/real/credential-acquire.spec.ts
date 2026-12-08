@@ -33,6 +33,7 @@ import {
 import { createWorkspaceSessionWithPrincipal } from "./helpers/agent-principal";
 import { agentName } from "./helpers/agent-name";
 import { seedUserGrant } from "./helpers/user-grants";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { ensureWorkspace } from "./helpers/workspace";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
@@ -85,33 +86,22 @@ async function provisionCredentialAgent(
     },
 ): Promise<string> {
     const { workspaceId, headers, name, credentialId } = options;
-    const presetId = randomUUID(),
-        templateId = randomUUID();
     const credentialAtom = {
         actionClass: "credential_use",
         resource: `credential:${credentialId}`,
     };
-    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-        headers,
-        data: {
-            presets: JSON.stringify([
-                { id: presetId, name: `${name} Role`, permissions: [credentialAtom] },
-            ]),
-            templates: JSON.stringify([
-                {
-                    id: templateId,
-                    name,
-                    description: "Bounded Agent fixture for Host credential acquisition",
-                    systemPrompt: "Use only the Workspace tools provided by CP.",
-                    toolMode: "workspace",
-                    provider: "openai",
-                    model: "fake-openai",
-                    presetId,
-                },
-            ]),
-        },
+    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // answer 410. Preset row is seeded directly (CP exposes no preset write face).
+    const { templateId } = await seedUserAgentTemplate(request, headers, {
+        userId,
+        name,
+        description: "Bounded Agent fixture for Host credential acquisition",
+        systemPrompt: "Use only the Workspace tools provided by CP.",
+        toolMode: "workspace",
+        modelIntent: { provider: "openai", model: "fake-openai" },
+        presetName: `${name} Role`,
+        presetPermissions: [credentialAtom],
     });
-    expect(templateWrite.status(), await templateWrite.text()).toBe(200);
 
     const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers,

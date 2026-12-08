@@ -10,6 +10,7 @@ import {
     waitForControlPlaneAgentReady,
 } from "./helpers/journey";
 import { seedUserGrant } from "./helpers/user-grants";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { ensureWorkspace } from "./helpers/workspace";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
@@ -370,39 +371,24 @@ test.describe("@host PLAN-0493 T0.2 loop observation", () => {
 
         // One workspace principal for the whole session (Agent binds the MCP
         // workspace context on the first workspace run).
-        const presetId = randomUUID();
-        const templateId = randomUUID();
-        const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-            headers,
-            data: {
-                presets: JSON.stringify([
-                    {
-                        id: presetId,
-                        name: "Loop Obs Role",
-                        permissions: [
-                            { actionClass: "read", resource: "*" },
-                            { actionClass: "write", resource: "*" },
-                            { actionClass: "exec", resource: "*" },
-                            { actionClass: "network", resource: "*" },
-                        ],
-                    },
-                ]),
-                templates: JSON.stringify([
-                    {
-                        id: templateId,
-                        name: "LoopObservationAgent",
-                        description: "PLAN-0493 T0.2 observation fixture",
-                        systemPrompt:
-                            "You are a helpful assistant. Answer in Chinese. Use workspace tools when asked.",
-                        toolMode: "workspace",
-                        provider: "openai",
-                        model: MODEL_ID,
-                        presetId,
-                    },
-                ]),
-            },
+        // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config
+        // keys answer 410. Preset row is seeded directly (CP exposes no preset write face).
+        const { templateId } = await seedUserAgentTemplate(request, headers, {
+            userId,
+            name: "LoopObservationAgent",
+            description: "PLAN-0493 T0.2 observation fixture",
+            systemPrompt:
+                "You are a helpful assistant. Answer in Chinese. Use workspace tools when asked.",
+            toolMode: "workspace",
+            modelIntent: { provider: "openai", model: MODEL_ID },
+            presetName: "Loop Obs Role",
+            presetPermissions: [
+                { actionClass: "read", resource: "*" },
+                { actionClass: "write", resource: "*" },
+                { actionClass: "exec", resource: "*" },
+                { actionClass: "network", resource: "*" },
+            ],
         });
-        expect(templateWrite.status(), await templateWrite.text()).toBe(200);
         const principalRes = await request.post(`${CP_URL}/api/v1/agent-principals`, {
             headers,
             data: { name: "LoopObservationAgent", templateId },

@@ -1,9 +1,9 @@
 // PLAN-0530: shared approval-agent fixture for Guidance UI host specs.
 // Extracted from guidance-consume.spec.ts so both spec files can reuse it.
-import { randomUUID } from "node:crypto";
 import { expect } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
 import { seedUserGrantPermissions } from "./user-grants";
+import { seedUserAgentTemplate } from "./agent-template-fixture";
 
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 
@@ -27,36 +27,21 @@ export async function createApprovalAgent(
 ): Promise<string> {
     const { userId, workspaceId, headers } = options;
     seedApprovalGrant(userId, workspaceId);
-    const presetId = randomUUID(),
-        templateId = randomUUID(),
-        templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-            headers,
-            data: {
-                presets: JSON.stringify([
-                    {
-                        id: presetId,
-                        name: "Guidance E2E Role",
-                        permissions: [
-                            { actionClass: "delete", resource: "*" },
-                            { actionClass: "write", resource: "*" },
-                        ],
-                    },
-                ]),
-                templates: JSON.stringify([
-                    {
-                        id: templateId,
-                        name: "GuidanceE2EAgent",
-                        description: "PLAN-0529/0530 host guidance fixture",
-                        systemPrompt: "Use only the Workspace tools provided by CP.",
-                        toolMode: "workspace",
-                        provider: "openai",
-                        model: "fake-openai",
-                        presetId,
-                    },
-                ]),
-            },
-        });
-    expect(templateWrite.status(), await templateWrite.text()).toBe(200);
+    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // answer 410. Preset row is seeded directly (CP exposes no preset write face).
+    const { templateId } = await seedUserAgentTemplate(request, headers, {
+        userId,
+        name: "GuidanceE2EAgent",
+        description: "PLAN-0529/0530 host guidance fixture",
+        systemPrompt: "Use only the Workspace tools provided by CP.",
+        toolMode: "workspace",
+        modelIntent: { provider: "openai", model: "fake-openai" },
+        presetName: "Guidance E2E Role",
+        presetPermissions: [
+            { actionClass: "delete", resource: "*" },
+            { actionClass: "write", resource: "*" },
+        ],
+    });
     // D21 + D-174: creation takes the workspace context via header; the body no longer carries a tier.
     const principalHeaders = { ...headers, "X-Workspace-Id": workspaceId };
     const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {

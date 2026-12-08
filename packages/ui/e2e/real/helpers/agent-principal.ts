@@ -1,8 +1,8 @@
 // timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
-import { randomUUID } from "node:crypto";
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { CP_URL } from "./journey";
 import { seedUserGrantPermissions, standardWorkspaceUserPermissions } from "./user-grants";
+import { seedUserAgentTemplate } from "./agent-template-fixture";
 
 import { AGENT_NAME_PATTERN } from "./agent-name";
 import { chooseRekaOption } from "./reka-select";
@@ -280,33 +280,21 @@ export async function provisionWorkspaceAgentPrincipal(
     const { id: userId } = (await me.json()) as { id: string };
     seedPrincipalManagementGrant(userId, auth.workspaceId, actions);
 
-    const presetId = randomUUID(),
-        templateId = randomUUID();
     const toolPermissions = actions.map((actionClass) => ({ actionClass, resource: "*" }));
     const roleIds = actions.includes("exec")
         ? await instanceRoleIdsForCreate(request, headers, auth.workspaceId)
         : [];
-    const template = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-        headers,
-        data: {
-            presets: JSON.stringify([
-                { id: presetId, name: `${name} Role`, permissions: toolPermissions },
-            ]),
-            templates: JSON.stringify([
-                {
-                    id: templateId,
-                    name,
-                    description: "Isolated Agent principal fixture for host E2E",
-                    systemPrompt,
-                    toolMode: "workspace",
-                    provider: "openai",
-                    model: "fake-openai",
-                    presetId,
-                },
-            ]),
-        },
+    // task-1914 / D-2013: the template is a row in `agent_templates` now. The preset is seeded
+    // directly because CP has no preset write face (see agent-template-fixture.ts).
+    const { templateId } = await seedUserAgentTemplate(request, headers, {
+        userId,
+        name,
+        description: "Isolated Agent principal fixture for host E2E",
+        systemPrompt,
+        toolMode: "workspace",
+        modelIntent: { provider: "openai", model: "fake-openai" },
+        presetPermissions: toolPermissions,
     });
-    expect(template.status(), await template.text()).toBe(200);
 
     const created = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers,
@@ -437,6 +425,10 @@ export async function openAgentSessionSelector(page: Page): Promise<void> {
     if (!(await isVisible(principalSelect))) {
         const desktopEntry = page.getByTestId("sidebar-new-chat");
         const mobileEntry = page.getByTestId("workspace-toolbar-new-chat-mobile");
+        // task-1564 / D-1963: the workspace overview (`/workbench/:id`) renders its own primary
+        // CTA instead of the in-session empty-state button. Without this the helper waits for a
+        // sidebar entry that is not on the overview page and the whole test times out.
+        const overviewEntry = page.getByTestId("workspace-overview-open-sessions");
         // task-770 / 报告 §2.1 B：首帧未渲染时单次 isVisible() 会直接判无入口。
         // 两个入口都 waitFor（同一 LONG_TIMEOUT_MS），谁先可见点谁。
         const firstVisible = await Promise.race([
@@ -448,8 +440,14 @@ export async function openAgentSessionSelector(page: Page): Promise<void> {
                 .waitFor({ state: "visible", timeout: LONG_TIMEOUT_MS })
                 .then(() => "mobile")
                 .catch(() => null),
+            overviewEntry
+                .waitFor({ state: "visible", timeout: LONG_TIMEOUT_MS })
+                .then(() => "overview")
+                .catch(() => null),
         ]);
-        if (firstVisible === "desktop") {
+        if (firstVisible === "overview") {
+            await overviewEntry.click({ timeout: LONG_TIMEOUT_MS });
+        } else if (firstVisible === "desktop") {
             await desktopEntry.click();
             // task-373 / `D-1236`：搜索行 icon 现在是两项菜单（工作区新建 / 独立会话新建），
             // 触发器 testid 不变 ⇒ 这里补一次菜单项点击，语义仍是「在此工作区新建会话」。

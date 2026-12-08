@@ -2,7 +2,6 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import type { APIRequestContext } from "@playwright/test";
 import {
@@ -14,6 +13,7 @@ import {
     waitForControlPlaneAgentReady,
 } from "./helpers/journey";
 import { seedUserGrant } from "./helpers/user-grants";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { agentName } from "./helpers/agent-name";
 import { workspaceSessionPath } from "../../src/lib/routes";
 import { LONG_TIMEOUT_MS } from "../timeouts";
@@ -221,34 +221,19 @@ test.describe("@host PLAN-0630 T5b.4 real to/cc walkthrough", () => {
         const connection = await ensureOpenAiCompatConnection(request, headers, MODEL_ID);
 
         // One template + two WORKSPACE principals: A (PRIMARY) and B (cc member).
-        const presetId = randomUUID(),
-            templateId = randomUUID();
-        const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-            headers,
-            data: {
-                presets: JSON.stringify([
-                    {
-                        id: presetId,
-                        name: "PLAN0630 ToCc Role",
-                        permissions: [{ actionClass: "write", resource: "*" }],
-                    },
-                ]),
-                templates: JSON.stringify([
-                    {
-                        id: templateId,
-                        name: "PLAN0630 ToCc Agent",
-                        description: "to/cc walkthrough fixture",
-                        systemPrompt:
-                            "You are a concise assistant. When the user asks for a marker, reply with exactly that marker and nothing else.",
-                        toolMode: "none",
-                        provider: "openai",
-                        model: MODEL_ID,
-                        presetId,
-                    },
-                ]),
-            },
+        // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config
+        // keys answer 410. Preset row is seeded directly (CP exposes no preset write face).
+        const { templateId } = await seedUserAgentTemplate(request, headers, {
+            userId,
+            name: "PLAN0630 ToCc Agent",
+            description: "to/cc walkthrough fixture",
+            systemPrompt:
+                "You are a concise assistant. When the user asks for a marker, reply with exactly that marker and nothing else.",
+            toolMode: "none",
+            modelIntent: { provider: "openai", model: MODEL_ID },
+            presetName: "PLAN0630 ToCc Role",
+            presetPermissions: [{ actionClass: "write", resource: "*" }],
         });
-        expect(templateWrite.status(), await templateWrite.text()).toBe(200);
 
         async function createBoundPrincipal(name: string): Promise<string> {
             const created = await request.post(`${CP_URL}/api/v1/agent-principals`, {

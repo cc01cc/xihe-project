@@ -1,6 +1,5 @@
 // timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
@@ -16,6 +15,7 @@ import {
     waitForControlPlaneAgentReady,
 } from "./helpers/journey";
 import { seedUserGrantPermissions } from "./helpers/user-grants";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
 /**
@@ -239,39 +239,24 @@ test.describe("@host PLAN-0649 refusal visible + durable", () => {
         ]);
         const connection = await ensureOpenAiCompatConnection(request, headers);
 
-        const presetId = randomUUID(),
-            templateId = randomUUID();
-        const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-            headers,
-            data: {
-                presets: JSON.stringify([
-                    {
-                        id: presetId,
-                        name: "PLAN0649 Refusal Role",
-                        permissions: [
-                            { actionClass: "write", resource: "*" },
-                            { actionClass: "SPAWN_AGENT", resource: "*" },
-                        ],
-                    },
-                ]),
-                templates: JSON.stringify([
-                    {
-                        id: templateId,
-                        name: "PLAN0649 Delegating Agent",
-                        description: "CP-owned spawn_agent budget-refusal fixture",
-                        systemPrompt:
-                            "You are an orchestration agent. When the user asks you to spawn child agents, call the spawn_agent tool for each one. Reply concisely.",
-                        // spawn_agent is a CP-owned MCP tool and only exists for a
-                        // workspace-tool run (host-e2e §3).
-                        toolMode: "workspace",
-                        provider: "openai",
-                        model: MODEL_ID,
-                        presetId,
-                    },
-                ]),
-            },
+        // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config
+        // keys answer 410. Preset row is seeded directly (CP exposes no preset write face).
+        const { templateId } = await seedUserAgentTemplate(request, headers, {
+            userId,
+            name: "PLAN0649 Delegating Agent",
+            description: "CP-owned spawn_agent budget-refusal fixture",
+            systemPrompt:
+                "You are an orchestration agent. When the user asks you to spawn child agents, call the spawn_agent tool for each one. Reply concisely.",
+            // spawn_agent is a CP-owned MCP tool and only exists for a
+            // workspace-tool run (host-e2e §3).
+            toolMode: "workspace",
+            modelIntent: { provider: "openai", model: MODEL_ID },
+            presetName: "PLAN0649 Refusal Role",
+            presetPermissions: [
+                { actionClass: "write", resource: "*" },
+                { actionClass: "SPAWN_AGENT", resource: "*" },
+            ],
         });
-        expect(templateWrite.status(), await templateWrite.text()).toBe(200);
 
         const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {
             headers,

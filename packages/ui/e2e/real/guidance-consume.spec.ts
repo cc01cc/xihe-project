@@ -10,6 +10,7 @@ import {
 } from "./helpers/journey";
 import type { JourneyContext } from "./helpers/journey";
 import { seedUserGrantPermissions } from "./helpers/user-grants";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { ensureWorkspace } from "./helpers/workspace";
 import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
@@ -38,36 +39,21 @@ async function createApprovalAgent(
 ): Promise<string> {
     const { userId, workspaceId, headers } = options;
     seedApprovalGrant(userId, workspaceId);
-    const presetId = randomUUID(),
-        templateId = randomUUID(),
-        templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-            headers,
-            data: {
-                presets: JSON.stringify([
-                    {
-                        id: presetId,
-                        name: "Guidance E2E Role",
-                        permissions: [
-                            { actionClass: "delete", resource: "*" },
-                            { actionClass: "write", resource: "*" },
-                        ],
-                    },
-                ]),
-                templates: JSON.stringify([
-                    {
-                        id: templateId,
-                        name: "GuidanceE2EAgent",
-                        description: "PLAN-0529 host guidance consumption fixture",
-                        systemPrompt: "Use only the Workspace tools provided by CP.",
-                        toolMode: "workspace",
-                        provider: "openai",
-                        model: "fake-openai",
-                        presetId,
-                    },
-                ]),
-            },
-        });
-    expect(templateWrite.status(), await templateWrite.text()).toBe(200);
+    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // answer 410. Preset row is seeded directly (CP exposes no preset write face).
+    const { templateId } = await seedUserAgentTemplate(request, headers, {
+        userId,
+        name: "GuidanceE2EAgent",
+        description: "PLAN-0529 host guidance consumption fixture",
+        systemPrompt: "Use only the Workspace tools provided by CP.",
+        toolMode: "workspace",
+        modelIntent: { provider: "openai", model: "fake-openai" },
+        presetName: "Guidance E2E Role",
+        presetPermissions: [
+            { actionClass: "delete", resource: "*" },
+            { actionClass: "write", resource: "*" },
+        ],
+    });
     const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers,
         data: { name: "GuidanceE2EAgent", templateId },

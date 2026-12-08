@@ -36,6 +36,7 @@ import {
     waitForControlPlaneAgentReady,
 } from "./helpers/journey";
 import { seedUserGrant } from "./helpers/user-grants";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { LONG_TIMEOUT_CAP_MS, LONG_TIMEOUT_MS } from "../timeouts";
 
 const MODEL_ID = process.env.XIHE_E2E_FAKE_MODEL ?? "fake-openai";
@@ -54,6 +55,7 @@ const CONDITIONAL_FACES = [...TEAM_TASK_FACES, ...HANDOFF_FACES];
 type Auth = {
     authToken: string;
     workspaceId: string;
+    userId: string;
     headers: Record<string, string>;
 };
 
@@ -128,33 +130,18 @@ async function runStatus(
 }
 
 async function createWorkspacePrincipal(request: APIRequestContext, auth: Auth): Promise<string> {
-    const presetId = randomUUID();
-    const templateId = randomUUID();
-    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-        headers: auth.headers,
-        data: {
-            presets: JSON.stringify([
-                {
-                    id: presetId,
-                    name: "ToolFaceProbe Role",
-                    permissions: [{ actionClass: "write", resource: "*" }],
-                },
-            ]),
-            templates: JSON.stringify([
-                {
-                    id: templateId,
-                    name: "ToolFaceProbe",
-                    description: "task-732 conditional-face reachability probe",
-                    systemPrompt: "Reply with a short acknowledgement only.",
-                    toolMode: "workspace",
-                    provider: "openai",
-                    model: MODEL_ID,
-                    presetId,
-                },
-            ]),
-        },
+    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // answer 410. Preset row is seeded directly (CP exposes no preset write face).
+    const { templateId } = await seedUserAgentTemplate(request, auth.headers, {
+        userId: auth.userId,
+        name: "ToolFaceProbe",
+        description: "task-732 conditional-face reachability probe",
+        systemPrompt: "Reply with a short acknowledgement only.",
+        toolMode: "workspace",
+        modelIntent: { provider: "openai", model: MODEL_ID },
+        presetName: "ToolFaceProbe Role",
+        presetPermissions: [{ actionClass: "write", resource: "*" }],
     });
-    expect(templateWrite.status(), await templateWrite.text()).toBe(200);
     const principalRes = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers: auth.headers,
         data: { name: "ToolFaceProbe", templateId },
@@ -318,13 +305,12 @@ test.describe("@host task-732 conditional-face reachability", () => {
         const ctx = await registerJourneyUser(request, "tool-face-probe");
         const wsId = ctx.workspaceId;
         const headers = { ...ctx.headers, "X-Workspace-Id": wsId };
-        const auth: Auth = { authToken: ctx.authToken, workspaceId: wsId, headers };
-
         const meRes = await request.get(`${CP_URL}/api/v1/auth/me`, { headers });
         expect(meRes.ok(), await meRes.text()).toBeTruthy();
         const userId = ((await meRes.json()) as { id: string }).id;
         seedUserGrant(userId, wsId, [{ actionClass: "write", resource: "*" }]);
         await ensureUserDefaultConnection(request, ctx);
+        const auth: Auth = { authToken: ctx.authToken, workspaceId: wsId, userId, headers };
 
         const principalId = await createWorkspacePrincipal(request, auth);
         await waitForControlPlaneAgentReady(request, headers);

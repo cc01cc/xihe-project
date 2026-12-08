@@ -1,6 +1,6 @@
 // timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
 import { execFileSync } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { openContextPanel } from "../helpers/context-panel";
 import { ensureUserDefaultFakeConnection } from "./helpers/agent-principal";
@@ -17,6 +17,7 @@ import {
     type JourneyContext,
 } from "./helpers/journey";
 import { seedUserGrant } from "./helpers/user-grants";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { bindToolCapableChat } from "./helpers/tool-capable-chat";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
@@ -106,33 +107,18 @@ test.describe("@host Session branch path", () => {
             workspaceId: journey.workspaceId,
         });
 
-        const presetId = randomUUID(),
-            templateId = randomUUID();
-        const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-            headers: workspaceHeaders,
-            data: {
-                presets: JSON.stringify([
-                    {
-                        id: presetId,
-                        name: "Session Branch Role",
-                        permissions: [{ actionClass: "read", resource: "*" }],
-                    },
-                ]),
-                templates: JSON.stringify([
-                    {
-                        id: templateId,
-                        name: "SessionBranchAgent",
-                        description: "Workspace-bound host fixture for branch path verification",
-                        systemPrompt: "Respond briefly using only the current chat context.",
-                        toolMode: "workspace",
-                        provider: "openai",
-                        model: "fake-openai",
-                        presetId,
-                    },
-                ]),
-            },
+        // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config
+        // keys answer 410. Preset row is seeded directly (CP exposes no preset write face).
+        const { templateId } = await seedUserAgentTemplate(request, workspaceHeaders, {
+            userId,
+            name: "SessionBranchAgent",
+            description: "Workspace-bound host fixture for branch path verification",
+            systemPrompt: "Respond briefly using only the current chat context.",
+            toolMode: "workspace",
+            modelIntent: { provider: "openai", model: "fake-openai" },
+            presetName: "Session Branch Role",
+            presetPermissions: [{ actionClass: "read", resource: "*" }],
         });
-        expect(templateWrite.status(), await templateWrite.text()).toBe(200);
 
         const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {
             headers: workspaceHeaders,

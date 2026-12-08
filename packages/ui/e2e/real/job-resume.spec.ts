@@ -1,5 +1,4 @@
 // timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
-import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { generateE2EPassword } from "./helpers/password";
@@ -9,6 +8,7 @@ import { test, expect } from "@playwright/test";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { ensureWorkspace } from "./helpers/workspace";
 import { ensureUserDefaultFakeConnection } from "./helpers/agent-principal";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
@@ -88,33 +88,22 @@ test.describe("@host PLAN-0344 durable job resume", () => {
         expect(me.ok(), await me.text()).toBeTruthy();
         const userId = ((await me.json()) as { id: string }).id;
         seedUserGrant(userId, sharedWs);
-        const presetId = randomUUID(),
-            templateId = randomUUID();
         const rolePermissions = [
             { actionClass: "read", resource: "*" },
             { actionClass: "write", resource: "*" },
         ];
-        const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-            headers: bootHeaders,
-            data: {
-                presets: JSON.stringify([
-                    { id: presetId, name: "JobResume Role", permissions: rolePermissions },
-                ]),
-                templates: JSON.stringify([
-                    {
-                        id: templateId,
-                        name: "JobResumeAgent",
-                        description: "Workspace-bound host fixture for durable job resume",
-                        systemPrompt: "Respond briefly using only the current chat context.",
-                        toolMode: "workspace",
-                        provider: "openai",
-                        model: "fake-openai",
-                        presetId,
-                    },
-                ]),
-            },
+        // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config
+        // keys answer 410. Preset row is seeded directly (CP exposes no preset write face).
+        const { templateId } = await seedUserAgentTemplate(request, bootHeaders, {
+            userId,
+            name: "JobResumeAgent",
+            description: "Workspace-bound host fixture for durable job resume",
+            systemPrompt: "Respond briefly using only the current chat context.",
+            toolMode: "workspace",
+            modelIntent: { provider: "openai", model: "fake-openai" },
+            presetName: "JobResume Role",
+            presetPermissions: rolePermissions,
         });
-        expect(templateWrite.status(), await templateWrite.text()).toBe(200);
 
         const principalRes = await request.post(`${CP_URL}/api/v1/agent-principals`, {
             headers: bootHeaders,

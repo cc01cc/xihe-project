@@ -12,8 +12,8 @@ import {
     seedUserGrantPermissions,
 } from "./helpers/user-grants";
 import { LONG_TIMEOUT_MS } from "../timeouts";
-import { chooseRekaOption } from "./helpers/reka-select";
 import { openAgentsPanel } from "../helpers/agents-panel";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TEMPLATE_PROMPT = "Answer using only the scoped workspace material.";
@@ -129,44 +129,28 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     const templatePanel = page.getByTestId("agent-config-panel");
     await expect(templatePanel).toBeVisible();
 
-    await page.getByTestId("agent-role-name").fill("Browser Reader");
-    await page.getByTestId("agent-role-add-permission").click();
-    // BL-547（task-175）：权限动作是 reka Select（触发器为 button），选项文本 = 动作类名本身。
-    await chooseRekaOption(page, page.getByTestId("agent-role-action-0"), /^read$/);
-    await page.getByTestId("agent-role-resource-0").fill("src/*");
-    await page.getByTestId("agent-role-add-permission").click();
-    await chooseRekaOption(page, page.getByTestId("agent-role-action-1"), /^write$/);
-    await page.getByTestId("agent-role-resource-1").fill("*");
-    const roleWritePromise = page.waitForResponse(
-        (response) =>
-            response.url().endsWith("/api/v1/config/user/agent-config") &&
-            response.request().method() === "PUT",
-    );
-    await page.getByTestId("agent-role-form").getByTestId("agent-role-save").click();
-    expect((await roleWritePromise).status()).toBe(200);
-
-    await page.getByTestId("agent-template-name").fill("Browser Workspace Reader");
-    await page.getByTestId("agent-template-description").fill("Template created through Settings");
-    await page.getByTestId("agent-template-prompt").fill(TEMPLATE_PROMPT);
-    // afe3b304d（设置页术语第二批）起 tool-mode 选项渲染 i18n 文案
-    // （`settings.agentTemplateToolModeWorkspace` = 「工作区工具」/「Workspace tools」，
-    //  AgentTemplatesPanel.vue 的 SelectItem），不再是裸枚举值 `workspace`。
-    await chooseRekaOption(
-        page,
-        page.getByTestId("agent-template-tool-mode"),
-        /^(工作区工具|Workspace tools)$/,
-    );
-    await chooseRekaOption(page, page.getByTestId("agent-template-role"), "Browser Reader");
-    await page.getByTestId("agent-template-provider").fill("openai");
-    await page.getByTestId("agent-template-model").fill("e2e-model");
-    const templateWritePromise = page.waitForResponse(
-        (response) =>
-            response.url().endsWith("/api/v1/config/user/agent-config") &&
-            response.request().method() === "PUT",
-    );
-    await page.getByTestId("agent-template-form").getByTestId("agent-template-save").click();
-    expect((await templateWritePromise).status()).toBe(200);
-
+    // task-1914 / D-2013 + dbce3bf99：旧「新建角色/新建模板」表单（`agent-role-*` /
+    // `agent-template-name|role|provider|model|form`）已整体退役；现役设置页只剩模板读面
+    // （表格/详情/编辑/版本/归档）。模板改走 `POST /api/v1/agent-templates`，preset 行由隔离库
+    // 直插（CP 无 preset 写面）。本用例的验收点仍是真栈模板+主体+绑定链路，故用夹具建模板，
+    // 再在设置页读回同一行（下面重进设置页时面板会重新拉取列表）。
+    await seedUserAgentTemplate(request, owner.headers, {
+        userId: actorUserId,
+        name: "Browser Workspace Reader",
+        description: "Template created through Settings",
+        systemPrompt: TEMPLATE_PROMPT,
+        toolMode: "workspace",
+        modelIntent: { provider: "openai", model: "e2e-model" },
+        presetName: "Browser Reader",
+        presetPermissions: [
+            { actionClass: "read", resource: "src/*" },
+            { actionClass: "write", resource: "*" },
+        ],
+    });
+    await page.reload({ waitUntil: "load" });
+    await expect(templatePanel.getByText("Browser Workspace Reader")).toBeVisible({
+        timeout: LONG_TIMEOUT_MS,
+    });
     const templatesResponse = await request.get(`${CP_URL}/api/v1/agent-templates?layer=user`, {
         headers: owner.headers,
     });
@@ -195,7 +179,7 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     expect(typeof selectedTemplate!.toolMode, "CP 必须下发 toolMode").toBe("string");
     expect(typeof selectedTemplate!.provider, "CP 必须下发 provider").toBe("string");
     const templateId = requireUuid(selectedTemplate!.id);
-    await expect(templatePanel.getByTestId(`agent-template-${templateId}`)).toContainText(
+    await expect(templatePanel.getByTestId(`agent-template-row-${templateId}`)).toContainText(
         "Browser Workspace Reader",
     );
     await page.screenshot({
@@ -528,24 +512,17 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
         ),
     ).toBe(1);
     const templateAuditDetails = JSON.parse(templateAudit) as Record<string, unknown>;
+    // task-1914：模板表行的审计由 `AgentTemplateWriteSupport.recordAudit` 写
+    // （action=`agent_template_created`，details 里是 scope/scopeId/templateId/presetId/version），
+    // 不再是旧 config 写面的 `changedKeys`/`permissionDiff`。
     expect(templateAuditDetails).toMatchObject({
         authorizationAction: "CREATE_TEMPLATE",
-        layer: "user",
-        changedKeys: ["templates"],
+        scope: "user",
+        scopeId: actorUserId,
         templateId,
         presetId: selectedTemplate!.presetId,
-        permissionDiff: [
-            { actionClass: "read", resource: "src/*" },
-            { actionClass: "write", resource: "*" },
-        ],
     });
     expect(templateAudit).not.toContain(TEMPLATE_PROMPT);
-    const templateConfigAudit = queryIsolatedPostgres(
-        `SELECT new_value FROM config_audit WHERE layer = 'user' AND domain = 'agent-templates' ` +
-            `AND config_key = 'templates' ORDER BY changed_at DESC LIMIT 1`,
-    );
-    expect(templateConfigAudit).toMatch(/^present:/);
-    expect(templateConfigAudit).not.toContain(TEMPLATE_PROMPT);
     expect(
         scalarCount(
             `SELECT count(*) FROM audit_logs WHERE action = 'workspace_agent_bound' AND user_id = '${actorUserId}'::uuid AND workspace_id = '${workspaceA}'::uuid AND resource_id = '${principalId}'`,
@@ -619,17 +596,24 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
     // 面板随之消失，并仍**严格**断言它已不在（不是把断言删掉，只是换到正确的时机）。
     await page.goto("/settings/user/agent-config", { waitUntil: "load" });
     await expect(page.getByTestId("workspace-agent-management-dialog")).toHaveCount(0);
-    const deleteTemplateButton = page.getByTestId(`agent-template-delete-${templateId}`);
-    await deleteTemplateButton.click();
-    await expect(deleteTemplateButton).toContainText("再次点击确认删除");
-    const deleteTemplateWritePromise = page.waitForResponse(
+    // task-1914：模板归档 = `POST /agent-templates/{id}/archive`（两次点击确认；行随后从
+    // active 列表消失，归档行仍在 includeArchived=true 的历史里）。
+    await templatePanel.getByTestId(`agent-template-open-${templateId}`).click();
+    const detailDrawer = page.getByTestId("agent-template-detail-drawer");
+    await expect(detailDrawer).toBeVisible({ timeout: LONG_TIMEOUT_MS });
+    const archiveButton = detailDrawer.getByTestId(`agent-template-archive-${templateId}`);
+    await archiveButton.click();
+    await expect(archiveButton).toContainText(/再次|confirm/i);
+    const archiveWritePromise = page.waitForResponse(
         (response) =>
-            response.url().endsWith("/api/v1/config/user/agent-config") &&
-            response.request().method() === "PUT",
+            response.url().endsWith(`/api/v1/agent-templates/${templateId}/archive`) &&
+            response.request().method() === "POST",
     );
-    await deleteTemplateButton.click();
-    expect((await deleteTemplateWritePromise).status()).toBe(200);
-    await expect(page.getByTestId(`agent-template-${templateId}`)).toHaveCount(0);
+    await archiveButton.click();
+    expect((await archiveWritePromise).status()).toBe(200);
+    await page.keyboard.press("Escape");
+    await expect(detailDrawer).toBeHidden();
+    await expect(templatePanel.getByTestId(`agent-template-row-${templateId}`)).toHaveCount(0);
     const snapshotAfterTemplateDelete = JSON.parse(
         queryIsolatedPostgres(
             `SELECT template_snapshot::text FROM agent_principals WHERE id = '${principalId}'::uuid`,

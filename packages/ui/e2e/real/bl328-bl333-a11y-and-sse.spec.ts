@@ -24,7 +24,11 @@ import { ensureFakeUserProvider } from "./helpers/fake-provider";
 import { generateE2EPassword } from "./helpers/password";
 import { ensureWorkspace } from "./helpers/workspace";
 import { seedUserGrant } from "./helpers/user-grants";
-import { chooseWorkspacePrincipalById } from "./helpers/agent-principal";
+import {
+    chooseWorkspacePrincipalById,
+    openAgentSessionSelector,
+} from "./helpers/agent-principal";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import {
     CP_URL,
     ensureAgentWorkspaceBinding,
@@ -44,33 +48,18 @@ async function createBoundAgent(
     headers: Record<string, string>,
 ): Promise<string> {
     seedUserGrant(userId, workspaceId, [{ actionClass: "delete", resource: "*" }]);
-    const presetId = randomUUID(),
-        templateId = randomUUID();
-    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-        headers,
-        data: {
-            presets: JSON.stringify([
-                {
-                    id: presetId,
-                    name: "Follow-up Approval Role",
-                    permissions: [{ actionClass: "delete", resource: "*" }],
-                },
-            ]),
-            templates: JSON.stringify([
-                {
-                    id: templateId,
-                    name: "FollowUpApprovalAgent",
-                    description: "Bounded Agent for real Follow-up queue verification",
-                    systemPrompt: "Use only the Workspace tools provided by CP.",
-                    toolMode: "workspace",
-                    provider: "openai",
-                    model: "fake-openai",
-                    presetId,
-                },
-            ]),
-        },
+    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // answer 410. Preset row is seeded directly (CP exposes no preset write face).
+    const { templateId } = await seedUserAgentTemplate(request, headers, {
+        userId,
+        name: "FollowUpApprovalAgent",
+        description: "Bounded Agent for real Follow-up queue verification",
+        systemPrompt: "Use only the Workspace tools provided by CP.",
+        toolMode: "workspace",
+        modelIntent: { provider: "openai", model: "fake-openai" },
+        presetName: "Follow-up Approval Role",
+        presetPermissions: [{ actionClass: "delete", resource: "*" }],
     });
-    expect(templateWrite.status(), await templateWrite.text()).toBe(200);
 
     const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers,
@@ -146,8 +135,11 @@ async function bootstrapSession(request: APIRequestContext, page: Page): Promise
         { id: auth.workspaceId, name: "Default Workspace" },
     );
 
-    await page.goto(`/workspace/${auth.workspaceId}`, { waitUntil: "domcontentloaded" });
-    await page.getByTestId("workspace-create-session").click();
+    // task-34 / task-1655: `/workbench/:id` is the workspace container; `/workspace/:id` is a 404.
+    await page.goto(`/workbench/${auth.workspaceId}`, { waitUntil: "domcontentloaded" });
+    // task-1564 / D-1963: the overview page renders the shipped "new chat" entry, not the
+    // retired `workspace-create-session` button (that id only exists inside a session-empty state).
+    await openAgentSessionSelector(page);
     const agentSelect = page.getByTestId("workspace-agent-principal-select");
     await expect(agentSelect).toBeVisible();
     // BL-547（task-175）：reka Select —— 按 id 反查名字后点选项。

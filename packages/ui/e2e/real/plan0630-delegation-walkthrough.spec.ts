@@ -2,7 +2,6 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import type { APIRequestContext, Page } from "@playwright/test";
 import {
@@ -14,6 +13,7 @@ import {
     waitForControlPlaneAgentReady,
 } from "./helpers/journey";
 import { seedUserGrantPermissions } from "./helpers/user-grants";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { workspaceSessionPath } from "../../src/lib/routes";
 import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
@@ -240,39 +240,24 @@ test.describe("@host PLAN-0630 T5.9 real delegation walkthrough", () => {
         ]);
         const connection = await ensureOpenAiCompatConnection(request, headers, MODEL_ID);
 
-        const presetId = randomUUID(),
-            templateId = randomUUID();
-        const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-            headers,
-            data: {
-                presets: JSON.stringify([
-                    {
-                        id: presetId,
-                        name: "PLAN0630 Delegation Role",
-                        permissions: [
-                            { actionClass: "write", resource: "*" },
-                            { actionClass: "SPAWN_AGENT", resource: "*" },
-                        ],
-                    },
-                ]),
-                templates: JSON.stringify([
-                    {
-                        id: templateId,
-                        name: "PLAN0630 Delegation Agent",
-                        description: "CP-owned spawn_agent walkthrough fixture",
-                        systemPrompt:
-                            "You are an orchestration agent. When the user asks you to spawn a child agent, call the spawn_agent tool with the given prompt. Reply concisely.",
-                        // host-e2e §3: spawn_agent is a CP-owned MCP tool and only exists
-                        // for a workspace-tool run (toolMode=workspace).
-                        toolMode: "workspace",
-                        provider: "openai",
-                        model: MODEL_ID,
-                        presetId,
-                    },
-                ]),
-            },
+        // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config
+        // keys answer 410. Preset row is seeded directly (CP exposes no preset write face).
+        const { templateId } = await seedUserAgentTemplate(request, headers, {
+            userId,
+            name: "PLAN0630 Delegation Agent",
+            description: "CP-owned spawn_agent walkthrough fixture",
+            systemPrompt:
+                "You are an orchestration agent. When the user asks you to spawn a child agent, call the spawn_agent tool with the given prompt. Reply concisely.",
+            // host-e2e §3: spawn_agent is a CP-owned MCP tool and only exists
+            // for a workspace-tool run (toolMode=workspace).
+            toolMode: "workspace",
+            modelIntent: { provider: "openai", model: MODEL_ID },
+            presetName: "PLAN0630 Delegation Role",
+            presetPermissions: [
+                { actionClass: "write", resource: "*" },
+                { actionClass: "SPAWN_AGENT", resource: "*" },
+            ],
         });
-        expect(templateWrite.status(), await templateWrite.text()).toBe(200);
 
         const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {
             headers,

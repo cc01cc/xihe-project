@@ -86,6 +86,8 @@ test.describe("@host PLAN-0492 run-budget exhaustion", () => {
         const [saveResponse] = await Promise.all([
             page.waitForResponse(
                 (response) =>
+                    // Not the retired template keys: this asserts the unrelated `runMaxTokens`
+                    // agent-config scalar save (task-1914 only retired `presets`/`templates`).
                     response.url().includes("/api/v1/config/user/agent-config") &&
                     response.request().method() === "PUT",
             ),

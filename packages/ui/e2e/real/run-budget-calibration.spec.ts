@@ -13,6 +13,7 @@ import {
     waitForControlPlaneAgentReady,
 } from "./helpers/journey";
 import { seedUserGrant } from "./helpers/user-grants";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 import { agentName } from "./helpers/agent-name";
 
@@ -167,40 +168,30 @@ async function approveAllPending(
     return ids.length;
 }
 
-type Auth = { authToken: string; workspaceId: string; headers: Record<string, string> };
+type Auth = {
+    authToken: string;
+    workspaceId: string;
+    userId: string;
+    headers: Record<string, string>;
+};
 
 async function createPrincipal(
     request: APIRequestContext,
     auth: Auth,
     options: { name: string; toolMode: string },
 ): Promise<string> {
-    const presetId = randomUUID();
-    const templateId = randomUUID();
-    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-        headers: auth.headers,
-        data: {
-            presets: JSON.stringify([
-                {
-                    id: presetId,
-                    name: `${options.name} Role`,
-                    permissions: [{ actionClass: "write", resource: "*" }],
-                },
-            ]),
-            templates: JSON.stringify([
-                {
-                    id: templateId,
-                    name: options.name,
-                    description: "Token calibration fixture",
-                    systemPrompt: "You are a helpful assistant. Answer in Chinese.",
-                    toolMode: options.toolMode,
-                    provider: "openai",
-                    model: MODEL_ID,
-                    presetId,
-                },
-            ]),
-        },
+    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // answer 410. Preset row is seeded directly (CP exposes no preset write face).
+    const { templateId } = await seedUserAgentTemplate(request, auth.headers, {
+        userId: auth.userId,
+        name: options.name,
+        description: "Token calibration fixture",
+        systemPrompt: "You are a helpful assistant. Answer in Chinese.",
+        toolMode: options.toolMode === "workspace" ? "workspace" : "none",
+        modelIntent: { provider: "openai", model: MODEL_ID },
+        presetName: `${options.name} Role`,
+        presetPermissions: [{ actionClass: "write", resource: "*" }],
     });
-    expect(templateWrite.status(), await templateWrite.text()).toBe(200);
     const principalRes = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers: auth.headers,
         data: { name: options.name, templateId },
@@ -230,12 +221,11 @@ test.describe("@host PLAN-0492 T0.3 token calibration", () => {
         const ctx = await registerJourneyUser(request, "run-budget-calibration");
         const wsId = ctx.workspaceId;
         const headers = { ...ctx.headers, "X-Workspace-Id": wsId };
-        const auth: Auth = { authToken: ctx.authToken, workspaceId: wsId, headers };
-
         const meRes = await request.get(`${CP_URL}/api/v1/auth/me`, { headers });
         expect(meRes.ok(), await meRes.text()).toBeTruthy();
         const userId = ((await meRes.json()) as { id: string }).id;
         seedUserGrant(userId, wsId, [{ actionClass: "write", resource: "*" }]);
+        const auth: Auth = { authToken: ctx.authToken, workspaceId: wsId, userId, headers };
 
         const chatPrincipal = await createPrincipal(request, auth, {
             // CP name rule (D-v23): spaces are rejected with INVALID_NAME_FORMAT.

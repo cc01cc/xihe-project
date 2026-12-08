@@ -4,6 +4,7 @@ import { generateE2EPassword } from "./helpers/password";
 import { ensureWorkspace } from "./helpers/workspace";
 import { seedUserGrant } from "./helpers/user-grants";
 import { chooseWorkspacePrincipalById } from "./helpers/agent-principal";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import {
     ensureAgentWorkspaceBinding,
     getRootBranchId,
@@ -24,33 +25,18 @@ async function createBoundAgent(
     headers: Record<string, string>,
 ): Promise<string> {
     seedUserGrant(userId, workspaceId, [{ actionClass: "delete", resource: "*" }]);
-    const presetId = randomUUID(),
-        templateId = randomUUID();
-    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-        headers,
-        data: {
-            presets: JSON.stringify([
-                {
-                    id: presetId,
-                    name: "Follow-up Approval Role",
-                    permissions: [{ actionClass: "delete", resource: "*" }],
-                },
-            ]),
-            templates: JSON.stringify([
-                {
-                    id: templateId,
-                    name: "FollowUpApprovalAgent",
-                    description: "Bounded Agent for real Follow-up queue verification",
-                    systemPrompt: "Use only the Workspace tools provided by CP.",
-                    toolMode: "workspace",
-                    provider: "openai",
-                    model: "fake-openai",
-                    presetId,
-                },
-            ]),
-        },
+    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // answer 410. Preset row is seeded directly (CP exposes no preset write face).
+    const { templateId } = await seedUserAgentTemplate(request, headers, {
+        userId,
+        name: "FollowUpApprovalAgent",
+        description: "Bounded Agent for real Follow-up queue verification",
+        systemPrompt: "Use only the Workspace tools provided by CP.",
+        toolMode: "workspace",
+        modelIntent: { provider: "openai", model: "fake-openai" },
+        presetName: "Follow-up Approval Role",
+        presetPermissions: [{ actionClass: "delete", resource: "*" }],
     });
-    expect(templateWrite.status(), await templateWrite.text()).toBe(200);
 
     const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers,

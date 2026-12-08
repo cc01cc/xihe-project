@@ -27,6 +27,7 @@ import {
     seedPage,
 } from "./helpers/journey";
 import { seedUserGrant } from "./helpers/user-grants";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 
 const MODEL_ID = process.env.XIHE_E2E_FAKE_MODEL ?? "fake-openai";
 
@@ -126,35 +127,18 @@ async function ensureAgentPrincipal(
     const userId = ((await me.json()) as { id: string }).id;
     seedUserGrant(userId, workspaceId, [{ actionClass: "write", resource: "*" }]);
 
-    const presetId = randomUUID(),
-        templateId = randomUUID();
-    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-        headers,
-        data: {
-            presets: JSON.stringify([
-                {
-                    id: presetId,
-                    name: "PLAN-0688 Role",
-                    permissions: [{ actionClass: "write", resource: "*" }],
-                },
-            ]),
-            templates: JSON.stringify([
-                {
-                    id: templateId,
-                    name: "PLAN0688Agent",
-                    description: "Static tool-card fixture; no agent run is required.",
-                    systemPrompt: "Use only the Workspace tools provided by CP.",
-                    toolMode: "workspace",
-                    provider: "openai",
-                    model: MODEL_ID,
-                    presetId,
-                },
-            ]),
-        },
+    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // answer 410. Preset row is seeded directly (CP exposes no preset write face).
+    const { templateId } = await seedUserAgentTemplate(request, headers, {
+        userId,
+        name: "PLAN0688Agent",
+        description: "Static tool-card fixture; no agent run is required.",
+        systemPrompt: "Use only the Workspace tools provided by CP.",
+        toolMode: "workspace",
+        modelIntent: { provider: "openai", model: MODEL_ID },
+        presetName: "PLAN-0688 Role",
+        presetPermissions: [{ actionClass: "write", resource: "*" }],
     });
-    if (templateWrite.status() !== 200) {
-        throw new Error(`template write ${templateWrite.status()}: ${await templateWrite.text()}`);
-    }
     const principalWrite = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers,
         data: { name: "PLAN0688Agent", templateId },

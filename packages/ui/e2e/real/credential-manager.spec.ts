@@ -31,6 +31,10 @@ import {
 } from "./helpers/journey";
 import { createWorkspaceSessionWithPrincipal } from "./helpers/agent-principal";
 import { seedUserGrant, seedUserGrantPermissions } from "./helpers/user-grants";
+import {
+    seedUserAgentTemplate,
+    seedUserTemplatePreset,
+} from "./helpers/agent-template-fixture";
 import { ensureWorkspace } from "./helpers/workspace";
 
 import { agentName } from "./helpers/agent-name";
@@ -286,86 +290,52 @@ test("@host credential manager — UI registration, role block, binding, lease u
         { actionClass: "credential_reveal", resource: `credential:${revealCredentialId}` },
     ]);
 
-    // --- T4.1 ② 角色凭据区块（含 T4.2 天花板警告）---
-    await page.goto("/settings/user/agent-config", { waitUntil: "load" });
-    const panel = page.getByTestId("agent-config-panel");
-    await expect(panel).toBeVisible({ timeout: LONG_TIMEOUT_MS });
-    await panel.getByTestId("agent-role-name").fill("E2E Credential Role");
+    // --- T4.1 ② 模板天花板（T4.2 的等价负向判据）---
+    // task-1914 / D-2013 后 UI 没有“新建模板”入口，`agent-role-name`/`agent-role-save`/
+    // `credential-role-block` 所在旧面板已随 dbce3bf99 退役；模板改走
+    // `POST /api/v1/agent-templates`。天花板判据保留在**同一真源**上：模板声明的 defaultGrants
+    // 只引用 reveal 凭据（无 credential_use 覆盖）时，CP 拒绝（`requireAtomsWithinGrants`
+    // ⇒ FORBIDDEN），与旧 UI 的“未覆盖凭据阻止保存”是同一规则。
+    const uncoveredTemplate = await request.post(`${CP_URL}/api/v1/agent-templates`, {
+        headers: authHeaders,
+        data: {
+            scope: "user",
+            scopeId: userId,
+            name: `E2E Uncovered Agent ${Date.now()}`,
+            description: "Credential-atom ceiling probe (fixture)",
+            systemPrompt: "Use only the Workspace tools provided by CP.",
+            toolMode: "workspace",
+            modelIntent: { provider: "openai", model: "fake-openai" },
+            defaultGrants: [
+                { actionClass: "credential_use", resource: `credential:${revealCredentialId}` },
+            ],
+            presetId: seedUserTemplatePreset(userId, "E2E Credential Role", [
+                { actionClass: "credential_use", resource: `credential:${leaseCredentialId}` },
+            ]),
+        },
+    });
+    expect(uncoveredTemplate.status(), await uncoveredTemplate.text()).toBe(403);
 
-    const roleBlock = panel.getByTestId("credential-role-block");
-    await expect(roleBlock).toBeVisible();
-    await roleBlock.getByTestId("credential-role-search").fill("e2e-managed");
-    // 天花板用例：先附加未覆盖的 reveal 凭据（无 credential_use 覆盖）→ 保存被阻止。
-    await roleBlock.getByTestId(`credential-role-option-${revealCredentialId}`).setChecked(true);
-    await roleBlock.getByTestId(`credential-role-option-${leaseCredentialId}`).setChecked(true);
-    await roleBlock.getByTestId("credential-role-attach").click();
-    await expect(roleBlock.getByTestId("credential-role-attached")).toBeVisible();
-    await panel.getByTestId("agent-role-save").click();
-    const ceilingWarning = panel.getByTestId("agent-role-ceiling-warning");
-    await expect(ceilingWarning, "未覆盖凭据阻止保存").toBeVisible({ timeout: LONG_TIMEOUT_MS });
-    await expect(ceilingWarning).toContainText(revealCredentialId!);
+    // 去掉未覆盖原子后，同一模板契约接受（positive 对照，避免“恒拒绝”假绿）。
+    const coveredTemplate = await seedUserAgentTemplate(request, authHeaders, {
+        userId,
+        name: `E2E Manager Agent ${Date.now()}`,
+        description: "Bounded Agent fixture for the credential manager flow",
+        systemPrompt: "Use only the Workspace tools provided by CP.",
+        toolMode: "workspace",
+        modelIntent: { provider: "openai", model: "fake-openai" },
+        presetName: "E2E Credential Role",
+        presetPermissions: [
+            { actionClass: "credential_use", resource: `credential:${leaseCredentialId}` },
+        ],
+    });
+    const templateId = coveredTemplate.templateId;
+    await page.goto("/resources/credentials?layer=USER", { waitUntil: "load" });
     await page.screenshot({
         scale: "css",
         path: path.join(EVIDENCE_DIR, "s2-ceiling-warning.png"),
         fullPage: true,
     });
-    await expect(
-        panel.locator('[data-testid^="agent-role-"]').filter({ hasText: "E2E Credential Role" }),
-    ).toHaveCount(0);
-
-    // 移除未覆盖原子后保存成功。
-    await roleBlock.getByTestId(`credential-role-remove-${revealCredentialId}`).click();
-    await panel.getByTestId("agent-role-save").click();
-    await expect(
-        panel
-            .locator('[data-testid^="agent-role-"]')
-            .filter({ hasText: "E2E Credential Role" })
-            .first(),
-    ).toContainText("credential_use", { timeout: LONG_TIMEOUT_MS });
-    await page.screenshot({
-        scale: "css",
-        path: path.join(EVIDENCE_DIR, "s3-role-block.png"),
-        fullPage: true,
-    });
-
-    // 模板与 principal 走 API（引用 UI 保存出的 presetId），绑定在 UI 完成。
-    const templatesResponse = await request.get(
-        `${CP_URL}/api/v1/config/agent-config?layer=user&includeMeta=true`,
-        {
-            headers: authHeaders,
-        },
-    );
-    expect(templatesResponse.ok(), await templatesResponse.text()).toBe(true);
-    const templateEntries = (await templatesResponse.json()) as {
-        entries?: Record<string, string>;
-    };
-    const roles = JSON.parse(templateEntries.entries?.presets ?? "[]") as Array<{
-        id: string;
-        name: string;
-    }>;
-    const presetId = roles.find((role) => role.name === "E2E Credential Role")?.id;
-    expect(presetId, "UI 保存的 role 必须可读").toBeTruthy();
-
-    const templateId = randomUUID();
-    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-        headers: authHeaders,
-        data: {
-            presets: templateEntries.entries?.presets ?? "[]",
-            templates: JSON.stringify([
-                {
-                    id: templateId,
-                    name: `E2E Manager Agent ${Date.now()}`,
-                    description: "Bounded Agent fixture for the credential manager flow",
-                    systemPrompt: "Use only the Workspace tools provided by CP.",
-                    toolMode: "workspace",
-                    provider: "openai",
-                    model: "fake-openai",
-                    presetId,
-                },
-            ]),
-        },
-    });
-    expect(templateWrite.status(), await templateWrite.text()).toBe(200);
     const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers: authHeaders,
         data: {

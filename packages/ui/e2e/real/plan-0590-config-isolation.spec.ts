@@ -21,7 +21,6 @@
 //   node scripts/e2e-host.mjs --llm-mode=mock e2e/real/plan-0590-config-isolation.spec.ts
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { agentName } from "./helpers/agent-name";
 import { createSessionWithPrincipal } from "./helpers/agent-principal";
@@ -37,6 +36,7 @@ import {
     type JourneyContext,
 } from "./helpers/journey";
 import { seedUserGrantPermissions, standardWorkspaceUserPermissions } from "./helpers/user-grants";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { LONG_TIMEOUT_MS, REAL_PROVIDER_POLL_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
 /**
@@ -146,27 +146,17 @@ async function provisionPlainChatPrincipal(
     const { id: userId } = (await me.json()) as { id: string };
     seedUserGrantPermissions(userId, standardWorkspaceUserPermissions(auth.workspaceId));
 
-    const presetId = randomUUID(),
-        templateId = randomUUID();
-    const template = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-        headers,
-        data: {
-            presets: JSON.stringify([{ id: presetId, name: `${name} Role`, permissions: [] }]),
-            templates: JSON.stringify([
-                {
-                    id: templateId,
-                    name,
-                    description: "PLAN-0590 plain-chat fixture (no MCP tools)",
-                    systemPrompt: "Answer with one short sentence.",
-                    toolMode: "none",
-                    provider: "openai",
-                    model: "fake-openai",
-                    presetId,
-                },
-            ]),
-        },
+    // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config keys
+    // answer 410. Preset row is seeded directly (CP exposes no preset write face).
+    const { templateId } = await seedUserAgentTemplate(request, headers, {
+        userId,
+        name,
+        description: "PLAN-0590 plain-chat fixture (no MCP tools)",
+        systemPrompt: "Answer with one short sentence.",
+        toolMode: "none",
+        modelIntent: { provider: "openai", model: "fake-openai" },
+        presetPermissions: [],
     });
-    expect(template.status(), await template.text()).toBe(200);
 
     const created = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers,

@@ -1,5 +1,4 @@
 // timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
-import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
@@ -16,6 +15,7 @@ import {
 } from "./helpers/journey";
 import { bindSessionViaApi } from "./helpers/session-binding";
 import { seedUserGrant } from "./helpers/user-grants";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
 // PLAN-0372 (BL-28) decision #B: real-lane workspace tool round-trip over the
@@ -83,34 +83,19 @@ test.describe("@host PLAN-0372 real lane — OpenAI-compatible tool round-trip",
         expect(meRes.ok(), await meRes.text()).toBeTruthy();
         const userId = ((await meRes.json()) as { id: string }).id;
         seedUserGrant(userId, wsId, [{ actionClass: "write", resource: "*" }]);
-        const setupHeaders = { ...headers, "X-Workspace-Id": wsId },
-            presetId = randomUUID(),
-            templateId = randomUUID();
-        const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-            headers: setupHeaders,
-            data: {
-                presets: JSON.stringify([
-                    {
-                        id: presetId,
-                        name: "Real Compat Role",
-                        permissions: [{ actionClass: "write", resource: "*" }],
-                    },
-                ]),
-                templates: JSON.stringify([
-                    {
-                        id: templateId,
-                        name: "RealCompatAgent",
-                        description: "Workspace-bound fixture for the openai-compat round trip",
-                        systemPrompt: "Use only the Workspace tools provided by CP.",
-                        toolMode: "workspace",
-                        provider: "openai",
-                        model: MODEL_ID,
-                        presetId,
-                    },
-                ]),
-            },
+        const setupHeaders = { ...headers, "X-Workspace-Id": wsId };
+        // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config
+        // keys answer 410. Preset row is seeded directly (CP exposes no preset write face).
+        const { templateId } = await seedUserAgentTemplate(request, setupHeaders, {
+            userId,
+            name: "RealCompatAgent",
+            description: "Workspace-bound fixture for the openai-compat round trip",
+            systemPrompt: "Use only the Workspace tools provided by CP.",
+            toolMode: "workspace",
+            modelIntent: { provider: "openai", model: MODEL_ID },
+            presetName: "Real Compat Role",
+            presetPermissions: [{ actionClass: "write", resource: "*" }],
         });
-        expect(templateWrite.status(), await templateWrite.text()).toBe(200);
         const principalRes = await request.post(`${CP_URL}/api/v1/agent-principals`, {
             headers: setupHeaders,
             data: { name: "RealCompatAgent", templateId },

@@ -1,5 +1,4 @@
 // timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
-import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
@@ -15,6 +14,7 @@ import {
     waitForControlPlaneAgentReady,
 } from "./helpers/journey";
 import { seedUserGrant } from "./helpers/user-grants";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
 const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock";
@@ -44,33 +44,18 @@ test.describe("@host PLAN-0572 tool card refresh", () => {
         expect(meRes.ok(), await meRes.text()).toBeTruthy();
         const userId = ((await meRes.json()) as { id: string }).id;
         seedUserGrant(userId, wsId, [{ actionClass: "write", resource: "*" }]);
-        const presetId = randomUUID(),
-            templateId = randomUUID();
-        const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-            headers,
-            data: {
-                presets: JSON.stringify([
-                    {
-                        id: presetId,
-                        name: "PLAN-0572 Role",
-                        permissions: [{ actionClass: "write", resource: "*" }],
-                    },
-                ]),
-                templates: JSON.stringify([
-                    {
-                        id: templateId,
-                        name: "PLAN0572Agent",
-                        description: "Workspace-bound fixture for the tool card refresh case",
-                        systemPrompt: "Use only the Workspace tools provided by CP.",
-                        toolMode: "workspace",
-                        provider: "openai",
-                        model: MODEL_ID,
-                        presetId,
-                    },
-                ]),
-            },
+        // task-1914 / D-2013: template rows live in `agent_templates`; the retired agent-config
+        // keys answer 410. Preset row is seeded directly (CP exposes no preset write face).
+        const { templateId } = await seedUserAgentTemplate(request, headers, {
+            userId,
+            name: "PLAN0572Agent",
+            description: "Workspace-bound fixture for the tool card refresh case",
+            systemPrompt: "Use only the Workspace tools provided by CP.",
+            toolMode: "workspace",
+            modelIntent: { provider: "openai", model: MODEL_ID },
+            presetName: "PLAN-0572 Role",
+            presetPermissions: [{ actionClass: "write", resource: "*" }],
         });
-        expect(templateWrite.status(), await templateWrite.text()).toBe(200);
         const principalRes = await request.post(`${CP_URL}/api/v1/agent-principals`, {
             headers,
             data: { name: "PLAN0572Agent", templateId },

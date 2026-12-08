@@ -1,5 +1,4 @@
 // timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
-import { randomUUID } from "node:crypto";
 import { generateE2EPassword } from "./helpers/password";
 import { seedUserGrant } from "./helpers/user-grants";
 import {
@@ -14,6 +13,8 @@ import { ensureFakeUserProvider } from "./helpers/fake-provider";
 import { chooseFirstRekaOption } from "./helpers/reka-select";
 import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 import { agentName } from "./helpers/agent-name";
+import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
+import { openAgentSessionSelector } from "./helpers/agent-principal";
 
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock";
@@ -35,33 +36,17 @@ async function createBoundAgent(
         { actionClass: "delete", resource: "*" },
         { actionClass: "write", resource: "*" },
     ]);
-    const presetId = randomUUID(),
-        templateId = randomUUID();
-    const templateWrite = await request.put(`${CP_URL}/api/v1/config/user/agent-config`, {
-        headers,
-        data: {
-            presets: JSON.stringify([
-                {
-                    id: presetId,
-                    name: `${name} Role`,
-                    permissions: [{ actionClass, resource: "*" }],
-                },
-            ]),
-            templates: JSON.stringify([
-                {
-                    id: templateId,
-                    name,
-                    description: "Bounded Agent fixture for Host approval verification",
-                    systemPrompt: "Use only the Workspace tools provided by CP.",
-                    toolMode: "workspace",
-                    provider: "openai",
-                    model: "fake-openai",
-                    presetId,
-                },
-            ]),
-        },
+    // task-1914 / D-2013: templates live in `agent_templates`; the retired agent-config keys
+    // answer 410. The preset comes from an isolated-DB seed because CP has no preset write face.
+    const { templateId } = await seedUserAgentTemplate(request, headers, {
+        userId,
+        name,
+        description: "Bounded Agent fixture for Host approval verification",
+        systemPrompt: "Use only the Workspace tools provided by CP.",
+        toolMode: "workspace",
+        modelIntent: { provider: "openai", model: "fake-openai" },
+        presetPermissions: [{ actionClass, resource: "*" }],
     });
-    expect(templateWrite.status(), await templateWrite.text()).toBe(200);
 
     const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers,
@@ -162,8 +147,13 @@ test("@host Chat approval — approve, reject and persistence in one flow", asyn
         name: "Default Workspace",
     });
 
-    await page.goto("/workspace/" + wsId, { waitUntil: "load" });
-    await page.getByTestId("workspace-create-session").click();
+    // task-34 / task-1655: the workspace container is `/workbench/:id`; `/workspace` is only the
+    // legacy module entry (it redirects to the picker) and `/workspace/:id` is a 404.
+    await page.goto("/workbench/" + wsId, { waitUntil: "load" });
+    // task-1564 / D-1963: the workspace overview no longer renders `workspace-create-session`
+    // (that id only exists in a `session-empty` surface). The shipped create entry is the
+    // sidebar/toolbar "new chat" + agent picker, which `openAgentSessionSelector` drives.
+    await openAgentSessionSelector(page);
     const agentSelect = page.getByTestId("workspace-agent-principal-select");
     await expect(agentSelect).toBeVisible();
     // BL-547（task-175）：reka Select —— native index 选择改为点第一项。
