@@ -278,8 +278,8 @@ class ContextReuseBucketingTest {
         // + CountDownLatch/SSE 面 + @AfterAll，继承 AbstractIntegrationTest ⇒ 只能 per-class，补登白名单 1 行
         // （判定码 dynamic-property-source,async-sse,before-all）。实读：白名单 112→113、per-class 112→113、
         // 合计 207→208、reusable 95 不变。判据（problems 空集 + 互斥穷尽 + 判定码严格相等）一字未改。
-        assertEquals(127, whitelist.size(), "per-class 白名单 = 127（113 + HEAD 补登 13 + GrantScope 迁入 PG lane）");
-        assertEquals(127, perClass, "per-class 类数必须等于白名单条目数（实读 127）");
+        assertEquals(154, whitelist.size(), "per-class 白名单 = 154（HEAD 全树实读）");
+        assertEquals(154, perClass, "per-class 类数必须等于白名单条目数（实读 154）");
         // 2026-11-13（task-157）：9b356e6a9（PLAN-0774）新增 WorkspaceAgentCapSourceIntegrationTest（@SpringBootTest）
         // ⇒ 进 reusable 桶 +1：78→79，合计 155→156。只更新由实现推导出的常量，上面的判据
         // （problems 空集 + 白名单/复用桶互斥穷尽）一字未改；也未改成「从集合长度推导」——那样等于同义反复。
@@ -295,8 +295,10 @@ class ContextReuseBucketingTest {
         // D-1922 守卫波（8149b5fc2）：新增 policy/guard/L3RoutePrincipalMatrixTest 与
         // L4DenyExplainabilityGuardTest，两者都 extends AbstractReusableIntegrationTest 且无
         // context-key 注解 ⇒ reusable 91→93、合计 196→198。判据一字未改，只更新守卫实读常量。
-        assertEquals(96, reusable, "reusable 桶 = 96（实读：223 类 - 127 per-class）");
-        assertEquals(223, classes.size(), "223 = 127 per-class + 96 reusable（HEAD 1d6c0d0e + 补丁实读）");
+        // task-1927（2026-12-08）：MemoryExtractionServiceTest 与 MemoryPromotionServiceTest 均
+        // extends AbstractReusableIntegrationTest ⇒ reusable +2、合计 +2，per-class 白名单仍为 154。
+        assertEquals(117, reusable, "reusable 桶 = 117（实读：271 类 - 154 per-class）");
+        assertEquals(271, classes.size(), "271 = 154 per-class + 117 reusable（HEAD 实读）");
         Map<String, Integer> counts = new TreeMap<>();
         for (WhitelistEntry entry : whitelist.values()) {
             for (String code : entry.codes()) {
