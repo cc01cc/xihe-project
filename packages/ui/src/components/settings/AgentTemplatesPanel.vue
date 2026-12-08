@@ -409,6 +409,7 @@ onMounted(() => {
             :workspace-id="workspaceId"
             :readonly="readonly"
             @update:open="setDetailOpen"
+            @created="loadList()"
         />
 
         <section

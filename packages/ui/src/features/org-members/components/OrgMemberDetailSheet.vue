@@ -37,7 +37,14 @@ const emit = defineEmits<{
     /** task-136：写面已接真实契约 ⇒ 两个动作交给页面的写窗口（本抽屉不自己发请求）。 */
     "change-role": [member: ApiOrgUnitMember];
     remove: [member: ApiOrgUnitMember];
+    /** 子区块（如 Agent clone）写成功；宿主列表需重新读面。 */
+    changed: [];
 }>();
+
+/** 转发子区块的写成功事件；真正的列表刷新在宿主 `OrgUnitMemberList` 的 `load`。 */
+function forwardChanged(): void {
+    emit("changed");
+}
 
 const { t } = useI18n();
 
@@ -104,6 +111,7 @@ const kindLabel = computed(() =>
                 <OrgMemberInstanceAgentSection
                     v-if="member.memberKind === 'agent_principal'"
                     :member="member"
+                    @changed="forwardChanged"
                 />
 
                 <!-- 账号专属：实例级权限包（task-1517 词表，不再出现「角色」）。 -->

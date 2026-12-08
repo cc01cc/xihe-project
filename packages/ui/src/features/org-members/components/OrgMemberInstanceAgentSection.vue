@@ -39,9 +39,8 @@ const props = defineProps<{ member: ApiOrgUnitMember }>();
 const emit = defineEmits<{ changed: [] }>();
 
 const { t } = useI18n();
-const { state: skillsGateState, retry: retrySkillsGate } = useInstanceWriteGate(
-    "MANAGE_AGENT_PRINCIPALS",
-);
+const { state: skillsGateState, retry: retrySkillsGate } =
+    useInstanceWriteGate("MANAGE_AGENT_PRINCIPALS");
 
 type SectionState = "loading" | "ready" | "missing" | "failed" | "gate-denied" | "gate-error";
 
@@ -162,9 +161,7 @@ function openAction(kind: "clone" | "save-as-template"): void {
     actionOpen.value = kind;
     actionError.value = "";
     actionName.value =
-        kind === "clone"
-            ? t("agentTemplates.cloneTitle")
-            : t("agentTemplates.saveAsTitle");
+        kind === "clone" ? t("agentTemplates.cloneTitle") : t("agentTemplates.saveAsTitle");
     actionDescription.value = "";
 }
 
@@ -201,9 +198,10 @@ async function confirmAction(): Promise<void> {
                 description: actionDescription.value.trim() || undefined,
                 scope: "user",
             });
-            toast.success(
-                t("agentTemplates.saveAsDone", { name: saved.name ?? actionName.value }),
-            );
+            toast.success(t("agentTemplates.saveAsDone", { name: saved.name ?? actionName.value }));
+            // 保存模板同样改写了实例内的模板清单；两分支统一走同一写后失效链路，
+            // 否则 clone 会刷新、save-as-template 不会，读面停在旧值。
+            emit("changed");
         }
         actionOpen.value = null;
     } catch (cause) {
@@ -217,7 +215,7 @@ async function confirmAction(): Promise<void> {
 </script>
 
 <template>
-<section
+    <section
         v-if="skillsGateState !== 'denied'"
         class="border-t pt-4"
         data-testid="org-member-detail-instance-agent"

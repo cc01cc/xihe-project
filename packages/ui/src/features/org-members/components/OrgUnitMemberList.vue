@@ -739,6 +739,7 @@ const errorDesc = computed(() =>
             @update:open="detailOpen = $event"
             @change-role="onDetailChangeRole"
             @remove="onDetailRemove"
+            @changed="load()"
         />
         <OrgMemberMoveDialog
             :open="movingMember !== null"

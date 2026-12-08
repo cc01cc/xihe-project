@@ -79,6 +79,24 @@ const REFRESH =
 // 判据 (b-1)：对 .value 指向的响应式集合做就地变更。
 const REFRESH_MUTATION =
     /[A-Za-z0-9_$.]*\.value\.(?:push|pop|shift|unshift|splice|sort|reverse)\s*\(/;
+// 判据 (b-1b)：把 .value 指向的集合**整体替换**成同一集合的派生结果。
+// 与「写错误态」的界线在两侧：必须是同一个 `.value` 集合替换为自身的
+// filter/concat/slice/map 结果（`myMemories.value = myMemories.value.filter(...)`）。
+// `state.error = message` 这类只改单个字段的赋值不匹配，因此不会被误认成刷新。
+// 不可变更新在 Vue/Pinia 里同样触发响应式失效，故与 push/splice 等价。
+const REFRESH_REPLACE =
+    /[A-Za-z0-9_$]+(?:\.[A-Za-z0-9_$]+)*\.value\s*=\s*[A-Za-z0-9_$]+(?:\.[A-Za-z0-9_$]+)*\.value\.(?:filter|concat|slice|map)\s*\(/;
+// 判据 (b-1c)：同一 ref 的**不可变合并**。展开自身后再写回，等于用新对象替换读面；
+// 反向引用 `\1` 保证两侧是同一个 ref（`state.error = message` 这类不匹配）。
+// 加 400 字符上界，避免跨函数把后面的无关更新当成这次写的失效。
+const REFRESH_IMMUTABLE_MERGE =
+    /([A-Za-z0-9_$]+(?:\.[A-Za-z0-9_$]+)*)\.value\s*=\s*\{\s*\.\.\.\s*\1\.value\b[\s\S]{0,400}?\}/;
+// 判据 (b-1d)：不可变合并的同时对子集合做 filter/slice/map 派生（移除/裁剪行）。
+const REFRESH_IMMUTABLE_NESTED = new RegExp(
+    String.raw`([A-Za-z0-9_$]+(?:\.[A-Za-z0-9_$]+)*)\.value\s*=\s*\{\s*\.\.\.\s*\1\.value\b` +
+        String.raw`[\s\S]{0,400}?\b\1\.value\.(?:[A-Za-z0-9_$]+\.)*` +
+        String.raw`(?:filter|concat|slice|map)\s*\(`,
+);
 // 判据 (b-2)：把 `await api.*` 的响应**整体**写进 ref。
 // 只认「响应变量 ⇒ .value 赋值」这一条链路，禁止泛化成「任何 .value 赋值都算刷新」——
 // 否则 `problem.value = toOrgWriteProblem(cause)` 这类**写错误态**也会被认成刷新（实测 run() 就会中招）。
@@ -108,6 +126,74 @@ const CROSS_MODULE_DELEGATES = [
     },
 ];
 
+/**
+ * 事件委托白名单（task-937 收口期新增）。组件自己不刷新，而是 `emit(<event>)` 把
+ * 生命周期交给宿主；宿主的 `@<event>` 绑定一个真正读面刷新的 handler。
+ *
+ * 这条链路**不能靠猜**：门的词法扫描看不到 `.vue` 模板绑定，只能靠登记后逐条复核。
+ * 每条必须给出五件事，缺一件或验不过 ⇒ `E_EMIT_DELEGATE_UNVERIFIED` + exit 2，
+ * 与 `CROSS_MODULE_DELEGATES` 同样的「白名单不许烂成第二个假绿」原则：
+ *   - `file`        : 发事件的组件（相对 `packages/ui`）
+ *   - `functionName`: 发事件的那个函数（写调用在同一函数内，才允许放行）
+ *   - `event`       : 事件名（`emit("x")` 与 `@x` 必须同名）
+ *   - `consumerFile`: 宿组件（相对 `packages/ui`）
+ *   - `refreshCall`: 宿主绑定的 handler 名；其定义体必须命中 `REFRESH_CALL`
+ * 另有 `templateAnchor`：宿主体内 `<… @event="…">` 的原文片段，用于证明绑定行没被删。
+ */
+const EMIT_DELEGATES = [
+    {
+        file: "src/components/settings/AgentTemplateDetailDrawer.vue",
+        functionName: "submitCreate",
+        event: "created",
+        consumerFile: "src/components/settings/AgentTemplatesPanel.vue",
+        refreshCall: "loadList",
+    },
+    {
+        file: "src/features/org-members/components/OrgMemberInstanceAgentSection.vue",
+        functionName: "confirmAction",
+        event: "changed",
+        consumerFile: "src/features/org-members/components/OrgMemberDetailSheet.vue",
+        refreshCall: "forwardChanged",
+    },
+    {
+        // 两跳链路：sheet 只做转发，真正的刷新在列表页的 `load`。
+        // 两条都必须登记，缺任一条 verify 会报 E_EMIT_DELEGATE_UNVERIFIED。
+        file: "src/features/org-members/components/OrgMemberDetailSheet.vue",
+        functionName: "forwardChanged",
+        event: "changed",
+        consumerFile: "src/features/org-members/components/OrgUnitMemberList.vue",
+        refreshCall: "load",
+    },
+    {
+        file: "src/features/workspace/components/MemberPermissionDefaultsDialog.vue",
+        functionName: "save",
+        event: "saved",
+        consumerFile: "src/features/workspace/pages/WorkspaceMembersView.vue",
+        refreshCall: "loadMembers",
+    },
+    {
+        file: "src/features/workspace/components/SessionMemberDetailDrawer.vue",
+        functionName: "save",
+        event: "changed",
+        consumerFile: "src/features/workspace/components/SessionParticipantsPanel.vue",
+        refreshCall: "reloadAfterDetailChange",
+    },
+    {
+        file: "src/features/workspace/components/SessionMemberDetailDrawer.vue",
+        functionName: "resetToWorkspaceDefault",
+        event: "changed",
+        consumerFile: "src/features/workspace/components/SessionParticipantsPanel.vue",
+        refreshCall: "reloadAfterDetailChange",
+    },
+    {
+        file: "src/features/workspace/components/WorkspaceMembersPanel.vue",
+        functionName: "handleAdd",
+        event: "added",
+        consumerFile: "src/features/workspace/pages/WorkspaceMembersView.vue",
+        refreshCall: "loadMembers",
+    },
+];
+
 /** 定义体是否构成「读面刷新」；三条判据全部可机械复核，不接受裸名字。 */
 function delegateQualifies(body) {
     // (a) 体内**调用**了刷新函数。必须带 `(`，否则 `state.loaded = true` 里的 `loaded`
@@ -115,6 +201,13 @@ function delegateQualifies(body) {
     if (REFRESH_CALL.test(body)) return true;
     // (b-1) 响应式集合就地更新。
     if (REFRESH_MUTATION.test(body)) return true;
+    // (b-1b) 响应式集合整体替换为自身派生结果（filter/concat/slice/map）。
+    if (REFRESH_REPLACE.test(body)) return true;
+    // (b-1c)/(b-1d) 同一 ref 的不可变合并（含合并时对子集合做派生）。
+    if (REFRESH_IMMUTABLE_MERGE.test(body)) return true;
+    if (REFRESH_IMMUTABLE_NESTED.test(body)) return true;
+    // (d) 服务端重读 + 吸收进响应式读面。
+    if (SERVER_READ.test(body) && ABSORBS_RESULT.test(body)) return true;
     // (b-2) `await api.*` 的响应整体赋给 ref。
     const bound = [...body.matchAll(RESPONSE_BINDING)].map((match) => match[1]);
     if (bound.length === 0) return false;
@@ -126,7 +219,14 @@ function delegateQualifies(body) {
 
 // 刷新「调用」形态（委托判据专用，比 REFRESH 更严：必须是在被调用）。
 const REFRESH_CALL =
-    /\b(?:load|refresh|reload|invalidate)[A-Za-z0-9_]*\s*\(|\b(?:applySessionRecord|replaceFromServer|upsertSession|readRevision)\s*\(/;
+    /\b(?:load|refresh|reload|invalidate)[A-Za-z0-9_]*\s*\(|\b(?:applySessionRecord|replaceFromServer|upsertSession|readRevision)\s*\(|\bon(?:Reload|Refresh|Invalidate)[A-Za-z0-9_]*\s*\(/;
+
+// 判据 (d)：服务端重读并吸收。`probeOne` 这类 helper 名字里没有 load/refresh，
+// 但体内确实 `await api.get*/list*` 取回新状态，再 absorb*/set*/apply* 写进读面。
+// 必须同时满足「读」与「吸收」两条；只读不写或只写不读都不算刷新，避免放松成裸词。
+const SERVER_READ = /\bawait\s+api\.(?:get|list)[A-Za-z0-9_$]*\s*\(/;
+const ABSORBS_RESULT =
+    /\.value\s*=|\b(?:absorb|apply|set|replace|upsert|merge|write)[A-Za-z0-9_$]*\s*\(/;
 
 /**
  * 本文件内的委托定义。用 `functionSpans` 取体，避免把调用当定义。
@@ -192,6 +292,124 @@ function verifyCrossModuleDelegates(dirFiles) {
             const at = raw.split("\n")[Number(proof[2]) - 1] ?? "";
             if (!at.includes(proof[3].trim())) {
                 problems.push(`${entry.name}: 登记的内部刷新点 ${entry.refreshAt} 在该行已不存在`);
+            }
+        }
+    }
+    return problems;
+}
+
+/**
+ * 事件委托白名单是否仍然成立。四处证据一个都不能少，否则这条「emit 后由宿主刷新」
+ * 就会退化成无人复核的口号：
+ *   ① 发事件组件里存在 `function <functionName>`，且其体内确实出现 `emit("<event>")`；
+ *   ② 宿组件模板里存在 `@<event>="<refreshCall>"`（允许 `@event="handler"` 或
+ *      `@event="handler(...)"` 两种写法，后者取 handler 名再验定义体）；
+ *   ③ 宿组件里存在 `<refreshCall>` 的函数定义，且体内命中 `REFRESH_CALL`；
+ *   ④ 若登记了 `refreshAt`（`file:line 片段`），该行必须仍包含那段代码。
+ * 任一不过 ⇒ 报问题，main() 以 `E_EMIT_DELEGATE_UNVERIFIED` 退出 2。
+ */
+function verifyEmitDelegates(dirFiles) {
+    const problems = [];
+    const read = (file) => {
+        let raw = dirFiles.get(file);
+        if (raw === undefined) {
+            try {
+                raw = readFileSync(join(ROOT, file), "utf8");
+            } catch {
+                raw = undefined;
+            }
+        }
+        return raw;
+    };
+    for (const entry of EMIT_DELEGATES) {
+        const tag = `${entry.file}|${entry.functionName}|@${entry.event}`;
+        const emitterRaw = read(entry.file);
+        if (emitterRaw === undefined) {
+            problems.push(`${tag}: 发事件文件缺失 ${entry.file}`);
+            continue;
+        }
+        const emitter = stripComments(emitterRaw);
+        const spans = functionSpans(emitter).filter((span) => span.name === entry.functionName);
+        if (spans.length === 0) {
+            problems.push(`${tag}: ${entry.file} 内找不到函数 ${entry.functionName}`);
+            continue;
+        }
+        const emitRe = new RegExp(
+            String.raw`emit\s*\(\s*"` + escapeName(entry.event) + String.raw`"`,
+        );
+        const emitting = spans.some((span) => emitRe.test(emitter.slice(span.start, span.end + 1)));
+        if (!emitting) {
+            problems.push(`${tag}: 函数 ${entry.functionName} 体内已不再 emit("${entry.event}")`);
+            continue;
+        }
+        const consumerRaw = read(entry.consumerFile);
+        if (consumerRaw === undefined) {
+            problems.push(`${tag}: 宿主文件缺失 ${entry.consumerFile}`);
+            continue;
+        }
+        // 模板里的 `@event="..."` 必须能在**原文**里找到（stripComments 会抹掉 HTML 注释，
+        // 但模板不是 JS 注释，直接读原文更贴近真实绑定）。
+        const bindingRe = new RegExp(
+            String.raw`@` + escapeName(entry.event) + String.raw`\s*=\s*"([^"]+)"`,
+        );
+        const binding = bindingRe.exec(consumerRaw);
+        if (!binding) {
+            problems.push(
+                `${tag}: 宿主 ${entry.consumerFile} 未绑定 @${entry.event} ⇒ emit 后无人刷新`,
+            );
+            continue;
+        }
+        const handlerExpr = binding[1].trim();
+        const handlerName =
+            /^([A-Za-z0-9_$]+)\s*$/u.exec(handlerExpr)?.[1] ??
+            /^([A-Za-z0-9_$]+)\s*\(/u.exec(handlerExpr)?.[1];
+        if (!handlerName) {
+            problems.push(
+                `${tag}: @${entry.event} 的绑定不是可复核的 handler 名（实测 "${handlerExpr}"）`,
+            );
+            continue;
+        }
+        if (entry.refreshCall && handlerName !== entry.refreshCall) {
+            problems.push(
+                `${tag}: @${entry.event} 现绑定 ${handlerName}，登记的是 ${entry.refreshCall} ⇒ 需重审`,
+            );
+            continue;
+        }
+        const consumer = stripComments(consumerRaw);
+        const handlerSpan = functionSpans(consumer).find((span) => span.name === handlerName);
+        if (!handlerSpan) {
+            problems.push(`${tag}: 宿主内找不到 handler ${handlerName} 的定义`);
+            continue;
+        }
+        const handlerBody = consumer.slice(handlerSpan.start, handlerSpan.end + 1);
+        // 转发型节点：handler 自己不刷新，而是把同一事件继续 emit 给下一跳；
+        // 下一跳必须也有登记（否则整条链路在某处断了）。这比「看 handler 名字里带 load」
+        // 更严格：名字可以随便起，emit 语句与下一条登记必须同时存在。
+        const forwardRe = new RegExp(
+            String.raw`emit\s*\(\s*"` + escapeName(entry.event) + String.raw`"`,
+        );
+        const forwards = forwardRe.test(handlerBody);
+        const hasNextHop =
+            forwards &&
+            EMIT_DELEGATES.some(
+                (next) =>
+                    next.file === entry.consumerFile &&
+                    next.functionName === handlerName &&
+                    next.event === entry.event,
+            );
+        if (!REFRESH_CALL.test(handlerBody) && !hasNextHop) {
+            problems.push(
+                `${tag}: handler ${handlerName} 既不刷新也不把 @${entry.event} 转发给下一跳`,
+            );
+            continue;
+        }
+        if (entry.refreshAt) {
+            const proof = /^(.+):(\d+)\s+(.+)$/.exec(entry.refreshAt);
+            if (proof) {
+                const at = (read(proof[1]) ?? "").split("\n")[Number(proof[2]) - 1] ?? "";
+                if (!at.includes(proof[3].trim())) {
+                    problems.push(`${tag}: 登记的刷新点 ${entry.refreshAt} 在该行已不存在`);
+                }
             }
         }
     }
@@ -372,7 +590,18 @@ function scanText(displayPath, rawText, options = {}) {
             findings.push({ file: displayPath, function: "top-level", call, line });
             continue;
         }
-        if (REFRESH.test(text.slice(index, owner.end))) continue;
+        // 同一函数内出现刷新记号即放行；`REFRESH_REPLACE` 单独判一次，因为它是
+        // 「集合整体替换」而不是裸词（`REFRESH` 的 `load*` 词表会误命中 `loaded`）。
+        const after = text.slice(index, owner.end);
+        if (
+            REFRESH.test(after) ||
+            REFRESH_REPLACE.test(after) ||
+            REFRESH_IMMUTABLE_MERGE.test(after) ||
+            REFRESH_IMMUTABLE_NESTED.test(after) ||
+            (SERVER_READ.test(after) && ABSORBS_RESULT.test(after))
+        ) {
+            continue;
+        }
         // 委托刷新：同一函数内调用了「有定义点证据」的 helper ⇒ 视同已做读面失效。
         // 判据在定义体上，不在这行上；所以删掉 helper 内部刷新后这里会自动失效。
         const segment = text.slice(index, owner.end);
@@ -402,6 +631,26 @@ function scanText(displayPath, rawText, options = {}) {
                 call,
                 function: owner.name,
                 via: projected,
+            });
+            continue;
+        }
+        // 事件委托：组件不自己刷新，而是 emit 给宿主；宿主绑定 handler 同步刷新读面。
+        // 只在「同文件 + 同函数 + 当前写调用之后确实 emit」三个条件同时成立时放行，
+        // 且白名单条目已在 main() 里逐条通过 verifyEmitDelegates 复核。
+        const emitUsed = (options.emitDelegates ?? []).filter((entry) => {
+            if (entry.file !== displayPath || entry.functionName !== owner.name) return false;
+            const re = new RegExp(
+                String.raw`emit\s*\(\s*"` + escapeName(entry.event) + String.raw`"`,
+            );
+            return re.test(segment);
+        });
+        if (emitUsed.length > 0) {
+            globalThis.DELEGATE_USES.push({
+                file: displayPath,
+                line,
+                call,
+                function: owner.name,
+                via: emitUsed.map((entry) => `emit:${entry.event}`),
             });
             continue;
         }
@@ -747,8 +996,8 @@ function runSelftest() {
             "    state.source = result.source;",
             "    state.loaded = true;",
             "}",
-            "async function change(sessionId: string, tier: string) {",
-            "    const result = await api.setSessionTier(sessionId, tier);",
+            "async function change(sessionId: string, participantId: string) {",
+            "    const result = await api.updateSessionParticipant(sessionId, participantId, {});",
             "    applyProjection(state, result);",
             "}",
         ].join("\n");
@@ -769,8 +1018,8 @@ function runSelftest() {
             "    state.tier = result.tier;",
             "    state.source = result.source;",
             "}",
-            "async function change(sessionId: string, tier: string) {",
-            "    const result = await api.setSessionTier(sessionId, tier);",
+            "async function change(sessionId: string, participantId: string) {",
+            "    const result = await api.updateSessionParticipant(sessionId, participantId, {});",
             "    const other = { tier, source: 'none' };",
             "    applyProjection(state, other);",
             "}",
@@ -779,6 +1028,69 @@ function runSelftest() {
         checks.push([
             "b-3: the same helper fed by a non-api value is not a delegate",
             unboundFindings.length === 1 && unboundFindings[0].function === "change",
+        ]);
+        // (b-1b)：集合整体替换为自身 filter 结果，等价于就地失效；写错误态必须不中招。
+        const replaceSource = [
+            "async function dropOne(id: string) {",
+            "    await api.deleteMyAgentMemory(principal, id);",
+            "    rows.value = rows.value.filter((row) => row.id !== id);",
+            "}",
+        ].join("\n");
+        checks.push([
+            "b-1b: `x.value = x.value.filter(...)` counts as a read-view invalidation",
+            scanText("replace.ts", replaceSource, { allowAnyName: true }).length === 0,
+        ]);
+        const errorOnlySource = [
+            "async function dropOne(id: string) {",
+            "    await api.deleteMyAgentMemory(principal, id);",
+            "    state.error = message;",
+            "}",
+        ].join("\n");
+        checks.push([
+            "b-1b: a single-field error assignment is never a refresh",
+            scanText("error-only.ts", errorOnlySource, { allowAnyName: true }).length === 1,
+        ]);
+        // (d)：服务端重读 + 吸收。两条必须同时成立；只有读、只有写都不算。
+        const rereadSource = [
+            "async function probe(id: string) {",
+            "    await api.updateSessionParticipant(sessionId, id, {});",
+            "    applySnapshot(await api.getSessionParticipants(sessionId));",
+            "}",
+        ].join("\n");
+        checks.push([
+            "(d) server re-read + absorb into view state counts as an invalidation",
+            scanText("reread.ts", rereadSource).length === 0,
+        ]);
+        const readOnlySource = [
+            "async function probe(id: string) {",
+            "    await api.updateSessionParticipant(sessionId, id, {});",
+            "    await api.getSessionParticipants(sessionId);",
+            "}",
+        ].join("\n");
+        checks.push([
+            "(d) a bare server read with no absorption is not a refresh",
+            scanText("read-only.ts", readOnlySource).length === 1,
+        ]);
+        // (b-1c)：同一 ref 的不可变合并（展开自身再写回）。
+        const mergeSource = [
+            "async function drop(id: string) {",
+            "    await api.removeThing(id);",
+            "    state.ref.value = { ...state.ref.value, rows: state.ref.value.rows.filter((r) => r.id !== id) };",
+            "}",
+        ].join("\n");
+        checks.push([
+            "(b-1c) spreading the same ref back into itself counts as an invalidation",
+            scanText("merge.ts", mergeSource, { allowAnyName: true }).length === 0,
+        ]);
+        const otherRefSource = [
+            "async function drop(id: string) {",
+            "    await api.removeThing(id);",
+            "    state.ref.value = { ...other.ref.value, rows: other.ref.value.rows };",
+            "}",
+        ].join("\n");
+        checks.push([
+            "(b-1c) merging a *different* ref is not an invalidation of this one",
+            scanText("other-ref.ts", otherRefSource, { allowAnyName: true }).length === 1,
         ]);
         let failed = 0;
         for (const [label, ok] of checks) {
@@ -833,16 +1145,27 @@ function main() {
         for (const problem of crossProblems) console.error("  - " + problem);
         return 2;
     }
+    // 事件委托同理：宿主绑定/handler 刷新被删 ⇒ 硬失败，不允许静默退化成「认识 emit」。
+    const emitProblems = verifyEmitDelegates(texts);
+    if (emitProblems.length > 0) {
+        console.error(
+            "E_EMIT_DELEGATE_UNVERIFIED: 事件委托白名单有条目验不过宿主链路 ⇒ emit 后无人刷新",
+        );
+        for (const problem of emitProblems) console.error("  - " + problem);
+        return 2;
+    }
     const crossNames = new Set(CROSS_MODULE_DELEGATES.map((entry) => entry.name));
     globalThis.DELEGATE_USES = [];
     const findings = [];
     for (const [display, raw] of texts) {
         const details = delegateDetails(stripComments(raw));
         const names = new Set([...details.qualified.keys(), ...crossNames]);
+        const emitForFile = EMIT_DELEGATES.filter((entry) => entry.file === display);
         findings.push(
             ...scanText(display, raw, {
                 delegateNames: names,
                 projectionDelegates: details.projection,
+                emitDelegates: emitForFile,
             }),
         );
     }
@@ -877,6 +1200,7 @@ function main() {
                     delegates: delegateUses.length,
                     delegateRegistered: CROSS_MODULE_DELEGATES.length,
                     delegateVerified: crossNames.size,
+                    emitDelegateRegistered: EMIT_DELEGATES.length,
                     delegateUses,
                     findings,
                     ...result,
@@ -890,7 +1214,8 @@ function main() {
             `write-invalidate: ${findings.length} findings / ${Object.keys(baseline).length} baseline entries` +
                 ` (methods=${HTTP_METHODS.size}, apiShards=${API_METHODS.files}, files=${files.length},` +
                 ` top_level_n=${topLevelN}, delegates=${delegateUses.length},` +
-                ` registered=${CROSS_MODULE_DELEGATES.length}, verified=${crossNames.size})`,
+                ` registered=${CROSS_MODULE_DELEGATES.length}, verified=${crossNames.size},` +
+                ` emitRegistered=${EMIT_DELEGATES.length})`,
         );
         for (const use of delegateUses) {
             console.log(

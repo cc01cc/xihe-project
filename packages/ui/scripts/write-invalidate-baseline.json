@@ -1,7 +1,7 @@
 {
     "gate": "check-write-invalidate",
     "task": "task-937",
-    "note": "存量基线，只减不增；新增写调用必须同函数内带读面刷新。task-1106：task-1098 拆分搬走的两个键 1:1 重指向到新文件（判据与计数不变）；另删一条 1073 收紧 owner 判定后失效的死键 useGuidance.ts|useGuidance，条目总数 21 → 20。",
+    "note": "存量基线，只减不增；新增写调用必须同函数内带读面刷新。task-1106：task-1098 拆分搬走的两个键 1:1 重指向到新文件（判据与计数不变）；另删一条 1073 收紧 owner 判定后失效的死键 useGuidance.ts|useGuidance，条目总数 21 → 20。task-937 收口：删 3 条死键（WorkspaceMcpPanel 的 saveMcpConfig/authorizeRemoteServer 已随面板改为有效清单开关而消失；WorkspaceSourceImportDialog|startImport 现由 poll() 服务端重读+applyStatus 吸收，门已按委托识别），条目总数 20 → 17，均为收缩、无新增。",
     "schema": "xh-baseline/v1",
     "generatedAt": "2026-11-25T00:00:00.000Z",
     "entries": {
@@ -17,9 +17,6 @@
         "src/features/workspace/chat/components/ToolCallCard.vue|submitJobCancel|api.cancelJob": 1,
         "src/features/workspace/composables/useAgentsPanelMemory.ts|toggleMemoryEnabled|api.updateAgentPrincipalContextPolicy": 1,
         "src/features/workspace/components/WorkspaceCreateDialog.vue|handleCreate|api.createWorkspace": 1,
-        "src/features/workspace/components/WorkspaceMcpPanel.vue|authorizeRemoteServer|api.startOAuthSession": 1,
-        "src/features/workspace/components/WorkspaceMcpPanel.vue|saveMcpConfig|api.saveMcpConfig": 1,
-        "src/features/workspace/components/WorkspaceSourceImportDialog.vue|startImport|api.startWorkspaceImport": 1,
         "src/features/workspace/components/WorkspaceSourceImportDialog.vue|cancelImport|api.cancelWorkspaceImport": 1,
         "src/features/workspace/pages/WorkspaceSettingsView.vue|handleSave|api.updateWorkspace": 1,
         "src/features/workspace/pages/WorkspaceSettingsView.vue|handleDelete|api.deleteWorkspace": 1,
