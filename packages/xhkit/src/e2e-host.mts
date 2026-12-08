@@ -12,6 +12,7 @@ import { isRestrictedServiceEnvKey } from './lib/service-env.mts'
 import { cpBuildRoot, resolveBuildTargetForStack } from './lib/cp-build-dir.mts'
 import { cpTargetDir, externalCpBuildCheck, gitHead, mavenTargetDirArg } from './lib/cp-build-info.mts'
 import { DEFAULT_REAL_API_BASE, llmEnv } from './lib/llm-env.mts'
+import { cpEgressAllowedHosts } from './lib/cp-egress-env.mts'
 import { decideCpBoot } from './lib/cp-boot-plan.mts'
 import { evaluateSidecar, readSidecar, resolveArtifactTruth, sha256File, verifyJarRepackaged } from './lib/cp-jar-sidecar.mts'
 // task-180: the jar's two identities are written by ONE call, so no branch can write half a pair.
@@ -3832,6 +3833,16 @@ async function main() {
     const useCpJar = cpBootPlan?.mode === 'jar'
     const cpJar = useCpJar ? cpBootPlan.jar.path : null
     const cpNativeExecutable = useCpNative ? cpBootPlan.executable.path : null
+    // task-1209: the e2e profile opens loopback but leaves the provider
+    // allowlist empty, so CP rejects the fake connection this harness creates.
+    // Derive the allowlist from the run's own endpoints; production keeps the
+    // shipped fail-closed default.
+    const cpEgressAllowedHostsValue = cpEgressAllowedHosts({
+      fakeLlmPort: llmMode === 'missing' || llmMode === 'mock' ? undefined : fakeLlmPort,
+      realApiBase: realXiaomiKey
+        ? (process.env.XIHE_E2E_REAL_OPENAI_BASE ?? DEFAULT_REAL_API_BASE)
+        : undefined,
+    })
     const commonCpEnv = {
       XIHE_CP_PORT: cpPort,
       // task-1209: CP's InstanceIdentityInitializer is an ApplicationRunner and fails fast when
@@ -3861,6 +3872,7 @@ async function main() {
       // (`event=circuitBreakerOpen service=runtime failureCount=…`); chat runs then fail with no
       // chat-side error line to look at.
       XIHE_CHANNEL_ENABLED: 'true',
+      ...(cpEgressAllowedHostsValue ? { XIHE_CP_EGRESS_ALLOWED_HOSTS: cpEgressAllowedHostsValue } : {}),
     }
     if (useCpJar) console.log(`[e2e-host] CP boot via fat jar ${cpBootPlan.jar.name} (${cpBootPlan.reason})`)
     else if (useCpNative) console.log(`[e2e-host] CP boot via native executable ${cpBootPlan.executable.name} (${cpBootPlan.reason})`)
