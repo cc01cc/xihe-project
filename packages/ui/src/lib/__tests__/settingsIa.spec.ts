@@ -502,6 +502,13 @@ describe("资源×层矩阵（PLAN-0772 M2）", () => {
         expect(resourceDef("context-templates").defaultLayer).toBe("USER");
     });
 
+    it("模板资源页在真实路由表里注册，直达不会落进 404", () => {
+        expect(router.resolve("/resources/model-templates").name).toBe("resources-model-templates");
+        expect(router.resolve("/resources/context-templates").name).toBe(
+            "resources-context-templates",
+        );
+    });
+
     it("`?layer` 解析：大小写都收、非法回落默认层、不存在的层回落默认层", () => {
         expect(resolveResourceLayer("credentials", "WORKSPACE")).toBe("WORKSPACE");
         expect(resolveResourceLayer("credentials", "workspace")).toBe("WORKSPACE");

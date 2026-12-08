@@ -70,7 +70,7 @@ export function useModelRequestTemplateLibrary() {
                 (value) => ({ ok: true as const, value }),
                 (cause: unknown) => ({ ok: false as const, cause }),
             ),
-            loadVisibleSessions().then(
+            loadVisibleSessions(workspaceId).then(
                 (value) => ({ ok: true as const, value }),
                 (cause: unknown) => ({ ok: false as const, cause }),
             ),
@@ -164,12 +164,26 @@ async function readWorkspaceLayer(workspaceId: string): Promise<Record<string, s
     return body.entries ?? {};
 }
 
-async function loadVisibleSessions(): Promise<TemplateSessionPin[]> {
+/**
+ * Session pins are an optional projection. When the tab has no workspace the workspace-scoped
+ * session list answers `409 WORKSPACE_CONTEXT_REQUIRED`; read the dedicated workspaceless scope
+ * instead. Even with a workspace, this optional call suppresses the global picker redirect so a
+ * failed projection only degrades the reference list instead of taking the whole page away.
+ */
+async function loadVisibleSessions(workspaceId: string): Promise<TemplateSessionPin[]> {
     const store = useSessionStore();
-    if (store.sessions.length === 0) await store.loadSessions();
+    let rows: typeof store.sessions;
+    if (!workspaceId) {
+        rows = await store.loadWorkspacelessSessions();
+    } else {
+        if (store.sessions.length === 0) {
+            await store.loadSessions({ suppressWorkspaceContextRecovery: true });
+        }
+        rows = store.sessions;
+    }
 
     const pins: TemplateSessionPin[] = [];
-    for (const session of store.sessions) {
+    for (const session of rows) {
         if (!session.contextTemplateId) continue;
         if (session.contextTemplateVersion == null) continue;
         if (!isTemplateSourceLayer(session.contextTemplateLayer)) continue;

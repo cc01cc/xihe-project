@@ -41,6 +41,9 @@ const props = defineProps<{
      * 未注入时退回 emit("save")（仅单元测试/旧调用方兼容，此时无法感知真实结果）。
      */
     submit?: (entries: Record<string, string>) => Promise<void>;
+    /** 资源页编辑器可指定从哪个模板进入；不传时沿用「选中最新修订」。 */
+    initialTemplateId?: string | null;
+    initialVersion?: number | null;
 }>();
 const emit = defineEmits<{
     save: [entries: Record<string, string>];
@@ -135,7 +138,17 @@ watch(
         templates.value = parseTemplates(raw);
         // task-426：初始选中与左列同源（latest），避免首屏列表/详情版本不一致。
         if (!selected.value) {
-            const first = latest.value[0];
+            const preferredId = props.initialTemplateId ?? "";
+            const revisionsOfPreferred = preferredId
+                ? templates.value
+                      .filter((item) => item.id === preferredId)
+                      .sort((a, b) => b.version - a.version)
+                : [];
+            const preferred =
+                revisionsOfPreferred.find(
+                    (item) => props.initialVersion == null || item.version === props.initialVersion,
+                ) ?? revisionsOfPreferred[0];
+            const first = preferred ?? latest.value[0];
             selected.value = first ? { ...first } : null;
         }
     },

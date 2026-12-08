@@ -190,7 +190,16 @@ export function hasSessionMaterial(): boolean {
         localStorage.getItem("xihe-user") !== null
     );
 }
-export async function checkedFetch(path: string, options?: RequestInit): Promise<Response> {
+/**
+ * Optional reads (for example Session pins shown on a resource page) must be able to
+ * degrade locally on `409 WORKSPACE_CONTEXT_REQUIRED`. Without this flag the global
+ * handler would clear the tab workspace and navigate away from the current page, turning
+ * a missing optional projection into a whole-page loss.
+ */
+export interface XiheRequestInit extends RequestInit {
+    suppressWorkspaceContextRecovery?: boolean;
+}
+export async function checkedFetch(path: string, options?: XiheRequestInit): Promise<Response> {
     const hasBody = options?.body !== undefined && options.body !== null,
         includeContentType = hasBody && !(options?.body instanceof FormData),
         isAuthEndpoint =
@@ -245,17 +254,21 @@ export async function checkedFetch(path: string, options?: RequestInit): Promise
             requestId: res.headers?.get("X-Request-Id") || "unknown",
         });
     }
-    if (res.status === 409 && (await readProblemCode(res)) === "WORKSPACE_CONTEXT_REQUIRED") {
+    if (
+        res.status === 409 &&
+        !options?.suppressWorkspaceContextRecovery &&
+        (await readProblemCode(res)) === "WORKSPACE_CONTEXT_REQUIRED"
+    ) {
         // BL-181: recoverable — hand off to the picker; never the 401 logout path.
         workspaceContextRequiredImpl?.();
     }
     if (!res.ok) return apiErrorFromResponse(res);
     return res;
 }
-export async function apiRaw(path: string, options?: RequestInit): Promise<Response> {
+export async function apiRaw(path: string, options?: XiheRequestInit): Promise<Response> {
     return checkedFetch(path, options);
 }
-export async function request<T>(path: string, options?: RequestInit): Promise<T> {
+export async function request<T>(path: string, options?: XiheRequestInit): Promise<T> {
     const res = await checkedFetch(path, options);
     if (res.status === 204) return undefined as T;
     return res.json();

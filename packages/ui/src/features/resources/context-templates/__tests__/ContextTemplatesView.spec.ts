@@ -12,8 +12,14 @@ const mocks = vi.hoisted(() => ({
     },
     sessionState: {
         sessions: [] as Array<Record<string, unknown>>,
-        loadSessions: vi.fn<() => Promise<unknown[]>>(),
+        workspacelessSessions: [] as Array<Record<string, unknown>>,
+        loadSessions:
+            vi.fn<
+                (options?: { suppressWorkspaceContextRecovery?: boolean }) => Promise<unknown[]>
+            >(),
+        loadWorkspacelessSessions: vi.fn<() => Promise<unknown[]>>(),
     },
+    workspaceState: { id: "workspace-1" as string | null },
 }));
 
 vi.mock("../../../../composables/api", () => ({
@@ -29,7 +35,7 @@ vi.mock("../../../../stores/session", () => ({
 }));
 
 vi.mock("../../../../lib/workspaceContext", () => ({
-    readTabWorkspaceId: () => "workspace-1",
+    readTabWorkspaceId: () => mocks.workspaceState.id,
 }));
 
 const TEMPLATE_ID = "11111111-1111-4111-8111-111111111111";
@@ -123,6 +129,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     mocks.authState.canReadInstanceContent = true;
     mocks.authState.ensureSelfPermissions.mockResolvedValue(true);
+    mocks.workspaceState.id = "workspace-1";
     mocks.sessionState.sessions = [
         {
             id: "session-1",
@@ -132,6 +139,9 @@ beforeEach(() => {
             contextTemplateVersion: 1,
         },
     ];
+    mocks.sessionState.workspacelessSessions = [];
+    mocks.sessionState.loadSessions.mockResolvedValue([]);
+    mocks.sessionState.loadWorkspacelessSessions.mockResolvedValue([]);
     mockAllLayers();
 });
 
@@ -192,5 +202,36 @@ describe("ContextTemplatesView", () => {
             i18n.global.t("resources.contextTemplates.layerInstance"),
         );
         expect(wrapper.findAll('[data-testid="context-template-row"]')).toHaveLength(2);
+    });
+
+    it("reads the workspaceless session scope when no workspace context exists", async () => {
+        mocks.workspaceState.id = null;
+        mocks.sessionState.sessions = [];
+
+        const wrapper = await mountAndLoad();
+
+        expect(mocks.sessionState.loadSessions).not.toHaveBeenCalled();
+        expect(mocks.sessionState.loadWorkspacelessSessions).toHaveBeenCalledTimes(1);
+        expect(wrapper.findAll('[data-testid="context-template-row"]')).toHaveLength(3);
+        expect(wrapper.find('[data-testid="context-templates-partial"]').exists()).toBe(false);
+    });
+
+    it("degrades an optional session read failure to a partial banner instead of losing the page", async () => {
+        mocks.sessionState.sessions = [];
+        mocks.sessionState.loadSessions.mockRejectedValue(
+            Object.assign(new Error("workspace context required"), {
+                code: "WORKSPACE_CONTEXT_REQUIRED",
+            }),
+        );
+
+        const wrapper = await mountAndLoad();
+
+        expect(mocks.sessionState.loadSessions).toHaveBeenCalledWith({
+            suppressWorkspaceContextRecovery: true,
+        });
+        expect(wrapper.get('[data-testid="context-templates-partial"]').text()).toContain(
+            i18n.global.t("resources.contextTemplates.partialSessions"),
+        );
+        expect(wrapper.findAll('[data-testid="context-template-row"]')).toHaveLength(4);
     });
 });

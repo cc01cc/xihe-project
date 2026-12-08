@@ -23,8 +23,8 @@
             "bytes": 50441
         },
         "src/components/settings/ContextTemplatesPanel.vue": {
-            "lines": 698,
-            "bytes": 31303
+            "lines": 707,
+            "bytes": 31838
         },
         "src/components/settings/InstanceCredentialsPanel.vue": {
             "lines": 694,
@@ -35,8 +35,8 @@
             "bytes": 22867
         },
         "src/components/settings/ProviderHub.vue": {
-            "lines": 817,
-            "bytes": 33376
+            "lines": 827,
+            "bytes": 33886
         },
         "src/components/settings/RoleBindingsPanel.vue": {
             "lines": 593,
@@ -235,5 +235,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-12-08T02:10:00.000Z"
+    "generatedAt": "2026-12-08T18:15:02.538Z"
 }

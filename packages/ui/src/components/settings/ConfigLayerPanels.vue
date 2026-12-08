@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch, watchEffect } from "vue";
 import { useI18n } from "vue-i18n";
+import { RouterLink } from "vue-router";
 import { toast } from "vue-sonner";
 import {
     useConfigStore,
@@ -12,7 +13,6 @@ import ConfigDomainPanel, { type DomainField } from "./ConfigDomainPanel.vue";
 import { useSettingsStore } from "../../stores/settings";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "../../i18n/locale";
 import type { Language } from "../../types";
-import ContextTemplatesPanel from "./ContextTemplatesPanel.vue";
 import AgentTemplatesPanel from "./AgentTemplatesPanel.vue";
 import EmbeddingSettingsPanel from "./EmbeddingSettingsPanel.vue";
 import { isEmbeddingWriteLayer } from "../../services/embeddingProfile";
@@ -26,6 +26,7 @@ import { parseLlmProfileValue } from "../../services/llmProviderProfile";
 import { usesOwnCredential } from "./llmProfileNotices";
 import { DOMAIN_LABEL_KEY } from "../../lib/settingsIa";
 import ModelConfigOverridesSection from "./ModelConfigOverridesSection.vue";
+import SettingsSectionCard from "./SettingsSectionCard.vue";
 import {
     CONTEXT_POLICY_DOMAIN,
     DEFAULTS_KEY,
@@ -671,8 +672,8 @@ function onDomainDirty(domain: string, dirty: boolean) {
     draftDomains.value = next;
 }
 /**
- * task-26：四个**专用面板**（ProviderHub / ContextTemplatesPanel /
- * EmbeddingSettingsPanel / ModelConfigOverridesSection）的脏状态也走上面这张**同一张**聚合表。
+ * task-26：三个**专用面板**（ProviderHub / EmbeddingSettingsPanel /
+ * ModelConfigOverridesSection）的脏状态也走上面这张**同一张**聚合表。
  *
  * <p>为什么不另开一张表：离开守卫消费的是「哪几域有未保存编辑」这一个集合；两张表必然漂移，
  * 而漂移的表现是「改了 A 面板却提示 B 域」或「两个都改了只提示一个」。</p>
@@ -828,15 +829,6 @@ function validateJsonFields(domain: string, body: Record<string, string>): strin
         }
     }
     return null;
-}
-
-/**
- * API 请求模板面板的写入口（注入为 `submit`）：await 到真实 PUT 200 才 resolve，
- * 失败必须抛出——反馈（toast/内联错误）由面板自己给，所以本函数对
- * `model-config` 域不弹 toast，也不吞异常。
- */
-async function submitTemplates(entries: Record<string, string>) {
-    await handleSave("model-config", entries, true);
 }
 
 /**
@@ -1002,19 +994,19 @@ async function handleReset(domain: string, key: string) {
                     />
                 </template>
             </ConfigDomainPanel>
-            <ContextTemplatesPanel
-                :key="layer + '-templates'"
-                class="mb-2"
-                :entries="{
-                    templates: (configStore.layerConfig[layer][domain] || {}).templates ?? '',
-                }"
-                :saving="savingDomains[domain] || false"
-                :layer="layer"
-                :readonly="readonly"
-                :submit="submitTemplates"
-                @save="handleSave(domain, $event, true)"
-                @dirty="onPanelDirty(domain, $event)"
-            />
+            <SettingsSectionCard
+                data-testid="model-templates-moved"
+                :title="t('settings.ia.modelSectionTemplates')"
+                :description="t('settings.ia.modelTemplatesMovedBody')"
+                :heading-level="3"
+            >
+                <RouterLink
+                    to="/resources/model-templates"
+                    class="inline-flex items-center rounded-md border px-3 py-2 text-sm hover:bg-muted"
+                >
+                    {{ t("settings.ia.modelTemplatesMovedAction") }}
+                </RouterLink>
+            </SettingsSectionCard>
         </template>
         <template v-else-if="domain === 'agent-config'">
             <AgentTemplatesPanel

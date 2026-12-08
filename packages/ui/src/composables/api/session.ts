@@ -104,12 +104,15 @@ export function normalizeSessionListPayload(payload: unknown): SessionListRespon
 }
 
 export const sessionApi = {
-    async getSessions(workspaceId?: string): Promise<SessionListResponse> {
+    async getSessions(
+        workspaceId?: string,
+        options: { suppressWorkspaceContextRecovery?: boolean } = {},
+    ): Promise<SessionListResponse> {
         return normalizeSessionListPayload(
-            await request<unknown>(
-                "/sessions",
-                workspaceId ? { headers: { "X-Workspace-Id": workspaceId } } : undefined,
-            ),
+            await request<unknown>("/sessions", {
+                ...(workspaceId ? { headers: { "X-Workspace-Id": workspaceId } } : {}),
+                ...options,
+            }),
         );
     },
     async getWorkspacelessSessions(): Promise<SessionListResponse> {

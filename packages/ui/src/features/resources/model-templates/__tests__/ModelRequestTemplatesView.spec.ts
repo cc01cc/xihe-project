@@ -9,12 +9,19 @@ const mocks = vi.hoisted(() => ({
     readTemplateConfig: vi.fn<(layer: "instance" | "user") => Promise<Record<string, string>>>(),
     requestMock: vi.fn<(path: string, init?: RequestInit) => Promise<unknown>>(),
     listProviderConnections: vi.fn<() => Promise<{ connections: unknown[] }>>(),
+    workspaceState: { id: "workspace-1" as string | null },
     sessionState: {
         sessions: [] as Array<Record<string, unknown>>,
-        loadSessions: vi.fn<() => Promise<unknown[]>>(),
+        workspacelessSessions: [] as Array<Record<string, unknown>>,
+        loadSessions:
+            vi.fn<
+                (options?: { suppressWorkspaceContextRecovery?: boolean }) => Promise<unknown[]>
+            >(),
+        loadWorkspacelessSessions: vi.fn<() => Promise<unknown[]>>(),
     },
 }));
-const { readTemplateConfig, requestMock, listProviderConnections, sessionState } = mocks;
+const { readTemplateConfig, requestMock, listProviderConnections, sessionState, workspaceState } =
+    mocks;
 
 vi.mock("../../../../services/apiRequestTemplates", async (importOriginal) => {
     const actual = await importOriginal<typeof apiTemplates>();
@@ -34,6 +41,10 @@ vi.mock("../../../../composables/api", () => ({
 
 vi.mock("../../../../stores/session", () => ({
     useSessionStore: () => mocks.sessionState,
+}));
+
+vi.mock("../../../../lib/workspaceContext", () => ({
+    readTabWorkspaceId: () => mocks.workspaceState.id,
 }));
 
 vi.mock("../../../../stores/auth", () => ({
@@ -92,6 +103,7 @@ async function mountAndLoad() {
 beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
+    workspaceState.id = "workspace-1";
     sessionState.sessions = [
         {
             id: "session-1",
@@ -101,6 +113,9 @@ beforeEach(() => {
             contextTemplateVersion: 2,
         },
     ];
+    sessionState.workspacelessSessions = [];
+    sessionState.loadSessions.mockResolvedValue([]);
+    sessionState.loadWorkspacelessSessions.mockResolvedValue([]);
     readTemplateConfig.mockImplementation(async (layer): Promise<Record<string, string>> => {
         if (layer === "instance") {
             return { templates: JSON.stringify([builtinV1, builtinV2]) };
@@ -163,6 +178,8 @@ describe("ModelRequestTemplatesView", () => {
             i18n.global.t("resources.modelTemplates.refKindSessionPin"),
         );
         expect(wrapper.find('[data-testid="model-template-copy"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="model-templates-new"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="model-template-edit-settings"]').exists()).toBe(false);
     });
 
     it("shows personal template history, model bindings and a built-in diff baseline", async () => {
@@ -183,7 +200,7 @@ describe("ModelRequestTemplatesView", () => {
         expect(wrapper.find('[data-testid="model-template-raw-json"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="probe-stub"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="model-template-copy"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="model-template-edit-settings"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="model-template-edit"]').exists()).toBe(true);
     });
 
     it("filters by custom/built-in and clears a no-match state", async () => {
@@ -214,5 +231,51 @@ describe("ModelRequestTemplatesView", () => {
         );
         expect(partial).toContain(i18n.global.t("resources.modelTemplates.partialConnections"));
         expect(wrapper.findAll('[data-testid="model-template-row"]')).toHaveLength(2);
+    });
+
+    it("stays on the template surface without a workspace and reads the workspaceless scope", async () => {
+        workspaceState.id = null;
+        sessionState.sessions = [];
+        sessionState.workspacelessSessions = [
+            {
+                id: "standalone-1",
+                title: "Standalone chat",
+                contextTemplateLayer: "instance",
+                contextTemplateId: "builtin-1",
+                contextTemplateVersion: 2,
+            },
+        ];
+        sessionState.loadWorkspacelessSessions.mockResolvedValue(
+            sessionState.workspacelessSessions,
+        );
+
+        const wrapper = await mountAndLoad();
+
+        expect(sessionState.loadSessions).not.toHaveBeenCalled();
+        expect(sessionState.loadWorkspacelessSessions).toHaveBeenCalledTimes(1);
+        expect(wrapper.findAll('[data-testid="model-template-row"]')).toHaveLength(3);
+        expect(wrapper.find('[data-testid="model-templates-partial"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="model-template-detail"]').text()).toContain(
+            "Standalone chat",
+        );
+    });
+
+    it("degrades a failing optional session read to a partial banner", async () => {
+        sessionState.sessions = [];
+        sessionState.loadSessions.mockRejectedValue(
+            Object.assign(new Error("workspace context required"), {
+                code: "WORKSPACE_CONTEXT_REQUIRED",
+            }),
+        );
+
+        const wrapper = await mountAndLoad();
+
+        expect(sessionState.loadSessions).toHaveBeenCalledWith({
+            suppressWorkspaceContextRecovery: true,
+        });
+        expect(wrapper.get('[data-testid="model-templates-partial"]').text()).toContain(
+            i18n.global.t("resources.modelTemplates.partialSessions"),
+        );
+        expect(wrapper.findAll('[data-testid="model-template-row"]')).toHaveLength(3);
     });
 });

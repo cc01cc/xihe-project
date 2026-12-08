@@ -187,6 +187,9 @@ export const shardMessages = {
             modelSectionContextHint: "决定上下文何时压缩、保留多少，以及按模型如何覆盖。",
             modelSectionTemplates: "API 请求模板",
             modelSectionTemplatesHint: "决定发给模型的请求体如何拼装。",
+            modelTemplatesMovedBody:
+                "请求模板的创建、复制与发布已迁到资源区；本页只保留连接默认与按模型绑定。",
+            modelTemplatesMovedAction: "前往资源区管理请求模板",
             // H4：组徽标数**入口数**、行徽标才数**字段数**。
             entryCount: "{count} 个入口",
             groupOps: "实例运维",
@@ -493,6 +496,9 @@ export const shardMessages = {
                 "When context is compacted, how much is kept, and per-model overrides.",
             modelSectionTemplates: "API request templates",
             modelSectionTemplatesHint: "How the request body sent to the model is assembled.",
+            modelTemplatesMovedBody:
+                "Creating, copying and publishing request templates now lives in Resources. This page keeps connection defaults and per-model bindings.",
+            modelTemplatesMovedAction: "Manage request templates in Resources",
             entryCount: "{count} entries",
             groupOps: "Instance operations",
             groupSecurity: "Security & permissions",

@@ -61,9 +61,13 @@ test.describe("PLAN-0678 UI 配置面", () => {
 
     test("#1 模板名来自 API 响应：A ⇒ 显示 A；改响应 + reload ⇒ 显示 B", async ({ page }) => {
         await stubTemplates(page, "A 模板");
-        // 旧：/settings/config 整页里直接挂模板面板；新：一页一域，模板面板在 api-request-templates 域页。
-        await page.goto("/settings/user/model-config");
+        // task-2085/WUI-004：请求模板管理已迁到资源区，设置页只留迁移说明。
+        await page.goto("/resources/model-templates?layer=USER");
 
+        await expect(page.getByTestId("model-templates-view")).toBeVisible({
+            timeout: LONG_TIMEOUT_MS,
+        });
+        await page.getByTestId("model-templates-new").click();
         const panel = page.locator('[data-testid="model-config-panel"]');
         await expect(panel).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await expect(panel.locator('[data-testid="api-request-name"]')).toHaveValue("A 模板", {
@@ -74,6 +78,7 @@ test.describe("PLAN-0678 UI 配置面", () => {
         await page.unroute(TEMPLATES_PATH);
         await stubTemplates(page, "B 模板");
         await page.reload();
+        await page.getByTestId("model-templates-new").click();
         await expect(page.locator('[data-testid="model-config-panel"]')).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
@@ -87,7 +92,8 @@ test.describe("PLAN-0678 UI 配置面", () => {
         page,
     }) => {
         await stubTemplates(page, "A 模板");
-        await page.goto("/settings/user/model-config");
+        await page.goto("/resources/model-templates?layer=USER");
+        await page.getByTestId("model-templates-new").click();
         await expect(page.locator('[data-testid="model-config-panel"]')).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });

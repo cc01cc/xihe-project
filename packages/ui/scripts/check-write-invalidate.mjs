@@ -120,9 +120,9 @@ const CROSS_MODULE_DELEGATES = [
     {
         name: "addWorkspacelessSession",
         file: "src/stores/session.ts",
-        line: 236,
-        // 定义体内部刷新：:243 `invalidateReadViews()`（命中判据 a 的 `invalidate*`）。
-        refreshAt: "src/stores/session.ts:243 invalidateReadViews()",
+        line: 238,
+        // 定义体内部刷新：:245 `invalidateReadViews()`（命中判据 a 的 `invalidate*`）。
+        refreshAt: "src/stores/session.ts:245 invalidateReadViews()",
     },
 ];
 

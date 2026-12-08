@@ -82,7 +82,7 @@ export function useContextTemplateLibrary() {
 
         const [layerSettled, sessionResult] = await Promise.all([
             Promise.allSettled(layerSpecs.map((spec) => spec.read())),
-            loadVisibleSessions().then(
+            loadVisibleSessions(workspaceId).then(
                 (value) => ({ ok: true as const, value }),
                 (cause: unknown) => ({ ok: false as const, cause }),
             ),
@@ -158,12 +158,26 @@ async function readWorkspaceLayer(workspaceId: string): Promise<Record<string, s
     return body.entries ?? {};
 }
 
-async function loadVisibleSessions(): Promise<ContextTemplateSessionPin[]> {
+/**
+ * Session pins are an optional projection. No workspace context means the workspace-scoped
+ * session list would answer `409 WORKSPACE_CONTEXT_REQUIRED` and the global handler would
+ * navigate back to the workbench; use the workspaceless scope instead. With a workspace, the
+ * optional read suppresses the global redirect and degrades to a partial-failure banner.
+ */
+async function loadVisibleSessions(workspaceId: string): Promise<ContextTemplateSessionPin[]> {
     const store = useSessionStore();
-    if (store.sessions.length === 0) await store.loadSessions();
+    let rows: typeof store.sessions;
+    if (!workspaceId) {
+        rows = await store.loadWorkspacelessSessions();
+    } else {
+        if (store.sessions.length === 0) {
+            await store.loadSessions({ suppressWorkspaceContextRecovery: true });
+        }
+        rows = store.sessions;
+    }
 
     const pins: ContextTemplateSessionPin[] = [];
-    for (const session of store.sessions) {
+    for (const session of rows) {
         if (!session.contextTemplateId || session.contextTemplateVersion == null) continue;
         if (!isContextTemplateLayer(session.contextTemplateLayer)) continue;
         pins.push({

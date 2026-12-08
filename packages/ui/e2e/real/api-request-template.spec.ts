@@ -183,17 +183,18 @@ for (const wire of cases) {
                     },
                     { token: auth.accessToken, workspaceId: auth.workspaceId },
                 );
-                await page.goto("/settings/user/model-config");
+                await page.goto("/resources/model-templates?layer=USER");
+                await page.getByTestId("model-templates-new").click();
                 const panel = page.getByTestId("model-config-panel");
                 await expect(panel).toBeVisible();
-                // BL-547（task-175）：api-request-type 是 reka Select（触发器为 button）；
+                await panel.getByTestId("api-request-new").click();
+                // BL-547（task-175）：draft type 是 reka Select（触发器为 button）；
                 // task-769：选项文本 = formatApiType() 的本地化名 + `@version`。
                 await chooseRekaOption(
                     page,
-                    panel.getByTestId("api-request-type"),
+                    panel.getByTestId("api-request-draft-type"),
                     apiTypeLabel(wire.apiTypeId),
                 );
-                await panel.getByTestId("api-request-new").click();
                 const templateName = `Wire authored ${wire.apiTypeId}`;
                 await panel.getByTestId("api-request-name").fill(templateName);
                 const bodySource = JSON.stringify({
@@ -214,6 +215,7 @@ for (const wire of cases) {
                 await panel.getByTestId("api-request-publish").click();
                 expect((await saved).status()).toBe(200);
                 await page.reload();
+                await page.getByTestId("model-templates-new").click();
                 await expect(panel).toContainText(templateName);
                 await panel.screenshot({
                     scale: "css",
@@ -378,16 +380,17 @@ test("@host PLAN-0642 saving a draft is confirmed only after the real write and 
         },
         { token: auth.accessToken, workspaceId: auth.workspaceId },
     );
-    await page.goto("/settings/user/model-config");
+    await page.goto("/resources/model-templates?layer=USER");
+    await page.getByTestId("model-templates-new").click();
     const panel = page.getByTestId("model-config-panel");
     await expect(panel).toBeVisible();
-    // BL-547（task-175）：api-request-type 是 reka Select（触发器为 button），同 :178 的迁移。
+    await panel.getByTestId("api-request-new").click();
+    // BL-547（task-175）：draft type 是 reka Select（触发器为 button），同 :178 的迁移。
     await chooseRekaOption(
         page,
-        panel.getByTestId("api-request-type"),
+        panel.getByTestId("api-request-draft-type"),
         apiTypeLabel("openai-chat-completions"),
     );
-    await panel.getByTestId("api-request-new").click();
     const name = `Draft survives reload ${randomUUID().slice(0, 8)}`;
     await panel.getByTestId("api-request-name").fill(name);
 
@@ -412,5 +415,6 @@ test("@host PLAN-0642 saving a draft is confirmed only after the real write and 
 
     // 2) 刷新后列表里仍然可见（事故的直接症状：保存后模板不出现）
     await page.reload();
+    await page.getByTestId("model-templates-new").click();
     await expect(page.getByTestId("model-config-panel")).toContainText(name);
 });

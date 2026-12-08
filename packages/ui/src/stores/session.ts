@@ -158,7 +158,9 @@ export const useSessionStore = defineStore("session", () => {
         useCheckpointStore().clearForUserSwitch();
     }
 
-    async function loadSessions(): Promise<Session[]> {
+    async function loadSessions(
+        options: { suppressWorkspaceContextRecovery?: boolean } = {},
+    ): Promise<Session[]> {
         if (loadPromise) return loadPromise;
         const generation = storeGeneration,
             currentAtLoadStart = currentSessionId.value;
@@ -166,7 +168,7 @@ export const useSessionStore = defineStore("session", () => {
         error.value = null;
         loadPromise = (async () => {
             try {
-                const response = await api.getSessions();
+                const response = await api.getSessions(undefined, options);
                 if (generation !== storeGeneration) return sessions.value;
                 // A stale GET can finish after createSession has inserted a new local
                 // session. Preserve that current session rather than clearing it.

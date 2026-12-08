@@ -19,6 +19,7 @@ import {
 import { useAuthStore } from "../../../stores/auth";
 import TemplateCopyDialog from "./TemplateCopyDialog.vue";
 import TemplateDetailPanel from "./TemplateDetailPanel.vue";
+import TemplateEditorDialog from "./TemplateEditorDialog.vue";
 import TemplateLibraryList from "./TemplateLibraryList.vue";
 import {
     createTemplateDraft,
@@ -119,18 +120,20 @@ const referenceCountsByFamily = computed(() => {
     return counts;
 });
 
-const settingsPath = computed(() => {
-    const row = selectedRow.value;
-    if (!row) return null;
-    if (row.layer === "user") return "/settings/user/model-config";
-    if (row.layer === "instance" && auth.hasInstanceAdminCapability) {
-        return "/settings/instance/model-config";
-    }
-    return null;
+const editEnabled = computed(() => {
+    const family = selectedFamily.value;
+    if (!family) return false;
+    if (family.layer === "user") return true;
+    return family.layer === "instance" && auth.hasInstanceAdminCapability && !family.builtin;
 });
 const copyEnabled = computed(
     () => selectedRow.value !== null && selectedRow.value.layer !== "user",
 );
+
+const editorOpen = ref(false);
+const editorLayer = ref<"instance" | "user">("user");
+const editorTemplateId = ref<string | null>(null);
+const editorVersion = ref<number | null>(null);
 
 const copyOpen = ref(false);
 const copySource = ref<TemplateRow | null>(null);
@@ -171,6 +174,29 @@ function openCopy(row: TemplateRow): void {
     copyError.value = "";
     copyDiagnostics.value = [];
     copyOpen.value = true;
+}
+
+function openEditor(row: TemplateRow): void {
+    if (row.layer !== "user" && row.layer !== "instance") return;
+    editorLayer.value = row.layer;
+    editorTemplateId.value = row.id;
+    editorVersion.value = row.version;
+    editorOpen.value = true;
+}
+
+function openCreateEditor(): void {
+    editorLayer.value = "user";
+    editorTemplateId.value = null;
+    editorVersion.value = null;
+    editorOpen.value = true;
+}
+
+function closeEditor(): void {
+    editorOpen.value = false;
+}
+
+async function reloadAfterEditor(): Promise<void> {
+    await load(workspaceId.value);
 }
 
 function closeCopy(): void {
@@ -250,6 +276,15 @@ onMounted(reload);
                 />
             </label>
             <div class="flex flex-wrap items-center gap-1.5">
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-testid="model-templates-new"
+                    @click="openCreateEditor"
+                >
+                    {{ t("resources.modelTemplates.newTemplate") }}
+                </Button>
                 <Button
                     v-for="option in filterOptions"
                     :key="option.id"
@@ -351,10 +386,11 @@ onMounted(reload);
                 :family-references="familyReferences"
                 :revision-reference-counts="revisionReferenceCounts"
                 :connections="connections"
-                :settings-path="settingsPath"
+                :edit-enabled="editEnabled"
                 :copy-enabled="copyEnabled"
                 @select-revision="(version) => (selectedVersion = version)"
                 @copy="openCopy"
+                @edit="openEditor"
             />
             <div
                 v-else
@@ -373,6 +409,14 @@ onMounted(reload);
             :diagnostics="copyDiagnostics"
             @close="closeCopy"
             @submit="submitCopy"
+        />
+        <TemplateEditorDialog
+            :open="editorOpen"
+            :layer="editorLayer"
+            :initial-template-id="editorTemplateId"
+            :initial-version="editorVersion"
+            @close="closeEditor"
+            @saved="reloadAfterEditor"
         />
     </div>
 </template>

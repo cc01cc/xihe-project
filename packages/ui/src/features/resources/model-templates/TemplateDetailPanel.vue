@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { RouterLink } from "vue-router";
-import { BookOpen, Copy, ExternalLink, GitCompareArrows, History, Link2 } from "@lucide/vue";
+import { BookOpen, Copy, GitCompareArrows, History, Link2, Pencil } from "@lucide/vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatApiType } from "@/lib/apiTypeLabels";
@@ -28,13 +27,14 @@ const props = defineProps<{
     familyReferences: TemplateReference[];
     revisionReferenceCounts: Map<number, number>;
     connections: ProviderConnection[];
-    settingsPath: string | null;
+    editEnabled: boolean;
     copyEnabled: boolean;
 }>();
 
 const emit = defineEmits<{
     selectRevision: [version: number];
     copy: [row: TemplateRow];
+    edit: [row: TemplateRow];
 }>();
 
 const { t } = useI18n();
@@ -131,11 +131,16 @@ function referenceCountFor(version: number): number {
                     <Copy class="size-3.5" aria-hidden="true" />
                     {{ t("resources.modelTemplates.copyToMine") }}
                 </Button>
-                <Button v-if="settingsPath" as-child variant="outline" size="sm">
-                    <RouterLink data-testid="model-template-edit-settings" :to="settingsPath">
-                        <ExternalLink class="size-3.5" aria-hidden="true" />
-                        {{ t("resources.modelTemplates.editInSettings") }}
-                    </RouterLink>
+                <Button
+                    v-if="editEnabled"
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-testid="model-template-edit"
+                    @click="emit('edit', selectedRow)"
+                >
+                    <Pencil class="size-3.5" aria-hidden="true" />
+                    {{ t("resources.modelTemplates.editTemplate") }}
                 </Button>
             </div>
         </header>

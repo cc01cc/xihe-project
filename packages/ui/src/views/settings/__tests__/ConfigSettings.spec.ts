@@ -295,20 +295,18 @@ describe("ConfigSettings API request templates (PLAN-0439 rename of PLAN-0414)",
         expect(CONFIG_DOMAINS).toContain("model-config");
     });
 
-    it("renders the api request editor panel with an empty layer", async () => {
+    it("keeps only a migration card instead of a second template editor", async () => {
         const wrapper = await mountView();
 
-        const panel = wrapper.find('[data-testid="model-config-panel"]');
-        expect(panel.exists()).toBe(true);
-        expect(wrapper.text()).toContain(i18n.global.t("settings.apiRequest.empty"));
+        expect(wrapper.find('[data-testid="model-config-panel"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="model-templates-moved"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain(i18n.global.t("settings.ia.modelTemplatesMovedAction"));
         wrapper.unmount();
     });
 
-    // BL-619（task-188 修复，2026-11-13）：本条曾因「`Promise.all` 单域 500 ⇒ 整层 reject ⇒
-    // `layerConfig` 从不落库 ⇒ `hasLayerData` 恒假 ⇒ 面板卸载/重挂载无限回环」而单跑打爆 worker
-    // （35 s / 6.8 万请求 / 4 GB 堆 OOM），故 09:3x 起被 `[QUARANTINED]` 隔离。修复 = 按域隔离 +
-    // per-layer 加载门（`stores/config.ts:309` / `ConfigSettings.vue:47`）；判据 = 本条收敛（实测 79 次请求 / <10 s）。
-    it("flags metadata load failure through the panel error surface", async () => {
+    // WUI-004：模板编辑器已迁到资源区。设置页在 model-config 元数据读取失败时仍要给出
+    // 可用的迁移入口，而不是回到「整页空面板 / 无限重挂载」的旧形态。
+    it("keeps the migration card reachable even when model metadata fails", async () => {
         vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
             const url = typeof input === "string" ? input : input.url;
             if (url.includes("/api-input-types") || url.includes("model-config")) {
@@ -318,8 +316,8 @@ describe("ConfigSettings API request templates (PLAN-0439 rename of PLAN-0414)",
         });
         const wrapper = await mountView();
 
-        expect(wrapper.find('[data-testid="model-config-panel"]').exists()).toBe(true);
-        expect(wrapper.text()).toContain(i18n.global.t("settings.apiRequest.loadFailed"));
+        expect(wrapper.find('[data-testid="model-templates-moved"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="model-config-panel"]').exists()).toBe(false);
         wrapper.unmount();
     });
 });
