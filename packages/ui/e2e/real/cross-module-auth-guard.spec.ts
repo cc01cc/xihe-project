@@ -80,10 +80,12 @@ test.describe("@host Cross-Module — Auth Guard", () => {
         });
         await gotoWorkspaceWithChat(page);
         // 钉「composer 在 seed 的工作区里」而不是恰好某个含 textarea 的页面
-        // （chat.spec.ts task-49 验收③同款判据）。
-        await expect(page.getByTestId(`sidebar-workspace-group-${workspaceId}`)).toBeVisible({
-            timeout: EXPECT_TIMEOUT_MS,
-        });
+        // （chat.spec.ts task-49 验收③同款判据）。完整 SessionList 与折叠 rail
+        // 是两种合法工作台壳层，各有自己的分组锚点。
+        const workspaceGroup = page
+            .getByTestId(`sidebar-workspace-group-${workspaceId}`)
+            .or(page.getByTestId(`sidebar-rail-workspace-${workspaceId}`));
+        await expect(workspaceGroup).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
     });
 
     test("unauthenticated user is redirected to login", async ({ page }) => {

@@ -26,6 +26,10 @@ export async function ensureWorkspaceChat(page: Page): Promise<void> {
     const currentGroupBody = page.locator('[data-testid^="sidebar-workspace-group-body-"]').first();
     const groupSessionItem = currentGroupBody.getByTestId("session-item").first();
     const groupEmpty = currentGroupBody.getByTestId("sidebar-empty-no-session").first();
+    // The workbench can render the collapsed rail instead of the full SessionList.
+    // In that shell the visible session affordance is the rail avatar button, whose
+    // testid is `sidebar-rail-session-<id>`; `session-item` only exists in SessionList.
+    const railSessionItem = page.locator('[data-testid^="sidebar-rail-session-"]').first();
 
     const pick = (locator: typeof textarea, tag: string) =>
         locator
@@ -38,6 +42,7 @@ export async function ensureWorkspaceChat(page: Page): Promise<void> {
         pick(textarea, "chat"),
         pick(chatFab, "fab"),
         pick(groupSessionItem, "sessions-loaded"),
+        pick(railSessionItem, "rail-session"),
         pick(groupEmpty, "no-sessions"),
     ]);
     // SSE 仍可能在判定与点击之间新建并选中会话：点击与「composer 出现」同时等待，
@@ -59,8 +64,12 @@ export async function ensureWorkspaceChat(page: Page): Promise<void> {
     if (ready === "fab") {
         await chatFab.click();
     } else if (ready === "sessions-loaded") {
-        // 列表已落定且至少一行：`selectSessionForWorkspace` 的选择只等 store 同一批数据，
-        // 唯一前置是 composer 挂载；下面的 textarea 等待即真实断言。
+        // `/workbench/:id` is the workspace overview, not the session page. When a
+        // session already exists the sidebar row is the visible navigation affordance;
+        // clicking it is what mounts the composer.
+        await groupSessionItem.click();
+    } else if (ready === "rail-session") {
+        await railSessionItem.click();
     } else if (ready === "no-sessions") {
         await clickCtaUnlessChatAppears();
     } else {
@@ -83,6 +92,19 @@ export async function ensureWorkspaceChat(page: Page): Promise<void> {
 }
 
 export async function gotoWorkspaceWithChat(page: Page): Promise<void> {
-    await page.goto("/workspace", { waitUntil: "load" });
+    await page.goto("/workbench", { waitUntil: "load" });
+    const activeWorkspaceId = await page.evaluate(() => {
+        const raw =
+            sessionStorage.getItem("xihe-workspace") ?? localStorage.getItem("xihe-workspace");
+        try {
+            const parsed = JSON.parse(raw ?? "null") as { id?: unknown } | null;
+            return typeof parsed?.id === "string" ? parsed.id : null;
+        } catch {
+            return null;
+        }
+    });
+    if (activeWorkspaceId) {
+        await page.goto(`/workbench/${activeWorkspaceId}`, { waitUntil: "load" });
+    }
     await ensureWorkspaceChat(page);
 }

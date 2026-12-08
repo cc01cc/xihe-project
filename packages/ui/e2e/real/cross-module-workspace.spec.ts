@@ -24,10 +24,7 @@ async function registerUser(name: string): Promise<RegisteredUser> {
 }
 
 test.describe("Cross-Module — Workspace", () => {
-    test("@host workspace page shows file panel and editor after login", async ({
-        page,
-        request,
-    }) => {
+    test("@host workspace overview renders after login", async ({ page, request }) => {
         const { token } = await registerUser("ws");
         // task-769 / PLAN-0614：注册不再创建默认工作区（workspace.ts:8-14），必须 ensureWorkspace。
         const workspaceId = await ensureWorkspace(request, token);
@@ -44,17 +41,15 @@ test.describe("Cross-Module — Workspace", () => {
 
         await page.goto(`/workbench/${workspaceId}`);
 
-        // C3: workspace page identity marker = secondary-nav "会话" entry.
-        await expect(page.getByTestId("workspace-nav-sessions")).toBeVisible({
+        // The workspace shell identity marker is the overview tab. File-panel coverage
+        // lives in workspace-files.spec.ts; this cross-module case only proves landing.
+        await expect(page.getByTestId("workspace-nav-overview")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
         expect(page.url()).toContain("/workbench");
     });
 
-    test("@host workspace page shows empty state when no files exist", async ({
-        page,
-        request,
-    }) => {
+    test("@host workspace overview shows the empty-session state", async ({ page, request }) => {
         const { token } = await registerUser("ws-empty");
         const workspaceId = await ensureWorkspace(request, token);
         await page.addInitScript(
@@ -70,10 +65,12 @@ test.describe("Cross-Module — Workspace", () => {
 
         await page.goto(`/workbench/${workspaceId}`);
 
-        await expect(page.getByTestId("workspace-nav-sessions")).toBeVisible({
+        await expect(page.getByTestId("workspace-nav-overview")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
-        await expect(page.getByText("工作区暂无文件")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await expect(page.getByText("这个工作区暂无会话")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
     });
 
     test("unauthenticated user is redirected to login", async ({ page }) => {
