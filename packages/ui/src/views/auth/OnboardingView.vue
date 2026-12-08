@@ -11,6 +11,7 @@ import { Download, Sun } from "@lucide/vue";
 import Loader2 from "@/components/MotionStateIcon.vue";
 import FirstRunAccount from "./FirstRunAccount.vue";
 import InstanceMcpCatalogSection from "../../components/settings/InstanceMcpCatalogSection.vue";
+import ResourceReadinessPanel from "../../components/resources/ResourceReadinessPanel.vue";
 import { Button } from "../../components/ui/button";
 import { Switch } from "../../components/ui/switch";
 import {
@@ -369,7 +370,10 @@ async function installMcpRuntime(): Promise<void> {
                         : 'space-y-4'
                 "
             >
-                <div class="min-h-0 space-y-4">
+                <div
+                    class="min-h-0 space-y-4 overflow-y-auto pr-1"
+                    :class="providerModel ? 'max-h-[45dvh] lg:max-h-none' : ''"
+                >
                     <template v-if="providerModel">
                         <div
                             data-testid="onboarding-provider-summary"
@@ -387,6 +391,7 @@ async function installMcpRuntime(): Promise<void> {
                         >
                             {{ t("onboarding.providerWizardFinish") }}
                         </button>
+                        <ResourceReadinessPanel compact />
                     </template>
                     <form v-else class="space-y-4" @submit.prevent="saveProviderKey">
                         <label class="block text-sm font-medium" for="first-run-provider-key">

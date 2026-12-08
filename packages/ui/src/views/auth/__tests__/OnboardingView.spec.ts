@@ -330,6 +330,7 @@ describe("OnboardingView managed MCP runtime", () => {
         expect(providerBody.classes()).toContain("grid-rows-[auto_minmax(0,1fr)]");
         expect(providerBody.classes()).toContain("lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]");
         expect(wrapper.find('[data-testid="onboarding-mcp-recommendations"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="resource-readiness"]').exists()).toBe(true);
         await finish.trigger("click");
         expect(pushMock).toHaveBeenCalledWith("/workbench");
         wrapper.unmount();
