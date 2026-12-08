@@ -396,7 +396,9 @@ class AgentPrincipalServiceTest {
         // counter-proof cannot inherit a blanket allow.
 
         return new com.cc01cc.p.xihe.cp.service.principal.AgentLifecycleService(
-                principals, runs, participants, tokens, cancellations, wakes, scheduledTasks,
+                principals, runs, participants,
+                mock(com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository.class),
+                tokens, cancellations, wakes, scheduledTasks,
                 triggerDeliveries, calendarReminders, calendarEvents, sse, authz,
                 requesterAuthority, audit, new ObjectMapper(),
                 mock(org.springframework.transaction.PlatformTransactionManager.class));

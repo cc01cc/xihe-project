@@ -20,6 +20,7 @@ import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -83,6 +84,7 @@ class GrantIntersectionThreeWayTest extends AbstractReusableIntegrationTest {
     @Autowired private ChatRunRepository chatRunRepository;
     @Autowired private WorkspaceAgentRepository workspaceAgentRepository;
     @Autowired private AgentPrincipalService agentPrincipalService;
+    @Autowired private SessionParticipantService sessionParticipantService;
     @Autowired private GrantAuthorizationService grantAuthorizationService;
     @Autowired private PresetGrantMaterializer materializer;
     @Autowired private ObjectMapper objectMapper;
@@ -160,9 +162,13 @@ class GrantIntersectionThreeWayTest extends AbstractReusableIntegrationTest {
     // ── decision helper ─────────────────────────────────────────────────────
 
     private boolean allows(Session session, String actionClass) {
+        SessionParticipantService.Responder primary =
+                sessionParticipantService.responderFor(session.getId(), null);
         return grantAuthorizationService.allows(new PolicyRequest("write_file",
                 List.of(actionClass), List.of("src/main.java"), ToolShape.STRUCTURED,
-                userId, workspaceId.toString(), session.getId().toString(), null, null));
+                userId, workspaceId.toString(), session.getId().toString(),
+                primary == null ? null : primary.principalId().toString(),
+                primary == null ? null : primary.participantId().toString()));
     }
 
     // ── layer readers (the same tables the decision reads) ──────────────────
@@ -188,11 +194,10 @@ class GrantIntersectionThreeWayTest extends AbstractReusableIntegrationTest {
      */
     private List<String> snapshot(Session session) {
         return jdbcTemplate.queryForList(
-                "SELECT a->>'actionClass' FROM workspace_agents w,"
-                        + " jsonb_array_elements(w.permissions_snapshot) a"
-                        + " WHERE w.workspace_id = ? AND w.principal_id = (SELECT principal_id"
-                        + " FROM session_participants WHERE session_id = ? AND role = 'PRIMARY')",
-                String.class, workspaceId, session.getId());
+                "SELECT (a::jsonb)->>'actionClass' FROM session_participants p,"
+                        + " unnest(p.session_permission) a"
+                        + " WHERE p.session_id = ? AND p.role = 'PRIMARY'",
+                String.class, session.getId());
     }
 
     // ── fixtures ────────────────────────────────────────────────────────────
@@ -251,6 +256,14 @@ class GrantIntersectionThreeWayTest extends AbstractReusableIntegrationTest {
         child.setKind(Session.KIND_SPAWN);
         Session saved = sessionRepository.saveAndFlush(child);
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
+        SessionParticipantService.Responder primary =
+                sessionParticipantService.responderFor(saved.getId(), null);
+        sessionParticipantService.update(userId, workspaceId.toString(), saved.getId().toString(),
+                primary.participantId().toString(),
+                new SessionParticipantService.UpdateRequest(null, null, null, null, null, null,
+                        true, List.of(
+                        new SessionParticipantService.PermissionAtomInput(READ, "*"),
+                        new SessionParticipantService.PermissionAtomInput(SPAWN_AGENT, "*"))));
         return saved;
     }
 

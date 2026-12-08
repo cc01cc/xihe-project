@@ -12,6 +12,7 @@ import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
+import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTask;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskRepository;
 import com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService;
@@ -46,6 +47,7 @@ class AgentLifecycleServiceTest {
     private final AgentPrincipalRepository principals = mock(AgentPrincipalRepository.class);
     private final ChatRunRepository runs = mock(ChatRunRepository.class);
     private final SessionParticipantRepository participants = mock(SessionParticipantRepository.class);
+    private final WorkspaceAgentRepository workspaceAgents = mock(WorkspaceAgentRepository.class);
     private final AgentRunTokenService runTokens = mock(AgentRunTokenService.class);
     private final ChatRunCancellationService cancellations = mock(ChatRunCancellationService.class);
     private final WakeScheduleProjectionService wakeProjections =
@@ -62,7 +64,7 @@ class AgentLifecycleServiceTest {
     private final RequesterAuthority requesterAuthority = mock(RequesterAuthority.class);
     private final AuditLogger audit = mock(AuditLogger.class);
     private final AgentLifecycleService service = new AgentLifecycleService(
-            principals, runs, participants, runTokens, cancellations, wakeProjections,
+            principals, runs, participants, workspaceAgents, runTokens, cancellations, wakeProjections,
             scheduledTasks, triggerDeliveries, calendarReminders, calendarEvents, sse,
             authz, requesterAuthority, audit, new ObjectMapper(),
             mock(PlatformTransactionManager.class));

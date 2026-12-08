@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.crossmodule;
 
 
-import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -29,7 +28,6 @@ import com.cc01cc.p.xihe.cp.entity.ConfigEntity;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.policy.AccessScope;
 import com.cc01cc.p.xihe.cp.policy.AuthzContext;
 import com.cc01cc.p.xihe.cp.policy.PresetGrantMaterializer;
@@ -42,7 +40,6 @@ import com.cc01cc.p.xihe.cp.service.InstanceIdentityService;
 import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
 import com.cc01cc.p.xihe.cp.service.AgentTemplateService;
 import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
@@ -67,6 +64,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -99,7 +97,6 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
     }
 
     @Autowired private SseEmitterManager sseEmitterManager;
-    @Autowired private WorkspaceRepository workspaceRepository;
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private WorkspaceAgentRepository workspaceAgentRepository;
     @Autowired private SessionRepository sessionRepository;
@@ -123,6 +120,8 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
     private String workspaceId;
     private String principalId;
     private String principalInstructions;
+    @Autowired
+    private com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipantService;
     private tools.jackson.databind.JsonNode principalPermissions;
     private com.cc01cc.p.xihe.cp.support.TestRestClient patchClient;
 
@@ -149,10 +148,8 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         token = registerAndLogin();
 
         userId = jwtTokenProvider.getUserIdFromToken(token);
-        Workspace ws = TestDataFactory.directAttachWorkspace("Context Template Test");
-        ws = workspaceRepository.save(ws);
+        Workspace ws = workspaceFixture.createOwnedWorkspace("Context Template Test", userId);
         workspaceId = ws.getId().toString();
-        workspaceFixture.bindWorkspaceRole(workspaceId, userId, WorkspaceRole.OWNER);
         token = jwtTokenProvider.createAccessToken(userId, jwtTokenProvider.getEmailFromToken(token), "USER", workspaceId, 0);
 
         var defaultTemplate = agentTemplateService.resolveForCreation(userId, workspaceId, null);
@@ -519,7 +516,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
                 new HttpEntity<>(bearerJson(token)), Map.class);
         assertEquals(HttpStatus.CONFLICT, refused.getStatusCode(), String.valueOf(refused.getBody()));
         assertEquals("API_REQUEST_TEMPLATE_REVISION_IMMUTABLE", refused.getBody().get("code"));
-        assertTrue(String.valueOf(refused.getBody().get("detail")).contains("immutable"),
+        assertTrue(String.valueOf(refused.getBody().get("detail")).contains("cannot be cleared"),
                 String.valueOf(refused.getBody()));
     }
 
@@ -593,10 +590,12 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         assertEquals(TEMPLATE_ID, String.valueOf(matched.get("contextTemplateId")));
 
         // 2) no model override -> Connection default.
-        assertEquals(HttpStatus.OK, putUserTemplateConfig(Map.of(
+        ResponseEntity<Map> connectionDefaultWrite = putUserTemplateConfig(Map.of(
                 "providerModelBindings", "{}",
                 "connectionDefaultTemplates", "{\"" + connectionId + "\":{\"layer\":\"user\","
-                        + "\"templateId\":\"" + TEMPLATE_ID + "\",\"version\":1}}}")).getStatusCode());
+                        + "\"templateId\":\"" + TEMPLATE_ID + "\",\"version\":1}}"));
+        assertEquals(HttpStatus.OK, connectionDefaultWrite.getStatusCode(),
+                String.valueOf(connectionDefaultWrite.getBody()));
         Map<String, Object> connectionDefault = createSession(
                 "Connection default", "custom-openai-compatible", "default-model");
         assertEquals("user", connectionDefault.get("contextTemplateLayer"));
@@ -618,7 +617,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         String pinnedSessionId = (String) builtin.get("id");
         assertEquals(HttpStatus.OK, putUserTemplateConfig(Map.of(
                 "connectionDefaultTemplates", "{\"" + connectionId + "\":{\"layer\":\"user\","
-                        + "\"templateId\":\"" + TEMPLATE_ID + "\",\"version\":1}}}")).getStatusCode());
+                        + "\"templateId\":\"" + TEMPLATE_ID + "\",\"version\":1}}")).getStatusCode());
         ResponseEntity<Map> reread = restClient.exchange(
                 url("/api/v1/sessions/" + pinnedSessionId), HttpMethod.GET,
                 new HttpEntity<>(bearerJson(token)), Map.class);
@@ -631,7 +630,7 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
         // must still resolve — upgrading never rewrites a published revision in place.
         assertEquals(HttpStatus.OK, putUserTemplateConfig(Map.of(
                 "connectionDefaultTemplates", "{\"" + connectionId + "\":{\"layer\":\"instance\","
-                        + "\"templateId\":\"" + builtinTemplateId + "\",\"version\":1}}}")).getStatusCode());
+                        + "\"templateId\":\"" + builtinTemplateId + "\",\"version\":1}}")).getStatusCode());
         Map<String, Object> legacyPin = createSession("Builtin v1 pin", "custom-openai-compatible", "default-model");
         assertEquals("instance", legacyPin.get("contextTemplateLayer"));
         assertEquals(builtinTemplateId, String.valueOf(legacyPin.get("contextTemplateId")));
@@ -726,12 +725,15 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
                 "sessionId", sessionId,
                 "branchId", branchPathService.ensureRootBranchId(sessionId),
                 "content", "snapshot please",
+                "toParticipantIds", List.of(sessionParticipantService
+                        .participantIdForPrincipal(UUID.fromString(sessionId), UUID.fromString(principalId))
+                        .orElseThrow().toString()),
                 "userId", userId,
                 "workspaceId", workspaceId
         );
         ResponseEntity<Map> accepted = restClient.exchange(
                 url("/api/v1/chat"), HttpMethod.POST, entityWithAuth(body, token), Map.class);
-        assertEquals(HttpStatus.ACCEPTED, accepted.getStatusCode());
+        assertEquals(HttpStatus.ACCEPTED, accepted.getStatusCode(), String.valueOf(accepted.getBody()));
 
         ChatRun run = awaitPersistedSnapshot(sessionId);
         var snapshot = run.getContextTemplateSnapshot();
@@ -778,13 +780,16 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
                         .withStatus(200)
                         .withHeader("Content-Type", "text/event-stream")
                         .withBody("event: done\ndata: {\"content\":\"again\"}\n\n")));
-        Map<String, Object> second = Map.of(
+        Map<String, Object> second = new HashMap<>(Map.of(
                 "sessionId", sessionId,
                 "branchId", branchPathService.ensureRootBranchId(sessionId),
                 "content", "second run",
                 "userId", userId,
                 "workspaceId", workspaceId
-        );
+        ));
+        second.put("toParticipantIds", List.of(sessionParticipantService
+                .participantIdForPrincipal(UUID.fromString(sessionId), UUID.fromString(principalId))
+                .orElseThrow().toString()));
         ResponseEntity<Map> acceptedSecond = restClient.exchange(
                 url("/api/v1/chat"), HttpMethod.POST, entityWithAuth(second, token), Map.class);
         assertEquals(HttpStatus.ACCEPTED, acceptedSecond.getStatusCode());

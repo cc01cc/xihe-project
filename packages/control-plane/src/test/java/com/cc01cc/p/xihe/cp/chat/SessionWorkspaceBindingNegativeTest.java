@@ -51,6 +51,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -102,6 +103,8 @@ class SessionWorkspaceBindingNegativeTest extends AbstractIntegrationTest {
 
     @Autowired
     private BranchPathService branchPathService;
+    @Autowired
+    private com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipantService;
 
     @Autowired
     private HealthMonitor healthMonitor;
@@ -148,6 +151,7 @@ class SessionWorkspaceBindingNegativeTest extends AbstractIntegrationTest {
     private String tokenA;
     private String tokenB;
     private String sessionA;
+    private String principalId;
     private String branchId;
     private TestRestClient patchClient;
 
@@ -195,6 +199,7 @@ class SessionWorkspaceBindingNegativeTest extends AbstractIntegrationTest {
         var defaultTemplate = agentTemplateService.resolveForCreation(userId, workspaceA, null);
         AgentPrincipal principal = agentPrincipalService.createPrincipal(
                 userId, "PLAN0348Principal", null, defaultTemplate.snapshot());
+        principalId = principal.getId().toString();
         var permissions = principal.getTemplateSnapshot().get("permissions");
         workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(
                 principal.getId().toString(), workspaceA, permissions.deepCopy()));
@@ -257,6 +262,9 @@ class SessionWorkspaceBindingNegativeTest extends AbstractIntegrationTest {
         body.put("sessionId", sessionA);
         body.put("branchId", branchId);
         body.put("content", "workspace must come from the session");
+        body.put("toParticipantIds", List.of(sessionParticipantService
+                .participantIdForPrincipal(UUID.fromString(sessionA), UUID.fromString(principalId))
+                .orElseThrow().toString()));
         body.put("workspaceId", workspaceB);
         body.put("userId", userId);
         ResponseEntity<Map> response = restClient.exchange(

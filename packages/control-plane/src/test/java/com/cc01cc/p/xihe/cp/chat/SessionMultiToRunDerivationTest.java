@@ -484,6 +484,13 @@ class SessionMultiToRunDerivationTest extends AbstractIntegrationTest {
         request.put("sessionId", sessionId);
         request.put("branchId", branchPathService.ensureRootBranchId(sessionId));
         request.put("content", content);
+        // task-1673: an omitted TO is an ordinary message and creates no Run. This lane is about
+        // multi-TO derivation, so address the ALWAYS and the mentionable participant explicitly.
+        request.put("toParticipantIds", List.of(
+                sessionParticipantService.participantIdForPrincipal(
+                        UUID.fromString(sessionId), UUID.fromString(alwaysPrincipalId)).orElseThrow().toString(),
+                sessionParticipantService.participantIdForPrincipal(
+                        UUID.fromString(sessionId), UUID.fromString(mentionedPrincipalId)).orElseThrow().toString()));
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);

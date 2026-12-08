@@ -26,6 +26,7 @@ import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.ChatRunHistory;
 import com.cc01cc.p.xihe.cp.entity.Message;
 import com.cc01cc.p.xihe.cp.entity.MessageRole;
+import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.context.service.EventStoreService;
 import com.cc01cc.p.xihe.cp.entity.User;
@@ -347,7 +348,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void postChatWithoutSessionPrincipalIsForbiddenWithoutCreatingRun() {
+    void postChatWithoutSessionPrincipalPersistsMessageOnlyWithoutRun() {
         String sessionId = UUID.randomUUID().toString();
         createSession(sessionId);
         Session session = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();
@@ -355,19 +356,23 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
         clearPrimary(sessionId);
         openSse(sessionId);
 
-        ResponseEntity<Map> response = postChat(sessionId, "must be rejected");
+        ResponseEntity<Map> response = postChatWithoutTarget(sessionId, "message without an agent");
 
-        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
-        // G8 (3464f09ce): dedicated code, same 403 — see openapi.yaml:1754/1780.
-        assertEquals("AGENT_PRINCIPAL_MISSING", response.getBody().get("code"));
+        // task-1365 (user ruling 2026-11-27): "does this Session have an agent" is no longer a
+        // send-time admission gate. With no TO the message is persisted alone (message_only, no
+        // Run) instead of refusing the send with 403 AGENT_PRINCIPAL_MISSING.
+        assertEquals(HttpStatus.ACCEPTED, response.getStatusCode(), String.valueOf(response.getBody()));
+        assertEquals("message_only", response.getBody().get("status"));
+        assertNull(response.getBody().get("runId"));
         assertEquals(0, jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM chat_runs WHERE CAST(session_id AS VARCHAR) = ?", Integer.class, sessionId));
-        assertTrue(messageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId).isEmpty());
+        assertEquals(1, messageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId).size(),
+                "the message is persisted even when no agent answers");
         assertFalse(mcpInvocationRepository.existsBySessionId(sessionId));
     }
 
     @Test
-    void postChatWithExplicitPrincipalOnUnboundSessionFailsAdmissionClosed() {
+    void postChatWithExplicitPrincipalOnUnboundSessionIgnoresThePrincipalAndStoresTheMessage() {
         String sessionId = UUID.randomUUID().toString();
         createSession(sessionId);
         Session session = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();
@@ -375,18 +380,20 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
         clearPrimary(sessionId);
         openSse(sessionId);
 
-        ResponseEntity<Map> response = postChat(sessionId, "bind on first message", principalId, "first-bind-idem");
+        String selectedBranchId = branchPathService.ensureRootBranchId(sessionId);
+        ResponseEntity<Map> response = postChatOnBranch(
+                sessionId, "bind on first message", selectedBranchId, principalId, "first-bind-idem", false);
 
-        // PLAN-0689 A4b/A7: there is no first-Chat binding. A client-supplied principal cannot
-        // recreate the conversation identity on an unbound Session; admission fails closed.
-        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
-        // G8 (3464f09ce): the explicit-principal path fails closed with the same dedicated code.
-        assertEquals("AGENT_PRINCIPAL_MISSING", response.getBody().get("code"));
+        // PLAN-0689 A4b/A7 / task-1673: no caller can name a run principal, and an omitted TO is an
+        // ordinary message. The client-supplied principal is ignored, so the message is stored
+        // alone and no PRIMARY/Run is created from the request.
+        assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
+        assertEquals("message_only", response.getBody().get("status"));
         assertFalse(sessionParticipantRepository.primaryPrincipalId(UUID.fromString(sessionId)).isPresent(),
                 "no PRIMARY may be created from an explicit request principal");
         assertEquals(0, jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM chat_runs WHERE CAST(session_id AS VARCHAR) = ?", Integer.class, sessionId));
-        assertTrue(messageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId).isEmpty());
+        assertEquals(1, messageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId).size());
         assertFalse(mcpInvocationRepository.existsBySessionId(sessionId));
     }
 
@@ -413,6 +420,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
                 "sessionId", sessionId,
                 "branchId", branchPathService.ensureRootBranchId(sessionId),
                 "content", "Hello, this is a test message",
+                "toParticipantIds", List.of(primaryParticipantId(sessionId)),
                 "userId", userId,
                 "workspaceId", workspaceId
         );
@@ -601,6 +609,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
                 "sessionId", sessionId,
                 "branchId", branchPathService.ensureRootBranchId(sessionId),
                 "content", "This message must be persisted",
+                "toParticipantIds", List.of(primaryParticipantId(sessionId)),
                 "userId", userId,
                 "workspaceId", workspaceId
         );
@@ -978,6 +987,13 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
         return postChat(sessionId, content, null, null);
     }
 
+    /** Deliberately omits {@code toParticipantIds}: an ordinary message with no responder. */
+    private ResponseEntity<Map> postChatWithoutTarget(String sessionId, String content) {
+        String selectedBranchId = sessionRepository.existsById(UUID.fromString(sessionId))
+                ? branchPathService.ensureRootBranchId(sessionId) : UUID.randomUUID().toString();
+        return postChatOnBranch(sessionId, content, selectedBranchId, null, null, false);
+    }
+
     private ResponseEntity<Map> postChat(String sessionId, String content, String requestedPrincipalId) {
         return postChat(sessionId, content, requestedPrincipalId, null);
     }
@@ -991,12 +1007,23 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
 
     private ResponseEntity<Map> postChatOnBranch(String sessionId, String content, String branchId,
                                                   String requestedPrincipalId, String idempotencyKey) {
+        return postChatOnBranch(sessionId, content, branchId, requestedPrincipalId, idempotencyKey, true);
+    }
+
+    private ResponseEntity<Map> postChatOnBranch(String sessionId, String content, String branchId,
+                                                  String requestedPrincipalId, String idempotencyKey,
+                                                  boolean withAgentTarget) {
         Map<String, Object> request = new java.util.HashMap<>();
         request.put("sessionId", sessionId);
         request.put("branchId", branchId);
         request.put("content", content);
         request.put("workspaceId", workspaceId);
         request.put("userId", userId);
+        if (withAgentTarget) {
+            // task-1673: an omitted TO is an ordinary message and never creates a Run. Tests that
+            // assert Run admission must address the Session's primary agent participant.
+            request.put("toParticipantIds", List.of(primaryParticipantId(sessionId)));
+        }
         if (requestedPrincipalId != null) {
             request.put("agentPrincipalId", requestedPrincipalId);
         }
@@ -1009,6 +1036,17 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
         return restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 new HttpEntity<>(request, headers), Map.class);
+    }
+
+    private String primaryParticipantId(String sessionId) {
+        return sessionParticipantRepository
+                .findBySessionIdOrderByOrderIndexAsc(UUID.fromString(sessionId)).stream()
+                .filter(SessionParticipant::isPrimary)
+                .findFirst()
+                .map(participant -> participant.getId().toString())
+                // The unbound-session probe deliberately has no participant; any stable,
+                // non-empty id still selects the explicit-response path so the 403 guard runs.
+                .orElse(principalId);
     }
 
     private ResponseEntity<Map> postBranch(String sessionId, String idempotencyKey,

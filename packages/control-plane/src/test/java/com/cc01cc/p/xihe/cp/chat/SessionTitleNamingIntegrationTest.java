@@ -134,6 +134,8 @@ class SessionTitleNamingIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private WorkspaceAgentRepository workspaceAgentRepository;
+    @Autowired
+    private com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipantService;
 
     @Autowired
     private AgentPrincipalService agentPrincipalService;
@@ -314,6 +316,10 @@ class SessionTitleNamingIntegrationTest extends AbstractIntegrationTest {
         body.put("sessionId", sessionId);
         body.put("branchId", branchPathService.ensureRootBranchId(sessionId));
         body.put("content", content);
+        // task-1673: name the primary Agent explicitly so the send creates a Run and dispatches.
+        body.put("toParticipantIds", List.of(sessionParticipantService
+                .participantIdForPrincipal(UUID.fromString(sessionId), UUID.fromString(principalId))
+                .orElseThrow().toString()));
         return restClient.exchange(url("/api/v1/chat"), HttpMethod.POST, authorized(body), Map.class);
     }
 
