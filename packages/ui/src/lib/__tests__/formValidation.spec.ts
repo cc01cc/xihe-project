@@ -10,6 +10,7 @@ import { i18n } from "../../i18n";
 import {
     FORM_FIELD_RULES,
     FORM_RULE_HINTS,
+    type FormFieldRuleId,
     serverProblemToFieldIssue,
     validateField,
     validateForm,
@@ -132,6 +133,72 @@ describe("validateField · principal name reuses the single implementation", () 
     });
 });
 
+describe("validateField · connected form rules", () => {
+    it.each(["system", "direct"])("provider proxy selection accepts %s", (value) => {
+        expect(validateField("provider.proxySelection", value).valid).toBe(true);
+    });
+
+    it.each([
+        ["", "required"],
+        ["proxy:legacy", "pattern"],
+    ])("provider proxy selection rejects %j with %s", (value, code) => {
+        expect(validateField("provider.proxySelection", value).primaryIssue).toMatchObject({
+            code,
+        });
+    });
+
+    it("agent memory id trims, counts code points, and rejects control characters", () => {
+        const trimmed = validateField("agent.memoryId", "  memory-1  ");
+        expect(trimmed.valid).toBe(true);
+        expect(trimmed.normalizedValue).toBe("memory-1");
+        expect(validateField("agent.memoryId", "a".repeat(200)).valid).toBe(true);
+        expect(validateField("agent.memoryId", "a".repeat(201)).primaryIssue).toMatchObject({
+            code: "max-length",
+        });
+        expect(validateField("agent.memoryId", "line\nbreak").primaryIssue).toMatchObject({
+            code: "control-character",
+        });
+        expect(validateField("agent.memoryId", "   ").primaryIssue).toMatchObject({
+            code: "required",
+        });
+    });
+
+    it("agent break-glass reason trims, counts code points, and rejects control characters", () => {
+        const trimmed = validateField("agent.breakGlassReason", "  investigate  ");
+        expect(trimmed.valid).toBe(true);
+        expect(trimmed.normalizedValue).toBe("investigate");
+        expect(validateField("agent.breakGlassReason", "a".repeat(500)).valid).toBe(true);
+        expect(validateField("agent.breakGlassReason", "a".repeat(501)).primaryIssue).toMatchObject(
+            {
+                code: "max-length",
+            },
+        );
+        expect(validateField("agent.breakGlassReason", "line\nbreak").primaryIssue).toMatchObject({
+            code: "control-character",
+        });
+        expect(validateField("agent.breakGlassReason", "   ").primaryIssue).toMatchObject({
+            code: "required",
+        });
+    });
+
+    it("agent break-glass confirmation only accepts boolean true or the literal true", () => {
+        expect(validateField("agent.breakGlassConfirm", true).valid).toBe(true);
+        expect(validateField("agent.breakGlassConfirm", "true").valid).toBe(true);
+        expect(validateField("agent.breakGlassConfirm", false).primaryIssue).toMatchObject({
+            code: "required",
+        });
+        expect(validateField("agent.breakGlassConfirm", "false").primaryIssue).toMatchObject({
+            code: "invalid",
+        });
+    });
+
+    it("unknown rule ids fail closed", () => {
+        expect(() => validateField("not.registered" as FormFieldRuleId, "value")).toThrow(
+            "Unknown form field rule: not.registered",
+        );
+    });
+});
+
 describe("validateForm · submit disable", () => {
     it("disables submit when any field is invalid", () => {
         const validation = validateForm([
@@ -226,5 +293,27 @@ describe("rule table ↔ i18n helper text", () => {
         for (const rule of Object.values(FORM_FIELD_RULES)) {
             expect(rule.id).toBe(rule.id.trim());
         }
+        expect(Object.keys(FORM_FIELD_RULES).sort()).toEqual(
+            [
+                "agent.breakGlassConfirm",
+                "agent.breakGlassReason",
+                "agent.memoryId",
+                "instance.nodeProxyCredential",
+                "instance.nodeProxyKey",
+                "instance.nodeProxyNoProxy",
+                "instance.nodeProxyUrl",
+                "orgMember.email",
+                "principal.name",
+                "principal.systemPrompt",
+                "provider.connectionKey",
+                "provider.label",
+                "provider.modelDiscoveryUrl",
+                "provider.proxySelection",
+                "username",
+                "workspaceForm.description",
+                "workspaceForm.name",
+                "workspaceForm.rootPath",
+            ].sort(),
+        );
     });
 });

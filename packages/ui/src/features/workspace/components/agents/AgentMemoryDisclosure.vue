@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { api, ApiError, request } from "../../../../composables/api";
 import type { WorkspaceAgentBinding } from "../../../../composables/api";
+import { validateField } from "../../../../lib/formValidation";
 import { logger } from "../../../../lib/logger";
 import ShortIdText from "../../../../components/ShortIdText.vue";
 import {
@@ -199,12 +200,32 @@ const breakGlassEligible = computed(
         breakGlassBlockedReason.value === "",
 );
 
+const breakGlassMemoryIdValidation = computed(() =>
+    validateField("agent.memoryId", breakGlassMemoryId.value),
+);
+const breakGlassReasonValidation = computed(() =>
+    validateField("agent.breakGlassReason", breakGlassReason.value),
+);
+const breakGlassConfirmValidation = computed(() =>
+    validateField("agent.breakGlassConfirm", breakGlassConfirmed.value),
+);
+const breakGlassMemoryIdError = computed(() => {
+    const validation = breakGlassMemoryIdValidation.value;
+    return validation.showError && validation.primaryIssue
+        ? t(validation.primaryIssue.messageKey)
+        : "";
+});
+const breakGlassReasonError = computed(() => {
+    const validation = breakGlassReasonValidation.value;
+    return validation.showError && validation.primaryIssue
+        ? t(validation.primaryIssue.messageKey)
+        : "";
+});
 const breakGlassCanSubmit = computed(
     () =>
-        breakGlassMemoryId.value.trim() !== "" &&
-        breakGlassReason.value.trim() !== "" &&
-        breakGlassReason.value.trim().length <= 500 &&
-        breakGlassConfirmed.value &&
+        breakGlassMemoryIdValidation.value.valid &&
+        breakGlassReasonValidation.value.valid &&
+        breakGlassConfirmValidation.value.valid &&
         !breakGlassBusy.value,
 );
 
@@ -219,14 +240,21 @@ function openBreakGlass(): void {
 }
 
 async function submitBreakGlass(): Promise<void> {
-    if (!breakGlassCanSubmit.value) return;
+    if (breakGlassBusy.value) return;
+    const memoryId = breakGlassMemoryIdValidation.value;
+    const reason = breakGlassReasonValidation.value;
+    const confirmed = breakGlassConfirmValidation.value;
+    const invalid = [memoryId, reason, confirmed].find((validation) => !validation.valid);
+    if (invalid) {
+        breakGlassError.value = t(invalid.primaryIssue?.messageKey ?? "validation.fieldRequired");
+        return;
+    }
     breakGlassBusy.value = true;
     breakGlassError.value = "";
     try {
-        const id = breakGlassMemoryId.value.trim();
-        const query = new URLSearchParams({ reason: breakGlassReason.value.trim() });
+        const query = new URLSearchParams({ reason: reason.normalizedValue });
         const raw = await request<unknown>(
-            `/agent-principals/${encodeURIComponent(props.agent.principalId)}/memories/${encodeURIComponent(id)}?${query.toString()}`,
+            `/agent-principals/${encodeURIComponent(props.agent.principalId)}/memories/${encodeURIComponent(memoryId.normalizedValue)}?${query.toString()}`,
         );
         breakGlassReceipt.value = parseReceipt(raw);
         breakGlassOpen.value = false;
@@ -416,10 +444,20 @@ function policyLabel(value: Policy | null): string {
                         v-model="breakGlassMemoryId"
                         type="text"
                         autocomplete="off"
+                        maxlength="200"
+                        data-form-field="agent.memoryId"
                         class="w-full rounded-md border bg-background px-2 py-1 text-sm"
                         :placeholder="t(K + 'agentMemoryBreakGlassMemoryIdPlaceholder')"
                         data-testid="agent-memory-break-glass-memory-id"
                     />
+                    <span
+                        v-if="breakGlassMemoryIdError"
+                        role="alert"
+                        class="block text-xs text-destructive"
+                        data-testid="agent-memory-break-glass-memory-id-error"
+                    >
+                        {{ breakGlassMemoryIdError }}
+                    </span>
                 </label>
                 <label class="block space-y-1 text-sm">
                     <span class="font-medium">{{ t(K + "agentMemoryBreakGlassReason") }}</span>
@@ -427,6 +465,7 @@ function policyLabel(value: Policy | null): string {
                         v-model="breakGlassReason"
                         maxlength="500"
                         rows="3"
+                        data-form-field="agent.breakGlassReason"
                         class="w-full rounded-md border bg-background px-2 py-1 text-sm"
                         :placeholder="t(K + 'agentMemoryBreakGlassReasonPlaceholder')"
                         data-testid="agent-memory-break-glass-reason"
@@ -434,11 +473,20 @@ function policyLabel(value: Policy | null): string {
                     <span class="block text-xs text-muted-foreground">
                         {{ t(K + "agentMemoryBreakGlassReasonHint") }}
                     </span>
+                    <span
+                        v-if="breakGlassReasonError"
+                        role="alert"
+                        class="block text-xs text-destructive"
+                        data-testid="agent-memory-break-glass-reason-error"
+                    >
+                        {{ breakGlassReasonError }}
+                    </span>
                 </label>
                 <label class="flex items-start gap-2 text-xs">
                     <input
                         v-model="breakGlassConfirmed"
                         type="checkbox"
+                        data-form-field="agent.breakGlassConfirm"
                         class="mt-0.5"
                         data-testid="agent-memory-break-glass-confirm"
                     />

@@ -296,6 +296,7 @@ describe("AgentPrincipalDetailDrawer", () => {
             hooks: null,
             contextPolicy: null,
             delegationPolicy: null,
+            acceptsDelegation: true,
         });
         mountDrawer();
         await flushPromises();
@@ -401,6 +402,7 @@ describe("AgentPrincipalDetailDrawer", () => {
                 hooks: null,
                 contextPolicy: { memory: { enabled: true, writeMode: "append", types: ["fact"] } },
                 delegationPolicy: null,
+                acceptsDelegation: true,
             });
         mountDrawer();
         await flushPromises();
@@ -442,6 +444,7 @@ describe("AgentPrincipalDetailDrawer", () => {
             hooks: null,
             contextPolicy: null,
             delegationPolicy: null,
+            acceptsDelegation: true,
         });
         const wrapper = mountDrawer();
         await flushPromises();
@@ -473,6 +476,7 @@ describe("AgentPrincipalDetailDrawer", () => {
             hooks: null,
             contextPolicy: null,
             delegationPolicy: null,
+            acceptsDelegation: true,
         });
         mountDrawer();
         await flushPromises();
@@ -515,6 +519,7 @@ describe("AgentPrincipalDetailDrawer", () => {
             hooks: { advisors: [{ kind: "guard", on: ["approval.requested"] }] },
             contextPolicy: null,
             delegationPolicy: null,
+            acceptsDelegation: true,
         });
         const wrapper = mountDrawer({
             editableSections: ["hooks"],
@@ -556,6 +561,7 @@ describe("AgentPrincipalDetailDrawer", () => {
             hooks: { advisors: [{ kind: "future-guard", on: ["future.event"] }] },
             contextPolicy: null,
             delegationPolicy: null,
+            acceptsDelegation: true,
         });
         mountDrawer({
             editableSections: ["hooks"],
@@ -638,6 +644,7 @@ describe("AgentPrincipalDetailDrawer", () => {
             hooks: { advisors: [{ kind: "guard", on: ["approval.requested"] }] },
             contextPolicy: null,
             delegationPolicy: null,
+            acceptsDelegation: true,
         });
         mountDrawer({
             editableSections: ["hooks"],
@@ -933,6 +940,7 @@ describe("AgentPrincipalDetailDrawer", () => {
             hooks: null,
             contextPolicy: null,
             delegationPolicy: null,
+            acceptsDelegation: true,
         });
         const wrapper = mountDrawer();
         await flushPromises();

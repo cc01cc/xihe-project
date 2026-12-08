@@ -6,6 +6,7 @@ import { AlertTriangle, MoreHorizontal } from "@lucide/vue";
 import Loader2 from "@/components/MotionStateIcon.vue";
 import { api } from "../../composables/api";
 import { formatApiType } from "../../lib/apiTypeLabels";
+import { validateField } from "../../lib/formValidation";
 import { logger } from "../../lib/logger";
 import type { ResourceLayer } from "../../lib/settingsIa";
 import type { CredentialOwnerType, CredentialSummary } from "../../types";
@@ -249,6 +250,11 @@ function save() {
         toast.error(t("settings.providerHub.limitsPositiveInteger"));
         return;
     }
+    const proxySelection = validateField("provider.proxySelection", draft.proxySelection);
+    if (!proxySelection.valid) {
+        toast.error(t(proxySelection.primaryIssue?.messageKey ?? "validation.fieldRequired"));
+        return;
+    }
     if (credentialRequired.value && !hasCredential.value) {
         const hasDraft =
             credentialChoice.value === "bind" ? !!credentialId.value.trim() : !!apiKey.value.trim();
@@ -267,7 +273,7 @@ function save() {
         expectedRevision: props.connection.revision,
         baseUrl: draft.baseUrl.trim(),
         modelDiscovery: draft.modelDiscovery,
-        proxySelection: draft.proxySelection,
+        proxySelection: proxySelection.normalizedValue as ProviderProxySelection,
         manualModels: draft.manualModels
             .split(/[,\n]/)
             .map((item) => item.trim())
@@ -439,6 +445,7 @@ watch(() => props.connection, resetDraft, { immediate: true });
                         v-model="draft.proxySelection"
                         type="radio"
                         name="provider-detail-proxy-selection"
+                        data-form-field="provider.proxySelection"
                         :value="option.value"
                         :disabled="readonly"
                         :data-testid="`provider-detail-proxy-${option.value}`"

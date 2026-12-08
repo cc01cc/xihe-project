@@ -20,11 +20,15 @@ export type FormFieldRuleId =
     | "provider.connectionKey"
     | "provider.label"
     | "provider.modelDiscoveryUrl"
+    | "provider.proxySelection"
     | "workspaceForm.name"
     | "workspaceForm.rootPath"
     | "workspaceForm.description"
     | "principal.name"
     | "principal.systemPrompt"
+    | "agent.memoryId"
+    | "agent.breakGlassReason"
+    | "agent.breakGlassConfirm"
     | "orgMember.email"
     | "instance.nodeProxyKey"
     | "instance.nodeProxyUrl"
@@ -156,6 +160,16 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
             invalid: "settings.providerHub.modelDiscoveryUrlInvalid",
         },
     },
+    "provider.proxySelection": {
+        id: "provider.proxySelection",
+        required: true,
+        trim: true,
+        pattern: /^(system|direct)$/,
+        messages: {
+            required: "validation.fieldRequired",
+            pattern: "settings.providerHub.proxySelectionHint",
+        },
+    },
     // Runtime download proxy entry: the key addresses a registry row, so it must be a
     // plain token; the URL is http-only because the download path supports http proxies only.
     "instance.nodeProxyKey": {
@@ -282,6 +296,42 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
             "max-length": "agentPrincipalDetail.personaTooLong",
         },
     },
+    "agent.memoryId": {
+        id: "agent.memoryId",
+        required: true,
+        trim: true,
+        maxLength: 200,
+        maxLengthUnit: "code-point",
+        forbidControlCharacters: true,
+        messages: {
+            required: "validation.fieldRequired",
+            "max-length": "chat.guidanceErrorTooLong",
+            "control-character": "validation.controlCharacter",
+        },
+    },
+    "agent.breakGlassReason": {
+        id: "agent.breakGlassReason",
+        required: true,
+        trim: true,
+        maxLength: 500,
+        maxLengthUnit: "code-point",
+        forbidControlCharacters: true,
+        messages: {
+            required: "workspace.agentMemoryBreakGlassReasonRequired",
+            "max-length": "chat.guidanceErrorTooLong",
+            "control-character": "validation.controlCharacter",
+        },
+    },
+    "agent.breakGlassConfirm": {
+        id: "agent.breakGlassConfirm",
+        required: true,
+        trim: true,
+        custom: (value) => (value === "true" ? null : value ? "invalid" : "required"),
+        messages: {
+            required: "validation.fieldRequired",
+            invalid: "workspace.agentMemoryBreakGlassConfirm",
+        },
+    },
     username: {
         id: "username",
         required: true,
@@ -378,8 +428,9 @@ export function validateField(
     value: unknown,
     context: FieldValidationContext = {},
 ): FieldValidation {
-    const rule = FORM_FIELD_RULES[ruleId];
-    const raw = typeof value === "string" ? value : "";
+    const rule = FORM_FIELD_RULES[ruleId] as FieldRuleSpec | undefined;
+    if (!rule) throw new Error(`Unknown form field rule: ${ruleId}`);
+    const raw = typeof value === "string" ? value : value === true ? "true" : "";
     const candidate = rule.trim ? raw.trim() : raw;
     const issues: FieldIssue[] = [];
 

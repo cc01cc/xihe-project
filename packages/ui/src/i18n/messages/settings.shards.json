@@ -525,19 +525,12 @@
         {
             "file": "settings-resources",
             "family": "设置区资源：错误面分组、知识库/技能与实例资源（含 MCP 服务器与预算）",
-            "keys": [
-                "errorSurface",
-                "skills",
-                "instanceResources"
-            ]
+            "keys": ["errorSurface", "skills", "instanceResources"]
         },
         {
             "file": "settings-mcp-proxy",
             "family": "实例 MCP 推荐目录与运行时下载代理设置",
-            "keys": [
-                "downloadProxy",
-                "mcpCatalog"
-            ]
+            "keys": ["downloadProxy", "mcpCatalog"]
         },
         {
             "file": "settings-observability",
