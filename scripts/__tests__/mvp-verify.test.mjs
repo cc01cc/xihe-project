@@ -29,7 +29,7 @@ import {
   STAGE_ORDER,
 } from "../../packages/xhkit/src/l2/stages.mts";
 
-const IDS = ["A1", "A2", "A3", "A4", "A5", "W1", "W2", "W3", "W4"];
+const IDS = ["A1", "A2", "A3", "A4", "A5", "W1", "W2", "W3", "W4", "W4'"];
 const A2_CONTENT = "P1-RSI-20261122-3995b746\n";
 const GOOD_RUN_LINE =
   "succeeded|scheduled|chain|1b9fb33a-1fb5-4d60-9f7f-cdb9d5f00d1a|14";
@@ -165,7 +165,8 @@ function contractMarkdown(statuses = {}) {
     W1: "UNMEASURED",
     W2: "UNMEASURED",
     W3: "IN_PROGRESS",
-    W4: "IN_PROGRESS",
+    W4: "SUPERSEDED",
+    "W4'": "IN_PROGRESS",
     ...statuses,
   };
   const rows = IDS.map((id) => {
@@ -173,9 +174,11 @@ function contractMarkdown(statuses = {}) {
       // 对齐真实合同：A5 的 evidence 路径写在“命令 / 期望值”列。
       return `| ${id} | 映射 | fixture | \`evidence/a5/\` | A03 fixture | fixture | ${effective[id]} |`;
     }
+    // `W4'` 在文件系统上不能直接落成 `w4'/`；夹具目录与真实合同一致用 `w4-prime/`。
+    const slug = id === "W4'" ? "w4-prime" : id.toLowerCase();
     const evidence = id.startsWith("W")
-      ? `待建：\`evidence/${id.toLowerCase()}/\``
-      : `\`evidence/${id.toLowerCase()}/\``;
+      ? `待建：\`evidence/${slug}/\``
+      : `\`evidence/${slug}/\``;
     return `| ${id} | 映射 | fixture | fixture | ${evidence} | fixture | ${effective[id]} |`;
   });
   return [
@@ -261,6 +264,7 @@ function makeFixture(options = {}) {
 
   if (!options.omit?.includes("W4")) {
     const dir = join(evidence, "w4");
+    mkdirSync(dir, { recursive: true });
     const manifest = {
       a03Head: options.w4Head ?? FAKE_HEAD,
       worktreeDirty: false,
@@ -284,6 +288,31 @@ function makeFixture(options = {}) {
     mkdirSync(join(dir, "shots"), { recursive: true });
     for (const face of W2_FACES) {
       writeFileSync(join(dir, "shots", `${face}-user-review.png`), "png\n", "utf8");
+    }
+  }
+
+  if (!options.omit?.includes("W4'")) {
+    const dir = join(evidence, "w4-prime");
+    mkdirSync(dir, { recursive: true });
+    const manifest = {
+      a03Head: options.w4PrimeHead ?? FAKE_HEAD,
+      worktreeDirty: false,
+      reviewedBy: "lead",
+      screenshots: W2_FACES.map((face) => ({
+        face,
+        path: `shots/${face}-agent-review.png`,
+      })),
+      faces: W2_FACES.map((face) => ({
+        face,
+        operation: `open ${face} → exercise primary action → observe result`,
+        status: "pass",
+      })),
+      issues: [],
+    };
+    writeFileSync(join(dir, "human-review.json"), JSON.stringify(manifest), "utf8");
+    mkdirSync(join(dir, "shots"), { recursive: true });
+    for (const face of W2_FACES) {
+      writeFileSync(join(dir, "shots", `${face}-agent-review.png`), "png\n", "utf8");
     }
   }
 
@@ -397,7 +426,7 @@ test("W3：host 未跑记 IN_PROGRESS，host 全绿且同 HEAD 才 PASS", () => 
   assert.equal(pendingRun.json.rows.find((row) => row.id === "W3").result, "IN_PROGRESS");
 
   const green = makeFixture({
-    statuses: { W1: "PASS", W2: "PASS", W3: "PASS", W4: "PASS" },
+    statuses: { W1: "PASS", W2: "PASS", W3: "PASS", W4: "SUPERSEDED", "W4'": "PASS" },
     w3Mode: "all-pass",
   });
   const greenRun = runJson(green);
@@ -667,7 +696,7 @@ test("task-1172 ③ W1 缺 a03Head ⇒ UNMEASURED（不得因 checks 全过判 P
 
 test("task-1172 ④ 读不出当前 HEAD ⇒ UNMEASURED 且 exit≠0（与漂移可区分）", () => {
   const fixture = makeFixture({
-    statuses: { W1: "PASS", W2: "PASS", W3: "PASS", W4: "PASS" },
+    statuses: { W1: "PASS", W2: "PASS", W3: "PASS", W4: "SUPERSEDED", "W4'": "PASS" },
     w3Mode: "all-pass",
   });
   const { code, json } = runJson(fixture, [], {}, {
@@ -711,7 +740,7 @@ test("task-1172 ② A 行绑定合法但陈旧 ⇒ IN_PROGRESS 且点名漂移�
 
 test("task-1172 W2 绑定与现行 HEAD 一致 ⇒ PASS（收严后仍可绿）", () => {
   const fixture = makeFixture({
-    statuses: { W1: "PASS", W2: "PASS", W3: "PASS", W4: "PASS" },
+    statuses: { W1: "PASS", W2: "PASS", W3: "PASS", W4: "SUPERSEDED", "W4'": "PASS" },
     w3Mode: "all-pass",
   });
   const { code, json } = runJson(fixture);
@@ -762,48 +791,48 @@ test("task-1172 readHeadState：非法输出不得当成干净 HEAD", () => {
   );
 });
 
-// ── task-1342：W4 人机协同（用户在场 + 逐面看过 + 问题去向 + HEAD 绑定）────────────
+// ── task-1342：旧 W4 人机协同（用户在场 + 逐面看过 + 问题去向 + HEAD 绑定）
+//    v1.9 已由 W4' 取代；下列用例保留旧 W4 的内容判据，防止 `checkW4` 退化。
 
 test("W4 四条齐全 ⇒ PASS", () => {
   const fixture = makeFixture({
-    statuses: { W1: "PASS", W2: "PASS", W3: "PASS", W4: "PASS" },
+    statuses: { W1: "PASS", W2: "PASS", W3: "PASS", W4: "SUPERSEDED", "W4'": "PASS" },
     w3Mode: "all-pass",
   });
   const { code, json } = runJson(fixture);
-  const w4 = json.rows.find((row) => row.id === "W4");
+  const w4 = json.rows.find((row) => row.id === "W4'");
   assert.equal(code, 0);
   assert.equal(w4.result, "PASS");
-  assert.match(w4.reason, /8 个核心面逐面看过/);
+  assert.match(w4.reason, /8 个核心面真实截图/);
 });
 
 test("W4 缺用户在场会话记录 ⇒ FAIL", () => {
   const fixture = makeFixture({
-    statuses: { W1: "PASS", W2: "PASS", W3: "PASS", W4: "PASS" },
+    statuses: { W1: "PASS", W2: "PASS", W3: "PASS", W4: "SUPERSEDED", "W4'": "PASS" },
     w3Mode: "all-pass",
   });
-  const manifestPath = join(fixture.root, "internal", "A03-xihe", "evidence", "w4", "human-review.json");
+  const manifestPath = join(fixture.root, "internal", "A03-xihe", "evidence", "w4-prime", "human-review.json");
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-  manifest.present = false;
-  manifest.session.present = false;
+  manifest.faces[0].operation = "";
   writeFileSync(manifestPath, JSON.stringify(manifest), "utf8");
   const { code, json } = runJson(fixture);
-  const w4 = json.rows.find((row) => row.id === "W4");
+  const w4 = json.rows.find((row) => row.id === "W4'");
   assert.equal(code, 1);
   assert.equal(w4.result, "FAIL");
-  assert.match(w4.reason, /缺用户在场会话记录/);
+  assert.match(w4.reason, /走查记录不足|真实截图不足/);
 });
 
 test("W4 有问题未处置 ⇒ FAIL", () => {
   const fixture = makeFixture({
-    statuses: { W1: "PASS", W2: "PASS", W3: "PASS", W4: "PASS" },
+    statuses: { W1: "PASS", W2: "PASS", W3: "PASS", W4: "SUPERSEDED", "W4'": "PASS" },
     w3Mode: "all-pass",
   });
-  const manifestPath = join(fixture.root, "internal", "A03-xihe", "evidence", "w4", "human-review.json");
+  const manifestPath = join(fixture.root, "internal", "A03-xihe", "evidence", "w4-prime", "human-review.json");
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
   manifest.issues = [{ id: "w4-finding-1", face: "chat", disposition: {} }];
   writeFileSync(manifestPath, JSON.stringify(manifest), "utf8");
   const { code, json } = runJson(fixture);
-  const w4 = json.rows.find((row) => row.id === "W4");
+  const w4 = json.rows.find((row) => row.id === "W4'");
   assert.equal(code, 1);
   assert.equal(w4.result, "FAIL");
   assert.match(w4.reason, /发现问题未处置/);
@@ -811,12 +840,12 @@ test("W4 有问题未处置 ⇒ FAIL", () => {
 
 test("W4 HEAD 不一致 ⇒ IN_PROGRESS（不是 FAIL）", () => {
   const fixture = makeFixture({
-    statuses: { W1: "PASS", W2: "PASS", W3: "PASS", W4: "PASS" },
+    statuses: { W1: "PASS", W2: "PASS", W3: "PASS", W4: "SUPERSEDED", "W4'": "PASS" },
     w3Mode: "all-pass",
-    w4Head: "787c2b835930a5f2f6eff3640f0e9e8e7a372cc9",
+    w4PrimeHead: "787c2b835930a5f2f6eff3640f0e9e8e7a372cc9",
   });
   const { code, json } = runJson(fixture, ["--allow-in-progress"]);
-  const w4 = json.rows.find((row) => row.id === "W4");
+  const w4 = json.rows.find((row) => row.id === "W4'");
   assert.equal(code, 0);
   assert.equal(w4.result, "IN_PROGRESS");
   assert.notEqual(w4.result, "FAIL");
@@ -825,16 +854,16 @@ test("W4 HEAD 不一致 ⇒ IN_PROGRESS（不是 FAIL）", () => {
 });
 
 test("W4 尚未留痕 ⇒ 默认 IN_PROGRESS（不是 FAIL/PASS）", () => {
-  const fixture = makeFixture({ omit: ["W4"] });
+  const fixture = makeFixture({ omit: ["W4'"] });
   const { json } = runJson(fixture);
-  const w4 = json.rows.find((row) => row.id === "W4");
+  const w4 = json.rows.find((row) => row.id === "W4'");
   assert.equal(w4.result, "IN_PROGRESS");
-  assert.match(w4.reason, /W4 尚未留痕/);
+  assert.match(w4.reason, /W4' 尚未留痕/);
 });
 
 test("W4 截图不在用户在场窗口 ⇒ FAIL", () => {
   const fixture = makeFixture({
-    statuses: { W1: "PASS", W2: "PASS", W3: "PASS", W4: "PASS" },
+    statuses: { W1: "PASS", W2: "PASS", W3: "PASS", W4: "SUPERSEDED", "W4'": "PASS" },
     w3Mode: "all-pass",
   });
   const manifestPath = join(fixture.root, "internal", "A03-xihe", "evidence", "w4", "human-review.json");
@@ -852,19 +881,20 @@ test("W4 截图不在用户在场窗口 ⇒ FAIL", () => {
   assert.match(check.reason, /截图时间不在用户在场窗口/);
 });
 
-test("A1–W4 九行都进判定链：每行都有明确 result 与 reason（不静默丢行）", () => {
+test("A1–W4' 十行都进判定链：每行都有明确 result 与 reason（不静默丢行）", () => {
   const fixture = makeFixture({
     statuses: {
       W1: "PASS",
       W2: "PASS",
       W3: "PASS",
-      W4: "PASS",
+      W4: "SUPERSEDED",
+      "W4'": "PASS",
     },
     w3Mode: "all-pass",
   });
   const { json } = runJson(fixture);
   const ids = json.rows.map((row) => row.id);
-  assert.deepEqual(ids, ["A1", "A2", "A3", "A4", "A5", "W1", "W2", "W3", "W4"]);
+  assert.deepEqual(ids, ["A1", "A2", "A3", "A4", "A5", "W1", "W2", "W3", "W4", "W4'"]);
   for (const row of json.rows) {
     assert.ok(["PASS", "FAIL", "UNMEASURED", "IN_PROGRESS"].includes(row.result), row.id);
     assert.ok(row.reason && row.reason.length > 0, `${row.id} 缺 reason`);

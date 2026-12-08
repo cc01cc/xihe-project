@@ -67,7 +67,7 @@ const A3_EXPECTED_TOOL_COUNT = Number(process.env.XIHE_A3_TOOL_COUNT ?? 38);
 const A3_CONTAINER = process.env.XIHE_A3_CONTAINER ?? "xihe-stack-2-postgres-1";
 const A3_DATABASE = process.env.XIHE_A3_DATABASE ?? "xihe_2";
 const A3_USER = "xihe";
-const REQUIRED_IDS = ["A1", "A2", "A3", "A4", "A5", "W1", "W2", "W3", "W4"];
+const REQUIRED_IDS = ["A1", "A2", "A3", "A4", "A5", "W1", "W2", "W3", "W4", "W4'"];
 // task-1209: the stage source moved to xhkit. These exports are projections of
 // that module, never a second hand-maintained list. The retired runner's git
 // history is deliberately not consulted.
@@ -85,6 +85,7 @@ const W2_REQUIRED_FACES = [
 ];
 const W4_MANIFEST = "human-review.json";
 const W4_REQUIRED_FACES = W2_REQUIRED_FACES;
+const W4_PRIME_MANIFEST = "human-review.json";
 // ── 合同 §0-1「任一行必须绑定 HEAD」的统一实现（task-1172）────────────────────
 // 背景：判据原先只有 W3 落实了「证据必须同源当前 HEAD」。W1 完全不读 HEAD、W2 只校验
 // a03Head 的**格式**与脏树标志、A1/A4/A5 只校「证据目录非空」。于是「绿」与「绿而过期」
@@ -107,6 +108,7 @@ export const HEAD_BINDING_KINDS = {
   W2: "snapshot",
   W3: "snapshot",
   W4: "snapshot",
+  "W4'": "snapshot",
 };
 
 // 机器可读绑定只认这三类清单文件 + run<N>-results.json；不从 README/合同散文里猜 sha
@@ -304,7 +306,7 @@ export function parseContract(text) {
     const cells = splitRow(line);
     if (!cells) continue;
     const id = (cells[idIndex] || "").replace(/`/g, "").trim();
-    if (!/^[AW]\d+$/.test(id)) continue;
+    if (!/^[AW]\d+(?:')$|^[AW]\d+$/.test(id)) continue;
     const evidenceCell = cells[evidenceIndex] || "";
     // A5 的 evidence 路径写在“命令 / 期望值”列；按整行扫描，避免把表格排版差异
     // 误判成证据缺失。
@@ -474,6 +476,9 @@ function checkA3(row, rootDir, psqlRunner) {
 }
 
 function applyContractStatus(row, check) {
+  if (row.status === "SUPERSEDED") {
+    return { result: "PASS", reason: `${check.reason}；合同行 SUPERSEDED（不计入）` };
+  }
   if (check.result === "FAIL") return { result: "FAIL", reason: check.reason };
   if (check.result === "UNMEASURED") {
     return { result: "UNMEASURED", reason: check.reason };
@@ -491,9 +496,6 @@ function applyContractStatus(row, check) {
   }
   if (row.status === "FAIL") {
     return { result: "FAIL", reason: `${check.reason}；合同状态 FAIL` };
-  }
-  if (row.status === "SUPERSEDED") {
-    return { result: "PASS", reason: `${check.reason}；合同行 SUPERSEDED（不计入）` };
   }
   return { result: "FAIL", reason: `${check.reason}；未知合同状态 ${row.status}` };
 }
@@ -1121,6 +1123,142 @@ export function checkW4(
   };
 }
 
+/**
+ * W4'：Lead 实跑 + 真实截图审阅（合同 v1.9 §3.3；用户 2026-12-08 裁定）。
+ *
+ * 证据清单固定为 `<W4' 证据目录>/human-review.json`：
+ *   - `a03Head` + `worktreeDirty:false`：绑定一份干净提交；
+ *   - `screenshots[]`：覆盖 8 个核心面，路径必须是证据目录内相对文件；
+ *   - `faces[]`：每面至少有 operation 记录；`issues[].disposition` 全部有去向。
+ *
+ * 与 W4 的差异：不再要求 `present:true` / 用户在场时间窗；
+ * 这是范围收窄，不是等价替代。
+ */
+export function checkW4Prime(
+  row,
+  rootDir,
+  headState = { head: null, error: "未注入 HEAD" },
+  driftRunner = null,
+) {
+  const base = evidenceCheck(row, rootDir);
+  if (base.result !== "PASS") {
+    return {
+      ...base,
+      result: "IN_PROGRESS",
+      reason: `${base.reason}（W4' 尚未留痕；默认 IN_PROGRESS，不是 FAIL）`,
+    };
+  }
+  const manifestPath = join(base.evidence[0], W4_PRIME_MANIFEST);
+  if (!existsSync(manifestPath)) {
+    return {
+      ...base,
+      result: "IN_PROGRESS",
+      reason: `缺 ${W4_PRIME_MANIFEST}：Lead 尚未完成真实栈走查（默认 IN_PROGRESS，不是 FAIL）`,
+    };
+  }
+  let manifest;
+  try {
+    manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  } catch (err) {
+    return { ...base, result: "FAIL", reason: `${W4_PRIME_MANIFEST} 解析失败：${err.message}` };
+  }
+
+  // ① 8 个核心面：每面有 shots[]、且至少一张真实存在的截图。
+  const shots = Array.isArray(manifest.screenshots) ? manifest.screenshots : [];
+  const shotProblems = [];
+  for (const face of W4_REQUIRED_FACES) {
+    const entries = shots.filter((shot) => String(shot?.face || "").toLowerCase() === face);
+    if (!entries.length) {
+      shotProblems.push(`${face}:无截图`);
+      continue;
+    }
+    let usable = false;
+    for (const shot of entries) {
+      const rel = typeof shot.path === "string" ? shot.path.trim() : "";
+      if (!rel || isAbsolute(rel) || rel.includes("..")) continue;
+      if (existsSync(join(base.evidence[0], rel))) usable = true;
+    }
+    if (!usable) shotProblems.push(`${face}:截图文件不存在`);
+  }
+  if (shotProblems.length) {
+    return {
+      ...base,
+      result: "FAIL",
+      reason: `W4' 真实截图不足：${shotProblems.slice(0, 6).join(", ")}`,
+    };
+  }
+
+  // ② 每面有操作步骤与结论（faces[]），不能用空对象冒充已走查。
+  const faces = Array.isArray(manifest.faces) ? manifest.faces : [];
+  const operationProblems = [];
+  for (const face of W4_REQUIRED_FACES) {
+    const entry = faces.find((item) => String(item?.face || "").toLowerCase() === face);
+    if (!entry || !String(entry.operation || "").trim()) {
+      operationProblems.push(`${face}:缺操作步骤`);
+      continue;
+    }
+    const status = String(entry.status || "").toLowerCase();
+    if (!["pass", "fail", "accepted"].includes(status)) {
+      operationProblems.push(`${face}:状态非 pass/fail/accepted`);
+    }
+  }
+  if (operationProblems.length) {
+    return {
+      ...base,
+      result: "FAIL",
+      reason: `W4' 走查记录不足：${operationProblems.slice(0, 6).join(", ")}`,
+    };
+  }
+
+  // ③ 问题全部有去向：修复卡号（task-/D-）或明示接受（accepted 且带 reason）。
+  const issues = Array.isArray(manifest.issues) ? manifest.issues : [];
+  const noDisposition = [];
+  for (const issue of issues) {
+    const disposition = issue?.disposition && typeof issue.disposition === "object" ? issue.disposition : {};
+    const kind = String(disposition.kind || "").trim().toLowerCase();
+    const value = String(disposition.value || "").trim();
+    const repairedByCard = /^(task|D)-\d+$/i.test(value);
+    const accepted = kind === "accepted" && Boolean(disposition.reason?.trim?.());
+    if (!((kind === "fixed" && repairedByCard) || accepted)) {
+      noDisposition.push(String(issue?.id || issue?.face || "?").slice(0, 60));
+    }
+  }
+  if (noDisposition.length) {
+    return {
+      ...base,
+      result: "FAIL",
+      reason: `W4' 发现问题未处置：${noDisposition.join(", ")}`,
+    };
+  }
+
+  // ④ HEAD 绑定：缺 a03Head / 脏树 / HEAD 漂移都属于「要重跑」，记 IN_PROGRESS。
+  const capturedHead = typeof manifest.a03Head === "string" ? manifest.a03Head.trim() : "";
+  if (!isHeadShaped(capturedHead)) {
+    return {
+      ...base,
+      result: "UNMEASURED",
+      reason: `${W4_PRIME_MANIFEST} 缺 a03Head（或格式非法），无法把走查归因到提交`,
+    };
+  }
+  if (manifest.worktreeDirty !== false) {
+    return {
+      ...base,
+      result: "IN_PROGRESS",
+      reason: `${W4_PRIME_MANIFEST} 绑定的工作树不干净（worktreeDirty=${String(manifest.worktreeDirty)}）⇒ 需重跑`,
+    };
+  }
+  const blocked = applyHeadBinding(row, { head: capturedHead }, headState, driftRunner);
+  if (blocked) return { ...base, ...blocked };
+
+  return {
+    ...base,
+    result: "PASS",
+    reason:
+      `W4' Lead 实跑：8 个核心面真实截图 + 操作步骤；` +
+      `${issues.length} 个问题均有去向；证据HEAD=${shortHead(capturedHead)} 与现行HEAD一致`,
+  };
+}
+
 function defaultPsqlRunner(sql) {
   return execFileSync(
     "docker",
@@ -1181,6 +1319,7 @@ export function verify(options = {}) {
     else if (id === "W2") check = checkW2(row, rootDir, headState, driftRunner);
     else if (id === "W3") check = checkW3(row, rootDir, headState, driftRunner);
     else if (id === "W4") check = checkW4(row, rootDir, headState, driftRunner);
+    else if (id === "W4'") check = checkW4Prime(row, rootDir, headState, driftRunner);
     else check = checkEvidenceBound(row, rootDir, headState, driftRunner);
     const final = applyContractStatus(row, check);
     const blocking = !(
