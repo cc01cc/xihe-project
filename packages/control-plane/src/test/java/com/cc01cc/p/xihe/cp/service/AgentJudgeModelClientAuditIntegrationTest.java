@@ -2,10 +2,12 @@ package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.AbstractH2Test;
 import com.cc01cc.p.xihe.cp.entity.JudgeDecision;
+import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.JudgeDecisionRepository;
+import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -80,6 +82,9 @@ class AgentJudgeModelClientAuditIntegrationTest extends AbstractH2Test {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private ProviderConnectionRepository providerConnections;
 
     /** Boundary: the lease gate needs real provider/credential rows; its verdict is stubbed. */
     @MockitoBean
@@ -200,12 +205,24 @@ class AgentJudgeModelClientAuditIntegrationTest extends AbstractH2Test {
 
     private UUID seedJudgeSession() {
         // workspaceId/userId/providerConnectionId are @Convert(UuidStringConverter) columns.
+        ProviderConnection connection = new ProviderConnection();
+        connection.setId(UUID.randomUUID());
+        connection.setOwnerType(ProviderConnection.OWNER_INSTANCE);
+        connection.setOwnerId(UUID.randomUUID().toString());
+        connection.setProviderId("bailian");
+        connection.setConnectionKey("judge-audit");
+        connection.setApiTypeId("openai-compatible");
+        connection.setApiTypeVersion(1);
+        connection.setLabel("judge audit");
+        connection.setBaseUrl("https://judge.test/v1");
+        connection.setEnabled(true);
+        providerConnections.saveAndFlush(connection);
         Session session = new Session();
         session.setId(UUID.randomUUID());
         session.setWorkspaceId(UUID.randomUUID().toString());
         session.setUserId(UUID.randomUUID().toString());
         session.setTitle("T1.2b judge fail-closed audit");
-        session.setProviderConnectionId(UUID.randomUUID().toString());
+        session.setProviderConnectionId(connection.getId().toString());
         session.setModelProvider("bailian");
         session.setConnectionRevision(7L);
         sessions.saveAndFlush(session);

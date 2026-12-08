@@ -252,9 +252,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         innerB.set("m1", openai);
         var modelsB = json.createObjectNode();
         modelsB.set(id, innerB);
-        jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value, user_id, updated_at, created_at) "
-                        + "VALUES (?, 'user', 'model-config', 'providerModelBindings', ?, ?, now(), now())",
-                UUID.randomUUID(), modelsB.toString(), UUID.fromString(userB));
+        upsertUserConfig(userB, "providerModelBindings", modelsB.toString());
 
         // Owner-layer connectionDefaultTemplates entry via the dedicated writer
         // (PATCH connectionDefaultTemplateRef; same API type, so no CAS change).
@@ -265,13 +263,9 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         // A profile row pointing at this connection (user layer, 0504 shape).
         var profile = json.createObjectNode().put("providerId", "custom-openai-compatible")
                 .put("connectionKey", "cascade").put("model", "m1");
-        jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value, user_id, updated_at, created_at) "
-                        + "VALUES (?, 'user', 'model-config', 'profile', ?, ?, now(), now())",
-                UUID.randomUUID(), profile.toString(), UUID.fromString(userId));
+        upsertUserConfig(userId, "profile", profile.toString());
         // A malformed profile row must be skipped, not counted nor blocking.
-        jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value, user_id, updated_at, created_at) "
-                        + "VALUES (?, 'user', 'model-config', 'profile', ?, ?, now(), now())",
-                UUID.randomUUID(), "not-json", UUID.fromString(userB));
+        upsertUserConfig(userB, "profile", "not-json");
 
         var preview = send("GET", "/api/v1/provider-connections/" + id + "/delete-impact", null);
         assertEquals(200, preview.statusCode(), preview.body());
@@ -343,16 +337,12 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         assertNotNull(connectionB.path("id").asText());
         var profileB = json.createObjectNode().put("providerId", "custom-openai-compatible")
                 .put("connectionKey", "shared-key").put("model", "m1");
-        jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value, user_id, updated_at, created_at) "
-                        + "VALUES (?, 'user', 'model-config', 'profile', ?, ?, now(), now())",
-                UUID.randomUUID(), profileB.toString(), UUID.fromString(userB));
+        upsertUserConfig(userB, "profile", profileB.toString());
 
         // The deleting user's own profile row (must be cascaded away).
         var profileA = json.createObjectNode().put("providerId", "custom-openai-compatible")
                 .put("connectionKey", "shared-key").put("model", "m1");
-        jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value, user_id, updated_at, created_at) "
-                        + "VALUES (?, 'user', 'model-config', 'profile', ?, ?, now(), now())",
-                UUID.randomUUID(), profileA.toString(), UUID.fromString(userId));
+        upsertUserConfig(userId, "profile", profileA.toString());
 
         // Preview must count only the owner's own profile row.
         var preview = send("GET", "/api/v1/provider-connections/" + id + "/delete-impact", null);
@@ -610,9 +600,7 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         innerB.set("m1", openai);
         var modelsB = json.createObjectNode();
         modelsB.set(id, innerB);
-        jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value, user_id, updated_at, created_at) "
-                        + "VALUES (?, 'user', 'model-config', 'providerModelBindings', ?, ?, now(), now())",
-                UUID.randomUUID(), modelsB.toString(), UUID.fromString(userB));
+        upsertUserConfig(userB, "providerModelBindings", modelsB.toString());
 
         Session pinned = new Session(workspaceId, userId, "Rebind count");
         pinned.setId(UUID.randomUUID());
@@ -737,4 +725,14 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         assertEquals("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
                 response.headers().firstValue("X-Request-Id").orElseThrow());
     }
+
+    /** Registration seeds user-scope config rows, so fixture writes must upsert, not insert. */
+    private void upsertUserConfig(String user, String key, String value) {
+        jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value, user_id,"
+                        + " updated_at, created_at) VALUES (?, 'user', 'model-config', ?, ?, ?, now(), now())"
+                        + " ON CONFLICT (user_id, domain, config_key) WHERE layer = 'user'"
+                        + " DO UPDATE SET config_value = EXCLUDED.config_value, updated_at = now()",
+                UUID.randomUUID(), key, value, UUID.fromString(user));
+    }
+
 }

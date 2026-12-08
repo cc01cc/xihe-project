@@ -86,10 +86,16 @@ class WorkspaceCreationOwnerBindingWireMockTest extends AbstractWireMockPgTest {
                         "name", "seam-created-" + UUID.randomUUID(),
                         "storageMode", "direct_attach",
                         "hostPath", hostPath,
-                        "executionMode", "windows-host"), headers),
+                        "executionMode", "windows-host",
+                        "acknowledgeNoIsolation", true), headers),
                 String.class);
         assertEquals(HttpStatus.CREATED, created.getStatusCode(), created.getBody());
-        String workspaceId = created.getBody().replaceAll("(?s).*\"id\"\\s*:\\s*\"([^\"]+)\".*", "$1");
+        String workspaceId;
+        try {
+            workspaceId = objectMapper.readTree(created.getBody()).path("id").asText();
+        } catch (tools.jackson.core.JacksonException cause) {
+            throw new IllegalStateException("invalid workspace create response", cause);
+        }
 
         // the creator holds exactly one workspace-tier binding (WS_OWNER) — the original assertion
         List<String> roles = jdbcTemplate.queryForList(

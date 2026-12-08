@@ -23,6 +23,7 @@ import com.cc01cc.p.xihe.cp.runtime.RuntimeJobClient;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvDeclaration;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,7 +35,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.client.HttpServerErrorException;
-import org.springframework.web.client.HttpClientErrorException;
 import org.mockito.ArgumentCaptor;
 
 import java.time.Instant;
@@ -307,7 +307,9 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         workspaceService.updateWorkspace(workspaceId, userId, null, null,
                 new WorkspaceEnvDeclaration(Map.of("NODE_ENV", "declared"), List.of()));
         Workspace stored = workspaceRepository.findById(UUID.fromString(workspaceId)).orElseThrow();
-        assertTrue(stored.getSandboxSpec().contains("\"NODE_ENV\":\"declared\""));
+        JsonNode storedSpec = new ObjectMapper().readTree(stored.getSandboxSpec());
+        assertEquals("declared", storedSpec.path("env").path("vars").path("NODE_ENV").asText(),
+                "stored sandboxSpec must carry the declaration: " + stored.getSandboxSpec());
         assertNotEquals(beforeHash, stored.getSandboxSpecHash(),
                 "env declaration must move the existing sandboxSpecHash");
         stubDispatch("env-job");
@@ -328,13 +330,11 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
     void undeclaredJobEnvIsRejectedBeforeRuntimeDispatch() {
         stubDispatch("env-bad");
 
-        HttpClientErrorException error = org.junit.jupiter.api.Assertions.assertThrows(
-                HttpClientErrorException.class,
-                () -> postStart("key-env-bad", body("echo", "workspace",
-                        Map.of("UNAUTHORIZED", "x"))));
+        ResponseEntity<Map> error = postStart("key-env-bad", body("echo", "workspace",
+                Map.of("UNAUTHORIZED", "x")));
 
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
-        assertTrue(error.getResponseBodyAsString().contains("RUNTIME_ENV_KEY_NOT_DECLARED"));
+        assertTrue(String.valueOf(error.getBody()).contains("RUNTIME_ENV_KEY_NOT_DECLARED"));
         verify(runtimeJobClient, never()).startJob(any(), any(), any(), any(), any(), any(), any(), any());
     }
 
@@ -345,13 +345,11 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         stubDispatch("env-idem");
         postStart("key-env-idem", body("echo", "workspace", Map.of("NODE_ENV", "old")));
 
-        HttpClientErrorException error = org.junit.jupiter.api.Assertions.assertThrows(
-                HttpClientErrorException.class,
-                () -> postStart("key-env-idem", body("echo", "workspace",
-                        Map.of("NODE_ENV", "new"))));
+        ResponseEntity<Map> error = postStart("key-env-idem", body("echo", "workspace",
+                Map.of("NODE_ENV", "new")));
 
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
-        assertTrue(error.getResponseBodyAsString().contains("JOB_IDEMPOTENCY_CONFLICT"));
+        assertTrue(String.valueOf(error.getBody()).contains("JOB_IDEMPOTENCY_CONFLICT"));
         verify(runtimeJobClient, times(1))
                 .startJob(any(), any(), any(), any(), any(), any(), any(), any());
     }

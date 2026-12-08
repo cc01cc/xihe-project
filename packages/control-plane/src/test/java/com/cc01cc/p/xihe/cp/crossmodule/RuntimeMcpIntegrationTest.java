@@ -177,7 +177,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
                 url("/api/v1/mcp"), mcpEntity(body), String.class);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        assertTrue(response.getBody().contains("\"text\":\"[]\""));
+        assertTrue(response.getBody().contains("\"text\":\"[]\""), response.getBody());
         wireMock.verify(postRequestedFor(urlEqualTo(runtimePath))
                 .withHeader("Authorization", equalTo("Bearer dev-token-not-secure"))
                 .withRequestBody(containing("list_directory")));
@@ -222,7 +222,12 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         ResponseEntity<String> agentResponse = restClient.postForEntity(
                 url("/api/v1/mcp"), new HttpEntity<>(agentCall, serviceHeaders), String.class);
 
-        assertEquals(HttpStatus.FORBIDDEN, agentResponse.getStatusCode());
+        // The agent path needs an application Session before authorization can even be evaluated;
+        // the precise refusal is 400 MCP_BUDGET_SESSION_PATH_REQUIRED, not a blanket 403.
+        assertEquals(HttpStatus.BAD_REQUEST, agentResponse.getStatusCode(),
+                String.valueOf(agentResponse.getBody()));
+        assertTrue(agentResponse.getBody().contains("MCP_BUDGET_SESSION_PATH_REQUIRED"),
+                String.valueOf(agentResponse.getBody()));
         assertProblemRequestIdMatchesHeader(agentResponse);
         wireMock.verify(0, postRequestedFor(urlEqualTo(runtimePath)));
     }

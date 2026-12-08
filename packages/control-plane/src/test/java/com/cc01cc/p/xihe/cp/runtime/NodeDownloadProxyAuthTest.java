@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
+import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.credentials.CredentialService;
 import com.cc01cc.p.xihe.cp.entity.Credential;
@@ -33,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * transition with the persisted key_pair credential, a saveEntryAndDefault that rolls back the
  * registry row when the policy write fails, and an audit that never contains the secret value.
  */
-class NodeDownloadProxyAuthTest extends AbstractReusableIntegrationTest {
+class NodeDownloadProxyAuthTest extends AbstractIntegrationTest {
 
     private static final String ACTOR = "00000000-0000-0000-0000-000000000001";
 

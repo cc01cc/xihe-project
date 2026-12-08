@@ -174,7 +174,7 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
         assertEquals(seedProviderIds(), instanceProviderIds(),
                 "backfill leaves the instance connection set at the declared default set");
         assertEquals(3, count("agent_principals"), "backfill does not duplicate the subjects");
-        assertEquals(3, count("org_units"), "backfill adds no org unit");
+        assertEquals(4, count("org_units"), "backfill adds no org unit beyond the V275 baseline");
         assertEquals(4, count("org_unit_members"), "backfill does not move anybody");
         assertTrue(workspaces.findByCreateIdempotencyKeyAndDeletedAtIsNull(
                 FirstRunContentSeeder.WORKSPACE_IDEMPOTENCY_KEY).isPresent(),

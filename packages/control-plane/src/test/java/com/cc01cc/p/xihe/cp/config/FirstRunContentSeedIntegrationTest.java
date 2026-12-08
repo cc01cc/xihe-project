@@ -136,7 +136,9 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         assertEquals(0, count("workspaces"), "the seeded admin branch must not pre-create a workspace");
         assertEquals(0, count("provider_connections"), "no provider connection before the content seed");
         assertEquals(0, count("agent_principals"), "no agent subject before the content seed");
-        assertEquals(3, count("org_units"), "V181 leaves exactly the three-unit tree");
+        // task-1909/V275 added the fourth organization root; the content seed still owns zero
+        // org units, so this remains the migration baseline the emptiness gate compares against.
+        assertEquals(4, count("org_units"), "V181 + V275 leave exactly the four-unit tree");
         assertEquals(1, count("org_unit_members"), "only the seeded admin is placed before the content seed");
         // task-835: read the migrated head instead of pinning a version. The lane runs at the
         // current schema head (V182 renamed the preset tables; V183 added the approve atom), so a
@@ -188,7 +190,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 + " WHERE b.subject_type = 'agent_principal' AND b.scope_type = 'instance'"
                 + " AND r.name = 'WS_RUNNER' AND b.is_seed = TRUE", Integer.class),
                 "the exec grant must be reversible: the instance-admin switch owns it, so is_seed=false");
-        assertEquals(3, count("org_units"), "the content seed adds no org unit of its own");
+        assertEquals(4, count("org_units"), "the content seed adds no org unit beyond the V275 baseline");
         assertEquals(4, count("org_unit_members"), "the admin in the root plus the three subjects");
         assertEquals(headBeforeContentSeed, appliedMigrationHead(),
                 "the content seed writes rows, never migrations");
@@ -302,7 +304,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 "second start inserts no provider connection");
         assertEquals(3, count("agent_principals"), "second start inserts no subject");
         assertEquals(3, count("workspace_agents"), "second start inserts no default binding");
-        assertEquals(3, count("org_units"), "second start inserts no org unit");
+        assertEquals(4, count("org_units"), "second start inserts no org unit beyond the V275 baseline");
         assertEquals(4, count("org_unit_members"), "second start moves nobody");
         assertEquals(roleBindingsAfterFirst, count("grant_preset_bindings"), "second start inserts no role binding");
         assertEquals(headBeforeContentSeed, appliedMigrationHead(),

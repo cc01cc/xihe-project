@@ -17,6 +17,9 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -195,12 +198,26 @@ class HarnessQuotaProductionAdapterPostgresTest extends AbstractIntegrationTest 
                 "CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT,"
                         + " type TEXT, seq INTEGER, time_created INTEGER,"
                         + " time_updated INTEGER, data TEXT)",
-                "INSERT INTO session_v2 VALUES ('large-ses','Large OpenCode','/work',1000,2000)",
-                "INSERT INTO session_message VALUES ('large-msg','large-ses','user',1,1000,1000,"
-                        + HarnessSqliteFixture.q("{\"time\":{\"created\":1000},"
-                        + "\"text\":\"large upload\",\"files\":[{\"filename\":\"large.bin\","
-                        + "\"mime\":\"application/octet-stream\",\"data\":\"" + base64Large + "\"}]}")
-                        + ")");
+                "INSERT INTO session_v2 VALUES ('large-ses','Large OpenCode','/work',1000,2000)");
+        // A 3 MiB attachment base64s to ~4 MiB. Inlining it makes SQLite's native prepare reject
+        // the statement at SQLITE_MAX_SQL_LENGTH (1 MiB), so bind the payload instead of pasting it
+        // into the SQL text. The database shape is otherwise identical.
+        String data = "{\"time\":{\"created\":1000},"
+                + "\"text\":\"large upload\",\"files\":[{\"filename\":\"large.bin\","
+                + "\"mime\":\"application/octet-stream\",\"data\":\"" + base64Large + "\"}]}";
+        try (Connection connection = DriverManager.getConnection(
+                "jdbc:sqlite:" + db.toAbsolutePath().normalize());
+             PreparedStatement insert = connection.prepareStatement(
+                     "INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?, ?)")) {
+            insert.setString(1, "large-msg");
+            insert.setString(2, "large-ses");
+            insert.setString(3, "user");
+            insert.setInt(4, 1);
+            insert.setLong(5, 1000);
+            insert.setLong(6, 1000);
+            insert.setString(7, data);
+            insert.executeUpdate();
+        }
     }
 
     private static String base64Large;

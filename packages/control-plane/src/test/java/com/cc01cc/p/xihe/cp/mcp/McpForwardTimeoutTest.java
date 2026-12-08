@@ -5,8 +5,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
-import java.lang.reflect.Field;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
@@ -17,11 +15,10 @@ class McpForwardTimeoutTest {
     private McpProxyController controller;
 
     private long forwardTimeout() throws Exception {
-        Field f = McpProxyController.class.getDeclaredField("forwardTimeoutS");
-        f.setAccessible(true);
-        // PLAN-0610 method security proxies the controller (CGLIB, fields unset on the proxy);
-        // the @Value-bound field lives on the target instance.
-        return f.getLong(org.springframework.test.util.AopTestUtils.getUltimateTargetObject(controller));
+        // The bound is a public contract method; reading the field by name broke when the
+        // @Value field was renamed to forwardTimeoutSeconds. The method is the stable seam.
+        return ((McpProxyController) org.springframework.test.util.AopTestUtils
+                .getUltimateTargetObject(controller)).forwardTimeoutS();
     }
 
     @Test

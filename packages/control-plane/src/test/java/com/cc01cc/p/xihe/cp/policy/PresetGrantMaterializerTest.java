@@ -10,6 +10,7 @@ import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetAtomRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
+import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import tools.jackson.databind.ObjectMapper;
@@ -99,7 +100,8 @@ class PresetGrantMaterializerTest {
         authzContext = mock(AuthzContext.class);
         auditLogger = mock(AuditLogger.class);
         materializer = new PresetGrantMaterializer(bindingRepository, permissionRepository,
-                grantRepository, userRepository, workspaceAgentRepository,
+                mock(GrantPresetRepository.class), grantRepository, userRepository,
+                workspaceAgentRepository,
                 new GrantIntersectionEvaluator(), authzContext, auditLogger, new ObjectMapper());
         when(grantRepository.findBySubjectTypeAndSubjectIdAndSource(anyString(), any(), anyString()))
                 .thenReturn(List.of());

@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
-import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
+import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.chat.ApprovalAgentClient;
 import com.cc01cc.p.xihe.cp.chat.ApprovalService;
 import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
@@ -40,7 +40,7 @@ import static org.mockito.Mockito.when;
  * <p>Only {@link ApprovalAgentClient} is stubbed: it would call the separate Agent process. A
  * "no grant" run pins that the command is never called and the ledger records a DEFER.</p>
  */
-class GuardDecisionFullChainTest extends AbstractReusableIntegrationTest {
+class GuardDecisionFullChainTest extends AbstractIntegrationTest {
 
     @Autowired private JdbcTemplate jdbc;
     @Autowired private TriggerDeliveryStore deliveries;

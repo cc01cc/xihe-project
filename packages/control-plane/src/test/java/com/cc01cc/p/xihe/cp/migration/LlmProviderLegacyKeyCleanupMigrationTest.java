@@ -58,25 +58,25 @@ class LlmProviderLegacyKeyCleanupMigrationTest {
                     + "'::uuid, 'llm-cleanup-ws', '" + userId + "'::uuid)");
 
             for (String key : LEGACY_KEYS) {
-                execute(connection, configInsert("model-config", "instance", key,
+                execute(connection, configInsert("llm-provider", "instance", key,
                         "legacy-" + key, "NULL", "NULL"));
             }
-            execute(connection, configInsert("model-config", "user", "defaultModel",
+            execute(connection, configInsert("llm-provider", "user", "defaultModel",
                     "legacy-user-model", "'" + userId + "'::uuid", "NULL"));
-            execute(connection, configInsert("model-config", "workspace", "defaultProvider",
+            execute(connection, configInsert("llm-provider", "workspace", "defaultProvider",
                     "legacy-ws-provider", "NULL", "'" + workspaceId + "'::uuid"));
 
-            execute(connection, configInsert("model-config", "instance", "profile",
+            execute(connection, configInsert("llm-provider", "instance", "profile",
                     profileValue, "NULL", "NULL"));
-            execute(connection, configInsert("model-config", "instance", "imageProvider",
+            execute(connection, configInsert("llm-provider", "instance", "imageProvider",
                     "xiaomi", "NULL", "NULL"));
-            execute(connection, configInsert("model-config", "instance", "maxTokens",
+            execute(connection, configInsert("llm-provider", "instance", "maxTokens",
                     "4096", "NULL", "NULL"));
-            execute(connection, configInsert("model-config", "instance", "temperature",
+            execute(connection, configInsert("llm-provider", "instance", "temperature",
                     "0.7", "NULL", "NULL"));
-            execute(connection, configInsert("model-config", "instance", "timeout",
+            execute(connection, configInsert("llm-provider", "instance", "timeout",
                     "60", "NULL", "NULL"));
-            execute(connection, configInsert("model-config", "instance", "defaults",
+            execute(connection, configInsert("llm-provider", "instance", "defaults",
                     "{\"summaryProvider\":\"llm\"}", "NULL", "NULL"));
         }
 

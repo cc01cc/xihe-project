@@ -92,6 +92,7 @@ class WorkspaceNestedReposCacheTest extends AbstractWireMockTest {
                     "name", "nested-repos-" + UUID.randomUUID(),
                     "storageMode", "direct_attach",
                     "executionMode", "windows-host",
+                    "acknowledgeNoIsolation", true,
                     "roots", List.of(Map.of("path", hostPath)));
             ResponseEntity<String> created = restClient.exchange(url("/api/v1/workspaces"),
                     HttpMethod.POST, entityWithAuth(body, token), String.class);

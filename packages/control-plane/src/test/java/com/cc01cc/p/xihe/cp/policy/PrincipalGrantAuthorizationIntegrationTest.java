@@ -271,7 +271,7 @@ class PrincipalGrantAuthorizationIntegrationTest extends AbstractReusableIntegra
      * carries; the human subset rule does not belong on the agent-template path.
      */
     @Test
-    void plainUserCreatesAnAgentCarryingClone() {
+    void plainUserCreatesAnAgentCarryingSpawnAgent() {
         fixture();
         User plain = userRepository.saveAndFlush(new User(
                 "grant-auth-clone-" + UUID.randomUUID() + "@test.com", "hash",
@@ -279,9 +279,11 @@ class PrincipalGrantAuthorizationIntegrationTest extends AbstractReusableIntegra
         grantDefaultService.ensureUserDefault(plain);
         String plainToken = TestDataFactory.createGlobalToken(
                 plain.getId().toString(), plain.getEmail(), "USER", 0);
-        // The premise of the counter-example: the human deliberately does NOT hold clone.
-        assertFalse(hasCloneGrant(GrantPrincipalPathResolver.USER, plain.getId()),
-                "a human USER must not hold action:clone; otherwise the case proves nothing");
+        // The premise of the counter-example: the human deliberately does NOT hold the agent-only
+        // atom. V261 moved this from clone to SPAWN_AGENT: ordinary Agent presets no longer carry
+        // clone (only AGENT_DELEGATOR/SUPER_ADMIN do), while AGENT_USER does carry SPAWN_AGENT.
+        assertFalse(hasAtomGrant(GrantPrincipalPathResolver.USER, plain.getId(), "action:SPAWN_AGENT"),
+                "a human USER must not hold action:SPAWN_AGENT; otherwise the case proves nothing");
 
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(plainToken);
@@ -292,8 +294,9 @@ class PrincipalGrantAuthorizationIntegrationTest extends AbstractReusableIntegra
 
         assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
         UUID principalId = UUID.fromString(String.valueOf(created.getBody().get("principalId")));
-        assertTrue(hasCloneGrant(GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId),
-                "the agent template must materialize action:clone for the new principal");
+        assertTrue(hasAtomGrant(GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId,
+                        "action:SPAWN_AGENT"),
+                "the agent template must materialize action:SPAWN_AGENT for the new principal");
     }
 
     /**
@@ -362,8 +365,12 @@ class PrincipalGrantAuthorizationIntegrationTest extends AbstractReusableIntegra
 
     /** True when the subject's materialized grants carry the canonical {@code action:clone} atom. */
     private boolean hasCloneGrant(String subjectType, UUID subjectId) {
+        return hasAtomGrant(subjectType, subjectId, "action:clone");
+    }
+
+    private boolean hasAtomGrant(String subjectType, UUID subjectId, String canonicalAtom) {
         for (AuthorizationGrant grant : grantRepository.findBySubjectTypeAndSubjectId(subjectType, subjectId)) {
-            if (grant.getPermissions() != null && grant.getPermissions().toString().contains("action:clone")) {
+            if (grant.getPermissions() != null && grant.getPermissions().toString().contains(canonicalAtom)) {
                 return true;
             }
         }

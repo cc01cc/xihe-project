@@ -173,7 +173,7 @@ class DirectAttachProbeRetryIntegrationTest extends AbstractWireMockPgTest {
                         "name", "probe-retry-" + UUID.randomUUID(),
                         "storageMode", "direct_attach",
                         "hostPath", hostPath,
-                        "executionMode", "windows-host"), headers),
+                        "executionMode", "windows-mxc"), headers),
                 String.class);
     }
 }

@@ -296,7 +296,7 @@ final class CpArchitectureRules {
             entry("status", "files"),
             entry("telemetry", "config"),
             entry("usage", "chat", "config", "context"),
-            entry("workspace", "agent", "audit", "auth", "chat", "config", "event", "operation", "policy", "principal",
+            entry("workspace", "audit", "auth", "chat", "config", "event", "operation", "policy", "principal",
                     "runtime"));
 
     private static SliceCycleBaselineEntry entry(String from, String... to) {
@@ -315,7 +315,7 @@ final class CpArchitectureRules {
     }
 
     /** task-132: the whitelisted edge count, i.e. the ceiling the shrink-only test enforces. */
-    static final int SLICE_CYCLE_BASELINE_EDGE_COUNT = 151;
+    static final int SLICE_CYCLE_BASELINE_EDGE_COUNT = 150;
 
     /**
      * task-132: build the slice-cycle rule for an arbitrary assignment and baseline. Extracted as a factory so

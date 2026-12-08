@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.client.HttpClientErrorException;
 
 import java.util.Map;
 
@@ -13,7 +12,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * task-1736: /api/v1/models is CP-owned. It must never call the Agent's
@@ -44,9 +42,10 @@ class AgentModelsIntegrationTest extends AbstractWireMockPgTest {
 
     @Test
     void modelListWithoutAuthReturns401() {
-        HttpClientErrorException error = assertThrows(HttpClientErrorException.class, () ->
-                restClient.exchange(url("/api/v1/models"), HttpMethod.GET, null, String.class));
-
-        assertEquals(HttpStatus.UNAUTHORIZED, error.getStatusCode());
+        // AbstractWireMockPgTest's shared client treats only 5xx as errors, so a thrown exception
+        // cannot prove the refusal. Assert the raw response instead.
+        ResponseEntity<String> response = restClient.exchange(
+                url("/api/v1/models"), HttpMethod.GET, null, String.class);
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
     }
 }

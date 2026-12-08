@@ -28,6 +28,8 @@ import com.cc01cc.p.xihe.cp.entity.OAuthCredential;
 import com.cc01cc.p.xihe.cp.repository.McpServerRepository;
 import com.cc01cc.p.xihe.cp.repository.OAuthCredentialRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.entity.User;
 import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -77,6 +79,9 @@ class OAuthBrokerIntegrationTest {
     private WorkspaceRepository workspaceRepository;
 
     @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
     private McpServerRepository mcpServerRepository;
 
     @Autowired
@@ -96,7 +101,10 @@ class OAuthBrokerIntegrationTest {
     @BeforeEach
     void setUp() throws Exception {
         provider = new ProviderStub();
-        userId = UUID.randomUUID().toString();
+        User brokerUser = userRepository.saveAndFlush(new User(
+                "oauth-broker-" + UUID.randomUUID() + "@test.local", "hash",
+                "OAuth broker", "oauthbroker" + UUID.randomUUID().toString().substring(0, 8)));
+        userId = brokerUser.getId().toString();
         workspaceId = workspaceFixture.createOwnedWorkspace("broker-it", userId).getId().toString();
         serverId = UUID.randomUUID().toString();
         McpServer server = new McpServer(workspaceId, "broker-server", "https://broker.example/mcp");

@@ -60,6 +60,7 @@ class WorkspaceCreatedAuditTest extends AbstractWireMockTest {
         body.put("name", "created-audit-" + UUID.randomUUID());
         body.put("storageMode", "direct_attach");
         body.put("executionMode", "windows-host");
+        body.put("acknowledgeNoIsolation", true);
         body.put("roots", List.of(Map.of("path", rootPath)));
 
         ResponseEntity<String> created = restClient.exchange(url("/api/v1/workspaces"), HttpMethod.POST,

@@ -85,9 +85,17 @@ class SessionPrimaryParticipantTest extends AbstractIntegrationTest {
 
         JsonNode list = send(ownerToken, "GET", "/api/v1/sessions/" + sessionId + "/participants", null).body();
         JsonNode participants = list.path("participants");
-        assertEquals(1, participants.size(), "exactly one PRIMARY, not one per bind: " + list);
-
-        JsonNode primary = participants.get(0);
+        // task-2076: the human Session owner is a participant from creation; the Agent PRIMARY is
+        // the second row (orderIndex 10), and re-binding must not add another PRIMARY.
+        assertEquals(2, participants.size(), "owner row + exactly one PRIMARY: " + list);
+        JsonNode primary = null;
+        for (JsonNode candidate : participants) {
+            if ("PRIMARY".equals(candidate.path("role").asText())) {
+                primary = candidate;
+                break;
+            }
+        }
+        assertNotNull(primary, "the PRIMARY participant must exist: " + list);
         assertEquals("PRIMARY", primary.path("role").asText());
         assertEquals("AGENT", primary.path("principalKind").asText());
         assertEquals(principalId, primary.path("principalId").asText());
@@ -108,24 +116,34 @@ class SessionPrimaryParticipantTest extends AbstractIntegrationTest {
         String sessionId = send(ownerToken, "POST", "/api/v1/sessions",
                 """
                 {"agentPrincipalId":"%s"%s}""".formatted(principalId, bindingFields)).body().path("id").asText();
-        String primaryRow = send(ownerToken, "GET",
-                "/api/v1/sessions/" + sessionId + "/participants", null).body()
-                .path("participants").get(0).path("participantId").asText();
+        JsonNode participants = send(ownerToken, "GET",
+                "/api/v1/sessions/" + sessionId + "/participants", null).body().path("participants");
+        String primaryRow = null;
+        String ownerRow = null;
+        for (JsonNode candidate : participants) {
+            if ("PRIMARY".equals(candidate.path("role").asText())) {
+                primaryRow = candidate.path("participantId").asText();
+            }
+            if ("OWNER".equals(candidate.path("role").asText())) {
+                ownerRow = candidate.path("participantId").asText();
+            }
+        }
+        assertNotNull(primaryRow);
+        assertNotNull(ownerRow);
 
         Reply removed = send(ownerToken, "DELETE",
                 "/api/v1/sessions/" + sessionId + "/participants/" + primaryRow, null);
         assertEquals(403, removed.status(), removed.body().toString());
         assertEquals("PARTICIPANT_PRIMARY_IMMUTABLE", removed.body().path("code").asText());
 
-        JsonNode added = send(ownerToken, "POST", "/api/v1/sessions/" + sessionId + "/participants",
-                """
-                {"principalKind":"HUMAN","principalId":"%s","role":"MEMBER"}""".formatted(ownerId)).body();
         Reply promoted = send(ownerToken, "PATCH",
-                "/api/v1/sessions/" + sessionId + "/participants/" + added.path("participantId").asText(),
+                "/api/v1/sessions/" + sessionId + "/participants/" + ownerRow,
                 """
                 {"role":"PRIMARY"}""");
-        assertEquals(409, promoted.status(), promoted.body().toString());
-        assertEquals("PARTICIPANT_PRIMARY_EXISTS", promoted.body().path("code").asText());
+        // task-1528: the owner row is immutable, so a promote attempt is refused at the owner
+        // guard before the PRIMARY-uniqueness check; either way the transfer never happens.
+        assertEquals(403, promoted.status(), promoted.body().toString());
+        assertEquals("PARTICIPANT_OWNER_IMMUTABLE", promoted.body().path("code").asText());
     }
 
     @Test
@@ -135,7 +153,10 @@ class SessionPrimaryParticipantTest extends AbstractIntegrationTest {
 
         JsonNode participants = send(ownerToken, "GET",
                 "/api/v1/sessions/" + sessionId + "/participants", null).body().path("participants");
-        assertEquals(0, participants.size(), "no principal yet means no PRIMARY — never a fake one");
+        // task-2076: the human owner row is present, but no Agent PRIMARY may be fabricated.
+        assertEquals(1, participants.size(), "only the owner row, never a fake PRIMARY: " + participants);
+        assertEquals("HUMAN", participants.get(0).path("principalKind").asText());
+        assertEquals("OWNER", participants.get(0).path("role").asText());
     }
 
     @Test
@@ -150,7 +171,7 @@ class SessionPrimaryParticipantTest extends AbstractIntegrationTest {
 
         JsonNode participants = send(ownerToken, "GET",
                 "/api/v1/sessions/" + sessionId + "/participants", null).body().path("participants");
-        assertEquals(1, participants.size(), "re-seeding is a no-op: " + participants);
+        assertEquals(2, participants.size(), "re-seeding is a no-op: " + participants);
     }
 
     // -----------------------------------------------------------------------------------------
@@ -164,11 +185,10 @@ class SessionPrimaryParticipantTest extends AbstractIntegrationTest {
                         "USER", ownerId, "r1-" + UUID.randomUUID().toString().substring(0, 8));
         var session = sessionService.createAgentSession(ownerId, workspaceId, "R1 session",
                 connection.getProviderId(), "gpt-test", connection.getId().toString(), principalId);
-        var human = participants.saveAndFlush(new com.cc01cc.p.xihe.cp.entity.SessionParticipant(session.getId(),
-                com.cc01cc.p.xihe.cp.entity.SessionParticipant.KIND_HUMAN, UUID.fromString(ownerId),
-                com.cc01cc.p.xihe.cp.entity.SessionParticipant.ROLE_MEMBER, 20,
-                com.cc01cc.p.xihe.cp.entity.SessionParticipant.WAKE_MENTION,
-                com.cc01cc.p.xihe.cp.entity.SessionParticipant.RESPOND_WHEN_MENTIONED));
+        var human = participants.findBySessionIdOrderByOrderIndexAsc(session.getId()).stream()
+                .filter(participant -> com.cc01cc.p.xihe.cp.entity.SessionParticipant.KIND_HUMAN
+                        .equals(participant.getPrincipalKind()))
+                .findFirst().orElseThrow();
         String branchId = branchPathService.ensureRootBranchId(session.getId().toString());
 
         var primaryAnswered = chatSubmissionService.create(UUID.randomUUID().toString(), session.getId().toString(), ownerId,

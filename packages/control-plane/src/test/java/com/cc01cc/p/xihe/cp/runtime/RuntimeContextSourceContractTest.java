@@ -68,7 +68,7 @@ class RuntimeContextSourceContractTest {
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"found\":true,\"content\":\"# rules\",\"truncated\":false}")));
 
-        SourceRead read = client.readAgents("ws-1");
+        SourceRead read = client.readAgents("ws-1", "root-1");
 
         assertThat(read.kind()).isEqualTo(SourceReadKind.CONTENT);
         assertThat(read.content()).isEqualTo("# rules");
@@ -81,7 +81,7 @@ class RuntimeContextSourceContractTest {
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"found\":false,\"content\":\"\",\"truncated\":false}")));
 
-        SourceRead read = client.readAgents("ws-1");
+        SourceRead read = client.readAgents("ws-1", "root-1");
 
         assertThat(read.kind()).isEqualTo(SourceReadKind.ABSENT);
     }
@@ -94,7 +94,7 @@ class RuntimeContextSourceContractTest {
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"content\":\"# legacy rules\",\"truncated\":false}")));
 
-        SourceRead read = client.readAgents("ws-1");
+        SourceRead read = client.readAgents("ws-1", "root-1");
 
         assertThat(read.kind()).isEqualTo(SourceReadKind.CONTENT);
         assertThat(read.content()).isEqualTo("# legacy rules");
@@ -107,7 +107,7 @@ class RuntimeContextSourceContractTest {
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"unexpected\":true}")));
 
-        SourceRead read = client.readAgents("ws-1");
+        SourceRead read = client.readAgents("ws-1", "root-1");
 
         assertThat(read.kind()).isEqualTo(SourceReadKind.ERROR);
         assertThat(read.failureStatus()).isEqualTo("failed");
@@ -119,7 +119,7 @@ class RuntimeContextSourceContractTest {
                 aResponse().withStatus(404).withHeader("Content-Type", "application/json")
                         .withBody("{\"code\":\"WORKSPACE_NOT_FOUND\"}")));
 
-        SourceRead read = client.readAgents("ws-1");
+        SourceRead read = client.readAgents("ws-1", "root-1");
 
         assertThat(read.kind()).isEqualTo(SourceReadKind.ERROR);
         assertThat(read.httpStatus()).isEqualTo(404);
@@ -139,7 +139,7 @@ class RuntimeContextSourceContractTest {
                 .whenScenarioStateIs("second")
                 .willReturn(aResponse().withStatus(500)));
 
-        SourceRead read = client.readAgents("ws-1");
+        SourceRead read = client.readAgents("ws-1", "root-1");
 
         assertThat(read.kind()).isEqualTo(SourceReadKind.ERROR);
         assertThat(read.failureStatus()).isEqualTo("unavailable");
@@ -151,7 +151,7 @@ class RuntimeContextSourceContractTest {
         RuntimeContextSourceClient dead = new RuntimeContextSourceClient(
                 new TestRestClient(), "http://localhost:1", "test-token");
 
-        SourceRead read = dead.readAgents("ws-1");
+        SourceRead read = dead.readAgents("ws-1", "root-1");
 
         assertThat(read.kind()).isEqualTo(SourceReadKind.ERROR);
         assertThat(read.httpStatus()).isNull();

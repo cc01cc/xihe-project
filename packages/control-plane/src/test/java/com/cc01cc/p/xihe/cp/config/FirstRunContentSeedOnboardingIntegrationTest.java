@@ -196,7 +196,7 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
         }
         assertFalse(seeder.lastModelIntentPending(),
                 "a catalog default must clear the 待绑定 state on the onboarding path");
-        assertEquals(3, count("org_units"), "the seed adds no org unit of its own");
+        assertEquals(4, count("org_units"), "the seed adds no org unit beyond the V275 baseline");
         assertEquals(4, count("org_unit_members"),
                 "the onboarding owner plus the three subjects are placed in the V181 tree");
         dumpReadings("after-onboarding-register");

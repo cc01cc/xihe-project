@@ -52,23 +52,23 @@ class LlmProviderSamplingKeyCleanupMigrationTest {
                     + "'::uuid, 'llm-sampling-ws', '" + userId + "'::uuid)");
 
             for (String key : SAMPLING_KEYS) {
-                execute(connection, configInsert("model-config", "instance", key,
+                execute(connection, configInsert("llm-provider", "instance", key,
                         "legacy-" + key, "NULL", "NULL"));
             }
-            execute(connection, configInsert("model-config", "user", "maxTokens",
+            execute(connection, configInsert("llm-provider", "user", "maxTokens",
                     "8192", "'" + userId + "'::uuid", "NULL"));
-            execute(connection, configInsert("model-config", "workspace", "temperature",
+            execute(connection, configInsert("llm-provider", "workspace", "temperature",
                     "0.2", "NULL", "'" + workspaceId + "'::uuid"));
 
-            execute(connection, configInsert("model-config", "instance", "profile",
+            execute(connection, configInsert("llm-provider", "instance", "profile",
                     profileValue, "NULL", "NULL"));
-            execute(connection, configInsert("model-config", "instance", "imageProfile",
+            execute(connection, configInsert("llm-provider", "instance", "imageProfile",
                     profileValue, "NULL", "NULL"));
-            execute(connection, configInsert("model-config", "instance", "imageProvider",
+            execute(connection, configInsert("llm-provider", "instance", "imageProvider",
                     "xiaomi", "NULL", "NULL"));
-            execute(connection, configInsert("model-config", "user", "modelParams",
+            execute(connection, configInsert("llm-provider", "user", "modelParams",
                     "{\"m-1\":{\"maxTokens\":2048}}", "'" + userId + "'::uuid", "NULL"));
-            execute(connection, configInsert("model-config", "instance", "defaults",
+            execute(connection, configInsert("llm-provider", "instance", "defaults",
                     "{\"summaryProvider\":\"llm\"}", "NULL", "NULL"));
         }
 

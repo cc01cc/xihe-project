@@ -125,6 +125,10 @@ class UserQuestionControllerIntegrationTest extends AbstractIntegrationTest {
         String sessionId = newSession();
         UserQuestion first = ask(sessionId, addresseeId, null);
         UserQuestion second = ask(sessionId, addresseeId, null);
+        // The third question is raised by the participant's run; the human addressee must be able
+        // to read that run's Session, so invite them before asking (the stricter question-surface
+        // guard resolves read access for the run owner, not just the workspace membership).
+        inviteHuman(sessionId, participantId);
         ask(sessionId, participantId, null);
 
         Map<String, Object> body = listJson("/api/v1/user-questions", addresseeToken);

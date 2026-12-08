@@ -187,7 +187,9 @@ class McpProxyControllerTest {
         Set<String> seenNames = new HashSet<>(Set.of("b_tool"));
         String body = "{\"result\":{\"tools\":[{\"name\":\"a_new\",\"description\":\"x\"}]}}";
 
-        controller.mergeStdioServerTools("ws-1", "server-a",
+        // The catalog lookup keys workspace_id as UUID; a non-UUID placeholder fails the converter
+        // before the (absent) policy row can answer "no stdio server".
+        controller.mergeStdioServerTools(UUID.randomUUID().toString(), "server-a",
                 ResponseEntity.ok(body), mapping, allTools, seenNames);
 
         assertEquals("server-a", mapping.get("a_new"));

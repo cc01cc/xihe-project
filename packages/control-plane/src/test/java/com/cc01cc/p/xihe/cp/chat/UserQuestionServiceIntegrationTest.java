@@ -312,7 +312,7 @@ class UserQuestionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void recordPending_refusesAChildRunAndASecondPendingQuestion() {
+    void recordPending_refusesASecondPendingQuestionButAllowsAChildRun() {
         ChatRun run = newRun(newSession(), null);
         ask(run, null);
 
@@ -320,9 +320,12 @@ class UserQuestionServiceIntegrationTest extends AbstractIntegrationTest {
                 () -> ask(run, null)).getCode());
 
         ChatRun child = newRun(newSession(), UUID.randomUUID());
-        assertEquals("SUBAGENT_QUESTION_REFUSED", assertThrows(CpApiException.class,
-                () -> ask(child, null)).getCode(),
-                "only a root run may ask the user (PLAN-0648 decision #13)");
+        // task-1880: a child run is a first-class conversation, not a refusal shape. Its own
+        // human surface is the session owner, so the ask is accepted once the per-run pending
+        // gate is clear (this child has no other question).
+        UserQuestion childQuestion = ask(child, null);
+        assertEquals(UserQuestion.STATE_PENDING, childQuestion.getState());
+        assertEquals(child.getId(), childQuestion.getRunId());
     }
 
     @Test

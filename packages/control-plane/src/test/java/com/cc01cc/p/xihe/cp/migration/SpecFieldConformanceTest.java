@@ -125,8 +125,11 @@ class SpecFieldConformanceTest extends AbstractReusableIntegrationTest {
         assertEquals("uuid", columnInfo("chat_runs", "waiting_tool_call_id", "data_type"),
                 "spec §3.3: the waiting tool-call link is UUID-valued");
         assertEquals("YES", columnInfo("chat_runs", "waiting_tool_call_id", "is_nullable"));
-        assertEquals(2, waitingKeyColumnCount("chat_runs"),
-                "spec §3.3: ChatRun carries the parent-run and tool-call waiting keys");
+        // V191 (spawn-join): the run additionally suspends on the spawned child run and its
+        // tool call, so the waiting-key family now has four members, all nullable UUIDs.
+        assertEquals(4, waitingKeyColumnCount("chat_runs"),
+                "spec §3.3 + V191: ChatRun carries the parent/tool-call waiting keys and the "
+                        + "spawn-join child/tool-call waiting keys");
 
         // PLAN-0630 M2 T1.7 (V105): the durable wake edge joins the provenance group next to
         // the waiting link. Same ruling as sessions.spawned_from_* and the V52 waiting link:

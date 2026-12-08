@@ -12,8 +12,13 @@ import com.cc01cc.p.xihe.cp.skill.SkillBindingRepository;
 import com.cc01cc.p.xihe.cp.skill.SkillRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -21,8 +26,28 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@TestPropertySource(properties = "cp.bootstrap.seed-content=true")
+@TestPropertySource(properties = {"cp.bootstrap.seed-admin=true", "cp.bootstrap.seed-content=true"})
 class FirstRunSkillSeedIntegrationTest extends AbstractIntegrationTest {
+
+    /**
+     * The first-run seed journal lives below the workspace root and is shared across contexts that
+     * fall back to ~/.xihe. A dedicated root keeps this class's seed state independent from every
+     * other integration class (and from a developer's real ~/.xihe journal).
+     */
+    private static final Path SEED_ROOT;
+
+    static {
+        try {
+            SEED_ROOT = Files.createTempDirectory("xihe-skill-seed-");
+        } catch (IOException failure) {
+            throw new ExceptionInInitializerError(failure);
+        }
+    }
+
+    @DynamicPropertySource
+    static void isolatedSeedRoot(DynamicPropertyRegistry registry) {
+        registry.add("XIHE_SEED_WORKSPACE_ROOT", SEED_ROOT::toString);
+    }
 
     @Autowired
     private UserRepository users;

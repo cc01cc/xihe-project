@@ -16,6 +16,7 @@ import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.RunCheckpointRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,6 +71,8 @@ class RunCheckpointDescendantWarningTest extends AbstractH2Test {
     private RunCheckpointRepository checkpointRepository;
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
+    @Autowired
+    private WorkspaceRootRepository workspaceRootRepository;
 
     private static HttpServer runtimeServer;
     private static final Map<String, AtomicReference<StubResponse>> RESPONSES = new ConcurrentHashMap<>();
@@ -168,7 +171,9 @@ class RunCheckpointDescendantWarningTest extends AbstractH2Test {
         row.setSourceRunId(sourceRunId);
         row.setSourceSessionId(sourceSessionId);
         row.setWorkspaceId(workspaceId);
-        row.setRootId(workspaceId);
+        row.setRootId(workspaceRootRepository
+                .findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(UUID.fromString(workspaceId))
+                .getFirst().getId().toString());
         row.setSliceRef(sliceRef);
         row.setCapturedAt(capturedAt);
         row.setState(RunCheckpoint.STATE_CAPTURED);

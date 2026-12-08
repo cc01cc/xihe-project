@@ -60,6 +60,10 @@ class WorkspaceLessSessionScopeScanTest {
                 "instance role administration: manages instance-scope roles");
         ALLOWLIST.put("policy/PresetGrantMaterializer.java",
                 "materializes instance-scope grants for the role/binding admin faces");
+        ALLOWLIST.put("service/AnnouncementService.java",
+                "instance-announcement publish gate: admin face, not the pure-chat path");
+        ALLOWLIST.put("service/principal/PrincipalBindingSupport.java",
+                "agent-binding admin: template grantability at the instance target axis, not the chat path");
     }
 
     private static final Map<String, Pattern> FORBIDDEN_FORMS = new LinkedHashMap<>();
@@ -87,7 +91,8 @@ class WorkspaceLessSessionScopeScanTest {
         // The chat package itself must stay completely clean (V1): no allowlisted hits are in chat/.
         assertTrue(hits.stream().noneMatch(hit -> hit.startsWith("chat/")),
                 "chat/ must have zero forbidden forms: " + hits);
-        assertEquals(7, ALLOWLIST.size(), "allowlist is exactly the audited 7 files (D-711)");
+        assertEquals(9, ALLOWLIST.size(),
+                "allowlist is the audited D-711 files plus the announcement and agent-binding admin faces");
         assertTrue(ALLOWLIST.values().stream().noneMatch(String::isBlank),
                 "every allowlist entry needs a line-level reason");
     }

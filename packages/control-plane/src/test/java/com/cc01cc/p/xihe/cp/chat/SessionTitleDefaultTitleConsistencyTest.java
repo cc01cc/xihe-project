@@ -55,8 +55,16 @@ class SessionTitleDefaultTitleConsistencyTest {
      * locale level (measured on the split tree: 32 domain files x 2 locales = 64 hits, no others),
      * so it is a safe locale marker; unquoted keys such as {@code workspace: {} } are namespaces.
      */
-    private static final Pattern LOCALE_ROOT_PATTERN =
-            Pattern.compile("\"([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)\"\\s*:\\s*\\{");
+    /**
+     * Matches a locale root at the message-shard's first nesting level (four spaces): either a
+     * quoted BCP-47-ish key ({@code "zh-Hans"}) or the unquoted two/three-letter form the shards
+     * use for {@code en}. The 2–3 letter body deliberately excludes namespace keys such as
+     * {@code workspace} or {@code common} (nested one level deeper, and longer than a language tag),
+     * which is why this can read unquoted roots without treating every object key as a locale.
+     */
+    private static final Pattern LOCALE_ROOT_PATTERN = Pattern.compile(
+            "(?m)^    (?:\"([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)\""
+                    + "|([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*))\\s*:\\s*\\{");
 
     /** Every UI locale source this guard reads, resolved once and in a stable order. */
     private static final List<Path> UI_LOCALE_FILES = locateUiLocaleFiles();
@@ -134,7 +142,7 @@ class SessionTitleDefaultTitleConsistencyTest {
         while (matcher.find()) {
             starts.add(matcher.start());
             ends.add(matcher.end());
-            names.add(matcher.group(1));
+            names.add(matcher.group(1) != null ? matcher.group(1) : matcher.group(2));
         }
         Map<String, List<String>> byLocale = new LinkedHashMap<>();
         for (int i = 0; i < names.size(); i++) {

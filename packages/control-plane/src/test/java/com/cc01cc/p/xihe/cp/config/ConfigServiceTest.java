@@ -1449,20 +1449,21 @@ class ConfigServiceTest {
         ConfigEntity row = new ConfigEntity();
         row.setLayer("user");
         row.setUserId(userA);
-        row.setDomain("agent-config");
+        // task-2084 retired agent-config.templates; model-config keeps the template keys.
+        row.setDomain("model-config");
         row.setConfigKey("templates");
         row.setConfigValue("[]");
         row.setUpdatedBy("tester");
         repo.save(row);
 
-        ConfigService.ConfigKeyMeta templates = configService.meta("user", "agent-config", userA, null).stream()
+        ConfigService.ConfigKeyMeta templates = configService.meta("user", "model-config", userA, null).stream()
             .filter(item -> "templates".equals(item.key())).findFirst().orElseThrow();
         assertEquals("user", templates.source());
         assertFalse(templates.defaultPresent());
         assertFalse(templates.instanceEligible());
         assertTrue(templates.writable());
 
-        ConfigService.ConfigKeyMeta missing = configService.meta("workspace", "agent-config", null, wsA).stream()
+        ConfigService.ConfigKeyMeta missing = configService.meta("workspace", "model-config", null, wsA).stream()
             .filter(item -> "templates".equals(item.key())).findFirst().orElse(null);
         assertNull(missing);
     }

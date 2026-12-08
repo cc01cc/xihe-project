@@ -99,7 +99,7 @@ class WakeDispatchServiceTest {
         assertEquals("participant_disabled", result.detail(),
                 "task-60: a disabled target is refused but is NOT a user-actionable suppression");
         verify(wakeupService, never()).wakeupAs(anyString(), anyString(), anyString(), anyString(),
-                anyString(), any(), anyString(), any());
+                anyString(), any(), anyString(), any(), any(), any());
         assertAuditOutcome("refused");
     }
 
@@ -118,7 +118,7 @@ class WakeDispatchServiceTest {
                 "task-60: the only user-actionable refusal carries the authorization code");
         assertFalse(result.dispatched());
         verify(wakeupService, never()).wakeupAs(anyString(), anyString(), anyString(), anyString(),
-                anyString(), any(), anyString(), any());
+                anyString(), any(), anyString(), any(), any(), any());
         verifyNoInteractions(chatRuns);
         assertAuditOutcome("refused");
     }
@@ -135,7 +135,7 @@ class WakeDispatchServiceTest {
 
         assertEquals("refused", result.outcome(), "D23-08: a wake never bypasses --as authorization");
         verify(wakeupService, never()).wakeupAs(anyString(), anyString(), anyString(), anyString(),
-                anyString(), any(), anyString(), any());
+                anyString(), any(), anyString(), any(), any(), any());
         assertAuditOutcome("refused");
     }
 
@@ -249,7 +249,7 @@ class WakeDispatchServiceTest {
         verify(participantService, never()).authorizeAsParticipant(anyString(), anyString(), anyString(),
                 anyString());
         verify(wakeupService, never()).wakeupAs(anyString(), anyString(), anyString(), anyString(),
-                anyString(), any(), anyString(), any());
+                anyString(), any(), anyString(), any(), any(), any());
         verifyNoInteractions(chatRuns);
         assertAuditOutcome("notify");
     }
@@ -270,7 +270,7 @@ class WakeDispatchServiceTest {
         assertEquals("cross_session", result.detail(),
                 "task-60: cross-session targets are refused but NOT user-actionable suppressions");
         verify(wakeupService, never()).wakeupAs(anyString(), anyString(), anyString(), anyString(),
-                anyString(), any(), anyString(), any());
+                anyString(), any(), anyString(), any(), any(), any());
         verifyNoInteractions(chatRuns);
         assertAuditOutcome("refused");
     }
@@ -284,7 +284,7 @@ class WakeDispatchServiceTest {
         assertEquals("skipped_muted", result.outcome());
         assertEquals("respond_policy_muted", result.detail());
         verify(wakeupService, never()).wakeupAs(anyString(), anyString(), anyString(), anyString(),
-                anyString(), any(), anyString(), any());
+                anyString(), any(), anyString(), any(), any(), any());
         assertAuditOutcome("skipped_muted");
         assertEquals("respond_policy_muted", auditReason(),
                 "task-60: the durable row used to carry reason=null — detail and audit must agree");
@@ -302,7 +302,7 @@ class WakeDispatchServiceTest {
         assertEquals("judged_no", result.outcome());
         assertEquals("judge_declined", result.detail(), "the verdict answered and said no speak");
         verify(wakeupService, never()).wakeupAs(anyString(), anyString(), anyString(), anyString(),
-                anyString(), any(), anyString(), any());
+                anyString(), any(), anyString(), any(), any(), any());
         assertEquals("judge_declined", auditReason(),
                 "task-60: judged_no used to audit reason=null, so a decision and a failure looked alike");
     }
@@ -368,7 +368,7 @@ class WakeDispatchServiceTest {
         when(judgeService.decide(any())).thenReturn(
                 new JudgeDecisionService.JudgeOutcome(true, "{\"speak\":true}", "succeeded", null));
         when(wakeupService.wakeupAs(anyString(), anyString(), anyString(), anyString(), anyString(),
-                any(), eq("mention"), any(), any()))
+                any(), eq("mention"), any(), any(), any()))
                 .thenReturn(SessionWakeupService.WakeupResult.started(RUN_ID));
 
         WakeDispatchService.WakeFireResult result = service.fire(PARTICIPANT_ID, "mention", ROUND, SESSION_ID, null);
@@ -377,7 +377,7 @@ class WakeDispatchServiceTest {
         assertEquals(RUN_ID, result.runId());
         assertEquals("submitted", result.outcome());
         verify(wakeupService).wakeupAs(eq(SESSION_ID.toString()), eq("owner-1"), eq("ws-1"), anyString(),
-                eq(ROUND), eq(agent.getPrincipalId()), eq("mention"), isNull(), isNull());
+                eq(ROUND), eq(agent.getPrincipalId()), eq("mention"), isNull(), isNull(), any());
         // CP-2 (PLAN-0690 T1.2b): the judge input is assembled, not inlined in the dispatch path.
         verify(judgeInputAssembler).assemble(eq(session), eq(agent), eq("mention"), eq(ROUND));
         ArgumentCaptor<JudgeDecisionService.JudgeInput> judgeInput =
@@ -404,7 +404,7 @@ class WakeDispatchServiceTest {
     @Test
     void capReachedWakeReturnsDeferred_andAuditsDeferred() {
         when(wakeupService.wakeupAs(anyString(), anyString(), anyString(), anyString(), anyString(),
-                any(), anyString(), any(), any()))
+                any(), anyString(), any(), any(), any()))
                 .thenReturn(SessionWakeupService.WakeupResult.deferred());
 
         WakeDispatchService.WakeFireResult result = service.fire(PARTICIPANT_ID, "mention", ROUND, SESSION_ID, null);
@@ -418,7 +418,7 @@ class WakeDispatchServiceTest {
     @Test
     void alwaysPolicySubmitsDirectly() {
         when(wakeupService.wakeupAs(anyString(), anyString(), anyString(), anyString(), anyString(),
-                any(), eq("schedule"), any(), any()))
+                any(), eq("schedule"), any(), any(), any()))
                 .thenReturn(SessionWakeupService.WakeupResult.started(RUN_ID));
 
         WakeDispatchService.WakeFireResult result = service.fire(PARTICIPANT_ID, "schedule", ROUND, SESSION_ID, null);
@@ -536,14 +536,14 @@ class WakeDispatchServiceTest {
 
     private void stubAgentWake() {
         when(wakeupService.wakeupAs(anyString(), anyString(), anyString(), anyString(), anyString(),
-                any(), anyString(), any(), any())).thenReturn(
+                any(), anyString(), any(), any(), any())).thenReturn(
                 SessionWakeupService.WakeupResult.started(RUN_ID));
     }
 
     private String capturedPrompt() {
         ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
         verify(wakeupService).wakeupAs(anyString(), anyString(), anyString(), prompt.capture(),
-                anyString(), any(), anyString(), any(), any());
+                anyString(), any(), anyString(), any(), any(), any());
         return prompt.getValue();
     }
     /**
@@ -566,7 +566,7 @@ class WakeDispatchServiceTest {
         assertEquals("derived_tool_surface_no_key", result.detail(),
                 "task-60: a non-authorization detail must land in failedTargets, not the suppression bucket");
         verify(wakeupService, never()).wakeupAs(anyString(), anyString(), anyString(), anyString(),
-                anyString(), any(), anyString(), any(), any());
+                anyString(), any(), anyString(), any(), any(), any());
         assertAuditOutcome("refused");
     }
 
@@ -585,7 +585,7 @@ class WakeDispatchServiceTest {
         assertTrue(result.dispatched());
         verify(derivedRunToolSurface).resolve(agent.getPrincipalId());
         verify(wakeupService).wakeupAs(anyString(), anyString(), anyString(), anyString(), anyString(),
-                any(), eq("chain"), any(), eq("workspace"));
+                any(), eq("chain"), any(), eq("workspace"), any());
     }
 
     /**
@@ -601,7 +601,7 @@ class WakeDispatchServiceTest {
 
         verify(derivedRunToolSurface, never()).resolve(any());
         verify(wakeupService).wakeupAs(anyString(), anyString(), anyString(), anyString(), anyString(),
-                any(), eq("mention"), isNull(), isNull());
+                any(), eq("mention"), isNull(), isNull(), any());
     }
     /**
      * Chain admission for a delegation hop (PLAN-0630 M2): the parent row must be lock-readable,

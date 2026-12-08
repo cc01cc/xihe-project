@@ -157,12 +157,12 @@ class PluginToolCatalogTest extends AbstractH2Test {
 
     @Test
     void toolsListHandlerWiresTheFilterThroughTheRunHeader() throws IOException {
-        Path controller = Path.of("src/main/java/com/cc01cc/p/xihe/cp/mcp/McpProxyController.java");
-        assertTrue(Files.isRegularFile(controller), "run from packages/control-plane: " + controller);
-        String source = Files.readString(controller, StandardCharsets.UTF_8);
+        Path catalog = Path.of("src/main/java/com/cc01cc/p/xihe/cp/mcp/proxy/McpProxyCatalog.java");
+        assertTrue(Files.isRegularFile(catalog), "run from packages/control-plane: " + catalog);
+        String source = Files.readString(catalog, StandardCharsets.UTF_8);
         assertTrue(source.contains("com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter"
                         + " pluginToolCatalogFilter;"),
-                "McpProxyController must hold the filter bean (constructor-injected)");
+                "McpProxyCatalog must hold the filter bean (constructor-injected)");
         assertTrue(source.contains("pluginToolCatalogFilter.apply(headers.getFirst(\"X-Chat-Run-Id\"),"
                         + " allTools)"),
                 "tools/list must call the filter with the run identity header; a silent revert"

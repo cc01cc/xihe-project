@@ -66,7 +66,7 @@ class ProviderRequestFingerprintConfigTest {
         IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
             () -> configService.putLayer("user", "agent-config",
                 Map.of("providerRequestFingerprintEnabled", "yes"), "user", userA, null));
-        assertTrue(thrown.getMessage().contains("Schema validation failed"));
+        assertTrue(thrown.getMessage().contains("Config declaration validation failed"));
     }
 
     @Test

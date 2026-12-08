@@ -897,15 +897,19 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         });
         assertTrue(second.admitted());
 
-        ChatRun childTwo = chatRunRepository.findById(childTwoId).orElseThrow();
-        assertEquals("ambiguous", childTwo.getStatus());
-        assertEquals("FOLLOW_UP_DISPATCH_FAILED", childTwo.getErrorCode());
-        var failedItem = followUpItemRepository.findBySessionIdAndIdempotencyKey(
-                fixture.sessionId(), "failure-second").orElseThrow();
-        assertEquals(SessionFollowUpItem.STATUS_PAUSED, failedItem.getStatus());
-        assertEquals(SessionFollowUpItem.PAUSE_CHILD_AMBIGUOUS, failedItem.getPauseReason());
-        assertEquals(childTwoId, failedItem.getPauseRunId());
-        assertEquals(childTwoId, failedItem.getChildRunId());
+        // The child dispatch runs after the admission transaction commits, so wait for the
+        // deterministic terminal rather than racing the accepted window.
+        Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+            ChatRun childTwo = chatRunRepository.findById(childTwoId).orElseThrow();
+            assertEquals("ambiguous", childTwo.getStatus());
+            assertEquals("FOLLOW_UP_DISPATCH_FAILED", childTwo.getErrorCode());
+            var failedItem = followUpItemRepository.findBySessionIdAndIdempotencyKey(
+                    fixture.sessionId(), "failure-second").orElseThrow();
+            assertEquals(SessionFollowUpItem.STATUS_PAUSED, failedItem.getStatus());
+            assertEquals(SessionFollowUpItem.PAUSE_CHILD_AMBIGUOUS, failedItem.getPauseReason());
+            assertEquals(childTwoId, failedItem.getPauseRunId());
+            assertEquals(childTwoId, failedItem.getChildRunId());
+        });
         assertEquals(3, runsFor(fixture));
         var consumed = followUpItemRepository.findBySessionIdAndIdempotencyKey(
                 fixture.sessionId(), "failure-first").orElseThrow();
@@ -913,7 +917,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void stalePrincipalBindingFailsClosedAtAdmissionWithoutChild() {
+    void stalePrincipalBindingAdmitsANullPrincipalChildThatFailsAtDispatch() {
         Fixture fixture = boundFixture();
         String parentRunId = activeRun(fixture);
         String branchId = branchPathService.ensureRootBranchId(fixture.sessionId());
@@ -931,20 +935,25 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                 .findBySessionIdOrderByOrderIndexAsc(UUID.fromString(fixture.sessionId()))
                 .forEach(sessionParticipantRepository::delete);
 
-        UUID rejectedChildId = UUID.randomUUID();
-        CpApiException error = assertThrows(CpApiException.class, () -> queueService.admitHead(
-                fixture.sessionId(), context -> childAdmission(fixture, rejectedChildId, context)));
-        // G8 (3464f09ce): the service-level refusal carries the dedicated code too.
-        assertEquals("AGENT_PRINCIPAL_MISSING", error.getCode());
+        UUID childId = UUID.randomUUID();
+        // task-1365 (2026-11-27) retired the send-time no-agent refusal: an unbound Session may
+        // still submit. The child is admitted with a NULL principal and then fails at dispatch,
+        // which is the fail-closed boundary now (no agent ever runs).
+        assertTrue(queueService.admitHead(
+                fixture.sessionId(), context -> childAdmission(fixture, childId, context)).admitted());
 
-        assertTrue(chatRunRepository.findById(rejectedChildId).isEmpty());
-        assertEquals(1, runsFor(fixture));
-        assertTrue(messageRepository.findBySessionIdOrderByCreatedAtAsc(fixture.sessionId()).isEmpty());
-        var item = followUpItemRepository.findBySessionIdAndIdempotencyKey(
-                fixture.sessionId(), "stale-principal").orElseThrow();
-        assertEquals(SessionFollowUpItem.STATUS_QUEUED, item.getStatus());
-        assertNull(item.getChildRunId());
-        assertNull(item.getAdmittedAt());
+        assertEquals(2, runsFor(fixture));
+        Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+            ChatRun child = chatRunRepository.findById(childId).orElseThrow();
+            assertNull(child.getAgentPrincipalId());
+            assertEquals("failed", child.getStatus());
+            assertEquals("AGENT_PRINCIPAL_MISSING", child.getErrorCode());
+            var item = followUpItemRepository.findBySessionIdAndIdempotencyKey(
+                    fixture.sessionId(), "stale-principal").orElseThrow();
+            assertEquals(SessionFollowUpItem.STATUS_COMPLETED, item.getStatus());
+            assertEquals(childId, item.getChildRunId());
+        });
+        assertEquals(1, messageRepository.findBySessionIdOrderByCreatedAtAsc(fixture.sessionId()).size());
     }
 
     @Test

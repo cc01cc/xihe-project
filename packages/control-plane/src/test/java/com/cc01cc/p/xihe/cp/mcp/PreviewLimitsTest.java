@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
-import com.cc01cc.p.xihe.cp.chat.ChatSubmissionService;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -73,7 +72,10 @@ class PreviewLimitsTest {
      */
     @Test
     void spawnGateMovesWithTheArgumentsPreviewBound() throws Exception {
-        Field gate = ChatSubmissionService.class.getDeclaredField("MAX_SPAWN_ARGUMENTS_PREVIEW_LENGTH");
+        // SpawnAgents is package-private; load the constant by name to avoid widening it just
+        // for this assertion.
+        Field gate = Class.forName("com.cc01cc.p.xihe.cp.chat.SpawnAgents")
+                .getDeclaredField("MAX_SPAWN_ARGUMENTS_PREVIEW_LENGTH");
         gate.setAccessible(true);
         assertEquals(PreviewLimits.ARGUMENTS_PREVIEW_CHARS, gate.getInt(null),
                 "ChatSubmissionService.MAX_SPAWN_ARGUMENTS_PREVIEW_LENGTH is the read side of the same"

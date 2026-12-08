@@ -1,18 +1,17 @@
 package com.cc01cc.p.xihe.cp.harness;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
+import com.cc01cc.p.xihe.cp.chat.ChatRunReadService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.PolicyChecked;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
 import java.lang.reflect.Method;
 import java.time.Clock;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,7 +35,7 @@ class HarnessHistoryInternalControllerTest {
 
     private final InMemoryHarnessHistoryStore store = new InMemoryHarnessHistoryStore();
     private final InMemoryHarnessIngressStore ingress = new InMemoryHarnessIngressStore();
-    private final ChatRunRepository runs = mock(ChatRunRepository.class);
+    private final ChatRunReadService runs = mock(ChatRunReadService.class);
     private final RequesterAuthority authority = mock(RequesterAuthority.class);
     private final AuditLogger audit = mock(AuditLogger.class);
     private final HarnessHistoryCatalogService catalog = new HarnessHistoryCatalogService(
@@ -46,7 +45,7 @@ class HarnessHistoryInternalControllerTest {
 
     @Test
     void searchAndReadRequireTheirOwnAtoms() {
-        when(runs.findById(RUN)).thenReturn(Optional.of(run()));
+        when(runs.findRun(RUN)).thenReturn(run());
 
         CpApiException search = assertThrows(CpApiException.class,
                 () -> controller.search(RUN.toString(), "anything", null, 20));
@@ -59,7 +58,7 @@ class HarnessHistoryInternalControllerTest {
 
     @Test
     void readAtomDoesNotImpersonateSearch() {
-        when(runs.findById(RUN)).thenReturn(Optional.of(run()));
+        when(runs.findRun(RUN)).thenReturn(run());
         when(authority.holdsActionAtom(
                 eq(OWNER), eq(ToolFaceRegistry.ACTION_HARNESS_HISTORY_READ), eq(WORKSPACE)))
                 .thenReturn(true);
@@ -72,7 +71,7 @@ class HarnessHistoryInternalControllerTest {
 
     @Test
     void searchAtomDoesNotImpersonateRead() {
-        when(runs.findById(RUN)).thenReturn(Optional.of(run()));
+        when(runs.findRun(RUN)).thenReturn(run());
         when(authority.holdsActionAtom(
                 eq(OWNER), eq(ToolFaceRegistry.ACTION_HARNESS_HISTORY_SEARCH), eq(WORKSPACE)))
                 .thenReturn(true);
@@ -86,7 +85,7 @@ class HarnessHistoryInternalControllerTest {
     @Test
     void readIsExplicitContextEligibleAndAuditedWithoutBody() {
         importFixture();
-        when(runs.findById(RUN)).thenReturn(Optional.of(run()));
+        when(runs.findRun(RUN)).thenReturn(run());
         when(authority.holdsActionAtom(
                 eq(OWNER), eq(ToolFaceRegistry.ACTION_HARNESS_HISTORY_READ), eq(WORKSPACE)))
                 .thenReturn(true);
@@ -109,7 +108,7 @@ class HarnessHistoryInternalControllerTest {
     @Test
     void searchIsNeverContextEligible() {
         importFixture();
-        when(runs.findById(RUN)).thenReturn(Optional.of(run()));
+        when(runs.findRun(RUN)).thenReturn(run());
         when(authority.holdsActionAtom(
                 eq(OWNER), eq(ToolFaceRegistry.ACTION_HARNESS_HISTORY_SEARCH), eq(WORKSPACE)))
                 .thenReturn(true);

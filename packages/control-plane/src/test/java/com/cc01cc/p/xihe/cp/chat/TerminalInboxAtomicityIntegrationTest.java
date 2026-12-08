@@ -687,8 +687,10 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         try {
             Future<ChatRunTerminalService.TerminalResult> terminal = executor.submit(() -> {
                 start.await(5, TimeUnit.SECONDS);
-                return terminalService.terminalize(request(parent, "succeeded", "success", null,
-                        ChatRunTerminalService.TerminalSource.STREAM));
+                // task-1880: a spawn-winning parent is suspended in awaiting_child, which is an
+                // in-flight lease state, not the pre-spawn "running" snapshot.
+                return terminalService.terminalize(requestExpected(parent, List.of("awaiting_child"),
+                        "succeeded", "success", null, ChatRunTerminalService.TerminalSource.STREAM));
             });
             TransactionTemplate tx = new TransactionTemplate(transactionManager);
             spawned = tx.execute(status -> {
@@ -921,9 +923,11 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
     }
 
     /** Mirrors ChatSubmissionService.createSpawnAuthorizationBody for the MCP spawn path. */
-    private static String spawnAuthorizationBody(String prompt) {
-        return "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"id\":1,"
-                + "\"params\":{\"name\":\"spawn_agent\",\"arguments\":{\"prompt\":\"" + prompt + "\"}}}";
+    private String spawnAuthorizationBody(String prompt) {
+        // Canonical body from the same producer the coordinator validates against; a hand-built
+        // literal omits fields such as contextMode and drifts on every argument-shape change.
+        return SpawnAgents.authorizationBody(
+                new SpawnAgents.SpawnArguments(prompt, null), objectMapper);
     }
 
     private ChatRunTerminalService.TerminalRequest request(RunFixture run, String status, String outcome,

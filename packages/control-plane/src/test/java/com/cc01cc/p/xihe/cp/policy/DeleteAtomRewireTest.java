@@ -105,6 +105,7 @@ class DeleteAtomRewireTest {
         // reason instead -- which would make this test prove nothing about the guard.)
         GrantAuthorizationService grants = mock(GrantAuthorizationService.class);
         when(grants.allows(any())).thenReturn(true);
+        when(grants.allows(any(), any())).thenReturn(true);
         PolicyEngine engine = new PolicyEngine(audit, new BuiltinPolicyContextProvider(), grants);
 
         boolean allowed = engine.allowsByGrant(PolicyContext.EMPTY, "delete_file",
@@ -136,12 +137,13 @@ class DeleteAtomRewireTest {
         // and the gate really forwards the delete atom to the grant service (not write)
         GrantAuthorizationService grants = mock(GrantAuthorizationService.class);
         when(grants.allows(any())).thenReturn(true);
+        when(grants.allows(any(), any())).thenReturn(true);
         PolicyEngine engine = new PolicyEngine(audit, new BuiltinPolicyContextProvider(), grants);
         assertTrue(engine.allowsByGrant(PolicyContext.EMPTY, "delete_file", body("src/old.ts"),
                 SESSION, USER, WORKSPACE, false));
 
         ArgumentCaptor<PolicyRequest> captured = ArgumentCaptor.forClass(PolicyRequest.class);
-        verify(grants).allows(captured.capture());
+        verify(grants).allows(captured.capture(), any());
         assertEquals(List.of(ToolFaceRegistry.ACTION_DELETE), captured.getValue().actionClasses(),
                 "the grant gate must be asked about delete, not write");
     }
@@ -151,6 +153,7 @@ class DeleteAtomRewireTest {
     void deletionWithTheDeleteAtomOnAnOrdinaryPathIsAllowed() {
         GrantAuthorizationService grants = mock(GrantAuthorizationService.class);
         when(grants.allows(any())).thenReturn(true);
+        when(grants.allows(any(), any())).thenReturn(true);
         PolicyEngine engine = new PolicyEngine(audit, new BuiltinPolicyContextProvider(), grants);
 
         assertTrue(engine.allowsByGrant(PolicyContext.EMPTY, "delete_file", body("src/old.ts"),

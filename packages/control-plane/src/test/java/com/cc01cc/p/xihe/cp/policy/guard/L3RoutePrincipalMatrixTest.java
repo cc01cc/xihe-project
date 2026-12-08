@@ -79,12 +79,17 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
     private static final Map<String, String> PUBLIC_NON_401 = Map.ofEntries(
             Map.entry("GET /api/v1/health", "liveness/readiness"),
             Map.entry("GET /api/v1/auth/bootstrap-status", "pre-login bootstrap probe"),
+            Map.entry("GET /api/v1/auth/seed-status", "pre-login first-run seed status probe"),
             Map.entry("POST /api/v1/auth/login", "login"),
             Map.entry("POST /api/v1/auth/register", "registration"),
             Map.entry("POST /api/v1/auth/refresh", "token refresh"),
             Map.entry("POST /api/v1/webhooks/{endpointId}", "endpoint HMAC secret, no user JWT"),
             Map.entry("GET /api/v1/oauth/callback", "provider callback"),
             Map.entry("POST /api/v1/bootstrap/first-run-account", "first-run disclosure (local-only gate)"),
+            Map.entry("GET /api/v1/bootstrap/first-run-account/status",
+                    "first-run disclosure status (local-only gate)"),
+            Map.entry("POST /api/v1/bootstrap/first-run-account/acknowledge",
+                    "first-run acknowledgement (local-only gate; 403 while unavailable)"),
             Map.entry("POST /api/v1/bootstrap/first-run-account/rewrite",
                     "first-run disclosure (local-only gate)"));
 
@@ -92,7 +97,9 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
      * GET routes whose 503 is a <b>dependency</b> answer (no provider/model configured in this
      * lane), not an authorization answer. Literal and reasoned on purpose.
      */
-    private static final Set<String> DEPENDENCY_503 = Set.of("GET /api/v1/models");
+    private static final Set<String> DEPENDENCY_503 = Set.of(
+            "GET /api/v1/models",
+            "GET /api/v1/instance/manifest");
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
@@ -220,7 +227,9 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
                 problems.add("l3-known-gaps entry never exercised: " + gapKey);
             }
         }
-        Files.write(Path.of("target-task869", "l3-matrix-final.csv"), readings, StandardCharsets.UTF_8);
+        Path matrixDir = Path.of("target-task869");
+        Files.createDirectories(matrixDir);
+        Files.write(matrixDir.resolve("l3-matrix-final.csv"), readings, StandardCharsets.UTF_8);
         assertThat(problems).as("sensitive route matrix").isEmpty();
     }
 

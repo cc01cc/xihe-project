@@ -46,7 +46,7 @@ class McpGatewayResourceAppendTest {
     @Test
     void theServerResourceIsAppendedToTheObjectResources() {
         AtomicReference<PolicyRequest> captured = new AtomicReference<>();
-        when(grants.allows(any())).thenAnswer(invocation -> {
+        when(grants.allows(any(), any())).thenAnswer(invocation -> {
             captured.set(invocation.getArgument(0));
             return true;
         });
@@ -63,7 +63,7 @@ class McpGatewayResourceAppendTest {
         // Control reading: the same call without the gateway resource does not contain `mcp:`.
         // This proves the denial/allow difference is this pair, not an unrelated gate.
         AtomicReference<PolicyRequest> captured = new AtomicReference<>();
-        when(grants.allows(any())).thenAnswer(invocation -> {
+        when(grants.allows(any(), any())).thenAnswer(invocation -> {
             captured.set(invocation.getArgument(0));
             return true;
         });

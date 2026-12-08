@@ -261,11 +261,13 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
      * have been a seeding problem at all.
      */
     @Test
-    void aCallerWithoutMembershipGets404RatherThanTheSameTree() {
+    void aCallerWithoutTheReadAtomNeverSeesTheSameTree() {
         ResponseEntity<Map> list = restClient.exchange(
                 url(ORG_UNITS), HttpMethod.GET, new HttpEntity<>(nonMemberHeaders()), Map.class);
-        assertEquals(HttpStatus.NOT_FOUND, list.getStatusCode());
-        assertEquals("ORG_UNIT_NOT_FOUND", list.getBody().get("code"));
+        // V275 auto-places accounts in the default tree, so the caller is a member but does not
+        // hold READ_ORG_UNIT_MEMBERS; the negative now closes with 403 instead of "no membership".
+        assertEquals(HttpStatus.FORBIDDEN, list.getStatusCode());
+        assertEquals("FORBIDDEN", list.getBody().get("code"));
     }
 
     @Test

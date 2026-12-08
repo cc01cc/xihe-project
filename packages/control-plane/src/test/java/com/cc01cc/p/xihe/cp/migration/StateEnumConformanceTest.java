@@ -94,15 +94,17 @@ class StateEnumConformanceTest extends AbstractIntegrationTest {
         assertEquals(0, statusChecks == null ? 0 : statusChecks,
                 "chat_runs.status has no DB CHECK — the vocabulary is enforced in code only");
 
+        // task-1232 / V191: awaiting_child is an active-lease suspension for a parent run whose
+        // spawned child is still running, so it joins the lease-active set.
         assertEquals(List.of("accepted", "queued", "running", "streaming", "awaiting_approval",
-                        "dispatching"),
+                        "awaiting_child", "dispatching"),
                 ChatRunRepository.ACTIVE_LEASE_STATUSES,
                 "the lease-active run status set must not gain a value");
 
         List<String> nonTerminal = (List<String>) ReflectionTestUtils.getField(
                 ChatRunCancellationService.class, "NON_TERMINAL_STATUSES");
         assertEquals(List.of("accepted", "queued", "running", "streaming", "awaiting_approval",
-                        "dispatching", "cancelling"),
+                        "awaiting_child", "dispatching", "cancelling"),
                 nonTerminal,
                 "the non-terminal run status set must not gain a value");
 

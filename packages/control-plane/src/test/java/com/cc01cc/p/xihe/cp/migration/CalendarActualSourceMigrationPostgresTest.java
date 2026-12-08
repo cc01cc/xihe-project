@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.migration;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,6 +27,9 @@ class CalendarActualSourceMigrationPostgresTest {
         Flyway.configure()
                 .dataSource(database.jdbcUrl(), database.username(), database.password())
                 .locations("classpath:db/migration")
+                // V270 retires calendar_events.visibility; this fixture deliberately uses the
+                // V238 shape, so stop at the last version that still has that column.
+                .target(MigrationVersion.fromVersion("238"))
                 .load()
                 .migrate();
         jdbc = new JdbcTemplate(new DriverManagerDataSource(

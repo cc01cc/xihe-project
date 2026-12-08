@@ -255,7 +255,7 @@ class AgentPrincipalScopeUpgradeBehaviorTest {
         Response denyDisable = send(outsider.token(), null, "POST", "/api/v1/agent-principals/"
                 + personal + "/disable", null);
         assertEquals(403, denyDisable.status(), denyDisable.body().toString());
-        assertEquals("AGENT_PRINCIPAL_MANAGE_FORBIDDEN", denyDisable.body().path("code").asText());
+        assertEquals("AGENT_LIFECYCLE_FORBIDDEN", denyDisable.body().path("code").asText());
         Response denyPatch = send(outsider.token(), null, "PATCH", "/api/v1/agent-principals/"
                 + personal, Map.of("contextPolicy", plain("{\"memory\":{\"enabled\":false}}")));
         assertEquals(403, denyPatch.status(), denyPatch.body().toString());
