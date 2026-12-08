@@ -94,6 +94,28 @@ Owner 按主体治理权限管理；用户分区内容仍受用户授权与 brea
 三层记忆承接 `task-2005`–`task-2008`，acting-user 解析承接 task-1910，Owner 可见性沿用
 D-2002/task-1855；所有记忆仍受 D-1999/D-2000 的实例边界约束。
 
+### 候选抽取与晋升（task-1927）
+
+抽取的合法来源只有三类：显式工具写入、会话摘要、判官结论。三者都只产 `candidate`，
+且每条候选必须带结构化 `refs`、`confidence`、`owner_kind` 与 owner 分区键；代操作以
+`on_behalf_of_user_id` 记录 Actor 与数据主体不是同一人。
+
+默认不自动晋升。候选转 `active` 只有三条路径：用户显式确认/编辑、管理员批量审核、
+以及默认关闭的高置信度低风险规则。低风险规则的开关与阈值是部署配置
+（`cp.memory.promotion.*`），不是代码常量；敏感 `memory_kind` 与无 `refs` 的候选永远
+不适用该规则。
+
+晋升是「通道改写 + 状态迁移」：V269 禁止 `passive.%` 成为 `active`，所以人工确认与
+批量审核写 `origin=ui`，低风险规则写 `origin=cli`，审计行另记具体 `decision`。
+拒绝写 `invalidated` 并保留原因，不物理删除；合并把败者置 `superseded` 并指向胜者。
+
+去重与冲突沿用 V269/V281 的 slot 语义：同 owner + 同键 + 同内容为 `NOOP`，
+同键不同值为 `UPDATE`（旧行 `superseded`），显式 `conflict` 为 `CONFLICT`
+（双方保留在同一 `conflict_group_id`）；不提供自动 `DELETE`。
+
+批量重抽以 `passive.<source>:<sessionId>:<cursor>` 为幂等键，提供只读 dry-run，
+异步执行且不进入聊天主路径；失败只落可观测事件，不回写主流程。
+
 ## 当前实现差距
 
 - `AgentContext.apply_event()` 与 Python `EventType` literal 均覆盖 `context.prune` 与 `context.env_updated`；CP Event Store 仍接收自由字符串，跨层机器校验 gap 见下一条。

@@ -363,6 +363,20 @@ public class MemoryWriteService {
         return findLiveByOwner(MemoryWriteRules.requireOwner(owner), contentSha256);
     }
 
+    /**
+     * task-1927: attach structured provenance to a candidate that had to be written without refs.
+     *
+     * <p>D-2009 makes {@code tool + no ref} the only schema-legal tool candidate shape; a tool write
+     * that carries refs is active. Extraction must therefore land the candidate first and attach its
+     * refs in the same transaction, through the one ref writer (so ref validation, dedupe and the
+     * "no ref without provenance" rule stay single-sourced). Package-private: this is an internal
+     * seam for the extraction service, not a new write API.</p>
+     */
+    void attachRefs(AgentMemory memory, List<Ref> requested) {
+        Objects.requireNonNull(memory, "memory");
+        refs.writeIfAbsent(memory, refs.validate(requested));
+    }
+
     private Optional<AgentMemory> findLiveByOwner(AgentMemoryService.MemoryOwner owner, String hash) {
         // D-2009 §3: invalidated/superseded rows release the content key. Keeping them in the probe
         // would resurrect the failed assertion on the next identical write, contradicting the
