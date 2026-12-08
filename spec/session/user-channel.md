@@ -14,7 +14,9 @@
 - 不复用既有两条 SSE：Chat SSE 是「一 session 一 emitter、新连接替换旧连接」，Workspace SSE 按 `workspaceId` + kind 白名单；用户通道按 **userId** 订阅，语义不同，必须独立实现。
 - 用户通道是**用户级**：连接与鉴权都只依赖用户 Bearer，**不要求** `X-Workspace-Id`；切换 workspace 不重建连接。
 - 用户问答（`user_questions`）的四态、路由与错误码在本文件 §6 / §6a 冻结；事件名与转发边界见 `spec/protocol/event-stream.md` §4。
-- 跨子会话 durable message 不通过用户级 SSE 推送；调用方通过 session HTTP 读面显式读取，避免把消息自动注入 Agent 上下文。
+- 跨子会话 durable message 不通过用户级 SSE 推送；调用方通过
+  `GET /internal/v1/chat/runs/{runId}/inter-session-messages` 显式读取，
+  避免把消息自动注入 Agent 上下文。
 
 ## 2 已读游标语义
 
