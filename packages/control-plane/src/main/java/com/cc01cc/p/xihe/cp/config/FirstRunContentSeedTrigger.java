@@ -93,7 +93,7 @@ public class FirstRunContentSeedTrigger {
 
     /** J2 retry entry: a later first-run product request retries a failed attempt. */
     public void retryIfPending() {
-        if (pendingRetry.get() || seeder.needsRetry()) {
+        if (pendingRetry.get() || seeder.needsRepair()) {
             attempt("retry");
         }
     }
@@ -120,7 +120,7 @@ public class FirstRunContentSeedTrigger {
                 seeder.seed(first);
                 return Boolean.TRUE;
             });
-            pendingRetry.set(seeder.needsRetry());
+            pendingRetry.set(seeder.needsRepair());
             if (Boolean.TRUE.equals(seeded)) {
                 logger.info("[LIFECYCLE] service=cp event=first_run_content_seeded reason={} pendingModelIntent={}",
                         reason, seeder.lastModelIntentPending());

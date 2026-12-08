@@ -116,6 +116,14 @@ import {
 } from './lib/dev-admin-password.mts';
 import { assertEnvValues, makeChildEnv } from './lib/env-values.mts';
 import { resolveStackInstanceId } from './lib/stack-instance-id.mts';
+import {
+  FRESH_REVIEW_COUNTS_SQL,
+  FRESH_REVIEW_PROTECTED_STACKS,
+  judgeFreshReviewSeed,
+  parseFreshReviewCounts,
+  planFreshReviewQuarantine,
+  validateFreshReviewTarget,
+} from './lib/fresh-review-stack.mts';
 import { parse } from '../../devkit-core/src/kernel/index.mts';
 // Windows + Node 24：`.mts`（类型剥离加载器）的异步句柄未收尾时 `process.exit()` 会撞
 // `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)`（task-1348 实测，重定向输出必现）。
@@ -173,6 +181,9 @@ function usage(exitCode = 2) {
   console.log('  --with-pg        start (start) / stop (stop) this stack\'s PostgreSQL container');
   console.log('  --reset-db       start: DROP schema public in THIS stack\'s xihe_<n> dev database, then re-run migrate');
   console.log('                   (destructive, default OFF; refuses any database that is not this stack\'s xihe_<n>)');
+  console.log('  --fresh-review   start: fresh human-review stack — implies --with-pg and --reset-db,');
+  console.log('                   quarantines this stack\'s host dataRoot/state (recoverable), then verifies');
+  console.log('                   default agents/skills/connections/workspace from the DB (not the seed journal)');
   console.log(`  ${PG_DATABASE_ENV}  start/status/stop: use this database name instead of the derived xihe_<n>`);
   console.log('  --timeout <s>    readiness timeout for start (default 300)');
   console.log('  --json           machine-readable output');
@@ -225,7 +236,7 @@ function parseArgs(argv) {
    * `--no-rebuild`（CP_NO_REBUILD_FLAG）由 devkit 的 `no-` 前缀归一成 Boolean(false)。 */
   const { values, positionals } = parse(argv, {
     strings: ['stack', 'cwd', 'timeout', 'min-idle-min', 'stale-min', 'docker-check', 'listener-check'],
-    booleans: ['help', 'json', 'all', 'with-pg', 'reset-db', 'apply', 'dry-run', 'stacks', 'orphans',
+    booleans: ['help', 'json', 'all', 'with-pg', 'reset-db', 'fresh-review', 'apply', 'dry-run', 'stacks', 'orphans',
       'protect-none', 'rebuild'],
     repeat: ['protect'],
     aliases: { h: 'help' },
@@ -235,6 +246,7 @@ function parseArgs(argv) {
   if (values.all === true) args.all = true;
   if (values['with-pg'] === true) args.withPg = true;
   if (values['reset-db'] === true) args.resetDb = true;
+  if (values['fresh-review'] === true) args.freshReview = true;
   if (values.apply === true) args.apply = true;
   // `gc` 永远 dry-run（P0 不给自动化口），`--dry-run` 只是让调用方把意图写明，不改变行为。
   if (values['dry-run'] === true) args.dryRun = true;
@@ -277,6 +289,12 @@ function parseArgs(argv) {
     if (typeof name !== 'string' || name.trim() === '') throw new Error('--protect 需要一个非空栈名');
   }
   if (args.resetDb && args.action !== 'start') throw new Error('--reset-db 只用于 start');
+  if (args.freshReview) {
+    if (args.action !== 'start') throw new Error('--fresh-review 只用于 start');
+    // One command: a review stack must own its DB and start it if needed.
+    args.withPg = true;
+    args.resetDb = true;
+  }
   return args;
 }
 
@@ -310,6 +328,36 @@ function httpStatus(url, timeoutMs = 1500) {
     const request = http.get(url, { timeout: timeoutMs }, (response) => {
       response.resume();
       done(response.statusCode ?? 0);
+    });
+    request.once('timeout', () => {
+      request.destroy();
+      done(null);
+    });
+    request.once('error', () => done(null));
+  });
+}
+
+/** Read one JSON document from CP. Returns null on any transport/parse failure (readiness poll). */
+function httpJson(url, timeoutMs = 3000) {
+  return new Promise((done) => {
+    const request = http.get(url, { timeout: timeoutMs }, (response) => {
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > 2_000_000) request.destroy();
+      });
+      response.on('end', () => {
+        if ((response.statusCode ?? 0) < 200 || (response.statusCode ?? 0) >= 300) {
+          done(null);
+          return;
+        }
+        try {
+          done(JSON.parse(body));
+        } catch {
+          done(null);
+        }
+      });
     });
     request.once('timeout', () => {
       request.destroy();
@@ -1092,6 +1140,122 @@ async function resetStackDatabase() {
   return { requested: true, database: derived.database, container: id, publicTablesAfter: tables };
 }
 
+/**
+ * `--fresh-review`: the slot must be cold. A running sibling must not be reset underneath
+ * its own review; an acceptance-anchor slot must never be touched at all.
+ */
+async function assertFreshReviewStackIdle() {
+  const record = readJson(pidFile) ?? {};
+  const serviceFacts = [];
+  for (const service of SERVICES) {
+    const saved = record.services?.[service];
+    serviceFacts.push({
+      service,
+      alive: saved ? recordAlive(saved, processAlive) : false,
+      listening: await isPortListening(ports[service]),
+    });
+  }
+  const verdict = validateFreshReviewTarget({
+    stackId: derived.stackId,
+    serviceFacts,
+    protectedStacks: [
+      ...new Set([
+        ...FRESH_REVIEW_PROTECTED_STACKS,
+        ...JANITOR_PROTECTED_STACKS,
+        ...(args.protectNames ?? []),
+      ]),
+    ],
+  });
+  if (!verdict.ok) throw new Error(`${verdict.code}: ${verdict.reason}`);
+  if (await isPortListening(ports.postgres)) {
+    try {
+      const id = resolvePostgresContainer();
+      console.log(`[dev-stack] --fresh-review: PostgreSQL ${ports.postgres} belongs to this stack (${id}); resetting only ${derived.database}`);
+    } catch (error) {
+      throw new Error(
+        `E_PG_FOREIGN: PostgreSQL port ${ports.postgres} is occupied but is not this stack's compose container (${error.message})`,
+      );
+    }
+  }
+  return serviceFacts;
+}
+
+/**
+ * Move (never delete) the old host dataRoot and runtime state under this stack's
+ * `quarantine/<stamp>/`. The move is the whole fix for the stale seed journal:
+ * `.first-run-seed-status.properties` lives inside the workspaces root.
+ */
+function quarantineFreshReviewDataRoot() {
+  const plan = planFreshReviewQuarantine({
+    projectRoot,
+    stackIndex: derived.index,
+    hostRoot: derived.hostRoot,
+    runtimeStateDir: derived.runtimeStateDir,
+    env: process.env,
+  });
+  const moved = [];
+  for (const target of plan.targets) {
+    if (!existsSync(target.source)) continue;
+    mkdirSync(dirname(target.destination), { recursive: true });
+    try {
+      renameSync(target.source, target.destination);
+    } catch (error) {
+      throw new Error(
+        `E_QUARANTINE_FAILED: could not move ${target.source} -> ${target.destination} (${error.code ?? error.message});`
+          + ' no service was spawned',
+      );
+    }
+    moved.push({ kind: target.kind, from: target.source, to: target.destination });
+    console.log(`[dev-stack] --fresh-review: quarantined ${target.kind} ${target.source} -> ${target.destination}`);
+  }
+  return { quarantineRoot: plan.quarantineRoot, moved, restore: plan.restore };
+}
+
+function readFreshReviewCounts(containerId) {
+  const result = spawnSync(
+    'docker',
+    ['exec', containerId, 'psql', '-U', 'xihe', '-d', derived.database, '-tAc', FRESH_REVIEW_COUNTS_SQL],
+    { encoding: 'utf8', windowsHide: true },
+  );
+  if (result.status !== 0) return null;
+  return parseFreshReviewCounts(result.stdout);
+}
+
+/**
+ * The review stack is only "fresh" when the DB — not the journal — has the defaults.
+ * Each poll also hits `seed-status`; its after-response hook retries a pending group
+ * (the runtime may come up after CP, leaving only the workspace group pending at boot).
+ */
+async function verifyFreshReviewSeed({ timeoutMs = 180000 } = {}) {
+  let container = null;
+  let lastError = null;
+  try {
+    container = resolvePostgresContainer();
+  } catch (error) {
+    lastError = error.message;
+  }
+  const deadline = Date.now() + timeoutMs;
+  let seedStatus = null;
+  let counts = null;
+  let verdict = { ok: false, reasons: [lastError ?? 'not checked yet'] };
+  while (Date.now() < deadline) {
+    seedStatus = await httpJson(`http://127.0.0.1:${ports.cp}/api/v1/auth/seed-status`);
+    counts = container ? readFreshReviewCounts(container) : null;
+    verdict = judgeFreshReviewSeed({ seedStatus, counts });
+    if (verdict.ok) break;
+    await sleep(2000);
+  }
+  return {
+    ok: verdict.ok,
+    verdict: verdict.ok ? 'pass' : 'fail',
+    reasons: verdict.reasons,
+    database: derived.database,
+    container,
+    counts,
+    seedStatus,
+  };
+}
+
 async function stopPg() {
   console.log(`[dev-stack] stopping PostgreSQL for ${derived.stackId} (compose project ${derived.composeProject}; volume kept) ...`);
   const result = spawnSync('docker', ['compose', '-p', derived.composeProject, 'stop', 'postgres'], {
@@ -1279,6 +1443,27 @@ async function start() {
       XIHE_INSTANCE_ID: stackInstanceId,
     },
   });
+  // A User-level CARGO_TARGET_DIR (common on this workstation) outranks the per-stack
+  // derivation in `stack-run`, so two live stacks compile into one executable. A fresh
+  // review stack must not share that directory: override it for this lane only, loudly.
+  if (args.freshReview) {
+    const perStackCargo = cargoTargetForStack({
+      stackId: derived.stackId,
+      projectRoot,
+      env: { ...process.env, CARGO_TARGET_DIR: '' },
+    });
+    const ambientCargo = typeof process.env.CARGO_TARGET_DIR === 'string'
+      ? process.env.CARGO_TARGET_DIR.trim()
+      : '';
+    if (perStackCargo && ambientCargo !== '' && resolve(ambientCargo) !== resolve(perStackCargo)) {
+      childEnv = Object.freeze({ ...childEnv, CARGO_TARGET_DIR: perStackCargo });
+      assertEnvValues(childEnv, 'childEnv+freshReviewCargoTarget');
+      console.warn(
+        `[dev-stack] --fresh-review: ambient CARGO_TARGET_DIR=${ambientCargo} is shared;`
+          + ` using per-stack ${perStackCargo} so this stack cannot overwrite another stack's runtime exe`,
+      );
+    }
+  }
   mkdirSync(logDir, { recursive: true });
   console.log(
     `[dev-stack] ${args.action} ${derived.stackId} cwd=${projectRoot} ports ui=${ports.ui} cp=${ports.cp} agent=${ports.agent} runtime=${ports.runtime} pg=${ports.postgres}`,
@@ -1330,15 +1515,19 @@ if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNo
     `[dev-stack] ${'XIHE_SEED_ADMIN'}=${childEnv.XIHE_SEED_ADMIN === undefined ? '(未设置 ⇒ CP 不建号)' : childEnv.XIHE_SEED_ADMIN}`
       + ' — 空库启动时 DataSeeder 按此建 admin@xihe.local（产品默认 false，车道默认 true）',
   );
-  const cargoTarget = cargoTargetForStack({ stackId: derived.stackId, projectRoot, env: process.env });
+  const cargoTarget = cargoTargetForStack({ stackId: derived.stackId, projectRoot, env: childEnv });
   console.log(
     `[dev-stack] cargo target: ${cargoTarget ? `${cargoTarget} (per-stack)` : 'default .cargo/config.toml target (shared warm cache)'}`,
   );
 
+  if (args.freshReview) await assertFreshReviewStackIdle();
   const pg = await ensurePg();
   // task-1385：reset 必须在「PG 已就绪」之后、任何服务 spawn 之前；这样 drop 完的 schema
   // 由本次 CP 启动的 Flyway 一次性迁移，不会和正在启动的 CP 抢同一套表。
   const resetDb = args.resetDb ? await resetStackDatabase() : null;
+  // 必须在 reset 之后、spawn 之前：旧 dataRoot 里的 `.first-run-seed-status.properties`
+  // 会让新 DB 的 seed 误以为六个 group 都已 terminal（本次事故的根因）。
+  const freshQuarantine = args.freshReview ? quarantineFreshReviewDataRoot() : null;
   const previous = readJson(pidFile) ?? {};
   const record = {
     stackId: derived.stackId,
@@ -1463,6 +1652,23 @@ if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNo
       : { upsert: 'failed', reason: applied.skipped ?? 'upsert-failed' };
   }
   writeDevAdminState({ source: devAdminSource, ...devAdminUpsert });
+  // 默认数据是「全新栈」的一部分：必须等 seed 的 DB 行真的出现，不能只看端口 200。
+  const freshReview = args.freshReview && ready
+    ? await verifyFreshReviewSeed({ timeoutMs: Math.min(Math.max(args.timeout, 120), 240) * 1000 })
+    : null;
+  if (args.freshReview && !ready) {
+    console.error('[dev-stack] --fresh-review: services are not ready; default-data verification skipped');
+    process.exitCode = 2;
+  } else if (freshReview && !freshReview.ok) {
+    console.error(`[dev-stack] --fresh-review: default data verification FAILED: ${freshReview.reasons.join(' | ')}`);
+    process.exitCode = 2;
+  } else if (freshReview?.ok) {
+    console.log(
+      `[dev-stack] --fresh-review: default data verified (agents=${freshReview.counts?.seededAgents}`
+        + ` skills=${freshReview.counts?.seededSkills} connections=${freshReview.counts?.providerConnections}`
+        + ` workspaces=${freshReview.counts?.workspaces} workspaceAgents=${freshReview.counts?.workspaceAgents})`,
+    );
+  }
   const rows = SERVICES.map((service) => ({
     service,
     port: ports[service],
@@ -1486,6 +1692,13 @@ if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNo
           // 真原因（应用拒绝启动 / 编译慢 / 进程自己退了）全被抹平成同一个形状。
           failure,
           resetDb: resetDb ? { ...resetDb, verify: resetDbVerify } : null,
+          freshReview: args.freshReview
+            ? {
+                quarantine: freshQuarantine,
+                verification: freshReview,
+                devAdmin: { user: 'admin@xihe.local', source: devAdminSource, persistedPath: devAdminPersisted },
+              }
+            : null,
           staleDbRemedies: failure?.reason === 'stale-db'
             ? staleDbReport({
                 stackId: derived.stackId,

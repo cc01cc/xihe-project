@@ -33,7 +33,7 @@ class FirstRunContentSeedTriggerTest {
 
         User admin = new User("admin@example.test", "hash", "Admin");
         admin.setId(UUID.randomUUID());
-        when(seeder.needsRetry()).thenReturn(true, false);
+        when(seeder.needsRepair()).thenReturn(true, false);
         when(users.findAll(any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(admin)));
         when(transactionManager.getTransaction(any()))

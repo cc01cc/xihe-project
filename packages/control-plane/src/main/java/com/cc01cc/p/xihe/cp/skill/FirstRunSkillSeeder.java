@@ -56,10 +56,7 @@ public class FirstRunSkillSeeder {
     }
 
     public Result seed(User admin) {
-        Optional<AgentPrincipal> lead = principals.findByCreatedByUserId(admin.getId().toString())
-                .stream()
-                .filter(principal -> "Lead".equals(principal.getName()))
-                .findFirst();
+        Optional<AgentPrincipal> lead = findLead(admin.getId().toString());
         if (lead.isEmpty()) {
             return new Result(0, 0, 0, List.of(
                     "seed-skills: Lead principal is missing; starter definitions were not bound"));
@@ -88,6 +85,36 @@ public class FirstRunSkillSeeder {
         logger.info("seed-skills: starter set ready definitions={} existingBindings={} warnings={}",
                 STARTER_SKILLS.size(), existing, warnings.size());
         return new Result(STARTER_SKILLS.size(), created, existing, List.copyOf(warnings));
+    }
+
+    /**
+     * DB truth for the starter set: every declared definition exists at instance scope and is
+     * bound to the seeded Lead. The seed journal is not allowed to answer this question — a
+     * database reset leaves the journal behind and used to make the whole seed a no-op.
+     */
+    public boolean starterSetPresent(String creatorUserId) {
+        Optional<AgentPrincipal> lead = findLead(creatorUserId);
+        if (lead.isEmpty()) {
+            return false;
+        }
+        for (StarterSkill starter : STARTER_SKILLS) {
+            Optional<Skill> skill = skills.findQualified(starter.name(),
+                    Skill.DEFINITION_SCOPE_INSTANCE, null);
+            if (skill.isEmpty()) {
+                return false;
+            }
+            if (bindings.countExact(skill.get().getId(), SkillBinding.SUBJECT_AGENT_PRINCIPAL,
+                    lead.get().getId(), SkillBinding.SCOPE_INSTANCE, null) == 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private Optional<AgentPrincipal> findLead(String creatorUserId) {
+        return principals.findByCreatedByUserId(creatorUserId).stream()
+                .filter(principal -> "Lead".equals(principal.getName()))
+                .findFirst();
     }
 
     private Skill seedDefinition(User admin, StarterSkill starter, List<String> warnings)

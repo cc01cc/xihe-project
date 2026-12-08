@@ -44,6 +44,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.List;
@@ -52,6 +53,7 @@ import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * DSD-1513 / task-148: the first-run <b>content</b> seed — one default Workspace, two instance
@@ -290,6 +292,34 @@ public class FirstRunContentSeeder {
         }
     }
 
+    /**
+     * What the journal divergence repair must re-run. The status file is a retry journal,
+     * never the content truth: a database that lost the seeded subjects must not keep
+     * answering "all groups are already terminal".
+     */
+    enum JournalRepair { NONE, ALL, SKILLS }
+
+    private record DbTruth(boolean anyContent, boolean subjectsPresent,
+                           boolean starterSkillsPresent, JournalRepair repair) {}
+
+    /**
+     * Pure decision (unit-tested): the seeded subjects are the anchor. If they are gone, the
+     * database is not the one the journal describes, so every group is re-run (each group is
+     * create-keyed and therefore idempotent). A missing starter-skill set alone re-runs only
+     * the skills group. An operator who deleted a workspace or unbound the exec grant is not
+     * fought here: those groups stay terminal on purpose.
+     */
+    static JournalRepair journalRepair(boolean anyContent, boolean subjectsPresent,
+                                       boolean starterSkillsPresent) {
+        if (!anyContent || !subjectsPresent) {
+            return JournalRepair.ALL;
+        }
+        if (!starterSkillsPresent) {
+            return JournalRepair.SKILLS;
+        }
+        return JournalRepair.NONE;
+    }
+
     public FirstRunContentSeeder(WorkspaceService workspaceService,
                                  WorkspaceRepository workspaces,
                                  ProviderConnectionService providerConnectionService,
@@ -368,11 +398,41 @@ public class FirstRunContentSeeder {
             groups.put(group, row);
         }
         Map<String, Object> result = new LinkedHashMap<>();
+        Map<String, Object> db = dbTruthSnapshot();
         result.put("initialized", seedInitialized);
-        result.put("pending", needsRetry());
+        result.put("pending", needsRetry() || !"none".equals(db.get("journalRepair")));
         result.put("groups", groups);
+        result.put("db", db);
         result.put("warnings", List.copyOf(lastRunWarnings));
         return result;
+    }
+
+    /**
+     * Journal-vs-DB divergence, for the first-run page and the review-stack verifier.
+     * The owner is the content seed's owner; without one there is nothing to compare.
+     */
+    private Map<String, Object> dbTruthSnapshot() {
+        Map<String, Object> db = new LinkedHashMap<>();
+        try {
+            UUID owner = instanceOwnership.current().ownerUserId();
+            if (owner == null) {
+                db.put("checked", false);
+                db.put("reason", "no instance owner");
+                db.put("journalRepair", "none");
+                return db;
+            }
+            DbTruth truth = readDbTruth(owner.toString());
+            db.put("checked", true);
+            db.put("anyContent", truth.anyContent());
+            db.put("subjectsPresent", truth.subjectsPresent());
+            db.put("starterSkillsPresent", truth.starterSkillsPresent());
+            db.put("journalRepair", truth.repair().name().toLowerCase(Locale.ROOT));
+        } catch (RuntimeException failure) {
+            db.put("checked", false);
+            db.put("reason", failure.getClass().getSimpleName());
+            db.put("journalRepair", "none");
+        }
+        return db;
     }
 
     /** True while a group can still be completed without restarting CP. */
@@ -381,6 +441,26 @@ public class FirstRunContentSeeder {
         return SEED_GROUPS.stream()
                 .map(group -> groupStatuses.getOrDefault(group, GroupStatus.pending()))
                 .anyMatch(status -> !status.terminal());
+    }
+
+    /**
+     * Retry admission is the journal <b>or</b> a journal-vs-DB divergence. Without the
+     * second half, a database reset leaves the endpoint reporting {@code pending=true}
+     * while {@link FirstRunContentSeedTrigger} keeps skipping the repair.
+     */
+    public synchronized boolean needsRepair() {
+        loadStatus();
+        if (needsRetry()) {
+            return true;
+        }
+        try {
+            UUID owner = instanceOwnership.current().ownerUserId();
+            return owner != null && readDbTruth(owner.toString()).repair() != JournalRepair.NONE;
+        } catch (RuntimeException failure) {
+            logger.warn("seed-content: could not compare the journal with the database ({})",
+                    failure.getClass().getSimpleName());
+            return false;
+        }
     }
 
     /**
@@ -415,8 +495,24 @@ public class FirstRunContentSeeder {
             markAll(STATUS_PENDING, null);
             seedInitialized = true;
         } else if (MODE_AUTO.equals(mode) && !needsRetry()) {
-            logger.info("seed-content: all groups are already terminal");
-            return;
+            DbTruth truth = readDbTruth(admin.getId().toString());
+            if (truth.repair() == JournalRepair.NONE) {
+                logger.info("seed-content: all groups are already terminal and the database still has the seeded content");
+                // Persist this run's empty warning list; otherwise the previous divergence
+                // warning would be re-read on every boot and shown as if it were current.
+                persistAfterTransaction();
+                return;
+            }
+            warn("seed-content: journal says complete but the database disagrees"
+                    + " (anyContent=" + truth.anyContent()
+                    + " subjects=" + truth.subjectsPresent()
+                    + " starterSkills=" + truth.starterSkillsPresent()
+                    + "); re-running " + truth.repair().name().toLowerCase(Locale.ROOT));
+            if (truth.repair() == JournalRepair.ALL) {
+                markAll(STATUS_PENDING, null);
+            } else {
+                record(GROUP_SKILLS, STATUS_PENDING, null);
+            }
         }
         String previousUser = TenantContext.getUserId();
         TenantContext.setUserId(admin.getId().toString());
@@ -471,6 +567,23 @@ public class FirstRunContentSeeder {
      */
     private boolean hasSeededContent() {
         return workspaces.count() > 0 || providerConnections.count() > 0 || agentPrincipals.count() > 0;
+    }
+
+    private DbTruth readDbTruth(String creatorUserId) {
+        boolean anyContent = hasSeededContent();
+        boolean subjectsPresent = seededSubjectsPresent(creatorUserId);
+        // No skill seeder in this build = nothing this class can repair; do not loop forever.
+        boolean starterSkillsPresent = skillSeeder == null || skillSeeder.starterSetPresent(creatorUserId);
+        return new DbTruth(anyContent, subjectsPresent, starterSkillsPresent,
+                journalRepair(anyContent, subjectsPresent, starterSkillsPresent));
+    }
+
+    private boolean seededSubjectsPresent(String creatorUserId) {
+        Set<String> names = agentPrincipals.findByCreatedByUserId(creatorUserId).stream()
+                .filter(principal -> principal.getDisabledAt() == null)
+                .map(AgentPrincipal::getName)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        return names.containsAll(seedSubjectNames());
     }
 
     private ProviderConnection groupConnections() {

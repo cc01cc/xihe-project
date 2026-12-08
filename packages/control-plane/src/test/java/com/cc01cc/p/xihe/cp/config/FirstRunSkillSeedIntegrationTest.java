@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestPropertySource(properties = {"cp.bootstrap.seed-admin=true", "cp.bootstrap.seed-content=true"})
@@ -96,5 +97,13 @@ class FirstRunSkillSeedIntegrationTest extends AbstractIntegrationTest {
         assertEquals(seeded.size(),
                 skills.findByDefinitionScope(Skill.DEFINITION_SCOPE_INSTANCE, null).size(),
                 "a second run inserts no definition");
+
+        // The DB truth the journal-divergence repair reads: one missing Lead binding is
+        // enough to send only the skills group back to pending on the next seed.
+        assertTrue(seeder.starterSetPresent(admin.getId().toString()),
+                "the complete starter set must read back as present");
+        bindings.delete(leadBindings.getFirst());
+        assertFalse(seeder.starterSetPresent(admin.getId().toString()),
+                "a missing Lead binding must read back as absent");
     }
 }
