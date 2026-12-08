@@ -511,6 +511,8 @@ mod windows_processes {
         let linked = {
             #[cfg(windows)]
             {
+                use std::os::windows::process::CommandExt;
+
                 let status = std::process::Command::new("cmd")
                     .args([
                         "/C",
@@ -519,6 +521,7 @@ mod windows_processes {
                         &link.to_string_lossy(),
                         &outside.to_string_lossy(),
                     ])
+                    .creation_flags(0x0800_0000)
                     .stdout(std::process::Stdio::null())
                     .stderr(std::process::Stdio::null())
                     .status();
