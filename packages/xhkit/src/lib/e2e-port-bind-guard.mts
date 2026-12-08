@@ -12,7 +12,7 @@
  * verdict so the runner can name the port and the owner (when known).
  */
 
-import { connect as connectTcp } from "node:net";
+import { connect as connectTcp, createServer } from "node:net";
 
 export type PortBindState =
     | { state: "free" }
@@ -53,6 +53,57 @@ export function probePortBindable(port: number, timeoutMs = 500): Promise<PortBi
                 port,
                 reason: `${error.code ?? "error"}: ${error.message}`,
             });
+        });
+    });
+}
+
+/**
+ * Authoritative bindability probe.
+ *
+ * The TCP-connect probe above can report `free` while the port is still
+ * unbindable: a listener can hold a wildcard/specific address family that a
+ * loopback connect does not reach, and connect never observes a port that is
+ * merely reserved without a listener. Twice on 2026-12-08 that gap produced
+ * "probe says free, child dies with EADDRINUSE". This probe actually binds
+ * the same wildcard address the fixtures/services use and immediately closes.
+ *
+ * On Windows, a socket in TIME_WAIT does not block a subsequent bind with
+ * SO_REUSEADDR (Node default for servers), so a successful bind here is a
+ * real green light.
+ */
+export function probePortBindByBinding(port: number, timeoutMs = 500): Promise<PortBindState> {
+    return new Promise((resolve) => {
+        if (!Number.isInteger(port) || port <= 0) {
+            resolve({ state: "unknown", port, reason: "invalid port" });
+            return;
+        }
+        const server = createServer();
+        let settled = false;
+        const finish = (verdict: PortBindState) => {
+            if (settled) return;
+            settled = true;
+            server.close(() => resolve(verdict));
+        };
+        const timer = setTimeout(
+            () => finish({ state: "unknown", port, reason: `bind timeout after ${timeoutMs}ms` }),
+            timeoutMs,
+        );
+        server.once("error", (error: NodeJS.ErrnoException) => {
+            clearTimeout(timer);
+            if (error.code === "EADDRINUSE") {
+                settled = true;
+                resolve({ state: "in-use", port });
+                return;
+            }
+            finish({
+                state: "unknown",
+                port,
+                reason: `${error.code ?? "error"}: ${error.message}`,
+            });
+        });
+        server.listen(port, "0.0.0.0", () => {
+            clearTimeout(timer);
+            finish({ state: "free" });
         });
     });
 }

@@ -13,7 +13,7 @@ import { cpBuildRoot, resolveBuildTargetForStack } from './lib/cp-build-dir.mts'
 import { cpTargetDir, externalCpBuildCheck, gitHead, mavenTargetDirArg } from './lib/cp-build-info.mts'
 import { DEFAULT_REAL_API_BASE, llmEnv } from './lib/llm-env.mts'
 import { cpEgressAllowedHostsForLane } from './lib/cp-egress-env.mts'
-import { chooseBindablePortBase, findPortsInUse } from './lib/e2e-port-bind-guard.mts'
+import { chooseBindablePortBase, probePortBindByBinding } from './lib/e2e-port-bind-guard.mts'
 import { decideCpBoot } from './lib/cp-boot-plan.mts'
 import { evaluateSidecar, readSidecar, resolveArtifactTruth, sha256File, verifyJarRepackaged } from './lib/cp-jar-sidecar.mts'
 // task-180: the jar's two identities are written by ONE call, so no branch can write half a pair.
@@ -301,6 +301,7 @@ const portBasePromise = chooseBindablePortBase({
   // 2111-base range would mean 16k+ probes. 16 candidates is enough for a
   // serial host lane and keeps startup bounded.
   maxCandidates: 16,
+  probe: probePortBindByBinding,
 })
 let uiPort = ''
 let cpPort = ''
@@ -1411,10 +1412,8 @@ async function launchNativeService({ name, cmd, args, cwd, extraEnv, healthUrl }
           ? 'XIHE_UI_PORT'
           : null
   if (portEnvName && extraEnv?.[portEnvName]) {
-    const occupied = await findPortsInUse([
-      { name, port: Number(extraEnv[portEnvName]) },
-    ])
-    if (occupied.length > 0) {
+    const verdict = await probePortBindByBinding(Number(extraEnv[portEnvName]))
+    if (verdict.state !== 'free') {
       throw new Error(
         `[e2e-host] ${name} port ${extraEnv[portEnvName]} is already in use; ` +
           'refusing to start (stop the previous round or pick a different run id)',

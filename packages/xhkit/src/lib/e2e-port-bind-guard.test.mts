@@ -13,6 +13,7 @@ import { test } from "node:test";
 import {
     chooseBindablePortBase,
     findPortsInUse,
+    probePortBindByBinding,
     probePortBindable,
 } from "./e2e-port-bind-guard.mts";
 
@@ -20,7 +21,9 @@ async function withListener<T>(fn: (port: number) => Promise<T>): Promise<T> {
     const server = createServer();
     await new Promise<void>((resolve, reject) => {
         server.once("error", reject);
-        server.listen(0, "127.0.0.1", () => resolve());
+        // Bind the wildcard address: that is what the lane's services use, and
+        // a loopback-only listener would not block them (nor this probe).
+        server.listen(0, "0.0.0.0", () => resolve());
     });
     const address = server.address();
     assert.ok(address && typeof address === "object", "listener must expose a port");
@@ -54,6 +57,17 @@ test("an owned listener is reported in-use", async () => {
 test("a closed listener is reported free (ECONNREFUSED is the positive signal)", async () => {
     const port = await findFreePort();
     assert.deepEqual(await probePortBindable(port), { state: "free" });
+});
+
+test("bind probe matches a real listener (the connect probe can miss it)", async () => {
+    await withListener(async (port) => {
+        assert.deepEqual(await probePortBindByBinding(port), { state: "in-use", port });
+    });
+});
+
+test("bind probe reports a closed port free", async () => {
+    const port = await findFreePort();
+    assert.deepEqual(await probePortBindByBinding(port), { state: "free" });
 });
 
 test("invalid ports are unknown, never silently free", async () => {
