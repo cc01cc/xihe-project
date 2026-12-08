@@ -14,7 +14,7 @@ import { chooseFirstRekaOption } from "./helpers/reka-select";
 import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 import { agentName } from "./helpers/agent-name";
 import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
-import { openAgentSessionSelector } from "./helpers/agent-principal";
+import { openAgentSessionSelector, selectChatRecipient } from "./helpers/agent-principal";
 
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock";
@@ -44,13 +44,21 @@ async function createBoundAgent(
         description: "Bounded Agent fixture for Host approval verification",
         systemPrompt: "Use only the Workspace tools provided by CP.",
         toolMode: "workspace",
-        modelIntent: { provider: "openai", model: "fake-openai" },
+        modelIntent: { provider: "openai", model: "fake-m2d-probe" },
         presetPermissions: [{ actionClass, resource: "*" }],
     });
 
     const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers,
-        data: { name, templateId },
+        // V280 不把模板的 modelIntent 写进主体默认模型（`PrincipalCreationSupport` 只认
+        // create 请求上的 defaultModelProvider/Name）；缺了它 composer 的 provider 绑定门会
+        // 拒绝「发送给 Agent」并提示"缺少可解析的默认模型"。
+        data: {
+            name,
+            templateId,
+            defaultModelProvider: "openai",
+            defaultModelName: "fake-m2d-probe",
+        },
     });
     expect(principalResponse.status(), await principalResponse.text()).toBe(201);
     const principalId = ((await principalResponse.json()) as { principalId: string }).principalId;
@@ -123,13 +131,14 @@ test("@host Chat approval — approve, reject and persistence in one flow", asyn
     const meResponse = await request.get(`${CP_URL}/api/v1/auth/me`, { headers: authHeaders });
     expect(meResponse.ok(), await meResponse.text()).toBe(true);
     const userId = ((await meResponse.json()) as { id: string }).id;
+    const approvalAgentName = agentName("Approval", userId);
     await createBoundAgent(request, {
         userId,
         workspaceId: wsId,
         headers: authHeaders,
         // CP pins agent names to ^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$ (D-v23);
         // "Approval Agent" was a 400 INVALID_NAME_FORMAT before it ever reached the approval flow.
-        name: agentName("Approval", userId),
+        name: approvalAgentName,
         actionClass: "delete",
     });
 
@@ -161,6 +170,8 @@ test("@host Chat approval — approve, reject and persistence in one flow", asyn
     await page.getByTestId("workspace-create-agent-session").click();
     const textarea = page.locator("textarea");
     await expect(textarea).toBeVisible({ timeout: LONG_TIMEOUT_MS });
+    // 产品默认不选 TO ⇒ 消息只落库、不建 run；显式选中 Agent 才能拿到 runId 与审批卡。
+    await selectChatRecipient(page, approvalAgentName);
     const modal = page.locator('[data-testid="modal-content"]');
 
     // Phase 1 — approve: modal shows action/details, decision lands, agent answers.

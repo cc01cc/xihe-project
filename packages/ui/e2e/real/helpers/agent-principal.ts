@@ -173,6 +173,25 @@ export function isSessionCreateRequest(url: string, method: string): boolean {
     if (method !== "POST") return false;
     return /^\/api\/v1\/(workspaces\/[^/]+\/)?sessions$/.test(new URL(url).pathname);
 }
+
+/**
+ * 选择 composer 的 TO 收件人（`RecipientField`，testid `to-targets-*`）。
+ *
+ * 产品口径（`useRecipientTargets.toTargetsPayload`）：**默认不选 = 省略 to = CP 按普通消息
+ * 只落库、不建 run**（`ChatMessageOnlyFlow`, `cause=no_target_selection`）。approval 类
+ * 用例必须显式选中 Agent，否则 chat 202 的 body 没有 `runId`，审批卡也不会出现。
+ */
+export async function selectChatRecipient(page: Page, displayName: string): Promise<void> {
+    const input = page.getByTestId("to-targets-input");
+    await expect(input, "TO 收件人输入框必须可见（会话名册已加载）").toBeVisible({
+        timeout: LONG_TIMEOUT_MS,
+    });
+    await input.fill(displayName);
+    await input.press("Enter");
+    await expect(page.getByTestId("to-targets-chip")).toHaveCount(1, {
+        timeout: LONG_TIMEOUT_MS,
+    });
+}
 /**
  * task-158：为「当前 token 的消费用户」补齐一条 USER 层的默认 fake 连接。
  *

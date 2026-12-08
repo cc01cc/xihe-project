@@ -27,6 +27,7 @@ import { seedUserGrant } from "./helpers/user-grants";
 import {
     chooseWorkspacePrincipalById,
     openAgentSessionSelector,
+    selectChatRecipient,
 } from "./helpers/agent-principal";
 import { seedUserAgentTemplate } from "./helpers/agent-template-fixture";
 import {
@@ -56,14 +57,21 @@ async function createBoundAgent(
         description: "Bounded Agent for real Follow-up queue verification",
         systemPrompt: "Use only the Workspace tools provided by CP.",
         toolMode: "workspace",
-        modelIntent: { provider: "openai", model: "fake-openai" },
+        modelIntent: { provider: "openai", model: "fake-m2d-probe" },
         presetName: "Follow-up Approval Role",
         presetPermissions: [{ actionClass: "delete", resource: "*" }],
     });
 
     const principalResponse = await request.post(`${CP_URL}/api/v1/agent-principals`, {
         headers,
-        data: { name: "FollowUpApprovalAgent", templateId },
+        // V280 keeps the template's modelIntent declarative only: the principal default model has
+        // to be sent on create, or the composer's provider guard refuses the addressed Agent.
+        data: {
+            name: "FollowUpApprovalAgent",
+            templateId,
+            defaultModelProvider: "openai",
+            defaultModelName: "fake-m2d-probe",
+        },
     });
     expect(principalResponse.status(), await principalResponse.text()).toBe(201);
     const principalId = ((await principalResponse.json()) as { principalId: string }).principalId;
@@ -146,6 +154,8 @@ async function bootstrapSession(request: APIRequestContext, page: Page): Promise
     await chooseWorkspacePrincipalById(page, agentSelect, principalId);
     await page.getByTestId("workspace-create-agent-session").click();
     await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
+    // 产品默认不选 TO ⇒ 消息只落库、不建 run；显式选中 Agent 才能拿到 runId 与审批卡。
+    await selectChatRecipient(page, "FollowUpApprovalAgent");
 
     const sessionResponse = await request.get(`${CP_URL}/api/v1/sessions`, { headers });
     expect(sessionResponse.ok(), await sessionResponse.text()).toBeTruthy();
