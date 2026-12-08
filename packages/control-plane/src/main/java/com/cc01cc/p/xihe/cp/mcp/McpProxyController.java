@@ -278,6 +278,8 @@ public class McpProxyController extends McpProxyControllerRules {
             com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter pluginToolCatalogFilter) {
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
+                // CP -> Runtime is an internal hop and must never inherit a host proxy.
+                .proxy(java.net.ProxySelector.of(null))
                 .build();
         this.rewriter = rewriter;
         this.policy = policy;

@@ -13,6 +13,7 @@ import com.cc01cc.p.xihe.cp.proxy.ProxyRegistryRepository;
 import com.cc01cc.p.xihe.cp.proxy.ProxyRunFreezeRepository;
 import com.cc01cc.p.xihe.cp.proxy.ProxySessionSelectionRepository;
 import com.cc01cc.p.xihe.cp.proxy.ProxyWorkspacePolicyRepository;
+import com.cc01cc.p.xihe.cp.proxy.SystemProxyResolver;
 import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -60,7 +61,7 @@ class NodeDownloadProxyResolverTest {
                 mock(ProxySessionSelectionRepository.class),
                 mock(ProxyRunFreezeRepository.class), audit);
         resolver = new NodeDownloadProxyResolver(policies, registry, registryService, credentials, envelope,
-                new ObjectMapper(), audit, "", "");
+                new ObjectMapper(), audit, SystemProxyResolver.of(java.util.Map.of()));
     }
 
     private ProxyInstancePolicy policy(String defaultSelection, boolean allowDirect,
@@ -85,13 +86,14 @@ class NodeDownloadProxyResolverTest {
     }
 
     @Test
-    void missingInstancePolicyIsDirectAndNeverQueriesWorkspaceOrSession() {
+    void missingInstancePolicyIsSystemAndNeverQueriesWorkspaceOrSession() {
         when(instancePolicies.findAll()).thenReturn(List.of());
 
         NodeDownloadProxyResolver.Decision decision = resolver.resolve();
 
-        assertEquals(NodeDownloadProxyResolver.SOURCE_DIRECT, decision.source());
-        assertTrue(decision.direct());
+        assertEquals(NodeDownloadProxyResolver.SOURCE_ENVIRONMENT, decision.source());
+        assertTrue(decision.system());
+        assertFalse(decision.direct());
         assertNull(decision.proxyKey());
         verify(registry, never()).findByProxyKey(any());
     }

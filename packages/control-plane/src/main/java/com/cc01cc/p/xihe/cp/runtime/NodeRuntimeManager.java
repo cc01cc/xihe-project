@@ -65,7 +65,6 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
             @Value("${cp.mcp.node.version:24.22.3}") String versionRaw,
             @Value("${cp.mcp.node.mirror-base-url:}") String mirrorBaseRaw,
             @Value("${cp.mcp.node.archive-path:}") String archivePathRaw,
-            @Value("${cp.mcp.node.proxy:}") String proxyRaw,
             @Value("${cp.mcp.node.win-x64.sha256:"
                     + "e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f}")
                     String winX64Sha256,
@@ -179,11 +178,16 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
                     null, null);
             NodeDownloadProxyResolver.Decision proxy = proxies == null
                     ? new NodeDownloadProxyResolver.Decision(
-                            NodeDownloadProxyResolver.SOURCE_DIRECT, "direct", null, null,
-                            null, 0, null, null, List.of())
+                            NodeDownloadProxyResolver.SOURCE_ENVIRONMENT,
+                            NodeDownloadProxyResolver.Kind.SYSTEM, "system", null,
+                            null, null, 0, null, null, List.of())
                     : proxies.resolve();
+            com.cc01cc.p.xihe.cp.proxy.SystemProxyResolver systemProxies = proxies == null
+                    ? com.cc01cc.p.xihe.cp.proxy.SystemProxyResolver.fromEnvironment()
+                    : proxies.systemProxies();
             Path archive = archiveInstaller.downloadResumable(
-                    root.resolve(DOWNLOAD_CACHE_DIR), NodeHttpSupport.newHttpClient(proxy),
+                    root.resolve(DOWNLOAD_CACHE_DIR),
+                    NodeHttpSupport.newHttpClient(proxy, systemProxies),
                     (state, downloaded, total) ->
                             progress = new OperationProgress(state, downloaded, total, null, null));
             progress = new OperationProgress(STATE_VERIFYING, release.archiveBytes(),

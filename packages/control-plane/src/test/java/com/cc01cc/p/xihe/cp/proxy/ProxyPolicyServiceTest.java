@@ -65,6 +65,14 @@ class ProxyPolicyServiceTest {
     }
 
     @Test
+    void providerConnectionAcceptsSystemWithoutReadingTheRegistryBoundary() {
+        ProxySelection selection = service.validateProviderConnectionSelection("system");
+
+        assertTrue(selection.system());
+        verify(instancePolicies, never()).findById(anyString());
+    }
+
+    @Test
     void instanceWriteRejectsADefaultOutsideTheApprovedSet() {
         ProxyInstancePolicy row = instanceRow("provider_connection", "direct", true, List.of());
         when(instancePolicies.findById("provider_connection")).thenReturn(Optional.of(row));

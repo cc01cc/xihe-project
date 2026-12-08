@@ -171,7 +171,7 @@ public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
      */
     private ProxySelection frozenProxy(java.util.UUID runId) {
         if (proxyPolicies == null) {
-            return ProxySelection.directValue();
+            return ProxySelection.systemValue();
         }
         return proxyPolicies.frozenRun(runId, ProxyExitKind.PROVIDER_CONNECTION)
                 .map(ProxyPolicyService.FreezeView::selection)
@@ -188,7 +188,7 @@ public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
     private static ProxySelection storedProxy(ProviderConnection connection) {
         String stored = connection.getProxySelection();
         return stored == null || stored.isBlank()
-                ? ProxySelection.directValue()
+                ? ProxySelection.systemValue()
                 : ProxySelection.parse(stored);
     }
 

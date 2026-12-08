@@ -91,7 +91,7 @@ public final class ProxyPolicyResolver {
     }
 
     private static void requireWithinBoundary(ProxySelection selection, ProxyLayerPolicy instance) {
-        if (selection.direct()) {
+        if (selection.direct() || selection.system()) {
             if (!instance.directAllowed()) {
                 throw new IllegalArgumentException(
                         "direct is not approved for this exit kind");

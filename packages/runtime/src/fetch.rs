@@ -1,6 +1,7 @@
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 
+use crate::outbound_proxy::SystemProxy;
 use crate::remote_mcp::{host_matches_allowlist, is_private_or_local, resolve_public_addresses};
 use axum::http::HeaderMap;
 use reqwest::{Client, Url, redirect::Policy};
@@ -152,8 +153,10 @@ async fn fetch_url(
     let mut builder = Client::builder()
         .timeout(Duration::from_secs(timeout.unwrap_or(30)))
         .user_agent(USER_AGENT)
-        .redirect(Policy::none())
-        .no_proxy();
+        .redirect(Policy::none());
+    builder = SystemProxy::from_env()
+        .apply(builder, &url)
+        .map_err(|error| format!("HTTP client init: {error}"))?;
     if !resolved.is_empty() {
         let host = url
             .host_str()

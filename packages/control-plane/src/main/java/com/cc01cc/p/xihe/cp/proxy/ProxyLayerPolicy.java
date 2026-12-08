@@ -25,7 +25,7 @@ public record ProxyLayerPolicy(boolean directAllowed, Set<String> approvedKeys, 
             throw new IllegalArgumentException(
                     "a proxy boundary must approve at least one proxy when direct is disallowed");
         }
-        if (selection != null && selection.direct() && !directAllowed) {
+        if (selection != null && (selection.direct() || selection.system()) && !directAllowed) {
             throw new IllegalArgumentException("direct is not allowed by this boundary");
         }
     }

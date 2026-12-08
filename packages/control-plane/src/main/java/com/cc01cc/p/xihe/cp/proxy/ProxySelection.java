@@ -1,57 +1,90 @@
 package com.cc01cc.p.xihe.cp.proxy;
 
 /**
- * One frozen proxy choice: {@code direct} or {@code proxy:<key>}.
+ * One frozen outbound proxy choice: {@code system}, {@code direct} or {@code proxy:<key>}.
  *
- * <p>The wire form is the only form persisted (registry, workspace, session and Run rows all use
- * it). Parsing is strict because a typo must not degrade into "direct": an unknown shape is a
- * rejected request, not a silent fallback to no proxy (D-2004 §2 "越界必须拒绝").</p>
+ * <p>D-2034 makes {@code system} the MVP default and {@code direct} the explicit bypass. The
+ * {@code proxy:<key>} form remains the storage shape for the post-MVP registry; MVP surfaces do
+ * not offer it. Parsing is strict because a typo must not degrade into a silent mode change.</p>
  */
-public record ProxySelection(boolean direct, String proxyKey) {
+public record ProxySelection(Mode mode, String proxyKey) {
 
+    public enum Mode {
+        SYSTEM,
+        DIRECT,
+        REGISTRY
+    }
+
+    public static final String SYSTEM = "system";
     public static final String DIRECT = "direct";
     private static final String PREFIX = "proxy:";
     private static final int MAX_KEY_LENGTH = 64;
 
     public ProxySelection {
-        if (direct && proxyKey != null) {
-            throw new IllegalArgumentException("direct selection cannot carry a proxy key");
+        if (mode == null) {
+            throw new IllegalArgumentException("proxy selection mode is required");
         }
-        if (!direct && (proxyKey == null || proxyKey.isBlank())) {
+        if (mode != Mode.REGISTRY && proxyKey != null) {
+            throw new IllegalArgumentException("only a registry selection carries a proxy key");
+        }
+        if (mode == Mode.REGISTRY && (proxyKey == null || proxyKey.isBlank())) {
             throw new IllegalArgumentException("proxy selection requires a proxy key");
         }
     }
 
+    public static ProxySelection systemValue() {
+        return new ProxySelection(Mode.SYSTEM, null);
+    }
+
     public static ProxySelection directValue() {
-        return new ProxySelection(true, null);
+        return new ProxySelection(Mode.DIRECT, null);
     }
 
     public static ProxySelection of(String proxyKey) {
-        return new ProxySelection(false, validateKey(proxyKey));
+        return new ProxySelection(Mode.REGISTRY, validateKey(proxyKey));
     }
 
-    /** Parses the persisted wire form. Blank is rejected; {@code direct} is the only bare literal. */
+    /** Parses the persisted wire form. Blank is rejected; it is not a mode. */
     public static ProxySelection parse(String raw) {
         if (raw == null || raw.isBlank()) {
             throw new IllegalArgumentException("proxy selection is required");
         }
         String value = raw.trim();
+        if (SYSTEM.equals(value)) {
+            return systemValue();
+        }
         if (DIRECT.equals(value)) {
             return directValue();
         }
         if (!value.startsWith(PREFIX)) {
             throw new IllegalArgumentException(
-                    "proxy selection must be 'direct' or 'proxy:<key>': " + raw);
+                    "proxy selection must be 'system', 'direct' or 'proxy:<key>': " + raw);
         }
         return of(value.substring(PREFIX.length()));
     }
 
     /** The persisted / API spelling. */
     public String wireValue() {
-        return direct ? DIRECT : PREFIX + proxyKey;
+        return switch (mode) {
+            case SYSTEM -> SYSTEM;
+            case DIRECT -> DIRECT;
+            case REGISTRY -> PREFIX + proxyKey;
+        };
     }
 
-    /** The registry key a non-direct selection points at; {@code null} for direct. */
+    public boolean system() {
+        return mode == Mode.SYSTEM;
+    }
+
+    public boolean direct() {
+        return mode == Mode.DIRECT;
+    }
+
+    public boolean registry() {
+        return mode == Mode.REGISTRY;
+    }
+
+    /** The registry key a registry selection points at; {@code null} for system/direct. */
     public String referencedKey() {
         return proxyKey;
     }

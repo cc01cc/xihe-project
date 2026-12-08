@@ -36,6 +36,7 @@ from xihe_agent.llm.native_response import (  # noqa: F401 - re-exported for exi
 )
 from xihe_agent.llm.stream_parser import StreamParser
 from xihe_agent.llm.transport_metrics import TransportMetricsCollector
+from xihe_agent.outbound_proxy import internal_hop_trust_env
 
 __all__ = [
     "AUDIT_ONLY_USAGE_COUNTERS",
@@ -302,7 +303,7 @@ class ApiSender:
                 asyncio.timeout(self.timeout),
                 httpx.AsyncClient(
                     follow_redirects=False,
-                    trust_env=False,
+                    trust_env=internal_hop_trust_env(),
                 ) as client,
             ):
                 async with client.stream(

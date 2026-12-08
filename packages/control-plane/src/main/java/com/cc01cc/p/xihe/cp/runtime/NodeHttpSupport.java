@@ -1,43 +1,45 @@
 package com.cc01cc.p.xihe.cp.runtime;
 
+import com.cc01cc.p.xihe.cp.proxy.SystemProxyResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
 import java.net.Authenticator;
 import java.net.InetSocketAddress;
 import java.net.PasswordAuthentication;
+import java.net.Proxy;
 import java.net.ProxySelector;
+import java.net.SocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.List;
 
-/** HTTP client construction for managed runtime downloads, including an optional proxy. */
+/** HTTP client construction for managed runtime downloads, including the system/direct mode. */
 final class NodeHttpSupport {
 
     private static final Logger log = LoggerFactory.getLogger(NodeHttpSupport.class);
 
     private NodeHttpSupport() {}
 
-    static HttpClient newHttpClient(String proxyRaw) {
-        ProxySettings proxy = parseProxy(proxyRaw);
-        return build(proxy == null ? null : new NodeDownloadProxyResolver.Decision(
-                proxyRaw == null || proxyRaw.isBlank()
-                        ? NodeDownloadProxyResolver.SOURCE_ENVIRONMENT
-                        : NodeDownloadProxyResolver.SOURCE_LEGACY_CONFIG,
-                "http://" + proxy.host() + ":" + proxy.port(), null, "http",
-                proxy.host(), proxy.port(), proxy.username(), proxy.password(),
-                java.util.List.of()));
+    static HttpClient newHttpClient() {
+        return newHttpClient(new NodeDownloadProxyResolver.Decision(
+                NodeDownloadProxyResolver.SOURCE_ENVIRONMENT, NodeDownloadProxyResolver.Kind.SYSTEM,
+                "system", null, null, null, 0, null, null, List.of()),
+                SystemProxyResolver.fromEnvironment());
     }
 
     static HttpClient newHttpClient(NodeDownloadProxyResolver.Decision decision) {
-        return build(decision);
+        return newHttpClient(decision, SystemProxyResolver.fromEnvironment());
     }
 
-    private static HttpClient build(NodeDownloadProxyResolver.Decision decision) {
+    static HttpClient newHttpClient(NodeDownloadProxyResolver.Decision decision,
+                                    SystemProxyResolver systemProxies) {
         HttpClient.Builder builder = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(20))
                 .followRedirects(HttpClient.Redirect.NEVER);
-        if (decision != null && !decision.direct()) {
+        if (decision != null && decision.registry()) {
             builder.proxy(ProxySelector.of(new InetSocketAddress(decision.host(), decision.port())));
             if (decision.username() != null) {
                 builder.authenticator(new Authenticator() {
@@ -52,68 +54,45 @@ final class NodeHttpSupport {
                     }
                 });
             }
-            log.info("Managed Node downloads use proxy {}:{} source={}",
+            log.info("Managed Node downloads use registry proxy {}:{} source={}",
                     decision.host(), decision.port(), decision.source());
+        } else if (decision != null && decision.system()) {
+            builder.proxy(new SystemProxySelector(systemProxies));
+            log.info("Managed Node downloads use system proxy mode source={}", systemProxies.mode());
         }
         return builder.build();
     }
 
-    static ProxySettings parseProxy(String configured) {
-        String raw = configured;
-        if (raw == null || raw.isBlank()) {
-            raw = firstNonBlank(System.getenv("HTTPS_PROXY"), System.getenv("https_proxy"),
-                    System.getenv("HTTP_PROXY"), System.getenv("http_proxy"));
-        }
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            URI uri = URI.create(raw.trim());
-            if (uri.getHost() == null || uri.getHost().isBlank()) {
-                throw new IllegalArgumentException("proxy host is missing");
-            }
-            int port = uri.getPort();
-            if (port < 0) {
-                port = "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 8080;
-            }
-            String userInfo = uri.getUserInfo();
-            String username = null;
-            String password = null;
-            if (userInfo != null && !userInfo.isBlank()) {
-                int separator = userInfo.indexOf(':');
-                username = separator < 0 ? userInfo : userInfo.substring(0, separator);
-                password = separator < 0 ? "" : userInfo.substring(separator + 1);
-            }
-            String scheme = uri.getScheme() == null ? "http"
-                    : uri.getScheme().toLowerCase(java.util.Locale.ROOT);
-            return new ProxySettings(scheme, uri.getHost(), port, username, password);
-        } catch (IllegalArgumentException error) {
-            throw new IllegalArgumentException(
-                    "cp.mcp.node.proxy or HTTPS_PROXY is not a valid proxy URL", error);
-        }
-    }
+    /**
+     * One selector for the whole client. It consults the single CP resolver per request, so
+     * NO_PROXY matching and the system/no-system fallback stay in one place.
+     */
+    private static final class SystemProxySelector extends ProxySelector {
+        private final SystemProxyResolver resolver;
 
-    record ProxySettings(String scheme, String host, int port, String username, String password) {
-        static ProxySettings parse(String configured) {
-            return parseProxy(configured);
+        private SystemProxySelector(SystemProxyResolver resolver) {
+            this.resolver = resolver;
         }
 
-        private static String firstNonBlank(String... values) {
-            for (String value : values) {
-                if (value != null && !value.isBlank()) {
-                    return value;
+        @Override
+        public List<Proxy> select(URI uri) {
+            try {
+                SystemProxyResolver.Resolved resolved = resolver.resolve(uri);
+                if (!resolved.proxied()) {
+                    return List.of(Proxy.NO_PROXY);
                 }
+                return List.of(new Proxy(Proxy.Type.HTTP,
+                        InetSocketAddress.createUnresolved(resolved.host(), resolved.port())));
+            } catch (IOException failure) {
+                throw new IllegalStateException(
+                        "system proxy configuration is invalid: " + failure.getMessage(), failure);
             }
-            return null;
         }
-    }
 
-    private static String firstNonBlank(String... values) {
-        for (String value : values) {
-            if (value != null && !value.isBlank()) {
-                return value;
-            }
+        @Override
+        public void connectFailed(URI uri, SocketAddress address, IOException failure) {
+            log.warn("Managed Node download proxy connection failed target={} error={}",
+                    uri == null ? "" : uri.getHost(), failure.getClass().getSimpleName());
         }
-        return null;
     }
 }

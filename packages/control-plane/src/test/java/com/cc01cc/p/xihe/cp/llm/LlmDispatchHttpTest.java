@@ -305,7 +305,7 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
                 "SELECT selection FROM proxy_run_freeze WHERE run_id = ?"
                         + " AND exit_kind = 'provider_connection'",
                 String.class, UUID.fromString(runId));
-        assertEquals("direct", frozen);
+        assertEquals("system", frozen);
 
         byte[] payload = ("{\"model\":\"wire-model\",\"stream\":true,"
                 + "\"messages\":[{\"role\":\"user\",\"content\":\"frozen\"}]}")
@@ -356,7 +356,7 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
                 "select selection, registry_revision from proxy_run_freeze"
                         + " where run_id = ? and exit_kind = 'provider_connection'",
                 savedChild.getId());
-        assertEquals("direct", parentFreeze.get("selection"));
+        assertEquals("system", parentFreeze.get("selection"));
         assertEquals(parentFreeze.get("selection"), childFreeze.get("selection"));
         assertEquals(parentFreeze.get("registry_revision"), childFreeze.get("registry_revision"));
     }

@@ -153,11 +153,11 @@ class ProviderProxyTransportTest {
                             ProxyProtocol.CONNECT, List.of(),
                             new ProxyCredentials("alice", "super-secret")));
 
-            OutboundHttpExecutor.ProviderProxyException failure = assertThrows(
-                    OutboundHttpExecutor.ProviderProxyException.class,
+            ProviderProxyException failure = assertThrows(
+                    ProviderProxyException.class,
                     () -> executor.execute(target("pinned.invalid"), ProxySelection.of("corp"),
                             "GET", Map.of(), null, Duration.ofSeconds(3), Duration.ofSeconds(3)));
-            assertEquals(OutboundHttpExecutor.PROVIDER_PROXY_AUTH_FAILED,
+            assertEquals(ProviderProxyException.PROVIDER_PROXY_AUTH_FAILED,
                     failure.errorCode());
             assertFalse(failure.toString().contains("super-secret"));
             assertFalse(failure.toString().contains("alice"));
@@ -192,11 +192,11 @@ class ProviderProxyTransportTest {
                 selection -> new ProxyRoute("down", "127.0.0.1", closedPort,
                         ProxyProtocol.CONNECT, List.of(), null));
 
-        OutboundHttpExecutor.ProviderProxyException failure = assertThrows(
-                OutboundHttpExecutor.ProviderProxyException.class,
+        ProviderProxyException failure = assertThrows(
+                ProviderProxyException.class,
                 () -> executor.execute(target("pinned.invalid"), ProxySelection.of("down"),
                         "GET", Map.of(), null, Duration.ofMillis(500), Duration.ofMillis(500)));
-        assertEquals(OutboundHttpExecutor.PROVIDER_PROXY_CONNECT_FAILED, failure.errorCode());
+        assertEquals(ProviderProxyException.PROVIDER_PROXY_CONNECT_FAILED, failure.errorCode());
     }
 
     @Test
@@ -219,20 +219,20 @@ class ProviderProxyTransportTest {
         CredentialRepository credentials = mock(CredentialRepository.class);
         when(registry.requireEnabled("missing", ProxyExitKind.PROVIDER_CONNECTION))
                 .thenThrow(ProxyProblem.notFound("missing"));
-        OutboundHttpExecutor.ProviderProxyException missing = assertThrows(
-                OutboundHttpExecutor.ProviderProxyException.class,
+        ProviderProxyException missing = assertThrows(
+                ProviderProxyException.class,
                 () -> OutboundHttpExecutor.resolveRegistryProxy(
                         ProxySelection.of("missing"), registry, envelope, credentials));
-        assertEquals(OutboundHttpExecutor.PROVIDER_PROXY_NOT_ALLOWED, missing.errorCode());
+        assertEquals(ProviderProxyException.PROVIDER_PROXY_NOT_ALLOWED, missing.errorCode());
 
         ProxyRegistryEntry entry = entry("plain", "http", null);
         when(registry.requireEnabled("plain", ProxyExitKind.PROVIDER_CONNECTION))
                 .thenReturn(entry);
-        OutboundHttpExecutor.ProviderProxyException unsupported = assertThrows(
-                OutboundHttpExecutor.ProviderProxyException.class,
+        ProviderProxyException unsupported = assertThrows(
+                ProviderProxyException.class,
                 () -> OutboundHttpExecutor.resolveRegistryProxy(
                         ProxySelection.of("plain"), registry, envelope, credentials));
-        assertEquals(OutboundHttpExecutor.PROVIDER_PROXY_PROTOCOL_UNSUPPORTED,
+        assertEquals(ProviderProxyException.PROVIDER_PROXY_PROTOCOL_UNSUPPORTED,
                 unsupported.errorCode());
     }
 

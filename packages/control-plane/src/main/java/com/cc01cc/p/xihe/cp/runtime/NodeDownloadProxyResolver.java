@@ -11,9 +11,9 @@ import com.cc01cc.p.xihe.cp.proxy.ProxyRegistryService;
 import com.cc01cc.p.xihe.cp.proxy.ProxyRegistryEntry;
 import com.cc01cc.p.xihe.cp.proxy.ProxyRegistryRepository;
 import com.cc01cc.p.xihe.cp.proxy.ProxySelection;
+import com.cc01cc.p.xihe.cp.proxy.SystemProxyResolver;
 import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,33 +30,42 @@ import java.util.UUID;
  * task-1990 / D-2004 §5: the managed Node download's proxy decision.
  *
  * <p>Node download is an instance-scoped egress: it has no workspace or session. This resolver
- * therefore reads only the instance policy for {@link ProxyExitKind#NODE_DOWNLOAD} and never
- * queries workspace/session rows with a null id. A missing instance row means the product has no
- * boundary for this egress, so the legacy direct behaviour is preserved (source {@code direct}),
- * not a fabricated workspace scope.</p>
- *
- * <p>The registry remains the single proxy store. {@code cp.mcp.node.proxy} and the environment
- * are read-only legacy fallbacks for installations that predate the registry; the API reports
- * them as such and offers no second write surface.</p>
+ * therefore reads only the instance policy for {@link ProxyExitKind#NODE_DOWNLOAD}. A missing row
+ * means the MVP default {@code system}; the shared {@link SystemProxyResolver} then decides
+ * whether the host has a proxy. Registry {@code proxy:<key>} selections remain post-MVP and are
+ * never parsed from the environment here.</p>
  */
 @Service
 public class NodeDownloadProxyResolver {
 
     public static final String SOURCE_INSTANCE = "instance";
-    public static final String SOURCE_LEGACY_CONFIG = "legacy_config";
     public static final String SOURCE_ENVIRONMENT = "environment";
-    public static final String SOURCE_DIRECT = "direct";
 
     public static final String NODE_PROXY_CONFIG_INVALID = "NODE_PROXY_CONFIG_INVALID";
     public static final String NODE_PROXY_TEST_FAILED = "NODE_PROXY_TEST_FAILED";
     public static final String NODE_PROXY_TEST_UNSUPPORTED = "NODE_PROXY_TEST_UNSUPPORTED";
 
-    /** One resolved decision. {@code proxyKey} is null for direct/legacy sources. */
-    public record Decision(String source, String selection, String proxyKey, String protocol,
-                           String host, int port, String username, String password,
+    public enum Kind {
+        SYSTEM,
+        DIRECT,
+        REGISTRY
+    }
+
+    /** One resolved decision. {@code proxyKey} is null for system/direct sources. */
+    public record Decision(String source, Kind kind, String selection,
+                           String proxyKey, String protocol, String host, int port,
+                           String username, String password,
                            java.util.List<String> noProxy) {
         public boolean direct() {
-            return protocol == null || host == null;
+            return kind == Kind.DIRECT;
+        }
+
+        public boolean system() {
+            return kind == Kind.SYSTEM;
+        }
+
+        public boolean registry() {
+            return kind == Kind.REGISTRY;
         }
 
         public String endpoint() {
@@ -81,8 +90,7 @@ public class NodeDownloadProxyResolver {
     private final CredentialEnvelope envelope;
     private final ObjectMapper json;
     private final AuditLogger audit;
-    private final String legacyConfig;
-    private final String environment;
+    private final SystemProxyResolver systemProxies;
 
     @Autowired
     public NodeDownloadProxyResolver(
@@ -93,22 +101,7 @@ public class NodeDownloadProxyResolver {
             CredentialEnvelope envelope,
             ObjectMapper json,
             AuditLogger audit,
-            @Value("${cp.mcp.node.proxy:}") String legacyConfig) {
-        this(policies, registry, registryService, credentials, envelope, json, audit, legacyConfig,
-                firstNonBlank(System.getenv("HTTPS_PROXY"), System.getenv("https_proxy"),
-                        System.getenv("HTTP_PROXY"), System.getenv("http_proxy")));
-    }
-
-    NodeDownloadProxyResolver(
-            ProxyPolicyService policies,
-            ProxyRegistryRepository registry,
-            ProxyRegistryService registryService,
-            CredentialRepository credentials,
-            CredentialEnvelope envelope,
-            ObjectMapper json,
-            AuditLogger audit,
-            String legacyConfig,
-            String environment) {
+            SystemProxyResolver systemProxies) {
         this.policies = policies;
         this.registry = registry;
         this.registryService = registryService;
@@ -116,8 +109,11 @@ public class NodeDownloadProxyResolver {
         this.envelope = envelope;
         this.json = json;
         this.audit = audit;
-        this.legacyConfig = blankToNull(legacyConfig);
-        this.environment = blankToNull(environment);
+        this.systemProxies = systemProxies;
+    }
+
+    public SystemProxyResolver systemProxies() {
+        return systemProxies;
     }
 
     /**
@@ -132,21 +128,29 @@ public class NodeDownloadProxyResolver {
                 .findFirst()
                 .orElse(null);
         if (policy == null) {
-            return legacyDecision();
+            return new Decision(SOURCE_ENVIRONMENT, Kind.SYSTEM, ProxySelection.SYSTEM,
+                    null, null, null, 0, null, null, java.util.List.of());
         }
         ProxySelection selection;
         try {
-            selection = ProxySelection.parse(policy.defaultSelection());
+            String raw = policy.defaultSelection();
+            selection = raw == null || raw.isBlank()
+                    ? ProxySelection.systemValue()
+                    : ProxySelection.parse(raw);
         } catch (IllegalArgumentException invalid) {
             throw invalidConfig("instance node_download policy has an invalid default: "
                     + invalid.getMessage());
+        }
+        if (selection.system()) {
+            return new Decision(SOURCE_INSTANCE, Kind.SYSTEM, selection.wireValue(),
+                    null, null, null, 0, null, null, java.util.List.of());
         }
         if (selection.direct()) {
             if (!policy.allowDirect()) {
                 throw invalidConfig("instance node_download policy disallows direct but has no proxy");
             }
-            return new Decision(SOURCE_INSTANCE, selection.wireValue(), null, null, null, 0,
-                    null, null, java.util.List.of());
+            return new Decision(SOURCE_INSTANCE, Kind.DIRECT, selection.wireValue(),
+                    null, null, null, 0, null, null, java.util.List.of());
         }
         ProxyRegistryEntry entry = registry.findByProxyKey(selection.proxyKey())
                 .orElseThrow(() -> invalidConfig(
@@ -160,8 +164,8 @@ public class NodeDownloadProxyResolver {
             throw invalidConfig("registry key " + selection.proxyKey() + " is disabled");
         }
         Credentials credential = credential(entry.getCredentialId());
-        return new Decision(SOURCE_INSTANCE, selection.wireValue(), entry.getProxyKey(),
-                entry.getProtocol(), entry.getHost(), entry.getPort(),
+        return new Decision(SOURCE_INSTANCE, Kind.REGISTRY, selection.wireValue(),
+                entry.getProxyKey(), entry.getProtocol(), entry.getHost(), entry.getPort(),
                 credential == null ? null : credential.username(),
                 credential == null ? null : credential.password(),
                 entry.getNoProxy());
@@ -182,7 +186,8 @@ public class NodeDownloadProxyResolver {
             // The settings page must stay usable while a saved policy points at a broken entry:
             // show the configured boundary plus the error instead of a 409 empty page.
             configError = invalid.getCode() + ": " + invalid.getMessage();
-            decision = new Decision(SOURCE_INSTANCE, policy == null ? null : policy.defaultSelection(),
+            decision = new Decision(SOURCE_INSTANCE, Kind.DIRECT,
+                    policy == null ? null : policy.defaultSelection(),
                     null, null, null, 0, null, null, java.util.List.of());
         }
         ProxyRegistryEntry entry = decision.proxyKey() == null ? null
@@ -192,7 +197,7 @@ public class NodeDownloadProxyResolver {
                 decision.host(), decision.port() == 0 ? null : decision.port(),
                 entry == null || entry.getCredentialId() == null ? null
                         : entry.getCredentialId().toString(),
-                decision.noProxy(), legacyConfig, environment, decision.direct(),
+                decision.noProxy(), null, systemProxies.environmentSummary(), decision.direct(),
                 policy == null ? null : policy.defaultSelection(),
                 policy == null ? java.util.List.of() : policy.approvedProxyKeys(),
                 policy == null ? null : policy.allowDirect(),
@@ -206,7 +211,7 @@ public class NodeDownloadProxyResolver {
     public View saveDefault(String actorId, String defaultSelection,
                             java.util.List<String> approvedProxyKeys, Boolean allowDirect) {
         String selection = defaultSelection == null || defaultSelection.isBlank()
-                ? ProxySelection.DIRECT : defaultSelection.trim();
+                ? ProxySelection.SYSTEM : defaultSelection.trim();
         policies.writeInstancePolicy(actorId, ProxyExitKind.NODE_DOWNLOAD,
                 new ProxyPolicyService.InstancePolicyWrite(selection, approvedProxyKeys, allowDirect));
         audit.recordDurableChange(actorId, null, "node_download_proxy_write",
@@ -267,6 +272,22 @@ public class NodeDownloadProxyResolver {
      */
     public TestResult test(String actorId, TestCandidate candidate) {
         Decision decision = candidate == null ? resolve() : candidateDecision(candidate);
+        if (decision.system()) {
+            SystemProxyResolver.Resolved resolved;
+            try {
+                resolved = systemProxies.resolve(URI.create("http://example.com/"));
+            } catch (java.io.IOException failure) {
+                throw new CpApiException(HttpStatus.BAD_GATEWAY, NODE_PROXY_CONFIG_INVALID,
+                        "System proxy configuration is invalid: " + failure.getMessage(), failure);
+            }
+            if (!resolved.proxied()) {
+                audit.record("instance-mcp", "node_download_proxy", "node_proxy_test",
+                        "source=system result=direct");
+                return new TestResult("system", null, null, "direct", null, 0L, null);
+            }
+            decision = new Decision("system", Kind.REGISTRY, "system", null, "http",
+                    resolved.host(), resolved.port(), null, null, java.util.List.of());
+        }
         if (decision.direct()) {
             TestResult result = new TestResult(decision.source(), null, null, "direct", null,
                     0L, null);
@@ -329,27 +350,11 @@ public class NodeDownloadProxyResolver {
         Credentials credential = credential(candidate.credentialId() == null
                 || candidate.credentialId().isBlank() ? null
                 : UUID.fromString(candidate.credentialId()));
-        return new Decision("candidate", "candidate", null, protocol, candidate.host().trim(),
-                port, credential == null ? null : credential.username(),
+        return new Decision("candidate", Kind.REGISTRY, "candidate", null, protocol,
+                candidate.host().trim(), port,
+                credential == null ? null : credential.username(),
                 credential == null ? null : credential.password(),
                 candidate.noProxy() == null ? java.util.List.of() : candidate.noProxy());
-    }
-
-    private Decision legacyDecision() {
-        String raw = legacyConfig != null ? legacyConfig : environment;
-        if (raw == null) {
-            return new Decision(SOURCE_DIRECT, ProxySelection.DIRECT, null, null, null, 0,
-                    null, null, java.util.List.of());
-        }
-        String source = legacyConfig != null ? SOURCE_LEGACY_CONFIG : SOURCE_ENVIRONMENT;
-        try {
-            NodeHttpSupport.ProxySettings parsed = NodeHttpSupport.parseProxy(raw);
-            return new Decision(source, source + ":" + parsed.host() + ":" + parsed.port(),
-                    null, parsed.scheme(), parsed.host(), parsed.port(), parsed.username(),
-                    parsed.password(), java.util.List.of());
-        } catch (IllegalArgumentException invalid) {
-            throw invalidConfig("legacy Node proxy is not a valid URL: " + invalid.getMessage());
-        }
     }
 
     private Credentials credential(UUID credentialId) {
@@ -382,19 +387,6 @@ public class NodeDownloadProxyResolver {
 
     private static CpApiException invalidConfig(String detail) {
         return new CpApiException(HttpStatus.CONFLICT, NODE_PROXY_CONFIG_INVALID, detail);
-    }
-
-    private static String blankToNull(String raw) {
-        return raw == null || raw.isBlank() ? null : raw.trim();
-    }
-
-    private static String firstNonBlank(String... values) {
-        for (String value : values) {
-            if (value != null && !value.isBlank()) {
-                return value;
-            }
-        }
-        return null;
     }
 
     private record Credentials(String username, String password) {}

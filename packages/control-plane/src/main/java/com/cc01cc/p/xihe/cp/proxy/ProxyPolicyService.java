@@ -107,11 +107,11 @@ public class ProxyPolicyService {
             throw ProxyProblem.outsideInstanceBoundary(
                     "a boundary that disallows direct must approve at least one proxy");
         }
-        if (!defaultSelection.direct() && !approved.contains(defaultSelection.proxyKey())) {
+        if (defaultSelection.registry() && !approved.contains(defaultSelection.proxyKey())) {
             throw ProxyProblem.outsideInstanceBoundary(
                     "the default proxy is not in the approved set: " + defaultSelection.wireValue());
         }
-        if (defaultSelection.direct() && !allowDirect) {
+        if ((defaultSelection.direct() || defaultSelection.system()) && !allowDirect) {
             throw ProxyProblem.directForbidden();
         }
         row.setDefaultSelection(defaultSelection.wireValue());
@@ -161,7 +161,7 @@ public class ProxyPolicyService {
             } catch (IllegalArgumentException invalid) {
                 throw ProxyProblem.invalid(invalid.getMessage());
             }
-            if (parsed.direct()) {
+            if (parsed.direct() || parsed.system()) {
                 if (!boundary.directAllowed()) {
                     throw ProxyProblem.workspaceWidensBoundary(
                             "the instance boundary disallows direct");
@@ -291,6 +291,10 @@ public class ProxyPolicyService {
         } catch (IllegalArgumentException invalid) {
             throw ProxyProblem.invalid(invalid.getMessage());
         }
+        // D-2034: system is the MVP default and needs no instance registry boundary.
+        if (selection.system()) {
+            return selection;
+        }
         requireConnectionSelectionWithinBoundary(selection, ProxyExitKind.PROVIDER_CONNECTION);
         return selection;
     }
@@ -397,7 +401,7 @@ public class ProxyPolicyService {
 
     private void verifyWithinBoundary(ProxySelection selection, ProxyLayerPolicy boundary,
                                       ProxyExitKind exitKind) {
-        if (selection.direct()) {
+        if (selection.direct() || selection.system()) {
             if (!boundary.directAllowed()) {
                 throw ProxyProblem.sessionOutsideBoundary("the instance boundary disallows direct");
             }
@@ -412,7 +416,7 @@ public class ProxyPolicyService {
     private void requireConnectionSelectionWithinBoundary(
             ProxySelection selection, ProxyExitKind exitKind) {
         ProxyLayerPolicy boundary = instanceBoundary(exitKind);
-        if (selection.direct()) {
+        if (selection.direct() || selection.system()) {
             if (!boundary.directAllowed()) {
                 throw ProxyProblem.outsideInstanceBoundary(
                         "the provider connection boundary disallows direct");

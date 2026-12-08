@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use crate::outbound_proxy::SystemProxy;
 use reqwest::{Client, StatusCode, Url, redirect::Policy};
 use serde_json::{Value, json};
 use thiserror::Error;
@@ -232,9 +233,10 @@ impl RemoteMcpConnector {
             ));
         }
 
-        let client = Client::builder()
-            .timeout(timeout)
-            .redirect(Policy::none())
+        let builder = Client::builder().timeout(timeout).redirect(Policy::none());
+        let client = SystemProxy::from_env()
+            .apply(builder, &endpoint)
+            .map_err(|error| RemoteMcpError::InvalidEndpoint(error))?
             .build()
             .map_err(RemoteMcpError::Request)?;
 

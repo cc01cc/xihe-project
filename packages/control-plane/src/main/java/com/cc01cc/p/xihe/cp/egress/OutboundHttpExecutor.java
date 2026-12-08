@@ -7,6 +7,7 @@ import com.cc01cc.p.xihe.cp.proxy.ProxyProtocol;
 import com.cc01cc.p.xihe.cp.proxy.ProxyRegistryEntry;
 import com.cc01cc.p.xihe.cp.proxy.ProxyRegistryService;
 import com.cc01cc.p.xihe.cp.proxy.ProxySelection;
+import com.cc01cc.p.xihe.cp.proxy.SystemProxyResolver;
 import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -37,46 +38,48 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 /** CP egress transport; proxy tunnels receive only the locally validated IP. */
 @Component
 public class OutboundHttpExecutor {
-    public static final String PROVIDER_PROXY_NOT_ALLOWED = "PROVIDER_PROXY_NOT_ALLOWED";
-    public static final String PROVIDER_PROXY_PROTOCOL_UNSUPPORTED =
-            "PROVIDER_PROXY_PROTOCOL_UNSUPPORTED";
-    public static final String PROVIDER_PROXY_AUTH_FAILED = "PROVIDER_PROXY_AUTH_FAILED";
-    public static final String PROVIDER_PROXY_CONNECT_FAILED = "PROVIDER_PROXY_CONNECT_FAILED";
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int MAX_PROXY_RESPONSE_HEADER = 8192;
     private final SSLSocketFactory tlsFactory;
     private final ProxyRouteResolver proxyRoutes;
+    private final SystemProxyResolver systemProxies;
     private final AtomicInteger pinnedSocketCreations = new AtomicInteger();
     public OutboundHttpExecutor() {
-        this(defaultTlsFactory(), OutboundHttpExecutor::registryUnavailable);
+        this(defaultTlsFactory(), OutboundHttpExecutor::registryUnavailable,
+                SystemProxyResolver.fromEnvironment());
     }
     @Autowired
     public OutboundHttpExecutor(ProxyRegistryService registry, CredentialEnvelope credentials,
-                                CredentialRepository credentialRepository) {
+                                CredentialRepository credentialRepository,
+                                SystemProxyResolver systemProxies) {
         this(defaultTlsFactory(), selection -> resolveRegistryProxy(
-                selection, registry, credentials, credentialRepository));
+                selection, registry, credentials, credentialRepository), systemProxies);
     }
     OutboundHttpExecutor(SSLSocketFactory tlsFactory) {
-        this(tlsFactory, OutboundHttpExecutor::registryUnavailable);
+        this(tlsFactory, OutboundHttpExecutor::registryUnavailable,
+                SystemProxyResolver.fromEnvironment());
     }
     OutboundHttpExecutor(SSLSocketFactory tlsFactory, ProxyRouteResolver proxyRoutes) {
-        if (tlsFactory == null) {
-            throw new IllegalArgumentException("TLS socket factory is required");
-        }
-        this.tlsFactory = tlsFactory;
+        this(tlsFactory, proxyRoutes, SystemProxyResolver.fromEnvironment());
+    }
+    OutboundHttpExecutor(SSLSocketFactory tlsFactory, ProxyRouteResolver proxyRoutes,
+                         SystemProxyResolver systemProxies) {
+        this.tlsFactory = Objects.requireNonNull(tlsFactory, "TLS socket factory is required");
         this.proxyRoutes = proxyRoutes;
+        this.systemProxies = Objects.requireNonNull(systemProxies, "system proxy resolver is required");
     }
     public OutboundHttpResponse execute(OutboundTarget target, String method,
                                         Map<String, String> headers, byte[] body,
                                         Duration connectTimeout, Duration readTimeout)
             throws IOException, InterruptedException {
-        return execute(target, ProxySelection.directValue(), method, headers, body,
+        return execute(target, ProxySelection.systemValue(), method, headers, body,
                 connectTimeout, readTimeout);
     }
     /** Execute with the Run-frozen selection; this method never resolves a default. */
@@ -103,7 +106,16 @@ public class OutboundHttpExecutor {
         if ("https".equalsIgnoreCase(scheme) && !target.hasAddresses()) {
             throw new IOException("HTTPS target has no pinned addresses");
         }
-        ProxyRoute route = selection.direct() ? ProxyRoute.directValue() : proxyRoutes.resolve(selection);
+        ProxyRoute route;
+        if (selection.system()) {
+            SystemProxyResolver.Resolved resolved = systemProxies.resolve(target.uri());
+            route = resolved.proxied()
+                    ? new ProxyRoute("system", resolved.host(), resolved.port(),
+                            ProxyProtocol.CONNECT, List.of(), null)
+                    : ProxyRoute.directValue();
+        } else {
+            route = selection.direct() ? ProxyRoute.directValue() : proxyRoutes.resolve(selection);
+        }
         boolean useProxy = !route.direct()
                 && !ProxyNoProxyMatcher.matches(route.noProxy(), target.host());
         if (useProxy && !"https".equalsIgnoreCase(scheme)) {
@@ -256,18 +268,6 @@ public class OutboundHttpExecutor {
         } catch (IOException ignored) {
             // The next validated address is more useful than a close failure.
         }
-    }
-    public static final class ProviderProxyException extends IOException {
-        private final String errorCode;
-        private ProviderProxyException(String errorCode, String detail, Throwable cause) {
-            super(detail, cause); this.errorCode = errorCode;
-        }
-        public String errorCode() { return errorCode; }
-        static ProviderProxyException notAllowed(String detail) { return new ProviderProxyException(PROVIDER_PROXY_NOT_ALLOWED, detail, null); }
-        static ProviderProxyException notAllowed(String detail, Throwable cause) { return new ProviderProxyException(PROVIDER_PROXY_NOT_ALLOWED, detail, cause); }
-        static ProviderProxyException protocolUnsupported(String detail) { return new ProviderProxyException(PROVIDER_PROXY_PROTOCOL_UNSUPPORTED, detail, null); }
-        static ProviderProxyException auth(String detail) { return new ProviderProxyException(PROVIDER_PROXY_AUTH_FAILED, detail, null); }
-        static ProviderProxyException connect(String detail, IOException cause) { return new ProviderProxyException(PROVIDER_PROXY_CONNECT_FAILED, detail, cause); }
     }
     record ProxyCredentials(String username, String password) {
         String basicAuthorization() {

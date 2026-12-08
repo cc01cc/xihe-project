@@ -33,6 +33,7 @@ pub mod mxc_install;
 pub mod mxc_sdk;
 pub mod nested_repo_kind;
 pub mod observability;
+pub mod outbound_proxy;
 pub mod plugin;
 pub mod process_guard;
 pub mod remote_mcp;

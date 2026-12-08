@@ -473,8 +473,10 @@ public class ProviderConnectionService {
                             ProviderTransportHeaders.acceptJson(),
                             connectionProfiles.transportHeaders(connection)),
                     sameOrigin ? apiKey : null);
+            ProxySelection selection = storedProxySelection(connection);
             OutboundHttpResponse response = httpExecutor.execute(
-                    modelsTarget, "GET", headers, null, Duration.ofSeconds(5), VERIFY_TIMEOUT);
+                    modelsTarget, selection, "GET", headers, null,
+                    Duration.ofSeconds(5), VERIFY_TIMEOUT);
             String responseBody;
             try (InputStream body = response.body()) {
                 responseBody = new String(body.readAllBytes(), StandardCharsets.UTF_8);
@@ -658,7 +660,17 @@ public class ProviderConnectionService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Provider connection not found"));
         String selection = connection.getProxySelection();
-        return selection == null || selection.isBlank() ? null : ProxySelection.parse(selection);
+        return selection == null || selection.isBlank()
+                ? ProxySelection.systemValue()
+                : ProxySelection.parse(selection);
+    }
+
+    /** D-2034: a NULL provider selection means "follow the system", not "bypass it". */
+    private static ProxySelection storedProxySelection(ProviderConnection connection) {
+        String selection = connection.getProxySelection();
+        return selection == null || selection.isBlank()
+                ? ProxySelection.systemValue()
+                : ProxySelection.parse(selection);
     }
 
     private void ensureCanManage(ProviderConnection connection) {

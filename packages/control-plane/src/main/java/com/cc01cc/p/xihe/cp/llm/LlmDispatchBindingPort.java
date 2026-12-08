@@ -36,7 +36,7 @@ public interface LlmDispatchBindingPort {
 
         public Binding {
             transportHeaders = transportHeaders == null ? Map.of() : Map.copyOf(transportHeaders);
-            proxySelection = proxySelection == null ? ProxySelection.directValue() : proxySelection;
+            proxySelection = proxySelection == null ? ProxySelection.systemValue() : proxySelection;
         }
 
         public Binding(
@@ -54,7 +54,7 @@ public interface LlmDispatchBindingPort {
                 Map<String, String> transportHeaders) {
             this(providerConnectionId, providerId, baseUrl, connectionRevision, apiTypeId,
                     apiTypeVersion, definition, apiKey, userId, workspaceId, sessionId,
-                    transportHeaders, ProxySelection.directValue());
+                    transportHeaders, ProxySelection.systemValue());
         }
 
         public Binding(
@@ -71,7 +71,7 @@ public interface LlmDispatchBindingPort {
                 String sessionId) {
             this(providerConnectionId, providerId, baseUrl, connectionRevision, apiTypeId,
                     apiTypeVersion, definition, apiKey, userId, workspaceId, sessionId, Map.of(),
-                    ProxySelection.directValue());
+                    ProxySelection.systemValue());
         }
     }
 

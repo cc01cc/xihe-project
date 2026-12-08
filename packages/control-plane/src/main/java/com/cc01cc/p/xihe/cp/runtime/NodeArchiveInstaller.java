@@ -98,12 +98,12 @@ final class NodeArchiveInstaller {
     }
 
     ResumableDownloader.DownloadState downloadState(Path cacheDirectory) {
-        return new ResumableDownloader(json, NodeHttpSupport.newHttpClient((String) null))
+        return new ResumableDownloader(json, NodeHttpSupport.newHttpClient())
                 .state(downloadRequest(cacheDirectory));
     }
 
     void clearCachedDownload(Path cacheDirectory) throws IOException {
-        new ResumableDownloader(json, NodeHttpSupport.newHttpClient((String) null))
+        new ResumableDownloader(json, NodeHttpSupport.newHttpClient())
                 .clear(downloadRequest(cacheDirectory));
     }
 
