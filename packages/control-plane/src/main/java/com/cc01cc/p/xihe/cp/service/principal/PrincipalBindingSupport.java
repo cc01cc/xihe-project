@@ -7,9 +7,9 @@ import com.cc01cc.p.xihe.cp.entity.GrantPreset;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
-import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
+import com.cc01cc.p.xihe.cp.policy.AccessScope;
 import com.cc01cc.p.xihe.cp.policy.PermissionAtomCatalog;
 import com.cc01cc.p.xihe.cp.policy.GrantSources;
 import tools.jackson.databind.JsonNode;
@@ -106,9 +106,15 @@ class PrincipalBindingSupport {
         // bind face below still enforces both ceilings.
         List<String> overActor = List.of();
         if (explicitBinding) {
+            // D-1935: agents hold several atoms by baseline that no human preset carries
+            // (spawn, plugin invoke, team-task manage, decision propose, calendar write,
+            // self-managed automation/scratchpad, harness history). Skipping only `clone`
+            // left the other agent-only atoms failing the owner-subset rule, so an owner
+            // could never raise an inherited workspace cap. Exclude the whole agent-baseline
+            // atom set instead of hard-coding one action name.
             Set<GrantIntersectionEvaluator.PermissionAtom> actorComparable = new LinkedHashSet<>(cap);
-            String cloneAtom = com.cc01cc.p.xihe.cp.policy.AtomNames.action(ToolFaceRegistry.ACTION_CLONE);
-            actorComparable.removeIf(atom -> cloneAtom.equals(atom.actionClass()));
+            Set<String> agentOnlyActions = PermissionAtomCatalog.agentBaselineAtoms();
+            actorComparable.removeIf(atom -> agentOnlyActions.contains(atom.actionClass()));
             overActor = s.cap.exceeding(actorComparable, actorPermissions);
         }
         if (!overPrincipal.isEmpty() || !overActor.isEmpty()) {
@@ -316,8 +322,7 @@ class PrincipalBindingSupport {
             }
             // task-971: agent-template judgement at the INSTANCE target scope — agent-bindable atoms
             // + the actor's agent-tier authority, not the human subset rule (see the method javadoc).
-            agentTemplateGrantabilityAs(actorId, new LinkedHashSet<>(atomNames),
-                    com.cc01cc.p.xihe.cp.policy.AccessScope.instance());
+            agentTemplateGrantabilityAs(actorId, new LinkedHashSet<>(atomNames), AccessScope.instance());
         }
     }
 

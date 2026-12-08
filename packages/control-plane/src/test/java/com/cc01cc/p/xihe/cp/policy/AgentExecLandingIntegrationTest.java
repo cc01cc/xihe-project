@@ -12,6 +12,7 @@ import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
+import com.cc01cc.p.xihe.cp.repository.GrantPresetAtomRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
@@ -44,9 +45,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>The evaluator intersects every level ({@link GrantIntersectionEvaluator#allows}), so a
  * Workspace-only grant of exec is dead weight: the instance level (role grants) and the Workspace
- * binding cap must both carry it, and the Session snapshot freezes whatever the cap was at
- * creation time. That is why this test walks the levels in order and re-creates the Session after
- * the cap moves - the old Session must stay denied.</p>
+ * binding cap must both carry it. The cap is resolved live ({@code SessionParticipant} carries no
+ * cap snapshot; Lead ruling 2026-11-02), so this test walks the levels in order and proves that an
+ * earlier Session follows the raised cap once both levels agree.</p>
  *
  * <p>Fixture note: the two levels are written straight through the repositories plus
  * {@link PresetGrantMaterializer} (the same fixture technique as
@@ -67,6 +68,7 @@ class AgentExecLandingIntegrationTest extends AbstractReusableIntegrationTest {
     @Autowired private AgentPrincipalService agentPrincipalService;
     @Autowired private AgentTemplateService agentTemplateService;
     @Autowired private GrantPresetRepository accessRoleRepository;
+    @Autowired private GrantPresetAtomRepository permissionRepository;
     @Autowired private GrantPresetBindingRepository bindingRepository;
     @Autowired private WorkspaceAgentRepository workspaceAgentRepository;
     @Autowired private AuthorizationGrantRepository grantRepository;
@@ -108,8 +110,12 @@ class AgentExecLandingIntegrationTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * 正 2 + frozen-snapshot invariant: exec is denied before the preset lands, WS_RUNNER at both
-     * levels permits it, and a Session created earlier keeps its old denial.
+     * 正 2: exec is denied before the preset lands and WS_RUNNER at both levels permits it.
+     *
+     * <p>The cap is resolved live ({@code SessionParticipant} deliberately carries no cap
+     * snapshot; Lead ruling 2026-11-02). Raising the Workspace cap therefore lifts exec for
+     * Sessions created earlier too — a frozen snapshot at the Session level does not exist in
+     * this design, so the old Session is expected to follow the new cap.</p>
      */
     @Test
     void explicitRunnerPresetIsWhatBringsExecBack() throws Exception {
@@ -118,7 +124,7 @@ class AgentExecLandingIntegrationTest extends AbstractReusableIntegrationTest {
         String ownerId = fixture.owner.getId().toString();
 
         ArrayNode capBefore = (ArrayNode) fixture.binding.getPermissionsSnapshot().deepCopy();
-        Session frozenSession = saveAgentSession(fixture, "before WS_RUNNER", capBefore);
+        Session frozenSession = saveAgentSession(fixture, "before WS_RUNNER");
 
         assertFalse(grantAuthorizationService.allows(execRequest(workspaceId, ownerId, frozenSession)),
                 "exec is denied for a default principal (AGENT_USER + WS_EDITOR have no exec)");
@@ -126,14 +132,14 @@ class AgentExecLandingIntegrationTest extends AbstractReusableIntegrationTest {
                         request(workspaceId, ownerId, frozenSession, "read", "*")),
                 "the same path still authorizes read, so the denial above is about exec only");
 
-        // Risk pinned by the card: a Session created BEFORE the upgrade keeps its old snapshot,
-        // exec included. That snapshot must not resurrect execution on its own — the instance level
-        // (AGENT_USER) no longer holds exec and the intersection requires every level to agree.
+        // A pre-upgrade cap that carries exec must NOT authorize on its own: the instance level
+        // (AGENT_USER) holds no exec and the intersection requires every level to agree. This
+        // pins the intersection, not a Session-level snapshot.
         ArrayNode legacyCap = capBefore.deepCopy();
         ObjectNode legacyExec = legacyCap.addObject();
         legacyExec.put("actionClass", EXEC);
         legacyExec.put("resource", "*");
-        Session legacySession = saveAgentSession(fixture, "pre-upgrade snapshot", legacyCap);
+        Session legacySession = saveAgentSession(fixture, "pre-upgrade snapshot");
         assertFalse(grantAuthorizationService.allows(execRequest(workspaceId, ownerId, legacySession)),
                 "a frozen pre-upgrade snapshot carrying exec does not authorize: AGENT_USER no "
                         + "longer holds exec and every level of the path must agree");
@@ -166,14 +172,16 @@ class AgentExecLandingIntegrationTest extends AbstractReusableIntegrationTest {
                 "the Workspace cap now carries exec: "
                         + actionClasses(binding.getPermissionsSnapshot()));
 
-        assertFalse(grantAuthorizationService.allows(execRequest(workspaceId, ownerId, frozenSession)),
-                "a Session keeps the cap it was created with, so the old Session stays denied");
+        // Cap is live-resolved: once the Workspace cap carries exec and WS_RUNNER is bound on
+        // both levels, the earlier Session follows the new cap (no Session-level snapshot).
+        assertTrue(grantAuthorizationService.allows(execRequest(workspaceId, ownerId, frozenSession)),
+                "the cap is live-resolved, so the earlier Session follows the raised cap");
         assertTrue(grantAuthorizationService.allows(
                         request(workspaceId, ownerId, frozenSession, "read", "*")),
                 "the old Session still evaluates (read passes), so its exec denial is the frozen "
                         + "cap and not a broken principal path");
 
-        Session runnerSession = saveAgentSession(fixture, "after WS_RUNNER", capAfter);
+        Session runnerSession = saveAgentSession(fixture, "after WS_RUNNER");
         assertTrue(grantAuthorizationService.allows(execRequest(workspaceId, ownerId, runnerSession)),
                 "WS_RUNNER on both levels is what permits exec (DSD-1500 R3 / acceptance 正 2)");
     }
@@ -272,7 +280,21 @@ class AgentExecLandingIntegrationTest extends AbstractReusableIntegrationTest {
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
 
-    private Session saveAgentSession(Fixture fixture, String title, JsonNode cap) {
+    /** Test-only preset: one action atom per entry (same shape as SetWorkspaceCapGateIntegrationTest). */
+    private UUID roleWith(String name, String... atoms) {
+        // Reusable container: presets persist across test classes, so the name must be unique.
+        String uniqueName = name + "-" + UUID.randomUUID().toString().substring(0, 8);
+        GrantPreset role = accessRoleRepository.saveAndFlush(
+                new GrantPreset(UUID.randomUUID(), uniqueName, uniqueName, "test-only", false));
+        for (String atom : atoms) {
+            permissionRepository.saveAndFlush(new com.cc01cc.p.xihe.cp.entity.GrantPresetAtom(
+                    role.getId(), atom, PermissionAtomCatalog.atom(atom).canonicalResource()));
+        }
+        return role.getId();
+    }
+
+    /** The Session carries no cap snapshot: the cap is resolved live at evaluation time. */
+    private Session saveAgentSession(Fixture fixture, String title) {
         Session session = new Session(fixture.workspace.getId().toString(),
                 fixture.owner.getId().toString(), title);
         session.setId(UUID.randomUUID());

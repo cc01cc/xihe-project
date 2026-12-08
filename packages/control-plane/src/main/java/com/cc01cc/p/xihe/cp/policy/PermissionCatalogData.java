@@ -179,6 +179,15 @@ final class PermissionCatalogData {
         return Presets.MCP_CEILING_ATOMS;
     }
 
+    /**
+     * D-1935: the atoms an ordinary agent holds by baseline but a human preset never carries.
+     * The owner-subset rule (D-160) must skip these, otherwise no human owner could ever raise
+     * an inherited workspace cap for an agent.
+     */
+    static List<SystemGrantPresetCatalog.AtomRef> agentBaseAtoms() {
+        return Presets.AGENT_BASE_ATOMS;
+    }
+
     /** Preset construction is lazy; it may call back into the initialized runtime catalog. */
     private static final class Presets {
 

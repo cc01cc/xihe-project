@@ -158,6 +158,17 @@ public final class PermissionAtomCatalog {
         return ATOMS.keySet();
     }
 
+    /**
+     * D-1935: atoms an ordinary agent holds by baseline while no human preset carries them.
+     * Owners must be able to raise an inherited agent cap, so the caller-subset rule (D-160)
+     * has to skip this set instead of hard-coding individual action names.
+     */
+    public static Set<String> agentBaselineAtoms() {
+        return PermissionCatalogData.agentBaseAtoms().stream()
+                .map(SystemGrantPresetCatalog.AtomRef::actionClass)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
     /** The instance-only atom set of decision #27 (the write-time scope guard). */
     public static Set<String> instanceOnlyAtoms() {
         return PermissionCatalogData.INSTANCE_ONLY_ATOMS.stream().map(name -> {
