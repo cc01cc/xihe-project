@@ -174,6 +174,30 @@ const IMPORT_REPORT: HarnessImportReport = {
     imported: 1,
 };
 
+const MULTI_ADAPTER_CATALOG: HarnessCatalogView = {
+    generatedAt: "2026-12-07T00:00:00Z",
+    sources: [],
+    sessions: [],
+    detections: [
+        CATALOG.detections[0],
+        {
+            ...CATALOG.detections[0],
+            sourceSessionId: "codex-session",
+            sourceKind: "codex",
+            formatFamily: "codex.session",
+            errorCode: null,
+            errorDetail: null,
+        },
+    ],
+    stats: {
+        sourceCount: 0,
+        sessionCount: 0,
+        detectionCount: 2,
+        metadataOnlyCount: 0,
+        unverifiedCount: 0,
+    },
+};
+
 let wrappers: VueWrapper[] = [];
 
 async function mountView(): Promise<VueWrapper> {
@@ -263,7 +287,7 @@ describe("HarnessHistoryView", () => {
 
         expect(requestMock).toHaveBeenNthCalledWith(
             2,
-            "/harness/imports?dryRun=true",
+            "/harness/imports?sourceKind=dsh&dryRun=true",
             expect.anything(),
         );
         expect(wrapper.find('[data-testid="harness-import-report"]').exists()).toBe(true);
@@ -276,10 +300,72 @@ describe("HarnessHistoryView", () => {
 
         expect(requestMock).toHaveBeenNthCalledWith(
             3,
-            "/harness/imports?dryRun=false",
+            "/harness/imports?sourceKind=dsh&dryRun=false",
             expect.anything(),
         );
         expect(requestMock).toHaveBeenNthCalledWith(4, "/harness/history", expect.anything());
+    });
+
+    it("offers adapters seen only in detections and requires an explicit choice", async () => {
+        requestMock
+            .mockResolvedValueOnce(MULTI_ADAPTER_CATALOG)
+            .mockResolvedValueOnce(PREVIEW_REPORT);
+        const wrapper = await mountView();
+
+        const select = wrapper.find<HTMLSelectElement>(
+            '[data-testid="harness-import-wizard"] select',
+        );
+        expect(select.element.value).toBe("");
+        expect(select.findAll("option").map((option) => option.text())).toEqual([
+            "请选择来源",
+            "dsh — dsh (仅探测)",
+            "codex — codex (仅探测)",
+        ]);
+
+        expect(
+            wrapper.find('[data-testid="harness-preview"]').attributes("disabled"),
+        ).toBeDefined();
+        expect(wrapper.text()).toContain("存在多个来源适配器，请先选择来源。");
+
+        await select.setValue("codex");
+        expect(
+            wrapper.find('[data-testid="harness-preview"]').attributes("disabled"),
+        ).toBeUndefined();
+
+        await wrapper.find('[data-testid="harness-preview"]').trigger("click");
+        await flushPromises();
+        expect(requestMock).toHaveBeenNthCalledWith(
+            2,
+            "/harness/imports?sourceKind=codex&dryRun=true",
+            expect.anything(),
+        );
+    });
+
+    it("renders an explicit DSH unavailable state when no projection is returned", async () => {
+        requestMock
+            .mockResolvedValueOnce(CATALOG)
+            .mockResolvedValueOnce({ ...DETAIL, dshUnavailableReason: null });
+        const wrapper = await mountView();
+
+        await wrapper.find(`[data-session-id="${SESSION.sessionId}"]`).trigger("click");
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="harness-dsh-unavailable"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="harness-dsh-tree"]').exists()).toBe(false);
+    });
+
+    it("reveals the full Postgres detection row in the advanced view", async () => {
+        requestMock.mockResolvedValueOnce(CATALOG);
+        const wrapper = await mountView();
+
+        expect(wrapper.find('[data-testid="harness-detection-advanced"]').exists()).toBe(false);
+        await wrapper.find('[data-testid="harness-detections-advanced-toggle"]').trigger("click");
+
+        const advanced = wrapper.find('[data-testid="harness-detection-advanced"]');
+        expect(advanced.exists()).toBe(true);
+        expect(advanced.text()).toContain("归一化 schema");
+        expect(advanced.text()).toContain("投影域");
+        expect(advanced.text()).toContain("metadata-only");
     });
 
     it("fails closed when the session detail or import report is malformed", async () => {

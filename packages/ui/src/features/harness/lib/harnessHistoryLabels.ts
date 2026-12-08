@@ -18,6 +18,9 @@ type HarnessMessageKey =
     | "importHint"
     | "detectHint"
     | "importNeedsSource"
+    | "chooseSource"
+    | "noAdapterKnown"
+    | "detectedOnly"
     | "sourceKind"
     | "allSources"
     | "project"
@@ -32,6 +35,14 @@ type HarnessMessageKey =
     | "detectionsTitle"
     | "noSessions"
     | "noDetections"
+    | "advancedView"
+    | "hideAdvancedView"
+    | "normalizedSchema"
+    | "projectionDomain"
+    | "detectionConfidence"
+    | "chunks"
+    | "eventsShort"
+    | "attachmentsShort"
     | "completeFull"
     | "completePartial"
     | "completeMetadata"
@@ -57,6 +68,7 @@ type HarnessMessageKey =
     | "dshTitle"
     | "dshUnavailable"
     | "tree"
+    | "subagents"
     | "tasks"
     | "todos"
     | "approvals"
@@ -102,6 +114,10 @@ const MESSAGES: Record<HarnessLocale, Record<HarnessMessageKey, string>> = {
         importHint: "导入只读取来源，不写入“我的会话”，也不会自动进入上下文。",
         detectHint: "检测与预览不会写入任何历史行。",
         importNeedsSource: "存在多个来源适配器，请先选择来源。",
+        chooseSource: "请选择来源",
+        noAdapterKnown:
+            "尚未发现来源适配器。直接预览会探测本机来源；若配置了多个适配器，请先完成一次探测再选择。",
+        detectedOnly: "仅探测",
         sourceKind: "来源 harness",
         allSources: "全部来源",
         project: "项目目录",
@@ -116,6 +132,14 @@ const MESSAGES: Record<HarnessLocale, Record<HarnessMessageKey, string>> = {
         detectionsTitle: "探测与导入结果",
         noSessions: "没有符合筛选条件的导入会话。",
         noDetections: "没有探测记录。",
+        advancedView: "高级视图（Postgres 行）",
+        hideAdvancedView: "收起高级视图",
+        normalizedSchema: "归一化 schema",
+        projectionDomain: "投影域",
+        detectionConfidence: "检测置信度",
+        chunks: "分块",
+        eventsShort: "事件",
+        attachmentsShort: "附件",
         completeFull: "完整",
         completePartial: "部分",
         completeMetadata: "仅元数据",
@@ -141,6 +165,7 @@ const MESSAGES: Record<HarnessLocale, Record<HarnessMessageKey, string>> = {
         dshTitle: "DSH 树与任务投影",
         dshUnavailable: "该会话没有 DSH v4 投影；只显示通用事件流，不伪造树或任务。",
         tree: "会话树",
+        subagents: "子智能体",
         tasks: "任务板",
         todos: "TODO 快照",
         approvals: "审批配对",
@@ -188,6 +213,10 @@ const MESSAGES: Record<HarnessLocale, Record<HarnessMessageKey, string>> = {
             "Import reads the source only; it never writes My sessions and never enters context automatically.",
         detectHint: "Detection and preview write no history rows.",
         importNeedsSource: "Multiple source adapters are available; choose one first.",
+        chooseSource: "Choose a source",
+        noAdapterKnown:
+            "No source adapter discovered yet. Preview probes local sources; if several adapters are configured, run one probe first and then pick a source.",
+        detectedOnly: "detected",
         sourceKind: "Source harness",
         allSources: "All sources",
         project: "Project directory",
@@ -202,6 +231,14 @@ const MESSAGES: Record<HarnessLocale, Record<HarnessMessageKey, string>> = {
         detectionsTitle: "Detection and import results",
         noSessions: "No imported session matches these filters.",
         noDetections: "No detection records.",
+        advancedView: "Advanced view (Postgres row)",
+        hideAdvancedView: "Hide advanced view",
+        normalizedSchema: "Normalized schema",
+        projectionDomain: "Projection domain",
+        detectionConfidence: "Detection confidence",
+        chunks: "Chunks",
+        eventsShort: "Events",
+        attachmentsShort: "Attachments",
         completeFull: "Full",
         completePartial: "Partial",
         completeMetadata: "Metadata only",
@@ -228,6 +265,7 @@ const MESSAGES: Record<HarnessLocale, Record<HarnessMessageKey, string>> = {
         dshUnavailable:
             "No DSH v4 projection for this session; only the generic event stream is shown.",
         tree: "Session tree",
+        subagents: "Subagents",
         tasks: "Task board",
         todos: "TODO snapshot",
         approvals: "Approval pairs",

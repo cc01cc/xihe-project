@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import HarnessDetectionPanel from "../components/HarnessDetectionPanel.vue";
 import HarnessImportWizard from "../components/HarnessImportWizard.vue";
@@ -38,20 +38,53 @@ const isEmpty = computed(
         catalog.value.detections.length === 0,
 );
 const sourceKinds = computed(() => {
-    const kinds = new Map<string, string>();
+    const kinds = new Map<string, { sourceKind: string; label: string; configured: boolean }>();
     for (const source of catalog.value?.sources ?? []) {
-        kinds.set(source.sourceKind, source.label);
+        kinds.set(source.sourceKind, {
+            sourceKind: source.sourceKind,
+            label: source.label,
+            configured: true,
+        });
     }
-    return [...kinds.entries()].map(([sourceKind, label]) => ({ sourceKind, label }));
+    for (const detection of catalog.value?.detections ?? []) {
+        if (!detection.sourceKind || kinds.has(detection.sourceKind)) continue;
+        kinds.set(detection.sourceKind, {
+            sourceKind: detection.sourceKind,
+            label: detection.sourceKind,
+            configured: false,
+        });
+    }
+    return [...kinds.values()];
 });
 
 function problemMessage(cause: unknown, fallback: string): string {
     const code = (cause as { problem?: { code?: string; detail?: string } } | null)?.problem;
-    if (code?.code === "HARNESS_ADAPTER_UNAVAILABLE") {
+    if (
+        code?.code === "HARNESS_ADAPTER_UNAVAILABLE" ||
+        code?.code === "HARNESS_SOURCE_UNAVAILABLE"
+    ) {
         return harnessLabel(locale.value, "errorUnavailable");
+    }
+    if (code?.code === "HARNESS_SOURCE_KIND_REQUIRED") {
+        return harnessLabel(locale.value, "importNeedsSource");
     }
     return code?.detail || fallback;
 }
+
+watch(sourceKinds, (options) => {
+    if (!importSourceKind.value) {
+        if (options.length === 1) importSourceKind.value = options[0].sourceKind;
+        return;
+    }
+    if (!options.some((option) => option.sourceKind === importSourceKind.value)) {
+        importSourceKind.value = options.length === 1 ? options[0].sourceKind : "";
+    }
+});
+
+watch(importSourceKind, () => {
+    importReport.value = null;
+    importError.value = "";
+});
 
 async function load(): Promise<void> {
     loading.value = true;
@@ -102,6 +135,10 @@ function resetFilters(): void {
 }
 
 async function previewImport(): Promise<void> {
+    if (sourceKinds.value.length > 1 && !importSourceKind.value) {
+        importError.value = harnessLabel(locale.value, "importNeedsSource");
+        return;
+    }
     importBusy.value = "preview";
     importError.value = "";
     try {

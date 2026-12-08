@@ -12,6 +12,8 @@ type HarnessWire = components["schemas"];
 export interface HarnessSourceOption {
     sourceKind: string;
     label: string;
+    /** A configured source row exists, not merely a detection sample. */
+    configured: boolean;
 }
 
 export type HarnessSourceView = Omit<HarnessWire["HarnessHistorySource"], "createdAt"> & {

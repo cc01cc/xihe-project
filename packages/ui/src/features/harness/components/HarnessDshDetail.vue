@@ -1,14 +1,16 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import HarnessCompletenessBadges from "./HarnessCompletenessBadges.vue";
 import { formatTimestamp, harnessLabel } from "../lib/harnessHistoryLabels";
 import type { HarnessDshDetail, HarnessDshEventRef } from "../lib/harnessHistoryWire";
 
-defineProps<{
-    dsh: HarnessDshDetail;
+const props = defineProps<{
+    dsh: HarnessDshDetail | null;
     unavailableReason?: string | null;
 }>();
 const { locale } = useI18n();
+const unavailable = computed(() => !props.dsh);
 
 function eventRef(ref: HarnessDshEventRef | null): string {
     if (!ref) return "—";
@@ -23,10 +25,17 @@ function pairLabel(paired: boolean): string {
 <template>
     <section class="harness-panel" data-testid="harness-dsh">
         <h2 class="harness-panel__title">{{ harnessLabel(locale, "dshTitle") }}</h2>
-        <p v-if="unavailableReason" class="harness-muted" data-testid="harness-dsh-unavailable">
-            {{ harnessLabel(locale, "dshUnavailable") }}
+        <p
+            v-if="unavailable"
+            class="harness-muted harness-dsh-unavailable"
+            data-testid="harness-dsh-unavailable"
+        >
+            <span>{{ harnessLabel(locale, "dshUnavailable") }}</span>
+            <span v-if="unavailableReason" class="harness-mono">
+                {{ unavailableReason }}
+            </span>
         </p>
-        <template v-else>
+        <template v-else-if="dsh">
             <div class="harness-dsh-summary">
                 <HarnessCompletenessBadges
                     :completeness="dsh.completeness"
@@ -53,7 +62,7 @@ function pairLabel(paired: boolean): string {
                 <p v-if="dsh.edges.length === 0" class="harness-muted">
                     {{ harnessLabel(locale, "noDshRows") }}
                 </p>
-                <ul v-else class="harness-dsh-rows">
+                <ul v-else class="harness-dsh-rows" data-testid="harness-dsh-tree">
                     <li
                         v-for="edge in dsh.edges"
                         :key="`${edge.parentSessionId}:${edge.childSessionId}`"
@@ -71,13 +80,40 @@ function pairLabel(paired: boolean): string {
 
             <details class="harness-dsh-section">
                 <summary>
+                    {{ harnessLabel(locale, "subagents") }}
+                    <span class="harness-count">{{ dsh.subagents.length }}</span>
+                </summary>
+                <p v-if="dsh.subagents.length === 0" class="harness-muted">
+                    {{ harnessLabel(locale, "noDshRows") }}
+                </p>
+                <ul v-else class="harness-dsh-rows" data-testid="harness-dsh-subagents">
+                    <li
+                        v-for="subagent in dsh.subagents"
+                        :key="`${subagent.kind}:${subagent.childSessionId ?? subagent.label}:${subagent.sourceSeq}`"
+                    >
+                        <span class="harness-badge">{{ subagent.kind }}</span>
+                        <span class="harness-mono">{{ subagent.childSessionId ?? "—" }}</span>
+                        <span>{{ subagent.label ?? "—" }}</span>
+                        <span v-if="subagent.mode" class="harness-muted">{{ subagent.mode }}</span>
+                        <span class="harness-badge" :data-matched="subagent.edgeMatched">
+                            {{ harnessLabel(locale, subagent.edgeMatched ? "paired" : "unpaired") }}
+                        </span>
+                        <span class="harness-muted">
+                            {{ harnessLabel(locale, "seq") }} {{ subagent.sourceSeq }}
+                        </span>
+                    </li>
+                </ul>
+            </details>
+
+            <details class="harness-dsh-section">
+                <summary>
                     {{ harnessLabel(locale, "tasks") }}
                     <span class="harness-count">{{ dsh.tasks.length }}</span>
                 </summary>
                 <p v-if="dsh.tasks.length === 0" class="harness-muted">
                     {{ harnessLabel(locale, "noDshRows") }}
                 </p>
-                <ul v-else class="harness-dsh-rows">
+                <ul v-else class="harness-dsh-rows" data-testid="harness-dsh-tasks">
                     <li v-for="task in dsh.tasks" :key="`${task.teamId}:${task.taskId}`">
                         <span class="harness-mono">{{ task.taskId }}</span>
                         <span>{{ task.subject }}</span>
@@ -100,7 +136,7 @@ function pairLabel(paired: boolean): string {
                 <p v-if="dsh.todos.length === 0" class="harness-muted">
                     {{ harnessLabel(locale, "noDshRows") }}
                 </p>
-                <ul v-else class="harness-dsh-rows">
+                <ul v-else class="harness-dsh-rows" data-testid="harness-dsh-todos">
                     <li v-for="todo in dsh.todos" :key="todo.position">
                         <span class="harness-muted">
                             {{ harnessLabel(locale, "seq") }} {{ todo.snapshotSeq }}
@@ -119,7 +155,7 @@ function pairLabel(paired: boolean): string {
                 <p v-if="dsh.approvals.length === 0" class="harness-muted">
                     {{ harnessLabel(locale, "noDshRows") }}
                 </p>
-                <ul v-else class="harness-dsh-rows">
+                <ul v-else class="harness-dsh-rows" data-testid="harness-dsh-approvals">
                     <li
                         v-for="pair in dsh.approvals"
                         :key="pair.approvalId ?? eventRef(pair.asked)"
@@ -140,7 +176,7 @@ function pairLabel(paired: boolean): string {
                 <p v-if="dsh.jobs.length === 0" class="harness-muted">
                     {{ harnessLabel(locale, "noDshRows") }}
                 </p>
-                <ul v-else class="harness-dsh-rows">
+                <ul v-else class="harness-dsh-rows" data-testid="harness-dsh-jobs">
                     <li v-for="pair in dsh.jobs" :key="pair.jobId ?? eventRef(pair.registered)">
                         <span class="harness-mono">{{ pair.jobId ?? "—" }}</span>
                         <span>{{ eventRef(pair.registered) }}</span>
@@ -158,7 +194,7 @@ function pairLabel(paired: boolean): string {
                 <p v-if="dsh.diffs.length === 0" class="harness-muted">
                     {{ harnessLabel(locale, "noDshRows") }}
                 </p>
-                <ul v-else class="harness-dsh-rows">
+                <ul v-else class="harness-dsh-rows" data-testid="harness-dsh-diffs">
                     <li v-for="diff in dsh.diffs" :key="diff.ref">
                         <span class="harness-mono">{{ diff.ref }}</span>
                         <span
@@ -215,6 +251,13 @@ function pairLabel(paired: boolean): string {
     gap: 0.5rem;
     align-items: center;
     margin-bottom: 0.75rem;
+}
+
+.harness-dsh-unavailable {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.6rem;
+    margin: 0;
 }
 
 .harness-dsh-section {

@@ -126,7 +126,7 @@ function typedLocale(): HarnessLocale {
 
         <HarnessDshDetail
             v-if="detail.session.sourceKind === 'dsh'"
-            :dsh="detail.dsh ?? ({} as never)"
+            :dsh="detail.dsh"
             :unavailable-reason="detail.dshUnavailableReason"
         />
     </section>

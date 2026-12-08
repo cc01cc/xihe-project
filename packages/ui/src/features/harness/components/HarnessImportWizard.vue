@@ -19,6 +19,12 @@ const emit = defineEmits<{
 const { locale } = useI18n();
 
 const needsSource = computed(() => props.sources.length > 1 && !props.sourceKind);
+const noKnownAdapter = computed(() => props.sources.length === 0);
+const previewDisabled = computed(() => props.busy !== null || needsSource.value);
+function sourceOptionLabel(source: HarnessSourceOption): string {
+    const suffix = source.configured ? "" : ` (${harnessLabel(locale.value, "detectedOnly")})`;
+    return `${source.sourceKind} — ${source.label}${suffix}`;
+}
 const busyLabel = computed(() => {
     if (props.busy === "detect") return harnessLabel(locale.value, "detecting");
     if (props.busy === "preview") return harnessLabel(locale.value, "previewing");
@@ -39,20 +45,24 @@ const busyLabel = computed(() => {
                     :disabled="busy !== null"
                     @change="emit('update:sourceKind', ($event.target as HTMLSelectElement).value)"
                 >
-                    <option value="">{{ harnessLabel(locale, "allSources") }}</option>
+                    <option value="">
+                        {{
+                            harnessLabel(locale, sources.length > 1 ? "chooseSource" : "allSources")
+                        }}
+                    </option>
                     <option
                         v-for="source in sources"
                         :key="source.sourceKind"
                         :value="source.sourceKind"
                     >
-                        {{ source.sourceKind }} — {{ source.label }}
+                        {{ sourceOptionLabel(source) }}
                     </option>
                 </select>
             </label>
             <button
                 type="button"
                 class="harness-button"
-                :disabled="busy !== null"
+                :disabled="previewDisabled"
                 data-testid="harness-preview"
                 @click="emit('preview')"
             >
@@ -71,6 +81,9 @@ const busyLabel = computed(() => {
         <p class="harness-muted">{{ harnessLabel(locale, "detectHint") }}</p>
         <p v-if="needsSource" class="harness-warning">
             {{ harnessLabel(locale, "importNeedsSource") }}
+        </p>
+        <p v-if="noKnownAdapter" class="harness-muted" data-testid="harness-no-adapter">
+            {{ harnessLabel(locale, "noAdapterKnown") }}
         </p>
         <p v-if="error" class="harness-error">{{ error }}</p>
         <div v-if="report" class="harness-report" data-testid="harness-import-report">
