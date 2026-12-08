@@ -16,19 +16,46 @@ import java.util.UUID;
 public final class McpBudgetSessionPath {
 
     private static final int MAX_NODES = 64;
+    /** Marker prefix for a workspace-scoped call ({@code workspace:<uuid>}, see {@link #workspace}). */
+    public static final String WORKSPACE_MARKER = "workspace:";
 
     private final List<UUID> nodes;
     private final String text;
 
     private McpBudgetSessionPath(List<UUID> nodes) {
+        this(nodes, nodes.isEmpty() ? null : join(nodes));
+    }
+
+    private McpBudgetSessionPath(List<UUID> nodes, String text) {
         this.nodes = List.copyOf(nodes);
-        this.text = nodes.isEmpty() ? null : join(nodes);
+        this.text = text;
+    }
+
+    /**
+     * A workspace-scoped call has no session path, but the ledger row still needs an attributable,
+     * non-null {@code session_path} (V199 is NOT NULL + non-blank). The marker names the owning
+     * workspace and is never parsed as a session id; the resolver only sees the empty node list.
+     */
+    public static McpBudgetSessionPath workspace(String workspaceId) {
+        if (workspaceId == null || workspaceId.isBlank()) {
+            throw invalid("workspaceId is required for a workspace-scoped budget path");
+        }
+        return new McpBudgetSessionPath(List.of(), WORKSPACE_MARKER + workspaceId);
     }
 
     public static McpBudgetSessionPath parse(String raw) {
         String value = raw == null ? "" : raw.trim();
         if (value.isEmpty()) {
             return new McpBudgetSessionPath(List.of());
+        }
+        if (value.startsWith(WORKSPACE_MARKER)) {
+            // Persisted workspace-scoped rows carry this marker (never a session id). Round-tripping
+            // it back through parse() must not fail when a later settle/release reads the row.
+            String workspaceId = value.substring(WORKSPACE_MARKER.length()).trim();
+            if (workspaceId.isEmpty()) {
+                throw invalid("workspace session path marker is missing its workspace id");
+            }
+            return new McpBudgetSessionPath(List.of(), value);
         }
         String[] parts = value.split("/", -1);
         if (parts.length > MAX_NODES) {

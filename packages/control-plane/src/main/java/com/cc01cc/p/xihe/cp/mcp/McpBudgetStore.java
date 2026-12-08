@@ -50,6 +50,19 @@ public class McpBudgetStore {
             ON CONFLICT (scope_kind, scope_id, server_name, window_start) DO NOTHING
             """;
 
+    /**
+     * H2 has no {@code ON CONFLICT}; the same insert-if-absent is a {@code MERGE} keyed on the
+     * counter's primary key. PostgreSQL remains the only concurrency boundary the product relies
+     * on (same split as {@code TriggerEventStore}); this branch keeps the Java-lifecycle lane able
+     * to drive a user file-tool call.
+     */
+    private static final String ENSURE_COUNTER_H2 = """
+            MERGE INTO mcp_budget_counters
+                (scope_kind, scope_id, server_name, window_start)
+            KEY (scope_kind, scope_id, server_name, window_start)
+            VALUES (:kind, CAST(:scopeId AS UUID), :server, :window)
+            """;
+
     private static final String RESERVE_LAYER = """
             UPDATE mcp_budget_counters
                SET reserved_calls = reserved_calls + :calls,
@@ -116,10 +129,41 @@ public class McpBudgetStore {
     private static final String INSERT_REJECTED = INSERT_ENTRY
             + " ON CONFLICT (operation_item_id, phase) DO NOTHING\n";
 
+    private static final String UPSERT_INSTANCE_LIMIT = """
+            INSERT INTO mcp_budget_instance_limits
+                (server_name, period, max_calls, max_tokens, max_bytes, depth_limit,
+                 run_fanout_limit)
+            VALUES (:server, :period, :calls, NULL, :bytes, :depth, :fanout)
+            ON CONFLICT (server_name, period) DO UPDATE
+              SET max_calls = EXCLUDED.max_calls,
+                  max_tokens = NULL,
+                  max_bytes = EXCLUDED.max_bytes,
+                  depth_limit = EXCLUDED.depth_limit,
+                  run_fanout_limit = EXCLUDED.run_fanout_limit
+            """;
+
+    private static final String UPSERT_INSTANCE_LIMIT_H2 = """
+            MERGE INTO mcp_budget_instance_limits
+                (server_name, period, max_calls, max_tokens, max_bytes, depth_limit,
+                 run_fanout_limit)
+            KEY (server_name, period)
+            VALUES (:server, :period, :calls, NULL, :bytes, :depth, :fanout)
+            """;
+
     private final NamedParameterJdbcTemplate jdbc;
+    private final boolean h2;
 
     public McpBudgetStore(DataSource dataSource) {
         this.jdbc = new NamedParameterJdbcTemplate(dataSource);
+        this.h2 = isH2(dataSource);
+    }
+
+    private static boolean isH2(DataSource dataSource) {
+        try (var connection = dataSource.getConnection()) {
+            return "H2".equalsIgnoreCase(connection.getMetaData().getDatabaseProductName());
+        } catch (SQLException unavailable) {
+            return false;
+        }
     }
 
     public List<McpBudgetTypes.InstanceLimit> findInstanceLimits(String serverName) {
@@ -140,18 +184,8 @@ public class McpBudgetStore {
     /** task-1866: upsert the instance hard bounds (calls/bytes/period/depth/fanout). */
     public void upsertInstanceLimit(String serverName, String period, Long maxCalls,
                                     Long maxBytes, int depthLimit, int runFanoutLimit) {
-        jdbc.update("""
-                INSERT INTO mcp_budget_instance_limits
-                    (server_name, period, max_calls, max_tokens, max_bytes, depth_limit,
-                     run_fanout_limit)
-                VALUES (:server, :period, :calls, NULL, :bytes, :depth, :fanout)
-                ON CONFLICT (server_name, period) DO UPDATE
-                  SET max_calls = EXCLUDED.max_calls,
-                      max_tokens = NULL,
-                      max_bytes = EXCLUDED.max_bytes,
-                      depth_limit = EXCLUDED.depth_limit,
-                      run_fanout_limit = EXCLUDED.run_fanout_limit
-                """, new MapSqlParameterSource("server", serverName)
+        jdbc.update(h2 ? UPSERT_INSTANCE_LIMIT_H2 : UPSERT_INSTANCE_LIMIT,
+                new MapSqlParameterSource("server", serverName)
                 .addValue("period", period)
                 .addValue("calls", maxCalls, Types.BIGINT)
                 .addValue("bytes", maxBytes, Types.BIGINT)
@@ -171,7 +205,8 @@ public class McpBudgetStore {
     }
 
     public void ensureCounter(McpBudgetTypes.Layer layer, String serverName, Instant windowStart) {
-        jdbc.update(ENSURE_COUNTER, counterParams(layer, serverName, windowStart));
+        jdbc.update(h2 ? ENSURE_COUNTER_H2 : ENSURE_COUNTER,
+                counterParams(layer, serverName, windowStart));
     }
 
     public boolean reserveLayer(McpBudgetTypes.Layer layer, String serverName, Instant windowStart,

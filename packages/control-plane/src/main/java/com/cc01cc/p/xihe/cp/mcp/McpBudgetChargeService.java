@@ -137,7 +137,9 @@ public class McpBudgetChargeService {
                 throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                         "A user principal is required for workspace budget attribution");
             }
-            path = workspaceScope ? null : sessionPath(leafSessionId);
+            path = workspaceScope
+                    ? McpBudgetSessionPath.workspace(workspaceId)
+                    : sessionPath(leafSessionId);
         } catch (CpApiException rejection) {
             ledger.recordRejected(operationItemId, uuidOrNull(workspaceId), server,
                     uuidOrNull(principalId), uuidOrNull(runId), uuidOrNull(leafSessionId), null,
