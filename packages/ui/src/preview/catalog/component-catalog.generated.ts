@@ -394,9 +394,10 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "Badge",
                     path: "src/components/ui/badge/Badge.vue",
-                    usageCount: 328,
+                    usageCount: 339,
                     usedBy: [
                         "components/resources/PersonalSkillsPanel.vue",
+                        "components/resources/ResourceReadinessPanel.vue",
                         "components/resources/WorkspaceSkillsPanel.vue",
                         "components/settings/AgentPrincipalDetailDrawer.vue",
                         "components/settings/AgentPrincipalGovernanceSummary.vue",
@@ -407,7 +408,6 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "components/settings/InstanceCredentialsPanel.vue",
                         "components/settings/InstanceMcpCatalogSection.vue",
                         "components/settings/InstanceMcpNodeRuntimeCard.vue",
-                        "components/settings/InstanceMcpServerTable.vue",
                     ],
                     hasLivePreview: true,
                 },
@@ -525,11 +525,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "Button",
                     path: "src/components/ui/button/Button.vue",
-                    usageCount: 1076,
+                    usageCount: 1087,
                     usedBy: [
                         "components/ShortIdText.vue",
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/resources/PersonalSkillsPanel.vue",
+                        "components/resources/ResourceReadinessPanel.vue",
                         "components/resources/ResourceWorkspaceRequired.vue",
                         "components/resources/WorkspaceSkillsPanel.vue",
                         "components/settings/AgentPersonaSection.vue",
@@ -538,7 +539,6 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "components/settings/AgentPrincipalsPanel.vue",
                         "components/settings/AgentRoleBindingsSection.vue",
                         "components/settings/AgentTemplateDetailDrawer.vue",
-                        "components/settings/AgentWorkspaceBindingsPanel.vue",
                     ],
                     hasLivePreview: true,
                 },
@@ -971,7 +971,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "Dialog",
                     path: "src/components/ui/dialog/Dialog.vue",
-                    usageCount: 154,
+                    usageCount: 161,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/AgentPrincipalDetailDrawer.vue",
@@ -1000,7 +1000,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "DialogContent",
                     path: "src/components/ui/dialog/DialogContent.vue",
-                    usageCount: 145,
+                    usageCount: 152,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/AgentPrincipalDetailDrawer.vue",
@@ -1020,7 +1020,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "DialogDescription",
                     path: "src/components/ui/dialog/DialogDescription.vue",
-                    usageCount: 125,
+                    usageCount: 132,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/AgentPrincipalDetailDrawer.vue",
@@ -1040,7 +1040,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "DialogFooter",
                     path: "src/components/ui/dialog/DialogFooter.vue",
-                    usageCount: 114,
+                    usageCount: 117,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/AgentPrincipalDetailDrawer.vue",
@@ -1060,7 +1060,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "DialogHeader",
                     path: "src/components/ui/dialog/DialogHeader.vue",
-                    usageCount: 125,
+                    usageCount: 132,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/AgentPrincipalDetailDrawer.vue",
@@ -1094,7 +1094,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "DialogTitle",
                     path: "src/components/ui/dialog/DialogTitle.vue",
-                    usageCount: 141,
+                    usageCount: 148,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/AgentPrincipalDetailDrawer.vue",
@@ -2476,9 +2476,10 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "Switch",
                     path: "src/components/ui/switch/Switch.vue",
-                    usageCount: 42,
+                    usageCount: 44,
                     usedBy: [
                         "components/settings/AgentPrincipalDetailDrawer.vue",
+                        "components/settings/AgentPrincipalGuardOptIn.vue",
                         "components/settings/ConfigLayerPanels.vue",
                         "components/settings/InstanceMcpCatalogSection.vue",
                         "components/settings/InstanceMcpFormDialog.vue",
@@ -2489,7 +2490,6 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "features/workspace/components/agents/AgentMemorySection.vue",
                         "i18n/messages/settings-overview.ts",
                         "i18n/messages/sidebar.ts",
-                        "i18n/messages/workspace-agents.ts",
                     ],
                     hasLivePreview: false,
                 },

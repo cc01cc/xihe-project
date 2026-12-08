@@ -141,7 +141,7 @@ curl.exe -s http://127.0.0.1:12631/api/v1/mcp -H "Authorization: Bearer <token>"
 
 安装与回滚：
 
-- 下载支持 Range 续传与最多 3 次尝试；代理取 `cp.mcp.node.proxy`，否则回退 `HTTPS_PROXY` / `HTTP_PROXY`。
+- 下载支持 Range 续传与最多 3 次尝试；出网按 D-2034 的 `system`/`direct` 档位，`system` 读取静态 `HTTP(S)_PROXY` 并在无代理时直连。
 - 离线包用 `cp.mcp.node.archive-path`；镜像用 `cp.mcp.node.mirror-base-url`；镜像必须是 HTTPS。
 - SHA-256、zip 路径与解压上限、`node --version` 全部通过后才原子发布版本目录。
 - 校验、解压或探测失败会清理 `.staging`；替换安装失败会恢复上一份可用版本。

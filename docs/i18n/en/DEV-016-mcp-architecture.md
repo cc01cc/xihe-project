@@ -336,7 +336,7 @@ The admin face is one chain:
 
 Download and publication:
 
-- Range resume and at most three attempts; proxy from `cp.mcp.node.proxy`, then `HTTPS_PROXY` / `HTTP_PROXY`.
+- Range resume and at most three attempts; egress follows D-2034 `system`/`direct`, where `system` reads static `HTTP(S)_PROXY` and falls back to direct.
 - `cp.mcp.node.archive-path` selects an offline archive; `cp.mcp.node.mirror-base-url` selects an HTTPS mirror.
 - SHA-256, safe zip extraction limits and `node --version` must all pass before the version directory is published.
 - Checksum, extraction or probe failure removes `.staging`; a failed replacement restores the previous working version.
