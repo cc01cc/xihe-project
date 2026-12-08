@@ -496,6 +496,25 @@ function hashString(input) {
   return h
 }
 
+/**
+ * task-1209: a canonical UUID derived from the e2e run id.
+ *
+ * CP's InstanceIdentityFormat accepts a canonical lowercase UUID or 32-hex, and
+ * InstanceIdentityInitializer fails fast when the raw property is blank. A run-scoped UUID keeps
+ * `XIHE_INSTANCE_ID` stable across service restarts inside one run (round resets reuse it) while
+ * staying independent of any developer environment value.
+ */
+function e2eInstanceId(runId) {
+  const hex = createHash('sha256').update(`xihe-e2e-instance:${runId}`).digest('hex').slice(0, 32)
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    `4${hex.slice(13, 16)}`,
+    `8${hex.slice(17, 20)}`,
+    hex.slice(20, 32),
+  ].join('-')
+}
+
 function fmtAge(ms) {
   const s = Math.max(0, Math.round(ms / 1000))
   if (s < 60) return `${s}s`
@@ -3815,6 +3834,12 @@ async function main() {
     const cpNativeExecutable = useCpNative ? cpBootPlan.executable.path : null
     const commonCpEnv = {
       XIHE_CP_PORT: cpPort,
+      // task-1209: CP's InstanceIdentityInitializer is an ApplicationRunner and fails fast when
+      // XIHE_INSTANCE_ID is absent. dev-stack injects a per-stack identity; the e2e lane used to
+      // rely on the dev fallback, which only exists in InstanceIdentityService — the runner reads
+      // the raw property and does not fall back. Derive a stable id from the run id so restarts of
+      // the same run keep one identity, and so this never inherits a developer's prod value.
+      XIHE_INSTANCE_ID: e2eInstanceId(e2eRunId),
       XIHE_CP_DATASOURCE_URL: cpDatasource,
       XIHE_PG_PORT: pgPort,
       XIHE_CP_DATASOURCE_USERNAME: pgUser,
