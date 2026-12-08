@@ -80,6 +80,76 @@ class MemoryRetrievalServiceTest {
     }
 
     @Test
+    void longContentIsSummarizedBeforeTheTokenCut() {
+        String longContent = "a".repeat(AgentMemoryInjectionService.MAX_INJECTED_CONTENT_CHARS + 400);
+        AgentMemory oversized = memory(longContent, false, 0.5f, 0.5f, 1);
+
+        MemoryRetrievalService.Selection selection = retrieval.select(
+                List.of(oversized), 24, 4_000, NOW);
+
+        MemoryRetrievalService.Admission admission = selection.admitted().getFirst();
+        assertTrue(admission.injected().truncated(),
+                "the row exceeds the system-slot display bound");
+        assertEquals(longContent.length(), admission.injected().originalLength());
+        assertTrue(admission.injected().content().length()
+                <= AgentMemoryInjectionService.MAX_INJECTED_CONTENT_CHARS,
+                "the summary is at most the declared display bound");
+        assertEquals(AgentMemoryInjectionService.estimateTokens(admission.injected().content()),
+                admission.tokens(),
+                "the budget must be priced with the text that will actually be injected");
+        assertTrue(admission.injected().content().endsWith("…"),
+                "the cut is visible so a partial body cannot be mistaken for the whole body");
+    }
+
+    @Test
+    void anOversizedRowDoesNotConsumeTheWholeBudget() {
+        String longContent = "z".repeat(8_000);
+        AgentMemory oversized = memory(longContent, false, 0.5f, 0.5f, 1);
+        AgentMemory shortRow = memory("short assertion", false, 0.5f, 0.5f, 2);
+
+        MemoryRetrievalService.Selection selection = retrieval.select(
+                List.of(oversized, shortRow), 24, 300, NOW);
+
+        assertEquals(2, selection.admitted().size(),
+                "an 8k body is injected as its bounded summary, not as 4000 tokens");
+        assertTrue(selection.usedTokens() <= 300);
+    }
+
+    @Test
+    void shortContentIsPassedThroughUnchanged() {
+        AgentMemory shortRow = memory("short assertion", false, 0.5f, 0.5f, 1);
+
+        MemoryRetrievalService.Selection selection = retrieval.select(
+                List.of(shortRow), 24, 4_000, NOW);
+
+        MemoryRetrievalService.Admission admission = selection.admitted().getFirst();
+        assertEquals("short assertion", admission.injected().content());
+        assertFalse(admission.injected().truncated());
+        assertEquals(15, admission.injected().originalLength());
+        assertEquals(AgentMemoryInjectionService.estimateTokens("short assertion"),
+                admission.tokens());
+    }
+
+    @Test
+    void summarizeKeepsValidUtf16AndReportsTheCodePointLength() {
+        String emoji = "😀";
+        String oversized = "a".repeat(AgentMemoryInjectionService.MAX_INJECTED_CONTENT_CHARS - 2)
+                + emoji + "tail";
+
+        AgentMemoryInjectionService.InjectedContent injected =
+                AgentMemoryInjectionService.summarize(oversized);
+
+        assertTrue(injected.truncated());
+        assertEquals(oversized.codePointCount(0, oversized.length()), injected.originalLength());
+        assertTrue(injected.content().endsWith("…"));
+        assertTrue(injected.content().length() <= AgentMemoryInjectionService.MAX_INJECTED_CONTENT_CHARS,
+                "the summary never exceeds the declared display bound");
+        char last = injected.content().charAt(injected.content().length() - 2);
+        assertFalse(Character.isHighSurrogate(last),
+                "a surrogate pair must never be split by the cut");
+    }
+
+    @Test
     void maxEntriesCapsWithoutClaimingATokenCut() {
         AgentMemory first = memory("one", false, 0.5f, 0.5f, 1);
         AgentMemory second = memory("two", false, 0.5f, 0.5f, 2);

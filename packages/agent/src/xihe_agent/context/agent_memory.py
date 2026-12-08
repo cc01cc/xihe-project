@@ -100,8 +100,14 @@ def entry_tokens(entry: Mapping[str, Any]) -> int:
 def _entry_key(entry: Mapping[str, Any]) -> str:
     """Stable ledger key of one memory entry: the content hash, not its position.
 
-    CP dedupes writes per ``(principal, content_sha256)`` (``AgentMemoryRepository``), so the
-    content is unique within one subject's memory and the hash is an order-independent identity.
+    CP dedupes writes per ``(principal, content_sha256)`` (``AgentMemoryRepository``), so the full
+    content is unique within one subject's memory. Since task-1931 the wire carries a bounded
+    *summary* (``contentTruncated`` / ``contentLength``), and two long rows can share their first
+    512 characters, so hashing the truncated text alone would merge two distinct rows into one
+    charge key. When CP says the text was cut, the stored row identity (``memoryId`` plus the
+    original code-point length) joins the hash. Rows without that marker keep the historical
+    content-hash key byte for byte.
+
     A positional key (``agent_memory:{index}``) drifts whenever CP's ordering changes between
     renders — same text, new key, charged twice. ``try_charge`` is not idempotent
     (``InjectionLedger`` doc), so the key must be stable *and* already-booked keys must be skipped
@@ -109,7 +115,14 @@ def _entry_key(entry: Mapping[str, Any]) -> str:
     """
     content = entry.get("content")
     text = content.strip() if isinstance(content, str) else ""
-    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    identity = text
+    if entry.get("contentTruncated") is True:
+        identity = (
+            f"{entry.get('memoryId') or ''}:"
+            f"{entry.get('contentLength') or 0}:"
+            f"{text}"
+        )
+    digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()
     return f"agent_memory:{digest}"
 
 
@@ -158,7 +171,8 @@ def render_agent_memory(
     here is how the two sides start disagreeing about what "fits".
 
     Args:
-        entries: CP's ordered entries (``type``/``pinned``/``content``/``tokens``).
+        entries: CP's ordered entries (``pinned``/``content``/``tokens``; task-1931 adds the
+            ``contentTruncated``/``contentLength`` disclosure on summarized rows).
         ledger: the run-scoped ledger; production passes the same instance skills and nested
             injection charge against.
         count_tokens: injected so a provider tokenizer could replace the conservative estimate.

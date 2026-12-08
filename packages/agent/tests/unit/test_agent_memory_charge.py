@@ -20,6 +20,7 @@ ledger) lagged behind. This file pins the parity, five tests:
 
 from __future__ import annotations
 
+import hashlib
 from typing import Any
 
 from xihe_agent.context.agent_memory import (
@@ -95,6 +96,40 @@ def test_first_render_books_the_charge_on_the_run_ledger() -> None:
     keys = ledger.charged_keys("memory")
     assert HEADER_KEY in keys
     assert all(_entry_key(entry) in keys for entry in entries)
+
+
+def test_two_summaries_with_a_shared_prefix_keep_distinct_charge_keys() -> None:
+    """task-1931: the wire carries bounded summaries, so the hash needs the row identity.
+
+    Two long stored rows may share their first 512 characters. Hashing only the summary text
+    would merge them into one ledger key and admit the second row without charging it.
+    """
+    prefix = "x" * 512
+    first = {
+        "memoryId": "11111111-1111-4111-8111-111111111111",
+        "content": prefix,
+        "contentTruncated": True,
+        "contentLength": 8_000,
+        "tokens": 256,
+    }
+    second = {
+        "memoryId": "22222222-2222-4222-8222-222222222222",
+        "content": prefix,
+        "contentTruncated": True,
+        "contentLength": 7_500,
+        "tokens": 256,
+    }
+
+    assert _entry_key(first) != _entry_key(second)
+    # Identical rows still dedupe across re-renders, which is the property the hash exists for.
+    assert _entry_key(first) == _entry_key(dict(first))
+
+
+def test_short_rows_keep_the_historical_content_hash_key() -> None:
+    entry = _entry("short assertion")
+    expected = hashlib.sha256(b"short assertion").hexdigest()
+
+    assert _entry_key(entry) == f"agent_memory:{expected}"
 
 
 # ── 2. same-run second render: not idempotent by accident, idempotent by the caller ───────

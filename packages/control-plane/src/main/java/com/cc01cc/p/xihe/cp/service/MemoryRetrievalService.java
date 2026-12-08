@@ -44,8 +44,15 @@ public class MemoryRetrievalService {
         }
     }
 
-    /** One admitted row plus the readings the caller can assert without recomputing the score. */
-    public record Admission(AgentMemory memory, double score, int tokens) {}
+    /**
+     * One admitted row plus the readings the caller can assert without recomputing the score.
+     *
+     * <p>{@code injected} is the exact bounded text this admission was priced with. Carrying it
+     * here is what stops the budget estimate and the system slot from drifting apart: the caller
+     * must emit {@code injected.content()}, never {@code memory.getContent()}.</p>
+     */
+    public record Admission(AgentMemory memory, double score, int tokens,
+                            AgentMemoryInjectionService.InjectedContent injected) {}
 
     /** Result of one ordered, budgeted selection. */
     public record Selection(List<Admission> admitted, boolean truncated, int usedTokens,
@@ -159,14 +166,18 @@ public class MemoryRetrievalService {
                 truncated = true;
                 break;
             }
-            int tokens = AgentMemoryInjectionService.estimateTokens(candidate.memory().getContent());
+            // task-1931: summarize once here, price that text, and hand the same text to entry().
+            // Doing the cut in entry() instead would report a token count for text nobody receives.
+            AgentMemoryInjectionService.InjectedContent injected =
+                    AgentMemoryInjectionService.summarize(candidate.memory().getContent());
+            int tokens = AgentMemoryInjectionService.estimateTokens(injected.content());
             boolean pinned = candidate.memory().isPinned();
             if (!pinned && used + tokens > maxTokens) {
                 truncated = true;
                 break;
             }
             used += tokens;
-            admitted.add(new Admission(candidate.memory(), candidate.score(), tokens));
+            admitted.add(new Admission(candidate.memory(), candidate.score(), tokens, injected));
         }
         return new Selection(List.copyOf(admitted), truncated, used, scored.size() - admitted.size());
     }

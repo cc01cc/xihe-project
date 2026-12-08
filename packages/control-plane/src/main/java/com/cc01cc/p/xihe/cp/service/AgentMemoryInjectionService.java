@@ -45,6 +45,16 @@ public class AgentMemoryInjectionService {
     public static final int MAX_ENTRIES_UPPER = 500;
     public static final int MAX_TOKENS_UPPER = 100_000;
 
+    /**
+     * task-1931: the most injected characters one memory row may contribute.
+     *
+     * <p>512 UTF-16 units is about 256 conservative tokens. It leaves room for the default 24
+     * entries under a 128k window's 4% cap while forcing the budget to trim unusually large rows;
+     * it is a display bound, not a second budget rule.</p>
+     */
+    public static final int MAX_INJECTED_CONTENT_CHARS = 512;
+    private static final String SUMMARY_TRUNCATION_MARKER = "…";
+
     public static final String STATUS_READY = "ready";
     public static final String STATUS_EMPTY = "empty";
     public static final String STATUS_TRUNCATED = "truncated";
@@ -165,7 +175,7 @@ public class AgentMemoryInjectionService {
                 java.time.Instant.now());
         List<Map<String, Object>> entries = new ArrayList<>();
         for (MemoryRetrievalService.Admission admission : selection.admitted()) {
-            entries.add(entry(admission.memory(), admission.tokens()));
+            entries.add(entry(admission));
         }
         if (selection.truncated()) {
             diagnostics.add(DIAGNOSTIC_BUDGET_TRIMMED);
@@ -207,18 +217,63 @@ public class AgentMemoryInjectionService {
         return Math.max(1, content.length() / 2);
     }
 
+    /**
+     * task-1931: bounded system-slot text for one memory row.
+     *
+     * <p>The cut is UTF-16 safe: a surrogate pair is never split, so the Agent receives valid
+     * text even when the stored body is non-BMP. {@code originalLength} counts Unicode code points,
+     * the same character vocabulary used elsewhere in CP. This helper only projects text; it never
+     * mutates the JPA entity, which belongs to a read-only transaction.</p>
+     */
+    public static InjectedContent summarize(String content) {
+        if (content == null) {
+            return new InjectedContent("", 0, false);
+        }
+        int originalLength = content.codePointCount(0, content.length());
+        if (content.length() <= MAX_INJECTED_CONTENT_CHARS) {
+            return new InjectedContent(content, originalLength, false);
+        }
+        int cut = MAX_INJECTED_CONTENT_CHARS - SUMMARY_TRUNCATION_MARKER.length();
+        // The marker replaces the cut tail. If the first dropped unit is a low surrogate, step
+        // back once so the retained text ends on a whole pair rather than half of one.
+        if (cut > 0 && Character.isLowSurrogate(content.charAt(cut))) {
+            cut--;
+        }
+        return new InjectedContent(
+                content.substring(0, cut) + SUMMARY_TRUNCATION_MARKER,
+                originalLength,
+                true);
+    }
+
+    /** The one text and its disclosure metadata that enter the system slot and the token cut. */
+    public record InjectedContent(String content, int originalLength, boolean truncated) {}
+
     private static String auditActor(UUID actorUserId) {
         return actorUserId == null ? null : actorUserId.toString();
     }
 
-    private Map<String, Object> entry(AgentMemory memory, int tokens) {
+    private Map<String, Object> entry(MemoryRetrievalService.Admission admission) {
+        AgentMemory memory = admission.memory();
+        InjectedContent injected = admission.injected();
+        return entry(memory, injected, admission.tokens(), refMetadata(memory.getId()));
+    }
+
+    /**
+     * The wire shape of one injected memory row. Kept package-private and free of Spring state so
+     * a unit test can pin the field names the Agent reads ({@code agent_memory.py} consumes
+     * {@code content}, and the ledger key is its hash).
+     */
+    static Map<String, Object> entry(AgentMemory memory, InjectedContent injected, int tokens,
+                                     List<Map<String, Object>> refs) {
         Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("pinned", memory.isPinned());
         entry.put("updatedAt", memory.getUpdatedAt() == null ? null : memory.getUpdatedAt().toString());
         entry.put("memoryId", memory.getId() == null ? null : memory.getId().toString());
         entry.put("memoryKind", memory.getMemoryKind());
-        entry.put("content", memory.getContent());
-        entry.put("refs", refMetadata(memory.getId()));
+        entry.put("content", injected.content());
+        entry.put("contentTruncated", injected.truncated());
+        entry.put("contentLength", injected.originalLength());
+        entry.put("refs", refs);
         entry.put("tokens", tokens);
         return entry;
     }
