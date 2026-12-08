@@ -155,7 +155,7 @@ test("@host two workspaces each get their own MCP shard on one Agent process", a
         workspaceId: a.workspaceId,
     });
     seedPage(page, a);
-    await page.goto(`/workspace/${a.workspaceId}/session/${sessionA}`);
+    await page.goto(`/workbench/${a.workspaceId}/session/${sessionA}`);
     await expect(page.getByTestId("chat-input")).toBeVisible();
     await bindToolCapableChat(
         request,
@@ -204,7 +204,7 @@ test("@host two workspaces each get their own MCP shard on one Agent process", a
     try {
         const pageB = await contextB.newPage();
         seedPage(pageB, b);
-        await pageB.goto(`/workspace/${b.workspaceId}/session/${sessionB}`);
+        await pageB.goto(`/workbench/${b.workspaceId}/session/${sessionB}`);
         await ensureChatReady(pageB);
         await bindToolCapableChat(
             request,

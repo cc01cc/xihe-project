@@ -92,7 +92,7 @@ test.describe("@host Journey D — compaction circuit (U4)", () => {
             },
             { timeout: LONG_TIMEOUT_MS },
         );
-        await page.goto(`/workspace/${ctx.workspaceId}/session/${sessionId}`, {
+        await page.goto(`/workbench/${ctx.workspaceId}/session/${sessionId}`, {
             waitUntil: "load",
         });
         await sseReady;

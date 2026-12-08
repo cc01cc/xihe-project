@@ -90,7 +90,7 @@ test("@host A→B（真栈 · 同 tab 深链）：边界后带 A 的 workspace �
     });
 
     // ① A 态成立：先看到带 A 头的真实请求，再谈「边界」。
-    await page.goto(`/workspace/${a.workspaceId}`);
+    await page.goto(`/workbench/${a.workspaceId}`);
     await expect
         .poll(() => rows.filter((r) => r.workspaceHeader === a.workspaceId).length, {
             timeout: LONG_TIMEOUT_MS,
@@ -99,7 +99,7 @@ test("@host A→B（真栈 · 同 tab 深链）：边界后带 A 的 workspace �
 
     const boundary = rows.length;
     // 边界：同 tab 深链进入 B（产品面同 tab 换工作区唯一路径，守卫在 router 里写 tab 上下文）。
-    await page.goto(`/workspace/${bWorkspaceId}`);
+    await page.goto(`/workbench/${bWorkspaceId}`);
     await expect
         .poll(() => rows.slice(boundary).filter((r) => r.workspaceHeader === bWorkspaceId).length, {
             timeout: LONG_TIMEOUT_MS,

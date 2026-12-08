@@ -67,7 +67,7 @@ export async function registerAndCreateGuidanceSession(
         authToken: authBody.accessToken,
         workspaceId: authBody.workspaceId,
     } as JourneyContext);
-    await page.goto(`/workspace/${authBody.workspaceId}`, { waitUntil: "load" });
+    await page.goto(`/workbench/${authBody.workspaceId}`, { waitUntil: "load" });
     const sessionId = await createWorkspaceSessionWithPrincipal(page, principalId);
     await ensureChatBinding(page, sessionId);
 

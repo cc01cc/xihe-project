@@ -124,7 +124,7 @@ test("@host guidance is consumed after an approved tool batch", async ({ page, r
         authToken: authBody.accessToken,
         workspaceId: await ensureWorkspace(request, authBody.accessToken),
     } as JourneyContext);
-    await page.goto(`/workspace/${authBody.workspaceId}`, { waitUntil: "load" });
+    await page.goto(`/workbench/${authBody.workspaceId}`, { waitUntil: "load" });
     await createWorkspaceSessionWithPrincipal(page, principalId);
     const textarea = page.locator("textarea");
     await expect(textarea).toBeVisible({ timeout: LONG_TIMEOUT_MS });

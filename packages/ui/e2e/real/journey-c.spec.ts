@@ -112,7 +112,7 @@ test.describe("@host Journey C — post-290 hash/preview/recovery", () => {
         expect(up.status(), `upload failed: ${up.status()} ${await up.text()}`).toBe(200);
 
         seedPage(page, authToken, wsId);
-        await page.goto("/workspace/" + wsId, { waitUntil: "load" });
+        await page.goto("/workbench/" + wsId, { waitUntil: "load" });
         // The tree renders via the reka-ui Tree primitive (ARIA tree/treeitem),
         // not the legacy FileTreeNode div — select by role.
         const node = page.getByRole("treeitem", { name: imageName });
@@ -158,7 +158,7 @@ test.describe("@host Journey C — post-290 hash/preview/recovery", () => {
         expect(content.length).toBeGreaterThan(500);
 
         seedPage(page, authToken, wsId);
-        await page.goto("/workspace/" + wsId, { waitUntil: "load" });
+        await page.goto("/workbench/" + wsId, { waitUntil: "load" });
         const chatInput = page.locator('[data-testid="chat-input"]');
         await expect(chatInput).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         const modal = page.locator('[data-testid="modal-content"]');
@@ -221,7 +221,7 @@ test.describe("@host Journey C — post-290 hash/preview/recovery", () => {
         const content = "recovered after refresh";
 
         seedPage(page, authToken, wsId);
-        await page.goto("/workspace/" + wsId, { waitUntil: "load" });
+        await page.goto("/workbench/" + wsId, { waitUntil: "load" });
         const chatInput = page.locator('[data-testid="chat-input"]');
         await expect(chatInput).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         const modal = page.locator('[data-testid="modal-content"]');
@@ -285,7 +285,7 @@ test.describe("@host Journey C — post-290 hash/preview/recovery", () => {
             fileName = `journey-c-reject-${Date.now()}.md`;
 
         seedPage(page, authToken, wsId);
-        await page.goto("/workspace/" + wsId, { waitUntil: "load" });
+        await page.goto("/workbench/" + wsId, { waitUntil: "load" });
         const chatInput = page.locator('[data-testid="chat-input"]');
         await expect(chatInput).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         const modal = page.locator('[data-testid="modal-content"]');

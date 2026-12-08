@@ -96,7 +96,7 @@ async function openWorkspace(page: Page, ctx: JourneyContext): Promise<void> {
     // PLAN-0369: single-binding Agent — rebind before the workspace-tool chat.
     await ensureAgentWorkspaceBinding(ctx.workspaceId);
     seedPage(page, ctx);
-    await page.goto(`/workspace/${ctx.workspaceId}`, { waitUntil: "load" });
+    await page.goto(`/workbench/${ctx.workspaceId}`, { waitUntil: "load" });
     await expect(page.locator('[data-testid="chat-input"]'), "workspace chat input").toBeVisible({
         timeout: LONG_TIMEOUT_MS,
     });
@@ -343,7 +343,7 @@ test.describe("@host diagnostics feedback", () => {
         );
         await page.setViewportSize({ width: 390, height: 844 });
         seedPage(page, ctx);
-        await page.goto(`/workspace/${ctx.workspaceId}`, { waitUntil: "load" });
+        await page.goto(`/workbench/${ctx.workspaceId}`, { waitUntil: "load" });
 
         // Mobile composes inside a sheet (viewport-matrix convention).
         const openChat = page.getByTestId("mobile-chat-open");

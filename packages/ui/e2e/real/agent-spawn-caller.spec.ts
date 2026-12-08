@@ -419,7 +419,7 @@ test("@host Agent spawn uses CP logical MCP, approval retry, and child terminal 
         },
         { timeout: LONG_TIMEOUT_MS },
     );
-    await page.goto(`/workspace/${workspaceId}`, { waitUntil: "load" });
+    await page.goto(`/workbench/${workspaceId}`, { waitUntil: "load" });
     const workspaceFileToolRequest = await workspaceFileToolRequestPromise,
         workspaceFileToolResponse = await workspaceFileToolRequest.response();
     expect(
@@ -784,7 +784,7 @@ test("@host Agent spawn uses CP logical MCP, approval retry, and child terminal 
         });
 
         const derivedResponsesBeforeReconnect = derivedStateResponses.length;
-        await page.goto(`/workspace/${workspaceId}`, { waitUntil: "load" });
+        await page.goto(`/workbench/${workspaceId}`, { waitUntil: "load" });
         await page.goto(workspaceSessionPath(workspaceId, parentSessionId), { waitUntil: "load" });
         await expect(page.getByTestId("derived-terminal-notice")).toContainText(childName);
         await expect

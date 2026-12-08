@@ -190,7 +190,7 @@ async function loginThroughUi(page: Page, email: string): Promise<void> {
     // task-146（`D-1122` / `D-1688`）：模块入口已从 `/workspace` 搬到 `/workbench`
     // （`/workspace` 只剩「picker 入口」的 redirect 记录，见 `src/lib/routes.ts` 的
     // `WORKSPACE_PICKER_PATH`）。**判据意图不变**：登录后必须停在**选择面**（模块入口），
-    // 不得直接落进容器页 `/workspace/<id>` —— 那正是 I6「不得把回退 workspace 写进 tab 上下文」
+    // 不得直接落进容器页 `/workbench/<id>` —— 那正是 I6「不得把回退 workspace 写进 tab 上下文」
     // 的可观察形态。⇒ 改判据、不删：落点换成模块入口常量（单一来源，改名不会再静默过期），
     // 负向那一半（不是容器页）在 :187 显式保留。
     await expect
@@ -244,8 +244,8 @@ test.describe("@host PLAN-0608 — C′ 会话归属的浏览器侧证据", () =
         );
         // 负向那一半（原 `:147` 的 `(?!\/)` 的显式版）：登录取到的落点不得是某个容器页 ——
         // 那等于把回退 workspace 当成了用户的选择结果（I6）。
-        expect(new URL(page.url()).pathname, "登录后不得落进容器页（/workspace/<id>）").not.toMatch(
-            /^\/workspace\//,
+        expect(new URL(page.url()).pathname, "登录后不得落进容器页（/workbench/<id>）").not.toMatch(
+            /^\/workbench\//,
         );
         await expect(page.getByTestId("workspace-picker")).toBeVisible();
         await expect(page.getByTestId(`workspace-picker-item-${b.workspaceId}`)).toBeVisible();
@@ -266,7 +266,7 @@ test.describe("@host PLAN-0608 — C′ 会话归属的浏览器侧证据", () =
 
         await loginThroughUi(page, b.email);
         await page.getByTestId(`workspace-picker-item-${targetWs}`).click();
-        await expect(page).toHaveURL(new RegExp(`/workspace/${targetWs}`));
+        await expect(page).toHaveURL(new RegExp(`/workbench/${targetWs}`));
         expect((await tabContext(page))?.id, "选择后 tab 上下文必须是目标 ws").toBe(targetWs);
 
         const response = await createSessionThroughUi(page, targetWs, principalName);
@@ -309,13 +309,13 @@ test.describe("@host PLAN-0608 — C′ 会话归属的浏览器侧证据", () =
 
         await loginThroughUi(page, b.email);
         await page.getByTestId(`workspace-picker-item-${b.workspaceId}`).click();
-        await expect(page).toHaveURL(new RegExp(`/workspace/${b.workspaceId}`));
+        await expect(page).toHaveURL(new RegExp(`/workbench/${b.workspaceId}`));
 
         // 同 context 的第二 tab：共享登录态，但 sessionStorage 逐 tab 隔离
         const second = await context.newPage();
         await second.goto("/workspace");
         await second.getByTestId(`workspace-picker-item-${targetWs}`).click();
-        await expect(second).toHaveURL(new RegExp(`/workspace/${targetWs}`));
+        await expect(second).toHaveURL(new RegExp(`/workbench/${targetWs}`));
 
         expect((await tabContext(page))?.id, "tab1 上下文").toBe(b.workspaceId);
         expect((await tabContext(second))?.id, "tab2 上下文").toBe(targetWs);
@@ -367,7 +367,7 @@ test.describe("@host PLAN-0608 — C′ 会话归属的浏览器侧证据", () =
 
             await loginThroughUi(page, account.email);
             await page.getByTestId(`workspace-picker-item-${workspaceA}`).click();
-            await expect(page).toHaveURL(new RegExp(`/workspace/${workspaceA}`));
+            await expect(page).toHaveURL(new RegExp(`/workbench/${workspaceA}`));
 
             const response = await createSessionThroughUi(page, workspaceA, principalName);
             expect(response.status(), await response.text()).toBe(201);

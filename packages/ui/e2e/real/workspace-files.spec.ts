@@ -243,7 +243,7 @@ test.describe("@host Workspace — File Panel & Delete Flow", () => {
                     .catch(() => {});
             }
         });
-        await page.goto("/workspace/" + wsId, { waitUntil: "load" });
+        await page.goto("/workbench/" + wsId, { waitUntil: "load" });
 
         const fileEntry = page.locator("text=e2e-note.md").first();
         try {
@@ -267,7 +267,7 @@ test.describe("@host Workspace — File Panel & Delete Flow", () => {
     test("file delete confirm dialog renders destructive action with correct layering", async ({
         page,
     }) => {
-        await page.goto("/workspace/" + wsId, { waitUntil: "load" });
+        await page.goto("/workbench/" + wsId, { waitUntil: "load" });
         const fileEntry = page.locator("text=e2e-note.md").first();
         await expect(fileEntry).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
@@ -298,7 +298,7 @@ test.describe("@host Workspace — File Panel & Delete Flow", () => {
     });
 
     test("renames, duplicates, moves and deletes a file through the UI", async ({ page }) => {
-        await page.goto("/workspace/" + wsId, { waitUntil: "load" });
+        await page.goto("/workbench/" + wsId, { waitUntil: "load" });
         const original = page.getByRole("button", { name: "mutation.md", exact: true });
         await expect(original).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
@@ -420,7 +420,7 @@ test.describe("@host Workspace — File Panel & Delete Flow", () => {
             },
             { token: registered.accessToken, wsId: workspaceId },
         );
-        await page.goto("/workspace/" + workspaceId, { waitUntil: "load" });
+        await page.goto("/workbench/" + workspaceId, { waitUntil: "load" });
         // The nav entry is only a *ready* signal; the pass condition is the real
         // empty-state marker rendered by FileTreePanel.vue ("工作区暂无文件").
         // C3: ready signal moved to the secondary nav (tab bar is session-only).

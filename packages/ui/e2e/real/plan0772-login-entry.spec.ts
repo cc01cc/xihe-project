@@ -171,7 +171,7 @@ test.describe("PLAN-0772 — Login entry guard (task-224 档 3)", () => {
         // 进**工作区子路由**而不是裸 /workspace：裸 /workspace 在无 tab 上下文时渲染选择面
         // （只有 1 个 GET /workspaces 请求），造不出"同屏并发多个 401"这个必要条件；
         // 走 :workspaceId 才会让 WorkspaceView 并行拉起 workspace/sessions/config 等一批请求。
-        await page.goto("/workspace/00000000-0000-4000-8000-000000000001", { waitUntil: "load" });
+        await page.goto("/workbench/00000000-0000-4000-8000-000000000001", { waitUntil: "load" });
         // 先证明前提成立：确有并发 401（否则下面的 =1 会"空转通过"，是假绿）。
         await expect
             .poll(() => businessUnauthorized, { timeout: ACTION_TIMEOUT_MS })

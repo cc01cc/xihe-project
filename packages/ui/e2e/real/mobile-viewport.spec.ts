@@ -94,7 +94,7 @@ test.describe("Mobile Viewport (390x844)", () => {
         );
         // D-1432 / task-41（用户 2026-11-15 裁定）：工作区 MCP 面搬回每工作区设置页，
         // `/resources/mcp?layer=WORKSPACE` 已静默回落实例层。本用例判的是**同一块面板在窄屏下不塌**。
-        await page.goto(`/workspace/${authWorkspaceId}/settings?tab=mcp`, { waitUntil: "load" });
+        await page.goto(`/workbench/${authWorkspaceId}/settings?tab=mcp`, { waitUntil: "load" });
         await expect(page.getByTestId("workspace-settings-page")).toBeVisible({
             timeout: ACTION_TIMEOUT_MS,
         });
@@ -122,7 +122,7 @@ test.describe("Mobile Viewport (390x844)", () => {
             },
             { token: authToken, workspaceId: authWorkspaceId },
         );
-        await page.goto(`/workspace/${authWorkspaceId}`, { waitUntil: "load" });
+        await page.goto(`/workbench/${authWorkspaceId}`, { waitUntil: "load" });
         const fab = page.getByTestId("mobile-chat-open");
         await expect(fab).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         expect(await page.locator('[role="dialog"]').count()).toBe(0);

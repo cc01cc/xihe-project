@@ -409,7 +409,7 @@ test("@host PLAN-0510 continuation resumes only an exact safe checkpoint", async
     const journey = await registerJourneyUser(request, "checkpoint-resume");
     const headers = { ...journey.headers, "X-Workspace-Id": journey.workspaceId };
     seedPage(page, journey);
-    await page.goto(`/workspace/${journey.workspaceId}`, { waitUntil: "load" });
+    await page.goto(`/workbench/${journey.workspaceId}`, { waitUntil: "load" });
     await createRemoteMutationServer(request, headers, journey.workspaceId);
     const principalId = await provisionWorkspaceAgentPrincipal(
         request,

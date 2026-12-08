@@ -153,7 +153,7 @@ test.describe("Splitter 首帧闪光（task-127）", () => {
 
             // 采样器在**下一次文档启动前**生效：工作区那次装载的帧才进入样本
             await installFrameSampler(page);
-            await page.goto("/workspace/" + workspaceId, { waitUntil: "load" });
+            await page.goto("/workbench/" + workspaceId, { waitUntil: "load" });
             await page.locator('[data-testid="sidebar"]').waitFor({ state: "attached" });
             const { gate, widths } = await measureSettled(page);
             const samples = await readFrameSamples(page);

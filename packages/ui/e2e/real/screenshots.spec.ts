@@ -27,7 +27,7 @@ const allRoutes: Route[] = [
     { path: "/register", name: "real-register", requiresAuth: false },
     { path: "/workspace", name: "real-workspace-default", requiresAuth: true },
     {
-        path: "/workspace/workspace-1/session/test-session",
+        path: "/workbench/workspace-1/session/test-session",
         name: "real-workspace-session-route-no-session",
         requiresAuth: true,
         chatWithoutSession: true,
@@ -91,9 +91,9 @@ for (const route of allRoutes) {
         const NO_SUCH_SESSION = "00000000-0000-0000-0000-000000000000";
         const routePath =
             route.chatWithoutSession && registeredWorkspaceId
-                ? `/workspace/${registeredWorkspaceId}/session/${NO_SUCH_SESSION}`
+                ? `/workbench/${registeredWorkspaceId}/session/${NO_SUCH_SESSION}`
                 : route.useRegisteredWorkspace && registeredWorkspaceId
-                  ? `/workspace/${registeredWorkspaceId}`
+                  ? `/workbench/${registeredWorkspaceId}`
                   : route.path;
         const resp = await page.goto(routePath, { waitUntil: "load", timeout: LONG_TIMEOUT_MS });
         expect(resp?.status()).toBe(200);

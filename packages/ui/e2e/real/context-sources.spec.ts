@@ -70,7 +70,7 @@ test.describe("@host PLAN-0340 U1/U2 context sources", () => {
             { id: sharedWs, name: "Default Workspace" },
         );
 
-        await page.goto("/workspace/" + sharedWs, { waitUntil: "load" });
+        await page.goto("/workbench/" + sharedWs, { waitUntil: "load" });
         await createWorkspaceSessionWithPrincipal(page, principalId);
 
         // First run: refresh runs before Agent dispatch → U2 toast for created AGENTS.

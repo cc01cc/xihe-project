@@ -57,14 +57,14 @@ test("@host BL-332 同 context 两页共享一条 workspace 上游 SSE", async (
     });
 
     const pageA = await context.newPage();
-    await pageA.goto(`/workspace/${workspaceId}`, { waitUntil: "load" });
+    await pageA.goto(`/workbench/${workspaceId}`, { waitUntil: "load" });
     await expect(pageA.locator("body")).toBeVisible();
     await expect
         .poll(() => upstream.length, { timeout: LONG_TIMEOUT_MS, intervals: [250, 500, 1_000] })
         .toBeGreaterThan(0);
 
     const pageB = await context.newPage();
-    await pageB.goto(`/workspace/${workspaceId}`, { waitUntil: "load" });
+    await pageB.goto(`/workbench/${workspaceId}`, { waitUntil: "load" });
     await expect(pageB.locator("body")).toBeVisible();
 
     // 两页都在线后，给 leader 选举 + 可能的多余连接留观察窗：只允许 1 条上游
@@ -128,7 +128,7 @@ test("@host BL-335 第 9 条并发订阅触发上限横幅（9 个独立 context
             if (res.status() === 429) limitResponses.push(`${res.status()} ${res.url()}`);
         });
         const page = await context.newPage();
-        await page.goto(`/workspace/${workspaceId}`, { waitUntil: "load" });
+        await page.goto(`/workbench/${workspaceId}`, { waitUntil: "load" });
         // 每一页都等到自己的上游请求出现再继续 —— 避免并发导航 ERR_ABORTED（上一轮失败形态）
         await expect
             .poll(() => upstream, { timeout: LONG_TIMEOUT_MS, intervals: [250, 500, 1_000] })

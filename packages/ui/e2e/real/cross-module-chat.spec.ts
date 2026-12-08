@@ -340,7 +340,7 @@ test.describe("Cross-Module — Full Chain Chat", () => {
         // 资源区的「工作区层」依赖 tab 工作区上下文（`xihe-workspace` in sessionStorage）；
         // 唯一的写入口是工作区路由（selectWorkspace → writeTabWorkspace）。所以先落一次工作区，
         // 再去资源页 —— 直接 goto 资源页会停在「先选一个工作区」而不是面板。
-        await page.goto(`/workspace/${auth.workspaceId}/settings`, { waitUntil: "load" });
+        await page.goto(`/workbench/${auth.workspaceId}/settings`, { waitUntil: "load" });
         await expect(page.getByTestId("workspace-settings-page")).toBeVisible({
             timeout: ACTION_TIMEOUT_MS,
         });

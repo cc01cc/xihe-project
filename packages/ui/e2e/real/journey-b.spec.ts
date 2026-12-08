@@ -325,7 +325,7 @@ test.describe("@host Journey B — manual workspace mutations (PLAN-0353 D1)", (
         request,
     }) => {
         seedPage(page, ctx);
-        await page.goto("/workspace/" + ctx.workspaceId, { waitUntil: "load" });
+        await page.goto("/workbench/" + ctx.workspaceId, { waitUntil: "load" });
         await expect(dirButton(page)).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
         const fileName = `journey-b-b2-${Date.now()}.md`;
@@ -398,7 +398,7 @@ test.describe("@host Journey B — manual workspace mutations (PLAN-0353 D1)", (
         // load replaces the panel with its own error state and there is no node to
         // right-click. The B1 assertion targets the mutation path's error copy.
         seedPage(page, ctx);
-        await page.goto("/workspace/" + ctx.workspaceId, { waitUntil: "load" });
+        await page.goto("/workbench/" + ctx.workspaceId, { waitUntil: "load" });
         await expect(dirButton(page)).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
         // BL-538: the next exit of the Runtime is intentional — tell the runner before killing it.
@@ -454,7 +454,7 @@ test.describe("@host Journey B — manual workspace mutations (PLAN-0353 D1)", (
         await ensureRuntimeUp(request);
 
         seedPage(page, ctx);
-        await page.goto("/workspace/" + ctx.workspaceId, { waitUntil: "load" });
+        await page.goto("/workbench/" + ctx.workspaceId, { waitUntil: "load" });
         await expect(dirButton(page)).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
         const fileName = `journey-b-b1-recover-${Date.now()}.md`;

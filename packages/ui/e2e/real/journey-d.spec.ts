@@ -80,7 +80,7 @@ test.describe("@host Journey D — context pipeline", () => {
         // A brand-new user may land on the empty "no active session" state —
         // 新建对话 is the real user path out of it (auto-session creation can
         // race CP readiness on cold starts).
-        await page.goto("/workspace/" + wsId, { waitUntil: "load" });
+        await page.goto("/workbench/" + wsId, { waitUntil: "load" });
         const chatInput = page.locator('[data-testid="chat-input"]');
         if (!(await chatInput.isVisible({ timeout: ACTION_TIMEOUT_MS }).catch(() => false))) {
             const newChat = page.getByRole("button", { name: "新建会话" }).first();
@@ -178,7 +178,7 @@ test.describe("@host Journey D — context pipeline", () => {
             { principalId, title: "Journey D real boundary" },
         );
         seedPage(page, { authToken, workspaceId: wsId, headers });
-        await page.goto(`/workspace/${wsId}/session/${realSessionId}`, { waitUntil: "load" });
+        await page.goto(`/workbench/${wsId}/session/${realSessionId}`, { waitUntil: "load" });
         await ensureChatBinding(page, realSessionId);
         await page.reload({ waitUntil: "load" });
         await expect(page.locator('[data-testid="chat-input"]')).toBeVisible({
@@ -348,7 +348,7 @@ test.describe("@host Journey D — context pipeline", () => {
         const markerB = `B${Date.now().toString(36).toUpperCase()}`;
 
         seedPage(page, { authToken, workspaceId: wsId, headers: sharedHeaders });
-        await page.goto("/workspace/" + wsId, { waitUntil: "load" });
+        await page.goto("/workbench/" + wsId, { waitUntil: "load" });
         const lastAssistant = page.locator('[data-slot="message"][data-align="start"]').last();
 
         // Turn 1: plant marker A, wait for the run to finish server-side.

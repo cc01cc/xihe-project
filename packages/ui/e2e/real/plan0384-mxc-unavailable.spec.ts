@@ -156,7 +156,7 @@ test.describe("@host PLAN-0384 MXC unavailable branch", () => {
             "this host reports a usable windows-mxc backend; the spec covers the unavailable branch",
         );
         seedPage(page);
-        await page.goto(`/workspace/${seedWs}`);
+        await page.goto(`/workbench/${seedWs}`);
         // task-1023：区头 `+` 一步直达创建弹窗（不再经过菜单）。
         await page.getByTestId("sidebar-new-workspace").click();
         await expect(page.locator('[data-testid="workspace-create-dialog"]')).toBeVisible();

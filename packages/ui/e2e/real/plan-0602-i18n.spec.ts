@@ -131,7 +131,7 @@ async function seedContext(page: Page, user: FixtureUser): Promise<void> {
 
 /** PLAN-0752：语言切换器只挂在 AppLayout 左栏（设置页已无切换器），切换动作在工作区页完成。 */
 function appPage(user: FixtureUser): string {
-    return `/workspace/${user.workspaceId}`;
+    return `/workbench/${user.workspaceId}`;
 }
 
 /** The persisted value is a RAW string (VueUse string serializer), never JSON-quoted. */

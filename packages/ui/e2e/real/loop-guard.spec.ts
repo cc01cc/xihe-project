@@ -222,7 +222,7 @@ test.describe("@host PLAN-0493 loop guard", () => {
         });
         await installAuth(page, auth);
 
-        await page.goto(`/workspace/${auth.workspaceId}/session/${sessionId}`, {
+        await page.goto(`/workbench/${auth.workspaceId}/session/${sessionId}`, {
             waitUntil: "load",
         });
         const textarea = page.locator("textarea");
@@ -277,7 +277,7 @@ test.describe("@host PLAN-0493 loop guard", () => {
         // Reuse the same user/workspace as the desktop pass (Agent single-workspace
         // MCP binding).
         await installAuth(page, auth);
-        await page.goto(`/workspace/${auth.workspaceId}/session/${sessionId}`, {
+        await page.goto(`/workbench/${auth.workspaceId}/session/${sessionId}`, {
             waitUntil: "load",
         });
         await page.setViewportSize({ width: 390, height: 844 });

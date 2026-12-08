@@ -159,7 +159,7 @@ test.describe("@host PLAN-0390 workspace job start", () => {
 
         // 5) 浏览器消费：Environment 面板显示该 Job 的 scope/backendKind
         seedPage(page);
-        await page.goto(`/workspace/${sharedWs}/environment`, { waitUntil: "load" });
+        await page.goto(`/workbench/${sharedWs}/environment`, { waitUntil: "load" });
         const panel = page.locator('[data-testid="workspace-jobs-panel"]');
         await expect(panel).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         const secondary = page.locator('[data-testid="workspace-job-secondary"]').first();

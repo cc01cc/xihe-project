@@ -101,7 +101,7 @@ test.describe("@host PLAN-0565 workspace members", () => {
         });
         seedWorkspaceContext(page, owner, "OWNER");
         // task-236（M4-3）：成员是一级页了 —— 直达 /members（旧 ?tab=members 深链重定向到此）。
-        await page.goto(`/workspace/${owner.workspaceId}/members`, {
+        await page.goto(`/workbench/${owner.workspaceId}/members`, {
             waitUntil: "load",
         });
 

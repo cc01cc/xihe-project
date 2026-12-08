@@ -421,7 +421,7 @@ test("@host credential manager — UI registration, role block, binding, lease u
         Authorization: `Bearer ${authToken}`,
         "X-Workspace-Id": wsId,
     });
-    await page.goto("/workspace/" + wsId, { waitUntil: "load" });
+    await page.goto("/workbench/" + wsId, { waitUntil: "load" });
     await expect(page.getByTestId("workspace-create-session")).toBeVisible({
         timeout: LONG_TIMEOUT_MS,
     });

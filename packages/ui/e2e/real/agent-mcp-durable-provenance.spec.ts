@@ -111,7 +111,7 @@ test("@host PLAN-0387 T3.2 — CP checks durable Agent MCP tool-call provenance"
     await ensureAgentWorkspaceBinding(workspaceId);
     await waitForControlPlaneAgentReady(request, headers);
     seedPage(page, { authToken: auth.accessToken, workspaceId, headers });
-    await page.goto(`/workspace/${workspaceId}`, { waitUntil: "load" });
+    await page.goto(`/workbench/${workspaceId}`, { waitUntil: "load" });
     await page.getByTestId("workspace-create-session").click();
     const agentSelect = page.getByTestId("workspace-agent-principal-select");
     await expect(agentSelect).toBeVisible();

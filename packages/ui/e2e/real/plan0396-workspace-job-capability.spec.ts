@@ -89,7 +89,7 @@ test.describe("@host PLAN-0396 workspace job capability", () => {
         expect(environment.jobCapability?.canIsolateFilesystem).toBe(false);
 
         seedPage(page);
-        await page.goto(`/workspace/${directWs}/environment`);
+        await page.goto(`/workbench/${directWs}/environment`);
         const hint = page.locator('[data-testid="workspace-job-start-hint"]');
         await expect(hint).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         await expect(hint).toHaveAttribute("aria-disabled", "false");

@@ -310,7 +310,7 @@ test("@host 审批复用护栏：once 对照组 3/3、session 复用 1 行 + gra
         sessionId = body.id ?? body.sessionId ?? "";
         expect(sessionId).not.toBe("");
         seedPage(page, ctx);
-        await page.goto(`/workspace/${ctx.workspaceId}`, { waitUntil: "load" });
+        await page.goto(`/workbench/${ctx.workspaceId}`, { waitUntil: "load" });
         await expect(page.locator('[data-testid="chat-input"]')).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });

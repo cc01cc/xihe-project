@@ -235,7 +235,7 @@ test.describe("@host PLAN-0489 scheduled tasks", () => {
                 response.url().includes(`/workspaces/${ctx.workspaceId}/scheduled-tasks`),
             { timeout: LONG_TIMEOUT_MS },
         );
-        await page.goto(`/workspace/${ctx.workspaceId}/scheduled-tasks`, { waitUntil: "load" });
+        await page.goto(`/workbench/${ctx.workspaceId}/scheduled-tasks`, { waitUntil: "load" });
         const response = await listLoaded;
         expect(
             response.ok(),
@@ -293,7 +293,7 @@ test.describe("@host PLAN-0489 scheduled tasks", () => {
                 response.url().includes(`/workspaces/${ctx.workspaceId}/scheduled-tasks`),
             { timeout: LONG_TIMEOUT_MS },
         );
-        await page.goto(`/workspace/${ctx.workspaceId}`, { waitUntil: "load" });
+        await page.goto(`/workbench/${ctx.workspaceId}`, { waitUntil: "load" });
 
         // C3: the secondary nav is the surviving page entry (page tabs retired from
         // the tab bar). Label + post-navigation identity assertions are kept.
@@ -303,7 +303,7 @@ test.describe("@host PLAN-0489 scheduled tasks", () => {
         await expect(entry).toContainText("自动化任务");
         await entry.click();
         await page.waitForURL(
-            (url) => url.pathname === `/workspace/${ctx.workspaceId}/scheduled-tasks`,
+            (url) => url.pathname === `/workbench/${ctx.workspaceId}/scheduled-tasks`,
             { timeout: LONG_TIMEOUT_MS },
         );
         const list = await listLoaded;
@@ -734,7 +734,7 @@ test.describe("@host PLAN-0489 scheduled tasks", () => {
                 response.url().includes(`/workspaces/${ctx.workspaceId}/scheduled-tasks`),
             { timeout: LONG_TIMEOUT_MS },
         );
-        await page.goto(`/workspace/${ctx.workspaceId}/scheduled-tasks`, { waitUntil: "load" });
+        await page.goto(`/workbench/${ctx.workspaceId}/scheduled-tasks`, { waitUntil: "load" });
         const response = await listLoaded;
         expect(
             response.ok(),

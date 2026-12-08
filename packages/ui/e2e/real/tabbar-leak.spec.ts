@@ -176,11 +176,11 @@ test.describe("task-110 全局页签行只属于工作台页", () => {
     });
 
     for (const pathTemplate of [
-        "/workspace/:ws/settings?tab=config",
-        "/workspace/:ws/members",
-        "/workspace/:ws/settings",
-        "/workspace/:ws/environment",
-        "/workspace/:ws/resources",
+        "/workbench/:ws/settings?tab=config",
+        "/workbench/:ws/members",
+        "/workbench/:ws/settings",
+        "/workbench/:ws/environment",
+        "/workbench/:ws/resources",
     ]) {
         test(pathTemplate + " 不渲染全局页签行（种页签后几何不变）", async () => {
             const url = pathTemplate.replace(":ws", workspaceId);
@@ -209,7 +209,7 @@ test.describe("task-110 全局页签行只属于工作台页", () => {
 
     test("工作台根页保持容器行 2 / 工作台 1 / 全局行 0", async () => {
         await seedOpenTabs(page, workspaceId, [sessionId]);
-        await page.goto("/workspace/" + workspaceId, { waitUntil: "domcontentloaded" });
+        await page.goto("/workbench/" + workspaceId, { waitUntil: "domcontentloaded" });
         await page
             .getByTestId("workspace-workbench")
             .first()
@@ -222,7 +222,7 @@ test.describe("task-110 全局页签行只属于工作台页", () => {
 
     test("工作台聊天页保持容器行 2 / 工作台 1 / 全局行 0", async () => {
         await seedOpenTabs(page, workspaceId, [sessionId]);
-        await page.goto("/workspace/" + workspaceId + "/session/" + sessionId, {
+        await page.goto("/workbench/" + workspaceId + "/session/" + sessionId, {
             waitUntil: "domcontentloaded",
         });
         await page

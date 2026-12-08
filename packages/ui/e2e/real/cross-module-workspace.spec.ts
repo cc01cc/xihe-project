@@ -42,13 +42,13 @@ test.describe("Cross-Module — Workspace", () => {
             { t: token, ws: workspaceId },
         );
 
-        await page.goto(`/workspace/${workspaceId}`);
+        await page.goto(`/workbench/${workspaceId}`);
 
         // C3: workspace page identity marker = secondary-nav "会话" entry.
         await expect(page.getByTestId("workspace-nav-sessions")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
-        expect(page.url()).toContain("/workspace");
+        expect(page.url()).toContain("/workbench");
     });
 
     test("@host workspace page shows empty state when no files exist", async ({
@@ -68,7 +68,7 @@ test.describe("Cross-Module — Workspace", () => {
             { t: token, ws: workspaceId },
         );
 
-        await page.goto(`/workspace/${workspaceId}`);
+        await page.goto(`/workbench/${workspaceId}`);
 
         await expect(page.getByTestId("workspace-nav-sessions")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
@@ -78,7 +78,7 @@ test.describe("Cross-Module — Workspace", () => {
 
     test("unauthenticated user is redirected to login", async ({ page }) => {
         const { workspaceId } = await registerUser("ws-anon");
-        await page.goto(`/workspace/${workspaceId}`);
+        await page.goto(`/workbench/${workspaceId}`);
         await page.waitForURL(/\/login/, { timeout: ACTION_TIMEOUT_MS });
         expect(page.url()).toContain("/login");
     });

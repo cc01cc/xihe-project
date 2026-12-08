@@ -124,11 +124,11 @@ test("@host PLAN-0337 Workspace approval mode is set in Settings and survives a 
     await installAuth(page, auth);
 
     // PLAN-0752 迁移：旧全局配置页入口与其「实例 tab 不列该域」断言随旧页退役。
-    // 恢复本用例时直接在下面 workspace 域页（`/workspace/:id/settings/approval-policy`）上重写；
+    // 恢复本用例时直接在下面 workspace 域页（`/workbench/:id/settings?tab=config`）上重写；
     // 审批模式只有 workspace 一个配置面（PLAN-0337），实例层不该出现可写入口。
 
     // PLAN-0560: the workspace override lives on the workspace settings page.
-    await page.goto(`/workspace/${auth.workspaceId}/settings?tab=config`, { waitUntil: "load" });
+    await page.goto(`/workbench/${auth.workspaceId}/settings?tab=config`, { waitUntil: "load" });
     const domain = page.getByTestId("config-domain-approval-policy");
     await expect(domain).toBeVisible();
     await domain.locator("button").first().click();
@@ -155,7 +155,7 @@ test("@host PLAN-0337 Workspace approval mode is set in Settings and survives a 
         .toBe("auto");
 
     // 刷新后仍生效（页面从 DB 读回，而不是前端缓存）。
-    await page.goto(`/workspace/${auth.workspaceId}/settings?tab=config`, { waitUntil: "load" });
+    await page.goto(`/workbench/${auth.workspaceId}/settings?tab=config`, { waitUntil: "load" });
     await page.getByTestId("config-domain-approval-policy").locator("button").first().click();
     // Workspace-settings reload fetches several config domains concurrently; on a
     // loaded full-matrix run the workspace layer values can land after the old 5s
@@ -203,7 +203,7 @@ test("@host PLAN-0337 Session approval mode is persisted and reflected by the ch
     });
     expect(retiredTier.status()).toBe(404);
 
-    await page.goto(`/workspace/${auth.workspaceId}/session/${sessionId}`, { waitUntil: "load" });
+    await page.goto(`/workbench/${auth.workspaceId}/session/${sessionId}`, { waitUntil: "load" });
     await expect(page.locator('[data-testid="chat-input"]')).toBeVisible({
         timeout: LONG_TIMEOUT_MS,
     });

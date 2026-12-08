@@ -89,9 +89,9 @@ test.describe("@host PLAN-0559 workspace tabs", () => {
         const eventsA = eventHeaders(page);
         const eventsB = eventHeaders(pageB);
 
-        await page.goto(`/workspace/${workspaceA}`);
+        await page.goto(`/workbench/${workspaceA}`);
         await page.waitForTimeout(1500);
-        await pageB.goto(`/workspace/${workspaceB}`);
+        await pageB.goto(`/workbench/${workspaceB}`);
         await pageB.waitForTimeout(1500);
 
         expect(new Set(headersA)).toContain(workspaceA);
@@ -184,7 +184,7 @@ test.describe("@host PLAN-0559 workspace tabs", () => {
 
         const viewerPage = await browser.newPage();
         await login(viewerPage, viewer.email, viewer.password);
-        await viewerPage.goto(`/workspace/${workspaceId}`);
+        await viewerPage.goto(`/workbench/${workspaceId}`);
         await viewerPage.waitForTimeout(1200);
         await expect(viewerPage.getByTestId("workspace-viewer-badge")).toBeVisible();
 
@@ -206,7 +206,7 @@ test.describe("@host PLAN-0559 workspace tabs", () => {
 
         const editorPage = await browser.newPage();
         await login(editorPage, editor.email, editor.password);
-        await editorPage.goto(`/workspace/${workspaceId}`);
+        await editorPage.goto(`/workbench/${workspaceId}`);
         await editorPage.waitForTimeout(800);
         const editorWrite = await editorPage.evaluate(async (wsId) => {
             const token = localStorage.getItem("xihe-token");

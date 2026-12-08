@@ -571,7 +571,7 @@ test.describe("@host PLAN-0509 Run trace browser acceptance", () => {
     }) => {
         const headers = { ...ctx.headers, "X-Workspace-Id": ctx.workspaceId };
         seedPage(page, { ...ctx, headers });
-        await page.goto(`/workspace/${ctx.workspaceId}/session/${sessionId}`, {
+        await page.goto(`/workbench/${ctx.workspaceId}/session/${sessionId}`, {
             waitUntil: "load",
         });
         await ensureChatReady(page);

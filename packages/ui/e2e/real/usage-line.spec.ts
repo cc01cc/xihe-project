@@ -62,7 +62,7 @@ test.describe("@host PLAN-0343 — usage line in the bottom status bar", () => {
         // PLAN-0369: this spec's workspace may differ from the previously bound
         // one — restart the Agent so its MCP context matches before the chat.
         await ensureAgentWorkspaceBinding(ctx.workspaceId);
-        await page.goto("/workspace/" + ctx.workspaceId, { waitUntil: "load" });
+        await page.goto("/workbench/" + ctx.workspaceId, { waitUntil: "load" });
         await ensureChatReady(page);
 
         // Deterministic write_file → approve → follow-up → done → usage snapshot.

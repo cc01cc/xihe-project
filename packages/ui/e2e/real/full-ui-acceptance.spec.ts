@@ -127,7 +127,7 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
             content: "# Acceptance\n\nOriginal content",
         });
         await installAuth(page, auth);
-        await page.goto(`/workspace/${auth.workspaceId}`);
+        await page.goto(`/workbench/${auth.workspaceId}`);
 
         // task-369：文件树与编辑器是**两个面板**——`files` 是树，`code` 是编辑器。
         // 窄视口下中央树会自动收起，所以在右栏打开 `files` 面板再选文件（判据仍走产品路径），
@@ -169,7 +169,7 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
     }) => {
         const auth = await register(request, "workspace-environment");
         await installAuth(page, auth);
-        await page.goto(`/workspace/${auth.workspaceId}/environment`);
+        await page.goto(`/workbench/${auth.workspaceId}/environment`);
         // task-809 / task-771：host 车道的 register() 走 direct_attach，CP 创建后在事务提交后
         // 即把 hostPath + roots 推给 Runtime，环境状态直接是 ready；`unbound → Prepare` 是
         // managed_import 的生命周期，在该场景不可达（见 evidence/2026-11-22-cp-product-fixes §2）。
@@ -203,7 +203,7 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
     test("real workspace upload makes a file visible in the tree", async ({ page, request }) => {
         const auth = await register(request, "workspace-upload");
         await installAuth(page, auth);
-        await page.goto(`/workspace/${auth.workspaceId}`);
+        await page.goto(`/workbench/${auth.workspaceId}`);
         // task-769：产品默认 zh-CN 渲染「上传文件」，按钮中文/英文双语取（保留唯一性）。
         await page.getByRole("button", { name: /上传文件|Upload files/ }).click();
         const dialog = page.getByTestId("workspace-import-dialog");
@@ -258,7 +258,7 @@ test.describe("@host PLAN-269 full UI acceptance: real mobile flows", () => {
             title: "Mobile Sheets Session",
         });
         await installAuth(page, auth);
-        await page.goto(`/workspace/${auth.workspaceId}/session/${sessionId}`);
+        await page.goto(`/workbench/${auth.workspaceId}/session/${sessionId}`);
         await page.reload();
 
         await page.getByTestId("workspace-toolbar-files-mobile").click();

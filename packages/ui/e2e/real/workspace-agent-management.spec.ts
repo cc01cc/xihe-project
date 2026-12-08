@@ -681,7 +681,7 @@ test("@host V6 Workspace Agent management uses CP grants and persists isolated c
             response.request().method() === "GET",
         { timeout: LONG_TIMEOUT_MS },
     );
-    await page.goto(`/workspace/${workspaceA}?newChat=1`, { waitUntil: "load" });
+    await page.goto(`/workbench/${workspaceA}?newChat=1`, { waitUntil: "load" });
     expect((await emptyBindingReload).status()).toBe(200);
     // task-1165：旧断言期望「此工作区尚未绑定智能体」，本链路拿不到它——不是落点灭失，是**产品新语义**：
     // task-1015 / D-1935 起工作区创建即物化默认名册（`Lead`/`WorkerA`/`WorkerB`），

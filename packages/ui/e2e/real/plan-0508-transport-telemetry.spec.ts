@@ -175,7 +175,7 @@ test.describe("@host PLAN-0508 transport telemetry relay and diagnostics", () =>
     }) => {
         requireWireMode();
         seedPage(page, ctx);
-        await page.goto("/workspace/" + ctx.workspaceId, { waitUntil: "load" });
+        await page.goto("/workbench/" + ctx.workspaceId, { waitUntil: "load" });
         await ensureChatReady(page);
         await ensureChatBinding(page, sessionId);
         // PLAN-0525: check readiness per layer before the wire send — Agent direct
@@ -248,7 +248,7 @@ test.describe("@host PLAN-0508 transport telemetry relay and diagnostics", () =>
     }) => {
         requireWireMode();
         seedPage(page, ctx);
-        await page.goto("/workspace/" + ctx.workspaceId, { waitUntil: "load" });
+        await page.goto("/workbench/" + ctx.workspaceId, { waitUntil: "load" });
         await ensureChatReady(page);
 
         const panel = page.locator(PANEL);
@@ -325,7 +325,7 @@ test.describe("@host PLAN-0508 transport telemetry relay and diagnostics", () =>
     }) => {
         requireWireMode();
         seedPage(page, ctx);
-        await page.goto("/workspace/" + ctx.workspaceId, { waitUntil: "load" });
+        await page.goto("/workbench/" + ctx.workspaceId, { waitUntil: "load" });
         await ensureChatReady(page);
 
         await sendChat(page, "XIHE-E2E-DROP transport failure probe");

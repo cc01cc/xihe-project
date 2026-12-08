@@ -89,14 +89,14 @@ test.describe("@host Journey A — AI write_file approve/reject", () => {
         const approveContent = "# Journey A Approve",
             rejectFile = `journey-a-reject-${Date.now()}.md`;
 
-        await page.goto("/workspace/" + wsId, { waitUntil: "load" });
+        await page.goto("/workbench/" + wsId, { waitUntil: "load" });
         await expect(page.getByTestId("workspace-create-session")).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
         const sessionId = await createWorkspaceSessionWithPrincipal(page, principalId),
             chatInput = page.locator('[data-testid="chat-input"]');
         await expect(chatInput).toBeVisible({ timeout: LONG_TIMEOUT_MS });
-        await expect(page).toHaveURL(new RegExp(`/workspace/${wsId}/session/${sessionId}$`));
+        await expect(page).toHaveURL(new RegExp(`/workbench/${wsId}/session/${sessionId}$`));
         const modal = page.locator('[data-testid="modal-content"]');
 
         // --- A1+A2: approve write_file → FS change ---
@@ -266,7 +266,7 @@ test.describe("@host Journey A — AI write_file approve/reject", () => {
             { id: wsId, name: "Default Workspace" },
         );
 
-        await page.goto("/workspace/" + wsId, { waitUntil: "load" });
+        await page.goto("/workbench/" + wsId, { waitUntil: "load" });
         await createWorkspaceSessionWithPrincipal(page, principalId);
         const textarea = page.locator("textarea");
         await expect(textarea).toBeVisible({ timeout: LONG_TIMEOUT_MS });

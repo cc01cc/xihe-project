@@ -72,7 +72,7 @@ test.describe("@host Cross-Module — Auth Guard", () => {
         // 工作区」的唯一权威；只种 token 时 /workspace 渲染选择面（I6：登录响应不回填）。
         // 这里把**真实建成**的工作区经 seedSession 单一来源写进 tab 上下文（不是手写
         // storage、也不是伪造归属——id 来自上面 CP 201 响应），路由守卫据此落
-        // /workspace/<id>（router/index.ts:632-636），mount 自动选中唯一 Session。
+        // /workbench/<id>（router/index.ts:632-636），mount 自动选中唯一 Session。
         await seedSession(page, {
             token: accessToken,
             halfSession: true,

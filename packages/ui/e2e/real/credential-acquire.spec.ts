@@ -79,13 +79,14 @@ function psql(sql: string): string {
 async function provisionCredentialAgent(
     request: APIRequestContext,
     options: {
+        userId: string;
         workspaceId: string;
         headers: Record<string, string>;
         name: string;
         credentialId: string;
     },
 ): Promise<string> {
-    const { workspaceId, headers, name, credentialId } = options;
+    const { userId, workspaceId, headers, name, credentialId } = options;
     const credentialAtom = {
         actionClass: "credential_use",
         resource: `credential:${credentialId}`,
@@ -232,6 +233,7 @@ test("@host credential acquisition — manual ask, delivery, memory-only value",
     expect(credentialId).toBeTruthy();
 
     const principalId = await provisionCredentialAgent(request, {
+        userId,
         workspaceId: wsId,
         headers: authHeaders,
         name: agentName("CredentialAcquire", Date.now()),
@@ -265,7 +267,7 @@ test("@host credential acquisition — manual ask, delivery, memory-only value",
         name: "Default Workspace",
     });
 
-    await page.goto("/workspace/" + wsId, { waitUntil: "load" });
+    await page.goto("/workbench/" + wsId, { waitUntil: "load" });
     await expect(page.getByTestId("workspace-create-session")).toBeVisible({
         timeout: LONG_TIMEOUT_MS,
     });

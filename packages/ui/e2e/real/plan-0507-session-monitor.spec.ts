@@ -155,10 +155,10 @@ test.describe("@host PLAN-0507 session monitor panel", () => {
 
     // 现行 IA（task-34 / D-1122）：`/workspace` 已退化为模块入口 redirect，模块入口是
     // `/workbench`；有 tab 上下文（`seedPage` 写入的 `xihe-workspace`）时守卫把它接到
-    // 工作区容器 `/workspace/{id}`。spec 走这条真实入口，不再直接深链容器路由。
+    // 工作区容器 `/workbench/{id}`。spec 走这条真实入口，不再直接深链容器路由。
     async function enterWorkbench(page: Page): Promise<void> {
         await page.goto("/workbench", { waitUntil: "load" });
-        await page.waitForURL(new RegExp(`/workspace/${ctx.workspaceId}(?:$|[/?#])`), {
+        await page.waitForURL(new RegExp(`/workbench/${ctx.workspaceId}(?:$|[/?#])`), {
             timeout: LONG_TIMEOUT_MS,
         });
     }
@@ -385,7 +385,7 @@ test.describe("@host PLAN-0507 session monitor panel", () => {
         await enterWorkbench(page);
         // The workspace now has two sessions; pin the one that ran the probes so the
         // monitor history carries a terminal outcome ("success").
-        await page.goto(`/workspace/${ctx.workspaceId}/session/${sessionId}`, {
+        await page.goto(`/workbench/${ctx.workspaceId}/session/${sessionId}`, {
             waitUntil: "load",
         });
 

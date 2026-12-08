@@ -270,7 +270,7 @@ test.describe("@host PLAN-0359 M1 public Workspace Job", () => {
             .toBe("cancelled");
 
         seedPage(page, workspace.token, workspace.workspaceId, "PLAN0359 Host");
-        await page.goto(`/workspace/${workspace.workspaceId}/environment`);
+        await page.goto(`/workbench/${workspace.workspaceId}/environment`);
         await expect(page.locator('[data-testid="workspace-job-status"]').first()).toContainText(
             /取消|cancel/i,
             { timeout: LONG_TIMEOUT_MS },
@@ -477,7 +477,7 @@ test.describe("@host PLAN-0359 M1 public Workspace Job", () => {
             .toBe("cancelled");
 
         seedPage(page, workspace.token, workspace.workspaceId, "PLAN-0470 Job deletion");
-        await page.goto(`/workspace/${workspace.workspaceId}/environment`, { waitUntil: "load" });
+        await page.goto(`/workbench/${workspace.workspaceId}/environment`, { waitUntil: "load" });
         await expect(page.locator('[data-testid="workspace-job-status"]').first()).toContainText(
             /取消|cancel/i,
             { timeout: LONG_TIMEOUT_MS },

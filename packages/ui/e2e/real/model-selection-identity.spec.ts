@@ -40,7 +40,7 @@ test.describe("@host PLAN-0438 model selection connection identity", () => {
         });
 
         seedPage(page, ctx);
-        await page.goto(`/workspace/${ctx.workspaceId}/session/${sessionId}`, {
+        await page.goto(`/workbench/${ctx.workspaceId}/session/${sessionId}`, {
             waitUntil: "load",
         });
         await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });

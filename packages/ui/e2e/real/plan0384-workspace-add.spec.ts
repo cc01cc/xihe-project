@@ -172,7 +172,7 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
         request: apiRequest,
     }) => {
         seedPage(page);
-        await page.goto(`/workspace/${seedWs}`);
+        await page.goto(`/workbench/${seedWs}`);
 
         // task-1023：区头 `+` 一步直达创建弹窗（不再经过菜单）。
         await page.getByTestId("sidebar-new-workspace").click();
@@ -319,7 +319,7 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
         await expect(page.locator('[data-testid="workspace-create-dialog"]')).toBeHidden({
             timeout: LONG_TIMEOUT_MS,
         });
-        await page.goto(`/workspace/${seedWs}/environment`);
+        await page.goto(`/workbench/${seedWs}/environment`);
         await expect(page.locator('[data-testid="workspace-environment-heading"]')).toBeVisible();
     });
 
@@ -386,7 +386,7 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
         const wsId = String((await created.json()).id ?? "");
 
         seedPage(page);
-        await page.goto(`/workspace/${wsId}/environment`);
+        await page.goto(`/workbench/${wsId}/environment`);
         const select = page.locator('[data-testid="workspace-execution-mode"]');
         await expect(select).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         // task-803：选项文本已本地化（zh「Windows 宿主直跑」/ en「Windows host process」），
@@ -526,7 +526,7 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
         request,
     }) => {
         seedPage(page);
-        await page.goto(`/workspace/${seedWs}/environment`);
+        await page.goto(`/workbench/${seedWs}/environment`);
         await expect(page.locator('[data-testid="workspace-environment-heading"]')).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
@@ -558,7 +558,7 @@ test.describe("@host PLAN-0384 workspace add flow", () => {
     test("add dialog stays usable on a mobile viewport", async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 844 });
         seedPage(page);
-        await page.goto(`/workspace/${seedWs}`);
+        await page.goto(`/workbench/${seedWs}`);
         // Narrow viewports reach the creation entry through the Files sheet.
         await page.locator('[data-testid="workspace-toolbar-files-mobile"]').click();
         await page.locator('[data-testid="mobile-workspace-add"]').click();

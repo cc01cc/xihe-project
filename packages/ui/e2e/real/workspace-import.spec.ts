@@ -89,7 +89,7 @@ test.describe("@host Workspace import", () => {
         source: string,
         options: { read?: boolean } = {},
     ) {
-        await page.goto(`/workspace/${user.wsId}`, { waitUntil: "load" });
+        await page.goto(`/workbench/${user.wsId}`, { waitUntil: "load" });
         // task-149：菜单项在 DropdownMenuContent 内，未展开时不在 DOM ⇒ 必须先展开区头菜单。
         await clickSidebarActionMenuItem(page, "sidebar-import-source");
         const dialog = page.getByRole("dialog");
@@ -273,7 +273,7 @@ test.describe("@host Workspace import", () => {
     }) => {
         const user = await registerUser(request, "oversized");
         seedPage(page, user);
-        await page.goto(`/workspace/${user.wsId}`, { waitUntil: "load" });
+        await page.goto(`/workbench/${user.wsId}`, { waitUntil: "load" });
         // task-769：产品默认 zh-CN 渲染「上传文件」，title 双语取。
         await page.getByTitle(/上传文件|Upload files/).click();
         const uploadInput = page.locator('input[type="file"]').last();

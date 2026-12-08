@@ -186,7 +186,7 @@ test.describe("@host PLAN-0350 workspace file events", () => {
         expect(denied.status(), "non-member must not subscribe").toBe(404);
 
         seedPage(page);
-        await page.goto(`/workspace/${wsId}/environment`, { waitUntil: "domcontentloaded" });
+        await page.goto(`/workbench/${wsId}/environment`, { waitUntil: "domcontentloaded" });
         await startSubscriber(page, wsId);
         await expect
             .poll(async () => (await readSubscriber(page)).status, { timeout: LONG_TIMEOUT_MS })
@@ -224,7 +224,7 @@ test.describe("@host PLAN-0350 workspace file events", () => {
         page,
     }) => {
         seedPage(page);
-        await page.goto(`/workspace/${wsId}`, { waitUntil: "load" });
+        await page.goto(`/workbench/${wsId}`, { waitUntil: "load" });
         // task-134（DSD-1507 ①）：同一个读数换了节点 —— 会话头不再渲染 workspace-event-status
         // （页面身份行只留标题/查看者/风险），文件事件连接态现在由底部状态栏承载
         // （WorkspaceStatusBar.vue 的 workspace-status-connection，data-connection-state 派生自
@@ -280,7 +280,7 @@ test.describe("@host PLAN-0350 workspace file events", () => {
         const delWs = String((await created.json()).id ?? "");
 
         seedPage(page);
-        await page.goto(`/workspace/${wsId}/environment`, { waitUntil: "domcontentloaded" });
+        await page.goto(`/workbench/${wsId}/environment`, { waitUntil: "domcontentloaded" });
         await startSubscriber(page, delWs);
         await expect
             .poll(async () => (await readSubscriber(page)).status, { timeout: LONG_TIMEOUT_MS })

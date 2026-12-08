@@ -240,7 +240,7 @@ test.describe("@host PLAN-0639 M1 — multi-root workspace (roots[] wire)", () =
         expect(added.status, `add root precondition failed: ${added.body.raw}`).toBe(201);
 
         await loginViaForm(page, user.email);
-        await page.goto(`/workspace/${ws.id}`, { waitUntil: "load" });
+        await page.goto(`/workbench/${ws.id}`, { waitUntil: "load" });
 
         // 实测（trace 证据）：表单登录后直达 /workspace/:id 时，FileTreePanel 的 onMounted
         // loadTree 可能早于 auth.selectWorkspace 完成 → 静默空树（无 list_directory 请求、

@@ -153,7 +153,7 @@ async function bootstrapUnboundPrincipalSession(
         { id: auth.workspaceId, name: "V10 Workspace" },
     );
 
-    await page.goto(`/workspace/${auth.workspaceId}`, { waitUntil: "domcontentloaded" });
+    await page.goto(`/workbench/${auth.workspaceId}`, { waitUntil: "domcontentloaded" });
     await page.getByTestId("workspace-create-session").click();
     const agentSelect = page.getByTestId("workspace-agent-principal-select");
     await expect(agentSelect).toBeVisible();
