@@ -17,37 +17,30 @@ import OrgMemberInstanceAgentSection from "./OrgMemberInstanceAgentSection.vue";
 import OrgMemberWorkspaceSection from "./OrgMemberWorkspaceSection.vue";
 import ShortIdText from "../../../components/ShortIdText.vue";
 
-/**
- * task-1517 按成员类型分支（账号多一段权限包）；task-1556 容器由右侧 Sheet 改为居中 Dialog。
- * 只换容器不重排层级：宽度取 `workbench` 档（1024，不裸写 `max-w-*`），高度 `max-h-[80vh]`
- * + `overflow-y-auto`（视口相对，合形态门 R2/R1）。权限只有一份服务端求值结果，本页不交集运算。
- */
+/** task-1517 按成员类型分支；task-1556 容器改为居中 Dialog（`workbench` 宽档、`max-h-[80vh]` 可滚）。
+ * 权限只有一份服务端求值结果，本页不交集运算。 */
 const props = defineProps<{
     member: ApiOrgUnitMember | null;
     open: boolean;
-    /** 成员直接挂载单元的名字：调用方从树节点注册表解析；解析不到由调用方回退传 id。 */
+    /** 成员直接挂载单元的名字；task-1474 写操作护栏，false 隐藏按钮，原因常驻显示。 */
     unitName: string;
-    /** task-1474：写操作护栏；false 隐藏对应按钮，原因由 blockedReason 常驻显示。 */
     canChangeRole?: boolean;
     canRemove?: boolean;
     blockedReason?: string;
 }>();
 const emit = defineEmits<{
     "update:open": [boolean];
-    /** task-136：写面已接真实契约 ⇒ 两个动作交给页面的写窗口（本抽屉不自己发请求）。 */
+    /** task-136：动作交给页面写窗口，本抽屉不发请求。 */
     "change-role": [member: ApiOrgUnitMember];
     remove: [member: ApiOrgUnitMember];
     /** 子区块（如 Agent clone）写成功；宿主列表需重新读面。 */
     changed: [];
 }>();
-
 /** 转发子区块的写成功事件；真正的列表刷新在宿主 `OrgUnitMemberList` 的 `load`。 */
 function forwardChanged(): void {
     emit("changed");
 }
-
 const { t } = useI18n();
-
 const kindLabel = computed(() =>
     props.member?.memberKind === "human" ? t("orgMembers.kindHuman") : t("orgMembers.kindAgent"),
 );
