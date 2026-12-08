@@ -6,6 +6,7 @@ import com.cc01cc.p.xihe.cp.egress.OutboundHttpResponse;
 import com.cc01cc.p.xihe.cp.egress.OutboundTarget;
 import com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.proxy.ProxySelection;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -312,8 +313,13 @@ public class ProviderModelDescriptorService {
                         connectionProfiles.transportHeaders(connection)),
                 apiKey);
         try {
+            String storedProxy = connection.getProxySelection();
+            ProxySelection proxySelection = storedProxy == null || storedProxy.isBlank()
+                    ? ProxySelection.systemValue()
+                    : ProxySelection.parse(storedProxy);
             OutboundHttpResponse response = httpExecutor.execute(
-                    discoveryTarget, "GET", headers, null, CONNECT_TIMEOUT, REQUEST_TIMEOUT);
+                    discoveryTarget, proxySelection, "GET", headers, null,
+                    CONNECT_TIMEOUT, REQUEST_TIMEOUT);
             byte[] body = readBounded(response.body());
             if (response.statusCode() == 401 || response.statusCode() == 403) {
                 throw new CatalogRejected(apiKey == null ? REASON_UNREACHABLE : REASON_CREDENTIALS);
