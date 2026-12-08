@@ -147,3 +147,31 @@ test("chooseBindablePortBase escapes a wide reserved range instead of giving up"
         assert.ok(!reserved.has(base + offset), `block ${base} overlaps a reserved port`);
     }
 });
+
+test("chooseBindablePortBase sweeps the range when the hash neighbourhood is pinned", async () => {
+    // Measured shape: the reserved cluster sat above the hash origin and covered every
+    // candidate the capped alternating walk would try, while the low end was still free.
+    const origin = 32_000 + (Math.abs(hash32("pinned-neighbourhood")) % 401);
+    const reservedBelow = Math.max(32_000, origin - 200);
+    const reserved = new Set<number>();
+    for (let port = reservedBelow; port <= 32_400; port += 1) reserved.add(port);
+    const base = await chooseBindablePortBase({
+        seed: "pinned-neighbourhood",
+        offsets: [0, 1, 2, 3, 4, 10, 11, 12],
+        portMin: 32_000,
+        portMax: 32_400,
+        maxCandidates: 16,
+        probe: async (port) =>
+            reserved.has(port) ? { state: "in-use", port } : { state: "free" },
+    });
+    assert.ok(base < reservedBelow, `sweep must return the free low end, got ${base}`);
+});
+
+/** Mirror of the guard's hash so the case above pins the cluster around the same origin. */
+function hash32(input: string): number {
+    let hash = 0;
+    for (let index = 0; index < input.length; index += 1) {
+        hash = (hash * 31 + input.charCodeAt(index)) | 0;
+    }
+    return hash;
+}

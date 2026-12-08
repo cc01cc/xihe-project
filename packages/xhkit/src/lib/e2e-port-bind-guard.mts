@@ -161,11 +161,7 @@ export async function chooseBindablePortBase({
     const span = portMax - width + 1 - portMin;
     if (span <= 0) throw new Error(`no room for a ${width}-port block in ${portMin}-${portMax}`);
     const first = portMin + (Math.abs(hash32(seed)) % (span + 1));
-    for (let step = 0; step <= span && step < maxCandidates; step += 1) {
-        // Alternate forward/backward so a cluster of occupied blocks around the
-        // hash origin does not burn every candidate before escaping it.
-        const signed = step === 0 ? 0 : Math.ceil(step / 2) * (step % 2 === 1 ? 1 : -1);
-        const base = portMin + ((first - portMin + signed + (span + 1)) % (span + 1));
+    const probeBlock = async (base: number): Promise<boolean> => {
         let usable = true;
         for (const offset of offsets) {
             const port = base + offset;
@@ -179,7 +175,22 @@ export async function chooseBindablePortBase({
                 break;
             }
         }
-        if (usable) return base;
+        return usable;
+    };
+    // Pass 1: alternate around the hash origin. This keeps the common case cheap and
+    // deterministic, and handles a handful of pinned blocks near the origin.
+    for (let step = 0; step <= span && step < maxCandidates; step += 1) {
+        const signed = step === 0 ? 0 : Math.ceil(step / 2) * (step % 2 === 1 ? 1 : -1);
+        const base = portMin + ((first - portMin + signed + (span + 1)) % (span + 1));
+        if (await probeBlock(base)) return base;
+    }
+    // Pass 2: a workstation can reserve one huge contiguous cluster that swallows every
+    // candidate around the hash origin. Measured 2026-12-08: 879 of 2111 bases here were
+    // reserved by proxy/virtual adapters and the cluster sat above the hash origin, so the
+    // 256-candidate walk never reached the free low end. Sweep the whole range from portMin
+    // before declaring the lane impossible; early-exit on the first usable block.
+    for (let base = portMin; base <= portMin + span; base += 1) {
+        if (await probeBlock(base)) return base;
     }
     throw new Error(`no fully bindable ${width}-port block in ${portMin}-${portMax}`);
 }
