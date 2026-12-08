@@ -169,7 +169,12 @@ describe("NotificationsView", () => {
             if (String(url).startsWith("/announcements/subscriptions")) return [];
             if (String(url).startsWith("/announcements")) return [];
             if (String(url).startsWith("/user-notifications/security-access")) {
-                throw new ApiError({ status: 403, code: "FORBIDDEN", detail: "denied" });
+                throw new ApiError({
+                    status: 403,
+                    code: "FORBIDDEN",
+                    detail: "denied",
+                    requestId: "test-request",
+                });
             }
             return [];
         });

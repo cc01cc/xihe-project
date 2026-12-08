@@ -135,7 +135,7 @@ describe("McpBudgetPanel (task-1858)", () => {
         const wrapper = mountPanel("instance");
         await flushPromises();
         expect(vi.mocked(listMcpBudgetCaps)).toHaveBeenCalledWith("instance", undefined);
-        expect(wrapper.get('[data-testid="mcp-budget-editor"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="mcp-budget-editor"]').exists()).toBe(true);
         expect(wrapper.text()).toContain("maxTokens 不可编辑");
     });
 
@@ -161,7 +161,7 @@ describe("McpBudgetPanel (task-1858)", () => {
         expect(wrapper.get('[data-testid="mcp-budget-usage-calls"]').text()).toContain(
             "有效上限 10",
         );
-        expect(wrapper.get('[data-testid="mcp-budget-run-readonly"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="mcp-budget-run-readonly"]').exists()).toBe(true);
     });
 
     it("saves a workspace cap without ever sending maxTokens", async () => {
@@ -196,7 +196,10 @@ describe("McpBudgetPanel (task-1858)", () => {
         ).toBeUndefined();
         expect(wrapper.find('[data-testid="mcp-budget-input-error"]').exists()).toBe(false);
         expect(vi.mocked(putMcpBudgetCap)).toHaveBeenCalled();
-        const sent = vi.mocked(putMcpBudgetCap).mock.calls[0]![0] as Record<string, unknown>;
+        const sent = vi.mocked(putMcpBudgetCap).mock.calls[0]![0] as unknown as Record<
+            string,
+            unknown
+        >;
         expect(sent).not.toHaveProperty("maxTokens");
         expect(sent).toMatchObject({ maxCalls: 3, maxBytes: null, softPct: 80 });
     });

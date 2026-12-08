@@ -112,7 +112,7 @@ function mountPanel(props: Record<string, unknown> = {}) {
 }
 
 /** 树本体（stub）—— 读它收到的 props，或从它发出 `declare-nested-repo`。 */
-function treeOf(wrapper: ReturnType<typeof mountPanel>): ReturnType<typeof mountPanel> {
+function treeOf(wrapper: ReturnType<typeof mountPanel>) {
     return wrapper.findComponent(FileTreeStub);
 }
 
@@ -147,7 +147,13 @@ beforeEach(() => {
     wsStub.workspaceRoots = [];
     authStub.canWriteWorkspace = true;
     apiStub.listWorkspaceNestedRepos.mockResolvedValue([...REPOS]);
-    apiStub.addWorkspaceRoot.mockResolvedValue({ id: "root-1", alias: null, position: 1 });
+    apiStub.addWorkspaceRoot.mockResolvedValue({
+        id: "root-1",
+        alias: null,
+        position: 1,
+        access: "write",
+        default: false,
+    });
 });
 
 describe("task-188 nested-repos 的工作区上下文来源", () => {
@@ -315,7 +321,7 @@ describe("nested repos panel（新 IA：面板下传 + root CRUD，卡片 IA 已
         tree.vm.$emit("declare-nested-repo", "vendor/lib");
         expect(apiStub.addWorkspaceRoot).toHaveBeenCalledTimes(1);
 
-        release({ id: "root-1", alias: null, position: 1 });
+        release({ id: "root-1", alias: null, position: 1, access: "write", default: false });
         await flushPromises();
         await nextTick();
         expect(tree.props("nestedRepoDeclaring")).toBe(false);

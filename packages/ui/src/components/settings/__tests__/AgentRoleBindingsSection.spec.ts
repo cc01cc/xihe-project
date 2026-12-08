@@ -91,6 +91,7 @@ beforeEach(() => {
         {
             principalId: "agent-1",
             name: "Research Agent",
+            origin: "USER",
             templateId: null,
             templateName: null,
             createdAt: "2026-11-05T00:00:00Z",

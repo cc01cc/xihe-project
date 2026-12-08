@@ -59,6 +59,7 @@ function mountDock(
         tabs: { id: string; label: string }[];
         activeTab: string;
         width: number;
+        maxWidth?: number;
         maxVisibleTabs: number;
         defaultWidth: number;
         focus: boolean;

@@ -314,7 +314,7 @@ describe("OnboardingView managed MCP runtime", () => {
         const shell = wrapper.get('[data-testid="onboarding-shell"]');
         const providerBody = wrapper.get('[data-testid="onboarding-provider-body"]');
         const finish = wrapper.get('[data-testid="onboarding-provider-finish"]');
-        const recommendations = wrapper.get('[data-testid="onboarding-mcp-recommendations"]');
+        const recommendations = wrapper.find('[data-testid="onboarding-mcp-recommendations"]');
         const catalogScroll = wrapper.get('[data-testid="instance-mcp-catalog"]');
         expect(recommendations.exists()).toBe(true);
         expect(catalogScroll.classes()).toEqual(
@@ -329,7 +329,7 @@ describe("OnboardingView managed MCP runtime", () => {
         expect(shell.classes()).toContain("max-w-6xl");
         expect(providerBody.classes()).toContain("grid-rows-[auto_minmax(0,1fr)]");
         expect(providerBody.classes()).toContain("lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]");
-        expect(wrapper.get('[data-testid="onboarding-mcp-recommendations"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="onboarding-mcp-recommendations"]').exists()).toBe(true);
         await finish.trigger("click");
         expect(pushMock).toHaveBeenCalledWith("/workbench");
         wrapper.unmount();
@@ -476,8 +476,8 @@ describe("OnboardingView managed MCP runtime", () => {
         expect(wrapper.get('[data-testid="onboarding-mcp-runtime-body"]').classes()).toContain(
             "overflow-y-auto",
         );
-        expect(wrapper.get('[data-testid="onboarding-mcp-runtime-summary"]').exists()).toBe(true);
-        expect(wrapper.get('[data-testid="onboarding-mcp-runtime-consent"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="onboarding-mcp-runtime-summary"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="onboarding-mcp-runtime-consent"]').exists()).toBe(true);
         expect(wrapper.text()).not.toContain("installDir");
         expect(wrapper.text()).not.toContain("C:\\Users");
         expect(wrapper.text()).not.toContain("NODE_RUNTIME_MISSING");

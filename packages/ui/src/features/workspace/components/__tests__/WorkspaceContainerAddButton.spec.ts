@@ -13,7 +13,7 @@ const i18n = createI18n({
                 containerPlusNew: sourceI18n.global.t(
                     "workspace.containerPlusNew",
                     {},
-                    { locale: "en-US" },
+                    { locale: "en" },
                 ),
                 dockTabOpen: "Open",
             },

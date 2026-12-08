@@ -65,7 +65,7 @@ function gotoWorkspace(): void {
     routeState.name = "workbench-workspace";
     routeState.path = "/workbench/workspace-1";
     routeState.fullPath = "/workbench/workspace-1";
-    routeState.params = { workspaceId: "workspace-1" };
+    routeState.params = { workspaceId: "workspace-1", sessionId: "" };
 }
 
 beforeEach(() => {

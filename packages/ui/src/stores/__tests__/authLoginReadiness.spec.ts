@@ -32,6 +32,7 @@ beforeEach(() => {
     sessionStorage.clear();
     vi.mocked(api.login).mockReset().mockResolvedValue({
         accessToken: "login-token",
+        refreshToken: "login-refresh",
         user: mockUser,
     });
     vi.mocked(api.register).mockReset();

@@ -422,7 +422,7 @@ describe("WorkspaceAgentsPanel row-level subject mutations retired (task-1561)",
             row.find(`[data-testid="workspace-agent-unbind-${agent.principalId}"]`).exists(),
         ).toBe(false);
         expect(
-            wrapper.get('[data-testid="agent-unbound-badge-' + agent.principalId + '"]').exists(),
+            wrapper.find('[data-testid="agent-unbound-badge-' + agent.principalId + '"]').exists(),
         ).toBe(true);
     });
 });
@@ -820,7 +820,7 @@ describe("WorkspaceAgentsPanel cap editing (D-160 ④/③)", () => {
             "the save button follows the same capability gate",
         ).toBeUndefined();
 
-        await wrapper.get(`[data-testid="agent-cap-write"]`).setChecked(true);
+        await wrapper.get(`[data-testid="agent-cap-write"]`).setValue(true);
         await wrapper.get(`[data-testid="agent-resource-write"]`).setValue("src/*");
         await saveCap().trigger("click");
         await flushPromises();
@@ -853,7 +853,7 @@ describe("WorkspaceAgentsPanel cap editing (D-160 ④/③)", () => {
         wrapper = await mountOpenedPanel();
 
         await editCap().trigger("click");
-        await wrapper.get(`[data-testid="agent-cap-write"]`).setChecked(true);
+        await wrapper.get(`[data-testid="agent-cap-write"]`).setValue(true);
         await flushPromises();
 
         expect(
@@ -1059,7 +1059,7 @@ describe("WorkspaceAgentsPanel PLAN-0629 read-only memory", () => {
         await wrapper.get(toggle).trigger("click");
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="agent-memory-partitions"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="agent-memory-partitions"]').exists()).toBe(true);
         expect(
             wrapper
                 .get('[data-testid="agent-memory-partition-agent_private"]')
@@ -1292,7 +1292,7 @@ describe("WorkspaceAgentsPanel memory write surface", () => {
         const wrapper = await mountOpenedPanel();
         await wrapper.get(toggle).trigger("click");
         await flushPromises();
-        expect(wrapper.get("[data-testid='agent-memory-partitions']").exists()).toBe(true);
+        expect(wrapper.find("[data-testid='agent-memory-partitions']").exists()).toBe(true);
         return wrapper;
     }
 
@@ -1361,7 +1361,7 @@ describe("WorkspaceAgentsPanel memory write surface", () => {
             .trigger("click");
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="agent-memory-action-error"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="agent-memory-action-error"]').exists()).toBe(true);
     });
 
     it("toggles memory off through the shared Switch and merges the existing contextPolicy", async () => {
@@ -1506,7 +1506,7 @@ describe("WorkspaceAgentsPanel PLAN-0667 roles & skills", () => {
         const wrapper = await mountOpenedPanel();
         const row = expandedAgentRow(wrapper, PRINCIPAL_ID);
 
-        expect(row.get(`[data-testid="agent-skills-failed-${PRINCIPAL_ID}"]`).exists()).toBe(true);
+        expect(row.find(`[data-testid="agent-skills-failed-${PRINCIPAL_ID}"]`).exists()).toBe(true);
         expect(row.find(`[data-testid="agent-skill-bind-${PRINCIPAL_ID}"]`).exists()).toBe(false);
         expect(row.find(`[data-testid="agent-skills-readonly-${PRINCIPAL_ID}"]`).exists()).toBe(
             false,
@@ -2005,8 +2005,8 @@ describe("WorkspaceAgentsPanel task-44 deep-link expansion", () => {
                 PRINCIPAL_ID,
                 WORKSPACE_ID,
             );
-            expect(wrapper.get('[data-testid="agent-memory-partitions"]').exists()).toBe(true);
-            expect(wrapper.get('[data-testid="agent-memory-injection-preference"]').exists()).toBe(
+            expect(wrapper.find('[data-testid="agent-memory-partitions"]').exists()).toBe(true);
+            expect(wrapper.find('[data-testid="agent-memory-injection-preference"]').exists()).toBe(
                 true,
             );
             // 角色 / 技能段：同一主体，且两条只读列表都读过

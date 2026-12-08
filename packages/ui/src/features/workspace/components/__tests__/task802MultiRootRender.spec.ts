@@ -50,7 +50,7 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
 
 const mockedApi = vi.mocked(api, true);
 
-function patchWorkspace(roots: (typeof PRIMARY)[]) {
+function patchWorkspace(roots: (typeof PRIMARY | typeof SECONDARY)[]) {
     useAuthStore().$patch({
         workspace: {
             id: WORKSPACE_ID,

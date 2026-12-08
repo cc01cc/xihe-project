@@ -12,7 +12,9 @@ const routeState = vi.hoisted(() => ({
     proxy: null as null | { query: Record<string, string> },
 }));
 
-const replaceSpy = vi.hoisted(() => vi.fn<() => Promise<void>>(async () => {}));
+const replaceSpy = vi.hoisted(() =>
+    vi.fn<(to: { query?: Record<string, unknown> }) => Promise<void>>(async () => {}),
+);
 
 vi.mock("vue-router", () => {
     const reactiveRoute = reactive(routeState);
@@ -81,7 +83,6 @@ function calendar(
     overrides: Partial<CalendarListEntry> & Pick<CalendarListEntry, "id">,
 ): CalendarListEntry {
     return {
-        id: overrides.id,
         name: "产品日历",
         ownerPrincipalKind: "human",
         ownerPrincipalId: "user-1",

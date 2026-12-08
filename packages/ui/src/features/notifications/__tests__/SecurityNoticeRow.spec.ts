@@ -48,17 +48,17 @@ describe("SecurityNoticeRow（task-1999 行渲染）", () => {
     it("resourceType 切换为 scratchpad_notebook 与未知值都仍渲染一行中性标签", () => {
         const nextValue = mountRow(notice({ resourceType: "scratchpad_notebook" }));
         expect(nextValue.text()).toContain("临时记事本");
-        expect(nextValue.get("article").exists()).toBe(true);
+        expect(nextValue.find("article").exists()).toBe(true);
 
         const unknown = mountRow(notice({ resourceType: "future_resource" }));
         expect(unknown.text()).toContain("其他资源");
-        expect(unknown.get("article").exists()).toBe(true);
+        expect(unknown.find("article").exists()).toBe(true);
     });
 
     it("notificationType 未知值同样走中性兜底，不静默丢弃整行", () => {
         const wrapper = mountRow(notice({ notificationType: "future_notice" }));
         expect(wrapper.text()).toContain("其他访问记录");
-        expect(wrapper.get("article").exists()).toBe(true);
+        expect(wrapper.find("article").exists()).toBe(true);
     });
 
     it("点击行发出 read 事件（已读由读模型统一处理）", async () => {

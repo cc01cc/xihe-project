@@ -190,11 +190,11 @@ describe("useUserChannelSSE", () => {
     });
 
     it("does not open a second fetch when start is called repeatedly while the first attempt is in flight", async () => {
-        let resolveFetch: ((response: Response) => void) | null = null;
+        const fetchGate: { resolve?: (response: Response) => void } = {};
         const fetchImpl = vi.fn<typeof fetch>(
             () =>
                 new Promise<Response>((resolve) => {
-                    resolveFetch = resolve;
+                    fetchGate.resolve = resolve;
                 }),
         );
         const client = createUserChannelSse({
@@ -208,18 +208,18 @@ describe("useUserChannelSSE", () => {
         client.start();
 
         expect(fetchImpl).toHaveBeenCalledTimes(1);
-        resolveFetch?.(new Response("", { status: 200 }));
+        fetchGate.resolve?.(new Response("", { status: 200 }));
         client.dispose();
     });
 
     it("aborts the pending 429 request so a terminal subscriber limit leaves no live connection", async () => {
-        let requestSignal: AbortSignal | null = null;
+        const signalBox: { value: AbortSignal | null } = { value: null };
         const client = createUserChannelSse({
             getToken: () => "token-1",
             onNotified: vi.fn<(sessionId: string, participantId: string) => void>(),
             onSubscriberLimit: vi.fn<(code: string, detail: string | null) => void>(),
             fetchImpl: async (_input, init) => {
-                requestSignal = init?.signal ?? null;
+                signalBox.value = init?.signal ?? null;
                 return new Response(
                     JSON.stringify({ code: "USER_CHANNEL_FULL", detail: "too many tabs" }),
                     {
@@ -232,7 +232,7 @@ describe("useUserChannelSSE", () => {
 
         client.start();
 
-        await vi.waitFor(() => expect(requestSignal?.aborted).toBe(true));
+        await vi.waitFor(() => expect(signalBox.value?.aborted).toBe(true));
     });
 
     it("stops delivering after dispose (abort + no timers left)", async () => {
@@ -312,17 +312,17 @@ describe("useUserChannelSSE", () => {
         const onForbidden = vi.fn<(detail: string | null) => void>();
         const onUnauthorized = vi.fn<() => void>();
         const delays: number[] = [];
-        let requestSignal: AbortSignal | null = null;
+        const signalBox: { value: AbortSignal | null } = { value: null };
         let abortedWhileReadingDetail: boolean | null = null;
         const fetchImpl = vi.fn<typeof fetch>(async (_input, init) => {
-            requestSignal = init?.signal ?? null;
+            signalBox.value = init?.signal ?? null;
             return {
                 ok: false,
                 status: 403,
                 body: null,
                 clone: () => ({
                     json: async () => {
-                        abortedWhileReadingDetail = requestSignal?.aborted ?? null;
+                        abortedWhileReadingDetail = signalBox.value?.aborted ?? null;
                         return {
                             status: 403,
                             code: "FORBIDDEN",
@@ -351,7 +351,7 @@ describe("useUserChannelSSE", () => {
 
         expect(onForbidden).toHaveBeenCalledWith("principal mismatch");
         expect(abortedWhileReadingDetail).toBe(false);
-        expect(requestSignal?.aborted).toBe(true);
+        expect(signalBox.value?.aborted).toBe(true);
         expect(onUnauthorized).not.toHaveBeenCalled();
         expect(delays).toEqual([]);
         expect(fetchImpl).toHaveBeenCalledTimes(1);
@@ -622,11 +622,11 @@ describe("useUserChannelSse shared leader", () => {
     it("broadcasts a terminal 429 subscriber limit to followers without reconnecting", async () => {
         const bus = new ChannelBus();
         const storage = new FakeStorage();
-        let resolveResponse: ((response: Response) => void) | null = null;
+        const responseGate: { resolve?: (response: Response) => void } = {};
         const fetchImpl = vi.fn<typeof fetch>(
             () =>
                 new Promise<Response>((resolve) => {
-                    resolveResponse = resolve;
+                    responseGate.resolve = resolve;
                 }),
         );
         const leaderLimit = vi.fn<(code: string, detail: string | null) => void>();
@@ -659,7 +659,7 @@ describe("useUserChannelSse shared leader", () => {
         follower.start();
         await vi.waitFor(() => expect(follower.role.value).toBe("follower"));
 
-        resolveResponse?.(
+        responseGate.resolve?.(
             new Response(JSON.stringify({ code: "USER_CHANNEL_FULL", detail: "too many tabs" }), {
                 status: 429,
                 headers: { "content-type": "application/problem+json" },

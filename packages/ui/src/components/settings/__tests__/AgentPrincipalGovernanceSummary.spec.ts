@@ -217,7 +217,12 @@ describe("AgentPrincipalGovernanceSummary（task-1986）", () => {
 
     it("403 是权限结论：显示无权态，不把读失败画成空列表", async () => {
         mockedRequest.mockRejectedValue(
-            new ApiError({ status: 403, code: "WORKSPACE_FORBIDDEN", detail: "forbidden" }),
+            new ApiError({
+                status: 403,
+                code: "WORKSPACE_FORBIDDEN",
+                detail: "forbidden",
+                requestId: "test-request",
+            }),
         );
         const wrapper = mountSummary();
         await flushPromises();
@@ -229,7 +234,12 @@ describe("AgentPrincipalGovernanceSummary（task-1986）", () => {
 
     it("普通成员在抽屉里看不到 403 块；绑定页仍保留显式结论", async () => {
         mockedRequest.mockRejectedValue(
-            new ApiError({ status: 403, code: "WORKSPACE_FORBIDDEN", detail: "forbidden" }),
+            new ApiError({
+                status: 403,
+                code: "WORKSPACE_FORBIDDEN",
+                detail: "forbidden",
+                requestId: "test-request",
+            }),
         );
         const wrapper = mountSummary({ hideWhenForbidden: true });
         await flushPromises();

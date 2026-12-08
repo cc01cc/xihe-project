@@ -299,7 +299,7 @@ describe("ProviderHub master-detail", () => {
 
     it("renders the registry requestShape with the template-boundary note (task-1363)", async () => {
         vi.mocked(request).mockImplementation((input) => {
-            const url = typeof input === "string" ? input : input.url;
+            const url = input;
             const path = new URL(url, "http://localhost").pathname;
             if (path.includes("api-input-types")) {
                 return Promise.resolve({
@@ -327,9 +327,7 @@ describe("ProviderHub master-detail", () => {
         const wrapper = await mountHub();
         await selectCurrentConnection(wrapper, workspace);
         await openDetailApiType(wrapper);
-        const shape = wrapper.get('[data-testid="provider-connection-request-shape"]', {
-            includeHidden: true,
-        });
+        const shape = wrapper.find('[data-testid="provider-connection-request-shape"]');
         expect(shape.text()).toContain("chat-completions-request");
         expect(shape.text()).toContain(i18n.global.t("settings.providerHub.requestShapeNote"));
         const catalogNote = wrapper.get(
@@ -395,7 +393,7 @@ describe("ProviderHub master-detail", () => {
         const modal = wrapper.get('[data-testid="provider-connection-detail"]');
         // task-146：编辑既有连接默认停在「保留当前绑定」，密钥输入框根本不渲染 ⇒ 无从预填。
         expect(modal.find('input[type="password"]').exists()).toBe(false);
-        expect(modal.get('[data-testid="provider-credential-current"]').exists()).toBe(true);
+        expect(modal.find('[data-testid="provider-credential-current"]').exists()).toBe(true);
         // BL-476 L1 pilot: discovery is the vendored reka `Select` now, so the
         // modal no longer holds a native <select>; the closed trigger must still
         // surface the stored value instead of rendering empty.
@@ -616,7 +614,7 @@ describe("ProviderHub master-detail", () => {
             .get('[data-testid="provider-model-preserved-manual-model"] button')
             .trigger("click");
         expect(
-            models.get('[data-testid="provider-model-detail-preserved-manual-model"]').exists(),
+            models.find('[data-testid="provider-model-detail-preserved-manual-model"]').exists(),
         ).toBe(true);
         expect(models.find('[data-slot="select-trigger"]').exists()).toBe(true);
         wrapper.unmount();
@@ -732,7 +730,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
         options: { profile?: string; modelParams?: string; inputTypes?: unknown[] } = {},
     ) {
         vi.mocked(request).mockImplementation((input) => {
-            const url = typeof input === "string" ? input : input.url,
+            const url = input,
                 parsed = new URL(url, "http://localhost");
             if (parsed.pathname.endsWith("/models")) {
                 return Promise.resolve(catalog as never);
@@ -756,7 +754,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
             .mocked(request)
             .mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "PUT")
             .map(([input, init]) => ({
-                url: typeof input === "string" ? input : input.url,
+                url: input,
                 body: JSON.parse(String((init as RequestInit).body ?? "{}")) as Record<
                     string,
                     string
@@ -964,7 +962,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
     it("task-26：采样参数草稿脏状态按数值比较，未改不脏 / 改数值才脏 / 保存后回落", async () => {
         let storedParams = JSON.stringify({ "mimo-v2.5": { maxTokens: 4096 } });
         vi.mocked(request).mockImplementation((input, init) => {
-            const url = typeof input === "string" ? input : input.url,
+            const url = input,
                 parsed = new URL(url, "http://localhost");
             if (init?.method === "PUT") {
                 const body = JSON.parse(String(init.body ?? "{}")) as Record<string, string>;
@@ -1449,12 +1447,12 @@ describe("ProviderHub credential binding (task-146)", () => {
         expect(modes[0]!.attributes("data-testid")).toBe("provider-credential-mode-inline");
         expect(modes[1]!.attributes("data-testid")).toBe("provider-credential-mode-bind");
         // 默认选中新建密钥：内联输入框在，绑定下拉不在；第三个「新建一条凭据」按钮已删除。
-        expect(modal.get('[data-testid="provider-credential-api-key"]').exists()).toBe(true);
+        expect(modal.find('[data-testid="provider-credential-api-key"]').exists()).toBe(true);
         expect(modal.find('[data-testid="provider-credential-select"]').exists()).toBe(false);
         expect(modal.find('[data-testid="provider-credential-create"]').exists()).toBe(false);
         await modes[1]!.trigger("click");
         expect(modal.find('[data-testid="provider-credential-api-key"]').exists()).toBe(false);
-        expect(modal.get('[data-testid="provider-credential-select"]').exists()).toBe(true);
+        expect(modal.find('[data-testid="provider-credential-select"]').exists()).toBe(true);
         wrapper.unmount();
     });
 

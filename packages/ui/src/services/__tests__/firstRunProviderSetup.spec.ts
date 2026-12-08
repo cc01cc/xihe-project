@@ -53,6 +53,7 @@ function configStore(profileModel = "deepseek-flash") {
             providers: {
                 "connection-1": {
                     connectionId: "connection-1",
+                    status: "ready" as const,
                     models: [{ name: "deepseek-flash", capabilities: { chat: true } }],
                 },
             },

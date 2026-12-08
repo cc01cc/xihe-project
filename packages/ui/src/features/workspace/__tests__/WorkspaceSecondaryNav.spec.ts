@@ -162,7 +162,7 @@ describe("WorkspaceSecondaryNav 溢出提示（390px）", () => {
         );
 
         nav.element.scrollLeft = 0;
-        more.element.click();
+        (more.element as HTMLElement).click();
         await flushPromises();
         expect(nav.element.scrollLeft).toBeGreaterThan(0);
 

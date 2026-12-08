@@ -53,6 +53,7 @@ vi.mock("../../../composables/api", async (importOriginal) => {
                 status: 404,
                 code: "AGENT_PRINCIPAL_NOT_FOUND",
                 detail: "not found",
+                requestId: "test-request",
             }),
         ),
     };
@@ -241,6 +242,7 @@ describe("AgentPrincipalDetailDrawer", () => {
     it("模型区只发自己改过的键（PATCH absent=不触碰）", async () => {
         const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
             principalId: "p-1",
+            systemPrompt: null,
             defaultModelProvider: "anthropic",
             defaultModelName: "claude-x",
             allowedModels: [{ provider: "openai", model: "gpt-4o-mini" }],
@@ -287,6 +289,7 @@ describe("AgentPrincipalDetailDrawer", () => {
     it("委派预算：只发 delegationPolicy；清空发显式 null", async () => {
         const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
             principalId: "p-1",
+            systemPrompt: null,
             defaultModelProvider: null,
             defaultModelName: null,
             allowedModels: null,
@@ -310,6 +313,7 @@ describe("AgentPrincipalDetailDrawer", () => {
     it("可被分派：随委派预算同批 PATCH，回填持久值", async () => {
         const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
             principalId: "p-1",
+            systemPrompt: null,
             defaultModelProvider: null,
             defaultModelName: null,
             allowedModels: null,
@@ -335,6 +339,7 @@ describe("AgentPrincipalDetailDrawer", () => {
     it("可被分派：列表投影缺失该字段时保持未知，不把 UI 默认写回 CP", async () => {
         const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
             principalId: "p-1",
+            systemPrompt: null,
             defaultModelProvider: null,
             defaultModelName: null,
             allowedModels: null,
@@ -357,6 +362,7 @@ describe("AgentPrincipalDetailDrawer", () => {
     it("记忆：纯布尔翻转即 PATCH（没有保存按钮），writeMode/types 原样带回去", async () => {
         const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
             principalId: "p-1",
+            systemPrompt: null,
             defaultModelProvider: null,
             defaultModelName: null,
             allowedModels: null,
@@ -388,6 +394,7 @@ describe("AgentPrincipalDetailDrawer", () => {
             .mockRejectedValueOnce(forbidden("GUARD_CONTEXT_POLICY_IMMUTABLE"))
             .mockResolvedValueOnce({
                 principalId: "p-1",
+                systemPrompt: null,
                 defaultModelProvider: null,
                 defaultModelName: null,
                 allowedModels: null,
@@ -428,6 +435,7 @@ describe("AgentPrincipalDetailDrawer", () => {
     it("统一提交点：无草稿时禁用；多段有草稿时一次点击按段顺序 PATCH（task-34 J2）", async () => {
         const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
             principalId: "p-1",
+            systemPrompt: null,
             defaultModelProvider: "anthropic",
             defaultModelName: "claude-x",
             allowedModels: null,
@@ -458,6 +466,7 @@ describe("AgentPrincipalDetailDrawer", () => {
     it("钩子：移除后保存；清空全部 ⇒ hooks 显式 null", async () => {
         const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
             principalId: "p-1",
+            systemPrompt: null,
             defaultModelProvider: null,
             defaultModelName: null,
             allowedModels: null,
@@ -549,6 +558,7 @@ describe("AgentPrincipalDetailDrawer", () => {
     it("task-1740：添加的 fixed pair 按原 wire 形状提交", async () => {
         const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
             principalId: "p-1",
+            systemPrompt: null,
             defaultModelProvider: null,
             defaultModelName: null,
             allowedModels: null,
@@ -740,6 +750,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         await wrapper.setProps({ open: false, principal: null });
         resolveUpdate?.({
             principalId: "p-1",
+            systemPrompt: null,
             defaultModelProvider: "openai",
             defaultModelName: "claude-x",
             allowedModels: null,
@@ -832,6 +843,7 @@ describe("AgentPrincipalDetailDrawer", () => {
     it("R38：白名单已退役 —— 存量 allowedModels 不渲染、保存也不提交", async () => {
         const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
             principalId: "p-1",
+            systemPrompt: null,
             defaultModelProvider: "anthropic",
             defaultModelName: "claude-x",
             allowedModels: [{ provider: "openai", model: "gpt-4o-mini" }],

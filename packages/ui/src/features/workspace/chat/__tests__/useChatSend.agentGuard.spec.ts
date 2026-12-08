@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { defineComponent, h, ref } from "vue";
+import { defineComponent, h, ref, type Ref } from "vue";
 import { mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { i18n } from "../../../../i18n";
@@ -278,8 +278,8 @@ describe("useChatSend · task-1894 message-only receipt", () => {
                 "explicit recipient",
                 undefined,
                 asParticipantId,
-                cc,
-                toParticipantIds,
+                cc ? [...cc] : undefined,
+                toParticipantIds ? [...toParticipantIds] : undefined,
             );
 
             expect(receiptOf(`message-${_label}`)).toBeUndefined();

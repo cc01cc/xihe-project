@@ -1405,7 +1405,7 @@ describe("task-1956 session stream status wiring", () => {
             "alert",
         );
         expect(disconnected.text()).toContain(i18n.global.t("chat.sessionStreamDisconnected"));
-        const reconnectButton = disconnected.get('[data-testid="session-stream-reconnect"]');
+        const reconnectButton = disconnected.find('[data-testid="session-stream-reconnect"]');
         expect(reconnectButton.exists()).toBe(true);
         await reconnectButton.trigger("click");
         expect(reconnect).toHaveBeenCalledTimes(1);

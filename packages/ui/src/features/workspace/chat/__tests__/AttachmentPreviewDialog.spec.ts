@@ -520,7 +520,7 @@ describe("AttachmentPreviewDialog scroll lock", () => {
     it("keeps the page locked when the preview closes under an open BaseModal", async () => {
         document.body.style.overflow = "scroll";
         const outer = mount(BaseModal, {
-            props: { show: true, title: "Outer" },
+            props: { show: true, title: "Outer", width: "confirm" },
             global: { plugins: [i18n] },
         });
         expect(document.body.style.overflow).toBe("hidden");

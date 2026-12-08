@@ -44,7 +44,12 @@ const removeParticipant = vi.mocked(api.removeSessionParticipant);
 const apiUpdate = vi.mocked(api.updateSessionParticipant);
 const apiAdvanceCursor = vi.mocked(api.advanceParticipantCursor);
 
-const ALL_CAPS: SessionParticipantCapabilities = { view: true, manage: true, mention: true };
+const ALL_CAPS: SessionParticipantCapabilities = {
+    view: true,
+    manage: true,
+    mention: true,
+    speakAs: true,
+};
 
 const AGENT: SessionParticipantView = {
     participantId: "p-agent",
@@ -137,7 +142,7 @@ describe("SessionParticipantsPanel states (PLAN-0623 N3)", () => {
     it("hides the rows when the caller may not view participants", async () => {
         getParticipants.mockResolvedValueOnce({
             participants: [HUMAN],
-            capabilities: { view: false, manage: false, mention: false },
+            capabilities: { view: false, manage: false, mention: false, speakAs: false },
         });
         const wrapper = mountPanel();
         await flushPromises();
@@ -249,7 +254,7 @@ describe("SessionParticipantsPanel rows and gating (PLAN-0623 U2/F-01)", () => {
     it("disables mention and remove before the click when capabilities deny them", async () => {
         getParticipants.mockResolvedValueOnce({
             participants: [HUMAN],
-            capabilities: { view: true, manage: false, mention: false },
+            capabilities: { view: true, manage: false, mention: false, speakAs: false },
         });
         const wrapper = mountPanel();
         await flushPromises();
@@ -436,7 +441,7 @@ describe("SessionParticipantsPanel T3.6/T3.7 and policy editing (PLAN-0623)", ()
     it("does not emit a mention when the capability denies it", async () => {
         getParticipants.mockResolvedValueOnce({
             participants: [HUMAN],
-            capabilities: { view: true, manage: true, mention: false },
+            capabilities: { view: true, manage: true, mention: false, speakAs: false },
         });
         const wrapper = mountPanel();
         await flushPromises();
@@ -447,7 +452,7 @@ describe("SessionParticipantsPanel T3.6/T3.7 and policy editing (PLAN-0623)", ()
 });
 
 describe("ParticipantRow without a display name (PLAN-0623 human-display fix)", () => {
-    const NAMELESS: SessionParticipantView = { ...HUMAN, displayName: null };
+    const NAMELESS = { ...HUMAN, displayName: null } as unknown as SessionParticipantView;
 
     it("shows a localized placeholder instead of leaking a UUID", async () => {
         getParticipants.mockResolvedValueOnce({ participants: [NAMELESS], capabilities: ALL_CAPS });
@@ -666,11 +671,12 @@ describe("SessionParticipantsPanel · task-452 添加智能体进名册", () => 
     const ADDABLE = {
         principalId: "a10fe61d-3eca-4b12-b45e-f77238d237f1",
         name: "审计MiMo助手",
+        origin: "USER" as const,
         templateId: null,
         templateName: null,
         createdAt: "2026-11-14T00:00:00Z",
         permissionsSnapshot: [],
-        capSource: "baseline",
+        capSource: "baseline" as const,
         bound: true,
         disabled: false,
     };

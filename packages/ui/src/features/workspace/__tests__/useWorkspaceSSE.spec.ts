@@ -33,7 +33,11 @@ vi.mock("@/services/chatTransport", () => ({
 function leaderDeps(): SharedLeaderDeps {
     return {
         locks: {
-            request: (_name, _options, callback) => callback().then(() => undefined),
+            request: (
+                _name: string,
+                _options: { mode: "exclusive" },
+                callback: () => Promise<void>,
+            ) => callback().then(() => undefined),
         },
         storage: null,
         channelFactory: () => null,
@@ -383,7 +387,11 @@ describe("useWorkspaceSSE", () => {
     it("does not open an upstream when a pending leader grant lands after unmount", async () => {
         let grant!: () => Promise<void>;
         const pendingLocks: SharedLeaderDeps["locks"] = {
-            request: (_name, _options, callback) => {
+            request: (
+                _name: string,
+                _options: { mode: "exclusive" },
+                callback: () => Promise<void>,
+            ) => {
                 grant = callback;
                 return new Promise(() => undefined);
             },

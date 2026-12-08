@@ -163,7 +163,7 @@ describe("InstanceAgentSkillsDialog（task-402 实例档）", () => {
             }),
         ]);
         const previous = i18n.global.locale.value;
-        i18n.global.locale.value = "en-US";
+        i18n.global.locale.value = "en";
         try {
             const wrapper = mountDialog();
             await flushPromises();

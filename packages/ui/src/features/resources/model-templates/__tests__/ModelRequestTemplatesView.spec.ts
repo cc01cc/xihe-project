@@ -101,7 +101,7 @@ beforeEach(() => {
             contextTemplateVersion: 2,
         },
     ];
-    readTemplateConfig.mockImplementation(async (layer) => {
+    readTemplateConfig.mockImplementation(async (layer): Promise<Record<string, string>> => {
         if (layer === "instance") {
             return { templates: JSON.stringify([builtinV1, builtinV2]) };
         }

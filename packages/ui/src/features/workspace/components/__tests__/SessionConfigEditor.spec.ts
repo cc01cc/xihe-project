@@ -257,7 +257,7 @@ describe("task-1861 SessionConfigEditor", () => {
         await wrapper.get('[data-testid="session-config-editor-save"]').trigger("click");
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="session-config-editor-conflict"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="session-config-editor-conflict"]').exists()).toBe(true);
         expect(
             (
                 wrapper.get('[data-testid="session-config-editor-draft-agent-config.runMaxTurns"]')

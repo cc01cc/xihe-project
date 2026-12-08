@@ -536,14 +536,17 @@ describe("C1 层次：卡片阴影 + 可见边界（暗色档 dark / neutral）"
     it("calendar month neutral chips keep --foreground ≥ 4.5 over --card and --muted", () => {
         // 月视图状态已改为中性徽标 + 线型；颜色只表达成员/日历身份，不再按状态着色。
         // 这里保住中性 chip 的真实底面：普通/待确认落在 --card，已取消落在 --muted。
-        for (const theme of [light, dark] as const) {
+        for (const [themeName, theme] of [
+            ["light", light],
+            ["dark", dark],
+        ] as const) {
             for (const surfaceName of ["--card", "--muted"] as const) {
                 const backdrop = surface(surfaceName, theme);
                 const foreground = tokenToRgba(theme.decls, "--foreground");
                 const ratio = round3(contrastRatio(foreground, backdrop));
                 expect(
                     ratio,
-                    `calendar neutral chip (${theme.name}) ${surfaceName} < 4.5`,
+                    `calendar neutral chip (${themeName}) ${surfaceName} < 4.5`,
                 ).toBeGreaterThanOrEqual(4.5);
             }
         }

@@ -14,7 +14,7 @@ const i18n = createI18n({
         en: {
             ...realMessages.en,
             settings: {
-                ...realMessages.en.settings,
+                ...(realMessages.en.settings as Record<string, unknown>),
                 notSet: "(not set)",
                 empty: "(empty)",
                 resetToDefault: "Reset",
@@ -58,7 +58,7 @@ const i18n = createI18n({
                 jsonValid: "Valid JSON",
                 jsonFormat: "Format",
             },
-            common: { ...realMessages.en.common, save: "Save" },
+            common: { ...(realMessages.en.common as Record<string, unknown>), save: "Save" },
         },
     },
 });

@@ -63,11 +63,11 @@ function stubWorkspaceData() {
     vi.spyOn(api, "getSessions").mockResolvedValue({
         sessions: [],
         workspace: null,
-    } as Awaited<ReturnType<typeof api.getSessions>>);
+    } as unknown as Awaited<ReturnType<typeof api.getSessions>>);
     vi.spyOn(api, "getWorkspacelessSessions").mockResolvedValue({
         sessions: [],
         workspace: null,
-    } as Awaited<ReturnType<typeof api.getWorkspacelessSessions>>);
+    } as unknown as Awaited<ReturnType<typeof api.getWorkspacelessSessions>>);
 }
 
 async function mountCollapsedSidebar() {

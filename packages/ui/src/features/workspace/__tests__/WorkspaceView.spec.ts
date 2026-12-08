@@ -1319,7 +1319,7 @@ it("PROVIDER_CONNECTION_AMBIGUOUS：notice 指出多条连接并给出处置", a
     const notice = wrapper.get('[data-testid="workspace-agent-session-notice"]');
     expect(notice.text()).toContain(globalCopy("workspace.providerNoticeAmbiguousConnection"));
     expect(notice.text()).toContain("multiple usable connections");
-    expect(wrapper.get('[data-testid="workspace-agent-provider-member-guidance"]').exists()).toBe(
+    expect(wrapper.find('[data-testid="workspace-agent-provider-member-guidance"]').exists()).toBe(
         true,
     );
 });

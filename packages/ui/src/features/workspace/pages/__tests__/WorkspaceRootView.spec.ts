@@ -142,7 +142,6 @@ beforeEach(() => {
             createdAt: "2026-12-01T00:00:00Z",
             updatedAt: "2026-12-03T00:00:00Z",
             workspaceId: WORKSPACE_ID,
-            archived: false,
         },
     ];
 });
@@ -190,8 +189,8 @@ describe("WorkspaceRootView hierarchy (task-1870)", () => {
         const wrapper = mount(WorkbenchView, { global: { plugins: [i18n] } });
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="workspace-root-page"]').exists()).toBe(true);
-        expect(wrapper.get('[data-testid="workspace-overview-page"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="workspace-root-page"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="workspace-overview-page"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="workspace-recent-sessions"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="workspace-workbench"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="workspace-container-tabs"]').exists()).toBe(false);

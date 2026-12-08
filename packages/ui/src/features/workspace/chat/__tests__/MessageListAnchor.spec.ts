@@ -80,7 +80,7 @@ function mountList(
     extra: Record<string, unknown> = {},
     options: { realSearch?: boolean; attachTo?: HTMLElement } = {},
 ) {
-    const stubs: Record<string, unknown> = {
+    const stubs: Record<string, boolean | { template: string; props?: string[] }> = {
         MessageScrollerProvider: { template: "<div><slot /></div>" },
         MessageScroller: { template: "<div><slot /></div>" },
         MessageScrollerViewport: { template: "<div><slot /></div>" },

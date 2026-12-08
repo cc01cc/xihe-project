@@ -552,8 +552,13 @@ describe("成员列表读面与移除（迁移自旧 WorkspaceMembersPanel.spec�
             .slice(callsBefore)
             .find(([, init]) => init?.method === "PATCH");
         expect(patchCall, "改角色必须调用 PATCH 成员接口").toBeDefined();
+        const patchInput = patchCall?.[0];
         const patchUrl = String(
-            typeof patchCall?.[0] === "string" ? patchCall[0] : patchCall?.[0]?.url,
+            typeof patchInput === "string"
+                ? patchInput
+                : patchInput instanceof URL
+                  ? patchInput.href
+                  : patchInput?.url,
         );
         expect(patchUrl).toContain(`/workspaces/${WORKSPACE_ID}/members/u-editor`);
         expect(String(patchCall?.[1]?.body)).toContain('"role":"VIEWER"');
@@ -594,8 +599,13 @@ describe("成员列表读面与移除（迁移自旧 WorkspaceMembersPanel.spec�
 
         const deleteCall = fetchSpy.mock.calls.find(([, init]) => init?.method === "DELETE");
         expect(deleteCall).toBeDefined();
+        const deleteInput = deleteCall?.[0];
         const deleteUrl = String(
-            typeof deleteCall?.[0] === "string" ? deleteCall[0] : deleteCall?.[0]?.url,
+            typeof deleteInput === "string"
+                ? deleteInput
+                : deleteInput instanceof URL
+                  ? deleteInput.href
+                  : deleteInput?.url,
         );
         expect(deleteUrl).toContain(`/workspaces/${WORKSPACE_ID}/members/u-editor`);
         wrapper.unmount();
@@ -763,7 +773,7 @@ describe("WorkspaceMembersView 390px 移动卡片（P1-1）", () => {
         grantWorkspaceAdmin();
         const wrapper = await mountPage();
 
-        const formRegion = wrapper.get('[data-testid="ws-members-add-region"]');
+        const formRegion = wrapper.find('[data-testid="ws-members-add-region"]');
         expect(formRegion.exists()).toBe(true);
         expect(formRegion.classes()).toContain("mb-4");
         expect(formRegion.classes()).toContain("md:mb-6");

@@ -106,6 +106,7 @@ const ROLE_BINDING: apiModule.AgentRoleBinding = {
 const AGENT: apiModule.WorkspaceAgentBinding = {
     principalId: "p-1",
     name: "曦和助手",
+    origin: "USER",
     templateId: null,
     templateName: null,
     createdAt: "2026-11-20T00:00:00Z",

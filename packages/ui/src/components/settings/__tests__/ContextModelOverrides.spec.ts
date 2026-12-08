@@ -15,7 +15,7 @@ const i18n = createI18n({
         en: {
             ...realMessages.en,
             settings: {
-                ...realMessages.en.settings,
+                ...(realMessages.en.settings as Record<string, unknown>),
                 notSet: "(not set)",
                 fieldCompactionModels: "Per-model overrides",
                 ctxModelsHint: "hint",

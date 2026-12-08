@@ -115,10 +115,10 @@ describe("AgentTemplateDetailDrawer — read faces", () => {
         expect(wrapper.get('[data-testid="agent-template-detail-versions-list"]').text()).toContain(
             "第 1 版",
         );
-        expect(wrapper.get('[data-testid="agent-template-detail-reference-p-1"]').exists()).toBe(
+        expect(wrapper.find('[data-testid="agent-template-detail-reference-p-1"]').exists()).toBe(
             true,
         );
-        expect(wrapper.get('[data-testid="agent-template-detail-reference-p-2"]').exists()).toBe(
+        expect(wrapper.find('[data-testid="agent-template-detail-reference-p-2"]').exists()).toBe(
             true,
         );
         expect(
@@ -138,7 +138,7 @@ describe("AgentTemplateDetailDrawer — read faces", () => {
         const wrapper = mountDrawer();
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="agent-template-detail-versions-empty"]').exists()).toBe(
+        expect(wrapper.find('[data-testid="agent-template-detail-versions-empty"]').exists()).toBe(
             true,
         );
         expect(wrapper.find('[data-testid="agent-template-detail-versions-list"]').exists()).toBe(
@@ -163,12 +163,12 @@ describe("AgentTemplateDetailDrawer — read faces", () => {
         const wrapper = mountDrawer();
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="agent-template-detail-loading"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="agent-template-detail-loading"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="agent-template-detail-identity"]').exists()).toBe(false);
 
         resolveDetail(template());
         await flushPromises();
-        expect(wrapper.get('[data-testid="agent-template-detail-identity"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="agent-template-detail-identity"]').exists()).toBe(true);
         wrapper.unmount();
     });
 });
@@ -187,7 +187,7 @@ describe("AgentTemplateDetailDrawer — error states", () => {
         const wrapper = mountDrawer();
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="agent-template-detail-forbidden"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="agent-template-detail-forbidden"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="agent-template-detail-versions-empty"]').exists()).toBe(
             false,
         );
@@ -230,13 +230,13 @@ describe("AgentTemplateDetailDrawer — error states", () => {
         const wrapper = mountDrawer();
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="agent-template-detail-versions-error"]').exists()).toBe(
+        expect(wrapper.find('[data-testid="agent-template-detail-versions-error"]').exists()).toBe(
             true,
         );
         expect(wrapper.find('[data-testid="agent-template-detail-versions-empty"]').exists()).toBe(
             false,
         );
-        expect(wrapper.get('[data-testid="agent-template-detail-identity"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="agent-template-detail-identity"]').exists()).toBe(true);
         wrapper.unmount();
     });
 });
@@ -298,7 +298,7 @@ describe("AgentTemplateDetailDrawer — explicit actions", () => {
         await flushPromises();
 
         expect(mockedApi.getAgentPrincipal).toHaveBeenCalledWith(PRINCIPAL_ID);
-        expect(wrapper.get('[data-testid="agent-template-sync-diff-body"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="agent-template-sync-diff-body"]').exists()).toBe(true);
         expect(
             wrapper.get('[data-testid="agent-template-sync-row-systemPrompt"]').text(),
         ).toContain("Old persona");

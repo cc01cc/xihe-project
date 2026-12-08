@@ -104,7 +104,12 @@ describe("OrgMemberActivitySection（task-1888）", () => {
 
     it("keeps a 403 as a permission conclusion instead of an empty list", async () => {
         mockedRequest.mockRejectedValue(
-            new ApiError({ status: 403, code: "WORKSPACE_FORBIDDEN", detail: "forbidden" }),
+            new ApiError({
+                status: 403,
+                code: "WORKSPACE_FORBIDDEN",
+                detail: "forbidden",
+                requestId: "test-request",
+            }),
         );
         const wrapper = mount(OrgMemberActivitySection, {
             props: {

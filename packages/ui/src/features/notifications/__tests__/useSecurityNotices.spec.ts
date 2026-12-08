@@ -118,7 +118,11 @@ describe("useSecurityNotices（task-2070 读模型）", () => {
     it("标记已读失败保持行与未读数不变", async () => {
         requestMock.mockResolvedValueOnce(page([notice({ id: "read-2" })], 1));
         requestMock.mockRejectedValueOnce(
-            new ApiError({ status: 404, code: "NOTIFICATION_NOT_FOUND" }),
+            new ApiError({
+                status: 404,
+                code: "NOTIFICATION_NOT_FOUND",
+                requestId: "test-request",
+            }),
         );
         const store = useSecurityNotices();
         await store.reload();
@@ -132,7 +136,12 @@ describe("useSecurityNotices（task-2070 读模型）", () => {
 
     it("403 落 forbidden 不抛错，不把契约错误当作空列表", async () => {
         requestMock.mockRejectedValueOnce(
-            new ApiError({ status: 403, code: "FORBIDDEN", detail: "denied" }),
+            new ApiError({
+                status: 403,
+                code: "FORBIDDEN",
+                detail: "denied",
+                requestId: "test-request",
+            }),
         );
         const store = useSecurityNotices();
         await expect(store.reload()).resolves.toBeUndefined();
@@ -171,11 +180,11 @@ describe("useSecurityNotices（task-2070 读模型）", () => {
     });
 
     it("hint 在途到达时结算后补拉一次，不丢失这次失效", async () => {
-        let settleFirst: ((value: SecurityAccessNoticePage) => void) | null = null;
+        const settleGate: { resolve?: (value: SecurityAccessNoticePage) => void } = {};
         requestMock.mockImplementationOnce(
             () =>
                 new Promise<SecurityAccessNoticePage>((resolve) => {
-                    settleFirst = resolve;
+                    settleGate.resolve = resolve;
                 }),
         );
         requestMock.mockResolvedValueOnce(page([notice({ id: "n-late" })], 1));
@@ -184,7 +193,7 @@ describe("useSecurityNotices（task-2070 读模型）", () => {
         const first = store.reload();
         store.onUserChannelHint("n-late");
         await vi.waitFor(() => expect(requestMock).toHaveBeenCalledTimes(1));
-        settleFirst?.(page([notice({ id: "n-old" })], 1));
+        settleGate.resolve?.(page([notice({ id: "n-old" })], 1));
         await first;
 
         await vi.waitFor(() => expect(requestMock).toHaveBeenCalledTimes(2));

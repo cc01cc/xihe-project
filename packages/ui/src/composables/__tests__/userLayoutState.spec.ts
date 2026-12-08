@@ -54,7 +54,7 @@ describe("useUserLayoutState scope safety", () => {
         const state = effect.run(() =>
             useUserLayoutState({ scope: () => scope.value, autoLoad: false }),
         )!;
-        state.preview({ treeWidth: 260 });
+        state.preview({ treeWidth: 260, expectedRevision: 0 });
         scope.value = { kind: "workspace", workspaceId: "workspace-b" };
         await nextTick();
         await state.flush();
@@ -80,7 +80,7 @@ describe("useUserLayoutState scope safety", () => {
         const state = effect.run(() =>
             useUserLayoutState({ scope: () => ({ kind: "global" }), autoLoad: false }),
         )!;
-        state.preview({ navWidth: 320 });
+        state.preview({ navWidth: 320, expectedRevision: 0 });
         await state.flush();
 
         expect(patchUserLayoutMock).toHaveBeenCalledTimes(2);
@@ -115,7 +115,7 @@ describe("useUserLayoutState scope safety", () => {
                 autoLoad: false,
             }),
         )!;
-        state.preview({ navWidth: null });
+        state.preview({ navWidth: null, expectedRevision: 0 });
         await state.flush();
         expect(patchUserLayoutMock).not.toHaveBeenCalled();
         effect.stop();

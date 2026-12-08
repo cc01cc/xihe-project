@@ -27,10 +27,10 @@ function createScrollerDom() {
         scrollHeight: { configurable: true, value: 500 },
     });
     viewport.getBoundingClientRect = () => createRect(0, 100);
-    viewport.scrollTo = (options: ScrollToOptions | number) => {
+    viewport.scrollTo = ((options: ScrollToOptions | number) => {
         viewport.scrollTop =
             typeof options === "number" ? options : (options.top ?? viewport.scrollTop);
-    };
+    }) as typeof viewport.scrollTo;
 
     spacer.dataset.messageScrollerSpacer = "";
     content.dataset.slot = "message-scroller-content";

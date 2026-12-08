@@ -443,7 +443,6 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
             mockSnapshot({
                 "agent-config.runMaxTurns": {
                     v: "12",
-                    desired: "12",
                     src: "session",
                     clamped: false,
                 },
@@ -571,12 +570,12 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
 
         it("disables the isolation selector while saving and rolls back a failed save", async () => {
             getWorkspaceEnvironment.mockResolvedValue({ executionMode: "windows-mxc" });
-            let resolvePatch: ((value: unknown) => void) | null = null;
+            const patchGate: { resolve?: (value: unknown) => void } = {};
             requestMock.mockImplementation((path: string, options?: RequestInit) => {
                 if (path.endsWith("/isolation")) {
                     if (options?.method === "PATCH") {
                         return new Promise((resolve) => {
-                            resolvePatch = resolve;
+                            patchGate.resolve = resolve;
                         });
                     }
                     return Promise.resolve({ isolation: "workspace" });
@@ -607,7 +606,7 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
                 wrapper.get('[data-testid="session-isolation-section"]').attributes("data-saving"),
             ).toBe("true");
 
-            resolvePatch?.({ isolation: "scoped" });
+            patchGate.resolve?.({ isolation: "scoped" });
             await flushPromises();
             expect(
                 wrapper

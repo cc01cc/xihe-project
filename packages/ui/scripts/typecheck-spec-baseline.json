@@ -579,12 +579,10 @@
         },
         "src/components/__tests__/Sidebar.spec.ts": {
             "TS2339": 2,
-            "TS2352": 2,
-            "TS2550": 1
+            "TS2352": 2
         },
         "src/components/resources/__tests__/InstanceAgentSkillsDialog.spec.ts": {
-            "TS2345": 4,
-            "TS2550": 1
+            "TS2345": 4
         },
         "src/components/resources/__tests__/ResourceLayerTabs.spec.ts": {
             "TS2345": 1
@@ -598,19 +596,14 @@
             "TS2339": 1
         },
         "src/components/settings/__tests__/AgentPrincipalDetailDrawer.spec.ts": {
-            "TS2345": 7,
-            "TS2349": 1,
-            "TS2550": 2
+            "TS2345": 6,
+            "TS2349": 1
         },
         "src/components/settings/__tests__/AgentRoleBindingsSection.spec.ts": {
             "TS2345": 1
         },
         "src/components/settings/__tests__/ApiRequestTemplatesPanel.spec.ts": {
-            "TS2322": 1,
-            "TS2550": 7
-        },
-        "src/components/settings/__tests__/ConfigDomainPanel.dirty.spec.ts": {
-            "TS2550": 4
+            "TS2322": 1
         },
         "src/components/settings/__tests__/ConfigDomainSummary.spec.ts": {
             "TS2307": 1
@@ -624,39 +617,22 @@
         "src/components/settings/__tests__/ConfigLayerPanels.dirty.spec.ts": {
             "TS2322": 1,
             "TS2339": 2,
-            "TS2550": 1,
             "TS2769": 1
         },
         "src/components/settings/__tests__/ConfigLayerPanels.embedding.spec.ts": {
-            "TS2339": 1,
-            "TS2550": 2
+            "TS2339": 1
         },
         "src/components/settings/__tests__/ConfigLayerPanels.language.spec.ts": {
-            "TS2339": 1,
-            "TS2550": 2
+            "TS2339": 1
         },
         "src/components/settings/__tests__/ConfigLayerPanels.llm.spec.ts": {
-            "TS2339": 1,
-            "TS2550": 2
+            "TS2339": 1
         },
         "src/components/settings/__tests__/ConfigLayerPanels.logging.spec.ts": {
             "TS2339": 1
         },
-        "src/components/settings/__tests__/ConnectionResourceLimits.spec.ts": {
-            "TS2550": 3
-        },
-        "src/components/settings/__tests__/ContextModelOverrides.spec.ts": {
-            "TS2550": 9
-        },
-        "src/components/settings/__tests__/EmbeddingSettingsPanel.dirty.spec.ts": {
-            "TS2550": 8
-        },
         "src/components/settings/__tests__/EmbeddingSettingsPanel.spec.ts": {
             "TS2345": 1
-        },
-        "src/components/settings/__tests__/ImportPreview.spec.ts": {
-            "TS2550": 2,
-            "TS6133": 1
         },
         "src/components/settings/__tests__/InstanceCredentialsPanel.spec.ts": {
             "TS18046": 1,
@@ -668,16 +644,8 @@
         "src/components/settings/__tests__/LlmDefaultProfilePanel.spec.ts": {
             "TS2345": 1
         },
-        "src/components/settings/__tests__/ProviderHub.profileWarning.spec.ts": {
-            "TS2550": 1
-        },
-        "src/components/settings/__tests__/ProviderHub.spec.ts": {
-            "TS2339": 7,
-            "TS2550": 7
-        },
         "src/components/settings/__tests__/RoleBindingsPanel.dirty.spec.ts": {
-            "TS2322": 1,
-            "TS2550": 1
+            "TS2322": 1
         },
         "src/components/settings/__tests__/SettingsLayerHeader.spec.ts": {
             "TS2322": 1
@@ -691,12 +659,8 @@
         "src/components/settings/credentials/__tests__/CredentialBindingsSection.spec.ts": {
             "TS2739": 1
         },
-        "src/components/settings/credentials/__tests__/CredentialRoleBlock.spec.ts": {
-            "TS2550": 2
-        },
         "src/components/ui/combobox/__tests__/SearchableCombobox.spec.ts": {
-            "TS2322": 1,
-            "TS2550": 1
+            "TS2322": 1
         },
         "src/components/ui/select/__tests__/selectHygiene.spec.ts": {
             "TS7016": 1
@@ -713,28 +677,18 @@
         },
         "src/composables/__tests__/useSplitterPanelBridge.spec.ts": {
             "TS2362": 1,
-            "TS2363": 1,
-            "TS2550": 1
-        },
-        "src/composables/__tests__/useSplitterPanelWidthSync.spec.ts": {
-            "TS2550": 1
+            "TS2363": 1
         },
         "src/composables/__tests__/useWorkspaceLayout.spec.ts": {
             "TS7006": 2
         },
         "src/features/org-members/__tests__/OrgUnitWritePanel.task954.spec.ts": {
-            "TS2339": 1,
-            "TS2550": 3
+            "TS2339": 1
         },
         "src/features/workspace/__tests__/ScheduledTasksView.spec.ts": {
             "TS2339": 3
         },
-        "src/features/workspace/__tests__/WorkspaceSettingsView.spec.ts": {
-            "TS2339": 4
-        },
         "src/features/workspace/__tests__/nestedRepos.spec.ts": {
-            "TS2322": 1,
-            "TS2345": 12,
             "TS2352": 1,
             "TS2493": 2
         },
@@ -742,8 +696,7 @@
             "TS2322": 8
         },
         "src/features/workspace/__tests__/useWorkspaceSSE.spec.ts": {
-            "TS2307": 1,
-            "TS7006": 3
+            "TS2307": 1
         },
         "src/features/workspace/__tests__/workspace.spec.ts": {
             "TS2339": 2,
@@ -758,17 +711,10 @@
             "TS2345": 4,
             "TS2558": 1
         },
-        "src/features/workspace/chat/__tests__/InputArea.spec.ts": {
-            "TS2339": 2,
-            "TS7006": 1
-        },
         "src/features/workspace/chat/__tests__/PdfPageCanvas.spec.ts": {
             "TS2339": 1,
             "TS2345": 1,
             "TS2352": 2
-        },
-        "src/features/workspace/chat/__tests__/RecipientField.spec.ts": {
-            "TS2550": 6
         },
         "src/features/workspace/chat/__tests__/SSEStream.spec.ts": {
             "TS2339": 2,
@@ -779,8 +725,7 @@
         },
         "src/features/workspace/chat/__tests__/SessionList.spec.ts": {
             "TS2322": 1,
-            "TS2339": 2,
-            "TS2550": 2
+            "TS2339": 2
         },
         "src/features/workspace/chat/__tests__/chatStore.spec.ts": {
             "TS2322": 2,
@@ -797,13 +742,10 @@
             "TS2345": 2
         },
         "src/features/workspace/components/__tests__/SessionParticipantsPanel.spec.ts": {
-            "TS2322": 1,
             "TS2339": 1,
-            "TS2345": 1,
-            "TS2741": 4
+            "TS2345": 1
         },
         "src/features/workspace/components/__tests__/WorkspaceAgentsPanel.spec.ts": {
-            "TS2339": 3,
             "TS2345": 5,
             "TS2493": 1,
             "TS2532": 18,
@@ -813,8 +755,7 @@
             "TS2322": 1
         },
         "src/features/workspace/components/__tests__/WorkspaceDock.spec.ts": {
-            "TS2339": 1,
-            "TS2550": 11
+            "TS2339": 1
         },
         "src/features/workspace/components/__tests__/WorkspaceMembersPanel.spec.ts": {
             "TS2339": 2,
@@ -847,7 +788,6 @@
             "TS2345": 2
         },
         "src/lib/__tests__/globalModules.spec.ts": {
-            "TS2550": 1,
             "TS2769": 1
         },
         "src/lib/__tests__/lastLocation.spec.ts": {
@@ -855,18 +795,6 @@
         },
         "src/lib/__tests__/settingsIa.spec.ts": {
             "TS2724": 1
-        },
-        "src/preview/__tests__/previewPermissions.spec.ts": {
-            "TS2550": 1
-        },
-        "src/preview/mock/__tests__/roleCatalog.coverage.spec.ts": {
-            "TS2550": 1
-        },
-        "src/router/__tests__/authorizationOverviewRoute.spec.ts": {
-            "TS2550": 1
-        },
-        "src/router/__tests__/legacy-paths.spec.ts": {
-            "TS2550": 1
         },
         "src/services/__tests__/attachmentService.spec.ts": {
             "TS18048": 5,
@@ -899,9 +827,6 @@
         },
         "src/views/auth/__tests__/RegisterView.spec.ts": {
             "TS2493": 1
-        },
-        "src/views/settings/__tests__/AgentPrincipalBindingsView.spec.ts": {
-            "TS2550": 4
         },
         "src/views/settings/__tests__/AuthorizationOverviewView.spec.ts": {
             "TS2352": 1

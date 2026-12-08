@@ -54,6 +54,7 @@ beforeEach(() => {
         {
             principalId: "principal-bound",
             name: "Bound agent",
+            origin: "USER",
             templateId: null,
             templateName: null,
             createdAt: "2026-10-13T00:00:00Z",
@@ -64,11 +65,13 @@ beforeEach(() => {
         {
             principalId: "principal-free",
             name: "Free agent",
+            origin: "USER",
             templateId: null,
             templateName: null,
             createdAt: "2026-10-13T00:00:00Z",
             permissionsSnapshot: [],
             bound: true,
+            disabled: false,
         },
     ]);
     mockedApi.bindCredential.mockResolvedValue({

@@ -62,6 +62,7 @@ const OWNER_ID = "88888888-8888-4888-8888-888888888888";
 const agent = {
     principalId: PRINCIPAL_ID,
     name: "privacy agent",
+    origin: "USER" as const,
     templateId: null,
     templateName: null,
     createdAt: "2026-12-06T00:00:00Z",
@@ -126,7 +127,7 @@ function panelFixture(overrides: Record<string, unknown> = {}) {
 async function mountPartitions(panel: ReturnType<typeof panelFixture>) {
     return mount(AgentMemoryPartitions, {
         props: {
-            panel,
+            panel: panel as never,
             agent,
             workspaceId: WORKSPACE_ID,
         },
@@ -166,10 +167,10 @@ describe("task-1918 agent memory privacy partitions", () => {
     it("shows agent-private / mine / other-users without fabricating foreign rows", async () => {
         const wrapper = await mountPartitions(panelFixture());
 
-        expect(wrapper.get('[data-testid="agent-memory-partition-agent_private"]').exists()).toBe(
+        expect(wrapper.find('[data-testid="agent-memory-partition-agent_private"]').exists()).toBe(
             true,
         );
-        expect(wrapper.get('[data-testid="agent-memory-partition-mine"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="agent-memory-partition-mine"]').exists()).toBe(true);
         const others = wrapper.get('[data-testid="agent-memory-partition-other_users"]');
         expect(others.attributes("disabled")).toBeDefined();
         expect(others.attributes("aria-disabled")).toBe("true");

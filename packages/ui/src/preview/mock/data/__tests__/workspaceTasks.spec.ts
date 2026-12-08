@@ -153,7 +153,7 @@ describe("preview workspace task dispatch", () => {
         const other = `/workspaces/00000000-0000-4000-8000-000000000000/tasks`;
         const answer = await call("GET", other);
         expect(answer?.status).toBe(200);
-        expect((answer?.body ?? ({} as TaskPage)).tasks).toEqual([]);
+        expect(((answer?.body ?? {}) as TaskPage).tasks).toEqual([]);
     });
 
     it("api-server routes GET /workspaces/{id}/tasks to the dispatch", async () => {
