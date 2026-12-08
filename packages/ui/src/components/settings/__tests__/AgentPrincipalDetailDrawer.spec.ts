@@ -505,6 +505,79 @@ describe("AgentPrincipalDetailDrawer", () => {
         unavailable.unmount();
     });
 
+    it("task-1921：决策守卫默认关闭，显式开启后只提交固定 guard 组合", async () => {
+        const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
+            principalId: "p-1",
+            systemPrompt: null,
+            defaultModelProvider: null,
+            defaultModelName: null,
+            allowedModels: null,
+            hooks: { advisors: [{ kind: "guard", on: ["approval.requested"] }] },
+            contextPolicy: null,
+            delegationPolicy: null,
+        });
+        const wrapper = mountDrawer({
+            editableSections: ["hooks"],
+            principal: principal({ hooks: null }),
+        });
+        await flushPromises();
+
+        expect(q('[data-testid="apd-hooks-guard-optin"]').getAttribute("aria-checked")).toBe(
+            "false",
+        );
+        expect(q('[data-testid="apd-hooks-scope-actions"]').textContent).toContain("当前主体");
+        expect(q('[data-testid="apd-hooks-scope-actions"]').textContent).toContain("ADVISE");
+        expect(q('[data-testid="apd-hooks-decide-excluded"]').textContent).toContain(
+            "DECIDE_ON_BEHALF",
+        );
+
+        await click("apd-hooks-guard-optin");
+        expect(q('[data-testid="apd-hooks-guard-optin"]').getAttribute("aria-checked")).toBe(
+            "true",
+        );
+        expect(q('[data-testid="apd-hooks-sentence-0"]').textContent).toContain(
+            "当审批请求发生时，执行生成建议",
+        );
+
+        await click("apd-save-all");
+        expect(update.mock.calls[0]![1]).toEqual({
+            hooks: { advisors: [{ kind: "guard", on: ["approval.requested"] }] },
+        });
+        wrapper.unmount();
+    });
+
+    it("task-1921：关闭开关会移除 guard 订阅但不碰未知订阅", async () => {
+        const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
+            principalId: "p-1",
+            systemPrompt: null,
+            defaultModelProvider: null,
+            defaultModelName: null,
+            allowedModels: null,
+            hooks: { advisors: [{ kind: "future-guard", on: ["future.event"] }] },
+            contextPolicy: null,
+            delegationPolicy: null,
+        });
+        mountDrawer({
+            editableSections: ["hooks"],
+            principal: principal({
+                hooks: {
+                    advisors: [
+                        { kind: "guard", on: ["approval.requested"] },
+                        { kind: "future-guard", on: ["future.event"] },
+                    ],
+                },
+            }),
+        });
+        await flushPromises();
+
+        await click("apd-hooks-guard-optin");
+        await click("apd-save-all");
+
+        expect(update.mock.calls[0]![1]).toEqual({
+            hooks: { advisors: [{ kind: "future-guard", on: ["future.event"] }] },
+        });
+    });
+
     it("task-1740：主路径使用事件/动作回退，原始值只在高级详情；isSystem 显示默认绑定", async () => {
         vi.spyOn(api, "getAgentRoles").mockResolvedValue([
             {
@@ -596,14 +669,24 @@ describe("AgentPrincipalDetailDrawer", () => {
 
     it("task-1740：保存失败保留当前草稿与原有订阅", async () => {
         vi.spyOn(api, "updateAgentPrincipal").mockRejectedValue(forbidden("GUARD_HOOKS_IMMUTABLE"));
-        mountDrawer({ editableSections: ["hooks"] });
+        mountDrawer({
+            editableSections: ["hooks"],
+            principal: principal({
+                hooks: {
+                    advisors: [
+                        { kind: "guard", on: ["approval.requested"] },
+                        { kind: "future-guard", on: ["future.event"] },
+                    ],
+                },
+            }),
+        });
         await flushPromises();
 
-        await click("apd-hooks-add");
+        await click("apd-hooks-remove-0");
         await click("apd-save-all");
 
         expect(document.body.querySelectorAll('[data-testid^="apd-hooks-sentence-"]')).toHaveLength(
-            2,
+            1,
         );
         expect(maybe('[data-testid="apd-hooks-error"]')).not.toBeNull();
         expect(q('[data-testid="apd-hooks"]').getAttribute("data-dirty")).toBe("true");

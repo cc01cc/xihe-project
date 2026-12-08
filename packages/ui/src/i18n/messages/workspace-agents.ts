@@ -293,6 +293,35 @@ export const shardMessages = {
         agentMemoryBreakGlassAction: "查看用户分区正文",
         agentMemoryBreakGlassUnavailable:
             "break-glass 正文读取尚未开放：需同时具备逐次原因、durable audit 与数据主体通知。",
+        agentMemoryBreakGlassReady: "Owner 可按具体记忆条目发起 break-glass 读取。",
+        agentMemoryBreakGlassPermissionsUnknown:
+            "当前无法读取你的权限投影，因此不能确认 AGENT_OWNER_BREAK_GLASS。",
+        agentMemoryBreakGlassOwnerOnly: "只有该 Agent 的 Owner 可以发起 break-glass 读取。",
+        agentMemoryBreakGlassAtomMissing:
+            "你是 Owner，但当前缺少 AGENT_OWNER_BREAK_GLASS，不能读取用户分区正文。",
+        agentMemoryBreakGlassDialogTitle: "break-glass 读取一条用户分区记忆",
+        agentMemoryBreakGlassDialogDesc:
+            "每次只读取一条具体记忆；必须填写原因并二次确认。服务端会在同一事务写入审计并通知数据主体，失败时不返回正文。",
+        agentMemoryBreakGlassScope:
+            "范围：仅本条记忆（D-2005 已退役 principal 级申请回执；当前没有他人记忆列表接口，因此需要显式填写记忆 ID）。",
+        agentMemoryBreakGlassMemoryId: "记忆条目 ID",
+        agentMemoryBreakGlassMemoryIdPlaceholder: "粘贴目标记忆的 UUID",
+        agentMemoryBreakGlassReason: "读取原因",
+        agentMemoryBreakGlassReasonPlaceholder: "例如：处理用户提交的误注入投诉，需要核对具体条目",
+        agentMemoryBreakGlassReasonHint: "必填，最多 500 个字符；原因会进入审计记录。",
+        agentMemoryBreakGlassConfirm:
+            "我确认本次读取仅用于上述原因，并理解审计与数据主体通知不可关闭。",
+        agentMemoryBreakGlassSubmit: "确认读取",
+        agentMemoryBreakGlassSubmitting: "读取中…",
+        agentMemoryBreakGlassReasonRequired: "必须填写读取原因。",
+        agentMemoryBreakGlassForbidden:
+            "服务端拒绝了本次 break-glass：你不是 Owner、缺少原子或目标不可读。",
+        agentMemoryBreakGlassFailed: "break-glass 读取失败，未展示任何正文。",
+        agentMemoryBreakGlassClose: "关闭回执",
+        agentMemoryBreakGlassReceiptTitle: "break-glass 读取回执",
+        agentMemoryBreakGlassReceiptAudit:
+            "服务端已按 D-2005 在同一事务写入 durable audit 与数据主体通知；该响应不返回审计编号。",
+        agentMemoryBreakGlassReceiptMasked: "目标条目仍被掩码，原因：{reason}；未返回正文。",
         agentDisabledSuccess: "智能体已禁用",
         agentDisableForbidden:
             "缺少禁用权限：请让管理员为本工作区授予 MANAGE_WORKSPACE_AGENTS，或由该智能体的属主操作。",
@@ -662,6 +691,39 @@ export const shardMessages = {
         agentMemoryBreakGlassAction: "View user-partition content",
         agentMemoryBreakGlassUnavailable:
             "Break-glass content reads are not available yet: each read must carry a reason, a durable audit, and a notice to the data subject.",
+        agentMemoryBreakGlassReady:
+            "The owner may start a break-glass read for one concrete memory entry.",
+        agentMemoryBreakGlassPermissionsUnknown:
+            "Your permission projection is unavailable, so AGENT_OWNER_BREAK_GLASS cannot be confirmed.",
+        agentMemoryBreakGlassOwnerOnly: "Only this Agent's owner may start a break-glass read.",
+        agentMemoryBreakGlassAtomMissing:
+            "You are the owner, but AGENT_OWNER_BREAK_GLASS is not held; user-partition content stays unreadable.",
+        agentMemoryBreakGlassDialogTitle: "Break-glass read of one user-partition memory",
+        agentMemoryBreakGlassDialogDesc:
+            "Each request reads one concrete memory entry. A reason and a second confirmation are required. The server writes the audit and notifies the data subject in the same transaction; a failure returns no body.",
+        agentMemoryBreakGlassScope:
+            "Scope: this memory entry only (D-2005 retired the principal-level receipt; no other-user list route exists, so the memory id must be supplied explicitly).",
+        agentMemoryBreakGlassMemoryId: "Memory entry id",
+        agentMemoryBreakGlassMemoryIdPlaceholder: "Paste the target memory UUID",
+        agentMemoryBreakGlassReason: "Reason for reading",
+        agentMemoryBreakGlassReasonPlaceholder:
+            "For example: investigate a user's report that the wrong memory was injected",
+        agentMemoryBreakGlassReasonHint:
+            "Required, at most 500 characters; the reason is written to the audit record.",
+        agentMemoryBreakGlassConfirm:
+            "I confirm this read is only for the reason above and that audit and data-subject notice cannot be disabled.",
+        agentMemoryBreakGlassSubmit: "Confirm read",
+        agentMemoryBreakGlassSubmitting: "Reading…",
+        agentMemoryBreakGlassReasonRequired: "A reason is required for break-glass access.",
+        agentMemoryBreakGlassForbidden:
+            "The server refused this break-glass read: not the owner, missing atom, or the target is unreadable.",
+        agentMemoryBreakGlassFailed: "Break-glass read failed; no content was shown.",
+        agentMemoryBreakGlassClose: "Close receipt",
+        agentMemoryBreakGlassReceiptTitle: "Break-glass read receipt",
+        agentMemoryBreakGlassReceiptAudit:
+            "The server wrote the durable audit and the data-subject notice in one transaction per D-2005; this response carries no audit id.",
+        agentMemoryBreakGlassReceiptMasked:
+            "The target entry is still masked ({reason}); no content was returned.",
         agentDisabledSuccess: "Agent disabled",
         agentDisableForbidden:
             "Missing permission: ask an administrator to grant MANAGE_WORKSPACE_AGENTS here, or let the Personal Agent's owner do it.",

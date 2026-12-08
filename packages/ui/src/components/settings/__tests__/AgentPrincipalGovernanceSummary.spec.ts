@@ -92,6 +92,7 @@ function governanceView(overrides: Record<string, unknown> = {}) {
             },
         ],
         delegatedSessionCounts: { all: 2, direct: 1 },
+        decisions: [],
         runs: [
             {
                 runId: "r-1",
@@ -212,6 +213,52 @@ describe("AgentPrincipalGovernanceSummary（task-1986）", () => {
         expect(wrapper.text()).not.toContain("prompt");
         expect(wrapper.find('[data-testid="agent-governance-proxy-decision"]').text()).toContain(
             "无法从治理摘要读取",
+        );
+    });
+
+    it("渲染真实代决账本：代你决策、结果、置信度、可回滚性与依据", async () => {
+        stubReads(
+            governanceView({
+                decisions: [
+                    {
+                        id: "d-1",
+                        principalId: PRINCIPAL_ID,
+                        onBehalfOfUserId: "u-member",
+                        subjectKind: "approval",
+                        subjectId: "approval-1",
+                        outcome: "allow",
+                        confidence: 0.92,
+                        reversible: true,
+                        basisRefs: ["policy:low-risk", "memory:preference"],
+                        reason: "low-risk reversible write within the grant",
+                        createdAt: "2026-12-09T08:00:00Z",
+                    },
+                ],
+            }),
+        );
+        const wrapper = mountSummary();
+        await flushPromises();
+
+        const row = wrapper.get('[data-testid="agent-governance-decision-d-1"]');
+        expect(row.text()).toContain("代你决策");
+        expect(row.text()).toContain("允许");
+        expect(row.text()).toContain("审批请求");
+        expect(row.text()).toContain("置信度 92%");
+        expect(row.text()).toContain("可回滚");
+        expect(row.text()).toContain("low-risk reversible write");
+        await row.get('[data-testid="agent-governance-decision-basis-d-1"]').trigger("click");
+        expect(row.text()).toContain("policy:low-risk");
+        expect(wrapper.find('[data-testid="agent-governance-decisions-empty"]').exists()).toBe(
+            false,
+        );
+    });
+
+    it("代决账本为空时显示空态，不伪造历史", async () => {
+        const wrapper = mountSummary();
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="agent-governance-decisions-empty"]').text()).toContain(
+            "没有可展示的代决记录",
         );
     });
 

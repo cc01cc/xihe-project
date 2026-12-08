@@ -71,6 +71,20 @@ interface AgentGovernanceRunSummary {
     errorCode: string | null;
 }
 
+interface AgentGovernanceDecision {
+    id: string;
+    principalId: string;
+    onBehalfOfUserId: string;
+    subjectKind: "approval" | "user_question";
+    subjectId: string;
+    outcome: "allow" | "deny" | "defer";
+    confidence: number;
+    reversible: boolean;
+    basisRefs: string[];
+    reason: string | null;
+    createdAt: string;
+}
+
 interface AgentGovernanceSessionRow {
     id: string;
     title: string | null;
@@ -99,6 +113,7 @@ interface AgentGovernance {
     sessions: AgentGovernanceSessionRow[];
     delegatedSessionCounts: { all: number; direct: number };
     runs: AgentGovernanceRunSummary[];
+    decisions: AgentGovernanceDecision[];
 }
 
 function isRecord(raw: unknown): raw is Record<string, unknown> {
@@ -163,7 +178,8 @@ function parseAgentGovernance(raw: unknown): AgentGovernance {
         delegatedAll === null ||
         delegatedDirect === null ||
         !Array.isArray(raw.sessions) ||
-        !Array.isArray(raw.runs)
+        !Array.isArray(raw.runs) ||
+        !Array.isArray(raw.decisions)
     ) {
         throw new Error("governance response is malformed (AgentGovernanceView)");
     }
@@ -228,6 +244,56 @@ function parseAgentGovernance(raw: unknown): AgentGovernance {
             },
         ];
     });
+    const decisions = raw.decisions.flatMap((row): AgentGovernanceDecision[] => {
+        if (!isRecord(row)) return [];
+        const subjectKind =
+            row.subjectKind === "approval" || row.subjectKind === "user_question"
+                ? row.subjectKind
+                : null;
+        const outcome =
+            row.outcome === "allow" || row.outcome === "deny" || row.outcome === "defer"
+                ? row.outcome
+                : null;
+        if (
+            typeof row.id !== "string" ||
+            row.id === "" ||
+            typeof row.principalId !== "string" ||
+            row.principalId === "" ||
+            typeof row.onBehalfOfUserId !== "string" ||
+            row.onBehalfOfUserId === "" ||
+            subjectKind === null ||
+            typeof row.subjectId !== "string" ||
+            row.subjectId === "" ||
+            outcome === null ||
+            typeof row.confidence !== "number" ||
+            !Number.isFinite(row.confidence) ||
+            row.confidence < 0 ||
+            row.confidence > 1 ||
+            typeof row.reversible !== "boolean" ||
+            !Array.isArray(row.basisRefs) ||
+            !row.basisRefs.every((basisRef) => typeof basisRef === "string") ||
+            !(row.reason === null || typeof row.reason === "string") ||
+            typeof row.createdAt !== "string" ||
+            row.createdAt === ""
+        ) {
+            return [];
+        }
+        return [
+            {
+                id: row.id,
+                principalId: row.principalId,
+                onBehalfOfUserId: row.onBehalfOfUserId,
+                subjectKind,
+                subjectId: row.subjectId,
+                outcome,
+                confidence: row.confidence,
+                reversible: row.reversible,
+                basisRefs: row.basisRefs,
+                reason: row.reason,
+                createdAt: row.createdAt,
+            },
+        ];
+    });
     return {
         principalId: raw.principalId,
         name: raw.name,
@@ -247,6 +313,7 @@ function parseAgentGovernance(raw: unknown): AgentGovernance {
         sessions,
         delegatedSessionCounts: { all: delegatedAll, direct: delegatedDirect },
         runs,
+        decisions,
     };
 }
 
@@ -319,6 +386,7 @@ const redactedCount = computed<number>(
     () => (governance.value?.sessions ?? []).filter((row) => !row.readable).length,
 );
 const runs = computed<AgentGovernanceRunSummary[]>(() => governance.value?.runs ?? []);
+const decisions = computed<AgentGovernanceDecision[]>(() => governance.value?.decisions ?? []);
 
 function partitionLabel(value: AgentDataPartition | null): string {
     if (value === "principal") return t(K + "partitionPrincipal");
@@ -348,6 +416,24 @@ function statusLabel(status: string): string {
     const key = `${K}runStatus.${status}`;
     const translated = t(key);
     return translated === key ? status : translated;
+}
+
+function subjectKindLabel(kind: AgentGovernanceDecision["subjectKind"]): string {
+    return kind === "approval"
+        ? t(K + "decisionSubjectApproval")
+        : t(K + "decisionSubjectUserQuestion");
+}
+
+function outcomeLabel(outcome: AgentGovernanceDecision["outcome"]): string {
+    if (outcome === "allow") return t(K + "decisionOutcomeAllow");
+    if (outcome === "deny") return t(K + "decisionOutcomeDeny");
+    return t(K + "decisionOutcomeDefer");
+}
+
+function outcomeClass(outcome: AgentGovernanceDecision["outcome"]): string {
+    if (outcome === "allow") return "border-emerald-500/40 text-emerald-700 dark:text-emerald-400";
+    if (outcome === "deny") return "border-destructive/40 text-destructive";
+    return "border-amber-500/40 text-amber-700 dark:text-amber-400";
 }
 
 async function load(): Promise<void> {
@@ -651,6 +737,75 @@ function retry(): void {
             >
                 {{ t(K + "redactedHint", { count: redactedCount }) }}
             </p>
+
+            <div class="rounded-md border" data-testid="agent-governance-decisions">
+                <div class="border-b px-3 py-2">
+                    <h3 class="text-sm font-medium">{{ t(K + "decisionsTitle") }}</h3>
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        {{ t(K + "decisionsDesc") }}
+                    </p>
+                </div>
+                <p
+                    v-if="decisions.length === 0"
+                    class="px-3 py-3 text-sm text-muted-foreground"
+                    data-testid="agent-governance-decisions-empty"
+                >
+                    {{ t(K + "decisionsEmpty") }}
+                </p>
+                <ul v-else class="divide-y">
+                    <li
+                        v-for="decision in decisions"
+                        :key="decision.id"
+                        class="space-y-1 px-3 py-3 text-sm"
+                        :data-testid="`agent-governance-decision-${decision.id}`"
+                    >
+                        <div class="flex flex-wrap items-center gap-2">
+                            <Badge variant="outline" class="border-amber-500/40">
+                                {{ t(K + "decisionOnBehalf") }}
+                            </Badge>
+                            <Badge variant="outline" :class="outcomeClass(decision.outcome)">
+                                {{ outcomeLabel(decision.outcome) }}
+                            </Badge>
+                            <span class="text-xs text-muted-foreground">
+                                {{ subjectKindLabel(decision.subjectKind) }}
+                            </span>
+                            <ShortIdText :uuid="decision.onBehalfOfUserId" :copyable="false" />
+                            <span class="ms-auto text-xs text-muted-foreground">
+                                {{ formatDateTime(decision.createdAt, DATE_FALLBACK) }}
+                            </span>
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            {{
+                                t(K + "decisionConfidence", {
+                                    confidence: Math.round(decision.confidence * 100),
+                                    reversible: decision.reversible
+                                        ? t(K + "decisionReversibleYes")
+                                        : t(K + "decisionReversibleNo"),
+                                })
+                            }}
+                        </p>
+                        <p v-if="decision.reason" class="text-xs text-muted-foreground">
+                            {{ t(K + "decisionReason", { reason: decision.reason }) }}
+                        </p>
+                        <details
+                            v-if="decision.basisRefs.length > 0"
+                            class="text-xs text-muted-foreground"
+                        >
+                            <summary
+                                class="cursor-pointer select-none"
+                                :data-testid="`agent-governance-decision-basis-${decision.id}`"
+                            >
+                                {{ t(K + "decisionBasis", { count: decision.basisRefs.length }) }}
+                            </summary>
+                            <ul class="mt-1 space-y-0.5 font-mono">
+                                <li v-for="ref in decision.basisRefs" :key="ref">
+                                    {{ ref }}
+                                </li>
+                            </ul>
+                        </details>
+                    </li>
+                </ul>
+            </div>
 
             <ul
                 v-if="participationSessions.length > 0"

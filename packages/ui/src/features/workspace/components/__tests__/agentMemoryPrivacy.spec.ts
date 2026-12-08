@@ -14,6 +14,7 @@ const mocked = vi.hoisted(() => ({
     exportMyAgentMemories: vi.fn<(principalId: string) => Promise<unknown>>(),
     deleteMyAgentMemory: vi.fn<(principalId: string, memoryId: string) => Promise<void>>(),
     getAgentPrincipal: vi.fn<(principalId: string) => Promise<unknown>>(),
+    getSelfPermissions: vi.fn<() => Promise<unknown>>(),
     request: vi.fn<(path: string, init?: RequestInit) => Promise<unknown>>(),
 }));
 
@@ -39,6 +40,7 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
             exportMyAgentMemories: mocked.exportMyAgentMemories,
             deleteMyAgentMemory: mocked.deleteMyAgentMemory,
             getAgentPrincipal: mocked.getAgentPrincipal,
+            getSelfPermissions: mocked.getSelfPermissions,
         },
         request: mocked.request,
         ApiError: actual.ApiError,
@@ -52,6 +54,7 @@ vi.mock("../../../../stores/config", () => ({
 const exportMyAgentMemories = mocked.exportMyAgentMemories;
 const deleteMyAgentMemory = mocked.deleteMyAgentMemory;
 const getAgentPrincipal = mocked.getAgentPrincipal;
+const getSelfPermissions = mocked.getSelfPermissions;
 const request = mocked.request;
 
 const WORKSPACE_ID = "66666666-6666-4666-8666-666666666666";
@@ -140,6 +143,7 @@ beforeEach(() => {
     exportMyAgentMemories.mockReset();
     deleteMyAgentMemory.mockReset();
     getAgentPrincipal.mockReset();
+    getSelfPermissions.mockReset();
     request.mockReset();
     configMock.fetchDomain.mockReset();
     configMock.putLayerConfig.mockReset();
@@ -152,6 +156,11 @@ beforeEach(() => {
         contentVisibilityPolicy: "owner_metadata_only",
     });
     request.mockResolvedValue({ ownerUserId: OWNER_ID });
+    getSelfPermissions.mockResolvedValue({
+        userId: USER_ID,
+        instancePermissions: [{ actionClass: "action:AGENT_OWNER_BREAK_GLASS" }],
+        workspaces: [],
+    });
     configMock.fetchDomain.mockResolvedValue({ memoryInjectionOptOut: "false" });
     configMock.putLayerConfig.mockResolvedValue(undefined);
 
@@ -257,7 +266,7 @@ describe("task-1918 agent memory privacy partitions", () => {
         );
     });
 
-    it("renders break-glass only as a disabled action with its prerequisites", async () => {
+    it("keeps break-glass disabled for a non-owner and names the owner-only rule", async () => {
         getAgentPrincipal.mockResolvedValue({
             principalId: PRINCIPAL_ID,
             name: "privacy agent",
@@ -269,12 +278,120 @@ describe("task-1918 agent memory privacy partitions", () => {
         const wrapper = await mountPartitions(panelFixture());
         await flushPromises();
 
+        expect(wrapper.get('[data-testid="agent-memory-break-glass-blocked"]').text()).toContain(
+            "只有该 Agent 的 Owner",
+        );
         expect(
             wrapper.get('[data-testid="agent-memory-break-glass-action"]').attributes("disabled"),
         ).toBeDefined();
-        expect(wrapper.get('[data-testid="agent-memory-break-glass-disabled"]').text()).toContain(
-            "durable audit",
+    });
+
+    it("requires a reason and a second confirmation before the real per-memory break-glass read", async () => {
+        request.mockImplementation(async (path) => {
+            if (path.includes("/memories/")) {
+                return {
+                    memory: {
+                        id: "memory-1",
+                        masked: false,
+                        maskedReason: null,
+                        content: "body only after the audited read",
+                        updatedAt: "2026-12-09T10:00:00Z",
+                    },
+                };
+            }
+            return { ownerUserId: USER_ID };
+        });
+        getAgentPrincipal.mockResolvedValue({
+            principalId: PRINCIPAL_ID,
+            name: "privacy agent",
+            origin: "USER",
+            createdAt: "2026-12-06T00:00:00Z",
+            dataPartition: "acting_user",
+            contentVisibilityPolicy: "break_glass_only",
+        });
+        const wrapper = await mountPartitions(panelFixture());
+        await flushPromises();
+
+        const action = wrapper.get('[data-testid="agent-memory-break-glass-action"]');
+        expect(action.attributes("disabled")).toBeUndefined();
+        await action.trigger("click");
+        expect(wrapper.find('[data-testid="agent-memory-break-glass-dialog"]').exists()).toBe(true);
+
+        const submit = wrapper.get('[data-testid="agent-memory-break-glass-submit"]');
+        expect(submit.attributes("disabled")).toBeDefined();
+
+        await wrapper
+            .get('[data-testid="agent-memory-break-glass-memory-id"]')
+            .setValue("memory-1");
+        await wrapper.get('[data-testid="agent-memory-break-glass-confirm"]').setValue(true);
+        expect(submit.attributes("disabled")).toBeDefined();
+
+        await wrapper
+            .get('[data-testid="agent-memory-break-glass-reason"]')
+            .setValue("investigate a wrong-memory complaint");
+        await flushPromises();
+        expect(submit.attributes("disabled")).toBeUndefined();
+        await submit.trigger("click");
+        await flushPromises();
+
+        expect(request).toHaveBeenCalledWith(
+            `/agent-principals/${PRINCIPAL_ID}/memories/memory-1?reason=investigate+a+wrong-memory+complaint`,
         );
+        expect(wrapper.find('[data-testid="agent-memory-break-glass-receipt"]').exists()).toBe(
+            true,
+        );
+        expect(
+            wrapper.get('[data-testid="agent-memory-break-glass-receipt-content"]').text(),
+        ).toContain("body only after the audited read");
+        expect(
+            wrapper.get('[data-testid="agent-memory-break-glass-receipt-audit"]').text(),
+        ).toContain("不返回审计编号");
+    });
+
+    it("shows a masked receipt and no body when the server refuses the disclosure", async () => {
+        request.mockImplementation(async (path) => {
+            if (path.includes("/memories/")) {
+                return {
+                    memory: {
+                        id: "memory-2",
+                        masked: true,
+                        maskedReason: "break_glass_only",
+                        content: "",
+                        updatedAt: "2026-12-09T10:00:00Z",
+                    },
+                };
+            }
+            return { ownerUserId: USER_ID };
+        });
+        getAgentPrincipal.mockResolvedValue({
+            principalId: PRINCIPAL_ID,
+            name: "privacy agent",
+            origin: "USER",
+            createdAt: "2026-12-06T00:00:00Z",
+            dataPartition: "acting_user",
+            contentVisibilityPolicy: "break_glass_only",
+        });
+        const wrapper = await mountPartitions(panelFixture());
+        await flushPromises();
+
+        await wrapper.get('[data-testid="agent-memory-break-glass-action"]').trigger("click");
+        await wrapper
+            .get('[data-testid="agent-memory-break-glass-memory-id"]')
+            .setValue("memory-2");
+        await wrapper
+            .get('[data-testid="agent-memory-break-glass-reason"]')
+            .setValue("verify masking");
+        await wrapper.get('[data-testid="agent-memory-break-glass-confirm"]').setValue(true);
+        await flushPromises();
+        await wrapper.get('[data-testid="agent-memory-break-glass-submit"]').trigger("click");
+        await flushPromises();
+
+        expect(
+            wrapper.find('[data-testid="agent-memory-break-glass-receipt-content"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper.get('[data-testid="agent-memory-break-glass-receipt-masked"]').text(),
+        ).toContain("break_glass_only");
     });
 
     it("reads the current user export and labels only matching agent_user rows as agent-maintained", async () => {

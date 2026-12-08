@@ -5,6 +5,15 @@ import { api, ApiError, request } from "../../../../composables/api";
 import type { WorkspaceAgentBinding } from "../../../../composables/api";
 import { logger } from "../../../../lib/logger";
 import ShortIdText from "../../../../components/ShortIdText.vue";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "../../../../components/ui/dialog";
+import { Button } from "../../../../components/ui/button";
 
 /**
  * task-1918: the factual memory disclosure strip.
@@ -12,6 +21,11 @@ import ShortIdText from "../../../../components/ShortIdText.vue";
  * <p>Owner comes from the existing governance read; the four-tier policy and partition come from the
  * single-principal read (same sources as task-1986). Memory retention has no wire field anywhere in
  * the current contract, so it is reported as "not declared" instead of inventing a number.</p>
+ *
+ * <p>task-1918 / D-2005: break-glass is a per-resource read, not a principal-level receipt. The
+ * owner must name one concrete memory id and supply a reason; CP writes the durable audit and the
+ * data-subject notice in the same transaction. There is no route that enumerates another user's
+ * memory rows, so the dialog asks for the id explicitly instead of fabricating a list.</p>
  */
 const props = defineProps<{
     workspaceId: string;
@@ -35,7 +49,26 @@ interface Facts {
 
 const facts = ref<Facts | null>(null);
 const state = ref<"idle" | "loading" | "ready" | "forbidden" | "failed">("idle");
+const viewerId = ref<string | null>(null);
+const canBreakGlass = ref(false);
+const permissionsKnown = ref(false);
 let generation = 0;
+
+const breakGlassOpen = ref(false);
+const breakGlassMemoryId = ref("");
+const breakGlassReason = ref("");
+const breakGlassConfirmed = ref(false);
+const breakGlassBusy = ref(false);
+const breakGlassError = ref("");
+const breakGlassReceipt = ref<BreakGlassReceipt | null>(null);
+
+interface BreakGlassReceipt {
+    id: string;
+    masked: boolean;
+    maskedReason: string | null;
+    content: string;
+    updatedAt: string | null;
+}
 
 function record(raw: unknown): Record<string, unknown> | null {
     return typeof raw === "object" && raw !== null && !Array.isArray(raw)
@@ -56,17 +89,58 @@ function policyOf(raw: unknown): Policy | null {
         : null;
 }
 
+function atomHeld(permissions: unknown): boolean {
+    const root = record(permissions);
+    if (!root) return false;
+    const instance = Array.isArray(root.instancePermissions) ? root.instancePermissions : [];
+    const workspaces = Array.isArray(root.workspaces) ? root.workspaces : [];
+    const workspaceAtoms = workspaces.flatMap((workspace) => {
+        const row = record(workspace);
+        return Array.isArray(row?.permissions) ? row.permissions : [];
+    });
+    return [...instance, ...workspaceAtoms].some((entry) => {
+        const atom = record(entry);
+        return atom?.actionClass === "action:AGENT_OWNER_BREAK_GLASS";
+    });
+}
+
+function parseReceipt(raw: unknown): BreakGlassReceipt {
+    const envelope = record(raw);
+    const memory = record(envelope?.memory);
+    if (
+        !memory ||
+        typeof memory.id !== "string" ||
+        typeof memory.masked !== "boolean" ||
+        typeof memory.content !== "string" ||
+        !(memory.maskedReason === null || typeof memory.maskedReason === "string") ||
+        !(memory.updatedAt === null || typeof memory.updatedAt === "string")
+    ) {
+        throw new Error("memory disclosure response is malformed");
+    }
+    return {
+        id: memory.id,
+        masked: memory.masked,
+        maskedReason: memory.maskedReason,
+        content: memory.content,
+        updatedAt: memory.updatedAt,
+    };
+}
+
 async function load(): Promise<void> {
     const ticket = ++generation;
     state.value = "loading";
     facts.value = null;
+    viewerId.value = null;
+    canBreakGlass.value = false;
+    permissionsKnown.value = false;
     try {
         const query = new URLSearchParams({ workspaceId: props.workspaceId });
-        const [governanceRaw, principalRaw] = await Promise.all([
+        const [governanceRaw, principalRaw, permissionsRaw] = await Promise.all([
             request<unknown>(
                 `/agent-principals/${encodeURIComponent(props.agent.principalId)}/governance?${query.toString()}`,
             ),
             api.getAgentPrincipal(props.agent.principalId),
+            api.getSelfPermissions().catch(() => null),
         ]);
         if (ticket !== generation) return;
         const governance = record(governanceRaw);
@@ -79,6 +153,10 @@ async function load(): Promise<void> {
             partition: partitionOf(principal.dataPartition),
             policy: policyOf(principal.contentVisibilityPolicy),
         };
+        const permissions = record(permissionsRaw);
+        viewerId.value = typeof permissions?.userId === "string" ? permissions.userId : null;
+        permissionsKnown.value = permissions !== null;
+        canBreakGlass.value = permissions !== null && atomHeld(permissions);
         state.value = "ready";
     } catch (cause) {
         if (ticket !== generation) return;
@@ -99,6 +177,79 @@ watch(
 );
 
 const ownerNameUnavailable = computed(() => facts.value?.owner === null);
+
+const breakGlassBlockedReason = computed(() => {
+    if (state.value !== "ready" || !facts.value) return "";
+    if (!permissionsKnown.value || !viewerId.value) {
+        return t(K + "agentMemoryBreakGlassPermissionsUnknown");
+    }
+    if (facts.value.owner !== viewerId.value) {
+        return t(K + "agentMemoryBreakGlassOwnerOnly");
+    }
+    if (!canBreakGlass.value) {
+        return t(K + "agentMemoryBreakGlassAtomMissing");
+    }
+    return "";
+});
+
+const breakGlassEligible = computed(
+    () =>
+        state.value === "ready" &&
+        facts.value?.policy === "break_glass_only" &&
+        breakGlassBlockedReason.value === "",
+);
+
+const breakGlassCanSubmit = computed(
+    () =>
+        breakGlassMemoryId.value.trim() !== "" &&
+        breakGlassReason.value.trim() !== "" &&
+        breakGlassReason.value.trim().length <= 500 &&
+        breakGlassConfirmed.value &&
+        !breakGlassBusy.value,
+);
+
+function openBreakGlass(): void {
+    if (!breakGlassEligible.value) return;
+    breakGlassError.value = "";
+    breakGlassReceipt.value = null;
+    breakGlassMemoryId.value = "";
+    breakGlassReason.value = "";
+    breakGlassConfirmed.value = false;
+    breakGlassOpen.value = true;
+}
+
+async function submitBreakGlass(): Promise<void> {
+    if (!breakGlassCanSubmit.value) return;
+    breakGlassBusy.value = true;
+    breakGlassError.value = "";
+    try {
+        const id = breakGlassMemoryId.value.trim();
+        const query = new URLSearchParams({ reason: breakGlassReason.value.trim() });
+        const raw = await request<unknown>(
+            `/agent-principals/${encodeURIComponent(props.agent.principalId)}/memories/${encodeURIComponent(id)}?${query.toString()}`,
+        );
+        breakGlassReceipt.value = parseReceipt(raw);
+        breakGlassOpen.value = false;
+    } catch (cause) {
+        if (cause instanceof ApiError) {
+            breakGlassError.value =
+                cause.problem.code === "AGENT_OWNER_BREAK_GLASS_REASON_REQUIRED"
+                    ? t(K + "agentMemoryBreakGlassReasonRequired")
+                    : cause.problem.status === 403
+                      ? t(K + "agentMemoryBreakGlassForbidden")
+                      : t(K + "agentMemoryBreakGlassFailed");
+        } else {
+            breakGlassError.value = t(K + "agentMemoryBreakGlassFailed");
+        }
+        logger.warn("Break-glass memory read failed", cause);
+    } finally {
+        breakGlassBusy.value = false;
+    }
+}
+
+function closeReceipt(): void {
+    breakGlassReceipt.value = null;
+}
 
 function partitionLabel(value: Partition | null): string {
     return value === "principal"
@@ -176,20 +327,156 @@ function policyLabel(value: Policy | null): string {
         </dl>
         <div
             v-if="state === 'ready' && facts?.policy === 'break_glass_only'"
-            class="mt-2 flex flex-wrap items-center gap-2 border-t pt-2"
-            data-testid="agent-memory-break-glass-disabled"
+            class="mt-2 space-y-2 border-t pt-2"
+            data-testid="agent-memory-break-glass"
         >
-            <button
-                type="button"
-                class="rounded-md border px-2 py-1 text-xs disabled:opacity-50"
-                disabled
-                data-testid="agent-memory-break-glass-action"
+            <div class="flex flex-wrap items-center gap-2">
+                <button
+                    type="button"
+                    class="rounded-md border px-2 py-1 text-xs disabled:opacity-50"
+                    :disabled="!breakGlassEligible"
+                    data-testid="agent-memory-break-glass-action"
+                    @click="openBreakGlass"
+                >
+                    {{ t(K + "agentMemoryBreakGlassAction") }}
+                </button>
+                <span
+                    v-if="breakGlassBlockedReason"
+                    class="text-xs text-muted-foreground"
+                    data-testid="agent-memory-break-glass-blocked"
+                >
+                    {{ breakGlassBlockedReason }}
+                </span>
+                <span v-else class="text-xs text-muted-foreground">
+                    {{ t(K + "agentMemoryBreakGlassReady") }}
+                </span>
+            </div>
+            <div
+                v-if="breakGlassReceipt"
+                class="rounded-md border border-amber-500/40 bg-amber-500/5 p-2 text-xs"
+                data-testid="agent-memory-break-glass-receipt"
             >
-                {{ t(K + "agentMemoryBreakGlassAction") }}
-            </button>
-            <span class="text-xs text-muted-foreground">
-                {{ t(K + "agentMemoryBreakGlassUnavailable") }}
-            </span>
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                    <p class="font-medium">{{ t(K + "agentMemoryBreakGlassReceiptTitle") }}</p>
+                    <button
+                        type="button"
+                        class="rounded-md border px-2 py-0.5"
+                        data-testid="agent-memory-break-glass-receipt-close"
+                        @click="closeReceipt"
+                    >
+                        {{ t(K + "agentMemoryBreakGlassClose") }}
+                    </button>
+                </div>
+                <p
+                    class="mt-1 text-muted-foreground"
+                    data-testid="agent-memory-break-glass-receipt-audit"
+                >
+                    {{ t(K + "agentMemoryBreakGlassReceiptAudit") }}
+                </p>
+                <p
+                    v-if="breakGlassReceipt.masked"
+                    class="mt-1 text-muted-foreground"
+                    data-testid="agent-memory-break-glass-receipt-masked"
+                >
+                    {{
+                        t(K + "agentMemoryBreakGlassReceiptMasked", {
+                            reason:
+                                breakGlassReceipt.maskedReason ??
+                                t(K + "agentMemoryDisclosureUnknown"),
+                        })
+                    }}
+                </p>
+                <pre
+                    v-else
+                    class="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-words font-sans"
+                    data-testid="agent-memory-break-glass-receipt-content"
+                    >{{ breakGlassReceipt.content }}</pre>
+            </div>
         </div>
     </div>
+
+    <Dialog :open="breakGlassOpen" @update:open="(value: boolean) => (breakGlassOpen = value)">
+        <DialogContent data-testid="agent-memory-break-glass-dialog">
+            <DialogHeader>
+                <DialogTitle>{{ t(K + "agentMemoryBreakGlassDialogTitle") }}</DialogTitle>
+                <DialogDescription>
+                    {{ t(K + "agentMemoryBreakGlassDialogDesc") }}
+                </DialogDescription>
+            </DialogHeader>
+            <div class="space-y-3">
+                <div
+                    class="rounded-md border border-border px-3 py-2 text-xs text-muted-foreground"
+                    data-testid="agent-memory-break-glass-scope"
+                >
+                    {{ t(K + "agentMemoryBreakGlassScope") }}
+                </div>
+                <label class="block space-y-1 text-sm">
+                    <span class="font-medium">{{ t(K + "agentMemoryBreakGlassMemoryId") }}</span>
+                    <input
+                        v-model="breakGlassMemoryId"
+                        type="text"
+                        autocomplete="off"
+                        class="w-full rounded-md border bg-background px-2 py-1 text-sm"
+                        :placeholder="t(K + 'agentMemoryBreakGlassMemoryIdPlaceholder')"
+                        data-testid="agent-memory-break-glass-memory-id"
+                    />
+                </label>
+                <label class="block space-y-1 text-sm">
+                    <span class="font-medium">{{ t(K + "agentMemoryBreakGlassReason") }}</span>
+                    <textarea
+                        v-model="breakGlassReason"
+                        maxlength="500"
+                        rows="3"
+                        class="w-full rounded-md border bg-background px-2 py-1 text-sm"
+                        :placeholder="t(K + 'agentMemoryBreakGlassReasonPlaceholder')"
+                        data-testid="agent-memory-break-glass-reason"
+                    />
+                    <span class="block text-xs text-muted-foreground">
+                        {{ t(K + "agentMemoryBreakGlassReasonHint") }}
+                    </span>
+                </label>
+                <label class="flex items-start gap-2 text-xs">
+                    <input
+                        v-model="breakGlassConfirmed"
+                        type="checkbox"
+                        class="mt-0.5"
+                        data-testid="agent-memory-break-glass-confirm"
+                    />
+                    <span>{{ t(K + "agentMemoryBreakGlassConfirm") }}</span>
+                </label>
+                <p
+                    v-if="breakGlassError"
+                    role="alert"
+                    class="text-xs text-destructive"
+                    data-testid="agent-memory-break-glass-error"
+                >
+                    {{ breakGlassError }}
+                </p>
+            </div>
+            <DialogFooter>
+                <Button
+                    type="button"
+                    variant="outline"
+                    :disabled="breakGlassBusy"
+                    data-testid="agent-memory-break-glass-cancel"
+                    @click="breakGlassOpen = false"
+                >
+                    {{ t(K + "cancel") }}
+                </Button>
+                <Button
+                    type="button"
+                    variant="destructive"
+                    :disabled="!breakGlassCanSubmit"
+                    data-testid="agent-memory-break-glass-submit"
+                    @click="submitBreakGlass"
+                >
+                    {{
+                        breakGlassBusy
+                            ? t(K + "agentMemoryBreakGlassSubmitting")
+                            : t(K + "agentMemoryBreakGlassSubmit")
+                    }}
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
 </template>

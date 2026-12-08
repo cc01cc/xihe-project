@@ -44,6 +44,7 @@ import { chatModelNamesOf } from "../../services/providerConnectionService";
 import DelegationPolicyFields from "./DelegationPolicyFields.vue";
 import ErrorBlock from "./AgentPrincipalDetailErrorBlock.vue";
 import AgentPersonaSection from "./AgentPersonaSection.vue";
+import AgentPrincipalGuardOptIn from "./AgentPrincipalGuardOptIn.vue";
 import InstanceAgentSkillsDialog from "../resources/InstanceAgentSkillsDialog.vue";
 import {
     buildDelegationPolicy,
@@ -232,11 +233,8 @@ const fixedAdviceKind = computed(() =>
 const fixedAdviceEvent = computed(() =>
     props.advisorEvents.includes(HOOK_APPROVAL_EVENT) ? HOOK_APPROVAL_EVENT : "",
 );
-const fixedAdviceAvailable = computed(
-    () => fixedAdviceKind.value !== "" && fixedAdviceEvent.value !== "",
-);
+const adviceReady = computed(() => Boolean(fixedAdviceKind.value && fixedAdviceEvent.value));
 const memoryRetryTarget = ref<boolean | null>(null);
-
 const roles = ref<AgentRoleBinding[] | null>(null);
 const rolesError = ref<ErrorPresentation | null>(null);
 const rolesLoading = ref(false);
@@ -244,18 +242,15 @@ const skillsOpen = ref(false);
 const skillsPrincipal = computed(() =>
     props.principal ? { id: props.principal.principalId, name: props.principal.name } : null,
 );
-
 const sectionErrors = reactive<{
     model: ErrorPresentation | null;
     delegation: ErrorPresentation | null;
     memory: ErrorPresentation | null;
     hooks: ErrorPresentation | null;
 }>({ model: null, delegation: null, memory: null, hooks: null });
-
 const disableConfirmOpen = ref(false);
 const disabling = ref(false);
 const disableError = ref<ErrorPresentation | null>(null);
-
 const modelSaving = ref(false);
 const delegationSaving = ref(false);
 const memorySaving = ref(false);
@@ -807,11 +802,9 @@ watch(memoryEnabled, () => {
 });
 
 function addAdvisor() {
-    if (!fixedAdviceAvailable.value) return;
-    advisors.value = [
-        ...advisors.value,
-        { kind: fixedAdviceKind.value, on: [fixedAdviceEvent.value] },
-    ];
+    if (!adviceReady.value) return;
+    if (advisors.value.some((advisor) => advisor.kind === fixedAdviceKind.value)) return;
+    advisors.value.push({ kind: fixedAdviceKind.value, on: [fixedAdviceEvent.value] });
 }
 
 function removeAdvisor(index: number) {
@@ -1168,6 +1161,13 @@ function discardAndClose() {
                         class="space-y-2 rounded-md border border-border px-3 py-2"
                         data-testid="apd-hooks-composer"
                     >
+                        <AgentPrincipalGuardOptIn
+                            v-model:advisors="advisors"
+                            :advisor-kind="fixedAdviceKind"
+                            :advisor-event="fixedAdviceEvent"
+                            :available="adviceReady"
+                            :busy="hooksSaving"
+                        />
                         <p class="text-sm" data-testid="apd-hooks-fixed-preview">
                             {{
                                 t(K + "hooksSentence", {
@@ -1191,14 +1191,14 @@ function discardAndClose() {
                             variant="outline"
                             size="sm"
                             data-testid="apd-hooks-add"
-                            :disabled="!fixedAdviceAvailable || hooksSaving"
+                            :disabled="!adviceReady || hooksSaving"
                             @click="addAdvisor"
                         >
                             <Plus class="size-3.5" aria-hidden="true" />
                             {{ t(K + "hooksAdd") }}
                         </Button>
                         <p
-                            v-if="!fixedAdviceAvailable"
+                            v-if="!adviceReady"
                             class="text-xs text-muted-foreground"
                             data-testid="apd-hooks-unavailable"
                         >
