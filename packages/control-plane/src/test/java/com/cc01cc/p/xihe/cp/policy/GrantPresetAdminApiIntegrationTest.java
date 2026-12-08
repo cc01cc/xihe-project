@@ -86,9 +86,10 @@ class GrantPresetAdminApiIntegrationTest extends AbstractReusableIntegrationTest
         jdbc.update("DELETE FROM grant_preset_atoms WHERE role_id IN"
                 + " (SELECT id FROM grant_presets WHERE is_system = false)");
         jdbc.update("DELETE FROM grant_presets WHERE is_system = false");
-        jdbc.update("DELETE FROM grant_preset_bindings WHERE scope_type = 'workspace' AND scope_id IN"
-                + " (SELECT id FROM workspaces WHERE name LIKE 'role-api-%')");
-        jdbc.update("DELETE FROM workspaces WHERE name LIKE 'role-api-%'");
+        for (UUID id : jdbc.queryForList(
+                "SELECT id FROM workspaces WHERE name LIKE 'role-api-%'", UUID.class)) {
+            com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup.deleteWorkspace(jdbc, id);
+        }
     }
 
     // ── catalog ─────────────────────────────────────────────────────────────

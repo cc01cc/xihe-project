@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.policy;
 
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
@@ -159,11 +161,11 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         agentTemplatePresetRepository.deleteAllById(presetIds);
         presetIds.clear();
         if (unjoinedWorkspaceId != null) {
-            workspaceRepository.deleteById(unjoinedWorkspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, unjoinedWorkspaceId);
         }
         if (workspaceId != null) {
             workspaceFixture.unbindWorkspace(workspaceId);
-            workspaceRepository.deleteById(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceId);
         }
         if (userId != null) {
             userRepository.deleteById(UUID.fromString(userId));

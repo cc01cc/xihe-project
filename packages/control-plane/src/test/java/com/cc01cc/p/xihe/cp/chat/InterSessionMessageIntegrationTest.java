@@ -76,9 +76,7 @@ class InterSessionMessageIntegrationTest extends AbstractIntegrationTest {
             TestWorkspaceCleanup.deleteWorkspaceData(jdbcTemplate, workspaceId);
             jdbcTemplate.update("DELETE FROM grant_preset_bindings WHERE scope_type = 'workspace'"
                     + " AND CAST(scope_id AS VARCHAR) = ?", workspaceId);
-            if (workspaces.existsById(UUID.fromString(workspaceId))) {
-                workspaces.deleteById(UUID.fromString(workspaceId));
-            }
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceId);
         }
         for (String userId : userIds) {
             if (users.existsById(UUID.fromString(userId))) {

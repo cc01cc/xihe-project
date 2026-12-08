@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.entity.GrantPreset;
@@ -121,7 +123,7 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
         if (workspaceId != null) {
             jdbcTemplate.update("DELETE FROM audit_logs WHERE CAST(workspace_id AS VARCHAR) = ?",
                     workspaceId.toString());
-            workspaceRepository.deleteById(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceId);
         }
         for (UUID userId : seededUserIds) {
             userRepository.deleteById(userId);
@@ -155,7 +157,7 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
 
         // ④ stranger: holds none of the four channels and is not the creator.
         assertCell(identity(strangerUserId), Operation.DISABLE, HttpStatus.FORBIDDEN,
-                "AGENT_PRINCIPAL_MANAGE_FORBIDDEN",
+                "AGENT_LIFECYCLE_FORBIDDEN",
                 "④ a stranger must stay refused (D-1816 pairs the creator channel with no relaxation)");
         assertCell(identity(strangerUserId), Operation.PATCH, HttpStatus.FORBIDDEN,
                 "AGENT_PRINCIPAL_MANAGE_FORBIDDEN",
@@ -174,7 +176,7 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
 
         revoke(seeded.bindingId(), seeded.roleId(), workspaceAdminUserId);
         assertCell(identity(workspaceAdminUserId), Operation.DISABLE, HttpStatus.FORBIDDEN,
-                "AGENT_PRINCIPAL_MANAGE_FORBIDDEN",
+                "AGENT_LIFECYCLE_FORBIDDEN",
                 "refutation: without MANAGE_WORKSPACE_AGENTS the workspace cell must go red — "
                         + "otherwise the gate is 'anyone may pass', not a real door");
     }
@@ -189,7 +191,7 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
 
         revoke(seeded.bindingId(), seeded.roleId(), instanceAdminUserId);
         assertCell(identity(instanceAdminUserId), Operation.DISABLE, HttpStatus.FORBIDDEN,
-                "AGENT_PRINCIPAL_MANAGE_FORBIDDEN",
+                "AGENT_LIFECYCLE_FORBIDDEN",
                 "refutation: without MANAGE_AGENT_PRINCIPALS the override channel must close");
     }
 

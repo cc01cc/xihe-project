@@ -1,5 +1,9 @@
 package com.cc01cc.p.xihe.cp.chat;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
@@ -35,6 +39,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RunTraceControllerIntegrationTest extends AbstractIntegrationTest {
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Autowired private JwtTokenProvider jwtTokenProvider;
     @Autowired private UserRepository userRepository;
@@ -87,11 +94,11 @@ class RunTraceControllerIntegrationTest extends AbstractIntegrationTest {
         }
         if (otherWorkspace != null && owner != null) {
             workspaceFixture.unbindWorkspace(otherWorkspace.getId());
-            workspaceRepository.deleteById(otherWorkspace.getId());
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, otherWorkspace.getId());
         }
         if (workspace != null && owner != null) {
             workspaceFixture.unbindWorkspace(workspace.getId());
-            workspaceRepository.deleteById(workspace.getId());
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspace.getId());
         }
         if (workspaceMember != null) {
             userRepository.deleteById(workspaceMember.getId());

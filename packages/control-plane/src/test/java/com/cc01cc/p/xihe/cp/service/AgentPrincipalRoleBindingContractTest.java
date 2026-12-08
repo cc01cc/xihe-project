@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.entity.GrantPreset;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
@@ -94,7 +96,7 @@ class AgentPrincipalRoleBindingContractTest extends AbstractReusableIntegrationT
                     workspace.getId().toString());
             jdbcTemplate.update("DELETE FROM grant_preset_bindings WHERE scope_type = 'workspace'"
                     + " AND scope_id = ?::uuid", workspace.getId().toString());
-            workspaceRepository.deleteById(workspace.getId());
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspace.getId());
         }
         if (owner != null) {
             jdbcTemplate.update("DELETE FROM grants WHERE subject_type = 'user' AND subject_id = ?::uuid",

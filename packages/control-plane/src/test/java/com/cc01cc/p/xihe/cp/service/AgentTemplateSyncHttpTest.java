@@ -20,6 +20,7 @@ import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -33,6 +34,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -64,6 +66,7 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private SessionService sessionService;
     @Autowired private ObjectMapper mapper;
+    @Autowired private JdbcTemplate jdbc;
 
     private UUID ownerId;
     private UUID workspaceId;
@@ -114,7 +117,7 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         grants.deleteAll(grants.findBySubjectTypeAndSubjectId("user", ownerId));
         if (workspaceId != null) {
             workspaceFixture.unbindWorkspace(workspaceId);
-            workspaces.deleteById(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbc, workspaceId);
         }
         users.deleteById(ownerId);
     }

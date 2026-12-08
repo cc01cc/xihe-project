@@ -1,5 +1,9 @@
 package com.cc01cc.p.xihe.cp.policy;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
@@ -62,6 +66,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * gate invocation — no mocked verdict anywhere in this class.</p>
  */
 class BareExecutionApprovalTest extends AbstractReusableIntegrationTest {
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @org.springframework.beans.factory.annotation.Autowired
     private WorkspaceFixture workspaceFixture;
@@ -152,7 +159,7 @@ class BareExecutionApprovalTest extends AbstractReusableIntegrationTest {
             principalId = null;
         }
         if (workspaceId != null) {
-            workspaceRepository.deleteById(UUID.fromString(workspaceId));
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, UUID.fromString(workspaceId));
             workspaceId = null;
         }
         if (userId != null) {
@@ -322,9 +329,11 @@ class BareExecutionApprovalTest extends AbstractReusableIntegrationTest {
         sessionId = saved.getId().toString();
 
         runId = UUID.randomUUID().toString();
-        chatRunRepository.save(new ChatRun(runId, sessionId, userId, workspaceId,
+        ChatRun run = new ChatRun(runId, sessionId, userId, workspaceId,
                 "bare-execution-" + UUID.randomUUID(), "hash", "openai", "gpt-test",
-                "workspace", "running"));
+                "workspace", "running");
+        run.setAgentPrincipalId(principalId);
+        chatRunRepository.save(run);
         createAgentToolCall(writeBody("bare.md"));
 
         Workspace workspace = workspaceRepository.findById(UUID.fromString(workspaceId)).orElseThrow();

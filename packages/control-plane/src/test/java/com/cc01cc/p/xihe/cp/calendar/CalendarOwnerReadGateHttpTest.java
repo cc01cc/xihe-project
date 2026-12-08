@@ -11,6 +11,7 @@ import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -95,7 +96,7 @@ class CalendarOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
         }
         jdbc.update("DELETE FROM audit_logs WHERE user_id = CAST(? AS UUID)", ownerId.toString());
         if (workspaceId != null) {
-            workspaces.deleteById(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbc, workspaceId);
         }
         if (targetA != null) {
             users.deleteById(targetA);

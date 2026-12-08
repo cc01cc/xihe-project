@@ -122,7 +122,7 @@ class TeamTaskCreatePersistenceTest extends AbstractReusableIntegrationTest {
             jdbcTemplate.update("DELETE FROM grants WHERE CAST(subject_id AS VARCHAR) = ?",
                     principalId == null ? "" : principalId.toString());
             TestWorkspaceCleanup.deleteWorkspaceData(jdbcTemplate, workspaceId);
-            workspaceRepository.deleteById(UUID.fromString(workspaceId));
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, UUID.fromString(workspaceId));
         }
         // The registered account and its instance bindings are left in place: the reusable lane gives
         // this class its own target database and drops it at class end, so nothing escapes.

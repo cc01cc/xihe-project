@@ -105,11 +105,11 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
             principalId = null;
         }
         if (otherWorkspaceId != null) {
-            workspaceRepository.deleteById(UUID.fromString(otherWorkspaceId));
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, UUID.fromString(otherWorkspaceId));
             otherWorkspaceId = null;
         }
         if (workspaceId != null) {
-            workspaceRepository.deleteById(UUID.fromString(workspaceId));
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, UUID.fromString(workspaceId));
             workspaceId = null;
         }
         if (userId != null) {

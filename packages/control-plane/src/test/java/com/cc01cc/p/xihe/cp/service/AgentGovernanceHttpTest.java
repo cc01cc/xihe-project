@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.entity.GrantPreset;
@@ -119,13 +120,13 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         }
         if (secondaryWorkspaceId != null) {
             workspaceFixture.unbindWorkspace(secondaryWorkspaceId);
-            workspaces.deleteById(secondaryWorkspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbc, secondaryWorkspaceId);
         }
         if (workspaceId != null) {
             jdbc.update("DELETE FROM audit_logs WHERE CAST(workspace_id AS VARCHAR) = ?",
                     workspaceId.toString());
             workspaceFixture.unbindWorkspace(workspaceId);
-            workspaces.deleteById(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbc, workspaceId);
         }
         for (UUID roleBindingId : roleBindingIds) {
             presetBindings.deleteById(roleBindingId);

@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentMemory;
@@ -88,7 +90,7 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
         }
         if (workspaceId != null) {
             workspaceFixture.unbindWorkspace(workspaceId);
-            workspaceRepository.deleteById(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceId);
             workspaceId = null;
         }
         if (userId != null) {

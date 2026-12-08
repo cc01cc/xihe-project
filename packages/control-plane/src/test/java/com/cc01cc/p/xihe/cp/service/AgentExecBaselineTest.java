@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
@@ -95,7 +97,7 @@ class AgentExecBaselineTest extends AbstractReusableIntegrationTest {
         for (UUID workspaceId : workspaces) {
             jdbcTemplate.update("DELETE FROM audit_logs WHERE CAST(workspace_id AS VARCHAR) = ?",
                     workspaceId.toString());
-            workspaceRepository.deleteById(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceId);
         }
         workspaces.clear();
         for (UUID userId : users) {

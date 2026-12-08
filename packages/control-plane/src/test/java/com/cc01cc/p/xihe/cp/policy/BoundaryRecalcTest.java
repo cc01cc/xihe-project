@@ -1,5 +1,9 @@
 package com.cc01cc.p.xihe.cp.policy;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
@@ -44,6 +48,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class BoundaryRecalcTest extends AbstractReusableIntegrationTest {
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Autowired
     private PolicyEngine policyEngine;
@@ -91,7 +98,7 @@ class BoundaryRecalcTest extends AbstractReusableIntegrationTest {
         }
         if (workspaceId != null) {
             workspaceFixture.unbindWorkspace(workspaceId);
-            workspaceRepository.deleteById(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceId);
         }
         if (userId != null) {
             userRepository.deleteById(UUID.fromString(userId));

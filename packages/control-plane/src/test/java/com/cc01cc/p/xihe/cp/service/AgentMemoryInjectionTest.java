@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.entity.AgentMemory;
@@ -62,7 +64,7 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         for (UUID workspace : new UUID[] {workspaceId, otherWorkspaceId}) {
             if (workspace != null) {
                 workspaceFixture.unbindWorkspace(workspace);
-                workspaceRepository.deleteById(workspace);
+                TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspace);
             }
         }
         workspaceId = null;

@@ -184,7 +184,7 @@ class DelegationChainWalkIntegrationTest extends AbstractIntegrationTest {
             restartTargetPrincipalId = null;
         }
         if (workspaceId != null) {
-            workspaceRepository.deleteById(UUID.fromString(workspaceId));
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, UUID.fromString(workspaceId));
         }
         if (userId != null) {
             userRepository.deleteById(UUID.fromString(userId));

@@ -1,5 +1,9 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
@@ -79,6 +83,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   surface (lease/events/invocation preview/approvals/audit stream) stays value-free.
  */
 class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private static final String SERVICE_TOKEN = "dev-token-not-secure";
     private static final String ACQUIRE_TOOL = "acquire_credential";
@@ -245,7 +252,7 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
             if (workspaceId != null) {
                 UUID workspaceUuid = UUID.fromString(workspaceId);
                 workspaceFixture.unbindWorkspace(workspaceUuid);
-                workspaceRepository.deleteById(workspaceUuid);
+                TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceUuid);
             }
             userRepository.deleteById(userUuid);
         }

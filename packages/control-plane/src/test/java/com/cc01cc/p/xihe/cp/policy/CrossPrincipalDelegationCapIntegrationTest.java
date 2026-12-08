@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.policy;
 
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
@@ -94,7 +96,7 @@ class CrossPrincipalDelegationCapIntegrationTest extends AbstractReusableIntegra
             // Bindings first, then the Workspace row: users is FK-referenced by workspaces, so the
             // account cannot go while its Workspace still exists.
             workspaceFixture.unbindWorkspace(workspaceId);
-            workspaceRepository.deleteById(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceId);
         }
         if (userId != null) {
             userRepository.deleteById(UUID.fromString(userId));
@@ -123,7 +125,9 @@ class CrossPrincipalDelegationCapIntegrationTest extends AbstractReusableIntegra
         addAgentGrant(p1, atoms(READ, WRITE));
         addAgentGrant(p2, atoms(READ, WRITE, NETWORK));
         addAgentGrant(p3, atoms(READ, WRITE, NETWORK, DELETE));
-        bindWorkspaceAgent(p1, atoms(READ, WRITE, NETWORK));
+        // task-1373: a Session no longer freezes a cap, so the ancestor ceiling is its PRIMARY's
+        // current Workspace binding. P1's binding is the narrow layer; P2/P3 stay wide.
+        bindWorkspaceAgent(p1, atoms(READ, WRITE));
         bindWorkspaceAgent(p2, atoms(READ, WRITE, NETWORK));
         bindWorkspaceAgent(p3, atoms(READ, WRITE, NETWORK, DELETE));
 
@@ -154,7 +158,8 @@ class CrossPrincipalDelegationCapIntegrationTest extends AbstractReusableIntegra
         assertTrue(grantAtoms(p2).contains(NETWORK), "P2's own grants carry network");
         assertTrue(bindingAtoms(p2).contains(NETWORK), "P2's own Workspace binding cap carries network");
         assertTrue(snapshotAtoms(forkSibling).contains(NETWORK), "P2's own Session snapshot carries network");
-        assertFalse(snapshotAtoms(root).contains(NETWORK), "the root snapshot is the layer without network");
+        assertFalse(bindingAtoms(p1).contains(NETWORK),
+                "the root binding is the ancestor ceiling without network");
 
         // (3) Requirement 2: an atom the parent never held stays refused for the delegated child.
         assertTrue(allows(child, READ), "the intersection allows what every hop carries");
@@ -170,11 +175,16 @@ class CrossPrincipalDelegationCapIntegrationTest extends AbstractReusableIntegra
                         + "denials above are the ancestor cap deciding and not an under-provisioned leaf");
 
         // (4) The ceiling is re-read per decision instead of being cached at admission.
-        sessionRepository.saveAndFlush(root);
+        // task-1373: a Session has no cap snapshot; narrowing P1's live binding narrows its descendants.
+        WorkspaceAgent narrowed = workspaceAgentRepository.findById(
+                new WorkspaceAgentId(p1, workspaceId)).orElseThrow();
+        narrowed.setPermissionsSnapshot(atoms(READ));
+        workspaceAgentRepository.saveAndFlush(narrowed);
         assertFalse(allows(child, WRITE),
                 "narrowing the parent cap re-denies the next tool-boundary evaluation of the child");
         assertTrue(allows(child, READ));
-        sessionRepository.saveAndFlush(root);
+        narrowed.setPermissionsSnapshot(atoms(READ, WRITE, NETWORK));
+        workspaceAgentRepository.saveAndFlush(narrowed);
         assertTrue(allows(child, WRITE), "and widening it back restores the intersection");
     }
 

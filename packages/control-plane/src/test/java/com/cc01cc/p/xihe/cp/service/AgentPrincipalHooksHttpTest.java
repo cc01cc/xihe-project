@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.entity.AgentTemplate;
 import com.cc01cc.p.xihe.cp.entity.AgentTemplatePreset;
@@ -128,7 +130,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
             jdbcTemplate.update("DELETE FROM audit_logs WHERE CAST(workspace_id AS VARCHAR) = ?",
                     workspaceId.toString());
             workspaceFixture.unbindWorkspace(workspaceId);
-            workspaceRepository.deleteById(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceId);
             workspaceId = null;
         }
         for (UUID roleBindingId : seededRoleBindingIds) {

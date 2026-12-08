@@ -1,5 +1,9 @@
 package com.cc01cc.p.xihe.cp.policy;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
@@ -47,6 +51,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationTest {
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @Autowired private GrantAuthorizationService grantAuthorizationService;
     @Autowired private AgentPrincipalService agentPrincipalService;
     @Autowired private SessionService sessionService;
@@ -88,7 +95,7 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
                 workspaceAgentRepository.deleteAll(
                         workspaceAgentRepository.findByIdWorkspaceId(workspaceId));
                 workspaceFixture.unbindWorkspace(workspaceId);
-                workspaceRepository.deleteById(workspaceId);
+                TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceId);
             }
             userRepository.deleteById(userUuid);
         }

@@ -1,4 +1,8 @@
 package com.cc01cc.p.xihe.cp.service;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
 import com.cc01cc.p.xihe.cp.policy.GrantSources;
 
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
@@ -52,6 +56,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class AgentPrincipalCredentialBoundaryTest extends AbstractReusableIntegrationTest {
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @Autowired private AgentPrincipalService agentPrincipalService;
     @Autowired private AuthService authService;
     @Autowired private WorkspaceService workspaceService;
@@ -91,7 +98,7 @@ class AgentPrincipalCredentialBoundaryTest extends AbstractReusableIntegrationTe
             if (workspaceId != null) {
                 UUID workspaceUuid = UUID.fromString(workspaceId);
                 workspaceFixture.unbindWorkspace(workspaceUuid);
-                workspaceRepository.deleteById(workspaceUuid);
+                TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceUuid);
             }
             userRepository.deleteById(creatorId);
         }

@@ -1,5 +1,9 @@
 package com.cc01cc.p.xihe.cp.credentials;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -56,6 +60,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class CredentialOwnerGateIntegrationTest extends AbstractReusableIntegrationTest {
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @Autowired private UserRepository userRepository;
     @Autowired private WorkspaceRepository workspaceRepository;
     @Autowired private WorkspaceFixture workspaceFixture;
@@ -96,7 +103,7 @@ class CredentialOwnerGateIntegrationTest extends AbstractReusableIntegrationTest
                     auditLogRepository.findByUserIdOrderByCreatedAtDesc(actor.id().toString()));
             UUID workspaceUuid = UUID.fromString(actor.workspaceId());
             workspaceFixture.unbindWorkspace(workspaceUuid);
-            workspaceRepository.deleteById(workspaceUuid);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceUuid);
             userRepository.deleteById(actor.id());
         });
         actors.clear();

@@ -1,4 +1,8 @@
 package com.cc01cc.p.xihe.cp.policy;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
 import com.cc01cc.p.xihe.cp.chat.ChatBindingTestSupport;
 
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
@@ -52,6 +56,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegrationTest {
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @Autowired private CredentialBindingService credentialBindingService;
     @Autowired private CredentialService credentialService;
     @Autowired private AgentPrincipalService agentPrincipalService;
@@ -95,7 +102,7 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
             if (workspaceId != null) {
                 UUID workspaceUuid = UUID.fromString(workspaceId);
                 workspaceFixture.unbindWorkspace(workspaceUuid);
-                workspaceRepository.deleteById(workspaceUuid);
+                TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceUuid);
             }
             userRepository.deleteById(creatorId);
         }

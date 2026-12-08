@@ -28,6 +28,7 @@ import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import com.github.tomakehurst.wiremock.WireMockServer;
@@ -102,6 +103,9 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
 
     @Autowired
     private WorkspaceRepository workspaceRepository;
+
+    @Autowired
+    private WorkspaceRootRepository workspaceRootRepository;
 
     @Autowired
     private WorkspaceFixture workspaceFixture;
@@ -193,11 +197,11 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         }
         restrictedPrincipalIds.clear();
         for (UUID additionalWorkspaceId : additionalWorkspaceIds) {
-            workspaceRepository.deleteById(additionalWorkspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, additionalWorkspaceId);
         }
         additionalWorkspaceIds.clear();
         if (workspaceId != null) {
-            workspaceRepository.deleteById(UUID.fromString(workspaceId));
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, UUID.fromString(workspaceId));
         }
         if (userId != null) {
             userRepository.deleteById(UUID.fromString(userId));

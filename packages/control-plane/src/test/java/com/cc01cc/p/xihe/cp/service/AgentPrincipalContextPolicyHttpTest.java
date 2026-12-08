@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.entity.GrantPreset;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
@@ -121,7 +123,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
             jdbcTemplate.update("DELETE FROM audit_logs WHERE CAST(workspace_id AS VARCHAR) = ?",
                     workspaceId.toString());
             workspaceFixture.unbindWorkspace(workspaceId);
-            workspaceRepository.deleteById(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceId);
             workspaceId = null;
         }
         for (UUID roleBindingId : seededRoleBindingIds) {
@@ -134,9 +136,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
         strangerUserId = null;
     }
 
-    // ---------------------------------------------------------------------------------------
-    // Mapping round trip: PATCH -> DB column -> view
-    // ---------------------------------------------------------------------------------------
+    // ---- Mapping round trip: PATCH -> DB column -> view
 
     @Test
     void patchStoresTheContextPolicyAndBothReadSurfacesProjectIt() {
@@ -409,9 +409,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 Integer.class, principalId.toString()));
     }
 
-    // ---------------------------------------------------------------------------------------
-    // task-16: the derived-run tool surface lives on the same document, and the product face owns it
-    // ---------------------------------------------------------------------------------------
+    // ---- task-16: the derived-run tool surface lives on the same document, and the product face owns it
 
     /**
      * Task-16's acceptance core: before this change the only producer of
@@ -534,9 +532,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 "the agent list must project the derived surface, or the UI cannot show it: " + row);
     }
 
-    // ---------------------------------------------------------------------------------------
-    // Body and shape rejections
-    // ---------------------------------------------------------------------------------------
+    // ---- Body and shape rejections
 
     @Test
     void patchRejectsUnknownKeysAndEmptyBodies() {
@@ -608,9 +604,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 "a stranger must not write somebody else's memory policy");
     }
 
-    // ---------------------------------------------------------------------------------------
-    // Guard lock (Lead ruling 2026-11-02) + the two projections the UI needs
-    // ---------------------------------------------------------------------------------------
+    // ---- Guard lock (Lead ruling 2026-11-02) + the two projections the UI needs
 
     @Test
     void patchRefusesToWriteAPresetGuardsMemoryPolicy() {
@@ -663,9 +657,7 @@ class AgentPrincipalContextPolicyHttpTest extends AbstractReusableIntegrationTes
                 "a new subject starts with memory off (null = no policy)");
     }
 
-    // ---------------------------------------------------------------------------------------
-    // fixtures / helpers
-    // ---------------------------------------------------------------------------------------
+    // ---- fixtures / helpers
 
     private void fixture() {
         User admin = userRepository.saveAndFlush(new User(

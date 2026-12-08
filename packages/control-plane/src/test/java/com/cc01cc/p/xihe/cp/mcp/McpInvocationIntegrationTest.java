@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
@@ -138,7 +140,7 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
         }
         if (workspaceId != null) {
             workspaceFixture.unbindWorkspace(UUID.fromString(workspaceId));
-            workspaceRepository.deleteById(UUID.fromString(workspaceId));
+            TestWorkspaceCleanup.deleteWorkspace(jdbc, UUID.fromString(workspaceId));
         }
         if (userId != null) {
             userRepository.deleteById(UUID.fromString(userId));

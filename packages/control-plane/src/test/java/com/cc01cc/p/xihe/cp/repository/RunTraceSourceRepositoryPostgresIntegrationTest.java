@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.repository;
 
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
@@ -99,7 +101,7 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
         }
         if (workspaceId != null && userId != null) {
             workspaceFixture.unbindWorkspaceRole(workspaceId.toString(), userId.toString());
-            workspaceRepository.deleteById(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceId);
         }
         if (userId != null) {
             userRepository.deleteById(userId);

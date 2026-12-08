@@ -1,5 +1,9 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
@@ -60,6 +64,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTest {
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private static final String INSTANCE_PROMPT = "decoy-instance-layer-prompt-0374";
     private static final String WORKSPACE_PROMPT = "decoy-workspace-layer-prompt-0374";
@@ -148,7 +155,7 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         }
         if (workspaceId != null) {
             workspaceFixture.unbindWorkspace(workspaceId);
-            workspaceRepository.deleteById(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceId);
         }
         if (adminUserId != null) {
             userRepository.deleteById(adminUserId);

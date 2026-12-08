@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
@@ -73,7 +75,7 @@ class WorkspaceMemberControllerContractTest extends AbstractIntegrationTest {
                     + " AND scope_id = ?::uuid", workspaceId.toString());
             jdbcTemplate.update("DELETE FROM audit_logs WHERE CAST(workspace_id AS VARCHAR) = ?",
                     workspaceId.toString());
-            workspaceRepository.deleteById(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceId);
         }
         for (UUID id : extraUsers) {
             jdbcTemplate.update("DELETE FROM users WHERE id = ?::uuid", id.toString());

@@ -73,7 +73,7 @@ class ApprovalHistoryIntegrationTest extends AbstractIntegrationTest {
             jdbcTemplate.update("DELETE FROM grant_preset_bindings WHERE scope_type = 'workspace'"
                     + " AND CAST(scope_id AS VARCHAR) = ?", workspaceId);
             if (workspaceRepository.findById(UUID.fromString(workspaceId)).isPresent()) {
-                workspaceRepository.deleteById(UUID.fromString(workspaceId));
+                TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, UUID.fromString(workspaceId));
             }
         }
         if (userId != null && userRepository.findById(UUID.fromString(userId)).isPresent()) {

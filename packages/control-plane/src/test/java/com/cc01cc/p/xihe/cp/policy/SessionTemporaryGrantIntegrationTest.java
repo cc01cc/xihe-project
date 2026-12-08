@@ -1,5 +1,9 @@
 package com.cc01cc.p.xihe.cp.policy;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
@@ -58,6 +62,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * ({@link #capabilityAtomsAndForeignAtomsAreRefused}).</p>
  */
 class SessionTemporaryGrantIntegrationTest extends AbstractReusableIntegrationTest {
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Autowired
     private GrantAuthorizationService grantAuthorizationService;
@@ -120,7 +127,7 @@ class SessionTemporaryGrantIntegrationTest extends AbstractReusableIntegrationTe
         }
         if (workspaceId != null) {
             workspaceFixture.unbindWorkspace(workspaceId);
-            workspaceRepository.deleteById(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceId);
         }
         if (userId != null) {
             userRepository.deleteById(UUID.fromString(userId));

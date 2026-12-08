@@ -1,5 +1,9 @@
 package com.cc01cc.p.xihe.cp.policy;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.AuthService;
@@ -38,6 +42,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * the T2.8 retirement scope (design #21).
  */
 class LookupAskGateTest extends AbstractReusableIntegrationTest {
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.cc01cc.p.xihe.cp.integration.WorkspaceFixture workspaceFixture;
@@ -82,7 +89,7 @@ class LookupAskGateTest extends AbstractReusableIntegrationTest {
                 .map(AuditLog::getId)
                 .forEach(auditLogRepository::deleteById);
         if (workspaceId != null) {
-            workspaceRepository.deleteById(UUID.fromString(workspaceId));
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, UUID.fromString(workspaceId));
         }
         userRepository.deleteById(userUuid);
     }

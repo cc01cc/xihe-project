@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.auth;
 
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
@@ -123,6 +125,11 @@ class GrantDefaultBootstrapIntegrationTest extends AbstractIntegrationTest {
         atoms.add(ToolFaceRegistry.ACTION_CALENDAR_WRITE);
         atoms.add(ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE);
         atoms.add(ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE);
+        // task-1840: the imported-harness-history browse/search faces are ordinary
+        // workspace-filtered account reads, so BASE_ATOMS carries both and the USER default
+        // materializes them. Keep this expectation equal to PermissionCatalogData.USER_DEFAULT_ATOMS.
+        atoms.add(ToolFaceRegistry.ACTION_HARNESS_HISTORY_SEARCH);
+        atoms.add(ToolFaceRegistry.ACTION_HARNESS_HISTORY_READ);
         // task-835: grants carry the canonical `action:` prefix; the expectation must too.
         return atoms.stream().map(com.cc01cc.p.xihe.cp.policy.AtomNames::action)
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
@@ -198,29 +205,33 @@ class GrantDefaultBootstrapIntegrationTest extends AbstractIntegrationTest {
     private void cleanup() {
         if (sessionId != null) {
             chatAttachmentService.deleteSessionAttachments(sessionId);
-            grantRepository.deleteAll(grantRepository.findBySubjectTypeAndSubjectId(
-                    "agent", UUID.fromString(sessionId)));
-            sessionRepository.deleteById(UUID.fromString(sessionId));
+            jdbc.update("DELETE FROM grants WHERE subject_type = ? AND subject_id = ?",
+                    "agent", UUID.fromString(sessionId));
+            jdbc.update("DELETE FROM sessions WHERE id = ?", UUID.fromString(sessionId));
         }
         for (UUID importedSessionId : importedSessionIds) {
-            grantRepository.deleteAll(grantRepository.findBySubjectTypeAndSubjectId("agent", importedSessionId));
-            sessionRepository.deleteById(importedSessionId);
+            jdbc.update("DELETE FROM grants WHERE subject_type = ? AND subject_id = ?",
+                    "agent", importedSessionId);
+            // The import fixture lists the intentionally rolled-back chat too. A JDBC delete is
+            // idempotent; JPA deleteById would schedule a delete for a row that no longer exists.
+            jdbc.update("DELETE FROM sessions WHERE id = ?", importedSessionId);
         }
         if (userId != null) {
-            grantRepository.deleteAll(grantRepository.findBySubjectTypeAndSubjectId(
-                    "user", UUID.fromString(userId)));
-            auditLogRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
-                    .filter(row -> MATERIALIZED_ACTION.equals(row.getAction()))
-                    .map(AuditLog::getId)
-                    .forEach(auditLogRepository::deleteById);
+            jdbc.update("DELETE FROM grants WHERE subject_type = ? AND subject_id = ?",
+                    "user", UUID.fromString(userId));
+            jdbc.update("DELETE FROM audit_logs WHERE user_id = ? AND action = ?",
+                    UUID.fromString(userId), MATERIALIZED_ACTION);
         }
-        grantRepository.deleteAllById(grantIds);
-        auditLogRepository.deleteAllById(auditIds);
+        // Raw deletes stay idempotent when a grant/audit was already removed by an earlier step.
+        new java.util.LinkedHashSet<>(grantIds)
+                .forEach(id -> jdbc.update("DELETE FROM grants WHERE id = ?", id));
+        new java.util.LinkedHashSet<>(auditIds)
+                .forEach(id -> jdbc.update("DELETE FROM audit_logs WHERE id = ?", id));
         if (workspaceId != null) {
-            workspaceRepository.deleteById(UUID.fromString(workspaceId));
+            TestWorkspaceCleanup.deleteWorkspace(jdbc, UUID.fromString(workspaceId));
         }
         if (foreignWorkspaceId != null) {
-            workspaceRepository.deleteById(foreignWorkspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbc, foreignWorkspaceId);
             foreignWorkspaceId = null;
         }
         if (userId != null) {
@@ -229,6 +240,14 @@ class GrantDefaultBootstrapIntegrationTest extends AbstractIntegrationTest {
             jdbc.update("DELETE FROM files WHERE owner_user_id = ?", UUID.fromString(userId));
             userRepository.deleteById(UUID.fromString(userId));
         }
+        // The fixture fields outlive a single cleanup pass; clearing them keeps @AfterEach
+        // idempotent when a test did not create every fixture row.
+        sessionId = null;
+        userId = null;
+        workspaceId = null;
+        importedSessionIds.clear();
+        grantIds.clear();
+        auditIds.clear();
     }
 
     /** PLAN-0470 #25: reproduces the AuthController register orchestration for fixtures. */
@@ -266,14 +285,15 @@ class GrantDefaultBootstrapIntegrationTest extends AbstractIntegrationTest {
 
         Set<String> userAtoms = roleAtoms("user", user.getId());
         assertEquals(USER_DEFAULT_ATOMS, userAtoms,
-                "the USER default is the five allow classes plus MEMORY_WRITE_SELF/PLUGIN_INVOKE,"
-                        + " the PLAN-0750 M1 own-agent atom and the V172 team-task atom;"
+                "the USER default is BASE_ATOMS (five allow classes plus the collaboration faces"
+                        + " and both harness-history faces) plus MEMORY_WRITE_SELF/PLUGIN_INVOKE,"
+                        + " the PLAN-0750 M1 own-agent atom and MANAGE_PERSONAL_SKILLS;"
                         + " credential atoms stay out");
         assertTrue(userAtoms.containsAll(USER_ALLOW_ATOMS),
                 "the five allow classes are still materialized");
         assertEquals(USER_DEFAULT_ATOMS.size(), roleRows("user", user.getId()).size(),
-                "one instance-tier row per USER atom (ten: eight after PLAN-0750 M1 restored the"
-                        + " own-agent atom, plus V156 MANAGE_PERSONAL_SKILLS, plus V172 TEAM_TASK_MANAGE)");
+                "one instance-tier row per USER atom (the size of USER_DEFAULT_ATOMS, computed from"
+                        + " the same expectation set)");
         assertEquals(0, grantRepository.findBySubjectTypeAndSubjectId("agent", session.getId()).size(),
                 "Session creation no longer materializes a Session-subject Agent default (PLAN-0374 T2.7)");
         assertEquals("read", roleRows("user", user.getId()).get(0).getReadState());
@@ -299,7 +319,7 @@ class GrantDefaultBootstrapIntegrationTest extends AbstractIntegrationTest {
         assertEquals("read", agentDefault.getReadState());
         assertEquals(USER_DEFAULT_ATOMS.size(), agentDefault.getPermissions().size(),
                 "round-2 P1-1: the frozen Agent snapshot keeps the whole USER atom array in one row "
-                        + "(ten since V172, not five)");
+                        + "(the whole USER_DEFAULT_ATOMS set, not five)");
         assertEquals("instance", agentDefault.getScopeType());
         assertEquals(1L, grantRepository.countBySubjectTypeAndSubjectIdAndSource(
                 "agent", session.getId(), GrantSources.AGENT_DEFAULT));

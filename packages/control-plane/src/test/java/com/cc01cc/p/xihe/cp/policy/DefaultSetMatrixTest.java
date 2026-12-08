@@ -1,5 +1,9 @@
 package com.cc01cc.p.xihe.cp.policy;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
@@ -52,6 +56,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     /**
      * spec §4.1 USER row / evidence matrix USER column: the five allow rows plus the BL-345 SELF
      * atom, the base PLUGIN_INVOKE and the PLAN-0750 M1 (G1) own-agent atom. credential atoms stay
@@ -82,6 +89,9 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
             "DECISION_PROPOSE", "CALENDAR_WRITE",
             // task-1708: every human owns their automation subscriptions.
             "AUTOMATION_SELF_MANAGE",
+            // task-2010 / D-2006: the single private notebook is a personal surface, so its
+            // self-management atom is part of the registration default.
+            "scratchpad.self_manage",
             // task-1840: imported-history search and explicit read are ordinary USER defaults;
             // workspace and viewer-principal filtering stays in the catalog.
             "harness_history.search", "harness_history.read"));
@@ -150,6 +160,13 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
             "approve",
             // task-1708: ADMIN inherits SELF from USER and adds the workspace-wide manage atom.
             "AUTOMATION_SELF_MANAGE", "AUTOMATION_MANAGE",
+            // task-2010 / D-2006: the personal notebook atom arrives through USER_DEFAULT_ATOMS.
+            "scratchpad.self_manage",
+            // task-1855 agent ownership: the fixed instance-administrator set holds the
+            // governance, configure, lifecycle and break-glass faces; the owner-scoped faces
+            // (owner read/configure/stop/transfer) stay with the owning human, not ADMIN.
+            "AGENT_GOVERNANCE_READ", "AGENT_CONFIGURE", "AGENT_LIFECYCLE_MANAGE",
+            "AGENT_OWNER_BREAK_GLASS",
             // task-1840: both atoms arrive through USER_DEFAULT_ATOMS.
             "harness_history.search", "harness_history.read"));
 
@@ -219,7 +236,7 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
         if (workspaceId != null) {
             UUID workspaceUuid = UUID.fromString(workspaceId);
             workspaceFixture.unbindWorkspace(workspaceUuid);
-            workspaceRepository.deleteById(workspaceUuid);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceUuid);
         }
         userRepository.deleteById(userUuid);
     }

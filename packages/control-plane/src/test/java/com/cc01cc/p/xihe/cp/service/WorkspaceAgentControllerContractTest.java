@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.service;
 
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
@@ -74,10 +76,10 @@ class WorkspaceAgentControllerContractTest extends AbstractReusableIntegrationTe
         if (workspaceId != null) {
             grantRepository.deleteAll(grantRepository.findBySubjectTypeAndSubjectId("user", userId));
             jdbcTemplate.update("DELETE FROM audit_logs WHERE CAST(workspace_id AS VARCHAR) = ?", workspaceId.toString());
-            workspaceRepository.deleteById(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceId);
         }
         if (otherWorkspaceId != null) {
-            workspaceRepository.deleteById(otherWorkspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, otherWorkspaceId);
         }
         if (principalId != null) {
             grantRepository.deleteAll(grantRepository.findBySubjectTypeAndSubjectId("agent_principal", principalId));

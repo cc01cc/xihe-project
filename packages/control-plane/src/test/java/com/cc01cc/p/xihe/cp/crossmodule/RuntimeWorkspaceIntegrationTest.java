@@ -1,5 +1,7 @@
 package com.cc01cc.p.xihe.cp.crossmodule;
 
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import org.junit.jupiter.api.Tag;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
@@ -125,7 +127,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         }
         if (createdWorkspace != null) {
             workspaceFixture.unbindWorkspace(createdWorkspace.getId());
-            workspaceRepository.deleteById(createdWorkspace.getId());
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, createdWorkspace.getId());
             createdWorkspace = null;
         }
         if (createdOwnerId != null) {
@@ -526,6 +528,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                         "name", "fixture-ws-" + UUID.randomUUID().toString().substring(0, 8),
                         "storageMode", "direct_attach",
                         "hostPath", tempWorkspace.toString(),
+                        "acknowledgeNoIsolation", true,
                         "executionMode", "windows-host"), headers), java.util.Map.class);
         assertEquals(201, created.getStatusCode().value(), String.valueOf(created.getBody()));
         return (String) created.getBody().get("id");
@@ -557,6 +560,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                         "name", "Created Workspace",
                         "storageMode", "direct_attach",
                         "hostPath", tempWorkspace.toString(),
+                        "acknowledgeNoIsolation", true,
                         "executionMode", "windows-host"), headers),
                 java.util.Map.class);
 
@@ -588,6 +592,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                 new org.springframework.http.HttpEntity<>(java.util.Map.of("name", "Second Workspace",
                         "storageMode", "direct_attach",
                         "hostPath", tempWorkspace.toString(),
+                        "acknowledgeNoIsolation", true,
                         "executionMode", "windows-host"), headers),
                 java.util.Map.class);
         assertEquals(201, created.getStatusCode().value());

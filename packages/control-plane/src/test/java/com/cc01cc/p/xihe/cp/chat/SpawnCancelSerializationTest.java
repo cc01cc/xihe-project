@@ -154,7 +154,7 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
             agentPrincipalRepository.deleteById(principalId);
         }
         if (workspaceId != null) {
-            workspaceRepository.deleteById(UUID.fromString(workspaceId));
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, UUID.fromString(workspaceId));
         }
         if (userId != null) {
             userRepository.deleteById(UUID.fromString(userId));

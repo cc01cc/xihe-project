@@ -1,5 +1,9 @@
 package com.cc01cc.p.xihe.cp.credentials;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
@@ -48,6 +52,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTest {
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @Autowired private UserRepository userRepository;
     @Autowired private WorkspaceRepository workspaceRepository;
     @Autowired private WorkspaceFixture workspaceFixture;
@@ -82,7 +89,7 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
             if (workspaceId != null) {
                 UUID workspaceUuid = UUID.fromString(workspaceId);
                 workspaceFixture.unbindWorkspace(workspaceUuid);
-                workspaceRepository.deleteById(workspaceUuid);
+                TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceUuid);
             }
             userRepository.deleteById(userId);
         }
