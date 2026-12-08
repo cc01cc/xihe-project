@@ -10,7 +10,11 @@ import assert from "node:assert/strict";
 import { createServer } from "node:net";
 import { test } from "node:test";
 
-import { findPortsInUse, probePortBindable } from "./e2e-port-bind-guard.mts";
+import {
+    chooseBindablePortBase,
+    findPortsInUse,
+    probePortBindable,
+} from "./e2e-port-bind-guard.mts";
 
 async function withListener<T>(fn: (port: number) => Promise<T>): Promise<T> {
     const server = createServer();
@@ -69,4 +73,42 @@ test("findPortsInUse names only the occupied ports", async () => {
         ]);
         assert.deepEqual(result, [{ name: "runtime", port: occupied }]);
     });
+});
+
+test("chooseBindablePortBase skips a block whose service offset is occupied", async () => {
+    const base = await chooseBindablePortBase({
+        seed: "deterministic",
+        offsets: [0, 1, 2, 3, 4, 10, 11, 12],
+        portMin: 30_000,
+        portMax: 30_100,
+        probe: async (port) => {
+            if (port === 30_001) return { state: "in-use", port };
+            return { state: "free" };
+        },
+    });
+    assert.ok(base >= 30_000 && base <= 30_100);
+    // The walker must not pick a block that contains the occupied offset.
+    assert.ok(!(base === 30_000 || base === 30_001));
+});
+
+test("chooseBindablePortBase never returns an OS-excluded port", async () => {
+    const seen: number[] = [];
+    const base = await chooseBindablePortBase({
+        seed: "excluded",
+        excluded: [30_010],
+        offsets: [0, 10],
+        portMin: 30_000,
+        portMax: 30_100,
+        probe: async (port) => {
+            seen.push(port);
+            return { state: "free" };
+        },
+    });
+    assert.ok(base >= 30_000 && base <= 30_100);
+    assert.ok(!seen.includes(30_010), "excluded ports must never be probed");
+    assert.notEqual(
+        base,
+        30_000,
+        "block whose offset collides with an excluded port must be skipped",
+    );
 });

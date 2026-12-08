@@ -13,7 +13,7 @@ import { cpBuildRoot, resolveBuildTargetForStack } from './lib/cp-build-dir.mts'
 import { cpTargetDir, externalCpBuildCheck, gitHead, mavenTargetDirArg } from './lib/cp-build-info.mts'
 import { DEFAULT_REAL_API_BASE, llmEnv } from './lib/llm-env.mts'
 import { cpEgressAllowedHostsForLane } from './lib/cp-egress-env.mts'
-import { findPortsInUse } from './lib/e2e-port-bind-guard.mts'
+import { chooseBindablePortBase, findPortsInUse } from './lib/e2e-port-bind-guard.mts'
 import { decideCpBoot } from './lib/cp-boot-plan.mts'
 import { evaluateSidecar, readSidecar, resolveArtifactTruth, sha256File, verifyJarRepackaged } from './lib/cp-jar-sidecar.mts'
 // task-180: the jar's two identities are written by ONE call, so no branch can write half a pair.
@@ -289,19 +289,38 @@ const nodeCommand = process.execPath
 const mvnCommand = process.platform === 'win32' ? 'mvn.cmd' : 'mvn'
 const miseCommand = process.platform === 'win32' ? 'mise.exe' : 'mise'
 
-const portBaseRaw = 27000 + (Math.abs(hashString(e2eRunId)) % 1500)
 // 27339 is excluded at OS level (HTTP.sys AURASDK reservation, see
-// `netsh int ipv4 show excludedportrange`). Service ports below are used
-// without probing, so shift the block when it would overlap the dead port.
-const portBase = portBaseRaw <= 27339 && 27339 < portBaseRaw + 13 ? portBaseRaw + 20 : portBaseRaw
-let uiPort = process.env.XIHE_UI_PORT ?? String(portBase)
-let cpPort = process.env.XIHE_CP_PORT ?? String(portBase + 1)
-let agentPort = process.env.XIHE_AGENT_PORT ?? String(portBase + 2)
-let runtimePort = process.env.XIHE_RUNTIME_PORT ?? String(portBase + 3)
-let pgPort = process.env.XIHE_PG_PORT ?? String(portBase + 4)
-let fakeOAuthPort = process.env.XIHE_FAKE_OAUTH_PORT ?? String(portBase + 10)
-let fakeMcpPort = process.env.XIHE_FAKE_MCP_PORT ?? String(portBase + 11)
-let fakeLlmPort = process.env.XIHE_FAKE_LLM_PORT ?? String(portBase + 12)
+// `netsh int ipv4 show excludedportrange`).
+const portBasePromise = chooseBindablePortBase({
+  seed: e2eRunId,
+  excluded: [27339],
+  offsets: [0, 1, 2, 3, 4, 10, 11, 12],
+  portMin: 27000,
+  portMax: 29112,
+  // A busy host can have a handful of blocks pinned; scanning the whole
+  // 2111-base range would mean 16k+ probes. 16 candidates is enough for a
+  // serial host lane and keeps startup bounded.
+  maxCandidates: 16,
+})
+let uiPort = ''
+let cpPort = ''
+let agentPort = ''
+let runtimePort = ''
+let pgPort = ''
+let fakeOAuthPort = ''
+let fakeMcpPort = ''
+let fakeLlmPort = ''
+/** Assign every derived port once the bindable block is known (env wins per port). */
+function assignPortBlock(portBase: number) {
+  uiPort = process.env.XIHE_UI_PORT ?? String(portBase)
+  cpPort = process.env.XIHE_CP_PORT ?? String(portBase + 1)
+  agentPort = process.env.XIHE_AGENT_PORT ?? String(portBase + 2)
+  runtimePort = process.env.XIHE_RUNTIME_PORT ?? String(portBase + 3)
+  pgPort = process.env.XIHE_PG_PORT ?? String(portBase + 4)
+  fakeOAuthPort = process.env.XIHE_FAKE_OAUTH_PORT ?? String(portBase + 10)
+  fakeMcpPort = process.env.XIHE_FAKE_MCP_PORT ?? String(portBase + 11)
+  fakeLlmPort = process.env.XIHE_FAKE_LLM_PORT ?? String(portBase + 12)
+}
 const llmModeArg = RUNNER['llm-mode']
 // PLAN-0758 (D-787): the retired local-mode first-run lane is gone. Every stack now
 // boots with the seeded dev admin, so the lane flags and their state round-trip went with it.
@@ -3649,6 +3668,11 @@ function runCliPreflight() {
 }
 
 async function main() {
+  // Pick one fully-bindable block before deriving any service port. A single
+  // occupied offset used to surface only as `os error 10048` / Vite
+  // `Port … already in use` after the children had started.
+  assignPortBlock(await portBasePromise)
+  console.log(`[e2e-host] port block base=${uiPort} (all service+fixture offsets probed free)`)
   if (checkpointSaverProbeRequested && (externalServer || isPersistent)) {
     throw new Error('checkpoint saver probe requires an owned, non-persistent exact-spec host run')
   }
