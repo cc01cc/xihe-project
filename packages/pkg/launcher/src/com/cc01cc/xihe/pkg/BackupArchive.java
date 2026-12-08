@@ -1,6 +1,7 @@
 package com.cc01cc.xihe.pkg;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,6 +22,7 @@ final class BackupArchive {
     static final String BACKUP_VERSION = "backup-v1";
     static final String MANIFEST_FILE = "manifest.json";
     static final int SCHEMA_VERSION = 1;
+    private static final byte[] PG_DUMP_MAGIC = "PGDMP".getBytes(StandardCharsets.US_ASCII);
 
     private static final Set<String> ROOT_KEYS = Set.of(
             "backupVersion", "schemaVersion", "instanceId", "appVersion", "pgVersion",
@@ -151,6 +153,9 @@ final class BackupArchive {
             validateItems(root, roots, items);
             validateCollections(root, roots, items, InstanceJson.bool(json, "configPresent"),
                     InstanceJson.bool(json, "workspacesPresent"));
+            if (includesDatabase) {
+                validateDatabaseDump(root.resolve("db.dump"));
+            }
             return new Verified(root, instanceId,
                     InstanceJson.string(json, "appVersion"),
                     InstanceJson.string(json, "pgVersion"),
@@ -366,6 +371,28 @@ final class BackupArchive {
                 throw failure("storage root present=false 但包含文件：" + storage.rootId(),
                         "备份 manifest 已损坏");
             }
+        }
+    }
+
+    /**
+     * A manifest hash only proves the bytes did not change after the manifest was written. It does
+     * not prove the bytes are a PostgreSQL custom archive: an empty/truncated pg_dump output, or a
+     * hand-edited manifest over arbitrary bytes, would otherwise pass verification and fail only
+     * after a restore had already started. The custom archive format starts with the ASCII magic
+     * "PGDMP"; reject anything else before the target instance is touched.
+     */
+    private static void validateDatabaseDump(Path dump) throws ArchiveException {
+        try (InputStream input = Files.newInputStream(dump)) {
+            byte[] actual = input.readNBytes(PG_DUMP_MAGIC.length);
+            if (!java.util.Arrays.equals(actual, PG_DUMP_MAGIC)) {
+                throw failure("db.dump 不是 PostgreSQL custom-format archive:" + dump,
+                        "重新生成完整备份；不要手工替换 db.dump");
+            }
+        } catch (ArchiveException error) {
+            throw error;
+        } catch (IOException error) {
+            throw failure("读取 db.dump 失败：" + error.getMessage(),
+                    "备份目录不完整或当前用户不可读");
         }
     }
 

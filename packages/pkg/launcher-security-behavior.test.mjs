@@ -1821,6 +1821,40 @@ test('task-1828: restore rejects a corrupted item before touching target data', 
   assert.equal(readFileSync(join(root, 'config', 'state.txt'), 'utf8'), 'target\n');
 });
 
+test('task-2126: restore rejects a hash-valid db.dump that is not a PostgreSQL archive', () => {
+  const box = sandbox('restore-bogus-dump');
+  assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'bogus-dump',
+    '--app-version', '1.0.0', '--no-browser']).code, 1);
+  const root = join(box.localAppData, 'Xihe', 'instances', 'bogus-dump');
+  mkdirSync(join(root, 'config'), { recursive: true });
+  writeFileSync(join(root, 'config', 'state.txt'), 'before\n', 'utf8');
+  const backup = join(box.root, 'bogus-dump-backup');
+  assert.equal(launcher(box, ['backup', '--install', box.install, '--instance', 'bogus-dump',
+    '--backup', backup, '--files-only', '--quiet']).code, 0);
+
+  const bogus = Buffer.from('not-a-pg-dump\n');
+  writeFileSync(join(backup, 'db.dump'), bogus);
+  const manifestFile = join(backup, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+  manifest.includesDatabase = true;
+  manifest.items.push({
+    path: 'db.dump',
+    kind: 'postgres-dump',
+    storageRootId: '',
+    sizeBytes: bogus.length,
+    sha256: createHash('sha256').update(bogus).digest('hex'),
+  });
+  manifest.items.sort((a, b) => a.path.localeCompare(b.path));
+  writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  writeFileSync(join(root, 'config', 'state.txt'), 'target\n', 'utf8');
+
+  const restored = launcher(box, ['restore', '--install', box.install, '--instance', 'bogus-dump',
+    '--backup', backup, '--quiet']);
+  assert.equal(restored.code, 2);
+  assert.match(restored.stderr, /PostgreSQL custom-format archive/);
+  assert.equal(readFileSync(join(root, 'config', 'state.txt'), 'utf8'), 'target\n');
+});
+
 test('task-1828: restore rejects a different app version before touching target data', () => {
   const box = sandbox('restore-cross-version');
   assert.equal(launcher(box, ['status', '--install', box.install, '--instance', 'versioned',

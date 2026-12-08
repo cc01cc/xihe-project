@@ -619,7 +619,7 @@ function compileBootstrap(cpJar) {
  * still see that this is a minimal build. Generated from the same capabilities.json as
  * app/NOT-INCLUDED.txt, so the two can never disagree.
  */
-function renderFinishText(capabilities) {
+export function renderFinishText(capabilities) {
   const items = capabilities.items;
   const bullets = items.slice(0, 6).map((item) => `• ${item.capability}`);
   return [
@@ -993,13 +993,27 @@ function resolveMakensis() {
   fail('makensis not found', 'install NSIS (`winget install -e --id NSIS.NSIS`) or pass --makensis <path>');
 }
 
-function writeNsisScript({ version, installerPath, finishText, estimatedKb }) {
-  const template = readFileSync(join(PKG_DIR, 'installer.nsi.template'), 'utf8');
-  const generated = template
+/**
+ * Pure renderer for the generated NSIS source. Kept exported so the installer dry-run lane can
+ * compile the exact production template without rebuilding the multi-hundred-MiB payload stage.
+ */
+export function renderInstallerScript({ template, version, installerPath, finishText, estimatedKb }) {
+  return template
     .replaceAll('__APP_VERSION__', version)
     .replaceAll('__OUTFILE__', installerPath)
     .replaceAll('__FINISH_TEXT__', finishText)
     .replaceAll('__ESTIMATED_KB__', String(estimatedKb));
+}
+
+function writeNsisScript({ version, installerPath, finishText, estimatedKb }) {
+  const template = readFileSync(join(PKG_DIR, 'installer.nsi.template'), 'utf8');
+  const generated = renderInstallerScript({
+    template,
+    version,
+    installerPath,
+    finishText,
+    estimatedKb,
+  });
   const output = join(STAGE, 'installer.generated.nsi');
   // makensis (3.x, Unicode) reads UTF-8 scripts; the BOM makes the Chinese strings unambiguous.
   writeFileSync(output, `\ufeff${generated}`, 'utf8');

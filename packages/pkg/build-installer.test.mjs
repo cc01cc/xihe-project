@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import {
   MCP_CATALOG_SOURCE,
   copyMcpCatalogToStage,
+  renderInstallerScript,
   resolvePackageWorkRoot,
   resolvePortsDocument,
   verifyPgvectorDist,
@@ -107,6 +108,23 @@ test('staging copies the catalog to the packaged CP cwd', (t) => {
 test('default packaged ports stay unchanged', () => {
   const document = resolvePortsDocument();
   assert.deepEqual(document.ports, { ui: 12630, cp: 12631, agent: 12632, runtime: 12633, postgres: 12634 });
+});
+
+test('task-2125: the production NSIS template renders without unresolved tokens', () => {
+  const template = readFileSync(join(PKG_DIR, 'installer.nsi.template'), 'utf8');
+  const generated = renderInstallerScript({
+    template,
+    version: '9.9.9-test',
+    installerPath: 'G:\\zeotmp\\XH-Setup-test.exe',
+    finishText: 'finish',
+    estimatedKb: 1234,
+  });
+  for (const token of ['__APP_VERSION__', '__OUTFILE__', '__FINISH_TEXT__', '__ESTIMATED_KB__']) {
+    assert.ok(!generated.includes(token), `template token survived rendering: ${token}`);
+  }
+  assert.match(generated, /OutFile "G:\\zeotmp\\XH-Setup-test\.exe"/);
+  assert.match(generated, /!define APP_VERSION "9\.9\.9-test"/);
+  assert.match(generated, /EstimatedSize" 1234/);
 });
 
 test('--work-root relocates the stage without changing the packaged layout', () => {
