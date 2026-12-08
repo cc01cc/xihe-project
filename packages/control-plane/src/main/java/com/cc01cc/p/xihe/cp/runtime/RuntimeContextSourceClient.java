@@ -86,10 +86,6 @@ public class RuntimeContextSourceClient {
         this.serviceToken = serviceToken;
     }
 
-    public SourceRead readAgents(String workspaceId) {
-        return readFile(workspaceId, AGENTS_FILE_PATH);
-    }
-
     /** task-2090: read the working-root AGENTS.md from one explicit declared root. */
     public SourceRead readAgents(String workspaceId, String rootId) {
         return readFile(workspaceId, rootId, AGENTS_FILE_PATH);
@@ -104,10 +100,6 @@ public class RuntimeContextSourceClient {
      * pass an already validated workspace-relative path (no absolute paths, no
      * {@code ..} segment, no drive letter).
      */
-    public SourceRead readFile(String workspaceId, String relativePath) {
-        return readFileInternal(workspaceId, null, relativePath, null);
-    }
-
     /**
      * task-2090: root-scoped bounded read. The Runtime route requires {@code rootId}; an absent
      * identifier fails closed in CP before any workspace-scoped fallback can occur.

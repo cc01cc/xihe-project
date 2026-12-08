@@ -1,13 +1,13 @@
 package com.cc01cc.p.xihe.cp.harness;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
+import com.cc01cc.p.xihe.cp.chat.ChatRunReadService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.PolicyChecked;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.policy.AtomNames;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,13 +33,13 @@ import java.util.UUID;
 @RequestMapping("/internal/v1/harness/runs/{runId}/history")
 public class HarnessHistoryInternalController {
 
-    private final ChatRunRepository runs;
+    private final ChatRunReadService runs;
     private final HarnessHistoryCatalogService catalog;
     private final RequesterAuthority requesterAuthority;
     private final AuditLogger audit;
 
     public HarnessHistoryInternalController(
-            ChatRunRepository runs,
+            ChatRunReadService runs,
             HarnessHistoryCatalogService catalog,
             RequesterAuthority requesterAuthority,
             AuditLogger audit) {
@@ -98,8 +98,11 @@ public class HarnessHistoryInternalController {
 
     private RunActor actor(String runId, String requiredAtom) {
         UUID id = uuid(runId, "runId");
-        ChatRun run = runs.findById(id).orElseThrow(() -> new CpApiException(
-                HttpStatus.NOT_FOUND, "HARNESS_RUN_NOT_FOUND", "Run not found"));
+        ChatRun run = runs.findRun(id);
+        if (run == null) {
+            throw new CpApiException(
+                    HttpStatus.NOT_FOUND, "HARNESS_RUN_NOT_FOUND", "Run not found");
+        }
         if (run.getWorkspaceId() == null || run.getWorkspaceId().isBlank()) {
             throw new CpApiException(HttpStatus.FORBIDDEN,
                     "HARNESS_WORKSPACE_REQUIRED",

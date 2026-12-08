@@ -47,11 +47,11 @@ public class ConfigLayerBoundsEntity {
     private BigDecimal maxValue;
 
     @JdbcTypeCode(SqlTypes.ARRAY)
-    @Column(name = "enum_values", columnDefinition = "text[]")
+    @Column(name = "enum_values", columnDefinition = "text array")
     private String[] enumValues;
 
     @JdbcTypeCode(SqlTypes.ARRAY)
-    @Column(columnDefinition = "text[]")
+    @Column(columnDefinition = "text array")
     private String[] allowlist;
 
     @Column(length = 512)
