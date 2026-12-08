@@ -19,6 +19,7 @@ import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
  * 不许用 `test.skip` 顶替（task-78 同一口径）。V7 的原始场景要求真栈，本文件在起栈窗口内跑。
  */
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
+const FAKE_LLM_BASE = `http://127.0.0.1:${process.env.XIHE_FAKE_LLM_PORT || "12680"}/openai/v1`;
 const SHARED_PASSWORD = process.env.XIHE_E2E_PASSWORD ?? generateE2EPassword();
 const PROVIDER_ID = "custom-openai-compatible";
 const PAGE = "/settings/user/model-config";
@@ -134,7 +135,7 @@ async function createConnectionWithHeaders(
             label: options.label,
             connectionKey: options.key,
             scope: options.scope,
-            baseUrl: "http://localhost:1/v1",
+            baseUrl: FAKE_LLM_BASE,
             modelDiscovery: "manual",
             manualModels: options.models,
         },
@@ -240,7 +241,7 @@ async function createConnectionThroughModal(
     const modal = await openConnectionForm(page);
     await modal.getByLabel("连接名称").fill(options.label);
     await modal.getByTestId("provider-connection-form-key").fill(options.key);
-    await modal.getByLabel("Base URL").fill("http://localhost:1/v1");
+    await modal.getByLabel("Base URL").fill(FAKE_LLM_BASE);
     await page.getByTestId("provider-connection-field-discovery").click();
     await page.getByTestId("provider-connection-discovery-option-manual").click();
     await modal.getByLabel("模型列表").fill(options.models);

@@ -20,7 +20,7 @@ import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
  * contract is absent every test skips with an actionable message.
  *
  * Item → test mapping:
- *   1 fresh boot stays zh-CN · 5 switch back to zh      → freshBootIsChineseAndSwitchingBackRestoresIt
+ *   1 fresh boot stays zh-Hans · 5 switch back to zh-Hans → freshBootIsChineseAndSwitchingBackRestoresIt
  *   2 switch to English syncs three sinks               → switchingToEnglishSyncsI18nHtmlLangAndStorage
  *   3 reload keeps English (no zh flash)                → reloadBootsStraightIntoEnglish
  *   4 reopening in another tab keeps English            → secondTabInheritsPersistedEnglish
@@ -43,7 +43,7 @@ const CP_ORIGIN = resolveCpOrigin(),
 
 /**
  * 经设置页切换语言：打开 user-preference 面板的 language 下拉，按 SUPPORTED_LOCALES 顺序点选项。
- * 选项序由 SSOT 派生（zh-CN 第 0、en-US 第 1），断言不依赖文案（切换后文案本身会随 locale 变）。
+ * 选项序由 SSOT 派生（zh-Hans 第 0、en 第 1），断言不依赖文案（切换后文案本身会随 locale 变）。
  */
 async function switchLanguageViaSettings(
     page: Page,
@@ -156,18 +156,20 @@ test.describe("@host PLAN-0602 runtime language switch", () => {
         test.skip(Boolean(missing), missing);
     });
 
-    test("fresh boot stays zh-CN and switching back from English restores it", async ({ page }) => {
+    test("fresh boot stays zh-Hans and switching back from English restores it", async ({
+        page,
+    }) => {
         await seedContext(page, user);
         await page.goto(USER_PREFERENCE_PAGE, { waitUntil: "load" });
         await expect(page.getByTestId("config-select-user-preference-language")).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
 
-        // Item 1: no persisted value → zh-CN on <html lang>, Chinese copy, nothing in storage.
-        expect(await htmlLang(page)).toBe("zh-CN");
+        // Item 1: no persisted value → zh-Hans on <html lang>, Chinese copy, nothing in storage.
+        expect(await htmlLang(page)).toBe("zh-Hans");
         await page.goto(DOMAIN_PAGE, { waitUntil: "load" });
         await expect(page.getByTestId("settings-domain-title")).toHaveText(ZH_HEADING);
-        expect([null, "zh-CN"]).toContain(await persistedLanguage(page));
+        expect([null, "zh-Hans"]).toContain(await persistedLanguage(page));
         await page.screenshot({
             path: "test-results/plan-0602/01-fresh-boot-zh.png",
             fullPage: true,
@@ -175,18 +177,18 @@ test.describe("@host PLAN-0602 runtime language switch", () => {
         await expectPlatformScreenshot(page, "plan-0602-fresh-boot-zh.png");
 
         // Item 5: English → back to Chinese restores all three sinks.
-        await switchLanguageViaSettings(page, 1, "en-US");
+        await switchLanguageViaSettings(page, 1, "en");
         await page.goto(DOMAIN_PAGE, { waitUntil: "load" });
         await expect(page.getByTestId("settings-domain-title")).toHaveText(EN_HEADING, {
             timeout: ACTION_TIMEOUT_MS,
         });
-        await switchLanguageViaSettings(page, 0, "zh-CN");
+        await switchLanguageViaSettings(page, 0, "zh-Hans");
         await page.goto(DOMAIN_PAGE, { waitUntil: "load" });
         await expect(page.getByTestId("settings-domain-title")).toHaveText(ZH_HEADING, {
             timeout: ACTION_TIMEOUT_MS,
         });
-        expect(await htmlLang(page)).toBe("zh-CN");
-        expect(await persistedLanguage(page)).toBe("zh-CN");
+        expect(await htmlLang(page)).toBe("zh-Hans");
+        expect(await persistedLanguage(page)).toBe("zh-Hans");
         await page.screenshot({
             path: "test-results/plan-0602/02-back-to-zh.png",
             fullPage: true,
@@ -198,13 +200,13 @@ test.describe("@host PLAN-0602 runtime language switch", () => {
         page,
     }) => {
         await seedContext(page, user);
-        await switchLanguageViaSettings(page, 1, "en-US");
+        await switchLanguageViaSettings(page, 1, "en");
         // 选中态断言：select 的选中标签随 locale 变文案，不适合硬断言；
         // html lang + localStorage + 域标题三汇已足够证明应用成功。
-        expect(await htmlLang(page)).toBe("en-US");
+        expect(await htmlLang(page)).toBe("en");
         const stored = await persistedLanguage(page);
-        expect(stored, "persisted value must be the raw locale, not JSON-quoted").toBe("en-US");
-        expect(stored).not.toBe('"en-US"');
+        expect(stored, "persisted value must be the raw locale, not JSON-quoted").toBe("en");
+        expect(stored).not.toBe('"en"');
         // 域页标题与左栏域链接同源 locale，证明 vue-i18n 已全局切换。
         await page.goto(DOMAIN_PAGE, { waitUntil: "load" });
         await expect(page.getByTestId("settings-domain-title")).toHaveText(EN_HEADING, {
@@ -222,17 +224,17 @@ test.describe("@host PLAN-0602 runtime language switch", () => {
         await expectPlatformScreenshot(page, "plan-0602-switched-en.png");
     });
 
-    test("reload boots straight into English without a zh-CN flash", async ({ page }) => {
+    test("reload boots straight into English without a zh-Hans flash", async ({ page }) => {
         await seedContext(page, user);
-        await switchLanguageViaSettings(page, 1, "en-US");
+        await switchLanguageViaSettings(page, 1, "en");
         // 停在域页再 reload：反闪证明与具体页面无关，这里顺带断言域标题已是英文。
         await page.goto(DOMAIN_PAGE, { waitUntil: "load" });
         await expect(page.getByTestId("settings-domain-title")).toHaveText(EN_HEADING, {
             timeout: ACTION_TIMEOUT_MS,
         });
 
-        // Anti-flash proof: the static attribute is zh-CN, so the parser sets it for an instant; what
-        // matters is that the inline boot script switches to en-US BEFORE Vue mounts, i.e. no Chinese
+        // Anti-flash proof: the static attribute is zh-Hans, so the parser sets it for an instant; what
+        // matters is that the inline boot script switches to en BEFORE Vue mounts, i.e. no Chinese
         // UI is ever painted. The trace records, per <html lang> change, how many #app children exist.
         await page.addInitScript(() => {
             const seen: Array<{ lang: string; appChildren: number }> = [],
@@ -271,23 +273,22 @@ test.describe("@host PLAN-0602 runtime language switch", () => {
                         }
                     ).__langTrace,
             ),
-            firstEnglish = trace.findIndex((entry) => entry.lang === "en-US");
+            firstEnglish = trace.findIndex((entry) => entry.lang === "en");
         expect(trace.length, "the lang trace must be recorded").toBeGreaterThan(0);
-        expect(
-            firstEnglish,
-            `en-US never applied: ${JSON.stringify(trace)}`,
-        ).toBeGreaterThanOrEqual(0);
+        expect(firstEnglish, `en never applied: ${JSON.stringify(trace)}`).toBeGreaterThanOrEqual(
+            0,
+        );
         expect(
             trace[firstEnglish].appChildren,
-            "en-US must be applied before Vue mounts (-1 = #app not parsed yet, 0 = empty)",
+            "en must be applied before Vue mounts (-1 = #app not parsed yet, 0 = empty)",
         ).toBeLessThanOrEqual(0);
-        expect(trace[trace.length - 1].lang).toBe("en-US");
+        expect(trace[trace.length - 1].lang).toBe("en");
         expect(
-            trace.filter((entry) => entry.appChildren > 0 && entry.lang !== "en-US"),
+            trace.filter((entry) => entry.appChildren > 0 && entry.lang !== "en"),
             `lang regressed after mount: ${JSON.stringify(trace)}`,
         ).toEqual([]);
-        expect(await htmlLang(page)).toBe("en-US");
-        expect(await persistedLanguage(page)).toBe("en-US");
+        expect(await htmlLang(page)).toBe("en");
+        expect(await persistedLanguage(page)).toBe("en");
         await page.screenshot({
             path: "test-results/plan-0602/04-reload-en.png",
             fullPage: true,
@@ -300,8 +301,8 @@ test.describe("@host PLAN-0602 runtime language switch", () => {
         context,
     }) => {
         await seedContext(page, user);
-        await switchLanguageViaSettings(page, 1, "en-US");
-        expect(await htmlLang(page)).toBe("en-US");
+        await switchLanguageViaSettings(page, 1, "en");
+        expect(await htmlLang(page)).toBe("en");
 
         const secondTab = await context.newPage();
         await secondTab.goto(`${await page.evaluate(() => window.location.origin)}${DOMAIN_PAGE}`, {
@@ -310,11 +311,11 @@ test.describe("@host PLAN-0602 runtime language switch", () => {
         await expect(secondTab.getByTestId("settings-domain-title")).toHaveText(EN_HEADING, {
             timeout: LONG_TIMEOUT_MS,
         });
-        expect(await htmlLang(secondTab)).toBe("en-US");
+        expect(await htmlLang(secondTab)).toBe("en");
         await secondTab.close();
     });
 
-    test("a hand-written fr-FR value falls back to zh-CN and is cleaned in storage", async ({
+    test("a hand-written fr-FR value falls back to zh-Hans and is cleaned in storage", async ({
         page,
     }) => {
         await seedContext(page, user);
@@ -327,9 +328,9 @@ test.describe("@host PLAN-0602 runtime language switch", () => {
         await expect(page.getByTestId("settings-domain-title")).toHaveText(ZH_HEADING, {
             timeout: LONG_TIMEOUT_MS,
         });
-        expect(await htmlLang(page)).toBe("zh-CN");
-        expect(await persistedLanguage(page), "invalid value must be rewritten to zh-CN").toBe(
-            "zh-CN",
+        expect(await htmlLang(page)).toBe("zh-Hans");
+        expect(await persistedLanguage(page), "invalid value must be rewritten to zh-Hans").toBe(
+            "zh-Hans",
         );
         await page.screenshot({
             path: "test-results/plan-0602/05-fallback-fr.png",
@@ -353,8 +354,8 @@ test.describe("@host PLAN-0602 runtime language switch", () => {
         await expect(langSelect).toBeVisible({ timeout: LONG_TIMEOUT_MS });
         expect(overflow, "no horizontal overflow at 390px").toBe(false);
 
-        await switchLanguageViaSettings(page, 1, "en-US");
-        expect(await htmlLang(page)).toBe("en-US");
+        await switchLanguageViaSettings(page, 1, "en");
+        expect(await htmlLang(page)).toBe("en");
         await page.goto(DOMAIN_PAGE, { waitUntil: "load" });
         await expect(page.getByTestId("settings-domain-title")).toHaveText(EN_HEADING, {
             timeout: ACTION_TIMEOUT_MS,

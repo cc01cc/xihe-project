@@ -7,7 +7,8 @@ import { LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts";
 
 const CP_URL = `http://127.0.0.1:${process.env.XIHE_CP_PORT || "12631"}`,
     PROVIDER_ID = "custom-openai-compatible",
-    CONNECTION_KEY = "cascade";
+    CONNECTION_KEY = "cascade",
+    FAKE_LLM_BASE = `http://127.0.0.1:${process.env.XIHE_FAKE_LLM_PORT || "12680"}/openai/v1`;
 
 type Auth = { accessToken: string; workspaceId: string; userId: string };
 
@@ -150,7 +151,7 @@ test.describe.serial("@host PLAN-0505 delete impact and cascade (browser)", () =
                     label: `Browser Cascade ${viewport.tag}`,
                     scope: "USER",
                     apiKey: "isolated-test-only",
-                    baseUrl: "http://localhost:1/v1",
+                    baseUrl: FAKE_LLM_BASE,
                     modelDiscovery: "manual",
                     manualModels: ["m1", "m2"],
                     connectionKey: CONNECTION_KEY,
