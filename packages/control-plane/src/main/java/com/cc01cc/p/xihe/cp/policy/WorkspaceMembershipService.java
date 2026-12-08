@@ -184,7 +184,11 @@ public class WorkspaceMembershipService {
         Map<UUID, BindingFact> boundBySubject = new LinkedHashMap<>();
         for (GrantPresetBinding binding : bindings.findBySubjectTypeAndScopeTypeAndScopeId(
                 SUBJECT_USER, AccessScope.WORKSPACE, workspaceId)) {
-            WorkspaceRole role = ROLE_BY_NAME.get(roleNames.get(binding.getRoleId()));
+            // Custom (non-system) presets are not in roleNamesById(); ROLE_BY_NAME is an immutable
+            // map and throws on a null key, so an unrelated custom-role binding used to break the
+            // whole member/owner projection for the workspace.
+            String roleName = roleNames.get(binding.getRoleId());
+            WorkspaceRole role = roleName == null ? null : ROLE_BY_NAME.get(roleName);
             if (role == null) {
                 continue;
             }

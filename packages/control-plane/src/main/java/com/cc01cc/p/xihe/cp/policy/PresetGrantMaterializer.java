@@ -1,12 +1,14 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
+import com.cc01cc.p.xihe.cp.entity.GrantPreset;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetAtom;
 import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetAtomRepository;
+import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
 import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
@@ -109,6 +111,7 @@ public class PresetGrantMaterializer {
 
     private final GrantPresetBindingRepository bindingRepository;
     private final GrantPresetAtomRepository permissionRepository;
+    private final GrantPresetRepository presetRepository;
     private final AuthorizationGrantRepository grantRepository;
     private final UserRepository userRepository;
     private final WorkspaceAgentRepository workspaceAgentRepository;
@@ -119,6 +122,7 @@ public class PresetGrantMaterializer {
 
     public PresetGrantMaterializer(GrantPresetBindingRepository bindingRepository,
                                  GrantPresetAtomRepository permissionRepository,
+                                 GrantPresetRepository presetRepository,
                                  AuthorizationGrantRepository grantRepository,
                                  UserRepository userRepository,
                                  WorkspaceAgentRepository workspaceAgentRepository,
@@ -128,6 +132,7 @@ public class PresetGrantMaterializer {
                                  ObjectMapper objectMapper) {
         this.bindingRepository = bindingRepository;
         this.permissionRepository = permissionRepository;
+        this.presetRepository = presetRepository;
         this.grantRepository = grantRepository;
         this.userRepository = userRepository;
         this.workspaceAgentRepository = workspaceAgentRepository;
@@ -538,6 +543,24 @@ public class PresetGrantMaterializer {
             grantRepository.flush();
         }
         if (!toCreate.isEmpty()) {
+            // task-415: AtomSource.roleName is the audit's "which template granted this" label.
+            // `assigned` rows are imports of a preset (D-1926), so carry the preset name even
+            // though later edits no longer rewrite the row. One lookup per distinct origin group.
+            Set<UUID> originIds = new LinkedHashSet<>();
+            for (AuthorizationGrant grant : toCreate) {
+                if (grant.getOriginPresetId() != null) {
+                    originIds.add(grant.getOriginPresetId());
+                }
+            }
+            Map<UUID, String> roleNames = new HashMap<>();
+            for (GrantPreset preset : presetRepository.findAllById(originIds)) {
+                roleNames.put(preset.getId(), preset.getName());
+            }
+            for (AuthorizationGrant grant : toCreate) {
+                if (grant.getOriginPresetId() != null) {
+                    grant.setRoleName(roleNames.get(grant.getOriginPresetId()));
+                }
+            }
             grantRepository.saveAll(toCreate);
         }
         Result result = new Result(toCreate.size(), toDelete.size(), scopes.size());
