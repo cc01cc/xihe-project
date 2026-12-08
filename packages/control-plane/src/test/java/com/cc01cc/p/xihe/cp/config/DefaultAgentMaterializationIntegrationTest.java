@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.config;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
@@ -101,6 +102,20 @@ class DefaultAgentMaterializationIntegrationTest extends AbstractIntegrationTest
     }
 
     @Test
+    void aNonCreatorWorkspaceOwnerStillMaterializesTheDefaultAgentSet() {
+        AgentPrincipal lead = newAgent("Task932NonCreatorLead");
+        setInstanceDefault(List.of(lead.getId()));
+        User owner = users.save(new User("noncreator-" + UUID.randomUUID() + "@test.local",
+                "not-a-login-fixture", "NonCreator"));
+
+        Workspace workspace = createWorkspace("task932 non-creator owner", owner.getId().toString());
+
+        assertEquals(List.of(lead.getId()),
+                principalIds(workspaceAgents.findByIdWorkspaceId(workspace.getId())),
+                "the workspace owner, not the principal creator, must be able to materialize defaults");
+    }
+
+    @Test
     void reRunningThePassNeverDuplicatesAndNeverOverwritesALocalRow() {
         AgentPrincipal lead = newAgent("Task932LeadIdem");
         setInstanceDefault(List.of(lead.getId()));
@@ -194,6 +209,10 @@ class DefaultAgentMaterializationIntegrationTest extends AbstractIntegrationTest
     }
 
     private Workspace createWorkspace(String name) {
+        return createWorkspace(name, adminId());
+    }
+
+    private Workspace createWorkspace(String name, String ownerId) {
         String hostPath;
         try {
             Path child = workspaceRoot.resolve(UUID.randomUUID().toString());
@@ -202,7 +221,7 @@ class DefaultAgentMaterializationIntegrationTest extends AbstractIntegrationTest
         } catch (java.io.IOException failure) {
             throw new IllegalStateException("cannot create the test host directory", failure);
         }
-        return workspaceService.createWorkspace(name, "task-932 fixture", adminId(), null, null,
+        return workspaceService.createWorkspace(name, "task-932 fixture", ownerId, null, null,
                 FirstRunContentSeeder.WORKSPACE_STORAGE_MODE, hostPath,
                 FirstRunContentSeeder.WORKSPACE_EXECUTION_MODE,
                 "task932-" + UUID.randomUUID());

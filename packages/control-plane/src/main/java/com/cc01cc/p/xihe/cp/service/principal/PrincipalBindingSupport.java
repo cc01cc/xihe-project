@@ -58,9 +58,10 @@ class PrincipalBindingSupport {
         // resolveCapFor stays the single entry, untouched.
         s.settings.requireMutableCap(principal);
         s.lifecycle.requireWorkspaceAgentManagement(actorId, workspaceId);
-        if (!explicitBinding && !s.lifecycle.isCreatedBy(actorId, principal)) {
-            return null;
-        }
+        // A default workspace roster is materialized by the workspace owner, not by the
+        // principal's creator. The management and workspace-membership gates above already
+        // authorize that system write; applying the creator-only rule here silently drops every
+        // default agent when a non-creator owner creates a workspace.
 
         boolean inheritsBaseline = requestedPermissions == null;
         String capSource = inheritsBaseline
