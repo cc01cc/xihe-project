@@ -48,12 +48,7 @@ const props = withDefaults(
         readonly?: boolean;
         /** PLAN-0752 T1.2：只渲染这一个域（域页用）；不传 = 整层（沿用旧行为）。 */
         domain?: ConfigDomain;
-        /**
-         * task-227「合页不合域」：**只渲染列出的这几个域**（模型配置组页用，一页三段）。
-         * 与 `domain` 的区别只是粒度：`domain` 是单段、`domains` 是多段，两者都不改变
-         * 「每个域各自保存」的语义（保存仍按域 PUT，见 handleSave(domain)）。
-         * **清单由调用方从 settingsIa 派生**，本组件不再写第二份域名单。
-         */
+        /** task-227：只渲染列出的域（多段）；每域仍各自 PUT 保存。清单由调用方派生。 */
         domains?: readonly ConfigDomain[];
         /** task-1863: required for layer="workspace"; workspace-scoped routes take it from the path. */
         workspaceId?: string | null;
@@ -66,17 +61,9 @@ const emit = defineEmits<{
     "switch-layer": [layer: "instance" | "user"];
     /** task-157：当前域页的可编辑字段数（SettingsDomainView 的页头次量纲 M）。 */
     "editable-count": [count: number];
-    /**
-     * task-285：计数的**口径附注**。`editableFieldCount` 只数静态可枚举字段，而
-     * `model-config.models` 是行数随数据变化的子表 —— 光给 13 会让读者以为 13 就是全部。
-     * 用第二个事件而不是把 count 改成对象：既有断言都断言在数字上，改形状会把别的域的读数
-     * 一起打碎（additive 才不伤）。
-     */
+    /** task-285：计数口径附注；用 additive 事件而不是改 count 形状。 */
     "editable-count-note": [note: string];
-    /**
-     * task-190 J1：本层**聚合后的**草稿状态（哪些域有未保存编辑）。页面层据此决定是否挂
-     * 路由离开守卫与 beforeunload —— 判据只在这里汇总，页面层不自己数面板。
-     */
+    /** task-190 J1：本层聚合草稿状态；页面只消费，不自己数面板。 */
     "dirty-change": [payload: { count: number; labels: string[] }];
 }>();
 

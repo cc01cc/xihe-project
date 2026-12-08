@@ -6,65 +6,24 @@ import {
 } from "../stores/config";
 
 /**
- * PLAN-0752 M1 骨架的纯逻辑层：层 × 域矩阵、路由解析、左栏分组。
+ * PLAN-0752 M1：层 × 域矩阵、路由解析、左栏分组的纯逻辑层。
  *
- * <p>为什么单独成模块（task-66）：路由注册、左栏、404 判定三处必须用**同一份**矩阵，
- * 否则"左栏能看到但路由 404"这类不一致会随域分批实施反复出现。矩阵本身不在前端另造：
- * `LAYER_DOMAINS`（stores/config）已是 CP 白名单的镜像 —— **实例 8 / 用户 5 /
- * 工作区层 3**（工作区层 = `workspace-default` 与 per-workspace 层共用同一张矩阵），
- * 本模块只做**查询与分组**。域宇宙 `INSTANCE_DOMAINS` 并域后是 9 —— `agent-profile`
- * 不进设置区（认证面用），**矩阵格数 ≠ 域宇宙**是有意的。</p>
- *
- * <p><b>工作区层当前是 3 域</b>（agent-config / approval-policy / job-policy）：2026-11-13
- * D-1122 49A / PLAN-0766 T2.4 先把模型域（model-config / embedding / rag）
- * 退出工作区层（→ 4 域），随后 **task-485 / task-226（2026-11-14 用户裁定）再把 `agent-config`
- * 撤下 ⇒ 3 域**（用户原话「工作区没有智能体模板与角色，工作区（能）有的是能用的智能体」）。
- * <b>旧读数「11 / 8 / 4」</b>（实例 11、用户 8、工作区 4）是 task-485 撤 `agent-profile`（实例、用户
- * 各减 1）与撤 `agent-config`（工作区减 1）**之前**的数字，不得再引用；现值以 `LAYER_DOMAINS`
- * 为唯一事实（`stores/config.ts`）。task-1411 并域后再降到 **8 / 5 / 3**。注意 `logging` 只有实例层（`WORKSPACE_WRITABLE_DOMAINS`
- * 从不含它），`context-templates` 是 service-only（通用 config API 不收）。改这里之前先核
- * CP `ConfigService.java` 的 `WORKSPACE_WRITABLE_DOMAINS` 与 `WORKSPACE_DEFAULT_WRITABLE_DOMAINS`。</p>
+ * <p>路由注册、左栏、404 判定必须共用同一份矩阵；矩阵本身来自 `stores/config` 的
+ * `LAYER_DOMAINS`（CP 白名单镜像），本模块只做查询与分组。工作区层现值以
+ * `WORKSPACE_WRITABLE_DOMAINS` / `WORKSPACE_DEFAULT_WRITABLE_DOMAINS` 为准。</p>
  */
 
-/**
- * 设置区可出现的层 = **`ConfigLayer` 减去 per-workspace 层**（`Exclude`，不是另写一份字面量）。
- *
- * <p>历史：task-253（用户 2026-11-10 裁定）把 workspace 层从全局设置里删掉；PLAN-0766 又加了
- * 部署级的 `workspace-default`。PLAN-0773 M4-1（task-190）需要在**工作区内部**用 per-workspace
- * 层 ⇒ `ConfigLayer` 新增 `workspace`，而**全局设置仍然是三层**，所以这里用 `Exclude` 收窄。</p>
- *
- * <p><b>为什么必须是 `Exclude` 而不是把 `ConfigLayer` 拆成两个类型</b>：`ConfigLayer` 是 store
- * （`layerConfig`/`layerMeta`/`layerLoadingByLayer`/`LAYER_DOMAINS`）的键，per-workspace 层确
- * 实在 store 里存在；而「设置区能出现哪些层」是**路由/IA 的投影**（`SETTINGS_LAYERS` 与路由注册
- * 都由它派生）。两个概念共用一个底层枚举 + 一个 `Exclude`，比维护两份几乎相同的枚举更少漂移。</p>
- *
- * <p><b>加层与收窄必须同一批提交</b>：中间态让 `SettingsLayer = ConfigLayer` 自动变四层 ⇒
- * task-253 删掉的「工作区层」会从后门回到全局设置页，且**不会有任何报错**。</p>
- */
+/** 设置区可出现的层 = ConfigLayer 减去 per-workspace 层；加层与收窄必须同批提交。 */
 export type SettingsLayer = Exclude<ConfigLayer, "workspace">;
 
-/**
- * 全局设置可出现的三层。PLAN-0766（task-160）：在实例/用户两层之间插入共享的
- * `workspace-default` 层（wire 值与路由段同名，小写）。它不是 per-workspace 层
- * （那层已由 task-253 从 UI 退役），而是部署级的一份默认值行集：对没有显式 workspace
- * 覆盖的所有工作区生效，可读任意已认证用户、可写仅 `MANAGE_WORKSPACE_DEFAULT_CONFIG`
- * 持有者（能力原子求值，不是角色名判断）。
- */
+/** 全局设置三层；workspace-default 是部署级默认值行集，不是 per-workspace 层。 */
 export const SETTINGS_LAYERS_LOW_TO_HIGH: readonly SettingsLayer[] = [
     "instance",
     "user",
     "workspace-default",
 ];
 
-/**
- * **显示顺序 = 层进顺序（低 → 高，当前层在最后）**：instance → user → workspace-default。
- *
- * task-77：唯一真相在上面那个 `SETTINGS_LAYERS_LOW_TO_HIGH`（低 → 高：instance < personal <
- * workspace-default，与 `LlmDefaultProfilePanel` 的取值优先级
- * `workspace > workspace-default > personal > instance` 同义）。左栏自上而下就是升序，
- * 所以这里只做一次拷贝 —— **禁止**在本文件或渲染处再手写第二份字面量数组；右栏徽标要
- * 高 → 低显示时，由消费方对这个数组取反序。
- */
+/** 显示顺序 = 层进顺序；禁止再手写第二份字面量。 */
 export const SETTINGS_LAYERS: readonly SettingsLayer[] = [...SETTINGS_LAYERS_LOW_TO_HIGH];
 
 /** 用户层不可写的域（= 用户层矩阵里没有的那些）：logging / approval-policy / job-policy。 */
@@ -668,100 +627,5 @@ export function resourceNavGroups(): ResourceNavItem[] {
     }));
 }
 
-export interface SettingsNavGroup {
-    id: string;
-    labelKey: string;
-    items: SettingsNavItem[];
-}
-
-/**
- * 实例层运维与安全两组（不属于配置域，路由是 `/settings/<name>`）。
- * 可见性在组件里按 capability/atom 过滤——本函数只给"结构"，不给"权限"。
- */
-export function instanceOpsGroups(): SettingsNavGroup[] {
-    return [
-        {
-            id: "ops",
-            labelKey: "settings.ia.groupOps",
-            items: [
-                {
-                    id: "monitoring",
-                    labelKey: "settings.ia.navMonitoring",
-                    pageTitleKey: "settings.monitoringTitle",
-                    path: "/settings/monitoring",
-                },
-                {
-                    id: "data",
-                    labelKey: "settings.ia.navData",
-                    pageTitleKey: "settings.dataControls",
-                    path: "/settings/data",
-                },
-            ],
-        },
-        {
-            id: "security",
-            labelKey: "settings.ia.groupSecurity",
-            items: [
-                {
-                    id: "browser-tools",
-                    labelKey: "settings.ia.navBrowserTools",
-                    pageTitleKey: "settings.ia.browserToolsTitle",
-                    path: "/settings/browser-tools",
-                },
-                {
-                    id: "file-storage",
-                    labelKey: "files.storage.title",
-                    pageTitleKey: "files.storage.title",
-                    path: "/settings/file-storage",
-                },
-                {
-                    id: "config-locks",
-                    labelKey: "settings.ia.navConfigLocks",
-                    pageTitleKey: "settings.configLockTitle",
-                    path: "/settings/config-locks",
-                },
-                {
-                    id: "presets",
-                    labelKey: "settings.ia.navPresets",
-                    pageTitleKey: "settings.presetsTitle",
-                    path: "/settings/presets",
-                },
-                {
-                    id: "audit",
-                    labelKey: "settings.ia.navAudit",
-                    pageTitleKey: "settings.auditTitle",
-                    path: "/settings/audit",
-                },
-                /**
-                 * task-8（DSD-1516 收窄后）：授权总览 = 已登录者视角，**人人可见**（和 audit
-                 * 一样恒显）——它读的是 `/me/permissions` 与自我 explain，不含别人的数据。
-                 *
-                 * <p>放安全组末尾而不是另起一组：它是「安全与权限」的读面补充，不是新域；
-                 * `router/index.ts` 里同一条路由显式写 `meta.settingsLayer: "instance"`。</p>
-                 */
-                {
-                    id: "authorization-overview",
-                    // task-63：入口名与页标题本来就该同值，不另造第二个键（原
-                    // `settings.ia.navAuthorizationOverview` 与页标题键重复，已删）。
-                    labelKey: "settings.authorizationOverview.title",
-                    pageTitleKey: "settings.authorizationOverview.title",
-                    path: "/settings/authorization-overview",
-                },
-            ],
-        },
-    ];
-}
-
-/**
- * task-63：按路径取「目的页页标题键」（面包屑末段用）。
- *
- * <p>为什么从 `instanceOpsGroups()` 反查而不是另写一张 path→key 表：运维/安全页的路由
- * 与左栏条目本来就是同一份定义，第二张表一定漂移（本卡修的四处过期读数就是这么来的）。</p>
- */
-export function settingsPageTitleKey(path: string): string | undefined {
-    for (const group of instanceOpsGroups()) {
-        const hit = group.items.find((item) => item.path === path);
-        if (hit?.pageTitleKey) return hit.pageTitleKey;
-    }
-    return undefined;
-}
+export { instanceOpsGroups, settingsPageTitleKey } from "./settingsOpsGroups";
+export type { SettingsNavGroup } from "./settingsOpsGroups";

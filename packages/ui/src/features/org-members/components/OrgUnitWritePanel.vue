@@ -96,7 +96,7 @@ const writes = useOrgUnitWrites({
     callerId: () => auth.user?.id ?? null,
 });
 
-/** 父单元候选 = 树里已加载过的单元（不做额外请求，也不假装是全量）。 */
+/** 父单元候选 = 树里已加载单元（不做额外请求，也不假装是全量）。 */
 const unitChoices = computed(() => {
     const rows = Array.from(orgUnitNames.value.entries()).map(([id, label]) => ({ id, label }));
     rows.sort((a, b) => a.label.localeCompare(b.label));

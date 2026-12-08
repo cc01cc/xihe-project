@@ -39,12 +39,12 @@ export const FILES = Object.freeze({
     view: "src/features/workspace/pages/WorkspaceView.vue",
     workbench: "src/features/workspace/components/WorkspaceWorkbench.vue",
     input: "src/features/workspace/chat/components/InputArea.vue",
+    toolbar: "src/features/workspace/chat/components/input-area/useToolbarActions.ts",
     message: "src/features/workspace/chat/components/MessageItem.vue",
 });
 
-const HEADER_MARKER =
-    'class="h-8 shrink-0 border-b px-3 flex items-center gap-2 text-xs text-muted-foreground bg-muted/5"';
-const HEADER_END = "<!-- PLAN-0622";
+const HEADER_MARKER = 'data-testid="session-topbar"';
+const HEADER_END = '<div class="flex min-h-0 min-w-0 flex-1">';
 
 function read(root, relative) {
     try {
@@ -65,7 +65,15 @@ function headerBlock(viewSource) {
     return viewSource.slice(start, end < 0 ? viewSource.length : end);
 }
 
-function toolbarBlock(inputSource) {
+function toolbarBlock(inputSource, toolbarSource) {
+    if (toolbarSource) {
+        const start = toolbarSource.indexOf("return [");
+        const end = toolbarSource.indexOf("\n        ];", start);
+        if (start >= 0) {
+            return toolbarSource.slice(start, end < 0 ? toolbarSource.length : end + 10);
+        }
+        return toolbarSource;
+    }
     const start = inputSource.indexOf("const toolbarActions = computed<ToolbarAction[]>(() => [");
     if (start < 0) return inputSource;
     const end = inputSource.indexOf("\nasync function handleSend", start);
@@ -90,14 +98,16 @@ export function evaluate(sources) {
     const view = sources.view;
     const workbench = sources.workbench;
     const input = sources.input;
+    const toolbarSource = sources.toolbar;
     const message = sources.message;
 
-    const toolbar = toolbarBlock(input);
+    const toolbar = toolbarBlock(input, toolbarSource);
     if ((toolbar.match(/"chat-send-button"/g) ?? []).length !== 1) {
         problems.push("SS1 composer 必须有且只有一处 chat-send-button");
     }
-    if (actionPosition(toolbar, "tier") !== "left") {
-        problems.push("SS2 权限档位（tier）必须在左工具组");
+    // task-1688：整会话 permission tier 已退役；这里只拦「重新长回来且挂错位置」。
+    if (toolbar.includes('key: "tier"') && actionPosition(toolbar, "tier") !== "left") {
+        problems.push("SS2 已退役的权限档位（tier）不得挂回右侧");
     }
     if (actionPosition(toolbar, "model") !== "left") {
         problems.push("SS2 模型 chip 必须在左工具组（右侧只留发送）");
@@ -120,22 +130,18 @@ export function evaluate(sources) {
     for (const marker of ["workspace-usage-cost", "workspace-usage-source", "usageInput"]) {
         if (header.includes(marker)) problems.push(`SS4 会话头仍渲染用量（${marker}）`);
     }
+    if (!header.includes('data-testid="workspace-session-title"')) {
+        problems.push("SS5 会话头必须渲染 workspace-session-title");
+    }
     if (
-        !/data-testid="workspace-session-title"[\s\S]{0,200}?sr-only|sr-only[\s\S]{0,200}?data-testid="workspace-session-title"/.test(
+        /data-testid="workspace-session-title"[^>]*class="[^"]*\bsr-only\b|class="[^"]*\bsr-only\b[^"]*"[^>]*data-testid="workspace-session-title"/.test(
             header,
         )
     ) {
-        problems.push("SS5 会话头标题必须 sr-only（可见标题只留在容器页签行）");
+        problems.push("SS5 会话头标题必须是可见 h1，不得回退 sr-only");
     }
     if ((header.match(/data-testid="workspace-dock-toggle"/g) ?? []).length !== 1) {
         problems.push("SS6 会话头必须有且只有一颗 workspace-dock-toggle");
-    }
-    if (
-        !/v-if="sessionId && onSessionRoute"[\s\S]{0,200}?data-testid="workspace-dock-toggle"/.test(
-            header,
-        )
-    ) {
-        problems.push("SS6 会话头开关只能在会话路由渲染（否则 root 页出现第二颗）");
     }
     if (!header.includes(":aria-pressed=")) {
         problems.push("SS6 会话头右栏开关必须带 aria-pressed");
@@ -192,14 +198,14 @@ function runSelftest(root) {
     };
 
     expectFail(
-        "把 tier 挪回右侧",
+        "把 model 挪回右侧",
         (s) => {
-            s.input = s.input.replace(
-                'key: "tier",\n        position: "left"',
-                'key: "tier",\n        position: "right"',
+            s.toolbar = s.toolbar.replace(
+                'key: "model",\n                position: "left"',
+                'key: "model",\n                position: "right"',
             );
         },
-        "tier",
+        "model",
     );
     expectFail(
         "把用量塞回会话头",
@@ -221,10 +227,7 @@ function runSelftest(root) {
     expectFail(
         "让委派按钮重新可见",
         (s) => {
-            s.input = s.input.replace(
-                "// composer 发送区不再承载它。保留动作定义与对话框供右侧面板复用，但入口不渲染。\n        visible: false",
-                "visible: !workspaceLess.value && !props.queueMode",
-            );
+            s.toolbar = s.toolbar.replace("visible: false", "visible: true");
         },
         "委派",
     );

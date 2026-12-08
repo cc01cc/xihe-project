@@ -54,24 +54,14 @@ const props = withDefaults(
         message: Message;
         isStreaming?: boolean;
         branchBusy?: boolean;
-        /**
-         * PLAN-0631 D31-09: the session participant CP attributed this message to, resolved by
-         * the list from the roster. `undefined` = no attribution (history has none, BL-197)
-         * and then **no** identity row is rendered — PRIMARY is never assumed.
-         */
+        /** PLAN-0631 D31-09: roster attribution; `undefined` renders no identity row (never PRIMARY). */
         responder?: SessionParticipantView;
         /**
          * PLAN-0659 T1.2：给**过程行**挂 actor 徽标。只在混主体线程为 true（单主体线程重复
          * 标注同一个人是噪音）；消息身份行不受此开关影响（它一直按服务端归因渲染）。
          */
         showActor?: boolean;
-        /**
-         * PLAN-0659 T1.3：消息头投递语义（发送/抄送/被 @），由列表按 durable `delivery`
-         * + 花名册解析成**显示名**后传入；`undefined` = 不渲染投递行。
-         *
-         * TO/CC 已在 `messages.delivery` jsonb 持久（V120 / PLAN-0665 D3），跨刷新仍在
-         * （BL-239 已关账）；@ 仍从正文 + 花名册重建、不入库。
-         */
+        /** PLAN-0659 T1.3：消息头投递语义，由列表解析成显示名后传入；`undefined` = 不渲染。 */
         delivery?: ResolvedDelivery;
         /** Run 级重试只由 MessageList 选中的一条消息承载，避免同一 run 多次出现。 */
         showRetry?: boolean;

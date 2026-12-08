@@ -495,11 +495,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         document.querySelector<HTMLElement>(selector)?.focus();
     }
 
-    /**
-     * 右栏容器里**属于右栏**的页签。task-129：持久化数组是**一份**（138 的口径），里面可以同时躺着
-     * `pane:main:*` 与右栏页签；右栏行/右栏 body 只能渲染自己那一栏的 —— 不过滤的话主栏页签会
-     * 在右栏行里多画一遍（同一 id 两处渲染）。
-     */
+    /** 右栏容器只渲染属于右栏的页签；持久化数组同时存在 main 与 right。 */
     const dockTabs = computed<DockTab[]>(() =>
         scopedRightTabs.value.map((id) => ({
             id,
@@ -513,15 +509,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         dockTabs.value.filter((tab) => paneTabView(tab.id) !== null),
     );
 
-    /**
-     * 当前会话的「会话配置」容器页签 id（task-129 / D-1907 rev10）。
-     *
-     * <p>为什么落在**右栏**：主栏「+」自 task-140 起是「组件选择器」，选中的组件一律开进右栏
-     * dock（`openDockTab` 的历史语义，8 个静态面板都这样）—— 会话配置跟它们同列，落点也必须同栏，
-     * 否则同一个「+」里两个动作的去向不一致。`pane:main:*` 的面板体宿主是 task-150 的事。</p>
-     *
-     * <p>无会话（新建态）⇒ `null`：没有 sid 就构造不出合法 pane id，宁可不列这一项。</p>
-     */
+    /** 当前会话的会话配置页签 id；落在右栏，无会话时返回 null。 */
     const sessionConfigTabId = computed<DockTabId | null>(() => {
         const id = paneTabId("right", SESSION_CONFIG_VIEW, options.sessionId());
         return isDockTabId(id) ? id : null;
@@ -555,11 +543,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
      */
     const rightRowRendered = computed(() => options.dockOpen.value && options.rightVisible.value);
 
-    /**
-     * task-184（D-1600 ①②）：渲染出来的容器行，顺序 = 渲染顺序。
-     * D-1777/D-1778：行集合 = {main, right}；右栏行在 dock 渲染时恒存在（折叠只收 files 面板体，
-     * task-144 ③ —— 折叠态按 F6 仍能落到右栏行激活页签，真浏览器实测 activeElement=dock-tab-monitor）。
-     */
+    /** task-184：渲染出来的容器行，顺序 = 渲染顺序；行集合 = {main, right}。 */
     const containerRows = computed<ContainerRow[]>(() => {
         const rows: ContainerRow[] = [
             {
@@ -606,12 +590,7 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
         );
     }
 
-    /**
-     * 让某个页签成为**它所在容器**的活动页签。
-     *
-     * <p>task-1867 removed the browser-local active-tab mirror. This function only
-     * updates in-memory container state; task-1868 owns the durable tab-private store.</p>
-     */
+    /** 让页签成为所在容器的活动页签；只改内存态，持久化归 task-1868。 */
     function activateDockTab(id: DockTabId, container: ContainerId): void {
         options.activeBlankId.value = null;
         const current: ActiveDockTabs = options.layout.value.activeDockTabs ?? {

@@ -650,19 +650,9 @@ const { prefillDraft } = useComposerPrefill({
     unsuppressCc,
 });
 
-/* task-23：task-442 的 composer 高度发布（`--xh-composer-h`）已删除 —— 它是**唯一消费方**
- * 浮动态 dock 的底边让位用的，而浮动 dock 随 `D-1754 ④` 退场（task-94 S1 / task-162）。
- * 判据：全仓 grep `xh-composer-h` 只剩历史注释与本章节说明，无 CSS/TS 读取方；据此按
- * 「无消费方即删」处置，而不是给它补一个假消费方。composer 自身高度由模板内边距决定，
- * 不再向外发布实测值（测量链随之一起删除：`useElementSize` 仅此处使用）。 */
+/* task-23：composer 高度发布已删除（无消费方，浮动 dock 已退场）。 */
 
-/**
- * task-113 A 步：名册「已加载 / 还没加载」—— 深链用它当**重试信号**。
- *
- * <p>为什么不由 ChatPanel 自己读 store，或把 ready 改成 Boolean(participants)：名册可能
- * **永远不回来**（无会话 / 403 / 请求失败）⇒ 那样的 ready 会让深链连正文都不预填
- * （task-111 已把这列为「首个错误改法」）。这里只提供信号，何时重试由 composable 决定。</p>
- */
+/** task-113：名册是否已加载，作为深链重试信号；不把 Boolean(participants) 当 ready。 */
 const recipientsReady = computed(() => participantsStore.participants !== null);
 
 defineExpose({
@@ -698,16 +688,7 @@ defineExpose({
             :class="menuOpen ? 'overflow-visible' : 'overflow-y-auto'"
             data-testid="chat-composer-controls"
         >
-            <!--
-                task-55（D-1882③）：这里原本渲染「代发身份」RecipientField（testid="speak-as" /
-                data-testid="speak-as-bar"；PLAN-0623 D23-27 → PLAN-0630 M5b D30-14 → 2026-11-04 改为
-                「输入 + 候选浮层」），**入口已整块移除**：谁作答由下面的「发送（TO）」决定，
-                「以别人的账号发言」不再给 composer 控件。wire 字段与 CP 授权一律未动。
-            -->
-            <!--
-                task-547 F-A：独立会话下这里**没有**「发送」「抄送」两栏（见 showToTargets/showCcSection），
-                但必须**说出来为什么** —— 用户看到少了控件而没有任何解释，等于把失败换成了困惑。
-            -->
+            <!-- task-55：代发身份入口已移除；task-547：独立会话没有发送/抄送栏，需给出原因。 -->
             <p
                 v-if="workspaceLess"
                 class="px-2 text-xs text-muted-foreground"
@@ -715,31 +696,7 @@ defineExpose({
             >
                 {{ t("chat.input.workspaceLessNoTargets") }}
             </p>
-            <!--
-                task-55（D-1882③）：上面的 RecipientField（代发身份入口）已删除 —— 见文件头文档块。
-            -->
-            <!--
-                task-55（D-1882③）：这里原有 task-114 栏外说明、task-38 C2 的 tooltip 说明与 task-453 的
-                「代发被定向让位」提示 <p>（data-testid 为 speak-as-overridden-hint，文案是 chat.input
-                段的 speakAsOverriddenByTo「已指定发送对象（优先），本条不代发」）。
-                它们描述的都是已经不存在的控件 —— 留着就是「判据先行、产品缺失」的同型问题，整块移除。
-                chat.input 段的 toLabel / toLabelHint / speakAsOverriddenByTo 三个键本卡不动：写面在
-                src/i18n（并行卡持有），且删键会把「恢复入口」的成本从「一个 v-if」抬成「改两个文件」，
-                与 D-1882③ 相悖。
-            -->
-            <!--
-                PLAN-0665 M2（Q3/D4）+ task-88：发送多选（1..N 个参与者，真人也在内）——与上面的
-                「代发」栏分开，因为一个消息只能有一个发言身份，但可以有多个响应者。真人目标只收
-                「重要通知」、不作答。默认空集 = 旧单响应者路径。
-            -->
-            <!--
-                task-9（DSD-1458 实施 / D-1904 F-2）：收件人（发送）栏与抄送栏**合并为同一行**。
-                原来两栏各占一行：实测 30.19（to-targets-bar）+ 6（列间距）+ 23.19（抄送行）+ 6
-                ⇒ 合并后行高只取较高的那一栏，直接省 29.2px；功能一个不丢 —— TO 多选 chips 在左
-                （flex-1 吃掉剩余宽度），抄送入口 / 展开态在右。允许合并的理由：两者都是「本条消息的
-                投递对象」，同一语义族、同一视线高度；分两行的唯一后果是 composer 多啃一截消息视口，
-                而 DSD-1465 的门量的就是这个（composer 块高 ≤15% 视口高）。
-            -->
+            <!-- task-9：发送/抄送合并为一行；TO 多选在左，抄送入口在右。 -->
             <!-- task-1584：发送/抄送合并行搬到 input-area/RecipientRow.vue（模板与 testid 原样搬迁）。 -->
             <RecipientRow
                 :no-agent-recipient="noAgentRecipient"
@@ -824,44 +781,7 @@ defineExpose({
                 />
             </TriggerMenu>
 
-            <!--
-                task-30 ①（用户报障「输入框有一圈黑框」）：焦点环形态修的是**宽度与透明度**，不是删掉可见性
-                （DEV-011 §10：focus 必须环形轮廓且与 hover 可区分）。
-
-                为什么黑：`--ring: var(--primary)`（`themes/color-shadcn-*.css:40`，近黑），旧值
-                `ring-1 + ring-ring/60` ⇒ 1px、60% 的近黑硬框；本仓**控件族**的标准是
-                `ring-3 + ring-ring/50`（Button / Tabs / Switch / Checkbox / Select / Slider / Accordion /
-                RadioGroup / Badge / Toggle / ScrollArea 共 13 个文件，实测 `git grep "focus-visible:ring-3"`），
-                这里原来是孤例。3px / 50% 在同一 token 下是柔和光圈，不再是硬边。
-
-                为什么不直接换 vendor `Textarea`（本仓规矩：能由库满足的交互不得自研）：实测
-                `components/ui/textarea/Textarea.vue:28` 的基类自带 `border`、`rounded-lg`、`px-2.5 py-2`、
-                `min-h-16`、`text-base`，且**没有 focus 环**（只有 `aria-invalid:ring-3`）⇒ 换过去要覆盖
-                6 条基类才能贴合 composer 的「容器即字段」形态（容器已有 border + rounded-lg），
-                并且会**丢掉焦点可见性**。所以这里保留原生 textarea，只把环的形态对齐控件族标准。
-
-                双框处置：**保留外层容器 border，环画在 textarea 自己身上**。容器 12px 内距 > 3px 环宽
-                ⇒ 环住在内距里、不压容器边框；换成「把环画到容器上」会让点工具栏按钮时整块输入区发光，
-                去掉容器 border 则失焦后没有字段边界 —— 两者都比现状差。
-
-                补充（task-39）：本行 `focus:outline-none` 一度是**哑弹** —— 全局 `*:focus-visible` 当时
-                写在 `@layer` 之外，压过所有 utility，于是焦点态是「2px 纯黑 outline + 自己的环」。
-                task-39 已把那条全局规则搬进 `@layer base`，utility 恢复生效，这里不再需要 `!`。
-                （`!` 版本在 task-30 提交里用过；根因修掉后留在代码里会让下一个读注释的人以为还得加 `!`。）
-            -->
-            <!--
-                task-38 C4（DEV-011 §13.3）+ C5（§13.2 一级 · 全包）：焦点指示**只由这一层容器画** ——
-                用 has-[textarea:focus-visible] 而不是 focus-within，点工具栏按钮时整块输入区不会发光
-                （task-30 当年因此拒绝过容器环）。内层 textarea 不再自绘 3px 环（实测：内层
-                `oklab(0.205 0 0 / 0.5) 0 0 0 3px` 与外层 1px `oklch(0.922 0 0)` 边框是两套框）。
-                宽度取 §10 状态矩阵的 2px 档，与同屏其它控件的焦点语言一致。
-                task-67 B1（D-1907 E 项「环与常驻 border 不得同画」）：常驻 1px 描边**不再用 border**，
-                改用 `ring-1 ring-border` —— ring 画在同一位置（offset 0），几何等价，但聚焦时不会
-                再出现「浅灰 border + 2px 焦点环」两层边；`border-0` 是**显式**声明（不是省掉），
-                让静态门与读代码的人都能看出这层确实没有 border。
-                判据出处：真机 1920 展开态 focus 后该层 `borderWidth` 必须为 0
-                （`e2e/real/ui-baseline.spec.ts` ④ 的 ringer.borderWidthPx）。
-            -->
+            <!-- 焦点环：容器只画 ring（borderWidth=0），textarea 不自绘；has-[textarea:focus-visible]。 -->
             <div
                 class="rounded-xl border-0 bg-muted/30 px-3 py-1.5 ring-1 ring-border transition-[box-shadow,border-color] has-[textarea:focus-visible]:ring-2 has-[textarea:focus-visible]:ring-ring/50"
             >

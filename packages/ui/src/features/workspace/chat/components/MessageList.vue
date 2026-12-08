@@ -27,6 +27,17 @@ import { hasMultipleActors } from "../actorView";
 import { resolveDelivery, type ResolvedDelivery } from "../deliveryView";
 import { DEFAULT_VIRTUAL_MIN_ROWS } from "../composables/virtualWindow";
 import { useVirtualMessageWindow } from "../composables/useVirtualMessageWindow";
+import {
+    historyPerfEnabled,
+    historyPerfInstall,
+    historyPerfLongTaskCount,
+    recordHistoryPerf,
+} from "./messageListHistoryPerf";
+import {
+    mergeAnchors,
+    type MessageListRow as Row,
+    type RunHeaderModel,
+} from "./messageListAnchors";
 /**
  * task-179：行占位高按**行身份**（`row.key`）取缓存里的上次实测值，传给 `MessageScrollerItem`
  * 覆盖类里的 `contain-intrinsic-size: auto 10rem`（160 px，与 662 px 的真实行差 502）。
@@ -286,110 +297,6 @@ function principalNameOf(groupMessages: Message[]): string | undefined {
  */
 const multiActor = computed(() => hasMultipleActors(props.messages));
 
-interface RunHeaderModel {
-    runId: string;
-    status?: string | null;
-    terminalOutcome?: string | null;
-    createdAt?: string | null;
-    terminalAt?: string | null;
-    principalName?: string;
-    collapsed: boolean;
-    collapseTerminal: boolean;
-}
-
-type Row =
-    | { type: "date"; date: string; id: string; key: string }
-    | { type: "anchor"; anchor: DerivedRunAnchor; key: string }
-    | { type: "header"; header: RunHeaderModel; groupMessages: Message[]; key: string }
-    | {
-          type: "message";
-          msg: Message;
-          indented: boolean;
-          retryOwnerId?: string;
-          key: string;
-      };
-
-/**
- * task-1 / D-1846：一行的**时间读数**（anchor 排序与插入点用）。
- *
- * run 头的读数是它那个 run 的起点（`createdAt`，缺失回落到组内第一条消息），因此
- * 「把 anchor 插在 run 头之前」与「插在它起点之前」是同一个位置。
- */
-function rowTimestamp(row: Row): number | null {
-    const raw =
-        row.type === "header"
-            ? (row.header.createdAt ?? row.groupMessages[0]?.timestamp)
-            : row.type === "message"
-              ? row.msg.timestamp
-              : null;
-    if (!raw) return null;
-    const value = Date.parse(raw);
-    return Number.isFinite(value) ? value : null;
-}
-
-/**
- * anchor 的插入点：
- *  - 第一条时间**晚于** anchor 的行之前（没有就追加到末尾）；
- *  - 若该位置落在某个 run 组**内部**（该行是组内缩进消息），顺延到该组末尾 ——
- *    契约 A4.2：不得把某个 run 的组头与其消息切开。
- *
- * 为什么是「顺延到组末尾」而不是「退回组头之前」：spawn/委派的起点几乎总是落在父 run 的
- * 执行过程中间（工具调用完成的那一刻），退到组头会让 anchor 看起来比它实际开始得更早；
- * 顺延到组末尾既保住组的完整，又尽量贴近真实时间。
- */
-function anchorInsertIndex(rows: readonly Row[], startedAt: number): number {
-    const found = rows.findIndex((row) => {
-        const timestamp = rowTimestamp(row);
-        return timestamp !== null && timestamp > startedAt;
-    });
-    const index = found === -1 ? rows.length : found;
-    const row = rows[index];
-    if (!row || row.type !== "message" || !row.indented) return index;
-    let cursor = index;
-    while (cursor < rows.length) {
-        const candidate = rows[cursor];
-        if (!candidate) break;
-        // 日期分隔行跟在某组尾部时属于该组，一起跳过（不把 anchor 卡在组与分隔行之间）。
-        if (candidate.type === "date" || (candidate.type === "message" && candidate.indented)) {
-            cursor += 1;
-            continue;
-        }
-        break;
-    }
-    return cursor;
-}
-
-/**
- * 把 anchor 合并进已排好的行列表。
- *
- * 不变式（契约 A2/A4）：位置**只**由 `startedAt` 决定，所以同一个 anchor 在任何一次渲染里都落在
- * 同一处 —— 状态更新（`status` 变化、`terminalAt` 出现）只改卡片内容，不移动、不追加第二条。
- * 搜索态不渲染 anchor（搜索的语义是「找消息」，anchor 不是消息）。
- */
-function mergeAnchors(
-    base: readonly Row[],
-    anchors: readonly DerivedRunAnchor[],
-    searching: boolean,
-): Row[] {
-    if (searching || anchors.length === 0) return [...base];
-    const ordered = [...anchors].sort((left, right) => {
-        const byTime = Date.parse(left.startedAt) - Date.parse(right.startedAt);
-        return byTime === 0 ? left.key.localeCompare(right.key) : byTime;
-    });
-    const result = [...base];
-    for (const anchor of ordered) {
-        const startedAt = Date.parse(anchor.startedAt);
-        const row: Row = { type: "anchor", anchor, key: `anchor-${anchor.key}` };
-        if (!Number.isFinite(startedAt)) {
-            // 时间不可解析 ⇒ 无法定位：放到末尾并在契约层已被拦（投影只收可用时间锚）。
-            result.push(row);
-            continue;
-        }
-        result.splice(anchorInsertIndex(result, startedAt), 0, row);
-    }
-    return result;
-}
-
 const rows = computed<Row[]>(() => {
     // 分段（相邻同 runId 归一组；日期分隔符跟随当前组）。运行状态、checkpoint 和
     // 重试入口只由该段的 run 头承载，消息行不再各渲染一份。
@@ -582,63 +489,6 @@ function rowElementRef(key: string, element: unknown): void {
  * 需要它的判据是 proof §8.2 的 AC-4（longTasks/轮）与 AC-5（堆与轮次解耦），都要真栈测量窗，故本组件
  * 只负责**把数备好**，不自己下结论。
  */
-const HISTORY_PERF_KEY = "xh:history-perf";
-const HISTORY_PERF_MAX_ENTRIES = 200;
-interface HistoryPerfEntry {
-    at: number;
-    rows: number;
-    firstKey: string;
-    /** 本轮是否走了「关窗口化」全表渲染（BL-382 B：只有 ≤ HISTORY_PAUSE_MAX_ROWS 才会）。 */
-    paused: boolean;
-    /** 关窗口化的持续时长（ms）；未关窗口化时为 0。 */
-    pauseMs: number;
-    /** 同帧 scrollTop 补偿量（px，BL-382 A）；未补偿时为 0。 */
-    grownPx: number;
-    /** 本轮期间新增的 longtask 条数（= longTasks/轮 的直接读数）。 */
-    longTasks: number;
-    /** 本轮从 watcher 进入到 6 帧校正结束的总耗时（ms）。 */
-    totalMs: number;
-}
-const historyPerfLog: HistoryPerfEntry[] = [];
-const historyPerfLongTasks: number[] = [];
-function historyPerfEnabled(): boolean {
-    if (typeof window === "undefined") return false;
-    if ((window as unknown as { __xhHistoryPerfOn?: boolean }).__xhHistoryPerfOn === true)
-        return true;
-    try {
-        return window.localStorage.getItem(HISTORY_PERF_KEY) === "1";
-    } catch {
-        // 隐私模式/禁用 storage：按"关"处理（观测功能失效不得影响回填路径）。
-        return false;
-    }
-}
-function historyPerfInstall(): void {
-    const host = window as unknown as {
-        __xhHistoryPerfReport?: () => unknown;
-        __xhHistoryPerfReset?: () => void;
-    };
-    if (host.__xhHistoryPerfReport) return;
-    if (typeof PerformanceObserver !== "undefined") {
-        try {
-            new PerformanceObserver((list) => {
-                for (const entry of list.getEntries()) historyPerfLongTasks.push(entry.duration);
-            }).observe({ type: "longtask", buffered: true });
-        } catch {
-            // 浏览器不支持 longtask（Safari/Firefox 现状）：其余指标照采，报告里 longTasks 恒 0。
-        }
-    }
-    host.__xhHistoryPerfReport = () => ({
-        prepends: historyPerfLog.map((entry) => ({ ...entry })),
-        longTasks: {
-            count: historyPerfLongTasks.length,
-            totalMs: Math.round(historyPerfLongTasks.reduce((sum, duration) => sum + duration, 0)),
-        },
-    });
-    host.__xhHistoryPerfReset = () => {
-        historyPerfLog.length = 0;
-        historyPerfLongTasks.length = 0;
-    };
-}
 
 /**
  * 向上加载历史（分页就绪后由 ChatPanel prepend）时，prepend 前抓锚点、DOM 更新后恢复：
@@ -655,7 +505,7 @@ watch(
         const perf = perfEnabled
             ? {
                   beganAt: performance.now(),
-                  longTasksBefore: historyPerfLongTasks.length,
+                  longTasksBefore: historyPerfLongTaskCount(),
                   pauseMs: 0,
                   grownPx: 0,
               }
@@ -707,17 +557,16 @@ watch(
             }
         }
         if (perf) {
-            historyPerfLog.push({
+            recordHistoryPerf({
                 at: Date.now(),
                 rows: rows.value.length,
                 firstKey: nextFirst,
                 paused: pauseWindowing,
                 pauseMs: perf.pauseMs,
                 grownPx: perf.grownPx,
-                longTasks: historyPerfLongTasks.length - perf.longTasksBefore,
+                longTasks: historyPerfLongTaskCount() - perf.longTasksBefore,
                 totalMs: Math.round(performance.now() - perf.beganAt),
             });
-            if (historyPerfLog.length > HISTORY_PERF_MAX_ENTRIES) historyPerfLog.shift();
         }
     },
     { flush: "pre" },

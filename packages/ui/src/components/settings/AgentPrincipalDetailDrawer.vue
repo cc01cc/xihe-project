@@ -66,17 +66,14 @@ import {
  * <p>宿主（AgentPrincipalsPanel / OrgMemberInstanceAgentSection / 工作区成员表）把各自列表行
  * 归一化成 {@link AgentPrincipalDetail} 传入；所有主体都是组织成员，写分区（模型 / 委派预算 /
  * 记忆 / 钩子）统一走同一读写门，
- * **每个分区只带自己的键**（absent = 不触碰），响应 echo 持久化文档后以响应回填本地与宿主行。</p>
- *
+ * **每个分区只带自己的键**（absent = 不触碰），响应回填本地与宿主行。</p>
  * <ul>
- *   <li>persona 自 task-974（R35，用户 2026-11-24 裁定）起可改：PATCH 只替换
- *       {@code template_snapshot.systemPrompt}，模板 id 与其余快照键不动；</li>
+ *   <li>persona 自 task-974 起可改：PATCH 只替换 systemPrompt，模板 id 与其余快照键不动；</li>
  *   <li><b>可写分区由宿主给（{@link editableSections}），`readonly` 只是宿主层的短路开关</b>。
  *       旧的「某一层整体只读」已由 <b>D-1941 作废</b>；写门始终是同一主体路由；</li>
  *   <li>`origin=SYSTEM_PRESET` 只表示内建系统预置，不改变主体身份或写门；CP 的 GUARD_* 拒写
  *       仍经错误面呈现；</li>
- *   <li>授权不做客户端判定 —— CP 403 经错误面</li>
- *   <li>映射为可操作文案；S1 无新原子。</li>
+ *   <li>授权不做客户端判定；CP 403 经错误面映射为可操作文案。</li>
  * </ul>
  */
 

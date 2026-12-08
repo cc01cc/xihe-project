@@ -129,7 +129,10 @@ describe("principal-grant retirement (PLAN-0610 W5c)", () => {
         expect(sidebarSource).not.toContain("principal-grants");
         const iaSource = readFileSync(resolve(UI_SRC, "lib/settingsIa.ts"), "utf8");
         expect(iaSource).not.toContain("principal-grants");
-        expect(iaSource).toContain("/settings/presets");
+        // task-2093：设置左栏分组数据拆到 settingsOpsGroups.ts，settingsIa.ts 只做 re-export；
+        // 判据跟随当前实现，必须在真正拥有该条目的文件里断言。
+        const opsGroupsSource = readFileSync(resolve(UI_SRC, "lib/settingsOpsGroups.ts"), "utf8");
+        expect(opsGroupsSource).toContain("/settings/presets");
     });
 
     it("redirects the old path to the role surface instead of rendering a page", async () => {

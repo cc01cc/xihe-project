@@ -1,6 +1,23 @@
 import { request } from "../composables/api";
 import type { CredentialKind, CredentialDeliveryTier } from "../types";
 import { wireStateOf, type FieldStates } from "./fieldState";
+import type {
+    InstanceMcpCreateRequest,
+    InstanceMcpListResponse,
+    InstanceMcpProbeResult,
+    InstanceMcpServer,
+    InstanceMcpUpdateRequest,
+} from "./instanceMcpTypes";
+
+export type {
+    InstanceMcpCreateRequest,
+    InstanceMcpField,
+    InstanceMcpListResponse,
+    InstanceMcpProbeResult,
+    InstanceMcpProbeState,
+    InstanceMcpServer,
+    InstanceMcpUpdateRequest,
+} from "./instanceMcpTypes";
 
 /**
  * task-165 · 实例层资源 API client（D-1008 案 B：实例作用域 = **新前缀** `/api/v1/instance/<资源>`）。
@@ -15,14 +32,8 @@ import { wireStateOf, type FieldStates } from "./fieldState";
  * 但本文件的 DTO **仍是过渡形状**：归一化函数把已知的几种字段别名收口
  * （`principalId`/`agentId` → `id`、`label`/`name` → 显示名），所以 DTO 的键与契约字段名不是一一对应。</p>
  *
- * <p><b>归一化的代价（task-42）</b>：`nullableStr` / `num` / `str` 会把「键缺席」「键在但值为空」
- * 「有值」抹平成同一批默认值（`null` / `""` / `0`，`revision` 给了 `1`、`enabled` 给了 `true`）——
- * 于是调用方**无法**区分「契约没给这个字段」与「给了但这条没填」。本文件因此给每个 DTO 补 `states`
- * （见 `wireStateOf`）：值字段保持原样（面板依赖既有默认值，本卡不动它们），三态只由 `states` 承担。</p>
- * 证据 `internal/A03-xihe/evidence/2026-11-12-ui-instance-resources/README.md` §wire 差异表。</p>
- *
- * <p><b>为什么不在这里做权限判断</b>：写权限（instance admin）由 CP 在端点级判定；UI 只按
- * `capabilities` 决定**渲染哪一档**（403 卡片 vs 内容），不做第二套授权逻辑。</p>
+ * <p>归一化会把「键缺席 / 空值 / 有值」抹平成默认值，三态由 DTO 的 `states` 承担；
+ * 写权限由 CP 在端点级判定，UI 只按 capabilities 决定渲染哪一档。</p>
  */
 
 /**
@@ -510,74 +521,8 @@ export function deleteInstanceAgent(id: string): Promise<void> {
 
 /**
  * 实例级 MCP（task-1493；D-1006 B5）：实例注册表 + 与工作区级「继承 + 工作区可覆盖同名」；
- * 唯一标识用 **`name`**（D-1007 第 2 条：同 url 可换协议/auth，换掉不该算同一 server）；
- * 只可引用**实例凭据**。五个操作都要求 `cap:instance:admin`。
+ * 唯一标识用 name；五个操作都要求 cap:instance:admin。
  */
-export type InstanceMcpField =
-    | "name"
-    | "transport"
-    | "url"
-    | "command"
-    | "args"
-    | "enabled"
-    | "toolAllowlist"
-    | "credentialId"
-    | "credentialScope"
-    | "packageId"
-    | "catalogId"
-    | "createdAt";
-
-export interface InstanceMcpServer {
-    id: string;
-    name: string;
-    transport: string;
-    url: string | null;
-    command: string | null;
-    args: string[] | null;
-    cwd: string | null;
-    enabled: boolean;
-    /** `null` = 不限制工具；有值 = 只暴露名单内的工具。 */
-    toolAllowlist: string[] | null;
-    credentialId: string | null;
-    credentialScope: string;
-    packageId: string | null;
-    packageVersion: string | null;
-    catalogId: string | null;
-    createdAt: string | null;
-    updatedAt: string | null;
-    /** 每个展示字段在载荷里到底属于三态中的哪一种（见 `wireStateOf`）。 */
-    states: FieldStates<InstanceMcpField>;
-}
-
-export interface InstanceMcpListResponse {
-    servers: InstanceMcpServer[];
-    count: number;
-}
-
-export interface InstanceMcpCreateRequest {
-    name: string;
-    transport: string;
-    url?: string;
-    command?: string;
-    args?: string[];
-    cwd?: string;
-    enabled?: boolean;
-    toolAllowlist?: string[];
-    credentialId?: string;
-}
-
-/** PATCH 语义：出现的键才替换；`credentialId: ""` 解绑，`toolAllowlist: []` 清白名单。 */
-export type InstanceMcpUpdateRequest = Omit<Partial<InstanceMcpCreateRequest>, "name">;
-
-export type InstanceMcpProbeState = "ready" | "credential_required" | "unreachable";
-
-export interface InstanceMcpProbeResult {
-    name: string;
-    result: InstanceMcpProbeState;
-    status: number | null;
-    detail: string | null;
-    checkedAt: string | null;
-}
 
 function normalizeMcpServer(value: unknown): InstanceMcpServer {
     const raw = asRecord(value);

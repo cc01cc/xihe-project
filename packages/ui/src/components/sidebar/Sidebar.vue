@@ -3,16 +3,12 @@ import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import {
-    CircleUser,
     FolderOpen,
     LayoutGrid,
-    LogOut,
     MessageSquare,
     MoreHorizontal,
     PanelLeftClose,
     Plus,
-    Search,
-    X,
 } from "@lucide/vue";
 import {
     DropdownMenu,
@@ -32,6 +28,8 @@ import {
 } from "../ui/alert-dialog";
 import StandaloneSessionDialog from "./StandaloneSessionDialog.vue";
 import SidebarRail from "./SidebarRail.vue";
+import SidebarMobileFooter from "./SidebarMobileFooter.vue";
+import SidebarSearchField from "./SidebarSearchField.vue";
 import { useSidebarRail } from "./useSidebarRail";
 import { useAuthStore } from "../../stores/auth";
 import { toast } from "vue-sonner";
@@ -192,23 +190,7 @@ function clearSearch() {
 }
 
 /**
- * D-1220 ②（task-365 B）：「新建工作区 / 导入源」从页内右上角搬进左栏「工作区」区头。
- * 两者都是**对一级列表做的事**（DSH 的 workspace.add 也在区头/菜单，不在工作区行上）；
- * 行上的 `+` 保持「在该工作区新建会话」语义，两者不可混用（D-1206）。
- *
- * <p><b>task-147 / DSD-1514：动作不再走 query 深链。</b>旧实现 push
- * `/workbench?create=1`，把「打开对话框」交给**落点页**消费，而落点页由守卫决定：本 tab
- * 已有工作区上下文时守卫把 `workspace-home` 重定向回工作区落点并透传 query
- * （`router/index.ts` 的 workspace-home 分支），落到会话页时 `WorkspaceView` 消费、
- * 落到工作区二级页（environment / settings / members / resources / scheduled-tasks）时
- * **无人消费** ⇒ 点了没反应。实测读数见
- * `internal/A03-xihe/evidence/2026-11-21-add-workspace-entry/reading-before.json`
- * （`create-on-environment` / `create-on-settings`：URL 停在 `?create=1`，对话框 count=0）。</p>
- *
- * <p>左栏是**全局 chrome**（AppLayout 恒在），所以对话框改由本组件常驻挂载 —— 与
- * `StandaloneSessionDialog` 同一口径，与路由、与守卫落点无关。`?create=1` /
- * `?importSource=1` 深链仍然可用（`WorkspacePicker` / `WorkspaceView` 各自保留消费者），
- * 站内入口只是不再依赖它。</p>
+ * 新建工作区/导入源由左栏常驻挂载；不再依赖 `?create=1` 深链与守卫落点。
  */
 const workspaceCreateOpen = ref(false);
 const sourceImportOpen = ref(false);
@@ -418,32 +400,12 @@ function handleLogout() {
             <!-- task-1870：会话搜索与会话列表只在会话页渲染（工作区根页用页内最近会话索引）。 -->
             <div v-if="showSessionList" class="px-3 pb-2">
                 <div class="sidebar-search-row flex items-center gap-1 overflow-hidden">
-                    <div class="relative min-w-0 flex-1">
-                        <Search
-                            class="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                        <input
-                            v-model="sessionStore.searchQuery"
-                            data-testid="sidebar-session-search"
-                            type="text"
-                            autocomplete="off"
-                            class="w-full rounded-md border border-sidebar-border bg-background py-1.5 pl-7 pr-7 text-sm text-sidebar-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                            :placeholder="t('sidebar.search')"
-                            :aria-label="t('sidebar.searchSessions')"
-                        />
-                        <button
-                            v-if="sessionStore.searchQuery"
-                            type="button"
-                            data-testid="sidebar-search-clear"
-                            class="absolute right-1 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground transition-colors hover:bg-sidebar-accent"
-                            :aria-label="t('sidebar.clearSearch')"
-                            :title="t('sidebar.clearSearch')"
-                            @click="clearSearch"
-                        >
-                            <X class="size-3.5" aria-hidden="true" />
-                        </button>
-                    </div>
+                    <SidebarSearchField
+                        :query="sessionStore.searchQuery"
+                        class="min-w-0 flex-1"
+                        @update:query="sessionStore.searchQuery = $event"
+                        @clear="clearSearch"
+                    />
                 </div>
             </div>
 
@@ -500,53 +462,15 @@ function handleLogout() {
                 @completed="onSourceImportCompleted"
             />
 
-            <div
+            <SidebarMobileFooter
                 v-if="isMobile"
-                class="max-h-[55dvh] shrink-0 space-y-1 overflow-y-auto border-t border-sidebar-border px-3 py-3"
-            >
-                <!--
-                    移动端没有 GlobalRail。这里与首页 picker、桌面 rail 同源投影
-                    `GLOBAL_MODULES`，不再手写第二套模块清单。
-                -->
-                <nav class="space-y-1" :aria-label="t('workspacePicker.linksTitle')">
-                    <a
-                        v-for="item in mobileGlobalModules"
-                        :key="item.id"
-                        :href="item.href"
-                        :data-testid="`sidebar-global-${item.id}`"
-                        class="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        @click.prevent="navigateMobileModule(item)"
-                    >
-                        <component :is="item.icon" class="size-4" aria-hidden="true" />
-                        {{ t(item.labelKey) }}
-                    </a>
-                </nav>
-                <!-- task-1441：收起/关闭面板从区头移到底栏（桌面版见上方 sidebar-collapse）。 -->
-                <button
-                    data-testid="sidebar-close"
-                    :aria-expanded="open"
-                    class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
-                    @click="toggleSidebar"
-                >
-                    <PanelLeftClose class="size-4" aria-hidden="true" />
-                    {{ t("sidebar.collapse") }}
-                </button>
-                <!-- task-36 ③ 的移动端紧凑语言开关：**已移除**（D-899，用户「语言切换放到设置里吧」；
-                     Lead 裁定不分 rail/抽屉：移动端保留 = 两个入口）。移动端同走
-                     设置页 · 用户层 · user-preference（/settings/user/user-preference）。 -->
-                <div class="flex items-center gap-2 px-3 py-2 text-sm text-sidebar-foreground/70">
-                    <CircleUser class="size-4" aria-hidden="true" />
-                    <span class="truncate">{{ auth.userName }}</span>
-                </div>
-                <button
-                    data-testid="sidebar-logout"
-                    class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-sidebar-foreground hover:bg-sidebar-accent transition-colors"
-                    @click="requestLogout"
-                >
-                    <LogOut class="size-4" aria-hidden="true" />
-                    {{ t("sidebar.logout") }}
-                </button>
-            </div>
+                :modules="mobileGlobalModules"
+                :open="open"
+                :user-name="auth.userName"
+                @navigate="navigateMobileModule"
+                @toggle="toggleSidebar"
+                @logout="requestLogout"
+            />
 
             <!-- task-1434：移动端底部的退出登录与全局条同走二次确认。 -->
             <AlertDialog

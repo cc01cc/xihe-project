@@ -192,15 +192,7 @@ function handleParticipantMention(name: string): void {
     chatPanelRef.value?.insertMention?.(name);
 }
 
-/**
- * D-1907 rev10：聊天列摘要行（`session-settings-summary`）= **会话配置页签的快捷开关**
- * （rev2：不再是面板本体/折叠态）。点一下在右栏容器里开 `pane:right:session-config:<sid>`，
- * 已开则聚焦、不重复开 —— 判定归 `WorkspaceWorkbench#openSessionConfigTab`（与右键「+」
- * 选同一项同一条路）。
- *
- * <p>事件名保留 `open-context-panel`：它是 ChatPanel/SessionSettingsPanel 的既有契约
- * （vitest 与真实 e2e 都按它钉），改名的收益只是好读，代价是一圈消费点漂移。</p>
- */
+/** D-1907 rev10：摘要行 = 会话配置页签快捷开关；事件名沿用 open-context-panel 契约。 */
 const workbenchRef = ref<InstanceType<typeof WorkspaceWorkbench> | null>(null);
 const mobileChatSheetRef = ref<InstanceType<typeof MobileChatSheet> | null>(null);
 /**
@@ -509,28 +501,8 @@ watch([workspaceId, routeSessionId], () => {
     void selectSessionForWorkspace();
 });
 
-// 移动端宿主都是 dock 的**替身**：一旦视口宽到能放 dock，就撤掉替身 —— 两个宿主同时活着时，
-// 它们各自挂的 `SessionContextPanel` 会把 `session-settings-expanded` 变成 2 个节点。
-//
-// task-116 补漏：这条判据 2026-11-02 只覆盖了 agent 管理弹窗；`MobileChatSheet` 同样常挂在页面里
-// （只按 `sessionId` gate，不看视口），而它的触发器是 `md:hidden` —— CSS 隐藏触发器不等于收回
-// 已打开的内容。
-//
-// task-124（D-979 第二种假绿）：**收口拆成两层**，且顺序不能颠倒 ——
-// ① **结构性互斥**是主判据：下面模板里三台替身（文件 / 改动·监控·成员 / 会话）都由
-//    `v-if`/`isMobileNow` 决定**存不存在**，桌面视口下它们结构上不在 DOM 里 ⇒ 不依赖"记得写 watch"；
-// ② **状态归位**是这个 watch 的唯一职责（下面几个 `= false`）：防止"回到移动视口后旧 sheet 又自己
-//    弹开"。**它不再是防重复的主力**，删掉它不会产生重复（只会留下关着的旧状态）。
-// 依赖核实（task-124，结构性改造前置）：`showMobileFiles`/`showMobileChanges` 只喂 `:open` 与
-// `WorkspaceWorkbench :mobile-changes-open`/`:mobile-aux-tab`；两台 sheet 内**无我们写的** focus 归还、
-// **无** `Teleport`、**无** `onMounted` 副作用（`grep` 见证据）⇒ 结构性移除不会破坏交互。
-//
-// task-56 更正上面那句的**适用范围**（别读成「抽屉没有焦点回位」）：回位是 **reka 原语提供的**
-// （`dist/Dialog/DialogContentModal.js` 关闭时 `triggerElement.value?.focus()`），files/chat 两台
-// 触发器常驻 ⇒ 默认行为就正确。但 changes/monitor 的入口在**溢出菜单**里、选中即卸载触发器
-// ⇒ 默认回位落空到 `body`，故 `MobileChangesSheet` 需要显式 `@close-auto-focus` 把焦点还给常驻的
-// `workspace-toolbar-more-mobile`。「我们的代码里没有显式 focus 归还」这半句在 task-56 之前成立，
-// 现在只对 files/chat 成立。
+// 移动端宿主是 dock 的替身：结构上只在移动视口渲染；这里的 watch 只负责收起旧 sheet 状态。
+// task-56：changes/monitor 入口在溢出菜单里，关闭焦点需显式 @close-auto-focus 还给触发按钮。
 watch(isMobileViewport, (mobile) => {
     if (mobile) return;
     showMobileFiles.value = false;

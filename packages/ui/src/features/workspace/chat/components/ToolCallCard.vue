@@ -16,6 +16,12 @@ import { toolStatusMotion, toolStatusTone, useToolElapsed } from "./toolCallStat
 import ShortIdText from "../../../../components/ShortIdText.vue";
 import EntityPeekTrigger from "../../../../components/EntityPeekTrigger.vue";
 import { toolCallEntityRefViews } from "../../../../lib/toolEntityRefs";
+import {
+    diagnosticRowKey,
+    diagnosticSeverityClass,
+    formatDiagnosticLocation,
+    toolArgumentsSummary,
+} from "./toolCallDisplay";
 
 const props = defineProps<{
     toolCall: ToolCall;
@@ -43,11 +49,7 @@ const hiddenDiagnosticsCount = computed(() =>
     Math.max(diagnostics.value.length - VISIBLE_DIAGNOSTICS, 0),
 );
 
-// Card body: collapsed by default; a tool result carrying diagnostics opens
-// the card so failures are visible without a click (PLAN-0342 decision #7).
 const expanded = ref(false);
-// Raw Arguments/Result fallback has its own toggle and stays collapsed when
-// the structured diagnostics block is present.
 const rawExpanded = ref(false),
     diagnosticsExpanded = ref(false);
 
@@ -63,46 +65,7 @@ const visibleDiagnostics = computed(() =>
     diagnosticsExpanded.value ? diagnostics.value : diagnostics.value.slice(0, VISIBLE_DIAGNOSTICS),
 );
 
-function formatLocation(item: Diagnostic): string {
-    if (!item.file) return "";
-    if (item.line === null) return item.file;
-    if (item.column === null) return `${item.file}:${item.line}`;
-    return `${item.file}:${item.line}:${item.column}`;
-}
-
-function severityClass(severity: Diagnostic["severity"]): string {
-    return severity === "error" ? "text-destructive" : "text-muted-foreground";
-}
-
-function diagnosticKey(item: Diagnostic, index: number): string {
-    return `${item.file ?? ""}:${item.line ?? ""}:${item.column ?? ""}:${index}`;
-}
-
-/**
- * 折叠行摘要：参数里最能说明"这次调用在干什么"的字段（命令/路径/提示词…），否则退回原文。
- * 只做展示，不改请求体。
- */
-const argumentsSummary = computed(() => {
-    const raw = typeof props.toolCall.arguments === "string" ? props.toolCall.arguments : "";
-    if (!raw) return "";
-    try {
-        const parsed = JSON.parse(raw) as Record<string, unknown>;
-        const keys = ["command", "path", "prompt", "query", "url", "pattern", "file", "model"];
-        for (const key of keys) {
-            const value = parsed[key];
-            if (typeof value === "string" && value.trim()) {
-                return value.trim().split("\n")[0]!.slice(0, 60);
-            }
-        }
-        const firstString = Object.values(parsed).find(
-            (value): value is string => typeof value === "string" && Boolean(value.trim()),
-        );
-        if (firstString) return firstString.trim().split("\n")[0]!.slice(0, 60);
-    } catch {
-        // 参数不是 JSON（旧快照/截断）：退回原文首行。
-    }
-    return raw.trim().split("\n")[0]!.slice(0, 60);
-});
+const argumentsSummary = computed(() => toolArgumentsSummary(props.toolCall.arguments));
 
 const duration = useToolElapsed(props.toolCall);
 const entityRefs = computed(() => toolCallEntityRefViews(props.toolCall, props.sessionId));
@@ -364,16 +327,20 @@ async function loadJobOutput(reset: boolean) {
                 <ul class="space-y-1">
                     <li
                         v-for="(item, index) in visibleDiagnostics"
-                        :key="diagnosticKey(item, index)"
+                        :key="diagnosticRowKey(item, index)"
                         class="flex items-baseline gap-1 font-mono"
                         :data-testid="`diagnostic-item-${index}`"
                     >
-                        <span class="shrink-0 font-medium" :class="severityClass(item.severity)">{{
-                            item.severity
-                        }}</span>
-                        <span v-if="formatLocation(item)" class="shrink-0 text-muted-foreground">{{
-                            formatLocation(item)
-                        }}</span>
+                        <span
+                            class="shrink-0 font-medium"
+                            :class="diagnosticSeverityClass(item.severity)"
+                            >{{ item.severity }}</span
+                        >
+                        <span
+                            v-if="formatDiagnosticLocation(item)"
+                            class="shrink-0 text-muted-foreground"
+                            >{{ formatDiagnosticLocation(item) }}</span
+                        >
                         <span
                             class="min-w-0 flex-1 truncate text-foreground"
                             :title="item.message"

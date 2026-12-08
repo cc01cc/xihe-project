@@ -28,10 +28,7 @@ export interface DomainField {
     options?: { label: string; value: string }[];
     /** Written by the instance layer only (e.g. agent-config.instructions, decision #17). */
     instanceOnly?: boolean;
-    /**
-     * PLAN-0503: candidates computed at render time from a sibling field's
-     * editing value (e.g. defaultModel options filtered by defaultProvider).
-     */
+    /** PLAN-0503: candidates from a sibling field's editing value. */
     optionsFor?: (dependencyValue: string) => { label: string; value: string }[];
     /** PLAN-0503: sibling field whose editing value feeds `optionsFor`. */
     optionsDependsOn?: string;

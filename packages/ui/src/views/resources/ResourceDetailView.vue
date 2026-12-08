@@ -31,29 +31,15 @@ import { Button } from "../../components/ui/button";
  * （写面与授权本来就在各自面板/CP 里），也不新写层口径 —— 层来自 `?layer=` 并经
  * `settingsIa.resolveResourceLayer` 解析（路由 `beforeEnter` 已把缺省/非法值规范化写回 URL）。</p>
  *
- * ## 数据边界（口径 3：只接已接线读面）
- *
+ * ## 数据边界
  * 页面出现的每个字段都必须来自下列**已实现**读面之一；拿不到的字段**整行不渲染**
  * （不是 `—`、不是 `0`、不是编一个"看起来有数据"的占位）：
+ * 读面：credentials 走 `listCredentials`/引用/审计或 `listInstanceCredentials`；mcp 走
+ * `getStdioServers`/状态或 `listInstanceMcpServers`；skills 走工作区列表或定义；错误态用
+ * `getHealth` 区分后端不健康与单条读不到。智能体已撤出资源区，knowledge 无实体。
  *
- * | 资源 | 层 | 读面（file:line） |
- * | --- | --- | --- |
- * | credentials | USER / WORKSPACE | `api.listCredentials`（`composables/api.ts:4939`）+ `getCredentialReferences`（`:4975`）+ `getCredentialEvents`（`:5029`） |
- * | credentials | INSTANCE | `listInstanceCredentials`（`services/instanceResources.ts:114`）；该层**没有**引用/审计读面 ⇒ 不显示这两个区块，并明写原因 |
- * | mcp | WORKSPACE | `api.getStdioServers`（`:4096`）+ `getMcpServerStatus`（`:4104`） |
- * | mcp | INSTANCE | `listInstanceMcpServers`（`instanceResources.ts:301`） |
- * | skills | WORKSPACE | `api.getWorkspaceSkills`（`:3678`）；该层**没有**单条正文读面 ⇒ 明写原因 |
- * | skills | INSTANCE | `api.getSkillDefinition`（`:3698`，`includeBody=true`）—— 单条定义读面自带正文，**不再**多打一次列表请求 |
- * | skills | USER | `api.getSkillDefinition`（`:3698`，`includeBody=true`）—— CP 只返回**调用者自己的**个人定义（`openapi:5465`「takes no id (the caller is the owner)」），所以他人个人技能不可见是同一条契约；`T2b.3` 起不再是「未接线」态 |
- * | 智能体 | （已撤出资源区，task-96） | 资源区不再有该资源 ⇒ 详情页不再是它的入口；个人与平台均→`/members`（task-1471 起实例层并入成员详情） |
- * | knowledge | （0 层，G3） | 无实体 ⇒ 未接线诚实态 |
- * | 全部 | — | 诊断读面 `api.getHealth`（`:4268`，**只在错误态**用它区分"后端不健康"与"这一条读不到"） |
- *
- * ## 四态
- *
- * `loading` / `ready` / `not-found`（读面成功但 pk 不在该层）/ `unwired`（该资源+层根本没有详情读面），
- * 外加一个 `error`（读面本身失败，带 `getHealth` 诊断与重试）。**not-found 与 unwired 必须分开**：
- * 前者是"这条不存在"（可能是删了/拼错），后者是"产品没有这个面"（用户不该去找别的地方）。
+ * 四态：loading / ready / not-found（该层无此条）/ unwired（该层无详情面）/ error（读面失败，
+ * 带 getHealth 诊断与重试）。not-found 与 unwired 必须分开。
  */
 const route = useRoute();
 const router = useRouter();

@@ -18,27 +18,8 @@ import { useSessionParticipantsStore } from "../features/workspace/stores/sessio
 import { useSessionStore } from "./session";
 
 /**
- * UI 可读写的配置层。task-253（用户 2026-11-10 裁定）：**全局设置不再暴露 workspace 层** ——
- * 工作区层是每工作区的覆盖层，编辑面在工作区设置页，不在全局设置左栏。
- * 这里收窄不是文档美化：任何还想在全局设置传 "workspace" 的调用点会在 typecheck 当场失败，
- * 是「全局面不写 workspace 层」的编译期保证。CP 的全局读面也拒绝 `layer=workspace`
- * （task-1863）；per-workspace 行集只走 `/workspaces/{workspaceId}/config/...`。
- *
- * PLAN-0766（D-928/D-931，task-160）：新增的是**共享的 workspace-default 层**，不是
- * per-workspace 层。wire 值小写 `workspace-default`（契约 b05aad952: GET
- * `/config/{domain}?layer=workspace-default`、`PUT /config/workspace-default/{domain}`）。
- * 它是部署级的一份行集，对没有显式 workspace 覆盖的所有工作区生效；层序
- * workspace > workspace-default > user > instance（env / 管理员钉仍在所有 DB 层之上）。
- *
- * PLAN-0773 M4-1（task-190）：**新增的是 per-workspace 层** `workspace` —— 与上面那个
- * `workspace-default` **不是一回事**，两者并存且命名必须能一眼区分：
- * - `workspace-default` = **部署级共享默认值**（一份行集，对所有没显式覆盖的工作区生效，`D-928`）；
- * - `workspace` = **某一个工作区自己的行集**（身份由 path 的 `workspaceId` 承载；
- *   `PUT /api/v1/workspaces/{workspaceId}/config/{domain}` 是唯一写面，task-1863）。
- *
- * 设置区**不得**因此变成四层：`lib/settingsIa.ts` 的 `SettingsLayer` 同批收窄为
- * `Exclude<ConfigLayer, "workspace">` —— 加层与收窄**必须同一批**，否则中间态会让
- * `task-253` 刚删掉的「工作区层」从后门回到全局设置页，而且不会有任何报错。
+ * 配置层：workspace-default 是部署级共享默认值，workspace 是单个工作区行集；两者并存。
+ * 全局设置仍是三层，SettingsLayer 必须与 ConfigLayer 同批收窄。
  */
 export type ConfigLayer = "instance" | "workspace-default" | "workspace" | "user";
 
@@ -137,30 +118,10 @@ export function isDomainReadableWithoutAdmin(domain: ConfigDomain): boolean {
     return NON_ADMIN_READABLE_DOMAINS.has(domain);
 }
 
-/**
- * `workspace-default`（部署级共享默认，PLAN-0766/D-928）与 `workspace`（per-workspace，
- * PLAN-0773 M4-1）**共用**这张设置页矩阵：两者都由 `config_keys.layers` 约束。
- *
- * <p><b>D-1122 49A / task-1862</b>：`embedding` 与 `rag` 退出所有工作区面；
- * `model-config` 在工作区只开放三个模板键，profile/defaults 等仍归实例/用户层。
- * `context-templates` 是可继承 whole-unit，但它由资源区专用页面承载，不进本通用设置矩阵。</p>
- *
- * <p><b>task-485 / task-226（用户裁定）</b>：工作区设置只暴露
- * `agent-config`、`approval-policy`、`job-policy` 三个行为域；工作区没有智能体模板与角色，
- * 只有能用的智能体。矩阵正文见 `spec/configuration/layer-matrix.md`。</p>
- */
+/** 工作区面只暴露 agent-config / approval-policy / job-policy 三个行为域。 */
 const GENERIC_WORKSPACE_DOMAINS = ["agent-config", "approval-policy", "job-policy"] as const;
 
-/**
- * **实例层在设置区出现的域集**（task-485 / task-226 D4，2026-11-14）。
- *
- * <p>为什么与 `INSTANCE_DOMAINS` 分成两个常量：后者是**域宇宙**（12 域 = CP `UI_DOMAINS` 的
- * 镜像，也是 `ConfigDomain` 的类型来源），前者是**矩阵事实**（哪些域在实例层的设置页出现）。
- * `agent-profile`（智能体个人）按用户 2026-11-14 裁定「属于成员管理，不在设置域里」迁出设置区
- * —— 它**仍是 CP 的合法域**（`ConfigService.DOMAINS` 里有，成员页仍要写这个域的 `userName`），
- * 只是不再有 `/settings/<层>/agent-profile` 路由。所以：**域类不减、矩阵格减**。
- * 矩阵口径的唯一正文见 `internal/A03-xihe/docs/settings-layer-domain-matrix-v2.md`。</p>
- */
+/** 实例层设置页域集；agent-profile 仍在 CP 域宇宙，但没有设置页路由。 */
 const SETTINGS_INSTANCE_DOMAINS: readonly ConfigDomain[] = INSTANCE_DOMAINS.filter(
     (domain) => domain !== "agent-profile",
 );
@@ -396,10 +357,7 @@ export const useConfigStore = defineStore("config", () => {
         error.value = null;
         try {
             const domains = LAYER_DOMAINS[layer];
-            const workspaceId =
-                layer === "workspace"
-                    ? (options.workspaceId ?? null)
-                    : null;
+            const workspaceId = layer === "workspace" ? (options.workspaceId ?? null) : null;
             if (layer === "workspace" && !workspaceId) {
                 throw new Error("Workspace context is required");
             }
@@ -476,10 +434,7 @@ export const useConfigStore = defineStore("config", () => {
         body: Record<string, string>,
         options: { workspaceId?: string | null } = {},
     ): Promise<void> {
-        const workspaceId =
-            layer === "workspace"
-                ? (options.workspaceId ?? null)
-                : null;
+        const workspaceId = layer === "workspace" ? (options.workspaceId ?? null) : null;
         if (layer === "workspace" && !workspaceId) {
             throw new Error("Workspace context is required");
         }
@@ -488,8 +443,8 @@ export const useConfigStore = defineStore("config", () => {
                 ? `/workspaces/${workspaceId}/config/${domain}`
                 : `/config/${layer}/${domain}`,
             {
-            method: "PUT",
-            body: JSON.stringify(body),
+                method: "PUT",
+                body: JSON.stringify(body),
             },
         );
     }
@@ -504,10 +459,7 @@ export const useConfigStore = defineStore("config", () => {
         key: string,
         options: { workspaceId?: string | null } = {},
     ): Promise<void> {
-        const workspaceId =
-            layer === "workspace"
-                ? (options.workspaceId ?? null)
-                : null;
+        const workspaceId = layer === "workspace" ? (options.workspaceId ?? null) : null;
         if (layer === "workspace" && !workspaceId) {
             throw new Error("Workspace context is required");
         }
@@ -516,7 +468,7 @@ export const useConfigStore = defineStore("config", () => {
                 ? `/workspaces/${workspaceId}/config/${domain}/${encodeURIComponent(key)}`
                 : `/config/${layer}/${domain}/${encodeURIComponent(key)}`,
             {
-            method: "DELETE",
+                method: "DELETE",
             },
         );
     }
@@ -775,24 +727,8 @@ export const useConfigStore = defineStore("config", () => {
     }
 
     /**
-     * task-2（J1 同构）：**会话行**的模型绑定 —— 会话覆盖那一层的唯一真源。
-     *
-     * 为什么必须读会话行、而不是只读 `sessionModels` 本地镜像：CP 的 dispatch 用的是会话行四列
-     * （`ChatSubmissionService.java:1110-1122` + `ApiRequestTemplateService.java:637-648`：
-     * provider/model/providerConnectionId/connectionRevision 全有 = complete）。
-     * 而 `sessionModels` 只在「用户手选模型」或「bind-defaults 自动回填」时才写，
-     * 真栈里打开一个历史会话根本不会写它 —— 于是 chip 会跳过第 1 层直接报 `llm-profile`，
-     * 与 CP 实际派发的模型相反（实测 8/8 会话：行里是 deepseek/deepseek-chat，chip 却说全局配置）。
-     *
-     * `partial`：CP 对「四列有值但不全」抛 409 `API_TYPE_REBIND_REQUIRED`（reason=partial_binding），
-     * 那不是"没有来源"也不是"看下一层" —— 判定为不可知，绝不回落到主体默认/profile 去猜。
-     *
-     * **判据只用三列（provider/model/providerConnectionId），不看 connectionRevision**：
-     * 会话列表投影不返回该列（实测 `GET /api/v1/sessions` 每行只有前三列，参
-     * `stores/session.ts` 的 toSession 与 `ChatPanel.vue:107-115` BL-270 同类投影缺口）。
-     * 若照 CP 的四列判据，真栈里每个已绑会话都会被判成 partial ⇒ 全部显示"未绑定"，
-     * 比现状更假。因此：三列齐 = 会话覆盖（已足够回答"这层有没有绑定"），
-     * partial 只认"三列部分有值"。与 CP 四列判据的偏差登记在此，不做静默对齐。
+     * 会话行模型绑定是会话覆盖层的唯一真源；列表只用 provider/model/providerConnectionId 三列，
+     * 部分有值判 partial，不回落到主体默认/profile 猜测。
      */
     function sessionRowBinding(sessionId: string): {
         complete: { provider: string; model: string } | null;

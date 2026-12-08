@@ -9,8 +9,9 @@ import type {
 } from "../../../../types";
 import { ApiError, api, type ApiSessionBranch } from "../../../../composables/api";
 import { logger } from "../../../../lib/logger";
-import type { AgentContextTruncation } from "../composables/useSSE";
 import { useAgentStore } from "../../../../stores/agent";
+import { createChatStreamKeys, STREAM_KEY_SEP } from "./chatStreamKeys";
+import { createChatTruncations } from "./chatTruncation";
 
 export const XIHE_STORAGE_KEYS = ["xihe-token", "xihe-user", "xihe-workspace"] as const;
 
@@ -27,15 +28,7 @@ export interface RunRecovery {
     message: string;
 }
 
-/**
- * PLAN-0631 D31-04: a run CP **parked** instead of dispatching.
- *
- * CP answers `202 {status:"queued", reason:"agent_down"}` when the Agent is down
- * but the LLM was ready; the Run is queued for transport recovery and **nothing
- * is executing**. Before this, the UI unconditionally entered "thinking", so the
- * user watched a spinner forever. This is a local view of a real wire fact — the
- * CP keeps deciding when it actually starts.
- */
+/** PLAN-0631 D31-04：CP parked 的 run（202 queued），不是 thinking。 */
 export interface RunQueuedInfo {
     runId?: string;
     /** CP `ChatRunResponse.reason` (only `agent_down` today); absent = unknown. */
@@ -61,19 +54,7 @@ export const useChatStore = defineStore("chat", () => {
         selectedBranchIds = ref<Record<string, string>>({}),
         branchVersions = new Map<string, number>(),
         branchLoadPromises = new Map<string, Promise<ApiSessionBranch[]>>(),
-        /**
-         * Runs this view has started but whose durable projection it has not seen yet, and
-         * the ids of the messages this view created for them.
-         *
-         * CP persists the run's assistant Message, but `GET /sessions/{id}/messages` is a
-         * read projection that can lag the terminal SSE event by a round trip — a token can
-         * even reach this client before the `202` body, so the live bubble may not know its
-         * `runId` yet. The history refresh that runs when a stream goes terminal used to
-         * replace the transcript with that projection; in the lag window it no longer
-         * contained the run, so the tokens the user had already seen and the whole error box
-         * vanished (`message-error` never mounted). Client-owned messages are retained until
-         * the projection carries their run (id or `runId` match).
-         */
+        /** 未投影 run 与 client-owned 消息：历史读面落后时不丢已显示的消息。 */
         unprojectedRuns = new Map<string, Set<string>>(),
         clientOwnedMessageIds = new Map<string, Set<string>>();
 
@@ -84,63 +65,14 @@ export const useChatStore = defineStore("chat", () => {
      * `resolveStreamKey` maps an unknown runId onto the single live scope when exactly one exists —
      * which keeps every pre-0645 single-run caller byte-compatible.
      */
-    const STREAM_KEY_SEP = "\u0000";
-
-    function streamKey(sessionId: string, runId?: string): string {
-        return `${sessionId}${STREAM_KEY_SEP}${runId ?? ""}`;
-    }
-
-    function liveStreamKeys(sessionId: string): string[] {
-        const prefix = `${sessionId}${STREAM_KEY_SEP}`;
-        return Object.keys(streamingMessageId.value).filter(
-            (key) => key.startsWith(prefix) && streamingMessageId.value[key],
-        );
-    }
-
-    function resolveStreamKey(sessionId: string, runId?: string): string {
-        if (runId !== undefined) return streamKey(sessionId, runId);
-        const live = liveStreamKeys(sessionId);
-        return live.length === 1 ? live[0] : streamKey(sessionId);
-    }
-
-    /**
-     * PLAN-0670 M2c / BL-292：run 级上下文截断标记（sessionId → runId → marker）。
-     * 必须按 runId 索引：多 run 同屏时用一个全局单值会把 A 的截断提示串到 B 上。
-     */
-    const runContextTruncations = ref<Record<string, Record<string, AgentContextTruncation>>>({});
-    const dismissedRunContextTruncations = ref(new Set<string>());
-
-    function runTruncationKey(sessionId: string, runId: string): string {
-        return `${sessionId}:${runId}`;
-    }
-
-    function setRunContextTruncation(
-        sessionId: string,
-        runId: string,
-        truncation: AgentContextTruncation,
-    ) {
-        const sessionMap = runContextTruncations.value[sessionId] ?? {};
-        sessionMap[runId] = truncation;
-        runContextTruncations.value = { ...runContextTruncations.value, [sessionId]: sessionMap };
-    }
-
-    function getRunContextTruncation(
-        sessionId: string,
-        runId: string | undefined,
-    ): AgentContextTruncation | undefined {
-        if (!runId) return undefined;
-        return runContextTruncations.value[sessionId]?.[runId];
-    }
-
-    function isRunContextTruncationDismissed(sessionId: string, runId: string): boolean {
-        return dismissedRunContextTruncations.value.has(runTruncationKey(sessionId, runId));
-    }
-
-    function dismissRunContextTruncation(sessionId: string, runId: string) {
-        const next = new Set(dismissedRunContextTruncations.value);
-        next.add(runTruncationKey(sessionId, runId));
-        dismissedRunContextTruncations.value = next;
-    }
+    const { streamKey, liveStreamKeys, resolveStreamKey } =
+        createChatStreamKeys(streamingMessageId);
+    const {
+        setRunContextTruncation,
+        getRunContextTruncation,
+        isRunContextTruncationDismissed,
+        dismissRunContextTruncation,
+    } = createChatTruncations();
 
     /**
      * BL-365：返回**浅拷贝**，不让调用方（组件 / 测试夹具）持有并改动 store 内部数组。
@@ -426,17 +358,7 @@ export const useChatStore = defineStore("chat", () => {
         return message.marker === "status" && message.status !== "interrupted";
     }
 
-    /**
-     * PLAN-0631 D31-07: the live status line is a **singleton per run**.
-     *
-     * SSE `status` events fire on every thinking/executing transition. Pushing a
-     * new client-only marker each time left a trail of "Thinking.../Executing
-     * task..." rows in the transcript (one run could leave a dozen). Update the
-     * run's single marker in place instead; `removeRunStatusMarker` drops it at the
-     * terminal transition, because a finished run is not a status.
-     *
-     * Never touches the `interrupted` marker (that one is history the user needs).
-     */
+    /** PLAN-0631 D31-07：每个 run 只保留一条 live status marker，就地更新。 */
     function upsertRunStatusMarker(sessionId: string, status: string, runId?: string) {
         const list = messages.value[sessionId] ?? [];
         const existing = [...list]
@@ -1039,15 +961,7 @@ export const useChatStore = defineStore("chat", () => {
         }
     }
 
-    /**
-     * task-1719：SSE 没有 replay（openapi `/api/v1/events` 明写「a reconnect is a fresh
-     * subscription」）。首屏 hydration 的 epoch 换代会把建连后到达的 `approval_request`
-     * 整帧丢弃 —— 客户端此后只剩 `approvals/pending` 的**计数**，永远拿不到可决定信封。
-     *
-     * <p>恢复读面是 CP 自己声明的：会话 run 列表给出在途 runId，`GET /chat/runs/{runId}`
-     * 的 `pendingApprovals` 是 durable 信封（openapi `getChatRunStatus` 明确写着它用于
-     * reconnect/reload recovery）。只补读非终态 run，次数有界。</p>
-     */
+    /** task-1719：SSE 不 replay；恢复时从 run 状态补读 durable pendingApprovals。 */
     async function recoverPendingApprovals(sessionId: string): Promise<void> {
         const agentStore = useAgentStore();
         let runs: Awaited<ReturnType<typeof api.listSessionRuns>>["runs"];

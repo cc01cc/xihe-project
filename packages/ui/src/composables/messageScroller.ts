@@ -24,6 +24,7 @@ import {
 } from "@/lib/messageScrollerGeometry";
 import { useMessageScrollerRefs } from "./messageScrollerRefs";
 import { useMessageScrollerCommands } from "./messageScrollerCommands";
+import { disposeMessageScrollerFrames } from "./messageScrollerCleanup";
 
 export {
     MessageScrollerContextKey,
@@ -37,12 +38,7 @@ export {
     useMessageScrollerVisibility,
 } from "./messageScrollerVisibility";
 
-/**
- * BL-316 第二步：控制器选项 = Provider props + 投影声明。
- *
- * `projectedItemCount` 用 getter 而不是普通值：它来自父组件的响应式状态
- * （`MessageList` 的 `rows.length`），每次内容变化都要读到**最新**值。
- */
+/** BL-316：控制器选项 = Provider props + 投影声明；projectedItemCount 用 getter 读最新值。 */
 export interface MessageScrollerControllerOptions extends MessageScrollerProviderProps {
     /** 投影声明：内容 DOM 所投影的底层完整条目数；undefined = 不是投影。 */
     projectedItemCount?: () => number | undefined;
@@ -342,13 +338,7 @@ export function useMessageScrollerController({
             ),
             previousItemCount = itemCountRef.value,
             previousFirstItem = firstItemRef.value,
-            /**
-             * BL-316 第二步 —— 判定这次 DOM 变化是不是**窗口换页**。
-             *
-             * 判据是**数据层的事实**（`MessageList` 声明的 `sourceItemCount` = 全部行数），不是
-             * 从 DOM 猜 itemCount 差值：窗口换页时首行/末行都会变，但底层行数不变；真新消息到达时
-             * 行数一定变。两者在 DOM 计数上不可区分，在数据层声明上可区分。
-             */
+            /** BL-316：用数据层 sourceItemCount 区分窗口换页与真正的新消息。 */
             projectedCount = projectedItemCount?.(),
             previousProjectedCount = previousProjectedCountRef.current,
             projectionOnly =
@@ -365,14 +355,7 @@ export function useMessageScrollerController({
                 return;
             }
 
-            // 窗口换页（数据没变、只是渲染了另一段）：**位置由用户/浏览器掌握，一律不动**。
-            //
-            // BL-340：这里**不再**调 `scrollToEnd()`。换页是"窗口投影变化"，与"有没有新内容"
-            // 无关；旧实现在本分支里"若在贴底跟随就 scrollToEnd"，而 `scrollToEnd()` 又会把
-            // `modeRef` 写回 `following-bottom`（见 `messageScrollerCommands.ts`）⇒ 换页 ↔ 贴底
-            // 闭环自激：用户在底部附近上滚（wheel 已发出、scroll 处理尚未改模式）会被立刻拽回底部，
-            // 实测 8×500px 上滚里应用侧写了 40 次 `scrollTop`，40×2000px 判据因此一直红。
-            // 贴底跟随只属于"数据变化"路径（下面的 `items.length` 分支），不属于换页。
+            // 换页不改滚动位置：不调 scrollToEnd，避免换页 ↔ 贴底闭环自激（BL-340）。
             if (projectionOnly) {
                 commitScrollState();
                 scheduleVisibilitySync();
@@ -644,28 +627,13 @@ export function useMessageScrollerController({
     );
 
     onUnmounted(() => {
-        if (stateFrameRef.value !== null) {
-            window.cancelAnimationFrame(stateFrameRef.value);
-            stateFrameRef.value = null;
-        }
-
-        if (visibilityFrameRef.value !== null) {
-            window.cancelAnimationFrame(visibilityFrameRef.value);
-            visibilityFrameRef.value = null;
-        }
-
-        if (autoscrollingTimeoutRef.value !== null) {
-            window.clearTimeout(autoscrollingTimeoutRef.value);
-            autoscrollingTimeoutRef.value = null;
-        }
-
-        if (pendingScrollFrameRef.value !== null) {
-            window.cancelAnimationFrame(pendingScrollFrameRef.value);
-            pendingScrollFrameRef.value = null;
-        }
-
-        visibilityObserverRef.value?.disconnect();
-        visibilityObserverRef.value = null;
+        disposeMessageScrollerFrames({
+            stateFrameRef,
+            visibilityFrameRef,
+            autoscrollingTimeoutRef,
+            pendingScrollFrameRef,
+            visibilityObserverRef,
+        });
     });
 
     return {

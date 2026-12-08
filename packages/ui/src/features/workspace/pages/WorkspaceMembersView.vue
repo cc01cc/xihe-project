@@ -43,20 +43,8 @@ import AgentDelegatedSection from "../components/agents/AgentDelegatedSection.vu
 import MemberPermissionDefaultsDialog from "../components/MemberPermissionDefaultsDialog.vue";
 
 /**
- * PLAN-0773 M4-3（task-236）：成员从设置页 tab 提升为**工作区一级页**（order 45）。
- * CP 权威：本页只呈现与发起写请求，不缓存、不做乐观更新。
- *
- * <p>task-1410 N1（用户 2026-11-28 裁 (a)）：不再有「成员 / 智能体」两个 tab —— 契约里
- * human 与 agent_principal 本就是一张表（`member_kind` 区分）。</p>
- *
- * <p>task-1561（用户 2026-11-29 走查批注 1/3/4）：1410 的「合并」此前只落地了「没有 tab」，
- * 模板仍是「人类区块 + 智能体区块」两套容器、两种行形态。本页现在才把两套列表真正合成
- * **一份 `DataTable`**：人类行与智能体行是同一张表的两种 `kind`，区块标题与卡片内标题删除，
- * 智能体的工作区维度内容改为**行内展开区**。主体维度四项（详情/角色/技能/停用）按裁定丁
- * 只读展示 + 纯链接到 `/members`，不在本页编辑。</p>
- *
- * <p>`canViewMembers === false`（VIEWER）时不渲染成员表（PLAN-0565 裁定 #2 的三态：
- * `undefined` 未解析照常挂载，表单禁用、节点不抖动）。</p>
+ * 工作区成员一级页：CP 权威，只呈现与发起写请求，不缓存、不做乐观更新。
+ * human 与 agent_principal 合成一份 DataTable；VIEWER 不渲染成员表，undefined 照常挂载但禁用表单。
  */
 const route = useRoute(),
     auth = useAuthStore();
@@ -76,11 +64,7 @@ const panelReadonly = computed(() =>
     auth.workspace?.workspaceRole === undefined ? undefined : !auth.canManageWorkspace,
 );
 
-/**
- * task-470：管理面判据读的是 `/me/permissions` 原子投影，而启动路径只加载 `capabilities`。
- * 成员页此前不加载投影，于是直连或刷新本页的真实 OWNER 也拿到只读面板。这里与
- * `DataControlsView` 同形：单飞、失败 fail-closed，不新增契约、不改判据。
- */
+/** task-470：管理面读 `/me/permissions` 原子投影；单飞、失败 fail-closed。 */
 onMounted(() => {
     void auth.ensureSelfPermissions();
 });
@@ -360,11 +344,7 @@ async function ensureRoles(agent: WorkspaceAgentBinding): Promise<void> {
     }
 }
 
-/**
- * task-44 / D-1440：深链进来的主体要展开成「点一下会得到的样子」。
- * 必须同时 watch 行数据：列表是异步到位的，只在 query 变化时判会在空列表上直接返回，
- * 于是「页面对了、什么都没展开」。
- */
+/** task-44：深链主体要展开；同时 watch 行数据，避免空列表时直接返回。 */
 watch(
     [agentFromQuery, agentRows],
     ([target]) => {
@@ -398,13 +378,7 @@ const permissionDefaultsTarget = ref<{
     name: string;
 } | null>(null);
 
-/**
- * task-1942 P1-01：空态主行动落到加人表单时，先把它滚进视口再聚焦。
- * 修前这段只调 `focusAddInput()`：输入框在 1481px 成员表之后，`focus()` 只能命中
- * 外层未命名的滚动 DIV（`scrollIntoView` 命中的是 DIV，不是按钮/输入框）。
- * 这里显式滚动页面自己的路由滚动器（`workspace-route-viewport`），让 390 首屏也能
- * 把「添加第一个成员」变成可执行动作，而不是把用户留在一条无反馈的按钮上。
- */
+/** task-1942 P1-01：空态主行动先滚动路由容器再聚焦，让 390 首屏可执行。 */
 function focusAddMemberInput(): void {
     const input = membersPanelRef.value?.addInputElement?.();
     input?.scrollIntoView({ block: "nearest", behavior: "smooth" });

@@ -10,21 +10,11 @@ import {
 import { logger } from "@/lib/logger";
 
 /**
- * PLAN-0676 T1（BL-332）：**同一 channelKey 的多个标签页共享一条上游连接**。
+ * PLAN-0676 T1（BL-332）：同一 channelKey 的多标签页共享一条上游连接。
  *
- * <p>为什么需要它：workspace SSE 的订阅上限是"每 workspace 8 条连接"且连接没有身份
- * （`WorkspaceEventManager.java:36,43`），同一批人复制几个标签页就会把自己挤出额度，超额后
- * 事件流静默中断。本层把"连接数"压回"用户数"：一个标签页当 leader 持有唯一连接，其余标签页
- * 通过 `BroadcastChannel` 收同一份事件。</p>
- *
- * <p>选主：优先 Web Locks（独占锁持有到页面卸载，锁释放即故障转移）；缺失时退到
- * `localStorage` 心跳锁（TTL 5s、TTL/3 续期、**抢占前随机抖动 + 二次比对 nonce**，否则两个
- * 标签页可能同时判定过期而双双当选，产生双连接）。两者都不可用时才 `degraded-local`
- * （每页自连 + 一条 warn）——这是唯一允许退化的情形。</p>
- *
- * <p>连接态不变式（design §2）：`isConnected === true` **只能**表示"我是 leader 且上游已 open"，
- * 或"我是 follower 且最近 peerTimeoutMs 内收到过 leader 的心跳"。空窗期必须降级为 false，
- * 不允许假绿；累计 ≥2 次空窗留一条 warn（排障用，不静默）。</p>
+ * <p>选主优先 Web Locks；缺失时用 localStorage 心跳锁（TTL 5s、TTL/3 续期、抢占前抖动 + 二次比对 nonce）；
+ * 两者都不可用才 degraded-local。`isConnected === true` 只能表示"leader 且上游 open"，或
+ * "follower 在 peerTimeoutMs 内收到 leader 心跳"；空窗期必须为 false。</p>
  */
 
 export type SharedLeaderRole =
@@ -36,11 +26,11 @@ export type SharedLeaderRole =
     | "degraded-local";
 
 export interface SharedLeaderConnectionContext {
-    /** 已知的最大 sequence；0 表示"没有已知进度"——上游必须据此走"拉全量"路径（design §1）。 */
+    /** 已知最大 sequence；0 表示无进度，上游走拉全量（design §1）。 */
     resumeFrom: number;
-    /** 上游收到一条事件：本层负责本地应用 + 扇出。 */
+    /** 上游事件：本层应用 + 扇出。 */
     emit: (event: unknown) => void;
-    /** 上游连接态变化（open/closed）。 */
+    /** 上游连接态变化。 */
     setConnected: (connected: boolean) => void;
 }
 
@@ -576,9 +566,7 @@ export function useSharedEventLeader<T>(
     watch(
         () => toValue(channelKey),
         (key, previous) => {
-            if (key === previous) {
-                return;
-            }
+            if (key === previous) return;
             stop();
             if (key) {
                 start();
@@ -589,7 +577,6 @@ export function useSharedEventLeader<T>(
     if (getCurrentInstance()) {
         onBeforeUnmount(stop);
     }
-
     return {
         role,
         isConnected,

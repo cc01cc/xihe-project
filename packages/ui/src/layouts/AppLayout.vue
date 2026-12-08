@@ -7,8 +7,9 @@ import { useWindowSize } from "@vueuse/core";
 import { SplitterGroup, SplitterPanel, SplitterResizeHandle } from "reka-ui";
 import Sidebar from "../components/sidebar/Sidebar.vue";
 import SashGrip from "../components/shared/SashGrip.vue";
+import AppMobileSidebar from "./AppMobileSidebar.vue";
+import AppShellNotices from "./AppShellNotices.vue";
 import WorkspaceTabBar from "../features/workspace/components/WorkspaceTabBar.vue";
-import SseSubscriberLimitNotice from "../features/workspace/components/SseSubscriberLimitNotice.vue";
 import { useUserChannelSse } from "../features/workspace/chat/useUserChannelSSE";
 import { useSecurityNotices } from "../features/notifications/useSecurityNotices";
 import {
@@ -20,6 +21,7 @@ import {
 } from "../features/workspace/composables/sseSubscriberLimit";
 import { useSessionParticipantsStore } from "../features/workspace/stores/sessionParticipants";
 import { useUserQuestionsStore } from "../features/workspace/stores/userQuestions";
+import { usePendingApprovals } from "./usePendingApprovals";
 import { useAgentStore } from "../stores/agent";
 import { useAuthStore } from "../stores/auth";
 import { useSessionStore } from "../stores/session";
@@ -45,6 +47,7 @@ import {
     type SplitterPanelExposed,
 } from "../composables/useSplitterPanelBridge";
 import { useNavSplitterPolicy } from "../components/sidebar/useNavSplitterPolicy";
+import { useAppShellSse } from "./useAppShellSse";
 
 const mobileMediaQuery =
     typeof window === "undefined" || typeof window.matchMedia !== "function"
@@ -92,76 +95,24 @@ const { isActive: userChannelLimitActive } = useSseSubscriberLimit("user-channel
 watch(currentWorkspaceSseChannel, (channel) => clearInactiveWorkspaceSseLimits(channel), {
     immediate: true,
 });
-/**
- * 首次订阅和“重连”不是同一件事：页面刚挂载时 leader 先进入 `acquiring`，
- * 此时还没有任何已建立的连接可“切换”。只在当前订阅周期内至少成功连过一次后，
- * 后续 `connecting` 才显示 reconnecting 横幅；首次连接失败仍由 disconnected 分支报告。
- */
-const hasConnectedForCurrentSubscription = ref(false);
-watch(
-    () => [workspaceConnection.subscribed, workspaceConnection.connected] as const,
-    ([subscribed, connected]) => {
-        if (!subscribed) {
-            hasConnectedForCurrentSubscription.value = false;
-            return;
-        }
-        if (connected) {
-            hasConnectedForCurrentSubscription.value = true;
-        }
-    },
-    { immediate: true },
-);
-/**
- * task-1516：SSE 横幅**全页只渲染这一处**（页面内的同名横幅已删除）。
- * 三态都由 `workspaceConnection` 的发布读数 + 模块级 limit 标记派生：
- * - limit：订阅上限（429）优先，文案说清恢复方式；
- * - reconnecting：本订阅周期曾经连上过，现在又在连接；
- * - disconnected：首次连接失败，或曾经连上后断开；
- * - 无订阅方（环境/设置等页）不显示，避免把「本页没订阅」读成故障。
- */
-const sseNoticeState = computed<"limit" | "reconnecting" | "disconnected" | undefined>(() => {
-    if (workspaceConnection.subscribed && workspaceSseLimitActive.value) return "limit";
-    if (!workspaceConnection.subscribed) return undefined;
-    if (workspaceConnection.connecting) {
-        return hasConnectedForCurrentSubscription.value ? "reconnecting" : undefined;
-    }
-    if (!workspaceConnection.connected) {
-        return workspaceConnection.error || hasConnectedForCurrentSubscription.value
-            ? "disconnected"
-            : undefined;
-    }
-    return undefined;
+const { sseNoticeState } = useAppShellSse({
+    subscribed: computed(() => workspaceConnection.subscribed),
+    connected: computed(() => workspaceConnection.connected),
+    connecting: computed(() => workspaceConnection.connecting),
+    error: computed(() => workspaceConnection.error),
+    workspaceSseLimitActive,
 });
 const participantsStore = useSessionParticipantsStore();
 const userQuestionsStore = useUserQuestionsStore();
 const securityNotices = useSecurityNotices();
-const pendingPollIntervalMs = 10_000;
-let pendingPollTimer: ReturnType<typeof setInterval> | null = null;
-
-/**
- * task-601：轮询的生命周期**跟随工作区上下文**，而不是「壳挂载起、壳卸载停」。
- *
- * <p>修前：定时器只在 onMounted 起一次，进入 ws-less（独立会话）上下文后仍在跑；每次 tick 里虽然
- * 有 `!auth.currentWorkspaceId` 早退，但**进入那一瞬在途的请求**仍带着旧工作区头落地（实测：
- * `approvals/pending` 在清空 tab 上下文前 3ms 发出）⇒ ws-less 页上出现「上一个工作区的待审批」。</p>
- *
- * <p>现在：无上下文 ⇒ 停表 + 取消在途 + 清投影；有上下文 ⇒ 重新起表。取消在途这一步是必要的，
- * 只停表会让已经发出去的请求继续带着旧身份回来。</p>
- */
-function stopPendingPolling() {
-    if (pendingPollTimer) {
-        clearInterval(pendingPollTimer);
-        pendingPollTimer = null;
-    }
-    agentStore.abortPendingRefresh();
-}
-
-function startPendingPolling() {
-    stopPendingPolling();
-    refreshPendingApprovals();
-    if (!auth.isAuthenticated || !auth.currentWorkspaceId) return;
-    pendingPollTimer = setInterval(refreshPendingApprovals, pendingPollIntervalMs);
-}
+const {
+    pendingForOtherSessionCount,
+    totalPendingApprovalCount,
+    firstPendingOtherSession,
+    refreshPendingApprovals,
+    stopPendingPolling,
+    startPendingPolling,
+} = usePendingApprovals({ agentStore, auth, route, sessionStore });
 
 /**
  * PLAN-0753 T3: the navigation panel's resize handle id. reka derives the
@@ -281,48 +232,6 @@ const workspaceTabBarVisible = computed(
         route.path.startsWith("/workbench/") &&
         Boolean(workspaceTabBarWorkspaceId.value),
 );
-
-const currentRouteSessionId = computed(() => {
-    const sessionId = route.params.sessionId;
-    if (typeof sessionId === "string" && sessionId !== "default") return sessionId;
-    if (route.path === "/workbench" || route.path.startsWith("/workbench/")) {
-        return sessionStore.currentSessionId;
-    }
-    return null;
-});
-
-const pendingForOtherSessions = computed(() =>
-    agentStore.pendingApprovalSummaries.filter(
-        (summary) => summary.count > 0 && summary.sessionId !== currentRouteSessionId.value,
-    ),
-);
-
-const pendingForOtherSessionCount = computed(() =>
-    pendingForOtherSessions.value.reduce((total, summary) => total + summary.count, 0),
-);
-
-const totalPendingApprovalCount = computed(() =>
-    agentStore.pendingApprovalSummaries.reduce((total, summary) => total + summary.count, 0),
-);
-
-const firstPendingOtherSession = computed(() => pendingForOtherSessions.value[0] ?? null);
-
-function refreshPendingApprovals() {
-    // task-601 残留口：路由切到 ws-less 页时，**清上下文发生在新视图的 setup 里**，比
-    // `route.fullPath` 的 watch 更晚 ⇒ 这一拍 `auth.currentWorkspaceId` 仍是旧工作区，
-    // 请求就会带着旧头出去。上下文类型以**路由**为准（它是权威且先于视图 setup 变化），
-    // 所以独立会话路由上一律不轮询。
-    if (route.name === "standalone-chat") {
-        stopPendingPolling();
-        agentStore.clearPendingApprovals();
-        return;
-    }
-    if (!auth.isAuthenticated || !auth.currentWorkspaceId) {
-        agentStore.clearPendingApprovals();
-        return;
-    }
-    void agentStore.refreshPendingApprovals(false, auth.currentWorkspaceId ?? undefined);
-}
 
 /**
  * 文件树只存在于会话工作台。概览/任务/环境等页面没有可见树，提前加载只会把
@@ -511,11 +420,7 @@ onUnmounted(() => {
     securityNotices.dispose();
     // BL-335：壳卸载（登出/切账号）时清掉订阅上限状态，避免下一个人看到上一个会话的横幅。
     clearSseSubscriberLimit(undefined, "user-channel");
-    if (pendingPollTimer) {
-        clearInterval(pendingPollTimer);
-        pendingPollTimer = null;
-    }
-    agentStore.abortPendingRefresh();
+    stopPendingPolling();
     if (mobileMediaQuery) {
         if (typeof mobileMediaQuery.removeEventListener === "function") {
             mobileMediaQuery.removeEventListener("change", updateViewport);
@@ -604,45 +509,16 @@ onUnmounted(() => {
                     "
                 >
                     <!-- BL-335 / task-1516：SSE 链路的唯一横幅（limit / disconnected / reconnecting）。 -->
-                    <SseSubscriberLimitNotice
-                        v-if="userChannelLimitActive"
-                        channel="user"
-                        state="limit"
-                        code="USER_CHANNEL_FULL"
-                        :on-retry="retryUserChannel"
+                    <AppShellNotices
+                        :user-channel-limit-active="userChannelLimitActive"
+                        :sse-notice-state="sseNoticeState"
+                        :first-pending-other-session="firstPendingOtherSession"
+                        :pending-for-other-session-count="pendingForOtherSessionCount"
+                        :total-pending-approval-count="totalPendingApprovalCount"
+                        @retry-user-channel="retryUserChannel"
+                        @retry-workspace-channel="retryWorkspaceChannel"
+                        @go-to-first-pending-session="goToFirstPendingSession"
                     />
-                    <SseSubscriberLimitNotice
-                        v-if="sseNoticeState"
-                        channel="workspace"
-                        :state="sseNoticeState"
-                        :on-retry="retryWorkspaceChannel"
-                    />
-
-                    <div
-                        v-if="firstPendingOtherSession"
-                        data-testid="global-pending-approval-banner"
-                        class="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-3 border-b border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm backdrop-blur-sm"
-                        role="status"
-                    >
-                        <div class="min-w-0">
-                            <p class="font-medium">{{ t("sidebar.pendingApprovalBanner") }}</p>
-                            <p class="text-xs text-muted-foreground">
-                                <span class="tabular-nums">{{ pendingForOtherSessionCount }}</span>
-                                {{ t("sidebar.pendingApprovalCount") }}
-                            </p>
-                        </div>
-                        <button
-                            type="button"
-                            data-testid="global-pending-approval-go-to"
-                            class="shrink-0 rounded-md border border-amber-500/40 px-3 py-1.5 text-sm font-medium transition hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            @click="goToFirstPendingSession"
-                        >
-                            {{ t("sidebar.pendingApprovalGoTo") }}
-                        </button>
-                    </div>
-                    <div data-testid="pending-approval-live" aria-live="polite" class="sr-only">
-                        {{ t("sidebar.pendingApprovalLive") }}: {{ totalPendingApprovalCount }}
-                    </div>
                     <!-- S3a: the middle route tab bar belongs to the workspace shell, so it
                survives navigation between the four sibling workspace routes. -->
                     <WorkspaceTabBar
@@ -680,37 +556,13 @@ onUnmounted(() => {
                 </main>
             </SplitterPanel>
         </SplitterGroup>
-        <!--
-            移动导航抽屉必须是 body 层浮层：它是 fixed 定位，留在 SplitterGroup 内时
-            会被主面板的 flex 绘制层压住（实测入口可见但 click 被 workspace-recent-sessions
-            拦截）。桌面仍由上面的 SplitterPanel 承载，移动端不渲染该 panel。
-        -->
-        <Teleport to="body">
-            <div
-                v-if="isMobile"
-                data-testid="mobile-sidebar-layer"
-                class="fixed inset-0 z-50"
-                :class="mobileNavOpen ? '' : 'pointer-events-none'"
-            >
-                <div
-                    v-show="mobileNavOpen"
-                    data-testid="mobile-sidebar-backdrop"
-                    class="absolute inset-0 bg-black/50"
-                    @click="mobileNavOpen = false"
-                />
-                <Sidebar
-                    v-show="mobileNavOpen"
-                    ref="sidebarRef"
-                    v-model:open="mobileNavOpen"
-                    :width="navWidth"
-                    :mobile-width="mobileDrawerWidthPx"
-                    :is-mobile="true"
-                    :force-collapsed="false"
-                    :resizing="false"
-                    @expand="onSidebarExpand"
-                />
-            </div>
-        </Teleport>
+        <AppMobileSidebar
+            v-model:open="mobileNavOpen"
+            :is-mobile="isMobile"
+            :nav-width="navWidth"
+            :mobile-width="mobileDrawerWidthPx"
+            @expand="onSidebarExpand"
+        />
         <button
             v-if="!mobileNavOpen && isMobile"
             type="button"

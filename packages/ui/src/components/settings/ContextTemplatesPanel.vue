@@ -22,6 +22,14 @@ import type { ApiInputType, ProviderConnection } from "../../types/providerConne
 import { logger } from "../../lib/logger";
 import { formatApiType } from "../../lib/apiTypeLabels";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import {
+    CONTEXT_TEMPLATE_PALETTE,
+    nextTemplateRevision,
+    templateSignature,
+    templateStatusLabel,
+} from "./contextTemplatesModel";
+
+const palette = CONTEXT_TEMPLATE_PALETTE;
 
 const props = defineProps<{
     entries: Record<string, string>;
@@ -40,6 +48,7 @@ const emit = defineEmits<{
     dirty: [dirty: boolean];
 }>();
 const { t } = useI18n();
+const statusLabel = (status: string | null | undefined) => templateStatusLabel(status, t);
 /**
  * model-config 只有 instance/user 两层显式读（契约 readTemplateConfig 的 type），
  * 而它的面板只在这两层出现；这里把共享的 ConfigLayer 收窄成面板真正会用的两个值。
@@ -63,11 +72,7 @@ const validating = ref(false);
 const submitting = ref(false);
 const busy = computed(() => props.saving || submitting.value || validating.value);
 const error = ref("");
-/**
- * task-1328：试发面已整体抽到 `ContextTemplatesPanelProbeBar.vue`（含选中连接、模型联动、
- * 进行中与结果/错误状态）。父组件只保留「连接全集」这一份数据，按当前模板的 apiType
- * 交给子组件自己过滤 —— 这样面板脚本不必再为一段辅助功能持 6 个 ref。
- */
+/** task-1328：试发面在 ContextTemplatesPanelProbeBar；父组件只保留连接全集。 */
 const connections = ref<ProviderConnection[]>([]);
 let generation = 0;
 onBeforeUnmount(() => {
@@ -92,18 +97,6 @@ function templateDisplayName(item: ApiRequestTemplate): string {
     if (!isBuiltinRow(item)) return item.name;
     return builtinDisplayName(item);
 }
-const palette = [
-    "user_input",
-    "agent_instructions",
-    // PLAN-0632 Gate G-0: model-visible context blocks. Empty until PLAN-0628 (skills listing)
-    // and PLAN-0629 (memory) produce content; seeding them here keeps authoring truthful.
-    "skill_catalog",
-    "agent_memory",
-    "model",
-    "conversation_history",
-    "tools",
-    "rag_context",
-];
 const latest = computed(() => {
     const result = new Map<string, ApiRequestTemplate>();
     for (const item of templates.value)
@@ -140,10 +133,7 @@ watch(
             validating.value = false;
         }
         templates.value = parseTemplates(raw);
-        // task-426：初始选中必须与左列**同源** —— 左列 v-for 用的是 `latest`（每 id 取 max
-        // version），这里原先取 `templates[0]`（原始数组顺序）⇒ 存储里旧版本排在前面时首屏
-        // 「列表 v2 / 详情 v1」（真栈恒定复现，证据 2026-11-14-instance-flow-audit/
-        // template-race-samples.json）。只改**初始**选择：用户手动选旧 revision 的行为不变。
+        // task-426：初始选中与左列同源（latest），避免首屏列表/详情版本不一致。
         if (!selected.value) {
             const first = latest.value[0];
             selected.value = first ? { ...first } : null;
@@ -282,41 +272,8 @@ function insertVariable(name: string) {
     if (editor) editor.insertText(token);
     else selected.value.bodySource += token;
 }
-/**
- * P2-2 ③：模板状态是 CP 枚举（`draft`/`published`），中文界面里不许直出裸英文。
- * 未登记的值**原样返回**（新增状态不会显示成空白或错误中文）。
- */
-const STATUS_LABEL_KEYS: Record<string, string> = {
-    draft: "settings.apiRequest.statusDraft",
-    published: "settings.apiRequest.statusPublished",
-};
-function statusLabel(status: string | null | undefined): string {
-    if (!status) return "—";
-    const key = STATUS_LABEL_KEYS[status];
-    return key ? t(key) : status;
-}
-
-/**
- * 只做排版：`JSON.parse` → `JSON.stringify(…, null, 2)`（两空格缩进）。
- * 语义不变：`${xh.*}` 等字符串值原样保留，不增删字段，不自动补默认值。
- * 非法 JSON 就地报错且**不改写原文**（不静默、不「尽力修复」）。
- */
 function nextRevision(status: ApiRequestTemplate["status"]): ApiRequestTemplate | null {
-    if (!selected.value) return null;
-    const persisted = templates.value.find(
-        (item) => item.id === selected.value!.id && item.version === selected.value!.version,
-    );
-    const max = Math.max(
-        0,
-        ...templates.value
-            .filter((item) => item.id === selected.value!.id)
-            .map((item) => item.version),
-    );
-    return {
-        ...selected.value,
-        status,
-        version: persisted?.status === "published" ? max + 1 : selected.value.version,
-    };
+    return nextTemplateRevision(selected.value, templates.value, status);
 }
 /**
  * 保存成功后回读服务端列表：列表原本只来自 props，父层未及时回填时用户会看到
@@ -340,41 +297,7 @@ async function refreshTemplatesFromServer() {
 }
 
 /**
- * 正文的**格式无关**形态：能解析就按 JSON 值比较，解析不了才退回原文比较。
- *
- * <p>为什么不直接比字符串：`JsonFieldEditor` 首次拿到值会**格式化**（缩进态）并 emit
- * 回 v-model（`JsonFieldEditor.vue:89-99 seedOnce`）⇒ 一进面板 `bodySource` 就从
- * 压缩态变成缩进态。按原文比较会把这次纯排版改动判成「未保存编辑」，
- * 表现是刚打开模板页、什么都没动，离开就弹确认框。</p>
- */
-function canonicalBody(text: string | undefined): string {
-    if (!text) return "";
-    try {
-        return JSON.stringify(JSON.parse(text));
-    } catch {
-        return text;
-    }
-}
-/** 参与"是否改过"比较的字段（`version` 单独比，因为它决定是「改这一版」还是「出新一版」）。 */
-function templateSignature(item: ApiRequestTemplate | null): string {
-    if (!item) return "";
-    return JSON.stringify([
-        item.id,
-        item.version,
-        item.name,
-        item.description,
-        item.apiTypeId,
-        item.apiTypeVersion,
-        canonicalBody(item.bodySource),
-        item.status,
-    ]);
-}
-/**
- * task-26：本域草稿是否有未保存编辑。
- *
- * <p>判据 = 当前编辑副本 vs **同一 id+version 的已存版本**；`create()` 产出的新模板在已存列表里
- * 找不到同 id 同 version ⇒ 判为脏（它确实还没落库）。`select()`(`:124`) 只是复制一份已存模板，
- * 不改字段 ⇒ 选中本身不算改动，不会一进页面就弹离开确认。</p>
+ * task-26：草稿是否有未保存编辑；新模板找不到同 id+version 即判脏，选中本身不算改动。
  */
 const draftDirty = computed(() => {
     const current = selected.value;

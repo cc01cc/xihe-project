@@ -12,8 +12,6 @@ import {
 import { logger, rotateAnonSessionId, clearAnonSessionId } from "../lib/logger";
 import {
     clearTabWorkspace,
-    migrateLegacyWorkspace,
-    readTabWorkspace,
     readTabWorkspaceId,
     writeTabWorkspace,
     type TabWorkspace,
@@ -32,67 +30,16 @@ import { problemDetailText } from "../lib/errorMessages";
 // PLAN-0546: SPA-route logout. router/index.ts does not import stores, so this is acyclic.
 import router from "../router";
 import { safeRedirect } from "../router/safeRedirect";
+import { AUTH_ERROR_KEYS, bareAtom, bareAtoms } from "./authAtoms";
+import { readStoredUser, readStoredWorkspace } from "./authStorage";
 
-/**
- * task-758：认证面稳定错误码 → 本地化文案。**只在这里映射**，不改 `errorMessages.ts`
- * 的共用 `problemDetailText`（task-755 会统一收口聊天面）。
- */
-const AUTH_ERROR_KEYS: Record<string, string> = {
-    INVALID_CREDENTIALS: "authErrors.invalidCredentials",
-    AUTH_RATE_LIMITED: "authErrors.rateLimited",
-    USERNAME_INVALID: "authErrors.usernameInvalid",
-    USERNAME_TAKEN: "authErrors.usernameTaken",
-    EMAIL_TAKEN: "authErrors.emailTaken",
-    INVALID_REQUEST: "authErrors.invalidRequest",
-    VALIDATION_FAILED: "authErrors.invalidRequest",
-    FIRST_RUN_ACCOUNT_UNAVAILABLE: "authErrors.firstRunUnavailable",
-    FIRST_RUN_ACCOUNT_ALREADY_DISCLOSED: "authErrors.firstRunDisclosed",
-};
-
-/**
- * task-902: CP speaks canonical atom names (`action:MANAGE_...`, `cap:...`), but the UI's
- * call sites compare bare action classes. Normalize exactly once at this read boundary.
- *
- * - `action:` is stripped; a bare name is returned unchanged (legacy CP compatibility).
- * - `cap:` is a capability gate, not an action atom, so it never participates in action
- *   comparisons and normalizes to `null`.
- */
-export function bareAtom(value: string | null | undefined): string | null {
-    if (typeof value !== "string" || value === "") return null;
-    if (value.startsWith("cap:")) return null;
-    return value.startsWith("action:") ? value.slice("action:".length) : value;
-}
-
-function bareAtoms(values: readonly string[]): Set<string> {
-    return new Set(
-        values.map((value) => bareAtom(value)).filter((value): value is string => value !== null),
-    );
-}
+export { bareAtom } from "./authAtoms";
 
 export const useAuthStore = defineStore("auth", () => {
-    // Authentication is the only state worth caching. Server is the canonical
-    // source for workspace/session/messages; we never write business fields
-    // (workspaceId, sessions, messages) to localStorage.
-    function readUser(): User | null {
-        try {
-            const raw = localStorage.getItem("xihe-user");
-            return raw ? JSON.parse(raw) : null;
-        } catch {
-            logger.warn("Failed to parse saved user from localStorage");
-            return null;
-        }
-    }
-    function readWorkspace(): ApiWorkspace | null {
-        // PLAN-0559: the workspace is a per-tab selection. Migrate the old
-        // localStorage value once, then only ever read sessionStorage.
-        migrateLegacyWorkspace();
-        return readTabWorkspace() as ApiWorkspace | null;
-    }
-
     const token = ref<string | null>(localStorage.getItem("xihe-token")),
         refreshToken = ref<string | null>(localStorage.getItem("xihe-refresh-token")),
-        user = ref<User | null>(readUser()),
-        workspace = ref<ApiWorkspace | null>(readWorkspace()),
+        user = ref<User | null>(readStoredUser()),
+        workspace = ref<ApiWorkspace | null>(readStoredWorkspace()),
         loading = ref(false),
         error = ref<string | null>(null),
         workspaceSeedPending = ref(false),
@@ -123,19 +70,7 @@ export const useAuthStore = defineStore("auth", () => {
         /** `cap:instance:super` — the full-permission system role (implies {@link isAdmin}). */
         isInstanceSuper = computed(() => capabilities.value.isInstanceSuper);
 
-    /**
-     * PLAN-0651 T4.2 (D51-07): the permission surfaces decide from **action atoms**, not from the
-     * coarse `instance:admin` capability. CP gates the role/binding face by atom —
-     * `RoleController:52-53` / `BindingController:35-36` use
-     * `@PreAuthorize("@requesterAuthority.holdsActionAtom('MANAGE_ROLES')")` — so a UI that asks
-     * `capabilities.isInstanceAdmin` disagrees with CP for a custom role that holds the atom
-     * without the capability. The atom projection is `GET /api/v1/me/permissions`
-     * (`instancePermissions`, instance-scope grant rows; `CapabilityProjectionService.permissionsFor`
-     * — *not* `instanceCapabilities`, which only carries the three capability atoms).
-     *
-     * Kept out of the localStorage-cached `User` on purpose: atoms are fetched per session and a
-     * missing/failed projection is fail-closed (no atom ⇒ no permission surface).
-     */
+    /** PLAN-0651 T4.2：权限面按 action atom 判定，原子来自 /me/permissions；失败 fail-closed。 */
     const ATOM_MANAGE_ROLES = "MANAGE_ROLES";
     /**
      * N2 `READ_INSTANCE_CONTENT`（`tool/ToolFaceRegistry.java:75`）：CP 用它守**实例内容读面** ——
@@ -241,18 +176,7 @@ export const useAuthStore = defineStore("auth", () => {
         selfPermissionsRequest = null;
     }
 
-    /**
-     * task-414（RBAC P0-2）：工作区层判据的**权威来源**是 `/me/permissions` 投影里该工作区那一条
-     * （`CapabilityProjectionService.WorkspacePermissions`：`workspaceRole` / `workspaceAdmin` /
-     * `permissions[]`）。硬规则「权限面先定能力原子」：**禁止**按角色名（`=== "OWNER"` /
-     * `!== "VIEWER"`）判可见性与可写性 —— 自定义角色持原子却被判无权、角色名是 OWNER 但原子被撤却仍给入口，
-     * 两个方向都会让 UI 与 CP 权威不一致（CP 仍 403，所以不是提权，是可用性/一致性缺陷）。
-     *
-     * **防删注释（实测依据，别改成某个 MANAGE_* 原子）**：真栈 `/presets` 实测 WS_OWNER 15 项里
-     * **没有** `MANAGE_WORKSPACE_MEMBERS`（连 OWNER 也没有）⇒ 成员管理面的对端是 `workspaceAdmin`
-     * **能力位**；把 `canManageWorkspace` 映射到动作原子会连 OWNER 一起判无权。
-     * 证据：internal/A03-xihe/evidence/2026-11-14-instance-flow-audit/task414-role-atoms.json。
-     */
+    /** task-414：工作区权限读投影；成员管理面对端是 workspaceAdmin 能力位，不能映射到原子。 */
     const ATOM_WRITE_WORKSPACE_CONTENT = "WRITE_WORKSPACE_CONTENT";
     /** 当前工作区在投影里的那一条；`null` = 还没读到 / 不是成员（两者都不等于「无权」）。 */
     const workspaceProjection = computed(() => {
@@ -316,15 +240,7 @@ export const useAuthStore = defineStore("auth", () => {
             workspaceProjection.value?.workspaceAdmin === true,
     );
 
-    /**
-     * BL-344：能力位**三态**。`undefined` = 还不知道（工作区仍在加载/刷新），
-     * 只有真正拿到工作区（有角色投影，或有 ownerId 可推)才算"已确定"。
-     *
-     * 之前只有一个布尔（`workspaceRole !== "VIEWER"`，而 `workspaceRole` 在
-     * `workspace === null` 时回落到 `EDITOR`），加载/刷新期间每一帧都像"已确定"：
-     * 成员 tab 的面板被**卸载再重挂**，用户填进 `addUsername` 的内容随之清空
-     * （host E2E `workspace-members` 30s 超时的根因）。
-     */
+    /** BL-344：能力位三态；工作区未定前不得把加载态当成已确定。 */
     const workspaceRoleKnown = computed(
         () =>
             workspace.value !== null &&
@@ -375,17 +291,7 @@ export const useAuthStore = defineStore("auth", () => {
         rotateAnonSessionId();
     }
 
-    /**
-     * PLAN-0611 (BL-169 的姊妹问题): 采用**路由守卫**写下的免密会话。
-     *
-     * 守卫（`router/index.ts` 的免密分支，PLAN-0758 已移除）曾直接写 localStorage 后放行；此时 store 可能已经被
-     * 创建（`main.ts` 先 `app.mount()`，App.vue 的 setup 会实例化 store，而初始导航尚未结束），
-     * 内存里的 `token/user` 会一直停在"未登录"：`isAuthenticated`/`isAdmin` 全为 false，免密进入后
-     * 看不到管理入口，刷新一次才正常。
-     *
-     * 与 {@link _saveToken} 的关键区别：**不清 tab 上下文**。守卫刚写入的就是本次要进入的工作区，
-     * 清掉会把人弹回选择面 —— I6 的"登录响应里的 workspace 不是用户选择"不适用于守卫的显式写入。
-     */
+    /** PLAN-0611：采用守卫写下的会话；不清 tab 上下文（守卫刚写入的就是本次目标工作区）。 */
     function adoptGuardSession(
         accessToken: string,
         guardUser: User,
@@ -739,20 +645,7 @@ export const useAuthStore = defineStore("auth", () => {
 
     let selectSequence = 0;
 
-    /**
-     * task-802：命中「同 id + 有 name/role」的缓存时可以立即返回（避免进入工作区的
-     * 首屏被网络阻塞），但**必须同时发起一次后台重读**。
-     *
-     * <p>早返回原先假定「同一个 workspace id ⇒ 投影没变」，而根投影会在会话期间变化
-     * （`POST /workspaces/{id}/roots`；run6/run7 实测 CP/Runtime 已 `roots=2`，UI 仍拿
-     * 加载时的单根对象 ⇒ `FileTreePanel` 永远走平铺分支，第二组根头不出现）。根可以由
-     * 别的客户端/API 声明，UI 不在那条响应的调用链上，所以进入工作区时只能以 CP 为准
-     * 重读一次；返回旧值只是为了不阻塞首屏，随后的写回让投影自行收敛（不靠刷新页面）。</p>
-     *
-     * <p>去重职责仍在 `loadWorkspaceOnce`：同一拍的并发进入（`hydrateWorkspace` +
-     * `selectWorkspace`）共享一个在途请求，不会因此多发一次。迟到响应也不会跨过更新一次
-     * 工作区切换（`sequence` 校验）。</p>
-     */
+    /** task-802：同 id 缓存可先返回以免阻塞首屏，但必须后台重读根投影；去重归 loadWorkspaceOnce。 */
     async function selectWorkspace(workspaceId: string): Promise<ApiWorkspace> {
         const sequence = ++selectSequence;
         const cached = workspace.value;

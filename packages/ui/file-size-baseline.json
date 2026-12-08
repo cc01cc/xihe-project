@@ -11,8 +11,8 @@
             "bytes": 32886
         },
         "src/components/settings/AgentWorkspaceBindingsPanel.vue": {
-            "lines": 509,
-            "bytes": 22763
+            "lines": 510,
+            "bytes": 22746
         },
         "src/components/settings/ConfigDomainPanel.vue": {
             "lines": 1144,
@@ -36,11 +36,11 @@
         },
         "src/components/settings/ProviderHub.vue": {
             "lines": 817,
-            "bytes": 33344
+            "bytes": 33376
         },
         "src/components/settings/RoleBindingsPanel.vue": {
-            "lines": 592,
-            "bytes": 24266
+            "lines": 593,
+            "bytes": 24271
         },
         "src/components/settings/SettingsSidebar.vue": {
             "lines": 666,
@@ -55,8 +55,8 @@
             "bytes": 21790
         },
         "src/composables/useSharedEventLeader.ts": {
-            "lines": 591,
-            "bytes": 19610
+            "lines": 590,
+            "bytes": 18962
         },
         "src/composables/useWorkspaceLayout.ts": {
             "lines": 1074,
@@ -99,8 +99,8 @@
             "bytes": 24664
         },
         "src/features/workspace/chat/components/WorkspaceSessionGroups.vue": {
-            "lines": 727,
-            "bytes": 36168
+            "lines": 728,
+            "bytes": 36548
         },
         "src/features/workspace/chat/composables/useSSE.ts": {
             "lines": 809,
@@ -116,23 +116,23 @@
         },
         "src/features/workspace/components/ScheduledTaskCreateDialog.vue": {
             "lines": 617,
-            "bytes": 28110
+            "bytes": 28114
         },
         "src/features/workspace/components/WorkspaceAgentsPanel.vue": {
             "lines": 243,
             "bytes": 10804
         },
         "src/features/workspace/components/WorkspaceChangesPanel.vue": {
-            "lines": 568,
-            "bytes": 27428
+            "lines": 571,
+            "bytes": 27539
         },
         "src/features/workspace/components/WorkspaceCreateDialog.vue": {
             "lines": 964,
             "bytes": 42496
         },
         "src/features/workspace/components/WorkspaceDock.vue": {
-            "lines": 557,
-            "bytes": 25900
+            "lines": 562,
+            "bytes": 26186
         },
         "src/features/workspace/components/WorkspaceMembersPanel.vue": {
             "lines": 197,
@@ -151,8 +151,8 @@
             "bytes": 44960
         },
         "src/features/workspace/pages/ScheduledTasksView.vue": {
-            "lines": 860,
-            "bytes": 43363
+            "lines": 861,
+            "bytes": 43384
         },
         "src/features/workspace/pages/WorkspaceEnvironmentView.vue": {
             "lines": 385,
@@ -175,8 +175,8 @@
             "bytes": 28810
         },
         "src/lib/configSchemaCatalog.ts": {
-            "lines": 710,
-            "bytes": 19021
+            "lines": 725,
+            "bytes": 19484
         },
         "src/lib/logger.ts": {
             "lines": 589,
@@ -211,8 +211,8 @@
             "bytes": 28819
         },
         "src/views/settings/AuditView.vue": {
-            "lines": 727,
-            "bytes": 33873
+            "lines": 732,
+            "bytes": 34125
         },
         "src/views/settings/AuthorizationOverviewView.vue": {
             "lines": 987,
@@ -235,5 +235,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-12-03T06:25:24.552Z"
+    "generatedAt": "2026-12-08T02:10:00.000Z"
 }

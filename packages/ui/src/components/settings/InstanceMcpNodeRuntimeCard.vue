@@ -1,0 +1,445 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
+import { Download, HardDrive, RefreshCw, Trash2 } from "@lucide/vue";
+import Loader2 from "@/components/MotionStateIcon.vue";
+
+import { formatFileSize } from "../../lib/fileSize";
+import type { InstanceCredential } from "../../services/instanceResources";
+import type { useInstanceMcpRuntime } from "./useInstanceMcpRuntime";
+import { Badge } from "../ui/badge";
+import { Button } from "../ui/button";
+import { Card, CardContent } from "../ui/card";
+import {
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "../ui/alert-dialog";
+
+const props = defineProps<{
+    runtime: ReturnType<typeof useInstanceMcpRuntime>;
+    credentials: InstanceCredential[];
+}>();
+
+const { t } = useI18n();
+const {
+    nodeRuntime,
+    nodeRuntimeCause,
+    nodeRuntimeLoading,
+    nodeRuntimeSubmitting,
+    nodeRuntimeInstallConfirmOpen,
+    nodeRuntimeUninstallConfirmOpen,
+    nodeProxy,
+    nodeProxyCause,
+    nodeProxySubmitting,
+    nodeProxyTest,
+    nodeProxyTestCause,
+    nodeProxyEntry,
+    nodeRuntimeState,
+    nodeRuntimeBusy,
+    nodeRuntimeInstalled,
+    nodeRuntimeCanInstall,
+    nodeRuntimeProgress,
+    nodeRuntimeVariant,
+    nodeProxySourceLabel,
+    nodeProxyEndpoint,
+    loadNodeRuntime,
+    installNodeRuntime,
+    uninstallNodeRuntime,
+    loadNodeProxy,
+    testNodeProxy,
+    saveNodeProxyEntry,
+} = props.runtime;
+const credentialOptions = computed(() => props.credentials);
+
+function credentialLabel(credentialId: string | null): string {
+    if (!credentialId) return t("settings.instanceResources.mcp.credentialUnbound");
+    const match = credentialOptions.value.find((option) => option.id === credentialId);
+    return match ? match.label : t("settings.instanceResources.mcp.credentialBound");
+}
+</script>
+
+<template>
+    <p
+        v-if="nodeRuntimeCause"
+        data-testid="instance-node-runtime-load-error"
+        class="flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-background px-3 py-2 text-xs text-destructive"
+    >
+        <span>{{ t("settings.instanceResources.actionFailed") }}</span>
+        <Button variant="ghost" size="sm" @click="loadNodeRuntime()">
+            {{ t("settings.errorSurface.retry") }}
+        </Button>
+    </p>
+
+    <Card data-testid="instance-node-runtime">
+        <CardContent class="space-y-3 pt-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <HardDrive class="size-4 text-muted-foreground" aria-hidden="true" />
+                        <span class="text-sm font-medium">Node.js</span>
+                        <Badge
+                            :variant="nodeRuntimeVariant"
+                            class="font-mono font-normal"
+                            data-testid="instance-node-runtime-state"
+                        >
+                            {{ nodeRuntimeState }}
+                        </Badge>
+                        <Loader2
+                            v-if="nodeRuntimeBusy || nodeRuntimeSubmitting"
+                            class="size-3.5 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                    </div>
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        <code>{{ nodeRuntime?.version ?? "—" }}</code>
+                        ·
+                        <code>{{ nodeRuntime?.platform ?? "—" }}</code>
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        data-testid="instance-node-runtime-refresh"
+                        :disabled="nodeRuntimeLoading"
+                        :title="t('settings.mcpCatalog.refresh')"
+                        @click="loadNodeRuntime()"
+                    >
+                        <Loader2 v-if="nodeRuntimeLoading" class="size-3.5" aria-hidden="true" />
+                        <RefreshCw v-else class="size-3.5" aria-hidden="true" />
+                    </Button>
+                    <Button
+                        v-if="nodeRuntimeCanInstall"
+                        size="sm"
+                        data-testid="instance-node-runtime-install"
+                        @click="nodeRuntimeInstallConfirmOpen = true"
+                    >
+                        <Download class="size-3.5" aria-hidden="true" />
+                        {{ t("settings.mcpCatalog.add") }} Node.js
+                    </Button>
+                    <Button
+                        v-else-if="nodeRuntimeInstalled"
+                        variant="destructive"
+                        size="sm"
+                        data-testid="instance-node-runtime-uninstall"
+                        :disabled="nodeRuntimeSubmitting"
+                        @click="nodeRuntimeUninstallConfirmOpen = true"
+                    >
+                        <Trash2 class="size-3.5" aria-hidden="true" />
+                        {{ t("settings.instanceResources.delete") }} Node.js
+                    </Button>
+                </div>
+            </div>
+
+            <div
+                v-if="nodeRuntimeState === 'downloading'"
+                class="space-y-1"
+                data-testid="instance-node-runtime-progress"
+            >
+                <div class="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>{{ t("settings.importSize") }}</span>
+                    <span>
+                        {{ formatFileSize(nodeRuntime?.downloadedBytes ?? 0) }} /
+                        {{ formatFileSize(nodeRuntime?.downloadBytes ?? 0) }}
+                    </span>
+                </div>
+                <div class="h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div
+                        class="h-full bg-primary transition-[width]"
+                        :style="{ width: `${nodeRuntimeProgress}%` }"
+                    />
+                </div>
+            </div>
+
+            <dl
+                class="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-xs"
+                data-testid="instance-node-runtime-readings"
+            >
+                <dt class="text-muted-foreground">{{ t("settings.importSize") }}</dt>
+                <dd>{{ formatFileSize(nodeRuntime?.downloadBytes ?? 0) }}</dd>
+                <dt class="text-muted-foreground">{{ t("settings.mcpCatalog.runtime") }}</dt>
+                <dd class="break-all font-mono">
+                    {{ nodeRuntime?.probedVersion ?? nodeRuntime?.version ?? "—" }}
+                </dd>
+                <dt class="text-muted-foreground">PATH</dt>
+                <dd>
+                    <code>{{ nodeRuntime?.pathIsolated ?? "—" }}</code>
+                </dd>
+                <dt class="text-muted-foreground">installDir</dt>
+                <dd class="break-all font-mono">{{ nodeRuntime?.installDir ?? "—" }}</dd>
+                <dt class="text-muted-foreground">NODE_EXE</dt>
+                <dd class="break-all font-mono">{{ nodeRuntime?.executablePath ?? "—" }}</dd>
+                <dt class="text-muted-foreground">source</dt>
+                <dd class="break-all font-mono">
+                    {{ nodeRuntime?.sourceKind ?? "—" }}
+                    ·
+                    {{ nodeRuntime?.source ?? "—" }}
+                </dd>
+                <dt class="text-muted-foreground">installedBytes</dt>
+                <dd>{{ formatFileSize(nodeRuntime?.installedBytes ?? 0) }}</dd>
+            </dl>
+
+            <p
+                v-if="nodeRuntime?.errorCode"
+                data-testid="instance-node-runtime-error"
+                class="rounded-md border border-destructive/30 bg-background px-3 py-2 text-xs text-destructive"
+            >
+                <code>{{ nodeRuntime.errorCode }}</code>
+                <span v-if="nodeRuntime.errorDetail"> · {{ nodeRuntime.errorDetail }}</span>
+            </p>
+
+            <section
+                data-testid="instance-node-download-proxy"
+                class="rounded-md border border-border p-3"
+            >
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="text-xs font-medium">{{ t("settings.downloadProxy.title") }}</p>
+                        <p class="mt-0.5 text-xs text-muted-foreground">
+                            {{ t("settings.downloadProxy.scopeNote") }}
+                        </p>
+                    </div>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        data-testid="instance-node-download-proxy-test"
+                        :disabled="nodeProxySubmitting || !nodeProxy"
+                        @click="testNodeProxy"
+                    >
+                        <Loader2 v-if="nodeProxySubmitting" class="size-3.5" aria-hidden="true" />
+                        {{ t("settings.downloadProxy.test") }}
+                    </Button>
+                </div>
+
+                <p
+                    v-if="nodeProxyCause"
+                    data-testid="instance-node-download-proxy-error"
+                    class="mt-2 rounded-md border border-destructive/30 px-2 py-1 text-xs text-destructive"
+                >
+                    {{ t("settings.instanceResources.actionFailed") }}
+                    <Button variant="ghost" size="sm" @click="loadNodeProxy">
+                        {{ t("settings.errorSurface.retry") }}
+                    </Button>
+                </p>
+                <dl
+                    v-else-if="nodeProxy"
+                    class="mt-2 grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-xs"
+                >
+                    <dt class="text-muted-foreground">{{ t("settings.downloadProxy.source") }}</dt>
+                    <dd data-testid="instance-node-download-proxy-source">
+                        {{ nodeProxySourceLabel(nodeProxy.source) }}
+                    </dd>
+                    <dt class="text-muted-foreground">
+                        {{ t("settings.downloadProxy.endpoint") }}
+                    </dt>
+                    <dd class="break-all font-mono">{{ nodeProxyEndpoint(nodeProxy) }}</dd>
+                    <dt class="text-muted-foreground">
+                        {{ t("settings.downloadProxy.credential") }}
+                    </dt>
+                    <dd class="break-all font-mono">
+                        {{
+                            nodeProxy.credentialId
+                                ? credentialLabel(nodeProxy.credentialId)
+                                : t("settings.downloadProxy.credentialNone")
+                        }}
+                    </dd>
+                    <dt class="text-muted-foreground">
+                        {{ t("settings.downloadProxy.noProxy") }}
+                    </dt>
+                    <dd class="break-all font-mono">
+                        {{
+                            nodeProxy.noProxy.length
+                                ? nodeProxy.noProxy.join(" · ")
+                                : t("settings.downloadProxy.noProxyNone")
+                        }}
+                    </dd>
+                </dl>
+
+                <p
+                    v-if="nodeProxy?.configError"
+                    data-testid="instance-node-download-proxy-config-error"
+                    class="mt-2 text-xs text-destructive"
+                >
+                    {{
+                        t("settings.downloadProxy.configError", {
+                            detail: nodeProxy.configError,
+                        })
+                    }}
+                </p>
+                <p v-if="nodeProxy?.legacyConfig" class="mt-2 text-xs text-muted-foreground">
+                    {{ t("settings.downloadProxy.legacyHint") }}
+                </p>
+                <p
+                    v-if="nodeProxyTest"
+                    data-testid="instance-node-download-proxy-test-result"
+                    class="mt-2 text-xs"
+                >
+                    <template v-if="nodeProxyTest.result === 'direct'">
+                        {{ t("settings.downloadProxy.testDirect") }}
+                    </template>
+                    <template v-else>
+                        {{
+                            t("settings.downloadProxy.testReachable", {
+                                status: nodeProxyTest.httpStatus ?? "—",
+                                ms: nodeProxyTest.elapsedMs,
+                            })
+                        }}
+                    </template>
+                </p>
+                <p
+                    v-if="nodeProxyTestCause"
+                    data-testid="instance-node-download-proxy-test-error"
+                    class="mt-2 text-xs text-destructive"
+                >
+                    {{ t("settings.downloadProxy.testFailed", { code: "NODE_PROXY_TEST_FAILED" }) }}
+                </p>
+
+                <form
+                    class="mt-3 grid gap-2 text-xs sm:grid-cols-2"
+                    data-testid="instance-node-download-proxy-form"
+                    @submit.prevent="saveNodeProxyEntry"
+                >
+                    <label class="grid gap-1">
+                        <span class="text-muted-foreground">
+                            {{ t("settings.downloadProxy.entryKey") }}
+                        </span>
+                        <input
+                            v-model="nodeProxyEntry.proxyKey"
+                            class="rounded-md border border-border bg-background px-2 py-1 font-mono"
+                            data-testid="instance-node-download-proxy-key"
+                            required
+                        />
+                    </label>
+                    <label class="grid gap-1">
+                        <span class="text-muted-foreground">
+                            {{ t("settings.downloadProxy.entryUrl") }}
+                        </span>
+                        <input
+                            v-model="nodeProxyEntry.url"
+                            class="rounded-md border border-border bg-background px-2 py-1 font-mono"
+                            data-testid="instance-node-download-proxy-url"
+                            required
+                        />
+                    </label>
+                    <label class="grid gap-1">
+                        <span class="text-muted-foreground">
+                            {{ t("settings.downloadProxy.entryCredential") }}
+                        </span>
+                        <select
+                            v-model="nodeProxyEntry.credentialId"
+                            class="rounded-md border border-border bg-background px-2 py-1"
+                            data-testid="instance-node-download-proxy-credential"
+                        >
+                            <option value="">
+                                {{ t("settings.downloadProxy.credentialNone") }}
+                            </option>
+                            <option
+                                v-for="credential in credentialOptions"
+                                :key="credential.id"
+                                :value="credential.id"
+                            >
+                                {{
+                                    credential.kind === "key_pair"
+                                        ? `${credential.label} · ${t("settings.downloadProxy.credentialKeyPair")}`
+                                        : `${credential.label} · ${t("settings.downloadProxy.credentialTokenUnsupported")}`
+                                }}
+                            </option>
+                        </select>
+                    </label>
+                    <label class="grid gap-1">
+                        <span class="text-muted-foreground">
+                            {{ t("settings.downloadProxy.entryNoProxy") }}
+                        </span>
+                        <input
+                            v-model="nodeProxyEntry.noProxy"
+                            class="rounded-md border border-border bg-background px-2 py-1 font-mono"
+                            data-testid="instance-node-download-proxy-no-proxy"
+                        />
+                    </label>
+                    <div class="sm:col-span-2">
+                        <Button
+                            type="submit"
+                            size="sm"
+                            data-testid="instance-node-download-proxy-save"
+                            :disabled="nodeProxySubmitting"
+                        >
+                            {{ t("settings.downloadProxy.entrySubmit") }}
+                        </Button>
+                    </div>
+                </form>
+            </section>
+        </CardContent>
+    </Card>
+
+    <AlertDialog
+        :open="nodeRuntimeInstallConfirmOpen"
+        @update:open="(open) => (nodeRuntimeInstallConfirmOpen = open)"
+    >
+        <AlertDialogContent data-testid="instance-node-runtime-install-dialog">
+            <AlertDialogHeader>
+                <AlertDialogTitle>Node.js</AlertDialogTitle>
+                <AlertDialogDescription>
+                    {{ t("settings.mcpCatalog.confirmBody") }}
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <dl class="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-xs">
+                <dt class="text-muted-foreground">{{ t("settings.mcpCatalog.version") }}</dt>
+                <dd class="font-mono">{{ nodeRuntime?.version ?? "—" }}</dd>
+                <dt class="text-muted-foreground">{{ t("settings.importSize") }}</dt>
+                <dd>{{ formatFileSize(nodeRuntime?.downloadBytes ?? 0) }}</dd>
+                <dt class="text-muted-foreground">PATH</dt>
+                <dd>
+                    <code>{{ nodeRuntime?.pathIsolated ?? "—" }}</code>
+                </dd>
+                <dt class="text-muted-foreground">installDir</dt>
+                <dd class="break-all font-mono">{{ nodeRuntime?.installDir ?? "—" }}</dd>
+            </dl>
+            <AlertDialogFooter>
+                <AlertDialogCancel data-testid="instance-node-runtime-install-cancel">
+                    {{ t("settings.mcpCatalog.cancel") }}
+                </AlertDialogCancel>
+                <Button
+                    data-testid="instance-node-runtime-install-confirm"
+                    :disabled="nodeRuntimeSubmitting"
+                    @click="installNodeRuntime"
+                >
+                    {{ t("settings.mcpCatalog.confirmAdd") }}
+                </Button>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+
+    <AlertDialog
+        :open="nodeRuntimeUninstallConfirmOpen"
+        @update:open="(open) => (nodeRuntimeUninstallConfirmOpen = open)"
+    >
+        <AlertDialogContent data-testid="instance-node-runtime-uninstall-dialog">
+            <AlertDialogHeader>
+                <AlertDialogTitle>
+                    {{ t("settings.instanceResources.delete") }} Node.js
+                </AlertDialogTitle>
+                <AlertDialogDescription class="break-all font-mono">
+                    {{ nodeRuntime?.installDir ?? "—" }}
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel data-testid="instance-node-runtime-uninstall-cancel">
+                    {{ t("settings.mcpCatalog.cancel") }}
+                </AlertDialogCancel>
+                <Button
+                    variant="destructive"
+                    data-testid="instance-node-runtime-uninstall-confirm"
+                    :disabled="nodeRuntimeSubmitting"
+                    @click="uninstallNodeRuntime"
+                >
+                    {{ t("settings.instanceResources.delete") }}
+                </Button>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+</template>

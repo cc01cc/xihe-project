@@ -29,23 +29,13 @@ import type {
     PolicyToolFaceQueryScope,
     PolicyToolFaceView,
 } from "../../types";
+import { BUILTIN_ACTION_CLASSES } from "./toolFaceConstants";
 
 const props = withDefaults(
     defineProps<{
-        /**
-         * 嵌进 approval-policy 域页的页签时置 true（design.md §7 / 决策 #7：工具分类归入该域，
-         * 不单独占顶级设置页）。嵌入态不再输出 24px 页级标题与「XH / Policy」眉标——
-         * 层/域标题由 SettingsLayout 与域页提供，页内再造一个大标题会破坏 24>18>14 的层级。
-         */
+        /** 嵌入 approval-policy 域页时置 true；嵌入态不再输出页级标题与眉标。 */
         embedded?: boolean;
-        /**
-         * G9（PLAN-0752 / task-153）：把视图范围**锁死**在一个 scope 上。
-         *
-         * <p>工作区层页签传 `workspace`：层只由 URL 表达（`/workspace/:id/settings/:domain`），
-         * 所以工作区层页里不该出现「切到实例视图」的范围选择器 —— 那是另一个层的配置面，
-         * 而实例视图本来就要求 `cap:instance:admin`（`PolicyController.java:60-69` +
-         * `ToolFaceService.java:154-159`）。不传 = 保持原行为。</p>
-         */
+        /** G9/task-153：把视图范围锁死在一个 scope；工作区层页签传 workspace，不传保持原行为。 */
         scopeLock?: PolicyToolFaceQueryScope;
         /** 资源区宿主可换标题；缺省仍是「工具分类」。 */
         titleKey?: string;
@@ -67,22 +57,9 @@ const { t } = useI18n(),
     authStore = useAuthStore(),
     policyAdmin = usePolicyAdminStore();
 
-const BUILTIN_ACTION_CLASSES = [
-    "read",
-    "write",
-    "delete",
-    "exec",
-    "network",
-    "credential",
-] as const;
 const UNCLASSIFIED = "unclassified";
 
-/**
- * task-74：instance scope 的对端判据是 `MANAGE_WORKSPACE_POLICY` **动作原子**，
- * 见 `policy/PolicyController.java:166-168` —— 那里的 `isAdmin()` 是
- * `requesterAuthority.holdsActionAtom(ACTION_MANAGE_WORKSPACE_POLICY)`，**不是** `cap:instance:admin`。
- * 用能力位会让「有原子无 cap」的人看不到 instance 选项（UI 比 CP 严）。
- */
+/** task-74：instance scope 用 MANAGE_WORKSPACE_POLICY 动作原子，不用 cap:instance:admin。 */
 const scopeOptions = computed<PolicyToolFaceQueryScope[]>(() =>
     props.scopeLock
         ? [props.scopeLock]

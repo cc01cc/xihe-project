@@ -5,14 +5,13 @@ import { useAgentStore } from "../../../../stores/agent";
 import { useCheckpointStore } from "../../../../stores/checkpoint";
 import { useChatStore } from "../stores/chat.ts";
 import { logger } from "../../../../lib/logger";
-import { normalizeRefusalCode, presentError } from "../../../../lib/errorMessages";
+import { normalizeRefusalCode } from "../../../../lib/errorMessages";
 import { normalizeToolEntityRefs } from "../../../../lib/toolEntityRefs";
 import { chatTransport } from "../../../../services/chatTransport";
 import { notifySessionConnection, notifySessionEvent } from "../sessionEvents";
 import { applyTransportAttempt, applyTransportProgress } from "../transportLive";
 import { EventKeys } from "../eventKeys.ts";
 import {
-    ApiError,
     apiAuthHeaders,
     apiRaw,
     normalizeApprovalRequest,
@@ -30,6 +29,12 @@ import {
     toolResultStatus,
 } from "./sse/envelope";
 import type { SSECallbacks, SSEErrorPayload, SendMessageOptions } from "./sse/types";
+import {
+    asErrorPayload,
+    isTerminalConnectionFailure,
+    localizedErrorText as errorText,
+    sendErrorMessage,
+} from "./sse/errorText";
 
 // 兼容既有引用路径：spec 与组件一直从 "../composables/useSSE" 取这两个解析函数与类型。
 export { parseAgentContextTruncation, parseParticipantEnvelope } from "./sse/envelope";
@@ -101,40 +106,6 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
         isStreaming.value = runScopes.size > 0;
     }
 
-    function asErrorPayload(cause: unknown, fallbackCode = "AGENT_STREAM_FAILED"): SSEErrorPayload {
-        if (cause instanceof ApiError) {
-            return {
-                code: cause.problem.code,
-                detail: cause.problem.detail ?? cause.message,
-                requestId: cause.problem.requestId,
-                runId: cause.problem.runId,
-                provider: cause.problem.provider,
-                model: cause.problem.model,
-                retryable: cause.problem.retryable,
-                outcome: cause.problem.outcome,
-                retryAfterSeconds:
-                    cause.problem.retryAfterSeconds ?? cause.retryAfterSeconds ?? undefined,
-                resourceKind: cause.problem.resourceKind,
-            };
-        }
-        return {
-            code: fallbackCode,
-            detail: cause instanceof Error ? cause.message : String(cause),
-            retryable: true,
-            outcome: "error",
-        };
-    }
-
-    /**
-     * 与 `chatTransport.isFatalError` 保持同一条行为边界：4xx（429 除外）是终态。
-     * 这里不重试、不猜测；429 仍由 transport 的退避重试处理，归入 `reconnecting`。
-     */
-    function isTerminalConnectionFailure(cause: unknown): boolean {
-        if (!(cause instanceof ApiError)) return false;
-        const status = cause.problem.status;
-        return status >= 400 && status < 500 && status !== 429;
-    }
-
     function markDisconnected(): void {
         isConnected.value = false;
         connectionState.value = "disconnected";
@@ -143,36 +114,6 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
     function markReconnecting(): void {
         isConnected.value = false;
         connectionState.value = "reconnecting";
-    }
-
-    /**
-     * D23-27：代发被拒的两个业务码必须给**本地化**提示（不直显 CP 英文 detail），
-     * 且因为发送已失败，不会留下乐观消息（`sendMessage` 返回 null，调用方不写 user 消息）。
-     */
-    function sendErrorMessage(payload: SSEErrorPayload): string {
-        if (payload.code === "PARTICIPANT_CAP_DENIED") {
-            return i18n.global.t("workspace.speakAsCapDenied");
-        }
-        if (payload.code === "PARTICIPANT_DISABLED") {
-            return i18n.global.t("workspace.speakAsDisabled");
-        }
-        // task-1512: no-recipient and binding refusals are actionable business states; the
-        // composer must not show the CP code (the failed run bar uses the same pair).
-        if (payload.code === "NO_RECIPIENT") {
-            return i18n.global.t("chat.noRecipient");
-        }
-        if (payload.code === "API_TYPE_REBIND_REQUIRED") {
-            return i18n.global.t("chat.rebindRequired");
-        }
-        return errorText(payload);
-    }
-
-    /**
-     * task-45：SSE 错误帧走**统一入口** —— 主文案只给可读句子（聊天气泡里不塞折叠控件），
-     * `code` 与 CP 原始 detail 由调用点的 `logger` 留痕（改前直接渲染 `CODE: english detail`）。
-     */
-    function errorText(failure: SSEErrorPayload): string {
-        return presentError(i18n.global.t, { code: failure.code, detail: failure.detail }).copy;
     }
 
     function resetStreamTimeout() {
@@ -211,15 +152,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
         }
     }
 
-    /**
-     * Run scope: which runs' assistant bubbles this *connection* is currently feeding.
-     *
-     * The session SSE is persistent — `done` terminates a **run**, not the stream, and the same
-     * connection can carry up to `maxConcurrentRunsPerSession` runs at once (PLAN-0645 M0/M1).
-     * Scopes are keyed by runId so run B's tokens open B's bubble instead of flipping the scope
-     * A is feeding; the empty-string key is the fallback for runId-less tokens and never takes a
-     * runId-carrying token away from its own scope.
-     */
+    /** Run scope：同一连接可同时喂多个 run；按 runId 隔离，空串只作无 runId 回退。 */
     function openRunScope(runId: string | undefined) {
         const key = scopeKey(runId);
         if (runScopes.has(key)) {
@@ -263,14 +196,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
             activeApprovalEpoch !== null &&
             !agentStore?.isApprovalEpochCurrent(activeSessionId, activeApprovalEpoch)
         ) {
-            // task-21 / F2：epoch 是**连接身份**的一部分（agent store 的上下文代次）。上下文被重置后
-            // （`agentStore.reset()` / `clearPendingApprovals()`）旧连接捕获的 epoch 就过期，此后
-            // 每一帧都该丢——但**只丢不重连，整条 SSE 会永久失聪**。2026-11-18 真栈实测：会话深链
-            // 首屏 SSE 先连上（捕获 `0:0`），随后 AppLayout 的 hydration watch 调
-            // `agentStore.reset()`（epoch 变 `1:0`）⇒ heartbeat / approval / `derived_state_changed`
-            // 全部静默丢弃，父会话页 25s 内 0 次 derived-state 重读，anchor 状态停在 running。
-            // 丢这一帧是对的（它属于旧上下文），**不重建连接是错的**：重建后 `onOpen` 会发一次
-            // refresh 信号，视图自己追平（Inbox/derived-state 是 durable 读面，SSE 只是提示）。
+            // task-21：epoch 过期时丢帧并重建连接；只丢不重连会让整条 SSE 永久失聪。
             logger.warn("SSE approval epoch changed; reconnecting session stream", {
                 sessionId: activeSessionId,
                 captured: activeApprovalEpoch,

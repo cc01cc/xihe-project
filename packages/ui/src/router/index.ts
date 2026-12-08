@@ -69,27 +69,8 @@ function redirectLegacyToolFacesTab(to: RouteLocationNormalized): RouteLocationR
 }
 
 /**
- * task-96（用户裁定「智能体是组织成员，不是资源」）：资源区不再有智能体页 ⇒ 旧 URL **302** 到新家。
- *
- * <p><b>为什么 302 写在本文件、不写 `lib/legacyRoutes.ts`</b>：那个文件的自述语义是「一次性删除、
- * 不留 redirect」（决策 10，用户 2026-11-12），消费者 `router/__tests__/legacy-paths.spec.ts` 与
- * `e2e/mock/resources-ia.spec.ts` 都按「旧资源路径必须 404」断言。一个文件同时承担两种相反语义，
- * 下一个人必然挑对自己方便的那条。302 的既有先例全在本文件（`instance/agent-profile`、
- * `workspace-default/agent-config`、`tool-faces`），本条与它们同形。</p>
- *
- * <p><b>分流口径</b>（三条落点由 `task-91` 建成）：</p>
- * <ul>
- *   <li>`?layer=INSTANCE` ⇒ 组织成员页（task-1471：实例层智能体管理已并入成员详情）；</li>
- *   <li>`?layer=WORKSPACE` ⇒ 该工作区的成员页（智能体在工作区侧一直是**成员/绑定**面）。
- *       workspaceId 先取 `?workspaceId=`（历史深链可能带），再回退页签上下文
- *       （`readTabWorkspaceId()` = sessionStorage `xihe-workspace`，`lib/workspaceContext.ts:33`）；
- *       **两者都没有时不猜工作区**，回组织成员页；</li>
- *   <li>其余（缺省 / `?layer=USER` / 非法值）⇒ 组织成员页（资源侧默认层就是 `USER`，且用户
- *       2026-11-14 ④ 已裁定「智能体个人属于成员管理，并不是在设置域里面」）。</li>
- * </ul>
- *
- * <p>**不返回 404**：这些 URL 在文档、e2e 与用户书签里都存在，404 的支持成本高于一次跳转 ——
- * 与 `agent-profile` 那条（下方 `instance/agent-profile`）同一理由。</p>
+ * task-96：旧智能体资源 URL 302 到成员页（INSTANCE → 组织成员，WORKSPACE → 工作区成员）。
+ * 不返回 404；302 语义留在本文件，legacyRoutes 仍只负责「已删除路径必须 404」。
  */
 function agentResourceLocation(to: { query: Record<string, unknown> }): RouteLocationRaw {
     const raw = typeof to.query.layer === "string" ? to.query.layer.toUpperCase() : "";
@@ -201,13 +182,7 @@ const router = createRouter({
                             },
                         },
                         {
-                            // 会话页属于工作台容器内部（不进二级导航：它没有独立入口，
-                            // 入口是会话列表），所以**不带** `meta.workspacePage`。
-                            // task-33（DSD-1472）：name 与路径段一并用 `session`（与页名「会话」同心），
-                            // **不做**旧形态兼容（书签/深链/上一跳恢复都不认旧地址）。
-                            // task-118（D-1907 rev7）：会话页连**壳层那一条工作区导航带**也不要
-                            // （`workspace-nav-*` 计数必须为 0）。用 meta 表达页面语义、由壳层读，
-                            // 而不是在壳里按 name 判死——这样以后加「容器内页」只加一行 meta。
+                            // 会话页在容器内部：不带 workspacePage / 工作区导航带；name 统一用 session。
                             path: "session/:sessionId",
                             name: "workbench-session",
                             component: () =>
@@ -245,14 +220,7 @@ const router = createRouter({
                             },
                         },
                         {
-                            /**
-                             * PLAN-0773 M4-2（task-210）：**本工作区**的资源页 —— 四个资源
-                             * （技能 / MCP / 凭据 / 智能体），层**固定「本工作区」**，平台层与
-                             * 用户层只作只读引用（链接到 `/resources/<id>?layer=`）。
-                             *
-                             * <p>资源清单**不在这里**：由 `RESOURCE_DEFS` 里「有 WORKSPACE 层」的资源
-                             * 派生（`WorkspaceResourcesView.vue` 一个地方算），本文件只登记这一页。</p>
-                             */
+                            /** PLAN-0773 M4-2：本工作区资源页；清单由 WorkspaceResourcesView 从 RESOURCE_DEFS 派生。 */
                             path: "resources",
                             name: "workspace-resources",
                             component: () =>
@@ -363,14 +331,7 @@ const router = createRouter({
                     path: "workspace-default",
                     redirect: () => defaultLayerPath("workspace-default"),
                 },
-                /**
-                 * task-485 / task-226 D4（用户 2026-11-14 ④「智能体个人属于成员管理，并不是在设置域
-                 * 里面」）：`agent-profile` 撤出设置区 ⇒ 旧深层链接 **302 到成员管理**，不做 404。
-                 *
-                 * <p>为什么必须 302：旧 URL 在文档、e2e 与用户书签里都在（`settingsIa.spec.ts` 曾断言
-                 * 这条路径存在）；404 会变成「点了没反应/白屏」的支持成本。与既有先例同形
-                 * （`?tab=members` → 成员页、`tool-faces` → 资源 > 内置工具）。</p>
-                 */
+                /** task-485：agent-profile 撤出设置区，旧深层链接 302 到成员管理，不做 404。 */
                 {
                     path: "instance/agent-profile",
                     redirect: { name: "org-members" },
@@ -493,25 +454,8 @@ const router = createRouter({
         },
         {
             /**
-             * task-934（R4）：全局导航「自动化任务」的**顶层落点**。
-             *
-             * <p>为什么此前点不动：`lib/globalModules.ts` 的 `SCHEDULED_TASKS_PATH` 一直是
-             * `/scheduled-tasks`，但本文件只注册了工作区子路由 `workspace-scheduled-tasks`
-             * （`/workbench/:id/scheduled-tasks`）⇒ `/scheduled-tasks` 落到文件末尾的
-             * `/:pathMatch(.*)* → /workbench`，再被 tab 上下文守卫恢复回原会话页
-             * （**URL 逐字不变、无报错**，入口是死的）。</p>
-             *
-             * <p>与 `/members` 同形（实例级面、无工作区上下文、直挂 `ModuleStage`）；
-             * 页面根自己声明滚动（`check-ui-route-scroll.mjs` 的判据）。**不**复用
-             * `/workbench/:id/scheduled-tasks`：那是另一个面（工作区作用域），需要 workspaceId，
-             * 两个面不互相挂载（`globalModules.spec.ts` 的存在性断言）。</p>
-             *
-             * <p><b>为什么这里写路径字面量、不 import `SCHEDULED_TASKS_PATH`</b>：
-             * `internal/A03-xihe/scripts/check-ui-route-scroll.mjs` 是**静态**扫描（它只认字面量，
-             * 认不出常量引用），改成本常量会让它看不见这条顶层页（`/members` 同理）。所以
-             * 「与模块表同源」不靠共享变量，而靠**程序判据**：`scripts/check-route-registry.mjs`
-             * 与 `lib/__tests__/globalModules.spec.ts` 逐项 `router.resolve()`，任一侧改名而未同步
-             * 另一侧即 FAIL。</p>
+             * task-934：/scheduled-tasks 是全局顶层落点，与工作区子路由是两个面。
+             * 路径必须写字面量（静态滚动门只认字面量）；同源性由 route-registry 与单测逐项解析保证。
              */
             path: "/scheduled-tasks",
             name: "scheduled-tasks-overview",
@@ -520,21 +464,8 @@ const router = createRouter({
         },
         {
             /**
-             * PLAN-0772 M2（design.md 目标 1 + 决策 10）：资源面独立成**第三个顶层入口**。**
-             *
-             * <p>旧资源入口（原先挂在 `/settings/**` 下的凭据 / MCP / 技能 / 智能体 / 知识库）
-             * **一次性删除、不留 redirect** —— 用户 2026-11-12 裁定「不用考虑旧的兼容性，要改就全改，
-             * 一次性改」。留着 redirect 会留下两套路径语义，日后没人敢删；删干净则是**可判定**的
-             * 完成判据（`git grep` 归 0）。</p>
-             *
-             * <p><b>具体是哪几条不在这里重复</b>：清单的**唯一单源**是
-             * `src/lib/legacyRoutes.ts` 的 `LEGACY_RESOURCE_PATHS`（`task-315` 收口 `297` 缺口 3 ——
-             * 此前这段注释与 unit 守卫、e2e 404 负断言三处手抄，任一处漏改就静默过期）。
-             * 要新增"已删除路径"，改那个模块即可，两个车道的判据会同时跟上。</p>
-             *
-             * <p>层在 `?layer=`（大写），不在路径段：一资源一页 + 页内层 tab（决策 2）。
-             * 路由只注册**真实存在的资源**（`RESOURCE_DEFS` 里没有 gaps 的），knowledge 单独一条
-             * 缺口落点（左栏不链接它，但深链不该 404）。</p>
+             * PLAN-0772 M2：资源面独立顶层入口；旧 /settings 资源路径一次性删除、不留 redirect。
+             * 已删除路径清单唯一单源是 lib/legacyRoutes.ts；层走 ?layer=，knowledge 单独缺口落点。
              */
             path: RESOURCES_ENTRY_PATH,
             component: () => import("../layouts/ResourcesLayout.vue"),
@@ -589,14 +520,7 @@ const router = createRouter({
                     component: RESOURCE_VIEWS[def.id],
                     meta: { resourceId: def.id },
                 })),
-                /**
-                 * 资源详情单页（task-228）：`/resources/<id>/:pk`，`pk` 在**资源 + 层**内唯一。
-                 *
-                 * <p>为什么按资源展开成 4 条而不是一条通用 `:resourceId` 路由：`ResourcesLayout`
-                 * 只从**静态** `meta.resourceId` 求资源（层 tab / 面包屑 / 左栏高亮全靠它），
-                 * 一条参数化路由会让布局在 meta 缺失时掉回默认资源（`credentials`），
-                 * 于是 `/resources/skills/x` 的层 tab 会画成凭据的 —— 静态展开则 typecheck 可查漏项。</p>
-                 */
+                /** task-228：按资源静态展开详情路由，保证 meta.resourceId 可查、层 tab 不回落。 */
                 ...RESOURCE_DEFS.filter((def) => (def.gaps ?? []).length === 0).map((def) => ({
                     path: resourceDetailRoutePath(def.id),
                     name: resourceDetailRouteName(def.id),
@@ -612,28 +536,14 @@ const router = createRouter({
                     meta: { resourceId: "knowledge" },
                 },
                 {
-                    /**
-                     * 知识库**没有实体、没有列表行、没有详情**（G3：CP 无表、无 CRUD）。
-                     *
-                     * <p>仍注册一条详情落点而不是让它掉进 404：深链 `/resources/knowledge/<任意>` 要
-                     * 给出**明确的"没有详情面"解释**（诚实态），而不是"这条路由不存在"的误导 ——
-                     * 用户点到的明明是资源区里真实存在的资源。`beforeEnter` 与其它详情一致，
-                     * 把 `?layer=` 规范化（knowledge 无层 ⇒ 恒回落 `WORKSPACE`）。</p>
-                     */
+                    /** 知识库无实体（G3）；仍注册详情落点以呈现「没有详情面」诚实态，而非 404。 */
                     path: resourceDetailRoutePath("knowledge"),
                     name: resourceDetailRouteName("knowledge"),
                     component: () => import("../views/resources/ResourceDetailView.vue"),
                     meta: { resourceId: "knowledge" },
                     beforeEnter: normalizeResourceLayerQuery("knowledge"),
                 },
-                /**
-                 * task-96：资源区的智能体页已摘除（用户裁定「智能体是组织成员，不是资源」）。
-                 * 旧 URL 302 到新家（分流见 `agentResourceLocation`）；**详情**也 302 到列表级落点 ——
-                 * 详情页没有独立新家，让书签落到列表比 404 好。
-                 *
-                 * <p>两条都必须显式写在这里：列表与详情原先由 `RESOURCE_DEFS` **派生**，摘除定义后
-                 * 它们会连同路由一起消失，留下的 URL 就变成 404 —— 而 404 洽洽是本卡要避免的那件事。</p>
-                 */
+                /** task-96：智能体资源页已摘除，列表与详情旧 URL 都 302 到成员页。 */
                 {
                     path: "agents",
                     redirect: (to) => agentResourceLocation(to),
@@ -773,14 +683,7 @@ router.beforeEach(async (to, from) => {
     return true;
 });
 
-/**
- * task-111 / D-1754 ①：上一跳（`xihe-last-location`）的**唯一写点**。
- *
- * 写点必须是 `afterEach`（卡面 H2）：导航被守卫 redirect 时（非 UUID 深链、入口
- * 弹走等），`afterEach` 只对**真正落地**的那次导航触发 —— redirect 目标不会被记成
- * 上一跳；写点若在 `beforeEach`，被弹走的深链目标会先被写下来，冷启恢复就会撞回
- * 那个根本到不了的目标。哨兵：`plan-0608-browser.spec.ts`（只读，不许编辑）。
- */
+/** task-111：上一跳唯一写点必须在 afterEach，只记录真正落地的导航。 */
 router.afterEach((to, _from, failure) => {
     // 取消/重复（duplicated）的导航没有「到达」新位置，不写。
     if (failure) return;

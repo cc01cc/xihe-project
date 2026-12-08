@@ -26,20 +26,8 @@ const agentStore = useAgentStore();
 const auth = useAuthStore();
 
 /**
- * task-352 / `D-1206`：本组件从「左栏唯一的列表」降级为**一个工作区分组**的会话行渲染器。
- *
- * <p>两种数据来源，判据不同：
- * ① **省略 `sessions`** ⇒ 仍是当前工作区的 live 投影（`sessionStore.sessions`）；
- * ② **传入 `sessions`** ⇒ 这是工作区分组交给本组件的**渲染快照**（含当前工作区按 7/50
- *    截断后的行，task-1432）。别组的行**只读**：改名/分叉/删除的写入走的是
- *    `X-Workspace-Id` 里的 tab 上下文，就地改会打到当前工作区 —— 选中则交给上层先切上下文。</p>
- *
- * <p>③ **`standalone`**（task-373 / `D-1228`）⇒ 独立会话分组的快照：没有工作区可切，
- *    选中走 `standaloneChatPath`；写入（改名/分叉/删除）一律关闭 —— CP 的会话写面仍取
- *    `TenantContext` 的 workspace，独立会话的写面要等 CP 侧补，前端不假装能改。</p>
- *
- * <p>空态（分组空 / 整列空 / 搜不到）**不在本组件**：那是分组层的判据，见
- * `WorkspaceSessionGroups.vue`。同一个组件里既渲染行又渲染两种空，正是 `task-349` 的原病。</p>
+ * 一个工作区分组的会话行渲染器：省略 sessions 用 live 投影，传入则用只读快照；
+ * standalone 分组只读并走独立会话路由。空态归 WorkspaceSessionGroups。
  */
 const props = withDefaults(
     defineProps<{
@@ -49,21 +37,9 @@ const props = withDefaults(
         workspaceId?: string | null;
         /** task-373：独立会话分组（无工作区）——只读快照 + 独立会话路由。 */
         standalone?: boolean;
-        /**
-         * task-152 / `D-1221` ④：本列表是否允许**用户排序**（L3 专用）。
-         *
-         * <p>默认 false ⇒ 渲染与改动前**逐字节一致**（不挂 `VueDraggable`、不加
-         * `data-session-id` 包裹层）：L2（工作区组内序）由 `task-153` 另立，
-         * 「同构所以顺手做」是最容易越界的一种理由。</p>
-         *
-         * <p>父层在**搜索态**必须传 false：过滤后的子集不是该分组的全部成员，
-         * 拿它写回会把不可见的行从顺序里抹掉（`orderPure.moveInList` 的口径）。</p>
-         */
+        /** task-152：是否允许用户排序；默认 false，搜索态父层必须传 false。 */
         sortable?: boolean;
-        /**
-         * 用户顺序（顶层 session id）；由**父层**从 `xihe-layout-global` 读出后传入，
-         * 本组件只做投影与交互、不碰持久化（单一 writer 纪律，`D-1222` ⑥）。
-         */
+        /** 用户顺序；父层读存储，本组件只投影、不持久化。 */
         order?: string[];
     }>(),
     { sessions: null, workspaceId: null, standalone: false, sortable: false, order: () => [] },
@@ -91,19 +67,7 @@ const orderedSessions = computed<Session[]>(() => {
     return [...list].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
 });
 
-/* ------------------------------------------------------------------------- *
- * task-152 / `D-1221` ④：独立会话（L3）的用户顺序
- *
- * 形状三条（卡面判据 3/4/6）：
- * ① 顺序只存**顶层 session id 数组**、在读侧投影 —— `replaceFromServer` 会整体替换
- *    `sessionStore.sessions`，把顺序存在组件里每次刷新/SSE 必丢；
- * ② **未知 id 落最前**（= 最近在上），不追加末尾；
- * ③ **子行随父移动**：拖拽单元是「父行 + 其 delegated 子行」整块，子行不可单独拖，
- *    否则 `rowsFor()` 的「子行紧跟父行」不变量被破。
- *
- * 已知边界（不是遗漏）：跨 tab 不做同步 —— 布局状态今天没有 storage/BroadcastChannel
- * 通道（`services/authChannel.ts` 是登出专用先例，不掺入），切 tab / 刷新重读即可。
- * ------------------------------------------------------------------------- */
+/* task-152：独立会话顺序只存顶层 session id；未知 id 落最前；子行随父整块移动。 */
 /** `aria-live` 的播报文本；先清空再写，重复按同一个键也要重播。 */
 const orderAnnouncement = ref("");
 /**

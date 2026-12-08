@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, ref, unref, watch } from "vue";
+import { computed, inject, ref, unref } from "vue";
 import { routeLocationKey } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useAgentStore } from "../../../../stores/agent";
@@ -33,18 +33,15 @@ import { useChatTeamBoard } from "../composables/useChatTeamBoard";
 import { useChatRunRecovery } from "../composables/useChatRunRecovery";
 import { useChatRevert } from "../composables/useChatRevert";
 import { useChatCompose } from "../composables/useChatCompose";
+import { useChatPanelLifecycle } from "./useChatPanelLifecycle";
+import { useChatPanelPrompts } from "./useChatPanelPrompts";
 
-/**
- * ChatPanel 编排层（task-1098 tranche2）：逻辑按域拆到 `../composables/*`，
- * 运行期状态带拆到 `ChatRunStatusBanners` 等子组件；spec 的 emit 契约、testid 与 DOM 层级保持不变。
- */
+/** ChatPanel 编排层：逻辑按域拆到 composables，emit 契约与 testid 不变。 */
 const props = withDefaults(
     defineProps<{
         sessionId: string;
         toolMode?: "none" | "workspace";
-        /** PLAN-0626 M2: mobile keeps the in-place settings expansion (no dock there). */
         isMobile?: boolean;
-        /** Automatic members-panel focus is desktop-only; mobile keeps it as an explicit action. */
         autoFocusMembers?: boolean;
     }>(),
     {
@@ -55,9 +52,7 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
-    /** D-1907 rev10（task-129）：the chat summary row opens the session-config container tab. */
     "open-context-panel": [];
-    /** task-1528：no-agent empty state opens the members panel so an agent can be added. */
     "open-members-panel": [];
 }>();
 
@@ -68,11 +63,7 @@ const agentStore = useAgentStore();
 const authStore = useAuthStore();
 const participantsStore = useSessionParticipantsStore();
 
-/**
- * task-1528 / task-1796：欢迎语与接收人提示共用「是否有可用 Agent」这一条判定；
- * 没有可用 Agent 时渲染「还没有智能体」空态，不再同时暗示会话可正常收发。
- * 名册尚未加载（或属于上一个会话）时保留既有欢迎语，避免正常会话首帧闪出「还没有智能体」。
- */
+/** task-1528：欢迎语与接收人提示共用「是否有可用 Agent」；名册未加载时保留欢迎语。 */
 const hasAgentRecipient = computed(() =>
     participantsStore.sessionId === props.sessionId && participantsStore.participants !== null
         ? participantsStore.hasAgentRecipient
@@ -86,47 +77,17 @@ const hasDefaultTo = computed(() =>
         : true,
 );
 
-/**
- * task-1687: a zero-agent session has exactly one useful first stop — the members panel.
- * Focus it once per session, after the roster has actually loaded (so the normal welcome
- * frame never flashes "no agent" while the request is still in flight). A config tab the
- * user already opened is left untouched; this signal only asks for `members`.
- */
-const zeroAgentFocusHandled = new Set<string>();
-watch(
-    [
-        () => props.sessionId,
-        () => props.autoFocusMembers,
-        () => participantsStore.sessionId,
-        () => participantsStore.participants,
-        hasAgentRecipient,
-    ],
-    ([sessionId, autoFocusMembers, rosterSessionId, participants, hasDefault]) => {
-        if (!sessionId || rosterSessionId !== sessionId || participants === null) return;
-        if (hasDefault || !autoFocusMembers || zeroAgentFocusHandled.has(sessionId)) return;
-        zeroAgentFocusHandled.add(sessionId);
-        // The parent workbench ref is only populated after mount; defer the signal so
-        // the first-frame path can actually focus `members` instead of dropping it.
-        void nextTick(() => emit("open-members-panel"));
-    },
-    { immediate: true, flush: "post" },
-);
-
-const suggestions = computed(() =>
-    props.toolMode === "workspace"
-        ? [
-              t("chat.suggest.listFiles"),
-              t("chat.suggest.openReadme"),
-              t("chat.suggest.explainSelection"),
-              t("chat.suggest.workspaceEnv"),
-          ]
-        : [
-              t("chat.suggest.weather"),
-              t("chat.suggest.writeEmail"),
-              t("chat.suggest.explainConcept"),
-              t("chat.suggest.summarizeCode"),
-          ],
-);
+const { suggestions } = useChatPanelPrompts({
+    sessionId: () => props.sessionId,
+    autoFocusMembers: () => props.autoFocusMembers,
+    rosterSessionId: () => participantsStore.sessionId,
+    participants: () => participantsStore.participants,
+    hasAgentRecipient,
+    openMembersPanel: () => emit("open-members-panel"),
+    hasDefaultTo,
+    toolMode: () => props.toolMode,
+    t,
+});
 
 const isStreaming = computed(() => chatStore.isStreaming(props.sessionId));
 const { selectedBranchId, branchOptions, branchLabels, mainBranchId } = useSessionBranches(
@@ -324,71 +285,31 @@ const {
     closeRevertResult,
 } = revertApi;
 const lastRunId = ref<string | undefined>(undefined);
-watch(
-    [currentRunId, () => props.sessionId],
-    ([runId]) => {
-        if (runId) lastRunId.value = runId;
-    },
-    { immediate: true },
-);
-
-let previousSessionId: string | null = null;
-watch(
-    () => props.sessionId,
-    (sessionId) => {
-        messagesApi.resetPaging();
-        derivedApi.resetDerivedState();
-        followUpApi.resetFollowUpQueue();
-        approvalsApi.resetApprovals();
-        sendApi?.resetSend();
-        if (previousSessionId && previousSessionId !== sessionId) {
-            stopRunCatchup(previousSessionId);
-            sessionRuns.value = [];
-            chatStore.detachLiveSession(previousSessionId);
-            lastRunId.value = undefined;
-        }
-        previousSessionId = sessionId;
-        if (sessionId) {
-            void loadSessionMessages(sessionId);
-            void derivedApi.refreshDerivedState(sessionId);
-            void refreshFollowUpQueue(sessionId);
-            catchUpInFlightRunProjection(sessionId);
-        }
-    },
-    { immediate: true },
-);
-
-onBeforeUnmount(() => stopAllCatchups());
-
-watch(selectedBranchId, (branchId, previousBranchId) => {
-    if (branchId && branchId !== previousBranchId && props.sessionId) {
-        // task-158：首屏自己解析出来的分支变化交给那次请求，不再发第二条同参数请求。
-        if (messagesApi.isBranchesResolving(props.sessionId)) return;
-        if (messagesApi.isMessageLoadInFlight(props.sessionId, branchId)) return;
-        if (messagesApi.isMessageHistoryCurrent(props.sessionId, branchId)) return;
-        void loadSessionMessages(props.sessionId);
-    }
-});
-
-watch(isStreaming, (streaming, previous) => {
-    if (streaming !== previous && props.sessionId) {
-        if (previous && !streaming) {
-            void loadSessionMessages(props.sessionId);
-            if (!derivedApi.hasRunCatchup(props.sessionId)) {
-                void refreshSessionRuns(props.sessionId);
-            }
-            guidancePanelRef.value?.refetch();
-        }
-        void refreshFollowUpQueue(props.sessionId);
-    }
+useChatPanelLifecycle({
+    sessionId: () => props.sessionId,
+    currentRunId,
+    selectedBranchId,
+    isStreaming,
+    messagesApi,
+    derivedApi,
+    followUpApi,
+    approvalsApi,
+    sendApi: () => sendApi,
+    chatStore,
+    sessionRuns,
+    guidancePanelRef,
+    lastRunId,
+    loadSessionMessages,
+    refreshSessionRuns,
+    refreshFollowUpQueue,
+    stopRunCatchup,
+    stopAllCatchups,
+    catchUpInFlightRunProjection,
 });
 </script>
 
 <template>
-    <!--
-        task-1890：列高只由父级决定（`h-full` + `max-h-full`），消息区是唯一可收缩项
-        （MessageList/ChatEmptyState 自带 `flex-1 min-h-0`），composer 用 `shrink-0` 自保。
-    -->
+    <!-- task-1890：列高由父级决定，消息区是唯一可收缩项，composer shrink-0。 -->
     <div class="flex flex-col h-full max-h-full min-h-0 flex-1 overflow-hidden">
         <SessionSettingsPanel
             :session-id="sessionId"
@@ -582,19 +503,7 @@ watch(isStreaming, (streaming, previous) => {
 </template>
 
 <style scoped>
-/*
- * task-1796: the composer's attachment and recipient surfaces are dense at narrow widths.
- * Keep the visual primitives untouched (they are owned by other components) and constrain
- * the slots from the composition root: filenames truncate instead of widening the strip,
- * and the TO/CC row lets the left field absorb pressure first.
- *
- * DOM seams are the stable testids already used by the composer specs. This is a layout
- * repair only; no new state or second styling system.
- *
- * task-1814: the attachment slot owns its own truncation and the recipient row stacks
- * below `sm`. Composition-level `overflow-x: clip` / `45%` caps were the cause of the
- * clipped CC column, not a protection; only the desktop row keeps a width cap.
- */
+/* task-1796/1814：只修 composer 槽位布局，截图/收件人组件自身不动。 */
 :deep([data-testid="composer-recipient-row"] > [data-testid="to-targets-bar"]) {
     flex: 1 1 0;
 }
