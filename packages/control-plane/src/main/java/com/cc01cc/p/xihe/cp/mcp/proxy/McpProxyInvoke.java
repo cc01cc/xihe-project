@@ -172,33 +172,10 @@ public class McpProxyInvoke {
             serverId = mapping.get(toolName);
         }
 
-        if (SPAWN_AGENT_TOOL.equals(toolName)) {
-            if (!access.internalService()) {
-                return new Route(toolName, earlyServerId, support.problem(HttpStatus.FORBIDDEN, "FORBIDDEN", "This MCP tool is available only to Agent services"));
-            }
-            serverId = CP_MCP_SERVER_ID;
-        }
-
-        if (ACQUIRE_CREDENTIAL_TOOL.equals(toolName)) {
-            if (!access.internalService()) {
-                return new Route(toolName, earlyServerId, support.problem(HttpStatus.FORBIDDEN, "FORBIDDEN", "This MCP tool is available only to Agent services"));
-            }
-            serverId = CP_MCP_SERVER_ID;
-        }
-
-        // PLAN-0628 M2b: the third CP-owned tool. Same shape as the two above — the route and its
-        // handler are one edit on purpose: a routable tool without a handler reports "broken tool",
-        // which is worse than a tool nobody can call (handoff-m2b §1).
-        if (SKILL_READ_TOOL.equals(toolName)) {
-            if (!access.internalService()) {
-                return new Route(toolName, earlyServerId, support.problem(HttpStatus.FORBIDDEN, "FORBIDDEN", "This MCP tool is available only to Agent services"));
-            }
-            serverId = CP_MCP_SERVER_ID;
-        }
-
-        // task-188 MVP5: the four team-task board tools are Agent-surface only (a human Lead
-        // drives the board through the UI read face + steer channel, D-1821). Same gate shape.
-        if (CP_OWNED_TEAM_TASK_TOOLS.contains(toolName)) {
+        // PLAN-0628 M2b / task-188 MVP5: every CP-owned tool is Agent-surface only, and the route
+        // and its handler stay one edit on purpose (a routable tool without a handler reports
+        // "broken tool", which is worse than a tool nobody can call).
+        if (isCpOwnedTool(toolName)) {
             if (!access.internalService()) {
                 return new Route(toolName, earlyServerId, support.problem(HttpStatus.FORBIDDEN, "FORBIDDEN", "This MCP tool is available only to Agent services"));
             }
@@ -303,7 +280,7 @@ public class McpProxyInvoke {
                 access.userId(), wsId, userPrincipalOnly, gatewayResources, List.of(),
                 runId, responderPrincipalId, null);
         if (!grantAllowed) {
-            sse.send(sessionId, EventKeys.TOOL_EXEC_DENIED.key(), Map.of("tool", toolName, "reason", "authorization grant denied"));
+            sendToolNotice(sessionId, EventKeys.TOOL_EXEC_DENIED, toolName, "authorization grant denied");
             audit.record(sessionId, toolName, "authorization_grant_denied", "no matching grant or workspace membership");
             // PLAN-0649 follow-up (2026-11-04): a pre-dispatch refusal must still answer with the
             // tool-result envelope. A bare 403 is turned by the MCP SDK into the generic
@@ -316,8 +293,7 @@ public class McpProxyInvoke {
         audit.record(sessionId, toolName, "request", rewritten);
 
         if (verdict.effect() == PolicyEffect.DENY) {
-            sse.send(sessionId, EventKeys.TOOL_EXEC_DENIED.key(),
-                Map.of("tool", toolName, "reason", verdict.reason()));
+            sendToolNotice(sessionId, EventKeys.TOOL_EXEC_DENIED, toolName, verdict.reason());
             audit.record(sessionId, toolName, "deny", verdict.reason());
             // Same envelope rule as the authorization deny above: a policy DENY is a CP decision, so
             // the model gets a coded tool result instead of an HTTP error.
@@ -366,8 +342,8 @@ public class McpProxyInvoke {
                         return dispatch.cpToolErrorResponse(body, refused.getCode());
                     }
                 }
-                sse.send(sessionId, EventKeys.TOOL_EXEC_APPROVAL_REQUIRED.key(),
-                    Map.of("tool", toolName, "reason", verdict.reason()));
+                sendToolNotice(sessionId, EventKeys.TOOL_EXEC_APPROVAL_REQUIRED, toolName,
+                        verdict.reason());
                 audit.record(sessionId, toolName, "approval_required", verdict.reason());
                 return approval.approvalRequired(wsId, sessionId, toolName, body, headers, access);
             }
@@ -496,5 +472,19 @@ public class McpProxyInvoke {
 
     /** task-1264：routeToolCall 的定位结果（error 非空表示已生成终态响应）。 */
     private record Route(String toolName, String serverId, ResponseEntity<String> error) {
+    }
+
+    /** CP-owned tools share one Agent-surface gate; adding a tool must not fork the rule. */
+    private static boolean isCpOwnedTool(String toolName) {
+        return SPAWN_AGENT_TOOL.equals(toolName)
+                || ACQUIRE_CREDENTIAL_TOOL.equals(toolName)
+                || SKILL_READ_TOOL.equals(toolName)
+                || CP_OWNED_TEAM_TASK_TOOLS.contains(toolName);
+    }
+
+    /** Emits one tool-execution notice; the wire key is owned by {@link EventKeys}. */
+    private void sendToolNotice(String sessionId, EventKeys.EventKey key, String toolName,
+            String reason) {
+        sse.send(sessionId, key.key(), Map.of("tool", toolName, "reason", reason));
     }
 }
