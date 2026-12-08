@@ -5,6 +5,7 @@ import { Download, HardDrive, RefreshCw, Trash2 } from "@lucide/vue";
 import Loader2 from "@/components/MotionStateIcon.vue";
 
 import { formatFileSize } from "../../lib/fileSize";
+import { validateField } from "../../lib/formValidation";
 import type { InstanceCredential } from "../../services/instanceResources";
 import type { useInstanceMcpRuntime } from "./useInstanceMcpRuntime";
 import { Badge } from "../ui/badge";
@@ -26,6 +27,16 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
+/**
+ * The same rules the shared validator exposes: the submit button stays disabled while any
+ * entry field is invalid, so a bad registry key or a non-http URL never reaches CP.
+ */
+const nodeProxyEntryValid = computed(() => {
+    const key = validateField("instance.nodeProxyKey", nodeProxyEntry.value.proxyKey);
+    const url = validateField("instance.nodeProxyUrl", nodeProxyEntry.value.url);
+    const noProxy = validateField("instance.nodeProxyNoProxy", nodeProxyEntry.value.noProxy);
+    return key.valid && url.valid && noProxy.valid;
+});
 const {
     nodeRuntime,
     nodeRuntimeCause,
@@ -310,6 +321,7 @@ function credentialLabel(credentialId: string | null): string {
                         </span>
                         <input
                             v-model="nodeProxyEntry.proxyKey"
+                            data-form-field="instance.nodeProxyKey"
                             class="rounded-md border border-border bg-background px-2 py-1 font-mono"
                             data-testid="instance-node-download-proxy-key"
                             required
@@ -321,6 +333,7 @@ function credentialLabel(credentialId: string | null): string {
                         </span>
                         <input
                             v-model="nodeProxyEntry.url"
+                            data-form-field="instance.nodeProxyUrl"
                             class="rounded-md border border-border bg-background px-2 py-1 font-mono"
                             data-testid="instance-node-download-proxy-url"
                             required
@@ -332,6 +345,7 @@ function credentialLabel(credentialId: string | null): string {
                         </span>
                         <select
                             v-model="nodeProxyEntry.credentialId"
+                            data-form-field="instance.nodeProxyCredential"
                             class="rounded-md border border-border bg-background px-2 py-1"
                             data-testid="instance-node-download-proxy-credential"
                         >
@@ -357,6 +371,7 @@ function credentialLabel(credentialId: string | null): string {
                         </span>
                         <input
                             v-model="nodeProxyEntry.noProxy"
+                            data-form-field="instance.nodeProxyNoProxy"
                             class="rounded-md border border-border bg-background px-2 py-1 font-mono"
                             data-testid="instance-node-download-proxy-no-proxy"
                         />
@@ -366,7 +381,7 @@ function credentialLabel(credentialId: string | null): string {
                             type="submit"
                             size="sm"
                             data-testid="instance-node-download-proxy-save"
-                            :disabled="nodeProxySubmitting"
+                            :disabled="nodeProxySubmitting || !nodeProxyEntryValid"
                         >
                             {{ t("settings.downloadProxy.entrySubmit") }}
                         </Button>

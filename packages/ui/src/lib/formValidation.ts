@@ -26,6 +26,10 @@ export type FormFieldRuleId =
     | "principal.name"
     | "principal.systemPrompt"
     | "orgMember.email"
+    | "instance.nodeProxyKey"
+    | "instance.nodeProxyUrl"
+    | "instance.nodeProxyCredential"
+    | "instance.nodeProxyNoProxy"
     | "username";
 
 export type FieldIssueCode =
@@ -150,6 +154,58 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
         },
         messages: {
             invalid: "settings.providerHub.modelDiscoveryUrlInvalid",
+        },
+    },
+    // Runtime download proxy entry: the key addresses a registry row, so it must be a
+    // plain token; the URL is http-only because the download path supports http proxies only.
+    "instance.nodeProxyKey": {
+        id: "instance.nodeProxyKey",
+        required: true,
+        trim: true,
+        custom: (value) => {
+            if (!value) return null;
+            return /^[A-Za-z0-9._-]+$/.test(value) ? null : "pattern";
+        },
+        messages: {
+            required: "settings.downloadProxy.entryKeyRequired",
+            pattern: "settings.downloadProxy.entryKeyInvalid",
+        },
+    },
+    "instance.nodeProxyUrl": {
+        id: "instance.nodeProxyUrl",
+        required: true,
+        trim: true,
+        custom: (value) => {
+            if (!value) return null;
+            try {
+                const url = new URL(value);
+                if (url.protocol !== "http:") return "invalid";
+                return url.hostname && url.port ? null : "invalid";
+            } catch {
+                return "invalid";
+            }
+        },
+        messages: {
+            required: "settings.downloadProxy.entryUrlRequired",
+            invalid: "settings.downloadProxy.entryUrlInvalid",
+        },
+    },
+    "instance.nodeProxyCredential": {
+        id: "instance.nodeProxyCredential",
+        required: false,
+        trim: true,
+        messages: {},
+    },
+    "instance.nodeProxyNoProxy": {
+        id: "instance.nodeProxyNoProxy",
+        required: false,
+        trim: true,
+        custom: (value) => {
+            if (!value) return null;
+            return /^[^,]+(?:,[^,]+)*$/.test(value.replace(/\s/g, "")) ? null : "pattern";
+        },
+        messages: {
+            pattern: "settings.downloadProxy.entryNoProxyInvalid",
         },
     },
     /**
