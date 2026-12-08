@@ -4177,6 +4177,154 @@ paths:
       responses:
         '200': { description: Non-persistent validation; invalid source returns valid=false, content: { application/json: { schema: { $ref: '#/components/schemas/ApiRequestTemplateValidation' } } } }
         '400': { $ref: '#/components/responses/Problem' }
+  /api/v1/context-templates/{layer}:
+    post:
+      tags: [config]
+      operationId: createContextTemplate
+      summary: Create one custom context-template family at revision 1
+      description: >-
+        Appends one custom context-template revision to the selected layer and returns it.
+        The server assigns id and version=1; clients never supply either. The built-in
+        instance template is a code-owned projection and cannot be created through this route.
+        All append-only, component-manifest, document-marker and layer-default rules remain
+        enforced by ContextTemplateService.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: layer, required: true, schema: { type: string, enum: [instance, user, workspace-default, workspace] } }
+        - { in: query, name: workspaceId, required: false, schema: { type: string, format: uuid }, description: 'Required for layer=workspace when the request carries no workspace context; ignored for other layers.' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ContextTemplateWriteRequest' } } }
+      responses:
+        '201': { description: Created immutable context-template revision, content: { application/json: { schema: { $ref: '#/components/schemas/ContextTemplateRevision' } } } }
+        '400': { description: 'INVALID_CONTEXT_TEMPLATE or INVALID_LAYER', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN — missing WRITE_INSTANCE_CONTENT, MANAGE_WORKSPACE_DEFAULT_CONFIG or WRITE_WORKSPACE_CONTENT', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/context-templates/{layer}/{templateId}/revisions:
+    post:
+      tags: [config]
+      operationId: appendContextTemplateRevision
+      summary: Append the next immutable revision of one context-template family
+      description: >-
+        The server computes version=max(existing)+1. Existing revisions are immutable; a
+        missing family answers 404 CONTEXT_TEMPLATE_NOT_FOUND. The built-in instance template
+        cannot be appended to. Layer defaults and references are preserved.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: layer, required: true, schema: { type: string, enum: [instance, user, workspace-default, workspace] } }
+        - { in: path, name: templateId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: workspaceId, required: false, schema: { type: string, format: uuid }, description: 'Required for layer=workspace when the request carries no workspace context; ignored for other layers.' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ContextTemplateWriteRequest' } } }
+      responses:
+        '201': { description: Appended context-template revision, content: { application/json: { schema: { $ref: '#/components/schemas/ContextTemplateRevision' } } } }
+        '400': { description: 'INVALID_CONTEXT_TEMPLATE or INVALID_LAYER', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { description: 'CONTEXT_TEMPLATE_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'CONTEXT_TEMPLATE_REVISION_IMMUTABLE or an administrator/env-locked config key', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/context-templates/{layer}/bindings:
+    put:
+      tags: [config]
+      operationId: setContextTemplateBindings
+      summary: Set or clear context-template defaults for one layer
+      description: >-
+        Applies exactly the binding keys present in the body. defaultTemplate is instance-only;
+        userDefault and providerModelDefaults are user-only; workspace and workspace-default may
+        store templates but cannot define defaults. A null value clears that binding. The
+        ContextTemplateService validates every reference against the same layer.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: layer, required: true, schema: { type: string, enum: [instance, user] } }
+        - { in: query, name: workspaceId, required: false, schema: { type: string, format: uuid }, description: 'Required for layer=workspace when the request carries no workspace context; ignored for other layers.' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ContextTemplateBindingsRequest' } } }
+      responses:
+        '200': { description: Binding keys applied, content: { application/json: { schema: { $ref: '#/components/schemas/ConfigWriteResult' } } } }
+        '400': { description: 'INVALID_CONTEXT_TEMPLATE or INVALID_LAYER', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/api-request-templates/{layer}:
+    post:
+      tags: [config]
+      operationId: createApiRequestTemplate
+      summary: Create one custom API request-template family at revision 1
+      description: >-
+        Appends one custom request-template revision and returns it. The server assigns id and
+        version=1; status=draft preserves an invalid bodySource for later editing, while
+        status=published runs the same strict API-Type validator as the existing save face.
+        Built-in revisions stay code-owned and are never persisted by this route.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: layer, required: true, schema: { type: string, enum: [instance, user, workspace-default, workspace] } }
+        - { in: query, name: workspaceId, required: false, schema: { type: string, format: uuid }, description: 'Required for layer=workspace when the request carries no workspace context; ignored for other layers.' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ApiRequestTemplateWriteRequest' } } }
+      responses:
+        '201': { description: Created request-template revision, content: { application/json: { schema: { $ref: '#/components/schemas/ApiRequestTemplate' } } } }
+        '400': { description: 'INVALID_REQUEST — missing fields, invalid status, or a published body failing API-Type validation', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+  /api/v1/api-request-templates/{layer}/{templateId}/revisions:
+    post:
+      tags: [config]
+      operationId: appendApiRequestTemplateRevision
+      summary: Append the next immutable revision of one API request-template family
+      description: >-
+        The server computes version=max(existing)+1 and keeps the family API Type immutable.
+        Published revisions cannot change or disappear; built-in families are read-only and
+        answer 409 API_REQUEST_TEMPLATE_REVISION_IMMUTABLE. Connection defaults and model
+        bindings are preserved.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: layer, required: true, schema: { type: string, enum: [instance, user, workspace-default, workspace] } }
+        - { in: path, name: templateId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: workspaceId, required: false, schema: { type: string, format: uuid }, description: 'Required for layer=workspace when the request carries no workspace context; ignored for other layers.' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ApiRequestTemplateWriteRequest' } } }
+      responses:
+        '201': { description: Appended request-template revision, content: { application/json: { schema: { $ref: '#/components/schemas/ApiRequestTemplate' } } } }
+        '400': { description: 'INVALID_REQUEST — missing fields, invalid status, API-Type changed, or a published body failing validation', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { description: 'API_REQUEST_TEMPLATE_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'API_REQUEST_TEMPLATE_REVISION_IMMUTABLE or an administrator/env-locked config key', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/api-request-templates/{layer}/connections/{connectionId}/binding:
+    put:
+      tags: [config]
+      operationId: setApiRequestTemplateBinding
+      summary: Set or clear one connection default or one per-model request-template binding
+      description: >-
+        model omitted or null writes connectionDefaultTemplates for the connection owner layer
+        and requires layer to equal that owner layer. A non-blank model writes
+        providerModelBindings[connectionId][model] on the selected layer. templateRef=null clears
+        the selected binding. The service revalidates visibility, API-Type compatibility and
+        immutable-revision existence; published revisions are never mutated.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: layer, required: true, schema: { type: string, enum: [instance, user, workspace] } }
+        - { in: path, name: connectionId, required: true, schema: { type: string, format: uuid } }
+        - { in: query, name: workspaceId, required: false, schema: { type: string, format: uuid }, description: 'Required for layer=workspace when the request carries no workspace context; ignored for other layers.' }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ApiRequestTemplateBindingWriteRequest' } } }
+      responses:
+        '200': { description: Binding applied or cleared, content: { application/json: { schema: { $ref: '#/components/schemas/ConfigWriteResult' } } } }
+        '400': { description: 'INVALID_REQUEST / INVALID_LAYER', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { description: 'PROVIDER_CONNECTION_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'API_TYPE_TEMPLATE_MISMATCH or an administrator/env-locked config key', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/config/model-config:
     get:
       tags: [config]
@@ -14676,6 +14824,78 @@ components:
     ApiRequestTemplateRef: { type: object, additionalProperties: false, required: [layer, templateId, version], properties: { layer: { type: string, enum: [instance, user, workspace, workspace-default] }, templateId: { type: string, format: uuid }, version: { type: integer, minimum: 1 } } }
     ApiRequestTemplate: { type: object, required: [id, version, name, apiTypeId, apiTypeVersion, bodySource, status], properties: { id: { type: string, format: uuid }, version: { type: integer, minimum: 1 }, name: { type: string }, description: { type: string }, apiTypeId: { type: string }, apiTypeVersion: { type: integer, minimum: 1 }, bodySource: { type: string, description: 'Strict JSON provider body. Only ${xh.*} slots declared in spec/fixtures/xh-variables.json are legal; substitution is single-pass and $${...} emits a literal. PLAN-0632 Gate G-0 slots: user_input, agent_instructions, skill_catalog, agent_memory, model ($.model only), rag_context (RAG data-role positions only), tools and conversation_history (structural splice only). An undeclared variable is rejected at publish and again at render time; it is never rendered as an empty string. Adding a slot requires changing both sides plus that fixture.' }, status: { type: string, enum: [draft, published] } } }
     ApiRequestTemplateValidation: { type: object, required: [valid, diagnostics], properties: { valid: { type: boolean }, diagnostics: { type: array, items: { type: object, required: [code, path, message], properties: { code: { type: string }, path: { type: string }, message: { type: string } } } } } }
+    ApiRequestTemplateWriteRequest:
+      type: object
+      additionalProperties: false
+      required: [name, apiTypeId, apiTypeVersion, bodySource, status]
+      properties:
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        apiTypeId: { type: string }
+        apiTypeVersion: { type: integer, minimum: 1 }
+        bodySource: { type: string, description: 'Raw provider body. status=draft preserves invalid source; status=published must pass the API-Type validator declared in spec/fixtures/xh-variables.json.' }
+        status: { type: string, enum: [draft, published] }
+    ApiRequestTemplateBindingWriteRequest:
+      type: object
+      additionalProperties: false
+      required: [templateRef]
+      properties:
+        model: { type: [string, 'null'], description: 'null or omitted writes the connection default; a non-blank model writes providerModelBindings[connectionId][model].' }
+        templateRef: { anyOf: [{ $ref: '#/components/schemas/ApiRequestTemplateRef' }, { type: 'null' }], description: 'Required; null clears the selected binding.' }
+    ContextTemplateComponent:
+      type: object
+      additionalProperties: false
+      required: [instanceId, type, enabled, config]
+      properties:
+        instanceId: { type: string, format: uuid }
+        type: { type: string, enum: [text, system_prompt, root_agents_md, conversation_history, tool_history, tool_definitions, workspace_tree, agents_md_tree, runtime_environment, agent_memory, skill_catalog] }
+        enabled: { type: boolean }
+        config: { type: object, additionalProperties: true, description: 'Type-specific shape validated by config-schemas/context-templates.json at write time.' }
+    ContextTemplateRevision:
+      type: object
+      additionalProperties: false
+      required: [id, version, name, description, document, components]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: string, maxLength: 1000 }
+        document: { type: string, maxLength: 262144 }
+        components: { type: array, items: { $ref: '#/components/schemas/ContextTemplateComponent' } }
+    ContextTemplateWriteRequest:
+      type: object
+      additionalProperties: false
+      required: [name, document, components]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        description: { type: [string, 'null'], maxLength: 1000 }
+        document: { type: string, maxLength: 262144, description: 'Component markers use {{component:<instanceId>}} and must resolve inside this revision.' }
+        components: { type: array, items: { $ref: '#/components/schemas/ContextTemplateComponent' } }
+    ContextTemplateRef:
+      type: object
+      additionalProperties: false
+      required: [layer, templateId, version]
+      properties:
+        layer: { type: string, enum: [instance, user, workspace] }
+        templateId: { type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+    ContextTemplateProviderModelDefault:
+      type: object
+      additionalProperties: false
+      required: [provider, model, templateId, version]
+      properties:
+        provider: { type: string, minLength: 1, maxLength: 80 }
+        model: { type: string, minLength: 1, maxLength: 120 }
+        templateId: { type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+    ContextTemplateBindingsRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        defaultTemplate: { anyOf: [{ $ref: '#/components/schemas/ContextTemplateRef' }, { type: 'null' }], description: 'Instance layer only; null clears.' }
+        userDefault: { anyOf: [{ $ref: '#/components/schemas/ContextTemplateRef' }, { type: 'null' }], description: 'User layer only; null clears.' }
+        providerModelDefaults: { anyOf: [{ type: array, items: { $ref: '#/components/schemas/ContextTemplateProviderModelDefault' } }, { type: 'null' }], description: 'User layer only; null clears the whole array.' }
     ApiTypeChangeImpact: { type: object, required: [connectionRevision, currentType, targetType, compatibleTemplates, incompatibleOverrides, sessionRebindCount], properties: { connectionRevision: { type: integer }, currentType: { $ref: '#/components/schemas/ApiTypePair' }, targetType: { $ref: '#/components/schemas/ApiTypePair' }, compatibleTemplates: { type: array, items: { $ref: '#/components/schemas/ApiRequestTemplateRef' } }, incompatibleOverrides: { type: array, items: { type: object, required: [scope, count], properties: { scope: { type: string }, count: { type: integer } } } }, sessionRebindCount: { type: integer } } }
     DeleteImpactView: { type: object, required: [connectionId, providerId, connectionKey, bindingCount, bindingUserScopes, defaultTemplateRef, profileCount, profileScopes, sessionCount, blocked], properties: { connectionId: { type: string, format: uuid }, providerId: { type: string }, connectionKey: { type: string }, bindingCount: { type: integer, description: 'Total model entries under providerModelBindings[connectionId] across all user-layer rows' }, bindingUserScopes: { type: integer, description: Distinct user-layer rows holding bindings for this connection }, defaultTemplateRef: { type: boolean, description: Whether the owner-layer connectionDefaultTemplates entry exists }, profileCount: { type: integer, description: 'model-config.profile rows resolving to this connection (providerId+connectionKey); malformed rows are skipped' }, profileScopes: { type: array, items: { type: string, enum: [instance, user, workspace] } }, sessionCount: { type: integer, description: 'Session rows referencing the connection (all rows, including delete-requested)' }, blocked: { type: boolean } } }
     ConnectionInUseProblem: { type: object, allOf: [{ $ref: '#/components/schemas/ProblemDetails' }, { type: object, required: [code, sessionCount, connectionId], properties: { code: { type: string, enum: [CONNECTION_IN_USE] }, sessionCount: { type: integer }, connectionId: { type: string, format: uuid } } }] }

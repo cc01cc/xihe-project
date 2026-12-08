@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**518** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 415 · 服务间 103
+- 规模：**524** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 421 · 服务间 103
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（508 / 518 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（514 / 524 个操作带 tag）。
 
-## public（385 operations · 公开 · 17 tags）
+## public（391 operations · 公开 · 17 tags）
 
 ### auth（19）
 
@@ -288,12 +288,15 @@
 | `GET /api/v1/user-events` | `userEvents` | `bearerAuth` | Subscribe to the user-level persistent SSE channel | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/events` | `workspaceEvents` | `bearerAuth` | Subscribe to workspace-scoped file and lifecycle SSE | 公开 |
 
-### config（37）
+### config（43）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
 | `GET /api/v1/api-input-types` | `listApiInputTypes` | `bearerAuth` | List built-in immutable API Type definitions | 公开 |
 | `POST /api/v1/api-input-types/{apiTypeId}/versions/{version}/validate` | `validateApiRequestTemplate` | `bearerAuth` | Validate an API request template | 公开 |
+| `POST /api/v1/api-request-templates/{layer}` | `createApiRequestTemplate` | `bearerAuth` | Create one custom API request-template family at revision 1 | 公开 |
+| `PUT /api/v1/api-request-templates/{layer}/connections/{connectionId}/binding` | `setApiRequestTemplateBinding` | `bearerAuth` | Set or clear one connection default or one per-model request-template binding | 公开 |
+| `POST /api/v1/api-request-templates/{layer}/{templateId}/revisions` | `appendApiRequestTemplateRevision` | `bearerAuth` | Append the next immutable revision of one API request-template family | 公开 |
 | `POST /api/v1/authorization/explain` | `explainAuthorization` | `bearerAuth` | Explain a would-be authorization decision | 公开 |
 | `GET /api/v1/config-locks` | `listConfigLocks` | `bearerAuth` | Read the admin config-lock catalog (PLAN-0556) | 公开 |
 | `PUT /api/v1/config-locks/{domain}/{key}` | `lockConfigKey` | `bearerAuth` | Lock one config key and pin its instance value (PLAN-0556) | 公开 |
@@ -313,6 +316,9 @@
 | `GET /api/v1/config/{domain}` | `getConfig` | `bearerAuth` | Get config of one domain (merged effective, or one explicit layer) | 公开 |
 | `GET /api/v1/config/{domain}/meta` | `getConfigMeta` | `bearerAuth` | Read per-key config provenance for one layer (PLAN-0554) | 公开 |
 | `PUT /api/v1/config/{layer}/model-config` | `saveApiRequestTemplates` | `bearerAuth` | Save API request templates for one layer | 公开 |
+| `POST /api/v1/context-templates/{layer}` | `createContextTemplate` | `bearerAuth` | Create one custom context-template family at revision 1 | 公开 |
+| `PUT /api/v1/context-templates/{layer}/bindings` | `setContextTemplateBindings` | `bearerAuth` | Set or clear context-template defaults for one layer | 公开 |
+| `POST /api/v1/context-templates/{layer}/{templateId}/revisions` | `appendContextTemplateRevision` | `bearerAuth` | Append the next immutable revision of one context-template family | 公开 |
 | `GET /api/v1/context/{sessionId}/sources` | `getContextSources` | `bearerAuth` | Get context sources of one session | 公开 |
 | `GET /api/v1/instance/tools` | `listInstanceTools` | `bearerAuth` | List tool descriptors with instance defaults and hard bounds | 公开 |
 | `PUT /api/v1/instance/tools/{toolId}` | `putInstanceTool` | `bearerAuth` | Write instance defaults and hard bounds for one tool | 公开 |
