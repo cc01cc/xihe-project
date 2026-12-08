@@ -29,6 +29,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
+@org.springframework.context.annotation.Import(
+        com.cc01cc.p.xihe.cp.support.TestEgressConfiguration.class)
 // PLAN-0612 M4: the PG integration lane exercises the docker workspace backend (jobs/materialize/
 // imports). `.env.dev` carries the production default (disabled) and the dotenv loader writes it as
 // a system property, which outranks application-test.properties; an inlined test property outranks

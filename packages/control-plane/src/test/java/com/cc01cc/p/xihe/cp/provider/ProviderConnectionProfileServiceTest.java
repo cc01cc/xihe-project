@@ -86,7 +86,8 @@ class ProviderConnectionProfileServiceTest {
 
         ProviderConnectionProfileService service = new ProviderConnectionProfileService(
                 repository, new ProviderConnectionProfileCodec(mapper), catalog,
-                new OutboundUrlPolicy("gateway.example", false, false));
+                com.cc01cc.p.xihe.cp.egress.TestOutboundUrlPolicies.publicResolver(
+                        "gateway.example", false));
 
         ProviderConnectionProfileDocument result = service.persistDerived(
                 connection,

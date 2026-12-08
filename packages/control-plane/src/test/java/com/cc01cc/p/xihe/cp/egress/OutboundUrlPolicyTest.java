@@ -14,6 +14,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OutboundUrlPolicyTest {
 
+    /** Deterministic public answer: these cases assert policy shape, not the CI host's DNS. */
+    private static final OutboundUrlPolicy.AddressResolver PUBLIC_DNS = host -> List.of(
+            InetAddress.getByAddress(new byte[]{(byte) 93, (byte) 184, (byte) 216, 34}));
+
     @Test
     void rejectsLoopbackWhenDisabled() {
         OutboundUrlPolicy policy = new OutboundUrlPolicy("", false);
@@ -68,7 +72,8 @@ class OutboundUrlPolicyTest {
 
     @Test
     void enforcesConfiguredHostAllowlist() {
-        OutboundUrlPolicy policy = new OutboundUrlPolicy("api.example.com,*.trusted.example", false);
+        OutboundUrlPolicy policy = new OutboundUrlPolicy(
+                "api.example.com,*.trusted.example", false, "", PUBLIC_DNS);
 
         assertEquals("api.example.com",
                 policy.requireSafe("https://api.example.com/v1", "Base URL", true).getHost());
@@ -78,7 +83,7 @@ class OutboundUrlPolicyTest {
 
     @Test
     void catalogHostsDoNotBypassTheExplicitAllowlist() {
-        OutboundUrlPolicy policy = new OutboundUrlPolicy("", false);
+        OutboundUrlPolicy policy = new OutboundUrlPolicy("", false, "", PUBLIC_DNS);
 
         assertThrows(IllegalArgumentException.class,
                 () -> policy.requireSafe("https://api.deepseek.com/v1", "Base URL", true));
@@ -87,7 +92,8 @@ class OutboundUrlPolicyTest {
         assertThrows(IllegalArgumentException.class,
                 () -> policy.requireSafe("https://unapproved.example/v1", "Base URL", true));
 
-        OutboundUrlPolicy configured = new OutboundUrlPolicy("https://api.deepseek.com", false);
+        OutboundUrlPolicy configured = new OutboundUrlPolicy(
+                "https://api.deepseek.com", false, "", PUBLIC_DNS);
         assertEquals("api.deepseek.com", configured.requireSafe(
                 "https://api.deepseek.com/v1", "Base URL", true).getHost());
         assertThrows(IllegalArgumentException.class, () -> configured.requireSafe(
@@ -132,7 +138,7 @@ class OutboundUrlPolicyTest {
     @Test
     void webFetchAllowlistIsSeparateFromProviderEgress() {
         OutboundUrlPolicy policy =
-                new OutboundUrlPolicy("provider.example", false, "web.example");
+                new OutboundUrlPolicy("provider.example", false, "web.example", PUBLIC_DNS);
 
         assertEquals(java.util.List.of("web.example"), policy.webFetchAllowedHosts());
         assertEquals("provider.example",

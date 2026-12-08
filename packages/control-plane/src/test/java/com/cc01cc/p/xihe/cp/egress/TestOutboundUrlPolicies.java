@@ -32,6 +32,12 @@ public final class TestOutboundUrlPolicies {
      * every other host answers a fixed public address.
      */
     public static OutboundUrlPolicy publicResolver(String allowedHosts, boolean allowLoopback) {
+        return publicResolver(allowedHosts, allowLoopback, "");
+    }
+
+    /** Same deterministic answer, preserving the web-fetch allowlist under test. */
+    public static OutboundUrlPolicy publicResolver(
+            String allowedHosts, boolean allowLoopback, String webFetchAllowedHosts) {
         return new OutboundUrlPolicy(allowedHosts, allowLoopback, false, "", host -> {
             if ("localhost".equals(host) || host.startsWith("127.")) {
                 return List.of(InetAddress.getLoopbackAddress());
