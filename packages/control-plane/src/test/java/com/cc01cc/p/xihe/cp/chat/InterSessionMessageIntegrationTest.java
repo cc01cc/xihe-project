@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
+import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.chat.intersession.InterSessionMessageService;
@@ -48,6 +49,9 @@ class InterSessionMessageIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private InterSessionMessageService messages;
+
+    @Autowired
+    private AgentRunTokenService runTokens;
 
     @Autowired
     private UserRepository users;
@@ -188,6 +192,38 @@ class InterSessionMessageIntegrationTest extends AbstractIntegrationTest {
         assertEquals(0, jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM inter_session_messages WHERE workspace_id = CAST(? AS UUID)",
                 Integer.class, fixture.workspaceId()));
+    }
+
+    /**
+     * task-2132: the run-scoped credential is admitted for its own run and rejected for a sibling
+     * run on the real filter chain. The standalone controller test already pins the branch; this
+     * proves the security filter produced an {@code AgentRunTokenAuthentication} with the
+     * {@code cap:internal_service} authority and that the rejection happens before any service
+     * call or write.
+     */
+    @Test
+    void runScopedTokenIsAdmittedForItsOwnRunAndRejectedForAnotherRun() {
+        Fixture fixture = fixture();
+        AgentRunTokenService.IssuedToken token = runTokens.issue(
+                fixture.sourceRun().getId(), fixture.source().getId(),
+                UUID.fromString(fixture.workspaceId()), null,
+                AgentRunTokenService.ISSUER_DISPATCH);
+
+        ResponseEntity<String> own = exchange(token.token(), HttpMethod.GET,
+                "/internal/v1/chat/runs/" + fixture.sourceRun().getId()
+                        + "/inter-session-messages", null);
+        assertEquals(200, own.getStatusCode().value(), own.getBody());
+        assertTrue(own.getBody().contains("\"runId\":\"" + fixture.sourceRun().getId() + "\""),
+                own.getBody());
+
+        ResponseEntity<String> other = exchange(token.token(), HttpMethod.GET,
+                "/internal/v1/chat/runs/" + fixture.targetRun().getId()
+                        + "/inter-session-messages", null);
+        assertEquals(403, other.getStatusCode().value(), other.getBody());
+        assertTrue(other.getBody().contains("\"code\":\"RUN_CONTEXT_MISMATCH\""), other.getBody());
+        assertEquals(0, auditCount("inter_session_message_read",
+                fixture.target().getId().toString()),
+                "a rejected run scope must not reach the service or write an audit row");
     }
 
     private String refusedCode(Fixture fixture, String targetSessionId) {

@@ -242,6 +242,26 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void laterUserRunInsideSpawnSessionTerminatesWithoutJoiningItsCreator() {
+        SpawnFixture fixture = createSpawnFixture(true);
+        RunFixture laterUserRun = createRun(fixture.child().session());
+
+        ChatRunTerminalService.TerminalResult result = terminalService.terminalize(
+                request(laterUserRun, "succeeded", "success", null,
+                        ChatRunTerminalService.TerminalSource.STREAM));
+
+        assertTrue(result.committed());
+        assertEquals("succeeded", chatRunRepository.findById(laterUserRun.run().getId())
+                .orElseThrow().getStatus());
+        assertEquals("running", chatRunRepository.findById(fixture.parent().run().getId())
+                .orElseThrow().getStatus(),
+                "a later user run has no spawn join and must not touch the creator run");
+        assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM inbox WHERE to_session_id = ?",
+                Integer.class, fixture.parent().session().getId()));
+    }
+
+    @Test
     void historyWriteFailureRollsBackRunAndParentLink() {
         SpawnFixture fixture = createSpawnFixture(true);
         doThrow(new IllegalStateException("forced history failure"))
@@ -358,6 +378,7 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
         String assistantMessageId = UUID.randomUUID().toString();
         ChatRun updatedChild = chatRunRepository.findById(child.run().getId()).orElseThrow();
         updatedChild.setAssistantMessageId(assistantMessageId);
+        updatedChild.setOrigin(ChatRun.ORIGIN_SPAWN);
         if (createWaitingLink) {
             // The waiting link belongs to the child ChatRun.
             updatedChild.setWaitingOnRunId(parent.run().getId().toString());

@@ -264,9 +264,7 @@ public class ChatRunTerminalService {
         if (!sessionId.equals(UUID.fromString(run.getSessionId()))
                 || !sessionId.toString().equals(session.getId().toString())
                 || !session.getUserId().equals(run.getUserId())
-                || !java.util.Objects.equals(session.getWorkspaceId(), run.getWorkspaceId())
-                || (parentLink != null && (!parentLink.sessionId().equals(session.getSpawnedFromSessionId())
-                        || !parentLink.runId().equals(session.getSpawnedFromRunId())))) {
+                || !java.util.Objects.equals(session.getWorkspaceId(), run.getWorkspaceId())) {
             throw terminalInvariant("Run and Session ownership changed while acquiring terminal locks", runId);
         }
         if (isTerminalStatus(run.getStatus())) {
@@ -421,14 +419,18 @@ public class ChatRunTerminalService {
 
     /**
      * The event carries the structural parent when one exists: a wake run's durable wake edge
-     * ({@code chat_runs.parent_run_id}) or a spawn child's parent run
-     * ({@code sessions.spawned_from_run_id}). Spawn rows deliberately keep {@code parent_run_id}
-     * NULL, so the session lineage is the only source for them.
+     * ({@code chat_runs.parent_run_id}) or the spawn round that owns this run
+     * ({@code chat_runs.waiting_on_run_id}). A reused child Session keeps its creation lineage in
+     * {@code sessions.spawned_from_run_id}, but each later run is spawned by a different round.
      */
     private static String parentRunId(ChatRun run, Session session) {
         String direct = run.getParentRunId();
         if (direct != null && !direct.isBlank()) {
             return direct;
+        }
+        String waiting = run.getWaitingOnRunId();
+        if (waiting != null && !waiting.isBlank()) {
+            return waiting;
         }
         if (Session.KIND_SPAWN.equals(session.getKind())
                 && session.getSpawnedFromRunId() != null) {
@@ -456,29 +458,42 @@ public class ChatRunTerminalService {
         if (!Session.KIND_SPAWN.equals(childSessionLocator.getKind())) {
             return null;
         }
-        UUID parentSessionId = childSessionLocator.getSpawnedFromSessionId();
-        UUID parentRunId = childSessionLocator.getSpawnedFromRunId();
-        if (parentSessionId == null || parentRunId == null) {
+        ChatRun childLocator = chatRuns.findById(childRunId).orElse(null);
+        if (childLocator != null && !ChatRun.ORIGIN_SPAWN.equals(childLocator.getOrigin())) {
+            // A spawn Session is reusable: only the spawn-origin run owns a join edge to the
+            // round that started it. Later user/scheduled/wake runs are ordinary runs in that
+            // Session and must terminate independently.
+            return null;
+        }
+        UUID creationParentSessionId = childSessionLocator.getSpawnedFromSessionId();
+        UUID creationParentRunId = childSessionLocator.getSpawnedFromRunId();
+        if (creationParentSessionId == null || creationParentRunId == null) {
             throw terminalInvariant("Spawn child is missing parent provenance", childRunId);
         }
 
-        ChatRun childLocator = chatRuns.findById(childRunId).orElse(null);
         if (childLocator == null) {
-            return new ParentLink(parentSessionId, parentRunId, null, true, false, null);
+            return new ParentLink(creationParentSessionId, creationParentRunId, null, true, false, null);
         }
         String childStatus = chatRuns.findStatusById(childRunId).orElse(null);
         if (isTerminalStatus(childStatus)) {
             // Already settled (replay/duplicate settle) — LOST, not an invariant breach.
-            return new ParentLink(parentSessionId, parentRunId, null, false, true, childStatus);
+            return new ParentLink(creationParentSessionId, creationParentRunId, null, false, true, childStatus);
         }
         UUID waitingOnRunId = parseWaiting(childLocator.getWaitingOnRunId());
         UUID waitingToolCallId = parseWaiting(childLocator.getWaitingToolCallId());
         if (waitingOnRunId == null || waitingToolCallId == null) {
             throw terminalInvariant("Spawn child is missing its waiting link", childRunId);
         }
-        if (!parentRunId.equals(waitingOnRunId)) {
-            throw terminalInvariant("Spawn child waiting link does not match its parent provenance", childRunId);
-        }
+
+        // task-2130: a reused child opens a new run in the SAME Session, so its creation
+        // provenance keeps naming the round that created the Session while this run's waiting
+        // link names the round that spawned it. The waiting link is the join edge for this run;
+        // requiring it to equal spawned_from_run_id made every second round unterminalizable.
+        UUID parentRunId = waitingOnRunId;
+        ChatRun parentLocator = chatRuns.findById(parentRunId).orElse(null);
+        UUID parentSessionId = parentLocator == null
+                ? creationParentSessionId
+                : UUID.fromString(parentLocator.getSessionId());
 
         Session parentSession = sessions.findByIdForUpdate(parentSessionId).orElse(null);
         if (parentSession == null) {

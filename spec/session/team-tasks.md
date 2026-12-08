@@ -25,7 +25,9 @@
 7. **不引入 `team_id`（task-1880）**。团队 = 以 root session 为根的 session tree；同一棵树用
    `DelegationChainWalker` 的 root 判定，spawn 复用、delegation budget 与任务板共享这一事实。
    跨子会话通信走独立的 inter-session message，不并入任务板，也不把 handoff 扩成通用消息。
-   HTTP 读写走 `GET/POST /api/v1/sessions/{sessionId}/inter-session-messages`；目标必须对当前用户可读。
+   Agent 读写面走 `GET/POST /internal/v1/chat/runs/{runId}/inter-session-messages`
+   （显式拉入为 `POST .../{messageId}/inject`）；由 run、workspace、owner 与 root tree 校验，
+   目标 Session 必须对当前用户可读。本批不新增 `/api/v1/sessions/**` 的消息读写路由。
 
 ## 2 任务写面（agent 工具 `team_task_create` / `list` / `get` / `update`）
 

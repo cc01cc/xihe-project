@@ -162,6 +162,7 @@ public class SpawnSubmissionCoordinator {
         contextSeeder.validateRefs(arguments);
         // task-1880: refuse a mode we cannot materialise before an approval row is ever created.
         if (!SpawnAgents.isExecutableContextMode(arguments.contextMode())) {
+            spawnAuditWriter.refused(parentRun, arguments, "context_mode_unsupported");
             throw SpawnAgents.contextModeUnsupported(arguments.contextMode());
         }
         return new SpawnInvocation(parentRunId, toolCallId, parentSession.getId().toString(),
@@ -298,15 +299,8 @@ public class SpawnSubmissionCoordinator {
         // PLAN-0689 A6 (design §3-C / invariant §2.4): the child inherits the *initiating Run's*
         // principal — never the parent Session column. One local is threaded through the four uses
         // below so the roster row, the child Run stamp and the audit detail cannot disagree.
-        //
-        // No Session principal column is written here any more (V133/A7 drops it): the child is
-        // admitted through its PRIMARY participant row (ensurePrimaryParticipant below), which is
-        // what SessionReadService (A2c) reads. Only the snapshot column survives (A7/D-54), and a
-        // child whose roster row is missing still fails closed with 403 in persist() → resolveAgent().
         String childAgentPrincipalId = SpawnAgents.childAgentPrincipalIdFor(arguments, parentRun);
-        // task-1880: targetSessionId reuses an existing child Session (default contextMode=continue).
-        // A null target keeps the historical create-a-child path (fresh). fork creates a new child
-        // from the parent/target history; refs creates a fresh child with only the explicit refs.
+        // task-1880: targetSessionId reuses an existing child; fork/refs create a new child.
         Session childSession;
         int injectedAmount = 0;
         if (SpawnAgents.CONTEXT_MODE_FORK.equals(arguments.contextMode())) {
@@ -324,7 +318,14 @@ public class SpawnSubmissionCoordinator {
                     forkAnchor, parentRun.getUserId(), parentRun.getWorkspaceId());
         } else if (SpawnAgents.CONTEXT_MODE_REFS.equals(arguments.contextMode())) {
             childSession = childSessionFactory.createFresh(parentSession, parentRun, childAgentPrincipalId);
-            injectedAmount = contextSeeder.seedRefs(childSession, parentRun, arguments);
+            try {
+                injectedAmount = contextSeeder.seedRefs(childSession, parentRun, arguments);
+            } catch (CpApiException refused) {
+                if ("SPAWN_CONTEXT_REFS_UNRESOLVED".equals(refused.getCode())) {
+                    spawnAuditWriter.refused(parentRun, arguments, "context_refs_unresolved");
+                }
+                throw refused;
+            }
         } else {
             childSession = arguments.targetSessionId() == null
                     ? childSessionFactory.createFresh(parentSession, parentRun, childAgentPrincipalId)

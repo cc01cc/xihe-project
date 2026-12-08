@@ -83,7 +83,6 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
     @Autowired
     private SessionService sessionService;
 
-
     @Autowired
     private ChatRunRepository chatRunRepository;
 
@@ -494,6 +493,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
                 Integer.class, UUID.fromString(parent.parentRunId()));
         assertEquals(2, joined, "both children are durably projected as joined");
     }
+
     /**
      * task-1880: fork is a real context mode, not a validation-only 409. The child keeps the
      * visible parent history and receives the same {@code session.forked} summary seed the Agent
