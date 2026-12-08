@@ -27,12 +27,17 @@ public class TriggerEventStore {
             TriggerEventStore::mapEvent;
 
     private final JdbcTemplate jdbc;
+    private final boolean h2;
 
     public TriggerEventStore(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+        this.h2 = isH2(jdbc);
     }
 
     public UUID insertOrGet(TriggerRecords.EventDraft draft) {
+        if (h2) {
+            return insertOrGetH2(draft);
+        }
         List<UUID> inserted = jdbc.query("""
                 INSERT INTO trigger_events (
                     id, event_key, type, schema_version, workspace_id, source_kind, source_id,
@@ -54,6 +59,40 @@ public class TriggerEventStore {
         }
         return jdbc.queryForObject("SELECT id FROM trigger_events WHERE event_key = ?",
                 (rs, rowNum) -> rs.getObject("id", UUID.class), draft.eventKey());
+    }
+
+    /**
+     * H2 is the legacy Java-lifecycle lane, not a merge-safety net. It has no
+     * {@code ON CONFLICT ... DO NOTHING}, so the same append-only insert is expressed as a
+     * {@code MERGE} keyed by {@code event_key}. PostgreSQL remains the only concurrency
+     * boundary the product relies on; this branch keeps H2 classes able to drive a terminal
+     * transition without teaching the H2 schema a PostgreSQL-only statement.
+     */
+    private UUID insertOrGetH2(TriggerRecords.EventDraft draft) {
+        jdbc.update("""
+                MERGE INTO trigger_events (
+                    id, event_key, type, schema_version, workspace_id, source_kind, source_id,
+                    actor_kind, actor_id, subject_type, subject_id, subject_revision, visibility,
+                    occurred_at, payload, correlation_id, causation_event_id, root_event_id,
+                    automation_depth
+                ) KEY (event_key) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS JSON), ?, ?, ?, ?)
+                """,
+                UUID.randomUUID(), draft.eventKey(), draft.type().wireName(), draft.workspaceId(),
+                draft.sourceKind().wireName(), draft.sourceId(), draft.actorKind().wireName(),
+                draft.actorId(), draft.subjectType(), draft.subjectId(), draft.subjectRevision(),
+                draft.visibility().wireName(), timestamp(draft.occurredAt()),
+                TriggerJson.write(draft.payload()), draft.correlationId(), draft.causationEventId(),
+                draft.rootEventId(), draft.automationDepth());
+        return jdbc.queryForObject("SELECT id FROM trigger_events WHERE event_key = ?",
+                (rs, rowNum) -> rs.getObject("id", UUID.class), draft.eventKey());
+    }
+
+    private static boolean isH2(JdbcTemplate jdbc) {
+        try (var connection = jdbc.getDataSource().getConnection()) {
+            return "H2".equalsIgnoreCase(connection.getMetaData().getDatabaseProductName());
+        } catch (SQLException unavailable) {
+            return false;
+        }
     }
 
     public Optional<TriggerRecords.EventFact> findById(UUID id) {

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -54,6 +55,8 @@ public class TriggerAdviceService {
     private final TransactionTemplate transaction;
     private final long timeoutMillis;
     private final int batchSize;
+    /** H2 is the Java-lifecycle lane: the delivery claim SQL is PostgreSQL-only. */
+    private final boolean h2;
     private final String leaseOwner = "advice-" + UUID.randomUUID();
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
@@ -70,6 +73,7 @@ public class TriggerAdviceService {
         this.jdbc = jdbc;
         this.deliveries = deliveries;
         this.advice = advice;
+        this.h2 = isH2(jdbc);
         this.transaction = new TransactionTemplate(transactionManager);
         this.assembled = new AssembledSurfaceAdviceExecutor(jdbc, deliveries, advice, apply,
                 applyStore, transactionManager, leaseOwner);
@@ -92,6 +96,13 @@ public class TriggerAdviceService {
     @Scheduled(fixedDelayString = "${cp.trigger.advice-interval-ms:250}",
             initialDelayString = "${cp.trigger.advice-initial-delay-ms:1000}")
     public void sweep() {
+        // V224's lease claim uses FOR UPDATE SKIP LOCKED / UPDATE ... FROM ... RETURNING, which H2
+        // does not parse. The H2 lane has no production advice deliveries to drain; keep the
+        // schedule quiet instead of logging a repeating BadSqlGrammarException that can surface as
+        // an unrelated 500 on the MCP path.
+        if (h2) {
+            return;
+        }
         try {
             runOnce();
         } catch (RuntimeException failure) {
@@ -379,6 +390,14 @@ public class TriggerAdviceService {
             return value;
         }
         return value.substring(0, 1000);
+    }
+
+    private static boolean isH2(JdbcTemplate jdbc) {
+        try (var connection = jdbc.getDataSource().getConnection()) {
+            return "H2".equalsIgnoreCase(connection.getMetaData().getDatabaseProductName());
+        } catch (SQLException unavailable) {
+            return false;
+        }
     }
 
     private record ApprovalState(String state, String policySummary) {

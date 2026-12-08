@@ -293,6 +293,118 @@ MERGE INTO config_keys (
     FALSE
 );
 
+-- V224 trigger foundation: trigger_events has no JPA entity (raw-JDBC append-only ledger), so
+-- create-drop cannot produce it. ChatRunTerminalService now publishes the chat.run.terminal event
+-- on every terminal transition, including the H2 lane's run-token revocation test. H2 has JSON but
+-- no jsonb type; the domain keeps the production `?::jsonb` cast parseable while the table remains
+-- a lifecycle shim, not PostgreSQL schema evidence.
+CREATE DOMAIN IF NOT EXISTS jsonb AS JSON;
+
+CREATE TABLE IF NOT EXISTS trigger_events (
+    id UUID PRIMARY KEY,
+    event_key VARCHAR(200) NOT NULL,
+    type VARCHAR(80) NOT NULL,
+    schema_version SMALLINT NOT NULL DEFAULT 1,
+    workspace_id UUID NOT NULL,
+    source_kind VARCHAR(32) NOT NULL,
+    source_id VARCHAR(1024) NOT NULL,
+    actor_kind VARCHAR(16) NOT NULL,
+    actor_id VARCHAR(1024) NOT NULL,
+    subject_type VARCHAR(64) NOT NULL,
+    subject_id VARCHAR(1024) NOT NULL,
+    subject_revision BIGINT,
+    visibility VARCHAR(16) NOT NULL,
+    occurred_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    recorded_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    payload jsonb NOT NULL,
+    correlation_id VARCHAR(200),
+    causation_event_id UUID,
+    root_event_id UUID,
+    automation_depth SMALLINT NOT NULL DEFAULT 0,
+    fanout_at TIMESTAMP WITH TIME ZONE,
+    CONSTRAINT uq_trigger_events_key UNIQUE (event_key)
+);
+
+-- V224 delivery ledger: also a raw-JDBC table with no JPA entity. TriggerAdviceService sweeps it
+-- on a schedule, so its absence surfaces as a repeating BadSqlGrammarException and, on the MCP
+-- materialization path, as a 500 for unrelated tool calls.
+CREATE TABLE IF NOT EXISTS trigger_deliveries (
+    id UUID PRIMARY KEY,
+    event_id UUID NOT NULL,
+    subscription_id UUID NOT NULL,
+    handler_kind VARCHAR(16) NOT NULL,
+    action_kind VARCHAR(32) NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'pending',
+    attempts SMALLINT NOT NULL DEFAULT 0,
+    next_attempt_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    last_error VARCHAR(1000),
+    dead_letter_at TIMESTAMP WITH TIME ZONE,
+    lease_owner VARCHAR(80),
+    lease_expires_at TIMESTAMP WITH TIME ZONE,
+    started_at TIMESTAMP WITH TIME ZONE,
+    finished_at TIMESTAMP WITH TIME ZONE,
+    result_ref VARCHAR(200),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+-- V199 MCP budget ledger: raw-JDBC tables with no JPA entity. The reserve path reads the
+-- instance limits and caps before forwarding any user file tool, so their absence is a 500 on
+-- /api/v1/mcp rather than a missing-feature warning.
+CREATE TABLE IF NOT EXISTS mcp_budget_instance_limits (
+    server_name VARCHAR(255) NOT NULL,
+    period VARCHAR(16) NOT NULL,
+    max_calls BIGINT,
+    max_tokens BIGINT,
+    max_bytes BIGINT,
+    depth_limit SMALLINT NOT NULL DEFAULT 3,
+    run_fanout_limit SMALLINT NOT NULL DEFAULT 8,
+    PRIMARY KEY (server_name, period)
+);
+
+CREATE TABLE IF NOT EXISTS mcp_budget_caps (
+    scope_kind VARCHAR(16) NOT NULL,
+    scope_id UUID NOT NULL,
+    server_name VARCHAR(255) NOT NULL,
+    max_calls BIGINT,
+    max_tokens BIGINT,
+    max_bytes BIGINT,
+    soft_pct SMALLINT NOT NULL DEFAULT 80,
+    PRIMARY KEY (scope_kind, scope_id, server_name)
+);
+
+CREATE TABLE IF NOT EXISTS mcp_budget_counters (
+    scope_kind VARCHAR(16) NOT NULL,
+    scope_id UUID NOT NULL,
+    server_name VARCHAR(255) NOT NULL,
+    window_start TIMESTAMP WITH TIME ZONE NOT NULL,
+    reserved_calls BIGINT NOT NULL DEFAULT 0,
+    reserved_tokens BIGINT NOT NULL DEFAULT 0,
+    reserved_bytes BIGINT NOT NULL DEFAULT 0,
+    settled_calls BIGINT NOT NULL DEFAULT 0,
+    settled_tokens BIGINT NOT NULL DEFAULT 0,
+    settled_bytes BIGINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (scope_kind, scope_id, server_name, window_start)
+);
+
+CREATE TABLE IF NOT EXISTS mcp_budget_entries (
+    id UUID PRIMARY KEY,
+    operation_item_id UUID NOT NULL,
+    phase VARCHAR(16) NOT NULL,
+    workspace_id UUID NOT NULL,
+    server_name VARCHAR(255) NOT NULL,
+    principal_id UUID,
+    run_id UUID,
+    session_id UUID,
+    session_path TEXT NOT NULL,
+    calls BIGINT NOT NULL DEFAULT 0,
+    tokens BIGINT NOT NULL DEFAULT 0,
+    bytes BIGINT NOT NULL DEFAULT 0,
+    outcome VARCHAR(16),
+    cap_level VARCHAR(16),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
 MERGE INTO config_keys (
     "key", "type", "default", "constraint", layers, lockable, explicit_only,
     session_surface, session_overridable
@@ -1455,6 +1567,21 @@ MERGE INTO config_keys (
     'rag.topK',
     'int',
     JSON '5',
+    JSON '{"mode":"reject"}',
+    ARRAY['instance', 'user'],
+    TRUE,
+    FALSE,
+    FALSE,
+    FALSE
+);
+
+MERGE INTO config_keys (
+    "key", "type", "default", "constraint", layers, lockable, explicit_only,
+    session_surface, session_overridable
+) KEY ("key") VALUES (
+    'user-preference.memoryInjectionOptOut',
+    'bool',
+    JSON 'false',
     JSON '{"mode":"reject"}',
     ARRAY['instance', 'user'],
     TRUE,
