@@ -22,6 +22,7 @@ import com.cc01cc.p.xihe.cp.policy.SessionPolicyState;
 import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import com.cc01cc.p.xihe.cp.event.TriggerTypes;
+import com.cc01cc.p.xihe.cp.event.EventKeys;
 import com.cc01cc.p.xihe.cp.logging.LogRedactor;
 import com.cc01cc.p.xihe.cp.mcp.PreviewLimits;
 import org.slf4j.Logger;
@@ -644,7 +645,8 @@ public class ApprovalService {
             payload.put("decision", decision.kind().wireName());
             payload.put("decidedBy", userId);
             payload.put("decidedAt", Instant.now().toString());
-            boolean delivered = sseManager.send(approval.getSessionId(), "approval_decided", payload);
+            boolean delivered = sseManager.send(
+                    approval.getSessionId(), EventKeys.APPROVAL_DECIDED.key(), payload);
             if (!delivered) {
                 // 没有活跃订阅是正常情况（用户可能已关页），不升级成错误。
                 logger.debug("[LIFECYCLE] service=cp event=approval_delivery_failed requestId={}",

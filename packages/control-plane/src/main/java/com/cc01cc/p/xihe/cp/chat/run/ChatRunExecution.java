@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.context.summary.SummaryProvider;
+import com.cc01cc.p.xihe.cp.event.EventKeys;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import java.io.InputStream;
 import java.net.URI;
@@ -162,7 +163,8 @@ final class ChatRunExecution {
                                 ctx.sessionId, ctx.runId, sourceStatus);
                         // PLAN-0340 U2: only AGENTS.md chain created/updated (not env, not unchanged/failed).
                         if ("created".equals(sourceStatus) || "updated".equals(sourceStatus)) {
-                            c.sseManager.send(ctx.sessionId, "context_sources_changed", Map.of(
+                            c.sseManager.send(ctx.sessionId,
+                                    EventKeys.CONTEXT_SOURCES_CHANGED.key(), Map.of(
                                     "type", "context_sources_changed",
                                     "sourceKey", "AGENTS.md",
                                     "status", sourceStatus));

@@ -4,6 +4,7 @@ import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetDelegationGate;
 import com.cc01cc.p.xihe.cp.entity.ChatApproval;
+import com.cc01cc.p.xihe.cp.event.EventKeys;
 import com.cc01cc.p.xihe.cp.policy.SafePolicySummary;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
 import com.cc01cc.p.xihe.cp.policy.PolicyEffect;
@@ -284,11 +285,13 @@ public class AgentSpawnAuthorizationService {
         ChatApproval approval = outcome.row();
         String approvalId = approval.getRequestId().toString();
         try {
-            sseManager.send(invocation.parentSessionId(), "tool_exec_approval_required", Map.of(
+            sseManager.send(invocation.parentSessionId(),
+                    EventKeys.TOOL_EXEC_APPROVAL_REQUIRED.key(), Map.of(
                     "tool", tool,
                     "approvalRequestId", approvalId,
                     "expiresAt", approval.getExpiresAt().toString()));
-            sseManager.send(invocation.parentSessionId(), "approval_request", approvals.livePayload(approval));
+            sseManager.send(invocation.parentSessionId(),
+                    EventKeys.APPROVAL_REQUEST.key(), approvals.livePayload(approval));
         } catch (RuntimeException e) {
             logger.warn("[LIFECYCLE] service=cp event=spawn_approval_sse_failed parentRunId={} approvalRequestId={} failureType={}",
                     invocation.parentRunId(), approvalId, e.getClass().getSimpleName(), e);

@@ -30,6 +30,7 @@ import com.cc01cc.p.xihe.cp.policy.PolicyVerdict;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.policy.SafePolicySummary;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.event.EventKeys;
 import java.util.List;
 import java.util.Map;
 import com.cc01cc.p.xihe.cp.mcp.LineageInvocationService;
@@ -302,7 +303,7 @@ public class McpProxyInvoke {
                 access.userId(), wsId, userPrincipalOnly, gatewayResources, List.of(),
                 runId, responderPrincipalId, null);
         if (!grantAllowed) {
-            sse.send(sessionId, "tool_exec_denied", Map.of("tool", toolName, "reason", "authorization grant denied"));
+            sse.send(sessionId, EventKeys.TOOL_EXEC_DENIED.key(), Map.of("tool", toolName, "reason", "authorization grant denied"));
             audit.record(sessionId, toolName, "authorization_grant_denied", "no matching grant or workspace membership");
             // PLAN-0649 follow-up (2026-11-04): a pre-dispatch refusal must still answer with the
             // tool-result envelope. A bare 403 is turned by the MCP SDK into the generic
@@ -315,7 +316,7 @@ public class McpProxyInvoke {
         audit.record(sessionId, toolName, "request", rewritten);
 
         if (verdict.effect() == PolicyEffect.DENY) {
-            sse.send(sessionId, "tool_exec_denied",
+            sse.send(sessionId, EventKeys.TOOL_EXEC_DENIED.key(),
                 Map.of("tool", toolName, "reason", verdict.reason()));
             audit.record(sessionId, toolName, "deny", verdict.reason());
             // Same envelope rule as the authorization deny above: a policy DENY is a CP decision, so
@@ -365,7 +366,7 @@ public class McpProxyInvoke {
                         return dispatch.cpToolErrorResponse(body, refused.getCode());
                     }
                 }
-                sse.send(sessionId, "tool_exec_approval_required",
+                sse.send(sessionId, EventKeys.TOOL_EXEC_APPROVAL_REQUIRED.key(),
                     Map.of("tool", toolName, "reason", verdict.reason()));
                 audit.record(sessionId, toolName, "approval_required", verdict.reason());
                 return approval.approvalRequired(wsId, sessionId, toolName, body, headers, access);

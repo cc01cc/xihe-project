@@ -16,6 +16,7 @@ import com.cc01cc.p.xihe.cp.service.RunCheckpointService;
 import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import com.cc01cc.p.xihe.cp.event.TriggerTypes;
+import com.cc01cc.p.xihe.cp.event.EventKeys;
 import jakarta.persistence.EntityManager;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -678,7 +679,8 @@ public class ChatRunTerminalService {
                 payload.put("at", terminalAt.toString());
                 try {
                     // The parent page owns the derived-state view; the payload identifies the child run.
-                    boolean delivered = sseEmitters.send(parentSessionId.toString(), "derived_state_changed", payload);
+                    boolean delivered = sseEmitters.send(parentSessionId.toString(),
+                            EventKeys.DERIVED_STATE_CHANGED.key(), payload);
                     // task-21：把「发出→收到→处理」三段对得上的发送日志（与 spawn hint 那条对齐）。
                     logger.info("[LIFECYCLE] service=cp event=derived_state_terminal_hint parentSessionId={} "
                                     + "childRunId={} delivered={}", parentSessionId, childRunId, delivered);

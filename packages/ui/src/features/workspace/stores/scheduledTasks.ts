@@ -4,6 +4,7 @@ import { ApiError, api, request } from "../../../composables/api";
 import { i18n } from "../../../i18n";
 import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
 import { logger } from "../../../lib/logger";
+import { EventKeys } from "../chat/eventKeys";
 import type {
     ScheduledTask,
     ScheduledTaskCreateRequest,
@@ -239,7 +240,10 @@ export const useScheduledTasksStore = defineStore("scheduledTasks", () => {
     /** WorkspaceEvent 驱动的失效刷新（决策 #1：粗粒度事件，收到即 refetch）。 */
     function applyWorkspaceEvent(workspaceId: string, event: WorkspaceEvent) {
         if (workspaceId !== loadedWorkspaceId.value) return;
-        if (event.kind === "scheduled_tasks_changed" || event.kind === "snapshot_required") {
+        if (
+            event.kind === EventKeys.SCHEDULED_TASKS_CHANGED.key
+            || event.kind === EventKeys.SNAPSHOT_REQUIRED.key
+        ) {
             void fetchScheduledTasks(workspaceId, { force: true });
         }
     }

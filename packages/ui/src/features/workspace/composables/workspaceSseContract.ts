@@ -1,5 +1,6 @@
 import type { SharedLeaderDeps } from "../../../composables/useSharedEventLeader";
 import type { WorkspaceEvent } from "@/types";
+import { EventKeys } from "../chat/eventKeys";
 
 export interface WorkspaceSSEOptions {
     onEvent?: (event: WorkspaceEvent) => void | Promise<void>;
@@ -27,4 +28,4 @@ export type WorkspaceSseNoticeState = "limit" | "disconnected" | "reconnecting" 
  * 的 binding 端点共用同一个字符串 `plugin_binding`，测试里钉死了它——改名必须让测试红，
  * 而不是让两侧静默错位。</p>
  */
-export const PLUGIN_BINDING_EVENT_KIND = "plugin_binding";
+export const PLUGIN_BINDING_EVENT_KIND = EventKeys.PLUGIN_BINDING.key;

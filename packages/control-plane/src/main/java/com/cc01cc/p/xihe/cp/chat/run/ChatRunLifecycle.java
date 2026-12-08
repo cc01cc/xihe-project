@@ -4,6 +4,7 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.context.summary.SummaryProvider;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.event.EventKeys;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import com.cc01cc.p.xihe.cp.status.RequestQueue;
 import tools.jackson.databind.JsonNode;
@@ -300,8 +301,8 @@ class ChatRunLifecycle {
         errorEvent.put("retryable", c.diagnostics.isRetryableError(errorCode));
         errorEvent.put("outcome", outcome);
         errorEvent.put("type", "error");
-        c.sseManager.send(sessionId, "error", errorEvent, participantIdFor(runId));
-        c.sseManager.send(sessionId, "done", Map.of(
+        c.sseManager.send(sessionId, EventKeys.ERROR.key(), errorEvent, participantIdFor(runId));
+        c.sseManager.send(sessionId, EventKeys.DONE.key(), Map.of(
                 "type", "done",
                 "requestId", requestId,
                 "runId", runId,
@@ -364,7 +365,7 @@ class ChatRunLifecycle {
                     "runId", runId == null ? "" : runId,
                     "requestId", requestId == null ? "" : requestId,
                     "maxInputTokens", window.configured() ? window.tokens() : 0), runId);
-            c.sseManager.send(sessionId, "context_overflow_retry", Map.of(
+            c.sseManager.send(sessionId, EventKeys.CONTEXT_OVERFLOW_RETRY.key(), Map.of(
                     "type", "context_overflow_retry",
                     "requestId", requestId == null ? "" : requestId,
                     "runId", runId == null ? "" : runId,

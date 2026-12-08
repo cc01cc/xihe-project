@@ -28,6 +28,8 @@ public final class EventKeys {
             EventKey.of("derived_state_changed", "notifications", "sse");
     public static final EventKey CONTEXT_SOURCES_CHANGED =
             EventKey.of("context_sources_changed", "context", "sse");
+    public static final EventKey AGENT_PRINCIPAL_DISABLED =
+            EventKey.of("agent_principal_disabled", "principal", "sse");
     public static final EventKey RUN_CHECKPOINT =
             EventKey.of("run_checkpoint", "chat", "sse");
     public static final EventKey USAGE = EventKey.of("usage", "chat", "sse");

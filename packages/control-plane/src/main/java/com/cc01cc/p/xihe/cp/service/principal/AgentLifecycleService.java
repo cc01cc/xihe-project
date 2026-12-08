@@ -7,6 +7,7 @@ import com.cc01cc.p.xihe.cp.chat.SseEmitterManager;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
+import com.cc01cc.p.xihe.cp.event.EventKeys;
 import com.cc01cc.p.xihe.cp.policy.AuthzContext;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ResourceNamespaces;
@@ -291,7 +292,7 @@ public class AgentLifecycleService {
                 payload.put("sessionId", sessionId.toString());
                 payload.put("reason", "agent_disabled");
                 payload.put("cancellationFailures", List.copyOf(failedCancellations));
-                sse.send(sessionId.toString(), "agent_principal_disabled", payload);
+                sse.send(sessionId.toString(), EventKeys.AGENT_PRINCIPAL_DISABLED.key(), payload);
             }
         });
         runAfterCommit(deferredCancellations);

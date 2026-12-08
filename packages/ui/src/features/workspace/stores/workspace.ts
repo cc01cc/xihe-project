@@ -16,6 +16,7 @@ import {
 import { readActiveWorkspaceId, tabWorkspaceRevisionRef } from "../../../lib/workspaceContext";
 import { humanizeErrorCode } from "../../../lib/errorMessages";
 import { logger } from "../../../lib/logger";
+import { EventKeys } from "../chat/eventKeys";
 import type { FileNode, OpenFile, UploadItem, WorkspaceEvent } from "../../../types";
 import {
     detectLanguage,
@@ -858,7 +859,7 @@ export const useWorkspaceStore = defineStore("workspace", () => {
 
     /** Apply a Workspace SSE hint without treating the event stream as file data. */
     async function applyWorkspaceEvent(event: WorkspaceEvent) {
-        if (event.kind === "snapshot_required") {
+        if (event.kind === EventKeys.SNAPSHOT_REQUIRED.key) {
             await refreshAfterMutation(undefined, defaultWorkingRootId.value ?? undefined);
             await reloadUnmodifiedOpenFiles();
             // A snapshot covers every declared root; unloaded groups stay lazy.
