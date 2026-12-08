@@ -413,6 +413,9 @@ public class RunConfigFreeze {
         if (workingRoots == null) {
             return;
         }
+        // task-2088: a Run resolves and freezes a working root at admission. A workspace-less
+        // Session has no root namespace, so this must fail closed with WORKING_ROOT_REQUIRED
+        // rather than persisting a Run whose working-root projection is silently empty.
         WorkingRootService.Resolved resolved = workingRoots.resolveForRun(session);
         workingRoots.requireInPermissionSnapshot(resolved, run.getPermissionSnapshot());
         run.getWorkingRoot().setRootId(resolved.rootId());

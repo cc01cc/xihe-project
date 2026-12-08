@@ -298,6 +298,15 @@ public class ChatRunReadService {
                 .orElse(null);
     }
 
+    /**
+     * Raw run row for internal read faces whose actor is derived from the row itself (harness
+     * history). Keeping the repository behind this gate is what lets the controller stay free of
+     * {@code ChatRunRepository} while preserving the existing 404 when the run is absent.
+     */
+    public ChatRun findRun(UUID runId) {
+        return runId == null ? null : chatRunRepository.findById(runId).orElse(null);
+    }
+
     Optional<DispatchRun> findDispatchRun(String runId) {
         return chatRunRepository.findById(UUID.fromString(runId))
                 .map(run -> new DispatchRun(

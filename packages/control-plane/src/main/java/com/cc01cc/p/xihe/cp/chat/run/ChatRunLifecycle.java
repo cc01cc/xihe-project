@@ -247,6 +247,10 @@ class ChatRunLifecycle {
         }
     }
 
+    void dispatchFollowUpChild(FollowUpChildAdmittedEvent event) {
+        c.followUpDispatch.dispatch(event);
+    }
+
     void terminalizeRefusedDispatch(String sessionId, String runId, String errorCode, String reason) {
         boolean failed = c.chatRunLifecycleService.transition(runId, List.of("accepted"), "failed",
                 "dispatch_refused", errorCode, reason, 0, 0, null);

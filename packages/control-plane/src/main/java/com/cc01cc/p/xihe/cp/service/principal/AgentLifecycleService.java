@@ -14,6 +14,7 @@ import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
+import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTask;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskRepository;
 import com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService;
@@ -57,6 +58,7 @@ public class AgentLifecycleService {
     private final AgentPrincipalRepository principals;
     private final ChatRunRepository runs;
     private final SessionParticipantRepository participants;
+    private final WorkspaceAgentRepository workspaceAgents;
     private final AgentRunTokenService runTokens;
     private final ChatRunCancellationService cancellations;
     private final WakeScheduleProjectionService wakeProjections;
@@ -74,6 +76,7 @@ public class AgentLifecycleService {
     @org.springframework.beans.factory.annotation.Autowired
     public AgentLifecycleService(AgentPrincipalRepository principals, ChatRunRepository runs,
                                  SessionParticipantRepository participants,
+                                 WorkspaceAgentRepository workspaceAgents,
                                  AgentRunTokenService runTokens,
                                  ChatRunCancellationService cancellations,
                                  WakeScheduleProjectionService wakeProjections,
@@ -88,6 +91,7 @@ public class AgentLifecycleService {
         this.principals = principals;
         this.runs = runs;
         this.participants = participants;
+        this.workspaceAgents = workspaceAgents;
         this.runTokens = runTokens;
         this.cancellations = cancellations;
         this.wakeProjections = wakeProjections;
@@ -397,12 +401,21 @@ public class AgentLifecycleService {
         boolean instanceManager = requesterAuthority != null && actorId != null
                 && requesterAuthority.holdsActionAtom(actorId,
                         ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS, null);
+        // D-206: a workspace admin may change the lifecycle of a principal its workspace binds.
+        // The atom is workspace-scoped, so it is evaluated per binding workspace — never at
+        // instance scope, which would silently widen the grant.
+        boolean workspaceManager = requesterAuthority != null && actorId != null
+                && workspaceAgents != null
+                && workspaceAgents.findByIdPrincipalId(principalId).stream()
+                        .anyMatch(binding -> requesterAuthority.holdsActionAtom(actorId,
+                                ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS,
+                                binding.getId().getWorkspaceId()));
         boolean owner = principal != null && requesterAuthority != null
                 && actorId != null
                 && requesterAuthority.holdsActionAtom(actorId,
                         ToolFaceRegistry.ACTION_AGENT_OWNER_STOP,
                         ResourceNamespaces.agentResource(principalId), null);
-        if (!superAdmin && !lifecycleManager && !instanceManager && !owner) {
+        if (!superAdmin && !lifecycleManager && !instanceManager && !workspaceManager && !owner) {
             throw new CpApiException(HttpStatus.FORBIDDEN,
                     "AGENT_LIFECYCLE_FORBIDDEN",
                     "AGENT_LIFECYCLE_MANAGE, MANAGE_AGENT_PRINCIPALS, AGENT_OWNER_STOP or "
