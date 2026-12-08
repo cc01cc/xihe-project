@@ -95,6 +95,8 @@ describe("ContextTemplatesPanel · 模板区布局与字号（task-1405 C1/C8）
         expect(nav!.querySelectorAll(".text-xs").length).toBe(0);
         // 已持久化模板显示只读 API 类型，不再出现可选的 draft trigger；编辑区仍统一 14px。
         expect(panel.element.querySelector('[data-testid="api-request-draft-type"]')).toBeNull();
-        expect(panel.element.querySelector('[data-testid="api-request-body-source"]')).not.toBeNull();
+        expect(
+            panel.element.querySelector('[data-testid="api-request-body-source"]'),
+        ).not.toBeNull();
     });
 });

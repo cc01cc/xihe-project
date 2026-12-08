@@ -356,7 +356,8 @@ describe("WorkspaceSettingsView OWNER 编辑与删除 (PLAN-0560 T2.6/T3.3 迁�
         await flushPromises();
 
         const request = vi.mocked(fetch).mock.calls.find(([input, init]) => {
-            const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+            const url =
+                typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
             return url.includes(`/api/v1/workspaces/${WORKSPACE_ID}`) && init?.method === "PATCH";
         });
         expect(request).toBeTruthy();
@@ -506,7 +507,8 @@ describe("WorkspaceSettingsView 错误回退 (PLAN-0560 T4.1)", () => {
         localStorage.removeItem("xihe-workspace");
         sessionStorage.clear();
         vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
-            const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+            const url =
+                typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
             if (url.includes(`/api/v1/workspaces/${WORKSPACE_ID}`)) {
                 return Promise.resolve(
                     new Response(
@@ -625,7 +627,12 @@ describe("WorkspaceSettingsView 投影加载（task-472 / D-1367）", () => {
     function routeProjection(projection: { status: number; body?: unknown }) {
         (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mockImplementation(
             (input: RequestInfo | URL) => {
-                const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+                const url =
+                    typeof input === "string"
+                        ? input
+                        : input instanceof URL
+                          ? input.href
+                          : input.url;
                 if (!url.includes("/me/permissions")) return mockConfigFetchResponse(input);
                 return Promise.resolve(
                     new Response(

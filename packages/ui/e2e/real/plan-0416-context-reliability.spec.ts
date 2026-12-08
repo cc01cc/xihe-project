@@ -205,15 +205,16 @@ async function publishAndOpen(
         { headers: fixture.headers },
     );
     expect(roster.ok(), await roster.text()).toBe(true);
-    const participants = (
-        (await roster.json()) as {
-            participants?: Array<{
-                participantId: string;
-                principalId?: string;
-                displayName?: string | null;
-            }>;
-        }
-    ).participants ?? [];
+    const participants =
+        (
+            (await roster.json()) as {
+                participants?: Array<{
+                    participantId: string;
+                    principalId?: string;
+                    displayName?: string | null;
+                }>;
+            }
+        ).participants ?? [];
     const target = participants.find(
         (participant) =>
             participant.principalId === principalId && Boolean(participant.displayName),

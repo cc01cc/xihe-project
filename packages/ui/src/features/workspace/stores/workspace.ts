@@ -1033,11 +1033,9 @@ export const useWorkspaceStore = defineStore("workspace", () => {
                 file = openFiles.value.get(oldKey);
             if (file) {
                 openFiles.value.delete(oldKey);
-                if (file) {
-                    file.path = newPath;
-                    file.name = trimmed;
-                    openFiles.value.set(fileKey(owningRootId, newPath), file);
-                }
+                file.path = newPath;
+                file.name = trimmed;
+                openFiles.value.set(fileKey(owningRootId, newPath), file);
                 if (
                     activeFileKey.value === oldKey ||
                     (!activeFileKey.value && activeFilePath.value === oldPath)

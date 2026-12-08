@@ -986,11 +986,8 @@ describe("useConfigStore", () => {
                 workspaceId: "77777777-7777-4777-8777-777777777777",
             });
 
-            const workspaceCalls = calls.filter(
-                (call) =>
-                    call.url.includes(
-                        "/workspaces/77777777-7777-4777-8777-777777777777/config/",
-                    ),
+            const workspaceCalls = calls.filter((call) =>
+                call.url.includes("/workspaces/77777777-7777-4777-8777-777777777777/config/"),
             );
             expect(workspaceCalls).toHaveLength(LAYER_DOMAINS.workspace.length * 2);
             for (const call of calls) {

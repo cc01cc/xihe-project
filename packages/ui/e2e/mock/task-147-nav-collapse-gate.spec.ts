@@ -209,9 +209,7 @@ test("④ 展开后视口放大到 1920：宽度重算仍不崩", async ({ page 
     expect(crashes).toEqual([]);
 });
 
-test("③ 扫全档位：1280 / 1440 / 1455 / 1500 / 1600 / 1920 折叠再展开零崩栈", async ({
-    page,
-}) => {
+test("③ 扫全档位：1280 / 1440 / 1455 / 1500 / 1600 / 1920 折叠再展开零崩栈", async ({ page }) => {
     const errors = collectErrors(page);
     await setupMockAuth(page);
     await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Session 1" }] });

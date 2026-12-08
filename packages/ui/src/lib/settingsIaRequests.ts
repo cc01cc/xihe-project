@@ -111,12 +111,14 @@ export function isWorkspaceLayerConfigRequest(rawUrl: string): boolean {
 export function isWorkspaceScopedConfigPath(rawUrl: string): boolean {
     const parsed = splitRequest(rawUrl);
     if (!parsed) return false;
-    return parsed.segments[0] === "api"
-        && parsed.segments[1] === "v1"
-        && parsed.segments[2] === "workspaces"
-        && Boolean(parsed.segments[3])
-        && parsed.segments[4] === "config"
-        && Boolean(parsed.segments[5]);
+    return (
+        parsed.segments[0] === "api" &&
+        parsed.segments[1] === "v1" &&
+        parsed.segments[2] === "workspaces" &&
+        Boolean(parsed.segments[3]) &&
+        parsed.segments[4] === "config" &&
+        Boolean(parsed.segments[5])
+    );
 }
 
 /** 该请求是否指向某个具体配置域（读、读 meta、写三种形态都算）。 */

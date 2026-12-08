@@ -251,8 +251,8 @@ test.describe("task-1692 first-install L2 — real PG seed and message-only @hos
         const opencode = connectionFacts.find((row) => row.provider === "opencode-go");
         record(
             "two instance provider connections",
-            "the seed set contains deepseek + opencode-go, both default/UNVERIFIED, owner=INSTANCE/identity;"
-                + " DeepSeek verify later leaves it as the only READY chat connection",
+            "the seed set contains deepseek + opencode-go, both default/UNVERIFIED, owner=INSTANCE/identity;" +
+                " DeepSeek verify later leaves it as the only READY chat connection",
             `identity=${identity} rows=${JSON.stringify(connectionFacts)}`,
             seeded.value.connections === 2 &&
                 identity !== "" &&

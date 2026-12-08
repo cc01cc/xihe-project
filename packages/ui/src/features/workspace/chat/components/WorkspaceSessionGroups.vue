@@ -125,10 +125,7 @@ function visibleSessions(workspaceId: string): Session[] {
 
 /** 匹配用户实际看到的标题，避免默认标题在其他语言下搜不到。 */
 function searchableTitle(session: Session): string {
-    return sessionDisplayTitle(
-        session.title,
-        t("workspace.sessionDefaultTitle"),
-    ).toLowerCase();
+    return sessionDisplayTitle(session.title, t("workspace.sessionDefaultTitle")).toLowerCase();
 }
 
 /**

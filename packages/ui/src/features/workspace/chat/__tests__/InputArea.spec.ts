@@ -283,9 +283,9 @@ describe("InputArea", () => {
 
         await wrapper.find('[data-testid="chat-queue-button"]').trigger("click");
         await flushPromises();
-        expect(
-            (wrapper.find('[data-testid="chat-input"]').element as HTMLInputElement).value,
-        ).toBe("run with this file");
+        expect((wrapper.find('[data-testid="chat-input"]').element as HTMLInputElement).value).toBe(
+            "run with this file",
+        );
         expect(
             wrapper.find('[data-testid="chat-queue-button"]').attributes("disabled"),
         ).toBeUndefined();
@@ -302,13 +302,8 @@ describe("InputArea", () => {
         ]);
         expect(mockedUpload.mock.calls[1]?.[1].map((file) => file.name)).toEqual(["failed.txt"]);
         expect(wrapper.emitted("queue")).toHaveLength(1);
-        const queued = wrapper.emitted("queue")?.[0]?.[1] as
-            | { fileId: string }[]
-            | undefined;
-        expect(queued?.map((file) => file.fileId)).toEqual([
-            "server-file-id",
-            "server-failed-id",
-        ]);
+        const queued = wrapper.emitted("queue")?.[0]?.[1] as { fileId: string }[] | undefined;
+        expect(queued?.map((file) => file.fileId)).toEqual(["server-file-id", "server-failed-id"]);
     });
 
     it("reuploads attachments for each ordinary Chat send attempt", async () => {

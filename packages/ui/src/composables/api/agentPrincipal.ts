@@ -366,9 +366,7 @@ export const agentPrincipalApi = {
         return request<AgentTemplateLayerResponse>(`/agent-templates?${query.toString()}`);
     },
     getAgentTemplate(templateId: string): Promise<AgentTemplateSummary> {
-        return request<AgentTemplateSummary>(
-            `/agent-templates/${encodeURIComponent(templateId)}`,
-        );
+        return request<AgentTemplateSummary>(`/agent-templates/${encodeURIComponent(templateId)}`);
     },
     getAgentTemplateVersions(templateId: string): Promise<AgentTemplateVersionSummary[]> {
         return request<AgentTemplateVersionSummary[]>(

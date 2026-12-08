@@ -405,9 +405,9 @@ describe("SettingsCommandPalette（T3.4 ⌘K 搜配置域）", () => {
 
         await click('[data-testid="commandk-item-instance:rag"]');
 
-        expect(wrapper!.emitted("update:open")?.[wrapper!.emitted("update:open")!.length - 1]).toEqual([
-            false,
-        ]);
+        expect(
+            wrapper!.emitted("update:open")?.[wrapper!.emitted("update:open")!.length - 1],
+        ).toEqual([false]);
         expect(router.currentRoute.value.path).toBe(settingsDomainPath("instance", "rag"));
     });
 

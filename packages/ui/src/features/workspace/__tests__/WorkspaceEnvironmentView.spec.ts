@@ -977,9 +977,7 @@ describe("WorkspaceEnvironmentView full-page i18n (task-52)", () => {
         // The summary is ready: there is no recovery hint to show. The status
         // label is the user-visible assertion here; a recovery element would
         // mean the page is telling the user to repair a healthy workspace.
-        expect(wrapper.find('[data-testid="workspace-environment-recovery"]').exists()).toBe(
-            false,
-        );
+        expect(wrapper.find('[data-testid="workspace-environment-recovery"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="workspace-environment-status"]').text()).toBe(
             messageIn("en-US", "workspace.environmentStatus.ready"),
         );

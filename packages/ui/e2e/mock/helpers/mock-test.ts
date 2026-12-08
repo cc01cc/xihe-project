@@ -56,7 +56,11 @@ export const test = base.extend<MockGateFixtures>({
     mockAllow: [[...DEFAULT_MOCK_ALLOW], { option: true }],
     pageFailures: [
         async (
-            { context, page, mockAllow }: { context: BrowserContext; page: Page; mockAllow: string[] },
+            {
+                context,
+                page,
+                mockAllow,
+            }: { context: BrowserContext; page: Page; mockAllow: string[] },
             use: (value: PageFailures) => Promise<void>,
         ) => {
             const failures: PageFailures = collectPageFailures(page);

@@ -241,8 +241,8 @@ export const useScheduledTasksStore = defineStore("scheduledTasks", () => {
     function applyWorkspaceEvent(workspaceId: string, event: WorkspaceEvent) {
         if (workspaceId !== loadedWorkspaceId.value) return;
         if (
-            event.kind === EventKeys.SCHEDULED_TASKS_CHANGED.key
-            || event.kind === EventKeys.SNAPSHOT_REQUIRED.key
+            event.kind === EventKeys.SCHEDULED_TASKS_CHANGED.key ||
+            event.kind === EventKeys.SNAPSHOT_REQUIRED.key
         ) {
             void fetchScheduledTasks(workspaceId, { force: true });
         }

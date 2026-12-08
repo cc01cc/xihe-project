@@ -61,9 +61,7 @@ test.describe("GlobalRail 双态 + 二级菜单", () => {
      * task-1443（用户 2026-11-28 裁定）：模块行不再有二级菜单，整行直接导航。
      * 判据从「折叠态不悬浮开菜单」升级为「菜单节点根本不存在 + 一次点击直达」。
      */
-    test("折叠态：无二级菜单节点，模块行一次点击直达落地页", async ({
-        page,
-    }) => {
+    test("折叠态：无二级菜单节点，模块行一次点击直达落地页", async ({ page }) => {
         await gotoRail(page);
 
         const rail = page.getByTestId("global-rail");

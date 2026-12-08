@@ -33,8 +33,7 @@ export const USAGE_COST_NOTE_I18N_KEYS: Record<string, string> = {
  * 5 s 给调度与网络抖动；它只约束**首连 ready**，不改变已连接后的健康判定。</p>
  */
 export const WORKSPACE_EVENT_HEARTBEAT_INTERVAL_MS = 15_000;
-export const WORKSPACE_EVENT_FIRST_READY_TIMEOUT_MS =
-    WORKSPACE_EVENT_HEARTBEAT_INTERVAL_MS + 5_000;
+export const WORKSPACE_EVENT_FIRST_READY_TIMEOUT_MS = WORKSPACE_EVENT_HEARTBEAT_INTERVAL_MS + 5_000;
 /** 兼容既有测试/消费者的常量名；语义已是“首连 ready 窗口”，不再是 5 s 快速失败。 */
 export const WORKSPACE_EVENT_CONNECT_TIMEOUT_MS = WORKSPACE_EVENT_FIRST_READY_TIMEOUT_MS;
 /** 建连看门狗产生的稳定错误码；UI 不展示裸码，只进详情与排障属性。 */

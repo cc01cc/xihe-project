@@ -386,9 +386,11 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
             await input.configStore.loadLayerDomains(input.currentLayer.value);
             input.refreshProfileWarning();
             const profile = input.storedProfile.value;
-            return !!profile
-                && profile.providerId === connection.providerId
-                && profile.connectionKey === connection.connectionKey;
+            return (
+                !!profile &&
+                profile.providerId === connection.providerId &&
+                profile.connectionKey === connection.connectionKey
+            );
         } catch (cause) {
             logger.warn("Provider defaults refresh after verify failed", cause);
             return false;

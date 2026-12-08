@@ -57,12 +57,7 @@ const nested = computed(() => props.variant === "nested");
 </script>
 
 <template>
-    <Card
-        :class="[
-            'gap-0 py-0',
-            nested ? 'rounded-md shadow-none ring-1 ring-border' : 'mb-2',
-        ]"
-    >
+    <Card :class="['gap-0 py-0', nested ? 'rounded-md shadow-none ring-1 ring-border' : 'mb-2']">
         <CardHeader
             :class="[
                 'flex items-start gap-2',
@@ -104,10 +99,7 @@ const nested = computed(() => props.variant === "nested");
                     <slot name="subtitle" />
                 </span>
             </Button>
-            <div
-                v-else
-                class="flex min-w-0 flex-1 items-start gap-2 text-left"
-            >
+            <div v-else class="flex min-w-0 flex-1 items-start gap-2 text-left">
                 <span class="min-w-0 flex-1">
                     <span
                         v-if="kicker"

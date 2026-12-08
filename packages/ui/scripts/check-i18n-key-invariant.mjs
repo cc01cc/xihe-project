@@ -586,7 +586,15 @@ export async function runCli(argv) {
                 " missingLocales=" +
                 diff.missingLocales.length +
                 " extraLocales=" +
-                diff.extraLocales.length,
+                diff.extraLocales.length +
+                " locales=" +
+                counts.locales +
+                " domains=" +
+                counts.domainFiles +
+                " total=" +
+                counts.total +
+                " unique=" +
+                counts.unique,
         );
         if (diff.collisions.length > 0) {
             console.error("顶层键碰撞（同一 locale 下两个域文件写同一个根键，后者整棵覆盖前者）：");

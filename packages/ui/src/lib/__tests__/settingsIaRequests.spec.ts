@@ -47,9 +47,9 @@ describe("isWorkspaceLayerConfigRequest —— 正例（必须识别为工作区
     });
 
     it("新写路径：workspace id 在 path 段（task-1863）", () => {
-        expect(
-            isWorkspaceLayerConfigRequest(`${BASE}/api/v1/workspaces/ws-1/config/rag`),
-        ).toBe(true);
+        expect(isWorkspaceLayerConfigRequest(`${BASE}/api/v1/workspaces/ws-1/config/rag`)).toBe(
+            true,
+        );
         expect(
             isWorkspaceLayerConfigRequest(`${BASE}/api/v1/workspaces/ws-1/config/rag/topK`),
         ).toBe(true);
@@ -81,12 +81,10 @@ describe("isWorkspaceLayerConfigRequest —— 反例（不得识别为工作区
         // 导入导出不是域请求。
         expect(isWorkspaceLayerConfigRequest(`${BASE}/api/v1/config/export`)).toBe(false);
         // task-1863: similar shape but not the config sub-resource.
-        expect(
-            isWorkspaceScopedConfigPath(`${BASE}/api/v1/workspaces/ws-1/mcp-config`),
-        ).toBe(false);
-        expect(
-            isWorkspaceScopedConfigPath(`${BASE}/api/v1/workspaces/ws-1/config`),
-        ).toBe(false);
+        expect(isWorkspaceScopedConfigPath(`${BASE}/api/v1/workspaces/ws-1/mcp-config`)).toBe(
+            false,
+        );
+        expect(isWorkspaceScopedConfigPath(`${BASE}/api/v1/workspaces/ws-1/config`)).toBe(false);
     });
 });
 
@@ -127,11 +125,12 @@ describe("parseConfigRequest —— 层与域的归属", () => {
     it("workspace-scoped config path has no global layer but still names its domain", () => {
         // parseConfigRequest is scoped to the global /config/... shape. A workspace-scoped
         // path must not inherit a global layer, while domain identification still works.
-        expect(
-            parseConfigRequest(`${BASE}/api/v1/workspaces/ws-1/config/rag`),
-        ).toEqual({ layer: null, domain: "rag" });
-        expect(
-            isConfigRequestForDomain(`${BASE}/api/v1/workspaces/ws-1/config/rag`, "rag"),
-        ).toBe(true);
+        expect(parseConfigRequest(`${BASE}/api/v1/workspaces/ws-1/config/rag`)).toEqual({
+            layer: null,
+            domain: "rag",
+        });
+        expect(isConfigRequestForDomain(`${BASE}/api/v1/workspaces/ws-1/config/rag`, "rag")).toBe(
+            true,
+        );
     });
 });

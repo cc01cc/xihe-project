@@ -106,9 +106,7 @@ describe("task-1816 文件事件连接状态机", () => {
         // 来源：服务端源码中的 HEARTBEAT_INTERVAL_MS。UI 看门狗必须大于该窗口，
         // 否则 HTTP 200 的正常连接会在首心跳前被伪造成断线。
         expect(WORKSPACE_EVENT_HEARTBEAT_INTERVAL_MS).toBe(serverHeartbeatIntervalMs());
-        expect(WORKSPACE_EVENT_FIRST_READY_TIMEOUT_MS).toBeGreaterThan(
-            serverHeartbeatIntervalMs(),
-        );
+        expect(WORKSPACE_EVENT_FIRST_READY_TIMEOUT_MS).toBeGreaterThan(serverHeartbeatIntervalMs());
         expect(WORKSPACE_EVENT_CONNECT_TIMEOUT_MS).toBe(WORKSPACE_EVENT_FIRST_READY_TIMEOUT_MS);
     });
 

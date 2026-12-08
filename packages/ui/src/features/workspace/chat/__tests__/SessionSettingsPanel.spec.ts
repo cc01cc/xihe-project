@@ -220,7 +220,6 @@ describe("SessionSettingsPanel expansion", () => {
         expect(wrapper.get('[data-testid="session-policy-auto-banner"]').isVisible()).toBe(true);
         wrapper.unmount();
     });
-
 });
 
 /**

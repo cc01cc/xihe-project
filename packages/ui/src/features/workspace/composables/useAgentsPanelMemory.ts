@@ -175,10 +175,7 @@ export function useAgentsPanelMemory(opts: { workspaceId: () => string; state: A
             logger.warn("Delete own agent memory failed", cause);
             myMemoryActionError.value =
                 cause instanceof ApiError && cause.problem.status === 404
-                    ? withErrorCode(
-                          t("workspace.agentMemoryMineDeleteMissing"),
-                          cause.problem.code,
-                      )
+                    ? withErrorCode(t("workspace.agentMemoryMineDeleteMissing"), cause.problem.code)
                     : causeErrorToastText(t, cause, t("workspace.agentMemoryMineDeleteFailed"));
             return null;
         } finally {

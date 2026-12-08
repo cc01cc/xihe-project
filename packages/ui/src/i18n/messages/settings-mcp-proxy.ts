@@ -150,8 +150,7 @@ export const shardMessages = {
             entryCredential: "Credential reference",
             entryNoProxy: "noProxy",
             entryNoProxyHint: "Comma-separated; domain suffixes and * are supported.",
-            entryNoProxyInvalid:
-                "noProxy must be comma-separated entries with no empty item.",
+            entryNoProxyInvalid: "noProxy must be comma-separated entries with no empty item.",
             entrySubmit: "Save and set as default",
             allowDirect: "Allow direct",
             save: "Save",

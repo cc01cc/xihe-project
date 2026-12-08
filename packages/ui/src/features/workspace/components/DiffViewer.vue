@@ -2,11 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { DiffView } from "@git-diff-view/vue";
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger,
-} from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import "@git-diff-view/vue/styles/diff-view.css";
 import type { DiffFile } from "@git-diff-view/core";
 import { diffFileFromHunks, diffFileFromText, assertDiffNotEmpty } from "@/composables/useDiffFile";
@@ -169,8 +165,7 @@ watch(() => [props.original, props.modified, props.hunks, props.files], buildDif
                     <pre
                         v-if="diffError.technicalDetail"
                         class="mt-1 max-h-40 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
-                        >{{ diffError.technicalDetail }}</pre
-                    >
+                        >{{ diffError.technicalDetail }}</pre>
                 </CollapsibleContent>
             </Collapsible>
         </div>
