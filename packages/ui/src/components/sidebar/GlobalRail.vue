@@ -157,8 +157,12 @@ function handleLogout() {
     void router.push("/login");
 }
 
-const contentModules = computed(() => GLOBAL_MODULES.filter((module) => module.id !== "settings"));
-const footerModules = computed(() => GLOBAL_MODULES.filter((module) => module.id === "settings"));
+const contentModules = computed(() =>
+    GLOBAL_MODULES.filter((module) => module.id !== "settings" && module.id !== "notifications"),
+);
+const footerModules = computed(() =>
+    GLOBAL_MODULES.filter((module) => module.id === "notifications" || module.id === "settings"),
+);
 
 // task-11（D-1220 ③ 部分回退）：工作区面板组已从 rail 移除 —— 定时任务改为**实例级模块**
 // （`lib/globalModules.ts` 的第五个模块 + 顶层 `/scheduled-tasks` 页），入口不再随工作区上下文

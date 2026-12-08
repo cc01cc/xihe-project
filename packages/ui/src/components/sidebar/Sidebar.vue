@@ -424,7 +424,7 @@ function handleLogout() {
                 task-1441：收起导航面板固定在左栏底部（区头不再承载），
                 与移动端设置/退出同一底栏语义。
             -->
-            <div v-if="!isMobile" class="shrink-0 border-t border-sidebar-border px-3 py-2">
+            <div v-if="!isMobile" class="mt-auto shrink-0 border-t border-sidebar-border px-3 py-2">
                 <button
                     type="button"
                     data-testid="sidebar-collapse"

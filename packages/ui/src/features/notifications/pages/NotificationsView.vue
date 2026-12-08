@@ -17,23 +17,23 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { Megaphone, Plus, RefreshCw, MessageCircleQuestion, ShieldCheck } from "@lucide/vue";
+import { Megaphone, Plus, RefreshCw, MessageCircleQuestion } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { storeToRefs } from "pinia";
 import { useUserQuestionsStore } from "../../workspace/stores/userQuestions";
 import { useAgentStore } from "../../../stores/agent";
 import { useSessionStore } from "../../../stores/session";
-import { formatDateTime } from "../../../lib/dateFormat";
 import { presentCauseError } from "../../../lib/errorMessages";
-import { shortId } from "../../../lib/shortId";
 import { standaloneChatPath, workspaceSessionPath } from "../../../lib/routes";
 import { entityRoute } from "../../../lib/entityRoutes";
+import { readActiveWorkspaceId, tabWorkspaceRevisionRef } from "../../../lib/workspaceContext";
 import { request, workspaceHeaders } from "../../../composables/api";
 import { useFocusTarget } from "../../../composables/useFocusTarget";
 import { Button } from "../../../components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
 import UserQuestionCard from "../../workspace/components/UserQuestionCard.vue";
 import DecisionGapAlert from "../components/DecisionGapAlert.vue";
+import NotificationApprovalsSection from "../components/NotificationApprovalsSection.vue";
 import NotificationAnnouncementRow from "../components/NotificationAnnouncementRow.vue";
 import SecurityNoticeRow from "../components/SecurityNoticeRow.vue";
 import { SECURITY_NOTICE_TEXT_KEYS, useSecurityNotices } from "../useSecurityNotices";
@@ -158,9 +158,19 @@ const publishForm = ref({
 
 const questionRows = computed(() => items.value ?? []);
 const approvalRows = computed(() => pendingApprovalSummaries.value);
-const approvalTotal = computed(() =>
-    approvalRows.value.reduce((total, row) => total + row.count, 0),
-);
+const workspaceRevision = tabWorkspaceRevisionRef();
+/**
+ * `/approvals/pending` 是**工作区作用域**读面（无 `X-Workspace-Id` 时 CP 回
+ * `409 WORKSPACE_CONTEXT_REQUIRED`），而本页是工作区无关的全局页。
+ *
+ * <p>没有工作区上下文时不能发这条请求：全局 409 处理器会把页面弹回 `/workbench`，
+ * 表现为「点消息又跳回工作台」。本页只在有上下文时读取审批投影；没有时显式降级为空态，
+ * 不隐藏入口、不把 409 当权限错误重试。</p>
+ */
+const approvalsAvailable = computed(() => {
+    void workspaceRevision.value;
+    return readActiveWorkspaceId() !== null;
+});
 const visibleAnnouncements = computed(() => announcementRows.value ?? []);
 
 /** 两路都「还没加载」才算 loading；任何一路有数据就按已有数据渲染。 */
@@ -178,6 +188,7 @@ const pageEmpty = computed(
         !pendingApprovalsError.value &&
         !securityNotices.error.value &&
         !securityNotices.forbidden.value &&
+        approvalsAvailable.value &&
         questionRows.value.length === 0 &&
         approvalRows.value.length === 0 &&
         (securityRows.value ?? []).length === 0,
@@ -372,7 +383,7 @@ function subscriptionLabel(subscription: AnnouncementSubscription): string {
 
 function retry(): void {
     void reloadQuestions();
-    void agent.refreshPendingApprovals(true);
+    if (approvalsAvailable.value) void agent.refreshPendingApprovals(true);
     void reloadAnnouncements();
     void loadSubscriptions();
     void securityNotices.reload();
@@ -441,7 +452,11 @@ async function openSession(sessionId: string, runId?: string | null): Promise<vo
  */
 onMounted(() => {
     if (!loading.value) void questions.reload();
-    if (pendingApprovalSummaries.value.length === 0 && !pendingApprovalsLoading.value) {
+    if (
+        approvalsAvailable.value &&
+        pendingApprovalSummaries.value.length === 0 &&
+        !pendingApprovalsLoading.value
+    ) {
         void agent.refreshPendingApprovals(true);
     }
     void loadSubscriptions();
@@ -823,77 +838,14 @@ onMounted(() => {
             </div>
         </div>
 
-        <div class="flex flex-col gap-3" data-testid="notifications-approvals">
-            <h2 class="flex items-center gap-1.5 text-sm font-medium">
-                <ShieldCheck class="size-4 text-muted-foreground" aria-hidden="true" />
-                {{ t("userQuestions.sectionApprovals") }}
-                <span
-                    class="text-xs font-normal text-muted-foreground"
-                    data-testid="notifications-approvals-total"
-                >
-                    {{ t("userQuestions.approvalsCount", { count: approvalTotal }) }}
-                </span>
-            </h2>
-            <div
-                v-if="pendingApprovalsLoading && approvalRows.length === 0"
-                class="text-xs text-muted-foreground"
-                data-testid="notifications-approvals-loading"
-            >
-                {{ t("userQuestions.approvalsLoading") }}
-            </div>
-            <div
-                v-else-if="pendingApprovalsError"
-                class="flex items-center gap-2 text-xs text-destructive"
-                role="alert"
-                data-testid="notifications-approvals-error"
-            >
-                <span>{{ t("userQuestions.approvalsFailed") }}</span>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    data-testid="notifications-approvals-retry"
-                    @click="retry"
-                >
-                    <RefreshCw class="size-3.5" aria-hidden="true" />
-                    {{ t("userQuestions.retry") }}
-                </Button>
-            </div>
-            <p
-                v-else-if="approvalRows.length === 0"
-                class="text-xs text-muted-foreground"
-                data-testid="notifications-approvals-empty"
-            >
-                {{ t("userQuestions.approvalsEmpty") }}
-            </p>
-            <div v-else class="flex flex-col gap-2">
-                <div
-                    v-for="row in approvalRows"
-                    :key="row.sessionId"
-                    class="flex flex-wrap items-center gap-2 rounded-md border border-border/60 p-2 text-sm"
-                    :data-testid="`notifications-approval-row-${row.sessionId}`"
-                >
-                    <span class="min-w-0 flex-1 truncate">{{
-                        t("userQuestions.approvalsSession", { id: shortId(row.sessionId) })
-                    }}</span>
-                    <span class="text-xs tabular-nums text-muted-foreground">{{ row.count }}</span>
-                    <span class="text-xs text-muted-foreground">
-                        {{
-                            t("userQuestions.approvalsOldest", {
-                                time: formatDateTime(row.oldestRequestedAt),
-                            })
-                        }}
-                    </span>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        :disabled="resolvingSession === row.sessionId"
-                        :data-testid="`notifications-approvals-open-${row.sessionId}`"
-                        @click="openSession(row.sessionId)"
-                    >
-                        {{ t("userQuestions.approvalsOpen") }}
-                    </Button>
-                </div>
-            </div>
-        </div>
+        <NotificationApprovalsSection
+            :available="approvalsAvailable"
+            :rows="approvalRows"
+            :loading="pendingApprovalsLoading"
+            :error="pendingApprovalsError"
+            :resolving-session="resolvingSession"
+            @retry="retry"
+            @open="openSession"
+        />
     </main>
 </template>

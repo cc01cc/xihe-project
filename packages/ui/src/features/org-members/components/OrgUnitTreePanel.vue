@@ -207,6 +207,14 @@ const expandedProxy = computed({
 /** 搜索命中态渲染扁平结果；否则渲染树。 */
 const items = computed<OrgTreeItem[]>(() => tree.searchResults.value ?? tree.roots.value);
 
+/**
+ * 默认中枢组名称已经是“中枢组”，再挂同词徽标只会重复信息。
+ * kind 仍是服务端事实；仅当名称与类型标签不同（例如用户重命名）时才补徽标。
+ */
+function showCentralKindBadge(item: OrgTreeItem): boolean {
+    return item.unit.kind === "central" && item.label !== t("orgMembers.kindCentralBadge");
+}
+
 /** 展开 watch 会在子级未拉取时先发生：getChildren 在加载中/失败时给**占位子项**，
  * 渲染成一行状态（转圈 / 错误+重试），加载完成后被真实子级替换。 */
 const LOADING_SUFFIX = "::loading",
@@ -584,6 +592,11 @@ function retryChildren(item: OrgTreeItem) {
                                 type="button"
                                 class="min-w-0 flex-1 truncate text-left"
                                 :data-testid="'org-tree-label-' + fi.value.key"
+                                :title="
+                                    fi.value.unit.kind === 'central'
+                                        ? t('orgMembers.kindCentralTitle')
+                                        : undefined
+                                "
                                 @click.stop="pick(fi.value, handleSelect)"
                                 @dblclick.stop="beginRename(fi.value)"
                                 @keydown.f2.prevent="beginRename(fi.value)"
@@ -596,15 +609,11 @@ function retryChildren(item: OrgTreeItem) {
                                 未知/缺省的 kind 不渲染任何标识，保持 1909 之前的外观。
                             -->
                             <span
-                                v-if="fi.value.unit.kind === 'central'"
+                                v-if="showCentralKindBadge(fi.value)"
                                 class="shrink-0"
                                 :data-testid="'org-tree-kind-' + fi.value.key"
                                 :data-kind="fi.value.unit.kind ?? 'unknown'"
-                                :title="
-                                    fi.value.unit.kind === 'central'
-                                        ? t('orgMembers.kindCentralTitle')
-                                        : t('orgMembers.kindTeamTitle')
-                                "
+                                :title="t('orgMembers.kindCentralTitle')"
                             >
                                 <Badge variant="outline">
                                     {{ t("orgMembers.kindCentralBadge") }}

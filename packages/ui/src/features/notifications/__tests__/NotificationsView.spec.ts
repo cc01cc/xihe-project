@@ -86,6 +86,11 @@ beforeEach(() => {
     pinia = createPinia();
     setActivePinia(pinia);
     vi.clearAllMocks();
+    sessionStorage.clear();
+    sessionStorage.setItem(
+        "xihe-workspace",
+        JSON.stringify({ id: "55555555-5555-4555-8555-555555555555" }),
+    );
     useAuthStore().$patch({ user: { id: "user-a" } as never });
     useSecurityNotices().dispose();
     requestMock.mockImplementation(async (url) => {
@@ -276,6 +281,23 @@ describe("NotificationsView", () => {
         expect(wrapper.find('[data-testid="notifications-questions-empty"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="notifications-approvals-empty"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="notifications-loading"]').exists()).toBe(false);
+    });
+
+    it("does not query workspace-scoped approvals without a workspace context", async () => {
+        sessionStorage.clear();
+        const agent = useAgentStore();
+        const { wrapper, router } = await mountPage();
+
+        expect(agent.refreshPendingApprovals).not.toHaveBeenCalled();
+        expect(wrapper.find('[data-testid="notifications-approvals-unavailable"]').exists()).toBe(
+            true,
+        );
+        expect(wrapper.find('[data-testid="notifications-approvals-empty"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="notifications-approvals-total"]').exists()).toBe(false);
+        // 审批投影不可读时不能把整页判成「确实没有待办」。
+        expect(wrapper.find('[data-testid="notifications-empty"]').exists()).toBe(false);
+        // 页面留在 /notifications，不触发全局 409 回弹。
+        expect(router.currentRoute.value.path).toBe("/notifications");
     });
 
     it("opens an approval through the session route instead of creating a second detail surface", async () => {

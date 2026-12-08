@@ -116,6 +116,7 @@ function railState(wrapper: ReturnType<typeof mount>): string | null {
  * 本卡要证明的是**这三者的先后**，不是 footer 里恰好只有三项。
  */
 const FOOTER_ACTION_IDS = [
+    "global-rail-module-notifications",
     "global-rail-module-settings",
     "global-rail-logout",
     "global-rail-toggle",
@@ -141,7 +142,7 @@ beforeEach(() => {
 });
 
 describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
-    it("主区 = 工作台 → 资源；footer = 设置 → 登出（D-933 + PLAN-0772 第三入口）", async () => {
+    it("主区 = 工作台 → 资源；footer = 消息 → 设置 → 登出（D-933 + PLAN-0772 第三入口）", async () => {
         patchAuth(true); // 即便管理员：D-933 —— 管理按钮已直接移除，不设替代入口。
         const wrapper = await mountRail();
         expect(wrapper.find('[data-testid="global-rail"]').exists()).toBe(true);
@@ -157,7 +158,6 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         ).toEqual([
             "global-rail-module-workbench",
             "global-rail-module-calendar",
-            "global-rail-module-notifications",
             "global-rail-module-org-members",
             "global-rail-module-resources",
             // task-11（D-1220 ③ 回退）：自动化任务从工作区面板项回退成实例级模块，落 content 区末位。
@@ -169,17 +169,23 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         expect(wrapper.get('[data-testid="global-rail-module-resources"]').text()).toContain(
             "资源",
         );
-        // 设置与登出一起收在 footer，设置居登出上方（D-933）。
+        // 消息与设置一起收在 footer，设置居登出上方（D-933）；消息居设置上方。
         const footer = wrapper.get('[data-testid="global-rail"] [data-slot="sidebar-footer"]');
         expect(
             footer
                 .findAll('[data-testid^="global-rail-module-"]')
                 .map((n) => n.attributes("data-testid")),
-        ).toEqual(["global-rail-module-settings"]);
+        ).toEqual(["global-rail-module-notifications", "global-rail-module-settings"]);
+        expect(wrapper.get('[data-testid="global-rail-module-notifications"]').text()).toContain(
+            "消息",
+        );
         expect(wrapper.get('[data-testid="global-rail-module-settings"]').text()).toContain("设置");
         const footerOrder = footer
             .findAll("[data-testid]")
             .map((node) => node.attributes("data-testid"));
+        expect(footerOrder.indexOf("global-rail-module-notifications")).toBeLessThan(
+            footerOrder.indexOf("global-rail-module-settings"),
+        );
         expect(footerOrder.indexOf("global-rail-module-settings")).toBeLessThan(
             footerOrder.indexOf("global-rail-logout"),
         );
@@ -197,12 +203,13 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
      * 变成 0 ⇒ 断言恒真。这条断言是**唯一**能证明"位置"的东西 —— 本文件此前只断言了
      * aria 属性（`aria-label`/`aria-expanded`），那种断言在控件被挪到中间时照样绿。</p>
      */
-    it("footer 顺序：动作组（设置 → 登出）在上，收起控件贴最底（折起/展开两态同构）", async () => {
+    it("footer 顺序：动作组（消息 → 设置 → 登出）在上，收起控件贴最底（折起/展开两态同构）", async () => {
         patchAuth();
         const wrapper = await mountRail();
         // 折起态（默认 56px 图标栏）
         expect(railState(wrapper)).toBe("collapsed");
         expect(footerActionOrder(wrapper)).toEqual([
+            "global-rail-module-notifications",
             "global-rail-module-settings",
             "global-rail-logout",
             "global-rail-toggle",
@@ -228,6 +235,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
             "收起导航面板",
         );
         expect(footerActionOrder(wrapper)).toEqual([
+            "global-rail-module-notifications",
             "global-rail-module-settings",
             "global-rail-logout",
             "global-rail-toggle",
@@ -504,11 +512,11 @@ describe("GlobalRail renders modules only (task-11 / D-1220 ③ 回退)", () => 
     const MODULE_ROW_BASELINE: ReadonlyArray<readonly [string, string]> = [
         ["global-rail-module-workbench", "工作台"],
         ["global-rail-module-calendar", "日历"],
-        ["global-rail-module-notifications", "消息"],
         ["global-rail-module-org-members", "组织成员"],
         ["global-rail-module-resources", "资源"],
         // task-11：第五个模块的标签复用 `workspaceNav.scheduledTasks`（值「自动化任务」未动）。
         ["global-rail-module-scheduled-tasks", "自动化任务"],
+        ["global-rail-module-notifications", "消息"],
         ["global-rail-module-settings", "设置"],
     ];
 

@@ -85,4 +85,47 @@ test.describe("task-1021：全局导航点击可靠性（rail）", () => {
         // 那是守卫语义不是本卡判据；这里只要「最后一次点击的目标赢了」。
         await expect(page).toHaveURL(/\/scheduled-tasks$/);
     });
+
+    test("消息：无工作区上下文时落在 /notifications，不因 409 弹回工作台", async ({ page }) => {
+        // 审查账号可以一个工作区都没有；这条用例把那份真实状态显式造出来。
+        await page.addInitScript(() => {
+            // localStorage 的同名键会被 `migrateLegacyWorkspace()` 迁回 sessionStorage。
+            for (const storage of [localStorage, sessionStorage]) {
+                storage.removeItem("xihe-workspace");
+                storage.removeItem("xihe-last-location");
+            }
+        });
+        await page.route(/\/api\/v1\/workspaces(\?.*)?$/, (route) =>
+            route.request().method() === "GET" ? route.fulfill({ json: [] }) : route.fallback(),
+        );
+        await page.route("**/api/v1/announcements**", (route) => route.fulfill({ json: [] }));
+        let approvalCalls = 0;
+        await page.route("**/api/v1/approvals/pending", async (route) => {
+            approvalCalls += 1;
+            await route.fulfill({
+                status: 409,
+                contentType: "application/problem+json",
+                body: JSON.stringify({
+                    type: "about:blank",
+                    title: "Workspace context required",
+                    status: 409,
+                    code: "WORKSPACE_CONTEXT_REQUIRED",
+                }),
+            });
+        });
+
+        await openRail(page, "/workbench", true);
+        await expect(page).toHaveURL(/\/workbench$/);
+
+        // 以页面首拉公告为就绪信号：审批若被调用，必然与它在同一轮 onMounted 发出。
+        const announcements = page.waitForResponse((response) =>
+            response.url().includes("/announcements?limit=50"),
+        );
+        await clickCenter(page, "global-rail-module-notifications");
+        await announcements;
+
+        await expect(page).toHaveURL(/\/notifications$/);
+        await expect(page.getByTestId("notifications-approvals-unavailable")).toBeVisible();
+        expect(approvalCalls).toBe(0);
+    });
 });

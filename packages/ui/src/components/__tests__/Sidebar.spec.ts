@@ -454,6 +454,18 @@ describe("Sidebar", () => {
         expect(wrapper.find('[data-testid="nav-rail-panel-toggle"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="nav-rail-toggle"]').exists()).toBe(false);
     });
+
+    it("keeps the desktop collapse action at the panel bottom when no session list renders", async () => {
+        mockAuth();
+        routeState.name = "workbench-home";
+        routeState.path = "/workbench";
+        const wrapper = await mountSidebar();
+
+        expect(wrapper.find('[data-testid="sidebar-workspace-groups"]').exists()).toBe(false);
+        const collapse = wrapper.get('[data-testid="sidebar-collapse"]');
+        expect(collapse.element.parentElement?.classList.contains("mt-auto")).toBe(true);
+        expect(collapse.element.parentElement?.classList.contains("shrink-0")).toBe(true);
+    });
 });
 describe("Sidebar nav yield (PLAN-0582 S5-W2)", () => {
     it("renders rail-only when the shell yielded the panel, without touching the stored state", async () => {

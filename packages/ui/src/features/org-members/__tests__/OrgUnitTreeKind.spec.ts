@@ -8,7 +8,8 @@ import { ORG_TREE_EXPANDED_KEY } from "../composables/useOrgUnitTree";
 /**
  * task-1909 ⑤：组织树区分 `central` 与 `team`。
  *
- * 判据落在 `kind` 这一条服务端事实上：中枢组带「中枢组」徽标，普通业务组不带；
+ * 判据落在 `kind` 这一条服务端事实上：默认名称与类型标签相同时不重复挂徽标，
+ * 重命名后的中枢组才显示类型徽标；普通业务组不带；
  * `kind` 缺省（旧的 wire 响应或未建模的夹具）时不渲染任何标识，保持 1909 之前的外观，
  * 不能把缺失当成第四种值。
  */
@@ -76,6 +77,7 @@ beforeEach(() => {
     localStorage.setItem("xihe-token", "test-token");
     // task-1684 首访默认展开根 + 第 1 层；显式固定下来，免得用例依赖那条默认。
     localStorage.setItem(ORG_TREE_EXPANDED_KEY, JSON.stringify(["u-central"]));
+    CENTRAL.name = "中枢组";
     vi.restoreAllMocks();
     mockApi();
 });
@@ -89,16 +91,36 @@ describe("OrgUnitTreePanel — 中枢组标识（task-1909 ⑤）", () => {
     it.each([
         ["zh-Hans", "中枢组"],
         ["en", "Central group"],
-    ] as const)("%s：central 节点带徽标，team 与未知 kind 不带", async (locale, label) => {
+    ] as const)("%s：默认中枢组名称与类型标签相同 ⇒ 不重复渲染徽标", async (locale, label) => {
         i18n.global.locale.value = locale;
+        CENTRAL.name = label;
         const wrapper = await mountTree();
 
-        const centralBadge = wrapper.find('[data-testid="org-tree-kind-u-central"]');
-        expect(centralBadge.exists(), "中枢组缺徽标").toBe(true);
-        expect(centralBadge.attributes("data-kind")).toBe("central");
-        expect(centralBadge.text()).toBe(label);
+        expect(wrapper.find('[data-testid="org-tree-kind-u-central"]').exists()).toBe(false);
+        const centralLabel = wrapper.get('[data-testid="org-tree-label-u-central"]');
+        expect(centralLabel.attributes("title")).toBe(i18n.global.t("orgMembers.kindCentralTitle"));
 
         // 展开后：普通业务组（team）与未建模 kind 的旧单元都不带徽标。
+        const toggle = wrapper.find('[data-testid="org-tree-toggle-u-central"]');
+        if (toggle.exists()) {
+            await toggle.trigger("click");
+            await flushPromises();
+        }
+        expect(wrapper.find('[data-testid="org-tree-kind-u-leads"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="org-tree-kind-u-legacy"]').exists()).toBe(false);
+
+        wrapper.unmount();
+    });
+
+    it("重命名后的中枢组显示类型徽标，普通业务组仍不带", async () => {
+        i18n.global.locale.value = "zh-Hans";
+        CENTRAL.name = "核心团队";
+        const wrapper = await mountTree();
+
+        const centralBadge = wrapper.get('[data-testid="org-tree-kind-u-central"]');
+        expect(centralBadge.attributes("data-kind")).toBe("central");
+        expect(centralBadge.text()).toBe("中枢组");
+
         const toggle = wrapper.find('[data-testid="org-tree-toggle-u-central"]');
         if (toggle.exists()) {
             await toggle.trigger("click");
