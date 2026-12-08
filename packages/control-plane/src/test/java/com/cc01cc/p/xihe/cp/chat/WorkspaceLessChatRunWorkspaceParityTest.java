@@ -4,6 +4,7 @@ import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
+import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.entity.Session;
@@ -25,6 +26,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * PLAN-0647 V8 (D-678): run/session workspace parity INCLUDING null. There is no "one null, one
@@ -68,7 +70,7 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void workspaceLessRunAndSessionAreBothNull() {
+    void workspaceLessRunFailsClosedAtWorkingRootAdmission() {
         Session session = new Session(null, userId, "pure chat parity");
         session.setId(UUID.randomUUID());
         ChatBindingTestSupport.bindNewChatConnection(session, providerConnections, apiRequestTemplates, userId);
@@ -77,12 +79,23 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
         ProviderConnection connection = providerConnections.findById(
                 UUID.fromString(session.getProviderConnectionId())).orElseThrow();
         String runId = UUID.randomUUID().toString();
-        chatSubmissionService.create(runId, session.getId().toString(), userId, null,
-                branches.findBySessionIdAndParentBranchIdIsNull(session.getId().toString()).orElseThrow()
-                        .getId().toString(), UUID.randomUUID().toString(), "a".repeat(64),
-                connection.getProviderId(), "gpt-test", "none", session.getProviderConnectionId(),
-                connection.getRevision(), null, "req-parity-null", "hi", null, List.of(), null, null);
-        assertNullPair(session.getId().toString(), runId);
+        // task-2088: a Run resolves and freezes a workspace working root at admission. A
+        // workspace-less Session has no root namespace, so it must fail closed instead of
+        // persisting a null-workspace Run; message-only sends remain legal (SessionNoAgent...).
+        CpApiException refused = assertThrows(CpApiException.class,
+                () -> chatSubmissionService.create(runId, session.getId().toString(), userId, null,
+                        branches.findBySessionIdAndParentBranchIdIsNull(session.getId().toString())
+                                .orElseThrow().getId().toString(), UUID.randomUUID().toString(),
+                        "a".repeat(64), connection.getProviderId(), "gpt-test", "none",
+                        session.getProviderConnectionId(), connection.getRevision(), null,
+                        "req-parity-null", "hi", null, List.of(), null, null));
+        assertEquals("WORKING_ROOT_REQUIRED", refused.getCode());
+        // The request-thread path records a traceable failed Run (status=failed, error code)
+        // instead of silently dropping the admission; see SubmissionTrace.persistFailure.
+        var failed = chatRuns.findById(UUID.fromString(runId)).orElseThrow();
+        assertEquals("failed", failed.getStatus(),
+                "a refused admission leaves a failed Run trace, never a live one");
+        assertEquals("WORKING_ROOT_REQUIRED", failed.getErrorCode());
     }
 
     @Test

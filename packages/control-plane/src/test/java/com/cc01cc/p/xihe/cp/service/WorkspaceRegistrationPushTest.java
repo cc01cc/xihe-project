@@ -5,6 +5,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -29,6 +31,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class WorkspaceRegistrationPushTest extends AbstractWireMockTest {
 
     private static final String REGISTER_PATH = "/internal/v1/runtime/workspaces";
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @org.springframework.test.context.DynamicPropertySource
     static void runtimeUrl(org.springframework.test.context.DynamicPropertyRegistry registry) {
@@ -69,6 +74,7 @@ class WorkspaceRegistrationPushTest extends AbstractWireMockTest {
                 "name", "registration-" + UUID.randomUUID(),
                 "storageMode", "direct_attach",
                 "executionMode", "windows-host",
+                "acknowledgeNoIsolation", true,
                 "hostPath", hostPath);
         ResponseEntity<String> created = restClient.exchange(url("/api/v1/workspaces"),
                 HttpMethod.POST, entityWithAuth(body, token), String.class);
@@ -85,6 +91,9 @@ class WorkspaceRegistrationPushTest extends AbstractWireMockTest {
         stubRegistrationAccepted();
         String hostPath = Files.createTempDirectory("registration-created-").toAbsolutePath().toString();
         String workspaceId = createDirectAttachWorkspace(hostPath);
+        String primaryRootId = jdbc.queryForObject(
+                "SELECT CAST(id AS VARCHAR) FROM workspace_roots WHERE workspace_id = CAST(? AS UUID)"
+                        + " ORDER BY position LIMIT 1", String.class, workspaceId);
 
         // cp-2: CP stores/sends the LEXICAL hostPath form (task-517 PathKey: lowercase,
         // forward slashes), never the raw temp-dir spelling -- compare the canonical form.
@@ -96,7 +105,7 @@ class WorkspaceRegistrationPushTest extends AbstractWireMockTest {
                 .withRequestBody(matchingJsonPath("$.executionMode",
                         com.github.tomakehurst.wiremock.client.WireMock.equalTo("windows-host")))
                 .withRequestBody(matchingJsonPath("$.roots[0].rootId",
-                        com.github.tomakehurst.wiremock.client.WireMock.equalTo(workspaceId))));
+                        com.github.tomakehurst.wiremock.client.WireMock.equalTo(primaryRootId))));
     }
 
     @Test
@@ -106,6 +115,9 @@ class WorkspaceRegistrationPushTest extends AbstractWireMockTest {
         String nestedPath = java.nio.file.Path.of(hostPath, "vendor", "lib").toString();
         Files.createDirectories(java.nio.file.Path.of(nestedPath));
         String workspaceId = createDirectAttachWorkspace(hostPath);
+        String primaryRootId = jdbc.queryForObject(
+                "SELECT CAST(id AS VARCHAR) FROM workspace_roots WHERE workspace_id = CAST(? AS UUID)"
+                        + " ORDER BY position LIMIT 1", String.class, workspaceId);
         wireMock.resetRequests();
 
         ResponseEntity<String> declared = restClient.exchange(
@@ -116,11 +128,12 @@ class WorkspaceRegistrationPushTest extends AbstractWireMockTest {
 
         wireMock.verify(1, postRequestedFor(urlEqualTo(REGISTER_PATH))
                 .withRequestBody(matchingJsonPath("$.roots[0].rootId",
-                        com.github.tomakehurst.wiremock.client.WireMock.equalTo(workspaceId)))
+                        com.github.tomakehurst.wiremock.client.WireMock.equalTo(primaryRootId)))
                 .withRequestBody(matchingJsonPath("$.roots[1].rootId",
                         com.github.tomakehurst.wiremock.client.WireMock.equalTo(rootId)))
                 .withRequestBody(matchingJsonPath("$.roots[1].hostPath",
-                        com.github.tomakehurst.wiremock.client.WireMock.equalTo(nestedPath.toLowerCase(java.util.Locale.ROOT)))));
+                        com.github.tomakehurst.wiremock.client.WireMock.equalTo(
+                                com.cc01cc.p.xihe.cp.policy.PathKey.lexical(nestedPath)))));
     }
 
     @Test

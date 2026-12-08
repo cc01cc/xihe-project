@@ -188,6 +188,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
                 "sessionId", sessionId,
                 "branchId", branchPathService.ensureRootBranchId(sessionId),
                 "content", "Hello",
+                "toParticipantIds", primaryTargets(sessionId),
                 "userId", userId,
                 "workspaceId", workspaceId
         );
@@ -244,6 +245,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
                         "sessionId", sessionId,
                         "branchId", branchPathService.ensureRootBranchId(sessionId),
                         "content", "safe profile",
+                        "toParticipantIds", primaryTargets(sessionId),
                         "userId", userId,
                         "workspaceId", workspaceId), token), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
@@ -300,7 +302,8 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
         ResponseEntity<Map> accepted = restClient.exchange(url("/api/v1/chat"), HttpMethod.POST,
                 entityWithAuth(Map.of("sessionId", sessionId,
                         "branchId", branchPathService.ensureRootBranchId(sessionId),
-                        "content", "paths only"), token), Map.class);
+                        "content", "paths only",
+                        "toParticipantIds", primaryTargets(sessionId)), token), Map.class);
         assertEquals(HttpStatus.ACCEPTED, accepted.getStatusCode());
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> wireMock.verify(
                 postRequestedFor(urlEqualTo("/internal/v1/agent/chat"))
@@ -331,6 +334,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
                 "sessionId", sessionId,
                 "branchId", branchPathService.ensureRootBranchId(sessionId),
                 "content", "Execute this",
+                "toParticipantIds", primaryTargets(sessionId),
                 "workspaceId", workspaceId,
                 "userId", userId
         );
@@ -442,6 +446,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
                 "sessionId", sessionId,
                 "branchId", branchPathService.ensureRootBranchId(sessionId),
                 "content", "Hi",
+                "toParticipantIds", primaryTargets(sessionId),
                 "userId", userId,
                 "workspaceId", workspaceId
         );
@@ -498,6 +503,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
                         "sessionId", sessionId,
                         "branchId", branchPathService.ensureRootBranchId(sessionId),
                         "content", "truncation durable",
+                        "toParticipantIds", primaryTargets(sessionId),
                         "userId", userId,
                         "workspaceId", workspaceId), token),
                 Map.class);
@@ -530,12 +536,12 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
     }
 
     /**
-     * PLAN-0647 MVP (D-678/D-686/D-697): the pure-chat chain — a workspace-less Session admits a
-     * Run with workspace_id = NULL, dispatches to the Agent and keeps the authorization snapshot null.
-     * (H2 lane: the SSE manager is mocked; the CP→Agent dispatch is the assertion here.)
+     * task-2088 superseded PLAN-0647 D-678: a Run resolves and freezes a workspace working root at
+     * admission, so a workspace-less Session cannot start a Run. The request fails closed with
+     * WORKING_ROOT_REQUIRED and leaves a failed trace Run; the Agent is never called.
      */
     @Test
-    void workspaceLessChatPersistsNullWorkspaceRunAndDispatchesToAgent() {
+    void workspaceLessChatFailsClosedAtWorkingRootAdmission() {
         String sessionId = UUID.randomUUID().toString();
         Session session = new Session(null, userId, "pure chat");
         session.setId(UUID.fromString(sessionId));
@@ -549,18 +555,22 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
                         .withHeader("Content-Type", "text/event-stream")
                         .withBody("event: done\ndata: {\"content\":\"ok\"}\n\n")));
 
-        ResponseEntity<Map> accepted = restClient.exchange(url("/api/v1/chat"), HttpMethod.POST,
+        ResponseEntity<Map> refused = restClient.exchange(url("/api/v1/chat"), HttpMethod.POST,
                 entityWithAuth(Map.of("sessionId", sessionId,
                         "branchId", branchPathService.ensureRootBranchId(sessionId),
-                        "content", "pure chat"), token), Map.class);
-        assertEquals(HttpStatus.ACCEPTED, accepted.getStatusCode(), String.valueOf(accepted.getBody()));
+                        "content", "pure chat",
+                        "toParticipantIds", primaryTargets(sessionId)), token), Map.class);
+        assertEquals(HttpStatus.CONFLICT, refused.getStatusCode(), String.valueOf(refused.getBody()));
+        assertEquals("WORKING_ROOT_REQUIRED", refused.getBody().get("code"));
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
             var runs = chatRunRepository.findBySessionIdOrderByCreatedAtDescIdDesc(
                     sessionId, org.springframework.data.domain.Pageable.ofSize(10));
-            assertFalse(runs.isEmpty(), "the pure-chat Run must be persisted");
+            assertFalse(runs.isEmpty(), "the refused admission leaves a trace Run");
             assertNull(runs.getFirst().getWorkspaceId(),
                     "D-47-05: the Run's workspace is the Session's NULL, never a fallback");
-            wireMock.verify(postRequestedFor(urlEqualTo("/internal/v1/agent/chat")));
+            assertEquals("failed", runs.getFirst().getStatus());
+            assertEquals("WORKING_ROOT_REQUIRED", runs.getFirst().getErrorCode());
+            wireMock.verify(0, postRequestedFor(urlEqualTo("/internal/v1/agent/chat")));
         });
     }
     private void createAgentSession(String sessionId, String title) {
@@ -570,6 +580,14 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
                 session, providerConnectionRepository, apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(session);
         bindPrimaryParticipant(sessionId, principalId);
+    }
+
+    /** task-1673: a run-producing send must address the primary Agent participant explicitly. */
+    private List<String> primaryTargets(String sessionId) {
+        return List.of(sessionParticipantService
+                .participantIdForPrincipal(UUID.fromString(sessionId), UUID.fromString(principalId))
+                .orElseThrow()
+                .toString());
     }
 
     @TestConfiguration

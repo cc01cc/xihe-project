@@ -36,6 +36,17 @@ final class CpModuleAssignment implements SliceAssignment {
         }
         String localPackage = packageName.substring(ROOT.length() + 1);
         String top = localPackage.split("\\.", 2)[0];
+        // task-1991 / task-1880 ownership consolidation: proxy selection and outbound egress are
+        // the credential/provider transport boundary, so they join the credentials slice instead
+        // of forming standalone slices that only cycle through credentials. Trigger orchestration
+        // is workspace automation (WorkspaceTaskService is one of its callers), so it joins the
+        // workspace slice rather than creating a trigger<->workspace cycle.
+        if ("egress".equals(top) || "proxy".equals(top)) {
+            return "credentials";
+        }
+        if ("trigger".equals(top)) {
+            return "workspace";
+        }
         if (!MIXED.contains(top)) {
             return top;
         }
@@ -64,6 +75,11 @@ final class CpModuleAssignment implements SliceAssignment {
         if (name.equals("MxcManagedInstallService")) {
             return "workspace";
         }
+        // task-2088: the working-root resolver is the workspace-side read/validation seam for a
+        // declared root; it joins the workspace slice whose roots it reads.
+        if (name.startsWith("WorkingRoot")) {
+            return "workspace";
+        }
         // PLAN-0641 T5.1: the legacy-slice declaration boundary is a pure helper of the workspace/root
         // slice (workspace_roots.created_at vs run_checkpoints.captured_at). Without this assignment
         // ArchUnit's import throws before any rule runs — the whole class was dead (BL-370, L2 2026-11-06).
@@ -80,6 +96,16 @@ final class CpModuleAssignment implements SliceAssignment {
         // principal subject face, so they join the same slice as Agent*/InstanceAgentPrincipal.
         // The only other `Principal*` types sit in non-MIXED packages (chat/policy) and are unaffected.
         if (name.startsWith("Principal")) {
+            return "principal";
+        }
+        // The privacy-safe human-subject summary face (controller + service + its nested count
+        // records) lives in the mixed `cp.service.principal` package. It is a
+        // read-only projection over the principal subject surface: it delegates session reads to
+        // PrincipalSessionReadService and counts approval/task/decision rows. "HumanSubject" is
+        // not covered by the "Principal" prefix, so without this registration the ArchUnit import
+        // aborts on HumanSubjectSummaryService$ApprovalCounts. Its dependencies (chat, config,
+        // audit) are edges the principal baseline already carries; no new owner edge.
+        if (name.startsWith("HumanSubject")) {
             return "principal";
         }
         // PLAN-0629 M1-6: the passive-write seam (`PassiveMemoryJudge`) lives in `cp.service` but
@@ -124,6 +150,12 @@ final class CpModuleAssignment implements SliceAssignment {
         if (name.equals("RunRootGrants") || name.equals("RunRootGrantsService")
                 || name.equals("RunWorkspaceRootsReader")) {
             return "run";
+        }
+        // task-2088: the frozen working-root snapshot is embedded in ChatRun and written by
+        // RunConfigFreeze, so it stays with the chat-run aggregate rather than growing the run
+        // slice (which owns root grants, not the Run row's frozen config).
+        if (name.equals("RunWorkingRootSnapshot")) {
+            return "chat";
         }
         if (name.startsWith("RunCheckpoint")) {
             return "checkpoint";

@@ -3,6 +3,7 @@ package com.cc01cc.p.xihe.cp.integration;
 import com.cc01cc.p.xihe.cp.entity.GrantPreset;
 import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
+import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.policy.AccessScope;
 import com.cc01cc.p.xihe.cp.policy.AuthzContext;
@@ -12,6 +13,7 @@ import com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
 import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,15 +43,18 @@ public class WorkspaceFixture {
     private final GrantPresetBindingRepository bindings;
     private final PresetGrantMaterializer materializer;
     private final WorkspaceRepository workspaces;
+    private final WorkspaceRootRepository roots;
 
     public WorkspaceFixture(GrantPresetRepository roles,
                             GrantPresetBindingRepository bindings,
                             PresetGrantMaterializer materializer,
-                            WorkspaceRepository workspaces) {
+                            WorkspaceRepository workspaces,
+                            WorkspaceRootRepository roots) {
         this.roles = roles;
         this.bindings = bindings;
         this.materializer = materializer;
         this.workspaces = workspaces;
+        this.roots = roots;
     }
 
     /**
@@ -132,8 +137,28 @@ public class WorkspaceFixture {
         Workspace workspace = workspaces.save(shape);
         workspace.setStorageRef(workspace.getId().toString());
         Workspace saved = workspaces.saveAndFlush(workspace);
+        bindDefaultWorkingRoot(saved, ownerId);
         bindWorkspaceRole(saved.getId(), UUID.fromString(ownerId), WorkspaceRole.OWNER);
         return saved;
+    }
+
+    /**
+     * task-2088: the product materializes one {@code workspace_roots} row for a direct-attach
+     * workspace and points {@code default_working_root_id} at it during create. A fixture that
+     * saves the Workspace row directly must do the same, otherwise Run admission fails closed with
+     * {@code WORKING_ROOT_REQUIRED} even though the fixture-host directory exists.
+     */
+    private void bindDefaultWorkingRoot(Workspace workspace, String ownerId) {
+        if (workspace.getHostPath() == null || workspace.getHostPath().isBlank()) {
+            return;
+        }
+        WorkspaceRoot root = new WorkspaceRoot(UUID.randomUUID(), workspace.getId(), 0,
+                workspace.getHostPath(), "fixture:" + ownerId);
+        root.setAccess(WorkspaceRoot.ACCESS_WRITE);
+        roots.saveAndFlush(root);
+        workspace.setDefaultWorkingRootId(root.getId());
+        workspace.setAccess(root.getAccess());
+        workspaces.saveAndFlush(workspace);
     }
 
     /**
@@ -169,9 +194,12 @@ public class WorkspaceFixture {
     /** Creates a workspace row without any membership (tests that seed their own bindings). */
     @Transactional
     public Workspace createWorkspace(String name) {
-        Workspace workspace = workspaces.save(directAttachShaped(name));
+        Workspace shape = directAttachShaped(name);
+        Workspace workspace = workspaces.save(shape);
         workspace.setStorageRef(workspace.getId().toString());
-        return workspaces.saveAndFlush(workspace);
+        Workspace saved = workspaces.saveAndFlush(workspace);
+        bindDefaultWorkingRoot(saved, "fixture");
+        return saved;
     }
 
     /** One workspace-scope binding as fixtures read it back. */

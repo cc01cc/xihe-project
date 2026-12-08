@@ -10,7 +10,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.client.HttpClientErrorException;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -45,6 +44,9 @@ class WorkspaceCreateReadinessTest extends AbstractWireMockTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private com.cc01cc.p.xihe.cp.config.ConfigService configService;
 
     @org.springframework.test.context.DynamicPropertySource
     static void runtimeUrl(org.springframework.test.context.DynamicPropertyRegistry registry) {
@@ -96,7 +98,10 @@ class WorkspaceCreateReadinessTest extends AbstractWireMockTest {
         JsonNode registration = objectMapper.readTree(
                 wireMock.findAll(postRequestedFor(urlEqualTo(REGISTER_PATH))).get(0).getBodyAsString());
         assertEquals(workspaceId, registration.path("workspaceId").asText());
-        assertEquals(workspaceId, registration.path("roots").get(0).path("rootId").asText());
+        String primaryRootId = jdbc.queryForObject(
+                "SELECT CAST(id AS VARCHAR) FROM workspace_roots WHERE workspace_id = CAST(? AS UUID)"
+                        + " ORDER BY position LIMIT 1", String.class, workspaceId);
+        assertEquals(primaryRootId, registration.path("roots").get(0).path("rootId").asText());
         assertEquals("windows-host", registration.path("executionMode").asText());
     }
 
@@ -123,7 +128,14 @@ class WorkspaceCreateReadinessTest extends AbstractWireMockTest {
 
     @Test
     void workspaceCreateQuotaIsEnforcedThroughHttp() throws IOException {
-        createWorkspace();
+        String firstWorkspaceId = createWorkspace();
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT count(*) FROM grant_preset_bindings b"
+                        + " JOIN grant_presets r ON r.id = b.role_id"
+                        + " WHERE b.scope_type = 'workspace' AND b.scope_id = CAST(? AS UUID)"
+                        + " AND r.name IN ('WS_OWNER','WS_EDITOR','WS_VIEWER')",
+                Integer.class, firstWorkspaceId),
+                "the owner binding is the count the quota gate reads");
         jdbc.update("DELETE FROM config WHERE layer = 'instance'"
                 + " AND domain = 'multiuser-policy' AND config_key = 'maxWorkspacesPerUser'");
         jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value,"
@@ -131,7 +143,8 @@ class WorkspaceCreateReadinessTest extends AbstractWireMockTest {
                         + " VALUES (?, 'instance', 'multiuser-policy', 'maxWorkspacesPerUser',"
                         + " '1', 'test', now(), now())",
                 UUID.randomUUID());
-
+        assertEquals("1", configService.resolve("multiuser-policy", "maxWorkspacesPerUser",
+                null, null), "the quota fixture row must be the value the gate reads");
         String hostPath = Files.createTempDirectory("ws-quota-" + UUID.randomUUID())
                 .toAbsolutePath().toString();
         Map<String, Object> body = Map.of(
@@ -141,16 +154,14 @@ class WorkspaceCreateReadinessTest extends AbstractWireMockTest {
                 "acknowledgeNoIsolation", true,
                 "roots", List.of(Map.of("path", hostPath)));
         int before = jdbc.queryForObject("SELECT count(*) FROM workspaces", Integer.class);
-        HttpClientErrorException.Conflict refused = org.junit.jupiter.api.Assertions.assertThrows(
-                HttpClientErrorException.Conflict.class,
-                () -> restClient.exchange(url("/api/v1/workspaces"),
-                        HttpMethod.POST, entityWithAuth(body, token), String.class));
+        ResponseEntity<String> refused = restClient.exchange(url("/api/v1/workspaces"),
+                HttpMethod.POST, entityWithAuth(body, token), String.class);
 
-        assertEquals(409, refused.getStatusCode().value());
-        assertTrue(refused.getResponseBodyAsString().contains("PRINCIPAL_QUOTA_EXCEEDED"),
-                refused.getResponseBodyAsString());
-        assertTrue(refused.getResponseBodyAsString().contains("maxWorkspacesPerUser"),
-                refused.getResponseBodyAsString());
+        assertEquals(409, refused.getStatusCode().value(), String.valueOf(refused.getBody()));
+        assertTrue(refused.getBody().contains("PRINCIPAL_QUOTA_EXCEEDED"),
+                refused.getBody());
+        assertTrue(refused.getBody().contains("maxWorkspacesPerUser"),
+                refused.getBody());
         assertEquals(before, jdbc.queryForObject("SELECT count(*) FROM workspaces", Integer.class),
                 "quota refusal must not persist a workspace");
     }

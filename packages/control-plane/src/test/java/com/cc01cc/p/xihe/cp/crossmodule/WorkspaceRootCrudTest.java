@@ -91,7 +91,12 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
         body.put("name", "root-crud-" + UUID.randomUUID());
         body.put("storageMode", "direct_attach");
         body.put("executionMode", "windows-host");
+        body.put("acknowledgeNoIsolation", true);
         body.put("roots", roots);
+        if (rootPaths.size() > 1) {
+            // task-2088: a multi-root workspace must name its default root explicitly.
+            body.put("defaultRootPath", rootPaths.get(0));
+        }
         return restClient.exchange(url("/api/v1/workspaces"), HttpMethod.POST,
                 entityWithAuth(body, token), String.class);
     }
@@ -106,7 +111,11 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
         body.put("name", name);
         body.put("storageMode", "direct_attach");
         body.put("executionMode", "windows-host");
+        body.put("acknowledgeNoIsolation", true);
         body.put("roots", roots);
+        if (rootPaths.size() > 1) {
+            body.put("defaultRootPath", rootPaths.get(0));
+        }
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
@@ -182,13 +191,14 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
 
         JsonNode roots = getWorkspace(workspaceId).path("roots");
         assertEquals(1, roots.size());
-        assertEquals(workspaceId, roots.get(0).path("id").asText(),
-                "root[0].id == workspace.id is the primary-root invariant");
+        String primaryRootId = roots.get(0).path("id").asText();
+        assertNotEquals(workspaceId, primaryRootId,
+                "V286: the root row has its own id; workspace id is not the root id");
         assertEquals(0, roots.get(0).path("position").asInt());
 
         // The projection deliberately exposes only id/alias/position; the canonical host path
         // lives on the row (design §2: lowercase canonical, one row per declared root).
-        WorkspaceRoot row = workspaceRootRepository.findById(UUID.fromString(workspaceId)).orElseThrow();
+        WorkspaceRoot row = workspaceRootRepository.findById(UUID.fromString(primaryRootId)).orElseThrow();
         assertEquals(lexical(path), row.getHostPath());
         assertEquals(0, row.getPosition());
     }
@@ -196,6 +206,11 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
     @Test
     void createRejectsPartiallyOverlappingRoots() {
         String base = tempPath("overlap");
+        try {
+            Files.createDirectories(java.nio.file.Path.of(base + "-2"));
+        } catch (IOException cause) {
+            throw new IllegalStateException(cause);
+        }
         ResponseEntity<String> created = createWorkspace(List.of(base, base + "-2"));
 
         assertEquals(HttpStatus.BAD_REQUEST, created.getStatusCode());
@@ -205,6 +220,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
     @Test
     void createAllowsNestedRoots() throws IOException {
         String parent = tempPath("parent");
+        Files.createDirectories(java.nio.file.Path.of(parent, "nested"));
         // D39-5b: a fully-contained nested root is allowed (own shadow repo, deepest-root
         // attribution); only partial overlap is refused. Windows roots keep `\`, so the
         // component-boundary check must normalise separators before comparing.
@@ -222,6 +238,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
         String primary = tempPath("primary-add");
         String workspaceId = createWorkspaceOrFail(primary);
         String second = tempPath("second");
+        String primaryRootId = getWorkspace(workspaceId).path("roots").get(0).path("id").asText();
 
         ResponseEntity<String> added = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/roots"), HttpMethod.POST,
@@ -237,7 +254,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
         assertEquals(2, roots.size());
         assertEquals(List.of(0, 1),
                 List.of(roots.get(0).path("position").asInt(), roots.get(1).path("position").asInt()));
-        assertEquals(workspaceId, roots.get(0).path("id").asText(), "position 0 stays the primary root");
+        assertEquals(primaryRootId, roots.get(0).path("id").asText(), "position 0 stays the primary root");
     }
 
     @Test
@@ -299,6 +316,11 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
     void addRootRejectsPartialOverlapWithPrimaryRoot() {
         String primary = tempPath("primary-overlap");
         String workspaceId = createWorkspaceOrFail(primary);
+        try {
+            Files.createDirectories(java.nio.file.Path.of(primary + "-2"));
+        } catch (IOException cause) {
+            throw new IllegalStateException(cause);
+        }
 
         // `…-primary-overlap-2` shares a textual prefix with the primary root but is neither
         // equal nor nested — creation would answer 400 and POST /roots must agree.
@@ -315,6 +337,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
     void addRootAllowsFullyNestedRoot() throws IOException {
         String primary = tempPath("primary-nested");
         String workspaceId = createWorkspaceOrFail(primary);
+        Files.createDirectories(java.nio.file.Path.of(primary, "nested"));
 
         // D39-5b: fully nested is allowed (own shadow repo, deepest-root attribution).
         ResponseEntity<String> nested = restClient.exchange(
@@ -340,10 +363,15 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
                 entityWithAuth(Map.of("alias", "renamed", "position", 0), token), String.class);
         assertEquals(HttpStatus.OK, patched.getStatusCode(), String.valueOf(patched.getBody()));
 
+        String primaryRootId = workspaceRootRepository
+                .findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(UUID.fromString(workspaceId)).stream()
+                .filter(root -> root.getPosition() == 1)
+                .findFirst().orElseThrow().getId().toString();
         JsonNode roots = getWorkspace(workspaceId).path("roots");
         assertEquals("renamed", roots.get(0).path("alias").asText());
         assertEquals(rootId, roots.get(0).path("id").asText(), "position 0 now belongs to the patched root");
-        assertEquals(workspaceId, roots.get(1).path("id").asText(), "the primary root shifted to position 1");
+        assertEquals(primaryRootId, roots.get(1).path("id").asText(),
+                "the primary root shifted to position 1");
     }
 
     // ── delete ──────────────────────────────────────────────────────────────
@@ -385,20 +413,20 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
     void deletePrimaryRootIsRefusedAndKeepsTheProjection() throws IOException {
         String primary = tempPath("primary-immutable");
         String workspaceId = createWorkspaceOrFail(primary);
+        String primaryRootId = getWorkspace(workspaceId).path("roots").get(0).path("id").asText();
 
-        // task-17 ruling: root[0] == workspace itself, so DELETE must not be able to remove it
-        // (captureRoots always puts it first; a deletable primary would contradict that).
+        // task-2088: the default root is deletable only after another root becomes the default.
         ResponseEntity<String> refused = restClient.exchange(
-                url("/api/v1/workspaces/" + workspaceId + "/roots/" + workspaceId), HttpMethod.DELETE,
+                url("/api/v1/workspaces/" + workspaceId + "/roots/" + primaryRootId), HttpMethod.DELETE,
                 new HttpEntity<>(authHeaders()), String.class);
 
         assertEquals(HttpStatus.CONFLICT, refused.getStatusCode(), String.valueOf(refused.getBody()));
-        assertEquals("PRIMARY_ROOT_IMMUTABLE", problemCode(refused.getBody()));
+        assertEquals("DEFAULT_WORKING_ROOT_IN_USE", problemCode(refused.getBody()));
 
         JsonNode roots = getWorkspace(workspaceId).path("roots");
         assertEquals(1, roots.size(), "the primary root stays in the projection");
-        assertEquals(workspaceId, roots.get(0).path("id").asText());
-        WorkspaceRoot row = workspaceRootRepository.findById(UUID.fromString(workspaceId)).orElseThrow();
+        assertEquals(primaryRootId, roots.get(0).path("id").asText());
+        WorkspaceRoot row = workspaceRootRepository.findById(UUID.fromString(primaryRootId)).orElseThrow();
         assertEquals(null, row.getDeletedAt(), "no soft-delete marker is written for the primary root");
     }
 
@@ -497,9 +525,10 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
         JsonNode roots = objectMapper.readTree(
                 executionSpecService.findCurrentExecutionSpec(workspaceId).getRoots());
         assertEquals(2, roots.size());
-        assertEquals(workspaceId, roots.get(0).path("rootId").asText());
+        String primaryRootId = getWorkspace(workspaceId).path("roots").get(0).path("id").asText();
+        assertEquals(primaryRootId, roots.get(0).path("rootId").asText());
         assertEquals(lexical(base), roots.get(0).path("hostPath").asText());
-        assertNotEquals(workspaceId, roots.get(1).path("rootId").asText());
+        assertNotEquals(primaryRootId, roots.get(1).path("rootId").asText());
         assertEquals(lexical(nested), roots.get(1).path("hostPath").asText());
     }
 }

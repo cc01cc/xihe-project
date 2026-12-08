@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -182,10 +183,17 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
                     {"sessionId":"%s","branchId":"%s","content":"hi","toolMode":"none",
                     "toParticipantIds":["%s"]}"""
                             .formatted(sessionId, branchId, humanParticipantId));
-            assertTrue(fanout.status() == 202 || fanout.status() == 503,
-                    "task-65: a HUMAN TO target is admitted: " + fanout.body());
+            // task-2088: a workspace-less Session now stops at the working-root admission
+            // (409 WORKING_ROOT_REQUIRED) before any run can be dispatched. The task-65
+            // assertion below is about the TO gate itself: it must no longer refuse a HUMAN
+            // target with INVALID_REQUEST, whichever later gate produced the outcome.
+            assertTrue(fanout.status() == 202 || fanout.status() == 503
+                            || fanout.status() == 409,
+                    "task-65: a HUMAN TO target is not refused by the TO gate: " + fanout.body());
             assertNotEquals("INVALID_REQUEST", fanout.body().path("code").asText(),
                     "task-65: the TO gate no longer refuses a HUMAN target: " + fanout.body());
+            assertNotEquals("TO_TARGET_NOT_DELIVERABLE", fanout.body().path("code").asText(),
+                    "task-65: deliverability of a HUMAN target is no longer the refusal: " + fanout.body());
 
             // task-104: the same request against the caller's OWN participant row is a 400 with its
             // own code — the door that used to deliver a notification to the author is closed.
@@ -316,19 +324,22 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
     }
 
     @Test
-    void workspaceLessAdmissionPersistsARunWithNullWorkspaceAndAllowsNullSnapshot() {
+    void workspaceLessAdmissionFailsClosedAtWorkingRootRequired() {
         String sessionId = createWorkspaceless();
         String branchId = rootBranch(sessionId);
         Session row = sessions.findById(UUID.fromString(sessionId)).orElseThrow();
         ProviderConnection connection = providerConnections.findById(UUID.fromString(connectionId)).orElseThrow();
-        ChatSubmissionService.Submission submission = chatSubmissionService.create(
-                UUID.randomUUID().toString(), sessionId, userId, null, branchId,
-                UUID.randomUUID().toString(), "a".repeat(64), providerId, "gpt-test", "none",
-                connectionId, connection.getRevision(), null, "req-wsless", "hi", null,
-                List.of(), null, null);
-        assertNull(submission.run().getWorkspaceId(),
-                "D-47-05: the run's workspace is the row's NULL, never the interceptor fallback");
-        assertEquals(1, chatRuns.findBySessionIdOrderByCreatedAtDescIdDesc(sessionId, Pageable.ofSize(10)).size());
+        // task-2088 supersedes the pre-2088 "persist a null-workspace Run" contract:
+        // a Run resolves and freezes a working root at admission, and a workspace-less
+        // Session has no root namespace, so it must fail closed instead.
+        var refused = assertThrows(com.cc01cc.p.xihe.cp.config.CpApiException.class,
+                () -> chatSubmissionService.create(
+                        UUID.randomUUID().toString(), sessionId, userId, null, branchId,
+                        UUID.randomUUID().toString(), "a".repeat(64), providerId, "gpt-test", "none",
+                        connectionId, connection.getRevision(), null, "req-wsless", "hi", null,
+                        List.of(), null, null));
+        assertEquals("WORKING_ROOT_REQUIRED", refused.getCode());
+        assertNull(row.getWorkspaceId(), "the session row itself remains workspace-less");
     }
 
     @Test

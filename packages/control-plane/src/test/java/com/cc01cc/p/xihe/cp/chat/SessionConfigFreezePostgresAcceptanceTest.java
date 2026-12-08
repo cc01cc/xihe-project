@@ -90,8 +90,11 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
         instanceBound = bound("instance", "-", 500_000);
         workspaceBound = bound("workspace", workspace.getId().toString(), 800_000);
         bounds.saveAllAndFlush(java.util.List.of(instanceBound, workspaceBound));
-        workspaceRoot = workspaceRoots.saveAndFlush(new WorkspaceRoot(
-                UUID.randomUUID(), workspace.getId(), 0, workspace.getHostPath(), "task-1882"));
+        // task-2088: createOwnedWorkspace already materializes the default root (position 0,
+        // same host path). Inserting a second one violates uq_workspace_roots_active_path.
+        workspaceRoot = workspaceRoots.findById(workspace.getDefaultWorkingRootId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "fixture workspace has no default working root"));
 
         session = new Session(workspace.getId().toString(), user.getId().toString(),
                 "task-1882 config freeze");

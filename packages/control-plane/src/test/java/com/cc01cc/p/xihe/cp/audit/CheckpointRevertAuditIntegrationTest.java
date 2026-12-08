@@ -66,10 +66,9 @@ class CheckpointRevertAuditIntegrationTest extends AbstractIntegrationTest {
         Workspace workspace = workspaceFixture.ensureOwnedWorkspace(userId);
         String workspaceId = workspace.getId().toString();
         // run_checkpoints.root_id 非空 ⇒ 需要一条真根（回滚门也要按根判）。
-        UUID rootId = UUID.randomUUID();
-        jdbc.update("INSERT INTO workspace_roots (id, workspace_id, position, host_path, created_by) "
-                + "VALUES (?, ?, ?, ?, ?)", rootId, workspace.getId(), 0,
-                "H:\\zeotmp\\t548\\ws", userId.toString());
+        // task-2088: ensureOwnedWorkspace already materializes the default root at position 0;
+        // a second row with the same host path violates uq_workspace_roots_active_path.
+        UUID rootId = workspace.getDefaultWorkingRootId();
 
         RunCheckpoint row = new RunCheckpoint();
         row.setId(UUID.randomUUID());

@@ -46,6 +46,32 @@ public final class TestWorkspaceCleanup {
         }
     }
 
+    /**
+     * Hard-deletes a fixture workspace after clearing the task-2088 working-root cycle.
+     *
+     * <p>{@code workspaces.default_working_root_id} references {@code workspace_roots} and
+     * {@code workspace_roots.workspace_id} references {@code workspaces} with
+     * {@code ON DELETE RESTRICT}, so a plain repository delete can never succeed once the
+     * fixture created the required default root. Clear the back-reference first, then the roots,
+     * then the workspace row. Callers must already have removed sessions/runs pinned to a root.
+     */
+    public static void deleteWorkspace(JdbcTemplate jdbc, Object workspaceId) {
+        if (workspaceId == null) {
+            return;
+        }
+        executeWithDeadlockRetry(jdbc,
+                "UPDATE workspaces SET default_working_root_id = NULL "
+                        + "WHERE id IS NOT DISTINCT FROM CAST(? AS UUID)",
+                workspaceId);
+        executeWithDeadlockRetry(jdbc,
+                "DELETE FROM workspace_roots "
+                        + "WHERE workspace_id IS NOT DISTINCT FROM CAST(? AS UUID)",
+                workspaceId);
+        executeWithDeadlockRetry(jdbc,
+                "DELETE FROM workspaces WHERE id IS NOT DISTINCT FROM CAST(? AS UUID)",
+                workspaceId);
+    }
+
     /** Deadlock retry for any workspace-cleanup statement (same policy as above). */
     public static void executeWithDeadlockRetry(JdbcTemplate jdbc, String sql, Object... args) {
         DataAccessException last = null;
