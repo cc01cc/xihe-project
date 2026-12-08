@@ -104,6 +104,7 @@ public class ChatController {
     com.cc01cc.p.xihe.cp.auth.AgentRunTokenService agentRunTokens;
 
     final ChatRunLifecycle lifecycle;
+    final ChatFollowUpDispatch followUpDispatch;
     final ChatRunQueries queries;
     final ChatRunExecution execution;
     final ChatRunStream stream;
@@ -183,6 +184,7 @@ public class ChatController {
         this.contextTemplateSourceService = contextTemplateSourceService;
         this.eventPublisher = eventPublisher;
         this.lifecycle = new ChatRunLifecycle(this);
+        this.followUpDispatch = new ChatFollowUpDispatch(this);
         this.queries = new ChatRunQueries(this);
         this.execution = new ChatRunExecution(this);
         this.stream = new ChatRunStream(this);
@@ -344,6 +346,15 @@ public class ChatController {
             lifecycle.terminalizeRefusedDispatch(event.sessionId(), event.runId(),
                     "SCHEDULED_DISPATCH_REFUSED", outcome.reason());
         }
+    }
+
+    /**
+     * task-1265 split regression: the admitted Follow-up child must be dispatched after commit.
+     * Without this listener the child stays {@code accepted} and the queue stalls.
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    void onFollowUpChildAdmitted(FollowUpChildAdmittedEvent event) {
+        lifecycle.dispatchFollowUpChild(event);
     }
 
     boolean dispatchContinuationRun(ContinuationRunDispatchRequestedEvent event) {
