@@ -3887,6 +3887,10 @@ async function main() {
       realKey: realXiaomiKey,
       fakeLlmPort,
       realApiBase: process.env.XIHE_E2E_REAL_OPENAI_BASE ?? DEFAULT_REAL_API_BASE,
+      // Remote-MCP / OAuth fixtures are reached by both loopback spellings.
+      extraOrigins: [fakeOAuthPort, fakeMcpPort]
+        .filter(Boolean)
+        .flatMap((port) => [`http://127.0.0.1:${port}`, `http://localhost:${port}`]),
     })
     const commonCpEnv = {
       XIHE_CP_PORT: cpPort,

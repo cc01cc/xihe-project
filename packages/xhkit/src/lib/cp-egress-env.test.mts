@@ -12,7 +12,10 @@ import { test } from "node:test";
 import { cpEgressAllowedHosts, cpEgressAllowedHostsForLane } from "./cp-egress-env.mts";
 
 test("fake lane: the fake LLM origin is allowed on its own port", () => {
-    assert.equal(cpEgressAllowedHosts({ fakeLlmPort: 12645 }), "http://127.0.0.1:12645");
+    assert.equal(
+        cpEgressAllowedHosts({ fakeLlmPort: 12645 }),
+        "http://127.0.0.1:12645,http://localhost:12645",
+    );
 });
 
 test("real lane: the provider origin is allowed and default ports are explicit", () => {
@@ -36,7 +39,7 @@ test("fake and real origins coexist; duplicates collapse", () => {
             realApiBase: "https://api.example.test/v1",
             extraOrigins: ["https://api.example.test:443/other"],
         }),
-        "http://127.0.0.1:12645,https://api.example.test:443",
+        "http://127.0.0.1:12645,http://localhost:12645,https://api.example.test:443",
     );
 });
 
@@ -59,7 +62,7 @@ test("malformed or credential-bearing URLs are rejected, not guessed", () => {
 test("mock lane still allows the fake LLM origin (regression: mock was excluded)", () => {
     assert.equal(
         cpEgressAllowedHostsForLane({ realKey: "", fakeLlmPort: 27595 }),
-        "http://127.0.0.1:27595",
+        "http://127.0.0.1:27595,http://localhost:27595",
     );
 });
 

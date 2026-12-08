@@ -27,6 +27,7 @@ export function cpEgressAllowedHosts({
     const port = Number(fakeLlmPort);
     if (Number.isInteger(port) && port > 0) {
         entries.push(`http://127.0.0.1:${port}`);
+        entries.push(`http://localhost:${port}`);
     }
     const realOrigin = originOf(realApiBase);
     if (realOrigin) entries.push(realOrigin);
@@ -34,7 +35,7 @@ export function cpEgressAllowedHosts({
         const origin = originOf(value);
         if (origin && !entries.includes(origin)) entries.push(origin);
     }
-    return entries.join(",");
+    return [...new Set(entries)].join(",");
 }
 
 /**
