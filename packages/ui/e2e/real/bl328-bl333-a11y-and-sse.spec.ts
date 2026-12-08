@@ -257,7 +257,8 @@ async function openApprovalOnBothPages(browser: Browser, request: APIRequestCont
         (workspace) => localStorage.setItem("xihe-workspace", JSON.stringify(workspace)),
         { id: session.workspaceId, name: "Default Workspace" },
     );
-    await pageB.goto(`/workspace/${session.workspaceId}/session/${session.sessionId}`, {
+    // task-34 / task-1655: the workspace container is `/workbench/:id`; `/workspace/:id` 404s.
+    await pageB.goto(`/workbench/${session.workspaceId}/session/${session.sessionId}`, {
         waitUntil: "domcontentloaded",
     });
     await expect(pageB.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
