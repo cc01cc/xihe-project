@@ -41,7 +41,20 @@ import {
 const TASK = "task-1209";
 const DEFAULT_RUN_DIR = "G:/zeotmp/l2-runs";
 const CHEAP_STAGE_TIMEOUT_MS = 20 * 60 * 1000;
-const HOST_STAGE_TIMEOUT_MS = 45 * 60 * 1000;
+const DEFAULT_HOST_STAGE_TIMEOUT_MINUTES = 120;
+
+export function resolveHostStageTimeoutMs(raw = process.env.XIHE_HOST_STAGE_TIMEOUT_MINUTES): number {
+    if (raw === undefined || raw.trim() === "") {
+        return DEFAULT_HOST_STAGE_TIMEOUT_MINUTES * 60 * 1000;
+    }
+    const minutes = Number(raw);
+    if (!Number.isFinite(minutes) || minutes <= 0) {
+        return DEFAULT_HOST_STAGE_TIMEOUT_MINUTES * 60 * 1000;
+    }
+    return Math.round(minutes * 60 * 1000);
+}
+
+const HOST_STAGE_TIMEOUT_MS = resolveHostStageTimeoutMs();
 
 export interface StageStep {
     name: string;
@@ -284,7 +297,19 @@ function defaultRun(
     });
     closeSync(fd);
     const seconds = Math.round((Date.now() - started) / 1000);
-    if (isTimeoutError(output.error)) return { exit: 124, seconds };
+    if (isTimeoutError(output.error)) {
+        // The shell wrapper dies on timeout, but the runner tree (node -> playwright ->
+        // chrome) can survive on Windows. Kill the whole tree before returning so the
+        // next stage does not race a still-live stack.
+        if (output.pid && process.platform === "win32") {
+            spawnSync("taskkill", ["/PID", String(output.pid), "/T", "/F"], {
+                windowsHide: true,
+                stdio: "ignore",
+                timeout: 30_000,
+            });
+        }
+        return { exit: 124, seconds };
+    }
     return { exit: output.status ?? 2, seconds };
 }
 
