@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type APIRequestContext, type Page, type Response } from "@playwright/test";
 import { LONG_TIMEOUT_MS, REAL_PROVIDER_POLL_MS } from "../../timeouts";
 import { isSessionCreateRequest } from "./agent-principal";
@@ -275,20 +277,24 @@ export async function readFirstRunAdministrator(
     expect(postAckStatus.status(), `post-ACK first-run status: ${postAckBody}`).toBe(200);
     const postAckJson = JSON.parse(postAckBody) as { pending?: boolean };
     expect(postAckJson.pending, "post-ACK first-run status must report pending=false").toBe(false);
+    const ackPayload = {
+        url: postAckStatusUrl,
+        status: postAckStatus.status(),
+        body: postAckJson,
+    };
+    const ackJsonText = JSON.stringify(ackPayload, null, 2);
     await test.info().attach("first-run-status-after-ack.json", {
-        body: Buffer.from(
-            JSON.stringify(
-                {
-                    url: postAckStatusUrl,
-                    status: postAckStatus.status(),
-                    body: postAckJson,
-                },
-                null,
-                2,
-            ),
-        ),
+        body: Buffer.from(ackJsonText),
         contentType: "application/json",
     });
+    // task-2041: the run bundle is judged from <run>/playwright-artifacts.
+    // A Playwright attachment never lands there, so write the same payload to
+    // the runner-owned artifact directory when one was provided.
+    const artifactsDir = process.env.XIHE_MOCK_OUTPUT_DIR;
+    if (artifactsDir) {
+        mkdirSync(artifactsDir, { recursive: true });
+        writeFileSync(join(artifactsDir, "first-run-status-after-ack.json"), ackJsonText);
+    }
     await expect(page.locator("#identifier")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     return { identifier, password };
 }

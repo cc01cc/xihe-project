@@ -29,6 +29,35 @@ const json = (p) => {
     try { return JSON.parse(t); } catch { return null; }
 };
 
+// task-2041: the packaged launcher writes CP logs under
+// <run>/localappdata/<locale>-<viewport>/Xihe/instances/<instance>/logs/cp.log,
+// not <run>/logs/cp.log. Keep the direct path as a compatibility probe, then
+// walk the localappdata tree with a bounded depth.
+function findCpLog(dir) {
+    const direct = join(dir, "logs", "cp.log");
+    if (existsSync(direct)) return read(direct) ?? "";
+    const base = join(dir, "localappdata");
+    if (!existsSync(base)) return "";
+    const queue = [{ path: base, depth: 0 }];
+    while (queue.length > 0) {
+        const { path, depth } = queue.shift();
+        if (depth > 6) continue;
+        let entries = [];
+        try { entries = readdirSync(path, { withFileTypes: true }); } catch { continue; }
+        for (const entry of entries) {
+            if (!entry.isDirectory()) continue;
+            const child = join(path, entry.name);
+            if (entry.name === "logs") {
+                const candidate = join(child, "cp.log");
+                if (existsSync(candidate)) return read(candidate) ?? "";
+                continue;
+            }
+            queue.push({ path: child, depth: depth + 1 });
+        }
+    }
+    return "";
+}
+
 for (const g of groups) {
     const dir = join(root, g);
     const result = json(join(dir, "result.json"));
@@ -44,7 +73,7 @@ for (const g of groups) {
             }
         }
     }
-    const cpLog = read(join(dir, "logs", "cp.log")) ?? "";
+    const cpLog = findCpLog(dir);
     const specLogs = existsSync(join(dir, "logs"))
         ? readdirSync(join(dir, "logs")).filter((f) => f.startsWith("spec-"))
         : [];
