@@ -67,8 +67,10 @@ class SkillCatalogMigrationTest {
                 + "', 'plan0628-owner@test.local', 'x', 'plan0628owner')");
         execute("INSERT INTO workspaces (id, name) VALUES ('" + WORKSPACE_1 + "', 'v101-skill-ws1')");
         execute("INSERT INTO workspaces (id, name) VALUES ('" + WORKSPACE_2 + "', 'v101-skill-ws2')");
-        execute("INSERT INTO agent_principals (id, name, created_by_user_id) VALUES ('" + PRINCIPAL_ID
-                + "', 'v101 skill principal', '" + USER_ID + "')");
+        // V247: agent_owner_user_id is NOT NULL and must reference an ACTIVE human.
+        execute("INSERT INTO agent_principals (id, name, created_by_user_id, agent_owner_user_id)"
+                + " VALUES ('" + PRINCIPAL_ID + "', 'v101 skill principal', '" + USER_ID + "', '"
+                + OWNER_ID + "')");
     }
 
     @BeforeEach

@@ -82,8 +82,12 @@ class AgentPrincipalOrganizationMemberMigrationTest {
             assertRow(connection, formerInstanceDoorId, "USER", null, userId);
             assertRow(connection, userDoorId, "USER", null, userId);
 
-            execute(connection, "INSERT INTO agent_principals (id, name, created_by_user_id)"
-                    + " VALUES ('" + UUID.randomUUID() + "'::uuid, 'PostV218', '" + userId + "'::uuid)");
+            // V247 later requires an ACTIVE human owner; the post-V218 shape this test exercises
+            // is "no ownership/owner_user_id columns", not "no owner column at all".
+            execute(connection, "INSERT INTO agent_principals"
+                    + " (id, name, created_by_user_id, agent_owner_user_id)"
+                    + " VALUES ('" + UUID.randomUUID() + "'::uuid, 'PostV218', '" + userId
+                    + "'::uuid, '" + userId + "'::uuid)");
             SQLException removed = assertThrows(SQLException.class, () -> execute(connection,
                     "INSERT INTO agent_principals (id, name, created_by_user_id, ownership)"
                             + " VALUES ('" + UUID.randomUUID() + "'::uuid, 'OldShape', '"

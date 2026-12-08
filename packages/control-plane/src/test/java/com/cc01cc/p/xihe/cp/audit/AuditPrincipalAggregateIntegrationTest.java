@@ -213,9 +213,12 @@ class AuditPrincipalAggregateIntegrationTest extends AbstractReusableIntegration
 
     private UUID insertPrincipal(String name, String createdBy) {
         UUID id = UUID.randomUUID();
-        jdbcTemplate.update("INSERT INTO agent_principals (id, name, created_by_user_id, origin)"
-                        + " VALUES (?, ?, ?, 'USER')",
-                id, name, UUID.fromString(createdBy));
+        // task-1855 / D-2002: V247 makes agent_owner_user_id NOT NULL and enforces an ACTIVE human
+        // owner at insert time; created_by_user_id alone no longer satisfies the trigger.
+        jdbcTemplate.update("INSERT INTO agent_principals"
+                        + " (id, name, created_by_user_id, agent_owner_user_id, origin)"
+                        + " VALUES (?, ?, ?, ?, 'USER')",
+                id, name, UUID.fromString(createdBy), UUID.fromString(createdBy));
         return id;
     }
 

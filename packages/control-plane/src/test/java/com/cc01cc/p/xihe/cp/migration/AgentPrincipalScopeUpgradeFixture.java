@@ -144,8 +144,10 @@ public final class AgentPrincipalScopeUpgradeFixture {
      * member with its creator, origin and bindings.
      */
     private static void seedLegacyTierFixtureAtHead(Connection connection) throws SQLException {
-        execute(connection, "INSERT INTO agent_principals (id, name, created_by_user_id)"
-                + " VALUES ('" + LEGACY_PRINCIPAL_ID + "', 'v19 legacy principal', '"
+        // V247 re-added the mandatory owner column; the legacy actor is the active human owner.
+        execute(connection, "INSERT INTO agent_principals (id, name, created_by_user_id,"
+                + " agent_owner_user_id) VALUES ('" + LEGACY_PRINCIPAL_ID
+                + "', 'v19 legacy principal', '" + LEGACY_USER_ID + "', '"
                 + LEGACY_USER_ID + "')");
         insertTierPrincipalAtHead(connection, PERSONAL_PRINCIPAL_ID, "v19 personal-tier-agent");
         insertTierPrincipalAtHead(connection, WORKSPACE_PRINCIPAL_ID, "v19 workspace-tier-agent");
@@ -268,8 +270,9 @@ public final class AgentPrincipalScopeUpgradeFixture {
     /** The head-shaped ordinary member: creator, default origin, no ownership columns. */
     private static void insertTierPrincipalAtHead(Connection connection, UUID id, String name)
             throws SQLException {
-        execute(connection, "INSERT INTO agent_principals (id, name, created_by_user_id)"
-                + " VALUES ('" + id + "', '" + name + "', '" + LEGACY_USER_ID + "')");
+        execute(connection, "INSERT INTO agent_principals (id, name, created_by_user_id,"
+                + " agent_owner_user_id) VALUES ('" + id + "', '" + name + "', '"
+                + LEGACY_USER_ID + "', '" + LEGACY_USER_ID + "')");
     }
 
     /**

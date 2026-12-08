@@ -219,8 +219,11 @@ class ScheduledTaskMigrationIntegrationTest {
     @Test
     void v60_deleting_agent_principal_sets_creator_column_null_and_keeps_task() throws SQLException {
         UUID principalId = UUID.randomUUID();
-        execute("INSERT INTO agent_principals (id, name, created_by_user_id) VALUES ('" + principalId
-                + "'::uuid, 'v60-agent', '" + userId + "'::uuid)");
+        // V247: agent_owner_user_id is NOT NULL and must reference an ACTIVE human. The owner
+        // here is the same fixture user (status defaults to ACTIVE).
+        execute("INSERT INTO agent_principals (id, name, created_by_user_id, agent_owner_user_id)"
+                + " VALUES ('" + principalId + "'::uuid, 'v60-agent', '" + userId + "'::uuid, '"
+                + userId + "'::uuid)");
         UUID taskId = UUID.randomUUID();
         execute("INSERT INTO scheduled_tasks (id, workspace_id, user_id, agent_principal_id, "
                 + "trigger_kind, cron_expr, timezone, target_kind, target_session_id, prompt, status, "
