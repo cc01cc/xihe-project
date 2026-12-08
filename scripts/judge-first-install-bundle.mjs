@@ -90,6 +90,10 @@ for (const g of groups) {
                   page: (errors.pageErrors ?? []).length,
                   failed: (errors.failedResponses ?? []).length,
                   requestFailures: (errors.requestFailures ?? []).length,
+                  requestFailureDetails: (errors.requestFailures ?? []).map((entry) => ({
+                      url: entry.url,
+                      failure: entry.failure,
+                  })),
               }
             : null,
         ackStatus: ack ? { status: ack.status, pending: ack.body?.pending } : null,
@@ -110,8 +114,14 @@ const every = (fn) => all && out.every(fn);
 const cards = [
     card("1854", every((g) => g.specPassed && g.geometry?.hasText === true),
         "needs spec pass plus a reply with text on each group"),
-    card("1937", every((g) => g.browserErrors && g.browserErrors.console === 0 && g.browserErrors.failed === 0),
-        "needs zero console and zero failed responses per group"),
+    card("1937", every((g) => {
+        const errors = g.browserErrors;
+        if (!errors) return false;
+        if (errors.console !== 0 || errors.page !== 0 || errors.failed !== 0) return false;
+        return errors.requestFailureDetails.every((entry) =>
+            /\/api\/v1\/events(\?|$)/.test(entry.url) && entry.failure === "net::ERR_ABORTED");
+    }),
+        "needs zero console/page/failed responses and only session-close ERR_ABORTED on /api/v1/events"),
     card("1940", every((g) => g.ackStatus?.status === 200 && g.ackStatus?.pending === false),
         "needs first-run-status-after-ack.json 200/pending=false per group"),
     card("1943", every((g) => g.result?.specExitCode === 0 && g.result?.stopExitCode === 0),
