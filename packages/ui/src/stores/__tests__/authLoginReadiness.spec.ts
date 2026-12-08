@@ -78,6 +78,21 @@ describe("auth login workspace readiness", () => {
         expect(store.workspace?.id).toBe(workspace.id);
     });
 
+    it("lands without a workspace when the instance seed is already terminal", async () => {
+        vi.mocked(api.listWorkspaces).mockResolvedValue([]);
+        vi.mocked(request).mockResolvedValue({
+            pending: false,
+            groups: { workspace: { status: "complete" } },
+        });
+        const store = useAuthStore();
+
+        expect(await store.login("test@test.com", "pass")).toBe(true);
+        expect(store.workspaceSeedPending).toBe(false);
+        expect(store.workspaceSeedError).toBeNull();
+        expect(store.workspace).toBeNull();
+        expect(store.lastError).toBeNull();
+    });
+
     it("surfaces a seed failure and retries the same readiness chain", async () => {
         vi.mocked(api.listWorkspaces).mockResolvedValueOnce([]).mockResolvedValueOnce([workspace]);
         vi.mocked(request).mockResolvedValue({

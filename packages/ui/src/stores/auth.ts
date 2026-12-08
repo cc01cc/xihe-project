@@ -386,6 +386,8 @@ export const useAuthStore = defineStore("auth", () => {
         workspaceSeedPending.value = true;
         workspaceSeedError.value = null;
         const deadline = Date.now() + 15_000;
+        let seedTerminalWithoutWorkspace = false;
+        let seedTerminalFailure = false;
         try {
             while (Date.now() <= deadline) {
                 const available = await api.listWorkspaces();
@@ -403,11 +405,12 @@ export const useAuthStore = defineStore("auth", () => {
                     groups?: Record<string, { status?: string }>;
                 }>("/auth/seed-status", { cache: "no-store" });
                 const workspaceState = status.groups?.workspace?.status;
-                if (
-                    workspaceState === "failed" ||
-                    workspaceState === "skipped" ||
-                    (status.pending === false && workspaceState !== "pending")
-                ) {
+                if (workspaceState === "failed" || workspaceState === "skipped") {
+                    seedTerminalFailure = true;
+                    break;
+                }
+                if (status.pending === false) {
+                    seedTerminalWithoutWorkspace = true;
                     break;
                 }
                 await new Promise((resolve) => setTimeout(resolve, 400));
@@ -419,7 +422,9 @@ export const useAuthStore = defineStore("auth", () => {
         }
         workspace.value = null;
         clearTabWorkspace();
-        workspaceSeedError.value = i18n.global.t("onboarding.failed");
+        if (seedTerminalFailure || !seedTerminalWithoutWorkspace) {
+            workspaceSeedError.value = i18n.global.t("onboarding.failed");
+        }
     }
 
     function workspaceLandingFailed(): false {
