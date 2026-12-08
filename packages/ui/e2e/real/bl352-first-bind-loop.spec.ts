@@ -63,24 +63,34 @@ const CP_POLICY_JAVA = resolve(
  * ② 用：`AGENT_USER` 的原子集，**从产品目录派生**，禁止手抄（手抄已腐烂一次：774 写了四原子，
  * 产品已扩到六原子 ⇒ 409 `ROLE_BINDING_EXCEEDS_CAP`）。
  *
- * 来源：`SystemGrantPresetCatalog.java` 的 `AGENT_BASE_ATOMS` 列表声明（148-155 行的六个
- * `AtomRef.wildcard(ToolFaceRegistry.ACTION_*)`）；每个 `ACTION_*` 的字符串值再从
- * `ToolFaceRegistry.java` 的常量声明解析。产品以后再加原子，本 spec 自动跟随，不需要改常量。
+ * 来源：`AGENT_BASE_ATOMS` 的列表声明（`wildcard(ToolFaceRegistry.ACTION_*)`）；每个
+ * `ACTION_*` 的字符串值再从 `ToolFaceRegistry.java` 的常量声明解析。产品以后再加原子，
+ * 本 spec 自动跟随，不需要改常量。
+ *
+ * 常量当前住在 `PermissionCatalogData.java` 的 `Presets` 内部类（task-1004 搬迁）。
  *
  * 首绑 cap 不能含 `exec@*`：`AGENT_USER` 是 `BASE_ATOMS` **minus exec**（DSD-1500 R2，exec 改为显式
  * 绑 `WS_RUNNER`），含 exec 会触发 `AGENT_PERMISSION_SCOPE_EXCEEDED`（principal-exceeding=[exec@*]）。
  * exec 的超范围行为由下方独立负向断言覆盖。
  */
 function agentBaseAtomPermissions(): Array<{ actionClass: string; resource: string }> {
-    const catalog = readFileSync(resolve(CP_POLICY_JAVA, "SystemGrantPresetCatalog.java"), "utf8");
-    const declaration =
-        /private\s+static\s+final\s+List<AtomRef>\s+AGENT_BASE_ATOMS\s*=\s*List\.of\(([\s\S]*?)\);/u.exec(
-            catalog,
-        );
+    const candidates = ["PermissionCatalogData.java"];
+    const declarationPattern =
+        /(?:private|static|final|\s)+List<\s*(?:SystemGrantPresetCatalog\.)?AtomRef\s*>\s+AGENT_BASE_ATOMS\s*=\s*List\.of\(([\s\S]*?)\);/u;
+    let declaration = null;
+    for (const file of candidates) {
+        const catalog = readFileSync(resolve(CP_POLICY_JAVA, file), "utf8");
+        const found = declarationPattern.exec(catalog);
+        if (found) {
+            declaration = found;
+            break;
+        }
+    }
     if (!declaration) {
         throw new Error(
-            "SystemGrantPresetCatalog.AGENT_BASE_ATOMS declaration not found; " +
-                "the bl352 cap constant must be derived from the product catalog",
+            "AGENT_BASE_ATOMS declaration not found in " +
+                candidates.join(" or ") +
+                "; the bl352 cap constant must be derived from the product catalog",
         );
     }
     const registry = readFileSync(resolve(CP_POLICY_JAVA, "ToolFaceRegistry.java"), "utf8");
