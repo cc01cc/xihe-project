@@ -31,10 +31,7 @@ import {
 } from "./helpers/journey";
 import { createWorkspaceSessionWithPrincipal } from "./helpers/agent-principal";
 import { seedUserGrant, seedUserGrantPermissions } from "./helpers/user-grants";
-import {
-    seedUserAgentTemplate,
-    seedUserTemplatePreset,
-} from "./helpers/agent-template-fixture";
+import { seedUserAgentTemplate, seedUserTemplatePreset } from "./helpers/agent-template-fixture";
 import { ensureWorkspace } from "./helpers/workspace";
 
 import { agentName } from "./helpers/agent-name";

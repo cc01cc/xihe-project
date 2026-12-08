@@ -516,14 +516,6 @@ let cleaned = false
 let teardownResult = { ok: true, failures: [] }
 let result = { code: 0 }
 
-function hashString(input) {
-  let h = 0
-  for (let i = 0; i < input.length; i += 1) {
-    h = (h * 31 + input.charCodeAt(i)) | 0
-  }
-  return h
-}
-
 /**
  * task-1209: a canonical UUID derived from the e2e run id.
  *
