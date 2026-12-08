@@ -135,7 +135,7 @@ async function sendCompletion(response, provider, requestBody) {
     response.writeHead(200, {
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache",
-        Connection: "keep-alive",
+        Connection: "close",
     });
 
     if (
@@ -690,7 +690,7 @@ function sendOverflowCompletion(response, requestBody) {
         response.writeHead(200, {
             "Content-Type": "text/event-stream",
             "Cache-Control": "no-cache",
-            Connection: "keep-alive",
+            Connection: "close",
         });
         response.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "ok" } }] })}\n\n`);
         response.end("data: [DONE]\n\n");
@@ -715,7 +715,7 @@ function sendOverflowCompletion(response, requestBody) {
     response.writeHead(200, {
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache",
-        Connection: "keep-alive",
+        Connection: "close",
     });
     const content = "OVERFLOW-RETRY-OK after compact SUM present";
     response.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
@@ -723,6 +723,12 @@ function sendOverflowCompletion(response, requestBody) {
 }
 
 const server = createServer(async (request, response) => {
+    // No keep-alive on this fixture. The CP pools upstream connections; when a pooled socket
+    // outlives Node's default 5s keep-alive window the next dispatch reuses a connection the
+    // server already closed and the CP reports `dispatch_transport_failed detail=Connection
+    // reset`, which ends the run before the deterministic tool call (measured 2026-12-08:
+    // approval lane flaked exactly this way). Closing per response removes the reuse race.
+    response.setHeader("Connection", "close");
     const url = new URL(request.url ?? "/", `http://${request.headers.host}`);
     if (url.pathname === "/health") {
         json(response, 200, { status: "ok", mode });
