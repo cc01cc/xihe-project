@@ -401,7 +401,12 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                         approval = normalizeApprovalRequest(data, activeSessionId ?? "");
                     if (approval) {
                         agentStore?.addApprovalRequest(approval);
-                        if (agentStore) void agentStore.refreshPendingApprovals();
+                        // Force, not reuse. A route-change refresh may already be in flight
+                        // with a summary snapshot taken *before* this approval existed; the
+                        // non-forced call would return that stale promise and
+                        // reconcilePendingApprovals would then remove the approval we just
+                        // added, so the modal never opens (measured flake in BL-333).
+                        if (agentStore) void agentStore.refreshPendingApprovals(true);
                     }
                     currentCallbacks.onApprovalRequest?.(data);
                 } catch {
