@@ -80,7 +80,19 @@ if (argv[0] === '--watch') {
   writeFileSync(logPath, '')
   const out = openSync(logPath, 'a')
 
-  const child = spawn(process.execPath, [path.join(repo, 'packages', 'xhkit', 'src', 'e2e-host.mts'), ...passthrough], {
+  // The runner owns a graceful watchdog: it can stop children and run
+  // `docker compose down --volumes` before exiting. The detached supervisor
+  // keeps a later hard-kill deadline only as a backstop for a hung cleanup.
+  const graceSecs = Number(process.env.XIHE_E2E_WATCHDOG_GRACE_SECS ?? '120')
+  if (!Number.isFinite(graceSecs) || graceSecs < 0) {
+    console.error(`[e2e-host-detached] invalid XIHE_E2E_WATCHDOG_GRACE_SECS=${process.env.XIHE_E2E_WATCHDOG_GRACE_SECS}`)
+    process.exit(2)
+  }
+  const hasRunnerWatchdog = passthrough.some((arg) => arg === '--watchdog-min' || arg.startsWith('--watchdog-min='))
+  const runnerArgs = hasRunnerWatchdog
+    ? passthrough
+    : [`--watchdog-min=${timeoutMin}`, ...passthrough]
+  const child = spawn(process.execPath, [path.join(repo, 'packages', 'xhkit', 'src', 'e2e-host.mts'), ...runnerArgs], {
     cwd: repo,
     stdio: ['ignore', out, out],
     detached: true,
@@ -91,12 +103,16 @@ if (argv[0] === '--watch') {
 
   const watchdog = spawn(
     process.execPath,
-    [fileURLToPath(import.meta.url), '--watch', String(child.pid), String(timeoutMin * 60), logPath],
+    [fileURLToPath(import.meta.url), '--watch', String(child.pid), String(timeoutMin * 60 + graceSecs), logPath],
     { cwd: repo, stdio: 'ignore', detached: true, windowsHide: true },
   )
   watchdog.unref()
 
-  appendFileSync(logPath, `[launcher] runner pid=${child.pid} watchdog pid=${watchdog.pid} timeout=${timeoutMin}min\n`)
+  appendFileSync(
+    logPath,
+    `[launcher] runner pid=${child.pid} watchdog pid=${watchdog.pid} `
+      + `graceful=${timeoutMin}min hard=${timeoutMin}min+${graceSecs}s\n`,
+  )
   console.log(`runner pid=${child.pid}`)
   console.log(`log=${logPath}`)
   console.log(`pid=${logPath}.pid`)

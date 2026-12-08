@@ -30,6 +30,9 @@
 //                  stack (reuse runs), not a leaked run.
 //   --own-run-id=ID    e2e-labelled sandboxes for this run id belong to the
 //                  caller's own persistent stack (reuse runs), not residue.
+//   --own-run-prefix=PREFIX  run ids starting with PREFIX belong to the same
+//                  shard group (4-shard run); compose resources and sandboxes
+//                  are treated as the caller's own, not as residue.
 //   --allow-residual=NAME[,NAME...]  exact xihe-e2e-* container/volume/network
 //                  names the caller deliberately keeps (e.g. a failed round's
 //                  Postgres volume preserved for post-mortem). Names are matched
@@ -180,10 +183,11 @@ let diskOnly = false
 let jarSnapshotFile = ''
 const selfPids = new Set()
 let ownRunId = ''
+let ownRunPrefix = ''
 const allowedPorts = new Set()
 const allowResidual = new Set()
 const { values: cli } = parse(process.argv.slice(2), {
-  strings: ['self-pid', 'allow-ports', 'own-run-id', 'allow-residual', 'logs', 'jar-snapshot', 'ports'],
+  strings: ['self-pid', 'allow-ports', 'own-run-id', 'own-run-prefix', 'allow-residual', 'logs', 'jar-snapshot', 'ports'],
   booleans: ['help', 'strict', 'ignore-build', 'disk-only'],
   aliases: { h: 'help' },
 })
@@ -216,6 +220,10 @@ if (cli['allow-ports'] !== undefined) {
 if (cli['own-run-id'] !== undefined) {
   ownRunId = String(cli['own-run-id']).trim()
   if (!ownRunId) usage(`invalid --own-run-id: ${ownRunId}`)
+}
+if (cli['own-run-prefix'] !== undefined) {
+  ownRunPrefix = String(cli['own-run-prefix']).trim().toLowerCase()
+  if (!ownRunPrefix) usage(`invalid --own-run-prefix: ${ownRunPrefix}`)
 }
 if (cli['allow-residual'] !== undefined) {
   for (const part of String(cli['allow-residual']).split(',')) {
@@ -364,7 +372,12 @@ if (!dockerVersion.ok) {
   const devSandboxes = []
   // The runner's compose project is `xihe-e2e-host-<runId without punctuation>`;
   // reuse runs own those containers/volumes/networks (teardown removes them).
-  const ownComposePrefix = ownRunId ? `xihe-e2e-host-${ownRunId.replace(/[^a-z0-9]/gi, '').toLowerCase()}` : ''
+  const ownComposePrefix = ownRunId
+    ? `xihe-e2e-host-${ownRunId.replace(/[^a-z0-9]/gi, '').toLowerCase()}`
+    : ownRunPrefix
+      ? `xihe-e2e-host-${ownRunPrefix.replace(/[^a-z0-9]/gi, '').toLowerCase()}`
+      : ''
+  const ownRunLabel = (label) => Boolean(label) && (label === ownRunId || (ownRunPrefix !== '' && label.startsWith(ownRunPrefix)))
   if (ps.ok) {
     for (const line of ps.stdout.split('\n').map((l) => l.trim()).filter(Boolean)) {
       const [name, status = '', labels = ''] = line.split('\t')
@@ -373,7 +386,7 @@ if (!dockerVersion.ok) {
         else residueContainers.push({ name, status, owner: e2eOwnerOf(name) })
       } else if (/^xihe-(workspace|ws-s\d+-ws_)/.test(name)) {
         const label = /xihe\.e2e\.run-id=([^,\s]+)/.exec(labels)
-        if (label && ownRunId && label[1] === ownRunId) ownSandboxes.push({ name, status })
+        if (label && ownRunLabel(label[1])) ownSandboxes.push({ name, status })
         else if (labels.includes('xihe.e2e.run-id=')) e2eSandboxes.push({ name, status, owner: label ? label[1] : '' })
         else devSandboxes.push({ name, status })
       }
@@ -430,7 +443,7 @@ if (!dockerVersion.ok) {
   if (ownComposeVolumes.length > 0) console.log(`  INFO  volume ${ownComposeVolumes.join(', ')} — this caller's own persistent stack`)
   if (ownComposeNetworks.length > 0) console.log(`  INFO  network ${ownComposeNetworks.join(', ')} — this caller's own persistent stack`)
   for (const item of ownSandboxes) {
-    console.log(`  INFO  sandbox ${item.name} (${item.status}) — this caller's own stack run (${ownRunId}); removed by --teardown`)
+    console.log(`  INFO  sandbox ${item.name} (${item.status}) — this caller's own stack run (${ownRunId || `${ownRunPrefix}*`}); removed by --teardown`)
   }
   for (const item of devSandboxes) {
     console.log(`  INFO  dev sandbox ${item.name} (${item.status}) — not e2e-carried; do not remove blindly`)

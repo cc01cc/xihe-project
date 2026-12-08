@@ -1,8 +1,8 @@
-import { join, isAbsolute } from 'node:path'
+import { join, isAbsolute, resolve } from 'node:path'
 import { spawn, execFileSync } from 'node:child_process'
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync, unlinkSync } from 'node:fs'
-import { stat as stat2, readdir, writeFile, readFile, mkdir } from 'node:fs/promises'
+import { stat as stat2, readdir, writeFile, readFile, mkdir, cp } from 'node:fs/promises'
 import { rm } from 'node:fs/promises'
 import { connect as connectTcp } from 'node:net'
 import { createServer as createHttpServer, request as httpRequest } from 'node:http'
@@ -51,6 +51,26 @@ import {
   resolveOnlyPatterns,
   warnBatchPlusSpecs,
 } from './lib/e2e-host-cli.mts'
+import {
+  HostShardError,
+  allShardPortLists,
+  assignSpecsToShards,
+  checkPortBlock,
+  isolateShardOutputArgs,
+  parseShardSelection,
+  planHostShard,
+  sanitizeShardToken,
+  type HostShardPlan,
+} from './l2/host-shard.mts'
+import { loadW3Keypath, type W3KeypathSummary } from './l2/w3-keypath.mts'
+import {
+  SIGNAL_EXIT_CODE,
+  WATCHDOG_EXIT_CODE,
+  cleanupSequence,
+  createWatchdog,
+  installSignalShutdown,
+  parseWatchdogMinutes,
+} from './l2/host-watchdog.mts'
 
 const projectDir = process.cwd()
 const uiDir = join(projectDir, 'packages', 'ui')
@@ -65,7 +85,7 @@ if (cargoRootWiring.source === 'unset') {
     + 'e2e 的 CARGO_TARGET_DIR 会回落到 <one>/.tmp/cargo-target/e2e（要落共享根请设 User 级变量或用 mise run）',
   )
 }
-const e2eRunId = `host-${Date.now()}-${randomBytes(2).toString('hex')}`
+let e2eRunId = ''
 
 // PLAN-0656 R2 (build isolation): the E2E stack builds with its OWN target
 // directories, so a normal `mise run test:e2e:host` no longer requires stopping the
@@ -127,7 +147,7 @@ console.log(
 // 审计发现（PLAN-0337 Audit 2 B2）：reuse 分支此前只回写 ports，未回写 runId。
 // 参数解析：runner 自有 flag 交给 devkit kernel/argv.mts；其余原样透传给 Playwright。
 const RUNNER_OWNED_BOOLEANS = ['keep', 'skip-preflight', 'persistent', 'teardown', 'validate-at-end', 'list-batches', 'help', 'check-cli', 'plan-only', 'allow-llm-mode-override', 'allow-skip', 'include-docker-frozen', 'skip-runtime'];
-const RUNNER_OWNED_STRINGS = ['jar-mode', 'batch', 'report-name', 'expect-tests', 'allow-residual', 'llm-mode', 'auth-lane', 'registration-policy'];
+const RUNNER_OWNED_STRINGS = ['jar-mode', 'batch', 'report-name', 'expect-tests', 'allow-residual', 'llm-mode', 'auth-lane', 'registration-policy', 'port-base', 'shard', 'shard-group', 'run-stamp', 'data-root', 'artifact-dir', 'watchdog-min', 'keypath'];
 const RUNNER_OWNED_REPEAT = ['only'];
 const runnerOwned = (arg) => {
   if (!arg.startsWith('--')) return false;
@@ -143,6 +163,50 @@ const RUNNER = parse(process.argv.slice(2).filter(runnerOwned), {
 const runnerHas = (name) => RUNNER[name] === true;
 const runnerValue = (name, fallback) => (RUNNER[name] === undefined ? fallback : String(RUNNER[name]));
 const runnerList = (name) => (RUNNER[name] === undefined ? [] : (Array.isArray(RUNNER[name]) ? RUNNER[name] : [RUNNER[name]]).map(String));
+const resolveProjectPath = (value, fallback) => {
+  const raw = value === undefined || String(value).trim() === '' ? fallback : String(value)
+  return isAbsolute(raw) ? raw : resolve(projectDir, raw)
+}
+let hostShardSelection = null
+try {
+  hostShardSelection = parseShardSelection(runnerValue('shard', ''))
+} catch (error) {
+  console.error(`[e2e-host] ${error instanceof Error ? error.message : String(error)}`)
+  process.exit(2)
+}
+const hostShardGroup = runnerValue('shard-group', '') || (hostShardSelection ? `w3-${hostShardSelection.count}` : '')
+const hostPortBaseRaw = runnerValue('port-base', '')
+const hostPortBaseRequested = hostPortBaseRaw === '' ? null : Number(hostPortBaseRaw)
+if (hostPortBaseRequested !== null && !Number.isInteger(hostPortBaseRequested)) {
+  console.error(`[e2e-host] invalid --port-base=${hostPortBaseRaw}; expected an integer`)
+  process.exit(2)
+}
+const runStampInput = runnerValue('run-stamp', '')
+const runStamp = runStampInput === ''
+  ? `${Date.now()}-${randomBytes(2).toString('hex')}`
+  : sanitizeShardToken(runStampInput)
+const dataRootBase = resolveProjectPath(runnerValue('data-root', ''), join(projectDir, '.tmp', 'e2e-host'))
+const artifactDirBase = resolveProjectPath(runnerValue('artifact-dir', ''), join(projectDir, '.local', 'dev'))
+const artifactDirExplicit = runnerValue('artifact-dir', '') !== ''
+const hostShardPlan: HostShardPlan | null = hostShardSelection
+  ? planHostShard({
+      selection: hostShardSelection,
+      group: hostShardGroup,
+      baseDataRoot: dataRootBase,
+      baseArtifactDir: artifactDirBase,
+      runStamp,
+      requestedBase: hostPortBaseRequested,
+    })
+  : null
+e2eRunId = hostShardPlan ? hostShardPlan.runId : `host-${runStamp}`
+const shardDataRoot = hostShardPlan ? hostShardPlan.dataRoot : dataRootBase
+const artifactDir = hostShardPlan ? hostShardPlan.artifactDir : artifactDirBase
+// Own every shard of THIS run (same group + run stamp), not an earlier run that
+// happened to reuse the group name.
+const shardPreflightPrefix = hostShardPlan ? hostShardPlan.runIdPrefix : ''
+const shardAllowPorts = hostShardPlan
+  ? [...new Set(allShardPortLists(hostShardPlan.count).flat())]
+  : []
 let runIdForTests = e2eRunId
 const isKeep = runnerHas('keep')
 // PLAN-294 M4-a: persistent stack for regression matrices — boot the whole
@@ -197,7 +261,8 @@ const allowResidualNames = runnerValue('allow-residual', '')
 const RUNNER_ONLY_ARGS = new Set(['--keep', '--skip-runtime', '--persistent', '--teardown', '--skip-preflight',
   '--validate-at-end', '--list-batches', '--help', '-h', '--check-cli', '--plan-only', '--allow-llm-mode-override', '--allow-skip'])
 const RUNNER_ONLY_PREFIXES = ['--llm-mode=', '--batch=', '--report-name=', '--jar-mode=', '--auth-lane=',
-  '--registration-policy=', '--only=', '--expect-tests=', '--allow-residual=']
+  '--registration-policy=', '--only=', '--expect-tests=', '--allow-residual=', '--port-base=', '--shard=',
+  '--shard-group=', '--run-stamp=', '--data-root=', '--artifact-dir=', '--watchdog-min=', '--keypath=']
 /** Everything the runner passes through to Playwright (spec files, --grep, --retries, --reporter, …). */
 const playwrightPassthroughArgs = process.argv.slice(2).filter(
   (arg) => !RUNNER_ONLY_ARGS.has(arg) && !RUNNER_ONLY_PREFIXES.some((prefix) => arg.startsWith(prefix)),
@@ -291,24 +356,46 @@ const miseCommand = process.platform === 'win32' ? 'mise.exe' : 'mise'
 
 // 27339 is excluded at OS level (HTTP.sys AURASDK reservation, see
 // `netsh int ipv4 show excludedportrange`).
-const portBasePromise = chooseBindablePortBase({
-  seed: e2eRunId,
-  excluded: [27339],
-  offsets: [0, 1, 2, 3, 4, 10, 11, 12],
-  portMin: 27000,
-  portMax: 29112,
-  // A busy host can have a handful of blocks pinned; scanning the whole
-  // 2111-base range would mean 16k+ probes. A cap is still needed so a fully
-  // blocked range fails fast instead of probing every base, but 16 was too low
-  // for a real workstation: on 2026-12-08 879 of the 2111 bases here were
-  // reserved by the proxy/virtual adapters (invisible to
-  // `netsh ... show excludedportrange`, so the `excluded` list could not name
-  // them) and the lane failed with "no fully bindable 13-port block".
-  // The walk is deterministic from the hash origin, so a larger cap only costs
-  // extra probes when the machine really is full.
-  maxCandidates: 256,
-  probe: probePortBindByBinding,
-})
+async function assertFixedPortBlock(portBase: number, label: string): Promise<number> {
+  const verdict = await checkPortBlock({ portBase, probe: probePortBindByBinding })
+  if (!verdict.ok) {
+    const parts = [
+      verdict.busy.length > 0 ? `in use: ${verdict.busy.join(', ')}` : '',
+      verdict.unknown.length > 0
+        ? `unknown: ${verdict.unknown.map((entry) => `${entry.port} (${entry.reason})`).join(', ')}`
+        : '',
+    ].filter(Boolean)
+    throw new HostShardError(
+      'E_SHARD_PORTS_BUSY',
+      `${label} port base ${portBase} is not fully bindable (${parts.join('; ')}); ` +
+        'free the ports or choose another --port-base (a fixed shard base never shifts silently)',
+    )
+  }
+  return portBase
+}
+
+const portBasePromise = hostShardPlan
+  ? assertFixedPortBlock(hostShardPlan.portBase, `shard ${hostShardPlan.index}/${hostShardPlan.count}`)
+  : hostPortBaseRequested !== null
+    ? assertFixedPortBlock(hostPortBaseRequested, '--port-base')
+    : chooseBindablePortBase({
+        seed: e2eRunId,
+        excluded: [27339],
+        offsets: [0, 1, 2, 3, 4, 10, 11, 12],
+        portMin: 27000,
+        portMax: 29112,
+        // A busy host can have a handful of blocks pinned; scanning the whole
+        // 2111-base range would mean 16k+ probes. A cap is still needed so a fully
+        // blocked range fails fast instead of probing every base, but 16 was too low
+        // for a real workstation: on 2026-12-08 879 of the 2111 bases here were
+        // reserved by the proxy/virtual adapters (invisible to
+        // `netsh ... show excludedportrange`, so the `excluded` list could not name
+        // them) and the lane failed with "no fully bindable 13-port block".
+        // The walk is deterministic from the hash origin, so a larger cap only costs
+        // extra probes when the machine really is full.
+        maxCandidates: 256,
+        probe: probePortBindByBinding,
+      })
 let uiPort = ''
 let cpPort = ''
 let agentPort = ''
@@ -352,6 +439,32 @@ if (onlyPatterns.length > 0 && !showHelp && !listBatches && !isTeardown) {
     process.exit(2)
   }
   batchSpecs = onlyResolution.specs
+}
+const keypathFile = runnerValue('keypath', '')
+let keypathSummary: W3KeypathSummary | null = null
+if (keypathFile !== '') {
+  if (!showHelp && !listBatches && !isTeardown) {
+    if (batchName || onlyPatterns.length > 0) {
+      console.error('[e2e-host] REFUSE --keypath cannot be combined with --batch/--only; the W3 keypath is already the subset')
+      process.exit(2)
+    }
+    try {
+      keypathSummary = loadW3Keypath(resolveProjectPath(keypathFile, keypathFile))
+    } catch (error) {
+      console.error(`[e2e-host] REFUSE ${error instanceof Error ? error.message : String(error)}`)
+      process.exit(2)
+    }
+    batchSpecs = [...keypathSummary.specs]
+    if (hostShardPlan) {
+      const shards = assignSpecsToShards(batchSpecs, hostShardPlan.count)
+      batchSpecs = shards[hostShardPlan.index - 1]
+    }
+    console.log(
+      `[e2e-host] W3 keypath ${keypathSummary.file}: cases=${keypathSummary.cases}`
+      + ` uniqueSpecs=${keypathSummary.specs.length}`
+      + (hostShardPlan ? ` shardSpecs=${batchSpecs.length}` : ''),
+    )
+  }
 }
 const checkpointSaverProbeRequested = process.argv.some((arg) => {
   const normalized = arg.replaceAll('\\', '/')
@@ -445,8 +558,8 @@ let e2eAdminPassword = randomPassword(24)
 let pgDatabase = `xihe_e2e_${e2eRunId.replace(/[^a-z0-9]/gi, '_')}`
 const pgUser = 'xihe'
 const pgPassword = randomPassword(18)
-const hostRoot = join(projectDir, '.tmp', 'e2e-host', e2eRunId)
-const hostRootParent = join(projectDir, '.tmp', 'e2e-host')
+const hostRootParent = shardDataRoot
+const hostRoot = join(hostRootParent, e2eRunId)
 const e2eLogDir = join(hostRoot, 'logs')
 
 // ③1 (PLAN-294 review): prune run dirs older than 3 days so failed-run
@@ -515,6 +628,8 @@ let jarSnapshotSeq = 0
 let cleaned = false
 let teardownResult = { ok: true, failures: [] }
 let result = { code: 0 }
+/** Abnormal shutdown copies logs out first, then recycles the whole run dir. */
+let recycleRunDirOnCleanup = false
 
 /**
  * task-1209: a canonical UUID derived from the e2e run id.
@@ -863,6 +978,14 @@ runner flags:
   --allow-llm-mode-override  let --llm-mode/XIHE_E2E_LLM_MODE differ from the batch llmMode (default: refuse to start)
   --auth-lane=<lane>    CP auth env lane (PLAN-0566 D6): exempt (default, register dimension off) | ratelimit (lowered thresholds + loopback trusted proxies for auth-lockout / auth-rate-limit)
   --registration-policy=<p>  open | closed (default open); injected as XIHE_AUTH_REGISTRATION_POLICY
+  --keypath=<file>      run the W3 P0 spec subset (missing/empty/<30/>50 entries refuse); cannot be combined with --batch/--only
+  --shard=<i>/<n>       host shard i of n (n<=4); fixed port base, data root, PG project and artifact dir per shard
+  --shard-group=<id>    shared group token for a 4-shard run (default w3-<n>); all shards must use the same value
+  --run-stamp=<id>      shared stamp for a 4-shard run; reruns with a new stamp cannot inherit old residue
+  --port-base=<n>       fixed port block base; a busy block fails instead of shifting silently
+  --data-root=<dir>     parent for this run's host roots (default .tmp/e2e-host; shards append <group>/s<i>)
+  --artifact-dir=<dir>  parent for Playwright JSON/test-results (default .local/dev; shards append shards/<group>/s<i>)
+  --watchdog-min=<n>    runner-side watchdog: on timeout stop children, compose down PG, recycle data root, exit 124
   --list-batches        list batch names, modes and spec counts, then exit
   --report-name=<file>  write the Playwright JSON report to .local/dev/<file> (adds the list,json reporter unless one is given)
   --expect-tests=<n>    require exactly <n> tests to have EXECUTED this round (expected+flaky+unexpected);
@@ -1233,20 +1356,63 @@ async function forceKillAllChildren(reason) {
   }
 }
 
+async function writeShutdownState(reason, exitCode) {
+  try {
+    await mkdir(e2eLogDir, { recursive: true })
+    const state = {
+      at: new Date().toISOString(),
+      reason,
+      exitCode,
+      pid: process.pid,
+      runId: e2eRunId,
+      shard: hostShardPlan ? { index: hostShardPlan.index, count: hostShardPlan.count, group: hostShardGroup } : null,
+      ports: { ui: uiPort, cp: cpPort, agent: agentPort, runtime: runtimePort, pg: pgPort },
+      hostRoot,
+      pgProjectName,
+      cleanup: cleanupSequence(reason),
+    }
+    await writeFile(join(e2eLogDir, 'shutdown.json'), `${JSON.stringify(state, null, 2)}\n`)
+  } catch (error) {
+    console.error(`[e2e-host] shutdown state write failed: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+async function preserveFailureLogs(reason) {
+  const destination = join(artifactDir, 'failed-runs', e2eRunId)
+  try {
+    if (!existsSync(e2eLogDir)) return ''
+    await mkdir(destination, { recursive: true })
+    await cp(e2eLogDir, destination, { recursive: true, force: true })
+    console.log(`[e2e-host] failure logs preserved: ${destination} (reason=${reason})`)
+    return destination
+  } catch (error) {
+    console.error(`[e2e-host] failure log preservation failed: ${error instanceof Error ? error.message : String(error)}`)
+    return ''
+  }
+}
+
 async function abortRun(reason, exitCode = 1) {
   if (aborted) return
   aborted = true
-  shuttingDown = true
   console.error(`[e2e-host] ABORT (fail-fast): ${reason}`)
-  await forceKillAllChildren(reason)
-  // compose 容器交给下一次 preflight 的残留检查/--teardown 收（这里不再等，避免二次 hang）
-  console.error('[e2e-host] ABORT: exiting non-zero now (no teardown wait; residue is reported by the next preflight)')
-  process.exit(exitCode)
+  await cleanupWithDeadline(`ABORT: ${reason}`, exitCode)
 }
 
 /** 带 deadline 的收尾：超时即强杀 + 退出，绝不 hang。 */
 async function cleanupWithDeadline(reason, exitCode) {
   shuttingDown = true
+  recycleRunDirOnCleanup = true
+  if (result.code === 0 && exitCode !== 0) result = { code: exitCode }
+  await writeShutdownState(reason, exitCode)
+  await preserveFailureLogs(reason)
+  const shutdownReason = reason.startsWith('watchdog')
+    ? 'watchdog'
+    : reason.startsWith('SIGINT')
+      ? 'SIGINT'
+      : reason.startsWith('SIGTERM')
+        ? 'SIGTERM'
+        : 'error'
+  console.log(`[e2e-host] cleanup (${reason}) order=${cleanupSequence(shutdownReason).join(' -> ')}`)
   let timer
   try {
     await Promise.race([
@@ -2441,13 +2607,16 @@ async function runPlaywright() {
   // PLAN-0375: runner-owned flags must never reach the Playwright CLI. The lists live at module
   // scope (`RUNNER_ONLY_ARGS`/`RUNNER_ONLY_PREFIXES`) so the PLAN-0664 CLI preflight and this
   // passthrough compute "positional specs" from exactly the same rule set.
-  const testArgs = playwrightPassthroughArgs
+  const testArgs = isolateShardOutputArgs(playwrightPassthroughArgs, {
+    artifactDir,
+    enabled: Boolean(hostShardPlan),
+  })
   let playwrightTestArgs = [...batchSpecs, ...testArgs]
   if (playwrightTestArgs.length === 0) playwrightTestArgs = ['e2e/real']
   // PLAN-0375 (R7): --report-name pins the JSON report under .local/dev
   // without depending on a hand-exported PLAYWRIGHT_JSON_OUTPUT_NAME.
   const reportPath = reportName
-    ? (isAbsolute(reportName) ? reportName : join(projectDir, '.local', 'dev', reportName))
+    ? (isAbsolute(reportName) ? reportName : join(artifactDir, reportName))
     : ''
   const hasReporter = playwrightTestArgs.some((arg) => arg === '--reporter' || arg.startsWith('--reporter='))
   // BL-421: the count assertions need a machine-readable reporter. When the caller brought its
@@ -2456,7 +2625,7 @@ async function runPlaywright() {
   // combination is refused instead of quietly degrading to "no assertion at all".
   const statsPath = hasReporter
     ? ''
-    : (reportPath || join(projectDir, '.local', 'dev', `e2e-host-stats-${runIdForTests}.json`))
+    : (reportPath || join(artifactDir, `e2e-host-stats-${runIdForTests}.json`))
   if (hasReporter && expectTests !== null) {
     throw new Error('[e2e-host] --expect-tests needs the runner-owned JSON reporter; drop your --reporter or drop --expect-tests')
   }
@@ -2553,6 +2722,7 @@ async function runPlaywright() {
     console.warn(`[e2e-host] declared-exit dir unavailable (${error instanceof Error ? error.message : String(error)}); declared windows disabled`)
     declaredExitDir = null
   })
+  await mkdir(artifactDir, { recursive: true })
   const result = await run(nodeCommand, [
     playwrightCli,
     'test',
@@ -2639,6 +2809,9 @@ async function runPlaywright() {
         : {}),
       XIHE_E2E_HEADED: process.env.XIHE_E2E_HEADED ?? '0',
       XIHE_E2E_BROWSER_CHANNEL: process.env.XIHE_E2E_BROWSER_CHANNEL ?? 'chrome-beta',
+      ...(hostShardPlan || artifactDirExplicit
+        ? { XIHE_MOCK_OUTPUT_DIR: join(artifactDir, 'test-results') }
+        : {}),
       // 2026-11-06（PLAN-0684 窗口，Lead A 类授权）：mention-cursor 车道的三个
       // runner-owned 信号量在此显式透传（缺省不设置时零变化，specs 自我 skip 维持）。
       ...(process.env.XIHE_E2E_MENTION_CURSOR ? { XIHE_E2E_MENTION_CURSOR: process.env.XIHE_E2E_MENTION_CURSOR } : {}),
@@ -3196,7 +3369,7 @@ async function cleanup() {
   // own logs with teardown, forcing a full rerun just to read an exception.
   // Preserve the run directory when the tests failed (recycled later by
   // normal .tmp hygiene); --keep still preserves everything unconditionally.
-  const preserveRunDir = result && result.code !== 0
+  const preserveRunDir = result && result.code !== 0 && !recycleRunDirOnCleanup
   if (preserveRunDir && existsSync(e2eLogDir)) {
     console.log(`[e2e-host] tests failed; preserving logs at ${e2eLogDir} (recycle with .tmp cleanup)`)
   }
@@ -3434,7 +3607,7 @@ async function stopPersistentProcesses(state) {
 // left nothing behind but one console line. Now it skips only the non-disk
 // sections (`e2e-preflight.mjs --disk-only` still runs) and records the verdict,
 // so the run header can prove the disk was never silently ignored.
-async function runPreflightGate({ allowPorts = [], ownRunId = '', extraSelfPids = [], cpBootPlan = null, allowResidual = [] } = {}) {
+async function runPreflightGate({ allowPorts = [], ownRunId = '', ownRunPrefix = '', extraSelfPids = [], cpBootPlan = null, allowResidual = [] } = {}) {
   // Who boots the artifact decides the section, not the `--jar-mode` argument:
   // `auto` can end up in `run` (rebuild failed) and `--jar-mode=run` is only one
   // of the ways to get there (see resolveCpBootPlan()). D-763②: the composition
@@ -3525,6 +3698,7 @@ async function runPreflightGate({ allowPorts = [], ownRunId = '', extraSelfPids 
   if (jarSnapshotFile) preflightArgs.push(`--jar-snapshot=${jarSnapshotFile}`)
   if (allowPorts.length > 0) preflightArgs.push(`--allow-ports=${allowPorts.join(',')}`)
   if (ownRunId) preflightArgs.push(`--own-run-id=${ownRunId}`)
+  if (ownRunPrefix) preflightArgs.push(`--own-run-prefix=${ownRunPrefix}`)
   if (allowResidual.length > 0) {
     // task-238: audited exemption — the names are logged here and in the preflight output, so
     // the run record proves which kept resources were deliberately tolerated.
@@ -3831,7 +4005,14 @@ async function main() {
     }
     return
   }
-  if (!(await runPreflightGate({ allowPorts: reuseOwnPorts, ownRunId: reuseOwnRunId, extraSelfPids: [reuseRunnerPid], cpBootPlan, allowResidual: allowResidualNames }))) {
+  if (!(await runPreflightGate({
+    allowPorts: [...reuseOwnPorts, ...shardAllowPorts],
+    ownRunId: reuseOwnRunId,
+    ownRunPrefix: shardPreflightPrefix,
+    extraSelfPids: [reuseRunnerPid],
+    cpBootPlan,
+    allowResidual: allowResidualNames,
+  }))) {
     process.exitCode = 1
     return
   }
@@ -4204,24 +4385,52 @@ const invokedDirectly = typeof process.argv[1] === 'string'
   && pathToFileURL(process.argv[1]).href === import.meta.url
 
 if (invokedDirectly) {
-  for (const signal of ['SIGINT', 'SIGTERM']) {
-    process.once(signal, async () => {
-      process.exitCode = 130
-      // Persistent mode hands stack ownership to --teardown; an interrupt
-      // (Ctrl+C or a supervisor kill) must not tear the stack down.
-      if (isPersistent) {
-        console.log('[e2e-host] persistent stack left running; tear down with: node packages/xhkit/src/e2e-host.mts --teardown')
-        process.exit(130)
-      }
-      await cleanup()
-      process.exit(130)
-    })
-  }
-
-  main().catch(async (error) => {
+  let watchdogMinutes = null
+  try {
+    watchdogMinutes = parseWatchdogMinutes(runnerValue('watchdog-min', ''))
+  } catch (error) {
     console.error(`[e2e-host] ${error instanceof Error ? error.message : String(error)}`)
-    // task-237: 以前这里是 `await cleanup()` 无上限 —— 任一步卡住（compose down / waitForChildExit）
-    // 就是"父进程永远活着、fake server 还占端口"。现在 cleanup 带 deadline，超时即强杀并 exit。
-    await cleanupWithDeadline('main() failed', 1)
+    process.exit(2)
+  }
+  const watchdog = watchdogMinutes === null
+    ? null
+    : createWatchdog({
+        timeoutMs: Math.round(watchdogMinutes * 60_000),
+        onTimeout: ({ timeoutMs }) => {
+          console.error(`[e2e-host] WATCHDOG timeout after ${Math.round(timeoutMs / 1000)}s; reclaiming children, PG and data root`)
+          void cleanupWithDeadline(`watchdog timeout after ${Math.round(timeoutMs / 1000)}s`, WATCHDOG_EXIT_CODE)
+        },
+      })
+  if (watchdog?.arm()) {
+    console.log(`[e2e-host] watchdog armed: ${watchdogMinutes} min (exit ${WATCHDOG_EXIT_CODE} on timeout)`)
+  }
+  // Persistent mode hands stack ownership to --teardown; an interrupt must not
+  // tear that stack down. Every other signal goes through the bounded cleanup.
+  installSignalShutdown({
+    isPersistent,
+    cleanup: (reason) => cleanupWithDeadline(`signal ${reason}`, SIGNAL_EXIT_CODE),
+    exit: (code) => {
+      watchdog?.disarm()
+      process.exit(code)
+    },
+    forceExit: (code) => process.exit(code),
+    log: (message) => console.error(message),
   })
+  process.on('uncaughtException', (error) => {
+    console.error(`[e2e-host] uncaughtException: ${error instanceof Error ? error.stack ?? error.message : String(error)}`)
+    void cleanupWithDeadline('uncaughtException', 1)
+  })
+  process.on('unhandledRejection', (reason) => {
+    console.error(`[e2e-host] unhandledRejection: ${reason instanceof Error ? reason.stack ?? reason.message : String(reason)}`)
+    void cleanupWithDeadline('unhandledRejection', 1)
+  })
+
+  main()
+    .then(() => watchdog?.disarm())
+    .catch(async (error) => {
+      console.error(`[e2e-host] ${error instanceof Error ? error.message : String(error)}`)
+      // task-237: 以前这里是 `await cleanup()` 无上限 —— 任一步卡住（compose down / waitForChildExit）
+      // 就是"父进程永远活着、fake server 还占端口"。现在 cleanup 带 deadline，超时即强杀并 exit。
+      await cleanupWithDeadline('main() failed', 1)
+    })
 }
