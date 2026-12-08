@@ -38,6 +38,28 @@ export function cpEgressAllowedHosts({
 }
 
 /**
+ * Lane-level wrapper: which endpoints this run will actually reach.
+ *
+ * A real-key lane skips the fake fixtures entirely, so it must advertise the
+ * real provider origin only. Every other lane still goes through the fake LLM
+ * origin — `mock` included, which is the case that shipped broken: the earlier
+ * `missing|mock` exclusion left the mock lane's own fake connection outside
+ * the allowlist.
+ */
+export function cpEgressAllowedHostsForLane({
+    realKey = "",
+    fakeLlmPort = undefined,
+    realApiBase = undefined,
+    extraOrigins = [],
+}: CpEgressOptions & { realKey?: string } = {}): string {
+    return cpEgressAllowedHosts({
+        fakeLlmPort: realKey ? undefined : fakeLlmPort,
+        realApiBase: realKey ? realApiBase : undefined,
+        extraOrigins,
+    });
+}
+
+/**
  * Reduce an absolute http(s) URL to its origin. Anything else (blank,
  * relative, unsupported scheme, credentials in the URL) is rejected rather
  * than guessed: a malformed entry would abort CP startup in

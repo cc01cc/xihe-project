@@ -12,7 +12,8 @@ import { isRestrictedServiceEnvKey } from './lib/service-env.mts'
 import { cpBuildRoot, resolveBuildTargetForStack } from './lib/cp-build-dir.mts'
 import { cpTargetDir, externalCpBuildCheck, gitHead, mavenTargetDirArg } from './lib/cp-build-info.mts'
 import { DEFAULT_REAL_API_BASE, llmEnv } from './lib/llm-env.mts'
-import { cpEgressAllowedHosts } from './lib/cp-egress-env.mts'
+import { cpEgressAllowedHostsForLane } from './lib/cp-egress-env.mts'
+import { findPortsInUse } from './lib/e2e-port-bind-guard.mts'
 import { decideCpBoot } from './lib/cp-boot-plan.mts'
 import { evaluateSidecar, readSidecar, resolveArtifactTruth, sha256File, verifyJarRepackaged } from './lib/cp-jar-sidecar.mts'
 // task-180: the jar's two identities are written by ONE call, so no branch can write half a pair.
@@ -1377,6 +1378,30 @@ function withoutDatabaseConnectionEnv(source) {
 
 async function launchNativeService({ name, cmd, args, cwd, extraEnv, healthUrl }) {
   console.log(`[e2e-host] launching native ${name}`)
+  // Bind collisions surface only as a platform-specific child error
+  // ("os error 10048" on Windows) after the service has already started; a
+  // rerun can inherit a port the previous round still holds. Fail here, with
+  // the service and port named, instead of paying a whole boot to find out.
+  const portEnvName = name === 'control-plane'
+    ? 'XIHE_CP_PORT'
+    : name === 'agent'
+      ? 'XIHE_AGENT_PORT'
+      : name === 'runtime'
+        ? 'XIHE_RUNTIME_PORT'
+        : name === 'ui'
+          ? 'XIHE_UI_PORT'
+          : null
+  if (portEnvName && extraEnv?.[portEnvName]) {
+    const occupied = await findPortsInUse([
+      { name, port: Number(extraEnv[portEnvName]) },
+    ])
+    if (occupied.length > 0) {
+      throw new Error(
+        `[e2e-host] ${name} port ${extraEnv[portEnvName]} is already in use; ` +
+          'refusing to start (stop the previous round or pick a different run id)',
+      )
+    }
+  }
   const inheritedEnv = name === 'agent' ? withoutDatabaseConnectionEnv(process.env) : process.env
   const serviceEnv = {
     ...inheritedEnv,
@@ -3837,11 +3862,10 @@ async function main() {
     // allowlist empty, so CP rejects the fake connection this harness creates.
     // Derive the allowlist from the run's own endpoints; production keeps the
     // shipped fail-closed default.
-    const cpEgressAllowedHostsValue = cpEgressAllowedHosts({
-      fakeLlmPort: llmMode === 'missing' || llmMode === 'mock' ? undefined : fakeLlmPort,
-      realApiBase: realXiaomiKey
-        ? (process.env.XIHE_E2E_REAL_OPENAI_BASE ?? DEFAULT_REAL_API_BASE)
-        : undefined,
+    const cpEgressAllowedHostsValue = cpEgressAllowedHostsForLane({
+      realKey: realXiaomiKey,
+      fakeLlmPort,
+      realApiBase: process.env.XIHE_E2E_REAL_OPENAI_BASE ?? DEFAULT_REAL_API_BASE,
     })
     const commonCpEnv = {
       XIHE_CP_PORT: cpPort,

@@ -307,11 +307,20 @@ test.describe("PLAN-247 Chat availability @host", () => {
             const auth = await register(request, "mock-availability");
             await openWorkspaceFromLanding(page, auth);
 
-            // No Session yet: the workspace view must still offer both entry points to chat.
-            await expect(page.getByTestId("workspace-create-session")).toBeVisible({
+            // No Session yet: the workspace root is the read-only overview (task-1564 /
+            // D-1963). Its "new chat" CTA is `workspace-overview-open-sessions`; the older
+            // `workspace-create-session` id only exists inside a /session route's empty state,
+            // which a blank-start landing never renders. Assert the shipped surface, not the
+            // retired one.
+            await expect(page.getByTestId("workspace-overview-open-sessions")).toBeVisible({
                 timeout: LONG_TIMEOUT_MS,
             });
-            await expect(page.getByTestId("sidebar-new-chat")).toBeVisible();
+            // task-1441 / task-1870: the old `sidebar-new-chat` id is gone, and the `...`
+            // menu only renders on a session surface (this blank-start landing is the
+            // workspace root). The shipped affordances are the workspace-row "new session"
+            // button and the sidebar's "new session in this workspace" button; both are
+            // reached by their aria-label.
+            await expect(page.getByTestId("sidebar-rail-new-session")).toBeVisible();
 
             // Chat availability also means the addressable surface answers: the Session list is a
             // real 200 with an empty page (not a 401 logout, not a 409 context error).
