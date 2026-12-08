@@ -818,6 +818,21 @@
       "mode": "report-only",
       "command": "node packages/xhkit/src/gates/vendored/check-agent-import-boundary.mts",
       "addedBy": "task-1347 (门在但没接线→接进 registry；report-only 暂不 enforce，待 1351 清 findings=3 后转 enforce)"
+    },
+    {
+      "id": "check:test-budget",
+      "category": "process",
+      "since": "task-2109",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-test-budget.mts",
+        "args": []
+      },
+      "mode": "enforce",
+      "command": "node packages/xhkit/src/gates/check-test-budget.mts",
+      "addedBy": "task-2109 (读取既有结果文件校验时长；无产物时 NOT_EVALUATED，里程碑用 --require-artifacts)"
     }
   ]
 }

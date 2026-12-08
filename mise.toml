@@ -102,6 +102,12 @@ dir = "packages/control-plane"
 [tasks."test:cp:baseline"]
 run = "node packages/xhkit/src/gates/check-cp-baseline.mts"
 
+[tasks."test:budget"]
+run = "node packages/xhkit/src/gates/check-test-budget.mts"
+
+[tasks."test:budget:require"]
+run = "node packages/xhkit/src/gates/check-test-budget.mts --require-artifacts"
+
 [tasks."test:cp:migration"]
 run = "node packages/xhkit/src/run-migration-tests.mts"
 
