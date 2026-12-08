@@ -136,11 +136,13 @@ test("host failure stops before host-approval", () => {
         assert.equal(result.complete, false);
         const names = result.steps.map((step) => step.name);
         assert.ok(!names.includes("host-approval"));
-        const partial = (readdirSync(runDir) as string[]).find((name) => name.startsWith("run1-partial-"));
-        assert.ok(partial, "partial result should exist");
-        const payload = JSON.parse(readFileSync(join(runDir, partial), "utf8"));
+        const canonical = join(runDir, "run1-results.json");
+        assert.equal(existsSync(canonical), true, "a full run that fails must still replace the latest canonical");
+        const payload = JSON.parse(readFileSync(canonical, "utf8"));
+        assert.equal(payload.complete, false);
+        assert.equal(payload.partial, false);
         assert.equal(payload.nextFrom, "host-e2e");
-        assert.equal(existsSync(join(runDir, "run1-results.json")), false);
+        assert.equal(readdirSync(runDir).some((name) => name.startsWith("run1-partial-")), false);
     } finally {
         rmSync(repo.dir, { recursive: true, force: true });
     }

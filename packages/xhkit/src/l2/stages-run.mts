@@ -8,7 +8,8 @@
  *
  * Safety rules:
  *   - a canonical `<run>-results.json` is written only when all six stages ran
- *     in this invocation and every stage passed;
+ *     in this invocation; a failing last stage is still canonical with
+ *     `complete:false`, so the latest run always describes the current tree;
  *   - `--only` / `--from` are implementation aids and can only produce
  *     `<run>-partial-<slug>.json`;
  *   - step-level caching is deliberately absent, so a past run can never be
@@ -165,8 +166,8 @@ function parseCli(argv: string[]): CliOptions {
             index += 1;
         } else if (arg === "--head") {
             options.head = need(index, arg);
-            if (!/^[0-9a-f]{4,40}$/iu.test(options.head)) {
-                throw new Error("--head 需要 4–40 位十六进制 commit");
+            if (!/^[0-9a-f]{7,40}$/iu.test(options.head)) {
+                throw new Error("--head 需要 7–40 位十六进制 commit");
             }
             index += 1;
         } else if (arg === "--no-require-clean") {
@@ -538,10 +539,14 @@ export function executeStages(
     const executedStages = steps
         .filter((step) => STAGE_ORDER.includes(step.name as StageName))
         .map((step) => step.name as StageName);
-    const fullStageSet = STAGE_ORDER.every((stage) => executedStages.includes(stage))
-        && options.only === null
-        && options.from === null;
-    if (!fullStageSet) complete = false;
+    // A canonical run is "this invocation was asked to run the whole stage set", not "all six
+    // reported a result". A full-plan run that stops at host-e2e must still replace the previous
+    // canonical: leaving the older green run in place would make the latest evidence describe an
+    // older tree, which is exactly the stale-green failure W3 exists to prevent.
+    const canonicalPlan = options.only === null && options.from === null
+        && STAGE_ORDER.every((stage) => options.stages.includes(stage));
+    if (!canonicalPlan) complete = false;
+    if (canonicalPlan && executedStages.length < STAGE_ORDER.length) complete = false;
     const firstFailedStage =
         STAGE_ORDER.find((stage) => failedStages.includes(stage)) ?? null;
 
@@ -557,7 +562,7 @@ export function executeStages(
         headSource: options.headSource,
         command: STAGE_ORDER.map((stage) => stageCommandSummary(stage)).join(" && "),
         mode: { only: options.only, from: options.from },
-        partial: !complete,
+        partial: !canonicalPlan,
         stageSet: [...options.stages],
         startedAt,
         finishedAt,
@@ -569,7 +574,7 @@ export function executeStages(
         stagesCompleted: executedStagesFinal,
         steps,
     };
-    if (complete) {
+    if (canonicalPlan) {
         writeJson(join(options.runDir, `run${options.run}-results.json`), payload);
     } else {
         writeJson(
