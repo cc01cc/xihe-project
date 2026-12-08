@@ -33,6 +33,7 @@ function makeOptions(runDir: string, head: string, overrides: Partial<StageRunOp
         stages: [...STAGE_ORDER],
         only: null,
         from: null,
+        stack: null,
         head,
         headSource: "git",
         requireClean: true,
@@ -70,6 +71,7 @@ test("full run writes canonical results with all six steps and no cache", () => 
             assert.equal(step.command, STAGE_COMMANDS[stage].join(" "));
             assert.equal(typeof step.log, "string");
         }
+        assert.equal(payload.steps.some((step: { name: string }) => step.name === "stack"), false);
     } finally {
         rmSync(repo.dir, { recursive: true, force: true });
     }
@@ -142,6 +144,7 @@ test("host failure stops before host-approval", () => {
         assert.equal(payload.complete, false);
         assert.equal(payload.partial, false);
         assert.equal(payload.nextFrom, "host-e2e");
+        assert.equal(payload.steps.some((step: { name: string }) => step.name === "stack"), false);
         assert.equal(readdirSync(runDir).some((name) => name.startsWith("run1-partial-")), false);
     } finally {
         rmSync(repo.dir, { recursive: true, force: true });
@@ -180,16 +183,75 @@ test("all six stages with --only still cannot write canonical results", () => {
     }
 });
 
-test("stack start failure is recorded as a stack step and stops the run", () => {
+test("default host stages neither probe nor start a dev stack", () => {
     const repo = makeRepo();
     const runDir = join(repo.dir, "run");
+    let probes = 0;
+    let starts = 0;
     try {
         const result = executeStages(
             repo.dir,
             makeOptions(runDir, repo.head),
             deps({
+                probeStack: () => {
+                    probes += 1;
+                    return { healthy: true, detail: "reuse" };
+                },
+                startStack: () => {
+                    starts += 1;
+                    return { exit: 0, seconds: 1 };
+                },
+            }),
+        );
+        assert.equal(result.complete, true);
+        assert.equal(probes, 0);
+        assert.equal(starts, 0);
+        assert.equal(result.steps.some((step) => step.name === "stack"), false);
+    } finally {
+        rmSync(repo.dir, { recursive: true, force: true });
+    }
+});
+
+test("explicit --stack reuses a healthy stack and records one stack step", () => {
+    const repo = makeRepo();
+    const runDir = join(repo.dir, "run");
+    let probes = 0;
+    try {
+        const result = executeStages(
+            repo.dir,
+            makeOptions(runDir, repo.head, { stack: "2" }),
+            deps({
+                probeStack: (stackId) => {
+                    assert.equal(stackId, "2");
+                    probes += 1;
+                    return { healthy: true, detail: "reuse" };
+                },
+            }),
+        );
+        assert.equal(result.complete, true);
+        assert.equal(probes, 1);
+        const stackSteps = result.steps.filter((step) => step.name === "stack");
+        assert.equal(stackSteps.length, 1);
+        assert.equal(stackSteps[0]?.exit, 0);
+        assert.equal(stackSteps[0]?.verdict, "PASS");
+    } finally {
+        rmSync(repo.dir, { recursive: true, force: true });
+    }
+});
+
+test("explicit unhealthy stack is started and a failure stops the run", () => {
+    const repo = makeRepo();
+    const runDir = join(repo.dir, "run");
+    try {
+        const result = executeStages(
+            repo.dir,
+            makeOptions(runDir, repo.head, { stack: "2" }),
+            deps({
                 probeStack: () => ({ healthy: false, detail: "no stack" }),
-                startStack: () => ({ exit: 4, seconds: 2 }),
+                startStack: (stackId) => {
+                    assert.equal(stackId, "2");
+                    return { exit: 4, seconds: 2 };
+                },
             }),
         );
         const stack = result.steps.find((step) => step.name === "stack");

@@ -83,8 +83,8 @@ export interface StageRunDependencies {
         timeoutMs: number;
         logPath: string;
     }) => RunCommandOutcome;
-    probeStack: () => { healthy: boolean; detail: string };
-    startStack: (logPath: string) => RunCommandOutcome;
+    probeStack: (stackId: string) => { healthy: boolean; detail: string };
+    startStack: (stackId: string, logPath: string) => RunCommandOutcome;
     checkResidual: (phase: "before-host" | "after-host") => { ok: boolean; detail: string };
 }
 
@@ -94,6 +94,7 @@ export interface StageRunOptions {
     stages: StageName[];
     only: StageName[] | null;
     from: StageName | null;
+    stack: string | null;
     head: string;
     headSource: "git" | "override";
     requireClean: boolean;
@@ -109,6 +110,7 @@ interface CliOptions {
     runDir: string;
     only: StageName[] | null;
     from: StageName | null;
+    stack: string | null;
     head: string | null;
     requireClean: boolean;
     dryRun: boolean;
@@ -148,6 +150,7 @@ function parseCli(argv: string[]): CliOptions {
         runDir: DEFAULT_RUN_DIR,
         only: null,
         from: null,
+        stack: null,
         head: null,
         requireClean: true,
         dryRun: false,
@@ -163,6 +166,12 @@ function parseCli(argv: string[]): CliOptions {
             index += 1;
         } else if (arg === "--from") {
             options.from = parseStage(need(index, arg));
+            index += 1;
+        } else if (arg === "--stack") {
+            options.stack = need(index, arg);
+            if (!/^[A-Za-z0-9._-]+$/u.test(options.stack)) {
+                throw new Error("--stack 只接受非空的栈标识（字母、数字、点、下划线或连字符）");
+            }
             index += 1;
         } else if (arg === "--head") {
             options.head = need(index, arg);
@@ -279,12 +288,12 @@ function defaultRun(
     return { exit: output.status ?? 2, seconds };
 }
 
-function defaultProbeStack(): { healthy: boolean; detail: string } {
+function defaultProbeStack(stackId: string): { healthy: boolean; detail: string } {
     let parsed: unknown;
     const root = resolve(fileURLToPath(new URL(".", import.meta.url)), "../../../..");
     const result = spawnSync(
         process.execPath,
-        ["packages/xhkit/src/dev-stack.mts", "status", "--stack", "2", "--json"],
+        ["packages/xhkit/src/dev-stack.mts", "status", "--stack", stackId, "--json"],
         {
             cwd: root,
             windowsHide: true,
@@ -332,6 +341,7 @@ function defaultProbeStack(): { healthy: boolean; detail: string } {
 }
 
 function defaultStartStack(
+    stackId: string,
     logPath: string,
     root: string,
 ): RunCommandOutcome {
@@ -339,7 +349,7 @@ function defaultStartStack(
     mkdirSync(dirname(logPath), { recursive: true });
     const stop = spawnSync(
         process.execPath,
-        ["packages/xhkit/src/cli.mts", "dev", "stack", "stop", "--stack", "2"],
+        ["packages/xhkit/src/cli.mts", "dev", "stack", "stop", "--stack", stackId],
         {
             cwd: root,
             shell: false,
@@ -350,7 +360,7 @@ function defaultStartStack(
         },
     );
     const stopText = String(stop.stdout ?? "") + String(stop.stderr ?? "");
-    writeFileSync(logPath, `$ dev stack stop --stack 2\n${stopText}\n`, "utf8");
+    writeFileSync(logPath, `$ dev stack stop --stack ${stackId}\n${stopText}\n`, "utf8");
     if (stop.status !== 0) return { exit: stop.status ?? 2, seconds: 0 };
     const result = spawnSync(
         process.execPath,
@@ -360,7 +370,7 @@ function defaultStartStack(
             "stack",
             "start",
             "--stack",
-            "2",
+            stackId,
             "--with-pg",
             "--timeout",
             "900",
@@ -376,7 +386,7 @@ function defaultStartStack(
     );
     const seconds = Math.round((Date.now() - started) / 1000);
     const text = String(result.stdout ?? "") + String(result.stderr ?? "");
-    const head = `$ dev stack start --stack 2 --with-pg --timeout 900\n`;
+    const head = `$ dev stack start --stack ${stackId} --with-pg --timeout 900\n`;
     const prior = String(readFileSync(logPath, "utf8") ?? "");
     writeFileSync(logPath, `${prior}${head}${text}`, "utf8");
     if (isTimeoutError(result.error)) return { exit: 124, seconds };
@@ -480,15 +490,18 @@ export function executeStages(
     for (const stage of options.stages) {
         const forHost = HOST_STAGES.has(stage);
         if (forHost) {
-            if (!stackChecked) {
+            if (options.stack !== null && !stackChecked) {
                 stackChecked = true;
-                const probe = dependencies.probeStack();
+                const probe = dependencies.probeStack(options.stack);
                 let outcome: RunCommandOutcome;
                 let detail = `${probe.detail}\nreuse=existing-stack\n`;
                 if (probe.healthy) {
                     outcome = { exit: 0, seconds: 0 };
                 } else {
-                    outcome = dependencies.startStack(join(options.runDir, `run${options.run}-stack.log`));
+                    outcome = dependencies.startStack(
+                        options.stack,
+                        join(options.runDir, `run${options.run}-stack.log`),
+                    );
                     detail = `started fresh stack; exit=${outcome.exit} seconds=${outcome.seconds}\n`;
                 }
                 const stackOk = outcome.exit === 0;
@@ -503,8 +516,8 @@ export function executeStages(
                     cached: false,
                     command:
                         probe.healthy
-                            ? "reuse existing dev stack"
-                            : "node packages/xhkit/src/cli.mts dev stack start --stack 2 --with-pg --timeout 900",
+                            ? `reuse existing dev stack ${options.stack}`
+                            : `node packages/xhkit/src/cli.mts dev stack start --stack ${options.stack} --with-pg --timeout 900`,
                     log: stackLog,
                 });
                 if (!stackOk) {
@@ -604,6 +617,7 @@ export function prepareStageRun(
             stages: selected.stages,
             only: selected.only,
             from: selected.from,
+            stack: cli.stack,
             head: head.head,
             headSource: head.headSource,
             requireClean: cli.requireClean,
@@ -619,6 +633,7 @@ function usage(): string {
         "  --run-dir <dir>      result/log directory (default: G:/zeotmp/l2-runs)\n" +
         "  --only <a,b,c>       implementation subset; never writes canonical results\n" +
         "  --from <stage>       run from the named stage onward; never writes canonical results\n" +
+        "  --stack <id>         opt-in: reuse or start the named dev stack before host stages\n" +
         "  --head <sha>         explicit override (headSource=override); evidence runs must omit it\n" +
         "  --no-require-clean   allow a dirty worktree (implementation only)\n" +
         "  --dry-run            print the six commands without starting anything\n" +
@@ -634,6 +649,7 @@ function printDryRun(options: StageRunOptions, root: string, worktreeAtStart: st
         head: options.head,
         headSource: options.headSource,
         runDir: options.runDir,
+        stack: options.stack,
         worktreeAtStart,
         stages: options.stages.map((stage) => ({
             name: stage,
@@ -664,8 +680,8 @@ if (isMain) {
             } else {
                 const result = executeStages(root, prepared.options, {
                     run: (stage, command, runOptions) => defaultRun(stage, command, runOptions, root),
-                    probeStack: defaultProbeStack,
-                    startStack: (logPath) => defaultStartStack(logPath, root),
+                    probeStack: (stackId) => defaultProbeStack(stackId),
+                    startStack: (stackId, logPath) => defaultStartStack(stackId, logPath, root),
                     checkResidual: (phase) => defaultCheckResidual(root, phase),
                 });
                 if (cli.json) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
