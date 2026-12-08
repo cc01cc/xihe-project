@@ -78,6 +78,10 @@ test("env 派生值（URL / DSN / compose / sandbox）与端口一一对应", ()
   assert.equal(derived.env.XIHE_PG_PORT, "12654");
   assert.equal(derived.env.XIHE_CP_URL, "http://localhost:12651");
   assert.equal(derived.env.XIHE_CP_BASE_URL, "http://localhost:12651");
+  assert.equal(
+    derived.env.XIHE_CP_CORS_ALLOWED_ORIGINS,
+    "http://localhost:12650,http://127.0.0.1:12650",
+  );
   assert.equal(derived.env.XIHE_AGENT_URL, "http://localhost:12652/internal/v1/agent/chat");
   assert.equal(derived.env.XIHE_RUNTIME_URL, "http://localhost:12653");
   assert.equal(derived.env.XIHE_CP_DATASOURCE_URL, "jdbc:postgresql://localhost:12654/xihe_3");

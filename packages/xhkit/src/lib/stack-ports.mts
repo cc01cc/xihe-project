@@ -71,6 +71,7 @@ export function deriveStack(stackId = DEFAULT_STACK_ID) {
     XIHE_PG_PORT: String(ports.postgres),
     XIHE_CP_URL: `http://localhost:${ports.cp}`,
     XIHE_CP_BASE_URL: `http://localhost:${ports.cp}`,
+    XIHE_CP_CORS_ALLOWED_ORIGINS: `http://localhost:${ports.ui},http://127.0.0.1:${ports.ui}`,
     XIHE_AGENT_URL: `http://localhost:${ports.agent}/internal/v1/agent/chat`,
     XIHE_RUNTIME_URL: `http://localhost:${ports.runtime}`,
     XIHE_CP_DATASOURCE_URL: `jdbc:postgresql://localhost:${ports.postgres}/${database}`,
