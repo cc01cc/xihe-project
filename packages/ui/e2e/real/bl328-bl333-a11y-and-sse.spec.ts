@@ -335,7 +335,9 @@ test("@host BL-333 判据③ 远端决定后他页 chat-input 草稿保留（草
         (workspace) => localStorage.setItem("xihe-workspace", JSON.stringify(workspace)),
         { id: session.workspaceId, name: "Default Workspace" },
     );
-    await pageB.goto(`/workspace/${session.workspaceId}/session/${session.sessionId}`, {
+    // task-34 / task-1655: `/workspace/:id/...` is the retired module entry and redirects to the
+    // workspace picker; the session page lives under `/workbench/:workspaceId/session/:sessionId`.
+    await pageB.goto(`/workbench/${session.workspaceId}/session/${session.sessionId}`, {
         waitUntil: "domcontentloaded",
     });
     await expect(pageB.getByTestId("chat-input")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
