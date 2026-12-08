@@ -13,6 +13,10 @@ export const L2_COMMANDS: ToolCommands = {
         script: "l2/stages.mts",
         summary: "print the single-source L2 stage order and commands",
     },
+    "stages-run": {
+        script: "l2/stages-run.mts",
+        summary: "run the W3 six stages; a partial run never writes canonical results",
+    },
     "batch-plan": {
         script: "l2/batch-plan.mts",
         summary: "plan one host E2E batch without running it",
