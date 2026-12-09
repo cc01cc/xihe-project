@@ -256,6 +256,25 @@ const domainSchemas = computed<Record<string, DomainField[]>>(() => ({
         { key: "defaultTimeoutSecs", label: t("settings.fieldDefaultTimeoutSecs"), type: "number" },
         { key: "maxTimeoutSecs", label: t("settings.fieldMaxTimeoutSecs"), type: "number" },
     ],
+    "provider-egress": [
+        {
+            key: "allowedHosts",
+            label: t("settings.fieldProviderEgressAllowedHosts"),
+            type: "textarea",
+        },
+        {
+            key: "allowLoopback",
+            label: t("settings.fieldProviderEgressAllowLoopback"),
+            type: "select",
+            options: boolOptions(),
+        },
+        {
+            key: "allowPrivate",
+            label: t("settings.fieldProviderEgressAllowPrivate"),
+            type: "select",
+            options: boolOptions(),
+        },
+    ],
     rag: [
         { key: "chunkSize", label: t("settings.fieldChunkSize"), type: "number" },
         { key: "chunkOverlap", label: t("settings.fieldChunkOverlap"), type: "number" },

@@ -32,18 +32,18 @@ import {
  */
 describe("preview mock 设置导航 · 防漂移（硬编码期望）", () => {
     // task-1411 并域后：实例 8 域、用户 5 域。
-    // WUI-006：安全组加只读「网络代理」入口 ⇒ 实例层 8 + 2 + 7 = **17**。
-    it("设置区两个层：实例层 17 = 8 域 + 2 运维 + 7 安全；用户层 5 = 5 域；资源 5", () => {
+    // task-2184：安全组加「Provider 出站」入口 ⇒ 实例层 8 + 2 + 8 = **18**。
+    it("设置区两个层：实例层 18 = 8 域 + 2 运维 + 8 安全；用户层 5 = 5 域；资源 5", () => {
         // 三个写死数字的组成（task-68；口径 = `data.ts:201-205` 的 `NAV_COUNTS` 现算：
         //   instance = domains.length + opsItems.length + securityItems.length
-        //            = 8 域（task-1411 并域后）+ 2 运维 + 7 安全（WUI-006 加网络代理只读入口）
+        //            = 8 域（task-1411 并域后）+ 2 运维 + 8 安全（task-2184 加 Provider 出站）
         //   user     = `domainsForLayer("user").length` = 5 域（task-1411 并域后）
         //   resources= `resourceGroups().length` = 5 个资源条目（含个人记事本）
         // 这里刻意保留字面量而不写成「由生成函数自己算」：本文件的判据性质就是防漂移（见文件头）。
-        expect(NAV_COUNTS).toEqual({ instance: 17, user: 5, resources: 5 });
+        expect(NAV_COUNTS).toEqual({ instance: 18, user: 5, resources: 5 });
         expect(domains).toHaveLength(8);
         expect(opsItems).toHaveLength(2);
-        expect(securityItems).toHaveLength(7);
+        expect(securityItems).toHaveLength(8);
         // 硬编码 5：资源搬走后设置区一条都不该剩；资源模块 5 条（智能体已撤、记事本加入）。
         expect(resourceItems).toHaveLength(5);
     });
@@ -65,15 +65,15 @@ describe("preview mock 设置导航 · 防漂移（硬编码期望）", () => {
         expect(missingNavMeta).toEqual([]);
     });
 
-    it("对账表逐段可加：实例段之和 17 / 用户段之和 5 / 资源段 5", () => {
+    it("对账表逐段可加：实例段之和 18 / 用户段之和 5 / 资源段 5", () => {
         const sum = (needle: string) =>
             NAV_RECONCILIATION.filter((row) => row.segment.includes(needle)).reduce(
                 (total, row) => total + row.count,
                 0,
             );
-        // 算式必须可复算 —— 8 域 + 2 运维 + 7 安全 = 17（WUI-006 加网络代理只读入口）。
+        // 算式必须可复算 —— 8 域 + 2 运维 + 8 安全 = 18（task-2184 加 Provider 出站）。
         // 只改数字不写算式就是在改断言凑绿：这条断言的值是**派生和**，算式才是判据。
-        expect(sum("实例层")).toBe(17);
+        expect(sum("实例层")).toBe(18);
         expect(sum("用户层")).toBe(5);
         expect(sum("资源模块")).toBe(5);
     });
@@ -86,7 +86,9 @@ describe("preview mock 设置导航 · 生成完整性（只防 map 丢条目）
      * 留着的理由：将来若有人在 map 里加 `.filter(...)`（例如按权限过滤），这条会红 —— 那正是该被告知的时刻。
      */
     it("生成过程不丢条目（恒真式，见上方说明）", () => {
-        expect(domains.map((item) => item.id)).toEqual([...domainsForLayer("instance")]);
+        expect(domains.map((item) => item.id)).toEqual(
+            [...domainsForLayer("instance")].filter((domain) => domain !== "provider-egress"),
+        );
         expect(opsItems.map((item) => item.id)).toEqual(
             instanceOpsGroups()
                 .find((group) => group.id === "ops")

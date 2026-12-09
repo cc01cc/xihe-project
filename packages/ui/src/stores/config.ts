@@ -87,6 +87,7 @@ export const INSTANCE_DOMAINS = [
     "logging",
     "approval-policy",
     "job-policy",
+    "provider-egress",
 ] as const;
 
 export type ConfigDomain = (typeof INSTANCE_DOMAINS)[number];

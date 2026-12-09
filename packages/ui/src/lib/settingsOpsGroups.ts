@@ -1,4 +1,4 @@
-import type { SettingsNavItem } from "./settingsIa";
+import { settingsDomainPath, type SettingsNavItem } from "./settingsIa";
 
 export interface SettingsNavGroup {
     id: string;
@@ -51,6 +51,12 @@ export function instanceOpsGroups(): SettingsNavGroup[] {
                     labelKey: "settings.ia.navNetworkProxy",
                     pageTitleKey: "settings.proxy.pageTitle",
                     path: "/settings/network-proxy",
+                },
+                {
+                    id: "provider-egress",
+                    labelKey: "settings.domainProviderEgress",
+                    pageTitleKey: "settings.domainProviderEgress",
+                    path: settingsDomainPath("instance", "provider-egress"),
                 },
                 {
                     id: "config-locks",

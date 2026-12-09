@@ -3,7 +3,7 @@
  * 再生成（cwd=packages/ui）：node scripts/gen-config-schema.mjs
  * 漂移自查：node scripts/gen-config-schema.mjs --check（生成物与真源不一致 ⇒ exit 1）
  *
- * 真源：packages/control-plane/src/main/resources/config-schemas/*.json（12 域）
+ * 真源：packages/control-plane/src/main/resources/config-schemas/*.json（13 域）
  * 展平规则：嵌套 object → 点号键；additionalProperties 为对象 → type "map"；type 数组取首标量；
  * "map" 额外带 mapValueFields（值对象属性，供按行渲染）；
  * enum → type "enum" + enumValues（中文 label 见 fieldLabels.ts，不并入本模块）。
@@ -670,6 +670,23 @@ const CATALOG_JSON = `{
             "key": "models",
             "type": "json",
             "description": "model key (provider/model as carried by the usage event) -> pricing entry"
+        }
+    ],
+    "provider-egress": [
+        {
+            "key": "allowedHosts",
+            "type": "string",
+            "description": "Comma-separated provider origins. Exact host, host:port, origin or *.suffix wildcard; empty fails closed. Seeded with the MVP public provider origins; no egress env is required."
+        },
+        {
+            "key": "allowLoopback",
+            "type": "boolean",
+            "description": "Permit loopback provider endpoints (for example Magpie at http://127.0.0.1:3425/v1). Default false; runtime config only."
+        },
+        {
+            "key": "allowPrivate",
+            "type": "boolean",
+            "description": "Permit RFC1918/ULA provider endpoints. Default false; runtime config only."
         }
     ],
     "rag": [

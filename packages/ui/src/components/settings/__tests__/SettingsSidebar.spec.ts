@@ -86,6 +86,7 @@ const messages = {
             domainApprovalPolicy: "审批策略",
             domainAgentTemplates: "智能体模板",
             domainJobPolicy: "任务策略",
+            domainProviderEgress: "Provider 出站",
             ia: {
                 layerInstance: "实例配置",
                 layerUser: "用户配置",
@@ -137,9 +138,9 @@ describe("SettingsSidebar", () => {
         state.capability = true;
         state.canManageRoles = true;
         const wrapper = mountSidebar("instance", "rag");
-        // task-1411：并域后矩阵 = 实例 8 域 / 用户 5 域；组页机制已删 ⇒ 左栏条目 = 域数。
+        // task-1411：并域后矩阵 = 实例 8 域 / 用户 5 域；task-2184 加 provider-egress（导航归安全组）。
         // 判据写两句：谁把域加回来/合并掉，矩阵断言立刻红；谁恢复组折叠，条目数立刻红。
-        expect(LAYER_DOMAINS.instance).toHaveLength(8);
+        expect(LAYER_DOMAINS.instance).toHaveLength(9);
         expect(LAYER_DOMAINS.user).toHaveLength(5);
         // task-2188：实例导航末尾追加只读组件目录（不是配置域）。
         expect(navItemsForLayer("instance")).toHaveLength(9);
@@ -179,7 +180,7 @@ describe("SettingsSidebar", () => {
         expect(new Set(links.map((link) => link.attributes("data-testid"))).size).toBe(14);
 
         // task-171：运维/安全项有 per-item testid，顺序 = ops(monitoring,data) +
-        // security(browser-tools,file-storage,network-proxy,config-locks,presets,audit,authorization-overview)。
+        // security(browser-tools,file-storage,network-proxy,provider-egress,config-locks,presets,audit,authorization-overview)。
         // task-8：`authorization-overview`（授权总览）加在安全组**末尾** —— 恒显、不受
         // MANAGE_ROLES 门控（它只读登录者自己的 `/me/permissions` 与自我 explain），
         // 所以它是唯一一条「有无该原子都在」的安全项；本断言钉的是**全权档 9 条**。
@@ -190,6 +191,7 @@ describe("SettingsSidebar", () => {
             "settings-nav-ops-browser-tools",
             "settings-nav-ops-file-storage",
             "settings-nav-ops-network-proxy",
+            "settings-nav-ops-provider-egress",
             "settings-nav-ops-config-locks",
             "settings-nav-ops-presets",
             "settings-nav-ops-audit",
@@ -201,6 +203,7 @@ describe("SettingsSidebar", () => {
             "/settings/browser-tools",
             "/settings/file-storage",
             "/settings/network-proxy",
+            "/settings/instance/provider-egress",
             "/settings/config-locks",
             "/settings/presets",
             "/settings/audit",
@@ -324,7 +327,7 @@ describe("SettingsSidebar", () => {
         );
         expect(wrapper.find('[data-testid="settings-nav-ops-audit"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="settings-nav-ops-network-proxy"]').exists()).toBe(true);
-        // 入口计数 = 条目数（不是域数）：实例层 = 9 条目 + 2 运维 + **7** 安全 = **18**。
+        // 入口计数 = 条目数（不是域数）：实例层 = 9 条目 + 2 运维 + **8** 安全 = **19**。
         // 算式必须可复算（只改数字等于改断言凑绿）：**21 未折叠 − 3 折叠 = 18**
         //   21 = 11 定位域 + 1 组件目录 + 2 运维 + 7 安全；
         //   3 折叠 = 3 模型域折 1 组（−2）+ 2 智能体域折 1 组（−1）。
@@ -338,16 +341,16 @@ describe("SettingsSidebar", () => {
         //     "BL-552: keeps the presets entry visible for an atom-only user" 用例里（task-70）。
         //   · 两者皆无 ⇒ 实例段**整段不渲染**（能力位与 MANAGE_ROLES 都不在），此时"16"只是
         //     `instanceEntryCount` 的未渲染计算值，**不是任何用户看得到的口径**，别拿它当断言。
-        // 与 `src/preview/mock/data.ts` 的 `NAV_COUNTS.instance = 17` **互证**：那边钉的是
-        // 配置域与运维安全的总数（17），这边另加跨区组件目录 1 条 ⇒ 折叠后 18。
+        // 与 `src/preview/mock/data.ts` 的 `NAV_COUNTS.instance = 18` **互证**：那边钉的是
+        // 配置域与运维安全的总数（18），这边另加跨区组件目录 1 条 ⇒ 折叠后 19。
         // 用户层 = 5 条目（task-227 把三个模型域折成一个组条目）。
         // 2 + 5 也从 SSOT 现算（task-68）：旧写法 `+ 7` 是魔法常数，改一处计数就得回头猜 7 是什么。
         const opsAndSecurityEntryCount = instanceOpsGroups()
             .filter((group) => group.id === "ops" || group.id === "security")
             .reduce((sum, group) => sum + group.items.length, 0);
         const instanceCount = navItemsForLayer("instance").length + opsAndSecurityEntryCount;
-        expect(instanceCount).toBe(18);
-        expect(wrapper.find('[data-testid="settings-nav-count-instance"]').text()).toContain("18");
+        expect(instanceCount).toBe(19);
+        expect(wrapper.find('[data-testid="settings-nav-count-instance"]').text()).toContain("19");
         expect(wrapper.find('[data-testid="settings-nav-count-user"]').text()).toContain(
             String(navItemsForLayer("user").length),
         );

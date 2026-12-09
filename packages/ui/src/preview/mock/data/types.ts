@@ -130,6 +130,7 @@ const UI_DOMAINS = new Set([
     "logging",
     "approval-policy",
     "job-policy",
+    "provider-egress",
 ]);
 const WORKSPACE_DEFAULT_WRITABLE_DOMAINS = new Set(
     [...WORKSPACE_WRITABLE_DOMAINS].filter((domain) => UI_DOMAINS.has(domain)),

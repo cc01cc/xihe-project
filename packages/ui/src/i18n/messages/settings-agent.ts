@@ -51,6 +51,10 @@ export const shardMessages = {
         approvalModeManual: "手动审批（ask 交人确认）",
         approvalModeAuto: "自动放行（ask 自动放行，deny 与能力边界仍生效）",
         domainJobPolicy: "Job 运行时限",
+        domainProviderEgress: "Provider 出站",
+        fieldProviderEgressAllowedHosts: "允许的 Provider 主机（逗号分隔）",
+        fieldProviderEgressAllowLoopback: "允许回环地址",
+        fieldProviderEgressAllowPrivate: "允许私网地址",
         // task-227「合页不合域」：组页标题 + 一句「为什么三段在一页」的说明（用户判据是
         // 「同一对象的相关配置一屏可达、零路由跳转」，不是「三个 tab 少点两次」）。
         groupModelConfig: "模型配置",
@@ -117,6 +121,10 @@ export const shardMessages = {
         approvalModeManual: "Manual (ask waits for a person)",
         approvalModeAuto: "Auto allow (ask is allowed; deny and capability limits still apply)",
         domainJobPolicy: "Job Timeout",
+        domainProviderEgress: "Provider egress",
+        fieldProviderEgressAllowedHosts: "Allowed provider hosts (comma-separated)",
+        fieldProviderEgressAllowLoopback: "Allow loopback addresses",
+        fieldProviderEgressAllowPrivate: "Allow private addresses",
         groupModelConfig: "Model configuration",
         groupModelConfigDesc:
             "Connections and context policy on one page: edit one section and read the next without leaving the page. Each section still saves through its own config domain.",

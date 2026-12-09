@@ -219,7 +219,11 @@ const opsGroups = computed(() =>
         .map((group) => ({
             ...group,
             items: group.items.filter((item) => {
-                if (item.id === "config-locks" || item.id === "audit") {
+                if (
+                    item.id === "config-locks" ||
+                    item.id === "audit" ||
+                    item.id === "provider-egress"
+                ) {
                     return auth.hasInstanceAdminCapability;
                 }
                 if (item.id === "presets") return auth.canManageRoles;
@@ -254,6 +258,7 @@ const DOMAIN_ICONS: Record<string, Component> = {
     logging: ScrollText,
     "approval-policy": ShieldCheck,
     "job-policy": Timer,
+    "provider-egress": Network,
 };
 const OPS_ICONS: Record<string, Component> = {
     monitoring: Activity,
@@ -263,6 +268,7 @@ const OPS_ICONS: Record<string, Component> = {
     audit: FileSearch,
     "browser-tools": Globe,
     "network-proxy": Network,
+    "provider-egress": Network,
     // task-8：授权总览（已登录者视角的读面补充）——盾牌表示「授权」而非「审计记录」。
     "authorization-overview": ShieldCheck,
 };

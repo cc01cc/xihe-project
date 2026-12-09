@@ -42,6 +42,7 @@ export const DOMAIN_LABEL_KEY: Record<ConfigDomain, string> = {
     logging: "settings.domainLogging",
     "approval-policy": "settings.domainApprovalPolicy",
     "job-policy": "settings.domainJobPolicy",
+    "provider-egress": "settings.domainProviderEgress",
 };
 
 export type ResolveLayerRouteResult =
@@ -146,11 +147,14 @@ const CATALOG_SETTINGS_NAV_ITEM: SettingsNavItem = {
 };
 
 export function navItemsForLayer(layer: SettingsLayer): SettingsNavItem[] {
-    const domainItems = domainsForLayer(layer).map((domain) => ({
-        id: domain,
-        labelKey: DOMAIN_LABEL_KEY[domain],
-        path: settingsDomainPath(layer, domain),
-    }));
+    const domainItems = domainsForLayer(layer)
+        // provider-egress is an instance config domain but lives in the security IA group.
+        .filter((domain) => !(layer === "instance" && domain === "provider-egress"))
+        .map((domain) => ({
+            id: domain,
+            labelKey: DOMAIN_LABEL_KEY[domain],
+            path: settingsDomainPath(layer, domain),
+        }));
     return layer === "instance" ? [...domainItems, CATALOG_SETTINGS_NAV_ITEM] : domainItems;
 }
 

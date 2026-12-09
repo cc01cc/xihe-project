@@ -66,6 +66,7 @@ const ICONS: Record<string, typeof Wrench> = {
     "browser-tools": Globe,
     "file-storage": HardDrive,
     "network-proxy": Network,
+    "provider-egress": Network,
     "config-locks": LockKeyhole,
     // task-901：安全组的 `roles` 页改名 `presets`（`settingsIa.ts:719`）；
     // 元数据键必须同批跟，否则 `missingNavMeta` 会把新页记成「无图标」。
@@ -102,6 +103,7 @@ const LABELS: Record<string, string> = {
     "browser-tools": "浏览器工具",
     "file-storage": "文件存储",
     "network-proxy": "网络代理",
+    "provider-egress": "Provider 出站",
     "config-locks": "配置锁定",
     // 标签与页面 h1 一致（`settings.presetsTitle` = 「授权预设与绑定」）。
     presets: "授权预设与绑定",
@@ -153,9 +155,10 @@ function groupItems(groupId: string): NavItem[] {
 // 数据未落地渲染 `—`），这里不再保留第二份实现。
 
 // **生成式**：id 只来自 `domainsForLayer("instance")`（= LAYER_DOMAINS.instance），不在此重列。
-export const domains: NavItem[] = domainsForLayer("instance").map((domain) =>
-    item(domain, badgeOf(domain)),
-);
+export const domains: NavItem[] = domainsForLayer("instance")
+    // provider-egress renders in the security group of the product sidebar.
+    .filter((domain) => domain !== "provider-egress")
+    .map((domain) => item(domain, badgeOf(domain)));
 
 // 运维/安全组同样**生成**：分组名与条目的唯一正文是 `instanceOpsGroups()`。
 // 两条状态标记属**示例数据**（「数据管理未配置」「审计日志能力未提供」），产品里由真实数据决定。
