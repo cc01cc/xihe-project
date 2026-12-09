@@ -194,7 +194,8 @@ class ApprovalAgentIntegrationTest extends AbstractWireMockTest {
     }
 
     @Test
-    void agent5xxPersistsDispatchUnknown() {
+    void agent5xxKeepsTheDurableApprovalDecided() {
+        // task-2185: the decision commits before the relay; an Agent 5xx must not undo it.
         activeRun();
         pendingApproval();
         wireMock.resetAll();
@@ -203,11 +204,12 @@ class ApprovalAgentIntegrationTest extends AbstractWireMockTest {
 
         ResponseEntity<Map> response = decide(true);
 
-        assertEquals(HttpStatus.BAD_GATEWAY, response.getStatusCode());
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("approved", approvalRepository.findById(UUID.fromString(requestId)).orElseThrow().getState());
     }
 
     @Test
-    void agentConnectionFailurePersistsDispatchUnknown() {
+    void agentConnectionFailureKeepsTheDurableApprovalDecided() {
         activeRun();
         pendingApproval();
         wireMock.resetAll();
@@ -216,11 +218,12 @@ class ApprovalAgentIntegrationTest extends AbstractWireMockTest {
 
         ResponseEntity<Map> response = decide(true);
 
-        assertEquals(HttpStatus.BAD_GATEWAY, response.getStatusCode());
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("approved", approvalRepository.findById(UUID.fromString(requestId)).orElseThrow().getState());
     }
 
     @Test
-    void retryAfterDispatchUnknownSucceedsWhenAgentRecovers() {
+    void retryOfAnAlreadyDecidedApprovalStaysIdempotent() {
         activeRun();
         pendingApproval();
         wireMock.resetAll();
@@ -228,9 +231,8 @@ class ApprovalAgentIntegrationTest extends AbstractWireMockTest {
                 .willReturn(aResponse().withStatus(500)));
 
         ResponseEntity<Map> first = decide(true);
-        assertEquals(HttpStatus.BAD_GATEWAY, first.getStatusCode());
-        assertEquals("dispatch_unknown",
-                approvalRepository.findById(UUID.fromString(requestId)).orElseThrow().getState());
+        assertEquals(HttpStatus.OK, first.getStatusCode());
+        assertEquals("approved", approvalRepository.findById(UUID.fromString(requestId)).orElseThrow().getState());
 
         wireMock.resetAll();
         wireMock.stubFor(post(urlEqualTo("/internal/v1/agent/approval/respond"))

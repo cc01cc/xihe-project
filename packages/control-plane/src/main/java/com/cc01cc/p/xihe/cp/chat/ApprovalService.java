@@ -32,6 +32,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -708,6 +710,23 @@ public class ApprovalService {
     private void scheduleAgentRespond(ChatApproval approval, boolean approved, String kind,
                                       String feedback, int attempt) {
         String requestId = approval.getRequestId().toString();
+        Runnable relay = () -> runRelay(requestId, approval, approved, kind, feedback, attempt);
+        // The Agent's grant retry may reach CP immediately; the decided row must be committed
+        // first or consumeApprovedGrant reads the stale dispatching row and refuses the retry.
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    relay.run();
+                }
+            });
+        } else {
+            relay.run();
+        }
+    }
+
+    private void runRelay(String requestId, ChatApproval approval, boolean approved, String kind,
+                          String feedback, int attempt) {
         try {
             respondExecutor.execute(() -> relayDecision(requestId, approval, approved, kind, feedback, attempt));
         } catch (RuntimeException rejected) {
@@ -815,6 +834,20 @@ public class ApprovalService {
     private void rememberGate(String key, String requestId, Instant now) {
         pruneGateDedupe(now);
         gateDedupe.put(key, new GateDedupeEntry(requestId, now.toEpochMilli(), 0L));
+    }
+
+    /** Remembered row for this key, still inside the window (live or already decided). */
+    private Optional<GateDedupeEntry> recentGate(String key) {
+        GateDedupeEntry entry = gateDedupe.get(key);
+        if (entry == null) {
+            return Optional.empty();
+        }
+        long reference = entry.decidedAtMillis() > 0 ? entry.decidedAtMillis() : entry.createdAtMillis();
+        if (Instant.now().toEpochMilli() - reference > GATE_DEDUPE_WINDOW_SECONDS * 1000L) {
+            gateDedupe.remove(key, entry);
+            return Optional.empty();
+        }
+        return Optional.of(entry);
     }
 
     private void markGateDeduped(String requestId) {
@@ -1324,10 +1357,10 @@ public class ApprovalService {
         }
 
         public static GateApprovalOutcome deduped(ChatApproval row) {
-            // Unconsumed approved grant: hand the retry the same 409 frame so it can consume.
-            // Consumed/rejected/expired: terminal refusal — a second modal would only loop.
-            boolean retryable = Boolean.TRUE.equals(row.getApproved()) && row.getGrantConsumedAt() == null;
-            return new GateApprovalOutcome(row, retryable);
+            // task-2185: never re-park or re-card a already-decided ask. The gate answers with
+            // a visible refusal; a legitimate retry instead carries the grant header and is
+            // consumed by consumeApprovedGrant before this path is ever reached.
+            return new GateApprovalOutcome(row, false);
         }
     }
 
@@ -1354,6 +1387,22 @@ public class ApprovalService {
         }
         String argumentsHash = canonicalInvocationHash(tool, mcpBody);
         String dedupeKey = gateDedupeKey(runId, tool, mcpBody);
+        // task-2185: a parallel duplicate delivery (same run+tool+normalized arguments in the
+        // window) reuses the remembered row so two tabs/retries never raise two cards.
+        Optional<GateDedupeEntry> remembered = recentGate(dedupeKey);
+        if (remembered.isPresent()) {
+            ChatApproval live = approvalRepository.findById(UUID.fromString(remembered.get().requestId()))
+                    .filter(candidate -> userId.equals(candidate.getUserId())
+                            && workspaceId.equals(candidate.getWorkspaceId()))
+                    .orElse(null);
+            if (live != null && isAwaitingAnswer(live)) {
+                // Same run key: the first ask already parked this run; re-parking is a no-op.
+                logger.info("[LIFECYCLE] service=cp event=gate_approval_duplicate_suppressed requestId={} "
+                                + "runId={} tool={} state={} windowS={}",
+                        live.getRequestId(), runId, tool, live.getState(), GATE_DEDUPE_WINDOW_SECONDS);
+                return Optional.of(GateApprovalOutcome.parked(live));
+            }
+        }
         Optional<ChatApproval> existing = findLivePendingForInvocation(sessionId, tool, argumentsHash);
         boolean reused = existing.isPresent();
         if (!reused) {
@@ -1369,9 +1418,8 @@ public class ApprovalService {
                 // invocation must surface as a refusal, never as another pending card.
                 if (decided != null && isTerminal(decided.getState())) {
                     logger.info("[LIFECYCLE] service=cp event=gate_approval_deduped requestId={} "
-                                    + "runId={} tool={} state={} retryable={} windowS={}",
+                                    + "runId={} tool={} state={} windowS={}",
                             decided.getRequestId(), runId, tool, decided.getState(),
-                            Boolean.TRUE.equals(decided.getApproved()) && decided.getGrantConsumedAt() == null,
                             GATE_DEDUPE_WINDOW_SECONDS);
                     return Optional.of(GateApprovalOutcome.deduped(decided));
                 }

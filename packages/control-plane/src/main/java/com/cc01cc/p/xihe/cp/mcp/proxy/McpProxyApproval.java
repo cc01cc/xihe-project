@@ -99,6 +99,7 @@ public class McpProxyApproval {
         }
         ChatApproval row = outcome.row();
         if (!outcome.parked()) {
+            // task-2185 dedupe: an already decided ask must not re-card, only refuse visibly.
             return approvalRejectedFrame(body, toolName, row);
         }
         sse.send(applicationSessionId, "approval_request", approvalService.livePayload(row));

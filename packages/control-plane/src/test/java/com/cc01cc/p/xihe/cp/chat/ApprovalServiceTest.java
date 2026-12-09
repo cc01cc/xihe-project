@@ -433,7 +433,7 @@ class ApprovalServiceTest {
     }
 
     @Test
-    void approvedGateRetryWithTheSameInvocationIsDedupedAndNotReAsked() {
+    void approvedGateRetryWithTheSameInvocationIsRefusedNotReCarded() {
         // task-2185: after an approval, the same run/tool/arguments retry must not create a
         // second pending row nor park the run again. The unconsumed grant releases the retry.
         when(approvals.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -466,7 +466,40 @@ class ApprovalServiceTest {
         assertTrue(second.isPresent(), "the dedupe path must answer the retry, not fall back to 409");
         assertEquals(firstId, second.orElseThrow().row().getRequestId().toString(),
                 "the retry must reuse the already approved row");
+        assertFalse(second.orElseThrow().parked(),
+                "an already decided ask must never re-park the run or push a second card");
         verify(approvals, times(1)).save(any());
+        verify(runs, times(1)).transition(eq(UUID.fromString(TEST_RUN_ID)), any(), eq("awaiting_approval"),
+                any(), any(), any(), anyInt(), anyInt());
+    }
+
+    @Test
+    void parallelDuplicateGateDeliveriesWithinTheWindowRaiseOnePendingOnly() {
+        // task-2185: two identical deliveries arrive before any decision (model retry / two
+        // tabs). The second must reuse the first row instead of creating a second pending ask.
+        when(approvals.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(approvals.findBySessionIdAndToolAndArgumentsHashAndStateInOrderByCreatedAtAsc(
+                eq(TEST_SESSION), eq("write_file"), any(), any())).thenReturn(List.of());
+        when(runs.findById(UUID.fromString(TEST_RUN_ID))).thenReturn(Optional.of(runningRun()));
+        when(runs.transition(any(), any(), any(), any(), any(), any(), anyInt(), anyInt())).thenReturn(1);
+        String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"id\":7,\"params\":{\"name\":\"write_file\","
+                + "\"arguments\":{\"path\":\"README.md\",\"cwd\":null}}}";
+        String duplicate = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"id\":8,\"params\":{\"name\":\"write_file\","
+                + "\"arguments\":{\"cwd\":\".\",\"path\":\"README.md\"}}}";
+
+        Optional<ApprovalService.GateApprovalOutcome> first = service.recordGatePending(
+                TEST_SESSION, TEST_RUN_ID, TEST_USER, TEST_WORKSPACE, "write_file", body,
+                Instant.now().plusSeconds(300));
+        ChatApproval row = first.orElseThrow().row();
+        when(approvals.findById(row.getRequestId())).thenReturn(Optional.of(row));
+        Optional<ApprovalService.GateApprovalOutcome> second = service.recordGatePending(
+                TEST_SESSION, TEST_RUN_ID, TEST_USER, TEST_WORKSPACE, "write_file", duplicate,
+                Instant.now().plusSeconds(300));
+
+        assertEquals(row.getRequestId(), second.orElseThrow().row().getRequestId(),
+                "the duplicate must reuse the live row");
+        verify(approvals, times(1)).save(any());
+        // One park for the first ask; the duplicate is suppressed, so no second park/card.
         verify(runs, times(1)).transition(eq(UUID.fromString(TEST_RUN_ID)), any(), eq("awaiting_approval"),
                 any(), any(), any(), anyInt(), anyInt());
     }

@@ -472,7 +472,8 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void decidePersistsDispatchUnknownWhenAgentFails() {
+    void decidePersistsTheApprovalWhenTheAgentRelayFails() {
+        // task-2185: the user's decision is durable first; the Agent push failure is logged only.
         activeRun("running");
         pendingApproval(requestId, Instant.now().plusSeconds(300));
         AGENT_DECISION_STATUS.set(500);
@@ -481,14 +482,14 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
                 baseUrl + "/api/v1/chat/approvals/" + requestId + "/decision",
                 HttpMethod.POST, authorizedBody(true), Map.class);
 
-        assertEquals(HttpStatus.BAD_GATEWAY, response.getStatusCode());
-        ChatApproval unknown = approvalRepository.findById(UUID.fromString(requestId)).orElseThrow();
-        assertEquals("dispatch_unknown", unknown.getState());
-        assertNotNull(unknown.getDispatchErrorCode());
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        ChatApproval decided = approvalRepository.findById(UUID.fromString(requestId)).orElseThrow();
+        assertEquals("approved", decided.getState());
+        assertNotNull(decided.getDecidedAt());
     }
 
     @Test
-    void retryDoesNotRewriteModeAtGrantAfterDispatchUnknown() {
+    void retryDoesNotRewriteModeAtGrantAfterTheDurableDecision() {
         activeRun("running");
         pendingApproval(requestId, Instant.now().plusSeconds(300));
         sessionApprovalMode.setMode(sessionId, "manual");
@@ -498,7 +499,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
                 baseUrl + "/api/v1/chat/approvals/" + requestId + "/decision",
                 HttpMethod.POST, authorizedBody(true), Map.class);
 
-        assertEquals(HttpStatus.BAD_GATEWAY, first.getStatusCode());
+        assertEquals(HttpStatus.OK, first.getStatusCode());
         assertEquals("manual", approvalRepository.findById(UUID.fromString(requestId)).orElseThrow()
                 .getModeAtGrant());
 

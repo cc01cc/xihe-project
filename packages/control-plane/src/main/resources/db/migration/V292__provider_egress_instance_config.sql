@@ -16,7 +16,7 @@ INSERT INTO config_keys (
     "key", "type", "default", "constraint", layers, lockable, explicit_only
 ) VALUES
     ('provider-egress.allowedHosts', 'string',
-        '"https://api.deepseek.com:443,https://api.openai.com:443,https://api.anthropic.com:443,https://dashscope.aliyuncs.com:443,https://open.bigmodel.cn:443,https://ark.cn-beijing.volces.com:443,https://generativelanguage.googleapis.com:443,https://openrouter.ai:443,https://api.moonshot.cn:443,https://api.minimax.cn:443,https://api.x.ai:443,https://api.groq.com:443,https://api.mistral.ai:443,https://api.cohere.ai:443,https://api.together.xyz:443,https://api.fireworks.ai:443,https://opencode.ai:443",https://api.xiaomimimo.com:443,https://api.baichuan-ai.com:443,https://api.lingyiwanwu.com:443'::jsonb,
+        '"https://api.deepseek.com:443,https://api.openai.com:443,https://api.anthropic.com:443,https://dashscope.aliyuncs.com:443,https://open.bigmodel.cn:443,https://ark.cn-beijing.volces.com:443,https://generativelanguage.googleapis.com:443,https://openrouter.ai:443,https://api.moonshot.cn:443,https://api.minimax.cn:443,https://api.x.ai:443,https://api.groq.com:443,https://api.mistral.ai:443,https://api.cohere.ai:443,https://api.together.xyz:443,https://api.fireworks.ai:443,https://opencode.ai:443,https://api.xiaomimimo.com:443,https://api.baichuan-ai.com:443,https://api.lingyiwanwu.com:443"'::jsonb,
         '{"mode":"reject"}'::jsonb,
         ARRAY['instance'], true, false),
     ('provider-egress.allowLoopback', 'bool', 'false'::jsonb,
