@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**530** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 427 · 服务间 103
+- 规模：**528** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 425 · 服务间 103
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（520 / 530 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（518 / 528 个操作带 tag）。
 
-## public（393 operations · 公开 · 17 tags）
+## public（391 operations · 公开 · 17 tags）
 
 ### auth（19）
 
@@ -210,7 +210,7 @@
 | `GET /api/v1/workspaces/{workspaceId}/guards/applications` | `listGuardSurfaceApplications` | `bearerAuth` | List applied guard-surface narrowings for a workspace | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/guards/applications/{id}/revert` | `revertGuardSurfaceApplication` | `bearerAuth` | Mark one applied guard-surface narrowing reverted | 公开 |
 
-### session（42）
+### session（44）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -241,6 +241,8 @@
 | `POST /api/v1/sessions/{sessionId}/follow-ups/continue` | `continueFollowUpQueue` | `bearerAuth` | Continue processing the follow-up queue | 公开 |
 | `DELETE /api/v1/sessions/{sessionId}/follow-ups/{itemId}` | `withdrawFollowUp` | `bearerAuth` | Withdraw one follow-up item | 公开 |
 | `POST /api/v1/sessions/{sessionId}/fork` | `forkSession` | `bearerAuth` | Create an independent child Session from a terminal branch anchor | 公开 |
+| `GET /api/v1/sessions/{sessionId}/grant` | `getSessionGrant` | `bearerAuth` | Read the Session grant and the pools it is bounded by (task-2207) | 公开 |
+| `PUT /api/v1/sessions/{sessionId}/grant` | `putSessionGrant` | `bearerAuth` | Replace the Session grant (task-2207 — the only write path) | 公开 |
 | `GET /api/v1/sessions/{sessionId}/isolation` | `getSessionIsolation` | `bearerAuth` | Read a session's MXC isolation mode (task-1723 / D-1982) | 公开 |
 | `PATCH /api/v1/sessions/{sessionId}/isolation` | `patchSessionIsolation` | `bearerAuth` | Switch a session's MXC isolation mode (task-1723 / D-1982) | 公开 |
 | `GET /api/v1/sessions/{sessionId}/messages` | `listMessages` | `bearerAuth` | List messages of one session | 公开 |
@@ -370,7 +372,7 @@
 | `DELETE /api/v1/instance/credentials/{id}` | `deleteInstanceCredential` | `bearerAuth` | Soft-delete an instance-owned credential and return the reference report | 公开 |
 | `POST /api/v1/instance/credentials/{id}/reveal` | `revealInstanceCredential` | `bearerAuth` | 'Reveal an instance credential — no-store delivery (repeatable reads) (instance admin + credential_… | 公开 |
 
-### mcp（34）
+### mcp（30）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -400,14 +402,10 @@
 | `GET /api/v1/mcp` | `mcpStream` | `bearerAuth` | Open the MCP event stream | 公开 |
 | `POST /api/v1/mcp` | `mcpPost` | `bearerAuth` | MCP JSON-RPC endpoint (tools/list, tools/call, discovery) | 公开 |
 | `DELETE /api/v1/mcp` | `mcpDisconnect` | `bearerAuth` | Disconnect the MCP stream | 公开 |
-| `GET /api/v1/workspaces/{workspaceId}/mcp-config` | `getMcpConfig` | `bearerAuth` | Get the MCP config of one workspace | 公开 |
-| `PUT /api/v1/workspaces/{workspaceId}/mcp-config` | `putMcpConfig` | `bearerAuth` | Replace the MCP config of one workspace | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/mcp-effective` | `getWorkspaceMcpEffective` | `bearerAuth` | Read the effective MCP servers of one workspace (any member) | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/mcp-settings` | `getWorkspaceMcpSettings` | `bearerAuth` | Read one workspace's MCP close-list (workspace owner/admin only) | 公开 |
 | `PUT /api/v1/workspaces/{workspaceId}/mcp-settings` | `putWorkspaceMcpSettings` | `bearerAuth` | Replace one workspace's MCP close-list (workspace owner/admin only) | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/mcp/servers` | `getWorkspaceMcpServers` | `bearerAuth` | List resolved MCP servers of one workspace | 公开 |
-| `GET /api/v1/workspaces/{workspaceId}/stdio-servers` | `getWorkspaceStdioServers` | `bearerAuth` | Get stdio server definitions of one workspace | 公开 |
-| `PUT /api/v1/workspaces/{workspaceId}/stdio-servers` | `putWorkspaceStdioServers` | `bearerAuth` | Replace stdio server definitions of one workspace | 公开 |
 
 ### plugin（16）
 

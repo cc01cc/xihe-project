@@ -101,7 +101,7 @@ one turn span several runs.
 | — | `GET /api/v1/workspaces/{workspaceId}/member-candidates?q=` | user Bearer + workspace OWNER | UI 添加成员实时搜索（task-1562） | ACTIVE 未删非成员，username 升序，≤20 |
 | — | `POST /api/v1/agent-principals`, `GET /api/v1/agent-principals?workspaceId=`, `POST /api/v1/agent-principals/{principalId}/disable` | user Bearer + 创建门… | Principal… | — |
 | — | `GET /api/v1/agent-principals/{principalId}`, `GET /api/v1/agent-principals`, `/api/v1/instance/agent-principals` | 同列表（不引入新原子） | — | — |
-| — | `PATCH /api/v1/agent-principals/{principalId}`, `/hooks` | user Bearer + owner-or-N1（该裁定） | UI 只读订阅行（`WorkspaceAgentManagementDialog`… | — <!-- D-174 --> |
+| — | `PATCH /api/v1/agent-principals/{principalId}`, `/hooks` | user Bearer + owner-or-N1（该裁定） | UI 只读订阅行（`成员页行内操作`… | — <!-- D-174 --> |
 | — | `PATCH /api/v1/agent-principals/{principalId}` | user Bearer + owner-or-N1（该裁定） | UI（编辑面待 M1 后续步骤）/ CLI | — <!-- D-174 --> |
 | — | — | service/user Bearer（租约路径为服务间） | Agent 运行期抗压 | — |
 | Agent template layer read | `GET /api/v1/agent-templates?layer=instance\|user\|workspace[&workspaceId=…]` | user Bearer + layer ACL (T3.1a read… | 未来 T3.1b 模板表单（模… | — |
@@ -343,7 +343,7 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
     **预设守卫（`origin=SYSTEM_PRESET`）的订阅来自模板，API**
     拒改 → `403 GUARD_HOOKS_IMMUTABLE`（与 `GUARD_CAP_IMMUTABLE` 分码，D25-14）；写成功 durable 审计 `agent_principal_hooks_updated`；响应 `{principalId, hooks, contextPolicy}` 回显**已落库**的两份
     文档（未出现的键保持原值，不会回显伪造的 null）。模板（config 域 `agent-templates` 的 `hooks`）只在创建时提供缺省订阅，之后由本面维护；无 子资源端点
-  - 调用方：UI 只读订阅行（`WorkspaceAgentManagementDialog`）；编辑面待 M3 之后
+  - 调用方：UI 只读订阅行（`成员页行内操作`）；编辑面待 M3 之后
 
 - `PATCH /api/v1/agent-principals/{principalId}`
   - 来源：Agent principal memory policy（**new**, PLAN-0629 M1 / D29-21/D29-25）
