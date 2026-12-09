@@ -400,16 +400,6 @@ public class SessionParticipantService {
     private static final int DEFAULT_TO_ORDER_INDEX = 10;
 
     /**
-     * task-2197: the owner is {@code sessions.user_id}, not a roster row. This method is kept as a
-     * no-op for older callers/tests; writing a HUMAN OWNER participant made the owner look like a
-     * TO/CC member and was the source of the 5-Agent roster regression.
-     */
-    @Deprecated
-    public void ensureOwnerParticipant(UUID sessionId, String ownerUserId) {
-        // Intentionally empty: ownership is the Session row, not a participant.
-    }
-
-    /**
      * task-2197: adds (or promotes) an Agent participant as a default TO target. This is the
      * session-creation counterpart of a composer selection: no role is invented, and an existing
      * member merely gains the {@code to} delivery flag.

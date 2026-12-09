@@ -16,7 +16,6 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -47,6 +46,7 @@ class OAuthCredentialServiceD2Test {
                         "https://example.com/token", "http://localhost:5173/cb",
                         "mcp:read", "verifier", "challenge",
                         System.currentTimeMillis() + 60_000));
+        when(catalog.isWorkspaceEnabledServer(any(), any())).thenReturn(true);
     }
 
     private OAuthCredentialService.StartRequest request(String serverId) {
@@ -108,7 +108,7 @@ class OAuthCredentialServiceD2Test {
     }
 
     @Test
-    void noStoredRow_usesRequestValuesOnly() {
+    void noStoredRowUsesRequestValuesOnly() {
         String serverId = UUID.randomUUID().toString();
         when(catalog.findEnabledRemoteServerRow("ws-1", serverId)).thenReturn(Optional.empty());
 
@@ -118,6 +118,5 @@ class OAuthCredentialServiceD2Test {
                 "http://localhost:5173/caller", "caller:scope"));
 
         verify(pkce).start(any(), any(), any(), any(), any(), any(), any(), any());
-        verify(catalog, never()).saveRemoteEndpoints(any(), any());
     }
 }

@@ -232,7 +232,6 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         Map<String, Object> counts =
                 (Map<String, Object>) response.getBody().get("participationCounts");
         assertEquals(1, counts.get("all"));
-        assertEquals(0, counts.get("primary"), "the single-value PRIMARY bucket is retired");
         assertEquals(1, counts.get("member"));
         assertEquals(0, counts.get("guard"));
     }

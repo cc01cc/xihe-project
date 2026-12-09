@@ -132,7 +132,7 @@ class LlmDispatchRetryTest {
         byte[] payload = payload();
         LlmDispatchRequest request = new LlmDispatchRequest(run.id().toString(),
                 "openai-chat-completions", 1, CONNECTION_REVISION,
-                Base64.getEncoder().encodeToString(payload));
+                Base64.getEncoder().encodeToString(payload), null);
         return new Harness(dispatcher, recorder, request);
     }
 

@@ -53,9 +53,9 @@ IBM Carbon、Refactoring UI 的判据与阈值以根池 `ui-review` skill 的行
 
 | 项目 | 仓库/地址 | 借鉴范围 | xihe 对应模块 |
 |------|----------|---------|-------------|
-| **AnythingLLM** | `Mintplex-Labs/anything-llm` | Workspace 隔离、文档上传/embedding、引用来源、chunking 配置 | `packages/ui/src/views/settings/KnowledgeBaseView.vue` |
+| **AnythingLLM** | `Mintplex-Labs/anything-llm` | Workspace 隔离、文档上传/embedding、引用来源、chunking 配置 | `packages/ui/src/views/resources/KnowledgeResourceView.vue`（现为缺口说明页） |
 | **NexusRAG** | `LeDat98/NexusRAG` | Inline citation badge、source card、文档查看器跳转、Agent step timeline | `packages/ui/src/components/chat/parts/` + `MarkstreamCodeBlockAdapter` |
-| **RAG Web UI** | `rag-web-ui/rag-web-ui` | 文档处理状态、引用展示、API key 管理 | `packages/ui/src/views/settings/KnowledgeBaseView.vue` |
+| **RAG Web UI** | `rag-web-ui/rag-web-ui` | 文档处理状态、引用展示、API key 管理 | `packages/ui/src/views/resources/KnowledgeResourceView.vue`（现为缺口说明页） |
 
 ## 管理后台 / 配置面板
 

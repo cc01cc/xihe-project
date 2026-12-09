@@ -16,10 +16,10 @@ import java.util.UUID;
  * task-2207: the runtime face of the Session grant.
  *
  * <p>{@code tools/list} and {@code tools/call} both consult this gate. The gate reads the
- * <b>Run's frozen grant</b> when the call carries {@code X-Chat-Run-Id}; a missing freeze falls
- * back to the Session's live grant (workspace-scoped discovery). CP-owned and Runtime built-in
- * tools are not narrowed here — their face is governed by {@code toolMode} and the policy engine,
- * which is a different layer on purpose.</p>
+ * <b>Run's frozen grant</b> when the call carries {@code X-Chat-Run-Id}; a missing freeze is
+ * refused. Only run-less discovery may use the Session's live grant. CP-owned and Runtime
+ * built-in tools are not narrowed here — their face is governed by {@code toolMode} and the
+ * policy engine, which is a different layer on purpose.</p>
  */
 @Component
 public class SessionToolGrantGate {

@@ -9,14 +9,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
-import com.cc01cc.p.xihe.cp.entity.McpStdioServer;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-import com.cc01cc.p.xihe.cp.repository.McpStdioServerRepository;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
-import tools.jackson.databind.node.JsonNodeFactory;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.List;
 import java.util.UUID;
@@ -39,9 +35,6 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Autowired
     private WorkspaceService workspaceService;
-
-    @Autowired
-    private McpStdioServerRepository stdioServerRepository;
 
     private String workspaceIdFor(String token) {
         String userId = jwtTokenProvider.getUserIdFromToken(token);
@@ -438,233 +431,6 @@ class ConfigControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void stdioServers_putGetAndGenerationConflict() {
-        String token = userToken();
-        String workspaceId = workspaceIdFor(token);
-        HttpHeaders headers = authHeaders(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
-        ResponseEntity<Map> initial = restClient.exchange(
-            url("/api/v1/workspaces/" + workspaceId + "/stdio-servers"), HttpMethod.GET,
-            new HttpEntity<>(headers), Map.class);
-        assertEquals(HttpStatus.OK, initial.getStatusCode());
-        assertEquals(((Number) initial.getBody().get("generation")).longValue(), 0L);
-        assertNotNull(initial.getBody().get("hash"));
-
-        Map<String, Object> putBody = Map.of(
-            "generation", 0,
-            "servers", Map.of("docs", Map.of("command", "npx", "args", List.of("docs-server"))));
-        ResponseEntity<Map> put = restClient.exchange(
-            url("/api/v1/workspaces/" + workspaceId + "/stdio-servers"), HttpMethod.PUT,
-            new HttpEntity<>(putBody, headers), Map.class);
-        assertEquals(HttpStatus.OK, put.getStatusCode());
-        assertTrue(((Number) put.getBody().get("generation")).longValue() > 0L);
-
-        ResponseEntity<Map> after = restClient.exchange(
-            url("/api/v1/workspaces/" + workspaceId + "/stdio-servers"), HttpMethod.GET,
-            new HttpEntity<>(headers), Map.class);
-        Map<?, ?> servers = (Map<?, ?>) after.getBody().get("servers");
-        assertEquals("npx", ((Map<?, ?>) servers.get("docs")).get("command"));
-
-        ResponseEntity<Map> conflict = restClient.exchange(
-            url("/api/v1/workspaces/" + workspaceId + "/stdio-servers"), HttpMethod.PUT,
-            new HttpEntity<>(putBody, headers), Map.class);
-        assertEquals(HttpStatus.CONFLICT, conflict.getStatusCode());
-        assertEquals("GENERATION_CONFLICT", conflict.getBody().get("code"));
-    }
-
-    @Test
-    void stdioServers_internalEndpointReturnsEnabledOnlyArray() {
-        String token = userToken();
-        String workspaceId = workspaceIdFor(token);
-        HttpHeaders headers = authHeaders(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        Map<String, Object> putBody = Map.of(
-            "generation", 0,
-            "servers", Map.of("docs", Map.of("command", "npx", "args", List.of("docs-server"))));
-        ResponseEntity<Map> put = restClient.exchange(
-            url("/api/v1/workspaces/" + workspaceId + "/stdio-servers"), HttpMethod.PUT,
-            new HttpEntity<>(putBody, headers), Map.class);
-        assertEquals(HttpStatus.OK, put.getStatusCode(), String.valueOf(put.getBody()));
-
-        McpStdioServer disabled = new McpStdioServer(workspaceId, "hidden",
-                JsonNodeFactory.instance.objectNode().put("command", "node"));
-        disabled.setEnabled(false);
-        stdioServerRepository.saveAndFlush(disabled);
-        assertEquals(2, stdioServerRepository.findByWorkspaceIdOrderByNameAsc(workspaceId).size(),
-                "fixture must persist both enabled and disabled rows");
-
-        ResponseEntity<Map> publicResp = restClient.exchange(
-            url("/api/v1/workspaces/" + workspaceId + "/stdio-servers"), HttpMethod.GET,
-            new HttpEntity<>(headers), Map.class);
-        assertEquals(HttpStatus.OK, publicResp.getStatusCode());
-        assertEquals(2, ((Map<?, ?>) publicResp.getBody().get("servers")).size(),
-                "workspace configuration readback must retain disabled rows");
-
-        ResponseEntity<Map> resp = restClient.exchange(
-            url("/internal/v1/workspaces/" + workspaceId + "/stdio-servers"), HttpMethod.GET,
-            new HttpEntity<>(internalApiHeaders()), Map.class);
-
-        assertEquals(HttpStatus.OK, resp.getStatusCode());
-        List<?> servers = (List<?>) resp.getBody().get("servers");
-        assertEquals(1, servers.size());
-        Map<?, ?> first = (Map<?, ?>) servers.get(0);
-        assertEquals("docs", first.get("name"));
-        assertEquals("npx", ((Map<?, ?>) first.get("config")).get("command"));
-        assertNotNull(resp.getBody().get("hash"));
-    }
-
-    @Test
-    void mcpConfig_splitsAndMergesStdioAndRemote() {
-        String token = userToken();
-        String workspaceId = workspaceIdFor(token);
-        HttpHeaders headers = authHeaders(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
-        Map<String, Object> putBody = Map.of("mcpServers", Map.of(
-            "docs", Map.of("command", "npx", "args", List.of("docs-server")),
-            "remote1", Map.of("url", "https://example.com/mcp")));
-        ResponseEntity<Map> put = restClient.exchange(
-            url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.PUT,
-            new HttpEntity<>(putBody, headers), Map.class);
-        assertEquals(HttpStatus.OK, put.getStatusCode());
-
-        ResponseEntity<Map> get = restClient.exchange(
-            url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.GET,
-            new HttpEntity<>(headers), Map.class);
-        assertEquals(HttpStatus.OK, get.getStatusCode());
-        Map<?, ?> servers = (Map<?, ?>) get.getBody().get("mcpServers");
-        assertEquals("npx", ((Map<?, ?>) servers.get("docs")).get("command"));
-        assertEquals("https://example.com/mcp", ((Map<?, ?>) servers.get("remote1")).get("url"));
-    }
-
-    /**
-     * task-984: the read face must hand out the canonical grant id per raw key, because a raw
-     * key outside the canonical shape is refused by the grant write face. The stored key is
-     * untouched (no rename), and a key that is already canonical maps to itself.
-     */
-    @Test
-    void mcpConfig_returnsCanonicalIdsWithoutRenamingStoredKeys() {
-        String token = userToken();
-        String workspaceId = workspaceIdFor(token);
-        HttpHeaders headers = authHeaders(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
-        Map<String, Object> putBody = Map.of("mcpServers", Map.of(
-            "My Server", Map.of("command", "npx", "args", List.of("mine")),
-            "plain", Map.of("command", "npx", "args", List.of("plain"))));
-        ResponseEntity<Map> put = restClient.exchange(
-            url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.PUT,
-            new HttpEntity<>(putBody, headers), Map.class);
-        assertEquals(HttpStatus.OK, put.getStatusCode());
-
-        ResponseEntity<Map> get = restClient.exchange(
-            url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.GET,
-            new HttpEntity<>(headers), Map.class);
-        assertEquals(HttpStatus.OK, get.getStatusCode());
-
-        Map<?, ?> servers = (Map<?, ?>) get.getBody().get("mcpServers");
-        // The raw key is the resource identity: canonicalisation must not rewrite the store.
-        assertTrue(servers.containsKey("My Server"));
-        assertTrue(servers.containsKey("plain"));
-
-        Map<?, ?> canonicalIds = (Map<?, ?>) get.getBody().get("canonicalIds");
-        assertNotNull(canonicalIds);
-        String canonical = (String) canonicalIds.get("My Server");
-        assertNotNull(canonical);
-        assertEquals(
-            com.cc01cc.p.xihe.cp.policy.ResourceNamespaces.canonicalMcpServerId("My Server"),
-            canonical);
-        assertTrue(canonical.matches("^my-server~[0-9a-f]{8}$"),
-            "lossy reduction must carry an 8-hex suffix, got " + canonical);
-        assertEquals(
-            "mcp:" + canonical,
-            com.cc01cc.p.xihe.cp.policy.ResourceNamespaces.mcpServerResource("My Server"));
-        assertEquals("plain", canonicalIds.get("plain"));
-    }
-
-    @Test
-    void mcpConfig_roundTripsRemoteOauthBlock() {
-        String token = userToken();
-        String workspaceId = workspaceIdFor(token);
-        HttpHeaders headers = authHeaders(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
-        // PLAN-0759 / BL-548: the OAuth client block must survive the PUT->GET
-        // round-trip; before the fix PUT dropped it and GET rebuilt {url,type} only,
-        // so the UI's authorize entry was unreachable.
-        Map<String, Object> oauth = new LinkedHashMap<>();
-        oauth.put("clientId", "client-123");
-        oauth.put("authorizationEndpoint", "https://auth.example.com/authorize");
-        oauth.put("tokenEndpoint", "https://auth.example.com/token");
-        oauth.put("redirectUri", "http://localhost:5173/oauth/callback");
-        oauth.put("scope", "mcp:read mcp:write");
-        Map<String, Object> putBody = Map.of("mcpServers", Map.of(
-            "remote-oauth", Map.of(
-                "url", "https://example.com/mcp",
-                "type", "http",
-                "oauth", oauth)));
-        ResponseEntity<Map> put = restClient.exchange(
-            url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.PUT,
-            new HttpEntity<>(putBody, headers), Map.class);
-        assertEquals(HttpStatus.OK, put.getStatusCode());
-
-        ResponseEntity<Map> get = restClient.exchange(
-            url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.GET,
-            new HttpEntity<>(headers), Map.class);
-        assertEquals(HttpStatus.OK, get.getStatusCode());
-        Map<?, ?> servers = (Map<?, ?>) get.getBody().get("mcpServers");
-        Map<?, ?> remote = (Map<?, ?>) servers.get("remote-oauth");
-        assertEquals("https://example.com/mcp", remote.get("url"));
-        assertEquals("http", remote.get("type"));
-        Map<?, ?> stored = (Map<?, ?>) remote.get("oauth");
-        assertNotNull(stored, "oauth block must be rebuilt on GET");
-        assertEquals("client-123", stored.get("clientId"));
-        assertEquals("https://auth.example.com/authorize", stored.get("authorizationEndpoint"));
-        assertEquals("https://auth.example.com/token", stored.get("tokenEndpoint"));
-        assertEquals("http://localhost:5173/oauth/callback", stored.get("redirectUri"));
-        assertEquals("mcp:read mcp:write", stored.get("scope"));
-    }
-
-    @Test
-    void mcpConfig_remoteWithoutOauth_hasNoOauthKey() {
-        String token = userToken();
-        String workspaceId = workspaceIdFor(token);
-        HttpHeaders headers = authHeaders(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
-        Map<String, Object> putBody = Map.of("mcpServers", Map.of(
-            "plain", Map.of("url", "https://example.com/plain")));
-        ResponseEntity<Map> put = restClient.exchange(
-            url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.PUT,
-            new HttpEntity<>(putBody, headers), Map.class);
-        assertEquals(HttpStatus.OK, put.getStatusCode());
-
-        ResponseEntity<Map> get = restClient.exchange(
-            url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.GET,
-            new HttpEntity<>(headers), Map.class);
-        Map<?, ?> servers = (Map<?, ?>) get.getBody().get("mcpServers");
-        Map<?, ?> plain = (Map<?, ?>) servers.get("plain");
-        assertEquals("https://example.com/plain", plain.get("url"));
-        assertFalse(plain.containsKey("oauth"), "no oauth key when none was supplied");
-    }
-
-    @Test
-    void mcpConfig_ambiguousEntry_returns400() {
-        String token = userToken();
-        String workspaceId = workspaceIdFor(token);
-        HttpHeaders headers = authHeaders(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
-        Map<String, Object> putBody = Map.of("mcpServers", Map.of(
-            "broken", Map.of("command", "npx", "url", "https://example.com/mcp")));
-        ResponseEntity<Map> put = restClient.exchange(
-            url("/api/v1/workspaces/" + workspaceId + "/mcp-config"), HttpMethod.PUT,
-            new HttpEntity<>(putBody, headers), Map.class);
-        assertEquals(HttpStatus.BAD_REQUEST, put.getStatusCode());
-    }
-
-    @Test
     void getConfig_nonAdminHidesInstanceOnlyAgentRuntimeKeys() {
         restClient.exchange(
             url("/api/v1/config/instance/agent-config"), HttpMethod.PUT,
@@ -797,82 +563,9 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         }
     }
 
-    // ------------------------------------------------------------------
-    // PLAN-0773 / task-229: the three workspace write faces (H1/H2/H3)
-    // ------------------------------------------------------------------
-
-    /**
-     * The hole this card closes, in the shape that was actually reachable at HEAD {@code 8d725dadd}:
-     * a caller who is a <b>VIEWER of the target workspace</b> but whose resolved context workspace
-     * is one they may write (they own it). Two facts made the write go through before the atom gate:
-     * {@code WorkspaceWriteGuard} grades the <b>context</b> role (PLAN-0559), and the controllers
-     * only asked "is the caller a member of the target". The gate below is keyed on the
-     * <b>target</b> workspace, so it answers 403 FORBIDDEN where the coarse guard cannot.
-     */
+    /** PLAN-0773 / task-229: the config write face still carries the workspace atom gate. */
     @Test
-    void aViewerOfTheTargetCannotWriteItsMcpFaces() {
-        String ownerToken = userToken();
-        String targetWorkspaceId = workspaceIdFor(ownerToken);
-
-        String viewerToken = userToken();
-        String viewerId = jwtTokenProvider.getUserIdFromToken(viewerToken);
-        // The viewer owns a workspace of their own: that is the write-capable CONTEXT, and it is
-        // what makes the coarse guard pass without opening the target.
-        String contextWorkspaceId = workspaceIdFor(viewerToken);
-        workspaceFixture.bindWorkspaceRole(UUID.fromString(targetWorkspaceId),
-                UUID.fromString(viewerId), WorkspaceRole.VIEWER);
-
-        HttpHeaders headers = authHeaders(viewerToken);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.set("X-Workspace-Id", contextWorkspaceId);
-
-        ResponseEntity<Map> stdio = restClient.exchange(
-                url("/api/v1/workspaces/" + targetWorkspaceId + "/stdio-servers"), HttpMethod.PUT,
-                new HttpEntity<>(stdioBody(), headers), Map.class);
-        evidence("viewer/stdio-servers", stdio);
-        assertEquals(HttpStatus.FORBIDDEN, stdio.getStatusCode(), String.valueOf(stdio.getBody()));
-        assertEquals("FORBIDDEN", stdio.getBody().get("code"),
-                "the refusal must come from the atom gate, not from the context-role guard: "
-                        + stdio.getBody());
-
-        ResponseEntity<Map> mcp = restClient.exchange(
-                url("/api/v1/workspaces/" + targetWorkspaceId + "/mcp-config"), HttpMethod.PUT,
-                new HttpEntity<>(mcpBody(), headers), Map.class);
-        evidence("viewer/mcp-config", mcp);
-        assertEquals(HttpStatus.FORBIDDEN, mcp.getStatusCode(), String.valueOf(mcp.getBody()));
-        assertEquals("FORBIDDEN", mcp.getBody().get("code"),
-                "the legacy door answers with the same code as the new one: " + mcp.getBody());
-    }
-
-    /** 404 first: a non-member must not learn whether the workspace exists (ordering red line). */
-    @Test
-    void aNonMemberKeepsTheNotFoundAnswerOnTheMcpFaces() {
-        String ownerToken = userToken();
-        String targetWorkspaceId = workspaceIdFor(ownerToken);
-        // Registration creates no workspace (PLAN-0614), so this account has no workspace context
-        // at all and the request reaches the controller's membership check.
-        String strangerToken = userToken();
-        HttpHeaders headers = authHeaders(strangerToken);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-
-        ResponseEntity<Map> stdio = restClient.exchange(
-                url("/api/v1/workspaces/" + targetWorkspaceId + "/stdio-servers"), HttpMethod.PUT,
-                new HttpEntity<>(stdioBody(), headers), Map.class);
-        evidence("non-member/stdio-servers", stdio);
-        assertEquals(HttpStatus.NOT_FOUND, stdio.getStatusCode(), String.valueOf(stdio.getBody()));
-        assertEquals("WORKSPACE_NOT_FOUND", stdio.getBody().get("code"));
-
-        ResponseEntity<Map> mcp = restClient.exchange(
-                url("/api/v1/workspaces/" + targetWorkspaceId + "/mcp-config"), HttpMethod.PUT,
-                new HttpEntity<>(mcpBody(), headers), Map.class);
-        evidence("non-member/mcp-config", mcp);
-        assertEquals(HttpStatus.NOT_FOUND, mcp.getStatusCode(), String.valueOf(mcp.getBody()));
-        assertEquals("WORKSPACE_NOT_FOUND", mcp.getBody().get("code"));
-    }
-
-    /** The positive control for all THREE faces: WS_EDITOR carries the atoms, so writes stay 200. */
-    @Test
-    void aWorkspaceEditorWritesAllThreeFaces() {
+    void aWorkspaceEditorWritesTheConfigFace() {
         String ownerToken = userToken();
         String targetWorkspaceId = workspaceIdFor(ownerToken);
         String editorToken = userToken();
@@ -882,20 +575,6 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
         HttpHeaders headers = authHeaders(editorToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        // No X-Workspace-Id: the fallback resolves the editor's own membership, which IS the target
-        // workspace, so the coarse guard and the atom gate both see the same role.
-        ResponseEntity<Map> stdio = restClient.exchange(
-                url("/api/v1/workspaces/" + targetWorkspaceId + "/stdio-servers"), HttpMethod.PUT,
-                new HttpEntity<>(stdioBody(), headers), Map.class);
-        evidence("editor/stdio-servers", stdio);
-        assertEquals(HttpStatus.OK, stdio.getStatusCode(), String.valueOf(stdio.getBody()));
-
-        ResponseEntity<Map> mcp = restClient.exchange(
-                url("/api/v1/workspaces/" + targetWorkspaceId + "/mcp-config"), HttpMethod.PUT,
-                new HttpEntity<>(mcpBody(), headers), Map.class);
-        evidence("editor/mcp-config", mcp);
-        assertEquals(HttpStatus.OK, mcp.getStatusCode(), String.valueOf(mcp.getBody()));
-
         // T2.4: model-config left the workspace layer; the editor write runs on job-policy.
         ResponseEntity<Map> config = restClient.exchange(
                 url("/api/v1/workspaces/" + targetWorkspaceId + "/config/job-policy"),
@@ -941,16 +620,6 @@ class ConfigControllerTest extends AbstractIntegrationTest {
                 .info("[EVIDENCE] task229 face={} status={} code={}", face,
                         response.getStatusCode().value(),
                         response.getBody() == null ? null : response.getBody().get("code"));
-    }
-
-    private Map<String, Object> stdioBody() {
-        return Map.of("generation", 0,
-                "servers", Map.of("docs", Map.of("command", "npx", "args", List.of("docs-server"))));
-    }
-
-    private Map<String, Object> mcpBody() {
-        return Map.of("mcpServers",
-                Map.of("docs", Map.of("command", "npx", "args", List.of("docs-server"))));
     }
 
     private EnvOverlayRegistry swapEnvOverlay(EnvOverlayRegistry overlay) throws Exception {

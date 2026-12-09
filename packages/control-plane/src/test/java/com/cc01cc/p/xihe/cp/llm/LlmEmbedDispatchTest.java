@@ -141,7 +141,7 @@ class LlmEmbedDispatchTest {
         byte[] payload = EMBED_BODY.getBytes(StandardCharsets.UTF_8);
         LlmDispatchRequest request = new LlmDispatchRequest(run.id().toString(),
                 requestApiTypeId, 1, CONNECTION_REVISION,
-                Base64.getEncoder().encodeToString(payload));
+                Base64.getEncoder().encodeToString(payload), null);
         return new Harness(dispatcher, recorder, request);
     }
 
@@ -273,7 +273,7 @@ class LlmEmbedDispatchTest {
                 + "\"stream\":true}").getBytes(StandardCharsets.UTF_8);
         LlmDispatchRequest request = new LlmDispatchRequest(harness.request().runId(),
                 "openai-embeddings", 1, CONNECTION_REVISION,
-                Base64.getEncoder().encodeToString(streaming));
+                Base64.getEncoder().encodeToString(streaming), null);
 
         LlmDispatchException rejected = assertThrows(LlmDispatchException.class, () ->
                 harness.dispatcher().embed(request, status -> { }, new ByteArrayOutputStream()));

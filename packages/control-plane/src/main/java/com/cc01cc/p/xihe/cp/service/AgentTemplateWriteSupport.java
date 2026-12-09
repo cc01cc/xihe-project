@@ -25,7 +25,6 @@ final class AgentTemplateWriteSupport {
         copy.setPersona(source.getPersona());
         copy.setSystemPrompt(source.getSystemPrompt());
         copy.setModelIntent(source.getModelIntent() == null ? null : source.getModelIntent().deepCopy());
-        copy.setToolMode(source.getToolMode());
         copy.setAllowedTools(source.getAllowedTools() == null ? null : source.getAllowedTools().deepCopy());
         copy.setAllowedSkills(source.getAllowedSkills() == null ? null : source.getAllowedSkills().deepCopy());
         copy.setHooks(source.getHooks() == null ? null : source.getHooks().deepCopy());

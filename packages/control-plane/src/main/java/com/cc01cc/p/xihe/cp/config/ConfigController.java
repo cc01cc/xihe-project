@@ -79,12 +79,6 @@ public class ConfigController {
     /** Decision #33: agent-config (instructions / workersDir) is not readable by non-admins. */
     private static final Set<String> ADMIN_ONLY_READ_DOMAINS = Set.of("agent-config");
 
-    /** One detail string for both MCP write faces: they share an atom, so they must read alike. */
-    private static final String MCP_WRITE_FORBIDDEN_DETAIL =
-            "Workspace MCP configuration is not writable by this member";
-    private static final String STDIO_ENV_UNSUPPORTED_DETAIL =
-            "stdio MCP env is not supported; XH does not inject process environment for stdio servers";
-
     /**
      * PLAN-0651 M3 T3.6 (A1): the instance-layer read surface is the N2 atom,
      * {@code READ_INSTANCE_CONTENT}, evaluated at instance scope.
@@ -132,8 +126,8 @@ public class ConfigController {
             return true;
         }
         // task-248: rejection side is WARN/JSONL only — never durable audit (spec/security/audit.md:22).
-        // The canonical deny line carries the atom but no door name, and H2/H3 share the same atom
-        // (MANAGE_WORKSPACE_MCP), so the door is prepended on its own line: otherwise "which door was
+        // The canonical deny line carries the atom but no door name, so the door is prepended on
+        // its own line: otherwise "which door was
         // refused" is unanswerable from the logs. Signature change is local to this private helper;
         // the durable/allow side is untouched (its write amplification is a pending ruling).
         requesterAuthority.logActionAtomDenied(actionClass, subject, workspaceId);
@@ -928,106 +922,15 @@ public class ConfigController {
     }
 
     // ------------------------------------------------------------------
-    // MCP stdio servers (decision #27)
+    // Runtime MCP execution carriers
     // ------------------------------------------------------------------
-
-    @PreAuthorize("isAuthenticated()")
-    @GetMapping("/api/v1/workspaces/{workspaceId}/stdio-servers")
-    public ResponseEntity<Map<String, Object>> getStdioServers(
-            @PathVariable("workspaceId") String wsId) {
-        String userId = TenantContext.getUserId();
-        if (userId == null) {
-            return ProblemDetailsHandler.workspaceContextRequired();
-        }
-        workspaceService.requireAccessibleWorkspace(wsId, userId);
-        try {
-            StdioSnapshot snapshot = stdioSnapshot(wsId);
-            Map<String, Object> response = new LinkedHashMap<>();
-            response.put("generation", snapshot.generation());
-            response.put("hash", snapshot.hash());
-            response.put("servers", plainServers(snapshot.servers()));
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            log.error("Failed to read stdio servers for workspace {}", wsId, e);
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.INTERNAL_SERVER_ERROR, "INVALID_MCP_CONFIG", "Persisted MCP configuration is invalid");
-        }
-    }
-
-    @PreAuthorize("isAuthenticated()")
-    @PutMapping("/api/v1/workspaces/{workspaceId}/stdio-servers")
-    public ResponseEntity<Map<String, Object>> putStdioServers(
-            @PathVariable("workspaceId") String wsId,
-            @RequestBody Map<String, Object> body) {
-        String userId = TenantContext.getUserId();
-        if (userId == null) {
-            return ProblemDetailsHandler.workspaceContextRequired();
-        }
-        workspaceService.requireAccessibleWorkspace(wsId, userId);
-
-        // PLAN-0773 / task-229 (H3): stdio-servers writes are a member capability no more — the
-        // atom is MANAGE_WORKSPACE_MCP, shared with the legacy mcp-config door below so the same
-        // role cannot be allowed at one door and refused at the other.
-        if (!holdsWorkspaceAtom("h3", ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MCP, wsId)) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.FORBIDDEN, "FORBIDDEN", MCP_WRITE_FORBIDDEN_DETAIL);
-        }
-        Object rawServers = body == null ? null : body.get("servers");
-        if (!(rawServers instanceof Map<?, ?> servers)) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "servers is required");
-        }
-        Object rawGeneration = body.get("generation");
-        Long expectedGeneration = rawGeneration instanceof Number number
-                ? number.longValue()
-                : null;
-        if (expectedGeneration == null) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "generation is required");
-        }
-
-        try {
-            StdioSnapshot current = stdioSnapshot(wsId);
-            if (current.generation() != expectedGeneration) {
-                return ProblemDetailsHandler.problemResponse(
-                        HttpStatus.CONFLICT, "GENERATION_CONFLICT", "MCP configuration was updated concurrently");
-            }
-            Map<String, JsonNode> next = new LinkedHashMap<>();
-            for (Map.Entry<?, ?> entry : servers.entrySet()) {
-                if (!(entry.getKey() instanceof String name) || entry.getValue() == null) {
-                    return ProblemDetailsHandler.problemResponse(
-                            HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Invalid stdio server entry");
-                }
-                JsonNode node = objectMapper.valueToTree(entry.getValue());
-                if (!node.isObject()) {
-                    return ProblemDetailsHandler.problemResponse(
-                            HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Stdio server config must be an object");
-                }
-                if (node.has("env")) {
-                    return ProblemDetailsHandler.problemResponse(
-                            HttpStatus.BAD_REQUEST, "STDIO_ENV_UNSUPPORTED", STDIO_ENV_UNSUPPORTED_DETAIL);
-                }
-                next.put(name, node);
-            }
-            mcpProxyCatalogService.replaceStdioConfigs(wsId, next);
-            StdioSnapshot updated = stdioSnapshot(wsId);
-            return ResponseEntity.ok(Map.of(
-                    "status", "ok",
-                    "generation", updated.generation(),
-                    "hash", updated.hash()));
-        } catch (Exception e) {
-            log.error("Failed to persist stdio servers for workspace {}", wsId, e);
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "MCP configuration is invalid");
-        }
-    }
 
     @GetMapping("/internal/v1/workspaces/{workspaceId}/stdio-servers")
     public ResponseEntity<Map<String, Object>> getInternalStdioServers(
             @PathVariable("workspaceId") String wsId) {
         workspaceService.requireActiveWorkspace(wsId);
         try {
-            StdioSnapshot snapshot = stdioSnapshot(wsId, true);
+            StdioSnapshot snapshot = stdioSnapshot(wsId);
             List<Map<String, Object>> servers = new ArrayList<>();
             for (Map.Entry<String, JsonNode> entry : snapshot.servers().entrySet()) {
                 Map<String, Object> item = new LinkedHashMap<>();
@@ -1050,16 +953,10 @@ public class ConfigController {
     private record StdioSnapshot(long generation, String hash, Map<String, JsonNode> servers) {}
 
     private StdioSnapshot stdioSnapshot(String wsId) throws Exception {
-        return stdioSnapshot(wsId, false);
-    }
-
-    private StdioSnapshot stdioSnapshot(String wsId, boolean enabledOnly) throws Exception {
         Map<String, JsonNode> servers = new LinkedHashMap<>();
         long generation = 0L;
-        List<McpProxyCatalogService.StdioConfigView> rows = enabledOnly
-                ? mcpProxyCatalogService.listEnabledStdioConfigs(wsId)
-                : mcpProxyCatalogService.listStdioConfigs(wsId);
-        for (McpProxyCatalogService.StdioConfigView row : rows) {
+        for (McpProxyCatalogService.StdioConfigView row :
+                mcpProxyCatalogService.listEnabledStdioConfigs(wsId)) {
             servers.put(row.name(), row.config());
             if (row.updatedAt() != null) {
                 generation = Math.max(generation, row.updatedAt().toEpochMilli());
@@ -1069,175 +966,12 @@ public class ConfigController {
         return new StdioSnapshot(generation, hash, servers);
     }
 
-    private Map<String, Object> plainServers(Map<String, JsonNode> servers) {
-        Map<String, Object> plain = new LinkedHashMap<>();
-        for (Map.Entry<String, JsonNode> entry : servers.entrySet()) {
-            plain.put(entry.getKey(), objectMapper.convertValue(entry.getValue(), Object.class));
-        }
-        return plain;
-    }
-
     private static String sha256(String value) throws NoSuchAlgorithmException {
         byte[] digest = MessageDigest.getInstance("SHA-256")
                 .digest(value.getBytes(StandardCharsets.UTF_8));
         return HexFormat.of().formatHex(digest);
     }
 
-    // ------------------------------------------------------------------
-    // Legacy mixed mcp-config endpoint (Claude Desktop paste experience)
-    // ------------------------------------------------------------------
-
-    @PreAuthorize("isAuthenticated()")
-    @GetMapping("/api/v1/workspaces/{workspaceId}/mcp-config")
-    public ResponseEntity<Map<String, Object>> getMcpConfig(@PathVariable("workspaceId") String wsId) {
-        String userId = TenantContext.getUserId();
-        if (userId == null) {
-            return ProblemDetailsHandler.workspaceContextRequired();
-        }
-        workspaceService.requireAccessibleWorkspace(wsId, userId);
-        return getMixedMcpConfig(wsId);
-    }
-
-    @PreAuthorize("isAuthenticated()")
-    @PutMapping("/api/v1/workspaces/{workspaceId}/mcp-config")
-    public ResponseEntity<Map<String, Object>> putMcpConfig(
-            @PathVariable("workspaceId") String wsId,
-            @RequestBody Map<String, Object> body) {
-        String userId = TenantContext.getUserId();
-        if (userId == null) {
-            return ProblemDetailsHandler.workspaceContextRequired();
-        }
-        workspaceService.requireAccessibleWorkspace(wsId, userId);
-        // PLAN-0773 / task-229 (H2): the legacy mixed door writes the same catalog rows as the
-        // stdio-servers door, so it answers to the same atom and the same detail string.
-        if (!holdsWorkspaceAtom("h2", ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MCP, wsId)) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.FORBIDDEN, "FORBIDDEN", MCP_WRITE_FORBIDDEN_DETAIL);
-        }
-        Object raw = body == null ? null : body.get("mcpServers");
-        if (!(raw instanceof Map<?, ?> servers)) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "mcpServers is required");
-        }
-        Map<String, JsonNode> stdio = new LinkedHashMap<>();
-        Map<String, McpProxyCatalogService.RemoteEndpointInput> remoteEndpoints = new LinkedHashMap<>();
-        for (Map.Entry<?, ?> entry : servers.entrySet()) {
-            if (!(entry.getKey() instanceof String name) || !(entry.getValue() instanceof Map<?, ?> value)) {
-                return ProblemDetailsHandler.problemResponse(
-                        HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Invalid mcpServers entry");
-            }
-            boolean hasCommand = value.containsKey("command") || value.containsKey("args");
-            boolean hasRemote = value.containsKey("url") || value.containsKey("endpoint")
-                    || "http".equals(value.get("type"));
-            if (hasCommand && hasRemote) {
-                return ProblemDetailsHandler.problemResponse(
-                        HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                        "MCP server entry mixes stdio and remote fields: " + name);
-            }
-            if (hasCommand) {
-                JsonNode node = objectMapper.valueToTree(value);
-                if (node.has("env")) {
-                    return ProblemDetailsHandler.problemResponse(
-                            HttpStatus.BAD_REQUEST, "STDIO_ENV_UNSUPPORTED", STDIO_ENV_UNSUPPORTED_DETAIL);
-                }
-                stdio.put(name, node);
-            } else if (hasRemote) {
-                Object endpoint = value.containsKey("url") ? value.get("url") : value.get("endpoint");
-                if (!(endpoint instanceof String url) || url.isBlank()) {
-                    return ProblemDetailsHandler.problemResponse(
-                            HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Remote MCP server requires a url");
-                }
-                // PLAN-0759 / BL-548: the OAuth client block is server-level config, not
-                // per-user state, so it lives on the remote row alongside the endpoint.
-                remoteEndpoints.put(name, toRemoteEndpointInput(url, value.get("oauth")));
-            } else {
-                return ProblemDetailsHandler.problemResponse(
-                        HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                        "MCP server entry has neither stdio nor remote fields: " + name);
-            }
-        }
-            mcpProxyCatalogService.replaceStdioConfigs(wsId, stdio);
-            mcpProxyCatalogService.saveRemoteEndpoints(wsId, remoteEndpoints);
-        log.info("MCP config saved for workspace {}: stdio={}, remote={}",
-                wsId, stdio.size(), remoteEndpoints.size());
-        return ResponseEntity.ok(Map.of("status", "ok"));
-    }
-
-    /**
-     * PLAN-0759 / BL-548: read the optional {@code oauth} object from a remote entry.
-     * Accepted shape is the nested object the UI sends; every field is optional so a
-     * bare {@code {url}} entry keeps working. Values that are not strings are ignored
-     * rather than failing the whole save (the endpoint itself is already validated).
-     */
-    private static McpProxyCatalogService.RemoteEndpointInput toRemoteEndpointInput(String url, Object oauth) {
-        if (!(oauth instanceof Map<?, ?> map)) {
-            return new McpProxyCatalogService.RemoteEndpointInput(url, null, null, null, null, null);
-        }
-        return new McpProxyCatalogService.RemoteEndpointInput(
-                url,
-                textOrNull(map.get("clientId")),
-                textOrNull(map.get("authorizationEndpoint")),
-                textOrNull(map.get("tokenEndpoint")),
-                textOrNull(map.get("redirectUri")),
-                textOrNull(map.get("scope")));
-    }
-
-    private static String textOrNull(Object value) {
-        return value instanceof String text && !text.isBlank() ? text : null;
-    }
-
-    private static void putIfNotBlank(Map<String, Object> target, String key, String value) {
-        if (value != null && !value.isBlank()) {
-            target.put(key, value);
-        }
-    }
-
-    private ResponseEntity<Map<String, Object>> getMixedMcpConfig(String wsId) {
-        try {
-            Map<String, Object> servers = new LinkedHashMap<>();
-            // task-984: the canonical grant-resource id per raw server name. Clients must not
-            // rebuild `mcp:<rawName>` themselves — GrantResourcePattern only accepts the
-            // canonical shape, so a raw key with capitals/spaces would be refused on write.
-            Map<String, Object> canonicalIds = new LinkedHashMap<>();
-            for (McpProxyCatalogService.StdioConfigView row :
-                    mcpProxyCatalogService.listStdioConfigs(wsId)) {
-                servers.put(row.name(), objectMapper.convertValue(row.config(), Object.class));
-                if (row.canonicalId() != null) {
-                    canonicalIds.put(row.name(), row.canonicalId());
-                }
-            }
-            for (McpProxyCatalogService.RemoteServerConfigView row :
-                    mcpProxyCatalogService.listEnabledRemoteConfigs(wsId)) {
-                Map<String, Object> value = new LinkedHashMap<>();
-                value.put("url", row.endpoint());
-                value.put("type", "http");
-                // PLAN-0759 / BL-548: round-trip the OAuth client block so the UI can
-                // render the authorize entry (previously dropped on PUT, so the UI list
-                // was always empty and the entry unreachable since 2026-09-11).
-                Map<String, Object> oauth = new LinkedHashMap<>();
-                putIfNotBlank(oauth, "clientId", row.oauthClientId());
-                putIfNotBlank(oauth, "authorizationEndpoint", row.oauthAuthorizationEndpoint());
-                putIfNotBlank(oauth, "tokenEndpoint", row.oauthTokenEndpoint());
-                putIfNotBlank(oauth, "redirectUri", row.oauthRedirectUri());
-                putIfNotBlank(oauth, "scope", row.oauthScope());
-                if (!oauth.isEmpty()) {
-                    value.put("oauth", oauth);
-                }
-                servers.putIfAbsent(row.name(), value);
-                if (row.canonicalId() != null) {
-                    canonicalIds.putIfAbsent(row.name(), row.canonicalId());
-                }
-            }
-            Map<String, Object> response = new LinkedHashMap<>();
-            response.put("mcpServers", servers);
-            response.put("canonicalIds", canonicalIds);
-            return ResponseEntity.ok(response);
-        } catch (Exception e) {
-            log.error("Failed to read MCP config for workspace {}", wsId, e);
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.INTERNAL_SERVER_ERROR, "INVALID_MCP_CONFIG", "Persisted MCP configuration is invalid");
-        }
-    }
 }
 
 

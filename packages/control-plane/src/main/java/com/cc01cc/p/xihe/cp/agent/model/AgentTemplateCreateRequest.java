@@ -16,7 +16,6 @@ public record AgentTemplateCreateRequest(
         String persona,
         String systemPrompt,
         JsonNode modelIntent,
-        String toolMode,
         JsonNode allowedTools,
         JsonNode allowedSkills,
         JsonNode hooks,

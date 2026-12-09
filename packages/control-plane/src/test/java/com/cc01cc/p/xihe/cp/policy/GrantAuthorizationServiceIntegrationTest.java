@@ -210,8 +210,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         Session sessionA = saveAgentSession(workspaceId, userId, "Acting A", atoms("write"));
         Session sessionB = saveAgentSession(workspaceId, actingOwnerBId.toString(),
                 "Acting B", atoms("write"));
-        sessionParticipantService.ensureOwnerParticipant(sessionA.getId(), userId);
-        sessionParticipantService.ensureOwnerParticipant(sessionB.getId(), actingOwnerBId.toString());
         ChatRun runA = saveActingRun(sessionA, ownerA.getId());
         ChatRun runB = saveActingRun(sessionB, actingOwnerBId);
         AgentRunTokenService.IssuedToken tokenA = agentRunTokens.issue(
@@ -829,7 +827,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         template.setName(name);
         template.setDescription(name + " description");
         template.setSystemPrompt(systemPrompt);
-        template.setToolMode(AgentTemplate.TOOL_MODE_WORKSPACE);
         template.setDefaultGrants(atoms("read"));
         template.setPresetId(presetId);
         template.setModelIntent(objectMapper.createObjectNode()

@@ -36,8 +36,6 @@ import java.util.UUID;
 @Service
 public class SessionConfigSnapshotService {
 
-    private static final String CONTEXT_TEMPLATES = "context-templates";
-
     private final ConfigKeyRegistry registry;
     private final ConfigService configService;
     private final ConfigLayerBoundsService boundsService;
@@ -306,11 +304,6 @@ public class SessionConfigSnapshotService {
     }
 
     private Map<String, String> mergedDomain(String domain, UUID user, UUID workspace) {
-        if (CONTEXT_TEMPLATES.equals(domain)) {
-            Map<String, String> merged = new LinkedHashMap<>();
-            registry.defaults(domain).forEach(merged::put);
-            return merged;
-        }
         return configService.resolveDomain(domain, user, workspace);
     }
 
@@ -346,7 +339,9 @@ public class SessionConfigSnapshotService {
 
     private List<String> domains() {
         Set<String> domains = new LinkedHashSet<>();
-        registry.all().forEach(row -> domains.add(row.domain()));
+        registry.all().stream()
+                .filter(KeyDecl::sessionSurface)
+                .forEach(row -> domains.add(row.domain()));
         return new ArrayList<>(domains);
     }
 

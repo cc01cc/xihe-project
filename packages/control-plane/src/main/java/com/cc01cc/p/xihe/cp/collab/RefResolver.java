@@ -166,38 +166,32 @@ public class RefResolver {
     private List<Backlink> backlinks(RefVisibility.Actor actor, UUID workspaceId,
                                      RefVisibility.Target target) {
         String typed = refJson("type", target.type(), target.id().toString());
-        String legacy = refJson("kind", target.type(), target.id().toString());
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("workspaceId", workspaceId)
-                .addValue("typed", typed)
-                .addValue("legacy", legacy);
+                .addValue("typed", typed);
         String sql = """
                 SELECT source_type, source_id
                 FROM (
                     SELECT 'task' AS source_type, t.id AS source_id, t.updated_at AS touched_at
                     FROM workspace_tasks t
                     WHERE t.workspace_id = :workspaceId
-                      AND (t.refs @> CAST(:typed AS jsonb)
-                           OR t.refs @> CAST(:legacy AS jsonb))
+                      AND t.refs @> CAST(:typed AS jsonb)
                     UNION ALL
                     SELECT 'calendar', c.id, c.updated_at
                     FROM calendar_events c
                     WHERE c.workspace_id = :workspaceId
-                      AND (c.refs @> CAST(:typed AS jsonb)
-                           OR c.refs @> CAST(:legacy AS jsonb))
+                      AND c.refs @> CAST(:typed AS jsonb)
                     UNION ALL
                     SELECT 'announcement', a.id, a.created_at
                     FROM announcements a
                     WHERE (a.workspace_id = :workspaceId
                            OR (a.workspace_id IS NULL AND a.visibility = 'instance'))
-                      AND (a.refs @> CAST(:typed AS jsonb)
-                           OR a.refs @> CAST(:legacy AS jsonb))
+                      AND a.refs @> CAST(:typed AS jsonb)
                     UNION ALL
                     SELECT 'decision', d.id, d.updated_at
                     FROM collab_decisions d
                     WHERE d.workspace_id = :workspaceId
-                      AND (d.refs @> CAST(:typed AS jsonb)
-                           OR d.refs @> CAST(:legacy AS jsonb))
+                      AND d.refs @> CAST(:typed AS jsonb)
                 ) AS edges
                 ORDER BY touched_at DESC, source_type, source_id
                 LIMIT %d

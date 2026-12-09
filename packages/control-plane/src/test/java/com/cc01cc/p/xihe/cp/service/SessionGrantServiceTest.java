@@ -174,6 +174,19 @@ class SessionGrantServiceTest {
         assertFalse(service.allowsCredential(limits, UUID.randomUUID()));
     }
 
+    @Test
+    void runBoundCallWithoutFrozenGrantFailsClosed() {
+        String runId = UUID.randomUUID().toString();
+        String sessionId = UUID.randomUUID().toString();
+        when(runGrants.findById(UUID.fromString(runId))).thenReturn(Optional.empty());
+
+        CpApiException failure = assertThrows(CpApiException.class,
+                () -> service.limits(runId, sessionId));
+
+        assertEquals("SESSION_GRANT_NOT_FROZEN", failure.getCode());
+        verify(grants, never()).findById(any());
+    }
+
     private void stubEmptyGrant(Session session) {
         when(pools.sessionPrincipal(session)).thenReturn(PRINCIPAL);
         when(pools.workspacePool(WORKSPACE)).thenReturn(List.of());

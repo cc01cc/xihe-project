@@ -95,7 +95,7 @@ public class PrincipalSessionReadService {
     }
 
     /** Per-role counts over the full cohort. {@code all} is never capped by {@code limit}. */
-    public record Counts(int all, int primary, int member, int guard) {
+    public record Counts(int all, int member, int guard) {
     }
 
     /** Frozen response envelope. */
@@ -286,7 +286,6 @@ public class PrincipalSessionReadService {
 
     /** Counts over the already-materialized cohort (no second query, never capped by limit). */
     private static Counts count(List<Candidate> cohort) {
-        int primary = 0;
         int member = 0;
         int guard = 0;
         for (Candidate candidate : cohort) {
@@ -296,7 +295,7 @@ public class PrincipalSessionReadService {
                 default -> { }
             }
         }
-        return new Counts(cohort.size(), primary, member, guard);
+        return new Counts(cohort.size(), member, guard);
     }
 
     /**

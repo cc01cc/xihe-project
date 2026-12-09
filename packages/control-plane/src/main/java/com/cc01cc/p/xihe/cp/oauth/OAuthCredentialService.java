@@ -84,7 +84,7 @@ public class OAuthCredentialService {
     public AuthorizationStart start(StartRequest request) {
         StartRequest effective = mergeStoredOauth(request);
         validateEndpoints(effective);
-        registerOrValidateServer(effective);
+        ensureWorkspaceServerEnabled(effective.workspaceId(), effective.serverId());
         PkceSessionService.PendingSession session = pkce.start(
                 effective.userId(), effective.workspaceId(), effective.serverId(), effective.clientId(),
                 effective.authorizationEndpoint(), effective.tokenEndpoint(), effective.redirectUri(), effective.scope());
@@ -350,9 +350,8 @@ public class OAuthCredentialService {
     }
 
     /**
-     * PLAN-0759 / BL-548 (D2): overlay the request on the stored server-level OAuth
-     * config. Blank request fields fall back to the stored value; the endpoint itself
-     * is never taken from storage (the request is the fresh, user-confirmed value).
+     * Overlay the request on the enabled instance-registry row. The registry owns the
+     * server endpoint; the request may supply only OAuth details that are absent there.
      */
     private StartRequest mergeStoredOauth(StartRequest request) {
         Optional<McpServer> stored = mcpProxyCatalogService.findEnabledRemoteServerRow(
@@ -365,7 +364,7 @@ public class OAuthCredentialService {
                 request.userId(),
                 request.workspaceId(),
                 request.serverId(),
-                request.remoteEndpoint(),
+                row.getEndpoint(),
                 firstNonBlank(request.clientId(), row.getOauthClientId()),
                 firstNonBlank(request.authorizationEndpoint(), row.getOauthAuthorizationEndpoint()),
                 firstNonBlank(request.tokenEndpoint(), row.getOauthTokenEndpoint()),
@@ -375,17 +374,6 @@ public class OAuthCredentialService {
 
     private static String firstNonBlank(String preferred, String fallback) {
         return preferred == null || preferred.isBlank() ? fallback : preferred;
-    }
-
-    private void registerOrValidateServer(StartRequest request) {
-        if (request.serverId().length() > 36) {
-            throw new IllegalArgumentException("serverId is too long");
-        }
-        if (request.remoteEndpoint() == null || request.remoteEndpoint().isBlank()) {
-            throw new IllegalArgumentException("remoteEndpoint must not be blank");
-        }
-        mcpProxyCatalogService.registerOrValidateRemoteServer(
-                request.workspaceId(), request.serverId(), request.remoteEndpoint());
     }
 
     private void validateEndpoints(StartRequest request) {

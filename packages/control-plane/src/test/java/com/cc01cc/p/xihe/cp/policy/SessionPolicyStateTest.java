@@ -32,7 +32,8 @@ class SessionPolicyStateTest {
     void snapshotEntryKeepsRulesImmutable() {
         var mutableRules = new java.util.ArrayList<>(List.of(
                 PolicyRule.of("exec", "pnpm test *", PolicyEffect.ALLOW)));
-        SessionPolicyState.Entry entry = new SessionPolicyState.Entry(mutableRules, Instant.now());
+        SessionPolicyState.Entry entry = new SessionPolicyState.Entry(
+                mutableRules, List.of(), Instant.now());
         mutableRules.clear();
 
         assertEquals(1, entry.rules().size());

@@ -54,16 +54,6 @@ public class JwtTokenProvider {
     }
 
     /**
-     * Legacy/test-only overload. The {@code role} argument is ignored: W3-2b removed the claim, so
-     * a token issued through this shape is byte-identical to the two-argument form. PLAN-0610 W4a
-     * removed the last {@code users.role} call sites; the slot now exists only for test fixtures
-     * that still mint a token positionally.
-     */
-    public String createAccessToken(String userId, String email, String role, int tokenVersion) {
-        return buildAccessToken(userId, email, null, tokenVersion);
-    }
-
-    /**
      * Legacy/test-only overload. Passing a workspaceId keeps the old
      * {@code workspace_id} claim so PLAN-0559 can exercise the transition and
      * older client shapes; production code must call the two-argument form. The role slot is

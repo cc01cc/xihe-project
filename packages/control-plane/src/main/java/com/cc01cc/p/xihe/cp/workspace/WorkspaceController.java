@@ -424,12 +424,6 @@ public class WorkspaceController {
      * {@code ownerId} field and is no longer a visibility input.
      */
     static Map<String, Object> toMap(Workspace workspace, String ownerId, String userId,
-            boolean canSeeHostPaths, String workspaceRole, java.util.List<WorkspaceRoot> roots) {
-        return toMap(workspace, ownerId, userId, canSeeHostPaths, workspaceRole, roots,
-                new WorkspaceEnvPolicy(), false);
-    }
-
-    static Map<String, Object> toMap(Workspace workspace, String ownerId, String userId,
             boolean canSeeHostPaths, String workspaceRole, java.util.List<WorkspaceRoot> roots,
             WorkspaceEnvPolicy envPolicy, boolean includeRuntimeEnvValues) {
         return WorkspaceWireView.toMap(workspace, ownerId, userId, canSeeHostPaths, workspaceRole,
@@ -440,7 +434,7 @@ public class WorkspaceController {
     // visibility is now the MANAGE_WORKSPACE_RUNTIME atom on the workspace fs: resource, which the
     // default seeds populate with exactly the old population (instance ADMIN + workspace WS_OWNER).
 
-    public record CreateWorkspaceRequest( // OK: 纯 DTO record，非 Spring 组件；两个构造器是 8 参/7 参向后兼容重载
+    public record CreateWorkspaceRequest(
             String name,
             String description,
             String profile,
@@ -458,41 +452,8 @@ public class WorkspaceController {
             return Boolean.TRUE.equals(acknowledgeNoIsolation);
         }
 
-        /** Back-compat for the pre-1664 acknowledgement call sites. */
-        public CreateWorkspaceRequest(String name, String description, String profile, String image,
-                String storageMode, String hostPath, List<Map<String, String>> roots,
-                String executionMode, Boolean acknowledgeNoIsolation, WorkspaceEnvDeclaration runtimeEnv) {
-            this(name, description, profile, image, storageMode, hostPath, roots, executionMode,
-                    acknowledgeNoIsolation, runtimeEnv, null);
-        }
-
-        /** Back-compat for the pre-2088 10-arg call sites. */
-        public CreateWorkspaceRequest(String name, String description, String profile, String image,
-                String storageMode, String hostPath, List<Map<String, String>> roots,
-                String executionMode, Boolean acknowledgeNoIsolation) {
-            this(name, description, profile, image, storageMode, hostPath, roots, executionMode,
-                    acknowledgeNoIsolation, null, null);
-        }
-
-        /** Back-compat for the pre-D-1961 8-arg call sites (no acknowledgement). */
-        public CreateWorkspaceRequest(String name, String description, String profile, String image,
-                String storageMode, String hostPath, List<Map<String, String>> roots, String executionMode) {
-            this(name, description, profile, image, storageMode, hostPath, roots, executionMode,
-                    null, null, null);
-        }
-
-        /** Back-compat for the pre-0639 7-arg call sites. */
-        public CreateWorkspaceRequest(String name, String description, String profile,
-                String image, String storageMode, String hostPath, String executionMode) {
-            this(name, description, profile, image, storageMode, hostPath, null, executionMode,
-                    null, null, null);
-        }
     }
     public record UpdateWorkspaceRequest(String name, String description,
             WorkspaceEnvDeclaration runtimeEnv, String defaultWorkingRootId) {
-        public UpdateWorkspaceRequest(String name, String description,
-                WorkspaceEnvDeclaration runtimeEnv) {
-            this(name, description, runtimeEnv, null);
-        }
     }
 }

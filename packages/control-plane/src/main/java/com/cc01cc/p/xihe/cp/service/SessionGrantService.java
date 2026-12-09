@@ -213,15 +213,20 @@ public class SessionGrantService {
     }
 
     /**
-     * Limits for runtime enforcement: the Run freeze when present, otherwise the Session's live
-     * grant. An absent grant row means "the workspace pool is the only narrowing" and the gate must
-     * not restrict.
+     * Limits for runtime enforcement. A call carrying a Run id must have that Run's freeze; there
+     * is no live-Session fallback for a Run-bound call. Discovery calls without a Run id may use
+     * the Session's live grant, and an absent Session grant means the workspace pool is the only
+     * narrowing.
      */
     @Transactional(readOnly = true)
     public Optional<GrantLimits> limits(String runId, String sessionId) {
         Optional<JsonNode> frozen = frozen(runId);
         if (frozen.isPresent()) {
             return Optional.of(limitsOf(frozen.get()));
+        }
+        if (runId != null && !runId.isBlank()) {
+            throw new CpApiException(HttpStatus.CONFLICT, "SESSION_GRANT_NOT_FROZEN",
+                    "This Run has no frozen Session grant; the call is refused");
         }
         UUID session = SessionGrantJson.uuidOrNull(sessionId);
         if (session == null) {

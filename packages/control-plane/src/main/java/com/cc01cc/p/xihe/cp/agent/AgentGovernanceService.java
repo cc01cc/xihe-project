@@ -166,9 +166,6 @@ public class AgentGovernanceService {
                         .thenComparing(session -> session.getId().toString(),
                                 Comparator.reverseOrder()))
                 .toList();
-        // task-2197: OWNER and the old single-responder role are no longer participant roles; the wire field stays for
-        // compatibility of the count shape but is always zero.
-        int primary = 0;
         int member = 0;
         int guard = 0;
         for (Session session : cohort) {
@@ -180,7 +177,7 @@ public class AgentGovernanceService {
             }
         }
         PrincipalSessionReadService.Counts counts =
-                new PrincipalSessionReadService.Counts(cohort.size(), primary, member, guard);
+                new PrincipalSessionReadService.Counts(cohort.size(), member, guard);
         int pageSize = Math.min(cohort.size(), PrincipalSessionReadService.MAX_LIMIT);
         List<Session> page = cohort.subList(0, pageSize);
         List<PrincipalSessionReadService.Row> rows = new ArrayList<>(pageSize);

@@ -138,4 +138,24 @@ class SessionConfigSnapshotLayeringTest {
         assertTrue(entry.path("bounds").path("instanceOnly").asBoolean());
         assertEquals("50", entry.path("bounds").path("max").asText());
     }
+
+    @Test
+    void domainsWithoutSessionSurfaceKeysAreNeverResolved() {
+        ConfigKeyRegistry registry = mock(ConfigKeyRegistry.class);
+        ConfigService configs = mock(ConfigService.class);
+        ConfigLayerBoundsService bounds = mock(ConfigLayerBoundsService.class);
+        SessionConfigOverrideRepository overrides = mock(SessionConfigOverrideRepository.class);
+        ConfigKeyRegistry.KeyDecl declaration = new ConfigKeyRegistry.KeyDecl(
+                "context-templates.defaultTemplate", "defaultTemplate", "string",
+                json.getNodeFactory().nullNode(), null, java.util.Set.of("instance"),
+                false, false, false, false);
+        when(registry.all()).thenReturn(List.of(declaration));
+
+        SessionConfigSnapshotService snapshots = new SessionConfigSnapshotService(
+                registry, configs, bounds, overrides, json);
+
+        JsonNode document = snapshots.compute(null, null, null);
+        assertTrue(document.path("values").isEmpty());
+        org.mockito.Mockito.verifyNoInteractions(configs, bounds, overrides);
+    }
 }

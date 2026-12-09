@@ -251,11 +251,12 @@ Settings is no longer "one route per page": **layer × domain** is the only skel
   routes nor the per-domain duplicates keep an alias (D-1953). <!-- task-1411 -->
 - **Routing** (`packages/ui/src/router/index.ts`): `/settings/:layer/:domain` serves instance/user, `/workspace/:workspaceId/settings` serves the workspace layer through `?tab=`, and
   `/settings/*` is the catch-all 404. The legacy `/settings/knowledge` route was **removed outright — there is no redirect** (decision 10). Knowledge is a **backend gap (G3: no library
-  entity)**, so `/resources/knowledge` only explains the gap, and `KnowledgeBaseView` has no reachable mount point today; its behaviour is pinned by component-level tests.
+  entity)**, so `/resources/knowledge` only explains the gap; the dormant upload UI and its component-level tests were removed in the legacy sweep.
 - **Sidebar**: `components/settings/SettingsSidebar.vue` (**entries grouped by layer in collapsible groups; there is no layer switcher** — the layer lives in the address, the current layer
   is expanded by default, expanding the other one is just a look, and clicking one of its entries navigates to that layer's route). **The resource group moved out of the settings area
-  entirely** (PLAN-0772 M2 / this task): `SettingsResourceNav.vue` is now the row renderer of the **resources module** sidebar (`ResourcesLayout` passes `activeId`) and the settings area no
-  longer mounts it, so its entries are only "config domains + instance operations and security"; the entry count is the domain count (the instance layer additionally drops
+  entirely** (PLAN-0772 M2 / this task): `features/resources/components/ResourceNav.vue` is the row renderer of the
+  **resources module** sidebar (`ResourcesLayout` passes `activeId`) and the settings area no longer mounts it, so its
+  entries are only "config domains + instance operations and security"; the entry count is the domain count (the instance layer additionally drops
   permission-filtered rows; `SettingsSidebar.vue:190-203` is the only filter algorithm and `:209-214` the only counting one). **Recomputable readout**: user layer **5**; instance layer
   8 domains + 2 operations + 5 security = **15**, then minus permission-filtered rows — without the `MANAGE_ROLES` atom `roles` drops out ⇒ **14**, and without instance-admin capability
   `config-locks` drops too ⇒ **13**. `e2e/mock/resources-ia.spec.ts` pins **14** for the instance-admin view. Global settings has **instance / user** layers only; workspace settings live
@@ -300,7 +301,7 @@ Settings is no longer "one route per page": **layer × domain** is the only skel
 | --- | --- | --- | --- | --- |
 | 全局导航条 | `GlobalRail` | `global-rail` | single, leftmost, switches modules, collapsible (56px icons ↔ icon+label) | **landed** (`f97bdf039`, T2.1): `components/sidebar/GlobalRail.vue` — `SidebarProvider` + `collapsible="icon"` + `SidebarRail` dual state (persisted as `xihe-global-rail-open`), testid `global-rail`; mounted in `App.vue:69`. The old `components/sidebar/NavRail.vue` has **zero product mounts** (its only import is the entry-less design sheet `src/preview/mock/screens/S1SettingsAfter.vue` plus `NavRail.spec.ts`; both removed with this deletion), and it now contradicts this ruling (admin entry) /  (language entry) ⇒ **deleted** (`38c5b833`, 5 files −1,369 lines; this task read-only judgement + user approval 2026-11-11; evidence: `internal/A03-xihe/evidence/2026-11-11-navrail-residue/removal.md`)  <!-- D-933 D-899 task-38 --> |
 | 模块舞台 | `ModuleStage` | `module-stage` | container right of the global rail, holds exactly one module at a time | **landed** (`f97bdf039`, T2.2): `layouts/ModuleStage.vue:13` (testid `module-stage`), wrapping the single `router-view` in `App.vue:70-72`; in-module layout stays with each module's own layout (`AppLayout` / `SettingsLayout`) |
-| 模块内导航 | `SettingsNav` / `WorkspaceNav` | `settings-nav` / `workspace-nav` | in-module section/list navigation | **partial**: `settings-nav-*` already conforms (`components/settings/SettingsResourceNav.vue`); no `workspace-nav` on the Workspace side |
+| 模块内导航 | `SettingsNav` / `WorkspaceNav` | `settings-nav` / `workspace-nav` | in-module section/list navigation | **partial**: `settings-nav-*` already conforms (`features/resources/components/ResourceNav.vue`); no `workspace-nav` on the Workspace side |
 | 内容列 | `ListPane` / `MainPane` / `ContextPane` | `list-pane` / `main-pane` / `context-pane` | collapsible, resizable data column | **not implemented**: four segments today — navigation panel (`sidebar-resizer`) / file tree (`tree-resizer`) / main area (route container `workspace-route-viewport`) / dock (`dock-resizer`, i.e. `ContextPane`) |
 
 **Three disciplines** (mandatory for new content):

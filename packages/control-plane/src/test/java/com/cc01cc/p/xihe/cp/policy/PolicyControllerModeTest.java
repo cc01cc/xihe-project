@@ -45,7 +45,8 @@ class PolicyControllerModeTest {
         TenantContext.setUserId("u1");
         TenantContext.setWorkspaceId("ws1");
         when(sessionState.snapshot("s1"))
-                .thenReturn(Optional.of(new SessionPolicyState.Entry(List.of(), Instant.now())));
+                .thenReturn(Optional.of(
+                        new SessionPolicyState.Entry(List.of(), List.of(), Instant.now())));
         when(sessionApprovalMode.modeOf("s1")).thenReturn(Optional.of("auto"));
 
         ResponseEntity<?> response = controller.getMode("s1");

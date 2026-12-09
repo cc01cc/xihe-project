@@ -274,14 +274,14 @@ public final class ResourceNamespaces {
      * task-870 / D-1921: the stable canonical id for an MCP server.
      *
      * <p>Two shapes exist in the mapping: a UUID (remote server rows and sticky aliases) and the
-     * legacy {@code mcp-config} string key (stdio server name). A UUID is already stable and is
+     * stdio server name. A UUID is already stable and is
      * lowercased verbatim. Anything else is reduced to a lowercase {@code [a-z0-9._-]} slug; when
      * that reduction is lossy (uppercase, spaces, punctuation, or truncation) an 8-hex SHA-256
      * suffix distinguishes it from a different key that would otherwise collapse to the same slug.
      * The function is idempotent: an already-canonical value is returned unchanged.</p>
      *
-     * <p>Consequence, stated in the docs and not hidden: renaming a stdio server's config key
-     * changes its canonical id, so grants naming the old id stop matching. That is fail-closed and
+     * <p>Consequence, stated in the docs and not hidden: renaming a stdio server changes its
+     * canonical id, so grants naming the old id stop matching. That is fail-closed and
      * visible (the tool call is denied), never a silent widening.</p>
      */
     public static String canonicalMcpServerId(String rawServerId) {

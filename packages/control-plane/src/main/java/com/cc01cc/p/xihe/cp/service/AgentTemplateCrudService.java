@@ -139,7 +139,6 @@ public class AgentTemplateCrudService {
         row.setPersona(request.persona());
         row.setSystemPrompt(request.systemPrompt());
         row.setModelIntent(request.modelIntent());
-        row.setToolMode(AgentTemplateRules.validToolMode(request.toolMode()));
         row.setAllowedTools(request.allowedTools());
         row.setAllowedSkills(request.allowedSkills());
         row.setHooks(HookAdvisorRegistry.validateSubscriptions(request.hooks()));
@@ -186,13 +185,6 @@ public class AgentTemplateCrudService {
         if (request.modelIntent() != null && !Objects.equals(request.modelIntent(), row.getModelIntent())) {
             next.setModelIntent(request.modelIntent());
             changed = true;
-        }
-        if (request.toolMode() != null) {
-            String toolMode = AgentTemplateRules.validToolMode(request.toolMode());
-            if (!toolMode.equals(row.getToolMode())) {
-                next.setToolMode(toolMode);
-                changed = true;
-            }
         }
         if (request.allowedTools() != null && !Objects.equals(request.allowedTools(), row.getAllowedTools())) {
             next.setAllowedTools(request.allowedTools());
@@ -315,8 +307,6 @@ public class AgentTemplateCrudService {
                 : snapshot.path("description").isTextual() ? snapshot.path("description").asText() : "");
         row.setSystemPrompt(snapshot.path("systemPrompt").isTextual()
                 ? snapshot.path("systemPrompt").asText() : "");
-        row.setToolMode(AgentTemplateRules.validToolMode(snapshot.path("toolMode").isTextual()
-                ? snapshot.path("toolMode").asText() : null));
         ObjectNode modelIntent = objectMapper.createObjectNode();
         if (snapshot.path("provider").isTextual()) {
             modelIntent.put("provider", snapshot.path("provider").asText());

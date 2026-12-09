@@ -31,14 +31,9 @@ final class AuditPolicySummary {
     private static final Set<String> MCP_KEYS = Set.of(
             "effect", "sourceLayer", "matchedRule", "reason", "mode", "allowedBy",
             "actionClass", "shape", "reused");
-    private static final Set<String> MCP_LEGACY_KEYS = Set.of(
-            "effect", "sourceLayer", "matchedRule", "reason", "mode", "allowedBy",
-            "actionClass", "shape");
     private static final Set<String> APPROVAL_KEYS = Set.of(
             "effect", "sourceLayer", "matchedRule", "reason", "mode", "actionClass",
             "shape", "principalId");
-    private static final Set<String> APPROVAL_LEGACY_KEYS = Set.of(
-            "effect", "sourceLayer", "matchedRule", "reason", "mode", "actionClass", "shape");
     private static final Set<String> EFFECTS = Set.of("allow", "ask", "deny");
     private static final Set<String> SOURCE_LAYERS = Set.of(
             "builtin", "instance", "user", "workspace-default", "workspace", "session", "per_call");
@@ -57,8 +52,8 @@ final class AuditPolicySummary {
                 return Optional.empty();
             }
             Set<String> keys = keysOf(root);
-            boolean mcp = keys.equals(MCP_KEYS) || keys.equals(MCP_LEGACY_KEYS);
-            boolean approval = keys.equals(APPROVAL_KEYS) || keys.equals(APPROVAL_LEGACY_KEYS);
+            boolean mcp = keys.equals(MCP_KEYS);
+            boolean approval = keys.equals(APPROVAL_KEYS);
             if (!mcp && !approval) {
                 return Optional.empty();
             }

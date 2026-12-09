@@ -393,8 +393,6 @@ public class AgentTemplateService {
         }
         fields.add(field("systemPrompt", nodeOrNull(snapshot, "systemPrompt"),
                 textNode(template.getSystemPrompt()), true, ""));
-        fields.add(field("toolMode", nodeOrNull(snapshot, "toolMode"),
-                textNode(template.getToolMode()), true, ""));
 
         String provider = modelIntentText(template, "provider");
         String model = modelIntentText(template, "model");
@@ -434,10 +432,6 @@ public class AgentTemplateService {
                 permissions.before())) {
             blocked.add("permissions");
         }
-        String currentToolMode = textOrNull(snapshot.get("toolMode"));
-        if ("workspace".equals(template.getToolMode()) && !"workspace".equals(currentToolMode)) {
-            blocked.add("toolMode");
-        }
         if (provider != null && model != null && !modelAllowed(principal.getAllowedModels(),
                 provider, model)) {
             blocked.add("modelProvider");
@@ -451,7 +445,7 @@ public class AgentTemplateService {
             blocked.add("allowedSkills");
         }
         boolean touchesPermissions = permissions.changed();
-        boolean touchesTools = changed(fields, "toolMode") || changed(fields, "allowedTools");
+        boolean touchesTools = changed(fields, "allowedTools");
         boolean touchesSkills = changed(fields, "allowedSkills");
         boolean touchesModel = changed(fields, "modelProvider") || changed(fields, "modelName");
         String token = syncToken(template, principal, fields, blocked);
@@ -473,7 +467,6 @@ public class AgentTemplateService {
                 snapshot.put("systemPrompt", prompt);
                 appendPersonaRevision(snapshot, prompt, actorId);
             }
-            case "toolMode" -> snapshot.put("toolMode", field.after().asText());
             case "modelProvider" -> {
                 principal.setDefaultModelProvider(field.after().asText());
                 snapshot.put("provider", field.after().asText());
@@ -754,7 +747,6 @@ public class AgentTemplateService {
         row.put("name", template.getName());
         row.put("description", template.getDescription());
         row.put("systemPrompt", template.getSystemPrompt());
-        row.put("toolMode", template.getToolMode());
         row.put("presetId", template.getPresetId().toString());
         row.put("scope", template.getScope());
         row.put("version", template.getVersion());
@@ -810,7 +802,6 @@ public class AgentTemplateService {
         snapshot.put("description", template.getDescription());
         String systemPrompt = template.getSystemPrompt();
         snapshot.put("systemPrompt", systemPrompt);
-        snapshot.put("toolMode", template.getToolMode());
         JsonNode modelIntent = template.getModelIntent();
         if (modelIntent != null && modelIntent.isObject()) {
             copyTextIfPresent(modelIntent, snapshot, "provider");

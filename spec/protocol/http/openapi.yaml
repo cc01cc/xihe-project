@@ -5864,69 +5864,6 @@ paths:
     post: { tags: [rag], operationId: ragSearch, summary: Search the RAG index, security: [{ bearerAuth: [] }], responses: { '200': { description: Search result } } }
   /api/v1/rag/documents/{docId}:
     delete: { tags: [rag], operationId: ragDelete, summary: Delete one document from the RAG index, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: docId, required: true, schema: { type: string } }], responses: { '204': { description: Deleted } } }
-  /api/v1/workspaces/{workspaceId}/mcp-config:
-     get:
-       tags: [mcp]
-       operationId: getMcpConfig
-       summary: Get the MCP config of one workspace
-       security: [{ bearerAuth: [] }]
-       parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }]
-       responses:
-         '200':
-           description: Mixed MCP configuration (stdio entries by value, remote entries with optional oauth)
-           content:
-             application/json:
-               schema:
-                 type: object
-                 required: [mcpServers]
-                 properties:
-                   mcpServers:
-                     type: object
-                     additionalProperties:
-                       oneOf:
-                         - $ref: '#/components/schemas/RemoteMcpServerEntry'
-                         - type: object
-                           description: Stdio entry (Claude Desktop compatible value; CP persists it verbatim)
-                   canonicalIds:
-                     type: object
-                     description: >-
-                       task-984: the canonical grant-resource id per raw mcpServers key
-                       (`ResourceNamespaces.canonicalMcpServerId`, the `mcp:` namespace owner).
-                       Clients MUST build the `mcp:<id>` grant resource from this map and never
-                       from the raw key: a key outside the canonical shape (capitals, spaces,
-                       non-ASCII) is refused by the grant write face as
-                       `the server id is not canonical`. Read-only metadata — the stored server
-                       id is unchanged, and PUT ignores this field.
-                     additionalProperties:
-                       type: string
-     put:
-       tags: [mcp]
-       operationId: putMcpConfig
-       summary: Replace the MCP config of one workspace
-       security: [{ bearerAuth: [] }]
-       parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }]
-       requestBody:
-         required: true
-         content:
-           application/json:
-             schema:
-               type: object
-               required: [mcpServers]
-               properties:
-                 mcpServers:
-                   type: object
-                   additionalProperties:
-                     oneOf:
-                       - $ref: '#/components/schemas/RemoteMcpServerEntry'
-                       - type: object
-                         description: Stdio entry (Claude Desktop compatible value; CP persists it verbatim)
-       responses:
-         '200': { description: Updated }
-         '400': { $ref: '#/components/responses/Problem' }
-  # PLAN-0307 T0.3: structured stdio servers (Claude Desktop compatible values); mixed mcp-config above is split by field.
-  /api/v1/workspaces/{workspaceId}/stdio-servers:
-     get: { tags: [mcp], operationId: getWorkspaceStdioServers, summary: Get stdio server definitions of one workspace, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }], responses: { '200': { description: Stdio servers with generation/hash } } }
-     put: { tags: [mcp], operationId: putWorkspaceStdioServers, summary: Replace stdio server definitions of one workspace, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }], responses: { '200': { description: Updated (optimistic lock) }, '400': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/Problem' } } }
   # PLAN-0366 T1.1: stdio MCP session status (0347 Runtime SessionSnapshot proxied with an explicit camelCase key mapping; state keeps Runtime lowercase literals).
   /api/v1/workspaces/{workspaceId}/mcp/servers:
      get: { tags: [mcp], operationId: getWorkspaceMcpServers, summary: List resolved MCP servers of one workspace, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }], responses: { '200': { description: 'Stdio MCP session snapshots: servers[{serverId,state,attempt,lastError,sinceMs,epoch}] + count; state literals are starting/ready/restarting/failed/stopped', content: { application/json: { schema: { $ref: '#/components/schemas/McpServerStatusList' } } } }, '404': { description: 'WORKSPACE_NOT_FOUND (CP inaccessible or Runtime passthrough)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }, '409': { description: 'WORKSPACE_DESTROYING or WORKSPACE_BUSY passed through from Runtime', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }, '502': { description: 'RUNTIME_UNAVAILABLE (Runtime unreachable, timeout, unparseable, or unknown error code)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }, '503': { description: 'WORKSPACE_MATERIALIZATION_FAILED passed through from Runtime (first query may trigger materialization; retry)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } } } }
@@ -12726,7 +12663,7 @@ components:
     AgentMemoryUpdateRequest: { type: object, additionalProperties: false, minProperties: 1, properties: { content: { type: string, minLength: 1, maxLength: 8000 }, pinned: { type: boolean } } }
     DelegateSpawnSessionsResponse: { type: object, additionalProperties: false, required: [workspaceId, principalId, depth, includeArchived, counts, sessions, truncated, limit], properties: { workspaceId: { type: string, format: uuid }, principalId: { type: string, format: uuid }, depth: { type: string, enum: [all, direct], description: 'task-134: echo of the applied ROW filter — never a re-statement of the counts (counts always carry both cohorts).' }, includeArchived: { type: boolean, description: 'task-134: echo of the applied archived opt-in; rows and counts share this one switch.' }, counts: { type: object, additionalProperties: false, required: [all, direct], properties: { all: { type: integer, minimum: 0, description: 'task-134: every delegated child in this Workspace (whole descendant cone flattened), from ONE materialized cohort in ONE traversal — never capped by limit.' }, direct: { type: integer, minimum: 0, description: 'task-134: the depth=1 subset of all, from the same traversal (so direct can never exceed all).' } } }, sessions: { type: array, items: { $ref: '#/components/schemas/DelegateSpawnSession' } }, truncated: { type: boolean, description: 'task-134: true when the cohort exceeded limit; the counts stay complete.' }, limit: { type: integer, description: 'task-134: the effective row cap.' } } }
     DelegateSpawnSession: { type: object, additionalProperties: false, required: [id, parentSessionId, depth, direct, readable, title, archived, runStatus, active, spawnedAt], properties: { id: { type: string, format: uuid }, parentSessionId: { type: [string, 'null'], format: uuid, description: 'task-134: sessions.spawned_from_session_id — an identifier, returned even when the parent itself is not readable (the UI builds the tree from it).' }, depth: { type: integer, minimum: 1, description: 'task-134: spawn-nesting level; 1 = delegated straight from a non-delegated session. Walks spawned_from_session_id while the ancestor is itself kind=spawn (bounded).' }, direct: { type: boolean, description: 'task-134: projection of depth == 1.' }, readable: { type: boolean, description: 'task-134: whether the CALLER may read this session (owner, or an enabled HUMAN participant; PLAN-0668 D1b keeps managers out). Independent of the count — an unreadable row is still counted.' }, title: { type: [string, 'null'], description: 'task-134: the session title when readable; null when unreadable, and also null for a readable session that has no title (that is why readable exists).' }, archived: { type: boolean }, runStatus: { type: [string, 'null'], description: 'task-134: status of the newest non-terminal ChatRun of that session (existing ChatRun vocabulary: accepted/queued/running/streaming/awaiting_approval/dispatching/cancelling); null when the child has no active run.' }, active: { type: boolean, description: 'task-134: runStatus is in ChatRunRepository.NON_TERMINAL_STATUSES — server-computed so the UI never duplicates the set.' }, spawnedAt: { type: [string, 'null'], format: date-time } } }
-    PrincipalSessionListResponse: { type: object, additionalProperties: false, required: [workspaceId, principalId, includeArchived, counts, sessions, truncated, limit], properties: { workspaceId: { type: string, format: uuid, description: 'task-19: the authorizing Workspace echoed back; the cohort was filtered to it.' }, principalId: { type: string, format: uuid, description: 'task-19: the Agent principal whose participant rows were read.' }, includeArchived: { type: boolean, description: 'task-19: echo of the applied archived opt-in; rows and counts share this one switch.' }, counts: { type: object, additionalProperties: false, required: [all, primary, member, guard], description: 'task-19: per-role counts over the FULL cohort — never filtered by read visibility, never capped by limit.', properties: { all: { type: integer, minimum: 0, description: 'task-19: every participating Session (default TO + MEMBER + GUARD) in the cohort.' }, primary: { type: integer, minimum: 0 }, member: { type: integer, minimum: 0 }, guard: { type: integer, minimum: 0 } } }, sessions: { type: array, items: { $ref: '#/components/schemas/PrincipalSessionRow' } }, truncated: { type: boolean, description: 'task-19: true when the cohort exceeded limit; the counts stay complete.' }, limit: { type: integer, description: 'task-19: the effective row cap.' } } }
+    PrincipalSessionListResponse: { type: object, additionalProperties: false, required: [workspaceId, principalId, includeArchived, counts, sessions, truncated, limit], properties: { workspaceId: { type: string, format: uuid, description: 'task-19: the authorizing Workspace echoed back; the cohort was filtered to it.' }, principalId: { type: string, format: uuid, description: 'task-19: the Agent principal whose participant rows were read.' }, includeArchived: { type: boolean, description: 'task-19: echo of the applied archived opt-in; rows and counts share this one switch.' }, counts: { type: object, additionalProperties: false, required: [all, member, guard], description: 'task-19: per-role counts over the FULL cohort — never filtered by read visibility, never capped by limit.', properties: { all: { type: integer, minimum: 0, description: 'task-19: every participating Session (MEMBER + GUARD) in the cohort.' }, member: { type: integer, minimum: 0 }, guard: { type: integer, minimum: 0 } } }, sessions: { type: array, items: { $ref: '#/components/schemas/PrincipalSessionRow' } }, truncated: { type: boolean, description: 'task-19: true when the cohort exceeded limit; the counts stay complete.' }, limit: { type: integer, description: 'task-19: the effective row cap.' } } }
     PrincipalSessionRow: { type: object, additionalProperties: false, required: [id, title, readable, archived, role, kind, spawnedFromSessionId, spawnedAt, createdAt, updatedAt], properties: { id: { type: string, format: uuid }, title: { type: [string, 'null'], description: 'task-19: the Session title when readable; null when unreadable, and also null for a readable Session that has no title (that is why readable exists).' }, readable: { type: boolean, description: 'task-19: whether the CALLER may read this Session (owner, or an enabled HUMAN participant; PLAN-0668 D1b keeps managers out). Independent of the count — an unreadable row is still counted.' }, archived: { type: boolean }, role: { type: string, enum: [OWNER, MEMBER, GUARD], description: 'task-19: OWNER is derived from sessions.user_id; a participant row is MEMBER or GUARD.' }, kind: { type: [string, 'null'], enum: [spawn, fork, null], description: 'task-19: sessions.kind (spawn = a delegated child Session, fork = a branch copy); null on legacy rows without a kind.' }, spawnedFromSessionId: { type: [string, 'null'], format: uuid, description: 'task-19: sessions.spawned_from_session_id — an identifier, returned even when the parent itself is not readable.' }, spawnedAt: { type: [string, 'null'], format: date-time }, createdAt: { type: string, format: date-time }, updatedAt: { type: string, format: date-time } } }
     AgentMemoryDisclosureView:
       type: object
@@ -12893,10 +12830,9 @@ components:
     PrincipalSessionCounts:
       type: object
       additionalProperties: false
-      required: [all, primary, member, guard]
+      required: [all, member, guard]
       properties:
         all: { type: integer, minimum: 0 }
-        primary: { type: integer, minimum: 0 }
         member: { type: integer, minimum: 0 }
         guard: { type: integer, minimum: 0 }
     AgentDelegatedSessionCounts:
@@ -12961,7 +12897,7 @@ components:
     AgentTemplateListRow:
       type: object
       additionalProperties: false
-      required: [id, name, description, systemPrompt, toolMode, presetId, scope, version, status]
+      required: [id, name, description, systemPrompt, presetId, scope, version, status]
       description: >-
         The list projection implemented by AgentTemplateService.toListView. It keeps the historical
         template fields, adds the independent-table fields, and exposes the system-only guard
@@ -12971,7 +12907,6 @@ components:
         name: { type: string }
         description: { type: string }
         systemPrompt: { type: string }
-        toolMode: { type: string, enum: [none, workspace] }
         presetId: { type: string, format: uuid }
         scope: { type: string, enum: [instance, workspace-default, user, workspace] }
         version: { type: integer, minimum: 1 }
@@ -12989,7 +12924,7 @@ components:
       additionalProperties: false
       required:
         [id, scope, scopeId, category, templateKind, name, description, persona, systemPrompt,
-         modelIntent, toolMode, allowedTools, allowedSkills, hooks, contextPolicy, delegationPolicy,
+         modelIntent, allowedTools, allowedSkills, hooks, contextPolicy, delegationPolicy,
          defaultGrants, presetId, version, status, createdFrom, sourcePrincipalId, createdBy,
          createdAt, updatedAt]
       description: >-
@@ -13011,7 +12946,6 @@ components:
             provider: { type: string }
             model: { type: string }
           additionalProperties: true
-        toolMode: { type: string, enum: [none, workspace] }
         allowedTools: { type: [array, object, 'null'] }
         allowedSkills: { type: [array, object, 'null'] }
         hooks: { type: [object, 'null'] }
@@ -13043,7 +12977,6 @@ components:
             provider: { type: string }
             model: { type: string }
           additionalProperties: true
-        toolMode: { type: string, enum: [none, workspace], default: none }
         allowedTools: { type: [array, object, 'null'] }
         allowedSkills: { type: [array, object, 'null'] }
         hooks: { type: [object, 'null'], description: 'Hook subscriptions validated by HookAdvisorRegistry; the closed guard event vocabulary applies.' }
@@ -13064,7 +12997,6 @@ components:
         persona: { type: [string, 'null'] }
         systemPrompt: { type: [string, 'null'] }
         modelIntent: { type: [object, 'null'] }
-        toolMode: { type: [string, 'null'], enum: [none, workspace, null] }
         allowedTools: { type: [array, object, 'null'] }
         allowedSkills: { type: [array, object, 'null'] }
         hooks: { type: [object, 'null'] }
@@ -13108,7 +13040,7 @@ components:
       type: string
       enum:
         [templateId, templateVersion, templateName, description, persona, systemPrompt,
-         toolMode, modelProvider, modelName, hooks, contextPolicy, delegationPolicy,
+         modelProvider, modelName, hooks, contextPolicy, delegationPolicy,
          allowedTools, allowedSkills, permissions]
     AgentTemplateSyncField:
       type: object
@@ -16836,33 +16768,6 @@ components:
         truncated: { type: boolean }
         data: { type: string }
         jobStatus: { type: string, enum: [running, succeeded, cancelled, timeout, orphaned] }
-    RemoteOauth:
-      type: object
-      description: |
-        PLAN-0759 / BL-548: server-level OAuth client configuration for a remote MCP server.
-        Shared by every user of the workspace (unlike `oauth_credentials`, which holds the
-        per-user tokens). All fields optional; a remote entry without any of them is a plain
-        http endpoint. Field names match the UI's `RemoteMcpServer.oauth` shape verbatim.
-      properties:
-        clientId: { type: string, description: OAuth client_id registered with the authorization server }
-        authorizationEndpoint: { type: string, description: Authorization endpoint (where the user is redirected to consent) }
-        tokenEndpoint: { type: string, description: Token endpoint (where CP exchanges the code) }
-        redirectUri: { type: string, description: Redirect URI registered for the client; defaults to the app origin when omitted }
-        scope: { type: string, description: Space-separated scopes requested at authorization time }
-    RemoteMcpServerEntry:
-      type: object
-      description: |
-        PLAN-0759 / BL-548: one entry of the mixed `mcpServers` map on
-        `/api/v1/workspaces/{workspaceId}/mcp-config`. Remote entries carry `url` +
-        optional `oauth`; stdio entries carry `command`/`args`. A single entry must not
-        mix both shapes (CP answers 400 INVALID_REQUEST).
-      required: [url]
-      properties:
-        url: { type: string, description: Remote MCP endpoint (http or https) }
-        type: { type: string, enum: [http], description: Wire marker; CP keeps emitting "http" for remote entries }
-        oauth:
-          allOf:
-            - $ref: '#/components/schemas/RemoteOauth'
     InstanceMcpServerList:
       type: object
       required: [servers, count]

@@ -88,7 +88,6 @@ class AgentTemplateTableHttpTest extends AbstractReusableIntegrationTest {
         template.setName("table-template");
         template.setDescription("fixture");
         template.setSystemPrompt("You are a fixture template.");
-        template.setToolMode(AgentTemplate.TOOL_MODE_NONE);
         template.setDefaultGrants(mapper.createArrayNode());
         template.setPresetId(presetId);
         template.setCreatedBy(ownerId);

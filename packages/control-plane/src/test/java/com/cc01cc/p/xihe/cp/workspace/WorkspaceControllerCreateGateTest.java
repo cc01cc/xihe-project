@@ -91,7 +91,8 @@ class WorkspaceControllerCreateGateTest {
     @Test
     void explicitManagedImportIsRefusedWith409() {
         WorkspaceController.CreateWorkspaceRequest request = new WorkspaceController.CreateWorkspaceRequest(
-                "Imported", null, null, null, "managed_import", null, "docker");
+                "Imported", null, null, null, "managed_import", null, null, "docker",
+                null, null, null);
 
         ResponseEntity<?> response = controller.create(request, "key-1");
 
@@ -104,7 +105,8 @@ class WorkspaceControllerCreateGateTest {
     @Test
     void directAttachCreationStillReachesTheService() {
         WorkspaceController.CreateWorkspaceRequest request = new WorkspaceController.CreateWorkspaceRequest(
-                "Host workspace", null, null, null, "direct_attach", "H:/tmp/ws", "windows-mxc");
+                "Host workspace", null, null, null, "direct_attach", "H:/tmp/ws", null,
+                "windows-mxc", null, null, null);
         when(workspaceService.createWorkspaceWithRuntimeEnv(eq("Host workspace"), any(), eq("user-1"),
                 any(), any(), eq("direct_attach"), eq("H:/tmp/ws"), any(), eq("windows-mxc"),
                 any(), any()))
@@ -128,7 +130,8 @@ class WorkspaceControllerCreateGateTest {
                 .thenThrow(new CpApiException(HttpStatus.BAD_REQUEST, "SEEN_BY_SERVICE", "reached"));
 
         ResponseEntity<?> response = relaxed.create(
-                new WorkspaceController.CreateWorkspaceRequest("Docker", null, null, null, "managed_import", null, "docker"),
+                new WorkspaceController.CreateWorkspaceRequest("Docker", null, null, null,
+                        "managed_import", null, null, "docker", null, null, null),
                 null);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());

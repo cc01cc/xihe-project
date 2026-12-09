@@ -91,11 +91,13 @@ verdict 为空一律 fail-closed。UI-direct MCP 走独立路径。
 
 stdio server 由 CP 管配置，Runtime 起会话。容器内 bridge 已在 PLAN-0347 退役；当前由 CP 直连或 Runtime 执行。
 
-v1 的 stdio 配置不接受 `env`：`stdio-servers` 与 legacy `mcp-config` 两个写入口都返回
-`400 STDIO_ENV_UNSUPPORTED`。Runtime 目前不会把配置里的 env 注入会话进程，静默保存会制造
+v1 的 stdio 配置不接受 `env`：实例 MCP 注册表的写入口返回 `400 STDIO_ENV_UNSUPPORTED`。
+Runtime 目前不会把配置里的 env 注入会话进程，静默保存会制造
 “配置已写但实际未生效”的假象。后续若支持，只允许实例允许键与 `secretRefs`，并进入 spec hash。
 
-配置变更后由 CP 同步到 Runtime；运行中的 run 使用 admission 时的快照。
+实例注册表是唯一定义与注册点；工作区只维护启用/关闭集合，`/internal/v1/.../stdio-servers`
+只是 Runtime 拉取的派生投影，不是用户写 API。配置变更后由 CP 同步到 Runtime；
+运行中的 run 使用 admission 时的快照。
 
 `mcp-init` 不是 Session；Run 或 Invocation 的 headers 不会把 User caller 转成 Agent。
 

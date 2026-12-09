@@ -40,9 +40,6 @@ public class AgentTemplate {
     public static final String STATUS_ACTIVE = "active";
     public static final String STATUS_ARCHIVED = "archived";
 
-    public static final String TOOL_MODE_NONE = "none";
-    public static final String TOOL_MODE_WORKSPACE = "workspace";
-
     @Id
     @Column(name = "id", columnDefinition = "uuid")
     private UUID id;
@@ -76,8 +73,9 @@ public class AgentTemplate {
     @Column(name = "model_intent", columnDefinition = "jsonb")
     private JsonNode modelIntent;
 
+    /** Persistence-only for the not-yet-dropped NOT NULL column; no config or runtime reader. */
     @Column(name = "tool_mode", nullable = false, length = 16)
-    private String toolMode = TOOL_MODE_NONE;
+    private String toolMode = "none";
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "allowed_tools", columnDefinition = "jsonb")
@@ -202,9 +200,6 @@ public class AgentTemplate {
 
     public JsonNode getModelIntent() { return modelIntent; }
     public void setModelIntent(JsonNode modelIntent) { this.modelIntent = modelIntent; }
-
-    public String getToolMode() { return toolMode; }
-    public void setToolMode(String toolMode) { this.toolMode = toolMode; }
 
     public JsonNode getAllowedTools() { return allowedTools; }
     public void setAllowedTools(JsonNode allowedTools) { this.allowedTools = allowedTools; }

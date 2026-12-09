@@ -96,7 +96,7 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
                 "[{\"actionClass\":\"read\",\"resource\":\"*\"},"
                         + "{\"actionClass\":\"write\",\"resource\":\"*\"}]");
         templateId = UUID.randomUUID();
-        saveTemplate(templateId, "sync-template", "prompt-v1", "none");
+        saveTemplate(templateId, "sync-template", "prompt-v1");
     }
 
     @AfterEach
@@ -196,7 +196,7 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
     }
 
     @Test
-    void syncRefusesToolModeAndAllowedToolWidening() throws Exception {
+    void syncRefusesAllowedToolWidening() throws Exception {
         AgentPrincipal agent = createAgent("ToolAgent", templateId);
         AgentPrincipal row = principals.findById(agent.getId()).orElseThrow();
         ObjectNode snapshot = ((ObjectNode) row.getTemplateSnapshot()).deepCopy();
@@ -205,20 +205,18 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         principals.saveAndFlush(row);
 
         ResponseEntity<Map> edited = patchTemplate(templateId, Map.of(
-                "toolMode", "workspace",
                 "allowedTools", List.of("workspace:*")));
         assertEquals(HttpStatus.OK, edited.getStatusCode(), String.valueOf(edited.getBody()));
         UUID nextTemplateId = UUID.fromString((String) edited.getBody().get("id"));
 
         ResponseEntity<Map> preview = syncDiff(nextTemplateId, agent.getId());
         assertEquals(Boolean.FALSE, preview.getBody().get("canApply"), String.valueOf(preview.getBody()));
-        assertTrue(((List<?>) preview.getBody().get("blockedFields")).contains("toolMode"));
         assertTrue(((List<?>) preview.getBody().get("blockedFields")).contains("allowedTools"));
         ResponseEntity<Map> applied = postSync(nextTemplateId, agent.getId(),
                 (String) preview.getBody().get("confirmToken"));
         assertEquals(HttpStatus.CONFLICT, applied.getStatusCode(), String.valueOf(applied.getBody()));
-        assertEquals("none", principals.findById(agent.getId()).orElseThrow()
-                .getTemplateSnapshot().path("toolMode").asText());
+        assertEquals("file:read", principals.findById(agent.getId()).orElseThrow()
+                .getTemplateSnapshot().path("allowedTools").get(0).asText());
     }
 
     @Test
@@ -298,7 +296,7 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         presets.saveAndFlush(preset);
     }
 
-    private void saveTemplate(UUID id, String name, String prompt, String toolMode)
+    private void saveTemplate(UUID id, String name, String prompt)
             throws Exception {
         AgentTemplate template = new AgentTemplate();
         template.setId(id);
@@ -307,7 +305,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         template.setName(name);
         template.setDescription("v1");
         template.setSystemPrompt(prompt);
-        template.setToolMode(toolMode);
         template.setModelIntent(mapper.readTree("{\"provider\":\"openai\",\"model\":\"gpt-test\"}"));
         template.setDefaultGrants(mapper.createArrayNode());
         template.setPresetId(presetId);

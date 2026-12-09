@@ -13,12 +13,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
 import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryService;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyCatalogService;
 import com.cc01cc.p.xihe.cp.mcp.McpToolTimeoutService;
 import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import tools.jackson.databind.JsonNode;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.awaitility.Awaitility;
@@ -63,6 +65,9 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockTest {
     private McpProxyCatalogService catalogService;
 
     @Autowired
+    private InstanceMcpRegistryService instanceMcpRegistry;
+
+    @Autowired
     private McpToolTimeoutService toolTimeoutService;
 
     @DynamicPropertySource
@@ -85,8 +90,14 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockTest {
         userId = jwtTokenProvider.getUserIdFromToken(token);
         // PLAN-0614: register no longer creates a workspace; the fixture creates the caller's own.
         wsId = workspaceFixture.createOwnedWorkspace("Tool map workspace", userId).getId().toString();
-        catalogService.replaceStdioConfigs(wsId, Map.of(STDIO_SERVER, objectMapper.createObjectNode()
-                .put("command", "node")));
+        for (var server : instanceMcpRegistry.list()) {
+            if (STDIO_SERVER.equals(server.name())) {
+                instanceMcpRegistry.delete(userId, server.id());
+            }
+        }
+        instanceMcpRegistry.create(userId, new com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryTypes.UpsertRequest(
+                STDIO_SERVER, "stdio", null, "node", List.of(), null, true, null,
+                null, null, null, null, null, null));
         Session session = new Session(wsId, userId, "PLAN-0583 tool map rebuild");
         sessionId = UUID.randomUUID().toString();
         session.setId(UUID.fromString(sessionId));

@@ -553,7 +553,6 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         template.setName(templateName);
         template.setDescription(templateName + " description");
         template.setSystemPrompt("You are a fixture agent.");
-        template.setToolMode(AgentTemplate.TOOL_MODE_NONE);
         template.setDefaultGrants(objectMapper.createArrayNode());
         template.setPresetId(presetId);
         template.setCreatedBy(adminUserId);

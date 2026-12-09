@@ -53,10 +53,6 @@ public class SessionPolicyState {
             grants = grants == null ? List.of() : List.copyOf(grants);
         }
 
-        /** Backwards-compatible view for callers that only care about the session rules. */
-        public Entry(List<PolicyRule> rules, Instant updatedAt) {
-            this(rules, List.of(), updatedAt);
-        }
     }
 
     private final Map<String, Entry> sessions = new ConcurrentHashMap<>();

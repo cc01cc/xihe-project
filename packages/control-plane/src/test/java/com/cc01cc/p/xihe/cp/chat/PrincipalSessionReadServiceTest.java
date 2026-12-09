@@ -71,7 +71,7 @@ class PrincipalSessionReadServiceTest {
         PrincipalSessionReadService.Response response =
                 service.read(OWNER, WORKSPACE, PRINCIPAL, false, 1);
 
-        assertEquals(new PrincipalSessionReadService.Counts(2, 0, 1, 1), response.counts());
+        assertEquals(new PrincipalSessionReadService.Counts(2, 1, 1), response.counts());
         assertEquals(1, response.sessions().size(), "limit caps rows, never counts");
         assertTrue(response.truncated());
         assertEquals(1, response.limit());
@@ -144,7 +144,7 @@ class PrincipalSessionReadServiceTest {
         PrincipalSessionReadService.Response response =
                 service.read(OWNER, WORKSPACE, PRINCIPAL, false, null);
 
-        assertEquals(new PrincipalSessionReadService.Counts(0, 0, 0, 0), response.counts());
+        assertEquals(new PrincipalSessionReadService.Counts(0, 0, 0), response.counts());
         assertTrue(response.sessions().isEmpty());
         assertFalse(response.truncated());
     }

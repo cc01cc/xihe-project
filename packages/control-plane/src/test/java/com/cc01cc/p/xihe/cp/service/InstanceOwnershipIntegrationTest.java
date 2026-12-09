@@ -196,16 +196,16 @@ class InstanceOwnershipIntegrationTest extends AbstractIntegrationTest {
         ownerToken = login("epoch-states@test.com");
 
         // T1: sub is not a UUID (the filter used to let UUID.fromString throw a 500).
-        String t1 = jwtTokenProvider.createAccessToken("internal-service", "x@test.com", "ADMIN", 0);
+        String t1 = jwtTokenProvider.createAccessToken("internal-service", "x@test.com", 0);
         assertEquals(HttpStatus.UNAUTHORIZED, get(t1, "/api/v1/instance/owner").getStatusCode());
 
         // T2: valid UUID, no such row.
         String t2 = jwtTokenProvider.createAccessToken(
-                UUID.randomUUID().toString(), "ghost@test.com", "ADMIN", 0);
+                UUID.randomUUID().toString(), "ghost@test.com", 0);
         assertEquals(HttpStatus.UNAUTHORIZED, get(t2, "/api/v1/instance/owner").getStatusCode());
 
         // T3: stale epoch (claim 99 vs row 0).
-        String t3 = jwtTokenProvider.createAccessToken(ownerId, "epoch-states@test.com", "ADMIN", 99);
+        String t3 = jwtTokenProvider.createAccessToken(ownerId, "epoch-states@test.com", 99);
         ResponseEntity<String> t3Response = get(t3, "/api/v1/instance/owner");
         assertEquals(HttpStatus.UNAUTHORIZED, t3Response.getStatusCode());
         assertFalse(t3Response.getBody().contains("\"status\":500"));

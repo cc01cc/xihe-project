@@ -70,7 +70,6 @@ public class AgentPrincipalSessionsController {
     private static Map<String, Object> toView(PrincipalSessionReadService.Response result) {
         Map<String, Object> counts = new LinkedHashMap<>();
         counts.put("all", result.counts().all());
-        counts.put("primary", result.counts().primary());
         counts.put("member", result.counts().member());
         counts.put("guard", result.counts().guard());
 

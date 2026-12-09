@@ -8,6 +8,7 @@ import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.service.WorkspaceBackendPolicy;
 import com.cc01cc.p.xihe.cp.service.WorkspaceNestedReposService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvPolicy;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.mockito.ArgumentCaptor;
@@ -101,7 +102,7 @@ class WorkspaceProjectionTest {
         Workspace workspace = workspace();
 
         Map<String, Object> view = WorkspaceController.toMap(workspace, "owner-1", "member-1", false,
-                "EDITOR", null);
+                "EDITOR", null, new WorkspaceEnvPolicy(), false);
 
         assertNull(view.get("hostPath"));
     }
@@ -113,9 +114,11 @@ class WorkspaceProjectionTest {
         // The projection is now a pure function of the decision flag; identity arguments cannot
         // re-introduce visibility (that is the whole point of the migration).
         assertEquals("C:/work/repo", WorkspaceController
-                .toMap(workspace, "owner-1", "member-1", true, "EDITOR", null).get("hostPath"));
+                .toMap(workspace, "owner-1", "member-1", true, "EDITOR", null,
+                        new WorkspaceEnvPolicy(), false).get("hostPath"));
         assertNull(WorkspaceController
-                .toMap(workspace, "owner-1", "owner-1", false, "OWNER", null).get("hostPath"));
+                .toMap(workspace, "owner-1", "owner-1", false, "OWNER", null,
+                        new WorkspaceEnvPolicy(), false).get("hostPath"));
 
         assertEquals("C:/work/repo", WorkspaceEnvironmentController.visibleHostPath(workspace, true));
         assertNull(WorkspaceEnvironmentController.visibleHostPath(workspace, false));

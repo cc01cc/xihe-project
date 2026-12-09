@@ -129,13 +129,11 @@ GET /api/v1/workspaces/{workspaceId}/git-status | task-863 | 2026-12-15 | pendin
 GET /api/v1/workspaces/{workspaceId}/imports | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 GET /api/v1/workspaces/{workspaceId}/jobs | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 GET /api/v1/workspaces/{workspaceId}/jobs/{jobId}/output | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
-GET /api/v1/workspaces/{workspaceId}/mcp-config | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 GET /api/v1/workspaces/{workspaceId}/mcp/servers | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 GET /api/v1/workspaces/{workspaceId}/members | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 GET /api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 GET /api/v1/workspaces/{workspaceId}/scheduled-tasks | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 GET /api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId} | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
-GET /api/v1/workspaces/{workspaceId}/stdio-servers | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 GET /api/v1/workspaces/import-sources | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 GET /internal/v1/agent/checkpoints/{threadId}/checkpoints | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 GET /internal/v1/agent/checkpoints/{threadId}/checkpoints/{checkpointId} | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
@@ -267,8 +265,6 @@ PUT /api/v1/org-units/{unitId}/parent | task-863 | 2026-12-15 | pending @PolicyC
 PUT /api/v1/org-units/{unitId}/preset-bindings | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 PUT /api/v1/workspaces/{workspaceId}/agents/{principalId} | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 PUT /api/v1/workspaces/{workspaceId}/agents/{principalId}/default | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
-PUT /api/v1/workspaces/{workspaceId}/mcp-config | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
-PUT /api/v1/workspaces/{workspaceId}/stdio-servers | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 PUT /internal/v1/agent/checkpoints/{threadId}/checkpoints | task-863 | 2026-12-15 | pending @PolicyChecked annotation wave; task-859 annotated only the 14 endpoints it changed
 DELETE /api/v1/agent-principals/{principalId}/memories/own/{memoryId} | task-837 | 2026-12-31 | pre-existing unannotated route observed in the 2026-12-08 full suite; annotation wave pending
 DELETE /api/v1/agent-principals/{principalId}/user-data-consents/{consentId} | task-837 | 2026-12-31 | pre-existing unannotated route observed in the 2026-12-08 full suite; annotation wave pending

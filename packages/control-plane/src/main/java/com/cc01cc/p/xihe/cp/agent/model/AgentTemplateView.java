@@ -22,7 +22,6 @@ public record AgentTemplateView(
         String persona,
         String systemPrompt,
         JsonNode modelIntent,
-        String toolMode,
         JsonNode allowedTools,
         JsonNode allowedSkills,
         JsonNode hooks,
@@ -42,7 +41,7 @@ public record AgentTemplateView(
         return new AgentTemplateView(
                 t.getId(), t.getScope(), t.getScopeId(), t.getCategory(), t.getTemplateKind(),
                 t.getName(), t.getDescription(), t.getPersona(), t.getSystemPrompt(),
-                t.getModelIntent(), t.getToolMode(), t.getAllowedTools(), t.getAllowedSkills(),
+                t.getModelIntent(), t.getAllowedTools(), t.getAllowedSkills(),
                 t.getHooks(), t.getContextPolicy(), t.getDelegationPolicy(), t.getDefaultGrants(),
                 t.getPresetId(), t.getVersion(), t.getStatus(), t.getCreatedFrom(),
                 t.getSourcePrincipalId(), t.getCreatedBy(), t.getCreatedAt(), t.getUpdatedAt());

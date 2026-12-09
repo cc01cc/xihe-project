@@ -28,11 +28,6 @@ public final class SafePolicySummary {
             "effect", "sourceLayer", "matchedRule", "reason", "mode", "allowedBy",
             "actionClass", "shape", "reused");
 
-    /** V19 snapshots predate `reused`; it stays an optional known key so legacy rows still parse. */
-    private static final Set<String> LEGACY_KEYS = Set.of(
-            "effect", "sourceLayer", "matchedRule", "reason", "mode", "allowedBy",
-            "actionClass", "shape");
-
     private static final Set<String> EFFECTS = Set.of("allow", "ask", "deny");
     private static final Set<String> SOURCE_LAYERS = Set.of(
             "builtin", "instance", "user", "workspace-default", "workspace", "session", "per_call");
@@ -95,7 +90,7 @@ public final class SafePolicySummary {
                 return Optional.empty();
             }
             Set<String> keys = keysOf(root);
-            if (!keys.equals(POLICY_KEYS) && !keys.equals(LEGACY_KEYS)) {
+            if (!keys.equals(POLICY_KEYS)) {
                 return Optional.empty();
             }
 

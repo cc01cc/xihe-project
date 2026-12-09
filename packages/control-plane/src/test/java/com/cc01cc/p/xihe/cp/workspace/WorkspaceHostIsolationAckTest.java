@@ -58,7 +58,7 @@ class WorkspaceHostIsolationAckTest {
     private static WorkspaceController.CreateWorkspaceRequest hostRequest(Boolean ack) {
         return new WorkspaceController.CreateWorkspaceRequest(
                 "Host workspace", null, null, null, "direct_attach", "H:/tmp/ws",
-                List.of(Map.of("path", "H:/tmp/ws")), "windows-host", ack);
+                List.of(Map.of("path", "H:/tmp/ws")), "windows-host", ack, null, null);
     }
 
     @Test
@@ -102,7 +102,7 @@ class WorkspaceHostIsolationAckTest {
     void mxcCreationWithoutTheFlagStillReachesTheService() {
         WorkspaceController.CreateWorkspaceRequest request = new WorkspaceController.CreateWorkspaceRequest(
                 "Mxc workspace", null, null, null, "direct_attach", "H:/tmp/ws",
-                List.of(Map.of("path", "H:/tmp/ws")), "windows-mxc");
+                List.of(Map.of("path", "H:/tmp/ws")), "windows-mxc", null, null, null);
         when(workspaceService.createWorkspaceWithRuntimeEnv(any(), any(), eq("user-1"), any(), any(),
                 eq("direct_attach"), eq("H:/tmp/ws"), any(), eq("windows-mxc"), any(), any()))
                 .thenThrow(new CpApiException(HttpStatus.BAD_REQUEST, "SEEN_BY_SERVICE", "reached"));
@@ -117,7 +117,7 @@ class WorkspaceHostIsolationAckTest {
         // D-1961 D1: passing the flag outside windows-host is meaningless but never an error.
         WorkspaceController.CreateWorkspaceRequest request = new WorkspaceController.CreateWorkspaceRequest(
                 "Mxc workspace", null, null, null, "direct_attach", "H:/tmp/ws",
-                List.of(Map.of("path", "H:/tmp/ws")), "windows-mxc", Boolean.TRUE);
+                List.of(Map.of("path", "H:/tmp/ws")), "windows-mxc", Boolean.TRUE, null, null);
         when(workspaceService.createWorkspaceWithRuntimeEnv(any(), any(), eq("user-1"), any(), any(),
                 eq("direct_attach"), eq("H:/tmp/ws"), any(), eq("windows-mxc"), any(), any()))
                 .thenThrow(new CpApiException(HttpStatus.BAD_REQUEST, "SEEN_BY_SERVICE", "reached"));
@@ -133,7 +133,7 @@ class WorkspaceHostIsolationAckTest {
         // must not accidentally inherit the ack requirement — and must not bypass the service either.
         WorkspaceController.CreateWorkspaceRequest request = new WorkspaceController.CreateWorkspaceRequest(
                 "Future", null, null, null, "direct_attach", "H:/tmp/ws",
-                List.of(Map.of("path", "H:/tmp/ws")), "windows-container");
+                List.of(Map.of("path", "H:/tmp/ws")), "windows-container", null, null, null);
         when(workspaceService.createWorkspaceWithRuntimeEnv(any(), any(), eq("user-1"), any(), any(),
                 eq("direct_attach"), eq("H:/tmp/ws"), any(), eq("windows-container"), any(), any()))
                 .thenThrow(new CpApiException(HttpStatus.BAD_REQUEST, "SEEN_BY_SERVICE", "reached"));

@@ -4,7 +4,6 @@ import com.cc01cc.p.xihe.cp.agent.model.AgentTemplateScope;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.credentials.CredentialService;
-import com.cc01cc.p.xihe.cp.entity.AgentTemplate;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
@@ -39,15 +38,6 @@ public final class AgentTemplateRules {
             throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",
                     "default_grants must be an array of {actionClass, resource?}");
         }
-    }
-
-    public static String validToolMode(String toolMode) {
-        String value = toolMode == null || toolMode.isBlank() ? AgentTemplate.TOOL_MODE_NONE : toolMode;
-        if (!AgentTemplate.TOOL_MODE_NONE.equals(value) && !AgentTemplate.TOOL_MODE_WORKSPACE.equals(value)) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_TEMPLATE",
-                    "toolMode must be one of none, workspace");
-        }
-        return value;
     }
 
     /**

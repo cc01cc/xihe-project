@@ -93,11 +93,6 @@ public class InstanceMcpMaterializationService {
         }
     }
 
-    /** True when a workspace-local write names a server the instance registry owns. */
-    public boolean isInstanceManaged(String serverName) {
-        return serverName != null && servers.findByName(serverName).isPresent();
-    }
-
     /** The registry row behind one projected stdio server; used by the CP tool-face gate. */
     public Optional<InstanceMcpServer> instanceServer(String serverName) {
         return serverName == null ? Optional.empty() : servers.findByName(serverName);

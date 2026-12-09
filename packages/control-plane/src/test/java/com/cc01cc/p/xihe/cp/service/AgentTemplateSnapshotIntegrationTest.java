@@ -76,7 +76,7 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
     private static final Pattern SECRET_KEY = Pattern.compile("(?i)(secret|token|api[-_]?key|password)");
     private static final List<String> SNAPSHOT_FIELDS = List.of(
             "templateId", "templateName", "presetId", "presetName", "systemPrompt",
-            "toolMode", "provider", "model", "permissions");
+            "provider", "model", "permissions");
 
     @Autowired private AgentTemplateService agentTemplateService;
     @Autowired private AgentPrincipalService agentPrincipalService;
@@ -215,7 +215,7 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         assertEquals(1, userBody.path("templates").size());
         assertEquals(memberTemplateId.toString(),
                 userBody.path("templates").get(0).path("id").asText());
-        for (String field : List.of("id", "name", "description", "systemPrompt", "toolMode",
+        for (String field : List.of("id", "name", "description", "systemPrompt",
                 "provider", "model", "presetId")) {
             assertTrue(userBody.path("templates").get(0).has(field),
                     "template list row must keep field " + field);
@@ -445,7 +445,6 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
                 "name", "New instance template",
                 "description", "instance template",
                 "systemPrompt", "instance-write-prompt",
-                "toolMode", "workspace",
                 "presetId", instanceRoleId.toString(),
                 "defaultGrants", List.of(Map.of("actionClass", "read"))));
         assertEquals(HttpStatus.CREATED, instanceWrite.getStatusCode(), String.valueOf(instanceWrite.getBody()));
@@ -458,7 +457,6 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
                 "scopeId", memberUserId.toString(),
                 "name", "New user template",
                 "systemPrompt", "user-write-prompt",
-                "toolMode", "workspace",
                 "presetId", userRoleId.toString(),
                 "defaultGrants", List.of(Map.of("actionClass", "read"))));
         assertEquals(HttpStatus.CREATED, userWrite.getStatusCode(), String.valueOf(userWrite.getBody()));
@@ -470,7 +468,6 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
                 "scopeId", workspaceId.toString(),
                 "name", "New workspace template",
                 "systemPrompt", "workspace-write-prompt",
-                "toolMode", "workspace",
                 "presetId", workspaceRoleId.toString(),
                 "defaultGrants", List.of(Map.of("actionClass", "read"))));
         assertEquals(HttpStatus.FORBIDDEN, workspaceDenied.getStatusCode(),
@@ -482,7 +479,6 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
                 "scopeId", workspaceId.toString(),
                 "name", "New workspace template",
                 "systemPrompt", "workspace-write-prompt",
-                "toolMode", "workspace",
                 "presetId", workspaceRoleId.toString(),
                 "defaultGrants", List.of(Map.of("actionClass", "read"))));
         assertEquals(HttpStatus.CREATED, workspaceWrite.getStatusCode(), String.valueOf(workspaceWrite.getBody()));
@@ -675,7 +671,6 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         template.setName(name);
         template.setDescription(name + " description");
         template.setSystemPrompt(systemPrompt);
-        template.setToolMode(AgentTemplate.TOOL_MODE_WORKSPACE);
         template.setPresetId(presetId);
         template.setDefaultGrants(atoms("read"));
         template.setModelIntent(objectMapper.createObjectNode()
@@ -757,7 +752,6 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         assertEquals(memberRoleId.toString(), snapshot.path("presetId").asText());
         assertEquals("Template read role", snapshot.path("presetName").asText());
         assertEquals(systemPrompt, snapshot.path("systemPrompt").asText());
-        assertEquals("workspace", snapshot.path("toolMode").asText());
         assertEquals("openai", snapshot.path("provider").asText());
         assertEquals("test-model", snapshot.path("model").asText());
         assertEquals(atoms("read", "write"), snapshot.path("permissions"));
@@ -858,7 +852,6 @@ class AgentTemplateSnapshotIntegrationTest extends AbstractReusableIntegrationTe
         template.put("name", name);
         template.put("description", name + " description");
         template.put("systemPrompt", systemPrompt);
-        template.put("toolMode", "workspace");
         template.put("provider", "openai");
         template.put("model", "test-model");
         template.put("presetId", roleId.toString());
