@@ -1196,6 +1196,7 @@ paths:
     post: { tags: [workspace], operationId: createWorkspaceImport, summary: Start a new workspace import, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { type: object, required: [sourcePath, idempotencyKey], properties: { sourcePath: { type: string }, excludeRules: { type: array, items: { type: string } }, idempotencyKey: { type: string } } } } } }, responses: { '202': { description: Import accepted }, '400': { $ref: '#/components/responses/Problem' }, '401': { $ref: '#/components/responses/Problem' }, '404': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/Problem' }, '503': { description: BACKEND_DISABLED (workspace runs on the frozen docker execution backend; migrate to direct_attach) } } }
   /api/v1/workspaces/import-sources:
     get: { tags: [workspace], operationId: listWorkspaceImportSources, summary: List available workspace import sources, security: [{ bearerAuth: [] }], parameters: [{ in: query, name: path, required: true, schema: { type: string } }], responses: { '200': { description: Runtime-visible source directory entries }, '400': { $ref: '#/components/responses/Problem' }, '401': { $ref: '#/components/responses/Problem' }, '502': { $ref: '#/components/responses/Problem' } } }
+    post: { tags: [workspace], operationId: createWorkspaceImportSourceDirectory, summary: Create one directory below an import source parent, security: [{ bearerAuth: [] }], requestBody: { required: true, content: { application/json: { schema: { type: object, required: [parentPath, name], properties: { parentPath: { type: string }, name: { type: string } } } } } }, responses: { '201': { description: Created directory path, content: { application/json: { schema: { type: object, required: [path], properties: { path: { type: string } } } } } }, '400': { $ref: '#/components/responses/Problem' }, '401': { $ref: '#/components/responses/Problem' }, '403': { $ref: '#/components/responses/Problem' }, '409': { $ref: '#/components/responses/Problem' } } }
   /api/v1/workspaces/import-source-roots:
     get: { tags: [workspace], operationId: listWorkspaceImportSourceRoots, summary: List host roots for the workspace import wizard, security: [{ bearerAuth: [] }], responses: { '200': { description: Readable host roots only (Windows drive letters / POSIX root); directory contents are not exposed here, content: { application/json: { schema: { type: array, items: { type: object, required: [path, label, kind], properties: { path: { type: string }, label: { type: string }, kind: { type: string, enum: [drive, root] } } } } } } }, '401': { $ref: '#/components/responses/Problem' } } }
   /api/v1/workspaces/mxc-install:
@@ -2969,10 +2970,10 @@ paths:
     post:
       tags: [session]
       operationId: addSessionParticipant
-      summary: Add a member or guard participant (PRIMARY is created with the session, never here)
+      summary: Add a member or guard participant
       description: |
-        D23-13: the PRIMARY participant is unique, cannot be removed and cannot be transferred — a
-        second PRIMARY is rejected with 409 `PARTICIPANT_PRIMARY_EXISTS`. The default policies come
+        task-2197: a participant is a member or guard; the answering default is the separate
+        0..N default TO set (`deliveryDefaults` containing `to`). The default policies come
         from R3 (MEMBER/GUARD: wake=MENTION, respond=WHEN_MENTIONED); callers may override them.
       security: [{ bearerAuth: [] }]
       parameters: [{ in: path, name: sessionId, required: true, schema: { type: string } }]
@@ -2990,7 +2991,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '409':
-          description: 'PARTICIPANT_ALREADY_EXISTS | PARTICIPANT_PRIMARY_EXISTS | PARTICIPANT_ORDER_CONFLICT'
+          description: 'PARTICIPANT_ALREADY_EXISTS | PARTICIPANT_ORDER_CONFLICT'
           content:
             application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } }
   /api/v1/sessions/{sessionId}/participants/{participantId}/cursor:
@@ -3041,8 +3042,8 @@ paths:
       operationId: updateSessionParticipant
       summary: Change a participant's wake/respond policy or disable it
       description: |
-        D23-13: policy changes are allowed, removal/transfer of the PRIMARY is not (409
-        `PARTICIPANT_PRIMARY_IMMUTABLE`). Disabling keeps the row and its cursor for audit/history
+        task-2197: policy, role (MEMBER/GUARD) and default-TO changes are allowed. Disabling keeps
+        the row and its cursor for audit/history
         (`disabled_at`), which is why "remove" is a soft disable in 0623.
       security: [{ bearerAuth: [] }]
       parameters:
@@ -3066,7 +3067,7 @@ paths:
     delete:
       tags: [session]
       operationId: removeSessionParticipant
-      summary: Remove a member/guard participant (the PRIMARY is not removable)
+      summary: Remove a member or guard participant
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: path, name: sessionId, required: true, schema: { type: string } }
@@ -3076,7 +3077,7 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '409':
-          description: 'PARTICIPANT_PRIMARY_IMMUTABLE — the PRIMARY can only be replaced by a new session'
+          description: 'PARTICIPANT_NOT_FOUND — there is no privileged single role'
           content:
             application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } }
   /api/v1/chat:
@@ -3100,8 +3101,9 @@ paths:
         The Chat request contract no longer defines `agentPrincipalId` (removed by PLAN-0689); a stray field is silently ignored with 200 during the BL-444 deprecation window.
         The Chat request contract also no longer defines `asParticipantId` (task-1864 removed the
         speaker field and its attribution branches). The responder identity is resolved
-        server-side: with no `toParticipantIds` the Session PRIMARY participant answers; with an
-        explicit TO selection the FIRST AGENT target owns this submission's run. Participant
+        server-side: with no `toParticipantIds` the Session default TO set answers (0..N Agents);
+        an empty set is a message-only send and creates no run; with an explicit TO selection the
+        FIRST AGENT target owns this submission's run. Participant
         views remain a separate SSE-query feature, not a ChatRequest field.
         Historical/user-operation/tool-event Sessions keep their existing identity rules.
       security: [{ bearerAuth: [] }]
@@ -3138,8 +3140,8 @@ paths:
             `toParticipantIds` entry is the normal fan-out shape (the submission Run belongs to a
             target), not a contradiction. Mentioning your own name in `content` is not a self-delivery and is never
             refused: the caller's own row is dropped from the mention and cc roster instead.
-            An explicit `toParticipantIds: []` keeps its own meaning: 202 plus
-            terminalOutcome=suppressed_no_responder.
+            An explicit `toParticipantIds: []` is a plain message: 202
+            `status=message_only`, no run and no terminalOutcome.
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ProblemDetails' }
@@ -12296,7 +12298,7 @@ components:
                   title: { type: [string, 'null'], description: 'Null whenever readable=false; also null for a readable Session without a title.' }
                   readable: { type: boolean }
                   archived: { type: boolean }
-                  role: { type: string, enum: [OWNER, PRIMARY, MEMBER, GUARD] }
+                  role: { type: string, enum: [OWNER, MEMBER, GUARD] }
                   kind: { type: [string, 'null'] }
                   spawnedFromSessionId: { type: [string, 'null'], format: uuid }
                   spawnedAt: { type: [string, 'null'], format: date-time }
@@ -12562,7 +12564,7 @@ components:
     DelegateSpawnSessionsResponse: { type: object, additionalProperties: false, required: [workspaceId, principalId, depth, includeArchived, counts, sessions, truncated, limit], properties: { workspaceId: { type: string, format: uuid }, principalId: { type: string, format: uuid }, depth: { type: string, enum: [all, direct], description: 'task-134: echo of the applied ROW filter — never a re-statement of the counts (counts always carry both cohorts).' }, includeArchived: { type: boolean, description: 'task-134: echo of the applied archived opt-in; rows and counts share this one switch.' }, counts: { type: object, additionalProperties: false, required: [all, direct], properties: { all: { type: integer, minimum: 0, description: 'task-134: every delegated child in this Workspace (whole descendant cone flattened), from ONE materialized cohort in ONE traversal — never capped by limit.' }, direct: { type: integer, minimum: 0, description: 'task-134: the depth=1 subset of all, from the same traversal (so direct can never exceed all).' } } }, sessions: { type: array, items: { $ref: '#/components/schemas/DelegateSpawnSession' } }, truncated: { type: boolean, description: 'task-134: true when the cohort exceeded limit; the counts stay complete.' }, limit: { type: integer, description: 'task-134: the effective row cap.' } } }
     DelegateSpawnSession: { type: object, additionalProperties: false, required: [id, parentSessionId, depth, direct, readable, title, archived, runStatus, active, spawnedAt], properties: { id: { type: string, format: uuid }, parentSessionId: { type: [string, 'null'], format: uuid, description: 'task-134: sessions.spawned_from_session_id — an identifier, returned even when the parent itself is not readable (the UI builds the tree from it).' }, depth: { type: integer, minimum: 1, description: 'task-134: spawn-nesting level; 1 = delegated straight from a non-delegated session. Walks spawned_from_session_id while the ancestor is itself kind=spawn (bounded).' }, direct: { type: boolean, description: 'task-134: projection of depth == 1.' }, readable: { type: boolean, description: 'task-134: whether the CALLER may read this session (owner, or an enabled HUMAN participant; PLAN-0668 D1b keeps managers out). Independent of the count — an unreadable row is still counted.' }, title: { type: [string, 'null'], description: 'task-134: the session title when readable; null when unreadable, and also null for a readable session that has no title (that is why readable exists).' }, archived: { type: boolean }, runStatus: { type: [string, 'null'], description: 'task-134: status of the newest non-terminal ChatRun of that session (existing ChatRun vocabulary: accepted/queued/running/streaming/awaiting_approval/dispatching/cancelling); null when the child has no active run.' }, active: { type: boolean, description: 'task-134: runStatus is in ChatRunRepository.NON_TERMINAL_STATUSES — server-computed so the UI never duplicates the set.' }, spawnedAt: { type: [string, 'null'], format: date-time } } }
     PrincipalSessionListResponse: { type: object, additionalProperties: false, required: [workspaceId, principalId, includeArchived, counts, sessions, truncated, limit], properties: { workspaceId: { type: string, format: uuid, description: 'task-19: the authorizing Workspace echoed back; the cohort was filtered to it.' }, principalId: { type: string, format: uuid, description: 'task-19: the Agent principal whose participant rows were read.' }, includeArchived: { type: boolean, description: 'task-19: echo of the applied archived opt-in; rows and counts share this one switch.' }, counts: { type: object, additionalProperties: false, required: [all, primary, member, guard], description: 'task-19: per-role counts over the FULL cohort — never filtered by read visibility, never capped by limit.', properties: { all: { type: integer, minimum: 0, description: 'task-19: every participating Session (PRIMARY + MEMBER + GUARD) in the cohort.' }, primary: { type: integer, minimum: 0 }, member: { type: integer, minimum: 0 }, guard: { type: integer, minimum: 0 } } }, sessions: { type: array, items: { $ref: '#/components/schemas/PrincipalSessionRow' } }, truncated: { type: boolean, description: 'task-19: true when the cohort exceeded limit; the counts stay complete.' }, limit: { type: integer, description: 'task-19: the effective row cap.' } } }
-    PrincipalSessionRow: { type: object, additionalProperties: false, required: [id, title, readable, archived, role, kind, spawnedFromSessionId, spawnedAt, createdAt, updatedAt], properties: { id: { type: string, format: uuid }, title: { type: [string, 'null'], description: 'task-19: the Session title when readable; null when unreadable, and also null for a readable Session that has no title (that is why readable exists).' }, readable: { type: boolean, description: 'task-19: whether the CALLER may read this Session (owner, or an enabled HUMAN participant; PLAN-0668 D1b keeps managers out). Independent of the count — an unreadable row is still counted.' }, archived: { type: boolean }, role: { type: string, enum: [PRIMARY, MEMBER, GUARD], description: 'task-19: the subject''s role in this Session (session_participants.role). This is the row that made the Session part of the cohort.' }, kind: { type: [string, 'null'], enum: [spawn, fork, null], description: 'task-19: sessions.kind (spawn = a delegated child Session, fork = a branch copy); null on legacy rows without a kind.' }, spawnedFromSessionId: { type: [string, 'null'], format: uuid, description: 'task-19: sessions.spawned_from_session_id — an identifier, returned even when the parent itself is not readable.' }, spawnedAt: { type: [string, 'null'], format: date-time }, createdAt: { type: string, format: date-time }, updatedAt: { type: string, format: date-time } } }
+    PrincipalSessionRow: { type: object, additionalProperties: false, required: [id, title, readable, archived, role, kind, spawnedFromSessionId, spawnedAt, createdAt, updatedAt], properties: { id: { type: string, format: uuid }, title: { type: [string, 'null'], description: 'task-19: the Session title when readable; null when unreadable, and also null for a readable Session that has no title (that is why readable exists).' }, readable: { type: boolean, description: 'task-19: whether the CALLER may read this Session (owner, or an enabled HUMAN participant; PLAN-0668 D1b keeps managers out). Independent of the count — an unreadable row is still counted.' }, archived: { type: boolean }, role: { type: string, enum: [OWNER, MEMBER, GUARD], description: 'task-19: OWNER is derived from sessions.user_id; a participant row is MEMBER or GUARD.' }, kind: { type: [string, 'null'], enum: [spawn, fork, null], description: 'task-19: sessions.kind (spawn = a delegated child Session, fork = a branch copy); null on legacy rows without a kind.' }, spawnedFromSessionId: { type: [string, 'null'], format: uuid, description: 'task-19: sessions.spawned_from_session_id — an identifier, returned even when the parent itself is not readable.' }, spawnedAt: { type: [string, 'null'], format: date-time }, createdAt: { type: string, format: date-time }, updatedAt: { type: string, format: date-time } } }
     AgentMemoryDisclosureView:
       type: object
       additionalProperties: false
@@ -13174,7 +13176,7 @@ components:
         spawnedAt: { type: [string, 'null'], format: date-time }
         workspaceId: { type: string }
         workingRootId: { type: [string, 'null'], format: uuid, description: 'task-2088: the Session explicit working-root override; null means the next Run inherits the Workspace current default. The list does not project the effective root.' }
-        agentPrincipalId: { type: [string, 'null'], format: uuid, description: Sourced from the Session PRIMARY participant. }
+        agentPrincipalId: { type: [string, 'null'], format: uuid, description: The first enabled Agent in the Session default TO set; null when that set is empty. }
         isolation: { type: string, enum: [scoped, workspace], description: 'D-1982: the mode the NEXT run will freeze. Existing rows default to workspace.' }
         contextTemplateLayer: { type: [string, 'null'], enum: [instance, user, workspace, null] }
         contextTemplateId: { type: [string, 'null'], format: uuid }
@@ -13182,7 +13184,7 @@ components:
         providerConnectionId: { type: [string, 'null'], format: uuid }
         modelProvider: { type: [string, 'null'] }
         modelName: { type: [string, 'null'] }
-    Session: { type: object, required: [id, workspaceId, title, archived, agentPrincipalId, isolation, workingRootId, effectiveWorkingRootId, workingRootSource], properties: { id: { type: string }, workspaceId: { type: string }, workingRootId: { type: [string, 'null'], format: uuid, description: 'task-2088: the explicit Session override; null means inherit the Workspace current default.' }, effectiveWorkingRootId: { type: [string, 'null'], format: uuid, readOnly: true, description: 'task-2088: the current effective root for the next Run: the explicit override if present, otherwise the Workspace current default. This is a read projection, not a frozen Run value.' }, workingRootSource: { type: [string, 'null'], enum: [workspace_default, session_override, null], readOnly: true }, agentPrincipalId: { type: [string, 'null'], format: uuid, description: Sourced from the Session PRIMARY participant. }, isolation: { type: string, enum: [scoped, workspace], description: 'D-1982: the mode the NEXT run will freeze. Existing rows default to workspace.' }, title: { type: [string, 'null'] }, modelProvider: { type: [string, 'null'] }, modelName: { type: [string, 'null'] }, providerConnectionId: { type: [string, 'null'], readOnly: true }, connectionRevision: { type: [integer, 'null'], readOnly: true }, contextTemplateLayer: { type: [string, 'null'], enum: [instance, user, workspace, null], readOnly: true, description: All three pin fields are present together or null; null requires explicit rebind. }, contextTemplateId: { type: [string, 'null'], format: uuid, readOnly: true }, contextTemplateVersion: { type: [integer, 'null'], readOnly: true }, archived: { type: boolean }, createdAt: { type: [string, 'null'], format: date-time }, updatedAt: { type: [string, 'null'], format: date-time }, kind: { type: [string, 'null'], enum: [spawn, fork, null], description: 'PLAN-0668 M2: detail projection aligned with SessionSummary lineage.' }, spawnedFromSessionId: { type: [string, 'null'], format: uuid }, spawnedFromRunId: { type: [string, 'null'], format: uuid }, spawnedAt: { type: [string, 'null'], format: date-time } } }
+    Session: { type: object, required: [id, workspaceId, title, archived, agentPrincipalId, isolation, workingRootId, effectiveWorkingRootId, workingRootSource], properties: { id: { type: string }, workspaceId: { type: string }, workingRootId: { type: [string, 'null'], format: uuid, description: 'task-2088: the explicit Session override; null means inherit the Workspace current default.' }, effectiveWorkingRootId: { type: [string, 'null'], format: uuid, readOnly: true, description: 'task-2088: the current effective root for the next Run: the explicit override if present, otherwise the Workspace current default. This is a read projection, not a frozen Run value.' }, workingRootSource: { type: [string, 'null'], enum: [workspace_default, session_override, null], readOnly: true }, agentPrincipalId: { type: [string, 'null'], format: uuid, description: The first enabled Agent in the Session default TO set; null when that set is empty. }, isolation: { type: string, enum: [scoped, workspace], description: 'D-1982: the mode the NEXT run will freeze. Existing rows default to workspace.' }, title: { type: [string, 'null'] }, modelProvider: { type: [string, 'null'] }, modelName: { type: [string, 'null'] }, providerConnectionId: { type: [string, 'null'], readOnly: true }, connectionRevision: { type: [integer, 'null'], readOnly: true }, contextTemplateLayer: { type: [string, 'null'], enum: [instance, user, workspace, null], readOnly: true, description: All three pin fields are present together or null; null requires explicit rebind. }, contextTemplateId: { type: [string, 'null'], format: uuid, readOnly: true }, contextTemplateVersion: { type: [integer, 'null'], readOnly: true }, archived: { type: boolean }, createdAt: { type: [string, 'null'], format: date-time }, updatedAt: { type: [string, 'null'], format: date-time }, kind: { type: [string, 'null'], enum: [spawn, fork, null], description: 'PLAN-0668 M2: detail projection aligned with SessionSummary lineage.' }, spawnedFromSessionId: { type: [string, 'null'], format: uuid }, spawnedFromRunId: { type: [string, 'null'], format: uuid }, spawnedAt: { type: [string, 'null'], format: date-time } } }
     SessionIsolation: { type: object, additionalProperties: false, required: [sessionId, isolation], properties: { sessionId: { type: string, format: uuid }, isolation: { type: string, enum: [scoped, workspace], description: 'D-1982: workspace = pre-existing whole-workspace grant; scoped = per-run narrowing that preserves each root''s declared read/write access.' } } }
     SessionIsolationUpdate: { type: object, additionalProperties: false, required: [isolation], properties: { isolation: { type: string, enum: [scoped, workspace], description: 'Only the next run freezes this value; an admitted run keeps permission_snapshot.' } } }
     SessionForkResponse:
@@ -13201,10 +13203,10 @@ components:
       properties:
         workspaceId: { type: [string, 'null'], format: uuid, description: 'PLAN-0647 D-678: optional. Omitted/null together with no X-Workspace-Id means a workspace-less (pure-chat) session; an explicit UUID is an explicit workspace surface (same membership + write-role gate as the path form). The interceptor first-active-workspace fallback is never used for this decision.' }
         title: { type: [string, 'null'] }
-        modelProvider: { type: [string, 'null'], description: 'Optional. When providerConnectionId, modelProvider and modelName are all omitted, CP resolves the default binding (AgentPrincipal.defaultModelProvider/defaultModelName, else the effective model-config profile) and persists it; a Session can no longer be created without a binding (400 PROVIDER_REQUIRED). An explicit value always wins over the default resolution.' }
+        modelProvider: { type: [string, 'null'], description: 'Optional. When providerConnectionId, modelProvider and modelName are all omitted, CP attempts the default binding (AgentPrincipal.defaultModelProvider/defaultModelName, else the effective model-config profile). A missing or not-yet-usable default leaves the Session in an explicit unbound state; creation succeeds. An explicit value always wins, and the target Agent resolves/validates its own model connection when a message is actually sent to it.' }
         modelName: { type: [string, 'null'], description: 'Optional; resolved together with modelProvider. Explicit values are never overwritten by the default resolution.' }
-        providerConnectionId: { type: [string, 'null'], description: 'Optional. When omitted but provider/model are given, CP resolves the single usable chat connection; multiple matches fail with 400 PROVIDER_CONNECTION_AMBIGUOUS.' }
-        agentPrincipalId: { type: string, format: uuid, description: 'Required at creation; CP writes this principal as the Session PRIMARY participant.' }
+        providerConnectionId: { type: [string, 'null'], description: 'Optional. When omitted, the Session remains creatable without a connection; the target Agent resolves its usable chat connection at send/run admission. An explicit id is still validated before the Session row is written.' }
+        agentPrincipalId: { type: string, format: uuid, description: 'Optional at creation; CP adds this principal as the first Agent in the Session default TO set. Creation never fails because a connection is missing.' }
         contextTemplateLayer: { type: string, enum: [instance, user, workspace], description: 'Optional explicit Context Template selection; all three fields must be supplied together, otherwise the server applies its default resolution.' }
         contextTemplateId: { type: string, format: uuid }
         contextTemplateVersion: { type: integer, minimum: 1 }
@@ -13419,7 +13421,7 @@ components:
        additionalProperties: false
        required: [agentPrincipalId, task]
        properties:
-         agentPrincipalId: { type: string, format: uuid, description: The agent principal that owns the child Session PRIMARY participant; must be visible to the caller in this workspace. }
+         agentPrincipalId: { type: string, format: uuid, description: The agent principal added to the child Session default TO set; must be visible to the caller in this workspace. }
          task: { type: string, minLength: 1, maxLength: 4000, description: Human-authored task description; becomes the child Session's first user Message. }
     DelegationSpawnResponse:
        type: object
@@ -13579,7 +13581,7 @@ components:
         participantId: { type: string, format: uuid }
         principalKind: { type: string, enum: [HUMAN, AGENT] }
         principalId: { type: string, format: uuid, description: Polymorphic reference — no FK by design (R2) }
-        role: { type: string, enum: [PRIMARY, MEMBER, GUARD] }
+        role: { type: string, enum: [MEMBER, GUARD] }
         orderIndex: { type: integer, description: 'R4: 10, 20, 30 …; deletes leave gaps and never renumber' }
         wakePolicy: { type: string, enum: [ALL_MESSAGES, MENTION, SCHEDULE] }
         wakeConfig: { type: [object, 'null'], description: 'PLAN-0624 Q4: per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds defaults to [0, interval*0.1), maxConcurrent defaults to the governor JOB ceiling', properties: { intervalSeconds: { type: integer }, jitterSeconds: { type: integer }, maxConcurrent: { type: integer } } }
@@ -13637,7 +13639,7 @@ components:
       properties:
         principalKind: { type: string, enum: [HUMAN, AGENT] }
         principalId: { type: string, format: uuid }
-        role: { type: string, enum: [MEMBER, GUARD], default: MEMBER, description: PRIMARY is created with the session (D23-13) }
+        role: { type: string, enum: [MEMBER, GUARD], default: MEMBER, description: 'A participant is a member or guard; the answering default is the separate 0..N default TO set.' }
         wakePolicy: { type: string, enum: [ALL_MESSAGES, MENTION, SCHEDULE], default: MENTION, description: 'SCHEDULE requires wakeConfig' }
         respondPolicy: { type: string, enum: [ALWAYS, WHEN_MENTIONED, JUDGE, MUTED], default: WHEN_MENTIONED }
         deliveryDefaults: { type: [array, 'null'], description: 'PLAN-0690 T2.1: default delivery targets; duplicates are collapsed, values outside {to,cc,mention_only} are 400 PARTICIPANT_DELIVERY_DEFAULTS_INVALID', items: { type: string, enum: [to, cc, mention_only] } }
@@ -13718,7 +13720,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         title: { type: [string, 'null'] }
-        agentPrincipalId: { type: [string, 'null'], format: uuid, description: Sourced from the Session PRIMARY participant. }
+        agentPrincipalId: { type: [string, 'null'], format: uuid, description: The first enabled Agent in the Session default TO set; null when that set is empty. }
         modelProvider: { type: [string, 'null'] }
         modelName: { type: [string, 'null'] }
         providerConnectionId: { type: [string, 'null'], format: uuid }
@@ -14486,7 +14488,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         sessionId: { type: string, format: uuid }
-        principalId: { type: string, format: uuid, description: 'the session''s own PRIMARY agent principal' }
+        principalId: { type: string, format: uuid, description: 'the session''s first default-TO agent principal' }
         atoms: { type: array, items: { $ref: '#/components/schemas/SessionTemporaryGrantAtom' } }
         grantedBy: { type: string, format: uuid, description: 'the human who issued it (always the session creator)' }
         grantedAt: { type: string, format: date-time }
