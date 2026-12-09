@@ -71,7 +71,7 @@ function governanceView(overrides: Record<string, unknown> = {}) {
                 title: "可读会话",
                 readable: true,
                 archived: false,
-                role: "PRIMARY",
+                role: "MEMBER",
                 kind: null,
                 spawnedFromSessionId: null,
                 spawnedAt: null,

@@ -107,7 +107,7 @@ const stubs = {
     VoiceInput: { template: "<div />" },
 };
 
-const PRIMARY_ID = "11111111-1111-4111-8111-111111111111";
+const DEFAULT_TO_ID = "11111111-1111-4111-8111-111111111111";
 const SELF_ID = "22222222-2222-4222-8222-222222222222";
 const HELPER_ID = "33333333-3333-4333-8333-333333333333";
 const COLLEAGUE_ID = "44444444-4444-4444-8444-444444444444";
@@ -133,7 +133,7 @@ function participant(overrides: Partial<SessionParticipantView>): SessionPartici
 function roster(): SessionParticipantView[] {
     return [
         participant({
-            participantId: PRIMARY_ID,
+            participantId: DEFAULT_TO_ID,
             principalKind: "AGENT",
             displayName: "Alpha",
             role: "MEMBER",
@@ -284,7 +284,7 @@ describe("task-50 composer 两词制（发送 / 抄送）", () => {
 
         const kinds = candidateKinds("cc", wrapper);
         expect(kinds, "抄送栏必须渲染并带候选").not.toBeNull();
-        // 花名册 2 AGENT + 2 HUMAN。task-55（D-1882③）**翻转**了这里的读数：改前默认代发（PRIMARY=Alpha）
+        // 花名册 2 AGENT + 2 HUMAN。task-55（D-1882③）**翻转**了这里的读数：改前默认代发（默认 TO=Alpha）
         // 被排除 ⇒ 3 条；代发入口移除后没有代发可排除 ⇒ 4 条全在。
         // 这几个数仍是**读数**不是装饰：「人类从候选里消失」依旧只可能是回归。
         expect(kinds).toEqual({

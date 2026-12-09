@@ -94,7 +94,7 @@ const stubs = {
     Send: { template: "<span />" },
 };
 
-const PRIMARY_ID = "11111111-1111-4111-8111-111111111111";
+const DEFAULT_TO_ID = "11111111-1111-4111-8111-111111111111";
 const HELPER_ID = "33333333-3333-4333-8333-333333333333";
 const HUMAN_ID = "44444444-4444-4444-8444-444444444444";
 // task-102：调用者本人（登录用户）的 user id —— 名册里那一行的 principalId 就是它。
@@ -120,7 +120,7 @@ function participant(overrides: Partial<SessionParticipantView>): SessionPartici
 function roster(): SessionParticipantView[] {
     return [
         participant({
-            participantId: PRIMARY_ID,
+            participantId: DEFAULT_TO_ID,
             displayName: "Alpha",
             role: "MEMBER",
             deliveryDefaults: ["to"],
@@ -242,7 +242,7 @@ describe("InputArea 发送多选（PLAN-0665 M2 T2.1）", () => {
                 .findAll('[data-testid="to-targets-chip"]')
                 .map((chip) => chip.attributes("data-participant-id"))
                 .sort(),
-        ).toEqual([PRIMARY_ID, HELPER_ID].sort());
+        ).toEqual([DEFAULT_TO_ID, HELPER_ID].sort());
 
         await wrapper.get('[data-testid="chat-input"]').setValue("hello both");
         await wrapper.get('[data-testid="chat-send-button"]').trigger("click");
@@ -250,7 +250,7 @@ describe("InputArea 发送多选（PLAN-0665 M2 T2.1）", () => {
 
         const emitted = wrapper.emitted("send");
         expect(emitted).toBeTruthy();
-        expect(emitted![0][4]).toEqual([PRIMARY_ID, HELPER_ID]);
+        expect(emitted![0][4]).toEqual([DEFAULT_TO_ID, HELPER_ID]);
     });
 
     it("removes the last target chip ⇒ emits an EXPLICIT empty set (task-450 / F-12)", async () => {
@@ -386,7 +386,7 @@ describe("InputArea · task-453 发送让位默认代发", () => {
         await flushPromises();
         await pickTo(wrapper, "Alpha");
         const args = await send(wrapper);
-        expect(args[4]).toEqual([PRIMARY_ID]);
+        expect(args[4]).toEqual([DEFAULT_TO_ID]);
         expect(args[2], "缺席是 CP 允许的形态：归属由 TO 里第一个 AGENT 目标决定").toBeUndefined();
     });
 
@@ -395,13 +395,13 @@ describe("InputArea · task-453 发送让位默认代发", () => {
         await flushPromises();
         const args = await send(wrapper);
         expect(args[4]).toBeUndefined();
-        expect(args[2], "入口移除后 UI 不再自动带 PRIMARY 代发（D-1882③）").toBeUndefined();
+        expect(args[2], "入口移除后 UI 不再自动带默认 TO 代发（D-1882③）").toBeUndefined();
     });
 });
 
 /** task-55（D-1882③）：原节钉「让位后抄送候选按**有效**代发排除」；入口移除后没有代发可排除。 */
 describe("InputArea · task-55 抄送候选不再排除代发身份", () => {
-    it("原默认代发（PRIMARY）现在恒在抄送候选里", async () => {
+    it("原默认代发（默认 TO）现在恒在抄送候选里", async () => {
         storeState.canSpeakAs = true;
         storeState.speakAsCandidates = roster();
         storeState.participants = roster();
@@ -419,13 +419,13 @@ describe("InputArea · task-55 抄送候选不再排除代发身份", () => {
                 (c) => c.participantId,
             );
         };
-        // 改前这一格**不含** PRIMARY（默认代发把它剔掉了）⇒ 翻转是本卡的真实语义变化，不是笔误。
-        expect(candidateIds()).toContain(PRIMARY_ID);
+        // 改前这一格**不含**默认 TO（默认代发把它剔掉了）⇒ 翻转是本卡的真实语义变化，不是笔误。
+        expect(candidateIds()).toContain(DEFAULT_TO_ID);
         await wrapper.get('[data-testid="to-targets-input"]').setValue("Helper");
         await wrapper.get('[data-testid="to-targets-input"]').trigger("keydown", { key: " " });
         await flushPromises();
         const idsAfter = candidateIds();
-        expect(idsAfter).toContain(PRIMARY_ID);
+        expect(idsAfter).toContain(DEFAULT_TO_ID);
         expect(idsAfter).not.toContain(HELPER_ID);
     });
 });
@@ -602,7 +602,7 @@ describe("task-102：TO/CC 候选排除「调用者自己的真人行」", () =>
         // ② 别人的真人行没被一起剔掉 —— 防「整栏过滤过宽」（task-88 的人类 TO 能力还在）。
         expect(ids).toContain(HUMAN_ID);
         // ③ AGENT 行也还在（202 的正常形态：as ∈ TO 合法，不得剔除）。
-        expect(ids).toContain(PRIMARY_ID);
+        expect(ids).toContain(DEFAULT_TO_ID);
         expect(ids).toContain(HELPER_ID);
         wrapper.unmount();
     });
@@ -656,7 +656,7 @@ describe("task-102：TO/CC 候选排除「调用者自己的真人行」", () =>
         await flushPromises();
 
         expect(candidatesOf("to-targets", wrapper)!.map((item) => item.participantId)).toContain(
-            PRIMARY_ID,
+            DEFAULT_TO_ID,
         );
 
         await wrapper.get('[data-testid="to-targets-input"]').setValue("Alpha");
@@ -672,7 +672,7 @@ describe("task-102：TO/CC 候选排除「调用者自己的真人行」", () =>
         await flushPromises();
         const args = wrapper.emitted("send")![0];
         expect(args[2], "UI 恒不带 asParticipantId").toBeUndefined();
-        expect(args[4]).toEqual([PRIMARY_ID]);
+        expect(args[4]).toEqual([DEFAULT_TO_ID]);
         wrapper.unmount();
     });
 

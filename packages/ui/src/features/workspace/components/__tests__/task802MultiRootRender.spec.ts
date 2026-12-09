@@ -18,7 +18,7 @@ import { api } from "../../../../composables/api";
 
 const WORKSPACE_ID = "1a6cbc63-0000-4000-8000-000000000802";
 
-const PRIMARY = {
+const MAIN_ROOT = {
         id: WORKSPACE_ID,
         alias: "alpha",
         position: 0,
@@ -50,7 +50,7 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
 
 const mockedApi = vi.mocked(api, true);
 
-function patchWorkspace(roots: (typeof PRIMARY | typeof SECONDARY)[]) {
+function patchWorkspace(roots: (typeof MAIN_ROOT | typeof SECONDARY)[]) {
     useAuthStore().$patch({
         workspace: {
             id: WORKSPACE_ID,
@@ -87,7 +87,7 @@ beforeEach(() => {
 
 describe("task-802 多根渲染：投影决定平铺还是分组", () => {
     it("roots.length=2 ⇒ 渲染两个根头（主根 + 次根）", async () => {
-        patchWorkspace([PRIMARY, SECONDARY]);
+        patchWorkspace([MAIN_ROOT, SECONDARY]);
         const ws = useWorkspaceStore();
         expect(ws.workspaceRoots).toHaveLength(2);
         expect(ws.isMultiRoot).toBe(true);
@@ -102,7 +102,7 @@ describe("task-802 多根渲染：投影决定平铺还是分组", () => {
     });
 
     it("roots.length=1 ⇒ 单根平铺，不渲染任何根头", async () => {
-        patchWorkspace([PRIMARY]);
+        patchWorkspace([MAIN_ROOT]);
         const ws = useWorkspaceStore();
         expect(ws.isMultiRoot).toBe(false);
 

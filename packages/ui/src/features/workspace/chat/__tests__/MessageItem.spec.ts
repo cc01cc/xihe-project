@@ -493,7 +493,7 @@ describe("MessageItem responder identity", () => {
         wrapper.unmount();
     });
 
-    it("renders no identity row for a message without attribution (never back-fills PRIMARY)", () => {
+    it("renders no identity row for a message without attribution (never back-fills a responder)", () => {
         const wrapper = mountMessage({ participantId: undefined });
         expect(wrapper.find('[data-testid="message-responder"]').exists()).toBe(false);
         expect(wrapper.get('[data-slot="message"]').attributes("data-align")).toBe("start");
@@ -758,7 +758,7 @@ describe("MessageItem actor badges (PLAN-0659 T1.2)", () => {
         wrapper.unmount();
     });
 
-    it("renders no actor anywhere without server attribution (never back-fills PRIMARY)", () => {
+    it("renders no actor anywhere without server attribution (never back-fills a responder)", () => {
         const wrapper = mountActorMessage(
             { participantId: undefined, marker: "status", status: "thinking" },
             { showActor: true },

@@ -72,7 +72,7 @@ vi.mock("../../../stores/auth", () => ({
 
 const mockedApi = vi.mocked(api, true);
 
-const PRIMARY_ROOT = {
+const MAIN_ROOT = {
         id: "ws-test",
         alias: "alpha",
         position: 0,
@@ -91,8 +91,8 @@ function seedMultiRootWorkspace() {
     authState.workspace = {
         id: "ws-test",
         hostPath: "H:/mock/alpha",
-        defaultWorkingRootId: PRIMARY_ROOT.id,
-        roots: [PRIMARY_ROOT, SECONDARY_ROOT],
+        defaultWorkingRootId: MAIN_ROOT.id,
+        roots: [MAIN_ROOT, SECONDARY_ROOT],
     };
 }
 
@@ -130,8 +130,8 @@ describe("workspace store multi-root grouping (PLAN-0639 M2)", () => {
     it("treats a single-root workspace as flat (no grouping)", () => {
         authState.workspace = {
             id: "ws-test",
-            defaultWorkingRootId: PRIMARY_ROOT.id,
-            roots: [PRIMARY_ROOT],
+            defaultWorkingRootId: MAIN_ROOT.id,
+            roots: [MAIN_ROOT],
         };
         const store = useWorkspaceStore();
         expect(store.workspaceRoots).toHaveLength(1);
@@ -169,28 +169,28 @@ describe("workspace store multi-root grouping (PLAN-0639 M2)", () => {
     it("auto-expands the primary root group but honors an explicit collapse", () => {
         seedMultiRootWorkspace();
         const store = useWorkspaceStore();
-        expect(store.isRootExpanded(PRIMARY_ROOT.id)).toBe(true);
-        store.toggleRoot(PRIMARY_ROOT.id);
-        expect(store.isRootExpanded(PRIMARY_ROOT.id)).toBe(false);
-        store.toggleRoot(PRIMARY_ROOT.id);
-        expect(store.isRootExpanded(PRIMARY_ROOT.id)).toBe(true);
+        expect(store.isRootExpanded(MAIN_ROOT.id)).toBe(true);
+        store.toggleRoot(MAIN_ROOT.id);
+        expect(store.isRootExpanded(MAIN_ROOT.id)).toBe(false);
+        store.toggleRoot(MAIN_ROOT.id);
+        expect(store.isRootExpanded(MAIN_ROOT.id)).toBe(true);
     });
 
     it("default root load sends the explicit rootId", async () => {
         seedMultiRootWorkspace();
         mockDirectoryListing();
         const store = useWorkspaceStore();
-        await store.loadRootTree(PRIMARY_ROOT.id);
-        expect(mockedApi.listDirectory).toHaveBeenCalledWith("", "ws-test", PRIMARY_ROOT.id);
+        await store.loadRootTree(MAIN_ROOT.id);
+        expect(mockedApi.listDirectory).toHaveBeenCalledWith("", "ws-test", MAIN_ROOT.id);
     });
 
     it("sorts root groups by position while keeping the default keyed by rootId", async () => {
         authState.workspace = {
             id: "ws-test",
-            defaultWorkingRootId: PRIMARY_ROOT.id,
+            defaultWorkingRootId: MAIN_ROOT.id,
             roots: [
                 { ...SECONDARY_ROOT, position: 0 },
-                { ...PRIMARY_ROOT, position: 2 },
+                { ...MAIN_ROOT, position: 2 },
             ],
         };
         const { readFilePreview } = await import("../composables/fileService");
@@ -199,17 +199,17 @@ describe("workspace store multi-root grouping (PLAN-0639 M2)", () => {
 
         expect(store.workspaceRoots.map((root) => root.id)).toEqual([
             SECONDARY_ROOT.id,
-            PRIMARY_ROOT.id,
+            MAIN_ROOT.id,
         ]);
-        expect(store.defaultWorkingRootId).toBe(PRIMARY_ROOT.id);
-        expect(store.defaultRoot?.id).toBe(PRIMARY_ROOT.id);
+        expect(store.defaultWorkingRootId).toBe(MAIN_ROOT.id);
+        expect(store.defaultRoot?.id).toBe(MAIN_ROOT.id);
 
         await store.openFile("alpha.md");
         expect(readFilePreview).toHaveBeenCalledWith(
             "alpha.md",
             undefined,
             "ws-test",
-            PRIMARY_ROOT.id,
+            MAIN_ROOT.id,
         );
     });
 
@@ -217,7 +217,7 @@ describe("workspace store multi-root grouping (PLAN-0639 M2)", () => {
         authState.workspace = {
             id: "ws-test",
             defaultWorkingRootId: "deleted-root",
-            roots: [PRIMARY_ROOT],
+            roots: [MAIN_ROOT],
         };
         const store = useWorkspaceStore();
 
@@ -233,8 +233,8 @@ describe("workspace store multi-root grouping (PLAN-0639 M2)", () => {
             id: "ws-test",
             hostPath: "H:/mock/secret-owner-path",
             workspaceRole: "EDITOR",
-            defaultWorkingRootId: PRIMARY_ROOT.id,
-            roots: [PRIMARY_ROOT],
+            defaultWorkingRootId: MAIN_ROOT.id,
+            roots: [MAIN_ROOT],
         };
         const store = useWorkspaceStore();
 
@@ -246,8 +246,8 @@ describe("workspace store multi-root grouping (PLAN-0639 M2)", () => {
             id: "ws-test",
             hostPath: "H:/mock/owner-path",
             workspaceRole: "OWNER",
-            defaultWorkingRootId: PRIMARY_ROOT.id,
-            roots: [PRIMARY_ROOT],
+            defaultWorkingRootId: MAIN_ROOT.id,
+            roots: [MAIN_ROOT],
         };
         const store = useWorkspaceStore();
 
@@ -304,7 +304,7 @@ describe("workspace store multi-root grouping (PLAN-0639 M2)", () => {
             source: "runtime",
         });
 
-        expect(mockedApi.listDirectory).toHaveBeenCalledWith("", "ws-test", PRIMARY_ROOT.id);
+        expect(mockedApi.listDirectory).toHaveBeenCalledWith("", "ws-test", MAIN_ROOT.id);
         expect(mockedApi.listDirectory).not.toHaveBeenCalledWith("", "ws-test", SECONDARY_ROOT.id);
     });
 
@@ -324,7 +324,7 @@ describe("workspace store multi-root grouping (PLAN-0639 M2)", () => {
         });
 
         const calls = mockedApi.listDirectory.mock.calls;
-        expect(calls).toContainEqual(["", "ws-test", PRIMARY_ROOT.id]);
+        expect(calls).toContainEqual(["", "ws-test", MAIN_ROOT.id]);
         expect(calls).toContainEqual(["", "ws-test", SECONDARY_ROOT.id]);
     });
 

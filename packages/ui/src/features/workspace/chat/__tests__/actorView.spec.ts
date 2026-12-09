@@ -5,7 +5,7 @@ import { actorOf, hasMultipleActors } from "../actorView";
 /**
  * PLAN-0659 T1.2：actor 徽标派生的纯函数面。
  *
- * 钉三件事：① 只从服务端归因（参与者行）派生，没有归因就是 `undefined`（不猜 PRIMARY）；
+ * 钉三件事：① 只从服务端归因（参与者行）派生，没有归因就是 `undefined`（不猜默认回答者）；
  * ② 名字/首字母走既有 `participantInitials` 口径（UUID 永不上屏）；③ 徽标只在
  * 混主体线程挂（`hasMultipleActors`），单主体线程不重复刷身份。
  */
@@ -46,7 +46,7 @@ describe("actorOf (PLAN-0659 T1.2)", () => {
         expect(actor?.principalId).toBe("part-nameless");
     });
 
-    it("returns undefined without server attribution (no PRIMARY guessing)", () => {
+    it("returns undefined without server attribution (no default responder guessing)", () => {
         expect(actorOf(undefined, "未知用户")).toBeUndefined();
     });
 

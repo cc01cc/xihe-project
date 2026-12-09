@@ -2529,7 +2529,7 @@ describe("getSessionParticipants strict envelope (PLAN-0623 D23-25)", () => {
         principalKind: "AGENT",
         principalId: "9f1d0c1e-1111-4111-8111-aaaaaaaaaaaa",
         displayName: "Research Agent",
-        role: "PRIMARY",
+        role: "MEMBER",
         orderIndex: 10,
         wakePolicy: "ALL_MESSAGES",
         respondPolicy: "ALWAYS",

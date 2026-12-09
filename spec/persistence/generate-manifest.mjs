@@ -126,6 +126,7 @@ assignDomain('collaboration', [
   'calendar_events',
   'calendar_reminder_configs',
   'collab_decisions',
+  'scratchpad_containers',
   'scratchpad_notebooks',
 ]);
 assignDomain('automation', [
@@ -369,8 +370,9 @@ assignScope({ kind: 'owner', keys: ['owner_type', 'owner_id'] }, [
 ]);
 assignScope(
   { kind: 'owner', keys: ['owner_principal_type', 'owner_principal_id'] },
-  ['scratchpad_notebooks'],
+  ['scratchpad_containers'],
 );
+assignScope({ kind: 'derived', via: 'scratchpad_containers.id' }, ['scratchpad_notebooks']);
 assignScope({ kind: 'derived', via: 'sessions.workspace_id' }, ['proxy_session_selection']);
 assignScope({ kind: 'derived', via: 'chat_runs.workspace_id' }, ['proxy_run_freeze']);
 assignScope(
@@ -446,6 +448,7 @@ assignRls('force', [
   'mcp_workspace_materialization_state',
   'mcp_workspace_materializations',
   'plugin_bindings',
+  'scratchpad_containers',
   'scratchpad_notebooks',
   'provider_credential_leases',
   'sessions',

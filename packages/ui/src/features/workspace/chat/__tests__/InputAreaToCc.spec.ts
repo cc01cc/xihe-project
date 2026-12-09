@@ -64,7 +64,7 @@ const stubs = {
     Send: { template: "<span />" },
 };
 
-const PRIMARY_ID = "11111111-1111-4111-8111-111111111111";
+const DEFAULT_TO_ID = "11111111-1111-4111-8111-111111111111";
 const SELF_ID = "22222222-2222-4222-8222-222222222222";
 const HELPER_ID = "33333333-3333-4333-8333-333333333333";
 /** task-115：当前登录用户（`authStore.user.id`）—— 名册里自己的真人行 `principalId` 就是它。 */
@@ -89,11 +89,11 @@ function participant(overrides: Partial<SessionParticipantView>): SessionPartici
     };
 }
 
-/** 典型会话：PRIMARY agent（我能代发）+ 我自己 + 一个 MEMBER agent Helper。 */
+/** 典型会话：默认 TO agent（我能代发）+ 我自己 + 一个 MEMBER agent Helper。 */
 function roster(): SessionParticipantView[] {
     return [
         participant({
-            participantId: PRIMARY_ID,
+            participantId: DEFAULT_TO_ID,
             principalKind: "AGENT",
             displayName: "Alpha",
             role: "MEMBER",
@@ -148,8 +148,8 @@ beforeEach(() => {
 describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
     // 2026-11-04 用户裁定：「发送 / 抄送」都是「输入 + 候选浮层」，空格结束一个名字。
     it("不再有代发默认选中：speak-as 面全缺，发送不带 as（task-55 / D-1882③）", async () => {
-        // 改前这条钉的是「代发栏自动默认选中 PRIMARY」；入口移除后判据换轴 —— **没有任何代发面**，
-        // 且发送的第 3 位恒 undefined（CP 靠会话 PRIMARY 行 + TO 决定归属）。
+        // 改前这条钉的是「代发栏自动默认选中默认 TO」；入口移除后判据换轴 —— **没有任何代发面**，
+        // 且发送的第 3 位恒 undefined（CP 靠会话默认 TO 成员行 + TO 决定归属）。
         storeState.canSpeakAs = true;
         storeState.speakAsCandidates = roster().filter((item) => item.selfOwned);
         const wrapper = mountInputArea();
@@ -224,7 +224,7 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
                 .findAll('[data-testid="cc-chip"]')
                 .map((chip) => chip.attributes("data-participant-id"))
                 .sort(),
-        ).toEqual([HELPER_ID, PRIMARY_ID].sort());
+        ).toEqual([HELPER_ID, DEFAULT_TO_ID].sort());
     });
 
     it("输入不存在的人名时不落 chip，并给出提示", async () => {
@@ -492,7 +492,7 @@ describe("task-115：@ 自己不再把自己塞进抄送（名册口径对齐 CP
             wrapper
                 .findAll('[data-testid="to-targets-chip"]')
                 .map((chip) => chip.attributes("data-participant-id")),
-        ).toEqual([PRIMARY_ID]);
+        ).toEqual([DEFAULT_TO_ID]);
         wrapper.unmount();
     });
 

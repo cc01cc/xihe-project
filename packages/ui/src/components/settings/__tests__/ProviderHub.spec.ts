@@ -719,7 +719,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
             },
         },
     };
-    const PROFILE_PRIMARY = JSON.stringify({
+    const PROFILE_MAIN = JSON.stringify({
         providerId: "example",
         connectionKey: "primary",
         model: "mimo-v2.5",
@@ -767,7 +767,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
     }
 
     it("pins the stored default connection on top with a badge, not repeated in groups", async () => {
-        mockHubFetch({ profile: PROFILE_PRIMARY });
+        mockHubFetch({ profile: PROFILE_MAIN });
         vi.mocked(listProviderConnections).mockResolvedValue({ connections: [user, second] });
         const wrapper = await mountHub();
 
@@ -914,7 +914,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
     });
 
     it("saves per-model sampling params into the whole-unit modelParams map", async () => {
-        mockHubFetch({ profile: PROFILE_PRIMARY });
+        mockHubFetch({ profile: PROFILE_MAIN });
         vi.mocked(listProviderConnections).mockResolvedValue({ connections: [user, second] });
         const wrapper = await mountHub();
 
@@ -945,7 +945,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
 
         const puts = llmPuts();
         expect(puts).toHaveLength(1);
-        expect(puts[0]!.body.profile).toBe(PROFILE_PRIMARY);
+        expect(puts[0]!.body.profile).toBe(PROFILE_MAIN);
         expect(JSON.parse(puts[0]!.body.modelParams ?? "{}")).toEqual({
             "mimo-v2.5": { maxTokens: 4096, temperature: 0.7, timeout: 60 },
         });
@@ -973,7 +973,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
             if (parsed.pathname.includes("/config/")) {
                 return Promise.resolve({
                     domain: "model-config",
-                    entries: { profile: PROFILE_PRIMARY, modelParams: storedParams },
+                    entries: { profile: PROFILE_MAIN, modelParams: storedParams },
                     envOverridden: {},
                 } as never);
             }
@@ -1009,7 +1009,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
     });
 
     it("shows model details with catalog metadata and 未知 fallbacks (T3.3)", async () => {
-        mockHubFetch({ profile: PROFILE_PRIMARY });
+        mockHubFetch({ profile: PROFILE_MAIN });
         vi.mocked(listProviderConnections).mockResolvedValue({ connections: [user] });
         const wrapper = await mountHub();
 
@@ -1024,7 +1024,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
     });
 
     it("shows 未知 for catalog models without metadata (T3.3)", async () => {
-        mockHubFetch({ profile: PROFILE_PRIMARY });
+        mockHubFetch({ profile: PROFILE_MAIN });
         vi.mocked(listProviderConnections).mockResolvedValue({ connections: [user] });
         const wrapper = await mountHub();
 

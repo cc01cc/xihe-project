@@ -381,6 +381,8 @@ export function normalizeSession(
         workspaceId: workspaceId ?? null,
         agentPrincipalId:
             typeof record.agentPrincipalId === "string" ? record.agentPrincipalId : null,
+        // task-2197: the Session owner is sessions.user_id, projected for owner-only settings.
+        ownerUserId: typeof record.ownerUserId === "string" ? record.ownerUserId : null,
         isolation:
             record.isolation === "scoped" || record.isolation === "workspace"
                 ? record.isolation

@@ -39,8 +39,8 @@
             "bytes": 24271
         },
         "src/components/settings/SettingsSidebar.vue": {
-            "lines": 668,
-            "bytes": 36924
+            "lines": 676,
+            "bytes": 37162
         },
         "src/components/sidebar/Sidebar.vue": {
             "lines": 550,
@@ -75,8 +75,8 @@
             "bytes": 18735
         },
         "src/features/workspace/chat/components/InputArea.vue": {
-            "lines": 889,
-            "bytes": 43312
+            "lines": 890,
+            "bytes": 40382
         },
         "src/features/workspace/chat/components/MessageItem.vue": {
             "lines": 839,
@@ -131,8 +131,8 @@
             "bytes": 26186
         },
         "src/features/workspace/components/WorkspaceMembersPanel.vue": {
-            "lines": 197,
-            "bytes": 8691
+            "lines": 198,
+            "bytes": 8731
         },
         "src/features/workspace/components/WorkspaceShellDockview.vue": {
             "lines": 731,
@@ -171,8 +171,8 @@
             "bytes": 28810
         },
         "src/lib/configSchemaCatalog.ts": {
-            "lines": 725,
-            "bytes": 19484
+            "lines": 742,
+            "bytes": 20237
         },
         "src/lib/logger.ts": {
             "lines": 589,
@@ -208,7 +208,7 @@
         },
         "src/views/settings/AuditView.vue": {
             "lines": 287,
-            "bytes": 12913
+            "bytes": 12979
         },
         "src/views/settings/AuthorizationOverviewView.vue": {
             "lines": 987,
@@ -231,5 +231,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-12-09T07:10:08.878Z"
+    "generatedAt": "2026-12-09T16:16:06.000Z"
 }

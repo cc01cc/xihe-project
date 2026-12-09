@@ -188,8 +188,6 @@
         "src/features/org-members/__tests__/useOrgUnitTree.spec.ts",
         "src/features/org-members/__tests__/useOrgUnitWrites.spec.ts",
         "src/features/resources/components/__tests__/ResourceNav.spec.ts",
-        "src/features/resources/context-templates/__tests__/ContextTemplatesView.spec.ts",
-        "src/features/resources/context-templates/__tests__/contextTemplateLibrary.spec.ts",
         "src/features/resources/credentials/__tests__/CredentialsResourceTable.spec.ts",
         "src/features/resources/mcp/__tests__/McpBudgetPanel.spec.ts",
         "src/features/resources/model-templates/__tests__/ModelRequestTemplatesView.spec.ts",

@@ -1390,7 +1390,7 @@ describe("parseParticipantEnvelope", () => {
     });
 
     it("returns undefined when the envelope carries no attribution at all", () => {
-        // Unknown must stay unknown: callers skip the fast path and never fill in PRIMARY.
+        // Unknown must stay unknown: callers skip the fast path and never fill in a responder.
         expect(parseParticipantEnvelope('{"content":"hi"}')).toBeUndefined();
         expect(parseParticipantEnvelope("not json")).toBeUndefined();
     });
