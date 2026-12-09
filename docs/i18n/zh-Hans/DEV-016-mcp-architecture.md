@@ -108,7 +108,7 @@ plugin runner 的 env 是独立生命周期：只来自 `PluginRunnerSpec.env`�
 Runtime 工具的权威是握手时返回的清单，不在文档抄快照。需要核对时先起栈，再读真实响应：
 
 ```powershell
-mise run dev:host
+mise run dev
 curl.exe -s http://127.0.0.1:12631/api/v1/mcp -H "Authorization: Bearer <token>"
 ```
 

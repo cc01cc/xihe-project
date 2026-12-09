@@ -2,9 +2,9 @@
 /**
  * PLAN-0632: the **only** guard between the two launcher implementations.
  *
- * The product ships one launcher: `scripts/pkg/launcher/src/com/cc01cc/xihe/pkg/Launcher.java`
- * (a clean Windows machine has no Node, so the installer cannot ship `scripts/pkg/launcher.mjs`).
- * The Node lane (`scripts/lib/service-supervisor.mjs` + `scripts/pkg/launcher.mjs`) is kept as the
+ * The product ships one launcher: `packages/pkg/launcher/src/com/cc01cc/xihe/pkg/Launcher.java`
+ * (a clean Windows machine has no Node, so the installer cannot ship `packages/pkg/launcher.mjs`).
+ * The Node lane (`packages/xhkit/src/lib/service-supervisor.mts` + `packages/pkg/launcher.mjs`) is kept as the
  * dev/CI equivalent. Two implementations of one ordering contract drift silently unless something
  * compares them; this test is that something.
  *
@@ -15,7 +15,7 @@
  *      `*_TIMEOUT_MS`). The Java file's own comment claims the numbers are copied from Node, so
  *      the claim is checked instead of trusted.
  *
- * Run: `node --test scripts/pkg/phase-parity.test.mjs` (from the A03 repo root).
+ * Run: `node --test packages/pkg/phase-parity.test.mjs` (from the A03 repo root).
  * Zero dependencies; reads the two source files as text and imports the Node module directly.
  */
 import assert from 'node:assert/strict';

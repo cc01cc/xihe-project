@@ -3,9 +3,9 @@
  * PLAN-0650 A-4: the packaging security gate, pinned as a static test.
  *
  * Why a text-level test instead of a Java test: the launcher is a single file compiled by
- * `javac` inside `scripts/pkg/build-installer.mjs` — there is no Java test harness, no test
+ * `javac` inside `packages/pkg/build-installer.mjs` — there is no Java test harness, no test
  * classpath and no JUnit dependency in the package (and adding one to a double-click installer
- * build would be its own cost). `scripts/pkg/phase-parity.test.mjs` established the pattern in
+ * build would be its own cost). `packages/pkg/phase-parity.test.mjs` established the pattern in
  * this repo: read the Java source as text, assert the literals that must never drift.
  *
  * What is asserted (all literal, no "close enough"):
@@ -18,7 +18,7 @@
  *   6. ordering invariants: secrets are validated before anything spawns, and the attestation is
  *      emitted before the first-run work (otherwise it is written into a log that gets truncated).
  *
- * Run: `node --test scripts/pkg/launcher-security.test.mjs` (from the A03 repo root).
+ * Run: `node --test packages/pkg/launcher-security.test.mjs` (from the A03 repo root).
  * It must also appear in a mise `run = ...` line (scripts/test-wiring.test.mjs enforces that).
  */
 import assert from 'node:assert/strict';

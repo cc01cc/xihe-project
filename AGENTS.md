@@ -22,7 +22,7 @@
 ## 上手与命令（Setup & Commands）
 
 - 安装/前置 → `DEV-002 §2`（`mise install` / `mise run setup`）。
-- 日常起服务用 `mise run dev:host`；脱机常驻才用 `dev:stack`。
+- 日常起服务用 `mise run dev`；脱机常驻才用 `dev:stack`。
 - 不直调 `stack-run.mjs` 期望服务常驻；租约细节见 `DEV-002 §3–§4.10`。
 - docker 冻结：默认 `direct_attach`；`managed_import` 与 docker 工作区均 fail-closed。
 - 禁启 `dev:full`、`dev:backend`、Compose E2E 与 `image:workspace:build`。
@@ -92,7 +92,7 @@
 ## 运行·MCP·端口（Runtime/MCP/Ports）
 
 - E2E readiness/host/Compose profile/隔离数据根/teardown/失败证据见 `DEV-002/020/021`。
-- 端口默认事实源在本仓 `scripts/lib/stack-ports.mjs`；one 侧 `config/ports.mjs` 是镜像，改一侧同批改另一侧并由 `check:ports` 校验。
+- 端口默认事实源在本仓 `packages/xhkit/src/lib/stack-ports.mts`；one 侧 `config/ports.mjs` 是镜像，改一侧同批改另一侧并由 `check:ports` 校验。
 - Agent 仅经 CP logical MCP endpoint 访问工具；CP 管 OAuth 凭证/策略，Runtime host connector 校验出网 allowlist/私网；协议/retry/endpoint 见 `DEV-014/016` + OpenAPI/inventory。
 - 用户直连 MCP mutation 与 Agent-mediated approval 是不同授权路径；改前在 `DEV-014/016` 核对 actor 与 gate owner；Fake OAuth/MCP 单独通过 ≠ 真实链路完成。
 

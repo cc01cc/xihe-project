@@ -4,9 +4,9 @@
  *
  * What it is: the product-facing supervisor that turns "double click" into "five services
  * up, in the only order that gives the user a sane first minute". It is deliberately NOT a
- * second orchestration system: ports come from `scripts/lib/stack-ports.mjs` (the repo's
+ * second orchestration system: ports come from `packages/xhkit/src/lib/stack-ports.mts` (the repo's
  * single source of truth, PLAN-0612), the ordering/gate/diagnostics live in
- * `scripts/lib/service-supervisor.mjs`, and the PID/teardown conventions mirror
+ * `packages/xhkit/src/lib/service-supervisor.mts`, and the PID/teardown conventions mirror
  * `scripts/dev-stack.mjs` (PID JSON + `taskkill /PID /T /F` + residual port check).
  *
  * What it is not (this slice): the installer, the first-run data root/secret generation, or
@@ -26,9 +26,9 @@
  *   ui  -> GET / on the CP port            (D32-06 same-origin: the CP serves the SPA)
  *
  * Usage:
- *   node scripts/pkg/launcher.mjs start  [--install DIR] [--stack N] [--exe cp=PATH]... [--skip pg]...
- *   node scripts/pkg/launcher.mjs status [--stack N] [--json]
- *   node scripts/pkg/launcher.mjs stop   [--stack N] [--json]
+ *   node packages/pkg/launcher.mjs start  [--install DIR] [--stack N] [--exe cp=PATH]... [--skip pg]...
+ *   node packages/pkg/launcher.mjs status [--stack N] [--json]
+ *   node packages/pkg/launcher.mjs stop   [--stack N] [--json]
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -149,10 +149,10 @@ export function parseArgs(argv) {
 function usage() {
   console.log(
     [
-      'usage: node scripts/pkg/launcher.mjs <start|stop|status> [options]',
+      'usage: node packages/pkg/launcher.mjs <start|stop|status> [options]',
       '',
       '  --install <dir>         安装目录（manifest 的 exe 相对此目录）',
-      '  --stack <id|N>          stack-1..stack-8（端口来自 scripts/lib/stack-ports.mjs）',
+      '  --stack <id|N>          stack-1..stack-8（端口来自 packages/xhkit/src/lib/stack-ports.mts）',
       '  --exe <service>=<path>  覆盖某个服务的可执行文件（可重复）',
       '  --skip <service>        跳过某 phase（可重复；本刀用它免 PG 做冒烟）',
       '  --timeout <svc>=<sec>   覆盖该 step 的 readiness 上限（可重复）',
@@ -501,7 +501,7 @@ async function start({ args, derived, services, logDir }) {
       const stopped = await stopServices({ started: result.started, deps, verifyPorts: () => verifyPorts(derived) });
       console.error(`[launcher] cleanup-on-failure: killed=${stopped.killed.length} residual=${stopped.residual.length}`);
     } else if (result.started.length > 0) {
-      console.error(`[launcher] 进程已保留供排查；排查完执行: node scripts/pkg/launcher.mjs stop --stack ${derived.stackId}`);
+      console.error(`[launcher] 进程已保留供排查；排查完执行: node packages/pkg/launcher.mjs stop --stack ${derived.stackId}`);
     }
     return 2;
   }

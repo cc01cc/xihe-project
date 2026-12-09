@@ -31,7 +31,7 @@ XIHE_LOG_LEVEL
 | Runtime | 控制台加文件 | `logs/runtime.log` |
 | UI | console 加 IndexedDB | 浏览器本地 |
 
-日志目录按栈隔离。`.xihe-stacks/<n>/logs/` 是 detached 栈的位置；前台 `dev:host` 的日志位置以启动输出为准。
+日志目录按栈隔离。`.xihe-stacks/<n>/logs/` 是 detached 栈的位置；前台 `mise run dev` 的日志位置以启动输出为准。
 
 ## 2. 级别配置
 

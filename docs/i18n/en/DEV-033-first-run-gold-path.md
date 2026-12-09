@@ -40,6 +40,7 @@ The completed first run must contain:
 | Default Skills | 3 starter Skills bound to `Lead` |
 
 The default workspace is backfilled after Runtime is ready.
+Its default directory is `workspaces/default` under the user data root (resolved from `XIHE_DATA_DIR` or `XIHE_WORKSPACE_HOST_ROOT`), never the installation directory.
 Seed status is persisted per group, so one failed group cannot make the other groups unrecoverable.
 
 ## 2. Start
@@ -52,14 +53,14 @@ For the development stack:
 ```powershell
 mise install
 mise run setup
-mise run dev:host
+mise run dev
 mise run reset-admin
 ```
 
 The development administrator defaults to `admin@xihe.local`.
 `mise run reset-admin` writes the password to `.local/dev/admin-password`.
 When a data root is resolvable, the same password is also written to `<data-root>/secrets/admin-credentials.json`.
-Stop with `mise run dev:host:stop`; use `mise run dev:stack -- --stack 2` for another stack (see DEV-002).
+Stop with `mise run dev:stop`; use `mise run dev:stack -- --stack 2` for another stack (see DEV-002).
 
 ## 3. Two-Step First Run
 
@@ -111,7 +112,7 @@ The `seed-admin=false` path is described in §5.
 | A new session still asks for an Agent | `defaultAgentPrincipalId` is absent or points at an invalid principal | Check the `defaultAgentSet` seed group, or set the default on the Agents page |
 | A message without To gets no reply | This is the normal message-only result | Select `Lead` when a reply is required |
 | To Lead returns `409 LLM_NOT_CONFIGURED` | DeepSeek is not `READY`, or the default profile is missing | Repeat step 2 or complete the connection and profile in instance settings |
-| Session creation returns `400 PROVIDER_REQUIRED` | The Agent has no default model and no effective profile | Check the Agent `default_model_*` fields and the instance `model-config.profile` |
+| Sending to an Agent returns `PROVIDER_REQUIRED` | Target Agent lacks a model or connection | Session creation still succeeds; check that Agent and the instance profile |
 
 ## 7. Ownership
 

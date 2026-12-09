@@ -39,7 +39,7 @@ doc_type: runbook
 能力全景只有一张表，在 [README.zh-Hans.md §4](../../../README.zh-Hans.md)，
 本页不复述状态图标。
 
-最短可运行路径同样在 README §1；`mise run dev:host` 是唯一日常入口。
+最短可运行路径同样在 README §1；`mise run dev` 是唯一日常入口。
 
 ## 3. 按角色选读
 

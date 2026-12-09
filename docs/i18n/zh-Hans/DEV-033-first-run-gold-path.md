@@ -38,6 +38,7 @@ doc_type: runbook
 | 默认 Skill | 3 个 starter Skill 绑定到 `Lead` |
 
 默认工作区在 Runtime ready 后由首装种子回填。
+它的默认目录位于用户数据根下的 `workspaces/default`（由 `XIHE_DATA_DIR` 或 `XIHE_WORKSPACE_HOST_ROOT` 决定），不会写入安装目录。
 种子状态是分组持久化的，单个分组失败不会阻止其它分组重试。
 
 ## 2. 启动
@@ -50,14 +51,14 @@ doc_type: runbook
 ```powershell
 mise install
 mise run setup
-mise run dev:host
+mise run dev
 mise run reset-admin
 ```
 
 开发栈管理员默认为 `admin@xihe.local`。
 `mise run reset-admin` 会把口令写到 `.local/dev/admin-password`。
 能在 data root 定位时，同一口令也会同步到 `<data-root>/secrets/admin-credentials.json`。
-停栈用 `mise run dev:host:stop`；多栈用 `mise run dev:stack -- --stack 2`，槽位见 DEV-002。
+停栈用 `mise run dev:stop`；多栈用 `mise run dev:stack -- --stack 2`，槽位见 DEV-002。
 
 ## 3. 两步首装
 
@@ -109,7 +110,7 @@ mise run reset-admin
 | 新会话仍要求选 Agent | `defaultAgentPrincipalId` 未写入或指向失效主体 | 检查首装种子的 `defaultAgentSet` 分组，或在 Agent 页重设默认 |
 | 无 To 消息没有回复 | 这是 message-only 的正常结果 | 需要回复时选中 `Lead` 再发送 |
 | To Lead 返回 `409 LLM_NOT_CONFIGURED` | DeepSeek 未 `READY`，或默认 profile 缺失 | 重新跑第二步或到实例设置补齐连接与 profile |
-| 建会话返回 `400 PROVIDER_REQUIRED` | Agent 没有默认模型，且没有生效 profile | 检查 Agent 的 `default_model_*` 与实例层 `model-config.profile` |
+| 发送到 Agent 返回 `PROVIDER_REQUIRED` | 目标 Agent 缺模型或连接 | 会话仍可创建；检查该 Agent 与实例 profile |
 
 ## 7. 分工
 

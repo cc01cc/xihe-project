@@ -15,7 +15,7 @@
 ```bash
 mise install          # 安装固定工具链
 mise run setup        # 安装各模块依赖
-mise run dev:host     # 起日常 host 开发栈
+mise run dev          # 起日常 host 开发栈
 ```
 
 `.env`、`.env.dev`、`.env.test`、`.env.prod` 已作为安全基线入库，**无需复制模板**；个人凭据只写入 gitignored 的 `.env.local`。
@@ -23,20 +23,23 @@ mise run dev:host     # 起日常 host 开发栈
 Docker 里**只有 PostgreSQL**；Control Plane、Agent、Runtime、UI 由 mise 作为原生进程启动。
 UI 默认端口 `12630`（stack-1），并行多栈见
 [DEV-002 §3.5](docs/i18n/zh-Hans/DEV-002-developer-guide.md)「多栈并行」。
-`mise run dev:full` 已冻结（2026-10-07），日常只走 `dev:host`。
+全容器 Compose 入口已退役（2026-10-07 冻结），日常只走 `mise run dev`。
 
-启动后按需执行，`dev:host` 不会自动做这几件事：
+启动后按需执行，`mise run dev` 不会自动做这几件事：
 
 ```bash
-mise run dev:host:import-config     # 导入非密钥配置
-mise run dev:host:provider-init     # 创建 Provider Connection
+mise run dev:import-config     # 导入非密钥配置
+mise run xihe -- provider add <provider> --scope USER --label <label>  # 创建 Provider Connection
 mise run reset-admin                # 本地重置开发管理员密码（输出勿入库）
 ```
 
 首跑判据（空白实例 → 首条回复）见 [DEV-033](docs/i18n/zh-Hans/DEV-033-first-run-gold-path.md)。
 **首用是空白起步**：注册后不会自动创建任何工作区，需用 `direct_attach` 手动建第一个。
 
-**暂无安装包**：原生打包仍在进行中，现在不能双击即用，最短路径就是上面三条命令。
+**安装包源码在 `packages/pkg`**：`build-installer.mjs --stage-only` 生成可运行安装 stage，
+`makensis` 可用时 `build-installer.mjs` 生成 NSIS 安装器；`launcher.mjs` 是开发/冒烟用 supervisor。
+产物落 `.tmp/pkg/`（gitignored）。构建前置与已验证的首启边界见
+[DEV-002 §3.6 / Mode E](docs/i18n/zh-Hans/DEV-002-developer-guide.md)。
 
 需要 CLI 命令、单仓运行或端口/多栈细节时，见
 [DEV-002 开发者指南](docs/i18n/zh-Hans/DEV-002-developer-guide.md)。
@@ -136,7 +139,7 @@ Go 与 MoonBit 的 Control Plane 实现是仍在推进中的部分研究轨，�
 | 工作区执行 | 有限制 | `direct_attach` + `windows-mxc` 或 `windows-host` | Docker 后端完全冻结；`windows-host` 只做路径守卫，不是进程沙盒 | DEV-018、DEV-031 |
 | 文件、知识与多模态 | 有限制 | 图片上传、PDF 预览与文本提取、语音 I/O、RAG、Markdown + KaTeX | 未集成 Mermaid 与 OCR；RAG 需 embedding profile | USER-001、DEV-010、DEV-018 |
 | UI 与本地化 | 可用 | 三主题、zh-Hans / en 双语、工作区多标签 dock | 布局仅存 localStorage，无服务端持久化 | DEV-010、DEV-011 |
-| 开发、测试与分发 | 进行中 | `mise run dev:host`、`xihe` CLI、`validate` 与 `validate:full` | 暂无安装包，原生打包仍在进行 | DEV-002、DEV-033 |
+| 开发、测试与分发 | 进行中 | `mise run dev`、`xihe` CLI、`validate` 与 `validate:full` | 从 `packages/pkg` 构建安装包；NSIS 壳未验证 | DEV-002、DEV-033 |
 
 ## 5. 测试
 
@@ -153,7 +156,7 @@ mise run test:ui:changed      # 按 git diff 选跑相关 UI 单测
 mise run validate             # 收尾聚合门（lint、类型、构建、测试与夹具自测）
 mise run validate:full        # validate + test:runtime + test:integration（不含 E2E）
 mise run test:e2e:fixtures    # e2e 夹具自测（fake LLM 链式状态机；不起栈、秒级）
-mise run test:e2e:host        # Host E2E：不要求停 dev:host；每轮自举隔离环境
+mise run test:e2e:host        # Host E2E：不要求停 dev 栈；每轮自举隔离环境
 ```
 
 全部门禁命令、逐门语义与当前读数不在本文件维护：见 [DEV-002](docs/i18n/zh-Hans/DEV-002-developer-guide.md)

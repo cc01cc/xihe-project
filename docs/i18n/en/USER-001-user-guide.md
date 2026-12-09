@@ -31,11 +31,11 @@ mise run setup
 
 ```bash
 # One-click startup (recommended)
-mise run dev:full
+mise run dev
 ```
 
-`dev:full` will:
-1. Start CP / Agent / Runtime / PostgreSQL via Docker Compose
+`mise run dev` will:
+1. Start PostgreSQL in Docker and CP / Agent / Runtime as native processes
 2. Wait for CP health check to pass
 3. Start UI on host (Vite dev server)
 
@@ -164,7 +164,7 @@ The model selector shows only verified, chat-capable models. ASR/TTS models are 
 
 | Symptom | Cause | Solution |
 |---------|-------|----------|
-| UI cannot connect to CP | Docker services not started | `docker compose up -d` or `mise run dev:host` |
+| UI cannot connect to CP | Docker services not started | `docker compose up -d` or `mise run dev` |
 | Agent MCP retry | CP not yet ready | Wait for CP startup to complete (~10s) |
 | Registration returns 400 | Password less than 8 characters | Use ≥8 character password |
 | 401 error | Not logged in or token expired | Re-login; the persistent SSE is closed before expiry and local token is cleared — re-login is required |
@@ -173,7 +173,7 @@ The model selector shows only verified, chat-capable models. ASR/TTS models are 
 | Sent but only user bubble, no assistant reply | Previously `SSE_SUBSCRIPTION_REQUIRED`; fixed by PLAN-230 (persistent SSE + generation isolation) | Verify `Network` shows `/events` as `200 text/event-stream` and `POST /api/v1/chat` as `202`; check `logs/cp.log` for `stale_cleanup_ignored` / `replaced` |
 | Long reply shows only one content change | Provider without streaming, single `token` fallback | Expected fallback — inspect `Network → events` `token` count; real MiMo should yield ≥2 `token`s |
 | SSE disconnect (jitter) | Network issue or heartbeat timeout | Auto-reconnect (backoff 250ms→5s); shows `recovering` and reloads `/messages` after `done` |
-| PostgreSQL connection failure | Docker container not running | `docker compose up -d postgres` or `mise run dev:host` (auto-waits for Postgres) |
+| PostgreSQL connection failure | Docker container not running | `docker compose up -d postgres` or `mise run dev` (auto-waits for Postgres) |
 
 ## 5. Keyboard Shortcuts
 

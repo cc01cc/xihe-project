@@ -346,7 +346,7 @@ CP is not a log hub: no CP log-aggregation endpoint is added; `/api/v1/logs` and
 
 | Mode | Source | Description |
 | --- | --- | --- |
-| `dev:host` | `logs/cp.log`, `logs/agent.log`, `logs/runtime.log.*` | The collector tails files and keeps its offset; after rotation (Runtime rotates daily) it reads the new file |
+| `mise run dev` | `logs/cp.log`, `logs/agent.log`, `logs/runtime.log.*` | The collector tails files and keeps its offset; after rotation (Runtime rotates daily) it reads the new file |
 | Compose | Container stdout/stderr, or a read-only log-directory mount | Prefer container stdout (mount a read-only volume when `XIHE_LOG_DIR=/logs` is already written) |
 | Production | Platform collector (DaemonSet/sidecar/host agent) | TLS + service auth + disk buffer; the collector is chosen per deployment (OTLP-compatible recommended) |
 

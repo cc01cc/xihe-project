@@ -156,7 +156,7 @@ schema 变更允许直接清 dev 库重建，见 DEV-002 §8.3；不写回填脚
 
 | 场景 | 命令 |
 |---|---|
-| 起 PG | `mise run dev:host` |
+| 起 PG | `mise run dev` |
 | 直连 | `psql postgresql://xihe@localhost:12634/xihe` |
 | 迁移水位 | `SELECT version, script, success FROM flyway_schema_history ORDER BY installed_rank;` |
 | 向量扩展 | `SELECT * FROM pg_extension WHERE extname='vector';` |

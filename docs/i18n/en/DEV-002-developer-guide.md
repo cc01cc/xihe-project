@@ -269,7 +269,7 @@ mise run check:font
 # trial feature — was fixed in the same commit, so the gate went green before it was armed).
 mise run check:docs-index
 
-# [FROZEN 2026-10-07 — do not run; use dev:host for daily development]
+# [FROZEN 2026-10-07 — do not run; use mise run dev for daily development]
 mise run test:e2e:compose
 mise run validate:full
 ```
@@ -329,22 +329,22 @@ curl -X POST http://localhost:12631/api/v1/config/import \
   -d @config.import.local.jsonc
 ```
 
-`mise run dev:host` does **not** import config or create/update Provider Connections. After CP is ready, explicitly run `mise run dev:host:import-config` (or `mise run xihe -- config import <file>`) for non-secret JSONC settings. The one-off `mise run dev:full` Compose script **is frozen (2026-10-07: only PostgreSQL remains in Docker; services run on host) and commented out in mise.toml**; it retains its separate legacy, environment-triggered import behavior for historical reference only. The freeze covers service containerization and image builds only; workspace execution backends are unchanged: `managed_import` still allows `docker` only, and `direct_attach` still allows `windows-mxc`/`windows-host` (see DEV-031).
+`mise run dev` does **not** import config or create/update Provider Connections. After CP is ready, explicitly run `mise run dev:import-config` (or `mise run xihe -- config import <file>`) for non-secret JSONC settings. The one-off full-Docker Compose entrypoint **is retired (2026-10-07: only PostgreSQL remains in Docker; services run on host) and is no longer defined in mise.toml**; it remains historical reference only. The freeze covers service containerization and image builds only; workspace execution backends are unchanged: `managed_import` still allows `docker` only, and `direct_attach` still allows `windows-mxc`/`windows-host` (see DEV-031).
 
 JSONC supports comments and trailing commas; you can directly copy MCP configuration snippets from Claude Desktop / Cursor.
 
 **Development workflow**
 
 1. **`cp config.import.example.jsonc config.import.local.jsonc`** — Fill in non-secret settings only (PowerShell: `Copy-Item`); API keys belong in Provider Connections, not JSONC.
-2. **`mise run dev:host`** — Start the daily host stack; config import remains separate.
-3. **`mise run dev:host:import-config`** — Explicitly import local non-secret config after CP is ready.
-4. **`mise run dev:host:provider-init -- --provider xiaomi --scope USER --label xh-local --api-key-env XIHE_XIAOMI_API_KEY`** — Create or reuse and verify a local provider connection.
+2. **`mise run dev`** — Start the daily host stack; config import remains separate.
+3. **`mise run dev:import-config`** — Explicitly import local non-secret config after CP is ready.
+4. **`mise run xihe -- provider add xiaomi --scope USER --label xh-local --api-key-env XIHE_XIAOMI_API_KEY`** — Create or reuse and verify a local provider connection.
 5. **`mise run test:e2e:host:real -- e2e/real/real-tool-roundtrip.spec.ts --route openai-compat`** — Run one real MiMo host test; requires `XIHE_E2E_REAL_XIAOMI_KEY`.
 
 **Host-stack bootstrap and scripted-path notes (2026-10-18):**
 
-- **`mise run dev:host` does not load `.env.dev`**: the internal service token must be injected or it falls back to the dev placeholder. Either use `scripts/dev-host.ps1 -Start` (it generates the internal token) or inject the env explicitly; when invoked without a TTY, that script's `Start-Process` makes the caller hang on inherited handles (the services do start) — for automation, launch each service as a tracked background process and probe readiness on ports 12631/12632/12633. Module auth and keys: see [DEV-024](DEV-024-authentication-matrix.md).
-- **Runtime target guard**: before starting services, `dev:host` runs `mise run check:runtime-target`; the watch level only prints, while the FORCE line (≥20 GB, or H: free <5 GB) blocks startup. The script also prints one line `default-stack runtime binary: … classification=present|migrated-away|unverifiable` (JSON field `runtimeBinary`): **a missing binary is a legal post-migration state** (`migrated-away` = a root is configured but that root has no `main/debug/xihe-runtime.exe` yet, back on the next build/restart; `unverifiable` = no root configured and no binary at any known root). It is **informational only and never changes `verdict` or the exit code** — the check must not report a failure for something that was legitimately moved away.
+- **`mise run dev` does not load `.env.dev`**: the internal service token must be injected or it falls back to the dev placeholder. Either use `packages/xhkit/src/dev-host.ps1 -Start` (it generates the internal token) or inject the env explicitly; when invoked without a TTY, that script's `Start-Process` makes the caller hang on inherited handles (the services do start) — for automation, launch each service as a tracked background process and probe readiness on ports 12631/12632/12633. Module auth and keys: see [DEV-024](DEV-024-authentication-matrix.md).
+- **Runtime target guard**: before starting services, `mise run dev` runs `mise run check:runtime-target`; the watch level only prints, while the FORCE line (≥20 GB, or H: free <5 GB) blocks startup. The script also prints one line `default-stack runtime binary: … classification=present|migrated-away|unverifiable` (JSON field `runtimeBinary`): **a missing binary is a legal post-migration state** (`migrated-away` = a root is configured but that root has no `main/debug/xihe-runtime.exe` yet, back on the next build/restart; `unverifiable` = no root configured and no binary at any known root). It is **informational only and never changes `verdict` or the exit code** — the check must not report a failure for something that was legitimately moved away.
 - **LLM readiness prerequisite**: without an imported `llm-provider` profile the Agent reports `llmReady=missing_credentials` and `POST /api/v1/chat` returns 503 `LLM_NOT_CONFIGURED`; `POST /api/v1/config/import?layer=instance` accepts **plain JSON only** (strip the line comments from `config.import.local.jsonc`, or just use the CLI above).
 - **Scripted path, three points**: a new session already owns a root branch (`POST /sessions/{id}/branches` is fork semantics requiring `sourceBranchId` + `anchorMessageId` — reuse the root branch instead); `POST /api/v1/chat` requires an active SSE subscription for the session first (otherwise 409 `SSE_SUBSCRIPTION_REQUIRED`); Bearer tokens live only 900s, so keep the `reset-admin` → `login` token in a temp file and refresh it per batch (never in the repo).
 
@@ -370,7 +370,7 @@ Each module accesses CP ConfigService through local clients:
 
 CP (Control Plane) supports two runtime modes:
 
-### Mode A: `dev:host` daily development (recommended)
+### Mode A: `mise run dev` daily development (recommended)
 
 ```powershell
 # Option B1: H2 in-memory database (no external DB required; PowerShell example)
@@ -389,17 +389,17 @@ docker compose up -d postgres
 mvn spring-boot:run -f packages/control-plane/pom.xml
 ```
 
-**Note**: Under WSL2 mirror network mode, host connections to Docker PostgreSQL may fail password authentication. This is because the `bridge` network's port mapping causes NAT translation of the connection source address, and the `127.0.0.1/32 trust` rule in `pg_hba.conf` doesn't match. If you encounter this issue, use **Option B1 (H2)** or reach PostgreSQL on the host directly (`mise run dev:host` keeps only PostgreSQL in a container, so the host-side port is the one that matters). **Mode A (Full Docker Compose) is frozen since 2026-10-07** and stays historical reference only.
+**Note**: Under WSL2 mirror network mode, host connections to Docker PostgreSQL may fail password authentication. This is because the `bridge` network's port mapping causes NAT translation of the connection source address, and the `127.0.0.1/32 trust` rule in `pg_hba.conf` doesn't match. If you encounter this issue, use **Option B1 (H2)** or reach PostgreSQL on the host directly (`mise run dev` keeps only PostgreSQL in a container, so the host-side port is the one that matters). **Mode A (Full Docker Compose) is frozen since 2026-10-07** and stays historical reference only.
 
 `.env.dev` file records two database configurations (PostgreSQL is default, H2 is commented out). Uncomment to switch.
 
-**Startup order (PLAN-0632 T4.4)**: in `dev:host`, cp/runtime/ui still start in parallel, but the **Agent waits for CP readiness first** — `dev:host:wait-for-cp` polls `/actuator/health` until 200 (**budget is path-layered**: reuse-of-built-classes **60 s**; rebuild path (stale/missing/dirty ⇒ this start runs `clean compile` first) defaults to **240 s**; override both paths with `XIHE_WAIT_FOR_CP_TIMEOUT`, the rebuild path only with `XIHE_WAIT_FOR_CP_REBUILD_TIMEOUT`); on timeout it **fails loudly and prints the CP log path** instead of starting the Agent into `degraded` (the old behaviour burned ~2.8 s of startup config sync for nothing). Starting the Agent on its own still works via `mise run dev:host:start:agent` (it carries the wait).
+**Startup order (PLAN-0632 T4.4)**: in `mise run dev`, cp/runtime/ui still start in parallel, but the **Agent waits for CP readiness first** — the `dev wait-cp` step polls `/actuator/health` until 200 (**budget is path-layered**: reuse-of-built-classes **60 s**; rebuild path (stale/missing/dirty ⇒ this start runs `clean compile` first) defaults to **240 s**; override both paths with `XIHE_WAIT_FOR_CP_TIMEOUT`, the rebuild path only with `XIHE_WAIT_FOR_CP_REBUILD_TIMEOUT`); on timeout it **fails loudly and prints the CP log path** instead of starting the Agent into `degraded` (the old behaviour burned ~2.8 s of startup config sync for nothing). Starting the Agent on its own still works via `node packages/xhkit/src/cli.mts dev agent` (it carries the wait).
 
-**Stack build freshness (PLAN-0662)** — a long-running stack does **not** follow `develop` by itself, and `health UP` does not mean "this is the current code" (that is how this backlog item was misjudged). Build output carries `classes/META-INF/build-info.properties` (`commit`/`builtAt`/`dirty`) and the startup log has a `cp.build commit=… built=… dirty=…` line. Operationally **read the verdict before restarting**: `mise run dev:host:status` (add `-- --json` for fixed fields, which lane scripts assert on); `verdict=fresh` alone means these classes came from the current HEAD; `verdict=dirty` (this backlog item) is the right commit built from a dirty tree and **counts as non-fresh** (not stale — stale only means a different commit). <!-- BL-325 BL-240 -->
-- `stale`/`missing` **rebuild by default**: `mise run dev:host:start:cp`, `dev:host` and `dev:stack` all compare build-info against `git rev-parse HEAD` before `mvn` and run `clean compile` first when they disagree (single implementation: `scripts/stack-run.mjs`). To bring a stack up on old classes anyway, pass `--no-rebuild`: the log keeps a `WARNING` plus the old commit so it stays traceable.
+**Stack build freshness (PLAN-0662)** — a long-running stack does **not** follow `develop` by itself, and `health UP` does not mean "this is the current code" (that is how this backlog item was misjudged). Build output carries `classes/META-INF/build-info.properties` (`commit`/`builtAt`/`dirty`) and the startup log has a `cp.build commit=… built=… dirty=…` line. Operationally **read the verdict before restarting**: `mise run dev:status` (add `-- --json` for fixed fields, which lane scripts assert on); `verdict=fresh` alone means these classes came from the current HEAD; `verdict=dirty` (this backlog item) is the right commit built from a dirty tree and **counts as non-fresh** (not stale — stale only means a different commit). <!-- BL-325 BL-240 -->
+- `stale`/`missing` **rebuild by default**: `node packages/xhkit/src/cli.mts dev cp`, `mise run dev` and `dev:stack` all compare build-info against `git rev-parse HEAD` before `mvn` and run `clean compile` first when they disagree (single implementation: `packages/xhkit/src/stack-run.mts`). To bring a stack up on old classes anyway, pass `--no-rebuild`: the log keeps a `WARNING` plus the old commit so it stays traceable.
 - When an E2E run reuses an external stack (`XIHE_E2E_EXTERNAL_SERVER=1`), the runner asserts CP build commit == `XIHE_E2E_EXPECT_CP_COMMIT` (defaulting to the HEAD of this checkout) before starting, and fails fast on a mismatch **or an unreadable build-info**, pointing at "rebuild/restart CP first" — so an old build is never reported as a product defect (this backlog item). <!-- BL-240 -->
 - **Build directories are isolated per stack and per commit (this backlog item L3)**: each stack compiles into its own `C:/xihe-build/cp/<stackId>/<sha12>[-dirty]` (root overridable via `XIHE_CP_BUILD_ROOT`); a sibling `<stackId>/.current` records the directory **that stack last actually started from**, and status/E2E assertions read it, so `cpBuild.targetDirSource` tells you `pointer` (the record owned by that stack, most trustworthy) / `newest` (newest build slot on disk) / `env` (explicit `XIHE_CP_TARGET_DIR`) / `derived` (not built yet, derived from HEAD). **Read both verdict and source before restarting**: only `pointer+fresh` means "this stack is running the current code". <!-- BL-253 -->
-- Retention happens **only through explicit cleanup**: `mise run dev:host:cp-build:clean` is a **dry run** by default, printing `keep N / prune M` per stack; add `-- --apply` to delete. Every stack keeps its newest 3 slots plus whatever `.current` points at, and only `cp/<stack-N>/<sha12>` is scanned — legacy directories (`dev-host`/`bl240-cp`/`e2e`/rust target) never match. The **rollback channel** stays the explicit `XIHE_CP_TARGET_DIR` (highest precedence, passed through as-is). Note that after switching to the isolated layout **the next restart of a stack** compiles into its own `<sha12>` for the first time (~60 s, during which that stack is unavailable): whoever restarts it owns checking the four ports and `verdict=fresh` — never restart a stack owned by somebody else just to "refresh".
+- Retention happens **only through explicit cleanup**: `node packages/xhkit/src/cli.mts dev cp-clean` is a **dry run** by default, printing `keep N / prune M` per stack; add `-- --apply` to delete. Every stack keeps its newest 3 slots plus whatever `.current` points at, and only `cp/<stack-N>/<sha12>` is scanned — legacy directories (`dev-host`/`bl240-cp`/`e2e`/rust target) never match. The **rollback channel** stays the explicit `XIHE_CP_TARGET_DIR` (highest precedence, passed through as-is). Note that after switching to the isolated layout **the next restart of a stack** compiles into its own `<sha12>` for the first time (~60 s, during which that stack is unavailable): whoever restarts it owns checking the four ports and `verdict=fresh` — never restart a stack owned by somebody else just to "refresh".
 
 ### Operator CLI surface (PLAN-0574)
 
@@ -446,7 +446,7 @@ mise run xihe -- credential reveal <id> --workspace <wsId> (--password-env <NAME
 
 ### Mode A2: detached full stack (PLAN-0603)
 
-`mise run dev:host` is a **foreground** mise task: when the terminal / agent turn exits, its child tree is reaped. For "survives the turn + four services ready", use the repo supervisor (commands/cwd/stack env are reused from `scripts/stack-run.mjs`, with no parent-directory lookup):
+`mise run dev` is a **foreground** mise task: when the terminal / agent turn exits, its child tree is reaped. For "survives the turn + four services ready", use the repo supervisor (commands/cwd/stack env are reused from `packages/xhkit/src/stack-run.mts`, with no parent-directory lookup):
 
 ```bash
 # Run from the A03 checkout root; works in the main checkout and in .worktrees/<name>
@@ -467,13 +467,13 @@ node scripts/dev-stack.mjs stop --stack 4 --with-pg       # explicitly stop the 
 ### Mode B: Docker Compose full stack (one-shot baseline, frozen since 2026-10-07)
 
 ```bash
-# [frozen 2026-10-07 — do not run; daily work uses `mise run dev:host`, isolated E2E uses `mise run test:e2e:host`]
+# [frozen 2026-10-07 — do not run; daily work uses `mise run dev`, isolated E2E uses `mise run test:e2e:host`]
 docker compose up -d --build
 ```
 
 Starts all 4 services: `postgres` + `control-plane` + `agent` + `runtime`.
 
-> **Topology limit (read first)**: Compose already mounts Runtime's Docker Engine socket and aligns `XIHE_AGENT_API_TOKEN`/`XIHE_CP_API_TOKEN` (fixed in PLAN-0401), but the container-side WorkspaceStorage mapping is still missing (runtime mounts `./logs/runtime:/logs` and `/var/run/docker.sock`, with no host workspace directory mapping). Compose mode therefore **still cannot replace the `dev:host` main line**: workspace / MCP / screenshot verification must run in host mode, and a Compose failure must never be attributed to host v1. Separately, Agent single-workspace MCP binding conflicting with "one workspace per E2E case" is an architecture-level known boundary (see the project AGENTS Known Issues).
+> **Topology limit (read first)**: Compose already mounts Runtime's Docker Engine socket and aligns `XIHE_AGENT_API_TOKEN`/`XIHE_CP_API_TOKEN` (fixed in PLAN-0401), but the container-side WorkspaceStorage mapping is still missing (runtime mounts `./logs/runtime:/logs` and `/var/run/docker.sock`, with no host workspace directory mapping). Compose mode therefore **still cannot replace the `mise run dev` main line**: workspace / MCP / screenshot verification must run in host mode, and a Compose failure must never be attributed to host v1. Separately, Agent single-workspace MCP binding conflicting with "one workspace per E2E case" is an architecture-level known boundary (see the project AGENTS Known Issues).
 
 CP connects to `postgres:5432` via Docker internal network `xihe-net`. PostgreSQL username/password is defined by `POSTGRES_USER` / `POSTGRES_PASSWORD` in `docker-compose.yml`.
 
@@ -489,7 +489,7 @@ curl -s http://localhost:12633/health              # Expected: OK (inside Docker
 **Compose lane reference (frozen 2026-10-07 — historical only)**
 
 ```bash
-# [frozen 2026-10-07 — do not run; daily start uses `mise run dev:host`, isolated E2E uses `mise run test:e2e:host`]
+# [frozen 2026-10-07 — do not run; daily start uses `mise run dev`, isolated E2E uses `mise run test:e2e:host`]
 # Scope details: see the two banners in `docs/i18n/zh-Hans/DEV-002-developer-guide.md` "Mode B (Docker Compose)"
 # — workspace Docker backend freeze (PLAN-0618) / Compose topology limits.
 # Build and start all 4 services
@@ -531,7 +531,7 @@ Per-file commands live in `A03-xihe/AGENTS.md` (UI lint/typecheck/test:unit, sin
 `XIHE_STACK_ID` (`stack-1`..`stack-8`, default `stack-1`) selects a stack. The launcher derives ports, compose project, PG database, sandbox container prefix and the log/host-root/state dirs; modules only read the derived `XIHE_*_PORT` env. **Every 1263X port elsewhere in this guide is the stack-1 default.**
 
 ```bash
-mise run dev:stack -- --stack 2                    # or: XIHE_STACK_ID=stack-2 mise run dev:host
+mise run dev:stack -- --stack 2                    # or: XIHE_STACK_ID=stack-2 mise run dev
 node scripts/stack-run.mjs env-json --stack 2      # print that stack's derived values without starting
 ```
 
@@ -546,7 +546,7 @@ node scripts/stack-run.mjs env-json --stack 2      # print that stack's derived 
 - **On-demand stacks (this ruling① reversed the PLAN-0656 "routine dual-stack")**: the `stack-1..8` slots remain the port/isolation infrastructure, so stacks are started on demand — **do not keep two resident stacks**; parallel development runs through the **four resident module branches** (`m/ui` / `m/cp` / `m/agent` / `m/runtime`, this ruling). `node scripts/dev-stack.mjs status --all` gives a read-only overview of **every running stack's** ports/health/DB/compose/build target (a stack that is not running is not a fault). Three build-surface rules: **per-stack cargo target** — non-default stacks get `CARGO_TARGET_DIR=<root>/<stackId>` automatically (`<root>` = `XH_CARGO_TARGET_ROOT`, falling back to `<workspace>/.tmp/cargo-target` when unset) (stack-1 keeps the shared `main` warm cache from `.cargo/config.toml`; an explicitly set `CARGO_TARGET_DIR` is never overridden), so two stacks can no longer fight over one exe (this backlog item); **orphan sweep** — `dev-stack stop` and every `stack-run <service>` launch sweep leftover processes by "this stack's port + service identity profile" with per-action logs (foreign occupants are warned, never killed); **E2E build isolation** — `test:e2e:host` uses its own `cargo-target/e2e` and `C:/xihe-build/e2e` and no longer requires stopping the dev stacks (see §5 Test entry points). Every directory under `cargo-target` (`main` / `stack-N` / `e2e` / worktree names) is a rebuildable cache (pair-delete per the workspace `worktree-lifecycle` discipline); the `check:runtime-target` water level intentionally measures only the resolved single target, never a cross-stack sum (so one stack's cache cannot gate another stack's start). <!-- BL-221 D-808 D-810 -->
 - **Configurable build-output root (this task, 2026-11-08)**: `XH_CARGO_TARGET_ROOT` decides where the whole target family lives (the machine value lives in the gitignored `mise.local.toml`, while `mise.toml` carries only the contract and never a machine path), layout `<root>/{main,stack-N,e2e}`; a linked worktree adds its own level `<root>/<worktree-dir>/` so two lanes on the same stack id never overwrite each other's exe. Precedence: `CARGO_TARGET_DIR` > `XH_CARGO_TARGET_ROOT` > the old derivation `<one>/.tmp/cargo-target`; **with the variable unset the behavior is byte-for-byte unchanged**. See §6 "Rust build cache strategy" for fail-fast semantics, the wrapper scope, and the bare-`cargo`/IDE residue. <!-- task-80 -->
 - Unregistered ids (`stack-9`, `foo`) fail fast instead of falling back to stack-1.
-- `dev:host:stop` / `dev:reset` only touch the current stack (label `xihe.stack-id`; a missing label means stack-1).
+- `mise run dev:stop` / `mise run dev:reset` only touch the current stack (label `xihe.stack-id`; a missing label means stack-1).
 - Two concurrent stacks at most are recommended.
 - **Port source of truth (PLAN-0612)**: default ports live in this repository (`scripts/lib/stack-ports.mjs`, `STACK_PORTS` + `deriveStack()`); the ONE workspace `config/ports.mjs` is only a mirror for orchestration. Changing one side requires changing the other **in the same batch**, verified by `mise run check:ports` (per stack × per port, derived fields, and `.env.dev` self-consistency). That gate is **fail-closed** (this task P1-3): it runs with `--require-mirror`, so a missing ONE workspace exits 2 — a skip no longer reads as a pass. A standalone clone that only needs the in-repo self-check runs the bare script `node packages/xhkit/src/gates/check-ports-parity.mts` (prints `SKIP`, json `skipped:true`, exit 0); do not treat the gate as passable there. <!-- task-61 -->
 - **Single-clone self-check**: `mise run check:standalone` exports a parent-less copy and verifies startup/self-check do not depend on the one root.
@@ -558,38 +558,38 @@ node scripts/stack-run.mjs env-json --stack 2      # print that stack's derived 
 
 - **Migration immutability gate (this task judgement /  wiring)**: `mise run check:migration-immutability` enforces "a published migration is read-only, byte for byte". The published set is exactly the `**/db/migration/V*.sql` files present in the tree of `git merge-base develop HEAD` (authority, never mtime/author/"the filename looks old"), so a **new** higher-numbered `V*.sql` added on a branch is always allowed. Four findings each name `V<n>` + file: `E_PUBLISHED_MIGRATION_MODIFIED` (comments/whitespace included), `_DELETED`, `_RENAMED`, and `_BYTE_DRIFT` — the last one is an independent raw-byte blob comparison, so `git update-index --assume-unchanged` (which makes `git diff` completely blind) is still caught (measured). **Why it exists**: Flyway checksums the whole file (comments included), so editing a migration already merged into `develop` is not "one red test" — it is **every already-migrated database refusing to start** (checksum mismatch). The rule previously lived only in the prose of `packages/control-plane/AGENTS.md`, and the judgement script (this task) had only its **self-test** wired into `test:cli`: the scanner had no mise entry point at all, so this task rewriting ~30 historical migrations had no gate to trip on it (breakpoint analysis and counter-evidence: `internal/A03-xihe/evidence/2026-11-22-migration-immutability-gate/README.md`). **Blocks by default** (a finding exits 1) and is wired into `mise run lint` via `LINT_GATES`; the only escape hatches are the **paired** `--allow-published-edit <V> --reason <text>` (prints WARN, never blocks, leaves a trace in the command line and the output) and `--report-only` — **no environment variable switches this gate off** (AGENTS.md §emergency bypass: turning a gate off must leave a trace). `-- --base <ref>` changes the baseline; exit 2 means **cannot answer** (not a git repo / no merge-base, i.e. no local `develop` ref) and is NOT green — a `--single-branch --branch develop` clone measures exit 0. Self-tests: `node packages/xhkit/src/gates/check-migration-immutability.mts --selftest` (5 fixtures) and `node --test scripts/check-migration-immutability.test.mjs` (10 cases). Measured gate cost: **238–330 ms**. <!-- task-134 task-842 task-835 -->
 
-### Mode E: packaged product (PLAN-0632, `pkg:launcher` / `pkg:installer`)
+### Mode E: packaged product (PLAN-0632, `packages/pkg`)
 
 The distribution shape ("double-click the installer → services start → browser opens localhost"), not the daily dev path (that stays Mode A).
 
 ```bash
-mise run pkg:launcher -- start --install <install-dir>  # order: PG(TCP) -> CP(/actuator/health 200) -> Agent -> Runtime -> UI(same-origin /)
-mise run pkg:launcher -- status --stack 1 --json        # read-only state (health/ports/PIDs)
-mise run pkg:launcher -- stop                           # reverse-order tree kill + residual port check
-mise run pkg:installer                                  # NSIS build from the four existing service artifacts (-- --stage-only skips makensis)
+node packages/pkg/launcher.mjs start --install <install-dir>  # order: PG(TCP) -> CP(/actuator/health 200) -> Agent -> Runtime -> UI(same-origin /)
+node packages/pkg/launcher.mjs status --stack 1 --json        # read-only state (health/ports/PIDs)
+node packages/pkg/launcher.mjs stop                           # reverse-order tree kill + residual port check
+node packages/pkg/build-installer.mjs                         # NSIS build from the four existing service artifacts (--stage-only skips makensis)
 ```
 
-- **The order is the contract**: PG must accept TCP (the CP runs Flyway on boot), then CP `/actuator/health` 200, then Agent (its startup config sync is fail-closed on `llm-provider`), then Runtime, then UI (D32-06 same-origin serving). Every step is a readiness probe with an explicit timeout — **no fixed sleeps** (implementation: `scripts/lib/service-supervisor.mjs`).
-- Extra arguments go after `--` (`--install`, `--stack`, `--exe <service>=<path>`, `--skip <service>`), the same convention as `dev:stack` and `dev:host:provider-init`.
-- **Two launchers, two jobs (do not mix them)**: `mise run pkg:launcher` (Node, `scripts/pkg/launcher.mjs`) is the **dev/smoke supervisor** — it starts the five stages from an install-relative manifest and **does no first-run work** (an uninitialized data directory fails with `PostgreSQL data directory is not initialized`); the **product first run** (extract PG, `initdb`, secrets, data root, JDBC bootstrap, open the browser) belongs to the **bundled Java launcher** (`scripts/pkg/launcher/src/com/cc01cc/xihe/pkg/Launcher.java`, compiled into the installer by `build-installer.mjs`).
+- **The order is the contract**: PG must accept TCP (the CP runs Flyway on boot), then CP `/actuator/health` 200, then Agent (its startup config sync is fail-closed on `llm-provider`), then Runtime, then UI (D32-06 same-origin serving). Every step is a readiness probe with an explicit timeout — **no fixed sleeps** (implementation: `packages/xhkit/src/lib/service-supervisor.mts`).
+- Extra arguments go after `--` (`--install`, `--stack`, `--exe <service>=<path>`, `--skip <service>`), the same convention as `dev:stack`.
+- **Two launchers, two jobs (do not mix them)**: `node packages/pkg/launcher.mjs` (Node) is the **dev/smoke supervisor** — it starts the five stages from an install-relative manifest and **does no first-run work** (an uninitialized data directory fails with `PostgreSQL data directory is not initialized`); the **product first run** (extract PG, `initdb`, secrets, data root, JDBC bootstrap, open the browser) belongs to the **bundled Java launcher** (`packages/pkg/launcher/src/com/cc01cc/xihe/pkg/Launcher.java`, compiled into the installer by `build-installer.mjs`).
 - **Artifacts only land in `.tmp/pkg/` (gitignored) and are never committed.**
-- On a dev machine `pkg:launcher status` reports the `dev:host` listeners as `foreignListeners` and returns `ok:false` (exit 1): that is the correct answer to "this is not a packaged install", not a failure.
+- On a dev machine `node packages/pkg/launcher.mjs status` reports the `mise run dev` listeners as `foreignListeners` and returns `ok:false` (exit 1): that is the correct answer to "this is not a packaged install", not a failure.
 - Capabilities deliberately not included (auto-update, autostart, code signing, per-machine service install): `plans/archive/PLAN-0632-xh-mvp-self-contained-packaging/installer-scope.md`.
 
 #### E.1 Empirical landing path （2026-11-18） [measured]
 > 依据：task-187
 
 > This section records the **product deployment** path proven by this task's empirical run (not the daily dev path — that stays Mode A). <!-- task-187 -->
-> **Do not mix the two launchers**: the product first run / start / stop uses the **bundled Java launcher** (`app/xihe-launcher.jar` — it does secrets / initdb / pgvector / data root / JDBC bootstrap); `mise run pkg:launcher` (Node `scripts/pkg/launcher.mjs`) is the **dev/smoke supervisor and does no first-run work** (an uninitialized data directory fails outright). Every command below targets the Java launcher.
+> **Do not mix the two launchers**: the product first run / start / stop uses the **bundled Java launcher** (`app/xihe-launcher.jar` — it does secrets / initdb / pgvector / data root / JDBC bootstrap); `node packages/pkg/launcher.mjs` is the **dev/smoke supervisor and does no first-run work** (an uninitialized data directory fails outright). Every command below targets the Java launcher.
 
 **Build the stage (assemble only; no makensis)**
 
 ```bash
 # cwd = A03-xihe/; artifacts land only under .tmp/pkg/ (gitignored)
-node scripts/pkg/build-installer.mjs --stage-only \
+node packages/pkg/build-installer.mjs --stage-only \
   --empirical-pgvector "<pgvector dist dir>" \
   --runtime-exe "<xihe-runtime.exe>"
-# or via mise: mise run pkg:installer -- --stage-only --empirical-pgvector <dir> --runtime-exe <exe>
+# --stage-only skips makensis and assembles the installable stage
 ```
 
 - `--empirical-pgvector <dir>`: the **this ruling parameterized bypass**, **off by default**. When given, it uses a locally rebuilt pgvector artifact but **the shipped sha gate is untouched**, prints full provenance plus an `EMPIRICAL — NOT FOR SHIPPING` marker, and appends an audit line to `.tmp/pkg/empirical-audit.log`. Use it only when the genuine pgvector inputs are unavailable for empirical work; **a release must not pass this flag**. <!-- D-1817 -->
@@ -616,7 +616,7 @@ export LOCALAPPDATA="$LA"        # data root = <LOCALAPPDATA>/Xihe (PG cluster /
 ```bash
 # instance A: stack-1 ports 12631-34, data root la-1 (stage's default app/ports.json)
 # instance B: own data root la-2 + own ports.json (a clean custom range, e.g. 12730-34)
-node scripts/pkg/ports-json.mjs --stack stack-2 --out <stage2>/app/ports.json   # or hand-write a clean range
+node packages/pkg/ports-json.mjs --stack stack-2 --out <stage2>/app/ports.json   # or hand-write a clean range
 # the payload may be junction-shared (read-only): <stage2>/payload -> <stage1>/payload
 ```
 
@@ -717,11 +717,11 @@ XIHE_VERIFY_PASSWORD=<admin password> mise run xihe -- verify \
 - **Agent principal**: creating a session requires `agentPrincipalId`. The CLI resolves it as explicit `XIHE_VERIFY_AGENT_PRINCIPAL_ID` → first principal already bound to the workspace → newly created one. It only calls `PUT …/agents/{id}` right after creating a principal — that call **narrows** the workspace cap of an existing principal. Diagnostics only print whitelisted status fields, never raw agent logs.
 - **Template and connection binding (PLAN-0601)**: tier B requires the session to bind an explicitly published api-request-template triple plus a chat provider connection. The CLI resolves both automatically (`GET /api/v1/config/api-request-templates?layer=user|workspace|instance` for a published template matching the connection API type; `GET /api/v1/provider-connections` for a `status=READY` `operation=chat` connection) and sends `providerConnectionId` / `modelProvider` / `modelName` / `contextTemplateLayer|Id|Version` when creating the session. A missing template reports `VERIFY_TEMPLATE_MISSING`, a missing connection reports `VERIFY_CONNECTION_MISSING` (both exit 2 with actionable guidance) instead of failing with a bare `409 API_TYPE_REBIND_REQUIRED`. Publishing a template is an ADMIN instance-layer action (Settings → Configuration → API request templates → publish).
 
-### `dev:host` vs `dev:stack` — leases and the two meanings of `--stack` (measured 2026-11-12)
+### `mise run dev` vs `dev:stack` — leases and the two meanings of `--stack` (measured 2026-11-12)
 
-- **`dev:host`** runs the four services (CP/Agent/Runtime/UI) **in the current terminal** and **writes no `lease` / `pidFile`**; bookkeeping under `.xihe-stacks/<n>/` is written only by the detached supervisor.
+- **`mise run dev`** runs the four services (CP/Agent/Runtime/UI) **in the current terminal** and **writes no `lease` / `pidFile`**; bookkeeping under `.xihe-stacks/<n>/` is written only by the detached supervisor.
 - **`dev:stack`** (= `node scripts/dev-stack.mjs start`) starts **detached**, **writes the lease**, and outlives the terminal.
-- **Consequence**: after a `dev:host` session, `dev-stack status` first reports **`orphan` + `lease-pid-dead`** (4/4 services listening, lease pointing at a dead pid). That is **not a fault** — run `node scripts/dev-stack.mjs acquire --stack 1` to reclaim it and get back to `healthy`.
+- **Consequence**: after a `mise run dev` session, `dev-stack status` first reports **`orphan` + `lease-pid-dead`** (4/4 services listening, lease pointing at a dead pid). That is **not a fault** — run `node packages/xhkit/src/dev-stack.mts acquire --stack 1` to reclaim it and get back to `healthy`.
 - **One flag, two meanings (`--stack`)**:
   - `scripts/dev-stack.mjs --stack 1` ⇒ **stack number**, lease under `.xihe-stacks/1/`;
   - `scripts/cp-build-clean.mjs --stack stack-1` ⇒ **directory name**; passing `--stack 1` **silently no-ops with exit 0** and prints `nothing to prune` (`planForStack:72`, `join(root, stackId)`) — no error, no hint.
@@ -749,7 +749,7 @@ Since this ruling, `node scripts/dev-stack.mjs start` (runtime mode "Mode A2: de
 - **Skip conditions** (each prints the reason): non-Windows (`reset-admin.ps1` is Windows-only; the hint is to run `mise run reset-admin` manually); stack not ready.
 - **Failures never block the start**: a failed upsert is a WARN plus a repair command (`mise run reset-admin`, or just re-run `start`); a failed **password resolve/persist** degrades the same way — WARN plus skipped injection (neither `XIHE_DEV_ADMIN_PASSWORD` nor the upsert) — and `start` keeps going. Its exit code still depends only on the four ports becoming ready, never on a pre-spawn password read/write failure.
 - **Logs never contain the value**: only `source`/`file`/`persisted` (with `value=not-logged`; since PLAN-0770 **not even `length`** — length is a derived quantity); the password reaches the entry point through the child env, **not the command line**. The reset-admin leg uses **`XIHE_RESET_ADMIN_PASSWORD`** (this backlog item: inside the entry point the precedence is `stdin > env > --password`, the last one kept but deprecated with a WARN; use `--password-stdin` when you need deterministic piped input); the wrapper's `-Password` entry point has been removed entirely (this ruling③: passing it is rejected by parameter binding with a non-zero exit), so **no plaintext ever appears in argv**. The full conclusion and options are logged in the internal note (internal workspace only; not available in the public repo).- **The first upsert may occupy one build slot**: if `packages/control-plane/target/reset-admin-classpath.txt` is missing or older than `pom.xml`, that upsert first runs `mvn dependency:build-classpath` — **not a compile**, but it does enter Maven, so **do not misreport it as build contention**; the cache is generated once and reused afterwards. <!-- BL-523 D-1753 -->
-- **Relationship to older statements**: runtime mode A (`mise run dev:host`) does **not** take this path, so for it the "random password is not printed ⇒ scripts cannot log in" conclusion still holds (see the supersede note in the Chinese-side Mode B section); the English section carries no such claim to supersede.
+- **Relationship to older statements**: runtime mode A (`mise run dev`) does **not** take this path, so for it the "random password is not printed ⇒ scripts cannot log in" conclusion still holds (see the supersede note in the Chinese-side Mode B section); the English section carries no such claim to supersede.
 - **How to check which layer a given stack is actually using (PLAN-0770 INV-3)**: `node scripts/dev-stack.mjs status --stack <n>` now prints one extra non-secret line —
   ```
   dev-admin user=admin@xihe.local source=file stack=stack-2 db=xihe_2 hasFile=true persisted=.local/dev/admin-password upsert=ok
@@ -764,7 +764,7 @@ Since this ruling, `node scripts/dev-stack.mjs start` (runtime mode "Mode A2: de
 The account `admin@xihe.local` exists but you do not know its password? Pick the branch that matches how the stack was started:
 
 - **Stacks started via `dev:stack` / `dev-stack.mjs start`**: the single-source chain (B′) decides the password and upserts it into the database (§4 "Dev admin password auto-injection"). Read the gitignored `.local/dev/admin-password` (0600); to see which layer is live, check the `dev-admin … source=…` line in `status` (`file` = the persisted file is in effect; `env`/`env-file` = the value from that channel).
-- **A bare CP boot** (`mvn spring-boot:run` / `dev:host`, with `XIHE_SEED_ADMIN=true` but no `XIHE_DEV_ADMIN_PASSWORD`): `DataSeeder` takes the random-generation branch, and **since this ruling② (this task) no channel discloses that value** — the WARN in `cp.out.log` only points at the remedy, never prints the value, and this class writes no persistent file. **You must run `mise run reset-admin` to set a known password before you can log in** (it resolves the single-source chain and writes the same value back to `.local/dev/admin-password`). This is the accepted cost of "logs are a permanent-retention surface, so no value ever lands there" — **not a malfunction**. (The Chinese-side §2 carries a superseded "printed once at creation" quote; the English side never made that claim.) <!-- task-62 D-1753 -->
+- **A bare CP boot** (`mvn spring-boot:run` / `mise run dev`, with `XIHE_SEED_ADMIN=true` but no `XIHE_DEV_ADMIN_PASSWORD`): `DataSeeder` takes the random-generation branch, and **since this ruling② (this task) no channel discloses that value** — the WARN in `cp.out.log` only points at the remedy, never prints the value, and this class writes no persistent file. **You must run `mise run reset-admin` to set a known password before you can log in** (it resolves the single-source chain and writes the same value back to `.local/dev/admin-password`). This is the accepted cost of "logs are a permanent-retention surface, so no value ever lands there" — **not a malfunction**. (The Chinese-side §2 carries a superseded "printed once at creation" quote; the English side never made that claim.) <!-- task-62 D-1753 -->
 - **The account row does not exist** (`reset-admin` exits 3): create it first — restart CP once with `XIHE_SEED_ADMIN=true` plus `XIHE_DEV_ADMIN_PASSWORD` (the Chinese-side §2 "first-run account creation" section owns that path) — then return to the two branches above. `reset-admin` only UPDATEs; it never self-creates the account (this backlog item). <!-- BL-523 -->
 
 Channel discipline is unchanged: the value travels only through env (`XIHE_RESET_ADMIN_PASSWORD`) or stdin; the `-Password` argv entry point has been removed (this ruling③ — passing it is rejected by parameter binding), and no log or script may ever contain the value itself. <!-- D-1753 -->
@@ -775,9 +775,9 @@ Channel discipline is unchanged: the value travels only through env (`XIHE_RESET
 `spec/protocol/http/openapi.yaml` is the single SSOT for the API wire contract; the CP's `/v3/api-docs` and Swagger UI are **debug/reconciliation artifacts** only. They are therefore **off by default** (`application.properties`: `springdoc.api-docs.enabled` / `springdoc.swagger-ui.enabled` = `${XIHE_SPRINGDOC_ENABLED:false}`), so packaged and production-facing deployments no longer expose the full route index anonymously.
 
 - **Enabling locally (one line)**:
-  - PowerShell: `$env:XIHE_SPRINGDOC_ENABLED='true'; mise run dev:host`
-  - POSIX shell: `XIHE_SPRINGDOC_ENABLED=true mise run dev:host`
-- **Profiles that enable it automatically**: `dev` / `e2e` / `test` (`application-{dev,e2e}.properties`, `src/test/resources/application-test.properties`). `dev:host` runs the **default profile**, so it needs the env var above or an explicit `--spring.profiles.active=dev`.
+  - PowerShell: `$env:XIHE_SPRINGDOC_ENABLED='true'; mise run dev`
+  - POSIX shell: `XIHE_SPRINGDOC_ENABLED=true mise run dev`
+- **Profiles that enable it automatically**: `dev` / `e2e` / `test` (`application-{dev,e2e}.properties`, `src/test/resources/application-test.properties`). `mise run dev` runs the **default profile**, so it needs the env var above or an explicit `--spring.profiles.active=dev`.
 - **Why it can never substitute for the contract (architecture reason)**: springdoc is generated by runtime reflection — it reads the code, it is not an input to the contract. Measured: it **under-reports 15 routes** versus the live `RequestMappingHandlerMapping` and **does not include `/internal/**` at all** (64 of the 84 yaml-only paths are `/internal/`). "The endpoint is / is not in springdoc" therefore must never be used to judge contract completeness; parity is owned by `RouteContractParityTest`. **Where the architecture rationale lives**: in the Chinese original [`DEV-014`](../zh-Hans/DEV-014-control-plane-architecture.md) (springdoc section), which this page links to **by policy** — architecture guides are maintained as Chinese originals and English pages link to them (`en/INDEX.md`).
 - **What "off" looks like**: `GET /v3/api-docs` and `/swagger-ui.html` return **404** (no handler). The three `permitAll` entries in `SecurityConfig` only matter when the surface is explicitly enabled — they are **not** a standing anonymous hole.
 - **Both states measured (this task, 2026-11-11; both columns measured, not inferred)**: a standalone CP on the default profile (`XIHE_CP_PORT=18081`, throwaway database, `stack-1` untouched), same jar, only one env differs: <!-- task-194 -->
@@ -943,7 +943,7 @@ CP integration tests support two modes:
 **Cross-module E2E tests**
 
 ```bash
-# Prereq: host stack up in another terminal — `mise run dev:host`
+# Prereq: host stack up in another terminal — `mise run dev`
 # (Host stack / H2 is the current path. Full Docker Compose is frozen since 2026-10-07 — historical reference only.)
 
 # Cross-module tests (run within Agent)
@@ -971,7 +971,7 @@ cd packages/agent && uv run pytest tests/test_agent_cp_integration.py -v
 
 # Method 2: Host stack
 # Use the tracked orchestrator; it owns the process lifecycle and readiness checks.
-mise run dev:host
+mise run dev
 
 # In a separate terminal, probe CP before running Agent tests. The bounded health
 # probe is a prerequisite and reports failure instead of silently skipping tests.
@@ -1011,7 +1011,7 @@ $env:XIHE_LOAD_DOTENV = '0'
 mvn -Pnative,native-build,native-aot -DskipTests prepare-package native:compile-no-fork
 ```
 
-The Windows executable is `packages/control-plane/target/control-plane.exe`. The host E2E runner can use it explicitly with `node scripts/e2e-host.mjs --jar-mode=native --batch=native-compat`; this mode fails closed if the executable is missing/stale, enables the Runtime WebSocket channel, and uses a per-run isolated PostgreSQL database and host root. The runner self-starts its host stack, so stop the daily `dev:host` Runtime first to avoid a Windows binary lock; `--persistent` / `XIHE_E2E_EXTERNAL_SERVER=1` reuse is a separate explicit mode.
+The Windows executable is `packages/control-plane/target/control-plane.exe`. The host E2E runner can use it explicitly with `node scripts/e2e-host.mjs --jar-mode=native --batch=native-compat`; this mode fails closed if the executable is missing/stale, enables the Runtime WebSocket channel, and uses a per-run isolated PostgreSQL database and host root. The runner self-starts its host stack, so stop the daily `mise run dev` Runtime first to avoid a Windows binary lock; `--persistent` / `XIHE_E2E_EXTERNAL_SERVER=1` reuse is a separate explicit mode.
 
 Before compiling, record available RAM, target-disk space, an explicit heap/parallelism cap, reserve, and a total build deadline. GraalVM changes Native Image builder mode below 8 GiB of available RAM, and peak RSS exceeds the Java heap cap. Do not build until the resource envelope is confirmed. The complete runbook and current evidence are in PLAN-0584 under `plans/`.
 

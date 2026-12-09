@@ -43,7 +43,7 @@ production use is not recommended.
 The capability overview is a single table in [README.md §4](../../../README.md); this
 page does not repeat status labels.
 
-The shortest runnable path is also in README §1; `mise run dev:host` is the only daily
+The shortest runnable path is also in README §1; `mise run dev` is the only daily
 entry point.
 
 ## 3. Read by Role

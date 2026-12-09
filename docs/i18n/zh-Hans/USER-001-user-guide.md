@@ -35,12 +35,12 @@ mise run setup
 
 ```bash
 # 一键启动（推荐）：PostgreSQL 跑 Docker，其余原生启动
-mise run dev:host
+mise run dev
 ```
 
-`dev:host` 会先启动并等待 PostgreSQL，再并行启动原生 CP / Agent / Runtime / UI。浏览器打开 `http://localhost:12630`。
+`mise run dev` 会先启动并等待 PostgreSQL，再并行启动原生 CP / Agent / Runtime / UI。浏览器打开 `http://localhost:12630`。
 
-> `mise run dev:full` 仅用于一次性全容器基线场景，不用于日常开发。`dev:host` 不自动导入 `config.import.local.jsonc`；需要时在 CP ready 后显式运行 `mise run dev:host:import-config`。`dev:full` 保留独立的一次性导入流程。
+> 全容器 Compose 入口已退役，不用于日常开发。`mise run dev` 不自动导入 `config.import.local.jsonc`；需要时在 CP ready 后显式运行 `mise run dev:import-config`。
 
 ### 1.4. 注册与登录
 
@@ -170,7 +170,7 @@ Provider 可在设置页面的模型配置中管理，选择预设后自动填�
 
 | 先查 | 现象 | 原因 | 解决 |
 |------|------|------|------|
-| 服务状态 | UI 无法连接 CP | Docker 服务未启动 | `docker compose up -d` 或 `mise run dev:host` |
+| 服务状态 | UI 无法连接 CP | Docker 服务未启动 | `docker compose up -d` 或 `mise run dev` |
 | 服务状态 | Agent MCP 重试 | CP 尚未就绪 | 等待 CP 启动完成（约 10s） |
 | 输入 | 注册返回 400 | 密码不足 8 位 | 使用 ≥8 位密码 |
 | 登录态 | 401 错误 | 未登录或 Token 过期 | 重新登录；持久 SSE 会在过期前关闭并清理本地 token，需重新登录 |
@@ -179,7 +179,7 @@ Provider 可在设置页面的模型配置中管理，选择预设后自动填�
 | Network + `logs/cp.log` | 发送后仅用户气泡、无助手回复 | 曾为 `SSE_SUBSCRIPTION_REQUIRED` 误判；已由 PLAN-230 修复（持久 SSE + 代数隔离） | 确认 `Network` 中 `/events` 仍为 `200 text/event-stream` 且 `POST /api/v1/chat` 返回 `202`；检查 `logs/cp.log` 的 `stale_cleanup_ignored` / `replaced` |
 | Network `token` 数 | 长回复只有一次内容变化 | provider 不支持流式，触发单 `token` 回落 | 属兼容路径：查看 `Network → events` 的 `token` 数量；真实 MiMo 应产生 ≥2 `token` |
 | 等待重连 | SSE 断开（网络抖动） | 网络问题或心跳超时 | 自动重连（指数退避 250ms 起，上限 5s）；重连后重新加载 `/api/v1/sessions/{id}/messages` 恢复最终内容 |
-| 服务状态 | PostgreSQL 连接失败 | Docker 容器未运行 | `docker compose up -d postgres` 或 `mise run dev:host`（自动等待 Postgres） |
+| 服务状态 | PostgreSQL 连接失败 | Docker 容器未运行 | `docker compose up -d postgres` 或 `mise run dev`（自动等待 Postgres） |
 
 ## 5. 快捷键
 

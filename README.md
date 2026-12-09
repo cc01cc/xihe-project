@@ -17,7 +17,7 @@ The documentation-site entry is
 ```bash
 mise install          # install the pinned toolchain
 mise run setup        # install module dependencies
-mise run dev:host     # start the daily host development stack
+mise run dev          # start the daily host development stack
 ```
 
 `.env`, `.env.dev`, `.env.test`, and `.env.prod` are checked in as safe baselines;
@@ -27,14 +27,15 @@ Docker runs **only PostgreSQL**.
 The Control Plane, Agent, Runtime, and UI run as native processes started by mise.
 The UI uses port `12630` by default (stack-1); for parallel stacks, see
 [DEV-002 §3.5](docs/i18n/en/DEV-002-developer-guide.md) "Parallel Stacks".
-`mise run dev:full` is frozen (2026-10-07); daily work uses `dev:host` only.
+The full-Docker Compose entrypoint is retired (frozen 2026-10-07); daily work uses
+`mise run dev` only.
 
 Run these commands after startup as needed.
-`dev:host` does not perform these steps automatically:
+`mise run dev` does not perform these steps automatically:
 
 ```bash
-mise run dev:host:import-config     # import non-secret configuration
-mise run dev:host:provider-init     # create a Provider Connection
+mise run dev:import-config     # import non-secret configuration
+mise run xihe -- provider add <provider> --scope USER --label <label>  # create a Provider Connection
 mise run reset-admin                # reset the local development admin password
 ```
 
@@ -43,8 +44,11 @@ The first-run path (blank instance to first reply) is in
 **First use starts blank**: registering does not create any workspace; create the first
 workspace manually with `direct_attach`.
 
-**There is no installer yet**: native packaging is still in progress, so nothing is
-double-click-to-run. The shortest path is the three commands above.
+**Installer sources live in `packages/pkg`**: `build-installer.mjs --stage-only`
+assembles the installable stage, `build-installer.mjs` builds the NSIS installer when
+`makensis` is available, and `launcher.mjs` is the dev/smoke supervisor. Artifacts land
+under `.tmp/pkg/` (gitignored). Build prerequisites and the verified first-run
+boundaries are in [DEV-002 §3.6 / Mode E](docs/i18n/en/DEV-002-developer-guide.md).
 
 For CLI commands, single-repository operation, or port and multi-stack details, see
 [DEV-002 Developer Guide](docs/i18n/en/DEV-002-developer-guide.md).
@@ -155,7 +159,7 @@ repeated here.
 | Workspace execution | Limited | `direct_attach` with `windows-mxc` or `windows-host` | Docker backend fully frozen; `windows-host` is a path guard, not a process sandbox | DEV-018, DEV-031 |
 | Files, knowledge, and multimodal input | Limited | Images, PDF, voice, RAG, KaTeX | Mermaid/OCR absent; RAG needs an embedding profile | USER-001, DEV-010, DEV-018 |
 | UI and localization | Available | Themes, zh-Hans/en, multi-tab dock | Layout only in localStorage | DEV-010, DEV-011 |
-| Development, testing, and distribution | In progress | `dev:host`, `xihe` CLI, `validate` | No installer; native packaging in progress | DEV-002, DEV-033 |
+| Development, testing, and distribution | In progress | `mise run dev`, `xihe` CLI, `validate` | Packaging from `packages/pkg`; NSIS shell unverified | DEV-002, DEV-033 |
 
 ## 5. Testing
 
@@ -173,7 +177,7 @@ At closeout and milestones (L1/L2; record the trigger in the task record before 
 mise run validate             # closeout aggregate (lint, types, build, tests, fixtures)
 mise run validate:full        # validate + test:runtime + test:integration (no E2E)
 mise run test:e2e:fixtures    # e2e fixture self-tests; no stack, seconds
-mise run test:e2e:host        # host E2E; dev:host may keep running; each round is isolated
+mise run test:e2e:host        # host E2E; the dev stack may keep running; each round is isolated
 ```
 
 The full gate command list, per-gate semantics, and current readings are not maintained

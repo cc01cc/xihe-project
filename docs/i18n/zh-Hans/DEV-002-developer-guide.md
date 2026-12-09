@@ -73,12 +73,12 @@ Checkpoint 存储默认使用 `git`。`self` 只允许在 dev 或 staging 环境
 ```powershell
 $env:XIHE_SEED_ADMIN = 'true'
 $env:XIHE_DEV_ADMIN_PASSWORD = '<足够强的密码>'
-mise run dev:host
+mise run dev
 ```
 
 种子逻辑有两处幂等：邮箱已存在时复用原账号，不覆盖已有密码。补建管理员后应撤掉开关并重启一次，避免以后每次启动都重新执行种子。
 
-`reset-admin` 只执行 UPDATE；目标账号不存在时退出码为 3，因此它不能替代首次建号。`dev:host` 车道在操作者没有显式设置 `XIHE_SEED_ADMIN` 时会补成 `true`；要模拟全新安装，必须显式设成 `false`。
+`reset-admin` 只执行 UPDATE；目标账号不存在时退出码为 3，因此它不能替代首次建号。`mise run dev` 车道在操作者没有显式设置 `XIHE_SEED_ADMIN` 时会补成 `true`；要模拟全新安装，必须显式设成 `false`。
 
 ### 2.2 模型默认口径
 
@@ -93,26 +93,26 @@ curl -X PUT http://localhost:8080/config/admin/llm-provider \
 
 ## 3. 选择运行方式
 
-### 3.1 日常开发：前台 `dev:host`
+### 3.1 日常开发：前台 `mise run dev`
 
 最常用的是前台起栈：
 
 ```powershell
-mise run dev:host
-mise run dev:host:check
+mise run dev
+# 只做预检：mise run dev -- -Check
 ```
 
 启动顺序是 PostgreSQL、CP、Runtime、UI，其中 CP、Runtime、UI 并行启动；Agent 等 CP readiness 通过后才启动。CP 一直等不到时会显式失败并打印日志路径，不会把 Agent 悄悄起成降级状态。
 
 PostgreSQL 跑在 Docker 里，其余服务原生运行。PG 只绑回环地址，dev 允许空口令，prod 仍强制要求口令。启动前会跑 `mise run check:runtime-target`，命中 FORCE 线时阻止启动。
 
-`dev:host` 默认不导入配置，也不创建 Provider Connection。需要时显式运行 `dev:host:import-config`。它也不会自动加载 `.env.dev`，服务间 token 需要自行注入，或者改用 `scripts/dev-host.ps1 -Start`。
+`mise run dev` 默认不导入配置，也不创建 Provider Connection。需要时显式运行 `mise run dev:import-config`。它也不会自动加载 `.env.dev`，服务间 token 需要自行注入，或者改用 `packages/xhkit/src/dev-host.ps1 -Start`。
 
 没有导入 `llm-provider` profile 时，聊天会返回 `503 LLM_NOT_CONFIGURED`。配置导入只接受纯 JSON。Session 自带 root branch；发聊天前必须有活跃的 SSE 订阅；Bearer token 900 秒过期，且不会写入数据库。
 
 Runtime 的 `XIHE_WORKSPACE_HOST_ROOT` 是进程级宿主存储基目录，workspace 路径由它派生。`/health` 只是 liveness；`/ready` 不会等待所有 Sandbox 物化，workspace 首次操作时才懒物化。
 
-**构建新鲜度**：`health UP` 不等于当前进程跑的是最新代码。重启前先看 `mise run dev:host:status` 的 `verdict`，只有 `fresh` 可以直接启动。
+**构建新鲜度**：`health UP` 不等于当前进程跑的是最新代码。重启前先看 `mise run dev:status` 的 `verdict`，只有 `fresh` 可以直接启动。
 
 | verdict | 处理方式 |
 |---|---|
@@ -120,24 +120,24 @@ Runtime 的 `XIHE_WORKSPACE_HOST_ROOT` 是进程级宿主存储基目录，works
 | `stale` 或 `missing` | 默认先 clean compile；确需旧类时加 `--no-rebuild` |
 | `dirty` | 按非 fresh 处理 |
 
-构建目录按技术栈和 commit 隔离。清理 CP 构建目录用 `mise run dev:host:cp-build:clean`，默认 dry-run。外部复用栈跑 E2E 时，runner 会断言 CP build commit 与期望值一致。
+构建目录按技术栈和 commit 隔离。清理 CP 构建目录用 `node packages/xhkit/src/cli.mts dev cp-clean`，默认 dry-run。外部复用栈跑 E2E 时，runner 会断言 CP build commit 与期望值一致。
 
 日常会用到的命令：
 
 | 命令 | 用途 |
 |---|---|
 | `mise run xihe -- --help` | 查看 CLI |
-| `mise run dev:host:status` | 查看构建新鲜度与服务健康 |
-| `mise run dev:host:import-config` | 显式导入非密钥配置 |
-| `mise run dev:host:provider-init` | 创建或复用 Provider Connection |
-| `mise run dev:host:stop` | 停止 PG；先在终端 Ctrl+C 停原生任务 |
-| `mise run dev:host:watch` | 健康监督与故障重启 |
+| `mise run dev:status` | 查看构建新鲜度与服务健康 |
+| `mise run dev:import-config` | 显式导入非密钥配置 |
+| `mise run xihe -- provider add <id> --scope USER --label <label>` | 创建或复用 Provider Connection |
+| `mise run dev:stop` | 停止 PG；先在终端 Ctrl+C 停原生任务 |
+| `node packages/xhkit/src/cli.mts dev watch` | 健康监督与故障重启 |
 | `mise run dev:reset` | 默认 dry-run；显式重置才备份重建 |
 | `mise run reset-admin` | 重置 dev 管理员密码 |
 
 ### 3.2 跨轮次存活：detached 全栈
 
-`dev:host` 是前台进程，终端结束就会回收服务。需要跨 turn 存活时改用 supervisor：
+`mise run dev` 是前台进程，终端结束就会回收服务。需要跨 turn 存活时改用 supervisor：
 
 ```powershell
 node scripts/dev-stack.mjs start --stack 4 --with-pg
@@ -197,21 +197,21 @@ node scripts/stack-run.mjs env-json --stack 2
 打包路径面向“双击安装包，服务自启，访问 localhost”的分发形态，不是日常开发路径：
 
 ```powershell
-mise run pkg:launcher -- start --install <安装目录>
-mise run pkg:launcher -- status --stack 1 --json
-mise run pkg:launcher -- stop
-mise run pkg:installer
+node packages/pkg/launcher.mjs start --install <安装目录>
+node packages/pkg/launcher.mjs status --stack 1 --json
+node packages/pkg/launcher.mjs stop
+node packages/pkg/build-installer.mjs
 ```
 
 启动顺序是契约：PG TCP → CP `/actuator/health` 返回 200 → Agent → Runtime → UI。每一步都用 readiness probe 加显式 timeout，不允许固定 sleep。
 
-`pkg:launcher` 是开发与冒烟用 supervisor，不负责 first-run；产品首启由随包 Java Launcher 负责。
-产物只落 `.tmp/pkg/`，已被 git 忽略，不入库。开发机上 `status` 把 dev:host 监听报成
+`launcher.mjs` 是开发与冒烟用 supervisor，不负责 first-run；产品首启由随包 Java Launcher 负责。
+产物只落 `.tmp/pkg/`，已被 git 忽略，不入库。开发机上 `launcher.mjs status` 把 `mise run dev` 监听报成
 `foreignListeners` 是正确回答，不是故障。NSIS 安装器壳尚未验证；当前可用路径是 stage 加 Java Launcher。
 
 ## 4. 调试一条真实链路
 
-全栈调试从 `mise run dev:host` 开始。热循环目标是改一行后 30 秒内在 dev 通道看到效果；验证通道仍保持 per-sha 构建根。
+全栈调试从 `mise run dev` 开始。热循环目标是改一行后 30 秒内在 dev 通道看到效果；验证通道仍保持 per-sha 构建根。
 
 ### 4.1 手工验证聊天链路
 
@@ -250,14 +250,14 @@ verify 会创建 principal、session、chat run，并真实调用模型，因此
 
 ### 4.3 两种起栈入口的区别
 
-`dev:host` 与 `dev:stack` 不只是前后台差别：
+`mise run dev` 与 `dev:stack` 不只是前后台差别：
 
 | 入口 | 前台或后台 | 写 lease | 用途 |
 |---|---|---|---|
-| `dev:host` | 前台 | 否 | 日常开发，随终端退出 |
+| `mise run dev` | 前台 | 否 | 日常开发，随终端退出 |
 | `dev:stack` | detached | 是 | 跨 turn 存活，供 E2E 与并行工作 |
 
-用 `dev:host` 起过一轮后再看 `dev-stack status`，可能报 `orphan` 或死 pid；这是正常状态，执行 `acquire` 认领即可。
+用 `mise run dev` 起过一轮后再看 `dev-stack status`，可能报 `orphan` 或死 pid；这是正常状态，执行 `acquire` 认领即可。
 
 `--stack` 有两种语义：`dev-stack` 收栈号，`cp-build-clean` 收目录名。写错时后者可能静默空转。
 
@@ -286,7 +286,7 @@ verify 会创建 principal、session、chat run，并真实调用模型，因此
 
 ```powershell
 $env:XIHE_SPRINGDOC_ENABLED = 'true'
-mise run dev:host
+mise run dev
 ```
 
 | 路径 | 关闭时 | 开启时 |

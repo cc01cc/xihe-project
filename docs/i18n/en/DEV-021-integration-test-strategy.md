@@ -238,7 +238,7 @@ cd packages/runtime && cargo test --test cp_real_integration_test
 mise run test:integration:t2
 
 # Real-stack T3: bring up the host stack first (PostgreSQL is the only container; four host processes)
-mise run dev:host
+mise run dev
 # Agent-side real CP cases (reads XIHE_CP_PORT, default 12631)
 cd packages/agent && uv run pytest -m integration
 # Runtime-side real CP cases (every test in the file is #[ignore] — --ignored is required)
@@ -425,7 +425,7 @@ mvn test -Dtest="crossmodule/*IntegrationTest"
 #      For the default gate use plain `uv run pytest`; for the integration lane only use an explicit `-m integration`.
 uv run pytest packages/agent/tests/integration/ -v -m "not docker"
 
-# Agent T3 (historical: compose lane frozen; real stack now uses `mise run dev:host` + `uv run pytest -m integration`, §2.3)
+# Agent T3 (historical: compose lane frozen; real stack now uses `mise run dev` + `uv run pytest -m integration`, §2.3)
 docker compose up -d control-plane agent
 uv run pytest packages/agent/tests/integration/test_cp_real_integration.py -v
 docker compose down
@@ -433,7 +433,7 @@ docker compose down
 # Runtime T2 (no Docker)
 cargo test --test cp_stub_integration_test
 
-# Runtime T3 (historical: compose lane frozen; real stack now uses `mise run dev:host` + the --ignored command below)
+# Runtime T3 (historical: compose lane frozen; real stack now uses `mise run dev` + the --ignored command below)
 docker compose up -d control-plane runtime
 cargo test --test cp_real_integration_test
 docker compose down
