@@ -198,7 +198,6 @@ capabilities:
       - users
       - instance_identity
       - instance_owner
-      - workspace_users
     apis: []
     events: { produced: [], consumed: [] }
     allowedDependencies:
