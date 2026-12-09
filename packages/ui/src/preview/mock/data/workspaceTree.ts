@@ -187,7 +187,7 @@ export const MOCK_ROOT_TREES: Record<string, MockFsNode> = {
     "mock-root-docs": DOCS_ROOT,
 };
 
-export const MOCK_PRIMARY_ROOT_ID = "mock-root-main";
+export const MOCK_DEFAULT_ROOT_ID = "mock-root-main";
 
 /* ------------------------------------------------------------------------------------------------
  * 视觉夹具**变体**（task-534）：默认树里 dotfile 与空目录各 0 条 ——
@@ -243,7 +243,7 @@ function isError(value: unknown): value is MockFsError {
 
 /** rootId 缺省 = 主根；未知 rootId **必须报错**，静默回落会让「多根可分辨」的验收假绿。 */
 function rootTree(rootId: string | undefined): MockFsNode | MockFsError {
-    const id = rootId ?? MOCK_PRIMARY_ROOT_ID;
+    const id = rootId ?? MOCK_DEFAULT_ROOT_ID;
     // task-534：变体只在开关打开时生效；默认路径与既有读数一字不变。
     const tree = selectRootTrees()[id];
     if (!tree) return { code: "UNKNOWN_ROOT", detail: id };

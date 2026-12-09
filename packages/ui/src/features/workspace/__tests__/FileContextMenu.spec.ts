@@ -7,6 +7,8 @@ import FileContextMenu from "../components/FileContextMenu.vue";
 import type { FileNode } from "../../../types";
 import { i18n } from "../../../i18n";
 
+const COMPLETED_TEXT = i18n.global.t("common.operationCompleted");
+
 // Singleton mock store: the component and the test must share the same vi.fn()
 // instances, otherwise stubbed resolutions never reach the component.
 const { storeMock } = vi.hoisted(() => ({
@@ -278,7 +280,7 @@ describe("FileContextMenu 删除失败路径（task-164）", () => {
         const errorBox = document.body.querySelector('[data-testid="confirm-error"]');
         expect(errorBox).toBeTruthy();
         expect(errorBox!.textContent).toContain("删除失败：workspace 锁定");
-        expect(modal.textContent).not.toContain("Operation completed");
+        expect(modal.textContent).not.toContain(COMPLETED_TEXT);
         // 窗没自动关（组件仍渲染），可以重试：第二次 confirm 真发出去了。
         confirmBtn.click();
         await flushPromises();
@@ -296,7 +298,7 @@ describe("FileContextMenu 删除失败路径（task-164）", () => {
         confirmBtn.click();
         await flushPromises();
 
-        expect(modal.textContent).toContain("Operation completed");
+        expect(modal.textContent).toContain(COMPLETED_TEXT);
         expect(toast.success).toHaveBeenCalledWith('Deleted "Makefile"');
         expect(document.body.querySelector('[data-testid="confirm-error"]')).toBeNull();
     });

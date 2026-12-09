@@ -243,11 +243,11 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         ]);
     });
 
-    it("工作台模块不再渲染 rail 收起键（task-2165 / WUI-008）", async () => {
+    it("工作台模块仍渲染全局 rail 收起键（task-2198 / WUI-010）", async () => {
         patchAuth();
         routeState.path = "/workbench/ws-1/session/s-1";
         const wrapper = await mountRail();
-        expect(wrapper.find('[data-testid="global-rail-toggle"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="global-rail-toggle"]').exists()).toBe(true);
         wrapper.unmount();
     });
 

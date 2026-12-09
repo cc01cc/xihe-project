@@ -13,6 +13,8 @@ export interface ApiPresetAtom {
      * 只渲染这个字段；缺省时回退到 `name`（服务端保证非空）。
      */
     displayName?: string;
+    /** task-2200: server-localized explanation of what granting this atom permits. */
+    description?: string;
     /**
      * task-415（RBAC P0-1）投影：该原子**永不可授予智能体主体**（CP
      * `PermissionAtomCatalog.agentPrincipalForbiddenAtoms()` 为 SSOT，openapi RoleAtom 已登记）。

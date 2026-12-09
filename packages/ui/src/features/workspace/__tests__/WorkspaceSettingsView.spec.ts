@@ -115,6 +115,8 @@ function mockConfigFetchResponse(input: RequestInfo | URL): Promise<Response> {
                         id: WORKSPACE_ID,
                         name: "Workspace",
                         workspaceRole: roleState.workspaceRole,
+                        ownerId: "u1",
+                        hostPath: String.raw`C:\Users\u1\AppData\Local\Xihe\workspaces\default`,
                     }),
                 ),
                 { status: 200 },
@@ -164,6 +166,17 @@ beforeEach(() => {
 });
 
 describe("WorkspaceSettingsView (PLAN-0560)", () => {
+    it("shows the seeded default root as user data, not the installation directory", async () => {
+        const wrapper = await mountView();
+
+        const hostPath = wrapper.find('[data-testid="ws-settings-host-path"]').text();
+        expect(hostPath).toContain("workspaces");
+        expect(hostPath).toContain("default");
+        expect(wrapper.find('[data-testid="ws-settings-host-path-hint"]').text()).toContain(
+            "安装目录",
+        );
+    });
+
     it("renders the workspace header and the four tabs (D-1432 搬回 mcp/skills)", async () => {
         const wrapper = await mountView();
 

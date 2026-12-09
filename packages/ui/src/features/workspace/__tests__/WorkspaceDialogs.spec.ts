@@ -20,6 +20,7 @@ vi.mock("../../../composables/api", async (importOriginal) => {
             deleteWorkspace: vi.fn<typeof actual.api.deleteWorkspace>(),
             listImportSources: vi.fn<typeof actual.api.listImportSources>(),
             listImportSourceRoots: vi.fn<typeof actual.api.listImportSourceRoots>(),
+            createImportSourceDirectory: vi.fn<typeof actual.api.createImportSourceDirectory>(),
             preflightDirectAttach: vi.fn<typeof actual.api.preflightDirectAttach>(),
             getMxcInstallSnapshot: vi.fn<typeof actual.api.getMxcInstallSnapshot>(),
             installManagedMxc: vi.fn<typeof actual.api.installManagedMxc>(),
@@ -165,6 +166,9 @@ beforeEach(() => {
     mockedApi.listImportSources.mockImplementation((path: string) =>
         Promise.resolve({ path, entries: [] }),
     );
+    mockedApi.createImportSourceDirectory.mockImplementation((parentPath: string, name: string) =>
+        Promise.resolve({ path: `${parentPath}/${name}` }),
+    );
 });
 
 afterEach(() => {
@@ -200,6 +204,76 @@ describe("WorkspaceCreateDialog current single-page flow", () => {
         expect(document.body.querySelector('[data-testid="workspace-system-root"]')).toBeNull();
         expect(document.body.querySelector('[data-testid="workspace-source-read"]')).toBeNull();
         expect(document.body.querySelector('[data-testid="workspace-root-path"]')).toBeNull();
+    });
+
+    it("asks for the directory before the execution backend", async () => {
+        await mountCreateDialog();
+
+        const roots = document.body.querySelector('[data-testid="workspace-roots"]');
+        const backend = document.body.querySelector('[data-testid="workspace-execution-section"]');
+        expect(roots).toBeTruthy();
+        expect(backend).toBeTruthy();
+        expect(
+            roots!.compareDocumentPosition(backend!) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+    });
+
+    it("keeps execution cards selectable before a directory is chosen and still blocks submit", async () => {
+        await mountCreateDialog();
+        await setBodyValue('[data-testid="workspace-create-name"]', "No directory yet");
+
+        const mxc = document.body.querySelector(
+            '[data-testid="workspace-execution-mode-mxc"]',
+        ) as HTMLButtonElement;
+        const host = document.body.querySelector(
+            '[data-testid="workspace-execution-mode-host"]',
+        ) as HTMLButtonElement;
+        expect(mxc.disabled).toBe(false);
+        expect(host.disabled).toBe(false);
+        expect(submitDisabled()).toBe(true);
+        expect(
+            document.body.querySelector('[data-testid="workspace-submit-blocked"]')?.textContent,
+        ).toContain(i18n.global.t("workspace.submitBlockedNoRoot"));
+    });
+
+    it("validates a full path locally and never asks CP to read a nested-drive path", async () => {
+        await mountCreateDialog();
+        await clickBody('[data-testid="workspace-root-add"]');
+        await bodyEl('[data-testid="directory-picker-dialog"]');
+        await bodyEl('[data-testid="directory-picker-read"]');
+        const callsBefore = mockedApi.listImportSources.mock.calls.length;
+
+        await setBodyValue('[data-testid="directory-picker-path"]', String.raw`C:\G:\work`);
+        await clickBody('[data-testid="directory-picker-read"]');
+
+        expect(
+            document.body.querySelector('[data-testid="directory-picker-path-error"]')?.textContent,
+        ).toContain(i18n.global.t("workspace.sourcePathNestedDrive"));
+        expect(mockedApi.listImportSources.mock.calls.length).toBe(callsBefore);
+    });
+
+    it("creates one directory through CP, refreshes the picker and selects it", async () => {
+        await mountCreateDialog();
+        await clickBody('[data-testid="workspace-root-add"]');
+        await bodyEl('[data-testid="directory-picker-dialog"]');
+        await bodyEl('[data-testid="directory-picker-new"]');
+
+        await clickBody('[data-testid="directory-picker-new"]');
+        await setBodyValue('[data-testid="directory-picker-new-name"]', "audit-case");
+        await clickBody('[data-testid="directory-picker-new-confirm"]');
+
+        await vi.waitFor(() =>
+            expect(mockedApi.createImportSourceDirectory).toHaveBeenCalledWith(
+                "/work",
+                "audit-case",
+            ),
+        );
+        await vi.waitFor(() =>
+            expect(document.querySelector('[data-testid="directory-picker-dialog"]')).toBeNull(),
+        );
+        expect(
+            document.body.querySelector('[data-testid="workspace-root-path"]')?.textContent?.trim(),
+        ).toBe("/work/audit-case");
     });
 
     it("registers a directory only after the separate picker returns it, then preflights both execution modes", async () => {
