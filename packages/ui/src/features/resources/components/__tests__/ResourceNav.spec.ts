@@ -70,4 +70,21 @@ describe("ResourceNav (task-2165 / WUI-007)", () => {
         expect(wrapper.find('[data-testid="settings-nav-gap-hint"]').exists()).toBe(false);
         expect(wrapper.text()).not.toContain(i18n.global.t("settings.ia.backendGapHint"));
     });
+
+    it("gives available entries a real icon instead of the hollow Circle fallback", () => {
+        const wrapper = mountNav();
+        for (const id of [
+            "scratchpad",
+            "mcp",
+            "tool-descriptors",
+            "tool-faces",
+            "credentials",
+            "skills",
+            "model-templates",
+            "context-templates",
+        ]) {
+            const entry = wrapper.get(`[data-testid="settings-nav-resource-${id}"]`);
+            expect(entry.find("svg").classes()).not.toContain("lucide-circle");
+        }
+    });
 });

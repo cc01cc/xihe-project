@@ -1,7 +1,17 @@
 <script setup lang="ts">
 import { computed, type Component } from "vue";
 import { useI18n } from "vue-i18n";
-import { BookOpen, Circle, KeyRound, NotebookPen, Plug, Sparkles, Wrench } from "@lucide/vue";
+import {
+    BookOpen,
+    Circle,
+    FileStack,
+    FileText,
+    KeyRound,
+    NotebookPen,
+    Plug,
+    Sparkles,
+    Wrench,
+} from "@lucide/vue";
 import { Badge } from "../../../components/ui/badge";
 import {
     SidebarGroupLabel,
@@ -41,6 +51,8 @@ const RESOURCE_ICONS: Record<string, Component> = {
     knowledge: BookOpen,
     "tool-descriptors": Wrench,
     "tool-faces": Wrench,
+    "model-templates": FileText,
+    "context-templates": FileStack,
 };
 
 function iconFor(id: string): Component {

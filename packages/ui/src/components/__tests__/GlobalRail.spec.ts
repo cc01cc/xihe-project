@@ -229,6 +229,12 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         await toggle.trigger("click");
         await flushPromises();
         expect(railState(wrapper)).toBe("expanded");
+        // task-2165 / WUI-008：rail 的收起键只说「全局导航」，不得与会话面板
+        // 的「收起导航面板 · 会话面板」同词。
+        const expandedToggle = wrapper.get('[data-testid="global-rail-toggle"]');
+        expect(expandedToggle.attributes("aria-label")).toBe("收起全局导航");
+        expect(expandedToggle.text()).toBe("收起全局导航");
+        expect(expandedToggle.text()).not.toBe(i18n.global.t("sidebar.collapse"));
         expect(footerActionOrder(wrapper)).toEqual([
             "global-rail-module-notifications",
             "global-rail-module-settings",
