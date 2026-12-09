@@ -65,6 +65,8 @@ public class McpProxyCatalog {
     private final McpProxyAuth auth;
     private final McpProxyCatalogVisibility visibility = new McpProxyCatalogVisibility(this);
     private McpProxyTransport transport;
+    private com.cc01cc.p.xihe.cp.mcp.SessionToolGrantGate sessionGrantGate;
+    private com.cc01cc.p.xihe.cp.mcp.ToolRuntimeSettings toolRuntimeSettings;
     private final McpProxyController host;
 
     public McpProxyCatalog(
@@ -98,6 +100,13 @@ public class McpProxyCatalog {
     public void wire(McpProxyTransport transport) {
         this.transport = transport;
     }
+
+    /** task-2207: optional for hand-built fixtures; Spring wires the real gate in production. */
+    public void wire(com.cc01cc.p.xihe.cp.mcp.SessionToolGrantGate gate) {
+        this.sessionGrantGate = gate;
+    }
+
+    public void wire(com.cc01cc.p.xihe.cp.mcp.ToolRuntimeSettings settings) { this.toolRuntimeSettings = settings; }
 
     public ResponseEntity<String> handleInitialize(
             String wsId, String body, HttpHeaders headers, String sessionId, AccessContext access) {
@@ -142,13 +151,35 @@ public class McpProxyCatalog {
             // row and are untouched — this is the same face/criteria as tools/call, not a matrix.
             allTools = new ArrayList<>(filterToolsByMcpGrants(wsId, allTools,
                     toolTimeoutService.mappingFor(wsId), sessionId, access));
+            // task-2207: grant narrows (Run freeze first), then the schema budget caps; cuts are reported.
+            boolean faceEnabled = sessionGrantGate != null || toolRuntimeSettings != null;
+            com.cc01cc.p.xihe.cp.mcp.SessionToolFaceFilter.Applied face = faceEnabled
+                    ? new com.cc01cc.p.xihe.cp.mcp.SessionToolFaceFilter(
+                            sessionGrantGate, toolRuntimeSettings, objectMapper)
+                    .apply(wsId, headers.getFirst("X-Chat-Run-Id"), sessionId, access.userId(),
+                            allTools, toolTimeoutService.mappingFor(wsId)) : null;
+            if (face != null) {
+                allTools = new ArrayList<>(face.tools());
+                if (face.grantUnreadable()) {
+                    audit.record(sessionId, "tools/list", "session_grant_unreadable", "deny-all");
+                }
+            }
 
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("tools", allTools);
             // PLAN-0654 T2.1 (BL-新2): partial remote failures ride along as diagnostics so a
             // silently-shrunk tool face becomes observable. Additive; `tools` is unchanged.
-            if (!refresh.remoteDiagnostics().isEmpty()) {
-                result.put("diagnostics", refresh.remoteDiagnostics());
+            List<Map<String, Object>> diagnostics = new ArrayList<>(refresh.remoteDiagnostics());
+            if (face != null && face.reading().truncated()) {
+                diagnostics.add(face.reading().diagnostic());
+            }
+            if (!diagnostics.isEmpty()) {
+                result.put("diagnostics", diagnostics);
+            }
+            if (face != null) {
+                audit.record(sessionId, "tools/list", "tool_budget",
+                        "count=" + face.reading().count() + " tokens=" + face.reading().tokens()
+                                + " dropped=" + face.reading().dropped());
             }
             // 2026-07-28（modern）结果必填字段：客户端按协商版本做严格校验。
             result.put("resultType", "complete");
@@ -383,46 +414,18 @@ public class McpProxyCatalog {
         return com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.spawnAgent();
     }
 
+    private McpProxyMappingRebuilder rebuilder() {
+        return new McpProxyMappingRebuilder(this, toolTimeoutService, host);
+    }
+
     public RebuildOutcome rebuildMappingOnMiss(
             String wsId, String toolName, HttpHeaders headers, String sessionId, AccessContext access) {
-        long startedMs = System.currentTimeMillis();
-        Object monitor = host.refreshMonitors().computeIfAbsent(wsId, key -> new Object());
-        synchronized (monitor) {
-            // 双检：持锁者刚完成重建时，等待者只读结果，不再扇出。
-            Map<String, String> current = toolTimeoutService.mappingFor(wsId);
-            String hit = current.get(toolName);
-            if (hit != null) {
-                logMappingRefresh(wsId, toolName, false, "waiter_hit", startedMs, null);
-                return new RebuildOutcome(hit, false, null);
-            }
-            if (toolTimeoutService.rebuiltForCurrentEpoch(wsId)) {
-                logMappingRefresh(wsId, toolName, false, "skipped_same_epoch", startedMs, null);
-                return new RebuildOutcome(null, false, null);
-            }
-            MappingRefresh refresh = refreshToolMapping(wsId, TOOLS_LIST_PROBE_BODY, headers, sessionId,
-                    access, current, new ArrayList<>());
-            toolTimeoutService.markRebuiltForCurrentEpoch(wsId);
-            Map<String, String> rebuilt = toolTimeoutService.mappingFor(wsId);
-            String rebuiltHit = rebuilt.get(toolName);
-            logMappingRefresh(wsId, toolName, true,
-                    rebuiltHit == null ? "absent_after_refresh" : "routed", startedMs, refresh);
-            return new RebuildOutcome(rebuiltHit, true, refresh.failure());
-        }
+        return rebuilder().rebuild(wsId, toolName, headers, sessionId, access);
     }
 
     public void logMappingRefresh(String wsId, String toolName, boolean rebuilt, String outcome,
                                    long startedMs, MappingRefresh refresh) {
-        logger.info("[LIFECYCLE] service=cp event=tool_map_refresh wsId={} tool={} rebuilt={} outcome={}"
-                        + " durationMs={} epoch={} generation={} stdio={} stdioFailed={} remoteFailed={}"
-                        + " dependency={}",
-                wsId, toolName, rebuilt, outcome, System.currentTimeMillis() - startedMs,
-                toolTimeoutService.mappingEpoch(wsId),
-                refresh == null ? 0L : refresh.generation(),
-                refresh == null ? 0 : refresh.stdioMerged(),
-                refresh == null ? 0 : refresh.stdioFailed(),
-                refresh == null ? 0 : refresh.remoteFailed(),
-                refresh == null || refresh.failure() == null
-                        ? "-" : refresh.failure().dependency() + ":" + refresh.failure().reason());
+        rebuilder().log(wsId, toolName, rebuilt, outcome, startedMs, refresh);
     }
 
 

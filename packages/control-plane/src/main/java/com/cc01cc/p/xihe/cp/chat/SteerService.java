@@ -86,7 +86,7 @@ public class SteerService {
         // deliberately the existing ones — see the class doc. A steer carries no attachments and
         // takes the child's current branch, exactly like a plain follow-up does.
         FollowUpCreateRequest followUp = new FollowUpCreateRequest(
-                text, null, currentBranchId(child), "none", null, null, null);
+                text, null, currentBranchId(child), null, null, null);
         FollowUpQueueService.EnqueueResult result = queue.enqueue(
                 childSessionId, userId, workspaceId, key, followUp);
 

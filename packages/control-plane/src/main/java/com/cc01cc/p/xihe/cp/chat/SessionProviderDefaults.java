@@ -22,8 +22,8 @@ import java.util.UUID;
  * <p>解析顺序（显式传值优先，只有三件套全空时才走到这里）：</p>
  * <ol>
  *   <li><b>agent 主体默认</b>：{@code AgentPrincipal.defaultModelProvider/defaultModelName}
- *       —— 落实 2026-11-04 裁定「模型由 agent 主体 / 连接配置决定」；连接留空，交由
- *       {@code SessionService.bindProviderConnection} 按"唯一可用 chat 连接"解析；</li>
+ *       —— 落实 2026-11-04 裁定「模型由 agent 主体 / 连接配置决定」；这里返回的是<b>目标意图</b>，
+ *       不是会话级连接绑定。连接由目标 Run 的准入链解析，模板由创建路径单独钉住；</li>
  *   <li><b>生效 model-config profile</b>：{@code ConfigService.resolveLlmProfile}
  *       （workspace → user → instance 整层解析，并解析到具体 ready 连接 + revision）；</li>
  *   <li>两者都没有 ⇒ {@link #resolveOrNull} 返回 {@code null}；显式补绑路径再转换 400
@@ -36,7 +36,7 @@ import java.util.UUID;
 @Service
 public class SessionProviderDefaults {
 
-    /** Resolved default binding. {@code providerConnectionId} may be null (resolve by unique candidate). */
+    /** Resolved default binding. {@code providerConnectionId} is null for an agent-intent default. */
     public record Defaults(String modelProvider, String modelName, String providerConnectionId,
                            String source) {}
 
@@ -88,6 +88,8 @@ public class SessionProviderDefaults {
                         requireUuid(workspaceId, "workspaceId"))
                 : null;
         if (agentDefault != null && hasText(agentDefault.provider()) && hasText(agentDefault.model())) {
+            // task-2209: the agent default is a target intent, not a Session binding. A Session-wide
+            // connection here would override every other TO target in the same conversation.
             return new Defaults(agentDefault.provider().trim(), agentDefault.model().trim(), null,
                     "agent-principal");
         }

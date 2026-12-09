@@ -360,6 +360,15 @@ public class SessionService {
                 session.setConnectionRevision(null);
             }
         }
+        // task-2209: a target may name (provider, model) before any usable connection exists
+        // (UNVERIFIED / missing credential). The Session stays unbound — no fake connection — but
+        // its request-template pin must still exist, otherwise admission answers the session-level
+        // API_TYPE_REBIND_REQUIRED before the target ever gets a chance to report its own failure.
+        // Pin only when the visible chat candidates agree on one API Type; an ambiguous library
+        // must not guess a template.
+        if (isBlank(session.getProviderConnectionId()) && !isBlank(modelProvider)) {
+            pinTemplateForUnboundProvider(session, userId, workspaceId, modelProvider, modelName);
+        }
         bindApiTemplate(session, templateSelection);
         // DEV-017 §3: freeze the merged configuration before the row is written.
         session.setConfigSnapshot(sessionConfigSnapshotService.compute(userId, workspaceId));
@@ -790,6 +799,102 @@ public class SessionService {
         session.setContextTemplateLayer(snapshot.path("layer").asText());
         session.setContextTemplateId(UUID.fromString(snapshot.path("templateId").asText()));
         session.setContextTemplateVersion(snapshot.path("version").asInt());
+    }
+
+    /**
+     * task-2209: pin the request template for an unbound Session whose target declares a model.
+     *
+     * <p>Only the template triple is pinned; the model/connection columns stay NULL so the row never
+     * claims a binding it cannot execute. Non-ready connections are eligible because the API Type
+     * (the template's only dependency here) is known before credentials are verified. If the visible
+     * chat candidates disagree on API Type, nothing is pinned: a wrong template would be worse than
+     * the admission refusal it tries to avoid.</p>
+     */
+    private void pinTemplateForUnboundProvider(Session session, String userId, String workspaceId,
+                                               String provider, String modelName) {
+        if (session.getContextTemplateId() != null) {
+            return;
+        }
+        List<ProviderConnection> visible;
+        try {
+            visible = providerConnectionService.listVisibleEntities();
+        } catch (RuntimeException unavailable) {
+            logger.warn("[LIFECYCLE] service=cp event=session_template_pin_skipped reason=connection_lookup "
+                    + "provider={} failureType={}", provider, unavailable.getClass().getSimpleName());
+            return;
+        }
+        if (visible == null) {
+            return;
+        }
+        List<ProviderConnection> candidates = visible.stream()
+                .filter(ProviderConnection::isEnabled)
+                .filter(connection -> provider.equals(connection.getProviderId()))
+                .filter(connection -> ownsConnection(connection, userId, workspaceId))
+                .toList();
+        if (candidates.isEmpty()) {
+            // Instance rows are shared with every consumer (the same last-resort rule
+            // effectiveConnections follows) but listVisibleEntities only exposes them to the
+            // instance admin. The template pin needs the API Type, not the admin role.
+            candidates = instanceConnections(provider);
+        }
+        if (candidates.isEmpty()) {
+            return;
+        }
+        ProviderConnection first = candidates.getFirst();
+        boolean oneApiType = candidates.stream().allMatch(connection ->
+                first.getApiTypeId().equals(connection.getApiTypeId())
+                        && first.getApiTypeVersion() == connection.getApiTypeVersion());
+        if (!oneApiType) {
+            logger.info("[LIFECYCLE] service=cp event=session_template_pin_skipped reason=ambiguous_api_type "
+                    + "provider={} candidates={}", provider, candidates.size());
+            return;
+        }
+        try {
+            JsonNode snapshot = apiRequestTemplates.resolve(first, modelName,
+                    UUID.fromString(userId),
+                    workspaceId == null ? null : UUID.fromString(workspaceId), null);
+            session.setContextTemplateLayer(snapshot.path("layer").asText());
+            session.setContextTemplateId(UUID.fromString(snapshot.path("templateId").asText()));
+            session.setContextTemplateVersion(snapshot.path("version").asInt());
+            logger.info("[LIFECYCLE] service=cp event=session_template_pinned_without_binding "
+                            + "provider={} connectionId={} layer={} templateSource={}",
+                    provider, first.getId(), session.getContextTemplateLayer(),
+                    snapshot.path("source").asText());
+        } catch (CpApiException incompatible) {
+            // An embedding-only connection cannot provide a chat request template; leave the
+            // Session unbound and let the target admission name the missing chat connection.
+            logger.warn("[LIFECYCLE] service=cp event=session_template_pin_skipped reason=api_type "
+                            + "provider={} connectionId={} code={}",
+                    provider, first.getId(), incompatible.getCode());
+        }
+    }
+
+    private List<ProviderConnection> instanceConnections(String provider) {
+        try {
+            return entityManager.createQuery(
+                            "select c from ProviderConnection c where c.enabled = true "
+                                    + "and c.providerId = :provider and c.ownerType = :ownerType",
+                            ProviderConnection.class)
+                    .setParameter("provider", provider)
+                    .setParameter("ownerType", ProviderConnection.OWNER_INSTANCE)
+                    .getResultList();
+        } catch (RuntimeException unavailable) {
+            logger.warn("[LIFECYCLE] service=cp event=session_template_pin_skipped "
+                            + "reason=instance_lookup provider={} failureType={}",
+                    provider, unavailable.getClass().getSimpleName());
+            return List.of();
+        }
+    }
+
+    /** Visible connection ownership: USER by caller, WORKSPACE by the Session's workspace, INSTANCE as shared. */
+    private static boolean ownsConnection(ProviderConnection connection, String userId, String workspaceId) {
+        if (ProviderConnection.OWNER_USER.equals(connection.getOwnerType())) {
+            return userId.equals(connection.getOwnerId());
+        }
+        if (ProviderConnection.OWNER_WORKSPACE.equals(connection.getOwnerType())) {
+            return workspaceId != null && workspaceId.equals(connection.getOwnerId());
+        }
+        return ProviderConnection.OWNER_INSTANCE.equals(connection.getOwnerType());
     }
 
     private static boolean isBlank(String value) {

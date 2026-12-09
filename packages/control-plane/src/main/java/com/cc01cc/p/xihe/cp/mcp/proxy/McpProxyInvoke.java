@@ -125,6 +125,7 @@ public class McpProxyInvoke {
     public void wireCredentialTokenSubstitution(CredentialTokenSubstitutionService service) {
         this.credentialTokenSubstitution = service;
     }
+
     public ResponseEntity<String> handleToolsCall(
             String wsId, String body, HttpHeaders headers, String sessionId, AccessContext access) {
         Route route = routeToolCall(wsId, body, headers, sessionId, access);
@@ -244,6 +245,15 @@ public class McpProxyInvoke {
     private ResponseEntity<String> applyPolicy(
             String wsId, String toolName, String serverId, String body, HttpHeaders headers,
             String sessionId, AccessContext access) {
+        // task-2207: descriptor enabled / Session grant / effective defaults are one pre-dispatch
+        // decision. A refused call answers with the coded tool-result envelope the model knows.
+        com.cc01cc.p.xihe.cp.mcp.ToolCallGate.Decision gate =
+                dispatch.preDispatchGate(wsId, body, toolName, serverId, headers, sessionId,
+                        access.userId());
+        if (gate.refused()) {
+            return dispatch.cpToolErrorResponse(body, ToolRefusalCodes.TOOL_GRANT_DENIED);
+        }
+        final String gatedBody = gate.body();
         String policyToolName = McpProxyToolNames.backendName(
                 catalog.findStdioServer(wsId, serverId).orElse(null), toolName);
         // Only the Agent path is run-bound; a direct user MCP mutation keeps DEV-016.
@@ -252,17 +262,17 @@ public class McpProxyInvoke {
                 ? responderResolver.resolve(runId).orElse(null) : null;
         if (access.internalService() && (responderPrincipalId == null || responderPrincipalId.isBlank())) {
             audit.record(sessionId, toolName, "authorization_grant_denied", "run_responder_unresolved");
-            return dispatch.cpToolErrorResponse(body, ToolRefusalCodes.TOOL_GRANT_DENIED);
+            return dispatch.cpToolErrorResponse(gatedBody, ToolRefusalCodes.TOOL_GRANT_DENIED);
         }
         ChatSubmissionService.SpawnInvocation spawnInvocation;
         try {
-            spawnInvocation = owned.prepareSpawn(wsId, body, toolName, serverId, headers, sessionId, access);
+            spawnInvocation = owned.prepareSpawn(wsId, gatedBody, toolName, serverId, headers, sessionId, access);
         } catch (CpApiException e) {
-            return dispatch.cpToolErrorResponse(body, e.getCode());
+            return dispatch.cpToolErrorResponse(gatedBody, e.getCode());
         }
 
         // PLAN-275 M1: all tools, including __system__, pass policy; unknown tools deny.
-        String rewritten = rewriter.rewrite(policyToolName, body, sessionId);
+        String rewritten = rewriter.rewrite(policyToolName, gatedBody, sessionId);
         // PLAN-0328 M1: Verdict uses the same context as the tool face; no second load.
         PolicyContext policyContext = policy.loadContext(access.userId(), wsId, sessionId);
         boolean userPrincipalOnly = !access.internalService();
@@ -274,7 +284,7 @@ public class McpProxyInvoke {
         if (gatewayResources == null) {
             audit.record(sessionId, toolName, "mcp_resource_unresolved",
                     "catalog server id cannot be canonicalized");
-            return dispatch.cpToolErrorResponse(body, ToolRefusalCodes.TOOL_GRANT_DENIED);
+            return dispatch.cpToolErrorResponse(gatedBody, ToolRefusalCodes.TOOL_GRANT_DENIED);
         }
         boolean grantAllowed = policy.allowsByGrant(policyContext, policyToolName, rewritten, sessionId,
                 access.userId(), wsId, userPrincipalOnly, gatewayResources, List.of(),
@@ -286,7 +296,7 @@ public class McpProxyInvoke {
             // tool-result envelope. A bare 403 is turned by the MCP SDK into the generic
             // "Server returned an error response", so the model cannot classify the refusal and the
             // card carries no `refusalCode` — the opaque-failure shape 0649 exists to remove.
-            return dispatch.cpToolErrorResponse(body, ToolRefusalCodes.TOOL_GRANT_DENIED);
+            return dispatch.cpToolErrorResponse(gatedBody, ToolRefusalCodes.TOOL_GRANT_DENIED);
         }
         PolicyVerdict verdict = policy.evaluateVerdict(policyContext, policyToolName, rewritten, sessionId, null,
                 access.userId(), wsId, gatewayResources, runId, responderPrincipalId, null);
@@ -297,7 +307,7 @@ public class McpProxyInvoke {
             audit.record(sessionId, toolName, "deny", verdict.reason());
             // Same envelope rule as the authorization deny above: a policy DENY is a CP decision, so
             // the model gets a coded tool result instead of an HTTP error.
-            return dispatch.cpToolErrorResponse(body, ToolRefusalCodes.TOOL_GRANT_DENIED);
+            return dispatch.cpToolErrorResponse(gatedBody, ToolRefusalCodes.TOOL_GRANT_DENIED);
         }
 
         owned.requireTargetConsentBeforeApproval(spawnInvocation);
@@ -309,9 +319,9 @@ public class McpProxyInvoke {
                     && McpProxyConstants.SPAWN_AGENT_TOOL.equals(toolName)) {
                 deferredApprovalGrantId = grantId;
             } else if (grantId != null && approvalService.consumeApprovedGrant(
-                    grantId, access.userId(), wsId, sessionId, toolName, body)) {
+                    grantId, access.userId(), wsId, sessionId, toolName, gatedBody)) {
                 // T1.7 R7: approval_grant_consumed is audited inside the consume transaction.
-            } else if (approvalService.tryReuseSessionGrant(sessionId, wsId, toolName, body)) {
+            } else if (approvalService.tryReuseSessionGrant(sessionId, wsId, toolName, gatedBody)) {
                 // T1.7: an exact session fingerprint authorizes this dispatch without a new
                 // pending approval (audited as grant_reused scope=session by the service).
                 reusedSessionGrant = true;
@@ -339,13 +349,13 @@ public class McpProxyInvoke {
                         audit.record(sessionId, toolName, "tool_error", refused.getCode());
                         // PLAN-0649 envelope: a CP decision must reach the model as a coded tool
                         // result, otherwise the refusal is opaque and the card carries no refusalCode.
-                        return dispatch.cpToolErrorResponse(body, refused.getCode());
+                        return dispatch.cpToolErrorResponse(gatedBody, refused.getCode());
                     }
                 }
                 sendToolNotice(sessionId, EventKeys.TOOL_EXEC_APPROVAL_REQUIRED, toolName,
                         verdict.reason());
                 audit.record(sessionId, toolName, "approval_required", verdict.reason());
-                return approval.approvalRequired(wsId, sessionId, toolName, body, headers, access);
+                return approval.approvalRequired(wsId, sessionId, toolName, gatedBody, headers, access);
             }
         }
         // ALLOW：引擎已记 policy_check / policy_verdict；模式放行另有 policy_allowed_by_mode。
@@ -360,20 +370,20 @@ public class McpProxyInvoke {
 
         // PLAN-0510 T1.3 reserves lineage after authorization, before dispatch; provider IDs never reach MCP or Runtime.
         LineageInvocationService.Reservation lineageReservation = owned.reserveLineage(
-                wsId, body, headers, sessionId, access, toolName, face);
+                wsId, gatedBody, headers, sessionId, access, toolName, face);
 
         // task-1531 (DEV-018 §3): reserve before the first byte leaves CP, then settle or refund.
         final String approvalGrantId = deferredApprovalGrantId;
         boolean workspaceBudget = !access.internalService() && access.applicationSessionId() == null
                 && McpProxyController.userWorkspaceFileTools().contains(toolName);
-        return budgetChargeService.run(attempt.budgetOperationItemId(body, headers), wsId, serverId,
+        return budgetChargeService.run(attempt.budgetOperationItemId(gatedBody, headers), wsId, serverId,
                 workspaceBudget ? null : attempt.leafSession(sessionId, access),
                 workspaceBudget ? null : headers.getFirst("X-Chat-Run-Id"),
-                access.userId(), body, workspaceBudget, access.applicationSessionId() != null, () -> {
+                access.userId(), gatedBody, workspaceBudget, access.applicationSessionId() != null, () -> {
                     McpProxyCredentialBridge.DispatchPayload payload =
                             McpProxyCredentialBridge.prepare(
                                     credentialTokenSubstitution, rewriter, support, toolName,
-                                    policyToolName, serverId, body, rewritten, headers,
+                                    policyToolName, serverId, gatedBody, rewritten, headers,
                                     sessionId, access, runId, responderPrincipalId);
                     ResponseEntity<String> cpOwned = owned.dispatchCpOwned(payload.body(), headers, sessionId,
                             access, wsId, toolName, serverId, policySummary, lineageReservation,

@@ -2623,6 +2623,61 @@ paths:
         '403': { description: 'FORBIDDEN — neither the session owner nor MANAGE_SESSION_CONFIG in this workspace', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '409': { description: 'SESSION_CONFIG_CONFLICT (stale digest) | Workspace context required', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /api/v1/sessions/{sessionId}/grant:
+    get:
+      tags: [session]
+      operationId: getSessionGrant
+      summary: Read the Session grant and the pools it is bounded by (task-2207)
+      description: |
+        One read of the Session's final grant layer: the effective MCP servers, tool names, Skill
+        ids and credential ids this Session grants to its Agent, each with the layer that supplied
+        it (`workspace` / `binding` / `permission` for inheritance, `session` for a stored
+        selection), plus the workspace/Agent-baseline pools the UI must offer and the derived
+        `toolMode`. `null` is never emitted for an inheriting field: the effective value is the
+        pool. `skillIds` is already intersected with the Agent template baseline; `toolMode` is
+        derived from the effective grant (`none` when both MCP servers and Skills are empty), never
+        a client knob.
+        Read authorization is the same session read guard as the config face (owner or enabled
+        invited HUMAN participant); anyone else gets 404 SESSION_NOT_FOUND.
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: The effective grant view, content: { application/json: { schema: { $ref: '#/components/schemas/SessionGrantView' } } } }
+        '400': { description: 'INVALID_REQUEST — sessionId is not a UUID (checked before visibility)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { $ref: '#/components/responses/WorkspaceContextRequired' }
+    put:
+      tags: [session]
+      operationId: putSessionGrant
+      summary: Replace the Session grant (task-2207 — the only write path)
+      description: |
+        Full replacement, not a patch: `mcpServers`, `toolNames`, `skillIds` and `credentialIds`
+        are all required; `null` inherits the upper-layer pool and `[]` explicitly grants none.
+        The selection is validated against the workspace pool and the Agent template/principal
+        baseline; an out-of-pool server, tool or Skill answers 403 with
+        `TOOL_GRANT_OUT_OF_BOUNDS` / `SKILL_GRANT_OUT_OF_BOUNDS` / `CREDENTIAL_GRANT_OUT_OF_BOUNDS`
+        / `AGENT_TEMPLATE_TOOL_BOUND_EXCEEDED` / `AGENT_TEMPLATE_SKILL_BOUND_EXCEEDED` rather than
+        being repaired. Precondition: `If-Match` (or body.revision) carries the current grant
+        revision; missing is 400 INVALID_REQUEST and stale is 409 SESSION_GRANT_STALE. Write
+        authorization is exactly SessionConfigWriteGuard: the session creator, or
+        MANAGE_SESSION_CONFIG in this workspace. The response is the new effective grant view.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: sessionId, required: true, schema: { type: string, format: uuid } }
+        - { in: header, name: If-Match, required: false, schema: { type: string }, description: 'Current grant revision; body.revision is accepted as the same precondition.' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SessionGrantUpdateRequest' }
+      responses:
+        '200': { description: The effective grant view after the write, content: { application/json: { schema: { $ref: '#/components/schemas/SessionGrantView' } } } }
+        '400': { description: 'INVALID_REQUEST — malformed body or missing precondition', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { description: 'FORBIDDEN — not the session owner or no MANAGE_SESSION_CONFIG; grant out of bounds codes listed above', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '404': { description: SESSION_NOT_FOUND, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '409': { description: 'SESSION_GRANT_STALE (stale revision) | Workspace context required', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /api/v1/sessions/{sessionId}/isolation:
     get:
       tags: [session]
@@ -3183,13 +3238,11 @@ paths:
             INVALID_REQUEST for a malformed or unsupported body. A HUMAN toParticipantIds target is
             NOT a malformed body any more (task-65 / D-1438 兑现②): it is accepted and lands in
             notifiedTargets[] with no run. On a workspace-less (independent)
-            session exactly two dedicated refusals apply, and they stay distinct:
-            WORKSPACE_LESS_TOOL_MODE_FORBIDDEN when toolMode is anything but none (the user's
-            ruling: "no tool-calling capability" is the ONLY difference between an independent and
-            a normal session — its meaning is unchanged), and WORKSPACE_LESS_FEATURE_FORBIDDEN when
-            the request carries attachments (files stay workspace-scoped on the service path).
-            After D-1438 that code's ONLY remaining meaning is attachments: TO / CC are no
-            longer refused on a workspace-less session.
+            session one dedicated refusal remains: WORKSPACE_LESS_FEATURE_FORBIDDEN when the
+            request carries attachments (files stay workspace-scoped on the service path).
+            toolMode is no longer a request choice: CP derives it from the Session grant, so a
+            workspace-less Session is always `none` and a client-sent value is ignored. TO / CC
+            are not refused on a workspace-less session.
             PARTICIPANT_SELF_TARGET when a `toParticipantIds` entry IS the caller's own participant
             row, i.e. its `principalId` is the caller's user id (task-104). A notification addressed
             to its own author carries no information, and a self-only target set can only end as
@@ -3838,6 +3891,9 @@ paths:
         survives a CP restart. The retired `view/workspace/full` permission tier does not
         participate. An unsupported mode is rejected with `400 INVALID_REQUEST`. BL-299: this is a
         write face and stays owner-only (the GET sibling is the only widened read).
+        This is the only Session approval-mode write path. `approval-policy.mode` is an
+        upper-layer default/bound and is not session-overridable; `askActionClasses` likewise
+        belongs to the approval-policy domain, never to the Session snapshot.
 
         BL-309 — the refusal has **two intentionally different codes**, decided by the caller's
         workspace write role (the codes answer different questions; unifying them would either leak
@@ -13322,7 +13378,7 @@ components:
     SessionForkRequest: { type: object, additionalProperties: false, required: [sourceBranchId, anchorMessageId], properties: { sourceBranchId: { type: string, format: uuid }, anchorMessageId: { type: string, format: uuid } } }
     SessionBranchCreateRequest: { type: object, additionalProperties: false, required: [sourceBranchId, anchorMessageId], properties: { sourceBranchId: { type: string, format: uuid, description: Selected branch path used to validate anchor visibility. }, anchorMessageId: { type: string, format: uuid } } }
     SessionBranchListResponse: { type: object, additionalProperties: false, required: [sessionId, items], properties: { sessionId: { type: string, format: uuid }, items: { type: array, items: { $ref: '#/components/schemas/SessionBranch' } } } }
-    FollowUpCreateRequest: { type: object, additionalProperties: false, required: [content, branchId], properties: { content: { type: string }, attachments: { type: array, items: { type: string, format: uuid } }, branchId: { type: string, format: uuid }, toolMode: { type: string, enum: [none, workspace], default: none }, toolTimeouts: { type: object, additionalProperties: { type: integer, minimum: 1, maximum: 30 } }, provider: { type: string }, model: { type: string } } }
+    FollowUpCreateRequest: { type: object, additionalProperties: false, required: [content, branchId], properties: { content: { type: string }, attachments: { type: array, items: { type: string, format: uuid } }, branchId: { type: string, format: uuid }, toolTimeouts: { type: object, additionalProperties: { type: integer, minimum: 1, maximum: 30 } }, provider: { type: string }, model: { type: string } } }
     FollowUpQueueSnapshot: { type: object, additionalProperties: false, required: [sessionId, queueState, outstandingCount, capacityLimit, items], properties: { sessionId: { type: string, format: uuid }, queueState: { type: string, enum: [empty, queued, paused] }, outstandingCount: { type: integer, minimum: 0 }, capacityLimit: { type: integer, const: 5 }, pauseReason: { type: [string, 'null'] }, items: { type: array, items: { $ref: '#/components/schemas/FollowUpItem' } } } }
     GuidanceCreateRequest: { type: object, additionalProperties: false, required: [content], properties: { content: { type: string, minLength: 1, maxLength: 8000, description: Guidance body markdown. Never carries sourceKind; the server pins `user` (ruling 1A). } } }
     GuidanceSubmitCreated: { type: object, additionalProperties: false, required: [id, runId, sessionId, sequence, status, createdAt], properties: { id: { type: string, format: uuid }, runId: { type: string, format: uuid }, sessionId: { type: string, format: uuid }, sequence: { type: integer, format: int64 }, status: { type: string, const: pending }, createdAt: { type: string, format: date-time } } }
@@ -13608,7 +13664,6 @@ components:
             and is not part of the idempotency request hash.
         provider: { type: string, description: 'Legacy display hint; CP resolves the server-side Session connection.' }
         model: { type: string, description: 'Legacy display hint; CP resolves the server-side Session connection.' }
-        toolMode: { type: string, enum: [none, workspace], default: none }
         attachments: { type: array, items: { type: string } }
         toolTimeouts:
           type: object
@@ -14476,6 +14531,64 @@ components:
         missingLevels: { type: array, items: { $ref: '#/components/schemas/AuthorizationExplainMissingLevel' } }
         matchedGrantRefs: { type: array, items: { $ref: '#/components/schemas/AuthorizationExplainMatchedGrant' } }
         evaluatedLevels: { type: array, items: { $ref: '#/components/schemas/AuthorizationExplainLevel' } }
+    SessionGrantView:
+      type: object
+      additionalProperties: false
+      description: |
+        task-2207: the effective Session grant plus the pools that bound it. Effective fields are
+        resolved values (never null); `sources` names the layer that supplied each one
+        (`session` when the Session stored a selection, otherwise the pool layer). The UI shows
+        these effective values, the source layer and the narrowing pools together.
+      required: [sessionId, revision, mcpServers, toolNames, skillIds, credentialIds, sources, available, fileRoot, toolMode, diagnostics]
+      properties:
+        sessionId: { type: string, format: uuid }
+        revision: { type: integer, format: int64, description: '0 when no Session row exists (pure inheritance).' }
+        mcpServers: { type: array, items: { type: string }, description: 'Effective MCP server names; [] means none.' }
+        toolNames: { type: [array, 'null'], items: { type: string }, description: 'Effective tool-name narrowing; null means no tool-name narrowing.' }
+        skillIds: { type: array, items: { type: string, format: uuid }, description: 'Effective Skills, already intersected with the Agent template baseline; [] means none.' }
+        credentialIds: { type: [array, 'null'], items: { type: string, format: uuid }, description: 'Effective credential narrowing; null means the principal×workspace pool is used.' }
+        sources:
+          type: object
+          additionalProperties: false
+          required: [mcpServers, toolNames, skillIds, credentialIds]
+          properties:
+            mcpServers: { type: string, enum: [session, workspace], description: 'session = stored selection, workspace = workspace pool.' }
+            toolNames: { type: string, enum: [session, workspace] }
+            skillIds: { type: string, enum: [session, binding], description: 'binding = skills bound to the Agent/principal; session = stored selection.' }
+            credentialIds: { type: string, enum: [session, permission], description: 'permission = the principal×workspace credential pool.' }
+        available:
+          type: object
+          additionalProperties: false
+          required: [mcpServers, skillIds, credentialIds]
+          description: The upper-layer pools a Session may choose from; the UI never offers a value outside these.
+          properties:
+            mcpServers: { type: array, items: { type: string } }
+            skillIds: { type: array, items: { type: string, format: uuid } }
+            credentialIds: { type: array, items: { type: string, format: uuid } }
+        fileRoot:
+          type: object
+          additionalProperties: false
+          required: [rootId, source]
+          description: 'MVP file-root scope: exactly one working root. source=session when the Session set workingRootId, workspace_default otherwise.'
+          properties:
+            rootId: { type: string, description: 'Empty when the Session has no explicit working root.' }
+            source: { type: string, enum: [session, workspace_default] }
+        toolMode: { type: string, enum: [none, workspace], description: 'Derived, never accepted from the client: none when both MCP servers and Skills are empty.' }
+        diagnostics: { type: array, items: { type: string }, description: 'Non-fatal narrowing notices, e.g. grant_inherits_workspace or skills_narrowed_to_empty.' }
+    SessionGrantUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [mcpServers, toolNames, skillIds, credentialIds]
+      description: |
+        task-2207 full replacement. Every field must be present: `null` inherits the upper-layer
+        pool, `[]` explicitly grants none. `revision` is the same lost-update precondition as the
+        `If-Match` header (header wins when both are present).
+      properties:
+        mcpServers: { type: [array, 'null'], items: { type: string } }
+        toolNames: { type: [array, 'null'], items: { type: string } }
+        skillIds: { type: [array, 'null'], items: { type: string, format: uuid } }
+        credentialIds: { type: [array, 'null'], items: { type: string, format: uuid } }
+        revision: { type: [integer, 'null'], format: int64 }
     SessionConfigSnapshot:
       type: object
       description: |
@@ -14483,6 +14596,10 @@ components:
         snapshot service's own output, so the fields a derived or edited document adds (inheritedFrom
         on a child session, updatedBy after a write) are optional rather than always present.
         CP does not re-resolve the upper layers to produce it: values are what this session holds.
+        Only declared `session_surface` keys appear. Approval mode/ask list live in
+        `sessions.approval_mode` plus the upper-layer approval-policy domain; context-template
+        selection and the agent/model creation defaults are creation-time facts, not Session
+        configuration and never appear here.
         Runtime env injection is not part of this document in v1: sessions inherit the workspace runtimeEnv
         declaration by reference at job start. If a later version allows session overrides, they must be
         restricted to the instance allowlist and frozen into this snapshot.

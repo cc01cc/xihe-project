@@ -46,7 +46,7 @@
 - 切换工作区允许切走在飞 ChatRun：断开该会话的 Chat SSE 订阅，回切时重连并回放终态。
 - Session 永不 rebind 到另一工作区。
 - 移动端（≤767px）不挂载对话列；会话经 MobileChatSheet 进入，入口控件依赖当前会话已存在。
-- 普通 Chat（`toolMode=none`）与 Workspace Chat（`toolMode=workspace`）是运行能力差异，不构成两个一级导航入口。
+- 普通 Chat（`toolMode=none`）与 Workspace Chat（`toolMode=workspace`）是 CP 按会话授予推导出的运行能力差异，不构成两个一级导航入口；UI 不提交 `toolMode`。
 
 ## 状态语义
 

@@ -53,6 +53,10 @@ public class SessionWakeupService {
     private final ApplicationEventPublisher eventPublisher;
     private final ObjectMapper objectMapper;
     private final SessionParticipantService sessionParticipantService;
+    /** task-2206: the Session grant, not the trigger caller, decides the Run's tool face. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.service.SessionGrantService>
+            sessionGrantService;
 
     public SessionWakeupService(SessionService sessionService,
                                 ChatRunRepository chatRunRepository,
@@ -173,7 +177,6 @@ public class SessionWakeupService {
         try {
             followUpQueueService.enqueue(sessionId, userId, workspaceId, idempotencyKey,
                     new FollowUpCreateRequest(prompt, List.of(), branchId,
-                            derivedToolMode == null ? SCHEDULED_TOOL_MODE : derivedToolMode,
                             null, null, null));
         } catch (CpApiException e) {
             logger.warn("[LIFECYCLE] service=cp event=session_wakeup_follow_up_enqueue_failed "
@@ -253,9 +256,13 @@ public class SessionWakeupService {
                                            String workspaceId, String prompt, String idempotencyKey,
                                            String derivedToolMode, TriggerRecords.Origin origin,
                                            UUID responderPrincipalId) {
-        // task-86: the tool surface of a delegation-derived run is the resolved value; every other
-        // path keeps the historical constant, so this is the only place the default used to apply.
-        String toolMode = derivedToolMode == null ? SCHEDULED_TOOL_MODE : derivedToolMode;
+        // task-2206: the Session grant is the final grant layer. `derivedToolMode` stays only as
+        // the test-only fallback when the grant service is absent (unit contexts).
+        var grants = sessionGrantService == null ? null : sessionGrantService.getIfAvailable();
+        String toolMode = grants == null
+                ? (derivedToolMode == null ? SCHEDULED_TOOL_MODE : derivedToolMode)
+                : grants.effectiveToolMode(
+                        sessionId, userId, session.getWorkspaceId()).mode();
         String branchId = branchPathService.ensureRootBranchId(sessionId);
         // task-2197: a TO target resolves its own connection (Agent default → Session/profile),
         // independently of the other targets. A scheduled wake with no target keeps the existing

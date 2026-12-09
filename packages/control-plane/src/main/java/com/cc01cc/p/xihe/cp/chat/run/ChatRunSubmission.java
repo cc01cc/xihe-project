@@ -202,7 +202,6 @@ final class ChatRunSubmission {
         }
         provider = (String) request.get("provider");
         model = (String) request.get("model");
-        toolMode = (String) request.getOrDefault("toolMode", "none");
         // PLAN-0308 M1 T1.9（决策 #28/#29，spec S2.2 规则 6）：run 请求可携带 per-tool 超时
         // （per-call，最高优先输入）。非法/超上限 → 400 拒绝并署名，不静默截断。
         perCallTimeouts = 
@@ -215,8 +214,8 @@ final class ChatRunSubmission {
         // PLAN-0647 D-678/D-697: the pure-chat (workspace-less) door. The decision uses the ROW
         // (D-47-05), never the interceptor fallback: a workspace Session without a workspace context
         // is a 400; a workspace-less Session needs no workspace. Every surface that requires a
-        // workspace is refused here BEFORE any run is persisted: tools (toolMode != none),
-        // attachments, TO/CC fan-out and participant views — explicit 400s, zero run rows.
+        // workspace is refused here BEFORE any run is persisted: attachments and participant
+        // views get explicit 400s with zero run rows. toolMode is derived later from the grant.
         workspacelessSession = null;
         if (workspaceHeader == null) {
             Session rowProbe;
@@ -236,15 +235,10 @@ final class ChatRunSubmission {
             }
         }
         if (workspacelessSession != null) {
-            if (toolMode != null && !"none".equals(toolMode)) {
-                return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
-                        "WORKSPACE_LESS_TOOL_MODE_FORBIDDEN",
-                        "A workspace-less Session only supports toolMode=none");
-            }
             // D-1438 (task-48): participants are not tools. An independent session is isomorphic to
             // a normal one — several members, humans included, targetable (TO) and cc-able — so those
             // three no longer belong to this gate; "no tool-calling ability" remains the only
-            // difference (toolMode above is unchanged). Attachments keep their refusal: files are
+            // difference (derived toolMode is always none here). Attachments keep their refusal: files are
             // still workspace-scoped on the service path (ChatAttachmentService), a separate card.
             if (!c.support.extractAttachmentIds(request).isEmpty()) {
                 return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
@@ -339,6 +333,12 @@ final class ChatRunSubmission {
         // From here on, the effective tenant is the ROW's workspace (null for pure chat): lease
         // cap（D-697 []）、Agent payload、wake/mention、run.workspace_id all follow this value.
         workspaceId = session.getWorkspaceId();
+        // task-2206: toolMode is not a request/UI choice. The Session grant is the final grant
+        // layer; the Run freezes the mode derived from it.
+        var grants = c.sessionGrantService == null ? null : c.sessionGrantService.getIfAvailable();
+        toolMode = grants == null
+                ? (workspaceId == null ? "none" : "workspace")
+                : grants.effectiveToolMode(sessionId, userId, workspaceId).mode();
         if (session.getDeleteRequestedAt() != null) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.CONFLICT, "SESSION_DELETING", "Session deletion is in progress");

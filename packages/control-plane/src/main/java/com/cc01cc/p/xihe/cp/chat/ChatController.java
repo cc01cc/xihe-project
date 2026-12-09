@@ -66,6 +66,13 @@ public class ChatController {
     final ChatRunRagContextService ragContextService;
     final com.cc01cc.p.xihe.cp.context.service.MentionPathResolver mentionPathResolver;
     final ConfigService configService;
+    /**
+     * task-2206: the one derivation point for a Run's tool face. Optional only because unit tests
+     * build this controller without Spring; production always has the grant service.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.service.SessionGrantService>
+            sessionGrantService;
     final com.cc01cc.p.xihe.cp.mcp.McpRelayToolRecorder mcpRelayToolRecorder;
     final com.cc01cc.p.xihe.cp.mcp.McpToolTimeoutService mcpToolTimeoutService;
     final com.cc01cc.p.xihe.cp.timeout.ToolTimeoutPolicy toolTimeoutPolicy;
@@ -91,8 +98,9 @@ public class ChatController {
     static final java.time.Duration LEASE_TTL = java.time.Duration.ofMinutes(10);
     static final String INSTANCE_ID = UUID.randomUUID().toString();
     static final String FOLLOW_UP_QUEUE_RESERVATION_PREFIX = "follow-up-queue:";
+    /** Only domains the Agent run actually consumes from the frozen Session snapshot. */
     static final List<String> AGENT_RUN_OVERRIDE_DOMAINS =
-            List.of("model-config", "agent-profile", "embedding", "rag", "agent-config");
+            List.of("model-config", "agent-config");
 
     @Value("${cp.agent-url:http://localhost:12632/chat}")
     String agentUrl;

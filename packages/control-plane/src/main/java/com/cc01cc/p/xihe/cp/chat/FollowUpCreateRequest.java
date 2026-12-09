@@ -8,7 +8,6 @@ public record FollowUpCreateRequest(
         String content,
         List<String> attachments,
         String branchId,
-        String toolMode,
         Map<String, Integer> toolTimeouts,
         String provider,
         String model) {

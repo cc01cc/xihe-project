@@ -32,7 +32,8 @@ Agent Run 相关护栏（Context 预算、工具超时/输出、循环与无进�
 2. Agent MUST 通过 `AgentRunner.stream()` 产生统一事件；框架原始事件 MUST 经过 `EventAdapter` 翻译。
 3. Agent MUST 将 `toolCallId` 同时用于对应的 tool call/result 事件；缺少稳定调用键时 MUST fail-closed 或沿用既有 adapter fallback，不得生成第二套跨层键。
 4. Agent MUST 将取消、审批等待、provider failure 和 partial/ambiguous 结果交给 CP 的终态路径；Agent 本地 `done` 不得单独宣称 durable ChatRun 已完成。
-5. `toolMode=none` MUST 不初始化 Workspace MCP；Workspace 工具模式 MUST 使用请求携带的 Workspace 绑定，禁止复用其他 Workspace 的已发现工具。
+5. `toolMode=none` MUST 不初始化 Workspace MCP；`toolMode` 由 CP 按会话最终授予推导并随 Run 冻结，Agent MUST NOT 采信客户端字段。
+   Workspace 工具模式 MUST 使用 CP 下发并冻结的 Workspace/工具授予，禁止复用其他 Workspace 的已发现工具。
 
 ## PLAN-0416 输入预算与 provider usage
 

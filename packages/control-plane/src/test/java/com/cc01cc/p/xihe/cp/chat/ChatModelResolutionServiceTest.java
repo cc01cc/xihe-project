@@ -15,6 +15,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -167,15 +168,44 @@ class ChatModelResolutionServiceTest {
     }
 
     @Test
-    void ambiguousConnectionCandidatesLeaveTheConnectionUnsetForAdmission() {
+    void ambiguousConnectionCandidatesFailTheTargetByName() {
         Session session = session();
         when(agentPrincipals.defaultModel(any(), any()))
                 .thenReturn(new AgentPrincipalService.DefaultModel("p-intent", "m-intent"));
         when(templates.effectiveConnections(USER, WORKSPACE, "p-intent"))
                 .thenReturn(List.of(connection("p-intent"), connection("p-intent")));
-        ChatModelResolutionService.Resolution resolved = service.resolve(session, PRINCIPAL);
-        assertEquals("p-intent", resolved.provider());
-        assertNull(resolved.providerConnectionId(),
-                "ambiguity is resolved by the target Run's connection admission, not by guessing");
+        when(agentPrincipals.readPrincipalName(PRINCIPAL)).thenReturn("WorkerA");
+
+        ChatModelResolutionService.Resolution readiness = service.resolveOrNull(session, PRINCIPAL);
+        assertEquals("p-intent", readiness.provider());
+        assertNull(readiness.providerConnectionId(),
+                "readiness keeps the unresolved value so the user Message reaches durable admission");
+
+        CpApiException refused = assertThrows(CpApiException.class,
+                () -> service.resolve(session, PRINCIPAL));
+        assertEquals("PROVIDER_CONNECTION_AMBIGUOUS", refused.getCode());
+        assertEquals(400, refused.getStatus().value());
+        assertTrue(refused.getMessage().contains("WorkerA"),
+                "the refusal must name the TO target: " + refused.getMessage());
+    }
+
+    @Test
+    void missingConnectionFailsTheTargetByName() {
+        Session session = session();
+        when(agentPrincipals.defaultModel(any(), any()))
+                .thenReturn(new AgentPrincipalService.DefaultModel("p-intent", "m-intent"));
+        when(templates.effectiveConnections(USER, WORKSPACE, "p-intent")).thenReturn(List.of());
+        when(agentPrincipals.readPrincipalName(PRINCIPAL)).thenReturn("WorkerA");
+
+        ChatModelResolutionService.Resolution readiness = service.resolveOrNull(session, PRINCIPAL);
+        assertEquals("p-intent", readiness.provider());
+        assertNull(readiness.providerConnectionId());
+
+        CpApiException refused = assertThrows(CpApiException.class,
+                () -> service.resolve(session, PRINCIPAL));
+        assertEquals("PROVIDER_REQUIRED", refused.getCode());
+        assertEquals(400, refused.getStatus().value());
+        assertTrue(refused.getMessage().contains("WorkerA"),
+                "the refusal must name the TO target: " + refused.getMessage());
     }
 }

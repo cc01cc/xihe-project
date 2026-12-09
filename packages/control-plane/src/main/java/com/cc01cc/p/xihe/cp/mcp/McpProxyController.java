@@ -389,6 +389,37 @@ public class McpProxyController extends McpProxyControllerRules {
         }
     }
 
+    /**
+     * task-2207: the Session grant gate is optional for hand-built fixtures. In production Spring
+     * supplies it and every segment that can see or call a tool receives the same instance.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSessionToolGrantGate(SessionToolGrantGate gate) {
+        if (gate == null) {
+            return;
+        }
+        if (catalog != null) {
+            catalog.wire(gate);
+        }
+        if (dispatch != null) {
+            dispatch.wire(gate);
+        }
+    }
+
+    /** task-2207: the tool descriptor's runtime half (enabled + effectiveValues). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setToolRuntimeSettings(com.cc01cc.p.xihe.cp.mcp.ToolRuntimeSettings settings) {
+        if (settings == null) {
+            return;
+        }
+        if (catalog != null) {
+            catalog.wire(settings);
+        }
+        if (dispatch != null) {
+            dispatch.wire(settings);
+        }
+    }
+
     /** task-1264：拆分后的 proxy 段只读访问器 —— 这些状态必须只有一个来源（本类）。 */
     @Override
     protected String buildVersionOf() {

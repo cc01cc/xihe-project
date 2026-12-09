@@ -67,6 +67,7 @@ public class ChatModelResolutionService {
     public Resolution resolve(Session session, String primaryAgentPrincipalId) {
         Resolution resolved = resolveOrNull(session, primaryAgentPrincipalId);
         if (resolved != null) {
+            requireTargetConnection(resolved, primaryAgentPrincipalId);
             return resolved;
         }
         // Nothing resolvable — the reused code (B-2), no new error code.
@@ -118,9 +119,14 @@ public class ChatModelResolutionService {
     public Resolution resolveForTarget(Session session, String agentPrincipalId) {
         Resolution intent = resolveAgentIntentOrNull(session, agentPrincipalId);
         if (intent != null) {
+            requireTargetConnection(intent, agentPrincipalId);
             return intent;
         }
-        return resolveOrNull(session, agentPrincipalId);
+        Resolution fallback = resolveOrNull(session, agentPrincipalId);
+        if (fallback != null) {
+            requireTargetConnection(fallback, agentPrincipalId);
+        }
+        return fallback;
     }
 
     /** Step 3 as a value: no usable principal intent means "this step does not apply". */
@@ -140,29 +146,61 @@ public class ChatModelResolutionService {
                     + "principalId={} code={}", agentPrincipalId, notBound.getCode());
         }
         if (intent != null && hasText(intent.provider()) && hasText(intent.model())) {
-            ProviderConnection connection = uniqueConnection(session, intent.provider().trim());
+            List<ProviderConnection> candidates = apiRequestTemplates.effectiveConnections(
+                    session.getUserId(), session.getWorkspaceId(), intent.provider().trim());
+            ProviderConnection connection = candidates != null && candidates.size() == 1
+                    ? candidates.getFirst() : null;
+            // task-2209: the source names WHY the connection half is empty, so admission can fail
+            // this target with a readable code instead of a connection-less Run.
+            String source = connection != null
+                    ? "agent-principal"
+                    : candidates == null || candidates.isEmpty()
+                            ? "agent-principal-no-connection"
+                            : "agent-principal-ambiguous";
             return new Resolution(intent.provider().trim(), intent.model().trim(),
                     connection == null ? null : connection.getId().toString(),
-                    connection == null ? null : connection.getRevision(), "agent-principal");
+                    connection == null ? null : connection.getRevision(), source);
         }
         return null;
     }
 
     /**
-     * Step 3's connection half: the principal declares (provider, model) intent but never holds a
-     * connection, so exactly one usable chat connection for that provider must exist. Zero or many
-     * candidates fail closed with the reused {@code LLM_NOT_CONFIGURED} code (B-2) instead of
-     * guessing an owner.
+     * task-2209: an Agent intent that names (provider, model) but has no unique usable connection
+     * belongs to that target, not to the Session. Admission runs AFTER the user message has been
+     * persisted, so this refusal is both durable and target-scoped; readiness
+     * ({@link #resolveOrNull}) still returns the unresolved value so the message reaches admission.
      */
-    private ProviderConnection uniqueConnection(Session session, String provider) {
-        List<ProviderConnection> candidates = apiRequestTemplates.effectiveConnections(
-                session.getUserId(), session.getWorkspaceId(), provider);
-        if (candidates.size() == 1) {
-            return candidates.getFirst();
+    private void requireTargetConnection(Resolution resolved, String agentPrincipalId) {
+        if (hasText(resolved.providerConnectionId())) {
+            return;
         }
-        // task-2197: absence (or ambiguity) of a connection is not a submit-time refusal. The
-        // identity is still known; the target Run fails later with its own durable outcome.
-        return null;
+        boolean missing = "agent-principal-no-connection".equals(resolved.source());
+        boolean ambiguous = "agent-principal-ambiguous".equals(resolved.source());
+        if (!missing && !ambiguous) {
+            return;
+        }
+        String target = targetLabel(agentPrincipalId);
+        if (ambiguous) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "PROVIDER_CONNECTION_AMBIGUOUS",
+                    "TO target " + target + " matches multiple usable chat connections for provider '"
+                            + resolved.provider() + "'; select one connection before sending");
+        }
+        throw new CpApiException(HttpStatus.BAD_REQUEST, "PROVIDER_REQUIRED",
+                "TO target " + target + " has no usable chat connection for provider '"
+                        + resolved.provider()
+                        + "'; add or verify a connection for that Agent before sending");
+    }
+
+    /** The user-facing target identity: Agent name when known, id otherwise. */
+    private String targetLabel(String agentPrincipalId) {
+        if (!hasText(agentPrincipalId)) {
+            return "unknown";
+        }
+        String name = agentPrincipals.readPrincipalName(agentPrincipalId);
+        if (hasText(name)) {
+            return "'" + name.trim() + "' (" + agentPrincipalId + ")";
+        }
+        return agentPrincipalId;
     }
 
     private static CpApiException rebindRequired(String message) {

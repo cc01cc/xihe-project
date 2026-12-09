@@ -157,7 +157,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                         }
                         return queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                                 "concurrent-" + sequence, new FollowUpCreateRequest(
-                                        "follow-up " + sequence, List.of(), branchId, "none", null, null, null));
+                                        "follow-up " + sequence, List.of(), branchId, null, null, null));
                     } finally {
                         TenantContext.clear();
                     }
@@ -206,7 +206,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         try {
             queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                     "terminal-rollback", new FollowUpCreateRequest(
-                            "follow-up after parent", List.of(), branchId, "none", null, null, null));
+                            "follow-up after parent", List.of(), branchId, null, null, null));
         } finally {
             TenantContext.clear();
         }
@@ -235,7 +235,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         String branchId = branchPathService.ensureRootBranchId(fixture.sessionId());
         withTenant(fixture, () -> queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                 "atomic-child-admission", new FollowUpCreateRequest(
-                        "follow-up after parent", List.of(), branchId, "none", null, null, null)));
+                        "follow-up after parent", List.of(), branchId, null, null, null)));
 
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("succeeded");
@@ -286,7 +286,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         withTenant(fixture, () -> queueService.enqueue(
                 fixture.sessionId(), fixture.userId(), fixture.workspaceId(), queueKey,
                 new FollowUpCreateRequest("queued before normal Chat", List.of(), branchId,
-                        "none", null, null, null)));
+                        null, null, null)));
 
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("succeeded");
@@ -415,10 +415,10 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         withTenant(fixture, () -> {
             queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                     "restart-missing-child-1", new FollowUpCreateRequest(
-                            "first restart item", List.of(), branchId, "none", null, null, null));
+                            "first restart item", List.of(), branchId, null, null, null));
             queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                     "restart-missing-child-2", new FollowUpCreateRequest(
-                            "second restart item", List.of(), branchId, "none", null, null, null));
+                            "second restart item", List.of(), branchId, null, null, null));
         });
 
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
@@ -477,7 +477,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         String branchId = branchPathService.ensureRootBranchId(fixture.sessionId());
         withTenant(fixture, () -> queueService.enqueue(fixture.sessionId(), fixture.userId(),
                 fixture.workspaceId(), "restart-wakeup-1", new FollowUpCreateRequest(
-                        "queued across restart", List.of(), branchId, "none", null, null, null)));
+                        "queued across restart", List.of(), branchId, null, null, null)));
 
         List<String> woken = recoverAndCaptureWakes();
 
@@ -498,14 +498,14 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         String branchId = branchPathService.ensureRootBranchId(owner.sessionId());
         withTenant(owner, () -> queueService.enqueue(owner.sessionId(), owner.userId(), owner.workspaceId(),
                 "isolation-item", new FollowUpCreateRequest(
-                        "owner only", List.of(), branchId, "none", null, null, null)));
+                        "owner only", List.of(), branchId, null, null, null)));
         UUID ownedItem = followUpItemRepository.findBySessionIdAndIdempotencyKey(owner.sessionId(), "isolation-item")
                 .orElseThrow().getId();
 
         withTenant(intruder, () -> {
             CpApiException enqueueError = assertThrows(CpApiException.class, () -> queueService.enqueue(
                     owner.sessionId(), intruder.userId(), intruder.workspaceId(), "intruder-enqueue",
-                    new FollowUpCreateRequest("intruder", List.of(), branchId, "none", null, null, null)));
+                    new FollowUpCreateRequest("intruder", List.of(), branchId, null, null, null)));
             assertEquals("SESSION_NOT_FOUND", enqueueError.getCode());
             CpApiException withdrawError = assertThrows(CpApiException.class, () -> queueService.withdraw(
                     owner.sessionId(), intruder.userId(), intruder.workspaceId(), ownedItem));
@@ -517,7 +517,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         try {
             CpApiException mismatchError = assertThrows(CpApiException.class, () -> queueService.enqueue(
                     owner.sessionId(), intruder.userId(), intruder.workspaceId(), "tenant-mismatch",
-                    new FollowUpCreateRequest("mismatch", List.of(), branchId, "none", null, null, null)));
+                    new FollowUpCreateRequest("mismatch", List.of(), branchId, null, null, null)));
             assertEquals("SESSION_NOT_FOUND", mismatchError.getCode());
         } finally {
             TenantContext.clear();
@@ -538,7 +538,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         String branchId = branchPathService.ensureRootBranchId(fixture.sessionId());
         withTenant(fixture, () -> queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                 "deleting-item", new FollowUpCreateRequest(
-                        "queued before delete intent", List.of(), branchId, "none", null, null, null)));
+                        "queued before delete intent", List.of(), branchId, null, null, null)));
         UUID itemId = followUpItemRepository.findBySessionIdAndIdempotencyKey(fixture.sessionId(), "deleting-item")
                 .orElseThrow().getId();
 
@@ -549,7 +549,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         withTenant(fixture, () -> {
             CpApiException enqueueError = assertThrows(CpApiException.class, () -> queueService.enqueue(
                     fixture.sessionId(), fixture.userId(), fixture.workspaceId(), "during-delete",
-                    new FollowUpCreateRequest("blocked", List.of(), branchId, "none", null, null, null)));
+                    new FollowUpCreateRequest("blocked", List.of(), branchId, null, null, null)));
             assertEquals("SESSION_DELETING", enqueueError.getCode());
             CpApiException withdrawError = assertThrows(CpApiException.class, () -> queueService.withdraw(
                     fixture.sessionId(), fixture.userId(), fixture.workspaceId(), itemId));
@@ -580,10 +580,10 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         withTenant(fixture, () -> {
             queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                     "fifo-first", new FollowUpCreateRequest(
-                            "first follow-up", List.of(), branchId, "none", null, null, null));
+                            "first follow-up", List.of(), branchId, null, null, null));
             queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                     "fifo-second", new FollowUpCreateRequest(
-                            "second follow-up", List.of(), branchId, "none", null, null, null));
+                            "second follow-up", List.of(), branchId, null, null, null));
         });
 
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
@@ -663,12 +663,12 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
             int sequence = i;
             withTenant(fixture, () -> queueService.enqueue(fixture.sessionId(), fixture.userId(),
                     fixture.workspaceId(), "cap-" + sequence, new FollowUpCreateRequest(
-                            "capacity " + sequence, List.of(), branchId, "none", null, null, null)));
+                            "capacity " + sequence, List.of(), branchId, null, null, null)));
         }
         CpApiException fullError = assertThrows(CpApiException.class, () -> withTenant(fixture,
                 () -> queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                         "cap-6", new FollowUpCreateRequest(
-                                "capacity 6", List.of(), branchId, "none", null, null, null))));
+                                "capacity 6", List.of(), branchId, null, null, null))));
         assertEquals("FOLLOW_UP_QUEUE_FULL", fullError.getCode());
         assertEquals(5, snapshotAs(fixture).outstandingCount());
         assertEquals("queued", snapshotAs(fixture).queueState());
@@ -688,12 +688,12 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         assertEquals(4, snapshotAs(fixture).outstandingCount());
         withTenant(fixture, () -> queueService.enqueue(fixture.sessionId(), fixture.userId(),
                 fixture.workspaceId(), "cap-6", new FollowUpCreateRequest(
-                        "capacity 6", List.of(), branchId, "none", null, null, null)));
+                        "capacity 6", List.of(), branchId, null, null, null)));
         assertEquals(5, snapshotAs(fixture).outstandingCount());
         CpApiException fullAgain = assertThrows(CpApiException.class, () -> withTenant(fixture,
                 () -> queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                         "cap-7", new FollowUpCreateRequest(
-                                "capacity 7", List.of(), branchId, "none", null, null, null))));
+                                "capacity 7", List.of(), branchId, null, null, null))));
         assertEquals("FOLLOW_UP_QUEUE_FULL", fullAgain.getCode());
 
         String pausedRunId = activeRun(fixture);
@@ -711,7 +711,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         assertEquals(4, snapshotAs(fixture).outstandingCount());
         withTenant(fixture, () -> queueService.enqueue(fixture.sessionId(), fixture.userId(),
                 fixture.workspaceId(), "cap-7", new FollowUpCreateRequest(
-                        "capacity 7", List.of(), branchId, "none", null, null, null)));
+                        "capacity 7", List.of(), branchId, null, null, null)));
         assertEquals(5, snapshotAs(fixture).outstandingCount());
     }
 
@@ -723,10 +723,10 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         withTenant(fixture, () -> {
             queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                     "ambiguous-first", new FollowUpCreateRequest(
-                            "first follow-up", List.of(), branchId, "none", null, null, null));
+                            "first follow-up", List.of(), branchId, null, null, null));
             queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                     "ambiguous-second", new FollowUpCreateRequest(
-                            "second follow-up", List.of(), branchId, "none", null, null, null));
+                            "second follow-up", List.of(), branchId, null, null, null));
         });
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("failed");
@@ -805,7 +805,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         withTenant(fixture, () -> queueService.enqueue(fixture.sessionId(), fixture.userId(),
                 fixture.workspaceId(), "stale-attach", new FollowUpCreateRequest(
                         "with attachment", List.of(savedFile.fileId().toString()),
-                        branchId, "none", null, null, null)));
+                        branchId, null, null, null)));
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("failed");
         chatRunRepository.saveAndFlush(parent);
@@ -835,10 +835,10 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         withTenant(fixture, () -> {
             queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                     "delete-cascade-1", new FollowUpCreateRequest(
-                            "first to delete", List.of(), branchId, "none", null, null, null));
+                            "first to delete", List.of(), branchId, null, null, null));
             queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                     "delete-cascade-2", new FollowUpCreateRequest(
-                            "second to delete", List.of(), branchId, "none", null, null, null));
+                            "second to delete", List.of(), branchId, null, null, null));
         });
         assertTrue(runsFor(fixture) > 0);
 
@@ -862,10 +862,10 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         withTenant(fixture, () -> {
             queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                     "failure-first", new FollowUpCreateRequest(
-                            "first follow-up", List.of(), branchId, "none", null, null, null));
+                            "first follow-up", List.of(), branchId, null, null, null));
             queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                     "failure-second", new FollowUpCreateRequest(
-                            "second follow-up", List.of(), branchId, "none", null, null, null));
+                            "second follow-up", List.of(), branchId, null, null, null));
         });
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("failed");
@@ -924,7 +924,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         withTenant(fixture, () -> queueService.enqueue(fixture.sessionId(), fixture.userId(),
                 fixture.workspaceId(), "stale-principal", new FollowUpCreateRequest(
                         "queued before the binding is revoked", List.of(),
-                        branchId, "none", null, null, null)));
+                        branchId, null, null, null)));
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("failed");
         chatRunRepository.saveAndFlush(parent);
@@ -964,10 +964,10 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         withTenant(fixture, () -> {
             queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                     "cancelled-tail-1", new FollowUpCreateRequest(
-                            "first follow-up", List.of(), branchId, "none", null, null, null));
+                            "first follow-up", List.of(), branchId, null, null, null));
             queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                     "cancelled-tail-2", new FollowUpCreateRequest(
-                            "second follow-up", List.of(), branchId, "none", null, null, null));
+                            "second follow-up", List.of(), branchId, null, null, null));
         });
 
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
@@ -1062,7 +1062,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         String queueKey = "race-" + suffix;
         withTenant(fixture, () -> queueService.enqueue(fixture.sessionId(), fixture.userId(),
                 fixture.workspaceId(), queueKey, new FollowUpCreateRequest(
-                        "race " + suffix, List.of(), branchId, "none", null, null, null)));
+                        "race " + suffix, List.of(), branchId, null, null, null)));
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("succeeded");
         chatRunRepository.saveAndFlush(parent);

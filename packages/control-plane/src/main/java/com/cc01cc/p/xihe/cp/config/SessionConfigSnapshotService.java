@@ -131,9 +131,45 @@ public class SessionConfigSnapshotService {
         return root;
     }
 
-    /** Snapshot-only read: the caller must return this document, not a fresh resolve. */
+    /**
+     * Snapshot-only read: the caller must return this document, not a fresh resolve.
+     *
+     * <p>task-2206: a stored document may predate the Session-surface narrowing (V296 strips it
+     * once, but a database restored from an older backup may not have run it). The read face is
+     * the last place a removed key must not reappear; the filter is shape-only and keeps the
+     * stored digest as the optimistic-lock token.</p>
+     */
     public JsonNode read(JsonNode snapshot) {
-        return snapshot;
+        if (snapshot == null || !snapshot.isObject()) {
+            return snapshot;
+        }
+        ObjectNode root = (ObjectNode) snapshot.deepCopy();
+        removeNonSurfaceKeys(root, "values");
+        removeNonSurfaceKeys(root, "bounds");
+        removeNonSurfaceKeys(root, "effectiveBounds");
+        return root;
+    }
+
+    private void removeNonSurfaceKeys(ObjectNode root, String section) {
+        JsonNode node = root.get(section);
+        if (!(node instanceof ObjectNode object)) {
+            return;
+        }
+        List<String> stale = new ArrayList<>();
+        object.properties().forEach(entry -> {
+            if (!isSessionSurfaceKey(entry.getKey())) {
+                stale.add(entry.getKey());
+            }
+        });
+        stale.forEach(object::remove);
+    }
+
+    private boolean isSessionSurfaceKey(String key) {
+        int dot = key == null ? -1 : key.indexOf('.');
+        if (dot <= 0) {
+            return false;
+        }
+        return registry.sessionSurface(key.substring(0, dot), key.substring(dot + 1));
     }
 
     /**

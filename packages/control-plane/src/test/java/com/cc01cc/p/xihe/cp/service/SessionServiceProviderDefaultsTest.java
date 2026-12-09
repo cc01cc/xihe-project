@@ -29,6 +29,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.UUID;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -179,15 +180,41 @@ class SessionServiceProviderDefaultsTest {
     @Test
     void explicitProviderWithoutConnectionCreatesAnUnboundSession() {
         stubCapAndSave();
+        when(providerConnectionService.listVisibleEntities()).thenReturn(List.of());
 
         Session session = sessionService.createAgentSession(USER, WORKSPACE, "t",
                 "deepseek", "deepseek-flash", null, PRINCIPAL);
 
         assertNull(session.getProviderConnectionId());
-        assertEquals("deepseek", session.getModelProvider());
-        assertEquals("deepseek-flash", session.getModelName());
+        assertNull(session.getModelProvider(),
+                "provider/model without a connection is a partial bundle; it is not a Session binding");
+        assertNull(session.getModelName());
         verify(apiRequestTemplates, never()).effectiveConnections(anyString(), anyString(), anyString());
         verify(sessionRepository).save(session);
+    }
+
+    @Test
+    void unboundProviderPinsTheTemplateFromAnUnverifiedVisibleConnection() {
+        stubCapAndSave();
+        ProviderConnection notReady = mock(ProviderConnection.class);
+        when(notReady.getId()).thenReturn(UUID.randomUUID());
+        when(notReady.getProviderId()).thenReturn("deepseek");
+        when(notReady.isEnabled()).thenReturn(true);
+        when(notReady.getOwnerType()).thenReturn(ProviderConnection.OWNER_USER);
+        when(notReady.getOwnerId()).thenReturn(USER);
+        when(notReady.getApiTypeId()).thenReturn("openai-chat-completions");
+        when(notReady.getApiTypeVersion()).thenReturn(1);
+        when(providerConnectionService.listVisibleEntities()).thenReturn(List.of(notReady));
+        stubTemplateSnapshot(notReady, "deepseek-flash");
+
+        Session session = sessionService.createAgentSession(USER, WORKSPACE, "t",
+                "deepseek", "deepseek-flash", null, PRINCIPAL);
+
+        assertNull(session.getProviderConnectionId(),
+                "an UNVERIFIED connection is never written as a model binding");
+        assertEquals("instance", session.getContextTemplateLayer());
+        assertEquals(UUID.fromString(TEMPLATE_ID), session.getContextTemplateId());
+        assertEquals(3, session.getContextTemplateVersion());
     }
 
     @Test

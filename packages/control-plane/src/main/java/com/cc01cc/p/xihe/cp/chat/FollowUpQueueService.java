@@ -71,6 +71,10 @@ public class FollowUpQueueService {
     private final EntityManager entityManager;
     private final ApplicationEventPublisher events;
     private final TaskScheduler taskScheduler;
+    /** task-2206: derive the queued turn's tool face instead of trusting the request body. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.service.SessionGrantService>
+            sessionGrantService;
 
     public FollowUpQueueService(SessionRepository sessions,
                                 SessionFollowUpItemRepository items,
@@ -147,8 +151,13 @@ public class FollowUpQueueService {
         validateIdempotencyKey(idempotencyKey);
         boolean unboundProvider = session.getProviderConnectionId() == null;
         Map<String, Integer> timeouts = validateRequest(request, unboundProvider);
+        String effectiveWorkspaceId = session.getWorkspaceId();
+        var grants = sessionGrantService == null ? null : sessionGrantService.getIfAvailable();
+        String toolMode = grants == null
+                ? (effectiveWorkspaceId == null || effectiveWorkspaceId.isBlank() ? "none" : "workspace")
+                : grants.effectiveToolMode(sessionId, userId, effectiveWorkspaceId).mode();
 
-        String hash = requestHash(sessionId, request, timeouts, unboundProvider);
+        String hash = requestHash(sessionId, request, timeouts, unboundProvider, toolMode);
         SessionFollowUpItem previous = items.findBySessionIdAndIdempotencyKey(sessionId, idempotencyKey)
                 .orElse(null);
         if (previous != null) {
@@ -179,7 +188,7 @@ public class FollowUpQueueService {
         item.setContent(request.content());
         item.setAttachmentRefs(attachmentRefs(attachments));
         item.setBranchId(UUID.fromString(branchId));
-        item.setToolMode(request.toolMode() == null || request.toolMode().isBlank() ? "none" : request.toolMode());
+        item.setToolMode(toolMode);
         item.setToolTimeouts(mapper.valueToTree(timeouts));
         item.setProvider(unboundProvider ? request.provider() : null);
         item.setModel(unboundProvider ? request.model() : null);
@@ -575,14 +584,14 @@ public class FollowUpQueueService {
     }
 
     private String requestHash(String sessionId, FollowUpCreateRequest request,
-                               Map<String, Integer> timeouts, boolean unboundSession) {
+                               Map<String, Integer> timeouts, boolean unboundSession,
+                               String toolMode) {
         Map<String, Object> canonical = new LinkedHashMap<>();
         canonical.put("sessionId", sessionId);
         canonical.put("content", request.content());
         canonical.put("attachments", canonicalAttachmentIds(request.attachments()));
         canonical.put("branchId", canonicalUuid(request.branchId(), "branchId"));
-        canonical.put("toolMode", request.toolMode() == null || request.toolMode().isBlank()
-                ? "none" : request.toolMode());
+        canonical.put("toolMode", toolMode == null || toolMode.isBlank() ? "none" : toolMode);
         if (!timeouts.isEmpty()) {
             canonical.put("toolTimeouts", new TreeMap<>(timeouts));
         }

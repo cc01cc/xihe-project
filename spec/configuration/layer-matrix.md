@@ -25,6 +25,18 @@ The database chain is `workspace > workspace-default > user > instance > declare
 Environment overlays and administrator locks are above every database layer.
 Session writes store desired values and a frozen effective snapshot; a Run copies that snapshot.
 
+## Session Surface
+
+The Session surface is a **runtime subset**, not every declared key.
+`approval-policy.mode` and `approval-policy.askActionClasses` are upper-layer approval policy;
+the Session's final mode is `sessions.approval_mode` written only by `POST /policy/mode`.
+`context-templates.*` is a creation/resolution binding, not Session configuration.
+`agent-config.defaultParticipants` and `defaultAgentPrincipalId` are creation-time roster/defaults.
+`model-config.templates`, `connectionDefaultTemplates` and `providerModelBindings` are request-template bindings resolved outside the Session snapshot.
+`rag.*` is CP retrieval policy and is read through `ConfigService`, not the Session snapshot.
+These keys have `session_surface=false` and cannot be written through `/api/v1/sessions/{id}/config`.
+Every remaining `session_surface=true` key has a runtime consumer or is an instance-only read-only guardrail.
+
 ## Domain Matrix
 
 | Layer | Domains and key exceptions |

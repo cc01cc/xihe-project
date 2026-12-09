@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
+import com.cc01cc.p.xihe.cp.config.ConfigKeyRegistry;
 import com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.ConfigLayerBoundsEntity;
@@ -72,6 +73,8 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
 
     @Autowired
     private SessionConfigSnapshotService snapshots;
+    @Autowired
+    private ConfigKeyRegistry registry;
 
     private User user;
     private Workspace workspace;
@@ -87,9 +90,8 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
                 "task-1882-" + UUID.randomUUID() + "@test.local", "hash", "task-1882"));
         workspace = workspaceFixture.createOwnedWorkspace(
                 "task-1882 config freeze", user.getId().toString());
-        instanceBound = bound("instance", "-", 500_000);
-        workspaceBound = bound("workspace", workspace.getId().toString(), 800_000);
-        bounds.saveAllAndFlush(java.util.List.of(instanceBound, workspaceBound));
+        instanceBound = upsertBound("instance", "-", 500_000);
+        workspaceBound = upsertBound("workspace", workspace.getId().toString(), 800_000);
         // task-2088: createOwnedWorkspace already materializes the default root (position 0,
         // same host path). Inserting a second one violates uq_workspace_roots_active_path.
         workspaceRoot = workspaceRoots.findById(workspace.getDefaultWorkingRootId())
@@ -176,8 +178,53 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
                 .path("values").path(KEY).path("desired").asText());
     }
 
-    private ConfigLayerBoundsEntity bound(String layer, String scopeId, long max) {
-        ConfigLayerBoundsEntity entity = new ConfigLayerBoundsEntity();
+    @Test
+    void removedCreationAndApprovalKeysAreNeitherSessionSurfaceNorWritable() {
+        for (String key : java.util.List.of(
+                "approval-policy.mode",
+                "approval-policy.askActionClasses",
+                "context-templates.defaultTemplate",
+                "context-templates.providerModelDefaults",
+                "context-templates.templates",
+                "context-templates.userDefault",
+                "agent-config.defaultAgentPrincipalId",
+                "agent-config.defaultParticipants",
+                "agent-config.presets",
+                "agent-config.templates",
+                "model-config.templates",
+                "model-config.connectionDefaultTemplates",
+                "model-config.providerModelBindings",
+                "rag.topK")) {
+            int dot = key.indexOf('.');
+            assertFalse(registry.sessionSurface(key.substring(0, dot), key.substring(dot + 1)),
+                    key + " must not be part of the Session surface");
+            assertFalse(registry.sessionOverridable(key.substring(0, dot), key.substring(dot + 1)),
+                    key + " must not be Session-overridable");
+        }
+
+        JsonNode snapshot = snapshots.compute(
+                user.getId().toString(), workspace.getId().toString(), session.getId());
+        for (String key : java.util.List.of(
+                "approval-policy.mode",
+                "approval-policy.askActionClasses",
+                "context-templates.defaultTemplate",
+                "agent-config.defaultParticipants",
+                "agent-config.defaultAgentPrincipalId",
+                "model-config.templates",
+                "rag.topK")) {
+            assertFalse(snapshot.path("values").has(key),
+                    key + " must not be written to the Session snapshot");
+        }
+
+        assertEquals(400, patchValue(session.getId().toString(),
+                session.getConfigSnapshot().path("digest").asText(),
+                "approval-policy.mode", "auto"));
+    }
+
+    private ConfigLayerBoundsEntity upsertBound(String layer, String scopeId, long max) {
+        ConfigLayerBoundsEntity entity = bounds
+                .findByLayerAndScopeIdAndConfigKey(layer, scopeId, KEY)
+                .orElseGet(ConfigLayerBoundsEntity::new);
         entity.setLayer(layer);
         entity.setScopeId(scopeId);
         entity.setConfigKey(KEY);
@@ -185,7 +232,7 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
         entity.setMode("reject");
         entity.setRevision(1L);
         entity.setUpdatedBy("task-1882");
-        return entity;
+        return bounds.saveAndFlush(entity);
     }
 
     private void persistSessionSnapshot(JsonNode snapshot) {
@@ -207,7 +254,11 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
     }
 
     private int patchConfig(String sessionId, String digest, String value) {
-        String body = "{\"values\":{\"" + KEY + "\":\"" + value + "\"},\"digest\":\""
+        return patchValue(sessionId, digest, KEY, value);
+    }
+
+    private int patchValue(String sessionId, String digest, String key, String value) {
+        String body = "{\"values\":{\"" + key + "\":\"" + value + "\"},\"digest\":\""
                 + digest + "\"}";
         HttpRequest request = HttpRequest.newBuilder(
                         URI.create(url("/api/v1/sessions/" + sessionId + "/config")))

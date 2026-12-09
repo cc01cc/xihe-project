@@ -17,6 +17,7 @@ import com.cc01cc.p.xihe.cp.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionFollowUpItemRepository;
 import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.service.SessionGrantService;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import com.cc01cc.p.xihe.cp.skill.SkillCatalogSnapshotService;
 import tools.jackson.databind.JsonNode;
@@ -65,6 +66,7 @@ public class SubmissionPersistence {
     private final SubmissionAdmission admission;
     /** DEV-017 §4 / task-1521: freezes the Session configuration, permission path and binding. */
     private final com.cc01cc.p.xihe.cp.chat.RunConfigFreeze runConfigFreeze;
+    private final org.springframework.beans.factory.ObjectProvider<SessionGrantService> sessionGrants;
 
     public SubmissionPersistence(ChatRunRepository chatRunRepository,
                                  InboxRepository inboxRepository,
@@ -79,7 +81,8 @@ public class SubmissionPersistence {
                                  SessionTitleDeriver sessionTitleDeriver,
                                  ApiRequestTemplateService apiRequestTemplates,
                                  SubmissionAdmission admission,
-                                 com.cc01cc.p.xihe.cp.chat.RunConfigFreeze runConfigFreeze) {
+                                 com.cc01cc.p.xihe.cp.chat.RunConfigFreeze runConfigFreeze,
+                                 org.springframework.beans.factory.ObjectProvider<SessionGrantService> sessionGrants) {
         this.chatRunRepository = chatRunRepository;
         this.inboxRepository = inboxRepository;
         this.messageRepository = messageRepository;
@@ -94,6 +97,7 @@ public class SubmissionPersistence {
         this.apiRequestTemplates = apiRequestTemplates;
         this.admission = admission;
         this.runConfigFreeze = runConfigFreeze;
+        this.sessionGrants = sessionGrants;
     }
 
     /** The durable facts a successful admission produced. */
@@ -138,6 +142,16 @@ public class SubmissionPersistence {
         if (session.getDeleteRequestedAt() != null) {
             throw new CpApiException(HttpStatus.CONFLICT, "SESSION_DELETING",
                     "Session deletion is in progress");
+        }
+        // task-2207 / task-2206: the Session grant is the ninth admission fact. Its tool face is
+        // derived here (never from the request) and the whole grant is frozen before the Run row.
+        SessionGrantService grants = sessionGrants.getIfAvailable();
+        if (grants != null) {
+            String effectiveWorkspaceId = session.getWorkspaceId();
+            toolMode = grants.effectiveToolMode(sessionId, userId, effectiveWorkspaceId).mode();
+            grants.requireAdmissible(sessionId, userId, effectiveWorkspaceId,
+                    admissionPrincipalId == null ? null : admissionPrincipalId.toString(),
+                    provider, model);
         }
         if (!followUpAdmission && followUpItemRepository.countBySessionIdAndStatusIn(
                 sessionId, SessionFollowUpItemRepository.OUTSTANDING_STATUSES) > 0) {
@@ -212,6 +226,10 @@ public class SubmissionPersistence {
             chatRun = chatRunRepository.saveAndFlush(chatRun);
         } catch (DataIntegrityViolationException e) {
             throw admissionConflict(e);
+        }
+        SessionGrantService frozenGrants = sessionGrants.getIfAvailable();
+        if (frozenGrants != null) {
+            frozenGrants.freezeForRun(runId, sessionId);
         }
         // D-2019: the freeze row has a FK to chat_runs, so it lands immediately after the Run
         // insert in the same transaction. ProviderConnection null means the Run has no provider

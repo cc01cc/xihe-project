@@ -133,20 +133,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
     }
 
     @Test
-    void workspaceLessChatDoorRejectsToolModeWithZeroRuns() {
-        String sessionId = createWorkspaceless();
-        String branchId = rootBranch(sessionId);
-        Reply reply = send(null, "POST", "/api/v1/chat",
-                """
-                {"sessionId":"%s","branchId":"%s","content":"hi","toolMode":"workspace"}"""
-                        .formatted(sessionId, branchId));
-        assertEquals(400, reply.status(), reply.body().toString());
-        assertEquals("WORKSPACE_LESS_TOOL_MODE_FORBIDDEN", reply.body().path("code").asText());
-        assertTrue(chatRuns.findBySessionIdOrderByCreatedAtDescIdDesc(sessionId, Pageable.ofSize(10)).isEmpty(),
-                "the workspaceless tool-mode refusal must leave zero runs");
-    }
-
-    @Test
     void workspaceLessChatDoorRejectsWorkspaceOnlyFeatures() throws Exception {
         String sessionId = createWorkspaceless();
         String branchId = rootBranch(sessionId);

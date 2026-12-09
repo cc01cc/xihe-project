@@ -21,7 +21,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -45,6 +44,12 @@ public class ContextTemplateSourceService {
     private final SkillCatalogSourceService skillCatalogSourceService;
     private final AgentActingUserContextResolver actingUserContextResolver;
     private final AgentPrincipalRepository agentPrincipalRepository;
+    /**
+     * task-2207: the Session grant's Skill half. Optional so hand-built fixtures keep working; the
+     * production container always provides it.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SessionSkillSurfaceFilter skillGrantFilter;
 
     public ContextTemplateSourceService(RuntimeContextSourceClient runtimeClient,
                                         PolicyEngine policyEngine,
@@ -251,18 +256,27 @@ public class ContextTemplateSourceService {
         }
         SkillCatalogSourceService.Request request =
                 SkillCatalogSourceService.requestFrom(config, principalId, userId, workspaceId);
+        java.util.Set<UUID> allowed = skillGrantFilter == null ? null
+                : skillGrantFilter.allowed(run.runId(), run.sessionId());
         if (!SkillCatalogSnapshotService.isAbsent(run.skillsSnapshot())) {
             return SkillCatalogSourceService
-                    .renderFromSnapshot(run.skillsSnapshot(), request).toMap();
+                    .renderFromSnapshot(skillGrantFilter == null
+                            ? run.skillsSnapshot()
+                            : skillGrantFilter.narrowSnapshot(run.skillsSnapshot(), allowed), request)
+                    .toMap();
         }
         // D28-40 legacy fallback: the Run predates M2a, so nothing was captured. Resolve live (an
         // empty listing would make the capability set vanish overnight), mark the view, log the
         // reason — and never write the result back: a fabricated capture is worse than a missing one.
-        Map<String, Object> fallback = skillCatalogSourceService.resolve(request).toMap();
+        Map<String, Object> fallback = skillGrantFilter == null || allowed == null
+                ? skillCatalogSourceService.resolve(request).toMap()
+                : skillGrantFilter.narrowView(skillCatalogSourceService.resolveListing(request),
+                        allowed);
         logger.warn("[LIFECYCLE] service=cp event=skill_snapshot_absent runId={} reason={} fallback=live",
                 run.runId(), SkillCatalogSnapshotService.DIAG_ABSENT);
         return withDiagnostic(fallback, SkillCatalogSnapshotService.DIAG_ABSENT);
     }
+
 
     /** Adds a diagnostic to a component view without mutating (or trusting) the producer's map. */
     private static Map<String, Object> withDiagnostic(Map<String, Object> view, String diagnostic) {
@@ -303,19 +317,20 @@ public class ContextTemplateSourceService {
         if (agentsOnly && names.isArray()) {
             names.forEach(n -> {
                 if (n.isTextual() && !n.asText().isBlank()) {
-                    fileNames.add(fold(n.asText()));
+                    fileNames.add(WorkspaceTreePathMatcher.fold(n.asText()));
                 }
             });
         }
         if (agentsOnly && fileNames.isEmpty()) {
-            fileNames.addAll(DEFAULT_AGENTS_FILES.stream().map(ContextTemplateSourceService::fold).toList());
+            fileNames.addAll(DEFAULT_AGENTS_FILES.stream()
+                    .map(WorkspaceTreePathMatcher::fold).toList());
         }
         List<Pattern> excludes = new ArrayList<>();
         JsonNode patterns = config.path("excludePatterns");
         if (patterns.isArray()) {
             patterns.forEach(n -> {
                 if (n.isTextual()) {
-                    excludes.add(glob(n.asText()));
+                    excludes.add(WorkspaceTreePathMatcher.glob(n.asText()));
                 }
             });
         }
@@ -367,7 +382,7 @@ public class ContextTemplateSourceService {
                     break;
                 }
                 scannedEntries++;
-                String path = safeRelativePath(entry.path());
+                String path = WorkspaceTreePathMatcher.safeRelativePath(entry.path());
                 if (entry.symlink()) {
                     continue;
                 }
@@ -376,8 +391,8 @@ public class ContextTemplateSourceService {
                     diagnostics.add("runtime_returned_invalid_path");
                     break;
                 }
-                String folded = fold(path);
-                if (excluded(excludes, folded)) {
+                String folded = WorkspaceTreePathMatcher.fold(path);
+                if (WorkspaceTreePathMatcher.excluded(excludes, folded)) {
                     continue;
                 }
                 if (items.size() >= maxEntries) {
@@ -394,7 +409,8 @@ public class ContextTemplateSourceService {
                     if (!agentsOnly) {
                         items.add(path + "/");
                     }
-                } else if (includeFiles && (!agentsOnly || fileNames.contains(fold(entry.name())))) {
+                } else if (includeFiles && (!agentsOnly
+                        || fileNames.contains(WorkspaceTreePathMatcher.fold(entry.name())))) {
                     items.add(path);
                 }
             }
@@ -428,56 +444,6 @@ public class ContextTemplateSourceService {
         return value < 1 ? fallback : Math.min(value, maximum);
     }
 
-    private static String safeRelativePath(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        String path = raw.replace('\\', '/');
-        if (path.startsWith("/") || path.matches("^[A-Za-z]:.*")) {
-            return null;
-        }
-        List<String> parts = new ArrayList<>();
-        for (String part : path.split("/+")) {
-            if (part.isEmpty() || ".".equals(part)) {
-                continue;
-            }
-            if ("..".equals(part)) {
-                return null;
-            }
-            parts.add(part);
-        }
-        return parts.isEmpty() ? null : String.join("/", parts);
-    }
-
-    private static boolean excluded(List<Pattern> patterns, String path) {
-        return patterns.stream().anyMatch(pattern -> pattern.matcher(path).matches());
-    }
-
-    private static Pattern glob(String raw) {
-        String normalized = fold(raw.replace('\\', '/'));
-        StringBuilder regex = new StringBuilder("^");
-        for (int i = 0; i < normalized.length(); i++) {
-            char c = normalized.charAt(i);
-            if (c == '*' && i + 1 < normalized.length() && normalized.charAt(i + 1) == '*') {
-                regex.append(".*");
-                i++;
-            } else if (c == '*') {
-                regex.append("[^/]*");
-            } else if (c == '?') {
-                regex.append("[^/]");
-            } else {
-                if (".(){}+$^|[]\\".indexOf(c) >= 0) {
-                    regex.append('\\');
-                }
-                regex.append(c);
-            }
-        }
-        return Pattern.compile(regex.append('$').toString());
-    }
-
-    private static String fold(String value) {
-        return value.replace('\\', '/').toLowerCase(Locale.ROOT);
-    }
 
     /** Immutable run identifiers and frozen snapshots; consumers must treat the JsonNodes as read-only. */
     /**

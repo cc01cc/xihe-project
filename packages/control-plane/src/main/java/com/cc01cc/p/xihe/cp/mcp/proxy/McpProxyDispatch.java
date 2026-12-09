@@ -28,7 +28,6 @@ import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.chat.AgentSpawnExecutionService;
 import com.cc01cc.p.xihe.cp.chat.ChatSubmissionService;
 import com.cc01cc.p.xihe.cp.chat.ToolRefusalCodes;
-import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.skill.SkillReadService;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeCheckpointClient;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
@@ -57,6 +56,8 @@ public class McpProxyDispatch {
     private final McpProxySupport support;
     private McpProxyTransport transport;
     private McpProxyAttempt attempt;
+    private com.cc01cc.p.xihe.cp.mcp.SessionToolGrantGate sessionGrantGate;
+    private com.cc01cc.p.xihe.cp.mcp.ToolRuntimeSettings toolRuntimeSettings;
 
     public McpProxyDispatch(
             AuditLogger audit,
@@ -89,6 +90,36 @@ public class McpProxyDispatch {
     /** task-1264：段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyAttempt attempt) {
         this.attempt = attempt;
+    }
+
+    /** task-2207: optional for hand-built fixtures; Spring wires the real gate in production. */
+    public void wire(com.cc01cc.p.xihe.cp.mcp.SessionToolGrantGate gate) {
+        this.sessionGrantGate = gate;
+    }
+
+    /** task-2207: descriptor enabled/effectiveValues are runtime facts, not UI-only state. */
+    public void wire(com.cc01cc.p.xihe.cp.mcp.ToolRuntimeSettings settings) {
+        this.toolRuntimeSettings = settings;
+    }
+
+    /**
+     * task-2207: refuses a tool the Session's frozen grant does not contain. Returns {@code null}
+     * when the call is allowed, otherwise the coded tool-result envelope the model already knows.
+     */
+    public com.cc01cc.p.xihe.cp.mcp.ToolCallGate.Decision preDispatchGate(
+            String wsId, String body, String toolName, String serverId, HttpHeaders headers,
+            String sessionId, String userId) {
+        if (sessionGrantGate == null && toolRuntimeSettings == null) {
+            return new com.cc01cc.p.xihe.cp.mcp.ToolCallGate.Decision(null, body);
+        }
+        com.cc01cc.p.xihe.cp.mcp.ToolCallGate.Decision decision =
+                new com.cc01cc.p.xihe.cp.mcp.ToolCallGate(sessionGrantGate, toolRuntimeSettings)
+                        .check(wsId, body, toolName, serverId, headers.getFirst("X-Chat-Run-Id"),
+                                sessionId, userId);
+        if (decision.refused()) {
+            audit.record(sessionId, toolName, decision.refusalReason(), "pre-dispatch gate");
+        }
+        return decision;
     }
 
     public ResponseEntity<String> dispatchCpOwnedSpawn(
@@ -238,6 +269,12 @@ public class McpProxyDispatch {
                         "acquire_credential requires a chat run context");
             }
             String credentialId = extractCredentialIdArgument(body);
+            if (sessionGrantGate != null
+                    && !sessionGrantGate.allowsCredential(
+                            sessionGrantGate.limits(runId, sessionId), credentialId)) {
+                throw new CpApiException(HttpStatus.FORBIDDEN, "CREDENTIAL_GRANT_OUT_OF_BOUNDS",
+                        "This credential is outside the Session's frozen grant");
+            }
             // PLAN-0689 A3b (T1.5 / design §3-A): a credential lease belongs to the run's own
             // principal. A run without a stamp is refused — never fall back to the Session column.
             String principalId = chatRunStatusReadService.agentPrincipalIdByRunId(runId)
@@ -267,24 +304,7 @@ public class McpProxyDispatch {
     }
 
     public String extractCredentialIdArgument(String body) {
-        try {
-            JsonNode root = objectMapper.readTree(body);
-            JsonNode credentialId = root.path("params").path("arguments").path("credentialId");
-            if (!credentialId.isTextual() || credentialId.textValue().isBlank()) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENTS",
-                        "acquire_credential requires a credentialId argument");
-            }
-            String raw = credentialId.textValue().trim();
-            // Wave review: the policy extractor accepts the canonical credential:<uuid>
-            // form as-is — strip the prefix here so both spellings deliver identically.
-            if (raw.startsWith(ToolFaceRegistry.CREDENTIAL_RESOURCE_PREFIX)) {
-                raw = raw.substring(ToolFaceRegistry.CREDENTIAL_RESOURCE_PREFIX.length());
-            }
-            return raw;
-        } catch (JacksonException e) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENTS",
-                    "Tool arguments must be valid JSON", e);
-        }
+        return McpProxyCredentialArgs.extract(objectMapper, body);
     }
 
     public ResponseEntity<String> dispatchCpOwnedSkillRead(
@@ -307,6 +327,14 @@ public class McpProxyDispatch {
                     .map(UUID::toString)
                     .orElseThrow(() -> new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
                             "Chat run has no Agent principal bound"));
+            if (sessionGrantGate != null
+                    && !sessionGrantGate.allowsSkill(
+                            sessionGrantGate.limits(runId, sessionId), skillId)) {
+                // Same indistinguishable absence contract as SkillReadService: a skill outside the
+                // Session's grant is simply not an entry of this Run's capability set.
+                throw new CpApiException(HttpStatus.NOT_FOUND, SkillReadService.SKILL_NOT_FOUND,
+                        SkillReadService.SKILL_NOT_FOUND_DETAIL);
+            }
             SkillReadService.Result read = skillReadService.read(
                     new SkillReadService.Query(
                             UUID.fromString(runId), access.applicationSessionId(),

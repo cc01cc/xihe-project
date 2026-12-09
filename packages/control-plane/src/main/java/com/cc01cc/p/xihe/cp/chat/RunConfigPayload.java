@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
+import com.cc01cc.p.xihe.cp.config.ConfigKeyRegistry;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
@@ -31,6 +32,9 @@ final class RunConfigPayload {
                 }
                 String domain = key.substring(0, dot);
                 if (!ChatController.AGENT_RUN_OVERRIDE_DOMAINS.contains(domain)) {
+                    return;
+                }
+                if (!ConfigKeyRegistry.current().sessionSurface(domain, key.substring(dot + 1))) {
                     return;
                 }
                 String value = entry.getValue().path("v").asText("");
