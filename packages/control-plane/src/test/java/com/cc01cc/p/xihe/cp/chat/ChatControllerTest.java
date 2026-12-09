@@ -2993,6 +2993,23 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 chatEntity(request, headers), Map.class);
     }
 
+    /** CC without TO: the observer audience must still ride an accepted Run. */
+    private ResponseEntity<Map> postChatWithCcOnly(String content,
+                                                    java.util.List<String> ccParticipantIds) {
+        Map<String, Object> request = new java.util.LinkedHashMap<>();
+        request.put("sessionId", sessionId);
+        request.put("content", content);
+        request.put("workspaceId", workspaceId);
+        request.put("userId", userId);
+        request.put("branchId", branchId);
+        request.put("cc", ccParticipantIds);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(authToken);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
+                chatEntity(request, headers), Map.class);
+    }
+
     @Test
     void chat_toAHumanTargetNotifiesWithoutARun_evenWhenMuted() {
         SessionParticipant human = seedHumanMember(SessionParticipant.RESPOND_MUTED);
@@ -3047,6 +3064,24 @@ class ChatControllerTest extends AbstractIntegrationTest {
                     "user ruling: CC is an ordinary notification, not swallowed by muted");
             assertEquals(0, wakeDispatchRows(human.getId().toString(), "skipped_muted"));
         });
+    }
+
+    @Test
+    void chat_ccWithoutToRidesAnAcceptedRun() {
+        SessionParticipant human = seedHumanMember(SessionParticipant.RESPOND_MUTED);
+        stubAgentSuccessReply();
+
+        ResponseEntity<Map> response = postChatWithCcOnly("抄送但不明示 TO",
+                List.of(human.getId().toString()));
+
+        assertEquals(HttpStatus.ACCEPTED, response.getStatusCode(),
+                () -> "CC without TO must be accepted: " + response.getBody());
+        Map body = response.getBody();
+        java.util.Objects.requireNonNull(body);
+        assertNotNull(body.get("runId"), "CC needs a Run id to bind its notify round");
+        await().atMost(java.time.Duration.ofSeconds(20)).untilAsserted(() ->
+                assertEquals(1, wakeDispatchRows(human.getId().toString(), "notify"),
+                        "the durable notify row proves the CC audience was reached"));
     }
 
     /**

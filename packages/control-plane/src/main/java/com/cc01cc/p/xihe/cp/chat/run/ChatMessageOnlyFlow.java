@@ -25,8 +25,15 @@ final class ChatMessageOnlyFlow {
      * without invoking an Agent.
      */
     static Routing route(Object rawTargets, boolean explicitNoResponder,
-                         boolean hasAgentRecipient, boolean humanOnlyTargetSelection) {
-        boolean ordinaryMessage = ChatToTargets.isAbsent(rawTargets);
+                         boolean hasAgentRecipient, boolean humanOnlyTargetSelection,
+                         boolean hasCcRecipients) {
+        // task-1673/task-2172: an omitted TO with no CC is an ordinary conversation message. CC is
+        // an observer audience on an accepted Run: dropping a CC-with-Agent send into message_only
+        // would persist the delivery list but never notify anyone, and would return no runId to
+        // track. A Session with no Agent has no Run to carry the notify round, so that send keeps
+        // its previous message_only shape.
+        boolean ordinaryMessage = ChatToTargets.isAbsent(rawTargets)
+                && (!hasCcRecipients || !hasAgentRecipient);
         boolean recipientCheckRequired =
                 !ordinaryMessage && !explicitNoResponder && !hasAgentRecipient
                         && !humanOnlyTargetSelection;

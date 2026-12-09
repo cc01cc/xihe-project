@@ -13,7 +13,7 @@ class ChatMessageOnlyFlowTest {
     @Test
     void omittedTargetSelectionIsAnOrdinaryMessageEvenWithoutAgents() {
         ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(null, false, false, false);
+                ChatMessageOnlyFlow.route(null, false, false, false, false);
 
         assertTrue(routing.ordinaryMessage());
         assertFalse(routing.recipientCheckRequired());
@@ -22,7 +22,7 @@ class ChatMessageOnlyFlowTest {
     @Test
     void explicitEmptySelectionKeepsItsSuppressedRunSemantics() {
         ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(List.of(), true, false, false);
+                ChatMessageOnlyFlow.route(List.of(), true, false, false, false);
 
         assertFalse(routing.ordinaryMessage());
         assertFalse(routing.recipientCheckRequired());
@@ -31,7 +31,7 @@ class ChatMessageOnlyFlowTest {
     @Test
     void explicitTargetsWithoutAnAgentStillRequireARecipient() {
         ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(List.of("participant-1"), false, false, false);
+                ChatMessageOnlyFlow.route(List.of("participant-1"), false, false, false, false);
 
         assertFalse(routing.ordinaryMessage());
         assertTrue(routing.recipientCheckRequired());
@@ -40,7 +40,7 @@ class ChatMessageOnlyFlowTest {
     @Test
     void explicitAgentRunWithAResolvedRecipientIsNotBlocked() {
         ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(List.of("participant-1"), false, true, false);
+                ChatMessageOnlyFlow.route(List.of("participant-1"), false, true, false, false);
 
         assertFalse(routing.ordinaryMessage());
         assertFalse(routing.recipientCheckRequired());
@@ -49,9 +49,28 @@ class ChatMessageOnlyFlowTest {
     @Test
     void humanOnlyTargetsRemainValidWithoutAnAgentRecipient() {
         ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(List.of("human-1"), false, false, true);
+                ChatMessageOnlyFlow.route(List.of("human-1"), false, false, true, false);
 
         assertFalse(routing.ordinaryMessage());
+        assertFalse(routing.recipientCheckRequired());
+    }
+
+    @Test
+    void ccOnlySelectionRidesAnAcceptedRun() {
+        ChatMessageOnlyFlow.Routing routing =
+                ChatMessageOnlyFlow.route(null, false, true, false, true);
+
+        assertFalse(routing.ordinaryMessage(),
+                "CC observers need a Run to carry the notify round");
+        assertFalse(routing.recipientCheckRequired());
+    }
+
+    @Test
+    void ccWithoutAnAgentRecipientKeepsMessageOnlyShape() {
+        ChatMessageOnlyFlow.Routing routing =
+                ChatMessageOnlyFlow.route(null, false, false, false, true);
+
+        assertTrue(routing.ordinaryMessage());
         assertFalse(routing.recipientCheckRequired());
     }
 }
