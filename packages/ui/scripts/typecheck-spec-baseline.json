@@ -31,22 +31,20 @@
         "src/components/resources/__tests__/PersonalSkillsPanel.spec.ts",
         "src/components/resources/__tests__/ResourceDetailLink.spec.ts",
         "src/components/resources/__tests__/ResourceLayerTabs.spec.ts",
+        "src/components/resources/__tests__/ResourceReadinessPanel.spec.ts",
         "src/components/resources/__tests__/ResourceWorkspaceRequired.spec.ts",
         "src/components/resources/__tests__/WorkspaceSkillsPanel.spec.ts",
         "src/components/resources/__tests__/source-column-absence.spec.ts",
-        "src/components/settings/__tests__/AgentDelegatedSessionsTable.spec.ts",
         "src/components/settings/__tests__/AgentModelBindingFields.spec.ts",
         "src/components/settings/__tests__/AgentPrincipalDetailDrawer.agentConfig.spec.ts",
         "src/components/settings/__tests__/AgentPrincipalDetailDrawer.execGrant.spec.ts",
         "src/components/settings/__tests__/AgentPrincipalDetailDrawer.spec.ts",
         "src/components/settings/__tests__/AgentPrincipalGovernanceSummary.spec.ts",
-        "src/components/settings/__tests__/AgentPrincipalSessionsTable.spec.ts",
         "src/components/settings/__tests__/AgentPrincipalsPanel.detail.spec.ts",
         "src/components/settings/__tests__/AgentPrincipalsPanel.spec.ts",
         "src/components/settings/__tests__/AgentRoleBindingsSection.spec.ts",
         "src/components/settings/__tests__/AgentTemplateDetailDrawer.spec.ts",
         "src/components/settings/__tests__/AgentTemplatesPanel.spec.ts",
-        "src/components/settings/__tests__/AgentWorkspaceBindingsPanel.spec.ts",
         "src/components/settings/__tests__/ApiRequestTemplatesPanel.copy.spec.ts",
         "src/components/settings/__tests__/ApiRequestTemplatesPanel.spec.ts",
         "src/components/settings/__tests__/BackToChatButton.spec.ts",
@@ -67,6 +65,7 @@
         "src/components/settings/__tests__/ConfigLayerPanels.dirty.spec.ts",
         "src/components/settings/__tests__/ConfigLayerPanels.embedding.spec.ts",
         "src/components/settings/__tests__/ConfigLayerPanels.language.spec.ts",
+        "src/components/settings/__tests__/ConfigLayerPanels.layerFaces.spec.ts",
         "src/components/settings/__tests__/ConfigLayerPanels.llm.spec.ts",
         "src/components/settings/__tests__/ConfigLayerPanels.logging.spec.ts",
         "src/components/settings/__tests__/ConfigLayerPanels.spec.ts",
@@ -91,6 +90,7 @@
         "src/components/settings/__tests__/LayerPrecedenceBadges.spec.ts",
         "src/components/settings/__tests__/LlmDefaultProfilePanel.spec.ts",
         "src/components/settings/__tests__/PersonalSkillCreateDialog.spec.ts",
+        "src/components/settings/__tests__/ProviderConnectionProxySelection.spec.ts",
         "src/components/settings/__tests__/ProviderHub.profileWarning.spec.ts",
         "src/components/settings/__tests__/ProviderHub.spec.ts",
         "src/components/settings/__tests__/RoleBindingsPanel.dirty.spec.ts",
@@ -173,6 +173,7 @@
         "src/features/calendar/components/__tests__/CalendarWeekView.mode.spec.ts",
         "src/features/calendar/components/__tests__/calendarTime.spec.ts",
         "src/features/harness/__tests__/harnessRoute.spec.ts",
+        "src/features/harness/components/__tests__/HarnessDshDetail.spec.ts",
         "src/features/harness/pages/__tests__/HarnessHistoryView.spec.ts",
         "src/features/notifications/__tests__/NotificationsView.spec.ts",
         "src/features/notifications/__tests__/SecurityNoticeRow.spec.ts",
@@ -192,12 +193,14 @@
         "src/features/org-members/__tests__/subjectSummary.spec.ts",
         "src/features/org-members/__tests__/useOrgUnitTree.spec.ts",
         "src/features/org-members/__tests__/useOrgUnitWrites.spec.ts",
+        "src/features/resources/components/__tests__/ResourceNav.spec.ts",
         "src/features/resources/context-templates/__tests__/ContextTemplatesView.spec.ts",
         "src/features/resources/context-templates/__tests__/contextTemplateLibrary.spec.ts",
         "src/features/resources/credentials/__tests__/CredentialsResourceTable.spec.ts",
         "src/features/resources/mcp/__tests__/McpBudgetPanel.spec.ts",
         "src/features/resources/model-templates/__tests__/ModelRequestTemplatesView.spec.ts",
         "src/features/resources/model-templates/__tests__/TemplateCopyDialog.spec.ts",
+        "src/features/resources/model-templates/__tests__/TemplateEditorDialog.spec.ts",
         "src/features/resources/model-templates/__tests__/templateLibrary.spec.ts",
         "src/features/scratchpad/lib/__tests__/panelPreference.spec.ts",
         "src/features/scratchpad/pages/__tests__/ScratchpadGlobalEntry.spec.ts",
@@ -463,6 +466,7 @@
         "src/preview/__tests__/mockData.long.spec.ts",
         "src/preview/__tests__/previewPermissions.spec.ts",
         "src/preview/__tests__/resourceReadFaces.spec.ts",
+        "src/preview/catalog/__tests__/ComponentCatalogApp.spec.ts",
         "src/preview/mock/__tests__/agentSkillBindings.mock.spec.ts",
         "src/preview/mock/__tests__/instanceBindings.coverage.spec.ts",
         "src/preview/mock/__tests__/mcpDispatch.spec.ts",
@@ -488,6 +492,7 @@
         "src/router/__tests__/legacy-paths.spec.ts",
         "src/router/__tests__/loginEntry.spec.ts",
         "src/router/__tests__/navClickLoss.spec.ts",
+        "src/router/__tests__/networkProxyRoute.spec.ts",
         "src/router/__tests__/notFoundRoute.spec.ts",
         "src/router/__tests__/onboardingEntry.spec.ts",
         "src/router/__tests__/resourceDetailRoutes.spec.ts",
@@ -551,17 +556,15 @@
         "src/views/resources/__tests__/ToolDescriptorsView.spec.ts",
         "src/views/resources/__tests__/detailFieldStates.spec.ts",
         "src/views/scheduledTasks/__tests__/ScheduledTasksOverviewView.spec.ts",
-        "src/views/settings/__tests__/AgentPrincipalBindingsView.dirty.spec.ts",
-        "src/views/settings/__tests__/AgentPrincipalBindingsView.spec.ts",
         "src/views/settings/__tests__/AuditView.spec.ts",
         "src/views/settings/__tests__/AuthorizationOverviewView.spec.ts",
         "src/views/settings/__tests__/ConfigLocksView.spec.ts",
-        "src/views/settings/__tests__/ConfigSettings.spec.ts",
         "src/views/settings/__tests__/DataControlsView.spec.ts",
         "src/views/settings/__tests__/FileStorageSettingsView.spec.ts",
         "src/views/settings/__tests__/InstanceAgentSurfacesReachable.spec.ts",
         "src/views/settings/__tests__/InstanceAgentsView.spec.ts",
         "src/views/settings/__tests__/MonitoringView.spec.ts",
+        "src/views/settings/__tests__/NetworkProxyView.spec.ts",
         "src/views/settings/__tests__/PrincipalGrantsView.spec.ts",
         "src/views/settings/__tests__/RolePresetDriftDialog.spec.ts",
         "src/views/settings/__tests__/RolesView.dirty.spec.ts",
@@ -592,11 +595,7 @@
             "TS2345": 1,
             "TS2538": 1
         },
-        "src/components/settings/__tests__/AgentDelegatedSessionsTable.spec.ts": {
-            "TS2339": 1
-        },
         "src/components/settings/__tests__/AgentPrincipalDetailDrawer.spec.ts": {
-            "TS2345": 6,
             "TS2349": 1
         },
         "src/components/settings/__tests__/AgentRoleBindingsSection.spec.ts": {
@@ -624,6 +623,9 @@
         },
         "src/components/settings/__tests__/ConfigLayerPanels.language.spec.ts": {
             "TS2339": 1
+        },
+        "src/components/settings/__tests__/ConfigLayerPanels.layerFaces.spec.ts": {
+            "TS2339": 2
         },
         "src/components/settings/__tests__/ConfigLayerPanels.llm.spec.ts": {
             "TS2339": 1
@@ -833,9 +835,6 @@
         },
         "src/views/settings/__tests__/ConfigLocksView.spec.ts": {
             "TS2322": 1
-        },
-        "src/views/settings/__tests__/ConfigSettings.spec.ts": {
-            "TS2339": 4
         }
     }
 }
