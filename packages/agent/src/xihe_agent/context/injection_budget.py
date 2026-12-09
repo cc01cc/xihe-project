@@ -346,6 +346,3 @@ def charge_nested_for_touch(
     return NestedInjection(entries=tuple(admitted), denied=tuple(denied), truncated=truncated)
 
 
-def nested_per_call_tokens() -> int:
-    """Per-tool-result token ceiling for nested text (D27-22 cap 4% / 16 KiB run)."""
-    return NESTED_TOKENS_PER_CALL

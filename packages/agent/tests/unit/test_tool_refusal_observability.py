@@ -17,7 +17,6 @@ import pytest
 from langchain_core.messages import ToolMessage
 
 from xihe_agent.adapters.sse_adapter import LangGraphEventAdapter
-from xihe_agent.agent_runner import tool_adapter as tool_adapter_module
 from xihe_agent.agent_runner.tool_adapter import LCToolAdapter
 from xihe_agent.interfaces.context import AgentContext
 from xihe_agent.interfaces.tool import (
@@ -30,9 +29,6 @@ from xihe_agent.interfaces.tool import (
 )
 
 REFUSAL_CODE = "DELEGATION_LIMIT_EXCEEDED"
-EVENT_WRITER_V2_ENV = tool_adapter_module.EVENT_WRITER_V2_ENV
-
-
 # --- §2 I3: shape gate ----------------------------------------------------
 
 
@@ -114,8 +110,7 @@ def _payloads(event_store: MagicMock) -> tuple[dict, dict]:
 
 
 @pytest.mark.asyncio
-async def test_refusal_metadata_reaches_durable_payload_and_message(monkeypatch):
-    monkeypatch.delenv(EVENT_WRITER_V2_ENV, raising=False)
+async def test_refusal_metadata_reaches_durable_payload_and_message():
     adapter, event_store = _adapter(
         _Tool({"content": f"Tool error: {REFUSAL_CODE}", "is_error": True, "refusal_code": REFUSAL_CODE})
     )
@@ -140,17 +135,15 @@ async def test_refusal_metadata_reaches_durable_payload_and_message(monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_plain_tool_error_marks_failed_without_inventing_a_code(monkeypatch):
+async def test_plain_tool_error_marks_failed_without_inventing_a_code():
     """An `is_error` without CP's structured code is a failure, not a refusal.
 
     PLAN-0649 M2 (Lead 2026-11-03 ruling): the durable `status` widens from
     "refusal only" to **every** `is_error` — a failed call is failed whether or
     not CP attached a code, so durable history and the card agree. `refusalCode`
     stays the narrower, CP-decided signal and is never invented from the text
-    (spec I2). Legacy gate OFF writes `status` exactly when it is not
-    `completed`, so this payload grows the key and nothing else.
+    (spec I2).
     """
-    monkeypatch.delenv(EVENT_WRITER_V2_ENV, raising=False)
     adapter, event_store = _adapter(_Tool({"content": "Tool error: something broke", "is_error": True}))
 
     content, _ = await adapter._arun(prompt="child", tool_call_id="call-9")
@@ -165,8 +158,7 @@ async def test_plain_tool_error_marks_failed_without_inventing_a_code(monkeypatc
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("bad_code", ["delegation_limit_exceeded", "DELEGATION LIMIT", "拒绝", "X" * 65])
-async def test_adapter_drops_a_malformed_code_instead_of_repairing_it(monkeypatch, bad_code):
-    monkeypatch.delenv(EVENT_WRITER_V2_ENV, raising=False)
+async def test_adapter_drops_a_malformed_code_instead_of_repairing_it(bad_code):
     adapter, event_store = _adapter(
         _Tool({"content": "Tool error: whatever", "is_error": True, "refusal_code": bad_code})
     )
@@ -180,8 +172,7 @@ async def test_adapter_drops_a_malformed_code_instead_of_repairing_it(monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_successful_call_keeps_legacy_return_shape(monkeypatch):
-    monkeypatch.delenv(EVENT_WRITER_V2_ENV, raising=False)
+async def test_successful_call_writes_completed_status():
     adapter, event_store = _adapter(_Tool({"content": "child session created"}))
 
     content, _ = await adapter._arun(prompt="child", tool_call_id="call-9")
@@ -189,14 +180,13 @@ async def test_successful_call_keeps_legacy_return_shape(monkeypatch):
     _, result_payload = _payloads(event_store)
     assert result_payload["result"][TOOL_RESULT_PRESENTATION_MARKER] == 1
     assert result_payload["result"]["preview"] == "child session created"
-    assert "status" not in result_payload  # legacy gate OFF: completed stays unwritten
+    assert result_payload["status"] == "completed"
     assert "refusalCode" not in result_payload
     assert isinstance(content, str)
 
 
 @pytest.mark.asyncio
-async def test_v2_gate_carries_refusal_code(monkeypatch):
-    monkeypatch.setenv(EVENT_WRITER_V2_ENV, "1")
+async def test_refusal_code_is_carried():
     adapter, event_store = _adapter(
         _Tool({"content": f"Tool error: {REFUSAL_CODE}", "is_error": True, "refusal_code": REFUSAL_CODE})
     )
@@ -213,9 +203,8 @@ async def test_v2_gate_carries_refusal_code(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_refusal_without_originating_call_id_falls_back_to_string(monkeypatch):
+async def test_refusal_without_originating_call_id_falls_back_to_string():
     """Fail-closed: no correlation id ⇒ no metadata channel, never a guessed one."""
-    monkeypatch.delenv(EVENT_WRITER_V2_ENV, raising=False)
     adapter, event_store = _adapter(
         _Tool(
             {"content": f"Tool error: {REFUSAL_CODE}", "is_error": True, "refusal_code": REFUSAL_CODE},

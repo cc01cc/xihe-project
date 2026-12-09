@@ -17,12 +17,9 @@ from loguru import logger
 
 from xihe_agent.adapters.user_question_tool import UserQuestionTool
 from xihe_agent.cancel_registry import RunCancelRegistry
-from xihe_agent.config_client import ConfigClient, SyncReport
-from xihe_agent.config_snapshot import (
-    ConfigSnapshotUnavailableError,
-    RunConfigResolver,
-    RunConfigSnapshot,
-)
+from xihe_agent.config_client import ConfigClient
+from xihe_agent.config_client_types import SyncReport
+from xihe_agent.config_snapshot import RunConfigSnapshot
 from xihe_agent.context import (
     CPContextServiceClient,
     CPEventStoreClient,
@@ -56,9 +53,9 @@ from xihe_agent.mcp_shards import (
     resolve_cp_url,  # noqa: F401  re-exported (test seam + route modules)
 )
 from xihe_agent.run_overrides import (
-    _legacy_run_override_fields,
     _log_token_usage,
     _normalize_tool_timeouts,
+    _retired_run_override_fields,
 )
 
 # task-1335: run-budget / loop-guard / token-estimation helpers moved to
@@ -98,10 +95,7 @@ __all__ = [
     "AGENT_PORT",
     "AGENT_USER_NAME",
     "SyncReport",
-    "ConfigSnapshotUnavailableError",
-    "RunConfigResolver",
     "RunConfigSnapshot",
-    "run_config_resolver",
     "approval_tool",
     "user_question_tool",
     "mcp_shard_registry",
@@ -131,7 +125,7 @@ __all__ = [
     "_derive_llm_ready",
     "_llm_readiness_error_code",
     "_has_instance_fallback_credentials",
-    "_legacy_run_override_fields",
+    "_retired_run_override_fields",
     "_normalize_tool_timeouts",
     "_classify_llm_exception",
     "_get_mcp_tools",
@@ -176,9 +170,6 @@ config_client = ConfigClient(
     api_token=CP_API_TOKEN,
     workspace_id=get_env("XIHE_WORKSPACE_ID"),
 )
-# PLAN-0590: per-run `(workspaceId, userId)` config snapshots (spec §4). The
-# process-bound ConfigClient above stays for instance/readiness consumers only.
-run_config_resolver = RunConfigResolver(config_client)
 _models_router.bind(config_client)
 
 llm_config = LLMConfig.from_config_client(config_client)

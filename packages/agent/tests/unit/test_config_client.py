@@ -48,15 +48,12 @@ class TestConfigClientInit:
         assert c.api_token == "test-token"
         assert c.workspace_id == "ws-1"
 
-    def test_domains_are_six_layer_less_after_the_domain_merge(self):
+    def test_domains_are_the_process_level_consumers(self):
         assert CONFIG_DOMAINS == (
             "model-config",
-            "embedding",
             "logging",
             "agent-config",
             "agent-profile",
-            "user-preference",
-            "rag",
         )
 
 
@@ -91,13 +88,13 @@ class TestConfigClientGetDomain:
         }
 
     def test_get_domain_missing_returns_empty(self, client):
-        assert client.get_domain("embedding") == {}
+        assert client.get_domain("approval-policy") == {}
 
     def test_get_domain_returns_copy(self, client):
-        client._effective_cache["rag"] = {"topK": "5"}
-        snapshot = client.get_domain("rag")
-        snapshot["topK"] = "99"
-        assert client.get("rag", "topK") == "5"
+        client._effective_cache["logging"] = {"levelAgent": "debug"}
+        snapshot = client.get_domain("logging")
+        snapshot["levelAgent"] = "info"
+        assert client.get("logging", "levelAgent") == "debug"
 
 
 class TestConfigClientGetBool:
@@ -320,29 +317,31 @@ class TestConfigClientSync:
         async def first_get(url, **kwargs):
             if url.endswith("/effective/model-config"):
                 return _mock_response(200, _effective({"temperature": "0.5"}))
-            if url.endswith("/effective/rag"):
-                return _mock_response(200, _effective({"chunkSize": "512"}, revision="rag-r1"))
+            if url.endswith("/effective/logging"):
+                return _mock_response(200, _effective({"logLevel": "debug"}, revision="log-r1"))
             return _mock_response(404)
 
         mock_client.get = first_get
         c = ConfigClient("http://cp:8080", "token")
         await c.sync()
-        assert c.get("rag", "chunkSize") == "512"
+        assert c.get("logging", "logLevel") == "debug"
 
-        async def transient_rag_failure(url, **kwargs):
+        async def transient_logging_failure(url, **kwargs):
             if url.endswith("/effective/model-config"):
                 return _mock_response(200, _effective({"temperature": "0.5"}))
-            if url.endswith("/effective/rag"):
+            if url.endswith("/effective/logging"):
                 return _mock_response(500)
             return _mock_response(404)
 
-        mock_client.get = transient_rag_failure
+        mock_client.get = transient_logging_failure
         report = await c.sync()
 
         assert report["ok"] is True
-        assert c.get("rag", "chunkSize") == "512", "transient non-required failure must keep the last known-good value"
-        assert report["domains"]["rag"]["status"] == "unreachable"
-        assert "rag" in report["degraded"]
+        assert c.get("logging", "logLevel") == "debug", (
+            "transient non-required failure must keep the last known-good value"
+        )
+        assert report["domains"]["logging"]["status"] == "unreachable"
+        assert "logging" in report["degraded"]
 
 
 class TestConfigClientSyncWithRetry:

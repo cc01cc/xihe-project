@@ -19,19 +19,19 @@ def _snapshot():
     return process_config_snapshot(main.config_client)
 
 
-class TestLegacyRunOverrideFields:
+class TestRetiredRunOverrideFields:
     def test_absent_fields_are_valid(self):
-        assert main._legacy_run_override_fields({"content": "hi"}) == ()
+        assert main._retired_run_override_fields({"content": "hi"}) == ()
 
     def test_each_legacy_field_is_reported(self):
-        assert main._legacy_run_override_fields({"userOverrides": {}}) == ("userOverrides",)
-        assert main._legacy_run_override_fields({"workspaceOverrides": {}}) == ("workspaceOverrides",)
-        assert main._legacy_run_override_fields(
+        assert main._retired_run_override_fields({"userOverrides": {}}) == ("userOverrides",)
+        assert main._retired_run_override_fields({"workspaceOverrides": {}}) == ("workspaceOverrides",)
+        assert main._retired_run_override_fields(
             {"userOverrides": {}, "workspaceOverrides": {}}
         ) == ("userOverrides", "workspaceOverrides")
 
     def test_non_object_payload_has_no_fields(self):
-        assert main._legacy_run_override_fields(["x"]) == ()
+        assert main._retired_run_override_fields(["x"]) == ()
 
 
 class TestFrozenSnapshotIsTheOnlyBase:
@@ -44,9 +44,7 @@ class TestFrozenSnapshotIsTheOnlyBase:
         frozen = RunConfigSnapshot(
             workspace_id="ws",
             user_id="u",
-            fetched_at=0.0,
             entries={"model-config": {"temperature": "0.1", "maxTokens": "2048"}},
-            revisions={},
         )
         assert frozen.domain_entries("model-config") == {"temperature": "0.1", "maxTokens": "2048"}
         assert frozen.domain_entries("unknown") == {}

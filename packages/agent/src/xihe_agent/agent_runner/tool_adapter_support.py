@@ -6,7 +6,6 @@ imports keep resolving.
 
 from __future__ import annotations
 
-import os
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -196,13 +195,6 @@ def _raise_if_event_store_failed(context: AgentContext) -> None:
         raise RuntimeError(f"required context event append failed: {failures}")
 
 
-EVENT_WRITER_V2_ENV = "XIHE_CONTEXT_EVENT_WRITER_V2"
-
-
-def event_writer_v2_enabled() -> bool:
-    return (os.environ.get(EVENT_WRITER_V2_ENV, "") or "").strip().lower() in {"1", "true", "yes", "on"}
-
-
 def _tool_event_payload(
     *,
     call_id: str,
@@ -215,27 +207,7 @@ def _tool_event_payload(
     refusal_code: str | None = None,
     entity_refs: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
-    """Contract §2: dual payload shapes behind the writer gate.
-
-    PLAN-0649 M1 (spec §1): `refusalCode` is additive and present only when CP
-    actually short-circuited the call, so every payload that exists today keeps
-    its byte-identical shape.
-    """
-    if not event_writer_v2_enabled():
-        # Legacy mode: exact pre-gate field set AND insertion order (§1).
-        legacy: dict[str, Any] = {"call_id": call_id, "tool_name": tool_name}
-        if arguments is not None:
-            legacy["tool_input"] = arguments
-        if include_status:
-            legacy["result"] = result
-            # PLAN-0381 T3.2 / m3-contract §1.1：gate OFF 仅非 completed 写
-            # status（failed 显式落账；completed 保持 pre-gate 字段集逐字节）。
-            if status != "completed":
-                legacy["status"] = status
-        if refusal_code:
-            legacy["refusalCode"] = refusal_code
-        _put_entity_refs(legacy, entity_refs)
-        return legacy
+    """Contract §2: the canonical tool event payload."""
     payload: dict[str, Any] = {
         "schemaVersion": 2,
         "toolCallId": call_id,
@@ -247,7 +219,7 @@ def _tool_event_payload(
         # D4: complete raw arguments, bounded by the frozen limit (§4).
         payload["arguments"] = bound_tool_arguments(arguments)
     if include_status:
-        # PLAN-0381 T3.2：status 参数化（completed/failed/…），gate ON 恒写。
+        # PLAN-0381 T3.2：status 参数化（completed/failed/…）。
         payload["status"] = status
         payload["result"] = result
     if refusal_code:
@@ -264,9 +236,7 @@ def _put_entity_refs(
 
 
 def build_tool_event_result(preview: str, meta: dict[str, Any]) -> Any:
-    """D5 gate 只换形状：OFF=有界字符串（legacy 字段集不变），ON=对象。"""
-    if not event_writer_v2_enabled():
-        return preview
+    """Bounded tool result object with whitelisted metadata."""
     result: dict[str, Any] = {"preview": preview, "truncated": bool(meta.get("truncated"))}
     for key in ("artifactRef", "sizeBytes", "status", "errorCode"):
         if meta.get(key) is not None:
@@ -332,8 +302,7 @@ class LCToolAdapterSupport:
     async def _append_tool_called(self, call_id: str, input: dict[str, Any]) -> None:
         if self._event_store is None:
             return
-        # PLAN-0381 T1.2: payload shape behind the D5 writer gate; legacy
-        # mode stays byte-identical to the pre-gate writer (contract §1/§2).
+        # PLAN-0381 T1.2: canonical payload shape (contract §1/§2).
         payload = _tool_event_payload(
             call_id=call_id,
             tool_name=self._tool.spec.name,
@@ -369,7 +338,7 @@ class LCToolAdapterSupport:
     async def _append_tool_result(
         self,
         call_id: str,
-        # PLAN-0381 T2.3：有界 preview 字符串（gate OFF）或 preview 对象（ON）。
+        # PLAN-0381 T2.3：有界 preview 对象。
         result: Any,
         diagnostics: dict[str, Any] | None = None,
         # PLAN-0381 T3.2：completed 缺省；失败闭合路径传 "failed"。

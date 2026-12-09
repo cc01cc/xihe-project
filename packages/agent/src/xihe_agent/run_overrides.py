@@ -26,7 +26,7 @@ def _log_token_usage(result: Any) -> None:
         logger.debug("Token usage metadata not available")
 
 
-def _legacy_run_override_fields(payload: Any) -> tuple[str, ...]:
+def _retired_run_override_fields(payload: Any) -> tuple[str, ...]:
     """task-1860: the per-layer override channel is retired, so its presence is a contract error.
 
     Keeping a parser here would recreate the exact two-source resolution this card removes.

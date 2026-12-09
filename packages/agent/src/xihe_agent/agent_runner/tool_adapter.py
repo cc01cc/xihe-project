@@ -25,7 +25,6 @@ from xihe_agent.agent_runner.credential_handoff import (
 from xihe_agent.agent_runner.tool_adapter_support import (
     _JSON_SCHEMA_TYPES,  # noqa: F401
     EVENT_STORE_FAILURES_KEY,  # noqa: F401
-    EVENT_WRITER_V2_ENV,  # noqa: F401
     UNTRUSTED_CLOSE,  # noqa: F401
     UNTRUSTED_OPEN,  # noqa: F401
     LCToolAdapterSupport,
@@ -40,7 +39,6 @@ from xihe_agent.agent_runner.tool_adapter_support import (
     _run_correlation,  # noqa: F401
     _tool_event_payload,  # noqa: F401
     build_tool_event_result,  # noqa: F401
-    event_writer_v2_enabled,  # noqa: F401
     wrap_untrusted_tool_output,
 )
 from xihe_agent.agent_runner.tool_preview import (
@@ -86,9 +84,7 @@ from xihe_agent.interfaces.tool_entity_refs import (
 
 # PLAN-0410 T2.3: per-run ledger of required EventStore append failures kept on
 # the run's AgentContext.metadata (not a wire field; never sent back to CP).
-# PLAN-0381 T1.2 / D5 writer gate (contract: evidence/m1-contract.md §1).
-# Default OFF = legacy-compatible payloads byte-for-byte; rollout opens the
-# gate only after readers are deployed (reader-first), closes it before rollback.
+# PLAN-0381 T1.2: tool events use the canonical contract §1 payload.
 class LCToolAdapter(LCToolAdapterSupport, BaseTool):
     """Wraps a `BaseAgentTool` so LangGraph can invoke it."""
 
@@ -338,8 +334,7 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
             #
             # task-988: every other tool's durable result is an explicitly
             # marked, redacted, bounded presentation object. CP accepts the
-            # marker only; legacy raw text stays withheld, so old records keep
-            # their placeholder instead of suddenly surfacing a body. The
+            # marker only; raw text stays withheld. The
             # LangGraph checkpoint boundary is unchanged: the model wire payload
             # below still uses `preview` and no raw object is checkpointed.
             if credential_tool:
@@ -376,9 +371,7 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                 # to **every** `is_error` — a failed tool call is failed whether or
                 # not CP attached a code, so durable history and the card status stop
                 # disagreeing. `refusalCode` stays the narrower signal (CP-decided
-                # only). The pre-0649 payload set is a subset of today's: `status`
-                # appears for plain errors too (legacy gate OFF writes it only when
-                # it is not `completed`, which is exactly this case).
+                # only). `status` is written for every result.
                 status="failed" if (safe_output_rejected or tool_error or refusal_code) else "completed",
                 refusal_code=refusal_code,
                 entity_refs=entity_refs,

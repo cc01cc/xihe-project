@@ -819,7 +819,8 @@ async def test_chat_fail_closed_before_lease(monkeypatch, mutate, code):
 
 
 async def test_config_client_preserves_problem_code_and_request_id(httpx_mock):
-    from xihe_agent.config_client import ConfigClient, ProviderLeaseError
+    from xihe_agent.config_client import ConfigClient
+    from xihe_agent.config_client_types import ProviderLeaseError
 
     httpx_mock.add_response(
         url="http://cp-fixture/internal/v1/provider-leases/redeem",

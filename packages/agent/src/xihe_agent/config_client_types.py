@@ -13,15 +13,6 @@ class DomainSyncResult(TypedDict):
     source: str
 
 
-class EffectiveDomainResult(TypedDict):
-    """One effective-domain pull result (PLAN-0590 run snapshot, spec §3)."""
-
-    status: str
-    entries: dict[str, str] | None
-    revision: str
-    source: str
-
-
 class SyncReport(TypedDict):
     ok: bool
     domains: dict[str, DomainSyncResult]

@@ -7,8 +7,6 @@ Store and reconstructs an ``AgentContext`` so the session can continue.
 
 from __future__ import annotations
 
-from typing import Any
-
 from loguru import logger
 
 from xihe_agent.interfaces.context import AgentContext
@@ -76,10 +74,3 @@ class CrashRecovery:
         return await self._event_store.get_latest_sequence(session_id)
 
 
-def _render_event(event: Event) -> dict[str, Any]:
-    """Return a debug-friendly summary of an event."""
-    return {
-        "aggregate_id": event.aggregate_id,
-        "sequence": event.sequence,
-        "type": event.type,
-    }

@@ -46,6 +46,24 @@ def _api_token() -> str:
     return CP_API_TOKEN
 
 
+def _raise_scratchpad_error(result: Any) -> None:
+    if not getattr(result, "is_error", False):
+        return
+    structured = getattr(result, "structured_content", None)
+    code = structured.get("code") if isinstance(structured, Mapping) else None
+    raise ScratchpadMcpError(code if isinstance(code, str) and code else "SCRATCHPAD_MCP_ERROR")
+
+
+def _validate_scratchpad_response(tool: str, response: dict[str, Any]) -> None:
+    if tool == "scratchpad_overview":
+        if not isinstance(response.get("notebooks"), list):
+            raise ScratchpadMcpError("SCRATCHPAD_PROTOCOL")
+    elif not isinstance(response.get("revision"), int) or isinstance(response.get("revision"), bool):
+        raise ScratchpadMcpError("SCRATCHPAD_PROTOCOL")
+    if tool == "scratchpad_read" and not isinstance(response.get("text"), str):
+        raise ScratchpadMcpError("SCRATCHPAD_PROTOCOL")
+
+
 def build_scratchpad_client(
     context: Any,
     *,
@@ -80,25 +98,12 @@ def build_scratchpad_client(
             wait.source,
         )
         result = await asyncio.wait_for(manager.call_tool(tool, payload, headers), timeout=wait.seconds)
-        if getattr(result, "is_error", False):
-            structured = getattr(result, "structured_content", None)
-            code = structured.get("code") if isinstance(structured, Mapping) else None
-            raise ScratchpadMcpError(
-                code if isinstance(code, str) and code else "SCRATCHPAD_MCP_ERROR"
-            )
+        _raise_scratchpad_error(result)
         structured = getattr(result, "structured_content", None)
         if not isinstance(structured, Mapping):
             raise ScratchpadMcpError("SCRATCHPAD_PROTOCOL")
         response = dict(structured)
-        if tool == "scratchpad_overview":
-            if not isinstance(response.get("notebooks"), list):
-                raise ScratchpadMcpError("SCRATCHPAD_PROTOCOL")
-        elif not isinstance(response.get("revision"), int) or isinstance(
-            response.get("revision"), bool
-        ):
-            raise ScratchpadMcpError("SCRATCHPAD_PROTOCOL")
-        if tool == "scratchpad_read" and not isinstance(response.get("text"), str):
-            raise ScratchpadMcpError("SCRATCHPAD_PROTOCOL")
+        _validate_scratchpad_response(tool, response)
         return {"status": "ok", **response}
 
     return client

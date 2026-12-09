@@ -595,7 +595,16 @@ function splitRow(line) {
 
 function extractEvidencePaths(cell) {
   const matches = cell.match(/evidence\/[A-Za-z0-9._\-\/]+/g) || [];
-  return [...new Set(matches.map((path) => path.replace(/\/+$/, "")))];
+  return [
+    ...new Set(
+      matches.map((path) => {
+        const normalized = path.replace(/\/+$/, "");
+        return normalized.startsWith("evidence/")
+          ? `internal/A03-xihe/${normalized}`
+          : normalized;
+      }),
+    ),
+  ];
 }
 
 function evidenceState(absDir) {

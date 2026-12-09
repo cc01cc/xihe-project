@@ -62,11 +62,11 @@ def test_chat_fails_closed_when_run_config_is_absent(monkeypatch: pytest.MonkeyP
     assert problem["code"] == "RUN_CONFIG_MISSING"
 
 
-def test_chat_rejects_legacy_run_overrides() -> None:
+def test_chat_rejects_retired_run_overrides() -> None:
     response = _post_chat({"userOverrides": {"model-config": {"temperature": "0.2"}}})
 
     assert response.status_code == 400
-    assert response.json()["code"] == "LEGACY_RUN_OVERRIDES_REMOVED"
+    assert response.json()["code"] == "RETIRED_RUN_OVERRIDE_FIELDS"
 
 
 def test_payload_run_config_wins_over_process_env(monkeypatch: pytest.MonkeyPatch) -> None:

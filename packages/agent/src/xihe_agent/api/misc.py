@@ -22,7 +22,7 @@ from xihe_agent.app_state import (
     run_cancel_registry,
     user_question_tool,
 )
-from xihe_agent.config_snapshot import RunConfigSnapshot, run_payload_snapshot, snapshot_metrics
+from xihe_agent.config_snapshot import RunConfigSnapshot, run_payload_snapshot
 from xihe_agent.llm.api_request import chat_type
 from xihe_agent.llm.api_sender import CpDispatch
 from xihe_agent.llm.base import LLMConfig, parse_model_params
@@ -313,9 +313,6 @@ async def health():
         "configStateError": config_state_view["lastError"],
         "configStateLoads": config_state_view["loads"],
         "configRevision": _runtime_config_revision,
-        # PLAN-0701/BL-158: process-lifetime snapshot counters (counts only, no tenant ids;
-        # this route must never trigger a config load).
-        "snapshotMetrics": snapshot_metrics(),
         "llm": llm_status,
         # PLAN-0588 spec §4.1: counts only — never workspace ids, and never a
         # cross-shard name collection on this health route (I8).

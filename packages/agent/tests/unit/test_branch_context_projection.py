@@ -253,7 +253,7 @@ async def test_tool_event_store_and_mcp_context_share_langchain_callback_run_id(
     )
 
     expected_id = str(callback_run_id)
-    assert [event.payload["call_id"] for event in store.events] == [expected_id, expected_id]
+    assert [event.payload["toolCallId"] for event in store.events] == [expected_id, expected_id]
     assert tool.tool_call_id == expected_id
     assert isinstance(result, ToolMessage)
     assert result.tool_call_id == "provider-tool-id", "provider ID remains internal to LangGraph"

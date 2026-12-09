@@ -332,9 +332,7 @@ def _snapshot(entries: dict[str, dict[str, str]] | None = None) -> RunConfigSnap
     return RunConfigSnapshot(
         workspace_id="workspace-fixture",
         user_id=None,
-        fetched_at=0.0,
         entries=entries or {},
-        revisions={},
     )
 
 

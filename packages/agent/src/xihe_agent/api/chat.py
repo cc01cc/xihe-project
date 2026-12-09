@@ -55,7 +55,7 @@ from xihe_agent.app_state import (
     run_cancel_registry,
     user_question_tool,
 )
-from xihe_agent.config_client import ProviderLeaseError
+from xihe_agent.config_client_types import ProviderLeaseError
 from xihe_agent.config_snapshot import RunConfigSnapshot, run_payload_snapshot
 from xihe_agent.config_state import ConfigUnavailableError, ensure_config_ready
 from xihe_agent.context.agent_memory import (
@@ -84,7 +84,7 @@ from xihe_agent.llm.api_request import ApiRequestError, render_request, uses_rag
 from xihe_agent.llm.base import LLMConfig, parse_model_params
 from xihe_agent.llm.error_classification import LLM_PROVIDER_UNREACHABLE
 from xihe_agent.llm.vision_render import fetch_image_data_urls, normalize_image_refs
-from xihe_agent.run_overrides import _legacy_run_override_fields
+from xihe_agent.run_overrides import _retired_run_override_fields
 
 router = APIRouter()
 router.include_router(observability.router)
@@ -285,16 +285,16 @@ async def chat(request: Request):
     # silent drop from happening.
     path_mentions = parse_path_mentions(data.get("pathMentions"))
 
-    # task-1860: the legacy per-layer override channel is retired with the frozen Run
+    # task-1860: the per-layer override channel is retired with the frozen Run
     # configuration. It never carries a legitimate value now, and accepting both shapes
     # would recreate the two-source resolution this card removes.
-    legacy_fields = _legacy_run_override_fields(data)
-    if legacy_fields:
+    retired_fields = _retired_run_override_fields(data)
+    if retired_fields:
         return problem_details(
             request_id,
             400,
-            "LEGACY_RUN_OVERRIDES_REMOVED",
-            f"{', '.join(legacy_fields)} no longer accepted; the Run config is the frozen runConfig",
+            "RETIRED_RUN_OVERRIDE_FIELDS",
+            f"{', '.join(retired_fields)} no longer accepted; the Run config is the frozen runConfig",
         )
 
     # PLAN-0632 D32-27 Step 2: this is the first point in a chat request that genuinely needs
@@ -411,7 +411,7 @@ async def chat(request: Request):
 
     run_llm_entries = config_snapshot.domain_entries("model-config")
     # PLAN-0523 decisions #9/#12: per-model sampling overrides from the layer
-    # modelParams map. T3.6 (决策 #13): the legacy layer-global `timeout` key
+    # modelParams map. T3.6 (决策 #13): the layer-global `timeout` key
     # is retired with the CP schema/migration — the default stays 60s.
     effective_model = str(model_override or "")
     model_params = parse_model_params(run_llm_entries, effective_model)

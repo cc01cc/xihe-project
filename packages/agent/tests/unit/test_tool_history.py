@@ -38,7 +38,6 @@ from xihe_agent.interfaces.tool import (
 from xihe_agent.llm.base import create_llm
 
 LCToolAdapter = tool_adapter_module.LCToolAdapter
-EVENT_WRITER_V2_ENV = tool_adapter_module.EVENT_WRITER_V2_ENV
 MISSING_TOOL_RESULT_CONTENT = langgraph_runner_module.MISSING_TOOL_RESULT_CONTENT
 
 
@@ -252,10 +251,7 @@ def test_snapshot_read_marks_tool_without_id_degraded():
     assert ctx.messages[0].degraded is True
 
 
-def test_tool_result_event_written_by_gate_default_is_legacy(monkeypatch):
-    """Gate OFF (default): payload field set and order match pre-gate writer."""
-    monkeypatch.delenv(EVENT_WRITER_V2_ENV, raising=False)
-    assert tool_adapter_module.event_writer_v2_enabled() is False
+def test_tool_called_event_uses_canonical_payload():
     payload = tool_adapter_module._tool_event_payload(
         call_id="c1",
         tool_name="read_file",
@@ -264,9 +260,13 @@ def test_tool_result_event_written_by_gate_default_is_legacy(monkeypatch):
         result=None,
         include_status=False,
     )
-    assert list(payload) == ["call_id", "tool_name", "tool_input"]
-    assert payload["call_id"] == "c1"
-    assert "schemaVersion" not in payload
+    assert payload == {
+        "schemaVersion": 2,
+        "toolCallId": "c1",
+        "toolName": "read_file",
+        "runId": "run-1",
+        "arguments": {"path": "a"},
+    }
 
 
 # --- T1.5: bounded helpers -----------------------------------------------
@@ -415,37 +415,14 @@ def test_mapping_rebounds_defensive_arguments():
     assert args.get("__xihe_truncated__") is True
 
 
-# --- writer gate payloads (T1.2) -----------------------------------------
+# --- canonical tool event payloads (T1.2) --------------------------------
 
 def _adapter(ctx: AgentContext, event_store: MagicMock) -> LCToolAdapter:
     return LCToolAdapter(_RecordingTool(), ctx, event_store)
 
 
 @pytest.mark.asyncio
-async def test_writer_gate_off_emits_legacy_payload(monkeypatch):
-    monkeypatch.delenv(EVENT_WRITER_V2_ENV, raising=False)
-    event_store = MagicMock()
-    event_store.append = AsyncMock()
-    adapter = _adapter(AgentContext.empty("session-1"), event_store)
-
-    await adapter._arun(path="a.txt")
-
-    events = [call.args[0] for call in event_store.append.await_args_list]
-    called = next(e for e in events if e.type == "tool.called")
-    result = next(e for e in events if e.type == "tool.result")
-    assert list(called.payload) == ["call_id", "tool_name", "tool_input"]
-    assert list(result.payload)[:3] == ["call_id", "tool_name", "result"]
-    assert "schemaVersion" not in called.payload
-    assert "status" not in result.payload
-    # task-988：durable tool.result 落显式标记的有界投影（preview/truncated/sizeBytes）。
-    assert result.payload["result"][TOOL_RESULT_PRESENTATION_MARKER] == 1
-    assert result.payload["result"]["preview"] == "file content"
-    assert result.payload["result"]["truncated"] is False
-
-
-@pytest.mark.asyncio
-async def test_writer_gate_on_emits_v2_payload(monkeypatch):
-    monkeypatch.setenv(EVENT_WRITER_V2_ENV, "1")
+async def test_tool_events_use_canonical_payload():
     event_store = MagicMock()
     event_store.append = AsyncMock()
     ctx = AgentContext.empty("session-1")
@@ -465,7 +442,7 @@ async def test_writer_gate_on_emits_v2_payload(monkeypatch):
     assert "call_id" not in called.payload
     assert result.payload["schemaVersion"] == 2
     assert result.payload["status"] == "completed"
-    # task-988：gate ON 与 gate OFF 落同一个 presentation 投影（显式标记 + 有界预览）。
+    # task-988：durable tool.result 落显式标记的有界投影（preview/truncated/sizeBytes）。
     assert result.payload["result"][TOOL_RESULT_PRESENTATION_MARKER] == 1
     assert result.payload["result"]["preview"] == "file content"
     assert result.payload["result"]["truncated"] is False
@@ -473,8 +450,7 @@ async def test_writer_gate_on_emits_v2_payload(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_writer_gate_on_bounds_huge_arguments(monkeypatch):
-    monkeypatch.setenv(EVENT_WRITER_V2_ENV, "1")
+async def test_tool_event_bounds_huge_arguments():
     event_store = MagicMock()
     event_store.append = AsyncMock()
     adapter = _adapter(AgentContext.empty("session-1"), event_store)

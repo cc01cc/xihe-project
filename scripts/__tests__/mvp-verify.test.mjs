@@ -365,7 +365,7 @@ test("旧合同解析器仍可供 webui-face-audit 使用（不在 verifier 判�
     ].join("\n"),
   );
   assert.deepEqual(parsed.rows.map((row) => row.id), ["W2"]);
-  assert.deepEqual(parsed.rows[0].evidencePaths, ["evidence/w2"]);
+  assert.deepEqual(parsed.rows[0].evidencePaths, ["internal/A03-xihe/evidence/w2"]);
 });
 
 test("缺证据 = UNMEASURED，不是崩溃", () => {

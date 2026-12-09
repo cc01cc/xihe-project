@@ -77,7 +77,7 @@ test("A: 默认调用解析出的证据目录等于合同 W2 目录", () => {
     const options = parseArgs([]);
     const contractText = readFileSync(CONTRACT_PATH, "utf8");
     assert.equal(options.evidenceDir, options.contractEvidenceDir);
-    assert.equal(options.evidenceDir, w2Row(contractText).evidencePaths[0].slice("evidence/".length));
+    assert.equal(options.evidenceDir, w2Row(contractText).evidencePaths[0].split("/").pop());
     assert.notEqual(options.evidenceDir, OLD_DIR, "默认值不得回到判定器不读取的旧目录");
 });
 
@@ -91,7 +91,7 @@ test("B: --evidence-dir 指向非合同目录 ⇒ fail-closed 且打印两个目
     );
     assert.equal(result.status, 2, result.stderr);
     assert.ok(result.stderr.includes(OLD_DIR), result.stderr);
-    const contractDir = w2Row(expected).evidencePaths[0].slice("evidence/".length);
+    const contractDir = w2Row(expected).evidencePaths[0].split("/").pop();
     assert.ok(result.stderr.includes(contractDir), result.stderr);
 });
 

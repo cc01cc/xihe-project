@@ -91,7 +91,7 @@ class ShardedMcpRegistry:
     """Per-workspace MCP tool contexts (PLAN-0588, spec §2/§3).
 
     I3a: one ``asyncio.Lock`` per workspace (``setdefault`` + double-check inside
-    the lock, same shape as ``config_snapshot.RunConfigResolver``); registry-level
+    the lock); registry-level
     critical sections are **synchronous dict operations only** and never span
     ``await manager.initialize``. I3b: different workspaces discover in parallel.
 

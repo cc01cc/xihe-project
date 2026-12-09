@@ -13,10 +13,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 import xihe_agent.agent_runner.langgraph_runner as langgraph_runner_module
 from xihe_agent.adapters.approval_tool import ApprovalExpiredError
-from xihe_agent.agent_runner.tool_adapter import (
-    EVENT_WRITER_V2_ENV,
-    LCToolAdapter,
-)
+from xihe_agent.agent_runner.tool_adapter import LCToolAdapter
 from xihe_agent.context.crash_recovery import CrashRecovery
 from xihe_agent.interfaces.context import AgentContext
 from xihe_agent.interfaces.event import Event
@@ -99,21 +96,17 @@ def _assert_no_unanswered_calls(messages: list[Any]) -> None:
     assert not pending, f"unanswered tool calls leaked to the model: {pending}"
 
 
-# --- T3.2 行 1/5：同轮成功 vs 工具失败（gate OFF 缺省语义）------------------
+# --- T3.2 行 1/5：同轮成功 vs 工具失败 --------------------------------------
 
 
 @pytest.mark.asyncio
-async def test_same_round_success_keeps_legacy_shape_and_defaults_to_completed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delenv(EVENT_WRITER_V2_ENV, raising=False)
+async def test_same_round_success_writes_completed() -> None:
     store = _fresh_store()
     await _adapter(_OkTool(), AgentContext.empty("s1"), store)._arun(command="ls")
 
     events = _captured(store)
     assert [e.type for e in events] == ["tool.called", "tool.result"]
-    # m3-contract §1.1：gate OFF completed 保持 pre-gate 字段集（无 status 键）。
-    assert "status" not in events[1].payload
+    assert events[1].payload["status"] == "completed"
     # task-988：durable tool.result 落显式标记的有界投影，模型投影仍走占位符。
     assert events[1].payload["result"][TOOL_RESULT_PRESENTATION_MARKER] == 1
     assert events[1].payload["result"]["preview"] == "file content"
@@ -127,10 +120,7 @@ async def test_same_round_success_keeps_legacy_shape_and_defaults_to_completed(
 
 
 @pytest.mark.asyncio
-async def test_failed_tool_closes_pair_with_explicit_failed_status(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delenv(EVENT_WRITER_V2_ENV, raising=False)
+async def test_failed_tool_closes_pair_with_explicit_failed_status() -> None:
     store = _fresh_store()
     adapter = _adapter(_FailingTool(), AgentContext.empty("s2"), store)
 
@@ -144,11 +134,11 @@ async def test_failed_tool_closes_pair_with_explicit_failed_status(
     # 「run interrupted」，那是对失败的伪造。
     assert [e.type for e in events] == ["tool.called", "tool.result"]
     result = events[1].payload
-    assert result["status"] == "failed", "gate OFF 非 completed 必须显式写 status"
+    assert result["schemaVersion"] == 2
+    assert result["status"] == "failed"
     # task-988：失败也落有界投影，但异常原文仍不外泄（只用固定错误文案）。
     assert result["result"][TOOL_RESULT_PRESENTATION_MARKER] == 1
     assert result["result"]["preview"] == "Tool execution failed"
-    assert list(result)[:4] == ["call_id", "tool_name", "result", "status"]
 
     # 失败状态贯穿：事件 → 上下文 → provider 映射
     ctx = AgentContext.from_events("s2", events)
@@ -160,25 +150,6 @@ async def test_failed_tool_closes_pair_with_explicit_failed_status(
     # （见 test_cross_run_tool_output_safety），模型不会看到投影正文。
     assert "Tool execution failed" in str(mapped[1].content)
     _assert_no_unanswered_calls(mapped)
-
-
-@pytest.mark.asyncio
-async def test_failed_tool_with_gate_on_writes_v2_status(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv(EVENT_WRITER_V2_ENV, "1")
-    store = _fresh_store()
-    with pytest.raises(RuntimeError, match="Tool execution failed"):
-        await _adapter(_FailingTool(), AgentContext.empty("s3"), store)._arun(command="ls")
-
-    result = next(e for e in _captured(store) if e.type == "tool.result").payload
-    assert result["schemaVersion"] == 2
-    assert result["status"] == "failed"
-    assert isinstance(result["result"], dict)
-    # task-988：失败结果同样落有界投影（固定错误文案，不泄露工具数据）。
-    assert result["result"][TOOL_RESULT_PRESENTATION_MARKER] == 1
-    assert result["result"]["preview"] == "Tool execution failed"
-    assert result["result"]["truncated"] is False
 
 
 @pytest.mark.asyncio
@@ -266,8 +237,7 @@ async def test_agent_restart_recovery_rebuilds_same_history() -> None:
 # --- T3.2 行 4：artifact 过期不改写历史 -------------------------------------
 
 
-def test_artifact_expiry_never_rewrites_history(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv(EVENT_WRITER_V2_ENV, "1")
+def test_artifact_expiry_never_rewrites_history() -> None:
     events = [
         Event(
             aggregate_id="s7",

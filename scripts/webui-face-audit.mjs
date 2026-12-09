@@ -72,6 +72,8 @@ export const CONTRACT_PATH = join(
     "internal",
     "A03-xihe",
     "docs",
+    "history",
+    "standards",
     "xh-mvp-acceptance-contract-v1.md",
 );
 
@@ -171,13 +173,14 @@ function usage() {
 export function contractW2EvidenceDir(contractText) {
     const w2 = parseContract(contractText).rows.find((row) => row.id === "W2");
     if (!w2) throw new Error("合同 §2 缺少 W2 行");
-    const paths = w2.evidencePaths.filter((path) => path.startsWith("evidence/"));
+    const prefix = "internal/A03-xihe/evidence/";
+    const paths = w2.evidencePaths.filter((path) => path.startsWith(prefix));
     if (paths.length !== 1) {
         throw new Error(
-            `合同 W2 行必须恰好给出一个 evidence/ 目录，实际：${w2.evidencePaths.join(", ") || "<none>"}`,
+            `合同 W2 行必须恰好给出一个内部 evidence 目录，实际：${w2.evidencePaths.join(", ") || "<none>"}`,
         );
     }
-    const dir = paths[0].slice("evidence/".length).replace(/\/+$/, "");
+    const dir = paths[0].slice(prefix.length).replace(/\/+$/, "");
     if (!dir || dir.includes("/") || dir.includes("\\")) {
         throw new Error(`合同 W2 目录必须是 evidence 下的单层目录名：${paths[0]}`);
     }

@@ -7,28 +7,17 @@ from typing import Any
 import httpx
 from loguru import logger
 
-from xihe_agent.config_client_types import (  # noqa: F401 - re-exported for existing importers
-    DomainSyncResult,
-    EffectiveDomainResult,
-    ProviderLeaseError,
-    SyncReport,
-)
+from xihe_agent.config_client_types import DomainSyncResult, SyncReport
 from xihe_agent.config_lease import redeem_provider_lease
-from xihe_agent.config_transport import (  # noqa: F401 - re-exported for existing importers
-    _classify_transport_error,
-    _sync_failure_verdict,
-)
+from xihe_agent.config_transport import _classify_transport_error, _sync_failure_verdict
 
-# PLAN-0307 s13/s37 + task-1411: layer-less effective fetch (decision #19);
-# 五个旧域并成 model-config / agent-config 之后是 **六个**域（无重复）。
+# Agent process-level consumers: model selection, runtime policy, logging and
+# the user name used for prompts. RAG and embeddings are CP-owned.
 CONFIG_DOMAINS = (
     "model-config",
-    "embedding",
     "logging",
     "agent-config",
     "agent-profile",
-    "user-preference",
-    "rag",
 )
 
 # Domains required for the Agent to become llm-ready (fail-closed otherwise).
@@ -46,12 +35,8 @@ REQUIRED_DOMAINS = ("model-config",)
 # on the periodic refresh path, so the startup caller passes them explicitly instead
 # (`main._sync_config`, called with reason="startup").
 #
-# Budget arithmetic: 2 rounds of one per-domain budget + 1 s backoff. Measured on this host
-# (2026-11-02): 13.97 s while the domains were fetched serially, **2.65 s** after Step 1.5 made
-# them concurrent (tests/unit/test_config_startup_budget.py prints both). NOTE why the old path
-# cost 58.46 s: Windows needs ~2.03 s to report ECONNREFUSED on a localhost port (measured), so
-# one serial attempt cost 8 x 2.03 s = 16.2 s and three attempts plus backoff landed at 58.46 s.
-# The 3 s httpx timeout was never the binding constraint.
+# Budget arithmetic: 2 rounds of one per-domain budget + 1 s backoff. Domains are fetched
+# concurrently, so a refused localhost connect is paid once per round rather than once per domain.
 STARTUP_CONFIG_TIMEOUT_S = 0.8
 STARTUP_CONFIG_RETRIES = 2
 
@@ -64,10 +49,9 @@ class ConfigClient:
     CP resolves `env > workspace > user > instance > code default` server-side and
     returns a single merged value set per domain (plus `revision` and `source`).
 
-    Workspace scope: the process-level sync still binds one workspace (`workspace_id`)
-    for instance/readiness consumers; PLAN-0590 run config instead resolves a
-    per-run snapshot through `fetch_run_domains(workspace_id, user_id)` and never
-    uses the process binding as a run base (spec/run-config-snapshot.md).
+    Workspace scope: the process-level sync binds one workspace (`workspace_id`) for
+    instance/readiness consumers. Each Run's configuration arrives frozen from CP
+    with its dispatch; this client never resolves run configuration.
 
     Credentials are deliberately absent from this client (decision #21): config
     `model-config` carries only non-secret parameters. Provider keys come from
@@ -89,7 +73,7 @@ class ConfigClient:
             "degraded": [],
         }
         # PLAN-0632 D32-27 Step 1: transport failure kinds observed in the current attempt, for the
-        # operator log only. A set (not a single value) because Step 1.5 fetches all eight domains
+        # operator log only. A set (not a single value) because all domains are fetched
         # concurrently, so several fetches record a kind at once. Cleared per sync attempt.
         self._last_transport_error_kinds: set[str] = set()
 
@@ -114,10 +98,9 @@ class ConfigClient:
         # parses NO_PROXY entries and a malformed one aborts construction.
         async with httpx.AsyncClient(trust_env=False) as client:
             headers = {"Authorization": f"Bearer {self.api_token}"}
-            # PLAN-0632 D32-27 Step 1.5: the eight domains are independent reads against the same
-            # CP, so fetch them concurrently instead of one after another. This is what turns the
-            # startup cost from `rounds x 8 x budget` (13.97 s) into `rounds x budget` (~2.6 s):
-            # the 2.03 s Windows connect-refusal latency is paid once per round, in parallel.
+            # The domains are independent reads against the same CP, so fetch them concurrently.
+            # A Windows connect-refusal latency is therefore paid once per round, not once per
+            # domain.
             #
             # Why nothing here needs a serial slot: no domain's *fetch* consumes another domain's
             # result. `model-config` matters only for the fail-closed decision, which is evaluated
@@ -125,7 +108,7 @@ class ConfigClient:
             # is computed from everything at the end. If a future domain needs another's value to
             # build its request, keep it out of this gather and document why at that call site.
             #
-            # `return_exceptions=True`: one broken domain must not cancel the other seven. An
+            # `return_exceptions=True`: one broken domain must not cancel the others. An
             # exception is folded into exactly the transport-failure shape, so the downstream
             # fail-closed/degraded path is byte-for-byte the same as the serial version.
             outcomes = await asyncio.gather(
@@ -249,13 +232,10 @@ class ConfigClient:
         domain: str,
         headers: dict[str, str],
         workspace_id: str | None = None,
-        user_id: str | None = None,
     ) -> tuple[str, dict[str, str] | None, str, str]:
         params: dict[str, str] = {}
         if workspace_id:
             params["workspaceId"] = workspace_id
-        if user_id:
-            params["userId"] = user_id
         try:
             resp = await client.get(
                 f"{self.cp_url}/internal/v1/config/effective/{domain}",
@@ -354,10 +334,6 @@ class ConfigClient:
     async def sync_with_retry_budget(self, max_retries: int, timeout: float) -> SyncReport:
         """PLAN-0632 D32-27 Step 1: startup entry point with an explicit per-domain budget.
 
-        Measured 2026-11-02: with the shared defaults an absent CP cost 58.46 s before the Agent
-        degraded (Windows needs ~2.03 s per refused localhost connect; 8 domains x 3 attempts);
-        with STARTUP_CONFIG_TIMEOUT_S / STARTUP_CONFIG_RETRIES it costs 13.97 s.
-
         Failure semantics are identical to `sync_with_retry` — the caller still converges to
         `degraded` (fail-closed), never "up with empty config".
         """
@@ -416,42 +392,6 @@ class ConfigClient:
     def effective_entries(self) -> dict[str, dict[str, str]]:
         """Copy of the process-level effective cache (instance/readiness consumers)."""
         return {domain: dict(entries) for domain, entries in self._effective_cache.items()}
-
-    async def fetch_run_domains(
-        self,
-        domains: "list[str] | tuple[str, ...]",
-        *,
-        workspace_id: str | None,
-        user_id: str | None,
-    ) -> dict[str, EffectiveDomainResult]:
-        """Pull `(workspaceId, userId)`-scoped effective domains in one pass (PLAN-0590).
-
-        Never falls back to the process-bound workspace: identity comes only from
-        the caller, which takes it from the CP run payload (spec §3, I2).
-        """
-        headers = {"Authorization": f"Bearer {self.api_token}"}
-        async with httpx.AsyncClient(trust_env=False) as client:
-            fetched = await asyncio.gather(
-                *[
-                    self._fetch_effective(
-                        client,
-                        domain,
-                        headers,
-                        workspace_id=workspace_id,
-                        user_id=user_id,
-                    )
-                    for domain in domains
-                ]
-            )
-        results: dict[str, EffectiveDomainResult] = {}
-        for domain, (status, entries, revision, source) in zip(domains, fetched):
-            results[domain] = {
-                "status": status,
-                "entries": entries,
-                "revision": revision,
-                "source": source,
-            }
-        return results
 
     def get(self, domain: str, key: str) -> str | None:
         entries = self._effective_cache.get(domain)

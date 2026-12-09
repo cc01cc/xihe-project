@@ -41,7 +41,8 @@ from typing import Any
 
 from loguru import logger
 
-from xihe_agent.config_client import REQUIRED_DOMAINS, SyncReport
+from xihe_agent.config_client import REQUIRED_DOMAINS
+from xihe_agent.config_client_types import SyncReport
 
 # Bounded deadline for one lazy load, including its own retry rounds. Startup costs ~2.65 s
 # (2 rounds x 0.8 s + backoff), so 5 s leaves room for a slow CP without letting a request hang.
@@ -91,10 +92,6 @@ def set_loader(loader: Loader) -> None:
 
 def get_state() -> ConfigState:
     return _state
-
-
-def is_ready() -> bool:
-    return _state is ConfigState.READY
 
 
 def snapshot() -> dict[str, Any]:

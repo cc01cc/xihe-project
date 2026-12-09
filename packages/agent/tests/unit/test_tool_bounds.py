@@ -13,7 +13,6 @@ import pytest
 import xihe_agent.agent_runner.langgraph_runner as langgraph_runner_module
 import xihe_agent.agent_runner.tool_adapter as tool_adapter_module
 from xihe_agent.agent_runner.tool_adapter import (
-    EVENT_WRITER_V2_ENV,
     RESULT_PREVIEW_LIMIT,
     LCToolAdapter,
 )
@@ -219,17 +218,10 @@ def test_non_command_marker_starts_inside_budget():
     assert len(shown_part) + len("\n[output truncated:" + marker) == len(preview)
 
 
-# --- gate 双形状（T2.3 / m2-contract §3）-----------------------------------
+# --- bounded result object（T2.3 / m2-contract §3）-------------------------
 
 
-def test_gate_off_emits_bounded_preview_string(monkeypatch):
-    monkeypatch.delenv(EVENT_WRITER_V2_ENV, raising=False)
-    meta = {"truncated": True, "status": "unavailable"}
-    assert build_tool_event_result("bounded…", meta) == "bounded…"
-
-
-def test_gate_on_emits_preview_object_with_whitelisted_meta(monkeypatch):
-    monkeypatch.setenv(EVENT_WRITER_V2_ENV, "1")
+def test_bounded_result_object_has_whitelisted_meta():
     meta = {
         "truncated": True,
         "artifactRef": "art-1",
@@ -245,8 +237,7 @@ def test_gate_on_emits_preview_object_with_whitelisted_meta(monkeypatch):
     }
 
 
-def test_gate_on_full_matrix_row_two(monkeypatch):
-    monkeypatch.setenv(EVENT_WRITER_V2_ENV, "1")
+def test_bounded_result_full_matrix_row_two():
     preview, meta = _bounds(
         _cmd("q" * 9000, "", 0, artifact_id="art-m", stdout_truncated=True)
     )
@@ -279,8 +270,7 @@ class _CannedTool:
 
 
 @pytest.mark.asyncio
-async def test_arun_event_and_model_body_only_carry_bounded_preview(monkeypatch):
-    monkeypatch.setenv(EVENT_WRITER_V2_ENV, "1")
+async def test_arun_event_and_model_body_only_carry_bounded_preview():
     event_store = MagicMock()
     event_store.append = AsyncMock()
     content = _cmd("x" * 9000, "warn-line", 0, artifact_id="art-9", stdout_truncated=True)
@@ -308,31 +298,10 @@ async def test_arun_event_and_model_body_only_carry_bounded_preview(monkeypatch)
     assert artifact is None  # exit 0 → 无诊断 bundle
 
 
-@pytest.mark.asyncio
-async def test_arun_legacy_gate_writes_bounded_string_result(monkeypatch):
-    monkeypatch.delenv(EVENT_WRITER_V2_ENV, raising=False)
-    event_store = MagicMock()
-    event_store.append = AsyncMock()
-    content = _cmd("x" * 9000, "", 0, artifact_id="art-legacy", stdout_truncated=True)
-    adapter = LCToolAdapter(_CannedTool(content), AgentContext.empty("s-legacy"), event_store)
-
-    await adapter._arun(command="build")
-
-    events = [call.args[0] for call in event_store.append.await_args_list]
-    result_event = next(event for event in events if event.type == "tool.result")
-    stored = result_event.payload["result"]
-    # task-988：presentation 投影与其他 payload 字段无关，gate OFF 也是同一个显式标记对象。
-    assert isinstance(stored, dict)
-    assert stored[TOOL_RESULT_PRESENTATION_MARKER] == 1
-    assert stored["truncated"] is True
-    assert "x" * 5000 not in json.dumps(stored)
-
-
-def test_gate_on_result_object_round_trips_through_reader(monkeypatch):
+def test_result_object_round_trips_through_reader():
     """M2 写出的对象形状必须被 M1 reader-first 解析（双向不漂移）。"""
     from xihe_agent.interfaces.context import parse_tool_result
 
-    monkeypatch.setenv(EVENT_WRITER_V2_ENV, "1")
     preview, meta = _bounds(
         _cmd("x" * 9000, "", 0, artifact_id="art-rt", stdout_truncated=True)
     )
@@ -344,19 +313,6 @@ def test_gate_on_result_object_round_trips_through_reader(monkeypatch):
     assert parsed.artifact_ref == "art-rt"
     assert parsed.error_code == ""
     assert parsed.legacy_normalized is False
-
-
-def test_gate_off_result_string_round_trips_through_reader(monkeypatch):
-    from xihe_agent.interfaces.context import parse_tool_result
-
-    monkeypatch.delenv(EVENT_WRITER_V2_ENV, raising=False)
-    preview, meta = _bounds(_cmd("x" * 9000, "", 0, stdout_truncated=True))
-    stored = build_tool_event_result(preview, meta)
-
-    assert isinstance(stored, str)
-    parsed = parse_tool_result(stored)
-    assert parsed.content == stored  # legacy 字符串 → preview（契约 §3 规则 2）
-    assert parsed.truncated is False  # legacy 形状的既定降级：标记在文本内
 
 
 # --- review 回归（P0-2 / P1-1 / P1-2 / P1-3）------------------------------
