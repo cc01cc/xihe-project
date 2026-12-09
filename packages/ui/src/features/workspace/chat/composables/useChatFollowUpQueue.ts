@@ -3,6 +3,8 @@ import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
 import { useAuthStore } from "../../../../stores/auth";
 import { useConfigStore } from "../../../../stores/config";
+import { parseLlmProfileValue } from "../../../../services/llmProviderProfile";
+import { resolveChatModelSource } from "../modelDisplay";
 import { useChatStore } from "../stores/chat.ts";
 import { api, type ApiFollowUpQueueSnapshot } from "../../../../composables/api";
 import { logger } from "../../../../lib/logger";
@@ -164,13 +166,13 @@ export function useChatFollowUpQueue(opts: {
             sessionId,
             authStore.currentWorkspaceId ?? null,
         );
-        const fallbackModel = configStore.getEffectiveModel(sessionId);
+        const fallbackModel = resolveChatModelSource({
+            sessionBinding: configStore.getActiveModel(sessionId),
+            profile: parseLlmProfileValue(configStore.mergedConfig["model-config"]?.profile),
+        });
         const wireProvider =
-            modelSource.status === "ready"
-                ? modelSource.provider
-                : (fallbackModel?.provider ?? null);
-        const wireModel =
-            modelSource.status === "ready" ? modelSource.model : (fallbackModel?.model ?? null);
+            modelSource.status === "ready" ? modelSource.provider : fallbackModel.provider;
+        const wireModel = modelSource.status === "ready" ? modelSource.model : fallbackModel.model;
         const signature = JSON.stringify([
             branchId,
             content,

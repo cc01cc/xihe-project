@@ -12,6 +12,8 @@ import { clearTabWorkspace, writeTabWorkspace } from "../../lib/workspaceContext
 import { useSessionParticipantsStore } from "../../features/workspace/stores/sessionParticipants";
 import { useSessionStore } from "../session";
 import type { SessionParticipantView } from "../../types/participant";
+import { parseLlmProfileValue } from "../../services/llmProviderProfile";
+import { resolveChatModelSource } from "../../features/workspace/chat/modelDisplay";
 
 beforeEach(() => {
     vi.restoreAllMocks();
@@ -238,8 +240,15 @@ describe("useConfigStore", () => {
         });
     });
 
-    describe("getEffectiveModel", () => {
-        it("resolves a bound connection without treating its UUID as the provider", () => {
+    describe("session/profile fallback resolver", () => {
+        function fallback(store: ReturnType<typeof useConfigStore>, sessionId: string) {
+            return resolveChatModelSource({
+                sessionBinding: store.getActiveModel(sessionId),
+                profile: parseLlmProfileValue(store.mergedConfig["model-config"]?.profile),
+            });
+        }
+
+        it("keeps session connection details without treating its UUID as the provider", () => {
             const store = useConfigStore();
             seedReadyModel(store, "openai", "gpt-4o");
             const catalog = store.modelCache.providers!.openai;
@@ -248,24 +257,30 @@ describe("useConfigStore", () => {
                 "connection-b": { ...catalog, connectionId: "connection-b", status: "unreachable" },
             };
             store.setSessionModel("s1", "openai", "gpt-4o", "connection-a", 3);
-            expect(store.getEffectiveModel("s1")).toEqual({
+            expect(store.getActiveModel("s1")).toEqual({
                 provider: "openai",
                 model: "gpt-4o",
                 connectionId: "connection-a",
                 connectionRevision: 3,
             });
+            expect(fallback(store, "s1")).toMatchObject({
+                provider: "openai",
+                model: "gpt-4o",
+                source: "session",
+            });
             // task-140（J1）：清单状态不再否决来源 —— 变的是"角标"，不是"会不会发"。
             // 旧实现在这里连 unreachable / 未登记连接一律返回 undefined，于是 UI 说未绑定、
             // CP 却照常按会话列发送（展示与事实反了）。
             store.setSessionModel("s1", "openai", "gpt-4o", "connection-b");
-            expect(store.getEffectiveModel("s1")?.model).toBe("gpt-4o");
+            expect(fallback(store, "s1").model).toBe("gpt-4o");
             store.setSessionModel("s1", "openai", "gpt-4o", "missing-connection");
-            expect(store.getEffectiveModel("s1")?.provider).toBe("openai");
+            expect(fallback(store, "s1").provider).toBe("openai");
             // 会话行的 provider 就是权威（不是连接 UUID）：deepseek + gpt-4o 仍是 deepseek。
             store.setSessionModel("s1", "deepseek", "gpt-4o", "connection-a");
-            expect(store.getEffectiveModel("s1")).toMatchObject({
+            expect(fallback(store, "s1")).toMatchObject({
                 provider: "deepseek",
                 model: "gpt-4o",
+                source: "session",
             });
         });
 
@@ -295,9 +310,17 @@ describe("useConfigStore", () => {
                     }),
                 },
             };
-            expect(store.getEffectiveModel("s1")).toEqual({ provider: "openai", model: "gpt-4o" });
+            expect(fallback(store, "s1")).toMatchObject({
+                provider: "openai",
+                model: "gpt-4o",
+                source: "llm-profile",
+            });
             store.setSessionModel("s1", "openai", "gpt-4.1");
-            expect(store.getEffectiveModel("s1")).toEqual({ provider: "openai", model: "gpt-4.1" });
+            expect(fallback(store, "s1")).toMatchObject({
+                provider: "openai",
+                model: "gpt-4.1",
+                source: "session",
+            });
         });
 
         it("returns session binding when set", () => {
@@ -305,9 +328,10 @@ describe("useConfigStore", () => {
             seedReadyModel(store, "deepseek", "deepseek-chat");
             store.setSessionModel("s1", "deepseek", "deepseek-chat");
 
-            expect(store.getEffectiveModel("s1")).toEqual({
+            expect(fallback(store, "s1")).toMatchObject({
                 provider: "deepseek",
                 model: "deepseek-chat",
+                source: "session",
             });
         });
 
@@ -324,20 +348,32 @@ describe("useConfigStore", () => {
             };
             seedReadyModel(store, "openai", "gpt-4o");
 
-            expect(store.getEffectiveModel("s1")).toEqual({ provider: "openai", model: "gpt-4o" });
+            expect(fallback(store, "s1")).toMatchObject({
+                provider: "openai",
+                model: "gpt-4o",
+                source: "llm-profile",
+            });
         });
 
         it("has no implicit fallback when no profile exists (decision #10)", () => {
             const store = useConfigStore();
             seedReadyModel(store, "deepseek", "deepseek-chat");
 
-            expect(store.getEffectiveModel("s1")).toBeUndefined();
+            expect(fallback(store, "s1")).toMatchObject({
+                provider: null,
+                model: null,
+                source: "none",
+            });
 
             // Legacy keys have no compat reads.
             store.mergedConfig = {
                 "model-config": { defaultProvider: "deepseek", defaultModel: "deepseek-chat" },
             };
-            expect(store.getEffectiveModel("s1")).toBeUndefined();
+            expect(fallback(store, "s1")).toMatchObject({
+                provider: null,
+                model: null,
+                source: "none",
+            });
         });
 
         it("keeps the profile source even when its model is absent from the local catalog", () => {
@@ -355,15 +391,20 @@ describe("useConfigStore", () => {
 
             // task-140（J1）：profile 是 CP 链路的第三层，它不查 UI 的清单缓存；
             // 清单里没有只该显示"本地清单未发现"角标，不该把来源判成不存在。
-            expect(store.getEffectiveModel("s1")).toEqual({
+            expect(fallback(store, "s1")).toMatchObject({
                 provider: "anthropic",
                 model: "gone-model",
+                source: "llm-profile",
             });
         });
 
-        it("returns undefined when no binding or config exists", () => {
+        it("returns none when no binding or config exists", () => {
             const store = useConfigStore();
-            expect(store.getEffectiveModel("s1")).toBeUndefined();
+            expect(fallback(store, "s1")).toMatchObject({
+                provider: null,
+                model: null,
+                source: "none",
+            });
         });
 
         it("session binding takes precedence over the merged profile", () => {
@@ -380,9 +421,10 @@ describe("useConfigStore", () => {
                 },
             };
 
-            expect(store.getEffectiveModel("s1")).toEqual({
+            expect(fallback(store, "s1")).toMatchObject({
                 provider: "deepseek",
                 model: "deepseek-reasoner",
+                source: "session",
             });
         });
 
@@ -426,7 +468,11 @@ describe("useConfigStore", () => {
             // attributed; availability is unverifiable, so defaults must win.
             store.setSessionModel("s1", "", "gpt-4o");
 
-            expect(store.getEffectiveModel("s1")).toEqual({ provider: "openai", model: "gpt-4o" });
+            expect(fallback(store, "s1")).toMatchObject({
+                provider: "openai",
+                model: "gpt-4o",
+                source: "llm-profile",
+            });
         });
     });
 
@@ -587,7 +633,7 @@ describe("useConfigStore", () => {
             });
         });
 
-        it("keeps the compat layer in step with the resolver", () => {
+        it("keeps the session/profile fallback in step with the resolver", () => {
             const store = useConfigStore();
             seedRoster(null);
             store.mergedConfig = {
@@ -599,14 +645,20 @@ describe("useConfigStore", () => {
                     }),
                 },
             };
-            expect(store.getEffectiveModel("s1")).toEqual(
-                expect.objectContaining({ provider: "anthropic" }),
-            );
+            expect(
+                resolveChatModelSource({
+                    sessionBinding: store.getActiveModel("s1"),
+                    profile: parseLlmProfileValue(store.mergedConfig["model-config"]?.profile),
+                }),
+            ).toMatchObject({ provider: "anthropic" });
             store.setSessionModel("s1", "deepseek", "deepseek-reasoner");
             const source = store.getChatModelSource("s1", "ws-1");
-            expect(store.getEffectiveModel("s1")).toEqual(
-                expect.objectContaining({ provider: source.provider, model: source.model }),
-            );
+            expect(
+                resolveChatModelSource({
+                    sessionBinding: store.getActiveModel("s1"),
+                    profile: parseLlmProfileValue(store.mergedConfig["model-config"]?.profile),
+                }),
+            ).toEqual(expect.objectContaining({ provider: source.provider, model: source.model }));
         });
 
         // ---- task-2：三态之外的第三种「不知道」——读失败不许猜成「没有来源」 ----

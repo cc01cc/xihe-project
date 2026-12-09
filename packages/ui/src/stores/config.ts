@@ -555,25 +555,6 @@ export const useConfigStore = defineStore("config", () => {
         ];
     }
 
-    /**
-     * task-140：薄兼容层 —— 保留旧名字与旧签名给既有调用方，内部转调唯一解析器。
-     *
-     * 与旧实现的差异只有一条：**不再用本地模型清单否决来源**（清单只做角标）。
-     * 旧实现在 `/models` 缓存过期时会把会话绑定判成不可用，于是 UI 说"未绑定"、CP 却照常
-     * 成功发送 —— 展示与事实反了。来源链（会话 → 主体默认 → profile）与 CP 完全一致。
-     *
-     * 这里不读主体默认（那是 `getChatModelSource` 的职责）：调用方要么已经拿到 store 里的
-     * 解析结果，要么只需要"会话或 profile"这一层的兜底值。
-     */
-    function getEffectiveModel(sessionId: string): SessionModelBinding | undefined {
-        const sessionBinding = sessionModels.value[sessionId];
-        const profile = parseLlmProfileValue(mergedConfig.value["model-config"]?.profile);
-        const resolved = resolveChatModelSource({ sessionBinding, profile });
-        if (!resolved.provider || !resolved.model) return undefined;
-        if (resolved.source === "session" && sessionBinding) return sessionBinding;
-        return { provider: resolved.provider, model: resolved.model };
-    }
-
     function setSessionModel(
         sessionId: string,
         provider: string,
@@ -846,7 +827,6 @@ export const useConfigStore = defineStore("config", () => {
         exportConfig,
         importConfig,
         getActiveModel,
-        getEffectiveModel,
         getChatModelSource,
         ensureChatModelSource,
         ensureWorkspaceAgentDefaults,

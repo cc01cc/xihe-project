@@ -13,6 +13,8 @@ import { logger } from "../../../../lib/logger";
 import { chatErrorToastText } from "../../../../lib/errorMessages";
 import { shortId } from "../../../../lib/shortId";
 import { chatErrorCopyKey } from "../chatErrorCopy";
+import { resolveChatModelSource } from "../modelDisplay";
+import { parseLlmProfileValue } from "../../../../services/llmProviderProfile";
 import { api } from "../../../../composables/api";
 import type { ChatRunResponse, ChatRunUsage } from "../../../../types";
 
@@ -372,7 +374,7 @@ async function handleSend(
     //
     // 先幂等补齐数据（名册 + 工作区主体默认；都已加载时是一次内存检查），再取解析结果：
     // 返回 `ready` 就用它的 (provider, model) —— 这正是 CP `ChatModelResolutionService` 会选的；
-    // 只有还在判定中（loading）才回落到兼容层，避免为了"等判定"把一次发送卡住。
+    // 只有还在判定中（loading）才回落到会话/Profile 层，避免为了"等判定"把一次发送卡住。
     //
     // 注意：wire 上的 provider/model 在本 MVP 被 CP 忽略（B-3 未裁），所以这里的价值是
     // 「UI 说的和 CP 做的一致」，而不是"靠这个字段挑模型"。
@@ -384,11 +386,14 @@ async function handleSend(
         sessionId,
         authStore.currentWorkspaceId ?? null,
     );
-    const fallbackBinding = configStore.getEffectiveModel(sessionId);
+    const fallbackBinding = resolveChatModelSource({
+        sessionBinding: configStore.getActiveModel(sessionId),
+        profile: parseLlmProfileValue(configStore.mergedConfig["model-config"]?.profile),
+    });
     const model =
-        (chatModelSource.status === "ready" ? chatModelSource.model : fallbackBinding?.model) ?? "";
+        (chatModelSource.status === "ready" ? chatModelSource.model : fallbackBinding.model) ?? "";
     const provider =
-        chatModelSource.status === "ready" ? chatModelSource.provider : fallbackBinding?.provider;
+        chatModelSource.status === "ready" ? chatModelSource.provider : fallbackBinding.provider;
     const epochBeforeSend = terminalEpoch;
     const result = await sendMessage({
         content,
