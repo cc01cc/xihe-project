@@ -21,16 +21,6 @@ const DomainPanelStub = defineComponent({
     template: '<div data-testid="domain-panel-stub">{{ domain }}</div>',
 });
 
-const AgentTemplatesPanelStub = defineComponent({
-    name: "AgentTemplatesPanel",
-    props: {
-        layer: { type: String, required: true },
-        workspaceId: { type: String, default: null },
-        readonly: { type: Boolean, default: false },
-    },
-    template: '<div data-testid="agent-templates-panel-stub">{{ layer }}</div>',
-});
-
 vi.mock("vue-sonner", () => ({
     toast: {
         success: vi.fn<(message?: unknown) => string | number>(),
@@ -54,7 +44,6 @@ async function mountAgentConfig() {
         global: {
             plugins: [pinia, i18n],
             stubs: {
-                AgentTemplatesPanel: AgentTemplatesPanelStub,
                 ConfigDomainPanel: DomainPanelStub,
                 ConfigSourceSummary: true,
             },
@@ -69,15 +58,13 @@ describe("ConfigLayerPanels agent-config panel wiring (task-2074)", () => {
         vi.restoreAllMocks();
     });
 
-    it("mounts the new template panel with layer context and no legacy editor", async () => {
+    it("renders only the runtime form; templates moved to the resource area", async () => {
         const wrapper = await mountAgentConfig();
 
         expect(wrapper.findComponent(DomainPanelStub).props("domain")).toBe("agent-config");
-        const templates = wrapper.findComponent(AgentTemplatesPanelStub);
-        expect(templates.exists()).toBe(true);
-        expect(templates.props("layer")).toBe("user");
-        expect(templates.props("workspaceId")).toBe(null);
-        expect(templates.props("readonly")).toBe(false);
+        expect(wrapper.findComponent({ name: "AgentTemplatesPanel" }).exists()).toBe(false);
+        expect(wrapper.find('[data-testid="agent-config-panel"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="agent-template-table"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="agent-template-form"]').exists()).toBe(false);
     });
 });

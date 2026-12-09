@@ -28,7 +28,7 @@ describe("ComponentsCatalogView", () => {
         expect(wrapper.findAll('[data-testid^="catalog-row-"]')).toHaveLength(
             COMPONENT_CATALOG.summary.components,
         );
-        expect(wrapper.get('[data-testid="catalog-search"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="catalog-search"]').exists()).toBe(true);
         expect(wrapper.text()).toContain("UI 组件目录");
         wrapper.unmount();
     });

@@ -123,7 +123,8 @@ describe("globalModules：菜单内容由 SSOT 派生", () => {
         expect(ids.filter((id) => id === "tool-descriptors")).toHaveLength(1);
         expect(ids.filter((id) => id === "tool-faces")).toHaveLength(1);
         expect(ids.filter((id) => id === "model-templates")).toHaveLength(1);
-        expect(ids.filter((id) => id === "context-templates")).toHaveLength(1);
+        expect(ids.filter((id) => id === "agent-templates")).toHaveLength(1);
+        expect(ids.filter((id) => id === "context-templates")).toHaveLength(0);
         expect(new Set(ids).size).toBe(ids.length);
         expect(new Set(items.map((item) => item.path)).size).toBe(items.length);
 
@@ -142,10 +143,10 @@ describe("globalModules：菜单内容由 SSOT 派生", () => {
             labelKey: "resources.modelTemplates.navLabel",
             path: "/resources/model-templates",
         });
-        expect(items.find((item) => item.id === "context-templates")).toEqual({
-            id: "context-templates",
-            labelKey: "resources.contextTemplates.navLabel",
-            path: "/resources/context-templates",
+        expect(items.find((item) => item.id === "agent-templates")).toEqual({
+            id: "agent-templates",
+            labelKey: "resources.agentTemplates.navLabel",
+            path: "/resources/agent-templates",
         });
     });
 

@@ -504,7 +504,7 @@ describe("资源×层矩阵（PLAN-0772 M2）", () => {
         expect(isResourceId("tool-descriptors")).toBe(true);
         expect(isResourceId("tool-faces")).toBe(true);
         expect(isResourceId("model-templates")).toBe(true);
-        expect(isResourceId("context-templates")).toBe(true);
+        expect(isResourceId("context-templates")).toBe(false);
         expect(entityIds).not.toContain("tool-descriptors");
         expect(entityIds).not.toContain("tool-faces");
         expect(entityIds).not.toContain("model-templates");
@@ -514,25 +514,25 @@ describe("资源×层矩阵（PLAN-0772 M2）", () => {
                 "tool-descriptors",
                 "tool-faces",
                 "model-templates",
-                "context-templates",
+                "agent-templates",
             ]),
         );
+        expect(pageIds).not.toContain("context-templates");
 
-        expect(layersForResource("tool-descriptors")).toEqual(["INSTANCE", "WORKSPACE"]);
+        expect(layersForResource("tool-descriptors")).toEqual(["INSTANCE"]);
         expect(resourceDef("tool-descriptors").defaultLayer).toBe("INSTANCE");
         expect(layersForResource("tool-faces")).toEqual(["INSTANCE"]);
         expect(resourceDef("tool-faces").defaultLayer).toBe("INSTANCE");
         expect(layersForResource("model-templates")).toEqual(["USER"]);
         expect(resourceDef("model-templates").defaultLayer).toBe("USER");
-        expect(layersForResource("context-templates")).toEqual(["USER"]);
-        expect(resourceDef("context-templates").defaultLayer).toBe("USER");
+        expect(layersForResource("agent-templates")).toEqual(["USER", "INSTANCE"]);
+        expect(resourceDef("agent-templates").defaultLayer).toBe("USER");
     });
 
-    it("模板资源页在真实路由表里注册，直达不会落进 404", () => {
+    it("模板资源页在真实路由表里注册，已撤的上下文档落到 not-found", () => {
         expect(router.resolve("/resources/model-templates").name).toBe("resources-model-templates");
-        expect(router.resolve("/resources/context-templates").name).toBe(
-            "resources-context-templates",
-        );
+        expect(router.resolve("/resources/agent-templates").name).toBe("resources-agent-templates");
+        expect(router.resolve("/resources/context-templates").name).toBe("resources-not-found");
     });
 
     it("`?layer` 解析：大小写都收、非法回落默认层、不存在的层回落默认层", () => {

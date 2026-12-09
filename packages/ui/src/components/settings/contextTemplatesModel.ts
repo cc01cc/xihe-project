@@ -1,5 +1,8 @@
 import type { ApiRequestTemplate } from "../../services/apiRequestTemplates";
 
+/** A request-template revision also carries the context components (task-2199 / WUI-018). */
+export type RequestTemplate = ApiRequestTemplate & { components?: unknown[] };
+
 /** 正文的格式无关形态：能解析就按 JSON 值比较，否则退回原文。 */
 export function canonicalTemplateBody(text: string | undefined): string {
     if (!text) return "";
@@ -10,7 +13,7 @@ export function canonicalTemplateBody(text: string | undefined): string {
     }
 }
 
-export function templateSignature(item: ApiRequestTemplate | null): string {
+export function templateSignature(item: RequestTemplate | null): string {
     if (!item) return "";
     return JSON.stringify([
         item.id,
@@ -20,15 +23,16 @@ export function templateSignature(item: ApiRequestTemplate | null): string {
         item.apiTypeId,
         item.apiTypeVersion,
         canonicalTemplateBody(item.bodySource),
+        JSON.stringify(item.components ?? null),
         item.status,
     ]);
 }
 
 export function nextTemplateRevision(
-    selected: ApiRequestTemplate | null,
-    templates: ApiRequestTemplate[],
+    selected: RequestTemplate | null,
+    templates: RequestTemplate[],
     status: ApiRequestTemplate["status"],
-): ApiRequestTemplate | null {
+): RequestTemplate | null {
     if (!selected) return null;
     const persisted = templates.find(
         (item) => item.id === selected.id && item.version === selected.version,

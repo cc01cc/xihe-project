@@ -1,0 +1,53 @@
+{
+    "$comment": "task-2199 · resources 域按语义族分片；请求模板与工具配置文案独立成片以控制单文件长度。",
+    "domain": "resources",
+    "root": "resources",
+    "expectedLeaves": 430,
+    "groups": [
+        {
+            "file": "resources",
+            "family": "资源区导航、技能与通用列表文案",
+            "keys": [
+                "navGroup",
+                "navGroupPersonal",
+                "navGroupTools",
+                "agentTemplates",
+                "builtInTools",
+                "navScopeLabel",
+                "headerLabel",
+                "resourcesHintSummary",
+                "resourcesHintShow",
+                "resourcesHintHide",
+                "workspaceSkillsTitle",
+                "workspaceSkillsCount",
+                "workspaceSkillsSubtitle",
+                "workspaceSkillsWriteUnavailable",
+                "workspaceSkillsLoading",
+                "workspaceSkillsForeignIgnored",
+                "workspaceSkillsErrorTitle",
+                "workspaceSkillsRetry",
+                "workspaceSkillsEmptyTitle",
+                "workspaceSkillsEmptyBody",
+                "breadcrumbRoot",
+                "breadcrumbLabel",
+                "layerUser",
+                "layerWorkspace",
+                "layerInstance",
+                "layerTab",
+                "tabsLabel",
+                "disabledHint",
+                "reasonNoWorkspace",
+                "reasonCapability",
+                "skills",
+                "workspaceMissing",
+                "knowledgeGap",
+                "detail"
+            ]
+        },
+        {
+            "file": "resources-config-panels",
+            "family": "请求模板与工具配置面板文案",
+            "keys": ["modelTemplates", "toolDescriptors"]
+        }
+    ]
+}

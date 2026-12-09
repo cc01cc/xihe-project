@@ -31,7 +31,8 @@ import { shardMessages as chatToolJobsMessages } from "./messages/chat-tool-jobs
 import { shardMessages as chatApprovalContextMessages } from "./messages/chat-approval-context";
 import { shardMessages as chatParticipantResourcesMessages } from "./messages/chat-participant-resources";
 import { shardMessages as chatCheckpointMessages } from "./messages/chat-checkpoint";
-import { messages as resourcesMessages } from "./messages/resources";
+import { shardMessages as resourcesMessages } from "./messages/resources";
+import { shardMessages as resourcesConfigPanelsMessages } from "./messages/resources-config-panels";
 import { messages as knowledgeMessages } from "./messages/knowledge";
 import { messages as settingsLlmMessages } from "./messages/settingsLlm";
 import { messages as multimodalMessages } from "./messages/multimodal";
@@ -121,7 +122,8 @@ const MESSAGE_SOURCES: LocaleSource[] = [
     { root: "chat", bundle: chatApprovalContextMessages },
     { root: "chat", bundle: chatParticipantResourcesMessages },
     { root: "chat", bundle: chatCheckpointMessages },
-    { bundle: resourcesMessages },
+    { root: "resources", bundle: resourcesMessages },
+    { root: "resources", bundle: resourcesConfigPanelsMessages },
     { bundle: knowledgeMessages },
     // settings（原单文件域）→ 8 个语义族分片，位置不变
     { root: "settings", bundle: settingsOverviewMessages },
