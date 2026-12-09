@@ -213,9 +213,10 @@ onekit a03 milestones list
 node A03-xihe/scripts/mvp-verify.mjs --help
 ```
 
-`mvp-verify.mjs` still reads the retired contract row set and its default `--contract` path
-does not exist; pass `--contract internal/A03-xihe/docs/history/standards/xh-mvp-acceptance-contract-v1.md`
-until a separate card migrates the verifier.
+`mvp-verify.mjs` reads `internal/A03-xihe/milestones/index.json` and the recorded
+frontmatter; its row set is exactly `MVP + M0–M4 + W1–W5`. Evidence is discovered under
+`internal/A03-xihe/evidence/YYYY-MM-DD-*`; `--contract` is retired and rejected.
+A dirty A03 tree downgrades any otherwise-PASS row to `IN_PROGRESS`, never PASS.
 
 ## 7. Philosophy
 

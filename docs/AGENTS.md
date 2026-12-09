@@ -32,8 +32,9 @@ research/      # 选型调研与外部资料笔记
 
 ## 双语节奏（三阶段）
 
-en 镜像要求随阶段变化，不是一条恒定的「同批双语」。缺口由 `check:dev-i18n-drift --coverage`
-度量（report-only），发布口径由 `xh-mvp-verify --release` 判定。
+en 镜像要求随阶段变化，不是恒定「同批双语」。
+缺口用 `check:dev-i18n-drift --coverage` 度量。
+发布口径用 `mvp-verify.mjs --release` 判定。
 
 - **MVP 前（现行）**：`zh-Hans/` 是唯一写作语言。改文档只改中文，**不要求同批改 en**；
   en 允许缺失与陈旧。此阶段 en 落后不是缺陷，把它当违规只会诱导「先写一份劣质英文」。

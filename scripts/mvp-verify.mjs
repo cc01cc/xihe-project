@@ -1,24 +1,28 @@
 #!/usr/bin/env node
 /**
- * mvp-verify.mjs — 按合同 §2 表格机械复核 XH MVP 验收行。
+ * mvp-verify.mjs — 按 `internal/A03-xihe/milestones/` 机械复核 XH MVP。
  *
  * 用法：
  *   node A03-xihe/scripts/mvp-verify.mjs
  *   node A03-xihe/scripts/mvp-verify.mjs --json
  *   node A03-xihe/scripts/mvp-verify.mjs --allow-in-progress
  *
+ * 行集只来自 milestones：MVP、M0–M4 gate、W1–W5 验收维度；A1–A5 与 `W4'`
+ * 已退役，不再出现在输出里。证据目录按 `evidence/YYYY-MM-DD-*` 动态发现，
+ * 不写死任何单日目录。
+ *
  * 判据：
- * - A1/A4/A5：证据目录存在且非空；
- * - A2：derived-artifact.md 的 sha256 必须匹配合同指定的工件；
- * - A3：只读查询 stack-2 PostgreSQL，核对 run 字段与 tool_count=38；
  * - W1：journey-result.json 的 failure=null 且 checks 全 pass；
  * - W2：证据目录内 faces.json 覆盖 8 个核心面，每面若判 PASS 必须有 1920/1366 截图
  *       与一条 exit 0 的断言命令；缺面或证据不全记 UNMEASURED；
  * - W3：最新 run*-results.json 必须与当前 HEAD 同源（headSource 必须为 git 实测）、
  *       四门 exit 0 且全部 host 步 PASS 且 host 步必须真跑（cached === false）；
  *       四门在同 HEAD 下允许复用缓存步，但 reason 必须点名复用步并核对命令摘要；
- * - W4：human-review.json 证明用户本人有头走查；缺用户在场/截图/问题去向记 FAIL，
- *       HEAD 不一致记 IN_PROGRESS，尚未留痕默认 IN_PROGRESS；
+ * - W4：human-review.json 证明真实 Agent 在真实栈完成 8 面取证；
+ *       缺截图/操作记录/真实 run/问题去向记 FAIL；HEAD 不一致记 IN_PROGRESS；
+ * - W5：human-review.json 证明用户在 W4 证据上逐面签字，并引用同一 HEAD 的 W4 清单与 SHA-256；
+ * - M0–M4：gate status 必须 passed、前置 gate 已 passed、声明的证据存在；
+ * - dirty tree / 读不出 HEAD：不得判 PASS；dirty 记 IN_PROGRESS，读不出记 UNMEASURED；
  * - 缺失或证据过期记 UNMEASURED/IN_PROGRESS，不按"目录非空"放行；
  * - 任一非 PASS ⇒ exit 1；--allow-in-progress 只放行 IN_PROGRESS。
  *
@@ -55,19 +59,11 @@ const A03_ROOT = resolve(HERE, "..");
 const ONE_ROOT = resolve(A03_ROOT, "..");
 
 const CONTRACT_VERSION = "v1";
-const EXPECTED_A2_SHA =
-  "432bb6d53c54d4b56b3695edf4907f6ad355c8988a69865088d1d40629b08feb";
-// task-1256: the A3 evidence row lives in one dev database, but the acceptance
-// stack may be rebuilt into a clean database (xihe_2 is kept intact because it
-// holds the historical A3 run). Env wins, defaults keep the pre-task-1256
-// reading byte for byte when nothing is set.
-const A3_RUN_ID =
-  process.env.XIHE_A3_RUN_ID ?? "b5f684f5-0a47-40c6-9dee-8a2b62ef2cfe";
-const A3_EXPECTED_TOOL_COUNT = Number(process.env.XIHE_A3_TOOL_COUNT ?? 38);
-const A3_CONTAINER = process.env.XIHE_A3_CONTAINER ?? "xihe-stack-2-postgres-1";
-const A3_DATABASE = process.env.XIHE_A3_DATABASE ?? "xihe_2";
-const A3_USER = "xihe";
-const REQUIRED_IDS = ["A1", "A2", "A3", "A4", "A5", "W1", "W2", "W3", "W4", "W4'"];
+export const REQUIRED_GATE_IDS = ["M0", "M1", "M2", "M3", "M4"];
+export const REQUIRED_DIMENSION_IDS = ["W1", "W2", "W3", "W4", "W5"];
+export const REQUIRED_IDS = ["MVP", ...REQUIRED_GATE_IDS, ...REQUIRED_DIMENSION_IDS];
+const MILESTONE_INDEX_SCHEMA = "xh-mvp-milestone-index-v2";
+const DATE_EVIDENCE_DIR_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}-/;
 // task-1209: the stage source moved to xhkit. These exports are projections of
 // that module, never a second hand-maintained list. The retired runner's git
 // history is deliberately not consulted.
@@ -85,37 +81,24 @@ const W2_REQUIRED_FACES = [
 ];
 const W4_MANIFEST = "human-review.json";
 const W4_REQUIRED_FACES = W2_REQUIRED_FACES;
-const W4_PRIME_MANIFEST = "human-review.json";
-// ── 合同 §0-1「任一行必须绑定 HEAD」的统一实现（task-1172）────────────────────
+// ── 「任一维度必须绑定 HEAD」的统一实现 ────────────────────────────────────────
 // 背景：判据原先只有 W3 落实了「证据必须同源当前 HEAD」。W1 完全不读 HEAD、W2 只校验
-// a03Head 的**格式**与脏树标志、A1/A4/A5 只校「证据目录非空」。于是「绿」与「绿而过期」
-// 在读数上完全同形 —— 这是 task-887 修过的 `checkW3` host 步失明的同一家族。
+// a03Head 的**格式**与脏树标志。于是「绿」与「绿而过期」在读数上完全同形 —— 这是
+// task-887 修过的 `checkW3` host 步失明的同一家族。
 //
-// 本卡的修法不是逐行补 if，而是把「绑定与时效」抽成单一判据，8 行全部经它：
+// 修法不是逐行补 if，而是把「绑定与时效」抽成单一判据，全部维度经它：
 //   snapshot（快照证据）：必须声明 a03Head 且与当前 A03 HEAD 一致；不一致 ⇒ IN_PROGRESS
-//   content （内容寻址）：工件由合同常量 sha256 逐次现算（A2），不随 HEAD 漂移失效
-//   live    （现查读数）：verify 时刻重新查询（A3 读 stack-2 DB），不存在「陈旧」形态
-// 后两类不是豁免：content 行的 sha256 与 live 行的 DB 读数是每次运行都重算的硬判据，
-// 比「绑一个历史 commit」更强；它们只是不需要历史 HEAD 归因。缺少声明的 snapshot 行
-// 一律 UNMEASURED（缺失即红，禁止降级成「不校验就 PASS」）。
+// 缺少声明的 snapshot 行一律 UNMEASURED（缺失即红，禁止降级成「不校验就 PASS」）。
 export const HEAD_BINDING_KINDS = {
-  A1: "snapshot",
-  A2: "content",
-  A3: "live",
-  A4: "snapshot",
-  A5: "snapshot",
   W1: "snapshot",
   W2: "snapshot",
   W3: "snapshot",
   W4: "snapshot",
-  "W4'": "snapshot",
+  W5: "snapshot",
 };
 
-// 机器可读绑定只认这三类清单文件 + run<N>-results.json；不从 README/合同散文里猜 sha
-// （A2 行的 `432bb6d5…b08feb` 正是会被散文解析误当成 commit 的反例）。
-const HEAD_MANIFEST_FILES = ["journey-result.json", "faces.json", "head-binding.json"];
-const HEAD_MANIFEST_FIELDS = ["a03Head", "headCommit", "head"];
-
+// 机器可读绑定只认这三类清单文件 + run<N>-results.json；不从 README 散文里猜 sha
+// （工件 sha 与 commit sha 同形，散文解析会把前者误当后者）。
 function shortHead(value) {
   return String(value || "").slice(0, 8);
 }
@@ -161,20 +144,20 @@ export function defaultDriftRunner(captured) {
 }
 
 /**
- * 合同 §0-1 的单一判据。
+ * 证据 HEAD 绑定的单一判据。
  *
  * @returns {{verdict: "CURRENT"|"STALE"|"UNBOUND"|"NO_HEAD"|"UNATTRIBUTABLE"|"N/A", reason: string}}
  *   CURRENT ⇒ 绑定成立（继续跑该行自己的内容判据）
  *   STALE   ⇒ 证据过期（业界通行做法：记 IN_PROGRESS，不判 PASS）
  *   UNBOUND / NO_HEAD / UNATTRIBUTABLE ⇒ 不可判定（UNMEASURED）
- *   N/A     ⇒ 该行的绑定形态是内容寻址 / 现查读数，不受 HEAD 漂移影响
+ *   N/A     ⇒ 未登记为 snapshot 的旧形态；新口径不应再出现
  */
 export function assertEvidenceHeadCurrent({ rowId, kind, capturedHead, currentHead, drift }) {
   const id = String(rowId || "?");
   if (kind === "content") {
     return {
       verdict: "N/A",
-      reason: `${id} 内容寻址（合同常量 sha256 每次现算），不依赖历史 HEAD`,
+      reason: `${id} 内容寻址（sha256 每次现算），不依赖历史 HEAD`,
     };
   }
   if (kind === "live") {
@@ -227,33 +210,6 @@ export function assertEvidenceHeadCurrent({ rowId, kind, capturedHead, currentHe
 }
 
 /**
- * 从行证据目录里读机器可读的 HEAD 绑定。只认清单文件 + 固定字段名，
- * 不做散文解析（见 HEAD_MANIFEST_FILES 上方注释）。
- */
-export function readEvidenceHeadBinding(dirs) {
-  for (const dir of dirs || []) {
-    const latest = findLatestRun(dir);
-    const candidates = HEAD_MANIFEST_FILES.map((name) => join(dir, name));
-    if (latest) candidates.push(latest.path);
-    for (const file of candidates) {
-      if (!existsSync(file)) continue;
-      let data;
-      try {
-        data = JSON.parse(readFileSync(file, "utf8"));
-      } catch {
-        continue;
-      }
-      for (const field of HEAD_MANIFEST_FIELDS) {
-        if (isHeadShaped(data?.[field])) {
-          return { head: String(data[field]).trim(), field, file };
-        }
-      }
-    }
-  }
-  return null;
-}
-
-/**
  * 把通用判据落成行结果。绑定不成立时返回该行的最终结果，
  * 成立（或该行形态为 content/live）返回 null 表示「继续跑内容判据」。
  */
@@ -268,7 +224,7 @@ function applyHeadBinding(row, binding, headState, driftRunner, prefix = "") {
   });
   if (verdict.verdict === "CURRENT" || verdict.verdict === "N/A") return null;
   // 只有「证据过期」沿用 W3 既有语义记 IN_PROGRESS；缺绑定 / 读不出 HEAD / 不可归因
-  // 都是「无法判定」，记 UNMEASURED（合同 §0-2：UNMEASURED = 不通过）。
+  // 都是「无法判定」，记 UNMEASURED（UNMEASURED = 不通过）。
   const result = verdict.verdict === "STALE" ? "IN_PROGRESS" : "UNMEASURED";
   return { result, reason: prefix ? `${prefix}；${verdict.reason}` : verdict.reason };
 }
@@ -321,6 +277,314 @@ export function parseContract(text) {
   return { version: CONTRACT_VERSION, rows };
 }
 
+function parseFrontmatter(raw, file) {
+  const text = String(raw).replace(/\r\n?/g, "\n");
+  const match = text.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
+  if (!match) throw new Error(`${file}: 缺 frontmatter（--- ... ---）`);
+  const fields = new Map();
+  for (const line of (match[1] ?? "").split("\n")) {
+    if (!line.trim() || line.trimStart().startsWith("#")) continue;
+    if (/^\s/.test(line)) throw new Error(`${file}: frontmatter 不支持嵌套行：${line}`);
+    const field = line.match(/^([A-Za-z][A-Za-z0-9_-]*):(?:\s*(.*))?$/);
+    if (!field) throw new Error(`${file}: frontmatter 行格式无效：${line}`);
+    const name = field[1] ?? "";
+    if (fields.has(name)) throw new Error(`${file}: frontmatter 字段重复：${name}`);
+    fields.set(name, oneLineScalar(field[2] ?? ""));
+  }
+  return fields;
+}
+
+function oneLineScalar(value) {
+  const trimmed = String(value).trim();
+  if (trimmed.startsWith("\"") && trimmed.endsWith("\"")) {
+    return trimmed.slice(1, -1).replace(/\\"/g, "\"").replace(/\\\\/g, "\\");
+  }
+  if (trimmed.startsWith("'") && trimmed.endsWith("'")) return trimmed.slice(1, -1).replace(/''/g, "'");
+  return trimmed;
+}
+
+function inlineList(value, field, file) {
+  const trimmed = String(value).trim();
+  if (trimmed === "[]") return [];
+  if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) {
+    throw new Error(`${file}: ${field} 必须是行内数组，例如 [] 或 [M0, M1]`);
+  }
+  const body = trimmed.slice(1, -1).trim();
+  if (!body) return [];
+  return body.split(",").map((entry) => oneLineScalar(entry)).filter(Boolean);
+}
+
+function requiredField(fields, name, file) {
+  const value = fields.get(name);
+  if (value === undefined || !value) throw new Error(`${file}: 缺必填字段 ${name}`);
+  return value;
+}
+
+export function parseMilestoneFrontmatter(raw, file = "<memory>") {
+  const fields = parseFrontmatter(raw, file);
+  const recordType = requiredField(fields, "record_type", file);
+  const base = {
+    file,
+    id: requiredField(fields, "id", file),
+    name: requiredField(fields, "name", file),
+    status: requiredField(fields, "status", file),
+    owner: requiredField(fields, "owner", file),
+  };
+  if (recordType === "milestone") {
+    return {
+      ...base,
+      record_type: "milestone",
+      gates: inlineList(fields.get("gates") ?? "", "gates", file),
+      acceptance_dimensions: inlineList(
+        fields.get("acceptance_dimensions") ?? "",
+        "acceptance_dimensions",
+        file,
+      ),
+    };
+  }
+  if (recordType === "gate") {
+    return {
+      ...base,
+      record_type: "gate",
+      milestone: requiredField(fields, "milestone", file),
+      depends_on: inlineList(fields.get("depends_on") ?? "", "depends_on", file),
+    };
+  }
+  throw new Error(`${file}: record_type=${recordType}，只允许 milestone|gate`);
+}
+
+function parseEvidenceSection(raw) {
+  const text = String(raw).replace(/\r\n?/g, "\n");
+  const match = text.match(/^##\s*证据\s*\n([\s\S]*?)(?=\n##\s|\n#\s|$)/m);
+  if (!match) return [];
+  const paths = [];
+  for (const line of match[1].split("\n")) {
+    const item = line.match(/^\s*-\s+`([^`]+)`/);
+    if (item) paths.push(item[1].trim());
+  }
+  return [...new Set(paths)];
+}
+
+export function loadMilestoneState(rootDir, options = {}) {
+  const base = join(rootDir, "internal", "A03-xihe");
+  const milestoneDir = join(base, "milestones");
+  const indexPath = options.indexPath || join(milestoneDir, "index.json");
+  if (!existsSync(indexPath)) {
+    throw new Error(`里程碑索引缺失：${relative(rootDir, indexPath).replace(/\\/g, "/")}`);
+  }
+  let index;
+  try {
+    index = JSON.parse(readFileSync(indexPath, "utf8"));
+  } catch (err) {
+    throw new Error(`index.json 解析失败：${err.message}`);
+  }
+  if (index?.schema !== MILESTONE_INDEX_SCHEMA || !index.milestone || !Array.isArray(index.gates)) {
+    throw new Error(`index.json 不是 ${MILESTONE_INDEX_SCHEMA}`);
+  }
+  const records = new Map();
+  const readRecord = (id, relPath) => {
+    const abs = join(rootDir, relPath);
+    if (!existsSync(abs)) throw new Error(`里程碑记录缺失：${relPath}`);
+    const raw = readFileSync(abs, "utf8");
+    const record = parseMilestoneFrontmatter(raw, relPath);
+    if (record.id !== id) throw new Error(`里程碑记录 id 不一致：index=${id} file=${record.id}`);
+    records.set(id, { ...record, evidencePaths: parseEvidenceSection(raw), path: relPath });
+  };
+  readRecord(index.milestone.id, index.milestone.path);
+  for (const gate of index.gates) readRecord(gate.id, gate.path);
+
+  const milestone = records.get(index.milestone.id);
+  const gates = index.gates.map((gate) => records.get(gate.id));
+  if (milestone.id !== "MVP") throw new Error(`唯一 milestone 必须是 MVP，实际 ${milestone.id}`);
+  if (JSON.stringify(milestone.gates) !== JSON.stringify(REQUIRED_GATE_IDS)) {
+    throw new Error(`MVP gates 必须覆盖 ${REQUIRED_GATE_IDS.join("/")}，实际 [${milestone.gates.join(", ")}]`);
+  }
+  if (JSON.stringify(milestone.acceptance_dimensions) !== JSON.stringify(REQUIRED_DIMENSION_IDS)) {
+    throw new Error(
+      `MVP acceptance_dimensions 必须覆盖 ${REQUIRED_DIMENSION_IDS.join("/")}，实际 [${milestone.acceptance_dimensions.join(", ")}]`,
+    );
+  }
+  if (JSON.stringify(gates.map((gate) => gate.id)) !== JSON.stringify(REQUIRED_GATE_IDS)) {
+    throw new Error(`index.gates 必须按 M0–M4 顺序覆盖，实际 [${gates.map((gate) => gate.id).join(", ")}]`);
+  }
+  if (JSON.stringify(milestone.gates) !== JSON.stringify(index.milestone.gates)) {
+    throw new Error("MVP.md gates 与 index.json 不一致；先跑 onekit a03 milestones rebuild-index");
+  }
+  if (JSON.stringify(milestone.acceptance_dimensions) !== JSON.stringify(index.milestone.acceptance_dimensions)) {
+    throw new Error("MVP.md acceptance_dimensions 与 index.json 不一致");
+  }
+  return { milestone, gates, records, indexPath, milestoneDir };
+}
+
+function statusCheck(status, id) {
+  const normalized = String(status || "").trim().toLowerCase();
+  if (normalized === "passed") return { ok: true, reason: `${id} status=passed` };
+  if (normalized === "pending" || normalized === "active") {
+    return { ok: false, result: "IN_PROGRESS", reason: `${id} status=${normalized}（未 passed）` };
+  }
+  if (normalized === "failed" || normalized === "superseded") {
+    return { ok: false, result: "FAIL", reason: `${id} status=${normalized}` };
+  }
+  return { ok: false, result: "FAIL", reason: `${id} status=${normalized || "<空>"} 非法` };
+}
+
+export function readWorktreeState(rootDir, statusRunner) {
+  const run = statusRunner ||
+    (() =>
+      execFileSync("git", ["-C", join(rootDir, "A03-xihe"), "status", "--porcelain"], {
+        encoding: "utf8",
+        windowsHide: true,
+      }));
+  try {
+    const raw = String(run() ?? "").trim();
+    return { clean: raw === "", dirtyCount: raw ? raw.split(/\r?\n/).filter(Boolean).length : 0, error: null };
+  } catch (err) {
+    return { clean: null, dirtyCount: null, error: String((err && err.message) || err).slice(0, 160) };
+  }
+}
+
+function worktreeBlocksPass(worktree) {
+  if (worktree.error) {
+    return {
+      result: "UNMEASURED",
+      reason: `读不出 A03 工作树状态（git status 失败：${worktree.error}）⇒ 不得判 PASS`,
+    };
+  }
+  if (!worktree.clean) {
+    return {
+      result: "IN_PROGRESS",
+      reason: `A03 工作树 dirty（${worktree.dirtyCount} 个变更）⇒ 证据不可归因到 clean HEAD`,
+    };
+  }
+  return null;
+}
+
+function listDatedEvidence(base) {
+  const evidenceDir = join(base, "evidence");
+  let entries;
+  try {
+    entries = readdirSync(evidenceDir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  return entries
+    .filter((entry) => entry.isDirectory() && DATE_EVIDENCE_DIR_RE.test(entry.name))
+    .map((entry) => entry.name)
+    .sort()
+    .reverse();
+}
+
+export function findLatestDateEvidence(base, rel) {
+  if (!rel.startsWith("internal/A03-xihe/evidence/")) return null;
+  const prefix = rel.slice("internal/A03-xihe/evidence/".length);
+  const names = listDatedEvidence(base);
+  if (names.includes(prefix)) return prefix;
+  const key = prefix.replace(/^[0-9]{4}-[0-9]{2}-[0-9]{2}-/, "");
+  return names.find((name) => name.replace(/^[0-9]{4}-[0-9]{2}-[0-9]{2}-/, "") === key) || null;
+}
+
+function datePrefixedEvidencePresent(base, rel) {
+  if (!rel.startsWith("internal/A03-xihe/evidence/")) return false;
+  const prefix = rel.slice("internal/A03-xihe/evidence/".length);
+  return listDatedEvidence(base).includes(prefix);
+}
+
+function resolveDatedEvidence(rootDir, rel) {
+  if (!rel.startsWith("internal/A03-xihe/evidence/")) return join(rootDir, rel);
+  const exact = join(rootDir, rel);
+  if (existsSync(exact)) return exact;
+  const base = join(rootDir, "internal", "A03-xihe");
+  const found = findLatestDateEvidence(base, rel.replace(/\/+$/, ""));
+  return found ? join(base, "evidence", found) : exact;
+}
+
+function gateEvidenceCheck(gate, rootDir) {
+  if (!gate.evidencePaths.length) {
+    return { result: "PASS", reason: `${gate.id} 无文件证据（判据由 gate status 与条令读数承担）` };
+  }
+  const base = join(rootDir, "internal", "A03-xihe");
+  for (const rel of gate.evidencePaths) {
+    const abs = resolveDatedEvidence(rootDir, rel);
+    const dates = datePrefixedEvidencePresent(base, rel);
+    const generic = existsSync(abs);
+    if (!dates && !generic) {
+      return { result: "UNMEASURED", reason: `${gate.id} 证据缺失：${rel}` };
+    }
+  }
+  const missing = gate.evidencePaths.filter((rel) => {
+    if (!rel.startsWith("internal/A03-xihe/evidence/")) return !existsSync(join(rootDir, rel));
+    return !datePrefixedEvidencePresent(base, rel) && !existsSync(join(rootDir, rel));
+  });
+  if (missing.length) return { result: "UNMEASURED", reason: `${gate.id} 证据缺失：${missing.join(", ")}` };
+  return { result: "PASS", reason: `${gate.id} 证据路径存在：${gate.evidencePaths.join(", ")}` };
+}
+
+function dimensionEvidencePaths(base, id) {
+  const artifactByDimension = {
+    W1: (dir) => existsSync(join(dir, "journey-result.json")),
+    W2: (dir) => existsSync(join(dir, "faces.json")),
+    W5: (dir) => {
+      const file = join(dir, "human-review.json");
+      if (!existsSync(file)) return false;
+      try {
+        const manifest = JSON.parse(readFileSync(file, "utf8"));
+        return Array.isArray(manifest.reviewedFaces) && manifest.w4Evidence;
+      } catch {
+        return false;
+      }
+    },
+  };
+  const evidenceDir = join(base, "evidence");
+  for (const name of listDatedEvidence(base)) {
+    if (artifactByDimension[id]?.(join(evidenceDir, name))) {
+      return [`internal/A03-xihe/evidence/${name}`];
+    }
+  }
+  const suffix = id.slice(1);
+  const names = listDatedEvidence(base);
+  for (const name of names) {
+    const slug = name.replace(/^[0-9]{4}-[0-9]{2}-[0-9]{2}-/, "");
+    if (new RegExp(`(^|[-_])w${suffix}([-_]|$)`).test(slug)) {
+      return [`internal/A03-xihe/evidence/${name}`];
+    }
+  }
+  return [];
+}
+
+function inheritedDimensionEvidence(milestone, id) {
+  const suffix = id.slice(1);
+  return (milestone.evidencePaths || []).filter((rel) => {
+    if (!rel.startsWith("internal/A03-xihe/evidence/")) return false;
+    const slug = rel.replace(/^internal\/A03-xihe\/evidence\/[0-9]{4}-[0-9]{2}-[0-9]{2}-/, "");
+    return new RegExp(`(^|[-_])w${suffix}([-_]|$)`).test(slug);
+  });
+}
+
+function milestoneRow(record, check) {
+  return {
+    id: record.id,
+    kind: record.record_type === "milestone" ? "milestone" : "gate",
+    declaredStatus: record.status,
+    result: check.result,
+    blocking: check.result !== "PASS",
+    reason: check.reason,
+    evidencePaths: record.evidencePaths || [],
+  };
+}
+
+function evidenceRow(id, kind, evidencePaths, declaredStatus, check) {
+  return {
+    id,
+    kind,
+    declaredStatus,
+    result: check.result,
+    blocking: check.result !== "PASS",
+    reason: check.reason,
+    evidencePaths,
+    evidenceDirs: check.evidence || [],
+  };
+}
+
 function splitRow(line) {
   const trimmed = line.trim();
   if (!trimmed.startsWith("|")) return null;
@@ -345,15 +609,18 @@ function evidenceState(absDir) {
 }
 
 function evidenceCheck(row, rootDir) {
-  const base = join(rootDir, "internal", "A03-xihe");
   if (!row.evidencePaths.length) {
     return {
       result: row.id.startsWith("W") ? "UNMEASURED" : "FAIL",
-      reason: "合同证据列未给出 evidence/ 路径",
+      reason: `${row.id} 未给出 evidence/ 路径`,
       evidence: [],
     };
   }
-  const evidence = row.evidencePaths.map((rel) => join(base, rel));
+  // 新口径路径以 one/ 根为基准（internal/A03-xihe/evidence/...）；旧合同夹具
+  // 仍传 evidence/...，两者都只拼一次 rootDir，避免 internal/A03-xihe 重复。
+  const evidence = row.evidencePaths.map((rel) =>
+    isAbsolute(rel) ? rel : resolveDatedEvidence(rootDir, rel),
+  );
   for (let i = 0; i < evidence.length; i += 1) {
     const state = evidenceState(evidence[i]);
     if (!state.exists) {
@@ -376,128 +643,6 @@ function evidenceCheck(row, rootDir) {
     reason: `证据目录存在且非空（${evidenceState(evidence[0]).entries} 个顶层条目）`,
     evidence,
   };
-}
-
-/**
- * A1/A4/A5 这类「快照证据」行的统一入口：目录非空只说明有东西，
- * 必须再经合同 §0-1 的绑定判据才算可复核。缺声明 ⇒ UNMEASURED（不是 PASS）。
- */
-function checkEvidenceBound(row, rootDir, headState, driftRunner) {
-  const base = evidenceCheck(row, rootDir);
-  if (base.result !== "PASS") return base;
-  const binding = readEvidenceHeadBinding(base.evidence);
-  const blocked = applyHeadBinding(row, binding, headState, driftRunner, base.reason);
-  if (blocked) return { ...base, ...blocked };
-  return {
-    ...base,
-    reason: `${base.reason}；证据HEAD=${shortHead(binding.head)}（${binding.field}@${binding.file.split(/[\\/]/).pop()}）与现行HEAD一致`,
-  };
-}
-
-function checkA2(row, rootDir) {
-  const baseCheck = evidenceCheck(row, rootDir);
-  if (baseCheck.result !== "PASS") return baseCheck;
-  const artifact = join(baseCheck.evidence[0], "derived-artifact.md");
-  if (!existsSync(artifact)) {
-    return { ...baseCheck, result: "FAIL", reason: `A2 工件缺失：${artifact}` };
-  }
-  const actual = createHash("sha256").update(readFileSync(artifact)).digest("hex");
-  if (actual !== EXPECTED_A2_SHA) {
-    return {
-      ...baseCheck,
-      result: "FAIL",
-      reason: `A2 sha256 不符：期望 ${EXPECTED_A2_SHA}，实际 ${actual}`,
-    };
-  }
-  return {
-    ...baseCheck,
-    result: "PASS",
-    reason:
-      `A2 工件 sha256 匹配（${actual.slice(0, 8)}…${actual.slice(-6)}）；` +
-      `${assertEvidenceHeadCurrent({ rowId: "A2", kind: HEAD_BINDING_KINDS.A2 }).reason}`,
-  };
-}
-
-function checkA3(row, rootDir, psqlRunner) {
-  const baseCheck = evidenceCheck(row, rootDir);
-  if (baseCheck.result !== "PASS") return baseCheck;
-
-  let runLine;
-  try {
-    runLine = psqlRunner(
-      `SELECT status, origin, trigger_source, COALESCE(parent_run_id::text,''), assistant_chars ` +
-        `FROM chat_runs WHERE id='${A3_RUN_ID}';`,
-    ).trim();
-  } catch (err) {
-    return { ...baseCheck, result: "FAIL", reason: `A3 DB 查询失败：${err.message}` };
-  }
-  const line = runLine.split(/\r?\n/).find(Boolean);
-  if (!line) return { ...baseCheck, result: "FAIL", reason: `A3 run 不存在：${A3_RUN_ID}` };
-
-  const [status, origin, trigger, parentRunId, assistantChars] = line.split("|");
-  const failures = [];
-  if (status !== "succeeded") failures.push(`status=${status}`);
-  if (origin !== "scheduled") failures.push(`origin=${origin}`);
-  if (trigger !== "chain") failures.push(`trigger_source=${trigger}`);
-  if (!parentRunId) failures.push("parent_run_id 为空");
-  if (!(Number(assistantChars) > 0)) failures.push(`assistant_chars=${assistantChars}`);
-
-  let toolCount;
-  try {
-    toolCount = Number(
-      psqlRunner(
-        `SELECT COALESCE(MAX(tool_count), -1) FROM chat_run_provider_requests ` +
-          `WHERE run_id='${A3_RUN_ID}';`,
-      ).trim(),
-    );
-  } catch (err) {
-    return { ...baseCheck, result: "FAIL", reason: `A3 tool_count 查询失败：${err.message}` };
-  }
-  if (toolCount !== A3_EXPECTED_TOOL_COUNT) {
-    failures.push(`tool_count=${toolCount}`);
-  }
-
-  if (failures.length) {
-    return {
-      ...baseCheck,
-      result: "FAIL",
-      reason: `A3 run 读数不符：${failures.join(", ")}`,
-    };
-  }
-  return {
-    ...baseCheck,
-    result: "PASS",
-    reason:
-      `A3 ${A3_RUN_ID.slice(0, 8)}… ` +
-      `status=${status} origin=${origin} trigger=${trigger} ` +
-      `parent=${parentRunId.slice(0, 8)}… assistant_chars=${assistantChars} tool_count=${toolCount}；` +
-      `${assertEvidenceHeadCurrent({ rowId: "A3", kind: HEAD_BINDING_KINDS.A3 }).reason}`,
-  };
-}
-
-function applyContractStatus(row, check) {
-  if (row.status === "SUPERSEDED") {
-    return { result: "PASS", reason: `${check.reason}；合同行 SUPERSEDED（不计入）` };
-  }
-  if (check.result === "FAIL") return { result: "FAIL", reason: check.reason };
-  if (check.result === "UNMEASURED") {
-    return { result: "UNMEASURED", reason: check.reason };
-  }
-  if (row.status === "PASS") {
-    return check.result === "PASS"
-      ? { result: "PASS", reason: check.reason }
-      : { result: check.result, reason: check.reason };
-  }
-  if (row.status === "IN_PROGRESS") {
-    return { result: "IN_PROGRESS", reason: `${check.reason}；合同状态 IN_PROGRESS` };
-  }
-  if (row.status === "UNMEASURED") {
-    return { result: "UNMEASURED", reason: `${check.reason}；合同状态 UNMEASURED` };
-  }
-  if (row.status === "FAIL") {
-    return { result: "FAIL", reason: `${check.reason}；合同状态 FAIL` };
-  }
-  return { result: "FAIL", reason: `${check.reason}；未知合同状态 ${row.status}` };
 }
 
 function findLatestRun(dir) {
@@ -939,22 +1084,30 @@ export function checkW2(row, rootDir, headState = { head: null, error: "未注�
   };
 }
 
+function issueDispositionProblems(issues) {
+  const noDisposition = [];
+  for (const issue of issues) {
+    const disposition = issue?.disposition && typeof issue.disposition === "object" ? issue.disposition : {};
+    const kind = String(disposition.kind || "").trim().toLowerCase();
+    const value = String(disposition.value || "").trim();
+    const repairedByCard = /^(task|D)-\d+$/i.test(value);
+    const accepted = kind === "accepted" && Boolean(disposition.reason?.trim?.());
+    if (!((kind === "fixed" && repairedByCard) || accepted)) {
+      noDisposition.push(String(issue?.id || issue?.face || "?").slice(0, 60));
+    }
+  }
+  return noDisposition;
+}
+
 /**
- * W4：人机协同验收（task-1342）。
+ * W4：Agent 实跑验收（milestones `MVP.md` W4 维度）。
  *
- * 与 W1/W2 的区别：这里证明的不是「脚本能跑通」，而是「用户本人在有头浏览器里逐面看过」。
  * 证据清单固定为 `<W4 证据目录>/human-review.json`：
  *   - `a03Head` + `worktreeDirty:false`：绑定一份干净提交；
- *   - `present:true` + `session.by/startedAt/endedAt`：用户在场的时间窗；
- *   - `session.faces[]`：逐面 `已看过 / 发现问题`；
- *   - `reviewedFaces[]`：覆盖 8 个 MVP 核心面；
-   - `issues[].disposition`：每个问题都有修复卡号或明示接受。
- *
- * 结果语义（与合同 §3.2 一致）：
-   - 尚未留痕（目录/清单不存在）⇒ **IN_PROGRESS**，不是 FAIL；
-   - 缺用户在场记录 / 截图 / 问题去向 ⇒ **FAIL**；
-   - `a03Head` 与当前 HEAD 不一致 ⇒ **IN_PROGRESS**（要重跑，不是「没点过」）；
- *   - 四条齐全 ⇒ **PASS**。
+ *   - `screenshots[]`：覆盖 8 个核心面，路径必须是证据目录内相对文件；
+ *   - `faces[].operation`（兼容旧清单的 `steps`）：每面有真实操作步骤与结论；
+ *   - `realRun`：真实 provider/model、runId、非空回复与 terminalStatus=succeeded；
+ *   - `issues[].disposition`：每个问题都有修复卡号或明示接受。
  */
 export function checkW4(
   row,
@@ -963,20 +1116,10 @@ export function checkW4(
   driftRunner = null,
 ) {
   const base = evidenceCheck(row, rootDir);
-  if (base.result !== "PASS") {
-    return {
-      ...base,
-      result: "IN_PROGRESS",
-      reason: `${base.reason}（W4 尚未留痕；默认 IN_PROGRESS，不是 FAIL）`,
-    };
-  }
+  if (base.result !== "PASS") return base;
   const manifestPath = join(base.evidence[0], W4_MANIFEST);
   if (!existsSync(manifestPath)) {
-    return {
-      ...base,
-      result: "IN_PROGRESS",
-      reason: `缺 ${W4_MANIFEST}：用户尚未完成人机协同走查（默认 IN_PROGRESS，不是 FAIL）`,
-    };
+    return { ...base, result: "UNMEASURED", reason: `缺 ${W4_MANIFEST}，无法机械复核 W4` };
   }
   let manifest;
   try {
@@ -985,174 +1128,22 @@ export function checkW4(
     return { ...base, result: "FAIL", reason: `${W4_MANIFEST} 解析失败：${err.message}` };
   }
 
-  // ① 用户在场的会话记录：present 必须是显式 true，且时间窗可解析。
-  const session = manifest.session && typeof manifest.session === "object" ? manifest.session : {};
-  const present = manifest.present === true && session.present === true;
-  const startedAt = typeof session.startedAt === "string" ? session.startedAt.trim() : "";
-  const endedAt = typeof session.endedAt === "string" ? session.endedAt.trim() : "";
-  const sessionStarted = startedAt ? Date.parse(startedAt) : Number.NaN;
-  const sessionEnded = endedAt ? Date.parse(endedAt) : Number.NaN;
-  const windowOk =
-    Number.isFinite(sessionStarted) &&
-    Number.isFinite(sessionEnded) &&
-    sessionEnded >= sessionStarted;
-  if (!present || !windowOk) {
-    return {
-      ...base,
-      result: "FAIL",
-      reason:
-        "缺用户在场会话记录（present:true + session.startedAt/endedAt 时间窗）⇒ FAIL",
-    };
-  }
-
-  // ② 逐面「已看过」：reviewedFaces 覆盖 8 个核心面，且每面都有记录。
-  const reviewedFaces = Array.isArray(manifest.reviewedFaces) ? manifest.reviewedFaces : [];
-  const reviewed = new Set(reviewedFaces.map((face) => String(face).toLowerCase()));
-  const missingFaces = W4_REQUIRED_FACES.filter((face) => !reviewed.has(face));
-  const sessionFaces = Array.isArray(session.faces) ? session.faces : [];
-  const reviewedSessionFaces = new Set(
-    sessionFaces
-      .filter((entry) => entry && String(entry.status || "").toLowerCase() === "reviewed")
-      .map((entry) => String(entry.face || "").toLowerCase()),
-  );
-  const missingSessionFaces = W4_REQUIRED_FACES.filter((face) => !reviewedSessionFaces.has(face));
-  if (missingFaces.length || missingSessionFaces.length) {
-    return {
-      ...base,
-      result: "FAIL",
-      reason:
-        `用户在场记录未覆盖核心面：${[...new Set([...missingFaces, ...missingSessionFaces])].join("/")}`,
-    };
-  }
-
-  // ③ 每面 ≥1 张用户操作时刻的截图。
-  const shots = Array.isArray(manifest.screenshots) ? manifest.screenshots : [];
-  const shotProblems = [];
-  for (const face of W4_REQUIRED_FACES) {
-    const entries = shots.filter((shot) => String(shot?.face || "").toLowerCase() === face);
-    if (!entries.length) {
-      shotProblems.push(`${face}:无截图`);
-      continue;
-    }
-    for (const shot of entries) {
-      const rel = typeof shot.path === "string" ? shot.path.trim() : "";
-      const takenAt = typeof shot.takenAt === "string" ? Date.parse(shot.takenAt) : Number.NaN;
-      const insideWindow = Number.isFinite(takenAt) && takenAt >= sessionStarted && takenAt <= sessionEnded;
-      if (!insideWindow) shotProblems.push(`${face}:截图时间不在用户在场窗口`);
-      if (!rel) {
-        shotProblems.push(`${face}:截图路径为空`);
-        continue;
-      }
-      if (isAbsolute(rel) || rel.includes("..")) {
-        shotProblems.push(`${face}:截图必须是证据目录内的相对路径`);
-        continue;
-      }
-      if (!existsSync(join(base.evidence[0], rel))) {
-        shotProblems.push(`${face}:缺 ${rel}`);
-      }
-    }
-  }
-  if (shotProblems.length) {
-    return {
-      ...base,
-      result: "FAIL",
-      reason: `用户操作截图不足：${shotProblems.slice(0, 6).join(", ")}`,
-    };
-  }
-
-  // ④ 问题全部有去向：修复卡号（task-/D-）或明示接受（accepted 且带 reason）。
-  const issues = Array.isArray(manifest.issues) ? manifest.issues : [];
-  const noDisposition = [];
-  for (const issue of issues) {
-    const disposition = issue?.disposition && typeof issue.disposition === "object" ? issue.disposition : {};
-    const kind = String(disposition.kind || "").trim().toLowerCase();
-    const value = String(disposition.value || "").trim();
-    const repairedByCard = /^(task|D)-\d+$/i.test(value);
-    const accepted = kind === "accepted" && Boolean(disposition.reason?.trim?.());
-    const hasDisposition =
-      (kind === "fixed" && repairedByCard) ||
-      (kind === "accepted" && accepted);
-    if (!hasDisposition) {
-      noDisposition.push(String(issue?.id || issue?.face || "?").slice(0, 60));
-    }
-  }
-  if (noDisposition.length) {
-    return {
-      ...base,
-      result: "FAIL",
-      reason: `发现问题未处置（既无修复卡号也无明示接受）：${noDisposition.join(", ")}`,
-    };
-  }
-
-  // ④ HEAD 绑定：缺 a03Head / 脏树 / HEAD 漂移都属于「要重跑」，记 IN_PROGRESS。
   const capturedHead = typeof manifest.a03Head === "string" ? manifest.a03Head.trim() : "";
   if (!isHeadShaped(capturedHead)) {
     return {
       ...base,
       result: "UNMEASURED",
-      reason: `${W4_MANIFEST} 缺 a03Head（或格式非法），无法把用户走查归因到提交`,
+      reason: `${W4_MANIFEST} 缺 a03Head（或格式非法），无法把实跑归因到提交`,
     };
   }
   if (manifest.worktreeDirty !== false) {
     return {
       ...base,
       result: "IN_PROGRESS",
-      reason: `${W4_MANIFEST} 绑定的工作树不干净（worktreeDirty=${String(manifest.worktreeDirty)}）⇒ 需重跑`,
+      reason: `${W4_MANIFEST} 绑定的工作树不干净（worktreeDirty=${String(manifest.worktreeDirty)}）⇒ 需在 clean HEAD 重跑`,
     };
   }
-  const blocked = applyHeadBinding(row, { head: capturedHead }, headState, driftRunner);
-  if (blocked) return { ...base, ...blocked };
 
-  return {
-    ...base,
-    result: "PASS",
-    reason:
-      `W4 用户在场 ${startedAt}–${endedAt}；8 个核心面逐面看过 + 截图；` +
-      `${issues.length} 个问题均有去向；证据HEAD=${shortHead(capturedHead)} 与现行HEAD一致`,
-  };
-}
-
-/**
- * W4'：Lead 实跑 + 真实截图审阅（合同 v1.9 §3.3；用户 2026-12-08 裁定）。
- *
- * 证据清单固定为 `<W4' 证据目录>/human-review.json`：
- *   - `a03Head` + `worktreeDirty:false`：绑定一份干净提交；
- *   - `screenshots[]`：覆盖 8 个核心面，路径必须是证据目录内相对文件；
- *   - `faces[]`：每面至少有 operation 记录；`issues[].disposition` 全部有去向。
- *
- * 与 W4 的差异：不再要求 `present:true` / 用户在场时间窗；
- * 这是范围收窄，不是等价替代。
- */
-export function checkW4Prime(
-  row,
-  rootDir,
-  headState = { head: null, error: "未注入 HEAD" },
-  driftRunner = null,
-) {
-  const base = evidenceCheck(row, rootDir);
-  if (base.result !== "PASS") {
-    return {
-      ...base,
-      result: "IN_PROGRESS",
-      reason: `${base.reason}（W4' 尚未留痕；默认 IN_PROGRESS，不是 FAIL）`,
-    };
-  }
-  const manifestPath = join(base.evidence[0], W4_PRIME_MANIFEST);
-  if (!existsSync(manifestPath)) {
-    return {
-      ...base,
-      result: "IN_PROGRESS",
-      reason: `缺 ${W4_PRIME_MANIFEST}：Lead 尚未完成真实栈走查（默认 IN_PROGRESS，不是 FAIL）`,
-    };
-  }
-  let manifest;
-  try {
-    manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-  } catch (err) {
-    return { ...base, result: "FAIL", reason: `${W4_PRIME_MANIFEST} 解析失败：${err.message}` };
-  }
-
-  // ① 8 个核心面：每面有 shots[]、且至少一张真实存在的截图。
   const shots = Array.isArray(manifest.screenshots) ? manifest.screenshots : [];
   const shotProblems = [];
   for (const face of W4_REQUIRED_FACES) {
@@ -1173,16 +1164,16 @@ export function checkW4Prime(
     return {
       ...base,
       result: "FAIL",
-      reason: `W4' 真实截图不足：${shotProblems.slice(0, 6).join(", ")}`,
+      reason: `W4 真实截图不足：${shotProblems.slice(0, 6).join(", ")}`,
     };
   }
 
-  // ② 每面有操作步骤与结论（faces[]），不能用空对象冒充已走查。
   const faces = Array.isArray(manifest.faces) ? manifest.faces : [];
   const operationProblems = [];
   for (const face of W4_REQUIRED_FACES) {
     const entry = faces.find((item) => String(item?.face || "").toLowerCase() === face);
-    if (!entry || !String(entry.operation || "").trim()) {
+    const operation = String(entry?.operation ?? entry?.steps ?? "").trim();
+    if (!entry || !operation) {
       operationProblems.push(`${face}:缺操作步骤`);
       continue;
     }
@@ -1195,47 +1186,36 @@ export function checkW4Prime(
     return {
       ...base,
       result: "FAIL",
-      reason: `W4' 走查记录不足：${operationProblems.slice(0, 6).join(", ")}`,
+      reason: `W4 走查记录不足：${operationProblems.slice(0, 6).join(", ")}`,
     };
   }
 
-  // ③ 问题全部有去向：修复卡号（task-/D-）或明示接受（accepted 且带 reason）。
-  const issues = Array.isArray(manifest.issues) ? manifest.issues : [];
-  const noDisposition = [];
-  for (const issue of issues) {
-    const disposition = issue?.disposition && typeof issue.disposition === "object" ? issue.disposition : {};
-    const kind = String(disposition.kind || "").trim().toLowerCase();
-    const value = String(disposition.value || "").trim();
-    const repairedByCard = /^(task|D)-\d+$/i.test(value);
-    const accepted = kind === "accepted" && Boolean(disposition.reason?.trim?.());
-    if (!((kind === "fixed" && repairedByCard) || accepted)) {
-      noDisposition.push(String(issue?.id || issue?.face || "?").slice(0, 60));
-    }
+  const realRun = manifest.realRun && typeof manifest.realRun === "object" ? manifest.realRun : {};
+  const realRunProblems = [];
+  for (const field of ["runId", "provider", "model", "assistantText"]) {
+    if (!String(realRun[field] ?? "").trim()) realRunProblems.push(`realRun.${field} 为空`);
   }
+  if (String(realRun.terminalStatus || "").toLowerCase() !== "succeeded") {
+    realRunProblems.push(`realRun.terminalStatus=${String(realRun.terminalStatus)}`);
+  }
+  if (realRunProblems.length) {
+    return {
+      ...base,
+      result: "FAIL",
+      reason: `W4 缺真实 Agent 执行证据：${realRunProblems.join(", ")}`,
+    };
+  }
+
+  const issues = Array.isArray(manifest.issues) ? manifest.issues : [];
+  const noDisposition = issueDispositionProblems(issues);
   if (noDisposition.length) {
     return {
       ...base,
       result: "FAIL",
-      reason: `W4' 发现问题未处置：${noDisposition.join(", ")}`,
+      reason: `W4 发现问题未处置：${noDisposition.join(", ")}`,
     };
   }
 
-  // ④ HEAD 绑定：缺 a03Head / 脏树 / HEAD 漂移都属于「要重跑」，记 IN_PROGRESS。
-  const capturedHead = typeof manifest.a03Head === "string" ? manifest.a03Head.trim() : "";
-  if (!isHeadShaped(capturedHead)) {
-    return {
-      ...base,
-      result: "UNMEASURED",
-      reason: `${W4_PRIME_MANIFEST} 缺 a03Head（或格式非法），无法把走查归因到提交`,
-    };
-  }
-  if (manifest.worktreeDirty !== false) {
-    return {
-      ...base,
-      result: "IN_PROGRESS",
-      reason: `${W4_PRIME_MANIFEST} 绑定的工作树不干净（worktreeDirty=${String(manifest.worktreeDirty)}）⇒ 需重跑`,
-    };
-  }
   const blocked = applyHeadBinding(row, { head: capturedHead }, headState, driftRunner);
   if (blocked) return { ...base, ...blocked };
 
@@ -1243,90 +1223,258 @@ export function checkW4Prime(
     ...base,
     result: "PASS",
     reason:
-      `W4' Lead 实跑：8 个核心面真实截图 + 操作步骤；` +
-      `${issues.length} 个问题均有去向；证据HEAD=${shortHead(capturedHead)} 与现行HEAD一致`,
+      `W4 Agent 实跑 ${String(realRun.runId).slice(0, 8)} provider=${realRun.provider}；` +
+      `8 个核心面真实截图 + 操作步骤；${issues.length} 个问题均有去向；` +
+      `证据HEAD=${shortHead(capturedHead)} 与现行HEAD一致`,
   };
 }
 
-function defaultPsqlRunner(sql) {
-  return execFileSync(
-    "docker",
-    [
-      "exec",
-      A3_CONTAINER,
-      "psql",
-      "-U",
-      A3_USER,
-      "-d",
-      A3_DATABASE,
-      "-At",
-      "-F",
-      "|",
-      "-c",
-      sql,
-    ],
-    { encoding: "utf8", windowsHide: true },
-  ).trim();
+function resolveEvidenceRef(baseDir, rootDir, ref) {
+  const rel = typeof ref === "string" ? ref.trim() : "";
+  if (!rel || isAbsolute(rel) || rel.includes("..")) return null;
+  for (const candidate of [
+    join(baseDir, rel),
+    join(rootDir, rel),
+    join(rootDir, "internal", "A03-xihe", rel),
+  ]) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+/**
+ * W5：人机协同签字（milestones `MVP.md` W5 维度）。
+ *
+ * 用户在 W4 证据上逐面签字，不重新截图；`w4Evidence.path` + `sha256`
+ * 必须指向同一 `a03Head` 的 W4 `human-review.json`。
+ */
+export function checkW5(
+  row,
+  rootDir,
+  headState = { head: null, error: "未注入 HEAD" },
+  driftRunner = null,
+) {
+  const base = evidenceCheck(row, rootDir);
+  if (base.result !== "PASS") return base;
+  const manifestPath = join(base.evidence[0], "human-review.json");
+  if (!existsSync(manifestPath)) {
+    return { ...base, result: "UNMEASURED", reason: "缺 human-review.json，无法机械复核 W5 签字" };
+  }
+  let manifest;
+  try {
+    manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  } catch (err) {
+    return { ...base, result: "FAIL", reason: `W5 human-review.json 解析失败：${err.message}` };
+  }
+
+  const session = manifest.session && typeof manifest.session === "object" ? manifest.session : {};
+  const startedAt = typeof session.startedAt === "string" ? session.startedAt.trim() : "";
+  const endedAt = typeof session.endedAt === "string" ? session.endedAt.trim() : "";
+  const sessionStarted = startedAt ? Date.parse(startedAt) : Number.NaN;
+  const sessionEnded = endedAt ? Date.parse(endedAt) : Number.NaN;
+  if (manifest.present !== true || session.present !== true) {
+    return { ...base, result: "FAIL", reason: "W5 缺用户在场记录（present:true）" };
+  }
+  if (!Number.isFinite(sessionStarted) || !Number.isFinite(sessionEnded) || sessionEnded < sessionStarted) {
+    return { ...base, result: "FAIL", reason: "W5 用户在场时间窗缺失或非法" };
+  }
+
+  const reviewedFaces = Array.isArray(manifest.reviewedFaces) ? manifest.reviewedFaces : [];
+  const reviewed = new Set(reviewedFaces.map((face) => String(face).toLowerCase()));
+  const missingFaces = W4_REQUIRED_FACES.filter((face) => !reviewed.has(face));
+  if (missingFaces.length) {
+    return {
+      ...base,
+      result: "FAIL",
+      reason: `W5 签字未覆盖核心面：${missingFaces.join("/")}`,
+    };
+  }
+
+  const issues = Array.isArray(manifest.issues) ? manifest.issues : [];
+  const noDisposition = issueDispositionProblems(issues);
+  if (noDisposition.length) {
+    return { ...base, result: "FAIL", reason: `W5 发现问题未处置：${noDisposition.join(", ")}` };
+  }
+
+  const capturedHead = typeof manifest.a03Head === "string" ? manifest.a03Head.trim() : "";
+  if (!isHeadShaped(capturedHead)) {
+    return { ...base, result: "UNMEASURED", reason: "W5 缺 a03Head（或格式非法），无法归因签字" };
+  }
+  if (manifest.worktreeDirty !== false) {
+    return {
+      ...base,
+      result: "IN_PROGRESS",
+      reason: `W5 绑定的工作树不干净（worktreeDirty=${String(manifest.worktreeDirty)}）⇒ 需在 clean HEAD 重签`,
+    };
+  }
+
+  const w4Evidence = manifest.w4Evidence && typeof manifest.w4Evidence === "object"
+    ? manifest.w4Evidence
+    : {};
+  // 先证明引用的是同一 HEAD 的 W4 清单，再谈文件哈希；否则“重跑”会被误报成“篡改”。
+  const w4RefPath = resolveEvidenceRef(base.evidence[0], rootDir, w4Evidence.path);
+  if (!w4RefPath) {
+    return { ...base, result: "FAIL", reason: "W5 w4Evidence.path 缺失、越界或指向不存在的文件" };
+  }
+  let w4Manifest;
+  try {
+    w4Manifest = JSON.parse(readFileSync(w4RefPath, "utf8"));
+  } catch (err) {
+    return { ...base, result: "FAIL", reason: `W5 引用的 W4 清单解析失败：${err.message}` };
+  }
+  if (!isHeadShaped(w4Manifest.a03Head) || String(w4Manifest.a03Head).slice(0, 8) !== capturedHead.slice(0, 8)) {
+    return {
+      ...base,
+      result: "FAIL",
+      reason: `W5 引用的 W4 a03Head=${shortHead(w4Manifest.a03Head)} 与 W5 a03Head=${shortHead(capturedHead)} 不同`,
+    };
+  }
+  if (w4Manifest.worktreeDirty !== false) {
+    return {
+      ...base,
+      result: "FAIL",
+      reason: `W5 引用的 W4 清单不是 clean HEAD（worktreeDirty=${String(w4Manifest.worktreeDirty)}）`,
+    };
+  }
+  const blocked = applyHeadBinding(row, { head: capturedHead }, headState, driftRunner);
+  if (blocked) return { ...base, ...blocked };
+
+  const w4Path = w4RefPath;
+  const expectedSha = String(w4Evidence.sha256 || "").trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(expectedSha)) {
+    return { ...base, result: "FAIL", reason: "W5 w4Evidence.sha256 缺失或不是 64 位 hex" };
+  }
+  const actualSha = createHash("sha256").update(readFileSync(w4Path)).digest("hex");
+  if (actualSha !== expectedSha) {
+    return {
+      ...base,
+      result: "FAIL",
+      reason: `W5 w4Evidence SHA-256 不符：期望 ${expectedSha.slice(0, 8)}…，实际 ${actualSha.slice(0, 8)}…`,
+    };
+  }
+  return {
+    ...base,
+    result: "PASS",
+    reason:
+      `W5 用户签字 ${startedAt}–${endedAt}；8 面 reviewedFaces 齐；` +
+      `W4 证据 SHA-256 匹配；证据HEAD=${shortHead(capturedHead)} 与现行HEAD一致`,
+  };
 }
 
 export function verify(options = {}) {
   const rootDir = resolve(options.rootDir || ONE_ROOT);
-  const contractPath = resolve(options.contractPath || join(rootDir, "internal", "A03-xihe", "docs", "xh-mvp-acceptance-contract-v1.md"));
-  const psqlRunner = options.psqlRunner || defaultPsqlRunner;
   const headRunner = options.headRunner || defaultHeadRunner(rootDir);
-  // 全行共用一份 HEAD 读数与漂移计算器：既避免 8 次 git 调用，也保证 8 行看到同一个快照
-  // （分开读会在跨提交窗口里出现「同一份报告两行不同 HEAD」的不可复核读数）。
+  // 全行共用一份 HEAD 读数：分开读会在跨提交窗口里出现「同一份报告两行不同 HEAD」。
   const headState = readHeadState(headRunner);
   const driftRunner = options.driftRunner || defaultDriftRunner;
   const allowInProgress = Boolean(options.allowInProgress);
   const coverageRunner = options.coverageRunner || defaultCoverageRunner(rootDir);
-  // task-1394：`--release` 才把 en 覆盖率从「只读附注」翻成硬判据。
-  // 默认关闭 ⇒ 既有 8/8 的 exit 语义一字未改（翻译发生在定稿之后，参与 8/8 会让 W3 恒红）。
   const release = Boolean(options.release);
-  const text = readFileSync(contractPath, "utf8");
-  const contract = parseContract(text);
-
-  const byId = new Map(contract.rows.map((row) => [row.id, row]));
+  const milestoneState = loadMilestoneState(rootDir, options);
+  const worktree = readWorktreeState(rootDir, options.worktreeRunner);
+  const passGate = worktreeBlocksPass(worktree);
+  const base = join(rootDir, "internal", "A03-xihe");
+  const gatesById = new Map(milestoneState.gates.map((gate) => [gate.id, gate]));
+  const dimensionIds = milestoneState.milestone.acceptance_dimensions;
   const rows = [];
-  for (const id of REQUIRED_IDS) {
-    const row = byId.get(id);
-    if (!row) {
-      rows.push({
-        id,
-        contractStatus: "MISSING",
-        result: "FAIL",
-        blocking: true,
-        reason: "合同 §2 缺行",
-        evidencePaths: [],
-      });
+
+  for (const gate of milestoneState.gates) {
+    const status = statusCheck(gate.status, gate.id);
+    if (!status.ok) {
+      rows.push(milestoneRow(gate, { result: status.result, reason: status.reason }));
       continue;
     }
-    let check;
-    if (id === "A2") check = checkA2(row, rootDir);
-    else if (id === "A3") check = checkA3(row, rootDir, psqlRunner);
-    else if (id === "W1") check = checkW1(row, rootDir, headState, driftRunner);
-    else if (id === "W2") check = checkW2(row, rootDir, headState, driftRunner);
-    else if (id === "W3") check = checkW3(row, rootDir, headState, driftRunner);
-    else if (id === "W4") check = checkW4(row, rootDir, headState, driftRunner);
-    else if (id === "W4'") check = checkW4Prime(row, rootDir, headState, driftRunner);
-    else check = checkEvidenceBound(row, rootDir, headState, driftRunner);
-    const final = applyContractStatus(row, check);
-    const blocking = !(
-      final.result === "PASS" || (allowInProgress && final.result === "IN_PROGRESS")
+    const missingPrereq = gate.depends_on.filter((id) => gatesById.get(id)?.status !== "passed");
+    if (missingPrereq.length) {
+      rows.push(
+        milestoneRow(gate, {
+          result: "IN_PROGRESS",
+          reason: `${gate.id} 前置 gate 未 passed：${missingPrereq.join("/")}`,
+        }),
+      );
+      continue;
+    }
+    const evidence = gateEvidenceCheck(gate, rootDir);
+    if (evidence.result !== "PASS") {
+      rows.push(milestoneRow(gate, evidence));
+      continue;
+    }
+    rows.push(
+      milestoneRow(gate, {
+        result: passGate ? passGate.result : "PASS",
+        reason: passGate ? `${status.reason}；${passGate.reason}` : `${status.reason}；${evidence.reason}`,
+      }),
     );
-    rows.push({
-      id,
-      contractStatus: row.status,
-      result: final.result,
-      blocking,
-      reason: final.reason,
-      evidencePaths: row.evidencePaths,
-    });
   }
 
-  const exitCode = rows.some((row) => row.blocking) ? 1 : 0;
+  for (const id of dimensionIds) {
+    const inherited = inheritedDimensionEvidence(milestoneState.milestone, id);
+    const discovered = dimensionEvidencePaths(base, id);
+    const record = {
+      id,
+      status: "pending",
+      evidencePaths:
+        options.dimensionEvidence?.[id] ?? (discovered.length ? discovered : inherited),
+    };
+    let check;
+    if (id === "W1") check = checkW1(record, rootDir, headState, driftRunner);
+    else if (id === "W2") check = checkW2(record, rootDir, headState, driftRunner);
+    else if (id === "W3") check = checkW3(record, rootDir, headState, driftRunner);
+    else if (id === "W4") check = checkW4(record, rootDir, headState, driftRunner);
+    else if (id === "W5") check = checkW5(record, rootDir, headState, driftRunner);
+    else {
+      check = { result: "UNMEASURED", reason: `${id} 无判定实现（milestones 新增维度须同步 verifier）` };
+    }
+    let final = check;
+    if (check.result === "PASS" && passGate) {
+      final = { ...check, result: passGate.result, reason: `${check.reason}；${passGate.reason}` };
+    }
+    rows.push(evidenceRow(id, "dimension", record.evidencePaths, record.status, final));
+  }
+
+  const status = statusCheck(milestoneState.milestone.status, "MVP");
+  let milestoneCheck;
+  if (!status.ok) {
+    milestoneCheck = { result: status.result, reason: status.reason };
+  } else {
+    const failingGates = milestoneState.gates.filter((gate) => gate.status !== "passed");
+    const failedDims = rows.filter((row) => row.kind === "dimension" && row.result !== "PASS");
+    if (failingGates.length) {
+      milestoneCheck = {
+        result: "IN_PROGRESS",
+        reason: `MVP status=passed 但 gate 未全 passed：${failingGates.map((gate) => gate.id).join("/")}`,
+      };
+    } else if (failedDims.length || passGate) {
+      milestoneCheck = {
+        result: passGate ? passGate.result : "FAIL",
+        reason:
+          `${failedDims.length ? failedDims.map((row) => `${row.id}=${row.result}`).join(", ") : "维度全 PASS"}` +
+          `${passGate ? `；${passGate.reason}` : ""}`,
+      };
+    } else {
+      milestoneCheck = { result: "PASS", reason: "MVP 全部 gate 与 W1–W5 均 PASS" };
+    }
+  }
+  const finalRows = [milestoneRow(milestoneState.milestone, milestoneCheck), ...rows];
+  for (const row of finalRows) {
+    row.blocking = !(row.result === "PASS" || (allowInProgress && row.result === "IN_PROGRESS"));
+  }
+  const orderedIds = ["MVP", ...milestoneState.gates.map((gate) => gate.id), ...dimensionIds];
+  const byId = new Map(finalRows.map((row) => [row.id, row]));
+  const orderedRows = orderedIds.map((id) =>
+    byId.get(id) || {
+      id,
+      kind: id === "MVP" ? "milestone" : id.startsWith("M") ? "gate" : "dimension",
+      declaredStatus: "MISSING",
+      result: "FAIL",
+      blocking: true,
+      reason: `${id} 不在 milestones 记录或验收维度里`,
+      evidencePaths: [],
+    },
+  );
+
+  const exitCode = orderedRows.some((row) => row.blocking) ? 1 : 0;
   let finalExit = exitCode;
-  // 覆盖率取数失败 ⇒ UNKNOWN，**不按 100% 放行**；但默认不改变 exit（report-only）。
   let enCoverage;
   try {
     enCoverage = evaluateEnCoverage(coverageRunner());
@@ -1337,12 +1485,14 @@ export function verify(options = {}) {
   enCoverage.blocking = release && enCoverage.state !== "OK";
   if (enCoverage.blocking) finalExit = 1;
   return {
-    schema: "mvp-verify/1",
+    schema: "mvp-verify/2",
     generatedAt: new Date().toISOString(),
-    contractPath,
+    milestonePath: milestoneState.milestone.path,
+    milestoneIndexPath: relative(rootDir, milestoneState.indexPath).replace(/\\/g, "/"),
+    worktree,
     allowInProgress,
     release,
-    rows,
+    rows: orderedRows,
     enCoverage,
     ok: finalExit === 0,
     exitCode: finalExit,
@@ -1352,7 +1502,7 @@ export function verify(options = {}) {
 export function formatText(report) {
   const lines = report.rows.map((row) => {
     const suffix = row.result === "IN_PROGRESS" && !row.blocking ? " [allowed]" : "";
-    return `${row.result} ${row.id} ${row.reason}${suffix}`;
+    return `${row.result} ${row.id} [${row.kind}] ${row.reason}${suffix}`;
   });
   const counts = report.rows.reduce(
     (acc, row) => {
@@ -1362,9 +1512,13 @@ export function formatText(report) {
     {},
   );
   // task-1394：en 覆盖只作**一行附注**，不占 rows、不进 counts ——
-  // 否则「8/8」会被读成 9 项，等于悄悄改了既有结论的含义。
+  // 否则「MVP + M0–M4 + W1–W5」会被读成 12 项，等于悄悄改了既有结论的含义。
   const tag = report.release ? "release-hard" : "report-only";
   lines.push(`[en-coverage][${tag}] ${enCoverageLine(report.enCoverage)}`);
+  lines.push(
+    `[worktree] clean=${String(report.worktree.clean)} dirty=${String(report.worktree.dirtyCount)}` +
+      `${report.worktree.error ? ` error=${report.worktree.error}` : ""}`,
+  );
   lines.push(
     `SUMMARY ok=${report.ok} exit=${report.exitCode} ` +
       `pass=${counts.PASS || 0} fail=${counts.FAIL || 0} ` +
@@ -1384,7 +1538,6 @@ function parseArgs(argv) {
     json: false,
     allowInProgress: false,
     release: false,
-    contractPath: null,
     rootDir: null,
     help: false,
   };
@@ -1393,14 +1546,11 @@ function parseArgs(argv) {
     if (arg === "--json") opts.json = true;
     else if (arg === "--allow-in-progress") opts.allowInProgress = true;
     else if (arg === "--release") opts.release = true;
-    else if (arg === "--contract") {
-      opts.contractPath = argv[i + 1];
-      i += 1;
-    } else if (arg === "--root") {
+    else if (arg === "--root") {
       opts.rootDir = argv[i + 1];
       i += 1;
     } else if (arg === "--help" || arg === "-h") opts.help = true;
-    else throw new Error(`未知参数：${arg}`);
+    else throw new Error(`未知参数：${arg}（合同已退役；--contract 不再接受，判定入口固定为 milestones）`);
   }
   return opts;
 }
@@ -1418,8 +1568,14 @@ export function runCli(argv, deps = {}) {
   if (opts.help) {
     stdout(
       [
-        "usage: mvp-verify.mjs [--json] [--allow-in-progress] [--release] [--contract <path>] [--root <dir>]",
+        "usage: mvp-verify.mjs [--json] [--allow-in-progress] [--release] [--root <dir>]",
+        "  判定入口固定为 internal/A03-xihe/milestones/index.json + MVP.md/M0-M4 frontmatter；",
+        "  行集 = MVP + M0-M4 + W1-W5；A1-A5 与 W4' 已退役，不再输出。",
+        "  证据按 evidence/YYYY-MM-DD-* 发现，不写死日期；A03 dirty tree 的 PASS 会被降级。",
+        "  --json    输出机读报告（与文本摘要共用同一 rows）",
+        "  --allow-in-progress  只放行 IN_PROGRESS（UNMEASURED/FAIL 仍 exit 1）",
         "  --release  把 en 覆盖率从 report-only 翻成硬判据（coverage<100% ⇒ exit 1 并点名缺篇）",
+        "  --root <dir>  以给定 one/ 根运行（默认当前仓）",
         "",
       ].join("\n"),
     );
@@ -1429,16 +1585,15 @@ export function runCli(argv, deps = {}) {
   try {
     report = verify({
       rootDir: opts.rootDir,
-      contractPath: opts.contractPath,
       allowInProgress: opts.allowInProgress,
       release: opts.release,
-      psqlRunner: deps.psqlRunner,
       headRunner: deps.headRunner,
       driftRunner: deps.driftRunner,
+      worktreeRunner: deps.worktreeRunner,
       coverageRunner: deps.coverageRunner,
     });
   } catch (err) {
-    stderr(`[mvp-verify] 合同/配置错误：${err.message}\n`);
+    stderr(`[mvp-verify] 里程碑/配置错误：${err.message}\n`);
     return { code: 1, report: null };
   }
   stdout(opts.json ? `${JSON.stringify(report, null, 2)}\n` : formatText(report));
