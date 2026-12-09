@@ -1,16 +1,32 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { COMPONENT_CATALOG } from "./component-catalog.generated";
+import ComponentCatalogPreview from "./ComponentCatalogPreview.vue";
+
+type Status = "canonical" | "bare-control" | "not-indexed";
+
+const STATUS_COPY: Record<Status, { label: string; description: string }> = {
+    canonical: {
+        label: "canonical",
+        description: "由分类 index 导出，可作为 XH 原语入口。",
+    },
+    "bare-control": {
+        label: "裸控件",
+        description: "已导出，但模板内直接包含原生控件标签。",
+    },
+    "not-indexed": {
+        label: "未接入",
+        description: "文件存在，但没有被分类 index 导出。",
+    },
+};
 
 const query = ref("");
 const category = ref("all");
+const status = ref<"all" | Status>("all");
 
 const rows = computed(() =>
     COMPONENT_CATALOG.categories.flatMap((group) =>
@@ -26,255 +42,331 @@ const filtered = computed(() => {
     const needle = query.value.trim().toLocaleLowerCase();
     return rows.value.filter((component) => {
         if (category.value !== "all" && component.category !== category.value) return false;
+        if (status.value !== "all" && component.status !== status.value) return false;
         if (!needle) return true;
         return [
             component.name,
             component.category,
             component.path,
             component.categoryDescription,
+            STATUS_COPY[component.status].label,
+            ...component.nativeControls,
         ].some((value) => value.toLocaleLowerCase().includes(needle));
     });
 });
+
+const groups = computed(() =>
+    COMPONENT_CATALOG.categories
+        .map((group) => ({
+            ...group,
+            filteredComponents: filtered.value.filter(
+                (component) => component.category === group.id,
+            ),
+        }))
+        .filter((group) => group.filteredComponents.length > 0),
+);
+
+const categoriesWithCounts = computed(() =>
+    COMPONENT_CATALOG.categories.map((group) => ({
+        ...group,
+        visibleCount: filtered.value.filter((component) => component.category === group.id).length,
+    })),
+);
 
 const usedCount = computed(() => rows.value.filter((component) => component.usageCount > 0).length);
 const previewCount = computed(
     () => rows.value.filter((component) => component.hasLivePreview).length,
 );
+const statusCounts = COMPONENT_CATALOG.summary.statuses;
 
 function clearFilters() {
     query.value = "";
     category.value = "all";
+    status.value = "all";
 }
 </script>
 
 <template>
-    <div class="min-h-screen bg-background text-foreground">
+    <div class="min-h-screen min-w-0 bg-background text-foreground">
         <header class="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
             <div class="mx-auto flex max-w-[1840px] flex-wrap items-center gap-3 px-8 py-3">
                 <div class="min-w-0">
                     <p class="text-sm font-semibold tracking-tight">XH UI 组件目录</p>
                     <p class="text-xs text-muted-foreground">
-                        dev-only · 结构投影 · 真组件预览 · 不进入产品路由
+                        dev-only · 结构投影 · 最小实样 · 不进入产品路由
                     </p>
                 </div>
                 <div class="ml-auto flex flex-wrap items-center gap-2">
                     <Badge variant="outline">{{ COMPONENT_CATALOG.summary.categories }} 类</Badge>
                     <Badge variant="outline">{{ COMPONENT_CATALOG.summary.components }} 个</Badge>
-                    <Badge variant="secondary">{{ usedCount }} 个已引用</Badge>
+                    <Badge variant="secondary">{{ statusCounts.canonical }} canonical</Badge>
+                    <Badge variant="outline">{{ previewCount }} 有实样</Badge>
                 </div>
             </div>
         </header>
 
-        <main class="mx-auto max-w-[1840px] space-y-8 px-8 py-8">
-            <section class="grid gap-3 md:grid-cols-3">
-                <Card>
-                    <CardHeader>
-                        <CardDescription>原语目录</CardDescription>
-                        <CardTitle class="text-2xl">
-                            {{ COMPONENT_CATALOG.summary.components }}
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent class="text-xs text-muted-foreground">
-                        从 <code class="font-mono">components/ui</code> 的 index 导出与文件树生成。
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader>
-                        <CardDescription>有真实引用</CardDescription>
-                        <CardTitle class="text-2xl">{{ usedCount }}</CardTitle>
-                    </CardHeader>
-                    <CardContent class="text-xs text-muted-foreground">
-                        使用次数是静态 token 投影，不代替运行时覆盖率。
-                    </CardContent>
-                </Card>
-                <Card>
-                    <CardHeader>
-                        <CardDescription>目录内实样</CardDescription>
-                        <CardTitle class="text-2xl">{{ previewCount }}</CardTitle>
-                    </CardHeader>
-                    <CardContent class="text-xs text-muted-foreground">
-                        少量高频原语直接在下方用真组件渲染；其余先列结构。
-                    </CardContent>
-                </Card>
-            </section>
-
-            <section class="space-y-4" aria-labelledby="catalog-live-preview">
-                <div>
-                    <h2 id="catalog-live-preview" class="text-lg font-semibold">实样预览</h2>
-                    <p class="text-sm text-muted-foreground">
-                        全部来自产品原语与现有 token，不引入第二套设计语言。
-                    </p>
-                </div>
-                <div class="grid gap-4 lg:grid-cols-2">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Button / Badge</CardTitle>
-                            <CardDescription>主次动作与紧凑状态。</CardDescription>
-                        </CardHeader>
-                        <CardContent class="flex flex-wrap items-center gap-2">
-                            <Button>保存</Button>
-                            <Button variant="secondary">次要</Button>
-                            <Button variant="outline">边框</Button>
-                            <Button variant="ghost">幽灵</Button>
-                            <Button variant="destructive">危险</Button>
-                            <Badge>默认</Badge>
-                            <Badge variant="secondary">中性</Badge>
-                            <Badge variant="outline">轮廓</Badge>
-                            <Badge variant="destructive">危险</Badge>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Input / Skeleton</CardTitle>
-                            <CardDescription>输入与加载占位。</CardDescription>
-                        </CardHeader>
-                        <CardContent class="space-y-3">
-                            <Input placeholder="过滤组件…" aria-label="过滤组件示例" />
-                            <div class="space-y-2">
-                                <Skeleton class="h-4 w-2/3" />
-                                <Skeleton class="h-4 w-full" />
-                                <Skeleton class="h-4 w-4/5" />
-                            </div>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Alert</CardTitle>
-                            <CardDescription>页面内说明与告警。</CardDescription>
-                        </CardHeader>
-                        <CardContent class="space-y-2">
-                            <Alert>
-                                <AlertTitle>结构已接入</AlertTitle>
-                                <AlertDescription>目录只做发现，不替代产品页面。</AlertDescription>
-                            </Alert>
-                            <Alert variant="destructive">
-                                <AlertTitle>破坏性动作</AlertTitle>
-                                <AlertDescription>危险语义只在需要确认时出现。</AlertDescription>
-                            </Alert>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Empty</CardTitle>
-                            <CardDescription>无结果与首装空态。</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <Empty>
-                                <EmptyHeader>
-                                    <EmptyTitle>没有匹配组件</EmptyTitle>
-                                    <EmptyDescription
-                                        >清除筛选后重新查看完整目录。</EmptyDescription
-                                    >
-                                </EmptyHeader>
-                            </Empty>
-                        </CardContent>
-                    </Card>
-                </div>
-            </section>
-
-            <section class="space-y-3" aria-labelledby="catalog-inventory">
-                <div class="flex flex-wrap items-end gap-3">
-                    <div class="min-w-64 flex-1">
-                        <h2 id="catalog-inventory" class="text-lg font-semibold">结构清单</h2>
-                        <p class="text-sm text-muted-foreground">
-                            名称来自 index 导出；路径来自文件树；引用数是当前源码 token 投影。
-                        </p>
-                    </div>
-                    <div class="flex items-center gap-2">
+        <main class="mx-auto max-w-[1840px] px-8 py-8">
+            <div class="grid grid-cols-1 gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+                <aside class="min-w-0 space-y-3 lg:sticky lg:top-20 lg:self-start">
+                    <div class="rounded-lg border border-border bg-card p-3">
+                        <label class="mb-1.5 block text-xs font-medium" for="catalog-search"
+                            >搜索</label
+                        >
                         <Input
+                            id="catalog-search"
                             v-model="query"
                             data-testid="catalog-search"
-                            class="w-72"
-                            placeholder="搜索名称、分类或路径…"
-                            aria-label="搜索组件"
+                            placeholder="名称、分类或路径…"
                         />
-                        <Button variant="outline" data-testid="catalog-clear" @click="clearFilters">
-                            清除
-                        </Button>
-                    </div>
-                </div>
-
-                <div class="flex flex-wrap gap-1">
-                    <Button
-                        size="sm"
-                        :variant="category === 'all' ? 'secondary' : 'ghost'"
-                        data-testid="catalog-category-all"
-                        @click="category = 'all'"
-                    >
-                        全部
-                    </Button>
-                    <Button
-                        v-for="group in COMPONENT_CATALOG.categories"
-                        :key="group.id"
-                        size="sm"
-                        :variant="category === group.id ? 'secondary' : 'ghost'"
-                        :data-testid="`catalog-category-${group.id}`"
-                        @click="category = group.id"
-                    >
-                        {{ group.id }}
-                    </Button>
-                </div>
-
-                <div class="overflow-hidden rounded-lg border border-border">
-                    <table class="w-full border-collapse text-sm">
-                        <thead class="bg-muted/60 text-left">
-                            <tr>
-                                <th class="px-3 py-2 font-medium">组件</th>
-                                <th class="px-3 py-2 font-medium">分类</th>
-                                <th class="px-3 py-2 font-medium">引用</th>
-                                <th class="px-3 py-2 font-medium">路径</th>
-                                <th class="px-3 py-2 font-medium">实样</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="component in filtered"
-                                :key="`${component.category}/${component.name}`"
-                                :data-testid="`catalog-row-${component.name}`"
-                                class="border-t border-border align-top"
+                        <div
+                            class="mt-3 flex items-center justify-between text-xs text-muted-foreground"
+                        >
+                            <span>显示 {{ filtered.length }} / {{ rows.length }}</span>
+                            <Button
+                                size="xs"
+                                variant="ghost"
+                                data-testid="catalog-clear"
+                                @click="clearFilters"
                             >
-                                <td class="px-3 py-2 font-medium">{{ component.name }}</td>
-                                <td class="px-3 py-2">
-                                    <Badge variant="outline">{{ component.category }}</Badge>
-                                    <p class="mt-1 text-xs text-muted-foreground">
-                                        {{ component.categoryDescription }}
-                                    </p>
-                                </td>
-                                <td class="px-3 py-2">
-                                    <span class="font-mono">{{ component.usageCount }}</span>
-                                    <p
-                                        v-if="component.usedBy.length"
-                                        class="mt-1 max-w-72 truncate text-xs text-muted-foreground"
+                                清除
+                            </Button>
+                        </div>
+                    </div>
+
+                    <div class="rounded-lg border border-border bg-card p-2">
+                        <p class="px-2 py-1 text-xs font-medium text-muted-foreground">状态</p>
+                        <div class="space-y-0.5">
+                            <Button
+                                variant="ghost"
+                                data-testid="catalog-status-all"
+                                class="h-auto w-full justify-between px-2 py-1.5 text-left text-sm font-normal"
+                                :class="
+                                    status === 'all'
+                                        ? 'bg-selected-bg font-medium text-selected-fg hover:bg-selected-bg'
+                                        : ''
+                                "
+                                :aria-pressed="status === 'all'"
+                                @click="status = 'all'"
+                            >
+                                <span>全部</span>
+                                <span class="font-mono text-xs text-muted-foreground">{{
+                                    rows.length
+                                }}</span>
+                            </Button>
+                            <Button
+                                v-for="key in ['canonical', 'bare-control', 'not-indexed'] as const"
+                                :key="key"
+                                variant="ghost"
+                                :data-testid="`catalog-status-${key}`"
+                                class="h-auto w-full justify-between px-2 py-1.5 text-left text-sm font-normal"
+                                :class="
+                                    status === key
+                                        ? 'bg-selected-bg font-medium text-selected-fg hover:bg-selected-bg'
+                                        : ''
+                                "
+                                :title="STATUS_COPY[key].description"
+                                :aria-pressed="status === key"
+                                @click="status = key"
+                            >
+                                <span>{{ STATUS_COPY[key].label }}</span>
+                                <span class="font-mono text-xs text-muted-foreground">{{
+                                    statusCounts[key]
+                                }}</span>
+                            </Button>
+                        </div>
+                    </div>
+
+                    <nav class="rounded-lg border border-border bg-card p-2" aria-label="组件分类">
+                        <p class="px-2 py-1 text-xs font-medium text-muted-foreground">
+                            分类（{{ COMPONENT_CATALOG.summary.categories }}）
+                        </p>
+                        <div
+                            class="max-h-[calc(100vh-22rem)] space-y-0.5 overflow-y-auto max-lg:max-h-64"
+                        >
+                            <Button
+                                variant="ghost"
+                                data-testid="catalog-category-all"
+                                class="h-auto w-full justify-between px-2 py-1.5 text-left text-sm font-normal"
+                                :class="
+                                    category === 'all'
+                                        ? 'bg-selected-bg font-medium text-selected-fg hover:bg-selected-bg'
+                                        : ''
+                                "
+                                :aria-pressed="category === 'all'"
+                                @click="category = 'all'"
+                            >
+                                <span>全部</span>
+                                <span class="font-mono text-xs text-muted-foreground">{{
+                                    filtered.length
+                                }}</span>
+                            </Button>
+                            <Button
+                                v-for="group in categoriesWithCounts"
+                                :key="group.id"
+                                variant="ghost"
+                                :data-testid="`catalog-category-${group.id}`"
+                                class="h-auto w-full justify-between gap-2 px-2 py-1.5 text-left text-sm font-normal"
+                                :class="
+                                    category === group.id
+                                        ? 'bg-selected-bg font-medium text-selected-fg hover:bg-selected-bg'
+                                        : ''
+                                "
+                                :title="group.description"
+                                :aria-pressed="category === group.id"
+                                @click="category = group.id"
+                            >
+                                <span class="truncate">{{ group.id }}</span>
+                                <span class="font-mono text-xs text-muted-foreground">{{
+                                    group.visibleCount
+                                }}</span>
+                            </Button>
+                        </div>
+                    </nav>
+
+                    <div class="space-y-1 px-1 text-xs text-muted-foreground">
+                        <p>{{ usedCount }} 个有源码引用；引用数是静态 token 投影。</p>
+                        <p>
+                            canonical = index 导出；裸控件 = 模板直接含原生标签；未接入 = 未被 index
+                            导出。
+                        </p>
+                    </div>
+                </aside>
+
+                <section class="space-y-6" aria-labelledby="catalog-inventory">
+                    <div class="flex flex-wrap items-end justify-between gap-3">
+                        <div>
+                            <h1 id="catalog-inventory" class="text-lg font-semibold tracking-tight">
+                                组件清单
+                            </h1>
+                            <p class="text-sm text-muted-foreground">
+                                名称和路径来自
+                                <code class="font-mono">components/ui</code> 文件树与分类 index
+                                导出。
+                            </p>
+                        </div>
+                        <div class="hidden flex-wrap gap-2 text-xs sm:flex">
+                            <Badge variant="secondary">{{ filtered.length }} 个匹配</Badge>
+                            <Badge variant="outline">{{ groups.length }} 个可见分类</Badge>
+                        </div>
+                    </div>
+
+                    <div v-if="groups.length" class="space-y-8">
+                        <section
+                            v-for="group in groups"
+                            :key="group.id"
+                            :data-testid="`catalog-group-${group.id}`"
+                            class="space-y-3"
+                            :aria-labelledby="`catalog-group-${group.id}`"
+                        >
+                            <div class="flex items-baseline gap-2 border-b border-border pb-2">
+                                <h2
+                                    :id="`catalog-group-${group.id}`"
+                                    class="text-base font-semibold tracking-tight"
+                                >
+                                    {{ group.id }}
+                                </h2>
+                                <span class="text-xs text-muted-foreground">{{
+                                    group.description
+                                }}</span>
+                                <span class="ml-auto font-mono text-xs text-muted-foreground">{{
+                                    group.filteredComponents.length
+                                }}</span>
+                            </div>
+
+                            <div
+                                class="grid grid-cols-1 gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-[repeat(3,minmax(0,1fr))]"
+                            >
+                                <article
+                                    v-for="component in group.filteredComponents"
+                                    :key="`${component.category}/${component.name}`"
+                                    :data-testid="`catalog-row-${component.name}`"
+                                    class="flex flex-col gap-3 rounded-lg border border-border bg-card p-3"
+                                >
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <h3 class="truncate text-sm font-medium">
+                                                {{ component.name }}
+                                            </h3>
+                                            <code
+                                                class="block break-all font-mono text-[11px] text-muted-foreground"
+                                                >{{ component.path }}</code
+                                            >
+                                        </div>
+                                        <Badge
+                                            :variant="
+                                                component.status === 'canonical'
+                                                    ? 'secondary'
+                                                    : 'outline'
+                                            "
+                                            :data-testid="`catalog-status-badge-${component.name}`"
+                                            :title="STATUS_COPY[component.status].description"
+                                        >
+                                            {{ STATUS_COPY[component.status].label }}
+                                        </Badge>
+                                    </div>
+
+                                    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                        <Badge variant="outline">{{ component.category }}</Badge>
+                                        <Badge v-if="component.hasLivePreview" variant="secondary"
+                                            >实样</Badge
+                                        >
+                                        <span class="text-muted-foreground"
+                                            >引用
+                                            <span class="font-mono">{{
+                                                component.usageCount
+                                            }}</span></span
+                                        >
+                                        <span
+                                            v-if="component.nativeControls.length"
+                                            class="text-muted-foreground"
+                                            :title="component.nativeControls.join(', ')"
+                                        >
+                                            原生 {{ component.nativeControls.join(" / ") }}
+                                        </span>
+                                    </div>
+
+                                    <div
+                                        v-if="
+                                            component.usedBy.length &&
+                                            component.status !== 'canonical'
+                                        "
+                                        class="truncate text-[11px] text-muted-foreground"
                                         :title="component.usedBy.join('\n')"
                                     >
-                                        {{ component.usedBy.slice(0, 3).join(" · ") }}
+                                        {{ component.usedBy.slice(0, 2).join(" · ") }}
+                                    </div>
+
+                                    <ComponentCatalogPreview
+                                        v-if="component.hasLivePreview"
+                                        :name="component.name"
+                                        class="mt-auto"
+                                    />
+                                    <p v-else class="mt-auto text-[11px] text-muted-foreground">
+                                        需要业务上下文，目录只记录路径与状态。
                                     </p>
-                                </td>
-                                <td class="px-3 py-2">
-                                    <code class="break-all font-mono text-xs">{{
-                                        component.path
-                                    }}</code>
-                                </td>
-                                <td class="px-3 py-2">
-                                    <Badge
-                                        :variant="
-                                            component.hasLivePreview ? 'secondary' : 'outline'
-                                        "
-                                    >
-                                        {{ component.hasLivePreview ? "有" : "—" }}
-                                    </Badge>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <Empty v-if="filtered.length === 0">
+                                </article>
+                            </div>
+                        </section>
+                    </div>
+
+                    <Empty v-else class="border">
                         <EmptyHeader>
                             <EmptyTitle>没有匹配组件</EmptyTitle>
-                            <EmptyDescription>调整搜索词或清除分类筛选。</EmptyDescription>
+                            <EmptyDescription
+                                >调整搜索词、分类或状态筛选，或清除后查看完整目录。</EmptyDescription
+                            >
                         </EmptyHeader>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            data-testid="catalog-empty-clear"
+                            @click="clearFilters"
+                        >
+                            清除筛选
+                        </Button>
                     </Empty>
-                </div>
-            </section>
+                </section>
+            </div>
         </main>
     </div>
 </template>

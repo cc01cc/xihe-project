@@ -21,7 +21,35 @@ const UI_ROOT = resolve(HERE, "..");
 const DEFAULT_SRC_ROOT = join(UI_ROOT, "src");
 const DEFAULT_OUTPUT = join(UI_ROOT, "src", "preview", "catalog", "component-catalog.generated.ts");
 
-const PREVIEW_NAMES = new Set(["Button", "Badge", "Input", "Alert", "Card", "Empty", "Skeleton"]);
+/**
+ * Native wrappers are canonical by definition: their whole job is to style the native element.
+ * Only composed components that still hand-roll native controls count as bare controls.
+ */
+const NATIVE_PRIMITIVES = new Set(["Input", "Textarea"]);
+
+const PREVIEW_NAMES = new Set([
+    "Alert",
+    "AlertDescription",
+    "AlertTitle",
+    "Badge",
+    "Button",
+    "Card",
+    "CardContent",
+    "CardDescription",
+    "CardHeader",
+    "CardTitle",
+    "Checkbox",
+    "Empty",
+    "EmptyDescription",
+    "EmptyHeader",
+    "EmptyTitle",
+    "Input",
+    "Progress",
+    "Separator",
+    "Skeleton",
+    "Switch",
+    "Textarea",
+]);
 
 const CATEGORY_COPY = Object.freeze({
     accordion: "可折叠内容分组",
@@ -100,6 +128,12 @@ function exportNamesByFile(indexText) {
     return names;
 }
 
+/** Native controls rendered directly by a component file (not by its composed peers). */
+function nativeControlsOf(file) {
+    const text = readFileSync(file, "utf8");
+    return [...text.matchAll(/<(button|input|select|textarea)\b/g)].map((match) => match[1]);
+}
+
 function usageOf(srcRoot, name) {
     const token = new RegExp(`\\b${name}\\b`, "g");
     const usedBy = [];
@@ -145,6 +179,7 @@ export function buildCatalog(options = {}) {
         const components = [];
         for (const file of walkFiles(categoryDir, (candidate) => candidate.endsWith(".vue"))) {
             const basename = file.slice(file.lastIndexOf(sep) + 1);
+            const indexed = exportMap.has(basename);
             const name = exportMap.get(basename) ?? basename.replace(/\.vue$/, "");
             const usage = usageOf(srcRoot, name);
             components.push({
@@ -152,6 +187,8 @@ export function buildCatalog(options = {}) {
                 path: toPosix(relative(displayRoot, file)),
                 usageCount: usage.count,
                 usedBy: usage.usedBy,
+                indexed,
+                nativeControls: nativeControlsOf(file),
                 hasLivePreview: PREVIEW_NAMES.has(name),
             });
         }
@@ -168,10 +205,24 @@ export function buildCatalog(options = {}) {
         (sum, category) => sum + category.components.length,
         0,
     );
+    const statusCounts = { canonical: 0, "bare-control": 0, "not-indexed": 0 };
+    const allComponents = categories.flatMap((category) => category.components);
+    for (const component of allComponents) {
+        component.status = !component.indexed
+            ? "not-indexed"
+            : !NATIVE_PRIMITIVES.has(component.name) && component.nativeControls.length > 0
+              ? "bare-control"
+              : "canonical";
+        statusCounts[component.status] += 1;
+    }
     return {
         schema: "xh-ui-component-catalog-v1",
         sourceRoot: "src/components/ui",
-        summary: { categories: categories.length, components: componentCount },
+        summary: {
+            categories: categories.length,
+            components: componentCount,
+            statuses: statusCounts,
+        },
         categories,
     };
 }
@@ -186,7 +237,10 @@ export function renderCatalogModule(catalog) {
         "    path: string;",
         "    usageCount: number;",
         "    usedBy: string[];",
+        "    indexed: boolean;",
+        "    nativeControls: string[];",
         "    hasLivePreview: boolean;",
+        '    status: "canonical" | "bare-control" | "not-indexed";',
         "}",
         "",
         "export interface ComponentCatalogCategory {",
@@ -198,7 +252,11 @@ export function renderCatalogModule(catalog) {
         "export interface ComponentCatalog {",
         '    schema: "xh-ui-component-catalog-v1";',
         "    sourceRoot: string;",
-        "    summary: { categories: number; components: number };",
+        "    summary: {",
+        "        categories: number;",
+        "        components: number;",
+        '        statuses: { canonical: number; "bare-control": number; "not-indexed": number };',
+        "    };",
         "    categories: ComponentCatalogCategory[];",
         "}",
         "",

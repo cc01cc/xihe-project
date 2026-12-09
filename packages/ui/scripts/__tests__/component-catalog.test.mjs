@@ -35,6 +35,28 @@ function fixture() {
             "",
         ].join("\n"),
     );
+    mkdirSync(join(src, "components", "ui", "input"), { recursive: true });
+    writeFileSync(
+        join(src, "components", "ui", "input", "Input.vue"),
+        "<template><input /></template>\n",
+    );
+    writeFileSync(
+        join(src, "components", "ui", "input", "index.ts"),
+        'export { default as Input } from "./Input.vue";\n',
+    );
+    mkdirSync(join(src, "components", "ui", "sheet"), { recursive: true });
+    writeFileSync(
+        join(src, "components", "ui", "sheet", "SheetOverlay.vue"),
+        "<template><div /></template>\n",
+    );
+    writeFileSync(
+        join(src, "components", "ui", "sheet", "index.ts"),
+        'export { default as Sheet } from "./Sheet.vue";\n',
+    );
+    writeFileSync(
+        join(src, "components", "ui", "sheet", "Sheet.vue"),
+        "<template><div /></template>\n",
+    );
     writeFileSync(
         join(src, "features", "Demo.vue"),
         '<script setup lang="ts">import { Button } from "@/components/ui/button";</script>\n' +
@@ -45,17 +67,40 @@ function fixture() {
 
 test("buildCatalog derives names, categories, usage and preview flags", () => {
     const catalog = buildCatalog({ srcRoot: fixture() });
-    assert.equal(catalog.summary.categories, 2);
-    assert.equal(catalog.summary.components, 3);
+    assert.equal(catalog.summary.categories, 4);
+    assert.equal(catalog.summary.components, 6);
     assert.deepEqual(
         catalog.categories.map((category) => category.id),
-        ["alert", "button"],
+        ["alert", "button", "input", "sheet"],
     );
-    const button = catalog.categories[1].components[0];
+    const button = catalog.categories.find((category) => category.id === "button").components[0];
     assert.equal(button.name, "Button");
     assert.ok(button.usageCount >= 1);
     assert.deepEqual(button.usedBy, ["features/Demo.vue"]);
+    assert.equal(button.indexed, true);
+    assert.deepEqual(button.nativeControls, ["button"]);
+    assert.equal(button.status, "bare-control");
     assert.equal(button.hasLivePreview, true);
+});
+
+test("buildCatalog marks indexed native controls and unexported files", () => {
+    const catalog = buildCatalog({ srcRoot: fixture() });
+    assert.deepEqual(catalog.summary.statuses, {
+        canonical: 4,
+        "bare-control": 1,
+        "not-indexed": 1,
+    });
+
+    const input = catalog.categories.find((category) => category.id === "input").components[0];
+    assert.equal(input.indexed, true);
+    assert.deepEqual(input.nativeControls, ["input"]);
+    assert.equal(input.status, "canonical");
+
+    const sheetOverlay = catalog.categories
+        .find((category) => category.id === "sheet")
+        .components.find((component) => component.name === "SheetOverlay");
+    assert.equal(sheetOverlay.indexed, false);
+    assert.equal(sheetOverlay.status, "not-indexed");
 });
 
 test("renderCatalogModule is deterministic and typed", () => {
