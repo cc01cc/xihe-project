@@ -13,6 +13,11 @@ import type {
     ScheduledTaskDisposeResult,
     ScheduledTaskListPage,
 } from "../../types";
+import type {
+    AuditInstanceEntry,
+    AuditInstanceListFilters,
+    AuditInstanceListResponse,
+} from "../../types/auditInstance";
 import { request, workspaceHeaders } from "./_core";
 import {
     asRecord,
@@ -107,6 +112,29 @@ export function normalizeAuditList(value: unknown): AuditListResponse {
         : [];
     return { ...record, entries } as unknown as AuditListResponse;
 }
+
+/**
+ * task-2182: instance ledger rows. `detail` is already redacted server-side; the UI only
+ * rejects malformed entries so a bad row cannot become an undefined key in the list.
+ */
+export function normalizeAuditInstanceList(value: unknown): AuditInstanceListResponse {
+    const record = asRecord(value);
+    if (!record) {
+        return value as AuditInstanceListResponse;
+    }
+    const entries = Array.isArray(record.entries)
+        ? record.entries.filter((item): item is AuditInstanceEntry => {
+              const entry = asRecord(item);
+              return (
+                  entry !== null &&
+                  typeof entry.id === "string" &&
+                  typeof entry.entryType === "string" &&
+                  typeof entry.action === "string"
+              );
+          })
+        : [];
+    return { ...record, entries } as unknown as AuditInstanceListResponse;
+}
 export interface VersionModule {
     version: string | null;
     commit: string | null;
@@ -168,6 +196,21 @@ export const miscApi = {
             await request<unknown>(
                 `/audit/entries/${encodeURIComponent(type)}/${encodeURIComponent(id)}`,
             ),
+        );
+    },
+    async listAuditInstance(
+        filters: AuditInstanceListFilters = {},
+    ): Promise<AuditInstanceListResponse> {
+        const params = new URLSearchParams();
+        if (filters.action) params.set("action", filters.action);
+        if (filters.resourceType) params.set("resourceType", filters.resourceType);
+        if (filters.from) params.set("from", filters.from);
+        if (filters.to) params.set("to", filters.to);
+        if (filters.page !== undefined) params.set("page", String(filters.page));
+        if (filters.size !== undefined) params.set("size", String(filters.size));
+        const query = params.toString();
+        return normalizeAuditInstanceList(
+            await request<unknown>(`/audit/instance${query ? `?${query}` : ""}`),
         );
     },
     listScheduledTasks(
