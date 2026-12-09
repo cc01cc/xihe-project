@@ -18,6 +18,7 @@ import { readTabWorkspaceId } from "../../lib/workspaceContext";
 import { useCredentialsStore } from "../../stores/credentials";
 import { useAuthStore } from "../../stores/auth";
 import { logger } from "../../lib/logger";
+import { formatDateTime } from "../../lib/dateFormat";
 import { listInstanceCredentials, listInstanceMcpServers } from "../../services/instanceResources";
 import { collectFields, type BooleanLabels, type DetailFields } from "./detailFields";
 // task-96：`AgentRoleBinding` / `AgentSkillBinding` 随智能体详情读面一起删除（该资源已撤出资源区）。
@@ -164,7 +165,7 @@ async function loadCredentials(): Promise<void> {
                 ["fingerprint", row.fingerprint],
                 ["revision", row.revision],
                 ["references", row.referenceCount],
-                ["createdAt", row.createdAt],
+                ["createdAt", row.createdAt ? formatDateTime(row.createdAt) : undefined],
                 ["replacedAt", row.replacedAt],
             ],
             boolLabels(),
@@ -228,7 +229,7 @@ async function loadCredentials(): Promise<void> {
             ["fingerprint", row.fingerprint],
             ["revision", row.revision],
             ["references", row.referenceCount],
-            ["createdAt", row.createdAt],
+            ["createdAt", row.createdAt ? formatDateTime(row.createdAt) : undefined],
             ["replacedAt", row.replacedAt],
         ],
         boolLabels(),
@@ -380,7 +381,7 @@ async function loadMcp(): Promise<void> {
                 ["url", row.url],
                 ["enabled", row.enabled],
                 ["credentialId", row.credentialId],
-                ["createdAt", row.createdAt],
+                ["createdAt", row.createdAt ? formatDateTime(row.createdAt) : undefined],
             ],
             boolLabels(),
             row.states,
