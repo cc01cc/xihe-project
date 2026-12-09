@@ -120,8 +120,33 @@ const modelAvailability = computed<"loading" | "unknown" | "none" | "unready" | 
         : "unready";
 });
 
+/**
+ * 模型来源只说明「会用什么」，不等于「现在能不能用」。
+ * 连接列表已加载但没有 READY chat 连接时，chip 必须把「模型意图」与连接状态分开说，
+ * 不能让 `deepseek · deepseek-flash` 看起来像一枚已绑定、可发送的模型。
+ */
+const intentConnectionIssue = computed<"none" | "unready" | "unknown" | null>(() => {
+    if (modelAvailability.value === "loading" || modelAvailability.value === "ready") return null;
+    return modelAvailability.value;
+});
+
+const INTENT_CONNECTION_COPY = {
+    none: {
+        label: "chat.composerMeta.modelIntentNoConnection",
+        hint: "chat.composerMeta.modelNoConnectionHint",
+    },
+    unready: {
+        label: "chat.composerMeta.modelIntentUnready",
+        hint: "chat.composerMeta.modelConnectionUnreadyHint",
+    },
+    unknown: {
+        label: "chat.composerMeta.modelIntentUnknown",
+        hint: "chat.composerMeta.modelConnectionUnknownHint",
+    },
+} as const;
+
 watch(
-    () => unboundResponders.value.length > 0,
+    () => unboundResponders.value.length > 0 || source.value.source !== "none",
     (needsAvailability) => {
         if (
             !needsAvailability ||
@@ -307,6 +332,42 @@ const chip = computed<ChipState>(() => {
         const modelLabel = [resolved.provider, resolved.model].filter(Boolean).join(" · ");
         const sourceLabel = t(MODEL_SOURCE_LABEL_KEYS[resolved.source]);
         const outOfCatalog = resolved.inDiscoveredList === false;
+        const intentIssue = intentConnectionIssue.value;
+        if (intentIssue) {
+            const copy = INTENT_CONNECTION_COPY[intentIssue];
+            const base = multi
+                ? `${t("chat.composerMeta.modelIntent")}：${t(RESPONDER_COUNT.label, {
+                      count: responders.length,
+                  })}`
+                : `${t("chat.composerMeta.modelIntent")}：${modelLabel}`;
+            const label = `${base} · ${t(copy.label)}`;
+            const hint = t(copy.hint);
+            const title = [
+                t("chat.composerMeta.modelSourceHint", {
+                    source: sourceLabel,
+                    model: modelLabel,
+                }),
+                hint,
+                outOfCatalog ? t("chat.composerMeta.modelOutOfCatalogHint") : "",
+                t("chat.composerMeta.modelChangeHint"),
+            ]
+                .filter(Boolean)
+                .join(" ");
+            return {
+                label,
+                bound: false,
+                source:
+                    intentIssue === "none"
+                        ? "intent-no-connection"
+                        : intentIssue === "unready"
+                          ? "intent-connection-unready"
+                          : "intent-unknown",
+                inCatalog: resolved.inDiscoveredList,
+                title,
+                ariaLabel: `${label}. ${hint}`,
+                className: intentIssue === "unknown" ? UNKNOWN_CHIP_CLASS : WARN_CHIP_CLASS,
+            };
+        }
         const parts = [modelLabel, sourceLabel];
         if (outOfCatalog) parts.push(t("chat.composerMeta.modelOutOfCatalogBadge"));
         const label = multi
@@ -374,7 +435,13 @@ const dialogModel = computed(() => {
     if (resolved.status === "loading") return t("chat.composerMeta.modelSourceResolving");
     if (resolved.status === "unavailable") return t("chat.composerMeta.modelSourceUnknown");
     if (resolved.source !== "none" && resolved.provider && resolved.model) {
-        return [resolved.provider, resolved.model].filter(Boolean).join(" · ");
+        const modelLabel = [resolved.provider, resolved.model].filter(Boolean).join(" · ");
+        if (intentConnectionIssue.value) {
+            return `${t("chat.composerMeta.modelIntent")}：${modelLabel} · ${t(
+                INTENT_CONNECTION_COPY[intentConnectionIssue.value].label,
+            )}`;
+        }
+        return modelLabel;
     }
     if (chipIssueState.value !== "none") {
         return t(STATUS_COPY[chipIssueState.value].label);
@@ -399,6 +466,8 @@ const dialogHint = computed(() => {
     if (resolved.status === "loading") return t("chat.composerMeta.modelSourceResolving");
     if (resolved.status === "unavailable") return t("chat.composerMeta.modelSourceUnknownHint");
     if (resolved.source !== "none" && resolved.provider && resolved.model) {
+        if (intentConnectionIssue.value)
+            return t(INTENT_CONNECTION_COPY[intentConnectionIssue.value].hint);
         if (resolved.inDiscoveredList === false)
             return t("chat.composerMeta.modelOutOfCatalogHint");
         return t("chat.composerMeta.modelPrimaryHint");

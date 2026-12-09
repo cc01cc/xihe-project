@@ -38,6 +38,10 @@ export const shardMessages = {
             modelNoConnectionHint: "实例还没有模型连接；先创建连接并完成验证。",
             modelConnectionUnready: "连接未就绪（缺密钥/未验证）· 去处理",
             modelConnectionUnreadyHint: "已有模型连接，但没有连接处于 READY；补齐密钥或完成验证。",
+            modelIntent: "模型意图",
+            modelIntentNoConnection: "连接未配置",
+            modelIntentUnready: "连接未就绪",
+            modelIntentUnknown: "连接状态未知",
             modelAgentUnbound: "智能体未绑定模型 · 为它选一个",
             modelAgentUnboundHint:
                 "模型连接已就绪，但当前智能体没有绑定模型；为该智能体选择一个模型。",
@@ -126,6 +130,10 @@ export const shardMessages = {
             modelConnectionUnready: "Connection not ready (missing key or unverified) · Fix it",
             modelConnectionUnreadyHint:
                 "Model connections exist, but no connection is READY; add the key or finish verification.",
+            modelIntent: "Model intent",
+            modelIntentNoConnection: "no connection configured",
+            modelIntentUnready: "connection not ready",
+            modelIntentUnknown: "connection status unknown",
             modelAgentUnbound: "Agent has no model bound · Choose one for it",
             modelAgentUnboundHint:
                 "A model connection is ready, but this agent has no model bound; choose one for it.",

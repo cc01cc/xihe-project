@@ -50,12 +50,58 @@ export function useRecipientTargets(deps: {
     const toTargetsTouched = ref(false);
     /** 手动移除过的自动 TO：文本里还挂着这个 @Agent 时不再自动加回。 */
     let toSuppressed = new Set<string>();
+    /**
+     * 会话默认 TO（`deliveryDefaults` 含 "to" 的启用 AGENT）只用于**预置可见 chip**。
+     * 未操作时 payload 仍省略，让 CP 按会话默认 TO 派发；显式清除才发 `[]`。
+     */
+    const defaultToParticipantIds = computed(() =>
+        roster()
+            .filter(
+                (item) =>
+                    item.principalKind === "AGENT" &&
+                    !item.disabledAt &&
+                    (item.deliveryDefaults ?? []).includes("to"),
+            )
+            .map((item) => item.participantId),
+    );
+    let autoSeededIds = new Set<string>();
+    let seededSessionId = "";
+
+    function seedDefaultTo(sessionId: string): void {
+        if (sessionId !== seededSessionId) {
+            seededSessionId = sessionId;
+            toTargetIds.value = [];
+            toTargetsTouched.value = false;
+            toSuppressed = new Set<string>();
+            autoSeededIds = new Set<string>();
+        }
+        if (toTargetsTouched.value) return;
+        // 只有当前 chips 仍是上一轮种子（或为空）时才刷新；用户/@ 已加入的其他目标不得被覆盖。
+        const pristine = toTargetIds.value.every((id) => autoSeededIds.has(id));
+        if (!pristine) return;
+        const candidates = new Set(toTargetCandidates.value.map((item) => item.participantId));
+        const next = defaultToParticipantIds.value.filter((id) => candidates.has(id));
+        toTargetIds.value = next;
+        autoSeededIds = new Set(next);
+    }
+
+    watch(
+        [() => deps.sessionId(), () => deps.participants()],
+        ([sessionId]) => seedDefaultTo(sessionId),
+        { immediate: true },
+    );
     /** 深链「不可满足」的用户可见面（`blocked_unsat` 的落点）。 */
     const unsatRecipients = ref<string[]>([]);
 
     /** 发送用的 TO 载荷：非空 ⇒ 数组；空但动过 ⇒ **显式 []**；从未动过 ⇒ undefined（省略）。 */
     const toTargetsPayload = computed(() => {
-        if (activeToTargetIds.value.length > 0) return [...activeToTargetIds.value];
+        if (activeToTargetIds.value.length > 0) {
+            // 只显示默认 TO 种子时仍省略，避免把 UI 的展示预置变成一次显式收件人选择。
+            const onlyDefault =
+                !toTargetsTouched.value &&
+                activeToTargetIds.value.every((id) => autoSeededIds.has(id));
+            return onlyDefault ? undefined : [...activeToTargetIds.value];
+        }
         return toTargetsTouched.value ? [] : undefined;
     });
 
@@ -72,6 +118,8 @@ export function useRecipientTargets(deps: {
         toTargetIds.value = [];
         toTargetsTouched.value = false;
         toSuppressed = new Set<string>();
+        autoSeededIds = new Set<string>();
+        seedDefaultTo(deps.sessionId());
     }
 
     const ccIds = ref<string[]>([]);

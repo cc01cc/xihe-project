@@ -457,6 +457,7 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
     });
 
     it("会话覆盖命中时按 session 来源出文案，点击先给出本会话来源再交给宿主页", async () => {
+        readyConnection("gpt-5");
         readySource({
             provider: "openai",
             model: "gpt-5",
@@ -491,6 +492,7 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
     });
 
     it("会话覆盖的模型不在本地清单时仍可发送：加中性角标，不禁用不转警示态", async () => {
+        readyConnection("claude-experimental");
         readySource({
             provider: "anthropic",
             model: "claude-experimental",
@@ -511,6 +513,7 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
     });
 
     it("主体默认与全局配置各自出对应来源文案（同一份解析结果）", async () => {
+        readyConnection("deepseek-flash");
         readySource({
             provider: "deepseek",
             model: "deepseek-flash",
@@ -532,6 +535,49 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
         expect(profileWrapper.find(CHIP).text()).toBe("模型：google · gemini-2.0-flash · 全局配置");
         expect(profileWrapper.find(CHIP).attributes("data-source")).toBe("llm-profile");
         expect(profileWrapper.find(CHIP).attributes("data-in-catalog")).toBe("unknown");
+    });
+
+    it("有模型来源但实例没有连接时，显示模型意图而不是可用模型", () => {
+        readySource({
+            provider: "deepseek",
+            model: "deepseek-flash",
+            source: "agent-principal",
+            inDiscoveredList: null,
+        });
+        const wrapper = mountInputArea();
+        const chip = wrapper.find(CHIP);
+        expect(chip.text()).toBe("模型意图：deepseek · deepseek-flash · 连接未配置");
+        expect(chip.attributes("data-bound")).toBe("false");
+        expect(chip.attributes("data-source")).toBe("intent-no-connection");
+        expect(chip.classes()).toContain("border-dashed");
+        expect(chip.classes()).toContain("border-amber-500/60");
+        expect(chip.attributes("title")).toContain("实例还没有模型连接");
+    });
+
+    it("连接存在但没有 READY 时，模型意图明确标注连接未就绪", () => {
+        providerConnections.value = [
+            {
+                id: "conn-unready",
+                operation: "chat",
+                providerId: "deepseek",
+                enabled: true,
+                status: "UNVERIFIED",
+                manualModels: ["deepseek-flash"],
+            },
+        ];
+        providerConnections.loaded = true;
+        providerConnections.error = false;
+        readySource({
+            provider: "deepseek",
+            model: "deepseek-flash",
+            source: "llm-profile",
+            inDiscoveredList: null,
+        });
+        const chip = mountInputArea().find(CHIP);
+        expect(chip.text()).toBe("模型意图：deepseek · deepseek-flash · 连接未就绪");
+        expect(chip.attributes("data-bound")).toBe("false");
+        expect(chip.attributes("data-source")).toBe("intent-connection-unready");
+        expect(chip.classes()).toContain("border-amber-500/60");
     });
 
     it("全无来源时是警示态：虚线 + amber，aria 写明发送前需绑定", async () => {

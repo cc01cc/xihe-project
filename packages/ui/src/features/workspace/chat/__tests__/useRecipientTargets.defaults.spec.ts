@@ -39,7 +39,7 @@ describe("useRecipientTargets default TO", () => {
         return { sessionId, participants, targets };
     }
 
-    it("an untouched composer omits TO, and an explicit clear stays empty for the next turn", async () => {
+    it("preloads the default TO chip but still omits TO until the user changes it", async () => {
         const { participants, targets } = harness();
         participants.value = [
             participant("agent-a", "principal-a", "AGENT", "Alice", ["to"]),
@@ -47,12 +47,16 @@ describe("useRecipientTargets default TO", () => {
             participant("human-1", "user-1", "HUMAN", "Me", ["to"]),
         ];
         await nextTick();
+        // The chip is visible so the composer names the default responder, but the payload stays
+        // omitted: CP owns the default-TO decision until the user actually changes the selection.
+        expect(targets.toTargetIds.value).toEqual(["agent-a"]);
         // Omission is the signal that CP should apply the stored default TO; sending an explicit
         // list here would union UI defaults with the user's choice (the 5-Agent regression).
         expect(targets.toTargetsPayload.value).toBeUndefined();
 
         targets.onToTargetsFieldChange([]);
         expect(targets.toTargetsPayload.value).toEqual([]);
+        expect(targets.toTargetIds.value).toEqual([]);
 
         // A later session-list refresh must not resurrect a default the user cleared.
         participants.value = [...participants.value];
@@ -71,7 +75,10 @@ describe("useRecipientTargets default TO", () => {
 
         targets.syncMentionsToTargets("hello @Bob and @Carol");
 
-        expect(targets.toTargetsPayload.value).toEqual(["agent-b"]);
+        // The visible default chip and the explicit mention are both recipients, so the payload
+        // names both instead of silently dropping the chip the user can see.
+        expect(targets.toTargetIds.value).toEqual(["agent-a", "agent-b"]);
+        expect(targets.toTargetsPayload.value).toEqual(["agent-a", "agent-b"]);
         expect(targets.ccIds.value).toEqual(["human-2"]);
     });
 
@@ -87,6 +94,19 @@ describe("useRecipientTargets default TO", () => {
         participants.value = [participant("agent-c", "principal-c", "AGENT", "Cara", ["to"])];
         await nextTick();
 
+        expect(targets.toTargetIds.value).toEqual(["agent-c"]);
+        expect(targets.toTargetsPayload.value).toBeUndefined();
+    });
+
+    it("an empty default TO does not invent a responder", async () => {
+        const { participants, targets } = harness();
+        participants.value = [
+            participant("agent-a", "principal-a", "AGENT", "Alice", ["cc"]),
+            participant("agent-b", "principal-b", "AGENT", "Bob"),
+        ];
+        await nextTick();
+
+        expect(targets.toTargetIds.value).toEqual([]);
         expect(targets.toTargetsPayload.value).toBeUndefined();
     });
 });
