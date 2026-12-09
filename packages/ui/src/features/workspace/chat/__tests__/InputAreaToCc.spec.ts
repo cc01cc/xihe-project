@@ -215,7 +215,11 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
         const wrapper = mountInputArea();
         await flushPromises();
         await wrapper
-            .get('[data-testid="to-targets-chip"][data-participant-id="' + DEFAULT_TO_ID + '"] [data-testid="to-targets-chip-remove"]')
+            .get(
+                '[data-testid="to-targets-chip"][data-participant-id="' +
+                    DEFAULT_TO_ID +
+                    '"] [data-testid="to-targets-chip-remove"]',
+            )
             .trigger("click");
         await openCcBar(wrapper);
 
@@ -325,7 +329,11 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
         expect(wrapper.findAll('[data-testid="to-targets-chip"]')).toHaveLength(2);
 
         await wrapper
-            .get('[data-testid="to-targets-chip"][data-participant-id="' + HELPER_ID + '"] [data-testid="to-targets-chip-remove"]')
+            .get(
+                '[data-testid="to-targets-chip"][data-participant-id="' +
+                    HELPER_ID +
+                    '"] [data-testid="to-targets-chip-remove"]',
+            )
             .trigger("click");
         expect(wrapper.findAll('[data-testid="to-targets-chip"]')).toHaveLength(1);
 

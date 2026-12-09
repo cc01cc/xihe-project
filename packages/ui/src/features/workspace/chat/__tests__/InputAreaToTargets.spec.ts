@@ -448,7 +448,11 @@ describe("InputArea · task-55 抄送候选不再排除代发身份", () => {
         await wrapper.get('[data-testid="to-targets-input"]').trigger("keydown", { key: " " });
         await flushPromises();
         await wrapper
-            .get('[data-testid="to-targets-chip"][data-participant-id="' + DEFAULT_TO_ID + '"] [data-testid="to-targets-chip-remove"]')
+            .get(
+                '[data-testid="to-targets-chip"][data-participant-id="' +
+                    DEFAULT_TO_ID +
+                    '"] [data-testid="to-targets-chip-remove"]',
+            )
             .trigger("click");
         await flushPromises();
         const idsAfter = candidateIds();
