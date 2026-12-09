@@ -80,7 +80,7 @@ export const shardMessages = {
             scopeInstance: "实例",
             scopeWorkspace: "工作区 {id}",
             source: {
-                role: "角色",
+                role: "授权预设",
                 credential_binding: "凭据绑定",
                 agent_default: "主体默认",
                 plugin_binding: "插件绑定",
@@ -93,7 +93,7 @@ export const shardMessages = {
                 tierA: "可以直接查看",
                 tierB: "只能按主体查询",
                 tierC: "暂时无法查看",
-                role: "角色",
+                role: "授权预设",
                 credential_binding: "凭据绑定",
                 agent_default: "主体默认",
                 plugin_binding: "插件绑定",
@@ -102,13 +102,14 @@ export const shardMessages = {
             },
             subjects: {
                 title: "按主体",
-                workspaceHint: "智能体主体只有在工作区里才能查看；角色与权限上限都来自该工作区。",
+                workspaceHint:
+                    "智能体主体只有在工作区里才能查看；授权预设与权限上限都来自该工作区。",
                 pickWorkspace: "选择工作区",
                 agentsEmpty: "该工作区没有绑定智能体。",
                 snapshotAtoms: "快照原子 {count} 条",
-                roles: "角色绑定",
-                rolesUnavailable: "暂时读不到角色。",
-                rolesEmpty: "该主体没有角色绑定。",
+                roles: "授权绑定",
+                rolesUnavailable: "暂时读不到授权。",
+                rolesEmpty: "该主体没有授权绑定。",
                 cap: "生效上限",
                 capUnavailable: "暂时读不到权限上限：该主体未绑定此工作区。",
                 capNote:
@@ -120,7 +121,7 @@ export const shardMessages = {
                 userBindingsEmpty: "当前身份没有任何 user 主体绑定。",
                 capSource: {
                     "binding-snapshot": "绑定快照",
-                    "role-binding": "角色绑定",
+                    "role-binding": "授权绑定",
                 },
                 capMode: {
                     baseline: "授权预设基线",
@@ -170,14 +171,14 @@ export const shardMessages = {
             // 写缺 ⇒ 只读；文案点名原子机器码，便于用户按原文找管理员授予。
             instanceReadonlyTitle: "只读：缺少 {atom} 权限",
             instanceReadonlyDetail:
-                "CP 允许你查看这一层，但写入需要实例作用域的 {atom} 原子（{label}）。控件已禁用；需要修改时请联系实例管理员为你的角色授予该原子。",
+                "CP 允许你查看这一层，但写入需要实例作用域的 {atom} 原子（{label}）。控件已禁用；需要修改时请联系实例管理员为你的账号授予该原子。",
             instanceWriteAtomNeeded:
                 "导入需要实例作用域的 {atom} 原子（与 CP 的 PUT/DELETE 门同源）。",
             instanceExportCapabilityNeeded:
                 "导出需要能力位 {capability}：CP 侧导出是「读内容 ∧ 看密文」的复合门，没有单一动作原子可表达。",
             wsDefaultReadonlyTitle: "只读：缺少 MANAGE_WORKSPACE_DEFAULT_CONFIG 权限",
             wsDefaultReadonlyDetail:
-                "该层只有持有 MANAGE_WORKSPACE_DEFAULT_CONFIG 能力的账号可写；你仍可查看当前默认值。需要修改时，请联系实例管理员或为你的角色显式授予该能力。",
+                "该层只有持有 MANAGE_WORKSPACE_DEFAULT_CONFIG 能力的账号可写；你仍可查看当前默认值。需要修改时，请联系实例管理员或为你的账号显式授予该能力。",
             fourLayerOrderLabel: "生效顺序",
             fourLayerLowToHigh: "（高 → 低；环境变量与管理员锁定优先于以上各层）",
             fourLayerWorkspace: "工作区",
@@ -222,7 +223,7 @@ export const shardMessages = {
                 "内容按你的归属自动收窄 —— 看到空列表不代表没权限，也不代表数据丢了；看不到别人的条目是设计如此，这里不会出现 403。",
             atomDeniedTitle: "权限不足",
             atomDeniedBody:
-                "缺少「{atom}」权限（{code}）。这是授权问题，不是功能缺失：需要管理员把该权限授予你的账号（或所在角色）。",
+                "缺少「{atom}」权限（{code}）。这是授权问题，不是功能缺失：需要管理员把该权限授予你的账号或授权预设。",
             atomDeniedNotGap:
                 "提示：这不是「功能未提供」——服务端已经有这个能力，只是你所在账号还没有被授予。",
             // task-108（2026-11-15）：`gapNoteAgent` 键已删 —— 3072eee0a（2026-11-10）引入时是
@@ -377,7 +378,7 @@ export const shardMessages = {
             scopeInstance: "Instance",
             scopeWorkspace: "Workspace {id}",
             source: {
-                role: "Role",
+                role: "Authorization preset",
                 credential_binding: "Credential binding",
                 agent_default: "Principal default",
                 plugin_binding: "Plugin binding",
@@ -390,7 +391,7 @@ export const shardMessages = {
                 tierA: "Viewable directly",
                 tierB: "Lookup by subject",
                 tierC: "Not viewable",
-                role: "Role",
+                role: "Authorization preset",
                 credential_binding: "Credential binding",
                 agent_default: "Principal default",
                 plugin_binding: "Plugin binding",
@@ -400,13 +401,13 @@ export const shardMessages = {
             subjects: {
                 title: "By subject",
                 workspaceHint:
-                    "Agent principals can only be viewed inside a workspace; roles and permission caps come from that workspace.",
+                    "Agent principals can only be viewed inside a workspace; authorization presets and permission caps come from that workspace.",
                 pickWorkspace: "Pick a workspace",
                 agentsEmpty: "This workspace has no bound agents.",
                 snapshotAtoms: "{count} snapshot atoms",
-                roles: "Role bindings",
-                rolesUnavailable: "Roles can't be read right now.",
-                rolesEmpty: "This principal has no role binding.",
+                roles: "Authorization bindings",
+                rolesUnavailable: "Authorization cannot be read right now.",
+                rolesEmpty: "This principal has no authorization binding.",
                 cap: "Effective cap",
                 capUnavailable:
                     "The permission cap can't be read right now: this principal is not bound to this workspace.",
@@ -419,7 +420,7 @@ export const shardMessages = {
                 userBindingsEmpty: "Your identity has no user subject bindings.",
                 capSource: {
                     "binding-snapshot": "binding snapshot",
-                    "role-binding": "role binding",
+                    "role-binding": "authorization binding",
                 },
                 capMode: {
                     baseline: "authorization preset baseline",
@@ -470,7 +471,7 @@ export const shardMessages = {
             // write miss ⇒ read-only. The machine code is printed so users can ask for it verbatim.
             instanceReadonlyTitle: "Read-only: missing {atom}",
             instanceReadonlyDetail:
-                "CP lets you read this layer, but writing needs the instance-scope {atom} atom ({label}). Controls are disabled; ask an instance admin to grant it to your role.",
+                "CP lets you read this layer, but writing needs the instance-scope {atom} atom ({label}). Controls are disabled; ask an instance admin to grant it to your account.",
             instanceWriteAtomNeeded:
                 "Importing needs the instance-scope {atom} atom (the same gate CP puts on PUT/DELETE).",
             instanceExportCapabilityNeeded:

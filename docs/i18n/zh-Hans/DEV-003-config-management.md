@@ -36,6 +36,11 @@ doc_type: architecture
 scalar 与 collection 按键继承，whole-unit 只取首个已定义层的完整文档，不做字段合并。
 guardrail 只存在于实例层，低层只能表达期望值，不能放宽实例硬边界。
 session-only 进入 Session 快照；只有声明为 `session_overridable` 的键才可保存 Session 期望值。
+Session 面是运行时子集，不是所有声明键：
+`approval-policy.mode` 与 `askActionClasses` 属于上层审批策略，Session 最终模式只写 `sessions.approval_mode`（`POST /policy/mode`）。
+`context-templates.*` 是创建/解析期绑定；`agent-config.defaultParticipants` 与 `defaultAgentPrincipalId` 是创建期 roster/默认值；
+`model-config.templates`、`connectionDefaultTemplates`、`providerModelBindings` 是请求模板绑定；
+`rag.*` 由 CP 检索侧从 `ConfigService` 读取。以上键均不进 Session 快照，也不可经会话配置面写入。
 完整域矩阵与 `context-templates` 的 workspace-default 落点见
 [`spec/configuration/layer-matrix.md`](../../../spec/configuration/layer-matrix.md)。
 
@@ -44,7 +49,19 @@ session-only 进入 Session 快照；只有声明为 `session_overridable` 的�
 `session_overridable` 必须带 `session_surface`；
 实例层 guardrail 不得可被 Session 覆盖。
 
-### 1.1 工作区配置走工作区作用域路由
+### 1.1 会话配置编辑器只展示 Run 消费面
+
+会话配置页不等于 `session_surface` 全集；UI 只渲染 `RunConfigPayload` 实际投影的键。
+
+- `model-config` 只开放 `defaults`、`models`、`modelParams` 三个运行时单元。
+- `agent-config` 只开放 Run 预算、循环阈值、provider 审计与指纹、supervisor 开关。
+- `rag` 不在当前 Run 投影面内，因此不进入会话编辑器。
+- `approval-policy.mode` 不进入会话编辑器；真源是 `POST /api/v1/policy/mode`。
+- `context-templates.*`、`job-policy.*`、`mcp.*` 不进入会话编辑器。
+- `agent-config.defaultParticipants` / `defaultAgentPrincipalId` 是创建期事实，不属于会话运行配置。
+- `model-config.templates` / `connectionDefaultTemplates` / `providerModelBindings` 由模板解析链承接，不属于会话运行参数。
+
+### 1.2 工作区配置走工作区作用域路由
 
 per-workspace 配置不再走全局 `/api/v1/config/...` 路由；它只挂在工作区资源下：
 

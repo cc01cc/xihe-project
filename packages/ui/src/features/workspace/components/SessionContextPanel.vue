@@ -21,7 +21,6 @@ import {
 } from "@/components/ui/select";
 import SettingsSectionCard from "../../../components/settings/SettingsSectionCard.vue";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
-import ToolDescriptorsView from "@/views/resources/ToolDescriptorsView.vue";
 import SessionConfigEditor from "./SessionConfigEditor.vue";
 import SessionMcpBudgetSection from "./SessionMcpBudgetSection.vue";
 import WorkingRootSection from "./WorkingRootSection.vue";
@@ -665,15 +664,6 @@ async function reloadParticipants(): Promise<void> {
                         </SelectItem>
                     </SelectContent>
                 </Select>
-            </SettingsSectionCard>
-
-            <SettingsSectionCard
-                v-if="workspaceId"
-                :title="t('resources.toolDescriptors.title')"
-                variant="nested"
-                data-testid="session-settings-section-tool-parameters"
-            >
-                <ToolDescriptorsView :session-id="sessionId" :workspace-id="workspaceId" embedded />
             </SettingsSectionCard>
 
             <SettingsSectionCard

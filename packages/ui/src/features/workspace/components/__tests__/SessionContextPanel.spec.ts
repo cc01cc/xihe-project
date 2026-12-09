@@ -113,20 +113,6 @@ const ContextSourcesStub = defineComponent({
     setup: (props) => () =>
         h("div", { "data-testid": "stub-context-sources", "data-session": props.sessionId }),
 });
-const ToolDescriptorsStub = defineComponent({
-    props: {
-        workspaceId: { type: String, default: "" },
-        sessionId: { type: String, default: "" },
-        embedded: { type: Boolean, default: false },
-    },
-    setup: (props) => () =>
-        h("div", {
-            "data-testid": "stub-tool-descriptors",
-            "data-session": props.sessionId,
-            "data-workspace": props.workspaceId,
-            "data-embedded": props.embedded,
-        }),
-});
 const McpBudgetSectionStub = defineComponent({
     props: {
         sessionId: { type: String, default: "" },
@@ -149,7 +135,6 @@ function mountPanel(sessionId: string | null = SESSION_ID) {
                 SessionMemberDetailDrawer: true,
                 SessionContextTemplate: TemplateStub,
                 ContextSourcesU1: ContextSourcesStub,
-                ToolDescriptorsView: ToolDescriptorsStub,
                 SessionMcpBudgetSection: McpBudgetSectionStub,
             },
         },
@@ -239,13 +224,9 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
                 wrapper.find(`[data-testid="session-settings-section-${section}"]`).exists(),
             ).toBe(true);
         }
-        const tools = wrapper.get('[data-testid="stub-tool-descriptors"]');
         expect(
             wrapper.find('[data-testid="session-settings-section-tool-parameters"]').exists(),
-        ).toBe(true);
-        expect(tools.attributes("data-session")).toBe(SESSION_ID);
-        expect(tools.attributes("data-workspace")).toBe("22222222-2222-4222-8222-222222222222");
-        expect(tools.attributes("data-embedded")).toBe("true");
+        ).toBe(false);
         const budget = wrapper.get('[data-testid="stub-session-mcp-budget"]');
         expect(wrapper.find('[data-testid="session-settings-section-mcp-budget"]').exists()).toBe(
             true,
@@ -368,7 +349,7 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
             expect(text).toContain("Command path scope");
             expect(text).toContain("Write protection outside the workspace");
             expect(text).toContain("Network scope");
-            expect(text).toContain("CP atom / role / workspace capability checks");
+            expect(text).toContain("CP atoms / authorization / workspace capability checks");
             expect(text).toContain("Credential leases");
             expect(text).toContain("Audit, approval, timeout, and cancellation");
             expect(text).toContain("Tool entry rejection");
@@ -439,6 +420,40 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
             ).toBe(false);
         });
 
+        it("does not surface approval, creation defaults or tool parameters", async () => {
+            mockSnapshot({
+                "approval-policy.mode": { v: "auto", src: "session", clamped: false },
+                "agent-config.defaultParticipants": {
+                    v: "[]",
+                    src: "session",
+                    clamped: false,
+                },
+                "context-templates.defaultTemplate": {
+                    v: "{}",
+                    src: "session",
+                    clamped: false,
+                },
+                "model-config.templates": {
+                    v: "[]",
+                    src: "session",
+                    clamped: false,
+                },
+                "mcp.toolAllowlist": { v: "read_file", src: "session", clamped: false },
+            });
+            const wrapper = mountPanel();
+            await flushPromises();
+
+            expect(wrapper.find('[data-testid="session-config-snapshot-empty"]').exists()).toBe(
+                true,
+            );
+            expect(
+                wrapper.find('[data-testid="session-settings-section-config-editor"]').exists(),
+            ).toBe(false);
+            expect(
+                wrapper.find('[data-testid="session-settings-section-tool-parameters"]').exists(),
+            ).toBe(false);
+        });
+
         it("mounts the task-1861 editor after the read-only summary and before members", async () => {
             mockSnapshot({
                 "agent-config.runMaxTurns": {
@@ -464,10 +479,9 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
 
         it("folds non-session values by domain and keeps their source layer visible", async () => {
             mockSnapshot({
-                "model-config.profile": {
+                "model-config.modelParams": {
                     v: JSON.stringify({
                         providerId: "openai",
-                        connectionKey: "main",
                         model: "gpt-4o",
                     }),
                     src: "workspace",
@@ -487,28 +501,27 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
             expect(model.attributes("data-overrides")).toBe("0");
             expect(model.attributes("data-inherited")).toBe("1");
             expect(model.text()).toContain("openai / gpt-4o");
-            expect(model.text()).not.toContain("model-config.profile");
+            expect(model.text()).not.toContain("model-config.modelParams");
             expect(
                 wrapper.get('[data-testid="session-config-summary-inherited-toggle-model"]').text(),
             ).toContain("1");
             expect(
                 wrapper
                     .get(
-                        '[data-testid="session-config-summary-inherited-src-model-config.profile"]',
+                        '[data-testid="session-config-summary-inherited-src-model-config.modelParams"]',
                     )
                     .text(),
             ).toBe("Workspace");
             expect(
-                wrapper.get('[data-testid="session-config-summary-group-approval"]').text(),
-            ).toContain("Before narrowing: auto");
+                wrapper.find('[data-testid="session-config-summary-group-approval"]').exists(),
+            ).toBe(false);
         });
 
         it("puts session overrides before inherited values inside each domain", async () => {
             mockSnapshot({
-                "model-config.profile": {
+                "model-config.modelParams": {
                     v: JSON.stringify({
                         providerId: "anthropic",
-                        connectionKey: "team",
                         model: "claude",
                     }),
                     src: "session",
@@ -530,20 +543,24 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
             ).toBe(true);
             expect(
                 model
-                    .find('[data-testid="session-config-summary-override-model-config.profile"]')
+                    .find(
+                        '[data-testid="session-config-summary-override-model-config.modelParams"]',
+                    )
                     .exists(),
             ).toBe(true);
             expect(
-                model.get('[data-testid="session-config-summary-src-model-config.profile"]').text(),
+                model
+                    .get('[data-testid="session-config-summary-src-model-config.modelParams"]')
+                    .text(),
             ).toBe("Session");
             const context = wrapper.get('[data-testid="session-config-summary-group-context"]');
             expect(context.attributes("data-inherited")).toBe("1");
         });
 
         it("keeps raw keys and values behind a closed advanced disclosure", async () => {
-            const raw = JSON.stringify({ providerId: "openai", connectionKey: "main", model: "x" });
+            const raw = JSON.stringify({ providerId: "openai", model: "x" });
             mockSnapshot({
-                "model-config.profile": {
+                "model-config.modelParams": {
                     v: raw,
                     src: "instance",
                     clamped: false,
@@ -554,16 +571,16 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
 
             expect(
                 wrapper
-                    .find('[data-testid="session-config-snapshot-model-config.profile"]')
+                    .find('[data-testid="session-config-snapshot-model-config.modelParams"]')
                     .exists(),
             ).toBe(false);
             await wrapper.get('[data-testid="session-config-advanced-toggle"]').trigger("click");
             await flushPromises();
 
             const advanced = wrapper.get(
-                '[data-testid="session-config-snapshot-model-config.profile"]',
+                '[data-testid="session-config-snapshot-model-config.modelParams"]',
             );
-            expect(advanced.text()).toContain("model-config.profile");
+            expect(advanced.text()).toContain("model-config.modelParams");
             expect(advanced.text()).toContain("openai");
             expect(advanced.attributes("data-source")).toBe("instance");
         });

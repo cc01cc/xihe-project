@@ -29,6 +29,7 @@ import {
     filterRows,
     isConfigMetaUnreadable,
     isSessionConfigConflict,
+    runtimeSessionConfigValues,
     resetTestId,
     rowTestId,
     rowFieldTestId,
@@ -70,11 +71,7 @@ const resettingKey = ref("");
 
 const GROUP_LABEL_KEYS: Record<SessionConfigGroupId, string> = {
     model: "sessionSettings.configSnapshotGroupModel",
-    context: "sessionSettings.configSnapshotGroupContext",
     agent: "sessionSettings.configSnapshotGroupPermissions",
-    approval: "sessionSettings.configSnapshotGroupApproval",
-    run: "sessionSettings.configSnapshotGroupRun",
-    rag: "sessionSettings.configSnapshotGroupRag",
     other: "sessionSettings.configSnapshotGroupOther",
 };
 
@@ -105,7 +102,9 @@ async function loadMeta(sessionId: string | null): Promise<void> {
     // Only ask domains that actually declare UI metadata. The snapshot can contain
     // session-surface keys from domains without a meta endpoint (e.g. `mcp`), and a blind
     // request there answers 400 INVALID_DOMAIN. Unknown domains stay read-only instead.
-    const domains = configMetaDomains(Object.keys(props.snapshot.values));
+    const domains = configMetaDomains(
+        Object.keys(runtimeSessionConfigValues(props.snapshot.values)),
+    );
     if (domains.length === 0) return;
     metaLoading.value = true;
     try {
@@ -155,7 +154,7 @@ const groupedRows = computed(() => {
     }
     return [...groups.entries()]
         .sort(([left], [right]) => {
-            const order = ["model", "context", "agent", "approval", "run", "rag", "other"];
+            const order = ["model", "agent", "other"];
             return order.indexOf(left) - order.indexOf(right);
         })
         .map(([id, items]) => ({ id, label: t(GROUP_LABEL_KEYS[id]), items }));
@@ -170,7 +169,7 @@ const clampedCount = computed(() => rows.value.filter((row) => row.value.clamped
 function seedDrafts(snapshot: SessionConfigSnapshotView | null): void {
     for (const key of Object.keys(drafts)) delete drafts[key];
     if (!snapshot) return;
-    for (const [key, value] of Object.entries(snapshot.values)) {
+    for (const [key, value] of Object.entries(runtimeSessionConfigValues(snapshot.values))) {
         // Edit the effective value; `desired` stays a separate, read-only provenance.
         // Seeding a clamped desired would make the row dirty without a user edit and
         // resubmitting an out-of-range value is rejected by CP's update path.

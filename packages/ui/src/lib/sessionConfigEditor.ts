@@ -75,14 +75,7 @@ export interface SessionConfigKeyMeta {
     bounds?: SessionConfigDeclaredBound[];
 }
 
-export type SessionConfigGroupId =
-    | "model"
-    | "context"
-    | "agent"
-    | "approval"
-    | "run"
-    | "rag"
-    | "other";
+export type SessionConfigGroupId = "model" | "agent" | "other";
 
 export type SessionConfigFilter = "all" | "modified" | "inherited" | "clamped";
 
@@ -112,6 +105,70 @@ export interface SessionConfigEditorMeta {
 }
 
 /**
+ * The Session config editor must not render every `session_surface` row. CP currently
+ * declares several creation-time, approval, tool-parameter and job-only keys on that
+ * surface, but the Run payload only projects the domains below. Rendering those rows
+ * made the UI claim a write that no Run reads.
+ */
+const RUNTIME_SESSION_DOMAINS = new Set(["model-config", "agent-config"]);
+
+const RUNTIME_MODEL_CONFIG_UNITS = new Set(["defaults", "models", "modelParams"]);
+
+const RUNTIME_AGENT_CONFIG_KEYS = new Set([
+    "budgetAccounting",
+    "loopErrorRunEscalate",
+    "loopErrorRunEscalateCeiling",
+    "loopErrorRunWarn",
+    "loopExemptTools",
+    "loopRepeatEscalate",
+    "loopRepeatEscalateCeiling",
+    "loopRepeatRefuse",
+    "loopRepeatWarn",
+    "loopStaleResultEscalate",
+    "loopStaleResultEscalateCeiling",
+    "loopStaleResultWarn",
+    "loopWindowSize",
+    "loopWindowSizeCeiling",
+    "providerAudit",
+    "providerRequestFingerprintEnabled",
+    "runMaxElapsedSeconds",
+    "runMaxElapsedSecondsCeiling",
+    "runMaxTokens",
+    "runMaxTokensCeiling",
+    "runMaxTurns",
+    "runMaxTurnsCeiling",
+    "useSupervisor",
+]);
+
+/**
+ * A Session row is editable only when its value reaches the Agent through the frozen
+ * Run config. Approval has its own Session owner (`sessions.approval_mode`), while
+ * templates, participant defaults and model defaults are creation-time facts.
+ */
+export function isRuntimeSessionConfigKey(key: string): boolean {
+    const dot = key.indexOf(".");
+    if (dot <= 0) return false;
+    const domain = key.slice(0, dot);
+    if (!RUNTIME_SESSION_DOMAINS.has(domain)) return false;
+    const leaf = key.slice(dot + 1);
+    if (domain === "model-config") {
+        return RUNTIME_MODEL_CONFIG_UNITS.has(leaf.split(".")[0] ?? "");
+    }
+    if (domain === "agent-config") {
+        return RUNTIME_AGENT_CONFIG_KEYS.has(leaf);
+    }
+    return true;
+}
+
+export function runtimeSessionConfigValues(
+    values: Record<string, SessionConfigValueView>,
+): Record<string, SessionConfigValueView> {
+    return Object.fromEntries(
+        Object.entries(values).filter(([key]) => isRuntimeSessionConfigKey(key)),
+    );
+}
+
+/**
  * Domains whose `GET /config/{domain}/meta` endpoint exists.
  *
  * Mirrors CP's `ConfigPolicy.UI_DOMAINS`. The snapshot only tells us which domains carry
@@ -122,17 +179,7 @@ export interface SessionConfigEditorMeta {
  * Keep this list fail-closed. A domain that is not listed here is never requested and its
  * keys stay read-only (`meta-unavailable`), which is the safe behaviour for an unknown domain.
  */
-export const CONFIG_META_DOMAINS: ReadonlySet<string> = new Set([
-    "model-config",
-    "embedding",
-    "rag",
-    "agent-config",
-    "agent-profile",
-    "user-preference",
-    "logging",
-    "approval-policy",
-    "job-policy",
-]);
+export const CONFIG_META_DOMAINS: ReadonlySet<string> = new Set(["model-config", "agent-config"]);
 
 /**
  * Task-1861: the meta endpoints to fetch for a snapshot.
@@ -158,15 +205,7 @@ export function isConfigMetaUnreadable(cause: unknown): boolean {
     return status === 401 || status === 403;
 }
 
-const GROUP_ORDER: readonly SessionConfigGroupId[] = [
-    "model",
-    "context",
-    "agent",
-    "approval",
-    "run",
-    "rag",
-    "other",
-];
+const GROUP_ORDER: readonly SessionConfigGroupId[] = ["model", "agent", "other"];
 
 /**
  * Grouping is a display concern only. It is deliberately prefix-based on the server key;
@@ -175,18 +214,7 @@ const GROUP_ORDER: readonly SessionConfigGroupId[] = [
 export function groupForConfigKey(key: string): SessionConfigGroupId {
     const domain = key.split(".")[0] ?? "";
     if (domain === "model-config") return "model";
-    if (
-        domain === "context-templates" ||
-        domain === "embedding" ||
-        key.startsWith("context-templates.") ||
-        key.startsWith("embedding.")
-    ) {
-        return "context";
-    }
-    if (domain === "approval-policy") return "approval";
-    if (domain === "rag") return "rag";
-    if (domain === "job-policy") return "run";
-    if (domain === "agent-config" || domain === "agent-profile") return "agent";
+    if (domain === "agent-config") return "agent";
     return "other";
 }
 
@@ -236,7 +264,7 @@ export function buildSessionConfigRows(
     values: Record<string, SessionConfigValueView>,
     meta: SessionConfigEditorMeta,
 ): SessionConfigRow[] {
-    return Object.entries(values)
+    return Object.entries(runtimeSessionConfigValues(values))
         .map(([key, value]) => {
             const domain = key.split(".")[0] ?? "";
             const leaf = key.slice(domain.length + 1);

@@ -51,9 +51,9 @@ const SNAPSHOT: SessionConfigSnapshotView = {
             boundsRevision: "b2",
             bounds: { min: 1, max: 50, mode: "reject", overridable: false, instanceOnly: true },
         },
-        "rag.topK": {
-            v: "5",
-            desired: "5",
+        "agent-config.loopWindowSize": {
+            v: "20",
+            desired: "20",
             src: "workspace",
             clamped: false,
         },
@@ -78,15 +78,33 @@ const CLAMPED_SNAPSHOT: SessionConfigSnapshotView = {
     },
 };
 
-const SNAPSHOT_WITH_MCP: SessionConfigSnapshotView = {
+const SNAPSHOT_WITH_FAKE_CONFIG: SessionConfigSnapshotView = {
     ...SNAPSHOT,
-    digest: "sha256:with-mcp",
+    digest: "sha256:with-fake-config",
     values: {
         ...SNAPSHOT.values,
         "mcp.toolAllowlist": {
             v: "read_file",
             desired: "read_file",
             src: "instance",
+            clamped: false,
+        },
+        "approval-policy.mode": {
+            v: "auto",
+            desired: "auto",
+            src: "session",
+            clamped: false,
+        },
+        "agent-config.defaultParticipants": {
+            v: "[]",
+            desired: "[]",
+            src: "session",
+            clamped: false,
+        },
+        "model-config.connectionDefaultTemplates": {
+            v: "{}",
+            desired: "{}",
+            src: "session",
             clamped: false,
         },
     },
@@ -105,7 +123,7 @@ function metaBody() {
                 overridable: false,
                 reason: "INSTANCE_ONLY",
             },
-            { key: "rag.topK", overridable: true },
+            { key: "agent-config.loopWindowSize", overridable: true },
         ],
     };
 }
@@ -133,9 +151,9 @@ beforeEach(() => {
 });
 
 describe("task-1861 SessionConfigEditor", () => {
-    it("does not request meta for a session-surface domain without UI metadata", async () => {
+    it("renders only Run-consumed rows and never requests meta for a ghost row", async () => {
         const wrapper = mount(SessionConfigEditor, {
-            props: { sessionId: SESSION_ID, snapshot: SNAPSHOT_WITH_MCP },
+            props: { sessionId: SESSION_ID, snapshot: SNAPSHOT_WITH_FAKE_CONFIG },
             global: { plugins: [i18n] },
         });
         await flushPromises();
@@ -143,17 +161,18 @@ describe("task-1861 SessionConfigEditor", () => {
         const metaPaths = requestMock.mock.calls
             .map(([path]) => path)
             .filter((path) => path.includes("/meta"));
-        expect(metaPaths).toEqual([
-            "/config/agent-config/meta?layer=instance",
-            "/config/rag/meta?layer=instance",
-        ]);
+        expect(metaPaths).toEqual(["/config/agent-config/meta?layer=instance"]);
         expect(metaPaths.some((path) => path.includes("/config/mcp/"))).toBe(false);
-        // No meta row for `mcp`: the key must stay visible but read-only, never editable.
-        const row = wrapper.get('[data-testid="session-config-editor-row-mcp.toolAllowlist"]');
-        expect(row.attributes("data-overridable")).toBe("false");
-        expect(
-            wrapper.find('[data-testid="session-config-editor-draft-mcp.toolAllowlist"]').exists(),
-        ).toBe(false);
+        for (const key of [
+            "mcp.toolAllowlist",
+            "approval-policy.mode",
+            "agent-config.defaultParticipants",
+            "model-config.connectionDefaultTemplates",
+        ]) {
+            expect(wrapper.find(`[data-testid="session-config-editor-row-${key}"]`).exists()).toBe(
+                false,
+            );
+        }
     });
 
     it("renders the snapshot values with source, desired, range and bounds revision", async () => {
@@ -297,27 +316,36 @@ describe("task-1861 SessionConfigEditor", () => {
         const wrapper = mountEditor();
         await flushPromises();
 
-        expect(wrapper.find('[data-testid="session-config-editor-reset-rag.topK"]').exists()).toBe(
-            false,
-        );
+        expect(
+            wrapper
+                .find('[data-testid="session-config-editor-reset-agent-config.loopWindowSize"]')
+                .exists(),
+        ).toBe(false);
     });
 
     it("a dirty inherited row's reset discards only the local draft", async () => {
         const wrapper = mountEditor();
         await flushPromises();
 
-        await wrapper.get('[data-testid="session-config-editor-draft-rag.topK"]').setValue("9");
-        expect(wrapper.get('[data-testid="session-config-editor-reset-rag.topK"]').text()).toBe(
-            "Discard draft",
-        );
-        await wrapper.get('[data-testid="session-config-editor-reset-rag.topK"]').trigger("click");
+        await wrapper
+            .get('[data-testid="session-config-editor-draft-agent-config.loopWindowSize"]')
+            .setValue("9");
+        expect(
+            wrapper
+                .get('[data-testid="session-config-editor-reset-agent-config.loopWindowSize"]')
+                .text(),
+        ).toBe("Discard draft");
+        await wrapper
+            .get('[data-testid="session-config-editor-reset-agent-config.loopWindowSize"]')
+            .trigger("click");
 
         expect(
             (
-                wrapper.get('[data-testid="session-config-editor-draft-rag.topK"]')
-                    .element as HTMLTextAreaElement
+                wrapper.get(
+                    '[data-testid="session-config-editor-draft-agent-config.loopWindowSize"]',
+                ).element as HTMLTextAreaElement
             ).value,
-        ).toBe("5");
+        ).toBe("20");
         expect(requestMock.mock.calls.some(([, options]) => options?.method === "DELETE")).toBe(
             false,
         );
@@ -335,9 +363,11 @@ describe("task-1861 SessionConfigEditor", () => {
                 .find('[data-testid="session-config-editor-row-agent-config.runMaxTurns"]')
                 .exists(),
         ).toBe(false);
-        expect(wrapper.find('[data-testid="session-config-editor-row-rag.topK"]').exists()).toBe(
-            true,
-        );
+        expect(
+            wrapper
+                .find('[data-testid="session-config-editor-row-agent-config.loopWindowSize"]')
+                .exists(),
+        ).toBe(true);
     });
 
     it("seeds the draft from the effective value, not an out-of-range desired", async () => {

@@ -4,7 +4,10 @@ import { request } from "@/composables/api";
 import { presentCauseError } from "@/lib/errorMessages";
 import { isMaskedFieldKey } from "@/components/settings/configDraft";
 import type { components } from "@/types/generated/openapi";
-import type { SessionConfigSnapshotView } from "@/lib/sessionConfigEditor";
+import {
+    runtimeSessionConfigValues,
+    type SessionConfigSnapshotView,
+} from "@/lib/sessionConfigEditor";
 
 type SessionConfigSnapshotWire = components["schemas"]["SessionConfigSnapshot"] &
     SessionConfigSnapshotView;
@@ -20,7 +23,7 @@ const SOURCE_LABEL_KEYS: Record<string, string> = {
     session: "sessionSettings.configSnapshotSourceSession",
 };
 
-type ConfigSummaryGroupId = "model" | "context" | "permissions" | "approval" | "run" | "other";
+type ConfigSummaryGroupId = "model" | "context" | "run" | "other";
 
 const CONFIG_SUMMARY_GROUPS: ReadonlyArray<{
     id: ConfigSummaryGroupId;
@@ -42,30 +45,12 @@ const CONFIG_SUMMARY_GROUPS: ReadonlyArray<{
         includes: (key) =>
             key === "model-config.defaults" ||
             key === "model-config.models" ||
-            key.startsWith("model-config.defaults.") ||
-            key.startsWith("context-templates.") ||
-            key.startsWith("embedding.") ||
-            key.startsWith("rag."),
-    },
-    {
-        id: "approval",
-        labelKey: "sessionSettings.configSnapshotGroupApproval",
-        includes: (key) => key.startsWith("approval-policy."),
-    },
-    {
-        id: "permissions",
-        labelKey: "sessionSettings.configSnapshotGroupPermissions",
-        includes: (key) =>
-            key === "mcp.toolAllowlist" ||
-            (key.startsWith("agent-config.") &&
-                !/^agent-config\.(run|loop|budgetAccounting|maxConcurrentRunsPerSession|wakeChainMaxDepth|toolOutputLimitBytes|systemToolTimeoutS)/.test(
-                    key,
-                )),
+            key.startsWith("model-config.defaults."),
     },
     {
         id: "run",
         labelKey: "sessionSettings.configSnapshotGroupRun",
-        includes: (key) => key.startsWith("job-policy.") || key.startsWith("agent-config."),
+        includes: (key) => key.startsWith("agent-config."),
     },
     {
         id: "other",
@@ -75,14 +60,8 @@ const CONFIG_SUMMARY_GROUPS: ReadonlyArray<{
 ];
 
 const CONFIG_FIELD_LABEL_KEYS: Record<string, string> = {
-    "agent-config.defaultAgentPrincipalId": "sessionSettings.configFieldDefaultAgent",
-    "agent-config.defaultParticipants": "sessionSettings.configFieldDefaultParticipants",
-    "agent-config.delegationMaxCountCeiling": "sessionSettings.configFieldDelegationCountCeiling",
-    "agent-config.delegationMaxDepthCeiling": "sessionSettings.configFieldDelegationDepthCeiling",
     "agent-config.budgetAccounting": "sessionSettings.configFieldBudgetAccounting",
     "agent-config.loopExemptTools": "sessionSettings.configFieldLoopExemptTools",
-    "agent-config.maxConcurrentRunsPerSession": "sessionSettings.configFieldMaxConcurrentRuns",
-    "agent-config.presets": "sessionSettings.configFieldAgentPresets",
     "agent-config.providerRequestFingerprintEnabled": "settings.fieldProviderRequestFingerprint",
     "agent-config.runMaxElapsedSeconds": "settings.fieldRunMaxElapsedSeconds",
     "agent-config.runMaxElapsedSecondsCeiling": "settings.fieldRunMaxElapsedSecondsCeiling",
@@ -90,48 +69,10 @@ const CONFIG_FIELD_LABEL_KEYS: Record<string, string> = {
     "agent-config.runMaxTokensCeiling": "settings.fieldRunMaxTokensCeiling",
     "agent-config.runMaxTurns": "settings.fieldRunMaxTurns",
     "agent-config.runMaxTurnsCeiling": "settings.fieldRunMaxTurnsCeiling",
-    "agent-config.systemToolTimeoutS": "settings.fieldSystemToolTimeout",
-    "agent-config.templates": "sessionSettings.configFieldAgentTemplates",
-    "agent-config.toolOutputLimitBytes": "settings.fieldToolOutputLimit",
-    "agent-config.useRegistry": "settings.fieldUseRegistry",
     "agent-config.useSupervisor": "settings.fieldUseSupervisor",
-    "agent-config.wakeChainMaxDepth": "sessionSettings.configFieldWakeChainDepth",
-    "agent-config.workersDir": "settings.fieldWorkersDir",
-    "agent-profile.userName": "settings.fieldUserName",
-    "approval-policy.askActionClasses": "settings.fieldApprovalAskActionClasses",
-    "approval-policy.mode": "settings.fieldApprovalMode",
-    "context-templates.defaultTemplate": "sessionSettings.configFieldDefaultTemplate",
-    "context-templates.providerModelDefaults": "sessionSettings.configFieldProviderModelDefaults",
-    "context-templates.templates": "sessionSettings.configFieldContextTemplates",
-    "context-templates.userDefault": "sessionSettings.configFieldUserDefaultTemplate",
-    "embedding.profile": "sessionSettings.configFieldEmbeddingProfile",
-    "job-policy.defaultTimeoutSecs": "settings.fieldDefaultTimeoutSecs",
-    "job-policy.maxTimeoutSecs": "settings.fieldMaxTimeoutSecs",
-    "logging.centralTelemetryEnabled": "settings.fieldCentralTelemetryEnabled",
-    "logging.levelAgent": "settings.fieldLevelAgent",
-    "logging.levelCp": "settings.fieldLevelCp",
-    "logging.levelRuntime": "settings.fieldLevelRuntime",
-    "logging.levelUi": "settings.fieldLevelUi",
-    "logging.logLevel": "settings.fieldLogLevel",
-    "mcp.toolAllowlist": "sessionSettings.configFieldMcpToolAllowlist",
-    "model-config.connectionDefaultTemplates":
-        "sessionSettings.configFieldConnectionDefaultTemplates",
     "model-config.defaults": "sessionSettings.configFieldContextPolicy",
-    "model-config.imageProfile": "sessionSettings.configFieldImageProfile",
-    "model-config.imageProvider": "sessionSettings.configFieldImageProvider",
     "model-config.modelParams": "sessionSettings.configFieldModelParams",
     "model-config.models": "settings.fieldCompactionModels",
-    "model-config.profile": "sessionSettings.configFieldDefaultModel",
-    "model-config.providerModelBindings": "sessionSettings.configFieldProviderModelBindings",
-    "model-config.templates": "sessionSettings.configFieldModelTemplates",
-    "pricing.models": "sessionSettings.configFieldPricingModels",
-    "rag.chunkOverlap": "settings.fieldChunkOverlap",
-    "rag.chunkSize": "settings.fieldChunkSize",
-    "rag.minScore": "settings.fieldMinScore",
-    "rag.topK": "settings.fieldTopK",
-    "user-preference.language": "settings.language",
-    "user-preference.layout.global": "sessionSettings.configFieldGlobalLayout",
-    "user-preference.theme": "settings.fieldTheme",
 };
 
 interface ConfigSummaryEntry {
@@ -157,7 +98,7 @@ export function useSessionConfigSnapshot() {
     const snapshotError = ref("");
     const advancedOpen = ref(false);
     const snapshotEntries = computed(() =>
-        Object.entries(snapshot.value?.values ?? {})
+        Object.entries(runtimeSessionConfigValues(snapshot.value?.values ?? {}))
             .map(([key, value]) => ({ key, value }))
             .sort((left, right) => left.key.localeCompare(right.key)),
     );
@@ -204,14 +145,6 @@ export function useSessionConfigSnapshot() {
         const trimmed = value.trim();
         if (trimmed === "true") return t("sessionSettings.configSnapshotEnabled");
         if (trimmed === "false") return t("sessionSettings.configSnapshotDisabled");
-        if (key === "approval-policy.mode") {
-            if (trimmed === "manual") return t("settings.approvalModeManual");
-            if (trimmed === "auto") return t("settings.approvalModeAuto");
-        }
-        if (key === "user-preference.theme") {
-            const themeKey = `settings.${trimmed}`;
-            if (["light", "dark", "system"].includes(trimmed) && te(themeKey)) return t(themeKey);
-        }
         if (key === "model-config.defaults.summaryProvider") {
             if (trimmed === "llm") return t("settings.ctxSummaryProviderLlm");
             if (trimmed === "rule") return t("settings.ctxSummaryProviderRule");

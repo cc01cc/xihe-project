@@ -12,8 +12,10 @@ import {
     groupForConfigKey,
     guardrailReasonFor,
     isConfigMetaUnreadable,
+    isRuntimeSessionConfigKey,
     isSessionConfigConflict,
     resetTestId,
+    runtimeSessionConfigValues,
     valueKindOf,
     wireValueFor,
     type SessionConfigEditorMeta,
@@ -41,8 +43,6 @@ const META: SessionConfigEditorMeta = {
                 },
             ],
         },
-        "rag.topK": { key: "rag.topK", overridable: true },
-        "approval-policy.mode": { key: "approval-policy.mode", overridable: true },
         "model-config.defaults": {
             key: "model-config.defaults",
             overridable: true,
@@ -68,15 +68,28 @@ function snapshot(values: SessionConfigSnapshotView["values"]): SessionConfigSna
 }
 
 describe("task-1861 session config editor helpers", () => {
-    it("groups by the server key and never drops an unknown domain", () => {
-        expect(groupForConfigKey("model-config.profile")).toBe("model");
-        expect(groupForConfigKey("context-templates.defaultTemplate")).toBe("context");
-        expect(groupForConfigKey("embedding.profile")).toBe("context");
+    it("groups the remaining runtime keys by their server domain", () => {
+        expect(groupForConfigKey("model-config.defaults")).toBe("model");
         expect(groupForConfigKey("agent-config.runMaxTurns")).toBe("agent");
-        expect(groupForConfigKey("approval-policy.mode")).toBe("approval");
-        expect(groupForConfigKey("job-policy.defaultTimeoutSecs")).toBe("run");
-        expect(groupForConfigKey("rag.topK")).toBe("rag");
+        expect(groupForConfigKey("rag.topK")).toBe("other");
         expect(groupForConfigKey("new-domain.unknownKey")).toBe("other");
+    });
+
+    it("keeps only keys that reach the frozen Run config", () => {
+        expect(isRuntimeSessionConfigKey("model-config.defaults.maxInputTokens")).toBe(true);
+        expect(isRuntimeSessionConfigKey("model-config.models")).toBe(true);
+        expect(isRuntimeSessionConfigKey("agent-config.runMaxTurns")).toBe(true);
+        expect(isRuntimeSessionConfigKey("agent-config.providerAudit")).toBe(true);
+        expect(isRuntimeSessionConfigKey("rag.topK")).toBe(false);
+        expect(isRuntimeSessionConfigKey("approval-policy.mode")).toBe(false);
+        expect(isRuntimeSessionConfigKey("context-templates.defaultTemplate")).toBe(false);
+        expect(isRuntimeSessionConfigKey("job-policy.defaultTimeoutSecs")).toBe(false);
+        expect(isRuntimeSessionConfigKey("mcp.toolAllowlist")).toBe(false);
+        expect(isRuntimeSessionConfigKey("agent-config.defaultParticipants")).toBe(false);
+        expect(isRuntimeSessionConfigKey("agent-config.defaultAgentPrincipalId")).toBe(false);
+        expect(isRuntimeSessionConfigKey("agent-config.systemToolTimeoutS")).toBe(false);
+        expect(isRuntimeSessionConfigKey("model-config.profile")).toBe(false);
+        expect(isRuntimeSessionConfigKey("model-config.templates")).toBe(false);
     });
 
     it("requests meta only for domains that declare UI metadata", () => {
@@ -85,13 +98,12 @@ describe("task-1861 session config editor helpers", () => {
         expect(
             configMetaDomains([
                 "mcp.toolAllowlist",
-                "rag.topK",
-                "agent-config.runMaxTurns",
+                "model-config.defaults",
                 "context-templates.defaultTemplate",
                 "mystery.unknownKey",
-                "rag.scoreFloor",
+                "agent-config.runMaxTurns",
             ]),
-        ).toEqual(["agent-config", "rag"]);
+        ).toEqual(["agent-config", "model-config"]);
         expect(configMetaDomains(["mcp.toolAllowlist"])).toEqual([]);
     });
 
@@ -100,6 +112,17 @@ describe("task-1861 session config editor helpers", () => {
         expect(isConfigMetaUnreadable({ problem: { status: 401 } })).toBe(true);
         expect(isConfigMetaUnreadable({ problem: { status: 400 } })).toBe(false);
         expect(isConfigMetaUnreadable(new Error("boom"))).toBe(false);
+    });
+
+    it("drops non-runtime rows before they can become editable", () => {
+        const values = runtimeSessionConfigValues({
+            "agent-config.runMaxTurns": { v: "12", src: "session", clamped: false },
+            "agent-config.defaultParticipants": { v: "[]", src: "session", clamped: false },
+            "approval-policy.mode": { v: "auto", src: "session", clamped: false },
+            "context-templates.defaultTemplate": { v: "{}", src: "session", clamped: false },
+            "model-config.defaults": { v: "{}", src: "session", clamped: false },
+        });
+        expect(Object.keys(values)).toEqual(["agent-config.runMaxTurns", "model-config.defaults"]);
     });
 
     it("marks a key editable only when CP's meta says overridable", () => {
@@ -130,8 +153,9 @@ describe("task-1861 session config editor helpers", () => {
 
     it("keeps an unknown meta key read-only instead of assuming it is writable", () => {
         const rows = buildSessionConfigRows(
-            snapshot({ "mystery.domainKey": { v: "x", src: "instance", clamped: false } }).values,
-            META,
+            snapshot({ "agent-config.runMaxTurns": { v: "x", src: "instance", clamped: false } })
+                .values,
+            { keys: {} },
         );
         expect(rows[0]?.overridable).toBe(false);
         expect(rows[0]?.guardrailReason).toBe("meta-unavailable");
@@ -187,7 +211,7 @@ describe("task-1861 session config editor helpers", () => {
                     src: "session",
                     clamped: true,
                 },
-                "rag.topK": { v: "5", src: "workspace", clamped: false },
+                "agent-config.loopWindowSize": { v: "20", src: "workspace", clamped: false },
             }).values,
             META,
         );
@@ -252,8 +276,12 @@ describe("task-1861 session config editor helpers", () => {
     });
 
     it("keeps the stable test-id helpers", () => {
-        expect(draftTestId("rag.topK")).toBe("session-config-editor-draft-rag.topK");
-        expect(resetTestId("rag.topK")).toBe("session-config-editor-reset-rag.topK");
+        expect(draftTestId("agent-config.loopWindowSize")).toBe(
+            "session-config-editor-draft-agent-config.loopWindowSize",
+        );
+        expect(resetTestId("agent-config.loopWindowSize")).toBe(
+            "session-config-editor-reset-agent-config.loopWindowSize",
+        );
     });
 
     it("treats 409 SESSION_CONFIG_CONFLICT as a recoverable conflict", () => {
