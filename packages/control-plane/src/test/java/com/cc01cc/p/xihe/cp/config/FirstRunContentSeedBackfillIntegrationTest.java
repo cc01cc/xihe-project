@@ -156,7 +156,7 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
                 .collect(Collectors.toSet());
         assertEquals(3, seededPersonas.size(),
                 "task-1675: Lead/WorkerA/WorkerB each get a distinct seeded persona");
-        assertEquals(4, count("org_unit_members"), "the admin plus the three placed subjects");
+        assertEquals(8, count("org_unit_members"), "the admin, three subjects and four guards are placed");
         List<String> warnings = degraded.lastRunWarnings();
         assertEquals(1, warnings.size(), "exactly one degradation warning, got: " + warnings);
         assertTrue(warnings.get(0).contains("available=false"),
@@ -186,7 +186,8 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
         assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),
                 "backfill does not duplicate the guards");
         assertEquals(4, count("org_units"), "backfill adds no org unit beyond the V275 baseline");
-        assertEquals(4, count("org_unit_members"), "backfill does not move anybody");
+        assertEquals(8, count("org_unit_members"), "backfill does not move anybody");
+        assertEquals(7, count("workspace_agents"), "backfill materializes three subjects and four guards");
         assertTrue(workspaces.findByCreateIdempotencyKeyAndDeletedAtIsNull(
                 FirstRunContentSeeder.WORKSPACE_IDEMPOTENCY_KEY).isPresent(),
                 "the backfilled workspace carries the seed idempotency key");

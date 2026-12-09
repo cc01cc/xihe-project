@@ -200,8 +200,8 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
         assertFalse(seeder.lastModelIntentPending(),
                 "a catalog default must clear the 待绑定 state on the onboarding path");
         assertEquals(4, count("org_units"), "the seed adds no org unit beyond the V275 baseline");
-        assertEquals(4, count("org_unit_members"),
-                "the onboarding owner plus the three subjects are placed in the V181 tree");
+        assertEquals(8, count("org_unit_members"),
+                "the onboarding owner, three subjects and four guards are placed in the V181/V275 tree");
         dumpReadings("after-onboarding-register");
 
         // ── reading 2: a second product call inserts nothing ─────────────────────────────────────
@@ -232,14 +232,14 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
                 jdbc.queryForObject("SELECT count(DISTINCT provider_id) FROM provider_connections"
                         + " WHERE owner_type = 'INSTANCE' AND connection_key = 'default'", Integer.class),
                 "a provider may be seeded at most once under the default key");
-        assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM org_unit_members WHERE member_kind = ?",
+        assertEquals(7, jdbc.queryForObject("SELECT count(*) FROM org_unit_members WHERE member_kind = ?",
                         Integer.class, FirstRunContentSeeder.AGENT_MEMBER_KIND),
-                "the repeat adds and moves no seeded subject; the four guards are not org members");
-        assertEquals(5, count("org_unit_members"),
+                "the repeat adds and moves no seeded subject; three subjects plus four guards are members");
+        assertEquals(9, count("org_unit_members"),
                 "the second account adds only its own root membership");
-        assertEquals(0, countWhere("org_unit_members", "member_id IN (SELECT id FROM agent_principals"
+        assertEquals(4, countWhere("org_unit_members", "member_id IN (SELECT id FROM agent_principals"
                         + " WHERE origin = 'SYSTEM_PRESET') AND member_kind = 'agent_principal'"),
-                "the seed does not auto-place the guards into the organization tree");
+                "the seed places all four guards into the central organization unit");
         assertFalse(trigger.retryPending(), "the first attempt succeeded, so no retry is owed");
         dumpReadings("after-second-account");
     }

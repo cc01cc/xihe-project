@@ -40,10 +40,6 @@ class PrincipalBindingSupport {
 
     public WorkspaceAgent materializeDefaultWorkspaceAgent(String actorUserId, UUID workspaceId,
                                                           UUID principalId) {
-        AgentPrincipal principal = s.lifecycle.requireActivePrincipal(principalId);
-        if (AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
-            return materializePresetGuardWorkspaceAgent(actorUserId, workspaceId, principal);
-        }
         return upsertWorkspaceCap(actorUserId, workspaceId, principalId, null, false);
     }
 
@@ -54,13 +50,8 @@ class PrincipalBindingSupport {
      * the membership row only: the snapshot is the guard's current effective atom set, it is never
      * re-derived from the workspace role, and no editable role binding is created.
      */
-    private WorkspaceAgent materializePresetGuardWorkspaceAgent(String actorUserId, UUID workspaceId,
+    private WorkspaceAgent materializePresetGuardWorkspaceAgent(UUID actorId, UUID workspaceId,
                                                                AgentPrincipal principal) {
-        UUID actorId = s.lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
-        s.lifecycle.requireUser(actorId);
-        lockInstanceMutex();
-        s.workspaceService.requireActiveWorkspace(workspaceId.toString());
-        s.lifecycle.requireWorkspaceMember(actorId, workspaceId);
         s.lifecycle.requireWorkspaceAgentManagement(actorId, workspaceId);
 
         WorkspaceAgentId bindingId = new WorkspaceAgentId(principal.getId().toString(),
@@ -99,6 +90,9 @@ class PrincipalBindingSupport {
         s.workspaceService.requireActiveWorkspace(workspaceId.toString());
         s.lifecycle.requireWorkspaceMember(actorId, workspaceId);
         AgentPrincipal principal = s.lifecycle.requireActivePrincipal(principalId);
+        if (!explicitBinding && AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
+            return materializePresetGuardWorkspaceAgent(actorId, workspaceId, principal);
+        }
         // D25-02: a preset guard cap is fixed at the input side — the write side refuses.
         // Placed before the management check: the immutability is a property of the
         // TARGET principal, not of the actor's rights (origin is already member-visible).
