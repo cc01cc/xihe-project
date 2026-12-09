@@ -129,8 +129,7 @@
     /// （缺省 `windows-host`）选择适配器。
     ///
     /// task-1337: 解析顺序为「仓内优先」——
-    /// `XIHE_JOB_CONFORMANCE_FIXTURE` → `<CARGO_MANIFEST_DIR>/fixtures/…` →
-    /// （向后兼容）向上找 `plans/archive/PLAN-0390-…/fixture/…` → 都没有则 panic。
+    /// `XIHE_JOB_CONFORMANCE_FIXTURE` → `<CARGO_MANIFEST_DIR>/fixtures/…` → 都没有则 panic。
     /// 仓内那份是 one 侧原文的逐字节副本（`fixtures/README.md` 记 sha256），
     /// 这样 A03 单独 `git archive` 出来的树也能跑这条一致性面。
     fn conformance_fixture() -> serde_json::Value {
@@ -140,21 +139,12 @@
             .or_else(|_| {
                 let bundled = manifest.join("fixtures/job-handle-conformance.json");
                 if bundled.is_file() {
-                    return Ok(bundled);
+                    Ok(bundled)
+                } else {
+                    Err(format!(
+                        "job-handle conformance fixture was not found in {manifest:?}/fixtures"
+                    ))
                 }
-                manifest
-                    .ancestors()
-                    .map(|ancestor| {
-                        ancestor.join(
-                            "plans/archive/PLAN-0390-XH-execution-job-backends/fixture/job-handle-conformance.json",
-                        )
-                    })
-                    .find(|candidate| candidate.is_file())
-                    .ok_or_else(|| {
-                        format!(
-                            "job-handle conformance fixture was not found in {manifest:?}/fixtures or above it"
-                        )
-                    })
             })
             .unwrap_or_else(|detail| panic!("{detail}"));
         let bytes = std::fs::read(&path)

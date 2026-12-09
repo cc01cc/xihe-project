@@ -9,5 +9,5 @@
   `CARGO_MANIFEST_DIR` 向上找 `plans/archive/…`，而那个路径只存在于 one 仓；
   A03 单独 clone 或 `git archive` 出来的树永远找不到它（task-1337）。
 - 解析顺序（`conformance_fixture()`）：`XIHE_JOB_CONFORMANCE_FIXTURE` →
-  本目录 → 向上找 `plans/archive/…` → 都没有则 panic（fail-closed 不变）。
+  本目录 → 都没有则 panic（fail-closed 不变）。
 - 更新方式：上游改动后重新逐字节复制本文件，并同批更新这里的 sha256。

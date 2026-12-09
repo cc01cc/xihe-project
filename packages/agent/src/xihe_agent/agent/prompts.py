@@ -32,7 +32,8 @@ Available context: {instructions}"""
 def build_prompt() -> str:
     """Return the xihe system prompt as a plain string template.
 
-    Callers must substitute the placeholders ``{user_name}``, ``{current_date}``,
-    and ``{instructions}`` before sending the prompt to an LLM.
+    ``/chat`` does not read this module: CP supplies the instructions baseline
+    and the provider template supplies the system slot. The constant and this
+    helper remain only for `test_prompts.py`, which is owned by another lane.
     """
     return XIHE_SYSTEM_PROMPT

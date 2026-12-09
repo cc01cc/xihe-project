@@ -48,7 +48,6 @@ from xihe_agent.mcp_shards import (
     CP_URL,
     MCP_RETRY_INTERVAL,
     MCP_URL,
-    McpCompatView,
     McpShard,
     McpShardNotFoundError,
     ShardedMcpRegistry,
@@ -85,7 +84,6 @@ from xihe_agent.runtime_limits import (  # noqa: F401 - re-exported
     _resolve_provider_audit_tier,
     _resolve_provider_fingerprint_enabled,
     _resolve_run_budget,
-    _to_langchain_messages,
 )
 
 # Re-exported so the route modules (and tests that patched `main.create_llm`
@@ -106,9 +104,7 @@ __all__ = [
     "run_config_resolver",
     "approval_tool",
     "user_question_tool",
-    "mcp_manager",
     "mcp_shard_registry",
-    "McpCompatView",
     "McpShard",
     "McpShardNotFoundError",
     "ShardedMcpRegistry",
@@ -149,7 +145,6 @@ __all__ = [
     "_estimate_native_body_tokens",
     "_content_length",
     "_deserialize_messages",
-    "_to_langchain_messages",
     "_token_counter",
 ]
 
@@ -174,9 +169,8 @@ user_question_tool = UserQuestionTool()
 
 
 # PLAN-0588: one MCP tool context per workspace (replaces the process-bound
-# singleton). `mcp_manager` stays as the read-only compatibility view.
+# singleton). All readers go through the shard registry.
 mcp_shard_registry = ShardedMcpRegistry()
-mcp_manager = McpCompatView(mcp_shard_registry)
 config_client = ConfigClient(
     cp_url=CP_URL,
     api_token=CP_API_TOKEN,

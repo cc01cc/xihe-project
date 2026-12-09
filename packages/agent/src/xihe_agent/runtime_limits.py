@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
-from langchain_core.messages import AnyMessage
 from loguru import logger
 
 from xihe_agent.interfaces.message import Message
@@ -406,11 +405,3 @@ def _deserialize_messages(raw: list[dict[str, Any]]) -> list[Message]:
     from xihe_agent.interfaces.context import message_from_dict
 
     return [message_from_dict(item) for item in raw]
-
-
-def _to_langchain_messages(messages: list[Message]) -> list[AnyMessage]:
-    # PLAN-0381 T1.4: one shared provider mapping (contract §7) — the runner
-    # and this supervisor path must not diverge on pairing/degradation rules.
-    from xihe_agent.agent_runner.langgraph_runner import to_langchain_messages
-
-    return to_langchain_messages(messages)

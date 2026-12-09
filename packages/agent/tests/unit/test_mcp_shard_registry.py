@@ -3,7 +3,7 @@
 Covers the frozen contract (`spec/shard-registry-contract.md` §2/§3/§4/§5):
 per-workspace lock + in-lock double check (I3a), cross-workspace parallelism
 (I3b), failure-is-not-cached (①), LRU/idle reclamation, single-shard ``reinit``,
-the read-only ``mcp_manager`` compat view, and the two observation shapes.
+the first-shard accessor, and the two observation shapes.
 """
 
 import asyncio
@@ -16,7 +16,6 @@ from fastapi.testclient import TestClient
 
 import xihe_agent.app_state as app_state
 from xihe_agent.app_state import (
-    McpCompatView,
     McpShard,
     McpShardNotFoundError,
     ShardedMcpRegistry,
@@ -374,22 +373,18 @@ async def test_reinitialize_all_shards():
     assert managers["ws-b"].reinitialize_calls == 1
 
 
-# ── §5 compat view ────────────────────────────────────────────────────────
-def test_compat_view_is_read_only_over_the_first_shard():
+# ── §5 first-shard accessor ───────────────────────────────────────────────
+def test_first_shard_accessor_exposes_one_shard():
     registry = ShardedMcpRegistry(max_shards=4, idle_ttl_s=60, factory=lambda ws: FakeManager(ws))
-    view = McpCompatView(registry)
 
-    assert view.initialized is False
-    assert view.tools == []
-    assert view.workspace_id is None
-    assert not hasattr(view, "initialize"), "compat view must not offer lifecycle calls"
-    assert not hasattr(view, "reinitialize")
+    assert registry.first_shard() is None
 
     install_shard(registry, "ws-a", ["tool-a"])
 
-    assert view.initialized is True
-    assert view.workspace_id == "ws-a"
-    assert [tool.spec.name for tool in view.tools] == ["tool-a"]
+    shard = registry.first_shard()
+    assert shard is not None
+    assert shard.manager.workspace_id == "ws-a"
+    assert [tool.spec.name for tool in shard.manager.tools] == ["tool-a"]
 
 
 def test_aggregate_tool_names_deduplicates_without_workspace_ids():

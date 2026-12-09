@@ -59,6 +59,10 @@ from xihe_agent.interfaces.usage import RunUsage
 from xihe_agent.llm.api_request import ApiRequestError
 from xihe_agent.llm.error_classification import CONTEXT_OVERFLOW, classify_provider_exception
 
+# PLAN-0381 contract §7: the runner uses the shared history mapper under its
+# established private name; this alias is the only production caller.
+_to_langchain_messages = to_langchain_messages
+
 # PLAN-0341 T1.2: assembly-layer fuse only — prune is the real governance.
 # Truncation must never orphan a tool result (window start lands on a tool
 # message → walk back so the preceding call stays paired).
@@ -617,8 +621,3 @@ def _exceeded_budget_dimension(
     if budget.max_tokens > 0 and total_tokens >= budget.max_tokens:
         return "tokens"
     return ""
-
-
-# PLAN-0381 contract §7: explicit markers for wire-invalid history states.
-# Back-compat alias: existing call sites and tests import the private name.
-_to_langchain_messages = to_langchain_messages

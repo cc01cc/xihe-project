@@ -291,35 +291,3 @@ class ShardedMcpRegistry:
                 workspace_id,
                 len(self._shards),
             )
-
-
-class McpCompatView:
-    """Read-only compatibility view over the first live shard (spec §5).
-
-    ``app_state.mcp_manager`` keeps this name for residual readers and existing
-    tests. Only ``.tools`` / ``.initialized`` / ``.workspace_id`` may be read;
-    every lifecycle call goes through ``mcp_shard_registry``.
-    """
-
-    __slots__ = ("_registry",)
-
-    def __init__(self, registry: ShardedMcpRegistry):
-        self._registry = registry
-
-    @property
-    def _shard(self) -> McpShard | None:
-        return self._registry.first_shard()
-
-    @property
-    def workspace_id(self) -> str | None:
-        shard = self._shard
-        return shard.manager.workspace_id if shard is not None else None
-
-    @property
-    def initialized(self) -> bool:
-        return self._shard is not None
-
-    @property
-    def tools(self) -> list[Any]:
-        shard = self._shard
-        return list(shard.manager.tools) if shard is not None else []

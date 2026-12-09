@@ -50,12 +50,6 @@ from xihe_agent.security_defaults import enforce_security_defaults
 from xihe_agent.version import agent_version
 
 
-def get_env(name: str) -> str | None:  # re-exported for compatibility
-    from xihe_agent.app_state import get_env as _get_env
-
-    return _get_env(name)
-
-
 async def _apply_cp_log_level() -> None:
     try:
         level = config_client.get("logging", "levelAgent")
