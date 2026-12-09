@@ -300,11 +300,11 @@ describe("SettingsSidebar", () => {
         expect(wrapper.find('[data-testid="settings-nav-ops-presets"]').exists()).toBe(true);
         // config-locks 走能力位（BL-392），atom-only 下必须隐藏 —— 证明两组门没有互相污染。
         expect(wrapper.find('[data-testid="settings-nav-ops-config-locks"]').exists()).toBe(false);
-        // WUI-006：这一档**可见条目 = 8**（2 ops + 5 恒显安全项 + presets；
-        // config-locks 被能力位挡住，9 条实例导航条目被能力位挡住）；
-        // 徽标仍报 **17**（= 9 实例导航条目 + 8 个可见 ops/安全项）。
-        expect(wrapper.findAll('[data-testid^="settings-nav-ops-"]')).toHaveLength(8);
-        expect(wrapper.find('[data-testid="settings-nav-count-instance"]').text()).toContain("17");
+        // task-2182：审计入口也走能力位，atom-only 下与 config-locks 一起隐藏。
+        expect(wrapper.find('[data-testid="settings-nav-ops-audit"]').exists()).toBe(false);
+        // 可见条目 = 7（2 ops + 4 恒显安全项 + presets）；徽标 = 9 实例导航 + 7 = 16。
+        expect(wrapper.findAll('[data-testid^="settings-nav-ops-"]')).toHaveLength(7);
+        expect(wrapper.find('[data-testid="settings-nav-count-instance"]').text()).toContain("16");
     });
 
     it("T4.0 → M2：资源组已整体搬出设置区（两层都不再渲染任何资源条目）", async () => {

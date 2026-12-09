@@ -297,6 +297,7 @@ defineExpose({
             @toggle-monitor="handleToggleMonitor"
             @toggle-members="handleToggleMembers"
             @toggle-delegation="toggleDockTab('delegation')"
+            @toggle-audit="toggleDockTab('audit')"
         />
 
         <!--

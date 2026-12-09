@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**524** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 421 · 服务间 103
+- 规模：**525** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 422 · 服务间 103
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（514 / 524 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（515 / 525 个操作带 tag）。
 
-## public（391 operations · 公开 · 17 tags）
+## public（392 operations · 公开 · 17 tags）
 
 ### auth（19）
 
@@ -35,7 +35,7 @@
 | `POST /api/v1/oauth/sessions` | `startOAuthSession` | `bearerAuth` | Start an OAuth session for a provider | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions` | `workspaceMemberEffectivePermissions` | `bearerAuth` | Effective capabilities of one workspace member (task-52) | 公开 |
 
-### admin（35）
+### admin（36）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -43,6 +43,7 @@
 | `GET /api/v1/audit/entries/principals` | `listAuditPrincipals` | `bearerAuth` | List per-Agent-principal audit aggregates | 公开 |
 | `GET /api/v1/audit/entries/principals/{principalId}` | `getAuditPrincipalSummary` | `bearerAuth` | Get one Agent principal's audit aggregate | 公开 |
 | `GET /api/v1/audit/entries/{type}/{id}` | `getAuditEntryDetail` | `bearerAuth` | Get one audit entry by type and id | 公开 |
+| `GET /api/v1/audit/instance` | `listAuditInstance` | `bearerAuth` | List instance-level audit records | 公开 |
 | `GET /api/v1/bindings` | `listRoleBindings` | `bearerAuth` | Read the binding set of one scope (PLAN-0610 W3-2a) | 公开 |
 | `PUT /api/v1/bindings` | `replaceRoleBindings` | `bearerAuth` | Replace the binding set of one scope (PLAN-0610 W3-2a) | 公开 |
 | `GET /api/v1/instance/identity` | `getInstanceIdentity` | `bearerAuth` | Read the deployment instance identity (PLAN-0767 M1) | 公开 |
@@ -222,7 +223,7 @@
 | `PATCH /api/v1/sessions/{sessionId}` | `updateSession` | `bearerAuth` | Update session metadata | 公开 |
 | `DELETE /api/v1/sessions/{sessionId}` | `deleteSession` | `bearerAuth` | Delete one session | 公开 |
 | `PATCH /api/v1/sessions/{sessionId}/api-request-template` | `updateSessionApiRequestTemplate` | `bearerAuth` | Set the API request template override of one session | 公开 |
-| `POST /api/v1/sessions/{sessionId}/bind-defaults` | `bindSessionDefaults` | `bearerAuth` | Rebind a legacy bare Session to the default provider binding (2026-11-04 P0) | 公开 |
+| `POST /api/v1/sessions/{sessionId}/bind-defaults` | `bindSessionDefaults` | `bearerAuth` | Rebind a bare Session to the default provider binding | 公开 |
 | `GET /api/v1/sessions/{sessionId}/branches` | `listSessionBranches` | `bearerAuth` | List branches of one session | 公开 |
 | `POST /api/v1/sessions/{sessionId}/branches` | `createSessionBranch` | `bearerAuth` | Create a new session branch | 公开 |
 | `GET /api/v1/sessions/{sessionId}/commands` | `listSessionCommands` | `bearerAuth` | List commands recorded in one session | 公开 |

@@ -74,7 +74,10 @@ async function load(): Promise<void> {
             page: 0,
             size: 20,
         });
-        rows.value = auditStore.entries.filter(matchesResource);
+        // `load` owns the request error and deliberately does not rethrow. Read the stored
+        // cause here, otherwise a failed call would look like a successful empty result.
+        failure.value = auditStore.error;
+        rows.value = failure.value ? [] : auditStore.entries.filter(matchesResource);
     } catch (cause) {
         rows.value = [];
         failure.value = cause;

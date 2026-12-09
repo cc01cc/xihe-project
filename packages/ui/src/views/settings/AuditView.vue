@@ -124,13 +124,13 @@ onMounted(() => {
                 </div>
                 <div class="flex flex-wrap items-center gap-3 text-sm">
                     <label class="flex items-center gap-2">
-                        <span class="text-muted-foreground">{{ t("settings.auditKind") }}</span>
+                        <span class="text-muted-foreground">{{ t("settings.auditItems") }}</span>
                         <input
                             v-model="actionFilter"
                             data-form-field="settings.auditAction"
                             data-testid="settings-audit-action"
                             class="h-8 w-44 rounded-md border border-border bg-background px-2 text-sm"
-                            :placeholder="t('settings.auditAllTypes')"
+                            :placeholder="t('settings.auditAllStatuses')"
                             @change="applyFilter"
                         />
                         <span
@@ -142,7 +142,7 @@ onMounted(() => {
                         </span>
                     </label>
                     <label class="flex items-center gap-2">
-                        <span class="text-muted-foreground">{{ t("settings.auditStatus") }}</span>
+                        <span class="text-muted-foreground">{{ t("settings.auditKind") }}</span>
                         <input
                             v-model="resourceTypeFilter"
                             data-form-field="settings.auditResourceType"

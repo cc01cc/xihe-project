@@ -219,7 +219,9 @@ const opsGroups = computed(() =>
         .map((group) => ({
             ...group,
             items: group.items.filter((item) => {
-                if (item.id === "config-locks") return auth.hasInstanceAdminCapability;
+                if (item.id === "config-locks" || item.id === "audit") {
+                    return auth.hasInstanceAdminCapability;
+                }
                 if (item.id === "presets") return auth.canManageRoles;
                 return true;
             }),
