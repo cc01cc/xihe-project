@@ -78,7 +78,7 @@ const ENTRIES: AuditInstanceEntry[] = [
         environment: "default",
         layer: "instance",
         domain: "approval-policy",
-        configKey: "requireApproval",
+        configKey: "mode",
     },
 ];
 
@@ -142,9 +142,58 @@ describe("AuditView instance ledger (task-2182)", () => {
         await wrapper.find('[data-testid="settings-audit-entry-config-1"]').trigger("click");
 
         expect(wrapper.text()).toContain("approval-policy");
-        expect(wrapper.text()).toContain("requireApproval");
+        expect(wrapper.text()).toContain("mode");
         expect(wrapper.text()).not.toContain("secret-before");
         expect(wrapper.text()).not.toContain("secret-after");
+    });
+
+    it("renders readable type, title and short resource reference", async () => {
+        const resourceId = "12345678-1234-1234-1234-a1b2c3d4";
+        mocks.listAuditInstance.mockResolvedValue(
+            page({
+                entries: [
+                    {
+                        ...ENTRIES[0]!,
+                        resourceId,
+                    },
+                    ENTRIES[1]!,
+                ],
+            }),
+        );
+        const wrapper = await mountView();
+
+        const auditRow = wrapper.get('[data-testid="settings-audit-entry-audit-1"]');
+        expect(auditRow.text()).toContain("分配实例所有者");
+        expect(auditRow.text()).toContain("实例所有者");
+        expect(auditRow.text()).toContain("…a1b2c3d4");
+        expect(auditRow.text()).not.toContain(resourceId);
+        expect(auditRow.text()).not.toContain("instance_owner_assigned");
+
+        const configRow = wrapper.get('[data-testid="settings-audit-entry-config-1"]');
+        expect(configRow.text()).toContain("审批模式");
+        expect(configRow.text()).toContain("配置变更");
+        expect(configRow.text()).toContain("审批策略");
+        expect(configRow.text()).not.toContain("config_updated");
+    });
+
+    it("keeps unknown audit values recognizable without snake_case", async () => {
+        mocks.listAuditInstance.mockResolvedValue(
+            page({
+                entries: [
+                    {
+                        ...ENTRIES[0]!,
+                        action: "foo_bar_event",
+                        resourceType: "foo_bar",
+                    },
+                ],
+            }),
+        );
+        const wrapper = await mountView();
+
+        const row = wrapper.get('[data-testid="settings-audit-entry-audit-1"]');
+        expect(row.text()).toContain("foo bar event");
+        expect(row.text()).toContain("foo bar");
+        expect(row.text()).not.toContain("foo_bar");
     });
 
     it("passes the instance filters through to the instance API", async () => {

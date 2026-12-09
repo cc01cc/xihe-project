@@ -7,6 +7,7 @@ import SettingsErrorSurface from "../../components/settings/SettingsErrorSurface
 import SettingsSectionCard from "../../components/settings/SettingsSectionCard.vue";
 import { INSTANCE_DOMAINS, type ConfigDomain } from "../../stores/config";
 import { SearchableCombobox, type SearchableComboboxOption } from "@/components/ui/combobox";
+import { configDomainLabel, configKeyLabel } from "../../lib/settingsDisplayLabels";
 
 /**
  * PLAN-0556: the admin-only lock page. Ordinary config pages only render the
@@ -41,7 +42,7 @@ const domains = INSTANCE_DOMAINS;
  * 在弹层里被裁掉半个词，只能靠调用点 `min-w-*` 覆写救——改可搜索面板，宽度不再靠覆写。
  */
 const domainOptions = computed<SearchableComboboxOption[]>(() =>
-    domains.map((item) => ({ value: item, label: item })),
+    domains.map((item) => ({ value: item, label: configDomainLabel(t, item) })),
 );
 const domain = ref<ConfigDomain>("rag");
 const catalog = ref<ConfigLockCatalog | null>(null);
@@ -59,7 +60,14 @@ const saving = ref(false);
 const selectedKey = computed(
     () => catalog.value?.keys.find((row) => row.key === selected.value) ?? null,
 );
+const selectedKeyLabel = computed(() =>
+    selectedKey.value ? configKeyLabel(t, selectedKey.value.key) : "",
+);
 const lockedCount = computed(() => catalog.value?.keys.filter((row) => row.locked).length ?? 0);
+
+function keyLabel(row: ConfigLockKey): string {
+    return configKeyLabel(t, row.key);
+}
 
 async function load() {
     if (!isAdmin.value) return;
@@ -243,7 +251,16 @@ watch(domain, () => {
                             :data-testid="`config-lock-row-${row.key}`"
                             class="border-t align-top"
                         >
-                            <td class="px-3 py-2 font-mono text-xs break-all">{{ row.key }}</td>
+                            <td class="px-3 py-2">
+                                <span
+                                    class="block text-sm break-words"
+                                    :class="keyLabel(row) === row.key ? 'font-mono text-xs' : ''"
+                                    :data-testid="`config-lock-key-label-${row.key}`"
+                                    :title="row.key"
+                                >
+                                    {{ keyLabel(row) }}
+                                </span>
+                            </td>
                             <td class="px-3 py-2">
                                 <span v-if="values[row.key]" class="font-mono text-xs break-all">{{
                                     values[row.key]
@@ -311,7 +328,7 @@ watch(domain, () => {
                 data-testid="config-lock-form"
                 variant="nested"
                 class="mt-4"
-                :title="t('settings.configLockFormTitle', { key: selectedKey.key })"
+                :title="t('settings.configLockFormTitle', { key: selectedKeyLabel })"
                 :heading-level="2"
                 body-class="space-y-3"
             >

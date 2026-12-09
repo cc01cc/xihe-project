@@ -9,6 +9,11 @@ import { useAuthStore } from "../../stores/auth";
 import { useAuditInstanceStore } from "../../stores/auditInstance";
 import type { AuditInstanceEntry } from "../../types/auditInstance";
 import { validateField } from "../../lib/formValidation";
+import {
+    auditEntryReference,
+    auditEntryTitle,
+    auditEntryTypeLabel,
+} from "../../lib/settingsDisplayLabels";
 
 /**
  * task-2182: the instance audit page.
@@ -74,18 +79,6 @@ function changePage(delta: number) {
     const next = store.page + delta;
     if (next < 0 || next >= store.totalPages) return;
     void load(next);
-}
-
-function typeLabel(entry: AuditInstanceEntry): string {
-    return entry.entryType === "config_audit"
-        ? t("settings.auditInstanceConfigChange")
-        : entry.resourceType;
-}
-
-function titleOf(entry: AuditInstanceEntry): string {
-    return entry.entryType === "config_audit"
-        ? entry.configKey || entry.domain || entry.action
-        : entry.resourceId || entry.action;
 }
 
 function sourceOf(entry: AuditInstanceEntry): string | null {
@@ -201,16 +194,19 @@ onMounted(() => {
                         >
                             <div class="flex items-start justify-between gap-3">
                                 <span class="min-w-0 truncate text-sm font-medium">
-                                    {{ titleOf(entry) }}
+                                    {{ auditEntryTitle(t, entry) }}
                                 </span>
-                                <span class="shrink-0 font-mono text-xs text-muted-foreground">
-                                    {{ entry.action }}
+                                <span
+                                    v-if="auditEntryReference(t, entry)"
+                                    class="shrink-0 font-mono text-xs text-muted-foreground"
+                                >
+                                    {{ auditEntryReference(t, entry) }}
                                 </span>
                             </div>
                             <div
                                 class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"
                             >
-                                <span>{{ typeLabel(entry) }}</span>
+                                <span>{{ auditEntryTypeLabel(t, entry) }}</span>
                                 <span>{{ formatTime(entry.createdAt) }}</span>
                             </div>
                         </button>
@@ -261,7 +257,7 @@ onMounted(() => {
                     </div>
                     <div>
                         <dt class="text-xs text-muted-foreground">{{ t("settings.auditKind") }}</dt>
-                        <dd class="mt-1">{{ typeLabel(selectedEntry) }}</dd>
+                        <dd class="mt-1">{{ auditEntryTypeLabel(t, selectedEntry) }}</dd>
                     </div>
                     <div class="sm:col-span-2">
                         <dt class="text-xs text-muted-foreground">

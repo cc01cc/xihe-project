@@ -115,6 +115,13 @@ describe("ConfigLocksView", () => {
         const wrapper = await mountView();
 
         expect(wrapper.find('[data-testid="config-lock-table"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="config-lock-domain"]').text()).toContain("RAG 设置");
+        expect(wrapper.get('[data-testid="config-lock-key-label-chunkSize"]').text()).toBe(
+            "切片长度",
+        );
+        expect(wrapper.get('[data-testid="config-lock-row-chunkSize"]').text()).not.toContain(
+            "chunkSize",
+        );
         expect(wrapper.find('[data-testid="config-lock-row-chunkSize"]').text()).toContain(
             "统一分块",
         );
@@ -191,6 +198,7 @@ describe("ConfigLocksView", () => {
 
         await wrapper.find('[data-testid="config-lock-select-chunkSize"]').trigger("click");
         const form = wrapper.get('[data-testid="config-lock-form"]');
+        expect(form.text()).toContain("切片长度");
         expect(form.text()).toContain("值写入实例层");
         expect(form.text()).toContain("恢复为继承代码默认值");
         expect(form.text()).not.toMatch(/\binstance\b/);
@@ -253,6 +261,7 @@ describe("ConfigLocksView · task-152 域选择器迁移", () => {
         expect(input.exists()).toBe(true);
         // Current instance domain universe, including provider-egress.
         expect(wrapper.findAll('[role="option"]')).toHaveLength(10);
+        expect(wrapper.findAll('[role="option"]')[0]!.text()).toContain("模型配置");
 
         await input.setValue("job");
         await flushPromises();
@@ -260,7 +269,7 @@ describe("ConfigLocksView · task-152 域选择器迁移", () => {
 
         const options = wrapper.findAll('[role="option"]');
         expect(options).toHaveLength(1);
-        expect(options[0]!.text()).toContain("job-policy");
+        expect(options[0]!.text()).toContain("Job 运行时限");
         wrapper.unmount();
     });
 
@@ -278,7 +287,7 @@ describe("ConfigLocksView · task-152 域选择器迁移", () => {
 
         const target = wrapper
             .findAll('[role="option"]')
-            .find((option) => option.text().includes("job-policy"));
+            .find((option) => option.text().includes("Job 运行时限"));
         expect(target).toBeTruthy();
         await target!.trigger("click");
         await flushPromises();

@@ -227,8 +227,8 @@ function isBareEnglishIdentity(value: string): boolean {
  * 只留 ① 会漏掉这类改名后新增的键。</p>
  *
  * <p><b>为什么 ② 要排除「刻意保留英文的技术专名」**：zh 树里确有应当保留英文的键（如
- * `settings.providerHub.scopeWorkspace: "Workspace"` —— provider 连接 scope 的技术标识，
- * 与 `Provider` / `API key` 同一策略）。② 只点 human/agent，正是把「身份类别必须中文」这一条
+ * `settings.provider: "Provider"` —— 与 `API key` / `MCP` 同一策略）。② 只点 human/agent，
+ * 正是把「身份类别必须中文」这一条
  * 与「技术专名保留英文」区分开；把全部英文词一禁，判据会先红在不是缺陷的地方。</p>
  */
 describe("身份类别标签（task-88）：zh 的人类 / 智能体类别名必须是中文词", () => {
