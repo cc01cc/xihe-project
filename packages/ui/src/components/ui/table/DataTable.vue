@@ -3,6 +3,8 @@ import { computed } from "vue";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "@lucide/vue";
 import { cn } from "@/lib/utils";
 import { Button } from "../button";
+import { Empty, EmptyHeader, EmptyTitle } from "../empty";
+import LoadingSurface from "../../LoadingSurface.vue";
 import {
     nextTableSelectionKeys,
     resolveTableSelectionState,
@@ -166,21 +168,25 @@ function ariaSort(key: string): "ascending" | "descending" | "none" {
         </div>
         <slot name="toolbar" />
         <div :class="cn(tableWrapperClass)" :aria-busy="loading ? 'true' : undefined">
-            <div
+            <LoadingSurface
                 v-if="loading && rows.length === 0"
-                role="status"
-                class="p-4 text-sm text-muted-foreground"
-            >
-                {{ loadingText }}
-            </div>
-            <div
+                compact
+                :rows="2"
+                :label="loadingText"
+                class="p-4"
+            />
+            <Empty
                 v-else-if="rows.length === 0 && emptyMode === 'block'"
                 :data-testid="emptyTestId"
                 role="status"
-                class="p-8 text-center text-sm text-muted-foreground"
+                class="border-dashed p-8 text-sm text-muted-foreground"
             >
-                <slot name="empty">{{ emptyText }}</slot>
-            </div>
+                <slot name="empty">
+                    <EmptyHeader>
+                        <EmptyTitle>{{ emptyText }}</EmptyTitle>
+                    </EmptyHeader>
+                </slot>
+            </Empty>
             <table
                 v-else
                 :data-testid="tableTestId"
@@ -221,9 +227,11 @@ function ariaSort(key: string): "ascending" | "descending" | "none" {
                             :class="headerClass(column)"
                         >
                             <slot :name="`header-${column.key}`" :column="column">
-                                <button
+                                <Button
                                     v-if="column.sortable"
                                     type="button"
+                                    variant="ghost"
+                                    size="xs"
                                     class="inline-flex items-center gap-1 rounded-sm underline-offset-2 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
                                     :data-testid="column.sortTestId"
                                     @click="emit('sort', column.key)"
@@ -242,7 +250,7 @@ function ariaSort(key: string): "ascending" | "descending" | "none" {
                                         class="size-3.5"
                                     />
                                     <ArrowUpDown v-else aria-hidden="true" class="size-3.5" />
-                                </button>
+                                </Button>
                                 <template v-else>{{ column.label }}</template>
                             </slot>
                         </th>
@@ -296,9 +304,13 @@ function ariaSort(key: string): "ascending" | "descending" | "none" {
                     </template>
                     <tr v-if="rows.length === 0" :data-testid="emptyTestId">
                         <td :colspan="columnSpan" class="px-4 py-6 text-sm text-muted-foreground">
-                            <div role="status">
-                                <slot name="empty">{{ emptyText }}</slot>
-                            </div>
+                            <Empty role="status" class="border-0 p-0">
+                                <slot name="empty">
+                                    <EmptyHeader>
+                                        <EmptyTitle>{{ emptyText }}</EmptyTitle>
+                                    </EmptyHeader>
+                                </slot>
+                            </Empty>
                         </td>
                     </tr>
                     <slot name="body-extra" />

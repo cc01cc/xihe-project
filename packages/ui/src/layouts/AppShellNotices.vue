@@ -2,6 +2,8 @@
 import { useI18n } from "vue-i18n";
 
 import SseSubscriberLimitNotice from "../features/workspace/components/SseSubscriberLimitNotice.vue";
+import { Alert, AlertDescription } from "../components/ui/alert";
+import { Button } from "../components/ui/button";
 
 defineProps<{
     userChannelLimitActive: boolean;
@@ -36,28 +38,33 @@ const { t } = useI18n();
         :on-retry="() => emit('retryWorkspaceChannel')"
     />
 
-    <div
+    <Alert
         v-if="firstPendingOtherSession"
         data-testid="global-pending-approval-banner"
-        class="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-3 border-b border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm backdrop-blur-sm"
+        variant="warning"
         role="status"
+        class="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-3 rounded-none border-x-0 border-t-0 px-4 py-3 text-sm backdrop-blur-sm"
     >
         <div class="min-w-0">
-            <p class="font-medium">{{ t("sidebar.pendingApprovalBanner") }}</p>
+            <AlertDescription class="font-medium text-current">{{
+                t("sidebar.pendingApprovalBanner")
+            }}</AlertDescription>
             <p class="text-xs text-muted-foreground">
                 <span class="tabular-nums">{{ pendingForOtherSessionCount }}</span>
                 {{ t("sidebar.pendingApprovalCount") }}
             </p>
         </div>
-        <button
+        <Button
             type="button"
+            variant="outline"
+            size="sm"
+            class="shrink-0"
             data-testid="global-pending-approval-go-to"
-            class="shrink-0 rounded-md border border-amber-500/40 px-3 py-1.5 text-sm font-medium transition hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             @click="emit('goToFirstPendingSession')"
         >
             {{ t("sidebar.pendingApprovalGoTo") }}
-        </button>
-    </div>
+        </Button>
+    </Alert>
     <div data-testid="pending-approval-live" aria-live="polite" class="sr-only">
         {{ t("sidebar.pendingApprovalLive") }}: {{ totalPendingApprovalCount }}
     </div>

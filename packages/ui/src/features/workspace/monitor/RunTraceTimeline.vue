@@ -3,6 +3,11 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { formatDateTimeMedium } from "../../../lib/dateFormat";
 import type { RunTraceEvent, RunTraceResponse } from "../../../types";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { StatusBadge, type StatusTone } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import LoadingSurface from "@/components/LoadingSurface.vue";
 
 const props = defineProps<{
     trace: RunTraceResponse | null;
@@ -74,6 +79,14 @@ function completenessLabel(value: RunTraceResponse["completeness"]): string {
     return t(`monitor.trace.completeness.${value}`);
 }
 
+function statusTone(
+    value: RunTraceResponse["completeness"] | RunTraceResponse["provenance"]["status"],
+): StatusTone {
+    if (value === "complete") return "success";
+    if (value === "partial") return "warning";
+    return "neutral";
+}
+
 function sourceStatusLabel(value: RunTraceResponse["sources"][number]["status"]): string {
     return t(`monitor.trace.sourceStatus.${value}`);
 }
@@ -101,34 +114,28 @@ function safeProvenanceIdentifier(value: string | null): string | null {
     >
         <header class="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <h2 class="text-sm font-medium">{{ t("monitor.trace.title") }}</h2>
-            <span
+            <StatusBadge
                 v-if="trace"
-                class="rounded-full border px-2 py-0.5 text-xs"
-                :data-completeness="trace.completeness"
-                data-testid="run-trace-completeness"
-            >
-                {{
-                    t("monitor.trace.completenessLabel", {
+                :tone="statusTone(trace.completeness)"
+                :label="
+                    t('monitor.trace.completenessLabel', {
                         value: completenessLabel(trace.completeness),
                     })
-                }}
-            </span>
+                "
+                :data-completeness="trace.completeness"
+                data-testid="run-trace-completeness"
+            />
         </header>
 
-        <p v-if="loading" class="text-sm text-muted-foreground" role="status" aria-live="polite">
-            {{ t("monitor.trace.loading") }}
-        </p>
+        <LoadingSurface v-if="loading" compact :rows="2" :label="t('monitor.trace.loading')" />
 
-        <div v-else-if="error" class="space-y-2 rounded border border-destructive/40 p-3">
-            <p class="text-sm" role="alert">{{ t("monitor.trace.failed") }}</p>
-            <button
-                type="button"
-                class="rounded border px-2 py-1 text-sm hover:bg-accent"
-                data-testid="run-trace-retry"
-                @click="retry"
-            >
-                {{ t("monitor.trace.retry") }}
-            </button>
+        <div v-else-if="error" class="space-y-2">
+            <Alert variant="destructive" class="p-3">
+                <AlertDescription>{{ t("monitor.trace.failed") }}</AlertDescription>
+            </Alert>
+            <Button variant="outline" size="sm" data-testid="run-trace-retry" @click="retry">{{
+                t("monitor.trace.retry")
+            }}</Button>
         </div>
 
         <template v-else-if="trace">
@@ -140,9 +147,10 @@ function safeProvenanceIdentifier(value: string | null): string | null {
             >
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <h3 class="font-medium">{{ t("monitor.trace.provenanceTitle") }}</h3>
-                    <span class="rounded-full border px-2 py-0.5">
-                        {{ t(`monitor.trace.provenanceStatus.${trace.provenance.status}`) }}
-                    </span>
+                    <StatusBadge
+                        :tone="statusTone(trace.provenance.status)"
+                        :label="t(`monitor.trace.provenanceStatus.${trace.provenance.status}`)"
+                    />
                 </div>
                 <dl class="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 text-xs sm:grid-cols-2">
                     <div
@@ -361,9 +369,11 @@ function safeProvenanceIdentifier(value: string | null): string | null {
                     </dl>
                 </li>
             </ul>
-            <p v-else class="rounded border px-3 py-4 text-sm text-muted-foreground" role="status">
-                {{ t("monitor.trace.empty") }}
-            </p>
+            <Empty v-else class="rounded-md border-dashed px-3 py-4" role="status">
+                <EmptyHeader>
+                    <EmptyTitle>{{ t("monitor.trace.empty") }}</EmptyTitle>
+                </EmptyHeader>
+            </Empty>
 
             <ul
                 v-if="safeSources.length > 0"
@@ -381,32 +391,34 @@ function safeProvenanceIdentifier(value: string | null): string | null {
             </ul>
 
             <div v-if="moreError" class="flex flex-wrap items-center gap-2 text-sm">
-                <p class="flex-1 text-destructive" role="alert">
-                    {{ t("monitor.trace.loadMoreFailed") }}
-                </p>
-                <button
-                    type="button"
-                    class="rounded border px-2 py-1 hover:bg-accent"
+                <Alert variant="destructive" class="flex-1">
+                    <AlertDescription>{{ t("monitor.trace.loadMoreFailed") }}</AlertDescription>
+                </Alert>
+                <Button
+                    variant="outline"
+                    size="sm"
                     data-testid="run-trace-retry-more"
                     @click="loadMore"
+                    >{{ t("monitor.trace.retry") }}</Button
                 >
-                    {{ t("monitor.trace.retry") }}
-                </button>
             </div>
-            <button
+            <Button
                 v-if="hasMore && !moreError"
-                type="button"
-                class="rounded border px-3 py-1.5 text-sm hover:bg-accent disabled:cursor-wait disabled:opacity-60"
+                variant="outline"
+                size="sm"
+                class="disabled:cursor-wait"
                 data-testid="run-trace-load-more"
                 :disabled="loadingMore"
                 @click="loadMore"
             >
                 {{ loadingMore ? t("monitor.trace.loadingMore") : t("monitor.trace.loadMore") }}
-            </button>
+            </Button>
         </template>
 
-        <p v-else class="rounded border px-3 py-4 text-sm text-muted-foreground" role="status">
-            {{ t("monitor.trace.noRuns") }}
-        </p>
+        <Empty v-else class="rounded-md border-dashed px-3 py-4" role="status">
+            <EmptyHeader>
+                <EmptyTitle>{{ t("monitor.trace.noRuns") }}</EmptyTitle>
+            </EmptyHeader>
+        </Empty>
     </section>
 </template>

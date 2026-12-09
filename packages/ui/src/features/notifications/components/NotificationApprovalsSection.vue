@@ -5,7 +5,10 @@ import { RefreshCw, ShieldCheck } from "@lucide/vue";
 import type { PendingApprovalSummary } from "../../../types";
 import { formatDateTime } from "../../../lib/dateFormat";
 import { shortId } from "../../../lib/shortId";
+import { Alert, AlertDescription } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
+import { Empty, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
+import LoadingSurface from "../../../components/LoadingSurface.vue";
 
 /**
  * 「待你审批」纯展示区。
@@ -45,27 +48,30 @@ const total = computed(() => props.rows.reduce((sum, row) => sum + row.count, 0)
                 {{ t("userQuestions.approvalsCount", { count: total }) }}
             </span>
         </h2>
-        <p
+        <Alert
             v-if="!available"
-            class="text-xs text-muted-foreground"
+            variant="info"
+            role="status"
+            class="text-xs"
             data-testid="notifications-approvals-unavailable"
         >
-            {{ t("userQuestions.approvalsNoWorkspace") }}
-        </p>
-        <div
+            <AlertDescription>{{ t("userQuestions.approvalsNoWorkspace") }}</AlertDescription>
+        </Alert>
+        <LoadingSurface
             v-else-if="loading && rows.length === 0"
-            class="text-xs text-muted-foreground"
-            data-testid="notifications-approvals-loading"
-        >
-            {{ t("userQuestions.approvalsLoading") }}
-        </div>
+            compact
+            :rows="1"
+            :label="t('userQuestions.approvalsLoading')"
+            testid="notifications-approvals-loading"
+        />
         <div
             v-else-if="error"
-            class="flex items-center gap-2 text-xs text-destructive"
-            role="alert"
+            class="flex items-center gap-2 text-xs"
             data-testid="notifications-approvals-error"
         >
-            <span>{{ t("userQuestions.approvalsFailed") }}</span>
+            <Alert variant="destructive" class="flex-1">
+                <AlertDescription>{{ t("userQuestions.approvalsFailed") }}</AlertDescription>
+            </Alert>
             <Button
                 variant="outline"
                 size="sm"
@@ -76,13 +82,16 @@ const total = computed(() => props.rows.reduce((sum, row) => sum + row.count, 0)
                 {{ t("userQuestions.retry") }}
             </Button>
         </div>
-        <p
+        <Empty
             v-else-if="rows.length === 0"
-            class="text-xs text-muted-foreground"
+            class="border-0 p-2"
             data-testid="notifications-approvals-empty"
+            role="status"
         >
-            {{ t("userQuestions.approvalsEmpty") }}
-        </p>
+            <EmptyHeader>
+                <EmptyTitle class="text-xs">{{ t("userQuestions.approvalsEmpty") }}</EmptyTitle>
+            </EmptyHeader>
+        </Empty>
         <div v-else class="flex flex-col gap-2">
             <div
                 v-for="row in rows"

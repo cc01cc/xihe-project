@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide, onMounted, onUnmounted } from "vue";
+import { computed, provide, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useMediaQuery } from "@vueuse/core";
 import { useTheme } from "./composables/useTheme";
@@ -11,7 +11,7 @@ import { useSessionStore } from "./stores/session";
 import { useCpConnectionStore } from "./stores/cpConnection";
 import { Toaster } from "./components/ui/sonner";
 import GlobalRail from "./components/sidebar/GlobalRail.vue";
-import { Skeleton } from "./components/ui/skeleton";
+import LoadingSurface from "./components/LoadingSurface.vue";
 import ModuleStage from "./layouts/ModuleStage.vue";
 import router from "./router";
 import { moduleForPath } from "./lib/globalModules";
@@ -46,6 +46,25 @@ const railVisible = computed(
         authStore.isAuthenticated &&
         currentRoute.value.meta.requiresAuth === true &&
         !isMobile.value,
+);
+
+/**
+ * WUI-009：首次导航（直达 `/settings/...`）在路由解析完懒加载块前，
+ * `<router-view>` 本身是空的；`Suspense` 只能接住组件级异步 setup，接不住
+ * `router.isReady()` 之前的组件解析窗口。若直接挂载 App 而不给占位，
+ * `index.html` 的静态 boot 壳会在 `app.mount()` 时被清掉，随后出现一段白屏。
+ *
+ * 因此首帧由 App 自持一个与 boot 壳同形的 `LoadingSurface`，直到首次导航完成。
+ */
+const routeReady = ref(false);
+router.isReady().then(
+    () => {
+        routeReady.value = true;
+    },
+    () => {
+        // 初始导航失败时 CP/路由层仍会给出自己的错误面；这里只负责不再挂在 boot 态。
+        routeReady.value = true;
+    },
 );
 
 onMounted(async () => {
@@ -97,22 +116,22 @@ onUnmounted(() => {
             可见的加载文案与骨架，模块解析完成后才交给路由页。
         -->
         <ModuleStage>
-            <Suspense>
+            <LoadingSurface
+                v-if="!routeReady"
+                testid="app-route-boot-loading"
+                aria-busy="true"
+                :rows="3"
+                :label="t('common.loading')"
+            />
+            <Suspense v-else>
                 <router-view />
                 <template #fallback>
-                    <div
-                        data-testid="route-chunk-loading"
-                        role="status"
-                        aria-live="polite"
+                    <LoadingSurface
+                        testid="route-chunk-loading"
                         aria-busy="true"
-                        class="flex min-h-40 flex-1 flex-col gap-3 px-6 py-8"
-                    >
-                        <p class="text-sm text-muted-foreground">
-                            {{ t("settings.ia.domainLoading") }}
-                        </p>
-                        <Skeleton class="h-4 w-40" />
-                        <Skeleton class="h-20 w-full rounded-lg" />
-                    </div>
+                        :rows="2"
+                        :label="t('settings.ia.domainLoading')"
+                    />
                 </template>
             </Suspense>
         </ModuleStage>

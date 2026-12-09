@@ -482,8 +482,9 @@ const {
         -->
         <ColorSchemePanel v-if="resolved.domain === 'user-preference'" />
 
+        <!-- 取数失败也不展示面板：失败不是「空配置」，错误面已有自己的重试入口。 -->
         <div
-            v-show="!pending"
+            v-show="!pending && !fetchError"
             class="mt-4"
             data-testid="settings-domain-panels"
             :aria-busy="pending"

@@ -2,13 +2,15 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { CheckCircle2, RefreshCw, TriangleAlert } from "@lucide/vue";
-import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { request, workspaceHeaders } from "../../../composables/api";
 import { presentCauseError } from "../../../lib/errorMessages";
 import type { EntityRef } from "../../../lib/entityRoutes";
 import type { EntityPeekProjection } from "../../../lib/entityPeek";
+import { Alert, AlertDescription } from "../../../components/ui/alert";
+import { StatusBadge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import EntityPeekTrigger from "../../../components/EntityPeekTrigger.vue";
+import LoadingSurface from "../../../components/LoadingSurface.vue";
 
 interface GapDecision {
     id: string;
@@ -94,23 +96,19 @@ onMounted(() => void load());
 </script>
 
 <template>
-    <section
-        class="rounded-xl border p-4"
-        :class="hasRows ? 'border-amber-500/40 bg-amber-500/10' : 'border-border/60 bg-muted/20'"
+    <Alert
+        class="rounded-xl p-4"
+        :class="hasRows ? '' : 'border-border/60 bg-muted/20'"
+        :variant="hasRows ? 'warning' : 'default'"
+        role="status"
         data-testid="decision-gap-alert"
         :data-state="hasRows ? 'warning' : 'healthy'"
         :aria-live="hasRows ? 'polite' : undefined"
     >
         <header class="flex items-start justify-between gap-3">
             <div class="flex items-start gap-2">
-                <TriangleAlert
-                    v-if="hasRows"
-                    class="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300"
-                />
-                <CheckCircle2
-                    v-else
-                    class="mt-0.5 size-4 shrink-0 text-emerald-700 dark:text-emerald-300"
-                />
+                <TriangleAlert v-if="hasRows" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <CheckCircle2 v-else class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <div>
                     <h2 class="text-sm font-semibold">
                         {{
@@ -128,20 +126,20 @@ onMounted(() => void load());
                     </p>
                 </div>
             </div>
-            <span
-                v-if="hasRows"
-                class="rounded-full border border-amber-500/40 px-2 py-0.5 text-xs font-medium"
-            >
-                {{ rows.length }}
-            </span>
+            <StatusBadge v-if="hasRows" tone="warning" :label="String(rows.length)" />
         </header>
 
-        <p v-if="loading" class="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-            <LoaderCircle class="size-3.5" />
-            {{ t("userQuestions.decisionGap.loading") }}
-        </p>
+        <LoadingSurface
+            v-if="loading"
+            class="mt-3"
+            compact
+            :rows="1"
+            :label="t('userQuestions.decisionGap.loading')"
+        />
         <div v-else-if="error" class="mt-3 flex items-center justify-between gap-3 text-xs">
-            <span role="alert">{{ error }}</span>
+            <Alert variant="destructive" class="flex-1">
+                <AlertDescription>{{ error }}</AlertDescription>
+            </Alert>
             <Button variant="outline" size="sm" @click="load">
                 <RefreshCw class="mr-1 size-3.5" />
                 {{ t("userQuestions.decisionGap.retry") }}
@@ -151,7 +149,7 @@ onMounted(() => void load());
             <li
                 v-for="row in rows"
                 :key="row.id"
-                class="rounded-lg border border-amber-500/30 bg-background/70 px-3 py-2"
+                class="rounded-lg border border-border/60 bg-background/70 px-3 py-2"
             >
                 <EntityPeekTrigger
                     :refValue="entityOf(row)"
@@ -166,5 +164,5 @@ onMounted(() => void load());
                 </p>
             </li>
         </ul>
-    </section>
+    </Alert>
 </template>

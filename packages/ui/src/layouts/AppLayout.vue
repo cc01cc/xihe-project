@@ -7,6 +7,7 @@ import { useWindowSize } from "@vueuse/core";
 import { SplitterGroup, SplitterPanel, SplitterResizeHandle } from "reka-ui";
 import Sidebar from "../components/sidebar/Sidebar.vue";
 import SashGrip from "../components/shared/SashGrip.vue";
+import { Button } from "../components/ui/button";
 import AppMobileSidebar from "./AppMobileSidebar.vue";
 import AppShellNotices from "./AppShellNotices.vue";
 import WorkspaceTabBar from "../features/workspace/components/WorkspaceTabBar.vue";
@@ -60,9 +61,8 @@ const isMobile = ref(mobileMediaQuery?.matches ?? false);
  */
 const auth = useAuthStore();
 /**
- * task-1823：移动抽屉不能复用桌面 `navOpen`。桌面 `navOpen` 是
- * `storedNavOpen && globalRail.open` 的派生值；移动端没有 GlobalRail，
- * 默认折叠的 rail 会把抽屉永久短路成 `false`，点击按钮只写存储态。
+ * task-1823/task-2198：移动抽屉与桌面工作台导航各自保存展开状态；全局 rail
+ * 折叠不再改变工作台 `navOpen`。
  */
 const mobileNavOpen = ref(false);
 const globalLayout = useUserLayoutState({ scope: () => ({ kind: "global" }) });
@@ -563,16 +563,18 @@ onUnmounted(() => {
             :mobile-width="mobileDrawerWidthPx"
             @expand="onSidebarExpand"
         />
-        <button
+        <Button
             v-if="!mobileNavOpen && isMobile"
             type="button"
+            variant="outline"
+            size="icon-lg"
             data-testid="mobile-sidebar-toggle"
             :aria-label="t('common.openNavigation')"
             :title="t('nav.open')"
-            class="fixed right-3 top-3 z-40 inline-flex size-9 items-center justify-center rounded-md border bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-accent"
+            class="fixed right-3 top-3 z-40 bg-background/90 shadow-sm backdrop-blur-sm"
             @click="mobileNavOpen = true"
         >
             <PanelLeftOpen class="size-4" />
-        </button>
+        </Button>
     </div>
 </template>

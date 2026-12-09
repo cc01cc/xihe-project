@@ -13,7 +13,7 @@ import {
 } from "../components/settings/settingsTrail";
 import SettingsSidebar from "../components/settings/SettingsSidebar.vue";
 import { Button } from "../components/ui/button";
-import { Skeleton } from "../components/ui/skeleton";
+import LoadingSurface from "../components/LoadingSurface.vue";
 // task-510：移动抽屉换成 vendor Sheet（reka Dialog 自带焦点陷阱 + Esc）。
 import Sheet from "../components/ui/sheet/Sheet.vue";
 import SheetClose from "../components/ui/sheet/SheetClose.vue";
@@ -248,20 +248,12 @@ watch(
                 <Suspense>
                     <router-view />
                     <template #fallback>
-                        <div
-                            data-testid="settings-route-chunk-loading"
-                            role="status"
-                            aria-live="polite"
+                        <LoadingSurface
+                            testid="settings-route-chunk-loading"
                             aria-busy="true"
-                            class="flex flex-col gap-3"
-                        >
-                            <p class="text-sm text-muted-foreground">
-                                {{ t("settings.ia.domainLoading") }}
-                            </p>
-                            <Skeleton class="h-4 w-40" />
-                            <Skeleton class="h-20 w-full rounded-lg" />
-                            <Skeleton class="h-20 w-full rounded-lg" />
-                        </div>
+                            :rows="2"
+                            :label="t('settings.ia.domainLoading')"
+                        />
                     </template>
                 </Suspense>
             </main>

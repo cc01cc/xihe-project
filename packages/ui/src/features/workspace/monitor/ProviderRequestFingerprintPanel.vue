@@ -4,6 +4,8 @@ import { useI18n } from "vue-i18n";
 import { api } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
 import { shortDigest } from "../../../lib/shortId";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import {
     Select,
     SelectContent,
@@ -11,6 +13,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import LoadingSurface from "@/components/LoadingSurface.vue";
 import type {
     ProviderFingerprintAgainstOption,
     ProviderRequestFingerprintDiffView,
@@ -191,21 +194,25 @@ function retry(): void {
             </Select>
         </div>
 
-        <p v-if="loading" class="py-1 text-center text-xs text-muted-foreground">
-            {{ t("monitor.fingerprint.loading") }}
-        </p>
+        <LoadingSurface
+            v-if="loading"
+            compact
+            :rows="1"
+            :label="t('monitor.fingerprint.loading')"
+            class="py-1"
+        />
         <template v-else-if="loadFailed">
-            <p class="py-1 text-center text-xs text-muted-foreground">
-                {{ t("monitor.fingerprint.failed") }}
-            </p>
-            <button
-                type="button"
-                class="text-xs text-muted-foreground underline"
+            <Alert variant="destructive" data-testid="provider-fingerprint-failed">
+                <AlertDescription>{{ t("monitor.fingerprint.failed") }}</AlertDescription>
+            </Alert>
+            <Button
+                variant="link"
+                size="sm"
                 data-testid="provider-fingerprint-retry"
                 @click="retry"
             >
                 {{ t("monitor.fingerprint.retry") }}
-            </button>
+            </Button>
         </template>
 
         <!-- Single-run envelope -->

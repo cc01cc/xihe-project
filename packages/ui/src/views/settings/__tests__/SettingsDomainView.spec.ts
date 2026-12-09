@@ -664,6 +664,18 @@ describe("SettingsDomainView 取数失败态（task-509 E-03）", () => {
         // 成功后失败态消失（重试不是只有一次机会）。
         expect(wrapper.find('[data-testid="settings-domain-load-retry"]').exists()).toBe(false);
     });
+
+    it("WUI-009：失败态只留错误与重试，不展示未加载的空面板", async () => {
+        state.loadLayerDomains.mockImplementation(() => Promise.reject(new Error("500")));
+        const wrapper = mountView("instance", "rag");
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="settings-domain-load-failed"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="settings-domain-load-retry"]').exists()).toBe(true);
+        expect(
+            wrapper.get('[data-testid="settings-domain-panels"]').attributes("style") ?? "",
+        ).toContain("display: none");
+    });
 });
 
 /**

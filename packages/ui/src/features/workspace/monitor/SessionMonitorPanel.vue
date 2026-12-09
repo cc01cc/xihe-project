@@ -2,11 +2,13 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
-import { RefreshCw } from "@lucide/vue";
 import { api } from "../../../composables/api";
 import { formatTime } from "../../../lib/dateFormat";
 import { logger } from "../../../lib/logger";
 import { shortId } from "../../../lib/shortId";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge, StatusBadge, type StatusTone } from "@/components/ui/badge";
+import { Field, FieldLabel } from "@/components/ui/field";
 import {
     Select,
     SelectContent,
@@ -14,9 +16,12 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import MonitorEmpty from "./MonitorEmpty.vue";
 import ProviderRequestFingerprintPanel from "./ProviderRequestFingerprintPanel.vue";
 import RunBudgetSummary from "./RunBudgetSummary.vue";
 import RunTraceTimeline from "./RunTraceTimeline.vue";
+import SessionMonitorHeader from "./SessionMonitorHeader.vue";
+import SessionMonitorStatusRegion from "./SessionMonitorStatusRegion.vue";
 import type {
     ChatTransportAttempt,
     RunTraceCompleteness,
@@ -534,22 +539,11 @@ function bytesLabel(value: number | null): string {
     return value === null ? t("monitor.transport.unknown") : `${value} B`;
 }
 
-/*
- * task-86（2026-11-17）：三个 chip 家族的字色按「字 + 自家 10% 同色 tint」的**最差组合**取值，
- * 而不是只按中性底面 —— tint 底面 = 该色 10% 叠 bearer 面（逐层 over() 合成）。
- * 判据 WCAG 2.2 SC 1.4.3 正文 4.5:1（DEV-011:196）。
- *
- * **本注释不复制读数**（`D-1767`）。原值与新值的对比见证据包
- * `internal/A03-xihe/evidence/2026-11-17-ui-contrast-probe/`，按其合成口径可复算。
- *
- * 一条必须留下的判断（不含数字，故不是读数）：emerald-700 对 tint 够用，但**同一个 chip
- * 也会落在 `--muted` 底上**（outcomeChipClass 与 statusChipClass 共用渲染位置）⇒ 取值要按
- * 「两种底面里更差的那个」定，不能只按自己那层 tint 定。这条是本文件选 -800 而非 -700 的理由。
- */
-function statusChipClass(status: string): string {
-    if (status === "awaiting_approval") return "bg-amber-500/10 text-amber-800 dark:text-amber-300";
-    if (status === "cancelling") return "bg-orange-500/10 text-orange-700 dark:text-orange-300";
-    return "bg-primary/10 text-primary";
+/** 状态色统一走 StatusBadge 语义 tone，不再在这里存颜色 class。 */
+function statusTone(status: string): StatusTone {
+    if (status === "awaiting_approval") return "warning";
+    if (status === "cancelling") return "warning";
+    return "accent";
 }
 
 function statusLabel(status: string): string {
@@ -557,21 +551,19 @@ function statusLabel(status: string): string {
     return te(key) ? t(key) : status;
 }
 
-function outcomeChipClass(outcome: string | null): string {
-    /* 取值按「对本家 10% tint」的最差组合定；读数见 task-86 对比度探针，本处不复制（D-1767）。 */
-    if (outcome === "success") return "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300";
-    if (outcome === "error" || outcome === "failed" || outcome === "partial")
-        return "bg-red-500/10 text-red-700 dark:text-red-300";
-    return "bg-muted text-muted-foreground";
+function outcomeTone(outcome: string | null): StatusTone {
+    if (outcome === "success") return "success";
+    if (outcome === "error" || outcome === "failed" || outcome === "partial") return "danger";
+    return "neutral";
 }
 
-const connectionChipClass = computed(() => {
-    /* 裸字无 tint ⇒ 底面是 background（不是 tint）：旧值对 background 只有 3.x，故下沉到 -800。
-       取值依据见 task-86 对比度探针，本处不复制读数（D-1767）。 */
-    if (connection.value === "live") return "text-emerald-800 dark:text-emerald-300";
-    if (connection.value === "stale") return "text-amber-800 dark:text-amber-300";
-    return "text-muted-foreground";
-});
+function readinessConnectionTone(status: string): StatusTone {
+    return status.toUpperCase() === "READY" ? "success" : "warning";
+}
+
+function llmReadyTone(value: string): StatusTone {
+    return value === "ready" ? "success" : "warning";
+}
 
 /**
  * task-2187：`READY`（连接可用性）与 `missing_credentials`（Agent 进程级 LLM 就绪）是两个维度。
@@ -591,71 +583,18 @@ const readinessMismatch = computed(() => {
 
 <template>
     <div class="flex min-h-0 flex-1 flex-col" data-testid="session-monitor-panel">
-        <div class="flex shrink-0 items-center gap-2 border-b px-3 py-1.5 text-xs">
-            <span
-                class="inline-flex items-center gap-1"
-                :class="connectionChipClass"
-                data-testid="monitor-connection-chip"
-            >
-                <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
-                {{ t(`monitor.connection.${connection}`) }}
-            </span>
-            <span class="flex-1" />
-            <button
-                type="button"
-                class="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                data-testid="monitor-refresh"
-                :title="t('monitor.refresh')"
-                :aria-label="t('monitor.refresh')"
-                @click="retry"
-            >
-                <RefreshCw class="size-3.5" aria-hidden="true" />
-            </button>
-        </div>
+        <SessionMonitorHeader :connection="connection" @retry="retry" />
 
         <div class="min-h-0 flex-1 space-y-3 overflow-auto p-3">
-            <div
-                v-if="connection === 'stale'"
-                class="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-800 dark:text-amber-300"
-                data-testid="monitor-stale-banner"
-            >
-                {{ t("monitor.staleNote") }}
-            </div>
-            <div
-                v-if="loadFailed && data"
-                class="flex items-center gap-2 rounded border border-red-500/40 bg-red-500/10 px-2 py-1.5 text-xs text-red-800 dark:text-red-300"
-                data-testid="monitor-fetch-failed-banner"
-            >
-                <span class="flex-1">{{ t("monitor.loadFailed") }}</span>
-                <button
-                    type="button"
-                    class="rounded border border-current px-1.5 py-0.5"
-                    @click="retry"
-                >
-                    {{ t("monitor.retry") }}
-                </button>
-            </div>
+            <SessionMonitorStatusRegion
+                :connection="connection"
+                :loading="loading"
+                :load-failed="loadFailed"
+                :has-data="data !== null"
+                @retry="retry"
+            />
 
-            <p v-if="loading" class="text-xs text-muted-foreground" data-testid="monitor-loading">
-                {{ t("monitor.loading") }}
-            </p>
-
-            <div
-                v-else-if="!data"
-                class="flex flex-col items-center gap-2 rounded border px-3 py-6 text-xs text-muted-foreground"
-                data-testid="monitor-error"
-            >
-                <span>{{ t("monitor.loadFailed") }}</span>
-                <button
-                    type="button"
-                    class="rounded border px-2 py-1 hover:bg-accent"
-                    @click="retry"
-                >
-                    {{ t("monitor.retry") }}
-                </button>
-            </div>
-
-            <template v-else>
+            <template v-if="!loading && data">
                 <!-- Activity -->
                 <section class="rounded border">
                     <header
@@ -672,12 +611,10 @@ const readinessMismatch = computed(() => {
                             data-testid="monitor-activity-item"
                         >
                             <div class="flex items-center gap-2">
-                                <span
-                                    class="rounded-full px-1.5 py-0.5 text-xs"
-                                    :class="statusChipClass(item.status)"
-                                >
-                                    {{ statusLabel(item.status) }}
-                                </span>
+                                <StatusBadge
+                                    :tone="statusTone(item.status)"
+                                    :label="statusLabel(item.status)"
+                                />
                                 <span class="font-mono text-xs text-muted-foreground">
                                     {{ runIdShort(item.runId) }}
                                 </span>
@@ -686,21 +623,22 @@ const readinessMismatch = computed(() => {
                                     {{ formatTime(item.createdAt) }}
                                 </span>
                             </div>
-                            <div
+                            <Alert
                                 v-if="item.leaseExpired"
-                                class="mt-1 text-xs text-amber-600 dark:text-amber-400"
+                                variant="warning"
+                                role="status"
+                                class="mt-1 px-2 py-1 text-xs"
                                 data-testid="monitor-lease-expired"
                             >
-                                {{ t("monitor.leaseExpired") }}
-                            </div>
+                                <AlertDescription>{{ t("monitor.leaseExpired") }}</AlertDescription>
+                            </Alert>
                         </div>
-                        <p
+                        <MonitorEmpty
                             v-if="data.activity.length === 0"
-                            class="px-2 py-3 text-center text-xs text-muted-foreground"
-                            data-testid="monitor-activity-empty"
-                        >
-                            {{ t("monitor.activityEmpty") }}
-                        </p>
+                            testid="monitor-activity-empty"
+                            :label="t('monitor.activityEmpty')"
+                            class="border-0 px-2 py-3"
+                        />
                     </div>
                 </section>
 
@@ -802,20 +740,18 @@ const readinessMismatch = computed(() => {
                                     <span class="font-mono text-xs text-muted-foreground">
                                         #{{ row.seq }}
                                     </span>
-                                    <span
-                                        class="rounded-full px-1.5 py-0.5 text-xs"
-                                        :class="
-                                            outcomeChipClass(
-                                                row.status === 'running' ? null : row.outcome,
-                                            )
+                                    <StatusBadge
+                                        :tone="
+                                            row.status === 'running'
+                                                ? 'accent'
+                                                : outcomeTone(row.outcome)
                                         "
-                                    >
-                                        {{
-                                            row.status === "running"
-                                                ? t("monitor.transport.running")
-                                                : (row.outcome ?? "—")
-                                        }}
-                                    </span>
+                                        :label="
+                                            row.status === 'running'
+                                                ? t('monitor.transport.running')
+                                                : (row.outcome ?? '—')
+                                        "
+                                    />
                                     <span
                                         class="flex-1 truncate font-mono text-xs text-muted-foreground"
                                     >
@@ -825,13 +761,12 @@ const readinessMismatch = computed(() => {
                                         {{ formatTime(row.endedAt ?? row.startedAt) }}
                                     </span>
                                 </div>
-                                <p
+                                <MonitorEmpty
                                     v-if="mergedAttempts.length === 0"
-                                    class="px-2 py-2 text-center text-xs text-muted-foreground"
-                                    data-testid="monitor-transport-empty"
-                                >
-                                    {{ t("monitor.transport.empty") }}
-                                </p>
+                                    testid="monitor-transport-empty"
+                                    :label="t('monitor.transport.empty')"
+                                    class="px-2 py-2"
+                                />
                             </div>
                             <p
                                 v-if="attemptsLoadFailed"
@@ -841,20 +776,21 @@ const readinessMismatch = computed(() => {
                                 {{ t("monitor.transport.historyUnavailable") }}
                             </p>
                         </template>
-                        <p
+                        <MonitorEmpty
                             v-else
-                            class="py-1 text-center text-xs text-muted-foreground"
-                            data-testid="monitor-transport-empty"
-                        >
-                            {{ t("monitor.transport.empty") }}
-                        </p>
+                            testid="monitor-transport-empty"
+                            :label="t('monitor.transport.empty')"
+                            class="py-1"
+                        />
                     </div>
                 </section>
 
                 <!-- PLAN-0509: select a real Run from Monitor data and load its durable trace. -->
                 <section class="space-y-2" data-testid="monitor-run-trace">
-                    <label class="block space-y-1 text-xs" for="monitor-trace-run-select">
-                        <span class="font-medium">{{ t("monitor.trace.runLabel") }}</span>
+                    <Field class="gap-1 text-xs">
+                        <FieldLabel for="monitor-trace-run-select" class="text-xs">
+                            {{ t("monitor.trace.runLabel") }}
+                        </FieldLabel>
                         <Select
                             :model-value="selectedTraceRunId ?? ''"
                             :disabled="traceRunOptions.length === 0"
@@ -883,7 +819,7 @@ const readinessMismatch = computed(() => {
                                 </SelectItem>
                             </SelectContent>
                         </Select>
-                    </label>
+                    </Field>
                     <!-- task-112: 选中回合的用量/预算读数（run 级，与 trace 事件级 usage 不同轴）。 -->
                     <RunBudgetSummary :run-id="selectedTraceRunId" :fetcher="runStatusFetcher" />
                     <RunTraceTimeline
@@ -924,15 +860,13 @@ const readinessMismatch = computed(() => {
                     </header>
                     <div class="px-2 py-1.5">
                         <div v-if="counts.length > 0" class="flex flex-wrap gap-1">
-                            <span
+                            <StatusBadge
                                 v-for="[outcome, count] in counts"
                                 :key="outcome"
-                                class="rounded-full px-1.5 py-0.5 text-xs"
-                                :class="outcomeChipClass(outcome === 'unknown' ? null : outcome)"
+                                :tone="outcomeTone(outcome === 'unknown' ? null : outcome)"
+                                :label="`${outcome} · ${count}`"
                                 data-testid="monitor-history-count"
-                            >
-                                {{ outcome }} · {{ count }}
-                            </span>
+                            />
                         </div>
                     </div>
                     <div class="divide-y border-t">
@@ -942,12 +876,10 @@ const readinessMismatch = computed(() => {
                             class="flex items-center gap-2 px-2 py-1 text-xs"
                             data-testid="monitor-history-item"
                         >
-                            <span
-                                class="rounded-full px-1.5 py-0.5 text-xs"
-                                :class="outcomeChipClass(item.terminalOutcome)"
-                            >
-                                {{ item.terminalOutcome ?? "—" }}
-                            </span>
+                            <StatusBadge
+                                :tone="outcomeTone(item.terminalOutcome)"
+                                :label="item.terminalOutcome ?? '—'"
+                            />
                             <span class="flex-1 truncate font-mono text-xs text-muted-foreground">
                                 {{ item.errorCode ?? runIdShort(item.runId) }}
                             </span>
@@ -955,13 +887,12 @@ const readinessMismatch = computed(() => {
                                 {{ formatTime(item.terminalAt) }}
                             </span>
                         </div>
-                        <p
+                        <MonitorEmpty
                             v-if="data.history.recent.length === 0"
-                            class="px-2 py-3 text-center text-xs text-muted-foreground"
-                            data-testid="monitor-history-empty"
-                        >
-                            {{ t("monitor.historyEmpty") }}
-                        </p>
+                            testid="monitor-history-empty"
+                            :label="t('monitor.historyEmpty')"
+                            class="px-2 py-3"
+                        />
                     </div>
                 </section>
 
@@ -985,9 +916,12 @@ const readinessMismatch = computed(() => {
                                 {{ t("monitor.readinessConnection") }}
                             </span>
                             <template v-if="data.readiness.connection">
-                                <span class="rounded-full bg-muted px-1.5 py-0.5 text-xs">
-                                    {{ data.readiness.connection.status }}
-                                </span>
+                                <StatusBadge
+                                    :tone="
+                                        readinessConnectionTone(data.readiness.connection.status)
+                                    "
+                                    :label="data.readiness.connection.status"
+                                />
                                 <span class="text-xs text-muted-foreground">
                                     {{ formatTime(data.readiness.connection.lastVerifiedAt) }}
                                 </span>
@@ -1011,19 +945,19 @@ const readinessMismatch = computed(() => {
                                 <span class="flex-1 text-muted-foreground">
                                     {{ t("monitor.readinessAgent") }}
                                 </span>
-                                <span
-                                    class="rounded-full border border-dashed px-1.5 py-0.5 text-xs text-muted-foreground"
+                                <Badge
+                                    variant="outline"
+                                    class="border-dashed text-xs text-muted-foreground"
                                     data-testid="monitor-agent-global-tag"
                                     :title="t('monitor.agentGlobalLine')"
                                 >
                                     {{ t("monitor.agentGlobalTag") }}
-                                </span>
-                                <span
-                                    class="rounded-full bg-muted px-1.5 py-0.5 text-xs"
+                                </Badge>
+                                <StatusBadge
+                                    :tone="llmReadyTone(data.readiness.agent.llmReady)"
+                                    :label="data.readiness.agent.llmReady"
                                     data-testid="monitor-agent-llm-readiness"
-                                >
-                                    {{ data.readiness.agent.llmReady }}
-                                </span>
+                                />
                                 <span class="text-xs text-muted-foreground">
                                     {{ formatTime(data.readiness.agent.verifiedAt) }}
                                 </span>
@@ -1035,33 +969,33 @@ const readinessMismatch = computed(() => {
                                 {{ t("monitor.agentGlobalLine") }}
                             </p>
                         </div>
-                        <p
+                        <Alert
                             v-if="readinessMismatch"
-                            class="px-2 py-1.5 text-[11px] leading-4 text-amber-800 dark:text-amber-300"
+                            variant="warning"
+                            role="status"
+                            class="px-2 py-1.5 text-[11px] leading-4"
                             data-testid="monitor-readiness-mismatch"
                             :data-mismatch="readinessMismatch"
                         >
-                            {{
-                                readinessMismatch === "connectionReadyAgentNot"
-                                    ? t("monitor.readinessMismatchConnectionReadyAgentNot")
-                                    : t("monitor.readinessMismatchAgentReadyConnectionNot")
-                            }}
-                        </p>
+                            <AlertDescription>
+                                {{
+                                    readinessMismatch === "connectionReadyAgentNot"
+                                        ? t("monitor.readinessMismatchConnectionReadyAgentNot")
+                                        : t("monitor.readinessMismatchAgentReadyConnectionNot")
+                                }}
+                            </AlertDescription>
+                        </Alert>
                         <div class="flex items-center gap-2 px-2 py-1.5">
                             <span class="flex-1 text-muted-foreground">
                                 {{ t("monitor.readinessLastRun") }}
                             </span>
                             <template v-if="data.readiness.lastObservedRun">
-                                <span
-                                    class="rounded-full px-1.5 py-0.5 text-xs"
-                                    :class="
-                                        outcomeChipClass(
-                                            data.readiness.lastObservedRun.terminalOutcome,
-                                        )
+                                <StatusBadge
+                                    :tone="
+                                        outcomeTone(data.readiness.lastObservedRun.terminalOutcome)
                                     "
-                                >
-                                    {{ data.readiness.lastObservedRun.terminalOutcome ?? "—" }}
-                                </span>
+                                    :label="data.readiness.lastObservedRun.terminalOutcome ?? '—'"
+                                />
                                 <span class="text-xs text-muted-foreground">
                                     {{ formatTime(data.readiness.lastObservedRun.terminalAt) }}
                                 </span>

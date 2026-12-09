@@ -4,9 +4,13 @@ import { useI18n } from "vue-i18n";
 import { Info } from "@lucide/vue";
 import { api } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import LoadingSurface from "@/components/LoadingSurface.vue";
 
 /**
  * task-112（旧 task-101 / B-2 的 UI 交付面）：回合的**用量与预算**读数。
@@ -159,35 +163,40 @@ onBeforeUnmount(() => {
         </header>
 
         <div class="space-y-2 px-2 py-1.5 text-xs">
-            <p
+            <LoadingSurface
                 v-if="loading && data === null"
-                class="text-center text-muted-foreground"
-                data-testid="monitor-run-budget-loading"
-            >
-                {{ t("monitor.budget.loading") }}
-            </p>
-            <p
+                compact
+                :rows="1"
+                :label="t('monitor.budget.loading')"
+                testid="monitor-run-budget-loading"
+                class="py-1"
+            />
+            <Alert
                 v-else-if="loadFailed && data === null"
-                class="flex items-center justify-center gap-2 text-muted-foreground"
+                variant="destructive"
+                class="flex flex-wrap items-center justify-between gap-2"
                 data-testid="monitor-run-budget-failed"
             >
-                {{ t("monitor.budget.failed") }}
-                <button
-                    type="button"
-                    class="underline underline-offset-2"
+                <AlertDescription>{{ t("monitor.budget.failed") }}</AlertDescription>
+                <Button
+                    variant="link"
+                    size="sm"
                     data-testid="monitor-run-budget-retry"
                     @click="fetchStatus(runId)"
                 >
                     {{ t("monitor.budget.retry") }}
-                </button>
-            </p>
-            <p
+                </Button>
+            </Alert>
+            <Empty
                 v-else-if="runId === null"
-                class="text-center text-muted-foreground"
+                class="rounded-md border-dashed px-2 py-1"
                 data-testid="monitor-run-budget-empty"
+                role="status"
             >
-                {{ t("monitor.budget.empty") }}
-            </p>
+                <EmptyHeader>
+                    <EmptyTitle class="text-xs">{{ t("monitor.budget.empty") }}</EmptyTitle>
+                </EmptyHeader>
+            </Empty>
 
             <template v-else>
                 <dl class="grid grid-cols-2 gap-1.5">

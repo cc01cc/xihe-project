@@ -13,6 +13,7 @@ import {
     SheetHeader,
     SheetTitle,
 } from "../components/ui/sheet";
+import { Button } from "../components/ui/button";
 
 const props = defineProps<{
     moduleId: GlobalModuleId;
@@ -81,16 +82,18 @@ watch(
         data-testid="mobile-module-exits"
         class="hidden shrink-0 items-center gap-1 border-b bg-background px-2 py-2 max-lg:flex"
     >
-        <button
+        <Button
             type="button"
+            variant="ghost"
+            size="icon-lg"
+            class="shrink-0 text-muted-foreground"
             data-testid="mobile-module-back"
             :aria-label="t('common.notFound.backToPrevious')"
             :title="t('common.notFound.backToPrevious')"
-            class="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             @click="goBack"
         >
             <ArrowLeft class="size-4" aria-hidden="true" />
-        </button>
+        </Button>
 
         <p class="min-w-0 flex-1 truncate text-sm font-medium">{{ t(module.labelKey) }}</p>
 
@@ -105,19 +108,21 @@ watch(
             <span>{{ t("sidebar.workbench") }}</span>
         </a>
 
-        <button
+        <Button
             type="button"
+            variant="ghost"
+            size="icon-lg"
+            class="shrink-0 text-muted-foreground"
             data-testid="mobile-module-menu"
             :aria-label="t('common.openNavigation')"
             :title="t('common.openNavigation')"
             aria-haspopup="dialog"
             aria-controls="mobile-global-menu"
             :aria-expanded="menuOpen"
-            class="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             @click="menuOpen = true"
         >
             <MenuIcon class="size-4" aria-hidden="true" />
-        </button>
+        </Button>
     </header>
 
     <Sheet :open="menuOpen" @update:open="(open: boolean) => (menuOpen = open)">

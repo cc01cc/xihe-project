@@ -18,7 +18,6 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { Megaphone, Plus, RefreshCw, MessageCircleQuestion } from "@lucide/vue";
-import LoaderCircle from "@/components/MotionStateIcon.vue";
 import { storeToRefs } from "pinia";
 import { useUserQuestionsStore } from "../../workspace/stores/userQuestions";
 import { useAgentStore } from "../../../stores/agent";
@@ -29,8 +28,11 @@ import { entityRoute } from "../../../lib/entityRoutes";
 import { readActiveWorkspaceId, tabWorkspaceRevisionRef } from "../../../lib/workspaceContext";
 import { request, workspaceHeaders } from "../../../composables/api";
 import { useFocusTarget } from "../../../composables/useFocusTarget";
+import { Alert, AlertDescription } from "../../../components/ui/alert";
 import { Button } from "../../../components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
+import { Field, FieldLabel } from "../../../components/ui/field";
+import LoadingSurface from "../../../components/LoadingSurface.vue";
 import UserQuestionCard from "../../workspace/components/UserQuestionCard.vue";
 import DecisionGapAlert from "../components/DecisionGapAlert.vue";
 import NotificationApprovalsSection from "../components/NotificationApprovalsSection.vue";
@@ -198,12 +200,7 @@ const questionsForbidden = computed(() => forbidden.value);
 const securityForbidden = computed(() => securityNotices.forbidden.value);
 
 /** 分区通知状态由 task-2070 读模型派生；403 归页面既有的 forbidden 块。 */
-const securityNoticeState = securityNotices.kind;
-const securityNoticeText = computed(() => t(SECURITY_NOTICE_TEXT_KEYS[securityNoticeState.value]));
-const securityNoticeClass = computed(() => [
-    "text-xs",
-    securityNoticeState.value === "error" ? "text-destructive" : "text-muted-foreground",
-]);
+const securityNoticeText = computed(() => t(SECURITY_NOTICE_TEXT_KEYS[securityNotices.kind.value]));
 
 async function reloadQuestions(): Promise<void> {
     await questions.reload();
@@ -481,23 +478,22 @@ onMounted(() => {
             </p>
         </header>
 
-        <div
+        <LoadingSurface
             v-if="pageLoading"
-            class="flex items-center gap-2 text-sm text-muted-foreground"
-            data-testid="notifications-loading"
-        >
-            <LoaderCircle class="size-4" aria-hidden="true" />
-            {{ t("userQuestions.loadingPage") }}
-        </div>
+            compact
+            :rows="2"
+            :label="t('userQuestions.loadingPage')"
+            testid="notifications-loading"
+        />
 
-        <div
+        <Empty
             v-else-if="pageEmpty"
-            class="flex flex-col items-start gap-2 rounded-md border border-border/60 bg-muted/20 p-4"
+            class="items-start rounded-md border-border/60 bg-muted/20 p-4 text-left"
             data-testid="notifications-empty"
         >
-            <p class="text-sm font-medium">{{ t("userQuestions.emptyTitle") }}</p>
-            <p class="text-xs text-muted-foreground">{{ t("userQuestions.emptyDesc") }}</p>
-        </div>
+            <EmptyTitle>{{ t("userQuestions.emptyTitle") }}</EmptyTitle>
+            <EmptyDescription class="text-xs">{{ t("userQuestions.emptyDesc") }}</EmptyDescription>
+        </Empty>
 
         <div class="flex flex-col gap-3" data-testid="notifications-announcements">
             <div class="flex flex-wrap items-start justify-between gap-2">
@@ -544,13 +540,20 @@ onMounted(() => {
                     {{ t("userQuestions.announcements.subscriptionsHint") }}
                 </p>
                 <div class="mt-2 grid gap-2 sm:grid-cols-2">
-                    <label
+                    <Field
                         v-for="row in subscriptions"
                         :key="row.channel"
-                        class="flex items-center justify-between gap-2 text-xs"
+                        orientation="horizontal"
+                        class="justify-between gap-2 text-xs"
                     >
-                        <span>{{ channelLabel(row.channel) }}</span>
+                        <FieldLabel
+                            class="text-xs font-normal"
+                            :for="`notifications-announcements-subscription-${row.channel}`"
+                        >
+                            {{ channelLabel(row.channel) }}
+                        </FieldLabel>
                         <select
+                            :id="`notifications-announcements-subscription-${row.channel}`"
                             class="h-7 rounded-md border border-border bg-background px-2 text-xs"
                             :value="row.subscription"
                             :disabled="subscriptionBusy === row.channel"
@@ -565,7 +568,7 @@ onMounted(() => {
                                 {{ subscriptionLabel(option) }}
                             </option>
                         </select>
-                    </label>
+                    </Field>
                 </div>
             </details>
 
@@ -575,9 +578,12 @@ onMounted(() => {
                 data-testid="notifications-announcements-composer"
             >
                 <div class="grid gap-2 sm:grid-cols-2">
-                    <label class="flex flex-col gap-1 text-xs">
-                        <span>{{ t("userQuestions.announcements.workspace") }}</span>
+                    <Field class="gap-1 text-xs">
+                        <FieldLabel for="announcement-workspace" class="text-xs">
+                            {{ t("userQuestions.announcements.workspace") }}
+                        </FieldLabel>
                         <select
+                            id="announcement-workspace"
                             v-model="publishForm.workspaceId"
                             class="h-8 rounded-md border border-border bg-background px-2 text-xs"
                             :disabled="publishForm.visibility === 'instance'"
@@ -593,10 +599,13 @@ onMounted(() => {
                                 {{ workspace.name }}
                             </option>
                         </select>
-                    </label>
-                    <label class="flex flex-col gap-1 text-xs">
-                        <span>{{ t("userQuestions.announcements.channel") }}</span>
+                    </Field>
+                    <Field class="gap-1 text-xs">
+                        <FieldLabel for="announcement-channel" class="text-xs">
+                            {{ t("userQuestions.announcements.channel") }}
+                        </FieldLabel>
                         <select
+                            id="announcement-channel"
                             v-model="publishForm.channel"
                             class="h-8 rounded-md border border-border bg-background px-2 text-xs"
                         >
@@ -608,10 +617,13 @@ onMounted(() => {
                                 {{ channelLabel(channel) }}
                             </option>
                         </select>
-                    </label>
-                    <label class="flex flex-col gap-1 text-xs">
-                        <span>{{ t("userQuestions.announcements.visibility") }}</span>
+                    </Field>
+                    <Field class="gap-1 text-xs">
+                        <FieldLabel for="announcement-visibility" class="text-xs">
+                            {{ t("userQuestions.announcements.visibility") }}
+                        </FieldLabel>
                         <select
+                            id="announcement-visibility"
                             v-model="publishForm.visibility"
                             class="h-8 rounded-md border border-border bg-background px-2 text-xs"
                         >
@@ -623,10 +635,13 @@ onMounted(() => {
                                 {{ visibilityLabel(visibility) }}
                             </option>
                         </select>
-                    </label>
-                    <label class="flex flex-col gap-1 text-xs">
-                        <span>{{ t("userQuestions.announcements.notify") }}</span>
+                    </Field>
+                    <Field class="gap-1 text-xs">
+                        <FieldLabel for="announcement-notify" class="text-xs">
+                            {{ t("userQuestions.announcements.notify") }}
+                        </FieldLabel>
                         <select
+                            id="announcement-notify"
                             v-model="publishForm.notify"
                             class="h-8 rounded-md border border-border bg-background px-2 text-xs"
                         >
@@ -634,29 +649,35 @@ onMounted(() => {
                                 {{ notifyLabel(notify) }}
                             </option>
                         </select>
-                    </label>
+                    </Field>
                 </div>
-                <label class="flex flex-col gap-1 text-xs">
-                    <span>{{ t("userQuestions.announcements.titleField") }}</span>
+                <Field class="gap-1 text-xs">
+                    <FieldLabel for="announcement-title" class="text-xs">
+                        {{ t("userQuestions.announcements.titleField") }}
+                    </FieldLabel>
                     <input
+                        id="announcement-title"
                         v-model="publishForm.title"
                         class="h-8 rounded-md border border-border bg-background px-2 text-sm"
                         :placeholder="t('userQuestions.announcements.titlePlaceholder')"
                         maxlength="200"
                     />
-                </label>
-                <label class="flex flex-col gap-1 text-xs">
-                    <span>{{ t("userQuestions.announcements.bodyField") }}</span>
+                </Field>
+                <Field class="gap-1 text-xs">
+                    <FieldLabel for="announcement-body" class="text-xs">
+                        {{ t("userQuestions.announcements.bodyField") }}
+                    </FieldLabel>
                     <textarea
+                        id="announcement-body"
                         v-model="publishForm.body"
                         class="min-h-24 rounded-md border border-border bg-background px-2 py-1.5 text-sm"
                         :placeholder="t('userQuestions.announcements.bodyPlaceholder')"
                         maxlength="20000"
                     />
-                </label>
-                <p v-if="publishError" class="text-xs text-destructive" role="alert">
-                    {{ publishError }}
-                </p>
+                </Field>
+                <Alert v-if="publishError" variant="destructive" class="text-xs">
+                    <AlertDescription>{{ publishError }}</AlertDescription>
+                </Alert>
                 <div class="flex justify-end gap-2">
                     <Button variant="ghost" size="sm" @click="showAnnouncementComposer = false">
                         {{ t("userQuestions.announcements.cancel") }}
@@ -671,21 +692,23 @@ onMounted(() => {
                 </div>
             </div>
 
-            <div
+            <LoadingSurface
                 v-if="announcementLoading && announcementRows === null"
-                class="flex items-center gap-2 text-xs text-muted-foreground"
-                data-testid="notifications-announcements-loading"
-            >
-                <LoaderCircle class="size-3.5" aria-hidden="true" />
-                {{ t("userQuestions.announcements.loading") }}
-            </div>
+                compact
+                :rows="1"
+                :label="t('userQuestions.announcements.loading')"
+                testid="notifications-announcements-loading"
+            />
             <div
                 v-else-if="announcementError"
-                class="flex items-center gap-2 text-xs text-destructive"
-                role="alert"
+                class="flex items-center gap-2 text-xs"
                 data-testid="notifications-announcements-error"
             >
-                <span>{{ t("userQuestions.announcements.loadFailed") }}</span>
+                <Alert variant="destructive" class="flex-1">
+                    <AlertDescription>{{
+                        t("userQuestions.announcements.loadFailed")
+                    }}</AlertDescription>
+                </Alert>
                 <Button variant="outline" size="sm" @click="reloadAnnouncements">
                     <RefreshCw class="size-3.5" aria-hidden="true" />
                     {{ t("userQuestions.announcements.retry") }}
@@ -737,14 +760,35 @@ onMounted(() => {
                     }}</span
                 >
             </h2>
+            <LoadingSurface
+                v-if="securityNotices.kind.value === 'loading'"
+                compact
+                :rows="1"
+                :label="securityNoticeText"
+                testid="notifications-security-access-loading"
+            />
+            <Alert
+                v-else-if="securityNotices.kind.value === 'error'"
+                variant="destructive"
+                data-testid="notifications-security-access-error"
+            >
+                <AlertDescription>{{ securityNoticeText }}</AlertDescription>
+            </Alert>
+            <Empty
+                v-else-if="securityNotices.kind.value === 'empty'"
+                class="border-0 p-2"
+                data-testid="notifications-security-access-empty"
+            >
+                <EmptyTitle class="text-xs">{{ securityNoticeText }}</EmptyTitle>
+            </Empty>
             <p
-                :class="securityNoticeClass"
-                :role="securityNoticeState === 'error' ? 'alert' : undefined"
-                :data-testid="`notifications-security-access-${securityNoticeState || 'status'}`"
+                v-else
+                class="text-xs text-muted-foreground"
+                data-testid="notifications-security-access-status"
             >
                 {{ securityNoticeText }}
             </p>
-            <div v-if="!securityNoticeState && securityRows" class="flex flex-col gap-2">
+            <div v-if="!securityNotices.kind.value && securityRows" class="flex flex-col gap-2">
                 <SecurityNoticeRow
                     v-for="notice in securityRows"
                     :key="notice.id"
@@ -780,20 +824,21 @@ onMounted(() => {
 
         <div class="flex flex-col gap-3" data-testid="notifications-questions">
             <h2 class="text-sm font-medium">{{ t("userQuestions.sectionPending") }}</h2>
-            <div
+            <LoadingSurface
                 v-if="loading && questionRows.length === 0 && !questionsForbidden"
-                class="text-xs text-muted-foreground"
-                data-testid="notifications-questions-loading"
-            >
-                {{ t("userQuestions.loading") }}
-            </div>
+                compact
+                :rows="1"
+                :label="t('userQuestions.loading')"
+                testid="notifications-questions-loading"
+            />
             <div
                 v-else-if="error && !questionsForbidden"
-                class="flex items-center gap-2 text-xs text-destructive"
-                role="alert"
+                class="flex items-center gap-2 text-xs"
                 data-testid="notifications-questions-error"
             >
-                <span>{{ t("userQuestions.loadFailed") }}</span>
+                <Alert variant="destructive" class="flex-1">
+                    <AlertDescription>{{ t("userQuestions.loadFailed") }}</AlertDescription>
+                </Alert>
                 <Button
                     variant="outline"
                     size="sm"
@@ -804,13 +849,13 @@ onMounted(() => {
                     {{ t("userQuestions.retry") }}
                 </Button>
             </div>
-            <p
+            <Empty
                 v-else-if="questionRows.length === 0 && !questionsForbidden"
-                class="text-xs text-muted-foreground"
+                class="border-0 p-2"
                 data-testid="notifications-questions-empty"
             >
-                {{ t("userQuestions.empty") }}
-            </p>
+                <EmptyTitle class="text-xs">{{ t("userQuestions.empty") }}</EmptyTitle>
+            </Empty>
             <div v-else class="flex flex-col gap-2">
                 <div
                     v-for="row in questionRows"

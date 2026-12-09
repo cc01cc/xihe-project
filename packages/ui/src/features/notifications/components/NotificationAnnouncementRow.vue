@@ -5,6 +5,8 @@ import { ChevronDown } from "@lucide/vue";
 import EntityPeekTrigger from "../../../components/EntityPeekTrigger.vue";
 import { formatDateTime } from "../../../lib/dateFormat";
 import { shortId } from "../../../lib/shortId";
+import { Badge, StatusBadge } from "../../../components/ui/badge";
+import { Button } from "../../../components/ui/button";
 import type { EntityPeekProjection } from "../../../lib/entityPeek";
 import type { EntityRef } from "../../../lib/entityRoutes";
 
@@ -59,11 +61,9 @@ const peek = computed<EntityPeekProjection>(() => ({
         :data-focused="highlighted ? 'true' : undefined"
     >
         <div class="flex w-full items-center gap-2 px-3 py-2 text-left">
-            <span
-                class="shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground"
-            >
+            <Badge variant="outline" class="shrink-0 text-[11px] text-muted-foreground">
                 {{ channelLabel }}
-            </span>
+            </Badge>
             <EntityPeekTrigger
                 class="min-w-0 flex-1"
                 :ref-value="refValue"
@@ -73,18 +73,20 @@ const peek = computed<EntityPeekProjection>(() => ({
             >
                 {{ row.title }}
             </EntityPeekTrigger>
-            <span
+            <StatusBadge
                 v-if="!row.read"
-                class="shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground"
-            >
-                {{ t("userQuestions.announcements.unread") }}
-            </span>
+                tone="accent"
+                :label="t('userQuestions.announcements.unread')"
+                class="shrink-0 text-[10px]"
+            />
             <span class="shrink-0 text-xs text-muted-foreground">
                 {{ formatDateTime(row.createdAt) }}
             </span>
-            <button
+            <Button
                 type="button"
-                class="shrink-0 rounded p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                variant="ghost"
+                size="icon-xs"
+                class="shrink-0 text-muted-foreground"
                 :aria-expanded="expanded"
                 :aria-label="row.title"
                 :title="row.title"
@@ -96,7 +98,7 @@ const peek = computed<EntityPeekProjection>(() => ({
                     :class="expanded ? 'rotate-180' : ''"
                     aria-hidden="true"
                 />
-            </button>
+            </Button>
         </div>
         <div v-if="expanded" class="border-t border-border/60 px-3 py-2">
             <p class="whitespace-pre-wrap text-sm">{{ row.body }}</p>

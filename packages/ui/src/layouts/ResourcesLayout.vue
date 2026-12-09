@@ -19,6 +19,7 @@ import {
     BreadcrumbPage,
     BreadcrumbSeparator,
 } from "../components/ui/breadcrumb";
+import { Button } from "../components/ui/button";
 import { useMediaQuery } from "@vueuse/core";
 import { provideSidebarContext } from "../components/ui/sidebar/utils";
 import { useAuthStore } from "../stores/auth";
@@ -244,13 +245,15 @@ watch(
                         {{ t("resources.navScopeLabel") }}
                     </SheetDescription>
                     <SheetClose as-child>
-                        <button
+                        <Button
                             type="button"
-                            class="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                            variant="ghost"
+                            size="icon-sm"
+                            class="text-muted-foreground"
                             :aria-label="t('settings.ia.closeMenu')"
                         >
                             <X class="size-4" />
-                        </button>
+                        </Button>
                     </SheetClose>
                 </SheetHeader>
                 <div class="min-h-0 flex-1 overflow-y-auto">
@@ -278,17 +281,19 @@ watch(
                         {{ t("resources.navGroup") }}
                     </h1>
                     <div class="flex items-center gap-2 lg:hidden">
-                        <button
+                        <Button
                             type="button"
+                            variant="outline"
+                            size="sm"
                             data-testid="resources-drawer-toggle"
-                            class="inline-flex min-h-11 items-center gap-1 rounded-md border px-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+                            class="min-h-11 gap-1 text-muted-foreground"
                             :aria-expanded="drawerOpen"
                             :aria-label="`${t('common.openNavigation')}: ${t('resources.navGroup')}`"
                             @click="drawerOpen = true"
                         >
                             <Menu class="size-4" aria-hidden="true" />
                             {{ t("resources.navScopeLabel") }}
-                        </button>
+                        </Button>
                     </div>
                     <Breadcrumb
                         data-testid="resources-breadcrumb"
