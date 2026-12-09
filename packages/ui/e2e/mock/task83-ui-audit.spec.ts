@@ -1056,7 +1056,7 @@ test.describe("task-89 ② 桌面展开态触控目标", () => {
         for (const want of [
             "新建工作区",
             "搜索会话",
-            "收起导航面板",
+            "收起导航面板 · 会话面板",
             "在工作区「Mock Workspace」新建会话",
         ]) {
             expect(data.labels, "目标「" + want + "」必须可感知且被测量").toContain(want);

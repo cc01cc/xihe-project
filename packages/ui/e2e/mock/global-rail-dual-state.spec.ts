@@ -87,11 +87,13 @@ test.describe("GlobalRail 双态 + 二级菜单", () => {
         const toggle = page.getByTestId("global-rail-toggle");
         await expect(toggle).toBeVisible();
         await expect(toggle).toHaveAttribute("aria-expanded", "false");
-        await expect(toggle).toHaveAttribute("aria-label", "展开导航面板");
+        await expect(toggle).toHaveAttribute("aria-label", "展开全局导航");
 
         await toggle.click();
         await expect(toggle).toHaveAttribute("aria-expanded", "true");
-        await expect(toggle).toHaveAttribute("aria-label", "收起导航面板");
+        // task-2165 / WUI-008：展开态有第二个收起入口时，文字必须点明它收的是全局导航。
+        await expect(toggle).toHaveAttribute("aria-label", "收起全局导航");
+        await expect(toggle).toContainText("收起全局导航");
 
         // 宽度是 CSS 过渡出来的（`transition-[width] duration-200`）⇒ 必须轮询到过渡结束，
         // 不能点完就量：实测点完那一帧量到 67.3px（56 → 192 动画的中间值），会假红。
@@ -136,6 +138,7 @@ test.describe("GlobalRail 双态 + 二级菜单", () => {
 
         const toggle = page.getByTestId("global-rail-toggle");
         await expect(toggle).toHaveAttribute("aria-expanded", "true");
+        await expect(toggle).toHaveAttribute("aria-label", "收起全局导航");
         await expect
             .poll(async () => (await page.getByTestId("global-rail").boundingBox())?.width ?? 0, {
                 timeout: 3_000,
@@ -148,6 +151,7 @@ test.describe("GlobalRail 双态 + 二级菜单", () => {
         // 收起后**宽度仍留在键里**（收起不改宽度、展开回原宽）。
         await toggle.click();
         await expect(toggle).toHaveAttribute("aria-expanded", "false");
+        await expect(toggle).toHaveAttribute("aria-label", "展开全局导航");
         const afterCollapse = await page.evaluate(() => localStorage.getItem("xihe-global-rail"));
         expect(JSON.parse(afterCollapse ?? "{}")).toEqual({ open: false, width: 224 });
 
@@ -166,5 +170,40 @@ test.describe("GlobalRail 双态 + 二级菜单", () => {
                 timeout: 3_000,
             })
             .toBeGreaterThan(200);
+    });
+
+    test("消息入口在 footer：顺序 + /notifications 可进入且 aria-current=page", async ({
+        page,
+    }) => {
+        await gotoRail(page);
+        const footer = page.locator('[data-testid="global-rail"] [data-slot="sidebar-footer"]');
+        const order = await footer
+            .locator("[data-testid]")
+            .evaluateAll((nodes) =>
+                nodes
+                    .map((node) => node.getAttribute("data-testid") ?? "")
+                    .filter(
+                        (id) =>
+                            id.startsWith("global-rail-module-") ||
+                            id === "global-rail-logout" ||
+                            id === "global-rail-toggle",
+                    ),
+            );
+        expect(order).toEqual([
+            "global-rail-module-notifications",
+            "global-rail-module-settings",
+            "global-rail-logout",
+            "global-rail-toggle",
+        ]);
+        await page.getByTestId("global-rail-module-notifications").click();
+        await expect(page).toHaveURL(/\/notifications$/);
+        await expect(page.getByTestId("global-rail-module-notifications")).toHaveAttribute(
+            "aria-current",
+            "page",
+        );
+        await expect(page.getByTestId("global-rail-module-workbench")).not.toHaveAttribute(
+            "aria-current",
+            "page",
+        );
     });
 });

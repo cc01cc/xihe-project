@@ -1,8 +1,8 @@
 {
-    "$comment": "task-1585 chat 域 i18n 分片清单（分组与键归属的单一来源）。只能由 node scripts/split-i18n-messages.mjs --shard chat --write 消费、--write-manifest 回填。禁止手改键清单。",
+    "$comment": "task-1585 chat 域 i18n 分片清单（分组与键归属的单一来源）。只能由 node scripts/split-i18n-messages.mjs --shard chat --write 消费、--write-manifest 回填、--drop 删除。禁止手改键清单。",
     "domain": "chat",
     "root": "chat",
-    "expectedLeaves": 529,
+    "expectedLeaves": 544,
     "source": "chat.ts",
     "groups": [
         {
@@ -249,7 +249,6 @@
                 "approvalEvidenceUnavailable",
                 "approvalOriginCpGate",
                 "approvalOriginAgentRelay",
-                "approvalNoMatchedRule",
                 "approvalLayerBuiltin",
                 "approvalLayerInstance",
                 "approvalLayerUser",
@@ -299,7 +298,23 @@
                 "contextTemplateUnavailable",
                 "contextTemplateFollowDefault",
                 "contextTemplateLocked",
-                "approvalModeChanged"
+                "approvalModeChanged",
+                "approvalDetailsRaw",
+                "approvalDetailUnspecified",
+                "approvalDetailWorkspaceRoot",
+                "approvalConclusionExplicitAllow",
+                "approvalConclusionExplicitAsk",
+                "approvalConclusionExplicitDeny",
+                "approvalConclusionDefaultAllow",
+                "approvalConclusionDefaultAsk",
+                "approvalConclusionDefaultDeny",
+                "approvalConclusionBuiltinAllow",
+                "approvalConclusionBuiltinAsk",
+                "approvalConclusionBuiltinDeny",
+                "approvalBasisExplicit",
+                "approvalBasisDefault",
+                "approvalBasisBuiltin",
+                "approvalLayerWorkspaceDefault"
             ]
         },
         {
