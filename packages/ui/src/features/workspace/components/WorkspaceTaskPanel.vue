@@ -36,6 +36,7 @@ import { ScrollArea } from "../../../components/ui/scroll-area";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { Textarea } from "../../../components/ui/textarea";
 import SettingsSectionCard from "../../../components/settings/SettingsSectionCard.vue";
+import WorkspaceAuditPanel from "../../../components/audit/WorkspaceAuditPanel.vue";
 import { useFocusTarget } from "../../../composables/useFocusTarget";
 import type { EntityPeekProjection } from "../../../lib/entityPeek";
 import type { EntityRef } from "../../../lib/entityRoutes";
@@ -588,6 +589,8 @@ watch(
                 </ul>
             </ScrollArea>
         </SettingsSectionCard>
+
+        <WorkspaceAuditPanel v-if="isWorkspace" :workspace-id="workspaceId" />
 
         <SettingsSectionCard
             v-if="composerOpen"
