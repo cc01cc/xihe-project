@@ -107,7 +107,7 @@ export const messages = {
             grantNoSessionDescription: "打开一个会话后才能查看按智能体授予。",
             grantWorkspaceless:
                 "独立会话没有工作区池，不能设置服务器、工具、Skill 或凭据授予；只允许继承空集合。",
-            grantToolModeValue: "toolMode：{mode}",
+            grantToolModeValue: "工具模式：{mode}",
             grantToolModeDerived: "由授予推导，不可直接配置",
             grantColumnResource: "资源",
             grantColumnEffective: "生效值",
@@ -116,7 +116,7 @@ export const messages = {
             grantOptionColumn: "可选值",
             grantMcpServers: "MCP 服务器",
             grantTools: "工具",
-            grantSkills: "Skill",
+            grantSkills: "技能",
             grantCredentials: "凭据",
             grantFileRoot: "文件根",
             grantNone: "不给",

@@ -37,7 +37,8 @@ export const shardMessages = {
             modelNoConnection: "未配置模型连接 · 去配置",
             modelNoConnectionHint: "实例还没有模型连接；先创建连接并完成验证。",
             modelConnectionUnready: "连接未就绪（缺密钥/未验证）· 去处理",
-            modelConnectionUnreadyHint: "已有模型连接，但没有连接处于 READY；补齐密钥或完成验证。",
+            modelConnectionUnreadyHint:
+                "已有模型连接，但没有连接处于就绪（READY）状态；补齐密钥或完成验证。",
             modelIntent: "模型意图",
             modelIntentNoConnection: "连接未配置",
             modelIntentUnready: "连接未就绪",
@@ -76,7 +77,7 @@ export const shardMessages = {
         followUpWithdrawItem: "撤回第 {sequence} 项",
         followUpCapacityNote: "硬上限 {capacity} 项",
         followUpExecutionNote:
-            "已绑定 Session 使用当前配置；未绑定 Session 使用提交时模型，Branch 与附件按入队时固定",
+            "已绑定会话使用当前配置；未绑定会话使用提交时模型，分支（Branch）与附件按入队时固定",
         followUpStatusQueued: "排队中",
         followUpStatusWaiting: "等待前一项",
         followUpStatusRunning: "正在运行",
@@ -89,9 +90,9 @@ export const shardMessages = {
         followUpPausedCancelled: "队列暂停 · 前序回合已取消。继续会按原顺序运行剩余项。",
         followUpPausedAmbiguous: "队列暂停 · 前序回合结果不确定。确认后可继续剩余队列。",
         followUpPausedAttachment: "队列暂停 · 某个附件已不可用。修复后可继续剩余队列。",
-        followUpPausedBranch: "队列暂停 · 目标 Branch 已不可用。切回有效 Branch 后可继续。",
-        followUpPausedStale: "队列暂停 · Session 绑定或子回合状态已变化，请检查后再继续。",
-        followUpPausedGeneric: "队列暂停 · 检查前序回合后可继续整个 FIFO 队列。",
+        followUpPausedBranch: "队列暂停 · 目标分支（Branch）已不可用。切回有效分支后可继续。",
+        followUpPausedStale: "队列暂停 · 会话绑定或子回合状态已变化，请检查后再继续。",
+        followUpPausedGeneric: "队列暂停 · 检查前序回合后可继续整个先进先出（FIFO）队列。",
         followUpContentUnavailable: "内容已由对话记录承载",
     },
     en: {

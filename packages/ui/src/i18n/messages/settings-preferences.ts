@@ -63,7 +63,7 @@ export const shardMessages = {
         fieldLoopWindowSizeCeiling: "观察窗口硬上限（仅实例层，0 = 不钳制）",
         fieldUserName: "用户名",
         fieldUseRegistry: "使用注册表",
-        fieldUseSupervisor: "使用 Supervisor",
+        fieldUseSupervisor: "使用监督进程（Supervisor）",
         fieldProviderRequestFingerprint: "记录下发请求指纹（分层 hash，供两次运行比对）",
         fieldTheme: "主题",
         // task-137（D-914 中文适配）：rag 3 键曾留英文（TODO(i18n) 未落位），补译；
@@ -72,7 +72,7 @@ export const shardMessages = {
         fieldTopK: "检索条数",
         fieldChunkOverlap: "切片重叠",
         fieldMinScore: "最低分",
-        fieldWorkersDir: "Workers 目录",
+        fieldWorkersDir: "工作进程目录（Workers）",
         // task-285：标签改名不是 cosmetic。`models` 是**按模型的覆盖表**（LlmSummaryProvider
         // 的 models.path(baseModel)，每行 pick 覆盖同名默认值），不只是窗口尺寸；旧标签
         // 「模型窗口表」会让人以为这里只填窗口大小。

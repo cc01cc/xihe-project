@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { FieldControl, FieldError, FieldLabel, FieldRoot, FormRoot } from "reka-ui";
 import { api, ApiError, type ApiWorkspace } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
+import { workspaceDisplayName } from "../../../lib/workspaceName";
 import { useCredentialsStore } from "../../../stores/credentials";
 import { credentialErrorText } from "./errorText";
 import type {
@@ -64,6 +65,13 @@ const label = ref(""),
 
 const workspaces = ref<ApiWorkspace[]>([]),
     workspacesLoading = ref(false);
+
+const selectedWorkspaceLabel = computed(() => {
+    const workspace = workspaces.value.find((candidate) => candidate.id === workspaceId.value);
+    return workspace
+        ? workspaceDisplayName(workspace.id, workspace.name, t("workspace.defaultName"))
+        : undefined;
+});
 
 /** task-146：调用方锁定作用域时的只读展示。 */
 const ownerScopeLabel = computed(() =>
@@ -309,15 +317,17 @@ async function submit() {
                                 data-testid="credentials-create-workspace"
                                 class="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm"
                             >
-                                <SelectValue
-                                    :placeholder="
-                                        workspaces.find((ws) => ws.id === workspaceId)?.name ?? '—'
-                                    "
-                                />
+                                <SelectValue :placeholder="selectedWorkspaceLabel ?? '—'" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem v-for="ws in workspaces" :key="ws.id" :value="ws.id">
-                                    {{ ws.name }}
+                                    {{
+                                        workspaceDisplayName(
+                                            ws.id,
+                                            ws.name,
+                                            t("workspace.defaultName"),
+                                        )
+                                    }}
                                 </SelectItem>
                             </SelectContent>
                         </Select>

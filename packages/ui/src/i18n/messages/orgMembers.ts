@@ -268,9 +268,9 @@ export const messages = {
                 "移出只影响这个单元的成员列表，不动成员本身的账号或授权预设绑定。",
             writeProblemTitle: "服务端拒绝了这次写入（原文）",
             writeProblemStatus: "HTTP",
-            writeProblemCode: "code",
-            writeProblemDetail: "detail",
-            writeProblemRequest: "requestId",
+            writeProblemCode: "错误码",
+            writeProblemDetail: "详情",
+            writeProblemRequest: "请求 ID",
             writeProblemNoCode: "服务端没有返回错误码（可能是网络问题或未知错误）。",
             writeRolesBaselineUnknown:
                 "目前无法读取这个单元已绑定的授权预设，所以这里不显示预设列表。",

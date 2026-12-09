@@ -135,7 +135,7 @@ export const shardMessages = {
         settingsDeleteFailed: "删除工作区失败",
         settingsDeleted: "工作区「{name}」已删除，物理目录保留在宿主机。",
         settingsDeleteImpactRuntime: "Runtime Sandbox 容器将被停止并移除",
-        settingsDeleteImpactStorage: "WorkspaceStorage 物理目录保留在宿主机，可手动备份",
+        settingsDeleteImpactStorage: "工作区存储的物理目录保留在宿主机，可手动备份",
         settingsDeleteImpactSessions: "会话与消息随工作区一并失效",
         settingsBack: "返回工作区",
         toolbarMore: "更多",

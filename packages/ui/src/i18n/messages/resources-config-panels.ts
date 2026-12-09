@@ -5,7 +5,7 @@ export const shardMessages = {
         modelTemplates: {
             navLabel: "请求模板",
             description:
-                "查看平台内置、工作区默认与个人请求模板。存储仍在 model-config；CP 的 ApiRequestTemplateService 继续负责内建、修订、绑定与 Session 固定。",
+                "查看平台内置、工作区默认与个人请求模板。存储仍在 model-config；CP 的 ApiRequestTemplateService 继续负责内建、修订、绑定与会话固定。",
             refresh: "刷新",
             loading: "正在读取请求模板…",
             partialInstance: "平台层模板未读取，列表可能不完整。",
@@ -13,7 +13,7 @@ export const shardMessages = {
             partialWorkspaceDefault: "工作区默认层模板未读取，列表可能不完整。",
             partialWorkspace: "本工作区层绑定未读取，引用可能不完整。",
             partialConnections: "连接列表读取失败，引用只显示连接 id。",
-            partialSessions: "会话列表读取失败，Session 固定引用未统计。",
+            partialSessions: "会话列表读取失败，会话固定引用未统计。",
             partialGeneric: "有一部分内容暂时无法加载，结果可能不完整。",
             searchPlaceholder: "搜索名称、说明或 API 类型",
             filterAll: "全部",
@@ -46,8 +46,8 @@ export const shardMessages = {
                 "引用来自 model-config 的 connectionDefaultTemplates、providerModelBindings 与会话固定字段。CP 在派发时仍有最终解析权，本页不重算优先级。",
             refKindConnectionDefault: "连接默认模板",
             refKindModelBinding: "按模型绑定",
-            refKindSessionPin: "Session 固定",
-            refBindingSession: "Session",
+            refKindSessionPin: "会话固定",
+            refBindingSession: "会话",
             refModel: "模型 {model}",
             refConnectionUnknown: "连接 {id}（当前不可见）",
             refVersion: "v{version}",

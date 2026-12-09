@@ -5,7 +5,7 @@ export const messages = {
             fromLeadNamed: "来自 {name}",
             jumpToSource: "跳转到来源会话",
             // M4 插话入口（composer 复用）：写原语 = CP steer 端点，UI 不开第二条写通道。
-            entry: "插话给 teammate",
+            entry: "插话给队友",
             modeTitle: "插话模式",
             targetLabel: "目标",
             modeHint: "内容将作为指挥消息排入对方后续队列",

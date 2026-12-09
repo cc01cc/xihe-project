@@ -11,6 +11,7 @@ import {
     type ApiWorkspace,
 } from "../../composables/api";
 import { useAuthStore } from "../../stores/auth";
+import { workspaceDisplayName } from "../../lib/workspaceName";
 import { presetErrorMessage } from "../../components/settings/roleErrorMessages";
 import Dialog from "../../components/ui/dialog/Dialog.vue";
 import DialogContent from "../../components/ui/dialog/DialogContent.vue";
@@ -112,7 +113,10 @@ function atomLabel(atom: ApiPresetGovernanceAtom): string {
 
 function scopeLabel(scope: ApiPresetGovernanceScopeDiff): string {
     if (scope.scopeType === "instance") return t("settings.presetsDriftScopeInstance");
-    const name = props.workspaces.find((workspace) => workspace.id === scope.scopeId)?.name;
+    const workspace = props.workspaces.find((candidate) => candidate.id === scope.scopeId);
+    const name = workspace
+        ? workspaceDisplayName(workspace.id, workspace.name, t("workspace.defaultName"))
+        : undefined;
     return t("settings.presetsDriftScopeWorkspace", { name: name ?? scope.scopeId ?? "" });
 }
 

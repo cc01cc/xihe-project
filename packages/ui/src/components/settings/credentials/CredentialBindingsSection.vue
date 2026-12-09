@@ -13,6 +13,7 @@ import {
     type WorkspaceAgentBinding,
 } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
+import { workspaceDisplayName } from "../../../lib/workspaceName";
 import { credentialErrorText } from "./errorText";
 import {
     Select,
@@ -169,7 +170,13 @@ void loadWorkspaces();
                         :key="workspace.id"
                         :value="workspace.id"
                     >
-                        {{ workspace.name }}
+                        {{
+                            workspaceDisplayName(
+                                workspace.id,
+                                workspace.name,
+                                t("workspace.defaultName"),
+                            )
+                        }}
                     </SelectItem>
                 </SelectContent>
             </Select>

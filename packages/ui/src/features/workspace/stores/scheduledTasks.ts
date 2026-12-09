@@ -4,6 +4,7 @@ import { ApiError, api, request } from "../../../composables/api";
 import { i18n } from "../../../i18n";
 import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
 import { logger } from "../../../lib/logger";
+import { workspaceDisplayName } from "../../../lib/workspaceName";
 import { EventKeys } from "../chat/eventKeys";
 import type {
     ScheduledTask,
@@ -193,7 +194,14 @@ export const useScheduledTasksStore = defineStore("scheduledTasks", () => {
                 if (requestGeneration !== storeGeneration) return null;
                 overviewRows.value = nextRows;
                 overviewWorkspaceNames.value = Object.fromEntries(
-                    workspaces.map((workspace) => [workspace.id, workspace.name]),
+                    workspaces.map((workspace) => [
+                        workspace.id,
+                        workspaceDisplayName(
+                            workspace.id,
+                            workspace.name,
+                            i18n.global.t("workspace.defaultName"),
+                        ),
+                    ]),
                 );
                 overviewLoaded.value = true;
                 return overviewRows.value;

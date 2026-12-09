@@ -102,6 +102,7 @@ export const shardMessages = {
         mcpCatalog: {
             title: "推荐 MCP",
             subtitle: "一键添加常用 MCP；需要运行时或 OAuth 的条目会标注。",
+            runtimeBlockerHint: "安装 Node.js 后即可添加依赖运行时的 MCP。",
             refresh: "刷新",
             emptyTitle: "暂无推荐",
             emptyBody: "推荐目录为空或未配置。",
@@ -257,6 +258,7 @@ export const shardMessages = {
             title: "Recommended MCP",
             subtitle:
                 "Add common MCP servers in one click; entries that need a runtime or OAuth are marked.",
+            runtimeBlockerHint: "Install Node.js to add MCP entries that require a runtime.",
             refresh: "Refresh",
             emptyTitle: "No recommendations",
             emptyBody: "The catalog is empty or not configured.",

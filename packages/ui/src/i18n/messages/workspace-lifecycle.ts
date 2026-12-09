@@ -19,7 +19,7 @@ export const shardMessages = {
         // 状态栏也显示「文件事件未连接」⇒ 用户会去查网络，而事实是这页没有订阅方。
         // 文案要读出「本页没订阅」这个中性事实，不能读成故障。
         eventsUnsubscribed: "本页未订阅工作区文件事件",
-        statusBarUsage: "in {input} · out {output}",
+        statusBarUsage: "入 {input} · 出 {output}",
         // task-52 / batch-02（P1）：用量行三段文案。原先 `未映射` 与 `real` 是裸字面量，
         // 中文界面直接读出英文 wire 值（截图 `.tmp/xh/b02-10-chat-full.png`）。
         // 口径：**只改文案，不改 CP** —— `cost=null` 是 CP `UsageCostMapper` 的设计行为
@@ -341,7 +341,7 @@ export const shardMessages = {
             delayHint: "最长 7 天（TTL）；超期未执行会标记为已过期等你处理。",
             targetLabel: "触发目标",
             targetSessionOption: "唤醒指定会话（注入提示词）",
-            targetJobOption: "执行指定任务（Workspace Job）",
+            targetJobOption: "执行指定的工作区任务（Workspace Job）",
             sessionSelectLabel: "目标会话",
             sessionPlaceholder: "选择会话",
             sessionEmpty: "当前工作区暂无会话，请先创建一个会话",
