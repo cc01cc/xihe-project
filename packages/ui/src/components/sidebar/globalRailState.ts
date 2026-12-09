@@ -33,15 +33,10 @@ export function useGlobalRailState(): Ref<GlobalRailState> {
     return globalRailState;
 }
 
-/**
- * 有效的工作台导航展开态 = 存储偏好 ∧ 全局条未折叠。折叠只影响渲染，不写回
- * `storedNavOpen`；展开全局条时按存储的 `navWidth` 回到原宽。
- */
+/** Workbench navigation owns its own stored state; the global rail is a separate control. */
 export function useRailAwareNavOpen(storedNavOpen: Ref<boolean>): WritableComputedRef<boolean> {
-    const railState = useGlobalRailState();
-    const railCollapsed = computed(() => !railState.value.open);
     return computed<boolean>({
-        get: () => storedNavOpen.value && !railCollapsed.value,
+        get: () => storedNavOpen.value,
         set: (value) => {
             storedNavOpen.value = value;
         },

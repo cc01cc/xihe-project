@@ -194,6 +194,12 @@ export const workspaceApi = {
     async listImportSourceRoots(): Promise<Array<{ path: string; label: string; kind: string }>> {
         return request("/workspaces/import-source-roots");
     },
+    async createImportSourceDirectory(parentPath: string, name: string): Promise<{ path: string }> {
+        return request("/workspaces/import-sources", {
+            method: "POST",
+            body: JSON.stringify({ parentPath, name }),
+        });
+    },
     preflightDirectAttach(input: {
         hostPath: string;
         executionMode: WorkspaceDirectAttachExecutionMode;

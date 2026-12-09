@@ -117,6 +117,10 @@ const hostPathPrincipal = computed<HostPathPrincipal>(() => ({
 const disclosedHostPath = computed(() =>
     discloseHostPathFor(auth.workspace?.hostPath, hostPathPrincipal.value),
 );
+const isSeededDefaultWorkspace = computed(() => {
+    const path = disclosedHostPath.value?.replace(/\\/g, "/").replace(/\/+$/, "");
+    return path?.endsWith("/workspaces/default") === true;
+});
 
 /** `?tab=` 的唯一解析口径（读与写都走它，避免两处各写一份白名单）。 */
 function tabFromQuery(q: unknown): SettingsTab {
@@ -484,6 +488,13 @@ onMounted(async () => {
                             <div class="px-4 py-3 text-sm font-medium bg-muted/30">
                                 {{ t("workspace.settingsGeneralTitle") }}
                             </div>
+                            <p
+                                v-if="isSeededDefaultWorkspace"
+                                class="px-4 py-2 text-xs text-muted-foreground"
+                                data-testid="ws-settings-host-path-hint"
+                            >
+                                {{ t("workspace.userDataDirectoryHint") }}
+                            </p>
 
                             <div
                                 v-if="auth.canManageWorkspace"

@@ -112,37 +112,35 @@ describe("Sidebar 工作台展开与全局 rail 解耦（task-1681）", () => {
         expect(wrapper.emitted("expand")).toHaveLength(1);
     });
 
-    it("全局 rail 折叠时，折叠条展开同时打开全局 rail与工作台面板", async () => {
+    it("全局 rail 折叠时，折叠条只展开工作台面板", async () => {
         const wrapper = await mountCollapsedSidebar();
         const button = wrapper.get('[data-testid="sidebar-expand"]');
 
-        expect(button.attributes("data-global-rail-collapsed")).toBe("true");
-        expect(button.attributes("aria-label")).toContain(appI18n.global.t("common.globalNav"));
+        expect(button.attributes("data-global-rail-collapsed")).toBe("false");
+        expect(button.attributes("aria-label")).toBe(appI18n.global.t("sidebar.expand"));
 
         await button.trigger("click");
 
-        expect(useGlobalRailState().value.open).toBe(true);
+        expect(useGlobalRailState().value.open).toBe(false);
         expect(wrapper.emitted("update:open")?.at(-1)).toEqual([true]);
         expect(wrapper.emitted("expand")).toHaveLength(1);
     });
 
-    it("全局 rail 开合只改变有效可见性，不重写工作台存储态（半塌陷可恢复）", () => {
-        const storedNavOpen = ref(false);
+    it("全局 rail 开合不改变工作台导航存储态", () => {
+        const storedNavOpen = ref(true);
         const navOpen = useRailAwareNavOpen(storedNavOpen);
         const rail = useGlobalRailState();
 
         rail.value = { open: true, width: GLOBAL_RAIL_OPEN_WIDTH_DEFAULT };
-        expect(storedNavOpen.value).toBe(false);
-        expect(navOpen.value).toBe(false);
-
-        storedNavOpen.value = true;
+        expect(storedNavOpen.value).toBe(true);
         expect(navOpen.value).toBe(true);
 
         rail.value = { open: false, width: GLOBAL_RAIL_OPEN_WIDTH_DEFAULT };
-        expect(navOpen.value).toBe(false);
+        expect(navOpen.value).toBe(true);
         expect(storedNavOpen.value).toBe(true);
 
-        rail.value = { open: true, width: GLOBAL_RAIL_OPEN_WIDTH_DEFAULT };
-        expect(navOpen.value).toBe(true);
+        navOpen.value = false;
+        expect(storedNavOpen.value).toBe(false);
+        expect(rail.value.open).toBe(false);
     });
 });

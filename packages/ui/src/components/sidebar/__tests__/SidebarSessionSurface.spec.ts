@@ -118,12 +118,21 @@ describe("Sidebar 会话栏只属于会话页（task-1870 / task-373）", () => 
         ["environment", "workspace-environment"],
         ["settings", "workspace-settings"],
         ["workbench picker", "workbench-home"],
-    ])("hides the session column on %s", async (_label, routeName) => {
-        const wrapper = await mountSidebar(routeName);
+    ])(
+        "hides only the session column on %s and keeps workspace groups",
+        async (_label, routeName) => {
+            const wrapper = await mountSidebar(routeName);
 
-        expect(wrapper.find('[data-testid="sidebar-session-search"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="sidebar-workspace-groups"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="sidebar-new-workspace"]').exists()).toBe(true);
-        wrapper.unmount();
-    });
+            expect(wrapper.find('[data-testid="sidebar-session-search"]').exists()).toBe(false);
+            expect(wrapper.find('[data-testid="sidebar-workspace-groups"]').exists()).toBe(true);
+            expect(wrapper.find('[data-testid="sidebar-workspace-group-ws-test"]').exists()).toBe(
+                true,
+            );
+            expect(
+                wrapper.find('[data-testid="sidebar-workspace-group-body-ws-test"]').exists(),
+            ).toBe(false);
+            expect(wrapper.find('[data-testid="sidebar-new-workspace"]').exists()).toBe(true);
+            wrapper.unmount();
+        },
+    );
 });

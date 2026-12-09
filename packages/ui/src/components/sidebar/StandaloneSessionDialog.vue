@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * task-373 / `D-1236`：新建独立会话 —— 选一个**个人**智能体做 PRIMARY。
+ * task-373 / `D-1236`：新建独立会话 —— 选一个**个人**智能体作为默认 TO。
  *
  * <p>为什么必须选：CP `SessionService#createAgentSession` 缺 `agentPrincipalId` 直接 400
  * （PLAN-0689 B3：会话身份在创建时确定，不留到首次发送再选）。独立会话没有工作区 ⇒ 候选只能

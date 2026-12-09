@@ -30,7 +30,9 @@ import static org.mockito.Mockito.when;
 class WorkspaceControllerCreateGateTest {
 
     private WorkspaceService workspaceService;
+    private WorkspaceImportSourceService importSourceService;
     private WorkspaceController controller;
+    private WorkspaceImportSourceController importSourceController;
 
     @BeforeEach
     void setUp() {
@@ -38,8 +40,10 @@ class WorkspaceControllerCreateGateTest {
         WorkspaceNestedReposService nestedReposService = Mockito.mock(WorkspaceNestedReposService.class);
         WorkspaceBackendPolicy disabledPolicy = new WorkspaceBackendPolicy("");
         disabledPolicy.validate();
+        importSourceService = Mockito.mock(WorkspaceImportSourceService.class);
         controller = new WorkspaceController(workspaceService, disabledPolicy, nestedReposService,
-                Mockito.mock(RequesterAuthority.class), Mockito.mock(WorkspaceImportSourceService.class));
+                Mockito.mock(RequesterAuthority.class), importSourceService);
+        importSourceController = new WorkspaceImportSourceController(importSourceService);
         TenantContext.setUserId("user-1");
     }
 
@@ -59,6 +63,29 @@ class WorkspaceControllerCreateGateTest {
         assertEquals("INVALID_REQUEST", ((Map<?, ?>) response.getBody()).get("code"));
         verify(workspaceService, never()).createWorkspaceWithRuntimeEnv(any(), any(), any(), any(), any(),
                 any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void importSourceDirectoryCreationReturns201WithTheCreatedPath() {
+        when(importSourceService.createDirectory("user-1", "C:\\work", "audit-case"))
+                .thenReturn("C:\\work\\audit-case");
+
+        ResponseEntity<?> response = importSourceController.createImportSourceDirectory(
+                Map.of("parentPath", "C:\\work", "name", "audit-case"));
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertEquals("C:\\work\\audit-case", ((Map<?, ?>) response.getBody()).get("path"));
+    }
+
+    @Test
+    void importSourceDirectoryCreationRequiresAuthentication() {
+        TenantContext.clear();
+
+        ResponseEntity<?> response = importSourceController.createImportSourceDirectory(
+                Map.of("parentPath", "C:\\work", "name", "audit-case"));
+
+        assertEquals(HttpStatus.UNAUTHORIZED, response.getStatusCode());
+        verify(importSourceService, never()).createDirectory(any(), any(), any());
     }
 
     @Test

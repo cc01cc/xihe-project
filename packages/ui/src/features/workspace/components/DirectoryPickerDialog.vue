@@ -11,8 +11,14 @@ import DialogDescription from "../../../components/ui/dialog/DialogDescription.v
 import DialogFooter from "../../../components/ui/dialog/DialogFooter.vue";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
-import { FileText, FolderOpen } from "@lucide/vue";
+import { FileText, FolderOpen, FolderPlus } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
+import {
+    normalizeSourcePath,
+    validateDirectoryName,
+    type DirectoryNameError,
+    type SourcePathError,
+} from "./directoryPickerPath";
 
 /**
  * task-1442：独立目录选择弹窗。主弹窗只保留已选路径，目录交互收敛到这一棵树。
@@ -53,14 +59,29 @@ const currentPath = ref(""),
     manualPath = ref(""),
     entries = ref<SourceEntry[]>([]),
     loading = ref(false),
-    error = ref("");
+    error = ref(""),
+    manualPathError = ref(""),
+    creating = ref(false),
+    createOpen = ref(false),
+    newDirectoryName = ref(""),
+    createError = ref("");
 const systemRoots = ref<SystemRoot[]>([]),
     rootsLoading = ref(false),
     rootsError = ref("");
 
 const canGoUp = computed(() => parentPath(currentPath.value) !== "");
 const currentParent = computed(() => parentPath(currentPath.value));
-const canSelect = computed(() => currentPath.value.trim().length > 0 && !loading.value);
+const canSelect = computed(
+    () => currentPath.value.trim().length > 0 && !loading.value && !creating.value,
+);
+const newDirectoryIssue = computed(() => validateDirectoryName(newDirectoryName.value));
+const canCreateDirectory = computed(
+    () =>
+        currentPath.value.trim().length > 0 &&
+        !loading.value &&
+        !creating.value &&
+        newDirectoryIssue.value === null,
+);
 
 function joinPath(base: string, entryName: string): string {
     return `${base.replace(/[\\/]+$/, "")}/${entryName}`;
@@ -87,6 +108,36 @@ function readReason(cause: unknown): string {
     return cause instanceof Error ? cause.message : t("workspace.sourceReadFailed");
 }
 
+function sourcePathMessage(reason: SourcePathError): string {
+    switch (reason) {
+        case "empty":
+            return t("workspace.sourcePathRequired");
+        case "nestedDrive":
+            return t("workspace.sourcePathNestedDrive");
+        case "parentTraversal":
+            return t("workspace.sourcePathParentTraversal");
+        case "controlCharacter":
+            return t("workspace.sourcePathControlCharacter");
+        default:
+            return t("workspace.sourcePathNotAbsolute");
+    }
+}
+
+function directoryNameMessage(reason: DirectoryNameError): string {
+    switch (reason) {
+        case "empty":
+            return t("workspace.directoryNameRequired");
+        case "separator":
+            return t("workspace.directoryNameSeparator");
+        case "parent":
+            return t("workspace.directoryNameParent");
+        case "reserved":
+            return t("workspace.directoryNameReserved");
+        default:
+            return t("workspace.directoryNameTrailing");
+    }
+}
+
 async function browse(nextPath = currentPath.value) {
     const target = nextPath.trim();
     if (!target || loading.value) return;
@@ -103,6 +154,17 @@ async function browse(nextPath = currentPath.value) {
     } finally {
         loading.value = false;
     }
+}
+
+async function browseManual() {
+    manualPathError.value = "";
+    const parsed = normalizeSourcePath(manualPath.value);
+    if (parsed.path === null) {
+        manualPathError.value = sourcePathMessage(parsed.error ?? "notAbsolute");
+        return;
+    }
+    manualPath.value = parsed.path;
+    await browse(parsed.path);
 }
 
 async function loadRoots() {
@@ -126,6 +188,10 @@ async function prepare() {
     manualPath.value = "";
     entries.value = [];
     error.value = "";
+    manualPathError.value = "";
+    createError.value = "";
+    createOpen.value = false;
+    newDirectoryName.value = "";
     rootsError.value = "";
     if (systemRoots.value.length === 0) await loadRoots();
     const initial = props.initialPath.trim() || systemRoots.value[0]?.path || "";
@@ -148,8 +214,51 @@ function selectCurrent() {
     emit("close");
 }
 
+function openCreateDirectory() {
+    createOpen.value = true;
+    createError.value = "";
+    newDirectoryName.value = "";
+}
+
+async function createDirectory() {
+    const issue = newDirectoryIssue.value;
+    if (issue !== null) {
+        createError.value = directoryNameMessage(issue);
+        return;
+    }
+    if (!currentPath.value.trim() || creating.value) return;
+    creating.value = true;
+    createError.value = "";
+    try {
+        const created = await api.createImportSourceDirectory(
+            currentPath.value,
+            newDirectoryName.value.trim(),
+        );
+        createOpen.value = false;
+        newDirectoryName.value = "";
+        await browse(created.path);
+        if (!error.value) selectCurrent();
+    } catch (cause) {
+        createError.value =
+            cause instanceof ApiError
+                ? cause.problem.code === "DIRECTORY_NAME_INVALID"
+                    ? t("workspace.directoryNameInvalid")
+                    : cause.problem.code === "SOURCE_DIRECTORY_EXISTS"
+                      ? t("workspace.directoryExists")
+                      : readReason(cause)
+                : readReason(cause);
+        logger.error("Directory picker create failed", cause);
+    } finally {
+        creating.value = false;
+    }
+}
+
 function handleOpenChange(value: boolean) {
     if (!value) emit("close");
+}
+
+function selectManualPath(event: FocusEvent) {
+    (event.currentTarget as HTMLInputElement | null)?.select();
 }
 
 watch(
@@ -181,14 +290,17 @@ watch(
                         data-testid="directory-picker-path"
                         class="font-mono text-xs"
                         :placeholder="t('workspace.sourcePathPlaceholder')"
-                        @keyup.enter="browse(manualPath)"
+                        :aria-invalid="manualPathError ? true : undefined"
+                        @focus="selectManualPath"
+                        @input="manualPathError = ''"
+                        @keyup.enter="browseManual"
                     />
                     <Button
                         type="button"
                         variant="outline"
-                        :disabled="loading || !manualPath.trim()"
+                        :disabled="loading || creating || !manualPath.trim()"
                         data-testid="directory-picker-read"
-                        @click="browse(manualPath)"
+                        @click="browseManual"
                     >
                         {{ t("workspace.readDirectory") }}
                     </Button>
@@ -198,6 +310,13 @@ watch(
                         aria-hidden="true"
                     />
                 </div>
+                <p
+                    v-if="manualPathError"
+                    class="text-xs text-destructive"
+                    data-testid="directory-picker-path-error"
+                >
+                    {{ manualPathError }}
+                </p>
 
                 <div
                     v-if="systemRoots.length > 0"
@@ -209,6 +328,7 @@ watch(
                         :key="root.path"
                         type="button"
                         class="rounded border px-2 py-1 font-mono text-xs hover:bg-muted/50"
+                        :disabled="loading || rootsLoading || creating"
                         @click="browseRoot(root)"
                     >
                         {{ root.label }}
@@ -231,12 +351,14 @@ watch(
                 <div
                     data-testid="directory-picker-tree"
                     class="h-[clamp(16rem,45vh,24rem)] overflow-auto rounded-md border text-sm"
+                    :aria-busy="loading || creating"
                 >
                     <button
                         v-if="canGoUp"
                         type="button"
                         data-testid="directory-picker-up"
                         class="flex w-full items-center gap-2 border-b px-3 py-2 text-left hover:bg-muted/50"
+                        :disabled="loading || creating"
                         @click="browse(currentParent)"
                     >
                         <span class="truncate">..</span>
@@ -263,7 +385,7 @@ watch(
                         :key="entry.name"
                         type="button"
                         class="flex w-full items-center gap-2 border-b px-3 py-2 text-left last:border-0 hover:bg-muted/50 disabled:opacity-60"
-                        :disabled="entry.kind !== 'directory'"
+                        :disabled="entry.kind !== 'directory' || loading || creating"
                         :data-entry-kind="entry.kind"
                         :data-entry-name="entry.name"
                         :data-git="entry.gitRepo === true ? 'true' : 'false'"
@@ -285,10 +407,53 @@ watch(
                         </span>
                     </button>
                 </div>
+                <div v-if="createOpen" class="grid gap-2 rounded-md border p-2">
+                    <p class="text-xs font-medium">{{ t("workspace.newDirectoryTitle") }}</p>
+                    <div class="flex gap-2">
+                        <Input
+                            v-model="newDirectoryName"
+                            data-testid="directory-picker-new-name"
+                            :placeholder="t('workspace.newDirectoryPlaceholder')"
+                            @keyup.enter="createDirectory"
+                        />
+                        <Button
+                            type="button"
+                            data-testid="directory-picker-new-confirm"
+                            :disabled="!canCreateDirectory"
+                            @click="createDirectory"
+                        >
+                            {{ t("workspace.createDirectory") }}
+                        </Button>
+                    </div>
+                    <p
+                        v-if="newDirectoryIssue"
+                        class="text-xs text-muted-foreground"
+                        data-testid="directory-picker-new-hint"
+                    >
+                        {{ directoryNameMessage(newDirectoryIssue) }}
+                    </p>
+                    <p
+                        v-if="createError"
+                        class="text-xs text-destructive"
+                        data-testid="directory-picker-new-error"
+                    >
+                        {{ createError }}
+                    </p>
+                </div>
             </div>
 
             <DialogFooter>
                 <Button variant="ghost" @click="emit('close')">{{ t("workspace.cancel") }}</Button>
+                <Button
+                    type="button"
+                    variant="outline"
+                    data-testid="directory-picker-new"
+                    :disabled="loading || rootsLoading || creating || !currentPath.trim()"
+                    @click="openCreateDirectory"
+                >
+                    <FolderPlus class="size-3.5" aria-hidden="true" />
+                    {{ t("workspace.newDirectory") }}
+                </Button>
                 <Button
                     type="button"
                     data-testid="directory-picker-use"

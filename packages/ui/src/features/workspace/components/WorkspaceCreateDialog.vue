@@ -90,7 +90,7 @@ const formInteracted = computed(
 
 const isDirectAttach = computed(() => storageMode.value === "direct_attach");
 
-/** task-1572 批注 4：目录从属所选后端（现有两后端均需目录，恒 true；非 Docker 双活预埋）。 */
+/** Direct-attach stores the selected host directory; the directory is chosen before the execution card. */
 const selectedBackendNeedsDirectory = computed(() => isDirectAttach.value);
 const mxcAvailable = computed(() => mxcPreflight.value?.available === true);
 const hostAvailable = computed(() => hostPreflight.value?.available === true);
@@ -160,19 +160,14 @@ const submitBlockReason = computed(() => {
     return "";
 });
 
-const mxcCardDisabled = computed(() => {
-    if (!isDirectAttach.value) return false;
-    return preflightLoading.value || !hasRootPath.value || !mxcAvailable.value;
-});
-
-const hostCardDisabled = computed(() => {
-    if (!isDirectAttach.value) return false;
-    return preflightLoading.value || !hasRootPath.value || !hostAvailable.value;
-});
+const cardOff = (ok: boolean): boolean =>
+    isDirectAttach.value && (preflightLoading.value || (hasRootPath.value && !ok));
+const mxcCardDisabled = computed(() => cardOff(mxcAvailable.value));
+const hostCardDisabled = computed(() => cardOff(hostAvailable.value));
 
 const executionSelectionValid = computed(() => {
     if (!isDirectAttach.value) return true;
-    if (!hasRootPath.value) return false;
+    if (!hasRootPath.value) return true;
     return executionMode.value === "windows-mxc" ? mxcAvailable.value : hostAvailable.value;
 });
 
@@ -248,6 +243,7 @@ const canSubmit = computed(() => {
     if (descriptionValidation.value.submitDisabled) return false;
     if (isDirectAttach.value) {
         if (rootValidations.value.some((validation) => validation.submitDisabled)) return false;
+        if (!hasRootPath.value) return false;
         if (!executionSelectionValid.value) return false;
     }
     if (executionMode.value === "windows-host" && !hostRiskAck.value) return false;
@@ -446,7 +442,7 @@ async function runPreflight() {
 }
 
 function chooseExecutionMode(mode: WorkspaceDirectAttachExecutionMode) {
-    if (isDirectAttach.value) {
+    if (isDirectAttach.value && hasRootPath.value) {
         if (mode === "windows-mxc" && !mxcAvailable.value) return;
         if (mode === "windows-host" && !hostAvailable.value) return;
     }
@@ -597,6 +593,85 @@ watch(
                             {{ t(descriptionValidation.primaryIssue!.messageKey) }}
                         </p>
                     </div>
+                </section>
+
+                <section
+                    v-if="selectedBackendNeedsDirectory"
+                    class="grid gap-2"
+                    data-testid="workspace-roots"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <p class="text-sm font-medium">{{ t("workspace.rootsTitle") }}</p>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            data-testid="workspace-root-add"
+                            @click="openPicker"
+                        >
+                            <FolderOpen class="size-3.5" aria-hidden="true" />
+                            {{ t("workspace.addRoot") }}
+                        </Button>
+                    </div>
+                    <p
+                        data-testid="workspace-storage-single-option"
+                        class="text-xs text-muted-foreground"
+                    >
+                        {{ t("workspace.directAttachDesc") }}
+                    </p>
+                    <p
+                        v-if="roots.length === 0"
+                        class="text-xs text-muted-foreground"
+                        data-testid="workspace-roots-empty"
+                    >
+                        {{ t("workspace.rootsEmptyHint") }}
+                    </p>
+                    <div v-else data-testid="workspace-root-list" class="grid gap-2">
+                        <div
+                            v-for="(root, index) in roots"
+                            :key="root.id"
+                            data-testid="workspace-root-row"
+                            class="grid gap-1 rounded-md border p-1.5"
+                        >
+                            <div class="flex items-center gap-2">
+                                <span
+                                    class="w-5 shrink-0 text-center text-xs text-muted-foreground"
+                                    >{{ index + 1 }}</span
+                                >
+                                <span
+                                    data-testid="workspace-root-path"
+                                    class="min-w-0 flex-1 truncate font-mono text-xs"
+                                    :title="root.path"
+                                >
+                                    {{ root.path }}
+                                </span>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    class="shrink-0"
+                                    data-testid="workspace-root-remove"
+                                    :aria-label="t('workspace.removeDirectory')"
+                                    @click="removeRoot(root)"
+                                >
+                                    <X class="size-3.5" aria-hidden="true" />
+                                </Button>
+                            </div>
+                            <p
+                                v-if="rootPreflightError(root.path)"
+                                :id="`workspace-root-error-${root.id}`"
+                                class="pl-7 text-xs text-destructive"
+                                data-testid="workspace-root-preflight-error"
+                            >
+                                {{ rootPreflightError(root.path) }}
+                            </p>
+                        </div>
+                    </div>
+                    <p
+                        v-if="rootIssue"
+                        class="text-xs text-destructive"
+                        data-testid="workspace-root-error"
+                    >
+                        {{ t(rootIssue.messageKey) }}
+                    </p>
                 </section>
 
                 <section
@@ -770,86 +845,6 @@ watch(
                             t("workspace.dockerPostponed")
                         }}</span>
                     </button>
-                </section>
-
-                <!-- task-1572 批注 4：目录是所选执行后端的存储参数，从属并后置于执行后端。 -->
-                <section
-                    v-if="selectedBackendNeedsDirectory"
-                    class="grid gap-2"
-                    data-testid="workspace-roots"
-                >
-                    <div class="flex items-center justify-between gap-2">
-                        <p class="text-sm font-medium">{{ t("workspace.rootsTitle") }}</p>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            data-testid="workspace-root-add"
-                            @click="openPicker"
-                        >
-                            <FolderOpen class="size-3.5" aria-hidden="true" />
-                            {{ t("workspace.addRoot") }}
-                        </Button>
-                    </div>
-                    <p
-                        data-testid="workspace-storage-single-option"
-                        class="text-xs text-muted-foreground"
-                    >
-                        {{ t("workspace.directAttachDesc") }}
-                    </p>
-                    <p
-                        v-if="roots.length === 0"
-                        class="text-xs text-muted-foreground"
-                        data-testid="workspace-roots-empty"
-                    >
-                        {{ t("workspace.rootsEmptyHint") }}
-                    </p>
-                    <div v-else data-testid="workspace-root-list" class="grid gap-2">
-                        <div
-                            v-for="(root, index) in roots"
-                            :key="root.id"
-                            data-testid="workspace-root-row"
-                            class="grid gap-1 rounded-md border p-1.5"
-                        >
-                            <div class="flex items-center gap-2">
-                                <span
-                                    class="w-5 shrink-0 text-center text-xs text-muted-foreground"
-                                    >{{ index + 1 }}</span
-                                >
-                                <span
-                                    data-testid="workspace-root-path"
-                                    class="min-w-0 flex-1 truncate font-mono text-xs"
-                                    :title="root.path"
-                                >
-                                    {{ root.path }}
-                                </span>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    class="shrink-0"
-                                    data-testid="workspace-root-remove"
-                                    :aria-label="t('workspace.removeDirectory')"
-                                    @click="removeRoot(root)"
-                                >
-                                    <X class="size-3.5" aria-hidden="true" />
-                                </Button>
-                            </div>
-                            <p
-                                v-if="rootPreflightError(root.path)"
-                                :id="`workspace-root-error-${root.id}`"
-                                class="pl-7 text-xs text-destructive"
-                                data-testid="workspace-root-preflight-error"
-                            >
-                                {{ rootPreflightError(root.path) }}
-                            </p>
-                        </div>
-                    </div>
-                    <p
-                        v-if="rootIssue"
-                        class="text-xs text-destructive"
-                        data-testid="workspace-root-error"
-                    >
-                        {{ t(rootIssue.messageKey) }}
-                    </p>
                 </section>
 
                 <dl

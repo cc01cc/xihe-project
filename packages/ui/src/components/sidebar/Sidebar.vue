@@ -38,7 +38,6 @@ import UserQuestionsEntry from "../../features/workspace/components/UserQuestion
 import WorkspaceCreateDialog from "../../features/workspace/components/WorkspaceCreateDialog.vue";
 import WorkspaceSourceImportDialog from "../../features/workspace/components/WorkspaceSourceImportDialog.vue";
 import { useWorkspaceStore } from "../../features/workspace/stores/workspace";
-import { useGlobalRailState } from "./globalRailState";
 // PLAN-0762 T2.1：NavRail 已提升到全局层（App.vue 常驻），本组件只管工作区导航面板。
 import { standaloneChatPath, WORKSPACE_PICKER_PATH, workspacePath } from "../../lib/routes";
 import { useSessionStore } from "../../stores/session";
@@ -79,13 +78,7 @@ const route = useRoute();
 const { t } = useI18n();
 const auth = useAuthStore();
 const sessionStore = useSessionStore();
-const globalRail = useGlobalRailState();
 const isOpen = computed(() => Boolean(props.open) && !props.forceCollapsed);
-/**
- * task-1681：工作台导航是否被全局 rail 折叠压住。它是**渲染前提**，不是工作台自己的
- * 展开状态 —— 工作台只写 `storedNavOpen`，从不回写全局 rail。
- */
-const railCollapsed = computed(() => !globalRail.value.open);
 /**
  * task-1870：会话栏只在会话页常驻。
  *
@@ -130,11 +123,6 @@ const showCollapsedStrip = computed(
 );
 
 function expandSidebar() {
-    // 折叠条的「展开导航面板」恢复整套导航：先打开全局 rail，再打开工作台面板。
-    // 全局 rail 上自己的控件仍可独立收起，不会反向改变工作台存储态。
-    if (railCollapsed.value) {
-        globalRail.value = { ...globalRail.value, open: true };
-    }
     beginExpand();
     emit("update:open", true);
     emit("expand");
@@ -294,7 +282,6 @@ function handleLogout() {
         <SidebarRail
             v-if="showCollapsedStrip"
             :can-expand="!forceCollapsed"
-            :global-rail-collapsed="railCollapsed"
             @expand="expandSidebar"
         />
         <!-- 桌面：panel #1 的剩余宽度全部归导航面板（全局条不在其中）。折叠态改渲染上面的折叠条。 -->
@@ -415,7 +402,7 @@ function handleLogout() {
                 兼做计数。工作区组自身的「展开更多（+50）」承载列表长度控制。
             -->
             <WorkspaceSessionGroups
-                v-if="showSessionList"
+                :show-sessions="showSessionList"
                 @new-session="startNewChatInWorkspace"
                 @new-standalone-session="openStandaloneDialog"
             />
