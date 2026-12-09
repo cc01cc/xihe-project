@@ -71,6 +71,9 @@ vi.mock("../../../stores/auth", () => ({
 
 const messages = {
     "zh-CN": {
+        catalog: {
+            navLabel: "UI 组件目录",
+        },
         settings: {
             domainLlmProvider: "模型与连接",
             domainContextPolicy: "上下文策略",
@@ -130,7 +133,7 @@ function mountSidebar(
 }
 
 describe("SettingsSidebar", () => {
-    it("shows both layers for an instance admin with 8 + 5 domain entries", async () => {
+    it("shows both layers for an instance admin with 9 + 5 entries", async () => {
         state.capability = true;
         state.canManageRoles = true;
         const wrapper = mountSidebar("instance", "rag");
@@ -138,21 +141,25 @@ describe("SettingsSidebar", () => {
         // 判据写两句：谁把域加回来/合并掉，矩阵断言立刻红；谁恢复组折叠，条目数立刻红。
         expect(LAYER_DOMAINS.instance).toHaveLength(8);
         expect(LAYER_DOMAINS.user).toHaveLength(5);
-        expect(navItemsForLayer("instance")).toHaveLength(8);
+        // task-2188：实例导航末尾追加只读组件目录（不是配置域）。
+        expect(navItemsForLayer("instance")).toHaveLength(9);
         expect(navItemsForLayer("user")).toHaveLength(5);
         // task-253：左栏改成两个可折叠层分组 —— 当前层默认展开、另一层默认收起。
-        expect(wrapper.findAll('[data-testid^="settings-nav-domain-"]')).toHaveLength(8);
+        expect(wrapper.findAll('[data-testid^="settings-nav-domain-"]')).toHaveLength(9);
         await wrapper.find("#settings-nav-user").trigger("click");
         await flushPromises();
         const links = wrapper.findAll('[data-testid^="settings-nav-domain-"]');
-        expect(links).toHaveLength(13);
+        expect(links).toHaveLength(14);
         // layer 组标题（不是设置组页）：两层都展开 ⇒ 2 个。
         expect(wrapper.findAll('[data-testid="settings-nav-group-primary"]')).toHaveLength(2);
         // 未挂 router 插件时 router-link 是未解析元素，to 以原生属性渲染（组件产出的值仍可断言）
         // 首条是 model-config 域页（合并域）。
         expect(links[0]!.attributes("to")).toBe("/settings/instance/model-config");
-        // 实例层 8 条之后是用户层第一条（同样是 model-config）。
-        expect(links[8]!.attributes("to")).toBe("/settings/user/model-config");
+        // task-2188：实例层末尾是跨区入口「UI 组件目录」。
+        expect(links[8]!.attributes("data-testid")).toBe("settings-nav-domain-instance-components");
+        expect(links[8]!.attributes("to")).toBe("/components");
+        // 实例层 9 条之后是用户层第一条（同样是 model-config）。
+        expect(links[9]!.attributes("to")).toBe("/settings/user/model-config");
         // task-50 A 案：选中底色走 `--sidebar-accent` 组，且不再有 2px 左竖条（「半截括号」）。
         expect(links[0]!.classes().join(" ")).toContain("bg-sidebar-accent");
         expect(links[0]!.classes().join(" ")).toContain("text-sidebar-accent-foreground");
@@ -168,8 +175,8 @@ describe("SettingsSidebar", () => {
         expect(links[0]!.attributes("data-testid")).toBe(
             "settings-nav-domain-instance-model-config",
         );
-        expect(links[8]!.attributes("data-testid")).toBe("settings-nav-domain-user-model-config");
-        expect(new Set(links.map((link) => link.attributes("data-testid"))).size).toBe(13);
+        expect(links[9]!.attributes("data-testid")).toBe("settings-nav-domain-user-model-config");
+        expect(new Set(links.map((link) => link.attributes("data-testid"))).size).toBe(14);
 
         // task-171：运维/安全项有 per-item testid，顺序 = ops(monitoring,data) +
         // security(browser-tools,file-storage,network-proxy,config-locks,presets,audit,authorization-overview)。
@@ -294,10 +301,10 @@ describe("SettingsSidebar", () => {
         // config-locks 走能力位（BL-392），atom-only 下必须隐藏 —— 证明两组门没有互相污染。
         expect(wrapper.find('[data-testid="settings-nav-ops-config-locks"]').exists()).toBe(false);
         // WUI-006：这一档**可见条目 = 8**（2 ops + 5 恒显安全项 + presets；
-        // config-locks 被能力位挡住，domains 8 条被能力位挡住）；
-        // 徽标仍报 **16**（= 8 域条目 + 8 个可见 ops/安全项）。
+        // config-locks 被能力位挡住，9 条实例导航条目被能力位挡住）；
+        // 徽标仍报 **17**（= 9 实例导航条目 + 8 个可见 ops/安全项）。
         expect(wrapper.findAll('[data-testid^="settings-nav-ops-"]')).toHaveLength(8);
-        expect(wrapper.find('[data-testid="settings-nav-count-instance"]').text()).toContain("16");
+        expect(wrapper.find('[data-testid="settings-nav-count-instance"]').text()).toContain("17");
     });
 
     it("T4.0 → M2：资源组已整体搬出设置区（两层都不再渲染任何资源条目）", async () => {
@@ -317,29 +324,30 @@ describe("SettingsSidebar", () => {
         );
         expect(wrapper.find('[data-testid="settings-nav-ops-audit"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="settings-nav-ops-network-proxy"]').exists()).toBe(true);
-        // 入口计数 = 条目数（不是域数）：实例层 = 8 条目 + 2 运维 + **7** 安全 = **17**。
-        // 算式必须可复算（只改数字等于改断言凑绿）：**20 未折叠 − 3 折叠 = 17**
-        //   20 = 11 定位域 + 2 运维 + 7 安全；3 折叠 = 3 模型域折 1 组（−2）+ 2 智能体域折 1 组（−1）。
+        // 入口计数 = 条目数（不是域数）：实例层 = 9 条目 + 2 运维 + **7** 安全 = **18**。
+        // 算式必须可复算（只改数字等于改断言凑绿）：**21 未折叠 − 3 折叠 = 18**
+        //   21 = 11 定位域 + 1 组件目录 + 2 运维 + 7 安全；
+        //   3 折叠 = 3 模型域折 1 组（−2）+ 2 智能体域折 1 组（−1）。
         // task-8 把「授权总览」加进安全组；后续文件存储设置加入安全组 ⇒ 5 → 6。
         // **三档口径一起看，别与 `e2e/mock/resources-ia.spec.ts` 的 14 混**（那边只给
         // `isInstanceAdmin` 能力位、没有 `MANAGE_ROLES` 原子）：
-        //   · 能力位 + MANAGE_ROLES 都在 ⇒ **17**（本用例）
-        //   · 有 `isInstanceAdmin`、无 MANAGE_ROLES ⇒ **16**（presets 被权限门隐藏）
-        //   · atom-only（**有** MANAGE_ROLES、无 `isInstanceAdmin`）⇒ 徽标仍 **16**、可见条目 **8**
-        //     （8 域条目被能力位挡住；ops/安全 8 条可见，config-locks 仍被能力位挡）—— 实测钉在
+        //   · 能力位 + MANAGE_ROLES 都在 ⇒ **18**（本用例）
+        //   · 有 `isInstanceAdmin`、无 MANAGE_ROLES ⇒ **17**（presets 被权限门隐藏）
+        //   · atom-only（**有** MANAGE_ROLES、无 `isInstanceAdmin`）⇒ 徽标仍 **17**、可见条目 **8**
+        //     （9 实例导航条目被能力位挡住；ops/安全 8 条可见，config-locks 仍被能力位挡）—— 实测钉在
         //     "BL-552: keeps the presets entry visible for an atom-only user" 用例里（task-70）。
-        //   · 两者皆无 ⇒ 实例段**整段不渲染**（能力位与 MANAGE_ROLES 都不在），此时"15"只是
+        //   · 两者皆无 ⇒ 实例段**整段不渲染**（能力位与 MANAGE_ROLES 都不在），此时"16"只是
         //     `instanceEntryCount` 的未渲染计算值，**不是任何用户看得到的口径**，别拿它当断言。
-        // 与 `src/preview/mock/data.ts` 的 `NAV_COUNTS.instance = 20` **互证**：那边钉的是
-        // 未折叠条目数（20），这边钉的是折叠后条目数（17），差的 3 正是两个折叠组省下的条目。
+        // 与 `src/preview/mock/data.ts` 的 `NAV_COUNTS.instance = 17` **互证**：那边钉的是
+        // 配置域与运维安全的总数（17），这边另加跨区组件目录 1 条 ⇒ 折叠后 18。
         // 用户层 = 5 条目（task-227 把三个模型域折成一个组条目）。
         // 2 + 5 也从 SSOT 现算（task-68）：旧写法 `+ 7` 是魔法常数，改一处计数就得回头猜 7 是什么。
         const opsAndSecurityEntryCount = instanceOpsGroups()
             .filter((group) => group.id === "ops" || group.id === "security")
             .reduce((sum, group) => sum + group.items.length, 0);
         const instanceCount = navItemsForLayer("instance").length + opsAndSecurityEntryCount;
-        expect(instanceCount).toBe(17);
-        expect(wrapper.find('[data-testid="settings-nav-count-instance"]').text()).toContain("17");
+        expect(instanceCount).toBe(18);
+        expect(wrapper.find('[data-testid="settings-nav-count-instance"]').text()).toContain("18");
         expect(wrapper.find('[data-testid="settings-nav-count-user"]').text()).toContain(
             String(navItemsForLayer("user").length),
         );

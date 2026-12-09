@@ -13,12 +13,12 @@ export interface ComponentCatalogEntry {
 
 export interface ComponentCatalogCategory {
     id: string;
-    description: string;
+    descriptionKey: string;
     components: ComponentCatalogEntry[];
 }
 
 export interface ComponentCatalog {
-    schema: "xh-ui-component-catalog-v1";
+    schema: "xh-ui-component-catalog-v2";
     sourceRoot: string;
     summary: {
         categories: number;
@@ -29,7 +29,7 @@ export interface ComponentCatalog {
 }
 
 export const COMPONENT_CATALOG: ComponentCatalog = {
-    schema: "xh-ui-component-catalog-v1",
+    schema: "xh-ui-component-catalog-v2",
     sourceRoot: "src/components/ui",
     summary: {
         categories: 44,
@@ -43,13 +43,13 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
     categories: [
         {
             id: "accordion",
-            description: "可折叠内容分组",
+            descriptionKey: "catalog.descriptions.accordion",
             components: [
                 {
                     name: "Accordion",
                     path: "src/components/ui/accordion/Accordion.vue",
-                    usageCount: 0,
-                    usedBy: [],
+                    usageCount: 1,
+                    usedBy: ["i18n/messages/catalog.ts"],
                     indexed: true,
                     nativeControls: [],
                     hasLivePreview: false,
@@ -89,12 +89,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "alert",
-            description: "页面内提示与告警",
+            descriptionKey: "catalog.descriptions.alert",
             components: [
                 {
                     name: "Alert",
                     path: "src/components/ui/alert/Alert.vue",
-                    usageCount: 62,
+                    usageCount: 64,
                     usedBy: [
                         "components/settings/InstanceMcpPanel.vue",
                         "components/settings/PersonalSkillCreateDialog.vue",
@@ -105,9 +105,9 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "features/org-members/components/OrgUnitWritePanel.vue",
                         "features/workspace/chat/components/TeamBoardPanel.vue",
                         "features/workspace/components/WorkspaceTaskPanel.vue",
+                        "i18n/messages/catalog.ts",
                         "preview/mock/api-server.ts",
                         "views/settings/SettingsDomainView.vue",
-                        "views/settings/SettingsForbiddenView.vue",
                     ],
                     indexed: true,
                     nativeControls: [],
@@ -172,7 +172,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "alert-dialog",
-            description: "不可逆动作确认",
+            descriptionKey: "catalog.descriptions.alert-dialog",
             components: [
                 {
                     name: "AlertDialog",
@@ -379,16 +379,17 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "attachment",
-            description: "附件展示与操作",
+            descriptionKey: "catalog.descriptions.attachment",
             components: [
                 {
                     name: "Attachment",
                     path: "src/components/ui/attachment/Attachment.vue",
-                    usageCount: 10,
+                    usageCount: 12,
                     usedBy: [
                         "features/workspace/chat/components/AttachmentPreviewDialog.vue",
                         "features/workspace/chat/components/MessageItem.vue",
                         "features/workspace/composables/fileService.ts",
+                        "i18n/messages/catalog.ts",
                         "i18n/messages/chat-guidance-attachments.ts",
                         "services/attachmentService.ts",
                         "types/generated/openapi.d.ts",
@@ -482,12 +483,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "badge",
-            description: "紧凑状态标记",
+            descriptionKey: "catalog.descriptions.badge",
             components: [
                 {
                     name: "Badge",
                     path: "src/components/ui/badge/Badge.vue",
-                    usageCount: 339,
+                    usageCount: 340,
                     usedBy: [
                         "components/resources/PersonalSkillsPanel.vue",
                         "components/resources/ResourceReadinessPanel.vue",
@@ -511,15 +512,16 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "breadcrumb",
-            description: "层级路径导航",
+            descriptionKey: "catalog.descriptions.breadcrumb",
             components: [
                 {
                     name: "Breadcrumb",
                     path: "src/components/ui/breadcrumb/Breadcrumb.vue",
-                    usageCount: 10,
+                    usageCount: 11,
                     usedBy: [
                         "features/workspace/components/FileTreePanel.vue",
                         "features/workspace/components/WorkspaceStatusBar.vue",
+                        "i18n/messages/catalog.ts",
                         "i18n/messages/common.ts",
                         "i18n/messages/resources.ts",
                         "i18n/messages/settings-overview.ts",
@@ -610,13 +612,16 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "bubble",
-            description: "对话气泡容器",
+            descriptionKey: "catalog.descriptions.bubble",
             components: [
                 {
                     name: "Bubble",
                     path: "src/components/ui/bubble/Bubble.vue",
-                    usageCount: 4,
-                    usedBy: ["features/workspace/chat/components/MessageItem.vue"],
+                    usageCount: 5,
+                    usedBy: [
+                        "features/workspace/chat/components/MessageItem.vue",
+                        "i18n/messages/catalog.ts",
+                    ],
                     indexed: true,
                     nativeControls: [],
                     hasLivePreview: false,
@@ -646,12 +651,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "button",
-            description: "动作与命令入口",
+            descriptionKey: "catalog.descriptions.button",
             components: [
                 {
                     name: "Button",
                     path: "src/components/ui/button/Button.vue",
-                    usageCount: 1076,
+                    usageCount: 1077,
                     usedBy: [
                         "components/ShortIdText.vue",
                         "components/resources/InstanceAgentSkillsDialog.vue",
@@ -675,25 +680,25 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "card",
-            description: "内容分组容器",
+            descriptionKey: "catalog.descriptions.card",
             components: [
                 {
                     name: "Card",
                     path: "src/components/ui/card/Card.vue",
-                    usageCount: 64,
+                    usageCount: 66,
                     usedBy: [
                         "components/settings/InstanceCredentialsPanel.vue",
                         "components/settings/InstanceMcpCatalogSection.vue",
                         "components/settings/InstanceMcpNodeRuntimeCard.vue",
                         "components/settings/InstanceMcpServerTable.vue",
                         "components/settings/SettingsSectionCard.vue",
+                        "i18n/messages/catalog.ts",
                         "preview/sections/AccessSection.vue",
                         "preview/sections/AgentPanelSection.vue",
                         "preview/sections/AgentRoleBindingsSection.vue",
                         "preview/sections/ConfigSection.vue",
                         "preview/sections/MemoryPanelSection.vue",
                         "preview/sections/MessagesSection.vue",
-                        "preview/sections/StatesSection.vue",
                     ],
                     indexed: true,
                     nativeControls: [],
@@ -800,12 +805,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "checkbox",
-            description: "布尔选择",
+            descriptionKey: "catalog.descriptions.checkbox",
             components: [
                 {
                     name: "Checkbox",
                     path: "src/components/ui/checkbox/Checkbox.vue",
-                    usageCount: 14,
+                    usageCount: 15,
                     usedBy: [
                         "components/settings/AgentModelBindingFields.vue",
                         "components/settings/RoleEditorDialog.vue",
@@ -813,6 +818,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "features/org-members/components/OrgMemberAccessSection.vue",
                         "features/scratchpad/components/NotebookHeader.vue",
                         "features/workspace/components/WorkspaceCreateDialog.vue",
+                        "i18n/messages/catalog.ts",
                     ],
                     indexed: true,
                     nativeControls: [],
@@ -823,12 +829,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "collapsible",
-            description: "可展开内容区",
+            descriptionKey: "catalog.descriptions.collapsible",
             components: [
                 {
                     name: "Collapsible",
                     path: "src/components/ui/collapsible/Collapsible.vue",
-                    usageCount: 89,
+                    usageCount: 91,
                     usedBy: [
                         "components/resources/PersonalSkillsPanel.vue",
                         "components/resources/WorkspaceSkillsPanel.vue",
@@ -898,13 +904,16 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "combobox",
-            description: "可搜索选择器",
+            descriptionKey: "catalog.descriptions.combobox",
             components: [
                 {
                     name: "Combobox",
                     path: "src/components/ui/combobox/Combobox.vue",
-                    usageCount: 3,
-                    usedBy: ["features/workspace/components/WorkspaceMemberCandidateCombobox.vue"],
+                    usageCount: 4,
+                    usedBy: [
+                        "features/workspace/components/WorkspaceMemberCandidateCombobox.vue",
+                        "i18n/messages/catalog.ts",
+                    ],
                     indexed: true,
                     nativeControls: [],
                     hasLivePreview: false,
@@ -1029,25 +1038,25 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "command",
-            description: "命令面板与快捷入口",
+            descriptionKey: "catalog.descriptions.command",
             components: [
                 {
                     name: "Command",
                     path: "src/components/ui/command/Command.vue",
-                    usageCount: 17,
+                    usageCount: 19,
                     usedBy: [
                         "components/settings/RoleEditorDialog.vue",
                         "components/settings/SettingsCommandPalette.vue",
                         "features/workspace/chat/components/CommandToolCard.vue",
                         "features/workspace/chat/components/toolCardPreview.ts",
                         "features/workspace/chat/composables/useSessionCommands.ts",
+                        "i18n/messages/catalog.ts",
                         "i18n/messages/chat-delegation-input.ts",
                         "i18n/messages/sessionSettings.ts",
                         "i18n/messages/settings-instance-data.ts",
                         "i18n/messages/settings-resources.ts",
                         "i18n/messages/workspace-lifecycle.ts",
                         "preview/mockData.ts",
-                        "types/generated/openapi.d.ts",
                     ],
                     indexed: true,
                     nativeControls: [],
@@ -1141,7 +1150,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "context-menu",
-            description: "上下文动作菜单",
+            descriptionKey: "catalog.descriptions.context-menu",
             components: [
                 {
                     name: "ContextMenu",
@@ -1207,12 +1216,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "dialog",
-            description: "模态对话",
+            descriptionKey: "catalog.descriptions.dialog",
             components: [
                 {
                     name: "Dialog",
                     path: "src/components/ui/dialog/Dialog.vue",
-                    usageCount: 161,
+                    usageCount: 158,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/AgentPrincipalDetailDrawer.vue",
@@ -1247,7 +1256,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "DialogContent",
                     path: "src/components/ui/dialog/DialogContent.vue",
-                    usageCount: 152,
+                    usageCount: 148,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/AgentPrincipalDetailDrawer.vue",
@@ -1316,7 +1325,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "DialogHeader",
                     path: "src/components/ui/dialog/DialogHeader.vue",
-                    usageCount: 132,
+                    usageCount: 128,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/AgentPrincipalDetailDrawer.vue",
@@ -1359,7 +1368,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "DialogTitle",
                     path: "src/components/ui/dialog/DialogTitle.vue",
-                    usageCount: 148,
+                    usageCount: 144,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/AgentPrincipalDetailDrawer.vue",
@@ -1393,7 +1402,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "disclosure",
-            description: "轻量展开指示",
+            descriptionKey: "catalog.descriptions.disclosure",
             components: [
                 {
                     name: "DisclosureChevron",
@@ -1416,7 +1425,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "dropdown-menu",
-            description: "下拉动作菜单",
+            descriptionKey: "catalog.descriptions.dropdown-menu",
             components: [
                 {
                     name: "DropdownMenu",
@@ -1438,8 +1447,8 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "DropdownMenuCheckboxItem",
                     path: "src/components/ui/dropdown-menu/DropdownMenuCheckboxItem.vue",
-                    usageCount: 3,
-                    usedBy: ["features/workspace/components/DockPanelMenuItem.vue"],
+                    usageCount: 0,
+                    usedBy: [],
                     indexed: true,
                     nativeControls: [],
                     hasLivePreview: false,
@@ -1476,14 +1485,13 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "DropdownMenuItem",
                     path: "src/components/ui/dropdown-menu/DropdownMenuItem.vue",
-                    usageCount: 39,
+                    usageCount: 36,
                     usedBy: [
                         "components/settings/ProviderConnectionDetail.vue",
                         "components/sidebar/Sidebar.vue",
                         "features/org-members/components/OrgUnitMemberList.vue",
                         "features/workspace/chat/components/SessionItem.vue",
                         "features/workspace/chat/components/WorkspaceSessionGroups.vue",
-                        "features/workspace/components/DockPanelMenuItem.vue",
                         "features/workspace/components/WorkspaceSecondaryNav.vue",
                     ],
                     indexed: true,
@@ -1592,12 +1600,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "empty",
-            description: "空态容器",
+            descriptionKey: "catalog.descriptions.empty",
             components: [
                 {
                     name: "Empty",
                     path: "src/components/ui/empty/Empty.vue",
-                    usageCount: 75,
+                    usageCount: 78,
                     usedBy: [
                         "components/WorkspacePicker.vue",
                         "components/settings/AgentPrincipalsPanel.vue",
@@ -1729,16 +1737,17 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "field",
-            description: "表单字段与说明",
+            descriptionKey: "catalog.descriptions.field",
             components: [
                 {
                     name: "Field",
                     path: "src/components/ui/field/Field.vue",
-                    usageCount: 10,
+                    usageCount: 11,
                     usedBy: [
                         "components/settings/ConfigDomainPanel.vue",
                         "components/settings/PersonalSkillCreateDialog.vue",
                         "features/workspace/components/ScheduledTaskCreateDialog.vue",
+                        "i18n/messages/catalog.ts",
                         "preview/mock/data/all-domains.ts",
                         "preview/mockData.ts",
                         "types/generated/openapi.d.ts",
@@ -1860,7 +1869,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "hover-card",
-            description: "悬停补充信息",
+            descriptionKey: "catalog.descriptions.hover-card",
             components: [
                 {
                     name: "HoverCard",
@@ -1896,12 +1905,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "input",
-            description: "文本输入",
+            descriptionKey: "catalog.descriptions.input",
             components: [
                 {
                     name: "Input",
                     path: "src/components/ui/input/Input.vue",
-                    usageCount: 135,
+                    usageCount: 138,
                     usedBy: [
                         "components/settings/ConfigDomainPanel.vue",
                         "components/settings/ContextModelOverrides.vue",
@@ -1925,7 +1934,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "input-group",
-            description: "带前后缀的输入组",
+            descriptionKey: "catalog.descriptions.input-group",
             components: [
                 {
                     name: "InputGroup",
@@ -1991,12 +2000,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "label",
-            description: "表单标签",
+            descriptionKey: "catalog.descriptions.label",
             components: [
                 {
                     name: "Label",
                     path: "src/components/ui/label/Label.vue",
-                    usageCount: 103,
+                    usageCount: 104,
                     usedBy: [
                         "components/settings/AgentModelBindingFields.vue",
                         "components/settings/ColorSchemePanel.vue",
@@ -2009,7 +2018,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "features/org-members/components/OrgUnitMemberCreateDialog.vue",
                         "features/org-members/components/OrgUnitWritePanel.vue",
                         "features/workspace/components/WorkspaceTaskPanel.vue",
-                        "i18n/messages/resources.ts",
+                        "i18n/messages/catalog.ts",
                     ],
                     indexed: true,
                     nativeControls: [],
@@ -2020,15 +2029,16 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "marker",
-            description: "时间线/内容锚点",
+            descriptionKey: "catalog.descriptions.marker",
             components: [
                 {
                     name: "Marker",
                     path: "src/components/ui/marker/Marker.vue",
-                    usageCount: 9,
+                    usageCount: 10,
                     usedBy: [
                         "features/workspace/chat/components/ChatRunStateMarkers.vue",
                         "features/workspace/chat/components/MessageList.vue",
+                        "i18n/messages/catalog.ts",
                     ],
                     indexed: true,
                     nativeControls: [],
@@ -2059,12 +2069,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "message",
-            description: "消息结构",
+            descriptionKey: "catalog.descriptions.message",
             components: [
                 {
                     name: "Message",
                     path: "src/components/ui/message/Message.vue",
-                    usageCount: 85,
+                    usageCount: 88,
                     usedBy: [
                         "composables/api/sessionMessage.ts",
                         "features/workspace/chat/components/ChatFailedSendNotice.vue",
@@ -2128,7 +2138,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "message-scroller",
-            description: "流式消息滚动",
+            descriptionKey: "catalog.descriptions.message-scroller",
             components: [
                 {
                     name: "MessageScroller",
@@ -2216,12 +2226,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "popover",
-            description: "锚点浮层",
+            descriptionKey: "catalog.descriptions.popover",
             components: [
                 {
                     name: "Popover",
                     path: "src/components/ui/popover/Popover.vue",
-                    usageCount: 22,
+                    usageCount: 23,
                     usedBy: [
                         "components/EntityPeekPopover.vue",
                         "components/EntityPeekTrigger.vue",
@@ -2229,6 +2239,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "components/sidebar/SidebarRail.vue",
                         "features/org-members/components/OrgMemberRoleCell.vue",
                         "features/workspace/components/WorkspaceStatusBar.vue",
+                        "i18n/messages/catalog.ts",
                         "preview/UiPreviewApp.vue",
                         "preview/sections/ModalOverlaySection.vue",
                     ],
@@ -2313,13 +2324,16 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "progress",
-            description: "确定性进度",
+            descriptionKey: "catalog.descriptions.progress",
             components: [
                 {
                     name: "Progress",
                     path: "src/components/ui/progress/Progress.vue",
-                    usageCount: 2,
-                    usedBy: ["features/workspace/monitor/RunBudgetSummary.vue"],
+                    usageCount: 3,
+                    usedBy: [
+                        "features/workspace/monitor/RunBudgetSummary.vue",
+                        "i18n/messages/catalog.ts",
+                    ],
                     indexed: true,
                     nativeControls: [],
                     hasLivePreview: true,
@@ -2329,7 +2343,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "radio-group",
-            description: "单选组",
+            descriptionKey: "catalog.descriptions.radio-group",
             components: [
                 {
                     name: "RadioGroup",
@@ -2355,7 +2369,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "scroll-area",
-            description: "自定义滚动区域",
+            descriptionKey: "catalog.descriptions.scroll-area",
             components: [
                 {
                     name: "ScrollArea",
@@ -2386,12 +2400,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "select",
-            description: "选项选择",
+            descriptionKey: "catalog.descriptions.select",
             components: [
                 {
                     name: "Select",
                     path: "src/components/ui/select/Select.vue",
-                    usageCount: 272,
+                    usageCount: 273,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/AgentModelBindingFields.vue",
@@ -2567,13 +2581,14 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "separator",
-            description: "结构分隔",
+            descriptionKey: "catalog.descriptions.separator",
             components: [
                 {
                     name: "Separator",
                     path: "src/components/ui/separator/Separator.vue",
-                    usageCount: 4,
+                    usageCount: 5,
                     usedBy: [
+                        "i18n/messages/catalog.ts",
                         "preview/sections/AccessSection.vue",
                         "preview/sections/ConfigSection.vue",
                     ],
@@ -2586,12 +2601,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "sheet",
-            description: "侧边抽屉",
+            descriptionKey: "catalog.descriptions.sheet",
             components: [
                 {
                     name: "Sheet",
                     path: "src/components/ui/sheet/Sheet.vue",
-                    usageCount: 47,
+                    usageCount: 48,
                     usedBy: [
                         "components/settings/SettingsSidebar.vue",
                         "components/shared/BaseModal.vue",
@@ -2603,8 +2618,8 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "features/workspace/components/MobileMembersSheet.vue",
                         "features/workspace/components/MobileWorkspaceSheet.vue",
                         "features/workspace/components/SessionMemberDetailDrawer.vue",
+                        "i18n/messages/catalog.ts",
                         "layouts/MobileModuleStageHeader.vue",
-                        "layouts/ResourcesLayout.vue",
                     ],
                     indexed: true,
                     nativeControls: [],
@@ -2738,12 +2753,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "sidebar",
-            description: "导航侧栏原语",
+            descriptionKey: "catalog.descriptions.sidebar",
             components: [
                 {
                     name: "Sidebar",
                     path: "src/components/ui/sidebar/Sidebar.vue",
-                    usageCount: 36,
+                    usageCount: 39,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/SettingsSidebar.vue",
@@ -2751,6 +2766,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "composables/useSplitterPanelBridge.ts",
                         "features/workspace/chat/components/WorkspaceSessionGroups.vue",
                         "features/workspace/pages/WorkspaceSettingsView.vue",
+                        "i18n/messages/catalog.ts",
                         "i18n/messages/sidebar.ts",
                         "layouts/AppLayout.vue",
                         "layouts/AppMobileSidebar.vue",
@@ -3036,19 +3052,22 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "skeleton",
-            description: "加载占位",
+            descriptionKey: "catalog.descriptions.skeleton",
             components: [
                 {
                     name: "Skeleton",
                     path: "src/components/ui/skeleton/Skeleton.vue",
-                    usageCount: 41,
+                    usageCount: 49,
                     usedBy: [
+                        "App.vue",
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/InstanceCredentialsPanel.vue",
                         "components/settings/InstanceMcpCatalogSection.vue",
                         "components/settings/InstanceMcpPanel.vue",
                         "features/workspace/chat/components/TeamBoardPanel.vue",
                         "features/workspace/components/WorkspaceTaskPanel.vue",
+                        "i18n/messages/catalog.ts",
+                        "layouts/SettingsLayout.vue",
                         "preview/sections/AgentPanelSection.vue",
                         "preview/sections/StatesSection.vue",
                         "views/settings/SettingsDomainView.vue",
@@ -3062,13 +3081,13 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "slider",
-            description: "连续数值选择",
+            descriptionKey: "catalog.descriptions.slider",
             components: [
                 {
                     name: "Slider",
                     path: "src/components/ui/slider/Slider.vue",
-                    usageCount: 0,
-                    usedBy: [],
+                    usageCount: 1,
+                    usedBy: ["i18n/messages/catalog.ts"],
                     indexed: true,
                     nativeControls: [],
                     hasLivePreview: false,
@@ -3078,7 +3097,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "sonner",
-            description: "瞬时通知",
+            descriptionKey: "catalog.descriptions.sonner",
             components: [
                 {
                     name: "Toaster",
@@ -3094,12 +3113,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "switch",
-            description: "开关",
+            descriptionKey: "catalog.descriptions.switch",
             components: [
                 {
                     name: "Switch",
                     path: "src/components/ui/switch/Switch.vue",
-                    usageCount: 44,
+                    usageCount: 46,
                     usedBy: [
                         "components/settings/AgentPrincipalDetailDrawer.vue",
                         "components/settings/AgentPrincipalGuardOptIn.vue",
@@ -3111,8 +3130,8 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "features/workspace/components/WorkspaceMcpPanel.vue",
                         "features/workspace/components/agents/AgentMemoryPartitions.vue",
                         "features/workspace/components/agents/AgentMemorySection.vue",
+                        "i18n/messages/catalog.ts",
                         "i18n/messages/settings-overview.ts",
-                        "i18n/messages/sidebar.ts",
                     ],
                     indexed: true,
                     nativeControls: [],
@@ -3123,7 +3142,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "table",
-            description: "表格数据展示",
+            descriptionKey: "catalog.descriptions.table",
             components: [
                 {
                     name: "DataTable",
@@ -3145,12 +3164,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "tabs",
-            description: "同级内容切换",
+            descriptionKey: "catalog.descriptions.tabs",
             components: [
                 {
                     name: "Tabs",
                     path: "src/components/ui/tabs/Tabs.vue",
-                    usageCount: 33,
+                    usageCount: 34,
                     usedBy: [
                         "components/resources/ResourceLayerTabs.vue",
                         "features/calendar/pages/CalendarView.vue",
@@ -3162,6 +3181,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "features/workspace/components/workbench/useWorkbenchTabModel.ts",
                         "features/workspace/pages/DecisionsView.vue",
                         "features/workspace/pages/WorkspaceSettingsView.vue",
+                        "i18n/messages/catalog.ts",
                     ],
                     indexed: true,
                     nativeControls: [],
@@ -3224,12 +3244,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "textarea",
-            description: "多行文本输入",
+            descriptionKey: "catalog.descriptions.textarea",
             components: [
                 {
                     name: "Textarea",
                     path: "src/components/ui/textarea/Textarea.vue",
-                    usageCount: 27,
+                    usageCount: 28,
                     usedBy: [
                         "components/settings/AgentPersonaSection.vue",
                         "components/settings/ConfigDomainPanel.vue",
@@ -3253,14 +3273,15 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "toggle",
-            description: "双态切换",
+            descriptionKey: "catalog.descriptions.toggle",
             components: [
                 {
                     name: "Toggle",
                     path: "src/components/ui/toggle/Toggle.vue",
-                    usageCount: 8,
+                    usageCount: 9,
                     usedBy: [
                         "features/workspace/composables/useAgentsPanelMemory.ts",
+                        "i18n/messages/catalog.ts",
                         "i18n/messages/chat-participant-resources.ts",
                         "i18n/messages/sidebar.ts",
                         "i18n/messages/workspace-files.ts",
@@ -3274,12 +3295,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "tooltip",
-            description: "短提示",
+            descriptionKey: "catalog.descriptions.tooltip",
             components: [
                 {
                     name: "Tooltip",
                     path: "src/components/ui/tooltip/Tooltip.vue",
-                    usageCount: 21,
+                    usageCount: 22,
                     usedBy: [
                         "components/settings/SettingsSidebar.vue",
                         "features/org-members/components/OrgMemberReasonHint.vue",
@@ -3287,6 +3308,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "features/workspace/chat/components/InputArea.vue",
                         "features/workspace/chat/components/RecipientField.vue",
                         "features/workspace/monitor/RunBudgetSummary.vue",
+                        "i18n/messages/catalog.ts",
                         "preview/sections/AgentPanelSection.vue",
                     ],
                     indexed: true,
@@ -3352,17 +3374,18 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
         },
         {
             id: "tree",
-            description: "树形层级导航",
+            descriptionKey: "catalog.descriptions.tree",
             components: [
                 {
                     name: "Tree",
                     path: "src/components/ui/tree/Tree.vue",
-                    usageCount: 20,
+                    usageCount: 21,
                     usedBy: [
                         "features/org-members/components/OrgUnitTreePanel.vue",
                         "features/org-members/composables/useOrgUnitTree.ts",
                         "features/workspace/components/FileTree.vue",
                         "features/workspace/components/FileTreePanel.vue",
+                        "i18n/messages/catalog.ts",
                         "preview/sections/TreeCapabilitiesSection.vue",
                     ],
                     indexed: true,

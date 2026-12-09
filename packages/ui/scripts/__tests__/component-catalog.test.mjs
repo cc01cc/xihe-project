@@ -73,6 +73,15 @@ test("buildCatalog derives names, categories, usage and preview flags", () => {
         catalog.categories.map((category) => category.id),
         ["alert", "button", "input", "sheet"],
     );
+    assert.deepEqual(
+        catalog.categories.map((category) => category.descriptionKey),
+        [
+            "catalog.descriptions.alert",
+            "catalog.descriptions.button",
+            "catalog.descriptions.input",
+            "catalog.descriptions.sheet",
+        ],
+    );
     const button = catalog.categories.find((category) => category.id === "button").components[0];
     assert.equal(button.name, "Button");
     assert.ok(button.usageCount >= 1);
@@ -107,6 +116,6 @@ test("renderCatalogModule is deterministic and typed", () => {
     const srcRoot = fixture();
     const rendered = renderCatalogModule(buildCatalog({ srcRoot }));
     assert.match(rendered, /export const COMPONENT_CATALOG: ComponentCatalog/);
-    assert.match(rendered, /schema: "xh-ui-component-catalog-v1"/);
+    assert.match(rendered, /schema: "xh-ui-component-catalog-v2"/);
     assert.equal(rendered, renderCatalogModule(buildCatalog({ srcRoot })));
 });

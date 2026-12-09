@@ -1,30 +1,5 @@
 import type { ApiRequestTemplate } from "../../services/apiRequestTemplates";
 
-export const CONTEXT_TEMPLATE_PALETTE = [
-    "user_input",
-    "agent_instructions",
-    "skill_catalog",
-    "agent_memory",
-    "model",
-    "conversation_history",
-    "tools",
-    "rag_context",
-] as const;
-
-export const TEMPLATE_STATUS_LABEL_KEYS: Record<string, string> = {
-    draft: "settings.apiRequest.statusDraft",
-    published: "settings.apiRequest.statusPublished",
-};
-
-export function templateStatusLabel(
-    status: string | null | undefined,
-    t: (key: string) => string,
-): string {
-    if (!status) return "—";
-    const key = TEMPLATE_STATUS_LABEL_KEYS[status];
-    return key ? t(key) : status;
-}
-
 /** 正文的格式无关形态：能解析就按 JSON 值比较，否则退回原文。 */
 export function canonicalTemplateBody(text: string | undefined): string {
     if (!text) return "";

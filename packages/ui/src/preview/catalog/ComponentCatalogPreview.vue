@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,8 +16,9 @@ import { Textarea } from "@/components/ui/textarea";
 
 const props = defineProps<{ name: string }>();
 
-const text = ref("示例文本");
-const multiline = ref("多行示例文本");
+const { t } = useI18n();
+const text = ref(t("catalog.preview.sampleText"));
+const multiline = ref(t("catalog.preview.sampleMultiline"));
 const checked = ref(true);
 const switched = ref(true);
 </script>
@@ -28,39 +30,39 @@ const switched = ref(true);
     >
         <template v-if="props.name === 'Button'">
             <div class="flex flex-wrap gap-2">
-                <Button size="sm">保存</Button>
-                <Button size="sm" variant="outline">取消</Button>
-                <Button size="sm" variant="ghost">更多</Button>
+                <Button size="sm">{{ t("common.save") }}</Button>
+                <Button size="sm" variant="outline">{{ t("common.cancel") }}</Button>
+                <Button size="sm" variant="ghost">{{ t("catalog.preview.more") }}</Button>
             </div>
         </template>
         <template v-else-if="props.name === 'Badge'">
             <div class="flex flex-wrap gap-2">
-                <Badge>默认</Badge>
-                <Badge variant="secondary">中性</Badge>
-                <Badge variant="outline">轮廓</Badge>
+                <Badge>{{ t("catalog.preview.badgeDefault") }}</Badge>
+                <Badge variant="secondary">{{ t("catalog.preview.badgeNeutral") }}</Badge>
+                <Badge variant="outline">{{ t("catalog.preview.badgeOutline") }}</Badge>
             </div>
         </template>
         <template v-else-if="props.name === 'Input'">
-            <Input v-model="text" class="max-w-56" aria-label="组件目录输入示例" />
+            <Input v-model="text" class="max-w-56" :aria-label="t('catalog.preview.inputAria')" />
         </template>
         <template v-else-if="props.name === 'Textarea'">
             <Textarea
                 v-model="multiline"
                 class="max-w-72"
                 rows="2"
-                aria-label="组件目录多行输入示例"
+                :aria-label="t('catalog.preview.textareaAria')"
             />
         </template>
         <template v-else-if="props.name === 'Checkbox'">
             <label class="flex items-center gap-2 text-sm">
                 <Checkbox v-model="checked" />
-                已启用
+                {{ t("catalog.preview.enabled") }}
             </label>
         </template>
         <template v-else-if="props.name === 'Switch'">
             <label class="flex items-center gap-2 text-sm">
                 <Switch v-model="switched" />
-                实时更新
+                {{ t("catalog.preview.liveUpdate") }}
             </label>
         </template>
         <template v-else-if="props.name === 'Progress'">
@@ -80,87 +82,91 @@ const switched = ref(true);
         </template>
         <template v-else-if="props.name === 'Alert'">
             <Alert class="w-full">
-                <AlertTitle>目录示例</AlertTitle>
-                <AlertDescription>真实原语的最小上下文。</AlertDescription>
+                <AlertTitle>{{ t("catalog.preview.exampleTitle") }}</AlertTitle>
+                <AlertDescription>{{ t("catalog.preview.alertDescription") }}</AlertDescription>
             </Alert>
         </template>
         <template v-else-if="props.name === 'AlertTitle'">
             <Alert class="w-full">
-                <AlertTitle>目录示例</AlertTitle>
+                <AlertTitle>{{ t("catalog.preview.exampleTitle") }}</AlertTitle>
             </Alert>
         </template>
         <template v-else-if="props.name === 'AlertDescription'">
             <Alert class="w-full">
-                <AlertDescription>最小上下文中的说明文字。</AlertDescription>
+                <AlertDescription>{{ t("catalog.preview.descriptionText") }}</AlertDescription>
             </Alert>
         </template>
         <template v-else-if="props.name === 'Card'">
             <Card class="w-full">
                 <CardHeader>
-                    <CardTitle>目录示例</CardTitle>
-                    <CardDescription>真实卡片与真实 token。</CardDescription>
+                    <CardTitle>{{ t("catalog.preview.exampleTitle") }}</CardTitle>
+                    <CardDescription>{{ t("catalog.preview.cardDescription") }}</CardDescription>
                 </CardHeader>
-                <CardContent class="text-sm">内容区。</CardContent>
+                <CardContent class="text-sm">{{ t("catalog.preview.content") }}</CardContent>
             </Card>
         </template>
         <template v-else-if="props.name === 'CardHeader'">
             <Card class="w-full">
                 <CardHeader>
-                    <CardTitle>目录示例</CardTitle>
+                    <CardTitle>{{ t("catalog.preview.exampleTitle") }}</CardTitle>
                 </CardHeader>
             </Card>
         </template>
         <template v-else-if="props.name === 'CardTitle'">
             <Card class="w-full">
                 <CardHeader>
-                    <CardTitle>目录示例</CardTitle>
+                    <CardTitle>{{ t("catalog.preview.exampleTitle") }}</CardTitle>
                 </CardHeader>
             </Card>
         </template>
         <template v-else-if="props.name === 'CardDescription'">
             <Card class="w-full">
                 <CardHeader>
-                    <CardDescription>最小上下文中的卡片说明。</CardDescription>
+                    <CardDescription>{{
+                        t("catalog.preview.cardDescriptionMinimal")
+                    }}</CardDescription>
                 </CardHeader>
             </Card>
         </template>
         <template v-else-if="props.name === 'CardContent'">
             <Card class="w-full">
-                <CardContent class="text-sm">最小内容区。</CardContent>
+                <CardContent class="text-sm">{{ t("catalog.preview.contentMinimal") }}</CardContent>
             </Card>
         </template>
         <template v-else-if="props.name === 'Empty'">
             <Empty class="border">
                 <EmptyHeader>
-                    <EmptyTitle>目录示例</EmptyTitle>
-                    <EmptyDescription>无结果时的真实空态。</EmptyDescription>
+                    <EmptyTitle>{{ t("catalog.preview.exampleTitle") }}</EmptyTitle>
+                    <EmptyDescription>{{ t("catalog.preview.emptyDescription") }}</EmptyDescription>
                 </EmptyHeader>
             </Empty>
         </template>
         <template v-else-if="props.name === 'EmptyHeader'">
             <Empty class="border">
                 <EmptyHeader>
-                    <EmptyTitle>目录示例</EmptyTitle>
+                    <EmptyTitle>{{ t("catalog.preview.exampleTitle") }}</EmptyTitle>
                 </EmptyHeader>
             </Empty>
         </template>
         <template v-else-if="props.name === 'EmptyTitle'">
             <Empty class="border">
                 <EmptyHeader>
-                    <EmptyTitle>目录示例</EmptyTitle>
+                    <EmptyTitle>{{ t("catalog.preview.exampleTitle") }}</EmptyTitle>
                 </EmptyHeader>
             </Empty>
         </template>
         <template v-else-if="props.name === 'EmptyDescription'">
             <Empty class="border">
                 <EmptyHeader>
-                    <EmptyDescription>最小上下文中的空态说明。</EmptyDescription>
+                    <EmptyDescription>{{
+                        t("catalog.preview.emptyDescriptionMinimal")
+                    }}</EmptyDescription>
                 </EmptyHeader>
             </Empty>
         </template>
         <template v-else>
             <p class="text-xs text-muted-foreground">
-                该组件需要业务上下文，目录页只记录路径与状态，不伪造内联实样。
+                {{ t("catalog.inventory.noPreview") }}
             </p>
         </template>
     </div>

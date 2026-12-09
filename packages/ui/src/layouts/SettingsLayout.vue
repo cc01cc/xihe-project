@@ -13,6 +13,7 @@ import {
 } from "../components/settings/settingsTrail";
 import SettingsSidebar from "../components/settings/SettingsSidebar.vue";
 import { Button } from "../components/ui/button";
+import { Skeleton } from "../components/ui/skeleton";
 // task-510：移动抽屉换成 vendor Sheet（reka Dialog 自带焦点陷阱 + Esc）。
 import Sheet from "../components/ui/sheet/Sheet.vue";
 import SheetClose from "../components/ui/sheet/SheetClose.vue";
@@ -240,7 +241,29 @@ watch(
                 tabindex="-1"
                 class="mx-auto min-w-0 w-full max-w-6xl px-4 py-6 sm:px-6"
             >
-                <router-view />
+                <!--
+                    WUI-009：设置域页本身也是懒加载块。子路由块解码前，内容列先给可见的
+                    加载文案与骨架，不能留一块空白。
+                -->
+                <Suspense>
+                    <router-view />
+                    <template #fallback>
+                        <div
+                            data-testid="settings-route-chunk-loading"
+                            role="status"
+                            aria-live="polite"
+                            aria-busy="true"
+                            class="flex flex-col gap-3"
+                        >
+                            <p class="text-sm text-muted-foreground">
+                                {{ t("settings.ia.domainLoading") }}
+                            </p>
+                            <Skeleton class="h-4 w-40" />
+                            <Skeleton class="h-20 w-full rounded-lg" />
+                            <Skeleton class="h-20 w-full rounded-lg" />
+                        </div>
+                    </template>
+                </Suspense>
             </main>
         </div>
 

@@ -79,6 +79,12 @@ export const WORKBENCH_PATH = "/workbench";
 export const CALENDAR_PATH = "/calendar";
 
 /**
+ * The catalog route constants stay importable from this module for Router/gate consumers,
+ * but the page is a settings entry, not a global rail module.
+ */
+export { CATALOG_COMPONENTS_PATH, CATALOG_COMPONENTS_ROUTE } from "./settingsIa";
+
+/**
  * 全局「消息」页的落地路径。
  *
  * <p>消息是跨工作区、跨会话的实例级读面，不能挂在某个工作区的左栏里；

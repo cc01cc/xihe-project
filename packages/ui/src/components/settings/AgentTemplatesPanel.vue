@@ -324,7 +324,7 @@ onMounted(() => {
                             {{ t("settings.instanceResources.credentials.columnKind") }}
                         </th>
                         <th scope="col" class="px-3 py-2 font-medium">
-                            {{ t("settings.apiRequest.revisions") }}
+                            {{ t("settings.revisionsLabel") }}
                         </th>
                         <th scope="col" class="px-3 py-2 font-medium">
                             {{ t("common.entityPeek.statusLabel") }}
@@ -450,7 +450,7 @@ onMounted(() => {
                         {{
                             pendingBumpId === selectedTemplate.id
                                 ? t("agentTemplates.confirmAction")
-                                : t("settings.apiRequest.revisions")
+                                : t("settings.revisionsLabel")
                         }}
                     </button>
                     <button

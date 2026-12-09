@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, provide, onMounted, onUnmounted } from "vue";
+import { useI18n } from "vue-i18n";
 import { useMediaQuery } from "@vueuse/core";
 import { useTheme } from "./composables/useTheme";
 import { useMobileSafeArea } from "./composables/useMobileSafeArea";
@@ -10,6 +11,7 @@ import { useSessionStore } from "./stores/session";
 import { useCpConnectionStore } from "./stores/cpConnection";
 import { Toaster } from "./components/ui/sonner";
 import GlobalRail from "./components/sidebar/GlobalRail.vue";
+import { Skeleton } from "./components/ui/skeleton";
 import ModuleStage from "./layouts/ModuleStage.vue";
 import router from "./router";
 import { moduleForPath } from "./lib/globalModules";
@@ -17,6 +19,7 @@ import { moduleForPath } from "./lib/globalModules";
 const theme = useTheme();
 provide(ThemeInjectionKey, theme);
 useMobileSafeArea();
+const { t } = useI18n();
 
 const authStore = useAuthStore(),
     configStore = useConfigStore(),
@@ -89,8 +92,29 @@ onUnmounted(() => {
     >
         <!-- 唯一 router-view：全局层不得为鉴权页另开第二个 outlet（BL-344 的实例重挂教训）。 -->
         <GlobalRail v-if="railVisible" />
+        <!--
+            WUI-009：路由页是懒加载块。块解码前的首帧不能是空白内容区 —— 视图区先给
+            可见的加载文案与骨架，模块解析完成后才交给路由页。
+        -->
         <ModuleStage>
-            <router-view />
+            <Suspense>
+                <router-view />
+                <template #fallback>
+                    <div
+                        data-testid="route-chunk-loading"
+                        role="status"
+                        aria-live="polite"
+                        aria-busy="true"
+                        class="flex min-h-40 flex-1 flex-col gap-3 px-6 py-8"
+                    >
+                        <p class="text-sm text-muted-foreground">
+                            {{ t("settings.ia.domainLoading") }}
+                        </p>
+                        <Skeleton class="h-4 w-40" />
+                        <Skeleton class="h-20 w-full rounded-lg" />
+                    </div>
+                </template>
+            </Suspense>
         </ModuleStage>
     </div>
     <Toaster />

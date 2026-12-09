@@ -2,9 +2,13 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import ComponentCatalogApp from "../ComponentCatalogApp.vue";
 import { COMPONENT_CATALOG } from "../component-catalog.generated";
+import { i18n } from "../../../i18n";
 
 async function mountCatalog() {
-    const wrapper = mount(ComponentCatalogApp, { attachTo: document.body });
+    const wrapper = mount(ComponentCatalogApp, {
+        attachTo: document.body,
+        global: { plugins: [i18n] },
+    });
     await flushPromises();
     return wrapper;
 }
@@ -13,7 +17,7 @@ describe("ComponentCatalogApp", () => {
     it("renders category counts and one entry per component", async () => {
         const wrapper = await mountCatalog();
 
-        expect(wrapper.text()).toContain("XH UI 组件目录");
+        expect(wrapper.text()).toContain("UI 组件目录");
         expect(wrapper.findAll('[data-testid^="catalog-row-"]')).toHaveLength(
             COMPONENT_CATALOG.summary.components,
         );
@@ -27,11 +31,16 @@ describe("ComponentCatalogApp", () => {
         );
 
         for (const group of COMPONENT_CATALOG.categories) {
+            const label = i18n.global.t(
+                `catalog.categories.${group.id}`,
+                {},
+                { locale: "zh-Hans" },
+            );
             expect(wrapper.get(`[data-testid="catalog-category-${group.id}"]`).text()).toContain(
-                String(group.components.length),
+                label,
             );
         }
-        expect(wrapper.get('[data-testid="catalog-category-button"]').text()).toContain("button");
+        expect(wrapper.get('[data-testid="catalog-category-button"]').text()).toContain("按钮");
         expect(wrapper.get('[data-testid="catalog-status-canonical"]').text()).toContain(
             String(COMPONENT_CATALOG.summary.statuses.canonical),
         );

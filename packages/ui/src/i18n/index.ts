@@ -37,6 +37,7 @@ import { messages as settingsLlmMessages } from "./messages/settingsLlm";
 import { messages as multimodalMessages } from "./messages/multimodal";
 import { messages as validationMessages } from "./messages/validation";
 import { messages as commonMessages } from "./messages/common";
+import { messages as catalogMessages } from "./messages/catalog";
 import { messages as loginMessages } from "./messages/login";
 import { messages as registerMessages } from "./messages/register";
 import { messages as onboardingMessages } from "./messages/onboarding";
@@ -137,6 +138,7 @@ const MESSAGE_SOURCES: LocaleSource[] = [
     { bundle: multimodalMessages },
     { bundle: validationMessages },
     { bundle: commonMessages },
+    { bundle: catalogMessages },
     { bundle: loginMessages },
     { bundle: registerMessages },
     { bundle: onboardingMessages },

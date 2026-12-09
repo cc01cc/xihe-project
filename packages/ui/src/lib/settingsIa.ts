@@ -127,12 +127,31 @@ export interface SettingsNavItem {
     pageTitleKey?: string;
 }
 
+/**
+ * Read-only UI component catalog (`/components`).
+ *
+ * <p>It is an instance-level utility page, not a configuration domain. The settings
+ * navigation appends it after the instance domains so the global rail stays a stable
+ * module list; the route still uses the named route constant below.</p>
+ */
+export const CATALOG_COMPONENTS_PATH = "/components";
+
+/** Name of the catalog route in the product router; settings navigation and the gate read it. */
+export const CATALOG_COMPONENTS_ROUTE = "components";
+
+const CATALOG_SETTINGS_NAV_ITEM: SettingsNavItem = {
+    id: "components",
+    labelKey: "catalog.navLabel",
+    path: CATALOG_COMPONENTS_PATH,
+};
+
 export function navItemsForLayer(layer: SettingsLayer): SettingsNavItem[] {
-    return domainsForLayer(layer).map((domain) => ({
+    const domainItems = domainsForLayer(layer).map((domain) => ({
         id: domain,
         labelKey: DOMAIN_LABEL_KEY[domain],
         path: settingsDomainPath(layer, domain),
     }));
+    return layer === "instance" ? [...domainItems, CATALOG_SETTINGS_NAV_ITEM] : domainItems;
 }
 
 /** 全局设置模块的稳定入口；真正的默认层由 `defaultSettingsPath()` 按权限投影选择。 */

@@ -22,14 +22,18 @@ import type { ApiInputType, ProviderConnection } from "../../types/providerConne
 import { logger } from "../../lib/logger";
 import { formatApiType } from "../../lib/apiTypeLabels";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import {
-    CONTEXT_TEMPLATE_PALETTE,
-    nextTemplateRevision,
-    templateSignature,
-    templateStatusLabel,
-} from "./contextTemplatesModel";
+import { nextTemplateRevision, templateSignature } from "./contextTemplatesModel";
 
-const palette = CONTEXT_TEMPLATE_PALETTE;
+const palette = [
+    "user_input",
+    "agent_instructions",
+    "skill_catalog",
+    "agent_memory",
+    "model",
+    "conversation_history",
+    "tools",
+    "rag_context",
+] as const;
 
 const props = defineProps<{
     entries: Record<string, string>;
@@ -51,7 +55,10 @@ const emit = defineEmits<{
     dirty: [dirty: boolean];
 }>();
 const { t } = useI18n();
-const statusLabel = (status: string | null | undefined) => templateStatusLabel(status, t);
+const statusLabel = (status: string | null | undefined) =>
+    status === "published"
+        ? t("resources.modelTemplates.statusPublished")
+        : t("resources.modelTemplates.statusDraft");
 /**
  * model-config 只有 instance/user 两层显式读（契约 readTemplateConfig 的 type），
  * 而它的面板只在这两层出现；这里把共享的 ConfigLayer 收窄成面板真正会用的两个值。
@@ -94,7 +101,7 @@ function builtinBaseName(item: ApiRequestTemplate): string {
     return formatApiType(item.apiTypeId, null, t);
 }
 function builtinDisplayName(item: ApiRequestTemplate): string {
-    return builtinBaseName(item) + t("settings.apiRequest.builtinSuffix");
+    return builtinBaseName(item) + t("resources.modelTemplates.builtinSuffix");
 }
 function templateDisplayName(item: ApiRequestTemplate): string {
     if (!isBuiltinRow(item)) return item.name;
@@ -170,7 +177,7 @@ onMounted(async () => {
     } catch (cause) {
         if (currentGeneration !== generation) return;
         logger.warn("API request editor metadata load failed", cause);
-        error.value = t("settings.apiRequest.loadFailed");
+        error.value = t("resources.modelTemplates.editorLoadFailed");
     }
     // 探针面是辅助功能：连接读失败只让「试发」不可用，不能把模板编辑器一起打成空态。
     try {
@@ -220,7 +227,7 @@ function create() {
     selected.value = {
         id: crypto.randomUUID(),
         version: 1,
-        name: t("settings.apiRequest.untitled"),
+        name: t("resources.modelTemplates.editorUntitled"),
         description: "",
         apiTypeId: "",
         apiTypeVersion: 0,
@@ -237,7 +244,7 @@ function selectDraftType(value: unknown) {
     const type = types.value.find((item) => typeKey(item) === value);
     const builtin = type ? builtinForType(type) : undefined;
     if (!type || !builtin) {
-        error.value = t("settings.apiRequest.defaultUnavailable");
+        error.value = t("resources.modelTemplates.editorDefaultUnavailable");
         return;
     }
     selected.value = {
@@ -265,8 +272,8 @@ function copyBuiltin(item: ApiRequestTemplate) {
     selected.value = {
         id: crypto.randomUUID(),
         version: 1,
-        name: t("settings.apiRequest.copyName", { name: builtinBaseName(item) }),
-        description: t("settings.apiRequest.copyDescription"),
+        name: t("resources.modelTemplates.editorCopyName", { name: builtinBaseName(item) }),
+        description: t("resources.modelTemplates.editorCopyDescription"),
         apiTypeId: item.apiTypeId,
         apiTypeVersion: item.apiTypeVersion,
         bodySource: item.bodySource,
@@ -275,7 +282,7 @@ function copyBuiltin(item: ApiRequestTemplate) {
     selectedBuiltin.value = false;
     diagnostics.value = [];
     error.value = "";
-    toast.info(t("settings.apiRequest.copied"));
+    toast.info(t("resources.modelTemplates.editorCopied"));
 }
 function insertVariable(name: string) {
     if (!selected.value) return;
@@ -331,16 +338,16 @@ async function save(publish: boolean) {
     const currentGeneration = generation;
     const next = nextRevision(publish ? "published" : "draft");
     if (!next) {
-        error.value = t("settings.apiRequest.fallbackEmpty");
+        error.value = t("resources.modelTemplates.editorFallbackEmpty");
         return;
     }
     error.value = "";
     if (!next.name.trim()) {
-        error.value = t("settings.apiRequest.nameRequired");
+        error.value = t("resources.modelTemplates.editorNameRequired");
         return;
     }
     if (!next.apiTypeId) {
-        error.value = t("settings.apiRequest.defaultUnavailable");
+        error.value = t("resources.modelTemplates.editorDefaultUnavailable");
         return;
     }
     if (publish) {
@@ -354,7 +361,7 @@ async function save(publish: boolean) {
         } catch (cause) {
             if (currentGeneration !== generation) return;
             logger.warn("API request validation failed", cause);
-            error.value = t("settings.apiRequest.validationFailed");
+            error.value = t("resources.modelTemplates.editorValidationFailed");
             return;
         } finally {
             if (currentGeneration === generation) validating.value = false;
@@ -400,7 +407,7 @@ async function save(publish: boolean) {
         <div class="grid min-h-80 md:grid-cols-[18rem_1fr]">
             <nav
                 class="border-b p-2 md:border-b-0 md:border-r"
-                :aria-label="t('settings.apiRequest.templates')"
+                :aria-label="t('resources.modelTemplates.editorTemplates')"
             >
                 <button
                     v-if="!readonly"
@@ -410,12 +417,12 @@ async function save(publish: boolean) {
                     :disabled="saving || !hasAvailableType"
                     @click="create"
                 >
-                    + {{ t("settings.apiRequest.new") }}
+                    + {{ t("resources.modelTemplates.newTemplate") }}
                 </button>
                 <!-- task-964：用户层也列出实例内置（只读），行级复制成自己的可编辑模板。 -->
                 <div v-if="builtinRows.length" class="mb-2 space-y-1">
                     <p class="px-3 text-sm font-semibold text-muted-foreground">
-                        {{ t("settings.apiRequest.builtinSection") }}
+                        {{ t("resources.modelTemplates.editorBuiltinSection") }}
                     </p>
                     <SettingsNavRow
                         v-for="item in builtinRows"
@@ -442,11 +449,11 @@ async function save(publish: boolean) {
                                 v-if="!readonly"
                                 type="button"
                                 :data-testid="`api-request-copy-${item.id}`"
-                                :title="t('settings.apiRequest.copyToMine')"
+                                :title="t('resources.modelTemplates.editorCopyToMine')"
                                 class="shrink-0 rounded border px-2 py-1 text-sm"
                                 @click="copyBuiltin(item)"
                             >
-                                {{ t("settings.apiRequest.copyToMine") }}
+                                {{ t("resources.modelTemplates.editorCopyToMine") }}
                             </button>
                         </div>
                     </SettingsNavRow>
@@ -478,11 +485,11 @@ async function save(publish: boolean) {
                                 v-if="isBuiltinRow(item) && !readonly"
                                 type="button"
                                 :data-testid="`api-request-copy-${item.id}`"
-                                :title="t('settings.apiRequest.copyToMine')"
+                                :title="t('resources.modelTemplates.editorCopyToMine')"
                                 class="shrink-0 rounded border px-2 py-1 text-sm"
                                 @click="copyBuiltin(item)"
                             >
-                                {{ t("settings.apiRequest.copyToMine") }}
+                                {{ t("resources.modelTemplates.editorCopyToMine") }}
                             </button>
                         </div>
                     </SettingsNavRow>
@@ -493,7 +500,7 @@ async function save(publish: boolean) {
                 -->
                 <div v-if="latest.length === 0" class="p-3" data-testid="api-request-empty">
                     <p class="text-sm text-muted-foreground">
-                        {{ t("settings.apiRequest.empty") }}
+                        {{ t("resources.modelTemplates.emptyTitle") }}
                     </p>
                 </div>
             </nav>
@@ -510,11 +517,13 @@ async function save(publish: boolean) {
                         >
                             <SelectTrigger
                                 data-testid="api-request-draft-type"
-                                :aria-label="t('settings.apiRequest.newTemplateType')"
+                                :aria-label="t('resources.modelTemplates.newTemplateTemplateType')"
                                 class="w-full rounded border bg-background px-2 py-1"
                             >
                                 <SelectValue
-                                    :placeholder="t('settings.apiRequest.newTemplateType')"
+                                    :placeholder="
+                                        t('resources.modelTemplates.newTemplateTemplateType')
+                                    "
                                 />
                             </SelectTrigger>
                             <!-- task-152 裁定保留 Select（4 项，不属 >8 项站点）；下限 min-w-60 让最长选项完整显示。 -->
@@ -532,7 +541,7 @@ async function save(publish: boolean) {
                                         v-if="!builtinForType(type)"
                                         class="shrink-0 text-xs text-muted-foreground"
                                     >
-                                        {{ t("settings.apiRequest.defaultUnavailable") }}
+                                        {{ t("resources.modelTemplates.editorDefaultUnavailable") }}
                                     </span>
                                 </SelectItem>
                             </SelectContent>
@@ -552,7 +561,7 @@ async function save(publish: boolean) {
                         "
                     >
                         <SelectTrigger
-                            :aria-label="t('settings.apiRequest.revisions')"
+                            :aria-label="t('resources.modelTemplates.revisions')"
                             class="rounded border bg-background px-2 py-1"
                         >
                             <SelectValue>
@@ -577,26 +586,26 @@ async function save(publish: boolean) {
                     </Select>
                 </div>
                 <label class="block text-sm"
-                    >{{ t("settings.apiRequest.name")
+                    >{{ t("resources.modelTemplates.editorName")
                     }}<input
                         v-model="selected.name"
-                        :aria-label="t('settings.apiRequest.name')"
+                        :aria-label="t('resources.modelTemplates.editorName')"
                         data-testid="api-request-name"
                         class="mt-1 block w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-60"
                         :disabled="readonly || selectedBuiltin"
                 /></label>
                 <label class="block text-sm"
-                    >{{ t("settings.apiRequest.description")
+                    >{{ t("resources.modelTemplates.editorDescriptionLabel")
                     }}<input
                         v-model="selected.description"
-                        :aria-label="t('settings.apiRequest.description')"
+                        :aria-label="t('resources.modelTemplates.editorDescriptionLabel')"
                         class="mt-1 block w-full rounded-md border bg-background px-3 py-2 text-sm disabled:opacity-60"
                         :disabled="readonly || selectedBuiltin"
                 /></label>
                 <div
                     v-if="!readonly && !selectedBuiltin"
                     class="flex flex-wrap gap-1"
-                    :aria-label="t('settings.apiRequest.variables')"
+                    :aria-label="t('settings.apiRequestVariables')"
                 >
                     <button
                         v-for="name in palette"
@@ -608,7 +617,9 @@ async function save(publish: boolean) {
                         {{ name }}
                     </button>
                 </div>
-                <p id="api-json-label" class="text-sm">{{ t("settings.apiRequest.source") }}</p>
+                <p id="api-json-label" class="text-sm">
+                    {{ t("resources.modelTemplates.editorSource") }}
+                </p>
                 <JsonFieldEditor
                     ref="editorRef"
                     v-model="selected.bodySource"
@@ -629,15 +640,15 @@ async function save(publish: boolean) {
                     </li>
                 </ul>
                 <p class="text-sm text-muted-foreground">
-                    {{ t("settings.apiRequest.rawHelpShort") }}
+                    {{ t("resources.modelTemplates.editorRawHelpShort") }}
                 </p>
                 <details class="text-sm text-muted-foreground">
                     <summary class="cursor-pointer select-none">
-                        {{ t("settings.apiRequest.aboutTemplates") }}
+                        {{ t("resources.modelTemplates.editorAbout") }}
                     </summary>
                     <div class="mt-1 space-y-1 pl-1">
-                        <p>{{ t("settings.apiRequest.rawHelp") }}</p>
-                        <p>{{ t("settings.apiRequest.builtinReadonly") }}</p>
+                        <p>{{ t("resources.modelTemplates.editorRawHelp") }}</p>
+                        <p>{{ t("resources.modelTemplates.editorBuiltinReadonly") }}</p>
                     </div>
                 </details>
                 <p
@@ -646,7 +657,7 @@ async function save(publish: boolean) {
                     data-testid="api-request-builtin-readonly"
                     class="text-sm text-muted-foreground"
                 >
-                    {{ t("settings.apiRequest.builtinSection") }}
+                    {{ t("resources.modelTemplates.editorBuiltinSection") }}
                 </p>
                 <div v-if="!readonly && !selectedBuiltin" class="flex flex-wrap items-center gap-2">
                     <button
@@ -656,7 +667,7 @@ async function save(publish: boolean) {
                         :disabled="busy || !selected?.apiTypeId"
                         @click="save(false)"
                     >
-                        {{ t("settings.apiRequest.saveDraft") }}
+                        {{ t("resources.modelTemplates.copySaveDraft") }}
                     </button>
                     <button
                         type="button"
@@ -665,7 +676,7 @@ async function save(publish: boolean) {
                         :disabled="busy || !selected?.apiTypeId"
                         @click="save(true)"
                     >
-                        {{ t("settings.apiRequest.publish") }}
+                        {{ t("resources.modelTemplates.copySavePublish") }}
                     </button>
                     <button
                         v-if="canSelectDraftType"
@@ -698,7 +709,7 @@ async function save(publish: boolean) {
             <!-- task-1461：右侧只说明「没选中模板」；新建入口在左列表头部，不在详情区重复。 -->
             <div v-else class="p-4">
                 <p class="text-sm text-muted-foreground">
-                    {{ t("settings.apiRequest.fallbackEmpty") }}
+                    {{ t("resources.modelTemplates.editorFallbackEmpty") }}
                 </p>
             </div>
         </div>

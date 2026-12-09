@@ -1,46 +1,42 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { COMPONENT_CATALOG } from "./component-catalog.generated";
+import { catalogStatusCounts, catalogRows } from "./catalogRows";
+import { catalogCategoryLabelKey } from "./i18nKeys";
 import ComponentCatalogPreview from "./ComponentCatalogPreview.vue";
 
 type Status = "canonical" | "bare-control" | "not-indexed";
 
-const STATUS_COPY: Record<Status, { label: string; description: string }> = {
+const STATUS_COPY: Record<Status, { labelKey: string; descriptionKey: string }> = {
     canonical: {
-        label: "canonical",
-        description: "由分类 index 导出，可作为 XH 原语入口。",
+        labelKey: "catalog.status.canonical",
+        descriptionKey: "catalog.statusDescription.canonical",
     },
     "bare-control": {
-        label: "裸控件",
-        description: "已导出，但模板内直接包含原生控件标签。",
+        labelKey: "catalog.status.bareControl",
+        descriptionKey: "catalog.statusDescription.bareControl",
     },
     "not-indexed": {
-        label: "未接入",
-        description: "文件存在，但没有被分类 index 导出。",
+        labelKey: "catalog.status.notIndexed",
+        descriptionKey: "catalog.statusDescription.notIndexed",
     },
 };
 
+const { t } = useI18n();
 const query = ref("");
 const category = ref("all");
 const status = ref<"all" | Status>("all");
 
-const rows = computed(() =>
-    COMPONENT_CATALOG.categories.flatMap((group) =>
-        group.components.map((component) => ({
-            ...component,
-            category: group.id,
-            categoryDescription: group.description,
-        })),
-    ),
-);
+const rows = catalogRows();
 
 const filtered = computed(() => {
     const needle = query.value.trim().toLocaleLowerCase();
-    return rows.value.filter((component) => {
+    return rows.filter((component) => {
         if (category.value !== "all" && component.category !== category.value) return false;
         if (status.value !== "all" && component.status !== status.value) return false;
         if (!needle) return true;
@@ -48,10 +44,14 @@ const filtered = computed(() => {
             component.name,
             component.category,
             component.path,
-            component.categoryDescription,
-            STATUS_COPY[component.status].label,
+            t(catalogCategoryLabelKey(component.category)),
+            t(component.categoryDescriptionKey),
+            t(STATUS_COPY[component.status].labelKey),
             ...component.nativeControls,
-        ].some((value) => value.toLocaleLowerCase().includes(needle));
+        ]
+            .join("\n")
+            .toLocaleLowerCase()
+            .includes(needle);
     });
 });
 
@@ -66,18 +66,20 @@ const groups = computed(() =>
         .filter((group) => group.filteredComponents.length > 0),
 );
 
-const categoriesWithCounts = computed(() =>
-    COMPONENT_CATALOG.categories.map((group) => ({
-        ...group,
-        visibleCount: filtered.value.filter((component) => component.category === group.id).length,
-    })),
-);
+const categoriesWithCounts = computed(() => {
+    const counts = new Map<string, number>();
+    for (const component of filtered.value) {
+        counts.set(component.category, (counts.get(component.category) ?? 0) + 1);
+    }
+    return COMPONENT_CATALOG.categories.map((group) => ({
+        id: group.id,
+        visibleCount: counts.get(group.id) ?? 0,
+    }));
+});
 
-const usedCount = computed(() => rows.value.filter((component) => component.usageCount > 0).length);
-const previewCount = computed(
-    () => rows.value.filter((component) => component.hasLivePreview).length,
-);
-const statusCounts = COMPONENT_CATALOG.summary.statuses;
+const usedCount = computed(() => rows.filter((component) => component.usageCount > 0).length);
+const previewCount = computed(() => rows.filter((component) => component.hasLivePreview).length);
+const statusCounts = catalogStatusCounts();
 
 function clearFilters() {
     query.value = "";
@@ -91,16 +93,30 @@ function clearFilters() {
         <header class="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
             <div class="mx-auto flex max-w-[1840px] flex-wrap items-center gap-3 px-8 py-3">
                 <div class="min-w-0">
-                    <p class="text-sm font-semibold tracking-tight">XH UI 组件目录</p>
+                    <p class="text-sm font-semibold tracking-tight">
+                        {{ t("catalog.title") }}
+                    </p>
                     <p class="text-xs text-muted-foreground">
-                        dev-only · 结构投影 · 最小实样 · 不进入产品路由
+                        {{ t("catalog.subtitle") }}
                     </p>
                 </div>
                 <div class="ml-auto flex flex-wrap items-center gap-2">
-                    <Badge variant="outline">{{ COMPONENT_CATALOG.summary.categories }} 类</Badge>
-                    <Badge variant="outline">{{ COMPONENT_CATALOG.summary.components }} 个</Badge>
-                    <Badge variant="secondary">{{ statusCounts.canonical }} canonical</Badge>
-                    <Badge variant="outline">{{ previewCount }} 有实样</Badge>
+                    <Badge variant="outline">{{
+                        t("catalog.summary.categories", {
+                            count: COMPONENT_CATALOG.summary.categories,
+                        })
+                    }}</Badge>
+                    <Badge variant="outline">{{
+                        t("catalog.summary.components", {
+                            count: COMPONENT_CATALOG.summary.components,
+                        })
+                    }}</Badge>
+                    <Badge variant="secondary">{{
+                        t("catalog.summary.canonical", { count: statusCounts.canonical })
+                    }}</Badge>
+                    <Badge variant="outline">{{
+                        t("catalog.summary.withPreview", { count: previewCount })
+                    }}</Badge>
                 </div>
             </div>
         </header>
@@ -109,32 +125,39 @@ function clearFilters() {
             <div class="grid grid-cols-1 gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
                 <aside class="min-w-0 space-y-3 lg:sticky lg:top-20 lg:self-start">
                     <div class="rounded-lg border border-border bg-card p-3">
-                        <label class="mb-1.5 block text-xs font-medium" for="catalog-search"
-                            >搜索</label
-                        >
+                        <label class="mb-1.5 block text-xs font-medium" for="catalog-search">{{
+                            t("catalog.search.label")
+                        }}</label>
                         <Input
                             id="catalog-search"
                             v-model="query"
                             data-testid="catalog-search"
-                            placeholder="名称、分类或路径…"
+                            :placeholder="t('catalog.search.placeholder')"
                         />
                         <div
                             class="mt-3 flex items-center justify-between text-xs text-muted-foreground"
                         >
-                            <span>显示 {{ filtered.length }} / {{ rows.length }}</span>
+                            <span>{{
+                                t("catalog.search.showing", {
+                                    visible: filtered.length,
+                                    total: rows.length,
+                                })
+                            }}</span>
                             <Button
                                 size="xs"
                                 variant="ghost"
                                 data-testid="catalog-clear"
                                 @click="clearFilters"
                             >
-                                清除
+                                {{ t("catalog.search.clear") }}
                             </Button>
                         </div>
                     </div>
 
                     <div class="rounded-lg border border-border bg-card p-2">
-                        <p class="px-2 py-1 text-xs font-medium text-muted-foreground">状态</p>
+                        <p class="px-2 py-1 text-xs font-medium text-muted-foreground">
+                            {{ t("catalog.filter.status") }}
+                        </p>
                         <div class="space-y-0.5">
                             <Button
                                 variant="ghost"
@@ -148,7 +171,7 @@ function clearFilters() {
                                 :aria-pressed="status === 'all'"
                                 @click="status = 'all'"
                             >
-                                <span>全部</span>
+                                <span>{{ t("catalog.filter.all") }}</span>
                                 <span class="font-mono text-xs text-muted-foreground">{{
                                     rows.length
                                 }}</span>
@@ -164,11 +187,11 @@ function clearFilters() {
                                         ? 'bg-selected-bg font-medium text-selected-fg hover:bg-selected-bg'
                                         : ''
                                 "
-                                :title="STATUS_COPY[key].description"
+                                :title="t(STATUS_COPY[key].descriptionKey)"
                                 :aria-pressed="status === key"
                                 @click="status = key"
                             >
-                                <span>{{ STATUS_COPY[key].label }}</span>
+                                <span>{{ t(STATUS_COPY[key].labelKey) }}</span>
                                 <span class="font-mono text-xs text-muted-foreground">{{
                                     statusCounts[key]
                                 }}</span>
@@ -176,9 +199,16 @@ function clearFilters() {
                         </div>
                     </div>
 
-                    <nav class="rounded-lg border border-border bg-card p-2" aria-label="组件分类">
+                    <nav
+                        class="rounded-lg border border-border bg-card p-2"
+                        :aria-label="t('catalog.filter.categoriesLabel')"
+                    >
                         <p class="px-2 py-1 text-xs font-medium text-muted-foreground">
-                            分类（{{ COMPONENT_CATALOG.summary.categories }}）
+                            {{
+                                t("catalog.filter.categories", {
+                                    count: COMPONENT_CATALOG.summary.categories,
+                                })
+                            }}
                         </p>
                         <div
                             class="max-h-[calc(100vh-22rem)] space-y-0.5 overflow-y-auto max-lg:max-h-64"
@@ -195,7 +225,7 @@ function clearFilters() {
                                 :aria-pressed="category === 'all'"
                                 @click="category = 'all'"
                             >
-                                <span>全部</span>
+                                <span>{{ t("catalog.filter.all") }}</span>
                                 <span class="font-mono text-xs text-muted-foreground">{{
                                     filtered.length
                                 }}</span>
@@ -211,11 +241,13 @@ function clearFilters() {
                                         ? 'bg-selected-bg font-medium text-selected-fg hover:bg-selected-bg'
                                         : ''
                                 "
-                                :title="group.description"
+                                :title="t(catalogCategoryLabelKey(group.id))"
                                 :aria-pressed="category === group.id"
                                 @click="category = group.id"
                             >
-                                <span class="truncate">{{ group.id }}</span>
+                                <span class="truncate">{{
+                                    t(catalogCategoryLabelKey(group.id))
+                                }}</span>
                                 <span class="font-mono text-xs text-muted-foreground">{{
                                     group.visibleCount
                                 }}</span>
@@ -224,11 +256,8 @@ function clearFilters() {
                     </nav>
 
                     <div class="space-y-1 px-1 text-xs text-muted-foreground">
-                        <p>{{ usedCount }} 个有源码引用；引用数是静态 token 投影。</p>
-                        <p>
-                            canonical = index 导出；裸控件 = 模板直接含原生标签；未接入 = 未被 index
-                            导出。
-                        </p>
+                        <p>{{ t("catalog.footnote.usage", { count: usedCount }) }}</p>
+                        <p>{{ t("catalog.footnote.legend") }}</p>
                     </div>
                 </aside>
 
@@ -236,17 +265,19 @@ function clearFilters() {
                     <div class="flex flex-wrap items-end justify-between gap-3">
                         <div>
                             <h1 id="catalog-inventory" class="text-lg font-semibold tracking-tight">
-                                组件清单
+                                {{ t("catalog.inventory.title") }}
                             </h1>
                             <p class="text-sm text-muted-foreground">
-                                名称和路径来自
-                                <code class="font-mono">components/ui</code> 文件树与分类 index
-                                导出。
+                                {{ t("catalog.inventory.description") }}
                             </p>
                         </div>
                         <div class="hidden flex-wrap gap-2 text-xs sm:flex">
-                            <Badge variant="secondary">{{ filtered.length }} 个匹配</Badge>
-                            <Badge variant="outline">{{ groups.length }} 个可见分类</Badge>
+                            <Badge variant="secondary">{{
+                                t("catalog.inventory.matching", { count: filtered.length })
+                            }}</Badge>
+                            <Badge variant="outline">{{
+                                t("catalog.inventory.visibleCategories", { count: groups.length })
+                            }}</Badge>
                         </div>
                     </div>
 
@@ -263,10 +294,10 @@ function clearFilters() {
                                     :id="`catalog-group-${group.id}`"
                                     class="text-base font-semibold tracking-tight"
                                 >
-                                    {{ group.id }}
+                                    {{ t(catalogCategoryLabelKey(group.id)) }}
                                 </h2>
                                 <span class="text-xs text-muted-foreground">{{
-                                    group.description
+                                    t(group.descriptionKey)
                                 }}</span>
                                 <span class="ml-auto font-mono text-xs text-muted-foreground">{{
                                     group.filteredComponents.length
@@ -299,19 +330,23 @@ function clearFilters() {
                                                     : 'outline'
                                             "
                                             :data-testid="`catalog-status-badge-${component.name}`"
-                                            :title="STATUS_COPY[component.status].description"
+                                            :title="t(STATUS_COPY[component.status].descriptionKey)"
                                         >
-                                            {{ STATUS_COPY[component.status].label }}
+                                            {{ t(STATUS_COPY[component.status].labelKey) }}
                                         </Badge>
                                     </div>
 
                                     <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                                        <Badge variant="outline">{{ component.category }}</Badge>
-                                        <Badge v-if="component.hasLivePreview" variant="secondary"
-                                            >实样</Badge
+                                        <Badge variant="outline">{{
+                                            t(catalogCategoryLabelKey(component.category))
+                                        }}</Badge>
+                                        <Badge
+                                            v-if="component.hasLivePreview"
+                                            variant="secondary"
+                                            >{{ t("catalog.inventory.hasPreview") }}</Badge
                                         >
                                         <span class="text-muted-foreground"
-                                            >引用
+                                            >{{ t("catalog.inventory.usageLabel") }}
                                             <span class="font-mono">{{
                                                 component.usageCount
                                             }}</span></span
@@ -321,7 +356,11 @@ function clearFilters() {
                                             class="text-muted-foreground"
                                             :title="component.nativeControls.join(', ')"
                                         >
-                                            原生 {{ component.nativeControls.join(" / ") }}
+                                            {{
+                                                t("catalog.inventory.nativeControls", {
+                                                    controls: component.nativeControls.join(" / "),
+                                                })
+                                            }}
                                         </span>
                                     </div>
 
@@ -342,7 +381,7 @@ function clearFilters() {
                                         class="mt-auto"
                                     />
                                     <p v-else class="mt-auto text-[11px] text-muted-foreground">
-                                        需要业务上下文，目录只记录路径与状态。
+                                        {{ t("catalog.inventory.noPreview") }}
                                     </p>
                                 </article>
                             </div>
@@ -351,10 +390,10 @@ function clearFilters() {
 
                     <Empty v-else class="border">
                         <EmptyHeader>
-                            <EmptyTitle>没有匹配组件</EmptyTitle>
-                            <EmptyDescription
-                                >调整搜索词、分类或状态筛选，或清除后查看完整目录。</EmptyDescription
-                            >
+                            <EmptyTitle>{{ t("catalog.empty.title") }}</EmptyTitle>
+                            <EmptyDescription>{{
+                                t("catalog.empty.description")
+                            }}</EmptyDescription>
                         </EmptyHeader>
                         <Button
                             size="sm"
@@ -362,7 +401,7 @@ function clearFilters() {
                             data-testid="catalog-empty-clear"
                             @click="clearFilters"
                         >
-                            清除筛选
+                            {{ t("catalog.empty.clear") }}
                         </Button>
                     </Empty>
                 </section>

@@ -216,6 +216,19 @@ describe("path helpers", () => {
             defaultLayerPath("user"),
         ]);
     });
+
+    it("appends the read-only component catalog to the instance settings nav", () => {
+        const instance = navItemsForLayer("instance");
+        expect(instance.at(-1)).toEqual({
+            id: "components",
+            labelKey: "catalog.navLabel",
+            path: "/components",
+        });
+        for (const layer of ["user", "workspace-default"] as const) {
+            expect(navItemsForLayer(layer).some((item) => item.id === "components")).toBe(false);
+        }
+        expect(router.resolve("/components").name).toBe("components");
+    });
 });
 
 describe("instance ops groups", () => {
@@ -368,9 +381,10 @@ describe("面包屑末段标题来源守卫（task-74）", () => {
     });
 
     it("全部已登记 path 的末段标题 = 页标题键，或该条目自己的 labelKey（没有第三条路）", () => {
-        // WUI-006 盘点读数：25 条（instance 17 = 8 域/组 + 9 运维安全 / user 5 / workspace-default 3）
+        // WUI-006 盘点读数：26 条（instance 18 = 8 域 + 1 组件目录 + 9 运维安全 /
+        // user 5 / workspace-default 3）
         // ⇒ 新增或删除条目时这条必须显式跟着改，不许改成「等于当前实际有什么」。
-        expect(REGISTERED_ENTRIES).toHaveLength(25);
+        expect(REGISTERED_ENTRIES).toHaveLength(26);
 
         // 左栏条目必须真有条：新增条目却忘了注册路由 ⇒ 点进去 404，先在这里红。
         const unrouted = REGISTERED_ENTRIES.filter(
@@ -393,11 +407,13 @@ describe("面包屑末段标题来源守卫（task-74）", () => {
             "audit",
             "authorization-overview",
         ]);
-        expect(REGISTERED_ENTRIES.length - keyed.length).toBe(16);
+        expect(REGISTERED_ENTRIES.length - keyed.length).toBe(17);
 
         // 没有第三条路：L3 未命中的每一条都必须靠 L1/L2 拿到**该条目自己的** labelKey
         // （= 目的页标题键，域页 h2 与组页 h2 读同一个键）。宽判据（不抛错 / 命中任一）不算。
+        // `/components` 是设置导航里的跨区入口，落到独立产品页，不经过 SettingsLayout 的面包屑。
         const mismatched = REGISTERED_ENTRIES.flatMap((entry) => {
+            if (entry.path === "/components") return [];
             const expected = i18n.global.t(settingsPageTitleKey(entry.path) ?? entry.labelKey);
             const actual = tailRenderedFor(entry.path);
             return actual === expected

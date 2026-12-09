@@ -53,6 +53,7 @@ import { consumeRouteFocus } from "./focusTarget";
 // —— 工作区资源页要复用同一批视图组件，映射只能有一份，否则新增资源时两处必然漂）。
 import { RESOURCE_VIEWS } from "../lib/resourceViews";
 import { harnessHistoryRoute } from "../features/harness";
+import { componentsCatalogRoute } from "./componentsCatalogRoute";
 
 const RESOURCE_TOOL_DESCRIPTORS_ROUTE = "resources-tool-descriptors";
 const RESOURCE_TOOL_FACES_ROUTE = "resources-tool-faces";
@@ -607,6 +608,7 @@ const router = createRouter({
                 },
             ],
         },
+        componentsCatalogRoute,
         {
             // D-02：真正未匹配的路径必须显示 404，不能静默回到上一会话。
             // 这里不带 workspaceId，因此不会进入下方守卫的 last-location 恢复分支；

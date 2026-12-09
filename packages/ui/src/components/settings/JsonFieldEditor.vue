@@ -293,7 +293,7 @@ async function copyAll(): Promise<void> {
                 :disabled="disabled"
                 @click="insertVariable"
             >
-                {{ t("settings.apiRequest.variables") }}
+                {{ t("settings.apiRequestVariables") }}
                 <kbd class="ml-1 rounded border px-1 font-mono text-[10px]">Ctrl+Shift+I</kbd>
             </button>
         </div>

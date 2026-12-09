@@ -45,8 +45,6 @@
         "src/components/settings/__tests__/AgentRoleBindingsSection.spec.ts",
         "src/components/settings/__tests__/AgentTemplateDetailDrawer.spec.ts",
         "src/components/settings/__tests__/AgentTemplatesPanel.spec.ts",
-        "src/components/settings/__tests__/ApiRequestTemplatesPanel.copy.spec.ts",
-        "src/components/settings/__tests__/ApiRequestTemplatesPanel.spec.ts",
         "src/components/settings/__tests__/BackToChatButton.spec.ts",
         "src/components/settings/__tests__/ColorSchemePanel.fontFallback.spec.ts",
         "src/components/settings/__tests__/ColorSchemePanel.spec.ts",
@@ -73,8 +71,6 @@
         "src/components/settings/__tests__/ConfigSourceSummary.spec.ts",
         "src/components/settings/__tests__/ConnectionResourceLimits.spec.ts",
         "src/components/settings/__tests__/ContextModelOverrides.spec.ts",
-        "src/components/settings/__tests__/ContextTemplatesPanel.builtinCopy.spec.ts",
-        "src/components/settings/__tests__/ContextTemplatesPanel.copy.spec.ts",
         "src/components/settings/__tests__/DelegationPolicyFields.spec.ts",
         "src/components/settings/__tests__/EmbeddingSettingsPanel.dirty.spec.ts",
         "src/components/settings/__tests__/EmbeddingSettingsPanel.spec.ts",
@@ -600,9 +596,6 @@
         },
         "src/components/settings/__tests__/AgentRoleBindingsSection.spec.ts": {
             "TS2345": 1
-        },
-        "src/components/settings/__tests__/ApiRequestTemplatesPanel.spec.ts": {
-            "TS2322": 1
         },
         "src/components/settings/__tests__/ConfigDomainSummary.spec.ts": {
             "TS2307": 1

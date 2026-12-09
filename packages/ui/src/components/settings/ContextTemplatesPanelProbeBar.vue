@@ -52,19 +52,28 @@ const probeFacts = computed(() => {
     if (!result) return [];
     const rows = [
         {
-            label: t("settings.apiRequest.probeOutcome"),
+            label: t("resources.modelTemplates.probeOutcome"),
             value:
                 result.outcome === "ok"
-                    ? t("settings.apiRequest.probeOk")
-                    : t("settings.apiRequest.probeFailed"),
+                    ? t("resources.modelTemplates.probeOk")
+                    : t("resources.modelTemplates.probeFailed"),
         },
-        { label: t("settings.apiRequest.probeStatus"), value: String(result.httpStatus ?? "—") },
-        { label: t("settings.apiRequest.probeElapsed"), value: `${result.elapsedMs} ms` },
+        {
+            label: t("resources.modelTemplates.probeStatus"),
+            value: String(result.httpStatus ?? "—"),
+        },
+        { label: t("resources.modelTemplates.probeElapsed"), value: `${result.elapsedMs} ms` },
     ];
     if (result.errorCode)
-        rows.push({ label: t("settings.apiRequest.probeErrorCode"), value: result.errorCode });
+        rows.push({
+            label: t("resources.modelTemplates.probeErrorCode"),
+            value: result.errorCode,
+        });
     if (result.transportError)
-        rows.push({ label: t("settings.apiRequest.probeTransport"), value: result.transportError });
+        rows.push({
+            label: t("resources.modelTemplates.probeTransport"),
+            value: result.transportError,
+        });
     return rows;
 });
 function resetProbe() {
@@ -98,15 +107,17 @@ watch(
 watch(probeConnections, () => resetProbe(), { immediate: true });
 function probeFailureText(cause: unknown): string {
     const code = (cause as { code?: string } | null)?.code ?? "";
-    const fallback = t("settings.apiRequest.probeFailed");
-    if (code === "TEMPLATE_PROBE_RATE_LIMITED") return t("settings.apiRequest.probeRateLimited");
+    const fallback = t("resources.modelTemplates.probeFailed");
+    if (code === "TEMPLATE_PROBE_RATE_LIMITED") {
+        return t("resources.modelTemplates.probeRateLimited");
+    }
     const detail = (cause as { detail?: string } | null)?.detail;
     return detail ? `${code || fallback}: ${detail}` : code || fallback;
 }
 async function runProbe() {
     if (probing.value) return;
     if (!probeConnectionId.value || !probeModel.value) {
-        probeError.value = t("settings.apiRequest.probeNeedsConnection");
+        probeError.value = t("resources.modelTemplates.probeNeedsConnection");
         return;
     }
     probing.value = true;
@@ -133,7 +144,7 @@ async function runProbe() {
     <SettingsSectionCard
         data-testid="api-request-probe"
         variant="nested"
-        :title="t('settings.apiRequest.probeTitle')"
+        :title="t('resources.modelTemplates.probeTitle')"
         :heading-level="4"
         body-class="space-y-2"
     >
@@ -142,7 +153,7 @@ async function runProbe() {
             data-testid="api-request-probe-no-connection"
             class="text-xs text-muted-foreground"
         >
-            {{ t("settings.apiRequest.probeNoConnections") }}
+            {{ t("resources.modelTemplates.probeNoConnections") }}
         </p>
         <template v-else>
             <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -151,7 +162,7 @@ async function runProbe() {
                     @update:model-value="(value) => (probeConnectionId = String(value ?? ''))"
                 >
                     <SelectTrigger
-                        :aria-label="t('settings.apiRequest.probeConnection')"
+                        :aria-label="t('resources.modelTemplates.probeConnection')"
                         data-testid="api-request-probe-connection"
                         class="min-w-0 max-w-[14rem] rounded border bg-background px-2 py-1"
                     >
@@ -169,10 +180,10 @@ async function runProbe() {
                 </Select>
                 <input
                     v-model="probeModel"
-                    :aria-label="t('settings.apiRequest.probeModel')"
+                    :aria-label="t('resources.modelTemplates.probeModel')"
                     data-testid="api-request-probe-model"
                     list="api-request-probe-models"
-                    :placeholder="t('settings.apiRequest.probeModel')"
+                    :placeholder="t('resources.modelTemplates.probeModel')"
                     class="w-48 rounded border bg-background px-2 py-1"
                 />
                 <datalist id="api-request-probe-models">
@@ -181,15 +192,15 @@ async function runProbe() {
                 <button
                     type="button"
                     data-testid="api-request-probe-run"
-                    :title="t('settings.apiRequest.probeHint')"
+                    :title="t('resources.modelTemplates.probeHint')"
                     class="rounded-md border px-3 py-1 text-xs disabled:opacity-60"
                     :disabled="probing || !bodySource"
                     @click="runProbe"
                 >
                     {{
                         probing
-                            ? t("settings.apiRequest.probeRunning")
-                            : t("settings.apiRequest.probeRun")
+                            ? t("resources.modelTemplates.probeRunning")
+                            : t("resources.modelTemplates.probeRun")
                     }}
                 </button>
             </div>
@@ -211,7 +222,7 @@ async function runProbe() {
                     {{ row.value }}
                 </p>
                 <p class="text-muted-foreground">
-                    {{ t("settings.apiRequest.probeFirst200") }}
+                    {{ t("resources.modelTemplates.probeFirst200") }}
                 </p>
                 <pre
                     data-testid="api-request-probe-body"

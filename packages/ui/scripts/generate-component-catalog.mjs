@@ -4,8 +4,9 @@
  *
  * <p>The catalog is a projection, not a second component registry: names come from each
  * `components/ui/<category>/index.ts` export, paths come from the filesystem, and usage counts
- * come from token references elsewhere in `src/`. The generated module is consumed only by
- * `dev-catalog.html`; it is not imported by the product router or production entry.</p>
+ * come from token references elsewhere in `src/`. The generated module is consumed by the dev
+ * entry and the read-only product page (`/components`); locale copy lives in `catalog` i18n,
+ * so the generated file carries stable keys and never a Chinese display string.</p>
  *
  * Usage:
  *   node scripts/generate-component-catalog.mjs
@@ -50,53 +51,6 @@ const PREVIEW_NAMES = new Set([
     "Switch",
     "Textarea",
 ]);
-
-const CATEGORY_COPY = Object.freeze({
-    accordion: "可折叠内容分组",
-    alert: "页面内提示与告警",
-    "alert-dialog": "不可逆动作确认",
-    attachment: "附件展示与操作",
-    badge: "紧凑状态标记",
-    breadcrumb: "层级路径导航",
-    bubble: "对话气泡容器",
-    button: "动作与命令入口",
-    card: "内容分组容器",
-    checkbox: "布尔选择",
-    collapsible: "可展开内容区",
-    combobox: "可搜索选择器",
-    command: "命令面板与快捷入口",
-    "context-menu": "上下文动作菜单",
-    dialog: "模态对话",
-    disclosure: "轻量展开指示",
-    "dropdown-menu": "下拉动作菜单",
-    empty: "空态容器",
-    field: "表单字段与说明",
-    "hover-card": "悬停补充信息",
-    input: "文本输入",
-    "input-group": "带前后缀的输入组",
-    label: "表单标签",
-    marker: "时间线/内容锚点",
-    message: "消息结构",
-    "message-scroller": "流式消息滚动",
-    popover: "锚点浮层",
-    progress: "确定性进度",
-    "radio-group": "单选组",
-    "scroll-area": "自定义滚动区域",
-    select: "选项选择",
-    separator: "结构分隔",
-    sheet: "侧边抽屉",
-    sidebar: "导航侧栏原语",
-    skeleton: "加载占位",
-    slider: "连续数值选择",
-    sonner: "瞬时通知",
-    switch: "开关",
-    table: "表格数据展示",
-    tabs: "同级内容切换",
-    textarea: "多行文本输入",
-    toggle: "双态切换",
-    tooltip: "短提示",
-    tree: "树形层级导航",
-});
 
 function toPosix(path) {
     return path.split(sep).join("/");
@@ -196,7 +150,7 @@ export function buildCatalog(options = {}) {
         components.sort((a, b) => a.name.localeCompare(b.name));
         categories.push({
             id: category,
-            description: CATEGORY_COPY[category] ?? "UI primitive",
+            descriptionKey: `catalog.descriptions.${category}`,
             components,
         });
     }
@@ -216,7 +170,7 @@ export function buildCatalog(options = {}) {
         statusCounts[component.status] += 1;
     }
     return {
-        schema: "xh-ui-component-catalog-v1",
+        schema: "xh-ui-component-catalog-v2",
         sourceRoot: "src/components/ui",
         summary: {
             categories: categories.length,
@@ -245,12 +199,12 @@ export function renderCatalogModule(catalog) {
         "",
         "export interface ComponentCatalogCategory {",
         "    id: string;",
-        "    description: string;",
+        "    descriptionKey: string;",
         "    components: ComponentCatalogEntry[];",
         "}",
         "",
         "export interface ComponentCatalog {",
-        '    schema: "xh-ui-component-catalog-v1";',
+        '    schema: "xh-ui-component-catalog-v2";',
         "    sourceRoot: string;",
         "    summary: {",
         "        categories: number;",
