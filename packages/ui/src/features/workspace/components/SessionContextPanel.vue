@@ -24,6 +24,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../compo
 import SessionConfigEditor from "./SessionConfigEditor.vue";
 import SessionMcpBudgetSection from "./SessionMcpBudgetSection.vue";
 import SessionAgentGrantPanel from "../../settings/SessionAgentGrantPanel.vue";
+import SessionAuditPanel from "../../../components/audit/SessionAuditPanel.vue";
 import WorkingRootSection from "./WorkingRootSection.vue";
 import { useSessionConfigSnapshot } from "../composables/useSessionConfigSnapshot";
 
@@ -641,6 +642,15 @@ async function reloadParticipants(): Promise<void> {
                 data-testid="session-settings-section-decisions"
             >
                 <DecisionContextCard :workspace-id="workspaceId" />
+            </SettingsSectionCard>
+
+            <SettingsSectionCard
+                v-if="sessionId"
+                :title="t('auditPanels.sessionTitle')"
+                variant="nested"
+                data-testid="session-settings-section-audit"
+            >
+                <SessionAuditPanel :session-id="sessionId" />
             </SettingsSectionCard>
 
             <SettingsSectionCard
