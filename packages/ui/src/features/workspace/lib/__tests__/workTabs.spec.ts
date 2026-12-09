@@ -116,9 +116,14 @@ describe("task-69 · 值域与既有面板清单同源", () => {
         expect(dockIds.has("chat")).toBe(false);
     });
 
-    it("chat 是唯一落在 main 的视图；两族合计覆盖全部 DOCK_TAB_IDS", () => {
+    it("chat 是唯一落在 main 的视图；会话族覆盖不属于 pane-only 的全部 DOCK_TAB_IDS", () => {
         const covered = new Set<string>([...SESSION_VIEWS, ...PANEL_VIEWS]);
-        for (const id of DOCK_TAB_IDS) expect(covered.has(id), id).toBe(true);
+        // task-2183：`audit` 是会话右栏的 pane-only 面板（与会话绑定），不进 workTabs
+        // 的 `session:*` 三元组；它由 `pane:right:audit` 渲染，不属于本文件的视图族。
+        for (const id of DOCK_TAB_IDS) {
+            if (id === "audit") continue;
+            expect(covered.has(id), id).toBe(true);
+        }
         const mainViews = SESSION_VIEWS.filter(
             (view) => containerOfWorkTab(workTabIdForSession("s1", view)) === "main",
         );

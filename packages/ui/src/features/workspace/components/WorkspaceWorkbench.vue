@@ -626,6 +626,16 @@ defineExpose({
                         @mention="emit('mention', $event)"
                     />
                 </template>
+                <!-- task-2183：审计固定落在右栏；既认 pane id，也认旧的裸 id（读侧兼容）。 -->
+                <template #audit>
+                    <WorkspaceDockPanelContent
+                        id="audit"
+                        :session-id="sessionId"
+                        :workspace-id="workspaceId"
+                        @close="collapseDock"
+                        @mention="emit('mention', $event)"
+                    />
+                </template>
                 <!--
                     task-129：pane 形态页签（今天只有 `pane:right:session-config:<sid>`）的面板体。
                     `WorkspaceDock` 的面板体来自父级具名 slot（`<slot :name="activeTab">`），静态 7 值

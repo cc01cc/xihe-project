@@ -369,7 +369,8 @@ describe("task-6：静态 context 页签退役", () => {
     it("no longer treats context as a dock tab id", () => {
         expect(DOCK_TAB_IDS).not.toContain("context");
         expect(isDockTabId("context")).toBe(false);
-        expect(DOCK_TAB_IDS).toHaveLength(7);
+        // task-2183：右栏新增 `audit` 一项；既有 7 项顺序未动（顺序判据在下方逐项钉住）。
+        expect(DOCK_TAB_IDS).toHaveLength(8);
         expect(isDockTabId("approval")).toBe(false);
     });
 
@@ -379,6 +380,22 @@ describe("task-6：静态 context 页签退役", () => {
         expect(new Set(DOCK_TAB_IDS).size).toBe(DOCK_TAB_IDS.length);
         expect(DOCK_MAX_TABS).toBeLessThanOrEqual(DOCK_TAB_IDS.length);
         expect(defaultWorkspaceLayout().dockTabs).toEqual([]);
+    });
+
+    it("task-2183：audit 只追加在既有 7 项之后，不重排", () => {
+        expect(DOCK_TAB_IDS).toEqual([
+            "files",
+            "code",
+            "changes",
+            "notes",
+            "monitor",
+            "members",
+            "delegation",
+            "audit",
+        ]);
+        // 新面板默认关闭：默认布局不包含 audit。
+        expect(defaultWorkspaceLayout().dockTabs).not.toContain("audit");
+        expect(defaultWorkspaceLayoutForViewport(1920).dockTabs).not.toContain("audit");
     });
 });
 

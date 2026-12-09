@@ -187,6 +187,7 @@ const i18n = createI18n({
                 scheduledTasks: { nav: "Scheduled tasks" },
             },
             sidebar: { newChat: "New chat", toolbarMore: "More" },
+            auditPanels: { sessionTitle: "Audit" },
         },
     },
 });
@@ -202,6 +203,10 @@ const stubs = {
     SessionContextPanel: {
         props: { sessionId: { type: String, default: null } },
         template: '<div data-testid="session-context-panel-stub" />',
+    },
+    SessionAuditPanel: {
+        props: { sessionId: { type: String, default: null } },
+        template: '<div data-testid="session-audit-panel-stub" :data-session="sessionId" />',
     },
     WorkspaceAgentsPanel: {
         props: {
@@ -938,6 +943,26 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
                 .get('[data-testid="dock-tab-pane:right:session-config:session-1"]')
                 .attributes("aria-selected"),
         ).toBe("true");
+    });
+
+    it("task-2183：从选择器打开 audit ⇒ 生成 pane:right:audit 并渲染审计面板", async () => {
+        seedDesktopDock();
+        const wrapper = mountWorkbench();
+        await flushPromises();
+
+        await wrapper.get('[data-testid="workspace-container-plus-main"]').trigger("click");
+        await wrapper.get('[data-testid="dock-panel-picker-search"]').setValue("audit");
+        await wrapper.get('[data-testid="dock-panel-picker-option-audit"]').trigger("click");
+        await flushPromises();
+
+        // 选择器路径必须收敛到与会话绑定的 pane id，而不是裸 `audit`。
+        expect(
+            wrapper.get('[data-testid="dock-tab-pane:right:audit"]').attributes("aria-selected"),
+        ).toBe("true");
+        const panel = wrapper.get('[data-testid="session-audit-panel-stub"]');
+        expect(panel.attributes("data-session")).toBe("session-1");
+        // 反证：裸 id 没有静态槽位，不该被当成第二条身份同时出现。
+        expect(wrapper.find('[data-testid="dock-tab-audit"]').exists()).toBe(false);
     });
 
     it("persists the session-config tab per container and drops it on close (task-129)", async () => {

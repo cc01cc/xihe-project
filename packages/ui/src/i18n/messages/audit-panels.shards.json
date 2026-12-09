@@ -1,0 +1,46 @@
+{
+    "$comment": "task-2183 · 就近审计入口的 i18n 分片清单（单一来源）。由 flatten-keys.ts 与 index.ts 读取；禁止手改键清单。",
+    "domain": "audit-panels",
+    "root": "auditPanels",
+    "expectedLeaves": 29,
+    "groups": [
+        {
+            "file": "audit-panels",
+            "family": "会话审计面板：标题/默认 scope/三类状态/类型计数/执行链",
+            "keys": [
+                "sessionTitle",
+                "sessionSubtitle",
+                "openTrace",
+                "hideTrace",
+                "noSession",
+                "empty",
+                "emptySession",
+                "deniedTitle",
+                "deniedBody",
+                "failedTitle",
+                "failedBody",
+                "retry",
+                "scopeSession",
+                "kindsTitle",
+                "typeChatRun",
+                "typeMcpInvocation",
+                "typeApproval",
+                "count",
+                "traceTitle",
+                "traceLoading",
+                "traceEmpty",
+                "attempts",
+                "toolFallback",
+                "mcpResourceScope",
+                "mcpPrincipalScope",
+                "mcpPrincipalMissing",
+                "detailFailed"
+            ]
+        },
+        {
+            "file": "audit-panels",
+            "family": "MCP 审计区块：标题/资源 scope/空态",
+            "keys": ["mcpTitle", "mcpSubtitle", "emptyMcp", "scopeMcp"]
+        }
+    ]
+}

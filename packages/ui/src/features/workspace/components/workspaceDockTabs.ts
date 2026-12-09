@@ -78,6 +78,7 @@ export const DOCK_PANEL_DEFINITIONS: Record<StaticDockTabId, DockPanelDefinition
     monitor: { labelKey: "workspace.panelMonitor", multiInstance: false, objectName: null },
     members: { labelKey: "workspace.panelMembers", multiInstance: false, objectName: null },
     delegation: { labelKey: "workspace.panelDelegation", multiInstance: false, objectName: null },
+    audit: { labelKey: "auditPanels.sessionTitle", multiInstance: false, objectName: null },
 };
 
 /** i18n key per dock panel; the workbench localizes them before passing down. */

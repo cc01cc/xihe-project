@@ -23,6 +23,7 @@ import { collectFields, type BooleanLabels, type DetailFields } from "./detailFi
 // task-96：`AgentRoleBinding` / `AgentSkillBinding` 随智能体详情读面一起删除（该资源已撤出资源区）。
 import type { CredentialEventView, CredentialReference } from "../../types";
 import { Button } from "../../components/ui/button";
+import McpAuditPanel from "../../components/audit/McpAuditPanel.vue";
 
 /**
  * 资源**详情单页**（`/resources/<id>/:pk`，PLAN-0772 M2 / task-228）。
@@ -55,6 +56,7 @@ const layer = computed<ResourceLayer>(() =>
 );
 const pk = computed(() => String(route.params.pk ?? ""));
 const workspaceId = computed(() => readTabWorkspaceId());
+const isMcpResource = computed(() => resourceId.value === "mcp");
 
 interface SectionItem {
     name: string;
@@ -689,6 +691,16 @@ function goBack(): void {
             >
                 {{ t(model.noteKey) }}
             </p>
+
+            <!--
+                task-2183：仅 MCP 资源详情渲染只读审计区块。资源名取自当前 pk；
+                workspace 缺省时由面板自身按空集合/错误态如实呈现，不臆造关联。
+            -->
+            <McpAuditPanel
+                v-if="isMcpResource"
+                :workspace-id="workspaceId ?? ''"
+                :resource-name="pk"
+            />
         </div>
     </section>
 </template>

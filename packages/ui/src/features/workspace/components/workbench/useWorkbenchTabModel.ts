@@ -21,6 +21,7 @@ import {
 import { useUserLayoutState } from "../../../../composables/useUserLayout";
 import type { ContainerId } from "../../lib/containers";
 import {
+    AUDIT_PANEL_VIEW,
     SESSION_CONFIG_VIEW,
     isPaneView,
     paneTabContainer,
@@ -673,6 +674,12 @@ export function useWorkbenchTabModel(options: WorkbenchTabOptions) {
             // D-1978：会话配置只有右栏一个内容入口；即使从主栏选择器触发，也落到右栏。
             const configId = paneTabId("right", SESSION_CONFIG_VIEW, options.sessionId());
             return isDockTabId(configId) ? configId : null;
+        }
+        if (view === AUDIT_PANEL_VIEW) {
+            // task-2183：审计与会话绑定，固定在右栏；从任一选择器触发都生成
+            // `pane:right:audit`，避免裸 `audit` 落到没有静态槽位的空壳。
+            const auditId = paneTabId("right", AUDIT_PANEL_VIEW);
+            return isDockTabId(auditId) ? auditId : null;
         }
         const id = container === "main" ? paneTabId("main", view) : view;
         return isDockTabId(id) ? id : null;

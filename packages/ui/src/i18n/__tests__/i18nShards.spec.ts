@@ -78,8 +78,9 @@ describe("shard-merge 深合并语义", () => {
 });
 
 describe("分片清单 ↔ 分片文件 ↔ 聚合入口 ↔ 键集合", () => {
-    it("三张清单（chat / settings / workspace）齐全", () => {
+    it("清单（audit-panels / chat / settings / workspace）齐全", () => {
         expect(manifests.map((item) => item.domain).sort()).toEqual([
+            "audit-panels",
             "chat",
             "settings",
             "workspace",

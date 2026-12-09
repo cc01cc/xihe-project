@@ -1,5 +1,6 @@
 import {
     Activity,
+    ClipboardList,
     FileCode2,
     FolderTree,
     GitCompare,
@@ -24,6 +25,7 @@ const PANEL_ICONS: Readonly<Record<string, LucideIcon>> = {
     members: Users,
     delegation: Network,
     "session-config": Settings2,
+    audit: ClipboardList,
 };
 
 export const FALLBACK_PANEL_ICON: LucideIcon = FileCode2;

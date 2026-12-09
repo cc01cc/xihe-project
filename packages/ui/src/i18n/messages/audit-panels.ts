@@ -1,0 +1,78 @@
+/**
+ * task-2183 · 就近审计入口（会话右栏 / MCP 详情只读区块）。
+ *
+ * <p>只承载**入口面板**自己的文案：标题、三类状态的区分句、scope 说明。
+ * 审计领域既有的类型/状态/详情文案仍复用 `settings` 域的 `audit*` 键，不在这里复制第二份。</p>
+ */
+export const i18nRoot = "auditPanels";
+
+export const shardMessages = {
+    "zh-Hans": {
+        sessionTitle: "审计",
+        sessionSubtitle: "本会话的对话运行、MCP 调用与审批记录（只读）",
+        mcpTitle: "审计记录",
+        mcpSubtitle: "这个 MCP 资源相关的调用记录（只读）",
+        openTrace: "查看执行链",
+        hideTrace: "收起执行链",
+        noSession: "当前没有活动会话，无法显示会话审计。",
+        empty: "暂无记录",
+        emptySession: "本会话暂无对话运行、MCP 调用或审批记录。",
+        emptyMcp: "该资源暂无 MCP 调用记录。",
+        deniedTitle: "无权读取审计",
+        deniedBody: "当前账号没有读取这些审计记录的权限。请联系实例或工作区管理员。",
+        failedTitle: "审计加载失败",
+        failedBody: "审计记录暂时无法读取，请稍后重试。",
+        retry: "重试",
+        scopeSession: "范围：当前会话",
+        scopeMcp: "范围：此资源所属工作区",
+        kindsTitle: "按类型",
+        typeChatRun: "对话运行",
+        typeMcpInvocation: "MCP 调用",
+        typeApproval: "审批",
+        count: "{count} 条",
+        traceTitle: "执行链",
+        traceLoading: "执行链加载中…",
+        traceEmpty: "此记录暂无执行链事件。",
+        attempts: "执行尝试",
+        toolFallback: "调用",
+        mcpResourceScope: "资源",
+        mcpPrincipalScope: "范围：当前主体",
+        mcpPrincipalMissing: "现有接口未透传主体过滤，先按工作区范围显示。",
+        detailFailed: "执行链加载失败",
+    },
+    en: {
+        sessionTitle: "Audit",
+        sessionSubtitle: "Read-only chat runs, MCP invocations and approvals for this session",
+        mcpTitle: "Audit records",
+        mcpSubtitle: "Read-only invocations related to this MCP resource",
+        openTrace: "Show execution trace",
+        hideTrace: "Hide execution trace",
+        noSession: "No active session, so session audit cannot be shown.",
+        empty: "No records",
+        emptySession: "This session has no chat runs, MCP invocations or approvals yet.",
+        emptyMcp: "This resource has no MCP invocation records yet.",
+        deniedTitle: "Audit access denied",
+        deniedBody:
+            "This account is not allowed to read these audit records. Ask an instance or workspace administrator.",
+        failedTitle: "Audit failed to load",
+        failedBody: "Audit records are temporarily unavailable. Try again shortly.",
+        retry: "Retry",
+        scopeSession: "Scope: current session",
+        scopeMcp: "Scope: this resource's workspace",
+        kindsTitle: "By type",
+        typeChatRun: "Chat runs",
+        typeMcpInvocation: "MCP invocations",
+        typeApproval: "Approvals",
+        count: "{count}",
+        traceTitle: "Execution trace",
+        traceLoading: "Loading execution trace…",
+        traceEmpty: "This record has no execution trace events.",
+        attempts: "Attempts",
+        toolFallback: "Invocation",
+        mcpResourceScope: "Resource",
+        mcpPrincipalScope: "Scope: current principal",
+        mcpPrincipalMissing:
+            "The current API client does not pass the principal filter; showing the workspace scope first.",
+        detailFailed: "Execution trace failed to load",
+    },
+};

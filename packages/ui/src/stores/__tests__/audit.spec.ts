@@ -133,6 +133,45 @@ describe("audit store", () => {
         expect(store.loading).toBe(false);
     });
 
+    it("task-2183：loadTypes 合成三类结果并保持会话 scope", async () => {
+        const store = useAuditStore();
+        vi.mocked(api.listAuditEntries).mockImplementation(async ({ type, sessionId }) =>
+            auditEntries({
+                entries: [
+                    {
+                        type: (type || "chat_run") as AuditEntry["type"],
+                        id: `id-${type}`,
+                        sessionId,
+                        status: "succeeded",
+                        createdAt: "2026-10-07T12:00:00Z",
+                    },
+                ],
+                totalElements: 1,
+                totalPages: 1,
+            }),
+        );
+
+        await store.loadTypes({ sessionId: "session-1" }, [
+            "chat_run",
+            "mcp_invocation",
+            "approval",
+        ]);
+
+        expect(api.listAuditEntries).toHaveBeenCalledTimes(3);
+        for (const [filters] of vi.mocked(api.listAuditEntries).mock.calls) {
+            expect(filters).toMatchObject({ sessionId: "session-1", page: 0, size: 20 });
+        }
+        expect(store.entries.map((entry) => entry.type).sort()).toEqual([
+            "approval",
+            "chat_run",
+            "mcp_invocation",
+        ]);
+        expect(store.totalElements).toBe(3);
+        expect(store.page).toBe(0);
+        expect(store.error).toBeNull();
+        expect(store.loading).toBe(false);
+    });
+
     it("loads one audit entry detail with its timeline", async () => {
         const store = useAuditStore();
         vi.mocked(api.getAuditEntry).mockResolvedValue(detail);

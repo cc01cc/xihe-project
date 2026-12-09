@@ -9,6 +9,7 @@ import DelegationDagPanel from "../chat/components/DelegationDagPanel.vue";
 import ScratchpadView from "../../scratchpad/pages/ScratchpadView.vue";
 import { useI18n } from "vue-i18n";
 import { SESSION_CONFIG_VIEW, paneTabSessionId, paneTabView } from "../lib/panelTabs";
+import SessionAuditPanel from "../../../components/audit/SessionAuditPanel.vue";
 
 /**
  * task-369 S1：dock 各面板的**内容**，从 `WorkspaceWorkbench` 的 slot 体里抽出来，
@@ -80,6 +81,10 @@ const { t } = useI18n();
         v-else-if="paneTabView(id) === SESSION_CONFIG_VIEW"
         :session-id="paneTabSessionId(id) ?? sessionId ?? null"
     />
+    <!-- task-2183：`audit` 与会话绑定；裸 id 与 `pane:<container>:audit` 都渲染同一份面板。 -->
+    <template v-else-if="id === 'audit' || paneTabView(id) === 'audit'">
+        <SessionAuditPanel :session-id="sessionId" />
+    </template>
     <template v-else-if="id === 'delegation'">
         <DelegationDagPanel v-if="sessionId" :session-id="sessionId" />
         <div v-else class="p-4 text-xs text-muted-foreground">

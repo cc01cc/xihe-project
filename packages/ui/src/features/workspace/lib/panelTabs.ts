@@ -43,9 +43,18 @@ import type { ContainerId } from "./containers";
  * 标签由 `workspace.panelSessionConfig` 单独给。
  */
 export const SESSION_CONFIG_VIEW = "session-config";
+export const AUDIT_PANEL_VIEW = "audit";
 
-/** 能出现在 `pane:` id 里的 view：静态面板 8 值 ∪ `session-config`。 */
-export type PaneView = (typeof DOCK_TAB_IDS)[number] | typeof SESSION_CONFIG_VIEW;
+/**
+ * 能出现在 `pane:` id 里的 view：静态面板 8 值 ∪ `session-config`。
+ *
+ * `audit` 已在 `DOCK_TAB_IDS` 里，所以它是静态成员的子集；保留显式并集只是为了让
+ * 这条契约在类型层可读，不改变值域。
+ */
+export type PaneView =
+    | (typeof DOCK_TAB_IDS)[number]
+    | typeof SESSION_CONFIG_VIEW
+    | typeof AUDIT_PANEL_VIEW;
 
 /**
  * 容器清单：与 `lib/containers.ts` 的 `CONTAINER_IDS` 同值。
@@ -80,7 +89,7 @@ const SESSION_CONFIG_PREFIX = `${SESSION_CONFIG_VIEW}:`;
 let staticViewSet: ReadonlySet<string> | null = null;
 
 function knownViews(): ReadonlySet<string> {
-    staticViewSet ??= new Set<string>([...DOCK_TAB_IDS, SESSION_CONFIG_VIEW]);
+    staticViewSet ??= new Set<string>([...DOCK_TAB_IDS, SESSION_CONFIG_VIEW, AUDIT_PANEL_VIEW]);
     return staticViewSet;
 }
 

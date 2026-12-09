@@ -46,6 +46,7 @@ import { messages as agentPrincipalDetailMessages } from "./messages/agentPrinci
 import { messages as agentTemplatesMessages } from "./messages/agentTemplates";
 import { messages as credentialsMessages } from "./messages/credentials";
 import { messages as sessionSettingsMessages } from "./messages/sessionSettings";
+import { shardMessages as auditPanelsMessages } from "./messages/audit-panels";
 
 // task-1062：settings / workspace 两个单根大域已按语义族切成平铺兄弟分片。
 // 分片清单的单一来源是 `./messages/<域>.shards.json`；这里的导入集合必须与清单一致
@@ -145,6 +146,7 @@ const MESSAGE_SOURCES: LocaleSource[] = [
     { bundle: agentTemplatesMessages },
     { bundle: credentialsMessages },
     { bundle: sessionSettingsMessages },
+    { root: "auditPanels", bundle: auditPanelsMessages },
 ];
 
 function localeMessages(locale: Locale): I18nTree {

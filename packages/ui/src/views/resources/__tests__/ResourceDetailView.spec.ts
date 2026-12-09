@@ -6,6 +6,7 @@ import type * as apiModule from "../../../composables/api";
 import type * as workspaceContextModule from "../../../lib/workspaceContext";
 import ResourceDetailView from "../ResourceDetailView.vue";
 import { i18n } from "../../../i18n";
+import { useAuditStore } from "../../../stores/audit";
 
 /**
  * task-228：详情页**四态 + 数据接线**（组件级）。
@@ -40,6 +41,7 @@ const {
         getStdioServers: vi.fn<(ws: string) => Promise<unknown>>(),
         getMcpServerStatus: vi.fn<(ws: string) => Promise<unknown>>(),
         getHealth: vi.fn<() => Promise<unknown>>(),
+        listAuditEntries: vi.fn<(filters: unknown) => Promise<unknown>>(),
     },
     instanceMock: {
         listInstanceCredentials: vi.fn<() => Promise<unknown>>(),
@@ -81,6 +83,27 @@ vi.mock("../../../lib/workspaceContext", async (importOriginal) => {
 vi.mock("../../../stores/auth", () => ({
     useAuthStore: () => ({ hasInstanceAdminCapability: adminMock.hasInstanceAdminCapability }),
 }));
+/**
+ * task-2183：MCP 审计区块经 `useAuditStore` 读面；这里只替身 store，
+ * 让「非 MCP 不请求」与「MCP 默认 scope」两条断言都不打到真实 API。
+ */
+vi.mock("../../../stores/audit", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("../../../stores/audit")>();
+    return {
+        ...actual,
+        useAuditStore: () => {
+            const store = actual.useAuditStore();
+            return {
+                ...store,
+                load: vi.fn<(filters: unknown, types?: unknown) => Promise<void>>(
+                    async (filters) => {
+                        apiMock.listAuditEntries(filters);
+                    },
+                ),
+            };
+        },
+    };
+});
 vi.mock("vue-router", async (importOriginal) => {
     const actual = await importOriginal<typeof vueRouterModule>();
     return {
@@ -461,6 +484,84 @@ describe("ResourceDetailView — MCP（全平台层；本工作区层已迁）",
         // 反证：本工作区读面（stdio-servers / mcp status）不再被这一页调用。
         expect(apiMock.getStdioServers).not.toHaveBeenCalled();
         expect(apiMock.getMcpServerStatus).not.toHaveBeenCalled();
+    });
+
+    it("task-2183：MCP 详情渲染审计区块，默认 type=mcp_invocation + 当前 workspace", async () => {
+        setRoute({
+            resourceId: "mcp",
+            layer: "INSTANCE",
+            pk: "fs-server",
+            workspace: "workspace-1",
+        });
+        instanceMock.listInstanceMcpServers.mockResolvedValue({
+            servers: [
+                {
+                    id: "srv-1",
+                    name: "fs-server",
+                    transport: "stdio",
+                    url: null,
+                    enabled: true,
+                    credentialId: null,
+                    createdAt: "2026-11-01T00:00:00Z",
+                    states: {
+                        name: "value",
+                        transport: "value",
+                        url: "empty",
+                        enabled: "value",
+                        credentialId: "empty",
+                        createdAt: "value",
+                    },
+                },
+            ],
+            count: 1,
+        });
+        apiMock.listAuditEntries.mockResolvedValue({
+            entries: [],
+            page: 0,
+            size: 20,
+            totalElements: 0,
+            totalPages: 0,
+        });
+
+        const wrapper = mountView();
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="mcp-audit-panel"]').exists()).toBe(true);
+        expect(apiMock.listAuditEntries).toHaveBeenCalledWith(
+            expect.objectContaining({
+                type: "mcp_invocation",
+                workspaceId: "workspace-1",
+            }),
+        );
+    });
+
+    it("task-2183：非 MCP 资源详情不渲染审计区块，也不请求审计读面", async () => {
+        setRoute({ resourceId: "credentials", layer: "INSTANCE", pk: "ic-1" });
+        instanceMock.listInstanceCredentials.mockResolvedValue({
+            credentials: [
+                {
+                    id: "ic-1",
+                    label: "实例令牌",
+                    kind: "token",
+                    deliveryTier: "reveal",
+                    status: "active",
+                    fingerprint: "fp",
+                    revision: 1,
+                    createdAt: null,
+                    replacedAt: null,
+                    referenceCount: 0,
+                    states: {},
+                },
+            ],
+            count: 1,
+        });
+
+        const wrapper = mountView();
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="resource-detail-body"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="mcp-audit-panel"]').exists()).toBe(false);
+        expect(apiMock.listAuditEntries).not.toHaveBeenCalled();
     });
 
     it("MCP 全平台层没有该 pk ⇒ 404（读面成功但不在该层）", async () => {

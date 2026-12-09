@@ -45,6 +45,7 @@ const emit = defineEmits<{
     toggleMonitor: [];
     toggleMembers: [];
     toggleDelegation: [];
+    toggleAudit: [];
 }>();
 
 /**
@@ -238,6 +239,14 @@ function overflowNav(navigate: () => void) {
                     @click="overflowNav(() => emit('toggleDelegation'))"
                 >
                     {{ t("workspace.panelDelegation") }}
+                </button>
+                <button
+                    type="button"
+                    class="w-full min-h-12 rounded px-2 py-1.5 text-left hover:bg-accent"
+                    data-testid="workspace-toolbar-more-audit"
+                    @click="overflowNav(() => emit('toggleAudit'))"
+                >
+                    {{ t("auditPanels.sessionTitle") }}
                 </button>
                 <!--
                   C3 护栏（task-217，Lead 裁定）：下面三个溢出入口（more-environment /

@@ -39,6 +39,7 @@ const MENU_ITEMS = [
     "workspace-toolbar-more-monitor",
     "workspace-toolbar-more-members",
     "workspace-toolbar-more-delegation",
+    "workspace-toolbar-more-audit",
     "workspace-toolbar-more-environment",
     "workspace-toolbar-more-scheduled",
     "workspace-toolbar-more-settings",

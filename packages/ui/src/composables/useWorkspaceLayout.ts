@@ -57,6 +57,7 @@ export const DOCK_TAB_IDS = [
     "monitor",
     "members",
     "delegation",
+    "audit",
 ] as const;
 export type StaticDockTabId = (typeof DOCK_TAB_IDS)[number];
 
