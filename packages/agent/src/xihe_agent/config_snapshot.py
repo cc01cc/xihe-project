@@ -26,11 +26,11 @@ from loguru import logger
 
 from xihe_agent.config_client import ConfigClient
 
-#: Domains with per-run Agent consumers. RAG retrieval is CP-owned, so `rag` is not
-#: read here; `agent-profile` only supplies the run's `userName`.
+#: Domains with per-run Agent consumers. RAG retrieval, user profile and workspace
+#: identity are CP-owned; CP no longer projects `rag` or `agent-profile` into the
+#: run snapshot, so requiring them here would fail every run with RUN_CONFIG_MISSING.
 RUN_CONFIG_DOMAINS: tuple[str, ...] = (
     "model-config",
-    "agent-profile",
     "agent-config",
 )
 

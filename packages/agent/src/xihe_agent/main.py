@@ -301,6 +301,13 @@ async def request_id_middleware(request: Request, call_next):
 async def problem_details_handler(request: Request, exc: HTTPException) -> JSONResponse:
     request_id = getattr(request.state, "request_id", "") or request.headers.get("X-Request-Id") or str(uuid4())
     # Do not expose dependency, validation, or internal exception messages.
+    logger.warning(
+        "event=agent_http_exception status={} requestId={} path={} detail={}",
+        exc.status_code,
+        request_id,
+        request.url.path,
+        str(exc.detail)[:200],
+    )
     detail = "Agent request failed"
     return JSONResponse(
         status_code=exc.status_code,

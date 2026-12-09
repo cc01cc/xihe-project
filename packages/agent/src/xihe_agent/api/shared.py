@@ -54,6 +54,14 @@ def problem_details(
     retryable: bool = False,
 ) -> JSONResponse:
     """RFC 9457 problem+json used by the summarize endpoint (spec §8)."""
+    if status_code >= 400:
+        logger.warning(
+            "[PROBLEM] status={} code={} requestId={} detail={}",
+            status_code,
+            code,
+            request_id,
+            detail[:200],
+        )
     return JSONResponse(
         status_code=status_code,
         media_type="application/problem+json",

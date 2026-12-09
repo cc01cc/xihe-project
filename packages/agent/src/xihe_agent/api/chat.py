@@ -336,8 +336,7 @@ async def chat(request: Request):
             request_id, 400, "RUN_CONFIG_MISSING", "Run configuration is missing from the dispatch"
         )
 
-    profile_entries = config_snapshot.domain_entries("agent-profile")
-    user_name: str = data.get("userName") or profile_entries.get("userName") or "User"
+    user_name: str = data.get("userName") or "User"
 
     if tool_mode not in {"none", "workspace"}:
         return problem_details(request_id, 400, "INVALID_REQUEST", "toolMode must be none or workspace")
