@@ -10,19 +10,24 @@ import {
 import {
     parseTemplates,
     readTemplateConfig,
-    validateTemplate,
-    type ApiRequestTemplate,
     type TemplateDiagnostic,
 } from "../../services/apiRequestTemplates";
+import { validateTemplateForPublish } from "../../features/resources/model-templates/templateValidation";
 import JsonFieldEditor from "./JsonFieldEditor.vue";
+import ContextTemplateNavigation from "./ContextTemplateNavigation.vue";
 import ContextTemplatesPanelProbeBar from "./ContextTemplatesPanelProbeBar.vue";
-import SettingsNavRow from "./SettingsNavRow.vue";
 import SettingsSectionCard from "./SettingsSectionCard.vue";
+import TemplateSchemaHelp from "./TemplateSchemaHelp.vue";
 import type { ApiInputType, ProviderConnection } from "../../types/providerConnection";
 import { logger } from "../../lib/logger";
 import { formatApiType } from "../../lib/apiTypeLabels";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-import { nextTemplateRevision, templateSignature } from "./contextTemplatesModel";
+import {
+    nextTemplateRevision,
+    templateSignature,
+    type RequestTemplate,
+} from "./contextTemplatesModel";
+import { variableHelpDescriptionKey } from "./templateFieldHelp";
 
 const palette = [
     "user_input",
@@ -66,10 +71,10 @@ const statusLabel = (status: string | null | undefined) =>
 const templateLayer = computed<"instance" | "user">(() =>
     props.layer === "instance" ? "instance" : "user",
 );
-const templates = ref<ApiRequestTemplate[]>([]);
+const templates = ref<RequestTemplate[]>([]);
 const types = ref<ApiInputType[]>([]);
-const builtins = ref<ApiRequestTemplate[]>([]);
-const selected = ref<ApiRequestTemplate | null>(null);
+const builtins = ref<RequestTemplate[]>([]);
+const selected = ref<RequestTemplate | null>(null);
 /**
  * task-964：选中项是不是「内置投影」决定详情区是否只读。用显式标记而不是按 id 猜，
  * 因为用户层也可能存在与内置同 id 的历史行（那是用户可编辑的模板）。
@@ -82,6 +87,8 @@ const validating = ref(false);
 const submitting = ref(false);
 const busy = computed(() => props.saving || submitting.value || validating.value);
 const error = ref("");
+const componentsDraft = ref("");
+const componentsError = ref("");
 /** task-1328：试发面在 ContextTemplatesPanelProbeBar；父组件只保留连接全集。 */
 const connections = ref<ProviderConnection[]>([]);
 let generation = 0;
@@ -93,22 +100,15 @@ const builtinIds = computed(() => new Set(builtins.value.map((item) => item.id))
  * task-964：内置模板是实例层代码投影（task-944），读面可见但不可改。
  * 判据用 (layer, id)：用户层的同名 id 只可能是用户自己的模板，不按实例内置名单收紧。
  */
-function isBuiltinRow(item: ApiRequestTemplate): boolean {
+function isBuiltinRow(item: RequestTemplate): boolean {
     return props.layer === "instance" && builtinIds.value.has(item.id);
 }
 /** 内置行显示名：按 API Type 的本地化短名重建，不直出 CP 的英文名或 wire 串。 */
-function builtinBaseName(item: ApiRequestTemplate): string {
+function builtinBaseName(item: RequestTemplate): string {
     return formatApiType(item.apiTypeId, null, t);
 }
-function builtinDisplayName(item: ApiRequestTemplate): string {
-    return builtinBaseName(item) + t("resources.modelTemplates.builtinSuffix");
-}
-function templateDisplayName(item: ApiRequestTemplate): string {
-    if (!isBuiltinRow(item)) return item.name;
-    return builtinDisplayName(item);
-}
 const latest = computed(() => {
-    const result = new Map<string, ApiRequestTemplate>();
+    const result = new Map<string, RequestTemplate>();
     for (const item of templates.value)
         if (!result.has(item.id) || result.get(item.id)!.version < item.version)
             result.set(item.id, item);
@@ -117,7 +117,7 @@ const latest = computed(() => {
 /** task-964：非实例层补「实例内置（只读）+ 复制成自己的模板」；实例层 CP 已合并进 entries，避免重复两行。 */
 const builtinRows = computed(() => {
     if (props.layer === "instance") return [];
-    const byId = new Map<string, ApiRequestTemplate>();
+    const byId = new Map<string, RequestTemplate>();
     for (const item of builtins.value) {
         const current = byId.get(item.id);
         if (!current || current.version < item.version) byId.set(item.id, item);
@@ -192,7 +192,7 @@ onMounted(async () => {
 function typeKey(item: ApiInputType) {
     return item.apiTypeId + "@" + item.version;
 }
-function builtinForType(item: ApiInputType): ApiRequestTemplate | undefined {
+function builtinForType(item: ApiInputType): RequestTemplate | undefined {
     return builtins.value.find(
         (candidate) =>
             candidate.apiTypeId === item.apiTypeId &&
@@ -211,13 +211,13 @@ const canSelectDraftType = computed(() =>
     Boolean(selected.value && !selectedBuiltin.value && !selectedIsPersisted.value),
 );
 const hasAvailableType = computed(() => types.value.some((type) => Boolean(builtinForType(type))));
-function select(item: ApiRequestTemplate) {
+function select(item: RequestTemplate) {
     selected.value = { ...item };
     selectedBuiltin.value = isBuiltinRow(item);
     diagnostics.value = [];
     error.value = "";
 }
-function selectBuiltinRow(item: ApiRequestTemplate) {
+function selectBuiltinRow(item: RequestTemplate) {
     selected.value = { ...item };
     selectedBuiltin.value = true;
     diagnostics.value = [];
@@ -268,7 +268,7 @@ function cancelDraft() {
  * task-964 B2：内置行级「复制为我的模板」——复制 body 到一条**新 id 的草稿**，
  * 让用户在实例层（或用户层的新建路径）继续改名/保存；内置行本身仍只读。
  */
-function copyBuiltin(item: ApiRequestTemplate) {
+function copyBuiltin(item: RequestTemplate) {
     selected.value = {
         id: crypto.randomUUID(),
         version: 1,
@@ -292,7 +292,11 @@ function insertVariable(name: string) {
     if (editor) editor.insertText(token);
     else selected.value.bodySource += token;
 }
-function nextRevision(status: ApiRequestTemplate["status"]): ApiRequestTemplate | null {
+function variableTitle(name: string): string {
+    const key = variableHelpDescriptionKey(name);
+    return key ? t(key) : `\${xh.${name}}`;
+}
+function nextRevision(status: RequestTemplate["status"]): RequestTemplate | null {
     return nextTemplateRevision(selected.value, templates.value, status);
 }
 /**
@@ -329,6 +333,16 @@ const draftDirty = computed(() => {
     return templateSignature(persisted) !== templateSignature(current);
 });
 watch(draftDirty, (dirty) => emit("dirty", dirty), { immediate: true });
+watch(
+    () => [selected.value?.id, selected.value?.version] as const,
+    () => {
+        componentsDraft.value = selected.value?.components
+            ? JSON.stringify(selected.value.components, null, 2)
+            : "";
+        componentsError.value = "";
+    },
+    { immediate: true },
+);
 // 卸载归零，理由同 ConfigDomainPanel.vue:188-192。
 onBeforeUnmount(() => emit("dirty", false));
 
@@ -341,6 +355,23 @@ async function save(publish: boolean) {
         error.value = t("resources.modelTemplates.editorFallbackEmpty");
         return;
     }
+    let components: unknown[] | undefined;
+    if (componentsDraft.value.trim()) {
+        try {
+            const parsed: unknown = JSON.parse(componentsDraft.value);
+            if (!Array.isArray(parsed)) {
+                componentsError.value = t("resources.modelTemplates.editorComponentsArrayRequired");
+                return;
+            }
+            components = parsed;
+        } catch {
+            componentsError.value = t("resources.modelTemplates.editorComponentsInvalid");
+            return;
+        }
+    }
+    if (components) next.components = components;
+    else delete next.components;
+    componentsError.value = "";
     error.value = "";
     if (!next.name.trim()) {
         error.value = t("resources.modelTemplates.editorNameRequired");
@@ -354,7 +385,7 @@ async function save(publish: boolean) {
         validating.value = true;
         const identity = selected.value;
         try {
-            const result = await validateTemplate(next);
+            const result = await validateTemplateForPublish(next);
             if (currentGeneration !== generation || selected.value !== identity) return;
             diagnostics.value = result.diagnostics;
             if (!result.valid) return;
@@ -405,105 +436,20 @@ async function save(publish: boolean) {
         :padded="false"
     >
         <div class="grid min-h-80 md:grid-cols-[18rem_1fr]">
-            <nav
-                class="border-b p-2 md:border-b-0 md:border-r"
-                :aria-label="t('resources.modelTemplates.editorTemplates')"
-            >
-                <button
-                    v-if="!readonly"
-                    type="button"
-                    data-testid="api-request-new"
-                    class="mb-2 w-full rounded-md border px-3 py-2 text-left text-sm disabled:opacity-60"
-                    :disabled="saving || !hasAvailableType"
-                    @click="create"
-                >
-                    + {{ t("resources.modelTemplates.newTemplate") }}
-                </button>
-                <!-- task-964：用户层也列出实例内置（只读），行级复制成自己的可编辑模板。 -->
-                <div v-if="builtinRows.length" class="mb-2 space-y-1">
-                    <p class="px-3 text-sm font-semibold text-muted-foreground">
-                        {{ t("resources.modelTemplates.editorBuiltinSection") }}
-                    </p>
-                    <SettingsNavRow
-                        v-for="item in builtinRows"
-                        :key="`builtin-${item.id}`"
-                        plain
-                        :active="selected?.id === item.id"
-                        class="hover:bg-muted"
-                        :class="{ 'bg-muted': selected?.id === item.id }"
-                        :data-testid="`api-request-builtin-row-${item.id}`"
-                    >
-                        <button
-                            type="button"
-                            class="block w-full min-w-0 truncate rounded-md px-3 pb-0 pt-2 text-left text-sm"
-                            :title="builtinDisplayName(item)"
-                            @click="selectBuiltinRow(item)"
-                        >
-                            {{ builtinDisplayName(item) }}
-                        </button>
-                        <div class="flex items-center gap-1 px-3 pb-2">
-                            <span class="min-w-0 flex-1 truncate text-sm text-muted-foreground"
-                                >v{{ item.version }} · {{ statusLabel(item.status) }}</span
-                            >
-                            <button
-                                v-if="!readonly"
-                                type="button"
-                                :data-testid="`api-request-copy-${item.id}`"
-                                :title="t('resources.modelTemplates.editorCopyToMine')"
-                                class="shrink-0 rounded border px-2 py-1 text-sm"
-                                @click="copyBuiltin(item)"
-                            >
-                                {{ t("resources.modelTemplates.editorCopyToMine") }}
-                            </button>
-                        </div>
-                    </SettingsNavRow>
-                </div>
-                <div class="space-y-1">
-                    <SettingsNavRow
-                        v-for="item in latest"
-                        :key="item.id"
-                        plain
-                        :active="selected?.id === item.id"
-                        class="hover:bg-muted"
-                        :class="{ 'bg-muted': selected?.id === item.id }"
-                        :data-testid="`api-request-row-${item.id}`"
-                    >
-                        <button
-                            type="button"
-                            class="block w-full min-w-0 truncate rounded-md px-3 pb-0 pt-2 text-left text-sm"
-                            :title="templateDisplayName(item)"
-                            @click="select(item)"
-                        >
-                            {{ templateDisplayName(item) }}
-                        </button>
-                        <div class="flex items-center gap-1 px-3 pb-2">
-                            <span class="min-w-0 flex-1 truncate text-sm text-muted-foreground"
-                                >v{{ item.version }} · {{ statusLabel(item.status) }}</span
-                            >
-                            <!-- task-964 B2：内置行保留只读，复制出新 id 的草稿；用户改副本而不是改内置。 -->
-                            <button
-                                v-if="isBuiltinRow(item) && !readonly"
-                                type="button"
-                                :data-testid="`api-request-copy-${item.id}`"
-                                :title="t('resources.modelTemplates.editorCopyToMine')"
-                                class="shrink-0 rounded border px-2 py-1 text-sm"
-                                @click="copyBuiltin(item)"
-                            >
-                                {{ t("resources.modelTemplates.editorCopyToMine") }}
-                            </button>
-                        </div>
-                    </SettingsNavRow>
-                </div>
-                <!--
-                    task-1461：空态只说明「还没有模板」；新建入口统一收到列表头部的
-                    `api-request-new`，不再在空态里重复一枚 CTA。
-                -->
-                <div v-if="latest.length === 0" class="p-3" data-testid="api-request-empty">
-                    <p class="text-sm text-muted-foreground">
-                        {{ t("resources.modelTemplates.emptyTitle") }}
-                    </p>
-                </div>
-            </nav>
+            <ContextTemplateNavigation
+                :readonly="readonly"
+                :saving="saving"
+                :layer="layer"
+                :has-available-type="hasAvailableType"
+                :latest="latest"
+                :builtin-rows="builtinRows"
+                :builtin-ids="builtinIds"
+                :selected-id="selected?.id"
+                @create="create"
+                @select="select"
+                @select-builtin="selectBuiltinRow"
+                @copy="copyBuiltin"
+            />
             <div v-if="selected" class="min-w-0 space-y-3 p-4">
                 <div class="flex flex-wrap items-center gap-2 text-sm">
                     <div v-if="canSelectDraftType" class="flex min-w-0 flex-1 items-center gap-2">
@@ -611,12 +557,14 @@ async function save(publish: boolean) {
                         v-for="name in palette"
                         :key="name"
                         type="button"
+                        :title="variableTitle(name)"
                         class="rounded border px-2 py-1 font-mono text-sm"
                         @click="insertVariable(name)"
                     >
                         {{ name }}
                     </button>
                 </div>
+                <TemplateSchemaHelp />
                 <p id="api-json-label" class="text-sm">
                     {{ t("resources.modelTemplates.editorSource") }}
                 </p>
@@ -630,6 +578,32 @@ async function save(publish: boolean) {
                     label-id="api-json-label"
                     :disabled="readonly || selectedBuiltin"
                 />
+                <details
+                    v-if="!readonly && !selectedBuiltin"
+                    data-testid="api-request-components"
+                    class="rounded-md border px-3 py-2 text-xs"
+                >
+                    <summary class="cursor-pointer select-none font-medium">
+                        {{ t("resources.modelTemplates.editorComponents") }}
+                    </summary>
+                    <p class="mt-1 text-muted-foreground">
+                        {{ t("resources.modelTemplates.editorComponentsHint") }}
+                    </p>
+                    <textarea
+                        v-model="componentsDraft"
+                        data-testid="api-request-components-json"
+                        spellcheck="false"
+                        class="mt-2 min-h-32 w-full rounded border bg-background p-2 font-mono text-[11px]"
+                    ></textarea>
+                    <p
+                        v-if="componentsError"
+                        role="alert"
+                        data-testid="api-request-components-error"
+                        class="mt-1 text-destructive"
+                    >
+                        {{ componentsError }}
+                    </p>
+                </details>
                 <ul
                     v-if="diagnostics.length"
                     role="alert"

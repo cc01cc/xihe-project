@@ -524,10 +524,10 @@ const router = createRouter({
                     meta: { resourceId: "model-templates" },
                 },
                 {
-                    path: "context-templates",
-                    name: "resources-context-templates",
-                    component: RESOURCE_VIEWS["context-templates"],
-                    meta: { resourceId: "context-templates" },
+                    path: "agent-templates",
+                    name: "resources-agent-templates",
+                    component: RESOURCE_VIEWS["agent-templates"],
+                    meta: { resourceId: "agent-templates" },
                 },
                 ...RESOURCE_DEFS.filter((def) => (def.gaps ?? []).length === 0).map((def) => ({
                     path: def.id,

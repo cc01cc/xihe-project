@@ -46,7 +46,7 @@ function mountNav() {
 describe("ResourceNav (task-2165 / WUI-007)", () => {
     it("renders available entries with full-foreground contrast and no unavailable badge", () => {
         const wrapper = mountNav();
-        for (const id of ["model-templates", "context-templates"]) {
+        for (const id of ["model-templates", "agent-templates"]) {
             const entry = wrapper.get(`[data-testid="settings-nav-resource-${id}"]`);
             expect(entry.classes()).toContain("text-foreground");
             expect(entry.classes()).not.toContain("text-muted-foreground");
@@ -81,7 +81,7 @@ describe("ResourceNav (task-2165 / WUI-007)", () => {
             "credentials",
             "skills",
             "model-templates",
-            "context-templates",
+            "agent-templates",
         ]) {
             const entry = wrapper.get(`[data-testid="settings-nav-resource-${id}"]`);
             expect(entry.find("svg").classes()).not.toContain("lucide-circle");

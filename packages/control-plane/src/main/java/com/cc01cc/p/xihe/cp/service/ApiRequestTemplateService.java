@@ -447,7 +447,8 @@ public class ApiRequestTemplateService {
                     throw invalid("Template API Type is immutable");
                 }
             }
-            if (status.equals("published") && !validator.validate(type, typeVersion, value.path("bodySource").asText()).valid()) {
+            if (status.equals("published")
+                    && !publishedBodyValid(type, typeVersion, value.path("bodySource").asText())) {
                 throw invalid("API Type validation failed; retain the source as a draft");
             }
             JsonNode old = previous.get(key);
@@ -466,6 +467,24 @@ public class ApiRequestTemplateService {
             }
         }
         return persisted;
+    }
+
+    /**
+     * task-2199 / WUI-014: chat keeps the existing shape validator. The publish validator is
+     * chat-only today, so a non-chat template would otherwise never be publishable even though
+     * the template library intentionally supports every API Type. Until the validator grows
+     * operation-specific shapes, a non-chat body must still be one strict JSON object.
+     */
+    boolean publishedBodyValid(String type, int typeVersion, String bodySource) {
+        if ("chat".equals(types.operation(type, typeVersion))) {
+            return validator.validate(type, typeVersion, bodySource).valid();
+        }
+        try {
+            JsonNode body = json.readTree(bodySource == null ? "" : bodySource);
+            return body != null && body.isObject();
+        } catch (JacksonException invalidJson) {
+            return false;
+        }
     }
 
     private void validateMaps(String layer, UUID user, UUID workspace, Map<String, String> entries, ArrayNode proposed) {

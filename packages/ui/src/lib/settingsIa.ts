@@ -4,6 +4,12 @@ import {
     type ConfigDomain,
     type ConfigLayer,
 } from "../stores/config";
+import {
+    AGENT_TEMPLATES_RESOURCE_DEF,
+    BUILTIN_TOOLS_RESOURCE_DEF,
+    MODEL_TEMPLATES_RESOURCE_DEF,
+    TOOL_FACES_RESOURCE_DEF,
+} from "./resourcePageDefs";
 
 /**
  * PLAN-0752 M1：层 × 域矩阵、路由解析、左栏分组的纯逻辑层。
@@ -239,7 +245,7 @@ export type ResourceId =
     | "tool-descriptors"
     | "tool-faces"
     | "model-templates"
-    | "context-templates";
+    | "agent-templates";
 
 /**
  * 资源左栏的分组（task-1494 / tool-and-mcp-design §1）。
@@ -364,69 +370,13 @@ export const RESOURCE_DEFS: readonly ResourceDef[] = [
     },
 ];
 
-/**
- * task-1686：内置工具不是资源实体，但它是资源区「工具」组里的一个**可编辑面**。
- *
- * <p>单独定义、不塞进 `RESOURCE_DEFS`：后者回答「有资源实体的资源」，被
- * `resourceGroups()`、资源详情路由与工作区资源页共同消费；把工具分类塞进去会让
- * 「四个资源 × 层」的实体矩阵凭空多出一格，也会给一个没有 `:pk` 详情面的 id 注册详情路由。
- * 本定义只供资源模块的**导航与页面宿主**使用（`resourceNavGroups()` / `resourceDef()`）。</p>
- *
- * <p>descriptor 详情有三层配置：实例定义默认值与硬边界，工作区只能收紧，会话只写
- * 实际值。资源页本身承载 INSTANCE / WORKSPACE 两层入口；会话入口由会话配置面板
- * 复用同一组件。`tool-faces` 只是分类/审批形状的次级页，不承载运行参数。</p>
- */
-const BUILTIN_TOOLS_RESOURCE_DEF = {
-    id: "tool-descriptors",
-    labelKey: "settings.builtInTools",
-    navGroup: "tools",
-    layerRules: [{ layer: "INSTANCE" }, { layer: "WORKSPACE", needsWorkspace: true }],
-    defaultLayer: "INSTANCE",
-} satisfies ResourceDef;
-
-/**
- * task-1857: tool classification stays reachable as a secondary page. It is not a second
- * descriptor surface and does not own runtime parameter values.
- */
-const TOOL_FACES_RESOURCE_DEF = {
-    id: "tool-faces",
-    labelKey: "settings.builtInToolsClassification",
-    navGroup: "tools",
-    layerRules: [{ layer: "INSTANCE" }],
-    defaultLayer: "INSTANCE",
-} satisfies ResourceDef;
-
-/**
- * task-2085: model request templates are config-backed, not a new entity table.
- * The page is a resource-area host for discovery and projection only.
- */
-const MODEL_TEMPLATES_RESOURCE_DEF = {
-    id: "model-templates",
-    labelKey: "resources.modelTemplates.navLabel",
-    navGroup: "resources",
-    layerRules: [{ layer: "USER" }],
-    defaultLayer: "USER",
-} satisfies ResourceDef;
-
-/**
- * task-2086: context templates are a separate config-backed resource page.
- * They keep ContextTemplateService as the only cross-layer resolver.
- */
-const CONTEXT_TEMPLATES_RESOURCE_DEF = {
-    id: "context-templates",
-    labelKey: "resources.contextTemplates.navLabel",
-    navGroup: "resources",
-    layerRules: [{ layer: "USER" }],
-    defaultLayer: "USER",
-} satisfies ResourceDef;
-
 /** 资源面导航与页面宿主可解析的全部 id（实体资源 + 资源区工具面）。 */
 const RESOURCE_PAGE_DEFS: readonly ResourceDef[] = [
     ...RESOURCE_DEFS,
     BUILTIN_TOOLS_RESOURCE_DEF,
     TOOL_FACES_RESOURCE_DEF,
     MODEL_TEMPLATES_RESOURCE_DEF,
-    CONTEXT_TEMPLATES_RESOURCE_DEF,
+    AGENT_TEMPLATES_RESOURCE_DEF,
 ];
 
 export function isResourceId(value: unknown): value is ResourceId {

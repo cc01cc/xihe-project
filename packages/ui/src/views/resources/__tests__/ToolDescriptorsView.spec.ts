@@ -125,7 +125,7 @@ describe("ToolDescriptorsView", () => {
         );
         expect(
             wrapper.get('[data-testid="tool-descriptor-row-execute_command"]').attributes("title"),
-        ).toBe("Run a foreground command.");
+        ).toBe(i18n.global.t("resources.toolDescriptors.tools.execute_command.description"));
         await wrapper.get('[data-testid="tool-descriptor-row-execute_command"]').trigger("click");
 
         expect(
@@ -139,7 +139,7 @@ describe("ToolDescriptorsView", () => {
                 .attributes("aria-controls"),
         ).toBe("tool-descriptor-detail");
         expect(wrapper.get('[data-testid="tool-descriptor-detail"]').text()).toContain(
-            "Timeout seconds",
+            i18n.global.t("resources.toolDescriptors.parameters.timeout.label"),
         );
         const parameterValues = wrapper.findAll('[data-testid^="tool-descriptor-value-"]');
         expect(parameterValues.map((input) => input.attributes("data-testid"))).toEqual([
@@ -262,17 +262,17 @@ describe("ToolDescriptorsView", () => {
         expect(service.listWorkspaceToolDescriptors).not.toHaveBeenCalled();
     });
 
-    it("does not call the instance surface when the workspace layer has no workspace", async () => {
+    it("WUI-021: the workspace deep link falls back to the instance surface", async () => {
         const service = await import("../../../services/toolDescriptors");
         routeQuery.value = { layer: "WORKSPACE" };
 
         const wrapper = await mountView();
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="tool-descriptors-workspace-required"]').text()).toContain(
-            i18n.global.t("resources.reasonNoWorkspace"),
+        expect(wrapper.find('[data-testid="tool-descriptors-workspace-required"]').exists()).toBe(
+            false,
         );
-        expect(service.listToolDescriptors).not.toHaveBeenCalled();
+        expect(service.listToolDescriptors).toHaveBeenCalled();
         expect(service.listWorkspaceToolDescriptors).not.toHaveBeenCalled();
     });
 });

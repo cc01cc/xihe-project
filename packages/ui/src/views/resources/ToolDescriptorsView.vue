@@ -6,7 +6,6 @@ import { ArrowLeft, ChevronRight, SlidersHorizontal, Wrench } from "@lucide/vue"
 import { toast } from "vue-sonner";
 
 import { presentCauseError } from "../../lib/errorMessages";
-import { readTabWorkspaceId } from "../../lib/workspaceContext";
 import { useAuthStore } from "../../stores/auth";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -63,18 +62,13 @@ const explicitWorkspaceId = computed(() => {
  * tab workspace; the instance layer must not silently inherit it. Workspace hosts pass an
  * explicit id and session hosts pass a session id, so both keep their existing semantics.
  */
-const requestedLayer = computed<"instance" | "workspace" | null>(() => {
+const requestedLayer = computed<"instance" | null>(() => {
     const raw = route.query.layer;
     if (typeof raw !== "string") return null;
     const normalized = raw.trim().toLowerCase();
-    if (normalized === "instance" || normalized === "workspace") return normalized;
-    return null;
+    return normalized === "instance" ? "instance" : null;
 });
-const workspaceId = computed(
-    () =>
-        explicitWorkspaceId.value ||
-        (requestedLayer.value === "workspace" ? readTabWorkspaceId() || "" : ""),
-);
+const workspaceId = computed(() => explicitWorkspaceId.value);
 const sessionId = computed(() => (props.sessionId ?? "").trim());
 
 const descriptors = ref<ToolDescriptorView[]>([]);
@@ -102,8 +96,6 @@ const writeLayer = computed<ToolLayer>(() => {
     if (explicitWorkspaceId.value) return "workspace";
     return requestedLayer.value ?? "instance";
 });
-const workspaceRequired = computed(() => writeLayer.value === "workspace" && !workspaceId.value);
-
 const writeAllowed = computed(() => {
     if (writeLayer.value === "session") return canWriteSession.value;
     if (writeLayer.value === "workspace") return canWriteWorkspace.value;
@@ -118,7 +110,8 @@ const selectedParameters = computed(() =>
     selected.value ? parameterProperties(selected.value) : [],
 );
 
-const { parameterName } = useToolDescriptorPresentation();
+const { parameterName, toolDisplayName, toolDescription, capabilityLabel } =
+    useToolDescriptorPresentation();
 
 function resetDrafts(descriptor: ToolDescriptorView | null): void {
     if (!descriptor) {
@@ -154,12 +147,6 @@ function selectDescriptor(descriptor: ToolDescriptorView): void {
 async function load(): Promise<void> {
     loading.value = true;
     error.value = null;
-    if (workspaceRequired.value) {
-        descriptors.value = [];
-        selectedId.value = null;
-        loading.value = false;
-        return;
-    }
     try {
         const loaded = sessionId.value
             ? await listSessionToolDescriptors(sessionId.value, workspaceId.value || null)
@@ -264,14 +251,6 @@ onMounted(() => {
             @retry="load"
         />
 
-        <div
-            v-if="workspaceRequired"
-            data-testid="tool-descriptors-workspace-required"
-            class="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
-        >
-            {{ t("resources.reasonNoWorkspace") }}
-        </div>
-
         <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.45fr)]">
             <Card>
                 <CardHeader class="pb-2">
@@ -300,7 +279,7 @@ onMounted(() => {
                             :key="descriptor.id"
                             type="button"
                             :data-testid="`tool-descriptor-row-${descriptor.id}`"
-                            :title="descriptor.description"
+                            :title="toolDescription(descriptor)"
                             :aria-current="selectedId === descriptor.id ? 'true' : undefined"
                             aria-controls="tool-descriptor-detail"
                             class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors hover:bg-muted"
@@ -309,10 +288,13 @@ onMounted(() => {
                         >
                             <span class="min-w-0">
                                 <span class="block truncate font-medium">{{
-                                    descriptor.displayName
+                                    toolDisplayName(descriptor)
                                 }}</span>
+                                <code class="block truncate text-[10px] text-muted-foreground">
+                                    {{ descriptor.id }}
+                                </code>
                                 <span class="block truncate text-muted-foreground">
-                                    {{ descriptor.description }}
+                                    {{ toolDescription(descriptor) }}
                                 </span>
                             </span>
                             <span class="flex shrink-0 items-center gap-1">
@@ -328,12 +310,14 @@ onMounted(() => {
                 <CardHeader class="pb-2">
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <CardTitle class="text-sm">{{ selected.displayName }}</CardTitle>
+                            <CardTitle class="text-sm">{{ toolDisplayName(selected) }}</CardTitle>
                             <p class="mt-1 text-xs text-muted-foreground">
-                                {{ selected.description }}
+                                {{ toolDescription(selected) }}
                             </p>
                         </div>
-                        <Badge variant="secondary">{{ selected.capabilityAtom }}</Badge>
+                        <Badge variant="secondary">{{
+                            capabilityLabel(selected.capabilityAtom)
+                        }}</Badge>
                     </div>
                 </CardHeader>
                 <CardContent class="space-y-4">

@@ -13,7 +13,6 @@ import { readTabWorkspaceId } from "../../../lib/workspaceContext";
 import {
     parseTemplates,
     readTemplateConfig,
-    validateTemplate,
     type TemplateDiagnostic,
 } from "../../../services/apiRequestTemplates";
 import { useAuthStore } from "../../../stores/auth";
@@ -28,8 +27,10 @@ import {
     refsForRevision,
     templateFamilyKey,
     withTemplateRow,
+    type TemplateCopyTypeOption,
     type TemplateRow,
 } from "./templateLibrary";
+import { validateTemplateForPublish } from "./templateValidation";
 import {
     useModelRequestTemplateLibrary,
     type TemplateReadScope,
@@ -140,6 +141,32 @@ const copySource = ref<TemplateRow | null>(null);
 const copySaving = ref(false);
 const copyError = ref("");
 const copyDiagnostics = ref<TemplateDiagnostic[]>([]);
+const copyTypeOptions = computed<TemplateCopyTypeOption[]>(() => {
+    const options = new Map<string, TemplateCopyTypeOption>();
+    const add = (option: TemplateCopyTypeOption) => {
+        const key = `${option.apiTypeId}@${option.apiTypeVersion}`;
+        if (!options.has(key)) options.set(key, option);
+    };
+    for (const family of families.value) {
+        if (family.builtin && family.latestPublished) {
+            add({
+                apiTypeId: family.latestPublished.apiTypeId,
+                apiTypeVersion: family.latestPublished.apiTypeVersion,
+                bodySource: family.latestPublished.bodySource,
+                components: family.latestPublished.components,
+            });
+        }
+    }
+    if (copySource.value) {
+        add({
+            apiTypeId: copySource.value.apiTypeId,
+            apiTypeVersion: copySource.value.apiTypeVersion,
+            bodySource: copySource.value.bodySource,
+            components: copySource.value.components,
+        });
+    }
+    return [...options.values()];
+});
 
 function failureText(scope: TemplateReadScope): string {
     switch (scope) {
@@ -208,6 +235,9 @@ async function submitCopy(payload: {
     description: string;
     bodySource: string;
     publish: boolean;
+    apiTypeId: string;
+    apiTypeVersion: number;
+    components?: unknown[];
 }): Promise<void> {
     const source = copySource.value;
     if (!source || copySaving.value) return;
@@ -221,9 +251,12 @@ async function submitCopy(payload: {
             description: payload.description,
             bodySource: payload.bodySource,
             status: payload.publish ? "published" : "draft",
+            apiTypeId: payload.apiTypeId,
+            apiTypeVersion: payload.apiTypeVersion,
+            components: payload.components,
         });
         if (payload.publish) {
-            const result = await validateTemplate(draft);
+            const result = await validateTemplateForPublish(draft);
             if (!result.valid) {
                 copyDiagnostics.value = result.diagnostics;
                 copyError.value = t("resources.modelTemplates.copyPublishInvalid");
@@ -407,6 +440,7 @@ onMounted(reload);
             :saving="copySaving"
             :error="copyError"
             :diagnostics="copyDiagnostics"
+            :type-options="copyTypeOptions"
             @close="closeCopy"
             @submit="submitCopy"
         />

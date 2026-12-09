@@ -1,0 +1,736 @@
+export const i18nRoot = "resources";
+
+export const shardMessages = {
+    "zh-Hans": {
+        modelTemplates: {
+            navLabel: "请求模板",
+            description:
+                "查看平台内置、工作区默认与个人请求模板。存储仍在 model-config；CP 的 ApiRequestTemplateService 继续负责内建、修订、绑定与 Session 固定。",
+            refresh: "刷新",
+            loading: "正在读取请求模板…",
+            partialInstance: "平台层模板未读取，列表可能不完整。",
+            partialUser: "个人层模板未读取，列表可能不完整。",
+            partialWorkspaceDefault: "工作区默认层模板未读取，列表可能不完整。",
+            partialWorkspace: "本工作区层绑定未读取，引用可能不完整。",
+            partialConnections: "连接列表读取失败，引用只显示连接 id。",
+            partialSessions: "会话列表读取失败，Session 固定引用未统计。",
+            partialGeneric: "有一部分内容暂时无法加载，结果可能不完整。",
+            searchPlaceholder: "搜索名称、说明或 API 类型",
+            filterAll: "全部",
+            filterBuiltin: "内置",
+            filterCustom: "自定义",
+            groupBuiltin: "平台内置",
+            groupWorkspaceDefault: "工作区默认",
+            groupMine: "我的模板",
+            groupWorkspace: "本工作区模板",
+            builtinBadge: "内置",
+            customBadge: "自定义",
+            sourceInstance: "平台层",
+            sourceWorkspaceDefault: "工作区默认层",
+            sourceUser: "我的层",
+            sourceWorkspace: "本工作区层",
+            statusDraft: "草稿",
+            statusPublished: "已发布",
+            currentRevision: "当前修订",
+            latestPublished: "最新发布",
+            revisionCount: "修订数",
+            referenceCount: "引用数",
+            revisionSummary: "本修订 {selected} · 全部 {total}",
+            revisions: "版本历史",
+            revisionVersion: "v{n}",
+            revisionRefs: "{count} 条引用",
+            references: "引用",
+            referencesEmpty: "当前没有发现引用。",
+            referencesEmptyRevision: "本修订没有引用；该模板其他修订共有 {count} 条引用。",
+            referencesScopeNote:
+                "引用来自 model-config 的 connectionDefaultTemplates、providerModelBindings 与会话固定字段。CP 在派发时仍有最终解析权，本页不重算优先级。",
+            refKindConnectionDefault: "连接默认模板",
+            refKindModelBinding: "按模型绑定",
+            refKindSessionPin: "Session 固定",
+            refBindingSession: "Session",
+            refModel: "模型 {model}",
+            refConnectionUnknown: "连接 {id}（当前不可见）",
+            refVersion: "v{version}",
+            refBindingLayer: "绑定层：{layer}",
+            refTemplateLayer: "模板层：{layer}",
+            effectiveTitle: "生效模板与来源",
+            effectiveBody:
+                "每条绑定记录自带层、模板 id 与版本；被引用的版本就是该绑定的生效版本。没有显式绑定时由 CP 回落到内置默认。",
+            diffTitle: "版本差异",
+            diffPrevious: "与上一修订对比",
+            diffBuiltin: "与平台内置对比",
+            diffNoBase: "没有可对比的基线：这是首个修订，且同一 API 类型没有内置模板。",
+            diffSame: "两个修订的正文相同。",
+            rawJson: "原始 JSON（只读）",
+            rawJsonHint: "原始 JSON 只作为高级查看入口；普通流程使用默认模板与引导副本。",
+            copyToMine: "创建我的副本",
+            editInSettings: "在设置中编辑",
+            editTemplate: "编辑模板",
+            newTemplate: "新建模板",
+            editorTitle: "请求模板编辑器",
+            editorDescription:
+                "创建、复制和发布请求模板。存储仍在 model-config；连接默认与按模型绑定继续在设置中维护。",
+            editorLoading: "正在读取模板…",
+            editorLoadFailed: "模板读取失败，暂时无法编辑。",
+            editorUntitled: "未命名请求模板",
+            editorDefaultUnavailable: "此 API Type 的内置模板不可用",
+            editorNameRequired: "请输入模板名称",
+            editorValidationFailed: "模板校验请求失败",
+            editorFallbackEmpty: "尚未选中模板：新建一个，或从左侧选择已有版本",
+            editorTemplates: "请求模板",
+            editorName: "名称",
+            editorDescriptionLabel: "说明",
+            editorSource: "API 请求 JSON 原文",
+            editorComponents: "上下文组件（可选，JSON 数组）",
+            editorComponentsHint:
+                "与请求正文冻结在同一个版本里；留空表示该版本不内嵌组件，由上下文 resolver 提供默认值。",
+            editorComponentsInvalid: "上下文组件不是合法 JSON，请修正后再保存。",
+            editorComponentsArrayRequired: "上下文组件必须是 JSON 数组。",
+            editorRawHelpShort: "保存草稿保留原文；发布前校验并生成新版本。",
+            editorAbout: "关于模板",
+            editorRawHelp:
+                "保存草稿保留原文；发布时校验 API Type。编辑已发布版本会生成新版本。模板只能改请求体（bodySource 与变量绑定），响应与流式形状由 apiType 固定，不能通过模板修改。",
+            editorBuiltinReadonly: "内置模板只读。需要修改时，请复制为我的模板。",
+            editorBuiltinSection: "内置模板（只读）",
+            editorCopyToMine: "复制为我的模板",
+            editorCopyName: "{name} 副本",
+            editorCopyDescription: "基于内置模板复制，可自由修改。",
+            editorCopied: "已复制为草稿，编辑后保存即可。",
+            newTemplateTemplateType: "新建模板使用的 API 类型",
+            builtinSuffix: "（内置）",
+            editorDirty: "有未保存的修改，保存后再关闭。",
+            editorDiscardConfirm: "仍有未保存修改；再次关闭将丢弃这些修改。",
+            copyTitle: "以此模板创建我的副本",
+            copyDescription: "正文默认沿用来源模板；只有需要改请求结构时才展开高级编辑。",
+            copyTypeLabel: "API 类型（确认或切换）",
+            copyTypeHint:
+                "默认继承来源类型；切换后会重建为目标类型的默认正文，发布前仍会校验请求体。",
+            copySuffix: "副本",
+            copyName: "名称",
+            copyNamePlaceholder: "例如：我的 OpenAI Chat 模板",
+            copyNameRequired: "请填写名称。",
+            copyDescriptionLabel: "说明（可选）",
+            copyAdvanced: "高级：编辑原始 JSON",
+            copyAdvancedHint: "严格 JSON；变量槽位沿用现有规则，发布前会走 CP 校验。",
+            copyBodyRequired: "正文不能为空。",
+            copySaveDraft: "保存草稿",
+            copySavePublish: "保存并发布",
+            copySaving: "保存中…",
+            copyCancel: "取消",
+            copySaved: "副本已保存到我的模板。",
+            copySaveFailed: "保存副本失败，请稍后重试。",
+            copyPublishInvalid: "模板未通过校验，请查看诊断后重试。",
+            copySource: "来源：{name} v{version}",
+            copyDiagnostics: "校验诊断",
+            emptyTitle: "还没有请求模板",
+            emptyBody: "平台内置模板尚未同步，且当前层没有自定义模板。",
+            noMatchTitle: "没有匹配的模板",
+            noMatchBody: "调整搜索或筛选条件后再看。",
+            clearFilters: "清除筛选",
+            selectHint: "从左侧选择一个模板查看修订、引用与试发。",
+            bodyTitle: "请求正文",
+            componentsTitle: "上下文组件（同一模板版本）",
+            componentsBody:
+                "这些组件与请求正文一起冻结在同一个请求模板版本里；内部仍由上下文 resolver 解析，但用户只需绑定这一个版本。",
+            help: {
+                title: "模板字段与变量说明",
+                fieldsTitle: "模板字段",
+                variablesTitle: "请求变量（xh.*）",
+                typeLabel: "类型",
+                classLabel: "类别",
+                sampleLabel: "示例",
+                positionLabel: "允许位置",
+                fields: {
+                    id: {
+                        label: "模板 ID",
+                        description: "模板的稳定标识；复制时会生成新 id，已有绑定不会被改写。",
+                    },
+                    version: {
+                        label: "修订号",
+                        description: "同一模板的版本号；发布新修订时递增，旧修订保持可追溯。",
+                    },
+                    name: {
+                        label: "名称",
+                        description: "面向用户的显示名，只用于列表与选择器。",
+                    },
+                    description: {
+                        label: "说明",
+                        description: "可选的一句话说明，帮助区分同类型模板。",
+                    },
+                    apiTypeId: {
+                        label: "API 类型",
+                        description:
+                            "决定出站请求的 wire 形状（chat、embedding 等）；类型与连接必须匹配。",
+                    },
+                    apiTypeVersion: {
+                        label: "API 类型版本",
+                        description: "所选 API 类型的契约版本；与 apiTypeId 一起定位请求形状。",
+                    },
+                    bodySource: {
+                        label: "请求正文",
+                        description:
+                            "严格 JSON 请求体；用 xh.* 变量槽位引用上下文值，模型字段只能使用只读 model 槽。",
+                    },
+                    status: {
+                        label: "状态",
+                        description:
+                            "草稿可继续编辑；已发布修订可被连接、模型或会话固定，且不能原地修改。",
+                    },
+                },
+                variables: {
+                    user_input: {
+                        description: "当前用户这一轮的输入内容。",
+                        position: "任意字符串字段（tools 数组除外）。",
+                    },
+                    agent_instructions: {
+                        description: "智能体的系统提示词或职责说明。",
+                        position: "任意字符串字段（tools 数组除外）。",
+                    },
+                    skill_catalog: {
+                        description:
+                            "模型可见的技能目录块；没有技能时渲染为空块，不会静默删除槽位。",
+                        position: "任意字符串字段（tools 数组除外）。",
+                    },
+                    agent_memory: {
+                        description:
+                            "模型可见的智能体记忆块；没有记忆时渲染为空块，不会静默删除槽位。",
+                        position: "任意字符串字段（tools 数组除外）。",
+                    },
+                    model: {
+                        description: "只读模型槽；运行时决定实际模型名。",
+                        position: "只能作为 $.model 的完整 token。",
+                    },
+                    conversation_history: {
+                        description: "结构化会话历史；会整体替换消息数组中的一个元素。",
+                        position: "只能作为 $.messages[*] 或 $.input[*] 的完整元素。",
+                    },
+                    tools: {
+                        description: "已授权工具清单；会整体替换 tools 数组中的一个元素。",
+                        position: "只能作为 $.tools[*] 的完整元素。",
+                    },
+                    rag_context: {
+                        description: "检索上下文；位置受 RAG 白名单限制。",
+                        position: "仅限 RAG 数据角色内容或 tool_result 白名单位置。",
+                    },
+                },
+            },
+            probeTitle: "试发",
+            probeHint:
+                "用所选连接的凭据真实发送一次当前请求体，回显原始状态、响应前 200 字节与耗时。同一条连接 10 秒内只能试发一次。",
+            probeConnection: "连接",
+            probeNoConnections: "该 API Type 还没有可用连接，先去 Provider 里新建一条。",
+            probeModel: "模型",
+            probeRun: "试发",
+            probeRunning: "发送中…",
+            probeOutcome: "结果",
+            probeOk: "成功",
+            probeFailed: "失败",
+            probeStatus: "HTTP 状态",
+            probeElapsed: "耗时",
+            probeErrorCode: "错误码",
+            probeTransport: "传输错误",
+            probeFirst200: "响应前 200 字节",
+            probeNeedsConnection: "先选一条连接与模型，再试发。",
+            probeRateLimited: "同一条连接 10 秒内只能试发一次，请稍候再试。",
+        },
+        toolDescriptors: {
+            title: "内置工具",
+            description:
+                "按每个工具自己的参数架构配置。实例定义默认值与硬边界，工作区只能收紧，会话只设定实际值；每项显示当前生效值与来源层。",
+            listTitle: "工具",
+            loading: "正在读取工具描述…",
+            empty: "暂无工具描述",
+            loadFailed: "工具描述加载失败，请稍后重试。",
+            saveFailed: "工具配置保存失败，请检查边界后重试。",
+            saved: "工具配置已保存",
+            refresh: "刷新",
+            save: "保存",
+            saving: "保存中…",
+            readOnly: "当前层只读：你的权限不足以修改这一层的工具配置。",
+            noParameters: "该工具没有可配置的运行参数。",
+            selectHint: "从左侧选择一个工具查看参数与来源层。",
+            effective: "生效值",
+            value: "实际值",
+            revision: "修订 {n}",
+            levels: "可配置层：{levels}",
+            layerInstance: "实例层",
+            layerWorkspace: "工作区层",
+            layerSession: "会话层",
+            sourceInstanceDefault: "实例默认",
+            sourceInstanceValue: "实例值",
+            sourceWorkspaceDefault: "工作区默认",
+            sourceSessionValue: "会话实际值",
+            toolFallbackName: "工具 {id}",
+            runtimeToolDescription: "内置运行时工具。",
+            mcpToolDescription: "从已绑定 MCP 服务器发现的工具。",
+            tools: {
+                read_file: { name: "读取文件", description: "读取工作区中的文件内容。" },
+                write_file: { name: "写入文件", description: "把内容写入工作区文件。" },
+                execute_command: {
+                    name: "执行命令",
+                    description: "在工作区沙箱中运行前台 shell 命令。",
+                },
+                start_background_process: {
+                    name: "启动后台进程",
+                    description: "启动长时间运行的后台命令并返回 jobId。",
+                },
+                web_fetch: {
+                    name: "抓取网页",
+                    description:
+                        "抓取 URL 并返回 text、html 或 markdown；运行时只允许公网 HTTPS 且不跟随重定向。",
+                },
+                browser_navigate: {
+                    name: "浏览器打开页面",
+                    description: "内置宿主浏览器工具。",
+                },
+                browser_snapshot: {
+                    name: "浏览器快照",
+                    description: "内置宿主浏览器工具。",
+                },
+                browser_click: {
+                    name: "浏览器点击",
+                    description: "内置宿主浏览器工具。",
+                },
+                browser_take_screenshot: {
+                    name: "浏览器截图",
+                    description: "内置宿主浏览器工具。",
+                },
+                read_command_output: {
+                    name: "读取命令输出",
+                    description: "按 artifact id 读取保留的后台输出。",
+                },
+                terminal_start: { name: "启动终端", description: "交互式 MXC PTY 终端工具。" },
+                terminal_write: { name: "终端写入", description: "交互式 MXC PTY 终端工具。" },
+                terminal_read: { name: "终端读取", description: "交互式 MXC PTY 终端工具。" },
+                terminal_resize: {
+                    name: "调整终端大小",
+                    description: "交互式 MXC PTY 终端工具。",
+                },
+                terminal_close: { name: "关闭终端", description: "交互式 MXC PTY 终端工具。" },
+                terminal_wait: { name: "等待终端", description: "交互式 MXC PTY 终端工具。" },
+            },
+            parameters: {
+                timeout: {
+                    label: "超时（秒）",
+                    description: "单次调用的同步预算，范围 1–30 秒，默认 30 秒。",
+                },
+                truncate_limit: {
+                    label: "预览字节数",
+                    description: "内联输出预览的最大字节数，默认 4096。",
+                },
+                format: {
+                    label: "输出格式",
+                    description: "text、html 或 markdown，默认 markdown。",
+                },
+                limit: {
+                    label: "分页字节数",
+                    description: "单页最多返回的字节数，默认 65536。",
+                },
+                stream: {
+                    label: "输出流",
+                    description: "stdout 或 stderr，默认 stdout。",
+                },
+                waitMs: {
+                    label: "等待毫秒数",
+                    description: "终端等待上限，范围 1–30000 毫秒，默认 500。",
+                },
+            },
+            capabilities: {
+                read: "读取",
+                write: "写入",
+                delete: "删除",
+                exec: "执行命令",
+                network: "出网访问",
+                credentialUse: "使用凭证",
+            },
+        },
+    },
+    en: {
+        modelTemplates: {
+            navLabel: "Request templates",
+            description:
+                "Inspect platform built-in, workspace-default and personal request templates. Storage remains in model-config; ApiRequestTemplateService still owns built-ins, revisions, bindings and Session pins.",
+            refresh: "Refresh",
+            loading: "Reading request templates…",
+            partialInstance: "The platform layer could not be read; the list may be incomplete.",
+            partialUser: "Your layer could not be read; the list may be incomplete.",
+            partialWorkspaceDefault:
+                "The workspace-default layer could not be read; the list may be incomplete.",
+            partialWorkspace:
+                "This workspace's bindings could not be read; references may be incomplete.",
+            partialConnections:
+                "The connection list could not be read; references show connection ids only.",
+            partialSessions: "The Session list could not be read; Session pins are not counted.",
+            partialGeneric: "One read surface did not load; the result may be incomplete.",
+            searchPlaceholder: "Search name, description or API type",
+            filterAll: "All",
+            filterBuiltin: "Built-in",
+            filterCustom: "Custom",
+            groupBuiltin: "Platform built-ins",
+            groupWorkspaceDefault: "Workspace default",
+            groupMine: "My templates",
+            groupWorkspace: "This workspace",
+            builtinBadge: "Built-in",
+            customBadge: "Custom",
+            sourceInstance: "Platform layer",
+            sourceWorkspaceDefault: "Workspace-default layer",
+            sourceUser: "My layer",
+            sourceWorkspace: "This workspace layer",
+            statusDraft: "Draft",
+            statusPublished: "Published",
+            currentRevision: "Current revision",
+            latestPublished: "Latest published",
+            revisionCount: "Revisions",
+            referenceCount: "References",
+            revisionSummary: "This revision {selected} · all {total}",
+            revisions: "Version history",
+            revisionVersion: "v{n}",
+            revisionRefs: "{count} reference(s)",
+            references: "References",
+            referencesEmpty: "No references were found in the current read surfaces.",
+            referencesEmptyRevision:
+                "This revision has no references; other revisions of this template have {count} in total.",
+            referencesScopeNote:
+                "References come from model-config connectionDefaultTemplates, providerModelBindings and Session pin fields. CP still owns the final dispatch resolution; this page does not recompute precedence.",
+            refKindConnectionDefault: "Connection default template",
+            refKindModelBinding: "Per-model binding",
+            refKindSessionPin: "Session pin",
+            refBindingSession: "Session",
+            refModel: "Model {model}",
+            refConnectionUnknown: "Connection {id} (not visible)",
+            refVersion: "v{version}",
+            refBindingLayer: "Binding layer: {layer}",
+            refTemplateLayer: "Template layer: {layer}",
+            effectiveTitle: "Effective template and source",
+            effectiveBody:
+                "Each binding stores its layer, template id and version; the pinned version is that binding's effective version. Without an explicit binding, CP falls back to the built-in default.",
+            diffTitle: "Revision diff",
+            diffPrevious: "Compare with previous revision",
+            diffBuiltin: "Compare with platform built-in",
+            diffNoBase:
+                "No comparison baseline: this is the first revision and no built-in template exists for the same API type.",
+            diffSame: "The two revisions have the same body.",
+            rawJson: "Raw JSON (read-only)",
+            rawJsonHint:
+                "Raw JSON is an advanced read-only entry; the normal flow uses the default template and guided copy.",
+            copyToMine: "Create my copy",
+            editInSettings: "Edit in settings",
+            editTemplate: "Edit template",
+            newTemplate: "New template",
+            editorTitle: "Request template editor",
+            editorDescription:
+                "Create, copy and publish request templates. Storage stays in model-config; connection defaults and per-model bindings stay in settings.",
+            editorLoading: "Loading templates…",
+            editorLoadFailed: "Templates could not be loaded, so editing is unavailable.",
+            editorUntitled: "Untitled request template",
+            editorDefaultUnavailable: "Built-in template is unavailable for this API Type",
+            editorNameRequired: "Enter a template name",
+            editorValidationFailed: "Template validation request failed",
+            editorFallbackEmpty:
+                "No template selected: create one, or pick an existing version on the left",
+            editorTemplates: "Request templates",
+            editorName: "Name",
+            editorDescriptionLabel: "Description",
+            editorSource: "API request JSON source",
+            editorComponents: "Context components (optional JSON array)",
+            editorComponentsHint:
+                "Frozen with the request body in the same revision; leave empty when this revision carries no inline components and the context resolver supplies defaults.",
+            editorComponentsInvalid:
+                "Context components are not valid JSON; fix them before saving.",
+            editorComponentsArrayRequired: "Context components must be a JSON array.",
+            editorRawHelpShort:
+                "Drafts preserve the source; publishing validates and creates a new version.",
+            editorAbout: "About templates",
+            editorRawHelp:
+                "Drafts preserve the source. Publishing validates the API Type. Editing a published version creates a new version. Templates can only change the request body (bodySource and variable bindings); the response and streaming shapes are fixed by the apiType and cannot be changed by a template.",
+            editorBuiltinReadonly:
+                "Built-in templates are read-only. Copy one to make an editable template.",
+            editorBuiltinSection: "Built-in templates (read-only)",
+            editorCopyToMine: "Copy as my template",
+            editorCopyName: "Copy of {name}",
+            editorCopyDescription: "Copied from a built-in template; edit it freely.",
+            editorCopied: "Copied as a draft; edit and save it.",
+            newTemplateTemplateType: "API type for the new template",
+            builtinSuffix: " · Built-in",
+            editorDirty: "You have unsaved changes. Save before closing.",
+            editorDiscardConfirm: "Unsaved changes remain; closing again will discard them.",
+            copyTitle: "Create my copy from this template",
+            copyDescription:
+                "The body starts from the source template; expand advanced editing only when the request shape must change.",
+            copyTypeLabel: "API type (confirm or change)",
+            copyTypeHint:
+                "The source type is inherited by default; changing it rebuilds the target type's default body, and publishing still validates the request body.",
+            copySuffix: "copy",
+            copyName: "Name",
+            copyNamePlaceholder: "For example: My OpenAI Chat template",
+            copyNameRequired: "Enter a name.",
+            copyDescriptionLabel: "Description (optional)",
+            copyAdvanced: "Advanced: edit raw JSON",
+            copyAdvancedHint:
+                "Strict JSON; variable slots follow the existing rules and publishing runs CP validation.",
+            copyBodyRequired: "The body must not be empty.",
+            copySaveDraft: "Save draft",
+            copySavePublish: "Save and publish",
+            copySaving: "Saving…",
+            copyCancel: "Cancel",
+            copySaved: "The copy was saved to your templates.",
+            copySaveFailed: "Could not save the copy. Please retry.",
+            copyPublishInvalid:
+                "The template did not pass validation; review the diagnostics and retry.",
+            copySource: "Source: {name} v{version}",
+            copyDiagnostics: "Validation diagnostics",
+            emptyTitle: "No request templates yet",
+            emptyBody:
+                "Platform built-ins have not synced and the current layer has no custom templates.",
+            noMatchTitle: "No matching templates",
+            noMatchBody: "Adjust the search or filter and try again.",
+            clearFilters: "Clear filters",
+            selectHint: "Select a template on the left to inspect revisions, references and probe.",
+            bodyTitle: "Request body",
+            componentsTitle: "Context components (same template revision)",
+            componentsBody:
+                "These components are frozen together with the request body in one request-template revision; the context resolver still runs internally, but users bind only this revision.",
+            help: {
+                title: "Template fields and variables",
+                fieldsTitle: "Template fields",
+                variablesTitle: "Request variables (xh.*)",
+                typeLabel: "Type",
+                classLabel: "Class",
+                sampleLabel: "Sample",
+                positionLabel: "Allowed position",
+                fields: {
+                    id: {
+                        label: "Template ID",
+                        description:
+                            "Stable template identity; copying creates a new id and never rewrites existing bindings.",
+                    },
+                    version: {
+                        label: "Revision",
+                        description:
+                            "Revision number within one template; publishing a new revision increments it and keeps old revisions traceable.",
+                    },
+                    name: {
+                        label: "Name",
+                        description: "User-facing label used by lists and pickers.",
+                    },
+                    description: {
+                        label: "Description",
+                        description:
+                            "Optional one-line explanation to distinguish templates of the same type.",
+                    },
+                    apiTypeId: {
+                        label: "API type",
+                        description:
+                            "Determines the outgoing wire shape (chat, embedding, ...); the connection must match this type.",
+                    },
+                    apiTypeVersion: {
+                        label: "API type version",
+                        description:
+                            "Contract version of the selected API type; together with apiTypeId it locates the request shape.",
+                    },
+                    bodySource: {
+                        label: "Request body",
+                        description:
+                            "Strict JSON request body; use xh.* slots for context values and the read-only model slot for the model field.",
+                    },
+                    status: {
+                        label: "Status",
+                        description:
+                            "Drafts stay editable; a published revision can be pinned by a connection, model or Session and is immutable in place.",
+                    },
+                },
+                variables: {
+                    user_input: {
+                        description: "Current user turn content.",
+                        position: "Any string field except the tools array.",
+                    },
+                    agent_instructions: {
+                        description: "Agent instructions or system prompt.",
+                        position: "Any string field except the tools array.",
+                    },
+                    skill_catalog: {
+                        description:
+                            "Model-visible skill catalog block; an empty catalog renders an empty block rather than dropping the slot.",
+                        position: "Any string field except the tools array.",
+                    },
+                    agent_memory: {
+                        description:
+                            "Model-visible agent memory block; empty memory renders an empty block rather than dropping the slot.",
+                        position: "Any string field except the tools array.",
+                    },
+                    model: {
+                        description:
+                            "Read-only model slot; the runtime supplies the actual model name.",
+                        position: "Only as the exact token at $.model.",
+                    },
+                    conversation_history: {
+                        description:
+                            "Structured conversation history; it replaces one element of the message array.",
+                        position: "Only as a complete element of $.messages[*] or $.input[*].",
+                    },
+                    tools: {
+                        description:
+                            "Authorized tool list; it replaces one element of the tools array.",
+                        position: "Only as a complete element of $.tools[*].",
+                    },
+                    rag_context: {
+                        description:
+                            "Retrieved context; placement is restricted by the RAG whitelist.",
+                        position: "Only RAG data-role content or tool_result whitelist positions.",
+                    },
+                },
+            },
+            probeTitle: "Test send",
+            probeHint:
+                "Sends the current request body once with the selected connection's credential, then shows the raw status, the first 200 response bytes and the elapsed time. One probe per connection every 10 seconds.",
+            probeConnection: "Connection",
+            probeNoConnections:
+                "No connection is available for this API Type yet. Create one in Providers first.",
+            probeModel: "Model",
+            probeRun: "Test send",
+            probeRunning: "Sending…",
+            probeOutcome: "Result",
+            probeOk: "Succeeded",
+            probeFailed: "Failed",
+            probeStatus: "HTTP status",
+            probeElapsed: "Elapsed",
+            probeErrorCode: "Error code",
+            probeTransport: "Transport error",
+            probeFirst200: "First 200 response bytes",
+            probeNeedsConnection: "Pick a connection and a model before sending.",
+            probeRateLimited: "One probe per connection every 10 seconds. Try again shortly.",
+        },
+        toolDescriptors: {
+            title: "Built-in tools",
+            description:
+                "Configure each tool through its own parameter schema. The instance sets defaults and hard bounds; workspaces can only narrow them; sessions only set actual values. Every value shows its effective source layer.",
+            listTitle: "Tools",
+            loading: "Reading tool descriptors…",
+            empty: "No tool descriptors",
+            loadFailed: "Could not load tool descriptors. Please retry.",
+            saveFailed: "Could not save the tool settings. Check the bounds and retry.",
+            saved: "Tool settings saved",
+            refresh: "Refresh",
+            save: "Save",
+            saving: "Saving…",
+            readOnly: "This layer is read-only for your account.",
+            noParameters: "This tool has no configurable runtime parameters.",
+            selectHint: "Select a tool on the left to inspect parameters and source layers.",
+            effective: "Effective",
+            value: "Actual value",
+            revision: "Revision {n}",
+            levels: "Configurable layers: {levels}",
+            layerInstance: "Instance",
+            layerWorkspace: "Workspace",
+            layerSession: "Session",
+            sourceInstanceDefault: "Instance default",
+            sourceInstanceValue: "Instance value",
+            sourceWorkspaceDefault: "Workspace default",
+            sourceSessionValue: "Session actual",
+            toolFallbackName: "Tool {id}",
+            runtimeToolDescription: "Built-in runtime tool.",
+            mcpToolDescription: "Tool discovered from a bound MCP server.",
+            tools: {
+                read_file: {
+                    name: "Read file",
+                    description: "Read a file from the workspace.",
+                },
+                write_file: {
+                    name: "Write file",
+                    description: "Write content into a workspace file.",
+                },
+                execute_command: {
+                    name: "Execute command",
+                    description: "Run a foreground shell command in the workspace sandbox.",
+                },
+                start_background_process: {
+                    name: "Start background process",
+                    description: "Start a long-running background command and return a jobId.",
+                },
+                web_fetch: {
+                    name: "Fetch web page",
+                    description:
+                        "Fetch a URL and return text, html or markdown; the runtime only allows public HTTPS and does not follow redirects.",
+                },
+                browser_navigate: {
+                    name: "Browser navigate",
+                    description: "Built-in host browser tool.",
+                },
+                browser_snapshot: {
+                    name: "Browser snapshot",
+                    description: "Built-in host browser tool.",
+                },
+                browser_click: {
+                    name: "Browser click",
+                    description: "Built-in host browser tool.",
+                },
+                browser_take_screenshot: {
+                    name: "Browser screenshot",
+                    description: "Built-in host browser tool.",
+                },
+                read_command_output: {
+                    name: "Read command output",
+                    description: "Read retained background output by artifact id.",
+                },
+                terminal_start: {
+                    name: "Start terminal",
+                    description: "Interactive MXC PTY terminal tool.",
+                },
+                terminal_write: {
+                    name: "Write to terminal",
+                    description: "Interactive MXC PTY terminal tool.",
+                },
+                terminal_read: {
+                    name: "Read terminal",
+                    description: "Interactive MXC PTY terminal tool.",
+                },
+                terminal_resize: {
+                    name: "Resize terminal",
+                    description: "Interactive MXC PTY terminal tool.",
+                },
+                terminal_close: {
+                    name: "Close terminal",
+                    description: "Interactive MXC PTY terminal tool.",
+                },
+                terminal_wait: {
+                    name: "Wait for terminal",
+                    description: "Interactive MXC PTY terminal tool.",
+                },
+            },
+            parameters: {
+                timeout: {
+                    label: "Timeout (seconds)",
+                    description: "Per-call synchronous budget, 1–30 seconds; default 30.",
+                },
+                truncate_limit: {
+                    label: "Preview bytes",
+                    description: "Maximum inline output preview bytes; default 4096.",
+                },
+                format: {
+                    label: "Output format",
+                    description: "text, html or markdown; default markdown.",
+                },
+                limit: {
+                    label: "Page size",
+                    description: "Maximum bytes returned in one page; default 65536.",
+                },
+                stream: {
+                    label: "Output stream",
+                    description: "stdout or stderr; default stdout.",
+                },
+                waitMs: {
+                    label: "Wait milliseconds",
+                    description: "Terminal wait limit, 1–30000 ms; default 500.",
+                },
+            },
+            capabilities: {
+                read: "Read",
+                write: "Write",
+                delete: "Delete",
+                exec: "Execute",
+                network: "Network access",
+                credentialUse: "Use credential",
+            },
+        },
+    },
+};

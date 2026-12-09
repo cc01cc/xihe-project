@@ -36,6 +36,8 @@ export const TEMPLATE_REFERENCE_LABEL_KEYS: Record<TemplateReferenceKind, string
 
 export interface TemplateRow extends ApiRequestTemplate {
     layer: TemplateSourceLayer;
+    /** Context components carried by the same request-template revision. */
+    components?: unknown[];
 }
 
 export interface TemplateFamily {
@@ -90,7 +92,20 @@ export interface NewTemplateDraftInput {
     description: string;
     bodySource: string;
     status: ApiRequestTemplate["status"];
+    /** Copy may explicitly confirm or change the API type; omitted keeps the source type. */
+    apiTypeId?: string;
+    apiTypeVersion?: number;
+    components?: unknown[];
     id?: string;
+}
+
+export interface TemplateCopyTypeOption {
+    apiTypeId: string;
+    apiTypeVersion: number;
+    /** Default body for this type, copied from its built-in template. */
+    bodySource: string;
+    /** Components shipped by the same built-in revision, if any. */
+    components?: unknown[];
 }
 
 export interface DiffBaseOption {
@@ -119,17 +134,22 @@ export function parseTemplateRows(
     entries: Record<string, string> | undefined,
     layer: TemplateSourceLayer,
 ): TemplateRow[] {
-    return parseTemplates(entries?.templates).map((item) => ({
-        id: item.id,
-        version: item.version,
-        name: item.name,
-        description: item.description,
-        apiTypeId: item.apiTypeId,
-        apiTypeVersion: item.apiTypeVersion,
-        bodySource: item.bodySource,
-        status: item.status,
-        layer,
-    }));
+    return parseTemplates(entries?.templates).map((item) => {
+        const components = (item as { components?: unknown }).components;
+        const row: TemplateRow = {
+            id: item.id,
+            version: item.version,
+            name: item.name,
+            description: item.description,
+            apiTypeId: item.apiTypeId,
+            apiTypeVersion: item.apiTypeVersion,
+            bodySource: item.bodySource,
+            status: item.status,
+            layer,
+        };
+        if (Array.isArray(components)) row.components = components;
+        return row;
+    });
 }
 
 export function buildFamilies(rows: readonly TemplateRow[]): TemplateFamily[] {
@@ -358,17 +378,21 @@ export function prettyBody(bodySource: string | undefined = ""): string {
     }
 }
 
-export function createTemplateDraft(input: NewTemplateDraftInput): ApiRequestTemplate {
+export function createTemplateDraft(
+    input: NewTemplateDraftInput,
+): ApiRequestTemplate & { components?: unknown[] } {
     const description = input.description.trim();
+    const components = input.components ?? input.source.components;
     return {
         id: input.id ?? createTemplateId(),
         version: 1,
         name: input.name.trim(),
         ...(description ? { description } : {}),
-        apiTypeId: input.source.apiTypeId,
-        apiTypeVersion: input.source.apiTypeVersion,
+        apiTypeId: input.apiTypeId ?? input.source.apiTypeId,
+        apiTypeVersion: input.apiTypeVersion ?? input.source.apiTypeVersion,
         bodySource: input.bodySource,
         status: input.status,
+        ...(Array.isArray(components) ? { components } : {}),
     };
 }
 

@@ -4,9 +4,9 @@ import { useI18n } from "vue-i18n";
 import {
     BookOpen,
     Circle,
-    FileStack,
     FileText,
     KeyRound,
+    LayoutTemplate,
     NotebookPen,
     Plug,
     Sparkles,
@@ -52,7 +52,7 @@ const RESOURCE_ICONS: Record<string, Component> = {
     "tool-descriptors": Wrench,
     "tool-faces": Wrench,
     "model-templates": FileText,
-    "context-templates": FileStack,
+    "agent-templates": LayoutTemplate,
 };
 
 function iconFor(id: string): Component {

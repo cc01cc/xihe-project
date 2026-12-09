@@ -1,73 +1,117 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SkillsResourceView from "../SkillsResourceView.vue";
 import { i18n } from "../../../i18n";
 
 /**
- * 技能资源页壳的单测。
- *
- * <p><b>D-1432 / task-41 + task-145 / DSD-1511</b>：WORKSPACE 层搬回工作区设置（D-1432），
- * 其后指路卡（`WorkspaceLayerMovedNotice`）也按「MVP 前不留请到别处」整件删除（task-145）。
- * 本页现在只剩 INSTANCE（全平台）与 USER（个人）两层；`?layer=WORKSPACE` 静默回落到
- * 默认可见层 = USER。</p>
- *
- * <p>承重判据：① WORKSPACE 深链与缺省层都落 USER，且退役指路节点反查为 0；
- * ② 小写 layer 仍认（解析器大小写不敏感）；③ prop 钉层盖过 query。</p>
+ * task-2199 / WUI-019: one list + scope filter. The two scopes are the same collection
+ * filtered by `definitionScope.type`; the page must not render two full-page modes.
  */
-const mocks = vi.hoisted(() => ({ query: {} as Record<string, unknown> }));
-vi.mock("vue-router", () => ({ useRoute: () => ({ query: mocks.query }) }));
-vi.mock("../../../components/settings/SkillsPanel.vue", () => ({
-    default: { name: "SkillsPanel", template: "<div data-testid='stub-skills-instance' />" },
+const mocks = vi.hoisted(() => ({
+    query: {} as Record<string, unknown>,
+    instanceSkills: [] as Array<Record<string, unknown>>,
+    personalSkills: [] as Array<Record<string, unknown>>,
+    hasAtom: vi.fn<(atom: string) => boolean>(),
 }));
-vi.mock("../../../components/resources/PersonalSkillsPanel.vue", () => ({
-    default: {
-        name: "PersonalSkillsPanel",
-        template: "<div data-testid='stub-skills-personal' />",
+
+vi.mock("vue-router", () => ({
+    useRoute: () => ({ query: mocks.query }),
+    RouterLink: { template: "<a><slot /></a>" },
+}));
+
+vi.mock("../../../composables/api", () => ({
+    api: {
+        listSkillDefinitions: async () => mocks.instanceSkills,
+        listPersonalSkills: async () => mocks.personalSkills,
+        getSkillDefinition: async () => ({ body: "body" }),
+        importSkillDefinitions: vi.fn<() => Promise<unknown>>(),
     },
 }));
 
+vi.mock("../../../stores/auth", () => ({
+    useAuthStore: () => ({
+        ensureSelfPermissions: vi.fn<() => Promise<void>>(),
+        hasInstanceAtom: mocks.hasAtom,
+    }),
+}));
+
+function skill(skillId: string, name: string, scope: "instance" | "user"): Record<string, unknown> {
+    return {
+        skillId,
+        name,
+        version: 1,
+        definitionScope: { type: scope },
+        description: `${name} description`,
+        bodyTokensEst: 10,
+        updatedAt: "2026-12-09T00:00:00Z",
+        sourcePath: `${name}.md`,
+        attachments: [],
+        oversize: false,
+        trusted: scope === "instance",
+    };
+}
+
 function mountView(props: Record<string, unknown> = {}) {
-    return mount(SkillsResourceView, { props, global: { plugins: [i18n] } });
+    return mount(SkillsResourceView, {
+        props,
+        global: {
+            plugins: [i18n],
+            stubs: {
+                PersonalSkillCreateDialog: true,
+                SkillsImportDialog: true,
+                RouterLink: { template: "<a><slot /></a>" },
+            },
+        },
+    });
 }
 
 beforeEach(() => {
     mocks.query = {};
+    mocks.instanceSkills = [skill("i1", "Platform skill", "instance")];
+    mocks.personalSkills = [skill("u1", "Mine", "user")];
+    mocks.hasAtom.mockReturnValue(true);
 });
 
-describe("SkillsResourceView — 层→面板映射（task-145 后：已迁层静默回落）", () => {
-    it("INSTANCE → SkillsPanel（全平台）", () => {
+describe("SkillsResourceView — one list with scope filter", () => {
+    it("renders both scopes in one list", async () => {
+        const wrapper = mountView();
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="skills-unified-list"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="skill-item-i1"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="skill-item-u1"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="stub-skills-instance"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="stub-skills-personal"]').exists()).toBe(false);
+    });
+
+    it("filters within the same list instead of switching pages", async () => {
+        const wrapper = mountView();
+        await flushPromises();
+
+        await wrapper.get('[data-testid="skills-scope-filter-user"]').trigger("click");
+        expect(wrapper.find('[data-testid="skill-item-u1"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="skill-item-i1"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="skills-scope-filter-instance"]').trigger("click");
+        expect(wrapper.find('[data-testid="skill-item-i1"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="skill-item-u1"]').exists()).toBe(false);
+    });
+
+    it("pins the filter from ?layer=INSTANCE", async () => {
         mocks.query = { layer: "INSTANCE" };
-        const w = mountView();
-        expect(w.find('[data-testid="stub-skills-instance"]').exists()).toBe(true);
-        expect(w.find('[data-testid="stub-skills-personal"]').exists()).toBe(false);
+        const wrapper = mountView();
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="skill-item-i1"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="skill-item-u1"]').exists()).toBe(false);
     });
 
-    it("USER → PersonalSkillsPanel（个人层不受搬迁影响）", () => {
+    it("prop layer wins over the query", async () => {
         mocks.query = { layer: "USER" };
-        expect(mountView().find('[data-testid="stub-skills-personal"]').exists()).toBe(true);
-    });
+        const wrapper = mountView({ layer: "INSTANCE" });
+        await flushPromises();
 
-    it("小写 ?layer=instance 也认（resolveResourceLayer 大小写不敏感）", () => {
-        mocks.query = { layer: "instance" };
-        expect(mountView().find('[data-testid="stub-skills-instance"]').exists()).toBe(true);
-    });
-
-    it("已迁层深链 ?layer=WORKSPACE ⇒ 静默回落 USER，退役指路节点反查为 0", () => {
-        mocks.query = { layer: "WORKSPACE" };
-        const w = mountView();
-        expect(w.find('[data-testid="stub-skills-personal"]').exists()).toBe(true);
-        expect(w.find('[data-testid="workspace-layer-moved"]').exists()).toBe(false);
-        expect(w.find('[data-testid="workspace-layer-moved-action"]').exists()).toBe(false);
-    });
-
-    it("缺省层 ⇒ 默认可见层 = USER（skills 的声明默认层 WORKSPACE 已迁出）", () => {
-        expect(mountView().find('[data-testid="stub-skills-personal"]').exists()).toBe(true);
-    });
-
-    it("task-210：prop 钉层盖过 ?layer=", () => {
-        mocks.query = { layer: "USER" };
-        const w = mountView({ layer: "INSTANCE" });
-        expect(w.find('[data-testid="stub-skills-instance"]').exists()).toBe(true);
-        expect(w.find('[data-testid="stub-skills-personal"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="skill-item-i1"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="skill-item-u1"]').exists()).toBe(false);
     });
 });

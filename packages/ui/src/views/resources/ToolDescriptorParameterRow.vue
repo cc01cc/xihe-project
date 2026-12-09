@@ -31,6 +31,7 @@ const {
     t,
     parameterName,
     parameterLabel,
+    parameterDescription,
     sourceLabel,
     boundLabel,
     hardBound,
@@ -52,7 +53,7 @@ function updateMax(raw: string): void {
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
                 <p class="text-sm font-medium">{{ parameterLabel(property) }}</p>
-                <p class="text-xs text-muted-foreground">{{ property.description }}</p>
+                <p class="text-xs text-muted-foreground">{{ parameterDescription(property) }}</p>
             </div>
             <code class="text-[11px] text-muted-foreground">{{ property.type }}</code>
         </div>

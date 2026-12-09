@@ -17,6 +17,69 @@ import {
 export function useToolDescriptorPresentation() {
     const { t } = useI18n();
 
+    const toolNameKeys: Record<string, string> = {
+        read_file: "resources.toolDescriptors.tools.read_file.name",
+        write_file: "resources.toolDescriptors.tools.write_file.name",
+        execute_command: "resources.toolDescriptors.tools.execute_command.name",
+        start_background_process: "resources.toolDescriptors.tools.start_background_process.name",
+        web_fetch: "resources.toolDescriptors.tools.web_fetch.name",
+        browser_navigate: "resources.toolDescriptors.tools.browser_navigate.name",
+        browser_snapshot: "resources.toolDescriptors.tools.browser_snapshot.name",
+        browser_click: "resources.toolDescriptors.tools.browser_click.name",
+        browser_take_screenshot: "resources.toolDescriptors.tools.browser_take_screenshot.name",
+        read_command_output: "resources.toolDescriptors.tools.read_command_output.name",
+        terminal_start: "resources.toolDescriptors.tools.terminal_start.name",
+        terminal_write: "resources.toolDescriptors.tools.terminal_write.name",
+        terminal_read: "resources.toolDescriptors.tools.terminal_read.name",
+        terminal_resize: "resources.toolDescriptors.tools.terminal_resize.name",
+        terminal_close: "resources.toolDescriptors.tools.terminal_close.name",
+        terminal_wait: "resources.toolDescriptors.tools.terminal_wait.name",
+    };
+    const toolDescriptionKeys: Record<string, string> = {
+        read_file: "resources.toolDescriptors.tools.read_file.description",
+        write_file: "resources.toolDescriptors.tools.write_file.description",
+        execute_command: "resources.toolDescriptors.tools.execute_command.description",
+        start_background_process:
+            "resources.toolDescriptors.tools.start_background_process.description",
+        web_fetch: "resources.toolDescriptors.tools.web_fetch.description",
+        browser_navigate: "resources.toolDescriptors.tools.browser_navigate.description",
+        browser_snapshot: "resources.toolDescriptors.tools.browser_snapshot.description",
+        browser_click: "resources.toolDescriptors.tools.browser_click.description",
+        browser_take_screenshot:
+            "resources.toolDescriptors.tools.browser_take_screenshot.description",
+        read_command_output: "resources.toolDescriptors.tools.read_command_output.description",
+        terminal_start: "resources.toolDescriptors.tools.terminal_start.description",
+        terminal_write: "resources.toolDescriptors.tools.terminal_write.description",
+        terminal_read: "resources.toolDescriptors.tools.terminal_read.description",
+        terminal_resize: "resources.toolDescriptors.tools.terminal_resize.description",
+        terminal_close: "resources.toolDescriptors.tools.terminal_close.description",
+        terminal_wait: "resources.toolDescriptors.tools.terminal_wait.description",
+    };
+    const parameterLabelKeys: Record<string, string> = {
+        timeout: "resources.toolDescriptors.parameters.timeout.label",
+        truncate_limit: "resources.toolDescriptors.parameters.truncate_limit.label",
+        format: "resources.toolDescriptors.parameters.format.label",
+        limit: "resources.toolDescriptors.parameters.limit.label",
+        stream: "resources.toolDescriptors.parameters.stream.label",
+        waitMs: "resources.toolDescriptors.parameters.waitMs.label",
+    };
+    const parameterDescriptionKeys: Record<string, string> = {
+        timeout: "resources.toolDescriptors.parameters.timeout.description",
+        truncate_limit: "resources.toolDescriptors.parameters.truncate_limit.description",
+        format: "resources.toolDescriptors.parameters.format.description",
+        limit: "resources.toolDescriptors.parameters.limit.description",
+        stream: "resources.toolDescriptors.parameters.stream.description",
+        waitMs: "resources.toolDescriptors.parameters.waitMs.description",
+    };
+    const capabilityKeys: Record<string, string> = {
+        "action:read": "resources.toolDescriptors.capabilities.read",
+        "action:write": "resources.toolDescriptors.capabilities.write",
+        "action:delete": "resources.toolDescriptors.capabilities.delete",
+        "action:exec": "resources.toolDescriptors.capabilities.exec",
+        "action:network": "resources.toolDescriptors.capabilities.network",
+        "action:credential_use": "resources.toolDescriptors.capabilities.credentialUse",
+    };
+
     const layerLabelKeys: Record<ToolLayer, string> = {
         instance: "resources.toolDescriptors.layerInstance",
         workspace: "resources.toolDescriptors.layerWorkspace",
@@ -34,8 +97,35 @@ export function useToolDescriptorPresentation() {
         return property.name ?? "";
     }
 
+    function toolDisplayName(descriptor: ToolDescriptorView): string {
+        const key = toolNameKeys[descriptor.id];
+        return key
+            ? t(key)
+            : t("resources.toolDescriptors.toolFallbackName", { id: descriptor.id });
+    }
+
+    function toolDescription(descriptor: ToolDescriptorView): string {
+        const key = toolDescriptionKeys[descriptor.id];
+        if (key) return t(key);
+        if (descriptor.source === "MCP") {
+            return t("resources.toolDescriptors.mcpToolDescription");
+        }
+        return t("resources.toolDescriptors.runtimeToolDescription");
+    }
+
     function parameterLabel(property: ToolParameterProperty): string {
-        return property.title || parameterName(property);
+        const key = parameterLabelKeys[parameterName(property)];
+        return key ? t(key) : property.title || parameterName(property);
+    }
+
+    function parameterDescription(property: ToolParameterProperty): string {
+        const key = parameterDescriptionKeys[parameterName(property)];
+        return key ? t(key) : (property.description ?? "");
+    }
+
+    function capabilityLabel(atom: string): string {
+        const key = capabilityKeys[atom];
+        return key ? t(key) : atom;
     }
 
     function sourceLabel(value: string): string {
@@ -78,6 +168,10 @@ export function useToolDescriptorPresentation() {
         parameterProperties,
         parameterName,
         parameterLabel,
+        parameterDescription,
+        toolDisplayName,
+        toolDescription,
+        capabilityLabel,
         sourceLabel,
         boundLabel,
         hardBound,

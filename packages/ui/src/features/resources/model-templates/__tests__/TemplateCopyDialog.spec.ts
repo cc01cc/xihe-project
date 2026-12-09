@@ -16,7 +16,11 @@ const source: TemplateRow = {
     layer: "instance",
 };
 
-function mountDialog() {
+const XH_USER_INPUT = "$".concat("{xh.user_input}");
+const EMBEDDING_BODY = `{"input":${JSON.stringify(XH_USER_INPUT)}}`;
+const EMBEDDING_BODY_PRETTY = `{\n  "input": ${JSON.stringify(XH_USER_INPUT)}\n}`;
+
+function mountDialog(overrides: Record<string, unknown> = {}) {
     return mount(TemplateCopyDialog, {
         props: {
             open: true,
@@ -24,6 +28,7 @@ function mountDialog() {
             saving: false,
             error: "",
             diagnostics: [],
+            ...overrides,
         },
         global: {
             plugins: [i18n],
@@ -70,6 +75,8 @@ describe("TemplateCopyDialog", () => {
             description: "Mine",
             bodySource: '{"model":"custom"}',
             publish: false,
+            apiTypeId: "openai-chat-completions",
+            apiTypeVersion: 1,
         });
 
         await wrapper.get('[data-testid="model-template-copy-publish"]').trigger("click");
@@ -85,5 +92,37 @@ describe("TemplateCopyDialog", () => {
         expect(wrapper.get('[data-testid="model-template-copy-error"]').text()).toContain(
             i18n.global.t("resources.modelTemplates.copyNameRequired"),
         );
+    });
+
+    it("confirms the API type and rebuilds the default body when it changes", async () => {
+        const wrapper = mountDialog({
+            typeOptions: [
+                {
+                    apiTypeId: "openai-chat-completions",
+                    apiTypeVersion: 1,
+                    bodySource: '{"model":"x"}',
+                },
+                {
+                    apiTypeId: "openai-embeddings",
+                    apiTypeVersion: 1,
+                    bodySource: EMBEDDING_BODY,
+                },
+            ],
+        });
+
+        await wrapper
+            .get('[data-testid="model-template-copy-type"]')
+            .setValue("openai-embeddings@1");
+        expect(wrapper.get('[data-testid="model-template-copy-body"]').element).toHaveProperty(
+            "value",
+            EMBEDDING_BODY_PRETTY,
+        );
+
+        await wrapper.get('[data-testid="model-template-copy-draft"]').trigger("click");
+        expect(wrapper.emitted("submit")?.at(-1)?.[0]).toMatchObject({
+            apiTypeId: "openai-embeddings",
+            apiTypeVersion: 1,
+            bodySource: EMBEDDING_BODY_PRETTY,
+        });
     });
 });

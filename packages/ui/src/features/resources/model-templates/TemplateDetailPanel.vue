@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { BookOpen, Copy, GitCompareArrows, History, Link2, Pencil } from "@lucide/vue";
+import { BookOpen, Copy, FileJson, GitCompareArrows, History, Link2, Pencil } from "@lucide/vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatApiType } from "@/lib/apiTypeLabels";
 import DiffViewer from "../../workspace/components/DiffViewer.vue";
 import ContextTemplatesPanelProbeBar from "../../../components/settings/ContextTemplatesPanelProbeBar.vue";
+import TemplateSchemaHelp from "../../../components/settings/TemplateSchemaHelp.vue";
 import type { ProviderConnection } from "../../../types/providerConnection";
+import JsonSourceView from "./JsonSourceView.vue";
 import TemplateReferenceList from "./TemplateReferenceList.vue";
 import {
     diffBaseOptions,
@@ -69,9 +71,10 @@ const diffModified = computed(() => prettyBody(props.selectedRow.bodySource));
 const diffSame = computed(
     () => diffBase.value !== null && diffOriginal.value === diffModified.value,
 );
-const rawBody = computed(() => prettyBody(props.selectedRow.bodySource));
-
 const sourceLabel = computed(() => t(TEMPLATE_LAYER_LABEL_KEYS[props.family.layer]));
+const componentsJson = computed(() =>
+    props.selectedRow.components ? JSON.stringify(props.selectedRow.components, null, 2) : "",
+);
 
 function statusLabel(status: TemplateRow["status"]): string {
     return status === "published"
@@ -144,6 +147,75 @@ function referenceCountFor(version: number): number {
                 </Button>
             </div>
         </header>
+
+        <section class="space-y-2" :aria-label="t('resources.modelTemplates.bodyTitle')">
+            <h3 class="flex items-center gap-1.5 text-sm font-medium">
+                <FileJson class="size-4" aria-hidden="true" />
+                {{ t("resources.modelTemplates.bodyTitle") }}
+            </h3>
+            <JsonSourceView :value="selectedRow.bodySource" test-id="model-template-body" />
+        </section>
+
+        <section
+            v-if="componentsJson"
+            data-testid="model-template-components"
+            class="space-y-2"
+            :aria-label="t('resources.modelTemplates.componentsTitle')"
+        >
+            <h3 class="flex items-center gap-1.5 text-sm font-medium">
+                <BookOpen class="size-4" aria-hidden="true" />
+                {{ t("resources.modelTemplates.componentsTitle") }}
+            </h3>
+            <p class="text-xs text-muted-foreground">
+                {{ t("resources.modelTemplates.componentsBody") }}
+            </p>
+            <JsonSourceView :value="componentsJson" test-id="model-template-components-json" />
+        </section>
+
+        <details class="rounded-md border px-3 py-2 text-xs">
+            <summary
+                class="flex cursor-pointer items-center gap-1.5 select-none text-sm font-medium"
+            >
+                <GitCompareArrows class="size-4" aria-hidden="true" />
+                {{ t("resources.modelTemplates.diffTitle") }}
+            </summary>
+            <div class="mt-2 space-y-2">
+                <div v-if="diffOptions.length > 0" class="flex flex-wrap gap-2">
+                    <Button
+                        v-for="option in diffOptions"
+                        :key="option.id"
+                        type="button"
+                        size="sm"
+                        :variant="diffBaseId === option.id ? 'secondary' : 'outline'"
+                        @click="diffBaseId = option.id"
+                    >
+                        {{ diffOptionLabel(option.id) }} ·
+                        {{
+                            t("resources.modelTemplates.revisionVersion", {
+                                n: option.row.version,
+                            })
+                        }}
+                    </Button>
+                </div>
+                <div data-testid="model-template-diff" :data-base="diffBase?.id ?? ''">
+                    <p v-if="!diffBase" class="text-xs text-muted-foreground">
+                        {{ t("resources.modelTemplates.diffNoBase") }}
+                    </p>
+                    <p v-else-if="diffSame" class="text-xs text-muted-foreground">
+                        {{ t("resources.modelTemplates.diffSame") }}
+                    </p>
+                    <div v-else class="h-80 overflow-hidden rounded-md border">
+                        <DiffViewer
+                            :original="diffOriginal"
+                            :modified="diffModified"
+                            language="json"
+                        />
+                    </div>
+                </div>
+            </div>
+        </details>
+
+        <TemplateSchemaHelp />
 
         <dl class="grid gap-2 rounded-md border bg-muted/20 p-3 text-xs sm:grid-cols-4">
             <div>
@@ -256,37 +328,6 @@ function referenceCountFor(version: number): number {
             </p>
         </section>
 
-        <section class="space-y-2" :aria-label="t('resources.modelTemplates.diffTitle')">
-            <h3 class="flex items-center gap-1.5 text-sm font-medium">
-                <GitCompareArrows class="size-4" aria-hidden="true" />
-                {{ t("resources.modelTemplates.diffTitle") }}
-            </h3>
-            <div v-if="diffOptions.length > 0" class="flex flex-wrap gap-2">
-                <Button
-                    v-for="option in diffOptions"
-                    :key="option.id"
-                    type="button"
-                    size="sm"
-                    :variant="diffBaseId === option.id ? 'secondary' : 'outline'"
-                    @click="diffBaseId = option.id"
-                >
-                    {{ diffOptionLabel(option.id) }} ·
-                    {{ t("resources.modelTemplates.revisionVersion", { n: option.row.version }) }}
-                </Button>
-            </div>
-            <div data-testid="model-template-diff" :data-base="diffBase?.id ?? ''">
-                <p v-if="!diffBase" class="text-xs text-muted-foreground">
-                    {{ t("resources.modelTemplates.diffNoBase") }}
-                </p>
-                <p v-else-if="diffSame" class="text-xs text-muted-foreground">
-                    {{ t("resources.modelTemplates.diffSame") }}
-                </p>
-                <div v-else class="h-80 overflow-hidden rounded-md border">
-                    <DiffViewer :original="diffOriginal" :modified="diffModified" language="json" />
-                </div>
-            </div>
-        </section>
-
         <details data-testid="model-template-raw-json" class="rounded-md border px-3 py-2 text-xs">
             <summary class="cursor-pointer select-none font-medium">
                 <BookOpen class="mr-1 inline size-3.5" aria-hidden="true" />
@@ -295,9 +336,11 @@ function referenceCountFor(version: number): number {
             <p class="mt-1 text-muted-foreground">
                 {{ t("resources.modelTemplates.rawJsonHint") }}
             </p>
-            <pre
-                class="mt-2 max-h-64 overflow-auto rounded bg-muted p-2 font-mono text-[11px] whitespace-pre-wrap break-all"
-                >{{ rawBody }}</pre>
+            <JsonSourceView
+                class="mt-2"
+                :value="selectedRow.bodySource"
+                test-id="model-template-raw-json-source"
+            />
         </details>
 
         <div data-testid="model-template-probe">

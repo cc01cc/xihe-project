@@ -178,4 +178,22 @@ describe("model request template projection", () => {
         expect(replaced).toHaveLength(2);
         expect(replaced[1]?.name).toBe("Renamed");
     });
+
+    it("keeps context components on the same request-template revision", () => {
+        const source = {
+            ...template("with-components", 1, "published", "Composite"),
+            components: [{ type: "system_prompt", enabled: true }],
+        };
+        const rows = parseTemplateRows({ templates: JSON.stringify([source]) }, "user");
+        expect(rows[0]?.components).toEqual(source.components);
+
+        const draft = createTemplateDraft({
+            source: rows[0]!,
+            name: "Composite copy",
+            description: "",
+            bodySource: source.bodySource,
+            status: "draft",
+        });
+        expect(draft.components).toEqual(source.components);
+    });
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import Dialog from "@/components/ui/dialog/Dialog.vue";
 import DialogContent from "@/components/ui/dialog/DialogContent.vue";
@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatApiType } from "@/lib/apiTypeLabels";
 import type { TemplateDiagnostic } from "@/services/apiRequestTemplates";
-import { prettyBody, type TemplateRow } from "./templateLibrary";
+import { prettyBody, type TemplateCopyTypeOption, type TemplateRow } from "./templateLibrary";
 
 const props = defineProps<{
     open: boolean;
@@ -20,6 +20,8 @@ const props = defineProps<{
     saving: boolean;
     error: string;
     diagnostics: TemplateDiagnostic[];
+    /** Explicit API Type choices; the source type is the default/confirmed value. */
+    typeOptions?: TemplateCopyTypeOption[];
 }>();
 
 const emit = defineEmits<{
@@ -30,6 +32,9 @@ const emit = defineEmits<{
             description: string;
             bodySource: string;
             publish: boolean;
+            apiTypeId: string;
+            apiTypeVersion: number;
+            components?: unknown[];
         },
     ];
 }>();
@@ -39,6 +44,10 @@ const name = ref("");
 const description = ref("");
 const bodySource = ref("");
 const localError = ref("");
+const apiTypeId = ref("");
+const apiTypeVersion = ref(0);
+const components = ref<unknown[] | undefined>();
+const selectedTypeKey = computed(() => `${apiTypeId.value}@${apiTypeVersion.value}`);
 
 watch(
     () => [props.open, props.source] as const,
@@ -47,10 +56,24 @@ watch(
         name.value = `${source.name} ${t("resources.modelTemplates.copySuffix")}`.trim();
         description.value = source.description ?? "";
         bodySource.value = prettyBody(source.bodySource);
+        apiTypeId.value = source.apiTypeId;
+        apiTypeVersion.value = source.apiTypeVersion;
+        components.value = source.components;
         localError.value = "";
     },
     { immediate: true },
 );
+
+function selectType(value: string): void {
+    const option = (props.typeOptions ?? []).find(
+        (candidate) => `${candidate.apiTypeId}@${candidate.apiTypeVersion}` === value,
+    );
+    if (!option) return;
+    apiTypeId.value = option.apiTypeId;
+    apiTypeVersion.value = option.apiTypeVersion;
+    bodySource.value = prettyBody(option.bodySource);
+    components.value = option.components;
+}
 
 function submit(publish: boolean): void {
     if (props.saving) return;
@@ -68,6 +91,9 @@ function submit(publish: boolean): void {
         description: description.value.trim(),
         bodySource: bodySource.value,
         publish,
+        apiTypeId: apiTypeId.value,
+        apiTypeVersion: apiTypeVersion.value,
+        components: components.value,
     });
 }
 </script>
@@ -96,6 +122,33 @@ function submit(publish: boolean): void {
                         {{ formatApiType(source.apiTypeId, source.apiTypeVersion, t) }}
                     </p>
                 </div>
+
+                <label class="grid gap-1 text-sm">
+                    <span>{{ t("resources.modelTemplates.copyTypeLabel") }}</span>
+                    <select
+                        v-if="(typeOptions ?? []).length > 0"
+                        :value="selectedTypeKey"
+                        data-testid="model-template-copy-type"
+                        class="h-9 rounded-md border bg-background px-2 text-sm"
+                        @change="
+                            (event: Event) => selectType((event.target as HTMLSelectElement).value)
+                        "
+                    >
+                        <option
+                            v-for="option in typeOptions"
+                            :key="`${option.apiTypeId}@${option.apiTypeVersion}`"
+                            :value="`${option.apiTypeId}@${option.apiTypeVersion}`"
+                        >
+                            {{ formatApiType(option.apiTypeId, option.apiTypeVersion, t) }}
+                        </option>
+                    </select>
+                    <span v-else class="text-sm text-muted-foreground">
+                        {{ formatApiType(apiTypeId, apiTypeVersion, t) }}
+                    </span>
+                    <span class="text-xs leading-relaxed text-muted-foreground">
+                        {{ t("resources.modelTemplates.copyTypeHint") }}
+                    </span>
+                </label>
 
                 <label class="grid gap-1 text-sm">
                     <span>{{ t("resources.modelTemplates.copyName") }}</span>
