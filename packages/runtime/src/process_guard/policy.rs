@@ -1,4 +1,8 @@
 // task-1331: moved verbatim out of process_guard.rs (pure split, no behaviour change).
+//
+// task-2169: this module is NOT Windows-gated. `job_mxc_adapter` is compiled on
+// every host and calls the policy builder directly, so the builder must stay
+// available on Linux even though MXC itself reports `UNSUPPORTED_PLATFORM` there.
 
 use super::*;
 
@@ -244,6 +248,26 @@ pub fn build_mxc_policy_checked(request: &MxcPolicyRequest) -> MxcEnvResult<serd
         },
         "ui": { "disable": false }
     }))
+}
+
+/// Strips the Windows extended-length prefix so the policy carries a path MXC
+/// accepts. This is policy serialization, not probe execution: it stays
+/// available on every host because the policy builder is compiled on every host.
+pub fn mxc_path(path: &Path) -> String {
+    let value = path.to_string_lossy();
+    if let Some(unc) = value.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{unc}")
+    } else {
+        value.strip_prefix(r"\\?\").unwrap_or(&value).to_string()
+    }
+}
+
+pub fn quote_windows_argument(value: &str) -> String {
+    if value.is_empty() || value.chars().any(char::is_whitespace) {
+        format!("\"{}\"", value.replace('"', "\\\""))
+    } else {
+        value.to_string()
+    }
 }
 
 /// MXC policy `process.timeout` when the caller asks for no deadline.

@@ -4,7 +4,7 @@
     const WS: &str = "ws1";
 
     #[allow(async_fn_in_trait)]
-    trait TestRestoreAliases {
+    trait RestoreTestSupport {
         async fn restore_preview(
             &self,
             workspace_id: &str,
@@ -27,7 +27,7 @@
         ) -> Result<SliceBlob>;
     }
 
-    impl TestRestoreAliases for ShadowGit {
+    impl RestoreTestSupport for ShadowGit {
         async fn restore_preview(
             &self,
             workspace_id: &str,

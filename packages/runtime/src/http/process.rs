@@ -52,11 +52,15 @@ pub struct JobStartRequest {
     /// contract (container `resolve_job_timeout` maps `Some(0)` to unlimited).
     #[serde(default)]
     pub timeout_secs: u64,
-    /// Accepted for contract compatibility. The current Docker path cannot
-    /// carry `cwd`/`env` through `start_background_process`; backend adapters
-    /// (PLAN-0392+) will consume them.
+    /// Working directory for the process. Direct-attach host and MXC adapters
+    /// consume it; the Docker background-process path cannot carry it and
+    /// returns an explicit unsupported result when it is provided.
     #[serde(default)]
     pub cwd: Option<String>,
+    /// Environment overrides for the process. Direct-attach host and MXC
+    /// adapters consume it after checking `env_allowlist`; the Docker
+    /// background-process path cannot carry it and returns an explicit
+    /// unsupported result when it is provided.
     #[serde(default)]
     pub env: Option<std::collections::BTreeMap<String, String>>,
     /// CP-authorized env keys. It stays separate from `env` so Runtime never

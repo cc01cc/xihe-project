@@ -15,7 +15,7 @@
 //!
 //! 已知边界（诚实登记，不假装覆盖）：build script 只在被 watch 的路径变化时重跑。这里 watch
 //! `src/`、`tests/`、`Cargo.toml`、`Cargo.lock`、`build.rs` 与 gitdir 的 HEAD/分支 ref/index，
-//! 因此**在 `src/` 或 `tests/` 之外的改动（如 README、seccomp-profile.json）不会刷新 dirty 位** ——
+//! 因此**在 `src/` 或 `tests/` 之外的改动（如 README）不会刷新 dirty 位** ——
 //! 要刷新就改一次源码或 `cargo clean -p xihe-runtime`。sha 位不受此影响（它跟着 commit 走）。
 use std::path::{Path, PathBuf};
 use std::process::Command;

@@ -534,7 +534,12 @@ impl WorkspaceExecutionRouter {
                     .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
                 let job_id = format!("oneshot-{workspace_path}-{tool_call_id}");
                 // PLAN-0397：直连命令登记进 in-flight 注册表，取消请求经 token 命中。
-                let registration = self.in_flight.register(workspace_id, &tool_call_id);
+                // PLAN-0463：带上请求 correlation 的 invocation id，迟到终止才能解析新 target。
+                let registration = self.in_flight.register_with_invocation(
+                    workspace_id,
+                    &tool_call_id,
+                    crate::tool_timeout::current_correlation().invocation_id,
+                );
                 let _in_flight_guard = InFlightGuard {
                     registry: self.in_flight.clone(),
                     tool_call_id: tool_call_id.clone(),

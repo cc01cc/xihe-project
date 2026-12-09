@@ -35,7 +35,10 @@
         .await;
         assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
 
-        let registration = state.router.in_flight().register("ws-1", "item-1");
+        let registration = state
+            .router
+            .in_flight()
+            .register_with_invocation("ws-1", "item-1", None);
         let reporter = registration.outcome.clone();
         tokio::spawn(async move {
             registration.token.cancelled().await;

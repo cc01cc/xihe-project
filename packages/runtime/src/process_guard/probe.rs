@@ -2,23 +2,6 @@
 
 use super::*;
 
-pub(super) fn mxc_path(path: &Path) -> String {
-    let value = path.to_string_lossy();
-    if let Some(unc) = value.strip_prefix(r"\\?\UNC\") {
-        format!(r"\\{unc}")
-    } else {
-        value.strip_prefix(r"\\?\").unwrap_or(&value).to_string()
-    }
-}
-
-pub fn quote_windows_argument(value: &str) -> String {
-    if value.is_empty() || value.chars().any(char::is_whitespace) {
-        format!("\"{}\"", value.replace('"', "\\\""))
-    } else {
-        value.to_string()
-    }
-}
-
 #[cfg(windows)]
 #[derive(Debug)]
 pub(super) enum MxcProbeCommandFailure {

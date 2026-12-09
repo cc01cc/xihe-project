@@ -81,14 +81,7 @@ impl InFlightExecutions {
         Self::default()
     }
 
-    /// Registers a running execution. The returned token is cancelled when a
-    /// cancel request arrives for the same `tool_call_id`; the exec task reports its
-    /// outcome through the returned watch sender.
-    pub fn register(&self, workspace_id: &str, tool_call_id: &str) -> ExecutionRegistration {
-        self.register_with_invocation(workspace_id, tool_call_id, None)
-    }
-
-    /// PLAN-0463: same registration plus the CP-assigned invocation id, carried
+    /// Registers a running execution with the CP-assigned invocation id, carried
     /// into the late-termination report so CP can resolve the new target.
     pub fn register_with_invocation(
         &self,

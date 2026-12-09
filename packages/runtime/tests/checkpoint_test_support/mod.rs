@@ -18,7 +18,7 @@ pub fn declare_primary_root(
 }
 
 #[allow(async_fn_in_trait)]
-pub trait TestRestoreAliases {
+pub trait RestoreTestSupport {
     async fn restore_preview(
         &self,
         workspace_id: &str,
@@ -41,7 +41,7 @@ pub trait TestRestoreAliases {
     ) -> std::result::Result<SliceBlob, RestoreError>;
 }
 
-impl TestRestoreAliases for ShadowGit {
+impl RestoreTestSupport for ShadowGit {
     async fn restore_preview(
         &self,
         workspace_id: &str,

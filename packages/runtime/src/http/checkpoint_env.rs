@@ -68,10 +68,13 @@ pub(crate) fn runtime_checkpoint_gc_enabled() -> anyhow::Result<bool> {
 /// Nested-repository capture policy (PLAN-0361). Default `flatten` (L1): nested
 /// repositories are captured file-by-file and restorable. `opaque` restores the
 /// legacy PLAN-0338 gitlink behavior; `reject` refuses such captures with an
-/// explicit `NESTED_REPO_LIMIT` degraded reason. `XIHE_CHECKPOINT_NESTED_POLICY`
-/// selects the policy; the legacy `XIHE_CHECKPOINT_REJECT_NESTED_REPOS=true`
-/// still forces `reject`.
+/// explicit `NESTED_REPO_LIMIT` degraded reason.
+///
+/// `XIHE_CHECKPOINT_NESTED_POLICY` is the only selector. The retired
+/// `XIHE_CHECKPOINT_REJECT_NESTED_REPOS` is warned about once and then ignored;
+/// it must never override the new policy.
 pub(crate) fn runtime_checkpoint_nested_repo_policy() -> NestedRepoPolicy {
+    warn_retired_reject_nested_repos();
     if let Ok(value) = std::env::var("XIHE_CHECKPOINT_NESTED_POLICY") {
         match value.trim().to_ascii_lowercase().as_str() {
             "opaque" => return NestedRepoPolicy::Opaque,
@@ -85,11 +88,86 @@ pub(crate) fn runtime_checkpoint_nested_repo_policy() -> NestedRepoPolicy {
             }
         }
     }
-    let reject = std::env::var("XIHE_CHECKPOINT_REJECT_NESTED_REPOS")
-        .is_ok_and(|value| value.eq_ignore_ascii_case("true") || value == "1");
-    if reject {
-        NestedRepoPolicy::Reject
-    } else {
-        NestedRepoPolicy::Flatten
+
+    NestedRepoPolicy::Flatten
+}
+
+/// Emits exactly one deprecation warning per process when the retired switch is
+/// still present, then ignores its value.
+fn warn_retired_reject_nested_repos() {
+    static WARNED: std::sync::Once = std::sync::Once::new();
+    let present = std::env::var_os("XIHE_CHECKPOINT_REJECT_NESTED_REPOS").is_some();
+    if present {
+        WARNED.call_once(|| {
+            tracing::warn!(
+                "XIHE_CHECKPOINT_REJECT_NESTED_REPOS is retired; set XIHE_CHECKPOINT_NESTED_POLICY=reject|flatten|opaque instead"
+            );
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Env mutation is serialized: set_var is unsafe in Rust 2024 and the
+    /// variables are process-global.
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[allow(unsafe_code)]
+    fn with_env<T>(pairs: &[(&str, Option<&str>)], f: impl FnOnce() -> T) -> T {
+        let _guard = ENV_LOCK.lock().expect("checkpoint env test lock");
+        let mut previous = Vec::new();
+        for (key, value) in pairs {
+            previous.push((*key, std::env::var_os(key)));
+            // SAFETY: the lock serializes all env mutation in this test module.
+            unsafe {
+                match value {
+                    Some(value) => std::env::set_var(key, value),
+                    None => std::env::remove_var(key),
+                }
+            }
+        }
+        let result = f();
+        for (key, value) in previous {
+            // SAFETY: same lock; restores the exact pre-test value.
+            unsafe {
+                match value {
+                    Some(value) => std::env::set_var(key, value),
+                    None => std::env::remove_var(key),
+                }
+            }
+        }
+        result
+    }
+
+    #[test]
+    fn retired_reject_switch_is_ignored_and_new_policy_wins() {
+        let retired_only = with_env(
+            &[
+                ("XIHE_CHECKPOINT_REJECT_NESTED_REPOS", Some("true")),
+                ("XIHE_CHECKPOINT_NESTED_POLICY", None),
+            ],
+            runtime_checkpoint_nested_repo_policy,
+        );
+        assert_eq!(retired_only, NestedRepoPolicy::Flatten);
+
+        let new_wins = with_env(
+            &[
+                ("XIHE_CHECKPOINT_REJECT_NESTED_REPOS", Some("true")),
+                ("XIHE_CHECKPOINT_NESTED_POLICY", Some("opaque")),
+            ],
+            runtime_checkpoint_nested_repo_policy,
+        );
+        assert_eq!(new_wins, NestedRepoPolicy::Opaque);
+
+        let reject = with_env(
+            &[
+                ("XIHE_CHECKPOINT_REJECT_NESTED_REPOS", None),
+                ("XIHE_CHECKPOINT_NESTED_POLICY", Some("reject")),
+            ],
+            runtime_checkpoint_nested_repo_policy,
+        );
+        assert_eq!(reject, NestedRepoPolicy::Reject);
     }
 }

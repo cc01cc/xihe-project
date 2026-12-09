@@ -20,7 +20,7 @@ use tempfile::TempDir;
 use xihe_runtime::checkpoint::{CaptureOutcome, ShadowGit};
 
 mod checkpoint_test_support;
-use checkpoint_test_support::{TestRestoreAliases, declare_primary_root};
+use checkpoint_test_support::{RestoreTestSupport, declare_primary_root};
 
 const WS: &str = "ws-perf-m0";
 

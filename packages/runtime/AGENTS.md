@@ -41,7 +41,6 @@ src/
 ├── sandbox.rs         # 沙盒实现（artifact store，BackgroundProcess frozen v1 schema）
 ├── workspace.rs       # 容器 + bridge 生命周期（Strict network-none + per-request exec）
 ├── container_runtime.rs # 容器内 runtime CLI（oneshot + /tmp/xihe-jobs；HTTP daemon 已退役）
-├── inventory.rs       # 启动时 negative fallback 扫描
 ├── mxc_sdk.rs         # 进程内 mxc-sdk 一次性执行 + IsolationSession PTY adapter
 ├── terminal.rs        # 独立 terminal_* 工具面（PTY 生命周期 / 并发 admission）
 ├── job_engine/        # Windows 进程 Job 引擎（Job Object 归属 / 有界输出 / 取消与清理）

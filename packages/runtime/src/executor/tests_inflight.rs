@@ -15,7 +15,7 @@
     #[test]
     fn request_termination_cancels_registered_execution_idempotently() {
         let registry = InFlightExecutions::new();
-        let registration = registry.register("ws-1", "item-1");
+        let registration = registry.register_with_invocation("ws-1", "item-1", None);
         assert_eq!(registry.len(), 1);
 
         let mut outcome = registry
@@ -44,7 +44,7 @@
     #[test]
     fn request_termination_rejects_cross_workspace_item() {
         let registry = InFlightExecutions::new();
-        let registration = registry.register("ws-1", "item-1");
+        let registration = registry.register_with_invocation("ws-1", "item-1", None);
 
         assert!(
             registry.request_termination("ws-2", "item-1").is_none(),
@@ -78,9 +78,9 @@
             "unknown keys carry no invocation id"
         );
 
-        // 旧签名注册的条目没有 invocation id（兼容回退路径）。
-        registry.register("ws-1", "legacy-tool-call");
-        assert_eq!(registry.invocation_id_for("legacy-tool-call"), None);
+        // 未提供 invocation id 的条目仍以 toolCallId 为取消键。
+        registry.register_with_invocation("ws-1", "no-invocation-tool-call", None);
+        assert_eq!(registry.invocation_id_for("no-invocation-tool-call"), None);
     }
 
     /// PLAN-0379 T3.5：模式切换按 Workspace 取消全部在飞执行；其它
@@ -88,9 +88,9 @@
     #[test]
     fn cancel_workspace_cancels_only_its_own_executions() {
         let registry = InFlightExecutions::new();
-        let alpha = registry.register("ws-alpha", "item-a");
-        let beta = registry.register("ws-alpha", "item-b");
-        let untouched = registry.register("ws-other", "item-c");
+        let alpha = registry.register_with_invocation("ws-alpha", "item-a", None);
+        let beta = registry.register_with_invocation("ws-alpha", "item-b", None);
+        let untouched = registry.register_with_invocation("ws-other", "item-c", None);
 
         assert_eq!(registry.cancel_workspace("ws-alpha"), 2);
         assert!(alpha.token.is_cancelled());
@@ -108,8 +108,8 @@
     #[test]
     fn duplicate_registration_replaces_and_cancels_previous() {
         let registry = InFlightExecutions::new();
-        let first = registry.register("ws-1", "item-1");
-        let second = registry.register("ws-1", "item-1");
+        let first = registry.register_with_invocation("ws-1", "item-1", None);
+        let second = registry.register_with_invocation("ws-1", "item-1", None);
 
         assert_eq!(registry.len(), 1);
         assert!(
@@ -133,7 +133,7 @@
     #[test]
     fn unconfirmed_termination_is_retained_for_retry() {
         let registry = InFlightExecutions::new();
-        let _registration = registry.register("ws-1", "item-1");
+        let _registration = registry.register_with_invocation("ws-1", "item-1", None);
         registry.attach_exec("item-1", "container-1", "exec-1");
 
         registry.retain_for_retry("item-1");
@@ -150,7 +150,7 @@
     #[test]
     fn completed_execution_is_unregistered() {
         let registry = InFlightExecutions::new();
-        let _registration = registry.register("ws-1", "item-1");
+        let _registration = registry.register_with_invocation("ws-1", "item-1", None);
 
         registry.unregister("item-1");
 
@@ -161,9 +161,9 @@
     #[test]
     fn count_for_workspace_is_scoped_and_tracks_unregister() {
         let registry = InFlightExecutions::new();
-        let first = registry.register("ws-1", "item-1");
-        let second = registry.register("ws-1", "item-2");
-        let _other = registry.register("ws-2", "item-3");
+        let first = registry.register_with_invocation("ws-1", "item-1", None);
+        let second = registry.register_with_invocation("ws-1", "item-2", None);
+        let _other = registry.register_with_invocation("ws-2", "item-3", None);
 
         assert_eq!(registry.count_for_workspace("ws-1"), 2);
         assert_eq!(registry.count_for_workspace("ws-2"), 1);

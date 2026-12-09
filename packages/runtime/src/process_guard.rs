@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 #[cfg(windows)]
 use std::sync::Arc;
+#[cfg(windows)]
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -624,16 +625,16 @@ async fn capture_mxc_sdk(
 }
 
 mod capture;
-#[cfg(windows)]
 mod policy;
 
+#[cfg(windows)]
 use capture::{CappedCapture, capture_capped, read_capped_blocking};
 #[cfg(test)]
 pub use policy::build_mxc_policy_for_test as build_mxc_policy;
 pub use policy::{
-    MxcEnvError, MxcPolicyRequest, SANDBOX_ENV_ALLOWLIST, build_mxc_policy_checked, resolve_mxc_env,
+    MxcEnvError, MxcPolicyRequest, SANDBOX_ENV_ALLOWLIST, build_mxc_policy_checked,
+    quote_windows_argument, resolve_mxc_env,
 };
-pub use probe::quote_windows_argument;
 
 /// BL-606 regression seam (compiled into **test builds on Windows only**).
 ///
@@ -681,7 +682,7 @@ mod probe;
 #[cfg(not(windows))]
 mod probe_stub;
 #[cfg(windows)]
-use probe::{mxc_path, probe_mxc};
+use probe::probe_mxc;
 #[cfg(not(windows))]
 use probe_stub::probe_mxc;
 // Only the in-module tests drive these two directly.
