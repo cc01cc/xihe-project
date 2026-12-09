@@ -39,14 +39,17 @@ async function register(request: APIRequestContext, name: string): Promise<Auth>
  * ⇒ 文件树按设计「工作区暂无文件」、编辑/上传路径全不可达。这里显式把主根绑成默认根，
  * 让编辑器/文件树用例走真实产品入口，而不是把产品的拦截态当通过。
  */
-async function bindDefaultWorkingRoot(request: APIRequestContext, auth: Auth): Promise<void> {
+async function bindDefaultWorkingRoot(request: APIRequestContext, auth: Auth): Promise<string> {
     const workspace = await request.get(
         `${CP_URL}/api/v1/workspaces/${encodeURIComponent(auth.workspaceId)}`,
         { headers: { Authorization: `Bearer ${auth.accessToken}` } },
     );
     expect(workspace.status(), await workspace.text()).toBe(200);
     const roots = ((await workspace.json()) as { roots?: Array<{ id: string }> }).roots ?? [];
-    expect(roots.length, "the direct_attach workspace must declare its primary root").toBeGreaterThan(0);
+    expect(
+        roots.length,
+        "the direct_attach workspace must declare its primary root",
+    ).toBeGreaterThan(0);
     const patched = await request.patch(
         `${CP_URL}/api/v1/workspaces/${encodeURIComponent(auth.workspaceId)}`,
         {
@@ -59,6 +62,7 @@ async function bindDefaultWorkingRoot(request: APIRequestContext, auth: Auth): P
         },
     );
     expect(patched.status(), await patched.text()).toBe(200);
+    return roots[0]!.id;
 }
 
 async function installAuth(page: Page, auth: Auth) {
@@ -73,10 +77,7 @@ async function installAuth(page: Page, auth: Auth) {
             // task-1681：全局 rail 首启是折叠态，`useRailAwareNavOpen` 会把工作台会话栏一起
             // 压掉（`sidebar-panel` 不渲染）。会话动作要在全局 rail 展开的前提下断言，否则
             // 「展开」按钮只打开全局条、会话行永远不出现。键与产品同源（`{ open, width }`）。
-            localStorage.setItem(
-                "xihe-global-rail",
-                JSON.stringify({ open: true, width: 192 }),
-            );
+            localStorage.setItem("xihe-global-rail", JSON.stringify({ open: true, width: 192 }));
         },
         { token: auth.accessToken, workspaceId: auth.workspaceId },
     );
@@ -97,6 +98,7 @@ async function callMcp(
     auth: Auth,
     name: string,
     args: Record<string, unknown>,
+    rootId?: string,
 ) {
     const response = await request.post(`${CP_URL}/api/v1/mcp`, {
         headers: mcpHeaders(auth),
@@ -104,7 +106,7 @@ async function callMcp(
             jsonrpc: "2.0",
             method: "tools/call",
             id: Date.now(),
-            params: { name, arguments: args },
+            params: { name, arguments: rootId ? { ...args, rootId } : args },
         },
     });
     const text = await response.text();
@@ -166,7 +168,7 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
 
     test("real workspace editor saves content through the UI path", async ({ page, request }) => {
         const auth = await register(request, "workspace-editor");
-        await bindDefaultWorkingRoot(request, auth);
+        const rootId = await bindDefaultWorkingRoot(request, auth);
         const principalId = await provisionWorkspaceAgentPrincipal(request, auth, {
             name: "WorkspaceEditorFixture",
         });
@@ -174,10 +176,24 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
             principalId,
             title: "Workspace editor session",
         });
-        await callMcp(request, auth, "write_file", {
-            path: "acceptance.md",
-            content: "# Acceptance\n\nOriginal content",
-        });
+        // Direct MCP calls have no frozen Run working root (`runId=null` /
+        // `source=direct_user`), so `tool_root_id(None)` fails closed with
+        // `ROOT_ID_REQUIRED` while the endpoint still answers HTTP 200. Pass the
+        // explicit declared root; write and read must share the same one.
+        const write = await callMcp(
+            request,
+            auth,
+            "write_file",
+            {
+                path: "acceptance.md",
+                content: "# Acceptance\n\nOriginal content",
+            },
+            rootId,
+        );
+        expect(
+            write.result?.content?.[0]?.text,
+            "write_file must not return a tool error",
+        ).toContain("acceptance.md");
         await installAuth(page, auth);
         // task-1655：概览页不承载 dock；文件树/编辑器在会话页的右栏。
         await page.goto(workspaceSessionPath(auth.workspaceId, sessionId));
@@ -209,7 +225,7 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
         await save.click();
         await expect(page.getByRole("button", { name: "已保存", exact: true })).toBeVisible();
 
-        const read = await callMcp(request, auth, "read_file", { path: "acceptance.md" });
+        const read = await callMcp(request, auth, "read_file", { path: "acceptance.md" }, rootId);
         expect(read.result?.content?.[0]?.text).toContain("Changed through UI");
         // Baseline `plan-269-real-workspace-editor-saved-current.png` still captures the pre-W4
         // editor-first layout: refresh it in the baseline follow-up (snapshots are not updated in

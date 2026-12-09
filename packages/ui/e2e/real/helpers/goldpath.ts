@@ -221,7 +221,11 @@ export async function createSessionThroughUi(
     workspaceId: string,
     principalId: string,
     ledger: GoldPathLedger,
+    account: GoldPathAccount,
 ): Promise<string> {
+    const sessionCreateResponse = page.waitForResponse((response) =>
+        isSessionCreateRequest(response.url(), response.request().method()),
+    );
     // task-1655：会话页左栏首屏是折叠 rail，旧 `sidebar-workspace-group-new-*` 根本不渲染；
     // 概览页（`/workbench/:id`）的主 CTA 是 `workspace-overview-open-sessions`。两条现行入口
     // 的判定已由共享 helper 收口（含移动端与 `?newChat=1` 分支），这里不再维护第二份。
@@ -234,6 +238,51 @@ export async function createSessionThroughUi(
         const newChatUrl = new URL(page.url());
         newChatUrl.searchParams.set("newChat", "1");
         await page.goto(newChatUrl.toString(), { waitUntil: "load" });
+        const settle = await Promise.race([
+            sessionCreateResponse.then((response) => ({
+                kind: "created" as const,
+                response,
+            })),
+            page
+                .getByTestId("workspace-agent-principal-select")
+                .waitFor({ state: "visible", timeout: LONG_TIMEOUT_MS })
+                .then(() => ({ kind: "selector" as const })),
+        ]);
+        if (settle.kind === "created") {
+            // `WorkspaceRootView` treats an explicit `isDefault` as the fixture's binding:
+            // `?newChat=1` submits that principal directly instead of re-prompting the picker.
+            await ledger.record("create-session", settle.response);
+            expect(settle.response.status(), ledger.describe("create-session")).toBe(201);
+            const body = (await settle.response.json()) as {
+                id?: string;
+                sessionId?: string;
+            };
+            const sessionId = body.id ?? body.sessionId ?? "";
+            expect(sessionId, "session creation must return an id").toMatch(/^[0-9a-f-]{36}$/i);
+            await expect(page).toHaveURL(
+                new RegExp(`/workbench/${workspaceId}/session/${sessionId}`),
+                { timeout: LONG_TIMEOUT_MS },
+            );
+            const sessionResponse = await page.request.get(
+                `${GOLDPATH_CP_URL}/api/v1/sessions/${sessionId}`,
+                { headers: goldPathHeaders(account, workspaceId) },
+            );
+            expect(
+                sessionResponse.status(),
+                `session readback ${sessionResponse.status()}: ${await sessionResponse.text()}`,
+            ).toBe(200);
+            const created = (await sessionResponse.json()) as {
+                agentPrincipalId?: string;
+            };
+            expect(
+                created.agentPrincipalId,
+                "default-Agent session must bind the fixture principal",
+            ).toBe(principalId);
+            await expect(page.getByTestId("chat-input")).toBeVisible({
+                timeout: LONG_TIMEOUT_MS,
+            });
+            return sessionId;
+        }
         // 首启工作区快照的默认 Agent（Lead）指向 deepseek；空 body 打开选择器会先撞
         // PROVIDER_REQUIRED / 推理链，而本 spec 的 fake LLM 是 openai。选择器一旦先弹
         // 「没有可用的模型连接」，点「选择智能体」仍能出来——先把这张提示收起再等选择器，
@@ -274,9 +323,42 @@ export async function sendFirstMessage(
     page: Page,
     text: string,
     ledger: GoldPathLedger,
+    sessionId: string,
+    account: GoldPathAccount,
+    workspaceId: string,
 ): Promise<string> {
     const input = page.getByTestId("chat-input");
     await expect(input).toBeVisible({ timeout: LONG_TIMEOUT_MS });
+    // CP treats an omitted TO as an ordinary conversation message (`message_only`, no Run).
+    // This spec asserts the assistant reply, so target the session's PRIMARY Agent explicitly.
+    const roster = await page.request.get(
+        `${GOLDPATH_CP_URL}/api/v1/sessions/${sessionId}/participants`,
+        { headers: goldPathHeaders(account, workspaceId) },
+    );
+    expect(
+        roster.status(),
+        `participants readback ${roster.status()}: ${await roster.text()}`,
+    ).toBe(200);
+    const rosterBody = (await roster.json()) as {
+        participants?: Array<{
+            displayName?: string;
+            role?: string;
+            principalKind?: string;
+        }>;
+    };
+    const primaryAgent = (rosterBody.participants ?? []).find(
+        (item) => item.role === "PRIMARY" && item.principalKind === "AGENT",
+    );
+    expect(primaryAgent?.displayName, "session must expose its PRIMARY Agent name").toBeTruthy();
+    const to = page.getByTestId("to-targets-input");
+    await expect(to, "the composer must expose its TO recipient field").toBeVisible({
+        timeout: LONG_TIMEOUT_MS,
+    });
+    await to.fill(primaryAgent!.displayName!);
+    await to.press("Enter");
+    await expect(
+        page.getByTestId("to-targets-chip").filter({ hasText: primaryAgent!.displayName! }),
+    ).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     await input.fill(text);
     const send = page.getByTestId("chat-send-button");
     await expect(send).toBeEnabled({ timeout: EXPECT_TIMEOUT_MS });

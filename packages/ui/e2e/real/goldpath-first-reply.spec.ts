@@ -36,6 +36,7 @@ test.describe("@host task-1662 gold path — login to first assistant reply", ()
             const nonce = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
             let workspaceId = "";
             let principalId = "";
+            let sessionId = "";
             const account = await registerGoldPathAccount(request, `task1662-reply-${nonce}`);
 
             await test.step("create isolated workspace and Agent fixture", async () => {
@@ -81,7 +82,9 @@ test.describe("@host task-1662 gold path — login to first assistant reply", ()
                     `${GOLDPATH_CP_URL}/api/v1/workspaces/${workspaceId}/agents/${principalId}/default`,
                     { headers: goldPathHeaders(account, workspaceId) },
                 );
-                expect(setDefault.status(), await setDefault.text()).toBe(200);
+                // CP `WorkspaceAgentController` answers this binding with `204 No Content`;
+                // a `200` assertion was the stale contract, not a product failure.
+                expect(setDefault.status(), await setDefault.text()).toBe(204);
             });
 
             await test.step("bind the Agent process to this workspace", async () => {
@@ -95,11 +98,12 @@ test.describe("@host task-1662 gold path — login to first assistant reply", ()
 
             await test.step("enter the workspace and create an Agent session", async () => {
                 await enterPreparedWorkbench(page, workspaceId);
-                const sessionId = await createSessionThroughUi(
+                sessionId = await createSessionThroughUi(
                     page,
                     workspaceId,
                     principalId,
                     ledger,
+                    account,
                 );
                 const sessionResponse = await request.get(
                     `${GOLDPATH_CP_URL}/api/v1/sessions/${sessionId}`,
@@ -128,6 +132,9 @@ test.describe("@host task-1662 gold path — login to first assistant reply", ()
                     page,
                     `task-1662 gold path ${nonce}: reply with a short confirmation.`,
                     ledger,
+                    sessionId,
+                    account,
+                    workspaceId,
                 );
                 await expectAssistantReply(page);
                 await waitForRunSucceeded(request, account, workspaceId, runId);
