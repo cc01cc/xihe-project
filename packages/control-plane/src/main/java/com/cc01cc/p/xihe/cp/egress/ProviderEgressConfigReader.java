@@ -79,7 +79,10 @@ public final class ProviderEgressConfigReader {
             return Map.of();
         }
         try {
-            return service.layerEntries("instance", DOMAIN, null, null);
+            // The seeded value lives in config_keys.default, not as an explicit row, so read the
+            // resolved instance view (which applies the declared default) rather than the raw
+            // row map. An explicitly blank row still resolves to "" and stays fail-closed.
+            return service.resolveDomain(DOMAIN, null, null);
         } catch (RuntimeException unavailable) {
             log.warn("[EGRESS] provider egress config read failed; failing closed: {}",
                     unavailable.getMessage());

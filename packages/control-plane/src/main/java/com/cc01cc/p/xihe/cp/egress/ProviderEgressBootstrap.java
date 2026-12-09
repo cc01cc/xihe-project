@@ -50,8 +50,8 @@ public class ProviderEgressBootstrap implements ApplicationRunner {
             return;
         }
         Map<String, String> entries = new LinkedHashMap<>();
-        String current = configService.layerEntries(
-                "instance", ProviderEgressConfigReader.DOMAIN, null, null)
+        String current = configService.resolveDomain(
+                ProviderEgressConfigReader.DOMAIN, null, null)
                 .get(ProviderEgressConfigReader.KEY_ALLOWED_HOSTS);
         if (extraOrigins != null && !extraOrigins.isBlank()) {
             entries.put(ProviderEgressConfigReader.KEY_ALLOWED_HOSTS,
