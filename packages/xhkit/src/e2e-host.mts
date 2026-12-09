@@ -2917,7 +2917,7 @@ const NO_SKIP_ANNOTATION_REASON = '(no skip annotation reason)'
 export const LANE_GATE_REASON_WHITELIST = Object.freeze([
   // team-c-group.spec.ts: requires XIHE_E2E_TEAM_C=1 on an owned e2e-host stack.
   Object.freeze({ id: 'team-c', prefix: 'set XIHE_E2E_TEAM_C=1' }),
-  // journey-d/plan0630/plan0649/real-tool-roundtrip/loop-observation/run-budget:
+  // journey-d/plan0630/plan0649/real-tool-roundtrip/run-budget:
   // the real Xiaomi provider key was not supplied.
   Object.freeze({ id: 'real-provider-key-xiaomi', prefix: 'requires a real provider key (XIHE_E2E_REAL_XIAOMI_KEY)' }),
   // plan-0585-principal-grants.spec.ts: admin token or admin username/password absent.
@@ -2926,8 +2926,6 @@ export const LANE_GATE_REASON_WHITELIST = Object.freeze([
   Object.freeze({ id: 'approval-fixture', prefix: 'requires deterministic approval tool-call fixture' }),
   // auth-lockout/auth-rate-limit.spec.ts: the opt-in ratelimit auth lane was not selected.
   Object.freeze({ id: 'ratelimit-auth-lane', prefix: 'requires the ratelimit auth lane' }),
-  // bl382-session-scale.spec.ts: BL382 tier/session seed route is env-gated.
-  Object.freeze({ id: 'bl382-session-scale', prefix: 'requires the isolated e2e-host stack + XIHE_BL382_TIER' }),
   // chat-availability.spec.ts: BL-148 real lane needs the runner provider identity.
   Object.freeze({ id: 'bl148-real-lane', prefix: 'BL-148: real lane requires the runner-provided provider identity' }),
   // checkpoint-resume.spec.ts: dedicated checkpoint-resume lane not selected.

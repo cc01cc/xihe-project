@@ -27,7 +27,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const SELF = fileURLToPath(import.meta.url);
-// 本文件在 packages/xhkit/src/gates/；`..` 只会到 src，不是 A03 根（task-2167 修正）。
+// 本文件在 packages/xhkit/src/gates/；A03 根需上推四层（task-2167 legacy2 修正）。
 const ROOT = resolve(dirname(SELF), "..", "..", "..", ".."); // = <A03 仓库根>
 // ONE = one 工作区根 = A03 仓库根的**父目录**（退 1 级）。曾写成 "..","..",".." ⇒ 退到盘根，
 // 于是 `.agents/...` 解析成 `H:\.agents\...` 直接 ENOENT（task-272；别按层数猜根，按语义只退一级）。
@@ -38,6 +38,13 @@ const WHITELIST = new Set([
   "XIHE_CP_PORT", "XIHE_PG_PORT", "XIHE_LOG_LEVEL", "XIHE_LOG_LEVEL_CP", "XIHE_LOG_DIR",
   "XIHE_CP_API_TOKEN", "XIHE_ENV",
 ]);
+
+// Only source properties are authoritative. Build output (target*, dist, node_modules) can
+// carry stale copies of application.properties and must not turn the registration gate red.
+const SKIP_DIRS = new Set(["node_modules", ".git", "target", "dist", "build", "coverage"]);
+function isBuildDir(name) {
+  return name.startsWith("target-") || name.startsWith("build-") || name.startsWith("dist-");
+}
 
 function collectPropsFiles(dir, acc = []) {
   let names;
@@ -51,7 +58,10 @@ function collectPropsFiles(dir, acc = []) {
     const p = join(dir, name);
     let st;
     try { st = statSync(p); } catch { continue; }
-    if (st.isDirectory()) collectPropsFiles(p, acc);
+    if (st.isDirectory()) {
+      if (SKIP_DIRS.has(name) || isBuildDir(name)) continue;
+      collectPropsFiles(p, acc);
+    }
     else if (name.endsWith(".properties")) acc.push(p);
   }
   return acc;
@@ -67,6 +77,8 @@ function runGate(root = ROOT, one = ONE) {
   for (const f of files) {
     const lines = readFileSync(f, "utf8").split("\n");
     lines.forEach((line, i) => {
+      // Properties comments often document an old variable name; they are not live placeholders.
+      if (line.trimStart().startsWith("#") || line.trimStart().startsWith("!")) return;
       for (const m of line.matchAll(/\$\{(XIHE_[A-Z0-9_]+)/g)) {
         const name = m[1];
         if (WHITELIST.has(name)) continue;

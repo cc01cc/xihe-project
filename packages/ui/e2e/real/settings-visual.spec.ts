@@ -1,3 +1,4 @@
+// lane: visual — 本文件是设置页视觉取证；行为断言与截图同属 visual 车道。
 // lane 说明（T-2318 逐测试标注，先例 ui-health.spec.ts:112）：「settings domain page renders」
 // 纯行为（landmark 断言 + 裸截图到 outputPath，Windows 不 skip）带 profile 标记；「settings data /
 // monitoring」两条内嵌视觉断言（helpers/visual.ts 非 linux 平台 skip）不标注。本文件历史上在注释里

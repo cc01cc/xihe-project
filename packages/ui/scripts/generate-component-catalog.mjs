@@ -278,7 +278,7 @@ function formatSource(source) {
             "--stdin-filepath",
             DEFAULT_OUTPUT,
         ],
-        { cwd: UI_ROOT, input: source, encoding: "utf8" },
+        { cwd: UI_ROOT, input: source, encoding: "utf8", windowsHide: true },
     );
 }
 

@@ -1,3 +1,4 @@
+// lane: visual — 2026-12-09 富文本用例内嵌视觉断言已带 profile 标记，文件级 lane 注释只声明归属。
 // lane 说明（T-2318 逐测试标注，先例 ui-health.spec.ts:112）：「settings config page」「dialogs
 // remain closable」两条纯行为用例带 profile 标记（MCP 路由经 f743b1b1a 迁移后未真栈复跑，档2）；
 // 前两条用例内嵌视觉断言（helpers/visual.ts 非 linux 平台 skip）故不标注。

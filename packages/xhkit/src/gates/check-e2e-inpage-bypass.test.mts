@@ -281,7 +281,9 @@ test("真实树：扫描结果与 PLAN-0687 AST 重扫的命中数一致（D-103
     //   mock/task486-sash-a11y.spec.ts ×1（读回 workspace dockWidth 校验 aria-valuenow）
     //   mock/task497-layout-widths.spec.ts ×1（读回 workspace dockWidth 校验布局几何）
     // allowlist 仍为空表：新增命中一律用 `// fixture-only:` / `// read-only:` 绑定用途，不靠 allowlist 洗白。
-    assert.equal(scan.hits.length, 37, `in-page fetch 期望 37 处，实得 ${scan.hits.length}: ${scan.hits.map((hit) => `${hit.file}:${hit.fetchLine}`).join(", ")}`);
+    // 2026-12-09：session-matrix 三份 mock spec 合并进 session-matrix-transport.spec.ts，
+    // 同一处读面 fetch 不再重复出现 ⇒ 基线 37→36；文件数与 mock 计数不变（18 文件 / mock 12 处）。
+    assert.equal(scan.hits.length, 36, `in-page fetch 期望 36 处，实得 ${scan.hits.length}: ${scan.hits.map((hit) => `${hit.file}:${hit.fetchLine}`).join(", ")}`);
     const files = [...new Set(scan.hits.map((hit) => hit.file))];
     assert.equal(files.length, 18);
     assert.equal(scan.hits.filter((hit) => hit.file.includes("/mock/")).length, 12, "mock lane 命中期望 12 处");
@@ -291,37 +293,37 @@ test("真实树：扫描结果与 PLAN-0687 AST 重扫的命中数一致（D-103
     // task-28：补标落地 ⇒ 未标注残留清单收回空；任何未标注命中都红。
     assert.deepEqual(verdict.violations, [], `不应再有未标注残留: ${verdict.violations.map((hit) => `${hit.file}:${hit.fetchLine}`).join(", ")}`);
     assert.equal(verdict.violations.length, 0, "仪器自证残留应已全部收回");
-    assert.equal(verdict.annotated.length, 37);
+    assert.equal(verdict.annotated.length, 36);
 });
-test("baseline：--expect-hits/--expect-annotated 与实测一致 ⇒ exit 0（真实树 37/37，2026-12-08 收账）", () => {
+test("baseline：--expect-hits/--expect-annotated 与实测一致 ⇒ exit 0（真实树 36/36，2026-12-09 收账）", () => {
   // task-745（2026-11-22）：12 处合法通道补齐标注后，CLI 默认基线
   // config/e2e-inpage-bypass-baseline.json 同步为 {hits:30, annotated:30}；
   // task-1171（2026-11-26）登记 1 处新夹具命中后同步为 {hits:31, annotated:31}；
   // 2026-12-08 再次登记 mock lane 6 处（均带源码标注）后同步为 {hits:37, annotated:37}。
-  const result = runCli(["--json", "--expect-hits", "37", "--expect-annotated", "37"]);
+  const result = runCli(["--json", "--expect-hits", "36", "--expect-annotated", "36"]);
   assert.equal(result.status, 0, result.stderr);
   const payload = JSON.parse(result.stdout);
-  assert.equal(payload.hits, 37);
-  assert.equal(payload.annotated, 37);
+  assert.equal(payload.hits, 36);
+  assert.equal(payload.annotated, 36);
 });
 
 test("baseline：--expect-hits 少一个 ⇒ exit 1 + COUNT_MISMATCH 清单（report-only 也拦）", () => {
-  // task-745：基线 30 后「少一个」= 29；task-1171：基线 31 后「少一个」= 30；2026-12-08：基线 37 后「少一个」= 36。
+  // task-745：基线 30 后「少一个」= 29；task-1171：基线 31 后「少一个」= 30；2026-12-09：基线 36 后「少一个」= 35。
   // 判据形态不变：仍钉 Δ=1 的精确漂移报告（这条反证的存在就是「门没被调哑」的证据）。
-  const result = runCli(["--expect-hits", "36", "--expect-annotated", "37"]);
+  const result = runCli(["--expect-hits", "35", "--expect-annotated", "36"]);
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stderr, /基线计数漂移（BL-430）/);
-  assert.match(result.stderr, /hits: expected=36 actual=37 \(Δ=1\)/);
+  assert.match(result.stderr, /hits: expected=35 actual=36 \(Δ=1\)/);
   assert.match(result.stderr, /显式改基线/, "必须给出处置口径");
 });
 
 test("baseline：--expect-annotated 多一个 ⇒ exit 1 + annotated 差异清单", () => {
   // task-745：hits 期望同步基线，隔离 annotated 单轴漂移（否则 hits 轴也红，测不出本腿要测的东西）。
-  // 2026-12-08：基线 37 ⇒ hits 轴同步 37，annotated 轴取「少一个」= 36。
-  const result = runCli(["--expect-hits", "37", "--expect-annotated", "36"]);
+  // 2026-12-09：基线 36 ⇒ hits 轴同步 36，annotated 轴取「少一个」= 35。
+  const result = runCli(["--expect-hits", "36", "--expect-annotated", "35"]);
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stderr, /基线计数漂移（BL-430）/);
-  assert.match(result.stderr, /annotated: expected=36 actual=37 \(Δ=1\)/);
+  assert.match(result.stderr, /annotated: expected=35 actual=36 \(Δ=1\)/);
 });
 
 test("baseline：基线文件缺字段/坏 JSON ⇒ null（不匹配任何期望）", () => {

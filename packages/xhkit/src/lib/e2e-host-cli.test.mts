@@ -255,12 +255,13 @@ test('I7: --only 子串多命中 ⇒ exit 2 并列出候选（0660 的 8 spec �
   const ambiguous = runCli(['--batch=session-matrix', '--only=session-matrix', '--check-cli'])
   assert.equal(ambiguous.status, 2, ambiguous.stdout)
   assert.match(ambiguous.stderr, /子串命中 8 个 spec/)
-  assert.match(ambiguous.stderr, /session-matrix-to\.spec\.ts/)
+  // 列表中展示的第一个候选（real 文件名不受 mock 合并影响）。
+  assert.match(ambiguous.stderr, /session-matrix-multi-account\.spec\.ts/)
 
-  const exact = runCli(['--batch=session-matrix', '--only=session-matrix-to.spec.ts', '--check-cli'])
+  const exact = runCli(['--batch=session-matrix', '--only=session-matrix-roles.spec.ts', '--check-cli'])
   assert.equal(exact.status, 0, exact.stderr)
   assert.match(exact.stdout, /batchSpecs=1/)
-  assert.match(exact.stdout, /session-matrix-to\.spec\.ts/)
+  assert.match(exact.stdout, /session-matrix-roles\.spec\.ts/)
 })
 
 test('I8: XIHE_E2E_CLI_STRICT=1 把警告升级为 exit 2', () => {

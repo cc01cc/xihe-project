@@ -367,11 +367,11 @@ function parseArgs(argv) {
 
 function main() {
     const scriptDir = dirname(fileURLToPath(import.meta.url));
-    const projectRoot = resolve(scriptDir, "..");
+    const projectRoot = resolve(scriptDir, "..", "..", "..", "..");
     const oneRoot = resolve(projectRoot, "..");
     const opts = parseArgs(process.argv.slice(2));
     if (opts.help) {
-        process.stdout.write("用法: node scripts/check-doc-line-refs.mjs [--root <dir>]... [--json] [--all-targets] [--baseline <json>] [--write-baseline <json>] [--strict]\n");
+        process.stdout.write("用法: node packages/xhkit/src/gates/check-doc-line-refs.mts [--root <dir>]... [--json] [--all-targets] [--baseline <json>] [--write-baseline <json>] [--strict]\n");
         return 0;
     }
     const roots = (opts.roots.length > 0 ? opts.roots : [join(projectRoot, "docs")]).map((r) => resolve(r));

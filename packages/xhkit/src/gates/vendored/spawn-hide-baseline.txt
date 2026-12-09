@@ -54,9 +54,6 @@ packages/ui/e2e/fixtures/__tests__/fake-stdio-mcp.test.mjs:20 spawn
 packages/ui/e2e/real/approval-reuse.spec.ts:91 execFileSync
 packages/ui/e2e/real/attachment-preview-budget.spec.ts:270 execFileSync
 packages/ui/e2e/real/attachment-preview-budget.spec.ts:273 execFileSync
-packages/ui/e2e/real/bl382-session-scale.spec.ts:549 execFileSync
-packages/ui/e2e/real/bl382-session-scale.spec.ts:601 execFileSync
-packages/ui/e2e/real/bl382-session-scale.spec.ts:604 execFileSync
 packages/ui/e2e/real/checkpoint-rollback.spec.ts:142 spawnSync
 packages/ui/e2e/real/checkpoint-rollback.spec.ts:924 spawnSync
 packages/ui/e2e/real/checkpoint-slices.spec.ts:173 spawnSync

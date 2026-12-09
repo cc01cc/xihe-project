@@ -1,3 +1,4 @@
+// lane: visual — single real-stack route smoke with one platform screenshot.
 // timeout-exempt: single real-stack route smoke; no long-running journey
 /**
  * Screenshot owner 收敛（task-2166 `prune-ui-screenshot-owner`）：
