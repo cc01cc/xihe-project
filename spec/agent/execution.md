@@ -91,7 +91,7 @@ PLAN-0492 实现。预算只约束「本次 Run 的累计消耗」，与输入�
 5. **已知不覆盖（登记说明）**：流内截断（未收到收尾帧）仍归 `LLM_PROVIDER_STREAM_TRUNCATED`；工具调用参数被截断仍归 `LLM_TOOL_ARGUMENTS_TRUNCATED`；`openai-responses` 的非 `completed` 状态在解析层即 502，不进入截断判定。三者均不在本节判据内。
 6. **不变式**：MUST NOT 改变 `LLM_REQUEST_REJECTED` / `LLM_CREDENTIALS_INVALID` / `LLM_PROVIDER_UNREACHABLE` 的既有语义与文案；MUST NOT 让错误 detail 携带 provider 报文原文或凭据（分类只给安全 detail，报文只留在 `audit.error_bytes`）。
 
-验证映射：`packages/agent/tests/unit/test_error_classification.py`（12 正例 + 8 反例矩阵、状态优先级、param 规则、64 KiB 有界、截断三态）、`packages/agent/tests/unit/test_context_overflow_reachability.py`（真 loopback 400 报文 → 真 `ApiChatModel` → 真 `LangGraphRunner` 终态事件；普通 400 不可重试对照；200 截断不产 `CONTEXT_OVERFLOW`）、`packages/agent/tests/unit/test_main.py`（litellm 旁路既有映射不变）、`packages/agent/tests/unit/test_api_request_runtime.py`（发送面既有 400 映射不变）。案例来源：`internal/A03-xihe/docs/q45-option-a-and-b.md` §B2/§B3 与 `internal/A03-xihe/evidence/2026-11-19-q45-overflow-classification/matcher-cases.json`。
+验证映射：`packages/agent/tests/unit/test_error_classification.py`（12 正例 + 8 反例矩阵、状态优先级、param 规则、64 KiB 有界、截断三态）、`packages/agent/tests/unit/test_context_overflow_reachability.py`（真 loopback 400 报文 → 真 `ApiChatModel` → 真 `LangGraphRunner` 终态事件；普通 400 不可重试对照；200 截断不产 `CONTEXT_OVERFLOW`）、`packages/agent/tests/unit/test_main.py`（litellm 旁路既有映射不变）、`packages/agent/tests/unit/test_api_request_runtime.py`（发送面既有 400 映射不变）。案例来源：`internal/A03-xihe/docs/history/proposals/q45-option-a-and-b.md` §B2/§B3 与 `internal/A03-xihe/evidence/2026-11-19-q45-overflow-classification/matcher-cases.json`。
 ## Agent Run 语义重复与无进展检测
 
 PLAN-0493 实现。与累计预算（上节）相互独立、可同时生效：预算约束「消耗总量」，本节约束「动作重复性与进展」，两类触发各自上报、各自终态归因（`RUN_BUDGET_EXHAUSTED` / `RUN_NO_PROGRESS`）。

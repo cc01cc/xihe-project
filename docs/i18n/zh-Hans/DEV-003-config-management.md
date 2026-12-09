@@ -6,7 +6,7 @@ sidebar_group: "开发指南"
 sidebar_order: 3
 status: active
 created: 2026-05-28
-updated: 2026-12-01
+updated: 2026-12-09
 doc_type: architecture
 ---
 
@@ -147,26 +147,30 @@ secret 值在任何角色、任何参数下都不回显。
 
 | 域 | 内容 |
 |---|---|
-| `llm-provider` | Provider profile 与默认身份 |
+| `model-config` | Provider profile、默认身份、模型参数与模板绑定（task-1411 合并域） |
 | `pricing` | 每 MTok 的输入、输出价格 |
 | `approval-policy` | mode 与 askActionClasses |
-| `agent-templates` | Agent 角色卡 |
+| `agent-config` | run 并发、超时、工具输出上限与指令（task-1411 合并域） |
+| `agent-profile` | 用户显示的 Agent 名称 |
 | `context-templates` | 上下文模板修订 |
-| `api-request-templates` | API 请求模板 |
 | `embedding` | Embedding profile |
-| `mcp` | MCP server 与工具别名 |
-| `skills` | 技能定义与绑定 |
-| `context-policy` | 压缩与摘要策略 |
-| `agent-runtime` | run 并发与超时 |
-| `sandbox` | 沙箱后端参数 |
-| `ui` | UI 可配项 |
-| `security` | 安全策略 |
+| `rag` | 切块与检索参数 |
+| `user-preference` | 记忆注入、主题与语言 |
+| `logging` | 日志级别与遥测开关 |
+| `job-policy` | Job 默认与最长超时 |
+| `multiuser-policy` | 实例级多用户配额 |
 
 ### 3.2 特殊域
 
-`api-request-templates` 没有 schema，由 service 整域承载。`ConfigService` 对该域整域转发，通用 schema 校验接不到它，因此修改时要靠 service 自身的校验与测试。
+域表以 `ConfigPolicy.DOMAINS` 为准（12 个）。schema 是可选校验件，缺失的域由 service 自身校验与测试兜底。
 
-`agent-templates` 和 `context-templates` 是两个不同概念：前者是 Agent 角色卡，后者是上下文装配模板。路由和键名都必须区分，不能互相指代。
+`agent-templates` **不是**配置域：模板已迁到独立 API `/api/v1/agent-templates`。
+对 `agent-config` 写已退役的模板键，CP 返回 `410 AGENT_TEMPLATE_CONFIG_RETIRED`。
+`context-templates` 仍是配置域，负责上下文装配模板；两者路由与键名都必须区分。
+模板契约见 [`spec/agent/agent-templates.md`](../../../spec/agent/agent-templates.md)。
+
+`mcp` 域尚未存在；`mcp.toolAllowlist` 目前只是声明键（`ConfigKeyRegistry` 的 `DECLARED_ONLY_KEYS`）。
+`skills` 也不是配置域：技能定义与绑定走 `/api/v1/skills`。
 
 ## 4. 配置锁
 

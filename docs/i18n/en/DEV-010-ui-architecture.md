@@ -261,7 +261,7 @@ Settings is no longer "one route per page": **layer × domain** is the only skel
   inside each workspace (see the "Workspace layer is tabs, not new pages" bullet below), so the rail never shows a workspace layer. <!-- task-188 task-1411 -->
 - **Two permission faces, never mixed**: `components/settings/SettingsPermissionGate.vue` — `variant="no-atom"` is an info bar (`data-testid="settings-no-atom-notice"`, the page still loads
   because CP has no such atom); `variant="atom-denied"` is a 403 card (`data-testid="settings-atom-denied"`, names the missing atom, states "not a backend gap", and the body is not mounted
-  so no useless requests fire). The five-page decision table and request-count assertions live in `internal/A03-xihe/docs/settings-m2-migration-matrix.md` §8.2 (cross-repo, one private
+ so no useless requests fire). The five-page decision table and request-count assertions live in `internal/A03-xihe/docs/history/settings/settings-m2-migration-matrix.md` §8.2 (cross-repo, one private
   layer).
 - **Workspace layer is tabs, not new pages**: `features/workspace/pages/WorkspaceSettingsView.vue` has exactly four **real tabs** — `config`, `mcp`, `skills` and `general` (`SettingsTab`,
   `:55`; `data-testid="ws-settings-tab-*"`, count assertion pinned at **4**). The **workspace layer** of MCP and skills was moved back here by this ruling (this task): their panels are

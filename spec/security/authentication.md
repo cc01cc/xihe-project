@@ -27,7 +27,7 @@ DEV-032 提出 `human/agent/service/system` 四类 principal，以及独立的 A
 
 ## 4. 单机本地模式例外（PLAN-0526，**已移除**）
 
-> **PLAN-0758 已移除本地模式**：`XIHE_LOCAL_MODE`、`LocalModeService`、`/auth/local-login`、`/auth/local-password-reset` 与 register 的省密分支全部删除；`bootstrap-status` 只回 `{initialized}`。本节保留为历史口径快照，**不再是目标契约**；当前注册策略无本地模式例外（`closed` 一律 403 `REGISTRATION_CLOSED`）。设计存档见 `internal/A03-xihe/docs/localmode-enablement.md`（`status: deprecated`）。
+> **PLAN-0758 已移除本地模式**：`XIHE_LOCAL_MODE`、`LocalModeService`、`/auth/local-login`、`/auth/local-password-reset` 与 register 的省密分支全部删除；`bootstrap-status` 只回 `{initialized}`。本节保留为历史口径快照，**不再是目标契约**；当前注册策略无本地模式例外（`closed` 一律 403 `REGISTRATION_CLOSED`）。设计存档见 `internal/A03-xihe/docs/archive/deprecated/localmode-enablement.md`（`status: deprecated`）。
 
 ## 5 登录暴力破解防护（PLAN-0558）
 
