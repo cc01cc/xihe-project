@@ -9,7 +9,7 @@
  * 三处净差文件）：
  * chat = `features/workspace/chat/**`；members = `WorkspaceMembersPanel.vue`；
  * settings = `ConfigLayerPanels.vue`(组件面) + `DataControlsView.vue`(页)；auth = `stores/auth.ts` +
- * `views/auth/**`；error-followup = `AgentPrincipalsPanel.vue` + `roleErrorMessages.ts` +
+ * `views/auth/**`；error-followup = `roleErrorMessages.ts` +
  * `WorkspaceAgentsPanel.vue`。</p>
  *
  * <p><b>task-2167 ui lane：settings 的页文件换了，判定不缩小</b>：原第 2 条指向已移除的死页
@@ -35,13 +35,12 @@ const FACE_ROOTS: Record<string, string[]> = {
     settings: ["components/settings/ConfigLayerPanels.vue", "views/settings/DataControlsView.vue"],
     auth: ["stores/auth.ts", "views/auth"],
     "error-followup": [
-        "components/settings/AgentPrincipalsPanel.vue",
         "components/settings/roleErrorMessages.ts",
         "features/workspace/components/WorkspaceAgentsPanel.vue",
     ],
 };
 
-const SKIP_DIRS = new Set(["node_modules", "__tests__", "__poc__", "preview"]);
+const SKIP_DIRS = new Set(["node_modules", "__tests__", "preview"]);
 
 interface Rule {
     id: string;

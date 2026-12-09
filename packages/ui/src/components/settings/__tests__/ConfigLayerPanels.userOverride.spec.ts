@@ -63,7 +63,7 @@ async function mountPanels(
         props: { layer, domain: "rag" },
         global: {
             plugins: [pinia, i18n],
-            stubs: { ConfigDomainPanel: DomainPanelStub, ConfigSourceSummary: true },
+            stubs: { ConfigDomainPanel: DomainPanelStub },
         },
     });
     await flushPromises();

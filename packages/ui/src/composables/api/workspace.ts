@@ -137,12 +137,11 @@ export function normalizeWorkspaceEvent(
 }
 
 export const workspaceApi = {
-    getStdioServers(wsId: string) {
+    getMcpEffective(wsId: string) {
         return request<{
-            generation?: number;
-            hash?: string;
-            servers?: Record<string, unknown>;
-        }>(`/workspaces/${encodeURIComponent(wsId)}/stdio-servers`);
+            servers: Array<{ name: string; transport: string; label: string; enabled: boolean }>;
+            count: number;
+        }>(`/workspaces/${encodeURIComponent(wsId)}/mcp-effective`);
     },
     getMcpServerStatus(wsId: string) {
         return request<{
@@ -161,15 +160,6 @@ export const workspaceApi = {
         return apiPost<{ jobId: string; status: string; changed: boolean }>(
             `/workspaces/${encodeURIComponent(workspaceId)}/jobs/${encodeURIComponent(jobId)}/cancel`,
         );
-    },
-    getMcpConfig(wsId: string) {
-        // task-984: `canonicalIds` maps the raw mcp-config key to the canonical `mcp:` grant id.
-        return request<{
-            mcpServers?: string | Record<string, unknown>;
-            canonicalIds?: Record<string, string>;
-        }>(`/workspaces/${encodeURIComponent(wsId)}/mcp-config`, {
-            headers: workspaceHeaders(wsId),
-        });
     },
     async getCurrentWorkspace(): Promise<ApiWorkspace> {
         return normalizeWorkspaceResponse(await request<unknown>("/workspaces/current"));
@@ -519,12 +509,5 @@ export const workspaceApi = {
                 },
             },
         );
-    },
-    saveMcpConfig(wsId: string, mcpServers: string) {
-        return request<{ status: string }>(`/workspaces/${encodeURIComponent(wsId)}/mcp-config`, {
-            method: "PUT",
-            headers: workspaceHeaders(wsId),
-            body: JSON.stringify({ mcpServers }),
-        });
     },
 };

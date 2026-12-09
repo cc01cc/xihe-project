@@ -19,8 +19,6 @@
         "src/features/workspace/components/WorkspaceCreateDialog.vue|handleCreate|api.createWorkspace": 1,
         "src/features/workspace/components/WorkspaceSourceImportDialog.vue|cancelImport|api.cancelWorkspaceImport": 1,
         "src/features/workspace/pages/WorkspaceSettingsView.vue|handleSave|api.updateWorkspace": 1,
-        "src/features/workspace/pages/WorkspaceSettingsView.vue|handleDelete|api.deleteWorkspace": 1,
-        "src/stores/knowledge.ts|upload|apiPost": 1,
-        "src/stores/knowledge.ts|search|apiPost": 1
+        "src/features/workspace/pages/WorkspaceSettingsView.vue|handleDelete|api.deleteWorkspace": 1
     }
 }

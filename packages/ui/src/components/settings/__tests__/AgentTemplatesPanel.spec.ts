@@ -299,7 +299,7 @@ describe("AgentTemplatesPanel settings-page composition (task-2074)", () => {
             props: { layer: "user" as const, domain: "agent-config" },
             global: {
                 plugins: [pinia, i18n],
-                stubs: { ConfigDomainPanel: true, ConfigSourceSummary: true },
+                stubs: { ConfigDomainPanel: true },
             },
             attachTo: document.body,
         });

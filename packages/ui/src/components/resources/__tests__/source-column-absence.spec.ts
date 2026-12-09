@@ -30,7 +30,6 @@ import type * as resourcesModule from "../../../services/instanceResources";
  * 如果未来有人为了让这里变绿而删断言，请先读证据 README 的「解冻条件」一节。</p>
  */
 import { i18n } from "../../../i18n";
-import AgentPrincipalsPanel from "../../settings/AgentPrincipalsPanel.vue";
 import InstanceMcpPanel from "../../settings/InstanceMcpPanel.vue";
 import WorkspaceMcpPanel from "../../../features/workspace/components/WorkspaceMcpPanel.vue";
 
@@ -81,8 +80,7 @@ const h = vi.hoisted(() => {
         listWorkspaces: vi.fn<typeof apiModule.api.listWorkspaces>(),
         getWorkspaceAgents: vi.fn<typeof apiModule.api.getWorkspaceAgents>(),
         updateWorkspaceAgentCap: vi.fn<typeof apiModule.api.updateWorkspaceAgentCap>(),
-        getMcpConfig: vi.fn<typeof apiModule.api.getMcpConfig>(),
-        saveMcpConfig: vi.fn<typeof apiModule.api.saveMcpConfig>(),
+        getMcpEffective: vi.fn<typeof apiModule.api.getMcpEffective>(),
         startOAuthSession: vi.fn<typeof apiModule.api.startOAuthSession>(),
         completeOAuthSession: vi.fn<typeof apiModule.api.completeOAuthSession>(),
     };
@@ -136,8 +134,7 @@ vi.mock("../../../composables/api", async (importOriginal) => {
             listWorkspaces: h.listWorkspaces,
             getWorkspaceAgents: h.getWorkspaceAgents,
             updateWorkspaceAgentCap: h.updateWorkspaceAgentCap,
-            getMcpConfig: h.getMcpConfig,
-            saveMcpConfig: h.saveMcpConfig,
+            getMcpEffective: h.getMcpEffective,
             startOAuthSession: h.startOAuthSession,
             completeOAuthSession: h.completeOAuthSession,
         },
@@ -283,8 +280,9 @@ beforeEach(() => {
     h.listWorkspaces.mockResolvedValue([{ id: "ws-1", name: "Workspace One" }]);
     h.getWorkspaceAgents.mockResolvedValue([]);
     h.updateWorkspaceAgentCap.mockResolvedValue({ permissions: [] });
-    h.getMcpConfig.mockResolvedValue({
-        mcpServers: { "remote-demo": { url: "https://example.com/mcp", type: "http" } },
+    h.getMcpEffective.mockResolvedValue({
+        servers: [{ name: "remote-demo", transport: "http", label: "remote-demo", enabled: true }],
+        count: 1,
     });
 });
 
@@ -318,24 +316,6 @@ describe("来源列负断言 · MCP 两层（task-296 / T1.3 冻结）", () => {
         expect(wrapper.find('[data-testid="workspace-mcp-panel"]').exists()).toBe(true);
 
         expectNoSourceColumn(wrapper, "WorkspaceMcpPanel(workspace)");
-
-        wrapper.unmount();
-    });
-});
-
-describe("来源列负断言 · 智能体主体两层（task-296 / T1.3 冻结）", () => {
-    /**
-     * 用户层：「我的主体」这条列表对**持管理原子者返回 `findAll()`**
-     * （`AgentPrincipalService.java:668-670`）⇒ 行里混着别人创建的主体。
-     * 逐行贴「个人」就是给别人的行贴错标签 —— 这正是 `task-292` 阶段 1 判死的方案，
-     * 所以本层在 `#40` 给出判别字段之前不画列。
-     */
-    it("用户层主体面板：不渲染来源列（admin 视图含他人行 ⇒ 层身份也不诚实）", async () => {
-        const wrapper = mountPanel(AgentPrincipalsPanel);
-        await flushPromises();
-        expect(wrapper.find('[data-testid="agent-principals-row-p-1"]').exists()).toBe(true);
-
-        expectNoSourceColumn(wrapper, "AgentPrincipalsPanel(user)");
 
         wrapper.unmount();
     });

@@ -319,7 +319,7 @@ function openCreate() {
 
                 形态选 `aria-pressed`，**不选 tablist**：本页筛选不切换 panel，只是过滤同一个
                 列表（没有 `aria-controls` 指向的 tabpanel），与仓内既有的单选按下集合同一写法
-                （`LanguageSwitcher` / `ToolFacesView` 都是 `:aria-pressed="active === x"`）；
+                （`ToolFacesView` 就是 `:aria-pressed="active === x"`）；
                 两套不混用 —— 这里不出现 role=tab / aria-selected。
             -->
             <div class="mb-4 flex flex-wrap gap-2" data-testid="scheduled-tasks-filters">

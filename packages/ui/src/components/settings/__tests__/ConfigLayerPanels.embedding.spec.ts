@@ -73,7 +73,6 @@ async function mountEmbedding(layer: "instance" | "user" | "workspace" | "worksp
             stubs: {
                 EmbeddingSettingsPanel: EmbeddingPanelStub,
                 ConfigDomainPanel: DomainPanelStub,
-                ConfigSourceSummary: true,
             },
         },
     });

@@ -599,47 +599,6 @@ test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
         ).toBeVisible();
         await expectPlatformScreenshot(page, "plan-269-data-import-preview.png");
     });
-
-    // task-209（D-1019）：本用例的入口 `/workspace/.../settings?tab=knowledge` 已随「工作区设置只保留
-    // 常规/成员」撤掉，且 `KnowledgeBaseView` 目前**没有任何可达挂载点** ⇒ 整条改 `fixme`，
-    // **用例体一行不删**（可执行的注释：挂载点一回来这条就重新生效）。同批「列表 + 删除 + 上传」
-    // 三条行为已搬到组件级 `src/components/__tests__/KnowledgeBaseView.spec.ts`，
-    // 能力暂时没入口但行为仍被钉住。重新启用条件见回执「工作区知识库写面重接」建议。
-    test.fixme("Knowledge Base uploads a file and refreshes its document list", async ({
-        page,
-    }) => {
-        await setupMockAuth(page);
-        await mockSettingsApis(page);
-        let uploaded = false;
-        await page.unroute("**/api/v1/rag/stats");
-        await page.route("**/api/v1/rag/stats", (route) =>
-            route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({
-                    documents: uploaded ? [{ id: "doc-1", filename: "guide.md", chunks: 2 }] : [],
-                }),
-            }),
-        );
-        await page.route("**/api/v1/rag/ingest", async (route) => {
-            uploaded = true;
-            await route.fulfill({
-                status: 201,
-                contentType: "application/json",
-                body: JSON.stringify({ status: "ok" }),
-            });
-        });
-
-        await page.goto("/workbench/11111111-1111-4111-8111-111111111111/settings?tab=knowledge");
-        await page.locator('input[type="file"]').setInputFiles({
-            name: "guide.md",
-            mimeType: "text/markdown",
-            buffer: Buffer.from("# Guide"),
-        });
-        await page.getByRole("button", { name: "上传" }).click();
-        await expect(page.getByText("guide.md")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        await expectPlatformScreenshot(page, "plan-269-knowledge-uploaded.png");
-    });
 });
 
 test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {

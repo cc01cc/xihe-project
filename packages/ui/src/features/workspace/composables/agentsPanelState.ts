@@ -30,7 +30,6 @@ export interface WorkspaceAgentBindableCandidate {
 
 export interface McpServerOption {
     name: string;
-    canonicalId: string | null;
 }
 
 export function createAgentsPanelState() {

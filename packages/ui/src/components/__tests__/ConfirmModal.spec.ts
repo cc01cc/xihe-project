@@ -119,7 +119,7 @@ describe("ConfirmModal（task-150 异步契约：成功才置 succeeded）", () 
         const wrapper = mountModal({ onConfirm: () => Promise.resolve() });
         await confirmButton(wrapper).trigger("click");
         await flushPromises();
-        // 模拟 KnowledgeBaseView 的成功路径：resolve 前先 pendingDeleteId = null（:show → false）。
+        // 模拟调用方的成功路径：resolve 前先清空待删除 id（:show → false）。
         await wrapper.setProps({ show: false });
         expect(wrapper.find('[data-testid="modal-content"]').exists()).toBe(true);
         expect(wrapper.text()).toContain(COMPLETED);

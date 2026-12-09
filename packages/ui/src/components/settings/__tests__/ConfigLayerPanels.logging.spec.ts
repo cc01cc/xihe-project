@@ -60,7 +60,7 @@ async function mountLogging(level: string) {
         props: { layer: "instance", domain: "logging" },
         global: {
             plugins: [pinia, i18n],
-            stubs: { ConfigDomainPanel: DomainPanelStub, ConfigSourceSummary: true },
+            stubs: { ConfigDomainPanel: DomainPanelStub },
         },
     });
     await flushPromises();

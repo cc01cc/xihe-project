@@ -99,7 +99,7 @@ describe("preview 权限投影（task-249）", () => {
  * <p><b>为什么读源码文本而不是 import/编译 Java</b>：UI 包的单测不跑 JVM（跑一次编译器要起 mvn），
  * 而这道门要守的是「名字存在」这一**静态事实**，不是「行为正确」。同形先例：
  * `src/stores/__tests__/authInstanceAtomScope.spec.ts:129-147` 读 `WorkspaceAgentsPanel.vue` 与
- * `e2e/mock/helpers/auth.ts` 的源码文本；`src/preview/mock/__tests__/schemaCatalog.spec.ts` 读
+ * `e2e/mock/helpers/auth.ts` 的源码文本；`src/lib/__tests__/configSchemaCatalog.spec.ts` 读
  * CP 的 config-schemas。**读源码文本的代价**：CP 改了常量名/词汇表结构，这道门会红 —— 那是**应该**红的
  * （改名确实要同批改夹具），不是误报。</p>
  */

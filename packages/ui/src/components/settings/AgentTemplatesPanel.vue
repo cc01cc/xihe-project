@@ -18,7 +18,8 @@ import {
 } from "@/components/ui/select";
 
 type TemplateLayer = "instance" | "user" | "workspace-default" | "workspace";
-type TemplateRow = AgentTemplateSummary & {
+type TemplateRow = Omit<AgentTemplateSummary, "toolMode"> & {
+    toolMode?: "none" | "workspace";
     scope?: string;
     scopeId?: string | null;
     template_kind?: string;

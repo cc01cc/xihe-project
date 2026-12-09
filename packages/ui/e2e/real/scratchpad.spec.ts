@@ -475,9 +475,7 @@ test.describe("@host task-2205 scratchpad multi-notebook privacy", () => {
 
         await page.reload();
         await expect(page.getByTestId("scratchpad-stats")).toBeVisible();
-        await expect(page.getByTestId("scratchpad-body-input")).toHaveValue(
-            expect.stringContaining(bodyTag),
-        );
+        await expect(page.getByTestId("scratchpad-body-input")).toHaveValue(new RegExp(bodyTag));
 
         const stale = await appendWithKey(request, ownerUser.accessToken, {
             revision: created.revision,

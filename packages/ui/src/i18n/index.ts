@@ -33,7 +33,6 @@ import { shardMessages as chatParticipantResourcesMessages } from "./messages/ch
 import { shardMessages as chatCheckpointMessages } from "./messages/chat-checkpoint";
 import { shardMessages as resourcesMessages } from "./messages/resources";
 import { shardMessages as resourcesConfigPanelsMessages } from "./messages/resources-config-panels";
-import { messages as knowledgeMessages } from "./messages/knowledge";
 import { messages as settingsLlmMessages } from "./messages/settingsLlm";
 import { messages as multimodalMessages } from "./messages/multimodal";
 import { messages as validationMessages } from "./messages/validation";
@@ -43,7 +42,6 @@ import { messages as loginMessages } from "./messages/login";
 import { messages as registerMessages } from "./messages/register";
 import { messages as onboardingMessages } from "./messages/onboarding";
 import { messages as agentBindingsMessages } from "./messages/agentBindings";
-import { messages as agentPrincipalsMessages } from "./messages/agentPrincipals";
 import { messages as agentPrincipalDetailMessages } from "./messages/agentPrincipalDetail";
 import { messages as agentTemplatesMessages } from "./messages/agentTemplates";
 import { messages as credentialsMessages } from "./messages/credentials";
@@ -124,7 +122,6 @@ const MESSAGE_SOURCES: LocaleSource[] = [
     { root: "chat", bundle: chatCheckpointMessages },
     { root: "resources", bundle: resourcesMessages },
     { root: "resources", bundle: resourcesConfigPanelsMessages },
-    { bundle: knowledgeMessages },
     // settings（原单文件域）→ 8 个语义族分片，位置不变
     { root: "settings", bundle: settingsOverviewMessages },
     { root: "settings", bundle: settingsProviderMessages },
@@ -145,7 +142,6 @@ const MESSAGE_SOURCES: LocaleSource[] = [
     { bundle: registerMessages },
     { bundle: onboardingMessages },
     { bundle: agentBindingsMessages },
-    { bundle: agentPrincipalsMessages },
     { bundle: agentPrincipalDetailMessages },
     { bundle: agentTemplatesMessages },
     { bundle: credentialsMessages },

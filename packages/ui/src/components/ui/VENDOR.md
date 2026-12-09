@@ -33,7 +33,7 @@
 
 | 组件目录 | 上游名 | 本地文件数 | 接线情况 |
 | ---- | ---- | ---- | ---- |
-| `message-scroller/` | `message-scroller` | 7 | 已接线：`src/features/workspace/chat/components/MessageList.vue`（聊天流滚动容器）；另有 `__poc__/PocHarness.vue` 与 3 处 spec 消费 |
+| `message-scroller/` | `message-scroller` | 7 | 已接线：`src/features/workspace/chat/components/MessageList.vue`（聊天流滚动容器）；另有组件级 spec 消费 |
 
 ⚠️ **本节与 §1/§1.1 语义不同，别读混**：
 

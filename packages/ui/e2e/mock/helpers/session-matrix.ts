@@ -18,7 +18,7 @@ export type MatrixParticipant = {
     principalKind: "HUMAN" | "AGENT";
     principalId: string;
     displayName: string;
-    role: "PRIMARY" | "MEMBER" | "GUARD";
+    role: "OWNER" | "MEMBER" | "GUARD";
     orderIndex: number;
     wakePolicy: "ALL_MESSAGES" | "MENTION";
     respondPolicy: "ALWAYS" | "WHEN_MENTIONED" | "JUDGE" | "MUTED";
@@ -42,7 +42,7 @@ export const MATRIX_OWNER: MatrixParticipant = {
     principalKind: "HUMAN",
     principalId: "user-1",
     displayName: "Owner One",
-    role: "PRIMARY",
+    role: "OWNER",
     orderIndex: 10,
     wakePolicy: "ALL_MESSAGES",
     respondPolicy: "ALWAYS",
@@ -87,7 +87,7 @@ export const MATRIX_AGENT_ALPHA: MatrixParticipant = {
     principalKind: "AGENT",
     principalId: "agent-alpha",
     displayName: "Agent Alpha",
-    role: "PRIMARY",
+    role: "MEMBER",
     orderIndex: 40,
     wakePolicy: "ALL_MESSAGES",
     respondPolicy: "ALWAYS",

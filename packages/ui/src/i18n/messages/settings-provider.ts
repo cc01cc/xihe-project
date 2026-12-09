@@ -13,31 +13,6 @@ export const shardMessages = {
             "自上而下：先在连接管理新建连接并就地设定默认（默认连接置顶、每连接默认模型置顶、每模型参数就地配置）。",
         providerPartitionDescInstance:
             "实例层与个人层使用同一套结构：可以在实例层创建多条连接与多个模型，这些模型属于实例，本实例下的主体按权限使用。「设为默认」只是把这条配置记为该层的默认身份，不会另外保存一份。",
-        providerInstanceNote:
-            "模型配置按 工作区 > 工作区默认 > 个人 > 实例 的顺序取第一组存在的配置；连接归属提供该配置的那一层，仅当该层连接不可用时才回退到实例共享连接，不会改用其他层的个人或工作区连接。",
-        llmInstanceDefaultTitle: "实例默认模型",
-        llmInstanceDefaultDesc:
-            "选好 provider、模型与连接槽位后保存，即成为本实例的默认；连接归属随配置供给层（实例配置用消费用户的连接，不可用时回退共享实例连接）。",
-        llmInstanceProviderLabel: "提供方",
-        llmInstanceProviderPlaceholder: "选择提供方",
-        llmInstanceNoProviders: "目录未加载或没有支持对话的提供方；可先在个人层新建连接后再回来。",
-        llmInstanceModelLabel: "默认模型",
-        llmInstanceModelPlaceholder: "填写模型名，或从目录建议中选择",
-        llmInstanceModelNoCatalog: "该提供方暂无可用模型目录（仍可手填模型名）",
-        llmInstanceSuggestionPick: "建议（点选填入，也可直接手填）：",
-        llmInstanceSuggestionMore: "另有 {count} 个未列出（可直接手填）",
-        llmInstanceCatalogUnavailable:
-            "提供方目录未加载：提供方、模型、连接槽位仍可直接填写，保存不受影响。",
-        llmInstanceConnectionKeyLabel: "连接槽位",
-        llmInstanceConnectionKeyHelp:
-            "默认 default；需与使用者侧同名连接槽位一致（否则运行期会报连接冲突、不回落）。",
-        llmInstanceConnectionKeyInvalid: "连接槽位名只允许小写字母/数字/短横线（≤64 字符）",
-        llmInstanceCurrent: "当前实例默认：{provider} / {model}（连接槽 {key}）",
-        llmInstanceUnset: "未设置：工作区/个人层有 profile 时优先，三层都空才轮到代码内置默认。",
-        llmInstanceClear: "清除并恢复继承",
-        llmInstanceSaved: "实例默认模型已保存",
-        llmInstanceCleared: "已清除实例默认模型，恢复继承",
-        llmInstanceSaveFailed: "实例默认模型保存失败",
         providerHub: {
             defaultPlaceholder: "如：default",
             limitsTitle: "资源限额（并发 / 队列 / 配额）",
@@ -282,36 +257,6 @@ export const shardMessages = {
             "Top-down: create connections in Connections and set defaults in place (default connection pinned, each connection's default model pinned, per-model parameters inline).",
         providerPartitionDescInstance:
             'The instance layer mirrors the personal layer: create several instance connections and several models there. Models configured at this layer belong to the instance and are consumed by its subjects according to their permissions. "Set as default" only records this layer\'s default identity; no separate copy is stored.',
-        providerInstanceNote:
-            "Profiles resolve as a whole unit in the order workspace > workspace-default > personal > instance; the connection belongs to the layer that supplied the profile, falling back to the shared instance connection only when that layer's connection is unavailable - connections from other layers are never used.",
-        llmInstanceDefaultTitle: "Instance default model",
-        llmInstanceDefaultDesc:
-            "Pick a provider, model and connection slot, then save to set the instance default; the connection follows the supplying layer (an instance profile uses the consuming user's connection, with the shared instance connection as the fallback).",
-        llmInstanceProviderLabel: "Provider",
-        llmInstanceProviderPlaceholder: "Select a provider",
-        llmInstanceNoProviders:
-            "Catalog not loaded or no chat-capable provider; create a connection in the personal layer first.",
-        llmInstanceModelLabel: "Default model",
-        llmInstanceModelPlaceholder: "Type a model name or pick a catalog suggestion",
-        llmInstanceModelNoCatalog:
-            "No model catalog for this provider (you can still type a model name)",
-        llmInstanceSuggestionPick: "Suggestions (click to fill, or type your own):",
-        llmInstanceSuggestionMore: "{count} more not listed (type freely)",
-        llmInstanceCatalogUnavailable:
-            "Provider catalog not loaded: provider, model and connection slot can still be typed by hand; saving is unaffected.",
-        llmInstanceConnectionKeyLabel: "Connection slot",
-        llmInstanceConnectionKeyHelp:
-            "Defaults to default; it must match a slot name on the consuming side (otherwise the runtime reports a connection conflict, no fallback).",
-        llmInstanceConnectionKeyInvalid:
-            "Slot name allows lowercase letters/digits/hyphens (≤64 chars)",
-        llmInstanceCurrent:
-            "Current instance default: {provider} / {model} (connection slot {key})",
-        llmInstanceUnset:
-            "Not set: the workspace/personal profile wins first; the built-in default applies only when all layers are empty.",
-        llmInstanceClear: "Clear and inherit again",
-        llmInstanceSaved: "Instance default model saved",
-        llmInstanceCleared: "Instance default model cleared; inheritance restored",
-        llmInstanceSaveFailed: "Failed to save the instance default model",
         providerHub: {
             defaultPlaceholder: "e.g. default",
             limitsTitle: "Resource limits (concurrency / queue / budget)",

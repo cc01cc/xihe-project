@@ -35,7 +35,7 @@ export interface MockParticipantSeed {
     principalKind?: "HUMAN" | "AGENT";
     principalId: string;
     displayName?: string;
-    role?: "PRIMARY" | "MEMBER" | "GUARD";
+    role?: "OWNER" | "MEMBER" | "GUARD";
     orderIndex?: number;
     wakePolicy?: "ALL_MESSAGES" | "MENTION";
     respondPolicy?: "ALWAYS" | "WHEN_MENTIONED" | "MUTED";
@@ -60,7 +60,7 @@ export function participantFixture(seed: MockParticipantSeed) {
         participantId: seed.participantId ?? `participant-${seed.principalId}`,
         principalKind: seed.principalKind ?? "AGENT",
         principalId: seed.principalId,
-        role: seed.role ?? "PRIMARY",
+        role: seed.role ?? "MEMBER",
         orderIndex: seed.orderIndex ?? 10,
         wakePolicy: seed.wakePolicy ?? "ALL_MESSAGES",
         respondPolicy: seed.respondPolicy ?? "ALWAYS",
@@ -107,7 +107,7 @@ export function participantRoster(
             principalKind: "AGENT",
             principalId: options.agentPrincipalId ?? "00000000-0000-4000-8000-0000000000a1",
             displayName: options.agentName ?? "Mock Agent",
-            role: "PRIMARY",
+            role: "MEMBER",
             orderIndex: 10,
         },
     ];

@@ -2,7 +2,6 @@ export const messages = {
     "zh-Hans": {
         // task-191：主体详情抽屉（三层共用）与委派预算字段组。
         agentPrincipalDetail: {
-            configure: "配置",
             details: "详情",
             title: "配置「{name}」",
             titleReadonly: "主体「{name}」",
@@ -244,7 +243,6 @@ export const messages = {
     en: {
         // task-191: shared principal detail drawer (three layers) + delegation budget fields.
         agentPrincipalDetail: {
-            configure: "Configure",
             details: "Details",
             title: 'Configure "{name}"',
             titleReadonly: 'Principal "{name}"',

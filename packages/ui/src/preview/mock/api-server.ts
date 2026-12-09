@@ -1198,9 +1198,15 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                  * `stdio-servers` 的 `servers` 映射键，运行状态另在 `mcp/servers` 里 ——
                  * 两条都缺时页面落 `error`，只补一条会落 `ready` 但没状态字段（看似成功实则半张页）。
                  */
-                const stdioServersMatch = path.match(/^\/workspaces\/([^/]+)\/stdio-servers$/);
-                if (stdioServersMatch && methodIsGet) {
-                    return respond(200, mockStdioServers());
+                const effectiveMatch = path.match(/^\/workspaces\/([^/]+)\/mcp-effective$/);
+                if (effectiveMatch && methodIsGet) {
+                    const servers = Object.keys(mockStdioServers().servers ?? {}).map((name) => ({
+                        name,
+                        transport: "stdio",
+                        label: name,
+                        enabled: true,
+                    }));
+                    return respond(200, { servers, count: servers.length });
                 }
                 const mcpServersMatch = path.match(/^\/workspaces\/([^/]+)\/mcp\/servers$/);
                 if (mcpServersMatch && methodIsGet) {

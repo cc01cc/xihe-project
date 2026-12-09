@@ -140,7 +140,7 @@ async function mountView(options: { attachTo?: boolean } = {}) {
             ...(options.attachTo ? { attachTo: document.body } : {}),
             global: {
                 plugins: [i18n],
-                stubs: { ProviderHub: true, McpStdioServerList: true },
+                stubs: { ProviderHub: true },
                 components: { RouterLink: RouterLinkStub },
             },
         });
@@ -615,7 +615,7 @@ describe("WorkspaceSettingsView 390px 横向收口（P1-2）", () => {
         const { default: WorkspaceSettingsView } =
             await import("../pages/WorkspaceSettingsView.vue");
         const mobileWrapper = mount(WorkspaceSettingsView, {
-            global: { plugins: [i18n], stubs: { ProviderHub: true, McpStdioServerList: true } },
+            global: { plugins: [i18n], stubs: { ProviderHub: true } },
         });
         await flushPromises();
         expect(mobileWrapper.find('[data-testid="ws-settings-tab-general"]').exists()).toBe(true);

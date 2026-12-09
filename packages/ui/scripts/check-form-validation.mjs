@@ -64,13 +64,17 @@ function collectVueFiles() {
         ["ls-files", "--cached", "--others", "--exclude-standard", "--", "src"],
         { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, windowsHide: true },
     );
-    return out
-        .split(/\r?\n/)
-        .filter(Boolean)
-        .filter((file) => file.endsWith(".vue"))
-        .filter((file) => !file.includes("__tests__"))
-        .filter((file) => !file.includes("/preview/"))
-        .filter((file) => !file.startsWith("src/components/ui/"));
+    return (
+        out
+            .split(/\r?\n/)
+            .filter(Boolean)
+            // 删除尚未进 index 时 `--cached` 仍会列出旧路径；门只扫磁盘上真实存在的文件。
+            .filter((file) => existsSync(join(ROOT, file)))
+            .filter((file) => file.endsWith(".vue"))
+            .filter((file) => !file.includes("__tests__"))
+            .filter((file) => !file.includes("/preview/"))
+            .filter((file) => !file.startsWith("src/components/ui/"))
+    );
 }
 
 function hasValidatorImport(descriptor) {

@@ -54,7 +54,6 @@ const stubs = {
     EmbeddingSettingsPanel: panelStub("EmbeddingSettingsPanel"),
     ContextModelOverrides: panelStub("ContextModelOverrides"),
     ConfigDomainPanel: DomainPanelStub,
-    ConfigSourceSummary: true,
 };
 
 vi.mock("vue-sonner", () => ({

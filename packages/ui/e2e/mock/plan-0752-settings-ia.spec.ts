@@ -138,7 +138,7 @@ async function mockSettingsAPIs(page: any, configRequests: string[] = []): Promi
             body: JSON.stringify({ sessions: [] }),
         });
     });
-    // knowledge 面板走非 /api/v1 前缀（stores/knowledge.ts:33 apiGet("/rag/stats")）。
+    // knowledge 面板走非 /api/v1 前缀（页面直接 apiGet("/rag/stats")）。
     await page.route("**/rag/**", (route: any) =>
         route.fulfill({
             status: 200,

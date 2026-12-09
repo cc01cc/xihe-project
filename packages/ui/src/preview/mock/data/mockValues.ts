@@ -1,5 +1,5 @@
 /**
- * task-127：单页稿的**示例值表** —— schema-catalog 里每个可见字段一份真实感取值（禁占位）。
+ * task-127：单页稿的**示例值表** —— 产品 schema catalog 里每个可见字段一份真实感取值（禁占位）。
  *
  * 值域纪律：enum 字段的值必须 ∈ SCHEMA_CATALOG options（对账脚本逐键校验）；
  * 文案用产品语境真实样例（连接名 / 模型名 / 路径），不写 xxx / lorem / placeholder。
@@ -31,7 +31,7 @@ const MODEL_TEMPLATE_VALUES = {
 };
 
 const AGENT_TEMPLATE_VALUES = {
-    // task-910：CP 配置键 `agent-config.roles` → `presets`（task-903 重生成 schema-catalog），
+    // task-910：CP 配置键 `agent-config.roles` → `presets`（task-903 重生成产品 schema catalog），
     // 本表必须同步；字段形态对齐 config-schemas/agent-config.json $defs.preset。
     presets: [
         {

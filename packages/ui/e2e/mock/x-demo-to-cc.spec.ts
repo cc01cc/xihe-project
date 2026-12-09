@@ -48,7 +48,7 @@ function participant(
     principalId: string,
     displayName: string,
     kind: "HUMAN" | "AGENT",
-    role: "PRIMARY" | "MEMBER",
+    role: "OWNER" | "MEMBER",
     orderIndex: number,
     extra: Record<string, unknown> = {},
 ) {
@@ -71,7 +71,7 @@ function participant(
 }
 
 const ROSTER = [
-    participant(OWNER.id, OWNER.principal, OWNER.name, "HUMAN", "PRIMARY", 10),
+    participant(OWNER.id, OWNER.principal, OWNER.name, "HUMAN", "OWNER", 10),
     participant(LIN.id, LIN.principal, LIN.name, "HUMAN", "MEMBER", 20),
     participant(REVIEWER.id, REVIEWER.principal, REVIEWER.name, "AGENT", "MEMBER", 40),
     participant(PLANNER.id, PLANNER.principal, PLANNER.name, "AGENT", "MEMBER", 50),

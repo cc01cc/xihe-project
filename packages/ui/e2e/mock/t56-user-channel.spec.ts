@@ -122,7 +122,7 @@ function rosterWithMentionCount(mentionCount: number): WireParticipant[] {
             principalKind: "AGENT",
             principalId: "agent-alpha",
             displayName: "Agent Alpha",
-            role: "PRIMARY",
+            role: "MEMBER",
             orderIndex: 10,
             wakePolicy: "ALL_MESSAGES",
             respondPolicy: "ALWAYS",

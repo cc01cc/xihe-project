@@ -5,7 +5,6 @@ import { setActivePinia, createPinia } from "pinia";
 import { createI18n } from "vue-i18n";
 import type { Router } from "vue-router";
 import WorkspaceView from "../pages/WorkspaceView.vue";
-import WorkspaceAgentManagementDialog from "../components/WorkspaceAgentManagementDialog.vue";
 import MobileChatSheet from "../components/MobileChatSheet.vue";
 import { useSessionStore } from "../../../stores/session";
 import { useChatStore } from "../chat/stores/chat";
@@ -845,7 +844,6 @@ describe("WorkspaceView workbench layout (PLAN-0582 S2)", () => {
         expect(wrapper.findAll('[data-testid="workspace-agent-management-dialog"]')).toHaveLength(
             0,
         );
-        expect(wrapper.findComponent(WorkspaceAgentManagementDialog).exists()).toBe(false);
     });
 });
 

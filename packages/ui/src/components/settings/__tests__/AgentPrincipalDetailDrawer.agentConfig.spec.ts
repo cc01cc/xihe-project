@@ -33,7 +33,7 @@ const apiMock = vi.hoisted(() => ({
     getAgentRoles: vi.fn<(workspaceId: string | null, principalId: string) => Promise<unknown[]>>(),
     updateAgentPrincipal: vi.fn<(principalId: string, body: unknown) => Promise<unknown>>(),
     getSelfPermissions: vi.fn<() => Promise<unknown>>(),
-    getMcpConfig: vi.fn<() => Promise<unknown>>(),
+    getMcpEffective: vi.fn<() => Promise<unknown>>(),
     getWorkspaceAgentEffectiveCap: vi.fn<() => Promise<unknown>>(),
     updateWorkspaceAgentCap: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
     listPresets: vi.fn<() => Promise<unknown[]>>(),
@@ -213,7 +213,7 @@ beforeEach(() => {
     apiMock.getAgentRoles.mockReset();
     apiMock.updateAgentPrincipal.mockReset();
     apiMock.getSelfPermissions.mockReset();
-    apiMock.getMcpConfig.mockReset();
+    apiMock.getMcpEffective.mockReset();
     apiMock.getWorkspaceAgentEffectiveCap.mockReset();
     apiMock.updateWorkspaceAgentCap.mockReset();
     apiMock.listPresets.mockReset();
@@ -227,7 +227,7 @@ beforeEach(() => {
     apiMock.listWorkspaceMembers.mockResolvedValue([]);
     apiMock.request.mockResolvedValue({ agents: [], bindableCandidates: [] });
     apiMock.getSelfPermissions.mockResolvedValue(WORKSPACE_ACTOR);
-    apiMock.getMcpConfig.mockResolvedValue({ mcpServers: {} });
+    apiMock.getMcpEffective.mockResolvedValue({ servers: [], count: 0 });
     apiMock.getWorkspaceAgentEffectiveCap.mockResolvedValue({
         principalId: PRINCIPAL_ID,
         workspaceId: WORKSPACE_ID,
@@ -354,9 +354,11 @@ describe("R38 · 工作区维度（MCP + 访问预设）", () => {
                 { actionClass: "write", resource: "*" },
             ]),
         ]);
-        apiMock.getMcpConfig.mockResolvedValue({
-            mcpServers: { filesystem: { command: "npx", args: ["-y", "server-filesystem"] } },
-            canonicalIds: { filesystem: "filesystem" },
+        apiMock.getMcpEffective.mockResolvedValue({
+            servers: [
+                { name: "filesystem", transport: "stdio", label: "filesystem", enabled: true },
+            ],
+            count: 1,
         });
         await mountPanel();
 
@@ -388,9 +390,9 @@ describe("R38 · 工作区维度（MCP + 访问预设）", () => {
                 { actionClass: "write", resource: "*" },
             ]),
         ]);
-        apiMock.getMcpConfig.mockResolvedValue({
-            mcpServers: { "My Server": { command: "npx", args: ["-y", "server-mine"] } },
-            canonicalIds: { "My Server": "my-server~deadbeef" },
+        apiMock.getMcpEffective.mockResolvedValue({
+            servers: [{ name: "My Server", transport: "stdio", label: "My Server", enabled: true }],
+            count: 1,
         });
         await mountPanel();
 
@@ -407,39 +409,13 @@ describe("R38 · 工作区维度（MCP + 访问预设）", () => {
         const payload = apiMock.updateWorkspaceAgentCap.mock.calls[0]?.[2] as Array<
             Record<string, string>
         >;
-        // 反证点：把 UI 改回 `mcp:<raw>`，这里会拿到 `mcp:My Server` 而不是 canonical id。
+        // 实例注册表的名字就是唯一标识，授权原子按名字落库。
         expect(
             payload.some(
                 (permission) =>
-                    permission.actionClass === "write" &&
-                    permission.resource === "mcp:my-server~deadbeef",
+                    permission.actionClass === "write" && permission.resource === "mcp:My Server",
             ),
         ).toBe(true);
-        expect(payload.some((permission) => permission.resource === "mcp:My Server")).toBe(false);
-    });
-
-    it("缺 canonicalId 时禁用勾选并给出原因（不静默回退原始 key）", async () => {
-        apiMock.getWorkspaceAgents.mockResolvedValue([boundAgent([])]);
-        apiMock.getMcpConfig.mockResolvedValue({
-            mcpServers: { "My Server": { command: "npx", args: ["-y", "server-mine"] } },
-        });
-        await mountPanel();
-
-        await click(`workspace-agent-edit-cap-${PRINCIPAL_ID}`);
-        const checkbox = testid("agent-mcp-grant-My Server") as HTMLInputElement;
-        expect(checkbox.disabled).toBe(true);
-        expect(maybeTestid("agent-mcp-grant-unavailable-My Server")).toBeTruthy();
-
-        checkbox.checked = true;
-        checkbox.dispatchEvent(new Event("change"));
-        await flushPromises();
-        await click(`workspace-agent-save-cap-${PRINCIPAL_ID}`);
-        const payload = apiMock.updateWorkspaceAgentCap.mock.calls[0]?.[2] as Array<
-            Record<string, string>
-        >;
-        expect(payload.some((permission) => String(permission.resource).startsWith("mcp:"))).toBe(
-            false,
-        );
     });
 
     it("访问预设只是模板：导入的是原子草稿，导入后仍可逐项编辑", async () => {

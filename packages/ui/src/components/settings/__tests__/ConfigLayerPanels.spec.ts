@@ -45,7 +45,6 @@ async function mountAgentConfig() {
             plugins: [pinia, i18n],
             stubs: {
                 ConfigDomainPanel: DomainPanelStub,
-                ConfigSourceSummary: true,
             },
         },
     });

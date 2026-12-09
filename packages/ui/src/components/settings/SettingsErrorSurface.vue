@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
  *
  * 两类形态：
  * ① **后端缺口**（404 或 MOCK_ENDPOINT_MISSING）⇒ 中性虚线卡 + 「标缺口」解释弹窗 ——
- *   与 SettingsResourceNav 缺口条目同源（backendGapBadgeGeneric 徽标 + 说明弹窗），
+ *   与 ResourceNav 缺口条目同源（backendGapBadgeGeneric 徽标 + 说明弹窗），
  *   不重试、不渲染 code/detail/endpoint。
  * ② **一般错误** ⇒ 本地化文案（problem.code 命中映射时用映射，否则通用句；调用方也可传
  *   预本地化的 `message` 覆盖）+ 可选重试/刷新出口。绝不渲染 problem.detail 原文。

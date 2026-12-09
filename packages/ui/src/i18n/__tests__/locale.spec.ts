@@ -37,12 +37,12 @@ describe("i18n locale resolution (PLAN-0602)", () => {
         expect(applyLocale("en-US")).toBe("en");
         expect(i18n.global.locale.value).toBe("en");
         expect(document.documentElement.lang).toBe("en");
-        expect(i18n.global.t("settings.languageLabel")).toBe("Interface language");
+        expect(i18n.global.t("settings.language")).toBe("Language");
 
         expect(applyLocale("zh-CN")).toBe("zh-Hans");
         expect(i18n.global.locale.value).toBe("zh-Hans");
         expect(document.documentElement.lang).toBe("zh-Hans");
-        expect(i18n.global.t("settings.languageLabel")).toBe("界面语言");
+        expect(i18n.global.t("settings.language")).toBe("语言");
     });
 
     it("cleans an invalid value back to the default in every sink", () => {

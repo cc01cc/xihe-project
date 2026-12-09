@@ -32,7 +32,6 @@ const canManageWorkspaceAgents = toRef(props.panel, "canManageWorkspaceAgents");
 const effectiveCapProvenanceChips = toRef(props.panel, "effectiveCapProvenanceChips");
 const effectiveCapProvenanceLabelled = toRef(props.panel, "effectiveCapProvenanceLabelled");
 const capExceedsActorError = toRef(props.panel, "capExceedsActorError");
-const isMcpServerSelectable = props.panel.isMcpServerSelectable;
 const hasMcpGrant = props.panel.hasMcpGrant;
 const toggleMcpGrant = props.panel.toggleMcpGrant;
 const importPresetAtoms = props.panel.importPresetAtoms;
@@ -337,22 +336,13 @@ const actionClasses = ["read", "write", "delete", "exec", "network", "credential
                         <input
                             type="checkbox"
                             :checked="hasMcpGrant(server)"
-                            :disabled="
-                                capabilityState !== 'ready' || !isMcpServerSelectable(server)
-                            "
+                            :disabled="capabilityState !== 'ready'"
                             :data-testid="`agent-mcp-grant-${server.name}`"
                             @change="
                                 toggleMcpGrant(server, ($event.target as HTMLInputElement).checked)
                             "
                         />
                         <span class="font-mono text-xs">{{ server.name }}</span>
-                        <span
-                            v-if="!isMcpServerSelectable(server)"
-                            class="text-xs text-destructive"
-                            :data-testid="`agent-mcp-grant-unavailable-${server.name}`"
-                        >
-                            {{ t("workspace.agentMcpCanonicalMissing") }}
-                        </span>
                     </li>
                 </ul>
             </div>

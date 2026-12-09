@@ -10,20 +10,9 @@ import { useConfigStore } from "../../../stores/config";
  * task-284（D-1140）：model-config 域的层分派 —— 实例层与个人层挂**同一个** `ProviderHub`，
  * 只由 `layer`（写哪层配置）与 `scope`（连接归属）两个 prop 区分。
  *
- * 历史：task-150 起实例层挂的是 `LlmDefaultProfilePanel`（3 字段：provider / 连接槽位 / 模型），
- * 用户层挂 ProviderHub —— 那个「两份外观相似的实现」正是 D-1140 判定的缺陷原始形态。本 spec 锁两件事：
- * ① 两层都用 ProviderHub，且 layer/scope 逐层正确；② 旧 3 字段面板**不再**出现在任何一层。
+ * 本 spec 锁两件事：① 两层都用 ProviderHub，且 layer/scope 逐层正确；
+ * ② 旧的独立 3 字段面板已被删除，不存在第二条渲染路径。
  */
-const LlmDefaultPanelStub = defineComponent({
-    name: "LlmDefaultProfilePanel",
-    props: {
-        layer: { type: String, required: true },
-        readonly: { type: Boolean, default: false },
-    },
-    emits: ["saved"],
-    template: '<div data-testid="llm-default-panel-stub" />',
-});
-
 const ProviderHubStub = defineComponent({
     name: "ProviderHub",
     props: {
@@ -82,10 +71,8 @@ async function mountLlm(layer: "instance" | "user") {
         global: {
             plugins: [pinia, i18n],
             stubs: {
-                LlmDefaultProfilePanel: LlmDefaultPanelStub,
                 ProviderHub: ProviderHubStub,
                 ConfigDomainPanel: DomainPanelStub,
-                ConfigSourceSummary: true,
             },
         },
     });
@@ -103,8 +90,6 @@ describe("ConfigLayerPanels model-config 域分派（task-284 / D-1140）", () =
         expect(wrapper.findComponent(ProviderHubStub).exists()).toBe(true);
         expect(wrapper.findComponent(ProviderHubStub).props("layer")).toBe("instance");
         expect(wrapper.findComponent(ProviderHubStub).props("scope")).toBe("INSTANCE");
-        // 旧 3 字段面板不再挂载（文件保留，删它另立步）。
-        expect(wrapper.findComponent(LlmDefaultPanelStub).exists()).toBe(false);
         // task-1411：model-config 合并域同时承载 context-policy 的 typed 字段 ⇒ 通用面板也在。
         expect(wrapper.findComponent(DomainPanelStub).exists()).toBe(true);
         expect(wrapper.findComponent(DomainPanelStub).props("domain")).toBe("model-config");
@@ -119,7 +104,6 @@ describe("ConfigLayerPanels model-config 域分派（task-284 / D-1140）", () =
         expect(wrapper.findComponent(ProviderHubStub).exists()).toBe(true);
         expect(wrapper.findComponent(ProviderHubStub).props("layer")).toBe("user");
         expect(wrapper.findComponent(ProviderHubStub).props("scope")).toBe("USER");
-        expect(wrapper.findComponent(LlmDefaultPanelStub).exists()).toBe(false);
         expect(wrapper.emitted("editable-count")?.at(-1)).toEqual([13]);
     });
 

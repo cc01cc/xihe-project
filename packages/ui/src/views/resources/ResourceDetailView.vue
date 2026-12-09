@@ -400,14 +400,14 @@ async function loadMcp(): Promise<void> {
         phase.value = "unwired";
         return;
     }
-    // WORKSPACE：pk = stdio server 名（`servers` 映射的键），运行状态在另一条读面里。
+    // WORKSPACE：pk = 实例注册表 server 名；运行态另读。
     const [config, status] = await Promise.allSettled([
-        api.getStdioServers(workspaceId.value),
+        api.getMcpEffective(workspaceId.value),
         api.getMcpServerStatus(workspaceId.value),
     ]);
-    const servers = config.status === "fulfilled" ? (config.value.servers ?? {}) : {};
+    const servers = config.status === "fulfilled" ? (config.value.servers ?? []) : [];
     const statuses = status.status === "fulfilled" ? status.value.servers : [];
-    const serverConfig = servers[pk.value];
+    const serverConfig = servers.find((s) => s.name === pk.value);
     const serverStatus = findOrNull(statuses, (entry) => entry.serverId === pk.value);
     if (serverConfig === undefined && !serverStatus) {
         phase.value = "not-found";

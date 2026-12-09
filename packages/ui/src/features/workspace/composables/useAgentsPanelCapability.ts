@@ -79,12 +79,8 @@ export function useAgentsPanelCapability(opts: {
         );
     }
 
-    function mcpResource(server: McpServerOption): string | null {
-        return server.canonicalId ? `mcp:${server.canonicalId}` : null;
-    }
-
-    function isMcpServerSelectable(server: McpServerOption): boolean {
-        return server.canonicalId !== null;
+    function mcpResource(server: McpServerOption): string {
+        return `mcp:${server.name}`;
     }
 
     function hasMcpGrant(server: McpServerOption): boolean {
@@ -101,7 +97,6 @@ export function useAgentsPanelCapability(opts: {
      */
     function toggleMcpGrant(server: McpServerOption, checked: boolean): void {
         const resource = mcpResource(server);
-        if (resource === null) return;
         const withoutServer = permissions.value.filter(
             (permission) => permission.resource !== resource,
         );
@@ -157,29 +152,11 @@ export function useAgentsPanelCapability(opts: {
         mcpState.value = "loading";
         mcpError.value = "";
         try {
-            const doc = await api.getMcpConfig(opts.workspaceId());
+            const doc = await api.getMcpEffective(opts.workspaceId());
             if (generation !== mcpGeneration) return;
-            let servers = doc.mcpServers;
-            if (typeof servers === "string") {
-                const parsed: unknown = servers.trim() === "" ? {} : JSON.parse(servers);
-                servers = isPlainObject(parsed) ? (parsed as Record<string, unknown>) : {};
-            }
-            const canonicalIds = isPlainObject(doc.canonicalIds) ? doc.canonicalIds : {};
-            mcpServers.value =
-                servers && typeof servers === "object" && !Array.isArray(servers)
-                    ? Object.keys(servers)
-                          .filter((name) => name.trim() !== "")
-                          .map((name) => {
-                              const canonical = canonicalIds[name];
-                              return {
-                                  name,
-                                  canonicalId:
-                                      typeof canonical === "string" && canonical.trim() !== ""
-                                          ? canonical
-                                          : null,
-                              };
-                          })
-                    : [];
+            mcpServers.value = (doc.servers ?? [])
+                .filter((server) => server.name.trim() !== "")
+                .map((server) => ({ name: server.name }));
             mcpState.value = "ready";
         } catch (cause) {
             if (generation !== mcpGeneration) return;
@@ -323,7 +300,6 @@ export function useAgentsPanelCapability(opts: {
         capExceedsActorError,
         gatewayActionsHeldByActor,
         mcpResource,
-        isMcpServerSelectable,
         hasMcpGrant,
         toggleMcpGrant,
         presetDraftRows,

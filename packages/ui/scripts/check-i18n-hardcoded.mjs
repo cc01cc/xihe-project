@@ -114,7 +114,7 @@ function scanTemplate(descriptor, relativeFile, filename) {
         id: relativeFile,
         // Static hoisting rewrites static subtrees into string codegen and removes their text
         // nodes from the AST, which silently drops copy inside otherwise-static v-else branches
-        // (task-763 review: KnowledgeBaseView v-else upload copy was missed). Keep the full tree.
+        // (task-763 review: a settings panel's v-else upload copy was missed). Keep the full tree.
         compilerOptions: { hoistStatic: false },
     });
     if (compiled.errors?.length) {

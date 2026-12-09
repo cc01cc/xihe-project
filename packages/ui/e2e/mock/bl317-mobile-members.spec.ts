@@ -80,7 +80,7 @@ function roster(mentionCount: number) {
             principalKind: "AGENT",
             principalId: "agent-bl317",
             displayName: "Agent Bl317",
-            role: "PRIMARY",
+            role: "MEMBER",
             orderIndex: 10,
             wakePolicy: "ALL_MESSAGES",
             respondPolicy: "ALWAYS",

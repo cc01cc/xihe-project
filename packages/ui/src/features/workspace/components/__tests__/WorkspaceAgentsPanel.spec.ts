@@ -7,7 +7,6 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { i18n } from "../../../../i18n";
 import { ApiError } from "../../../../composables/api";
-import WorkspaceAgentManagementDialog from "../WorkspaceAgentManagementDialog.vue";
 import { expectNoInternalFacts } from "../../../../test-utils/copyAsserts";
 import WorkspaceMembersView from "../../pages/WorkspaceMembersView.vue";
 
@@ -69,7 +68,7 @@ const apiMock = vi.hoisted(() => ({
     // task-134（D-1785）：workspace 级「委派的子会话」权威读面（只读、按主体展开时拉取）。
     listWorkspaceAgentSpawnSessions: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
     // task-959 / R38：本工作区 MCP 可见集（成员可读；默认空）。
-    getMcpConfig: vi.fn<() => Promise<unknown>>(),
+    getMcpEffective: vi.fn<() => Promise<unknown>>(),
     // 所有 Agent 主体共用同一主体写门；origin 只表示普通成员或系统预置。
     updateAgentPrincipal: vi.fn<(principalId: string, body: unknown) => Promise<unknown>>(),
     // 成员页壳：人类行与智能体行共用同一张 DataTable。
@@ -241,8 +240,8 @@ beforeEach(() => {
     apiMock.getWorkspaceSkills.mockReset();
     apiMock.getWorkspaceSkills.mockResolvedValue([]);
     apiMock.listPresets.mockResolvedValue([]);
-    apiMock.getMcpConfig.mockReset();
-    apiMock.getMcpConfig.mockResolvedValue({ mcpServers: {} });
+    apiMock.getMcpEffective.mockReset();
+    apiMock.getMcpEffective.mockResolvedValue({ servers: [], count: 0 });
     apiMock.getAgentTemplates.mockResolvedValue({
         layer: "instance",
         workspaceId: null,
@@ -1196,42 +1195,6 @@ describe("WorkspaceAgentsPanel PLAN-0626 M3 lifecycle", () => {
 
         expect(apiMock.getWorkspaceAgents).toHaveBeenCalledTimes(1);
         expect(apiMock.getSelfPermissions).toHaveBeenCalledTimes(1);
-    });
-});
-
-describe("WorkspaceAgentManagementDialog mobile shell (PLAN-0626 M3)", () => {
-    function mountShell(open: boolean) {
-        return mount(WorkspaceAgentManagementDialog, {
-            attachTo: document.body,
-            props: { open, workspaceId: WORKSPACE_ID },
-            global: {
-                plugins: [i18n, createPinia()],
-                stubs: { RouterLink: { props: ["to"], template: '<a :href="to"><slot /></a>' } },
-            },
-        });
-    }
-
-    it("renders the same panel body exactly once inside the modal", async () => {
-        const wrapper = mountShell(true);
-        await flushPromises();
-
-        expect(
-            document.querySelectorAll('[data-testid="workspace-agent-management-dialog"]'),
-        ).toHaveLength(1);
-        expect(wrapper.find('[data-testid="modal-backdrop"]').exists()).toBe(true);
-        wrapper.unmount();
-    });
-
-    it("mounts no panel while closed — a closed shell is not a hidden copy", async () => {
-        // 2026-11-03 的教训：`v-show` 式"存在但隐藏"的副本会让同一 testid 命中两次。
-        const wrapper = mountShell(false);
-        await flushPromises();
-
-        expect(
-            document.querySelectorAll('[data-testid="workspace-agent-management-dialog"]'),
-        ).toHaveLength(0);
-        expect(apiMock.getWorkspaceAgents).not.toHaveBeenCalled();
-        wrapper.unmount();
     });
 });
 

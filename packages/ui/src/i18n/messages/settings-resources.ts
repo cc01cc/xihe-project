@@ -196,27 +196,7 @@ export const shardMessages = {
                 deleteBody: "删除「{label}」后，引用它的实例资源会立即失效。此操作不可撤销。",
             },
             agents: {
-                title: "实例归属的智能体",
-                subtitle:
-                    "这里管理归属实例的智能体；用户归属的智能体在组织成员页与工作区里管理，不在这里独占。实例智能体不会自动进入工作区，需要在该工作区的「智能体」面板里绑定：",
-                orgMembersLink: "组织成员（全部成员与智能体）",
-                count: "{count} 个实例归属智能体",
-                emptyTitle: "还没有实例归属的智能体",
-                emptyBody:
-                    "新建的智能体会归属实例；要在目标工作区使用，还需要在该工作区的「智能体」面板里绑定。用户归属的智能体在组织成员页按归属出现。",
-                emptyCta: "创建第一个实例归属智能体",
-                fieldName: "名称",
-                fieldNamePlaceholder: "例如：代码评审助手",
-                createCta: "新建智能体",
-                createTitle: "新建智能体",
-                createBody:
-                    "创建后归属实例，可在全实例引用；它不会自动出现在工作区里，需要在目标工作区的「智能体」面板里绑定后才能使用。",
-                createSubmit: "创建",
-                created: "智能体已创建",
-                deleted: "智能体已删除",
-                columnModel: "默认模型",
-                // task-401 / `D-1248`：创建时选模型（provider＞连接＞模型）。编辑半是 CP 缺口
-                // （PATCH 只收 documents，task-413），所以这里只有创建面的文案。
+                // task-401 / `D-1248`：创建时选模型（provider＞连接＞模型）。
                 fieldModel: "默认模型（可选）",
                 modelHint: "留空 = 沿用平台默认模型偏好；选了就是这条智能体的模型意图。",
                 modelProviderLabel: "提供方",
@@ -227,22 +207,7 @@ export const shardMessages = {
                 modelNoConnections:
                     "没有可用的对话连接。可留空沿用平台默认，或先到「模型与连接」建一个。",
                 modelLoadFailed: "模型目录没加载出来。可留空沿用平台默认，或重试。",
-                // task-401 编辑半（cp-1 task-413 / dedd832a5 已把模型三字段接进 PATCH）。
-                editCta: "编辑模型意图",
-                editTitle: "编辑模型意图",
-                editBody: "修改这条智能体的默认模型与可用模型范围。名称与说明不在这里修改。",
-                currentIntent: "当前模型意图",
-                currentIntentNone: "未设置（沿用平台默认）",
-                currentWhitelist: "当前白名单：{value}",
-                currentWhitelistNone: "不限制",
-                clearModel: "清除模型意图（回到平台默认）",
-                editWhitelistHint: "换模型会清掉旧白名单；勾「只允许这个模型」则写成新白名单。",
-                editNoChange: "选满三段，或勾选清除，才有可写的改动。",
-                editSubmit: "保存",
-                updated: "模型意图已更新",
-                presetGuard: "系统预置智能体的模型意图不可修改。",
                 // task-402 / D-1243 G2：实例档技能绑定面（scope 由服务端派生，UI 不选层）。
-                skillsCta: "管理技能",
                 skillsTitle: "技能绑定",
                 skillsBody:
                     "「{name}」的技能。实例档绑定对所有工作区生效；层级由服务端派生，这里不选。",
@@ -266,13 +231,7 @@ export const shardMessages = {
                 skillsNotFound: "技能或绑定不存在，或无权查看",
                 skillsExists: "该技能在这个层级已经绑过了",
                 skillsForbidden: "需要实例管理员授权（MANAGE_AGENT_PRINCIPALS）",
-                // task-402 真 HTTP 照出：名字契约是字母/汉字/数字，违者 400 INVALID_NAME_FORMAT。
-                nameHint: "只能用字母、汉字与数字，不能以数字开头，不含空格或符号。",
                 nameInvalid: "名称格式不正确：只能用字母、汉字与数字，且不能以数字开头。",
-                disabled: "已停用",
-                deleteTitle: "删除智能体",
-                deleteBody:
-                    "删除「{name}」后，绑定了它的工作区都会失去这个智能体。此操作不可撤销。",
             },
             mcp: {
                 // task-1494：术语按设计 §1 —— MCP 属于「工具」，不再是资源一级项。
@@ -595,25 +554,6 @@ export const shardMessages = {
                     'Deleting "{label}" immediately breaks every instance resource that references it. This cannot be undone.',
             },
             agents: {
-                title: "Instance-owned agents",
-                subtitle:
-                    "This page manages instance-owned agents; user-owned agents are managed from Org members and workspaces. An instance agent does not enter a workspace automatically — bind it from that workspace's Agents panel:",
-                orgMembersLink: "Org members (all members and agents)",
-                count: "{count} instance-owned agent(s)",
-                emptyTitle: "No instance-owned agents yet",
-                emptyBody:
-                    "A new agent is instance-owned; to use it in a workspace, bind it from that workspace's Agents panel first. User-owned agents appear in the org member roster by ownership.",
-                emptyCta: "Create the first instance-owned agent",
-                fieldName: "Name",
-                fieldNamePlaceholder: "e.g. code review assistant",
-                createCta: "New agent",
-                createTitle: "New agent",
-                createBody:
-                    "A new agent is instance-owned and can be referenced across the instance; it does not show up in a workspace automatically and has to be bound from that workspace's Agents panel first.",
-                createSubmit: "Create",
-                created: "Agent created",
-                deleted: "Agent deleted",
-                columnModel: "Default model",
                 fieldModel: "Default model (optional)",
                 modelHint:
                     "Leave empty to inherit the platform default model preference; picking one sets this agent's model intent.",
@@ -627,22 +567,6 @@ export const shardMessages = {
                     "No usable chat connection. Leave it empty to inherit the platform default, or create one under Models & connections first.",
                 modelLoadFailed:
                     "The model catalog did not load. Leave it empty to inherit the platform default, or retry.",
-                editCta: "Edit model intent",
-                editTitle: "Edit model intent",
-                editBody:
-                    "Change this agent's default model and which models it may use. Name and description are not edited here.",
-                currentIntent: "Current model intent",
-                currentIntentNone: "Not set (inherits the platform default)",
-                currentWhitelist: "Current whitelist: {value}",
-                currentWhitelistNone: "Unrestricted",
-                clearModel: "Clear model intent (back to the platform default)",
-                editWhitelistHint:
-                    'Changing the model clears the old allow-list; tick "Allow only this model" to write a new one.',
-                editNoChange: "Pick all three, or tick clear, so there is something to write.",
-                editSubmit: "Save",
-                updated: "Model intent updated",
-                presetGuard: "A system preset agent's model intent cannot be changed.",
-                skillsCta: "Manage skills",
                 skillsTitle: "Skill bindings",
                 skillsBody:
                     "Skills of \u201c{name}\u201d. An instance-scope binding applies to every workspace; the server derives the tier, this face does not choose it.",
@@ -669,14 +593,8 @@ export const shardMessages = {
                 skillsExists: "That skill is already bound at this tier",
                 skillsForbidden:
                     "Instance administrator authority is required (MANAGE_AGENT_PRINCIPALS)",
-                nameHint:
-                    "Letters, Chinese characters and digits only; must not start with a digit; no spaces or symbols.",
                 nameInvalid:
                     "Invalid name: use letters, Chinese characters and digits only, and don't start with a digit.",
-                disabled: "Disabled",
-                deleteTitle: "Delete agent",
-                deleteBody:
-                    'Deleting "{name}" removes it from every workspace that bound it. This cannot be undone.',
             },
             mcp: {
                 // task-1494: per design §1, MCP is a tool, not a top-level resource.

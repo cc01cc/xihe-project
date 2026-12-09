@@ -37,7 +37,7 @@ const requestMock = vi.mocked(request);
  *
  * <p>挂载壳的由来：`SidebarMenuButton` 在 setup 里直接 `useSidebar()`（reka `createContext`
  * 无 fallback）⇒ 单独挂载必须自带 context，产品里由 `GlobalRail` 的 `SidebarProvider` 提供。
- * 这里复刻最小壳（同 `SettingsResourceNav.spec.ts` 的手法），**不挂第二个 `SidebarProvider`**
+ * 这里复刻最小壳（与资源左栏 spec 同手法），**不挂第二个 `SidebarProvider`**
  * —— 它自带 document 级 ⌘B 监听与 `16rem` 宽度副作用。</p>
  */
 const resources = globalModule("resources");

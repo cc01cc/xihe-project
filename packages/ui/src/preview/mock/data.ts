@@ -78,7 +78,7 @@ const ICONS: Record<string, typeof Wrench> = {
     // 两处都缺就会让 `missingNavMeta` 记成「无图标」，稿页上出现「N 条无图标」。
     "authorization-overview": ShieldCheck,
     // 资源模块的 id 来自 `resourceGroups()`（mcp/credentials/skills/knowledge）；
-    // 同一组 id 在 `SettingsResourceNav.vue` 的 `RESOURCE_ICONS` 里另有一份组件内映射——
+    // 同一组 id 在 `features/resources/components/ResourceNav.vue` 的图标映射里另有一份——
     // 两边都要有，否则 `missingNavMeta` 会把缺图标的条目记成「无图标」。
     // 资源面是独立模块（`/resources/*`）；`resourceGroups()` 现为 **3 真 + 1 缺口**（缺口 = knowledge `G3`）。
     mcp: Wrench,

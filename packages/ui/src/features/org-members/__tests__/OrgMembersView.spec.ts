@@ -101,7 +101,7 @@ function grantOrgWrites() {
 }
 
 /**
- * task-1010：本页不再挂 `AgentPrincipalsPanel`，只留一个 `RouterLink` 去实例设置
+ * task-1010：本页不再挂实例智能体面板，只留一个 `RouterLink` 去实例设置
  * 「平台智能体」页。jsdom 里没有 router 注入 ⇒ 用透传属性的 `<a>` 替身，
  * 断言落在目标 route、可见文案与 href 三件事上，而不是替身自己的实现。
  */
@@ -155,7 +155,6 @@ describe("OrgMembersView — 智能体主体区块移除、只留设置入口（
         // 旧区块的三个落点全部消失：段、标题、面板组件本身。
         expect(wrapper.find('[data-testid="org-members-agents"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="org-members-agents-title"]').exists()).toBe(false);
-        expect(wrapper.findComponent({ name: "AgentPrincipalsPanel" }).exists()).toBe(false);
         // 可见文本里也不再有旧区块标题（防「删了 testid 但文案还在」的假移除）。
         // `settings.ia.resourceAgentPrincipals` 这个键已随本卡删除，故用字面量守一层；
         // 新入口用的是「平台智能体」，与本断言的旧词不冲突。

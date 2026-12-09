@@ -28,10 +28,6 @@ export const i18nFixtureBacklog: Record<string, { keys: string[]; note: string }
         keys: ["chat.image"],
         note: "渲染出 1 个裸键：夹具 messages 缺键（组件 t() 拿不到值原样回显）。补齐这些键即可从台账移除。",
     },
-    "components/__tests__/KnowledgeBaseView.spec.ts": {
-        keys: ["settings.ia.noAtomBody", "settings.ia.noAtomTitle"],
-        note: "渲染出 2 个裸键：夹具 messages 缺键（组件 t() 拿不到值原样回显）。补齐这些键即可从台账移除。",
-    },
     "components/__tests__/VoiceInput.spec.ts": {
         keys: ["chat.voice"],
         note: "渲染出 1 个裸键：夹具 messages 缺键（组件 t() 拿不到值原样回显）。补齐这些键即可从台账移除。",
@@ -129,15 +125,6 @@ export const i18nFixtureBacklog: Record<string, { keys: string[]; note: string }
         ],
         note: "渲染出 7 个裸键：夹具 messages 缺键（组件 t() 拿不到值原样回显）。补齐这些键即可从台账移除。",
     },
-    "features/workspace/components/__tests__/WorkspaceMcpPanel.spec.ts": {
-        keys: [
-            "settings.mcpServersTitle",
-            "settings.mcpStatusEmpty",
-            "settings.mcpStatusEmptyHint",
-            "settings.mcpStatusRefresh",
-        ],
-        note: "渲染出 4 个裸键：夹具 messages 缺键（组件 t() 拿不到值原样回显）。补齐这些键即可从台账移除。",
-    },
     "features/workspace/components/__tests__/WorkspaceWorkbench.spec.ts": {
         keys: [
             "common.files",
@@ -212,15 +199,6 @@ export const i18nFixtureBacklog: Record<string, { keys: string[]; note: string }
     "components/settings/__tests__/EmbeddingSettingsPanel.spec.ts": {
         keys: ["common.loading", "settings.domainEmbedding", "settings.embeddingInstanceNote"],
         note: "渲染出 3 个裸键：夹具 messages 缺键（组件 t() 拿不到值原样回显）。补齐这些键即可从台账移除。",
-    },
-    "components/settings/__tests__/LlmDefaultProfilePanel.spec.ts": {
-        keys: [
-            "common.loading",
-            "settings.llmInstanceDefaultDesc",
-            "settings.llmInstanceDefaultTitle",
-            "settings.providerInstanceNote",
-        ],
-        note: "渲染出 4 个裸键：夹具 messages 缺键（组件 t() 拿不到值原样回显）。补齐这些键即可从台账移除。",
     },
     "views/auth/__tests__/LoginView.spec.ts": {
         keys: [

@@ -106,7 +106,7 @@ async function mountAgentConfig(layer: "instance" | "user") {
         props: { layer, domain: "agent-config" },
         global: {
             plugins: [pinia, i18n, router],
-            stubs: { AgentTemplatesPanel: true, ConfigSourceSummary: true },
+            stubs: { AgentTemplatesPanel: true },
         },
     });
     await flushPromises();
@@ -134,7 +134,6 @@ async function mountModelConfig(input: { failMeta: boolean }) {
             stubs: {
                 ProviderHub: true,
                 ModelConfigOverridesSection: true,
-                ConfigSourceSummary: true,
             },
         },
     });
@@ -193,7 +192,7 @@ describe("ConfigLayerPanels 层×键读面（迁自死页 ConfigSettings.spec）
         config.envOverridden["job-policy"] = { defaultTimeoutSecs: "7200" };
         const wrapper = mount(ConfigLayerPanels, {
             props: { layer: "instance", domain: "job-policy" },
-            global: { plugins: [pinia, i18n, router], stubs: { ConfigSourceSummary: true } },
+            global: { plugins: [pinia, i18n, router] },
         });
         await flushPromises();
 

@@ -27,8 +27,8 @@ export type DateInput = string | number | Date | null | undefined;
 /**
  * 值不可渲染时的占位形态，**全包只有这一个**。
  *
- * <p>`task-73` 之前 `"—"` 与 `""` 混用。`""` 那几处（`McpStdioServerList#sinceText`、
- * `MessageList` 的日期分隔符、`RunCheckpointMarker#revertedAt`）的真实语义是
+ * <p>`task-73` 之前 `"—"` 与 `""` 混用。`""` 那几处（`MessageList` 的日期分隔符、
+ * `RunCheckpointMarker#revertedAt`）的真实语义是
  * **「这一项不渲染」**（`v-if` 或 `filter(Boolean)` 的哨兵），不是「渲染一个占位」。所以本入口
  * 只负责一种语义：**值缺失或不可解析 ⇒ 渲染 `—`**；需要「没有就不渲染」的调用方先用
  * `isValidDate()` 判真，别让占位符冒充哨兵（那会把 `—` 当成日期分隔符画出来）。</p>

@@ -204,10 +204,8 @@ const SHOTS = [
         path: "/members",
         app: true,
         // 等到树节点真的落地再拍：冷启动首批模块要现转译，见 `shootOne` 里 waitFor 的实测记录。
-        // task-206 P0：除树根外，还要等「智能体主体」卡片落地（`AgentPrincipalsPanel` 独立
-        // GET /agent-principals，agents.length>0 才渲染 `agent-principals-list`）—— 它是正常流元素，
-        // 加载前高度≠加载后，会把整页推移几像素（跨批漂移根因）。等它出现 = 「行已落地」。
-        waitFor: ["[data-testid=org-tree-label-ou-rd]", '[data-testid="agent-principals-list"]'],
+        // 等树节点落地：成员与实例智能体已合并到同一列表，不再有独立的智能体卡片。
+        waitFor: ["[data-testid=org-tree-label-ou-rd]"],
         // task-206 R2：显式前置 rail 展开态（shootOne 幂等 ensure，判 localStorage.open SSOT）——
         // 消除「镜头 14 点 rail-toggle 持久化、整批共用 context 携带」导致的 subset/full 态差。
         rail: "expanded",
@@ -217,10 +215,8 @@ const SHOTS = [
         name: "org-members-selected",
         path: "/members",
         app: true,
-        // task-206 P0：除树根外，还要等「智能体主体」卡片落地（`AgentPrincipalsPanel` 独立
-        // GET /agent-principals，agents.length>0 才渲染 `agent-principals-list`）—— 它是正常流元素，
-        // 加载前高度≠加载后，会把整页推移几像素（跨批漂移根因）。等它出现 = 「行已落地」。
-        waitFor: ["[data-testid=org-tree-label-ou-rd]", '[data-testid="agent-principals-list"]'],
+        // 等树节点落地：成员与实例智能体已合并到同一列表，不再有独立的智能体卡片。
+        waitFor: ["[data-testid=org-tree-label-ou-rd]"],
         // task-206 R2：显式前置 rail 展开态（shootOne 幂等 ensure，判 localStorage.open SSOT）——
         // 消除「镜头 14 点 rail-toggle 持久化、整批共用 context 携带」导致的 subset/full 态差。
         rail: "expanded",
@@ -245,10 +241,8 @@ const SHOTS = [
         name: "org-members-detail-human",
         path: "/members",
         app: true,
-        // task-206 P0：除树根外，还要等「智能体主体」卡片落地（`AgentPrincipalsPanel` 独立
-        // GET /agent-principals，agents.length>0 才渲染 `agent-principals-list`）—— 它是正常流元素，
-        // 加载前高度≠加载后，会把整页推移几像素（跨批漂移根因）。等它出现 = 「行已落地」。
-        waitFor: ["[data-testid=org-tree-label-ou-rd]", '[data-testid="agent-principals-list"]'],
+        // 等树节点落地：成员与实例智能体已合并到同一列表，不再有独立的智能体卡片。
+        waitFor: ["[data-testid=org-tree-label-ou-rd]"],
         // task-206 R2：显式前置 rail 展开态（shootOne 幂等 ensure，判 localStorage.open SSOT）——
         // 消除「镜头 14 点 rail-toggle 持久化、整批共用 context 携带」导致的 subset/full 态差。
         rail: "expanded",
@@ -274,10 +268,8 @@ const SHOTS = [
         name: "org-members-detail-agent",
         path: "/members",
         app: true,
-        // task-206 P0：除树根外，还要等「智能体主体」卡片落地（`AgentPrincipalsPanel` 独立
-        // GET /agent-principals，agents.length>0 才渲染 `agent-principals-list`）—— 它是正常流元素，
-        // 加载前高度≠加载后，会把整页推移几像素（跨批漂移根因）。等它出现 = 「行已落地」。
-        waitFor: ["[data-testid=org-tree-label-ou-rd]", '[data-testid="agent-principals-list"]'],
+        // 等树节点落地：成员与实例智能体已合并到同一列表，不再有独立的智能体卡片。
+        waitFor: ["[data-testid=org-tree-label-ou-rd]"],
         // task-206 R2：显式前置 rail 展开态（shootOne 幂等 ensure，判 localStorage.open SSOT）——
         // 消除「镜头 14 点 rail-toggle 持久化、整批共用 context 携带」导致的 subset/full 态差。
         rail: "expanded",

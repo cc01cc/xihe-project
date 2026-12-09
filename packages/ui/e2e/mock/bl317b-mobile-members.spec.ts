@@ -49,7 +49,7 @@ const PARTICIPANTS = [
         principalKind: "AGENT",
         principalId: "00000000-0000-4000-8000-0000000000a1",
         displayName: "Mock Agent",
-        role: "PRIMARY",
+        role: "MEMBER",
         orderIndex: 10,
         wakePolicy: "ALL_MESSAGES",
         respondPolicy: "ALWAYS",

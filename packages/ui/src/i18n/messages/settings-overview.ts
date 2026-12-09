@@ -37,7 +37,6 @@ export const shardMessages = {
         },
         eyebrow: {
             credentials: "XH / 凭据",
-            agentPrincipals: "XH / 智能体主体",
             audit: "XH / 操作审计",
             policy: "XH / 权限规则",
         },
@@ -339,7 +338,6 @@ export const shardMessages = {
         },
         eyebrow: {
             credentials: "XH / Credentials",
-            agentPrincipals: "XH / Agent principals",
             audit: "XH / Audit",
             policy: "XH / Policy",
         },

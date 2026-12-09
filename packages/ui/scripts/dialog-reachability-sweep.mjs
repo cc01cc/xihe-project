@@ -398,7 +398,6 @@ const NA_SITES = [
         why: "权限门：credential_reveal 原子未授（按钮不渲染）",
     },
     { site: "PersonalSkillCreateDialog.vue:388 冲突确认", why: "状态门：冲突确认态未触发" },
-    { site: "AgentPrincipalsPanel.vue:467 bind", why: "权限门：mock 下无 bind 按钮" },
     { site: "Sidebar.vue:36 移动侧栏", why: "状态门：侧栏开合依赖会话面，本轮未开" },
     { site: "AttachmentPreviewDialog.vue:347", why: "数据门：mock 会话无带附件消息" },
     {

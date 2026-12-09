@@ -65,7 +65,7 @@ import {
 /**
  * task-191：组织成员与工作区成员共用的 **agent 主体详情抽屉**。
  *
- * <p>宿主（AgentPrincipalsPanel / OrgMemberInstanceAgentSection / 工作区成员表）把各自列表行
+ * <p>宿主（OrgMemberInstanceAgentSection / 工作区成员表）把各自列表行
  * 归一化成 {@link AgentPrincipalDetail} 传入；所有主体都是组织成员，写分区（模型 / 委派预算 /
  * 记忆 / 钩子）统一走同一读写门，
  * **每个分区只带自己的键**（absent = 不触碰），响应回填本地与宿主行。</p>
