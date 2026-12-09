@@ -126,8 +126,12 @@ public class SubmissionTrace {
                                String idempotencyKey, List<UUID> agentPrincipalIds) {
         Session session = admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
         rejectDisabledPrincipals(agentPrincipalIds, false);
-        // A template/revision conflict is also a refusal: keep it before the Message write.
-        apiRequestTemplates.admissionSnapshot(session);
+        // A template/revision conflict is a refusal only when this submission creates a Run.
+        // A message-only send (empty TO / human-only notification) never reaches a model, so a
+        // missing or partial template binding must not block persisting the user Message.
+        if (!agentPrincipalIds.isEmpty()) {
+            apiRequestTemplates.admissionSnapshot(session);
+        }
         if (session.getDeleteRequestedAt() != null) {
             throw new CpApiException(HttpStatus.CONFLICT, "SESSION_DELETING",
                     "Session deletion is in progress");

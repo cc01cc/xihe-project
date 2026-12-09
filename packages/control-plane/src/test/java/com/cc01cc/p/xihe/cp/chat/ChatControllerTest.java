@@ -3505,6 +3505,25 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void chat_messageOnlyDoesNotRequireAContextTemplateBinding() {
+        seedAgentParticipant(primaryPrincipal(), SessionParticipant.ROLE_MEMBER,
+                SessionParticipant.RESPOND_ALWAYS, 0, true);
+        clearDefaultTo();
+        Session session = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();
+        session.setContextTemplateLayer(null);
+        session.setContextTemplateId(null);
+        session.setContextTemplateVersion(null);
+        sessionRepository.saveAndFlush(session);
+
+        ResponseEntity<Map> response = postChatWithTo("message-only without a context template", null);
+
+        assertEquals(HttpStatus.ACCEPTED, response.getStatusCode(), String.valueOf(response.getBody()));
+        assertEquals("message_only", response.getBody().get("status"));
+        assertNull(response.getBody().get("runId"));
+        assertEquals(1, sessionMessageCount(), "the user message is still persisted");
+    }
+
+    @Test
     void chat_pureChatWithoutTo_persistsMessageOnly() {
         // task-1673 also applies to a workspace-less Session: no TO/CC means no Run.
         String pureSessionId = UUID.randomUUID().toString();
