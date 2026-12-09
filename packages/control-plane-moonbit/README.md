@@ -1,9 +1,10 @@
 # XH control-plane MoonBit research slice
 
-Research-only MoonBit implementation for task-1765/task-1767/task-1768. It is not
-a second control plane and is not wired into Java, Go, Agent, Runtime, UI,
-installer or workspace gates. Decision: `NOT ADOPTED` as a production CP
-equivalent. Compatibility and cost are recorded in
+MoonBit implementation for task-1765/task-1767/task-1768. It is not wired into
+Java, Agent, Runtime, UI, installer or workspace gates yet, but it is **retained
+as an implementation track for a post-MVP CP version** (user ruling
+2026-12-09: keep the whole package; the Go and MoonBit versions are to be
+implemented after MVP). Compatibility and cost are recorded in
 `docs/research/moonbit-cp-compatibility-cost.md`.
 
 ## Toolchain

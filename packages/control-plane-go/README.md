@@ -1,10 +1,12 @@
 # control-plane-go contract research slice
 
-This package (`A03-xihe/packages/control-plane-go`) is the task-1760 Go CP
-research lane for validating the OpenAPI 3.1 to Go server path. It is not a
-second CP, and is not wired into the Java, Agent, Runtime, UI, installer, or
-workspace gates. The only PostgreSQL code is an explicitly isolated research
-probe that creates and drops its own disposable database.
+This package (`A03-xihe/packages/control-plane-go`) is the task-1760 Go CP slice
+for validating the OpenAPI 3.1 to Go server path. It is **retained as an
+implementation track for a post-MVP CP version** (user ruling 2026-12-09: keep
+the whole package; the Go and MoonBit versions are to be implemented after MVP).
+It is not wired into the Java, Agent, Runtime, UI, installer, or workspace gates
+yet. The only PostgreSQL code is an explicitly isolated research probe that
+creates and drops its own disposable database.
 
 ## What is real
 
