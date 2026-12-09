@@ -89,6 +89,10 @@ function updateSelected(keys: Set<string>): void {
             :selectable="selectable"
             :selected-keys="selected"
             :table-test-id="`session-agent-grant-options-${field}`"
+            table-class="w-full table-fixed text-sm"
+            table-wrapper-class="overflow-x-auto"
+            header-cell-class="px-2 py-2"
+            body-cell-class="px-2 py-2"
             :row-select-label="
                 (row: GrantOption) =>
                     t(

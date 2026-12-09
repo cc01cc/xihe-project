@@ -108,6 +108,7 @@ export const messages = {
             grantWorkspaceless:
                 "独立会话没有工作区池，不能设置服务器、工具、Skill 或凭据授予；只允许继承空集合。",
             grantToolModeValue: "toolMode：{mode}",
+            grantToolModeDerived: "由授予推导，不可直接配置",
             grantColumnResource: "资源",
             grantColumnEffective: "生效值",
             grantColumnSource: "来源层",
@@ -402,6 +403,7 @@ export const messages = {
             grantWorkspaceless:
                 "A workspace-less session has no workspace pool, so servers, tools, Skills and credentials cannot be granted. Only the empty inherited set is allowed.",
             grantToolModeValue: "toolMode: {mode}",
+            grantToolModeDerived: "Derived from grants; not directly configurable",
             grantColumnResource: "Resource",
             grantColumnEffective: "Effective",
             grantColumnSource: "Source layer",

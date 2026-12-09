@@ -89,10 +89,26 @@ const GRANT_ERROR_KEYS: Record<string, string> = {
 };
 
 const summaryColumns = computed<readonly TableColumn<GrantSummaryRow>[]>(() => [
-    { key: "label", label: t("sessionSettings.grantColumnResource") },
-    { key: "effective", label: t("sessionSettings.grantColumnEffective") },
-    { key: "source", label: t("sessionSettings.grantColumnSource") },
-    { key: "narrowed", label: t("sessionSettings.grantColumnNarrowed") },
+    {
+        key: "label",
+        label: t("sessionSettings.grantColumnResource"),
+        width: "20%",
+    },
+    {
+        key: "effective",
+        label: t("sessionSettings.grantColumnEffective"),
+        width: "28%",
+    },
+    {
+        key: "source",
+        label: t("sessionSettings.grantColumnSource"),
+        width: "22%",
+    },
+    {
+        key: "narrowed",
+        label: t("sessionSettings.grantColumnNarrowed"),
+        width: "30%",
+    },
 ]);
 
 const FIELD_LABEL_KEYS: Record<GrantField, string> = {
@@ -539,12 +555,20 @@ watch(
                 </p>
                 <p class="text-muted-foreground">{{ t("sessionSettings.grantDescription") }}</p>
             </div>
-            <StatusBadge
+            <div
                 v-if="view"
-                :tone="view.toolMode === 'none' ? 'neutral' : 'info'"
-                :label="t('sessionSettings.grantToolModeValue', { mode: view.toolMode })"
+                class="flex min-w-0 shrink-0 flex-col items-start gap-1"
                 data-testid="session-agent-grant-tool-mode"
-            />
+                data-readonly="true"
+            >
+                <StatusBadge
+                    tone="neutral"
+                    :label="t('sessionSettings.grantToolModeValue', { mode: view.toolMode })"
+                />
+                <span class="text-[11px] text-muted-foreground">
+                    {{ t("sessionSettings.grantToolModeDerived") }}
+                </span>
+            </div>
         </div>
 
         <LoadingSurface
@@ -596,6 +620,10 @@ watch(
                 :rows="summaryRows"
                 :columns="summaryColumns"
                 :row-key="(row: GrantSummaryRow) => row.id"
+                table-class="w-full table-fixed text-sm"
+                table-wrapper-class="overflow-x-auto"
+                header-cell-class="px-2 py-2"
+                body-cell-class="px-2 py-2"
                 table-test-id="session-agent-grant-summary"
                 row-class="align-top"
                 data-testid="session-agent-grant-summary-wrap"
@@ -607,7 +635,11 @@ watch(
                     <span class="break-words">{{ row.effective }}</span>
                 </template>
                 <template #cell-source="{ row }">
-                    <StatusBadge :label="row.source" tone="neutral" />
+                    <StatusBadge
+                        :label="row.source"
+                        tone="neutral"
+                        class="h-auto min-h-5 max-w-full py-0.5 text-left whitespace-normal break-words"
+                    />
                 </template>
                 <template #cell-narrowed="{ row }">
                     <span class="text-muted-foreground">{{ row.narrowed }}</span>
