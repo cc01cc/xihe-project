@@ -4,7 +4,6 @@
 // 提过 host 车道但标题无标记（卡面 grep 口径误计为已标记）—— 真正的第 19 个孤儿，被 T-2318 门禁
 // 上线当天抓到。分类证据：internal/A03-xihe/evidence/2026-11-16-host-spec-lane/classification.md §7
 import { generateE2EPassword } from "./helpers/password";
-import { ACTION_TIMEOUT_MS } from "../timeouts";
 import { test, expect } from "@playwright/test";
 import { expectPlatformScreenshot } from "../helpers/visual";
 
@@ -38,19 +37,8 @@ test.beforeEach(async ({ page }) => {
     await page.goto("/settings/user/model-config", { waitUntil: "load" });
 });
 
-test("@host settings domain page renders", async ({ page }) => {
-    await expect(page.locator('[data-testid="settings-domain-title"]')).toBeVisible({
-        timeout: ACTION_TIMEOUT_MS,
-    });
-    // PLAN-0307 T2.17: the three-layer settings page is verified with
-    // action screenshots in the @host specs; mock `config-settings.spec.ts`
-    // keeps the pixel baseline for this route.
-    await page.screenshot({
-        scale: "css",
-        path: test.info().outputPath("settings-config.png"),
-        fullPage: true,
-    });
-});
+// (a) demote — task-2166：纯设置页渲染断言已迁到 mock `settings-ui-contract.spec.ts`；
+// 本文件保留 data/monitoring 两条真实栈健康 smoke。
 
 test("settings data page with tab nav", async ({ page }) => {
     await page.goto("/settings/data", { waitUntil: "load" });

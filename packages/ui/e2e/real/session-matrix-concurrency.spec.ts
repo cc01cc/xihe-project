@@ -2,7 +2,7 @@
 /**
  * PLAN-0658 R6 @host — 并发/排队（durable queue）矩阵。
  *
- * mock 侧（`e2e/mock/session-matrix-concurrency.spec.ts`，M5）只验 UI affordance 与 wire：
+ * mock 侧（`e2e/mock/session-matrix-transport.spec.ts` 的 M5 组）只验 UI affordance 与 wire：
  * 第一个 run 还在流式时 composer 切成"排队"形态，第二条消息只发 `POST /sessions/{id}/follow-ups`
  * （**不是**第二个 `POST /chat`），排队的转录形态留给 real-lane R6。本 spec 验 durable 面：
  *

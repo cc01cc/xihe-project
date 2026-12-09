@@ -9,6 +9,7 @@ import {
 } from "./helpers/agent-principal";
 import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 import { openDockPanel } from "../helpers/dock";
+import { workspaceSessionPath } from "../../src/lib/routes";
 
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 const SHARED_PASSWORD = process.env.XIHE_E2E_PASSWORD ?? generateE2EPassword();
@@ -88,17 +89,24 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
         const principalId = await provisionWorkspaceAgentPrincipal(request, auth, {
             name: "SessionLifecycleFixture",
         });
-        await createSessionWithPrincipal(request, auth, {
+        const sessionId = await createSessionWithPrincipal(request, auth, {
             principalId,
             title: "Session Lifecycle Initial",
         });
         await installAuth(page, auth);
-        await page.goto("/workspace");
+        // task-1655：`/workspace` 已只是 redirect 到 `/workbench` picker；会话动作发生在
+        // 现行 `/workbench/:id/session/:sid` 路由（该路由也渲染全局侧栏）。
+        await page.goto(workspaceSessionPath(auth.workspaceId, sessionId));
+
+        // 会话页首屏默认是 rail（`sidebar-collapsed-strip`）；展开后才是可操作的会话行。
+        const expandSidebar = page.getByTestId("sidebar-expand");
+        if (await expandSidebar.isVisible().catch(() => false)) await expandSidebar.click();
+        await expect(page.getByTestId("sidebar-panel")).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 
         const session = page.getByTestId("session-item").first();
         await expect(session).toBeVisible({ timeout: LONG_TIMEOUT_MS });
-        await session.click({ button: "right" });
-        await page.getByRole("button", { name: "重命名" }).click();
+        await session.getByTestId("session-item-more").click();
+        await page.getByTestId("session-item-more-rename").click();
         const renameInput = session.locator("input");
         await renameInput.fill("真实流程会话");
         await renameInput.press("Enter");
@@ -109,11 +117,12 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
         await page
             .getByTestId("session-item")
             .filter({ hasText: "真实流程会话" })
-            .click({ button: "right" });
-        await page.getByRole("button", { name: "删除" }).click();
-        const deleteDialog = page.getByRole("alertdialog");
+            .getByTestId("session-item-more")
+            .click();
+        await page.getByTestId("session-item-more-delete").click();
+        const deleteDialog = page.getByTestId("session-delete-warning");
         await expect(deleteDialog).toBeVisible();
-        await deleteDialog.getByRole("button", { name: "删除" }).click();
+        await deleteDialog.getByTestId("session-delete-confirm").click();
         await expect(
             page.getByTestId("session-item").filter({ hasText: "真实流程会话" }),
         ).not.toBeVisible({ timeout: ACTION_TIMEOUT_MS });
@@ -122,12 +131,20 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
 
     test("real workspace editor saves content through the UI path", async ({ page, request }) => {
         const auth = await register(request, "workspace-editor");
+        const principalId = await provisionWorkspaceAgentPrincipal(request, auth, {
+            name: "WorkspaceEditorFixture",
+        });
+        const sessionId = await createSessionWithPrincipal(request, auth, {
+            principalId,
+            title: "Workspace editor session",
+        });
         await callMcp(request, auth, "write_file", {
             path: "acceptance.md",
             content: "# Acceptance\n\nOriginal content",
         });
         await installAuth(page, auth);
-        await page.goto(`/workbench/${auth.workspaceId}`);
+        // task-1655：概览页不承载 dock；文件树/编辑器在会话页的右栏。
+        await page.goto(workspaceSessionPath(auth.workspaceId, sessionId));
 
         // task-369：文件树与编辑器是**两个面板**——`files` 是树，`code` 是编辑器。
         // 窄视口下中央树会自动收起，所以在右栏打开 `files` 面板再选文件（判据仍走产品路径），
@@ -202,10 +219,19 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
 
     test("real workspace upload makes a file visible in the tree", async ({ page, request }) => {
         const auth = await register(request, "workspace-upload");
+        const principalId = await provisionWorkspaceAgentPrincipal(request, auth, {
+            name: "WorkspaceUploadFixture",
+        });
+        const sessionId = await createSessionWithPrincipal(request, auth, {
+            principalId,
+            title: "Workspace upload session",
+        });
         await installAuth(page, auth);
-        await page.goto(`/workbench/${auth.workspaceId}`);
-        // task-769：产品默认 zh-CN 渲染「上传文件」，按钮中文/英文双语取（保留唯一性）。
-        await page.getByRole("button", { name: /上传文件|Upload files/ }).click();
+        await page.goto(workspaceSessionPath(auth.workspaceId, sessionId));
+        // task-369 / D-1777：上传入口已迁到文件面板头部（`workspace-file-upload`）。
+        await openDockPanel(page, "files");
+        await expect(page.getByTestId("workspace-file-tree")).toBeVisible();
+        await page.getByTestId("workspace-file-upload").click();
         const dialog = page.getByTestId("workspace-import-dialog");
         await dialog.locator('input[type="file"]').setInputFiles({
             name: "uploaded.md",

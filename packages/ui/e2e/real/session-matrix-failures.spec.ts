@@ -2,7 +2,7 @@
 /**
  * PLAN-0658 R7 @host — 失败终态（durable）矩阵。
  *
- * mock 侧（`e2e/mock/session-matrix-failures.spec.ts`，M6）只验**渲染**：可重试错误出现
+ * mock 侧（`e2e/mock/session-matrix-transport.spec.ts` 的 M6 组）只验**渲染**：可重试错误出现
  * `message-error` 横幅 + 重试入口，非可重试错误不诱导重试；它把 **durable 终态留给
  * real-lane R7**（mock 注释原话：`durable 终态由 real-lane R7 覆盖`）。
  *
@@ -78,6 +78,7 @@ interface AttemptView {
 let headers: Record<string, string> = {};
 let sessionId = "";
 let rootBranchId = "";
+let primaryParticipantId = "";
 let closeSse: (() => void) | null = null;
 /** R7-1 产生的失败 run，供 R7-2/R7-3 复用（serial）。 */
 let failedRunId = "";
@@ -145,6 +146,23 @@ test.describe("@host PLAN-0658 R7 失败终态（durable）", () => {
             { principalId, title: `r7-failures-${NONCE}`, workspaceId },
         );
         rootBranchId = await getRootBranchId(request, sessionId, headers);
+        const roster = await request.get(
+            `${CP_URL}/api/v1/sessions/${encodeURIComponent(sessionId)}/participants`,
+            { headers },
+        );
+        expect(roster.status(), await roster.text()).toBe(200);
+        const rosterBody = (await roster.json()) as {
+            participants?: Array<{
+                participantId?: string;
+                principalKind?: string;
+                principalId?: string;
+            }>;
+        };
+        primaryParticipantId =
+            (rosterBody.participants ?? []).find(
+                (row) => row.principalKind === "AGENT" && row.principalId === principalId,
+            )?.participantId ?? "";
+        expect(primaryParticipantId, "the PRIMARY participant must be resolvable").toBeTruthy();
         closeSse = await openSessionSse(sessionId, auth.accessToken, {
             "X-Workspace-Id": workspaceId,
         });
@@ -170,6 +188,9 @@ test.describe("@host PLAN-0658 R7 失败终态（durable）", () => {
                 sessionId,
                 branchId: rootBranchId,
                 content: `XIHE-E2E-DROP r7 ${NONCE}`,
+                // task-1673：没有 TO 的普通发言走 message_only（202、runId=null），不会触发
+                // provider 调用。本用例要测 provider 流错误，必须显式把 PRIMARY 作为 TO 目标。
+                to: [primaryParticipantId],
             },
         });
         expect(sent.status(), await sent.text()).toBe(202);

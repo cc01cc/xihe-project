@@ -2685,7 +2685,7 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
     });
 
     // BL-318：`/settings/monitoring` 读 `versionInfo.modules.cp.version`，不桩就是 `200 {}` ⇒
-    // `Cannot read properties of undefined (reading 'cp')` 未捕获 pageerror（`full-ui-acceptance`
+    // `Cannot read properties of undefined (reading 'cp')` 未捕获 pageerror（`full-ui-domain`
     // 的保护路由矩阵实测）。形状照抄真实 CP（2026-11-05 stack-1 `GET /api/v1/version`）。
     await page.route("**/api/v1/version", async (route) => {
         await route.fulfill({

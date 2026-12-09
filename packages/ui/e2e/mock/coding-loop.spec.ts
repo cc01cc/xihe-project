@@ -137,7 +137,7 @@ test.describe("PLAN-275: Safe Coding Loop E2E", () => {
         // task-134：旧体用 page.evaluate 自己造一段 `data-testid="diff-viewer"/"diff-file"` 的 HTML
         // 再断言它可见 —— 断言对象是测试自己造的东西，产品改名（DiffViewer.vue:113 现为
         // `workspace-diff-viewer`）后它仍"绿"，属于假覆盖。真实覆盖见
-        // e2e/real/full-ui-acceptance.spec.ts:793（编辑文件 → 「差异」→ workspace-diff-viewer 可见）。
+        // e2e/mock/full-ui-domain.spec.ts 的 FileEditor 分支（编辑文件 → 「差异」→ workspace-diff-viewer 可见）。
         test("retires the self-injected diff fixture", async ({ page }) => {
             await page.goto(
                 `/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`,

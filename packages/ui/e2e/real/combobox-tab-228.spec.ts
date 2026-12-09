@@ -24,7 +24,6 @@ import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS, TEST_TIMEOUT_MS } from "../timeouts
  * 于是它必须在**行为断言** expect(listbox).toBeHidden() 上红（这就是手工 J2 反向验证，零文件改动）。
  */
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
-const STRIP_TABINDEX = process.env.XIHE_E2E_TABINDEX_STRIP === "1";
 
 type Auth = { accessToken: string; workspaceId: string };
 
@@ -89,91 +88,16 @@ async function openStatusCombobox(page: Page) {
     expect(premise.overflowY, "viewport 必须是可滚动容器").toBe("auto");
     expect(premise.scrollable, "viewport 必须真的可滚动（scrollHeight > clientHeight）").toBe(true);
     expect(premise.focusableOptionCount, "选项必须全部 tabindex=-1（无可聚焦子项）").toBe(0);
-    if (!STRIP_TABINDEX) {
-        expect(premise.tabindex, "ComboboxViewport.vue:32 的显式 tabindex=-1 必须在").toBe("-1");
-    }
+    expect(premise.tabindex, "ComboboxViewport.vue:32 的显式 tabindex=-1 必须在").toBe("-1");
     return { trigger, listbox };
-}
-
-/** 运行期摘掉 viewport 的 tabindex（只改 DOM，不写盘）。返回摘掉前后 agent 读到的值。 */
-async function stripViewportTabindex(page: Page) {
-    return page.evaluate(() => {
-        const viewport = document.querySelector('[data-slot="combobox-viewport"]');
-        if (!viewport) throw new Error("combobox-viewport 不存在");
-        const before = viewport.getAttribute("tabindex");
-        viewport.removeAttribute("tabindex");
-        return { before, after: viewport.getAttribute("tabindex") };
-    });
-}
-
-async function activeElement(page: Page) {
-    return page.evaluate(() => {
-        const el = document.activeElement as HTMLElement | null;
-        return {
-            tag: el?.tagName.toLowerCase() ?? null,
-            testid: el?.dataset.testid ?? null,
-            slot: el?.getAttribute("data-slot") ?? null,
-            role: el?.getAttribute("role") ?? null,
-        };
-    });
-}
-
-async function panelIsOpen(page: Page) {
-    return page.evaluate(() => document.querySelector('[role="listbox"]') !== null);
 }
 
 test.describe.configure({ retries: 0 });
 
-test("@host task-28 combobox: Tab closes the panel and lands on the trigger (not the viewport)", async ({
-    page,
-    request,
-}) => {
-    test.setTimeout(TEST_TIMEOUT_MS);
-    const auth = await register(request);
-    const pageErrors: string[] = [];
-    page.on("pageerror", (error) => pageErrors.push(error.message));
-    await installAuth(page, auth);
-
-    await page.goto("/settings/audit", { waitUntil: "load" });
-    const { listbox } = await openStatusCombobox(page);
-    expect(await activeElement(page)).toMatchObject({ tag: "input", role: "combobox" });
-
-    // 手工 J2 反向验证开关：仅当显式传 XIHE_E2E_TABINDEX_STRIP=1 时走到这里（正常跑不会摘）。
-    if (STRIP_TABINDEX) {
-        const stripped = await stripViewportTabindex(page);
-        expect(stripped.after, "tabindex 已被摘掉（反向验证的前提）").toBeNull();
-    }
-
-    await page.keyboard.press("Tab");
-
-    await expect(listbox, "Tab 后弹层必须关闭").toBeHidden({ timeout: ACTION_TIMEOUT_MS });
-    expect(await activeElement(page)).toMatchObject({
-        tag: "button",
-        testid: "settings-audit-status",
-    });
-    expect(pageErrors).toEqual([]);
-});
-
-test("@host task-28 combobox: a second Tab keeps moving (panel stays closed, focus never parks on the viewport)", async ({
-    page,
-    request,
-}) => {
-    test.setTimeout(TEST_TIMEOUT_MS);
-    const auth = await register(request);
-    await installAuth(page, auth);
-    await page.goto("/settings/audit", { waitUntil: "load" });
-    const { listbox } = await openStatusCombobox(page);
-
-    await page.keyboard.press("Tab");
-    await expect(listbox).toBeHidden({ timeout: ACTION_TIMEOUT_MS });
-    await page.keyboard.press("Tab");
-
-    await expect(listbox).toBeHidden({ timeout: ACTION_TIMEOUT_MS });
-    const active = await activeElement(page);
-    expect(active.slot, "焦点不得停在 presentation 的 viewport 上").not.toBe("combobox-viewport");
-});
-
-test("@host task-28 combobox: counterfactual — without tabindex the viewport swallows the Tab", async ({
+// (a) demote — task-2166：三条纯 Tab/焦点断言已迁到
+// `e2e/mock/settings-ui-contract.spec.ts`（同一 SUT，不需要 CP/Agent/Runtime 真链）。
+// 保留本文件的注册/环境证明，只跑最小 smoke，避免下游 grep 指向空文件。
+test("@host task-28 combobox smoke: audit filter opens on the real stack", async ({
     page,
     request,
 }) => {
@@ -182,18 +106,4 @@ test("@host task-28 combobox: counterfactual — without tabindex the viewport s
     await installAuth(page, auth);
     await page.goto("/settings/audit", { waitUntil: "load" });
     await openStatusCombobox(page);
-
-    const stripped = await stripViewportTabindex(page);
-    expect(stripped.before, "摘之前必须是 tabindex=-1").toBe("-1");
-    expect(stripped.after, "摘之后必须没有 tabindex").toBeNull();
-
-    await page.keyboard.press("Tab");
-    await page.waitForTimeout(200);
-
-    // 反向自证（不写盘）：没有 tabindex 时 Chrome 把可滚动容器纳入 Tab 序列 ⇒ 旧行为复现。
-    expect(
-        await panelIsOpen(page),
-        "摘掉 tabindex 后弹层必须**仍打开**（证明 tabindex 是关层的因）",
-    ).toBe(true);
-    expect(await activeElement(page)).toMatchObject({ tag: "div", slot: "combobox-viewport" });
 });

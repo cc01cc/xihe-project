@@ -2,7 +2,7 @@
 /**
  * PLAN-0658 R2 @host — TO（发送 / speak-as）wire 面矩阵。
  *
- * mock 侧（`e2e/mock/session-matrix-to.spec.ts`，M3）只验**候选面**：候选 = 本人拥有的、未停用
+ * mock 侧（`e2e/mock/session-matrix-role-actor.spec.ts` 的 M3 组）只验**候选面**：候选 = 本人拥有的、未停用
  * 的参与者（selfOwned 且 disabledAt 为空），默认预选 PRIMARY、单选取而代之。它们明确把
  * **wire 面留给 real-lane R2**，也就是本 spec：
  *
@@ -245,12 +245,13 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
     test("R2-1 selfOwned / speakAs：自有 agent 可发送，他人人类行不可", async ({ request }) => {
         const roster = await participants(request);
         const rows = roster.participants ?? [];
-        // 会话由 agent 绑定时 PRIMARY 就是那个 agent —— owner 本人**不是**参与者行
-        // （D23-27 的 HUMAN 分支是"principalId = 调用者"，只有被显式加进会话时才成立）。
-        expect(
-            rows.some((row) => row.principalKind === "HUMAN" && row.principalId === userId),
-            "owner 未被加成 HUMAN 参与者",
-        ).toBe(false);
+        // task-1528：会话创建者现在总会获得一条 HUMAN OWNER 行；R2 仍钉 owner 的自有主体
+        // 可发送、他人不可冒用。
+        const ownerRow = rows.find(
+            (row) => row.principalKind === "HUMAN" && row.principalId === userId,
+        );
+        expect(ownerRow, "会话创建者应有 HUMAN 参与者行").toBeTruthy();
+        expect(ownerRow!.role, "owner 行的角色是 OWNER").toBe("OWNER");
         const primaryAgent = rows.find(
             (row) => row.principalKind === "AGENT" && row.principalId === primaryPrincipalId,
         );
@@ -285,7 +286,12 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
     const TERMINAL = new Set(["succeeded", "failed", "partial", "ambiguous", "cancelled"]);
 
     test("R2-2 默认发送：run 归属 PRIMARY agent", async ({ request }) => {
-        const sent = await postChat(request, { content: `R2 default ${NONCE}` });
+        // task-1673/task-1864：缺省 TO 的普通消息只落库（message_only），不会再创建 run；
+        // 要让“默认回答者”真正跑起来，必须显式把 PRIMARY 作为 TO 目标。
+        const sent = await postChat(request, {
+            content: `R2 default ${NONCE}`,
+            toParticipantIds: [primaryParticipantId],
+        });
         expect(sent.status(), await sent.text()).toBe(202);
         const accepted = (await sent.json()) as RunView;
         expect(accepted.runId, "runId").toBeTruthy();
@@ -308,7 +314,8 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
     test("R2-3 显式 as=工作区 agent：run 归属该 agent", async ({ request }) => {
         const sent = await postChat(request, {
             content: `R2 as-agent ${NONCE}`,
-            asParticipantId: extraAgentParticipantId,
+            // task-1864：`asParticipantId` 已从 wire 面退役；显式 TO 目标决定回答者归属。
+            toParticipantIds: [extraAgentParticipantId],
         });
         expect(sent.status(), await sent.text()).toBe(202);
         const accepted = (await sent.json()) as RunView;
@@ -326,10 +333,10 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
             .toBe(true);
     });
 
-    test("R2-4 越权 as：owner 不能以他人人类参与者身份发言", async ({ request }) => {
+    test("R2-4 越权 as：显式 TO 他人人类参与者被拒（不构成代发）", async ({ request }) => {
         const denied = await postChat(request, {
             content: `R2 impersonate ${NONCE}`,
-            asParticipantId: memberParticipantId,
+            toParticipantIds: [memberParticipantId],
         });
         expect(denied.status(), "impersonation must be refused").toBe(403);
         expect(await problemCode(denied), "稳定错误码").toBe("PARTICIPANT_CAP_DENIED");
@@ -348,7 +355,7 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
      *  ③ 以该 agent 的 participantId 发 `POST /chat` ⇒ 202 且 run 归属该 agent（wire 通路仍在）。
      * 本用例必须排在 R2-5 之前 —— R2-5 会把该 agent 停用。
      */
-    test("R2-6 API 发送→：目标 agent 在可选 responder 内，as= 它发送后 run 归属该 agent", async ({
+    test("R2-6 API 发送→：目标 agent 在可选 responder 内，显式 TO 后 run 归属该 agent", async ({
         request,
     }) => {
         const roster = await participants(request);
@@ -366,7 +373,7 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
 
         const sent = await postChat(request, {
             content: `R2 delivery-to ${NONCE}`,
-            asParticipantId: extraAgentParticipantId,
+            toParticipantIds: [extraAgentParticipantId],
         });
         expect(sent.status(), await sent.text()).toBe(202);
         const accepted = (await sent.json()) as RunView;
@@ -386,7 +393,7 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
             .toBe(true);
     });
 
-    test("R2-5 停用主体：名册 disabledAt 非空且 as 它被拒", async ({ request }) => {
+    test("R2-5 停用主体：名册 disabledAt 非空且 TO 它被拒", async ({ request }) => {
         const disabled = await request.patch(
             `${participantsPath()}/${encodeURIComponent(extraAgentParticipantId)}`,
             { headers: ownerHeaders, data: { disabled: true } },
@@ -402,7 +409,7 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
 
         const sent = await postChat(request, {
             content: `R2 as-disabled ${NONCE}`,
-            asParticipantId: extraAgentParticipantId,
+            toParticipantIds: [extraAgentParticipantId],
         });
         expect(sent.status(), "无法以停用主体发送").toBe(403);
         expect(await problemCode(sent)).toBe("PARTICIPANT_DISABLED");

@@ -543,12 +543,9 @@ test.describe("@host PLAN-0608 — C′ 会话归属的浏览器侧证据", () =
     // （`AuthController#withDefaultWorkspace` → `getOrCreateDefaultWorkspace`），
     // 故产品路径**不可构造**「0 个成员 ws 的已登录用户」；该态由
     // `SessionWorkspaceResolverTest`（no-input + memberCount=0 → USE(null) → 下游 401）单测覆盖。
-    test("6b. [V4 零成员 → 401] 产品路径不可构造，按 verify V4 降级为单测覆盖", () => {
-        test.skip(
-            true,
-            "零成员态不可构造（登录自动 getOrCreateDefaultWorkspace），已由 SessionWorkspaceResolverTest 覆盖",
-        );
-    });
+    // (a) delete — task-2166: the skipped zero-member placeholder was not executable
+    // (login always creates a default workspace); its rule lives in CP
+    // `SessionWorkspaceResolverTest` (no-input + memberCount=0 -> USE(null)).
 
     test("7. [V1 列表隔离] 同一 ws 内 B/C 的会话列表互不包含对方", async ({ request }) => {
         test.setTimeout(TEST_TIMEOUT_MS);

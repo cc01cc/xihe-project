@@ -2,6 +2,7 @@
 import { generateE2EPassword } from "./helpers/password";
 import { startRequestTracker, waitForPageErrorWindow } from "./helpers/ui-stability";
 import { ensureWorkspace } from "./helpers/workspace";
+import { ensureUserDefaultFakeConnection } from "./helpers/agent-principal";
 import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 import { test, expect } from "@playwright/test";
 
@@ -107,9 +108,21 @@ test.describe("UI Health — Console, Overflow, Hit-Test", () => {
         workspaceId = await ensureWorkspace(request, authToken);
         // Workspace-first landing never auto-creates a Session (PLAN-0328 M3 T3.7);
         // seed one so the chat hit-test has a real session route to open.
+        //
+        // 首启 seed 的默认 Agent（Lead）指向 deepseek，而 e2e-host 的 fake LLM 是 openai；
+        // 空 body 建会话会按默认 Agent 解析而 400 PROVIDER_REQUIRED。这里先补当前用户自己的
+        // openai fake 连接，再把连接/模型三件套显式传给建会话请求。
+        const connectionId = await ensureUserDefaultFakeConnection(request, {
+            accessToken: authToken,
+            workspaceId,
+        });
         const sessionResp = await request.post(`${CP_URL}/api/v1/sessions`, {
             headers: { Authorization: `Bearer ${authToken}`, "X-Workspace-Id": workspaceId },
-            data: {},
+            data: {
+                providerConnectionId: connectionId,
+                modelProvider: "openai",
+                modelName: "fake-openai",
+            },
         });
         expect(sessionResp.status(), await sessionResp.text()).toBe(201);
         sessionId = ((await sessionResp.json()) as { id?: string }).id ?? "";

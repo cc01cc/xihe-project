@@ -288,11 +288,11 @@ const SELFTEST_CASES = [
         name: "正例/截图语境里的模板串仍归 dynamic",
         sources: [
             {
-                file: "mock/full-ui-acceptance.spec.ts",
+                file: "mock/full-ui-domain.spec.ts",
                 text: "await expectPlatformScreenshot(page, ``plan-269-route-${index}.png``);",
             },
         ],
-        snapshots: ["mock/full-ui-acceptance.spec.ts-snapshots/plan-269-route-1-win32.png"],
+        snapshots: ["mock/full-ui-domain.spec.ts-snapshots/plan-269-route-1-win32.png"],
         expect: "dynamic",
     },
     {

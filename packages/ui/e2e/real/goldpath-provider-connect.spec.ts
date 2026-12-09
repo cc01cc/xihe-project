@@ -36,7 +36,7 @@ test.describe("@host task-1662 gold path — provider connection verify READY", 
             await test.step("login and open the user provider settings", async () => {
                 await loginThroughForm(page, account, ledger);
                 await enterPreparedWorkbench(page, workspaceId);
-                await page.goto("/settings/user/llm-provider", { waitUntil: "load" });
+                await page.goto("/settings/user/model-config", { waitUntil: "load" });
                 await expect(page.getByTestId("provider-hub")).toBeVisible({
                     timeout: LONG_TIMEOUT_MS,
                 });

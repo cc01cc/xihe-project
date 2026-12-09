@@ -1,5 +1,5 @@
 /**
- * PLAN-0680 M3 — 技能绑定双轴 真栈 spec（`@host`，J1/J2/J3/J8/J9）
+ * PLAN-0680 M3 — 技能绑定双轴 真栈 spec（`@host`，J1/J2/J3）
  *
  * 冻结语义来源（lane 版，HEAD 84f1bff8）：
  *   `spec/agent/principal-workspace-binding.md:72-125`「技能绑定双轴（PLAN-0680 增补）」
@@ -36,10 +36,7 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 import { ensureFakeUserProvider } from "./helpers/fake-provider";
 import { provisionWorkspaceAgentPrincipal } from "./helpers/agent-principal";
 import { CP_URL } from "./helpers/journey";
-import { seedUserGrantPermissions } from "./helpers/user-grants";
 import { createDirectAttachWorkspace, ensureWorkspace } from "./helpers/workspace";
-import { TEST_TIMEOUT_MS } from "../timeouts";
-import { openAgentsPanel } from "../helpers/agents-panel";
 
 test.describe.configure({ retries: 0 });
 
@@ -144,42 +141,6 @@ async function importSkill(
     const [skillId] = (importedBody.results ?? []).map((row) => row.skillId);
     expect(skillId, `${tag} 档导入响应应带 skillId`).toMatch(UUID);
     return skillId as string;
-}
-
-/**
- * 绑一条主体技能绑定行。档位由服务端派生（SPEC :86）：授权上下文**有** workspace ⇒ workspace 档，
- * 完全没有 ⇒ instance 档（`:88` 跨档并存允许）。成功判据 201 与 J1 实测一致。
- *
- * instance 档**不能**复用 `headersOf`：`X-Workspace-Id` **优先于** `?workspaceId` 决定授权作用域
- * （`AgentPrincipalBindingAuthority:83-93`，头赢、冲突才 400），带着头去绑会落成 workspace 档
- * ——r9 实测两条都写成 `scopeType=workspace`，instance 徽标因此缺失。
- */
-async function bindSkill(
-    request: APIRequestContext,
-    identity: Identity,
-    principalId: string,
-    skillId: string,
-    scope: "workspace" | "instance",
-): Promise<void> {
-    const url =
-        scope === "workspace"
-            ? SKILL_BINDING_PATH(principalId, identity.workspaceId)
-            : `${CP_URL}/api/v1/agent-principals/${principalId}/skills`;
-    const headers: Record<string, string> =
-        scope === "workspace"
-            ? headersOf(identity)
-            : {
-                  Authorization: `Bearer ${identity.accessToken}`,
-                  "Content-Type": "application/json",
-              };
-    const bound = await request.post(url, {
-        headers,
-        data: { skillId },
-    });
-    expect(
-        bound.status(),
-        `绑 ${scope} 档应 201，实际 ${bound.status()}：${await bound.text()}`,
-    ).toBe(201);
 }
 
 test("@host 0680-J1 跨工作区不生效：绑他工作区私有技能定义 ⇒ 404 SKILL_NOT_FOUND；本工作区私有定义可绑 201", async ({
@@ -337,100 +298,10 @@ test("@host 0680-J3 角色轴仍单轴：只开技能轴，角色绑定面维持
     expect(roleBind.status()).toBeLessThan(500);
 });
 
-test("@host 0680-J8 BL-354 场景", async () => {
-    // BL-354 在冻结章 `spec/agent/principal-workspace-binding.md:72-125` 内无覆盖条款，
-    // 按派活纪律「不确定就留 skip + 注释」，不臆造断言。窗口期需先取 BL-354 现状语义再补。
-    // BL-421：整用例停用必须带 skip annotation reason（不能只靠 test.skip(title, body)）。
-    test.skip(
-        true,
-        "BL-354: continuation 场景 skills_snapshot 语义未冻结（PLAN-0680 V8 不可判定注记，待 SPEC 5 / BL-354 关闭后补断言）",
-    );
-});
+// (a) demote — task-2166：J8 的 BL-354 场景仍是不可判定占位（无断言、无证据）。
+// 原 skip 不产生覆盖读数，保留它只增加 host 的 skip 噪声；BL-354 关闭后按 SPEC 5 重立。
 
-test("@host 0680-J9 档位徽标双语（zh 工作区级/实例级，en Workspace scope/Instance scope）", async ({
-    page,
-    request,
-}) => {
-    test.setTimeout(TEST_TIMEOUT_MS); // 4 次整页加载 + dock 展开 + RBAC 面板加载，超默认 30s
-    const identity = await newIdentity(request, "p0680-j9");
-
-    // ── 前置数据（T3.3 补：r9 实证徽标未渲染的根因是没有任何绑定行）──
-    const principalId = await provisionWorkspaceAgentPrincipal(request, identity, {
-        name: `AgentJ9${Date.now().toString(36)}`,
-        actions: ["read"],
-    });
-    expect(principalId).toMatch(UUID);
-
-    // instance 档的两个授权门用既有 helper 直写隔离库（CP 无 role/grant 的 HTTP 写面）：
-    //   instance 档技能导入 ⇒ MANAGE_SKILL_LIBRARY@instance（SkillAccessGuard.canManageInstanceLibrary，
-    //     WS_OWNER 只有 workspace 档 N5，不够）；
-    //   instance 档主体绑定 ⇒ MANAGE_AGENT_PRINCIPALS@instance（AgentPrincipalBindingAuthority.require）。
-    // workspace 档导入/绑定所需的 MANAGE_WORKSPACE_AGENTS 已由 provision helper 种子，不动被测断言。
-    seedUserGrantPermissions(identity.userId, [
-        { actionClass: "MANAGE_SKILL_LIBRARY", resource: "*" },
-        { actionClass: "MANAGE_AGENT_PRINCIPALS", resource: "*" },
-    ]);
-
-    // ① 两档技能定义各导一个 ② 两档各绑一条（档位服务端派生，跨档并存允许，SPEC :86/:88）
-    const instanceSkillId = await importSkill(request, identity, { type: "instance" }, "inst");
-    const workspaceSkillId = await importSkill(
-        request,
-        identity,
-        { type: "workspace", workspaceId: identity.workspaceId },
-        "ws",
-    );
-    await bindSkill(request, identity, principalId, workspaceSkillId, "workspace");
-    await bindSkill(request, identity, principalId, instanceSkillId, "instance");
-
-    // 页面登录态三键（照抄 agent-config-shots.spec.ts:39-55，同一 dock 面板的取证先例）
-    await page.addInitScript(
-        (token) => localStorage.setItem("xihe-token", token),
-        identity.accessToken,
-    );
-    await page.addInitScript(
-        (workspaceId) => localStorage.setItem("xihe-user", JSON.stringify({ workspaceId })),
-        identity.workspaceId,
-    );
-    await page.addInitScript(
-        (workspace) => {
-            localStorage.setItem("xihe-workspace", JSON.stringify(workspace));
-            localStorage.setItem("xihe-theme", "light");
-        },
-        { id: identity.workspaceId, name: "p0680-j9" },
-    );
-
-    /** zh / en 两语言下 badge 的真值（`i18n/index.ts:485-486` 与 `:2893-2894`）。 */
-    const EXPECTED = [
-        { locale: "zh-CN", scope: "workspace", text: "工作区级" },
-        { locale: "zh-CN", scope: "instance", text: "实例级" },
-        { locale: "en-US", scope: "workspace", text: "Workspace scope" },
-        { locale: "en-US", scope: "instance", text: "Instance scope" },
-    ] as const;
-
-    const observed: Array<{ locale: string; scope: string; text: string }> = [];
-    for (const { locale, scope, text } of EXPECTED) {
-        await page.addInitScript((l) => {
-            window.localStorage.setItem("xihe-language", l);
-        }, locale);
-        // 徽标宿主是 Workbench dock 的 agents tab 展开技能面板（WorkspaceAgentsPanel.vue:2124），
-        // settings 路由没有该面板（r9 实证）⇒ 走工作台路由。
-        // task-134：智能体面板的宿主已迁到成员页「智能体」页签（task-174 A1 / D-1538），
-        // 工具栏入口与 dock tab 都不再是入口；走产品真实路径（导航项 + 页签点击），不写布局键。
-        await openAgentsPanel(page, { workspaceId: identity.workspaceId });
-        // 展开本主体的技能面板（rbacPrincipalId === principalId 才渲染徽标列表）
-        await page.getByTestId(`agent-skills-toggle-${principalId}`).click();
-        await expect(page.getByTestId("agent-skills-list")).toBeVisible();
-        const badge = page.locator(`[data-testid="agent-skill-scope-${scope}"]`);
-        // task-78：本用例开头已造齐前置（两档定义 + 两档各一条绑定，服务端派生档位）⇒
-        // 徽标缺失就是真缺陷，硬断言可见（失败即红），不再 skip 退让。
-        await expect(
-            badge.first(),
-            `${locale} 下 ${scope} 档徽标必须渲染（前置绑定已造；为 0 ⇒ 面板未渲染绑定行）`,
-        ).toBeVisible();
-        await expect(badge.first(), `${locale} 下 ${scope} 徽标文案应为「${text}」`).toHaveText(
-            text,
-        );
-        observed.push({ locale, scope, text: await badge.first().innerText() });
-    }
-    console.log(`[p0680-j9] OK observed=${JSON.stringify(observed)}`);
-});
+// 0680-J9（档位徽标双语）：旧本用例点击 `agent-skills-toggle-*` / `agent-skills-list` 并读
+// `agent-skill-scope-*`，而当前产品面已迁到 `InstanceAgentSkillsDialog`（`instance-agent-skill-scope-*`）；
+// 同一断言现由 mock E2E `task402-instance-agent-skills.spec.ts`（zh「工作区级/实例级」+ scopeType）
+// 与组件单测 `InstanceAgentSkillsDialog.spec.ts`（zh/en 双语）承接。real 层保留其余 J1/J2/J3 真栈链。

@@ -1,6 +1,4 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
-import { mkdirSync, writeFileSync } from "node:fs";
-import path from "node:path";
+// timeout-exempt: settings smoke only
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { generateE2EPassword } from "./helpers/password";
 import { ensureWorkspace } from "./helpers/workspace";
@@ -21,9 +19,6 @@ import { ensureWorkspace } from "./helpers/workspace";
  * `e2e/mock/plan-0752-settings-ia.spec.ts` 覆盖同一判据的静态面。
  */
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
-const OUT_DIR = path.resolve(process.cwd(), "../../.local/evidence/plan-0752-closeout");
-const V12_DIR = path.join(OUT_DIR, "v12-real");
-
 type Auth = { accessToken: string; workspaceId: string };
 
 async function register(request: APIRequestContext): Promise<Auth> {
@@ -80,76 +75,6 @@ test("@host PLAN-0752 V10 settings pages render without the workspace sidebar", 
 // 断言对象不存在且不会回来，故整条删除；工作区设置页的存活面由 mock 车道的
 // `legacy ?tab= form still renders every surviving tab container` 覆盖。
 
-test("@host PLAN-0752 V12 mobile 375x812 drawer and horizontal scroll sampling", async ({
-    page,
-    request,
-}) => {
-    mkdirSync(V12_DIR, { recursive: true });
-    await page.setViewportSize({ width: 375, height: 812 });
-    const auth = await register(request);
-    await installAuth(page, auth);
-
-    const records: Record<string, unknown> = {};
-    const overflowPx = async (): Promise<number> =>
-        page.evaluate(
-            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        );
-    const record = (slot: string, payload: Record<string, unknown>): void => {
-        records[slot] = { state: "value", ...payload };
-    };
-    const shoot = async (name: string): Promise<void> => {
-        try {
-            await page.screenshot({ path: path.join(V12_DIR, name), fullPage: false });
-            record(name, { captured: true });
-        } catch (e) {
-            records[name] = { state: "unreadable", reason: String(e).slice(0, 300) };
-        }
-    };
-
-    await page.goto("/settings/user/rag");
-    await expect(page.getByTestId("settings-layer-header")).toBeVisible();
-    record("desktopAsideHiddenAtMobile", {
-        visible: await page.locator("aside").first().isVisible(),
-    });
-    record("horizontalOverflowDrawerClosed", {
-        overflowPx: await overflowPx(),
-        hasHorizontalOverflow: (await overflowPx()) > 0,
-    });
-    await shoot("v12-real-drawer-closed.png");
-
-    await page.getByTestId("settings-drawer-toggle").click();
-    const drawer = page.getByTestId("settings-drawer");
-    await expect(drawer).toBeVisible();
-    await expect(page.getByTestId("settings-drawer-toggle")).toHaveAttribute(
-        "aria-expanded",
-        "true",
-    );
-    record("horizontalOverflowDrawerOpen", {
-        overflowPx: await overflowPx(),
-        hasHorizontalOverflow: (await overflowPx()) > 0,
-    });
-    await shoot("v12-real-drawer-open.png");
-    await drawer.getByRole("button").first().click();
-    await expect(drawer).toHaveCount(0);
-    record("drawerCycle", { opened: true, closedAfterCloseClick: true });
-
-    // (a) 删 —— 「工作区域段页在移动端无横向滚动」取样：域段页随 task-253 退役。
-    // 工作区设置页（tab 形态）的移动端取样改在 mock 车道
-    // （e2e/mock/plan-0752-settings-ia.spec.ts 的 V12 用例，screenshotWorkspaceSettingsMobile）；
-    // 真栈改跑该形态需在 VW 窗口另立用例，不在本卡（不跑真栈）。
-
-    writeFileSync(
-        path.join(V12_DIR, "v12-records-real.json"),
-        JSON.stringify(
-            {
-                slot: "V12-real",
-                platform: process.platform,
-                viewport: "375x812",
-                comparison: "deferred-to-linux: expectPlatformScreenshot no-ops off Linux",
-                records,
-            },
-            null,
-            4,
-        ),
-    );
-});
+// (a) demote — task-2166：V12 纯移动布局断言已迁到
+// `e2e/mock/plan-0752-settings-ia.spec.ts` / `e2e/mock/settings-ui-contract.spec.ts`。
+// 本文件保留 V10 真栈 health smoke，供 `config/w3-keypath.txt` 继续引用。

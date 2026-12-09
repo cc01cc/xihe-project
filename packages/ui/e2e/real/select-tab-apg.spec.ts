@@ -61,53 +61,18 @@ async function openTypeSelect(page: Page) {
     return { trigger, listbox };
 }
 
-async function activeTestId(page: Page): Promise<string | null> {
-    return page.evaluate(
-        () => (document.activeElement as HTMLElement | null)?.dataset.testid ?? null,
-    );
-}
-
 test.describe.configure({ retries: 0 });
 
-test("@host task-227 Select: Tab closes the layer and moves focus past the trigger", async ({
+// (a) demote — task-2166：两条 Tab/Shift+Tab 焦点断言已迁到
+// `e2e/mock/settings-ui-contract.spec.ts`（同一 SUT，不需要真链）。
+// 保留最小 smoke，证明真实栈仍能打开分类层。
+test("@host task-227 Select smoke: audit type layer opens on the real stack", async ({
     page,
     request,
 }) => {
     test.setTimeout(TEST_TIMEOUT_MS);
     const auth = await register(request);
-    const pageErrors: string[] = [];
-    page.on("pageerror", (error) => pageErrors.push(error.message));
     await installAuth(page, auth);
-
     await page.goto("/settings/audit", { waitUntil: "load" });
-    const { trigger, listbox } = await openTypeSelect(page);
-    const triggerTextBefore = (await trigger.innerText()).trim();
-
-    await page.keyboard.press("Tab");
-
-    await expect(listbox).toBeHidden({ timeout: ACTION_TIMEOUT_MS });
-    expect(await activeTestId(page)).toBe("settings-audit-status");
-    // (i) 语义：Tab 不提交高亮项 ⇒ 触发器文本不变
-    expect((await trigger.innerText()).trim()).toBe(triggerTextBefore);
-    expect(pageErrors).toEqual([]);
-});
-
-test("@host task-227 Select: Shift+Tab closes the layer and returns focus to the trigger", async ({
-    page,
-    request,
-}) => {
-    test.setTimeout(TEST_TIMEOUT_MS);
-    const auth = await register(request);
-    const pageErrors: string[] = [];
-    page.on("pageerror", (error) => pageErrors.push(error.message));
-    await installAuth(page, auth);
-
-    await page.goto("/settings/audit", { waitUntil: "load" });
-    const { listbox } = await openTypeSelect(page);
-
-    await page.keyboard.press("Shift+Tab");
-
-    await expect(listbox).toBeHidden({ timeout: ACTION_TIMEOUT_MS });
-    expect(await activeTestId(page)).toBe("settings-audit-type");
-    expect(pageErrors).toEqual([]);
+    await openTypeSelect(page);
 });

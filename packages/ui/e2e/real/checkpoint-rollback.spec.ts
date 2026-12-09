@@ -715,7 +715,7 @@ test.describe("@host PLAN-0328 M3 checkpoint rollback (real Runtime + CP)", () =
         // task-134：旧 textarea（workspace-markdown-source）随 CM6 编辑器退役（314146d12）。
         // MarkdownEditor 默认就是源码态（`showSource = ref(true)`），内容在 contenteditable 的
         // `.cm-content` 里；容器没有 testid，按产品面板（workspace-aux-panel）收窄（同 mock
-        // full-ui-acceptance.spec.ts:781-788 的既有口径）。
+        // full-ui-domain.spec.ts 的 workspace 编辑器既有口径）。
         const markdownSource = page.getByTestId("workspace-aux-panel").locator(".cm-content");
         await expect(markdownSource).toHaveAttribute("contenteditable", "true");
         await markdownSource.click();

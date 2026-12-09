@@ -6,11 +6,11 @@
  * "lets Playwright inject a tree without a live CP+MCP chain"）⇒ 命中即 return，不走 CP+MCP。
  * 多根另有 `xihe-mock-filetree-roots`（同文件 :623）。
  *
- * MCP 桩形状照既有通过用例 `e2e/mock/full-ui-acceptance.spec.ts:551-565`：
+ * MCP 桩形状照既有通过用例 `e2e/mock/full-ui-domain.spec.ts` 的 MCP 可恢复性用例：
  * 请求 `{jsonrpc, method:"tools/call", params:{name, arguments}}`（`src/composables/api.ts:2914-2919`），
  * 响应包 `{jsonrpc:"2.0", id, result:{content:[{type:"text",text}]}}` —— 消费端取 `body.result.content[0].text`。
  *
- * 既有内联同款 3 处（plan0639-multi-root-tree.spec.ts:24-38 / full-ui-acceptance.spec.ts:545-560 /
+ * 既有内联同款 3 处（plan0639-multi-root-tree.spec.ts:24-38 / full-ui-domain.spec.ts /
  * plan-0641-t44-nested-declare.spec.ts:38）；本 helper 是收敛入口，**不回改**既有 spec（避免 churn）。
  *
  * 调用纪律：必须在 `page.goto` 之前（addInitScript / route 注册），且在 `setupMockAuth` 之后
@@ -27,7 +27,7 @@ export async function seedMockFileTree(page: Page, nodes: FileNode[]): Promise<v
 }
 
 /**
- * 按 Runtime MCP 工具名分发桩响应（形状照 full-ui-acceptance.spec.ts:551-565）。
+ * 按 Runtime MCP 工具名分发桩响应（形状照 full-ui-domain.spec.ts 的同型用例）。
  * handler 返回 string ⇒ 原样进 text；返回 object ⇒ JSON.stringify 进 text。
  * 未命中的工具名回 `{ entries: [] }`（与既有用例的默认臂一致）。
  */

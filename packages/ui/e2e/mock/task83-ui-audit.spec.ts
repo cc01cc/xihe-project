@@ -404,7 +404,7 @@ async function stubWorkspace(page: Page): Promise<void> {
     // getMcpServerStatus），旧 mcp-config 桩覆盖不到 ⇒ 两 404 被公共门禁判红
     // （vendor Tabs 方向键用例的业务断言本身全过；task-37 基线同红，见
     // one/internal/A03-xihe/evidence/2026-11-17-task83-timeout-triage/README.md §5）。
-    // 标准空集形状照 full-ui-acceptance.spec.ts:460-473（task-141）：
+    // 标准空集形状照 full-ui-domain.spec.ts 的 MCP 可恢复性用例（task-141）：
     // stdio = {generation, hash, servers}、status = {servers, count}；不放宽 console/404 门。
     await page.route(`**/api/v1/workspaces/${WS}/stdio-servers`, (route) =>
         route.fulfill({

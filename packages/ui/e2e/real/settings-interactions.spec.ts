@@ -32,32 +32,41 @@ test.describe("@host Settings — Tier Tabs & Interactions", () => {
         request,
     }) => {
         await registerAndLogin(page, request, "save-toast");
-        // task-769：`/settings/user/agent-profile` 已 302 到 org-members（router/index.ts:347-349），
-        // 不再是可编辑域页。改用仍在用户层矩阵内、带可写字段的 context-policy（settingsIa.ts:190）。
+        // task-1435：model-config 域刻意不重复渲染 `settings-domain-title`（页头与左栏已承担），
+        // 因此以域页根节点与模型提供方分区作为现行加载锚点。
         await page.goto("/settings/user/model-config", { waitUntil: "load" });
-        await expect(page.locator('[data-testid="settings-domain-title"]')).toBeVisible({
+        await expect(page.getByTestId("settings-domain-view")).toBeVisible({
             timeout: ACTION_TIMEOUT_MS,
         });
+        await expect(page.getByTestId("provider-hub")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
         const profilePanel = page.getByTestId("config-domain-model-config");
         await expect(profilePanel).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         // task-225 / ConfigDomainPanel.vue:103：域卡默认展开，toggle 是「收起」而不是「展开」。
         // 先钉默认展开态，再直接操作字段；不得用强制点击把已展开的面板收起来。
         await expect(
-            profilePanel.getByTestId("config-domain-toggle-context-policy"),
+            profilePanel.getByTestId("config-domain-toggle-model-config"),
         ).toHaveAttribute("aria-expanded", "true");
 
         // context-policy 首字段是数字输入（ConfigDomainPanel.vue:940/977 的 config-text/config-number）；
         // 只取面板内第一个 input，语义仍是「改一个值 → 保存」。
-        const editInput = profilePanel.locator("input").first();
+        // task-285：model-config 的 typed 叶子字段；选择声明的 softThresholdPct（0–1）。
+        // 固定成一个与默认 0.72 不同、仍在 step 内的值；旧用例填 6 位时间戳，越过 max 后会弹失败 toast。
+        const editInput = profilePanel
+            .getByTestId("config-field-model-config-defaults.softThresholdPct")
+            .locator("input");
         await expect(editInput).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        await editInput.fill(String(Date.now()).slice(-6));
+        await editInput.fill("0.31");
 
         const saveBtn = profilePanel.getByRole("button", { name: "保存", exact: true });
         await expect(saveBtn).toBeVisible();
         await saveBtn.click();
 
-        const toast = page.locator("[data-sonner-toast]").first();
+        // 该面板同样会对失败弹 toast；只接受成功文案，避免把“保存失败”误读成保存成功。
+        const toast = page
+            .locator("[data-sonner-toast]")
+            .filter({ hasText: /已保存|Saved/ })
+            .first();
         await expect(toast).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
         const saveBox = await saveBtn.boundingBox(),

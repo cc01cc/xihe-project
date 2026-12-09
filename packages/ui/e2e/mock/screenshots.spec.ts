@@ -17,6 +17,8 @@ interface Route {
     needsInstanceAdmin?: boolean;
 }
 
+// Screenshot owner（task-2166 `prune-ui-screenshot-owner`）：mock 侧保留完整路由矩阵，
+// real 侧只留真实栈最小冒烟（`ui-health.spec.ts` + 单条登录可见性）。以下矩阵是唯一截图 owner。
 const allRoutes: Route[] = [
     { path: "/login", name: "login", requiresAuth: false },
     { path: "/register", name: "register", requiresAuth: false },

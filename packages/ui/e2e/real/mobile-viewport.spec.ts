@@ -4,15 +4,11 @@
 // 分类证据：internal/A03-xihe/evidence/2026-11-16-host-spec-lane/classification.md
 import { generateE2EPassword } from "./helpers/password";
 import { gotoWorkspaceWithChat } from "./helpers/chat";
-import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS } from "../timeouts";
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { expectPlatformScreenshot } from "../helpers/visual";
 import { ensureWorkspace } from "./helpers/workspace";
-import {
-    createSessionWithPrincipal,
-    provisionWorkspaceAgentPrincipal,
-} from "./helpers/agent-principal";
+import { createSessionWithPrincipal, provisionWorkspaceAgentPrincipal } from "./helpers/agent-principal";
 
 const SHARED_PASSWORD = process.env.XIHE_E2E_PASSWORD ?? generateE2EPassword();
 
@@ -81,59 +77,6 @@ test.describe("Mobile Viewport (390x844)", () => {
         await expectPlatformScreenshot(page, "mobile-chat.png");
     });
 
-    test("@host settings config page renders within mobile viewport", async ({ page }) => {
-        await page.addInitScript(
-            ({ token, workspaceId }) => {
-                localStorage.setItem("xihe-token", token);
-                localStorage.setItem(
-                    "xihe-workspace",
-                    JSON.stringify({ id: workspaceId, name: "Default Workspace" }),
-                );
-            },
-            { token: authToken, workspaceId: authWorkspaceId },
-        );
-        // D-1432 / task-41（用户 2026-11-15 裁定）：工作区 MCP 面搬回每工作区设置页，
-        // `/resources/mcp?layer=WORKSPACE` 已静默回落实例层。本用例判的是**同一块面板在窄屏下不塌**。
-        await page.goto(`/workbench/${authWorkspaceId}/settings?tab=mcp`, { waitUntil: "load" });
-        await expect(page.getByTestId("workspace-settings-page")).toBeVisible({
-            timeout: ACTION_TIMEOUT_MS,
-        });
-        await page
-            .locator('[data-testid="mcp-config-textarea"]')
-            .waitFor({ state: "visible", timeout: ACTION_TIMEOUT_MS });
-        await assertNoHorizontalOverflow(page);
-        await page.screenshot({
-            scale: "css",
-            path: test.info().outputPath("mobile-resources-mcp.png"),
-            fullPage: true,
-        });
-    });
-
-    test("@host mobile chat dialogs remain closable", async ({ page }) => {
-        // task-34：`/workspace` 是模块入口重定向到 `/workbench`；没有工作区上下文时会停在 picker。
-        // 这里显式种上下文并直达容器页，FAB 只在有 Session 的工作区页渲染。
-        await page.addInitScript(
-            ({ token, workspaceId }) => {
-                localStorage.setItem("xihe-token", token);
-                localStorage.setItem(
-                    "xihe-workspace",
-                    JSON.stringify({ id: workspaceId, name: "Default Workspace" }),
-                );
-            },
-            { token: authToken, workspaceId: authWorkspaceId },
-        );
-        await page.goto(`/workbench/${authWorkspaceId}`, { waitUntil: "load" });
-        const fab = page.getByTestId("mobile-chat-open");
-        await expect(fab).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        expect(await page.locator('[role="dialog"]').count()).toBe(0);
-
-        await fab.click();
-        await expect(page.locator("textarea")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        await page.keyboard.press("Escape");
-        await expect
-            .poll(async () => page.locator('[role="dialog"]').count(), {
-                timeout: EXPECT_TIMEOUT_MS,
-            })
-            .toBe(0);
-    });
+    // (a) demote — task-2166：两条窄屏纯 UI 断言已迁到 mock 车道；真栈保留本文件
+    // 前两条 login/chat health smoke，不再重复采集移动端设置/Sheet 布局。
 });

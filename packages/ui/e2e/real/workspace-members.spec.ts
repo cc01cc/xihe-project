@@ -112,7 +112,8 @@ test.describe("@host PLAN-0565 workspace members", () => {
             timeout: LONG_TIMEOUT_MS,
         });
         await expect(page.getByTestId("ws-members-row")).toHaveCount(1);
-        await expect(page.getByTestId("ws-members-panel")).toContainText(owner.username);
+        // task-1561：`ws-members-panel` 现在只是加人表单区域；成员名在合并后的成员表里。
+        await expect(page.getByTestId("workspace-members-list")).toContainText(owner.username);
 
         // No horizontal collapse at mobile width (DEV-011 responsive rule).
         await page.setViewportSize({ width: 390, height: 844 });
@@ -137,7 +138,9 @@ test.describe("@host PLAN-0565 workspace members", () => {
         await expect(page.getByTestId("ws-members-row")).toHaveCount(2, {
             timeout: LONG_TIMEOUT_MS,
         });
-        await expect(page.getByTestId("ws-members-panel")).toContainText(editorTarget.username);
+        await expect(page.getByTestId("workspace-members-list")).toContainText(
+            editorTarget.username,
+        );
 
         // Ruling #6 copy over the real 404 USER_NOT_FOUND.
         await page.getByTestId("ws-members-add-input").fill(`ghost${Date.now()}`);

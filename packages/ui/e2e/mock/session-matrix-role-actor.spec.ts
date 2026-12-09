@@ -1,21 +1,20 @@
-// timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
 /**
- * PLAN-0658 M4：工作区三角色渲染矩阵（mock lane，无栈）。
+ * PLAN-0658 role/actor 组：三角色渲染（M4）与 TO 收件人（M3）合并。
  *
- * 覆盖清单（T1.3）：
- *  - OWNER：工作区设置页可见「成员」tab 与管理动作区；
- *  - VIEWER：**不渲染**成员 tab（`canViewMembers` 过滤），管理动作区不出现；
- *  - 只读角色仍能进入 chat 面（composer 可用，不被角色门误伤）。
+ * 覆盖清单：
+ *  - M4 OWNER/VIEWER 渲染矩阵与只读用户 chat 可达；
+ *  - M3 TO 候选 = 未停用 + 有名字 + 非自己的真人行，Esc 关闭且不误提交。
  *
- * 角色来源：`setupMockAuth` 的会话上下文种子（sessionStorage xh-workspace 的
- * workspaceRole；auth store 由它派生 canViewMembers/canManageWorkspace）。
+ * 断言口径：UI 候选列表内容、chip 文本与角色可见性；wire 面由 real-lane R2 覆盖。
  */
 import { type Page } from "@playwright/test";
 import { expect, test } from "./helpers/mock-test";
 import { setupMockAuth, setupMockSessions } from "./helpers/auth";
-import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
+import { setupMockParticipants } from "./helpers/session-matrix";
+import { ACTION_TIMEOUT_MS, EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
+const SESSION_ID = "test-session";
 
 async function openSettings(page: Page): Promise<void> {
     await page.goto(`/workbench/${WORKSPACE_ID}/settings`);
@@ -89,3 +88,56 @@ test.describe("会话矩阵 M4 — 三角色渲染", () => {
         });
     });
 });
+
+async function openComposer(page: Page): Promise<void> {
+    await page.goto(`/workbench/${WORKSPACE_ID}/session/${SESSION_ID}`);
+    await expect(page.getByTestId("chat-input"), "composer mounts").toBeVisible({
+        timeout: LONG_TIMEOUT_MS,
+    });
+}
+
+test.describe("会话矩阵 M3 — TO 收件人候选", () => {
+    test.beforeEach(async ({ page }) => {
+        await setupMockAuth(page);
+        await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "Matrix M3" }] });
+        await setupMockParticipants(page, SESSION_ID);
+    });
+
+    test("TO 候选 = 未停用 + 有名字 + 非自己的真人行", async ({ page }) => {
+        await openComposer(page);
+        const field = page.getByTestId("to-targets-input");
+        await expect(field, "TO field renders").toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await field.fill("e");
+        const menu = page.getByTestId("to-targets-menu");
+        await expect(menu, "TO typeahead opens").toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        // 现行判据（InputArea.vue:321-325）：未停用 + 有 displayName + 非自己的真人行。
+        await expect(menu.getByText("Agent Alpha"), "enabled agent offered").toBeVisible();
+        await expect(menu.getByText("Agent Beta"), "enabled agent offered").toBeVisible();
+        await expect(menu.getByText("Member Two"), "other human offered").toBeVisible();
+        await expect(menu.getByText("Viewer Three"), "other human offered").toBeVisible();
+        await expect(menu.getByText("Owner One"), "caller's own human row excluded").toHaveCount(0);
+        await expect(menu.getByText("Agent Retired"), "disabled agent never offered").toHaveCount(
+            0,
+        );
+    });
+
+    // task-897：原「默认预选 PRIMARY，单选取而代之」随「代发身份」入口整块退役
+    // （`InputArea.vue:586-587` 说明 D-1882③ / task-55；`:280` `toTargetIds` 空初值）。
+    // 按 D-1930 删除该用例，不改成「初始为空」的同名异义壳。
+
+    test("清空输入后 Esc 关闭候选面（不误提交）", async ({ page }) => {
+        await openComposer(page);
+        const field = page.getByTestId("to-targets-input");
+        await field.fill("Agent");
+        await expect(page.getByTestId("to-targets-menu")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await field.press("Escape");
+        await expect(page.getByTestId("to-targets-menu")).toBeHidden({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        // RecipientField.vue:188-196：Esc 只关候选面、不 commit 输入 token；默认 TO 为空 ⇒ 仍 0 个 chip。
+        await expect(page.getByTestId("to-targets-chip"), "no accidental commit").toHaveCount(0);
+    });
+});
+

@@ -1,4 +1,15 @@
 // timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
+/**
+ * PLAN-269 全域验收（原 full-ui-acceptance.spec.ts）按域拆分后的 canonical 文件。
+ *
+ * 原文件 14 条混合路由矩阵、设置/Provider、Workspace、移动端；这里按域分组保留
+ * 断言本体，避免「拆到既有 spec」时把唯一组合断言散落丢失。
+ *
+ * 分组：
+ *  - routes/auth：受保护路由矩阵、侧栏导航、登录/注册校验；
+ *  - settings/provider：ProviderHub 生命周期、MCP/Data 可恢复性；
+ *  - workspace/mobile：文件读改存、移动 Files/Chat sheet、PDF、FileEditor 分支、截屏附件。
+ */
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
@@ -321,8 +332,8 @@ test.describe("PLAN-269 full UI acceptance: routes and auth", () => {
 
 test.describe("PLAN-269 full UI acceptance: settings and provider", () => {
     // task-174：原用例是「建连接→截图→验证→删除→取消→删除→确认」，截图夹在中间 ⇒ 非 linux 的
-    // skip 会截断后段（验证/删除/取消三条断言全丢）。建连接这一段抽成**共用前置**，
-    // 视觉用例与行为用例各跑一次；**不把两张合并**，合起来又会夹一次截图。
+    // skip 会截断后段（验证/删除/取消三条断言全丢）。建连接这一段抽成**共用前置**，视觉用例与
+    // 行为用例各跑一次；**不把两张合并**，合起来又会夹一次截图。
     async function setupProviderHubWithConnection(page: Page) {
         await setupMockAuth(page);
         await setupMockSessions(page, { sessions: [{ id: "session-1", title: "Session 1" }] });
@@ -942,3 +953,4 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
         await expectPlatformScreenshot(page, "plan-269-screen-capture-attachment.png");
     });
 });
+

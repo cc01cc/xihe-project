@@ -268,7 +268,7 @@ async function createWorkspaceViaDialog(
     const workspaceId = String(((await created.json()) as { id?: string }).id ?? "");
     expect(workspaceId).toMatch(/^[0-9a-f-]{36}$/i);
 
-    await page.goto(`/workspace/${workspaceId}`, { waitUntil: "load" });
+    await page.goto(`/workbench/${workspaceId}`, { waitUntil: "load" });
     await expect(page.getByTestId("workspace-empty-state")).toBeVisible({
         timeout: LONG_TIMEOUT_MS,
     });
@@ -376,7 +376,7 @@ test.describe.serial("@host headed walkthrough — real user scenarios S1–S8",
             "S2 未覆盖：本车道栈已 bootstrap（已有账号），注册第一个账号只能在空白实例上观察。",
         );
         await registerViaForm(page, `headed-first-${Date.now()}@test.local`, "Headed First");
-        await expect(page).toHaveURL(/\/workspace/, { timeout: LONG_TIMEOUT_MS });
+        await expect(page).toHaveURL(/\/workbench/, { timeout: LONG_TIMEOUT_MS });
         const landing = await landOnWorkspacePicker(page);
         expect(landing).toBe("picker-empty");
         await shot(page, "S2", "s2-first-account-empty-picker", "首个账号注册后落到空态选择面");
@@ -494,7 +494,7 @@ test.describe.serial("@host headed walkthrough — real user scenarios S1–S8",
         // 切回普通账号，并直接进入被邀请的工作区（真实用户路径：选择面 → 该工作区）。
         await page.evaluate(() => localStorage.clear());
         await loginViaForm(page, plainEmail, SHARED_PASSWORD);
-        await page.goto(`/workspace/${s5WorkspaceId}`, { waitUntil: "load" });
+        await page.goto(`/workbench/${s5WorkspaceId}`, { waitUntil: "load" });
         // `landOnWorkspacePicker` 的返回值（picker-empty / picker / workspace 三态）在 S5 里
         // 只用于"等到落点确定"，断言交给下面的截图与后续 API 行为 ⇒ 不绑定变量
         // （原本的 `const landing = …` 从未被读取，oxlint 报未使用变量）。
@@ -540,19 +540,19 @@ test.describe.serial("@host headed walkthrough — real user scenarios S1–S8",
         let workspaceId: string;
         if (landing === "workspace") {
             const url = page.url();
-            const fromUrl = url.match(/\/workspace\/([0-9a-f-]{36})/i)?.[1];
+            const fromUrl = url.match(/\/workbench\/([0-9a-f-]{36})/i)?.[1];
             if (fromUrl) {
                 workspaceId = fromUrl;
             } else {
                 const items = page.locator('[data-testid^="workspace-picker-item-"]');
                 await items.first().click();
                 await expect(membersNavItem(page)).toBeVisible({ timeout: LONG_TIMEOUT_MS });
-                workspaceId = page.url().match(/\/workspace\/([0-9a-f-]{36})/i)?.[1] ?? "";
+                workspaceId = page.url().match(/\/workbench\/([0-9a-f-]{36})/i)?.[1] ?? "";
             }
         } else if (landing === "picker") {
             await page.locator('[data-testid^="workspace-picker-item-"]').first().click();
             await expect(membersNavItem(page)).toBeVisible({ timeout: LONG_TIMEOUT_MS });
-            workspaceId = page.url().match(/\/workspace\/([0-9a-f-]{36})/i)?.[1] ?? "";
+            workspaceId = page.url().match(/\/workbench\/([0-9a-f-]{36})/i)?.[1] ?? "";
         } else {
             workspaceId = (await createWorkspaceViaDialog(page, request, "picker")).workspaceId;
         }
@@ -562,7 +562,7 @@ test.describe.serial("@host headed walkthrough — real user scenarios S1–S8",
         const boundPrincipalId = await createAndBindAgent(page);
 
         // 会话经 CP 路径端点创建（`POST /api/v1/workspaces/{id}/sessions`，agentPrincipalId 必填，
-        // 探针实测：缺字段 400、带正确 id 201），再进 `/workspace/<ws>/session/<sid>`；
+        // 探针实测：缺字段 400、带正确 id 201），再进 `/workbench/<ws>/session/<sid>`；
         // UI 侧的 agent 选择弹窗是 Reka 组合框（`workspace-create-agent-session` 在其内），
         // 点选不稳定，故 S6 的 UI 覆盖点放在 composer / 发送 / 回复（会话创建本身由 S4/S6 的 API 断言覆盖）。
         const token = await tokenOf(page);
@@ -575,11 +575,11 @@ test.describe.serial("@host headed walkthrough — real user scenarios S1–S8",
         );
         expect(createdSessionResponse.status(), await createdSessionResponse.text()).toBe(201);
         const headedSessionId = ((await createdSessionResponse.json()) as { id: string }).id;
-        await page.goto(`/workspace/${workspaceId}/session/${headedSessionId}`, {
+        await page.goto(`/workbench/${workspaceId}/session/${headedSessionId}`, {
             waitUntil: "load",
         });
 
-        // 进入工作区时 UI 已自动开了一个对话（`/workspace/<ws>` 内联 chat）。刷新一次拿干净状态，
+        // 进入工作区时 UI 已自动开了一个对话（`/workbench/<ws>` 内联 chat）。刷新一次拿干净状态，
         // 若仍弹出「选择 Agent」modal，用 Esc 关闭（本轮的 Agent 绑定已由 createAndBindAgent 完成）。
         await page.reload({ waitUntil: "load" });
         await expect(

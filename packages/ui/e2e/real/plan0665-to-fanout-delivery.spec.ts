@@ -281,13 +281,25 @@ test.describe("@host PLAN-0665 M2 real TO fan-out delivery", () => {
             participants: Array<{
                 participantId: string;
                 principalKind: string;
+                principalId: string;
                 displayName?: string;
             }>;
         };
-        const agents = rosterBody.participants.filter((item) => item.principalKind === "AGENT");
-        expect(agents.length, "the session must contain two AGENT participants").toBe(2);
-        const targetNames = agents.map((agent) => agent.displayName ?? "").filter(Boolean);
-        expect(targetNames.length, "both AGENT participants need display names").toBe(2);
+        // task-1477：workspace-bound session 会快照 agent-config.defaultParticipants（首启为
+        // Lead / WorkerA / WorkerB），所以名册不再“恰好两个 AGENT”。本用例只钉自己创建的两个
+        // fixture agent 都在名册中，并仍只把这两个名字作为 TO 目标。
+        const agentARow = rosterBody.participants.find(
+            (item) => item.principalKind === "AGENT" && item.principalId === agentA,
+        );
+        const agentBRow = rosterBody.participants.find(
+            (item) => item.principalKind === "AGENT" && item.principalId === agentB,
+        );
+        expect(agentARow, "fixture agent A must be in the session roster").toBeTruthy();
+        expect(agentBRow, "fixture agent B must be in the session roster").toBeTruthy();
+        const targetNames = [agentARow!.displayName ?? "", agentBRow!.displayName ?? ""];
+        expect(targetNames.every(Boolean), "both fixture AGENT participants need display names").toBe(
+            true,
+        );
 
         // ── Composer: select both TO targets, send one message ──
         await selectToTargets(page, targetNames);
@@ -333,7 +345,7 @@ test.describe("@host PLAN-0665 M2 real TO fan-out delivery", () => {
         steps["messages.delivery"] = deliveryJson;
         const delivery = JSON.parse(deliveryJson) as { to?: string[]; cc?: string[] };
         expect(delivery.to, `durable delivery.to missing: ${deliveryJson}`).toHaveLength(2);
-        for (const agent of agents) {
+        for (const agent of [agentARow!, agentBRow!]) {
             expect(delivery.to, "durable delivery.to must carry participant ids only").toContain(
                 agent.participantId,
             );

@@ -2,7 +2,7 @@
 /**
  * PLAN-0658 R9 @host — reasoning（思考过程）三段同值矩阵。
  *
- * mock 侧（`e2e/mock/session-matrix-reasoning.spec.ts`，M7）只验流式渲染，并把
+ * mock 侧（`e2e/mock/session-matrix-transport.spec.ts` 的 M7 组）只验流式渲染，并把
  * **「完成后的持久折叠态」明确留给 real-lane R9**（mock 注释原话）。本 spec 验真栈三段：
  *
  *  1. **durable 读面**：`<think>…</think>` 载体（fake LLM `XIHE-E2E-REASONING` marker，

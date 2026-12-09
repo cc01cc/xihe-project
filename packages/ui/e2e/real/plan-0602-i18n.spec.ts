@@ -1,9 +1,8 @@
 // timeout-exempt: long E2E step(s) reviewed in task-252 (LONG_TIMEOUT_MS, default 30 s)
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { generateE2EPassword } from "./helpers/password";
-import { expectPlatformScreenshot } from "../helpers/visual";
 import { ensureWorkspace } from "./helpers/workspace";
-import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
+import { LONG_TIMEOUT_MS } from "../timeouts";
 
 /**
  * PLAN-0602 runtime language switch — the 7-item checklist from
@@ -30,39 +29,12 @@ import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 
 const CP_ORIGIN = resolveCpOrigin(),
     PASSWORD = process.env.XIHE_E2E_PASSWORD ?? generateE2EPassword(),
-    // PLAN-0752：设置面按「层×域」拆页，i18n 文案锚点从旧页标题换成用户层 llm-provider 域标题。
-    // task-18 / D-1664：主名词标准化为 Provider 后域标题跨 locale 同名 ⇒ 标题只证渲染，
-    // locale 证明由 <html lang> + localStorage 两汇承担（本 spec 各用例已独立断言）。
-    ZH_HEADING = "LLM Provider",
-    EN_HEADING = "LLM Provider",
-    DOMAIN_PAGE = "/settings/user/model-config",
-    LANGUAGE_KEY = "xihe-language",
-    // task-125 / D-899：rail 语言控件已撤，唯一切换入口 = 设置页用户层 user-preference 域面板的
-    // language 键（config-select-user-preference-language，方案 B 薄皮肤 → setLanguage）。
     USER_PREFERENCE_PAGE = "/settings/user/user-preference";
 
 /**
  * 经设置页切换语言：打开 user-preference 面板的 language 下拉，按 SUPPORTED_LOCALES 顺序点选项。
  * 选项序由 SSOT 派生（zh-Hans 第 0、en 第 1），断言不依赖文案（切换后文案本身会随 locale 变）。
  */
-async function switchLanguageViaSettings(
-    page: Page,
-    optionIndex: number,
-    targetLocale: string,
-): Promise<void> {
-    await page.goto(USER_PREFERENCE_PAGE, { waitUntil: "load" });
-    await page.getByTestId("config-select-user-preference-language").click();
-    await page.getByRole("option").nth(optionIndex).click();
-    // task-769（run7 更正）：语言是**客户端单写者**（task-125 / D-899）——保存时
-    // ConfigLayerPanels.vue:865-880 把 language 从 CP payload 剥离并走 setLanguage，
-    // 空 payload 不发 PUT。判据是 setLanguage 真正落地的两汇：<html lang> + localStorage。
-    await page.getByTestId("config-save-user-preference").click();
-    await expect.poll(() => htmlLang(page), { timeout: LONG_TIMEOUT_MS }).toBe(targetLocale);
-    await expect
-        .poll(() => persistedLanguage(page), { timeout: LONG_TIMEOUT_MS })
-        .toBe(targetLocale);
-}
-
 function resolveCpOrigin(): string {
     const explicit = process.env.XIHE_CP_BASE_URL,
         port = process.env.XIHE_CP_PORT;
@@ -129,20 +101,9 @@ async function seedContext(page: Page, user: FixtureUser): Promise<void> {
     );
 }
 
-/** PLAN-0752：语言切换器只挂在 AppLayout 左栏（设置页已无切换器），切换动作在工作区页完成。 */
-function appPage(user: FixtureUser): string {
-    return `/workbench/${user.workspaceId}`;
-}
-
-/** The persisted value is a RAW string (VueUse string serializer), never JSON-quoted. */
-async function persistedLanguage(page: Page): Promise<string | null> {
-    return page.evaluate((key) => localStorage.getItem(key), LANGUAGE_KEY);
-}
-
-async function htmlLang(page: Page): Promise<string> {
-    return page.evaluate(() => document.documentElement.lang);
-}
-
+// (a) demote — task-2166：六条纯 i18n 持久化/回闪/移动宽度断言已迁到
+// `e2e/mock/settings-ui-contract.spec.ts`（同一组件 SUT，不需要 CP/Agent/Runtime 真链）。
+// 真链保留最小 smoke：注册 fixture 用户、打开 user-preference、证明语言控件可用。
 test.describe("@host PLAN-0602 runtime language switch", () => {
     let user: FixtureUser;
 
@@ -156,214 +117,11 @@ test.describe("@host PLAN-0602 runtime language switch", () => {
         test.skip(Boolean(missing), missing);
     });
 
-    test("fresh boot stays zh-Hans and switching back from English restores it", async ({
-        page,
-    }) => {
+    test("real stack opens the user-preference language control", async ({ page }) => {
         await seedContext(page, user);
         await page.goto(USER_PREFERENCE_PAGE, { waitUntil: "load" });
         await expect(page.getByTestId("config-select-user-preference-language")).toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
-
-        // Item 1: no persisted value → zh-Hans on <html lang>, Chinese copy, nothing in storage.
-        expect(await htmlLang(page)).toBe("zh-Hans");
-        await page.goto(DOMAIN_PAGE, { waitUntil: "load" });
-        await expect(page.getByTestId("settings-domain-title")).toHaveText(ZH_HEADING);
-        expect([null, "zh-Hans"]).toContain(await persistedLanguage(page));
-        await page.screenshot({
-            path: "test-results/plan-0602/01-fresh-boot-zh.png",
-            fullPage: true,
-        });
-        await expectPlatformScreenshot(page, "plan-0602-fresh-boot-zh.png");
-
-        // Item 5: English → back to Chinese restores all three sinks.
-        await switchLanguageViaSettings(page, 1, "en");
-        await page.goto(DOMAIN_PAGE, { waitUntil: "load" });
-        await expect(page.getByTestId("settings-domain-title")).toHaveText(EN_HEADING, {
-            timeout: ACTION_TIMEOUT_MS,
-        });
-        await switchLanguageViaSettings(page, 0, "zh-Hans");
-        await page.goto(DOMAIN_PAGE, { waitUntil: "load" });
-        await expect(page.getByTestId("settings-domain-title")).toHaveText(ZH_HEADING, {
-            timeout: ACTION_TIMEOUT_MS,
-        });
-        expect(await htmlLang(page)).toBe("zh-Hans");
-        expect(await persistedLanguage(page)).toBe("zh-Hans");
-        await page.screenshot({
-            path: "test-results/plan-0602/02-back-to-zh.png",
-            fullPage: true,
-        });
-        await expectPlatformScreenshot(page, "plan-0602-back-to-zh.png");
-    });
-
-    test("switching to English syncs i18n, <html lang> and the raw localStorage value", async ({
-        page,
-    }) => {
-        await seedContext(page, user);
-        await switchLanguageViaSettings(page, 1, "en");
-        // 选中态断言：select 的选中标签随 locale 变文案，不适合硬断言；
-        // html lang + localStorage + 域标题三汇已足够证明应用成功。
-        expect(await htmlLang(page)).toBe("en");
-        const stored = await persistedLanguage(page);
-        expect(stored, "persisted value must be the raw locale, not JSON-quoted").toBe("en");
-        expect(stored).not.toBe('"en"');
-        // 域页标题与左栏域链接同源 locale，证明 vue-i18n 已全局切换。
-        await page.goto(DOMAIN_PAGE, { waitUntil: "load" });
-        await expect(page.getByTestId("settings-domain-title")).toHaveText(EN_HEADING, {
-            timeout: ACTION_TIMEOUT_MS,
-        });
-        // task-769：用户层模型配置**组** id = `model-config`（settingsIa.ts:186 / SettingsSidebar.vue:530），
-        // en 文案 = `settings.groupModelConfig` = "Model configuration"（i18n/index.ts:7535）。
-        await expect(page.getByTestId("settings-nav-domain-user-model-config")).toHaveText(
-            "Model configuration",
-        );
-        await page.screenshot({
-            path: "test-results/plan-0602/03-switched-en.png",
-            fullPage: true,
-        });
-        await expectPlatformScreenshot(page, "plan-0602-switched-en.png");
-    });
-
-    test("reload boots straight into English without a zh-Hans flash", async ({ page }) => {
-        await seedContext(page, user);
-        await switchLanguageViaSettings(page, 1, "en");
-        // 停在域页再 reload：反闪证明与具体页面无关，这里顺带断言域标题已是英文。
-        await page.goto(DOMAIN_PAGE, { waitUntil: "load" });
-        await expect(page.getByTestId("settings-domain-title")).toHaveText(EN_HEADING, {
-            timeout: ACTION_TIMEOUT_MS,
-        });
-
-        // Anti-flash proof: the static attribute is zh-Hans, so the parser sets it for an instant; what
-        // matters is that the inline boot script switches to en BEFORE Vue mounts, i.e. no Chinese
-        // UI is ever painted. The trace records, per <html lang> change, how many #app children exist.
-        await page.addInitScript(() => {
-            const seen: Array<{ lang: string; appChildren: number }> = [],
-                record = () => {
-                    const root = document.documentElement;
-                    if (!root) return;
-                    seen.push({
-                        lang: root.lang,
-                        appChildren: document.getElementById("app")?.childElementCount ?? -1,
-                    });
-                };
-            (
-                window as unknown as { __langTrace: Array<{ lang: string; appChildren: number }> }
-            ).__langTrace = seen;
-            record();
-            // Observe `document` (not documentElement): the init script can run before the parser has
-            // created <html>, so the static attribute and the boot-script overwrite both have to be
-            // caught by a subtree observer.
-            new MutationObserver(record).observe(document, {
-                subtree: true,
-                childList: true,
-                attributes: true,
-                attributeFilter: ["lang"],
-            });
-            document.addEventListener("DOMContentLoaded", record, { once: true });
-        });
-        await page.reload({ waitUntil: "load" });
-        await expect(page.getByTestId("settings-domain-title")).toHaveText(EN_HEADING, {
-            timeout: LONG_TIMEOUT_MS,
-        });
-        const trace = await page.evaluate(
-                () =>
-                    (
-                        window as unknown as {
-                            __langTrace: Array<{ lang: string; appChildren: number }>;
-                        }
-                    ).__langTrace,
-            ),
-            firstEnglish = trace.findIndex((entry) => entry.lang === "en");
-        expect(trace.length, "the lang trace must be recorded").toBeGreaterThan(0);
-        expect(firstEnglish, `en never applied: ${JSON.stringify(trace)}`).toBeGreaterThanOrEqual(
-            0,
-        );
-        expect(
-            trace[firstEnglish].appChildren,
-            "en must be applied before Vue mounts (-1 = #app not parsed yet, 0 = empty)",
-        ).toBeLessThanOrEqual(0);
-        expect(trace[trace.length - 1].lang).toBe("en");
-        expect(
-            trace.filter((entry) => entry.appChildren > 0 && entry.lang !== "en"),
-            `lang regressed after mount: ${JSON.stringify(trace)}`,
-        ).toEqual([]);
-        expect(await htmlLang(page)).toBe("en");
-        expect(await persistedLanguage(page)).toBe("en");
-        await page.screenshot({
-            path: "test-results/plan-0602/04-reload-en.png",
-            fullPage: true,
-        });
-        await expectPlatformScreenshot(page, "plan-0602-reload-en.png");
-    });
-
-    test("a second tab in the same browser inherits the persisted English", async ({
-        page,
-        context,
-    }) => {
-        await seedContext(page, user);
-        await switchLanguageViaSettings(page, 1, "en");
-        expect(await htmlLang(page)).toBe("en");
-
-        const secondTab = await context.newPage();
-        await secondTab.goto(`${await page.evaluate(() => window.location.origin)}${DOMAIN_PAGE}`, {
-            waitUntil: "load",
-        });
-        await expect(secondTab.getByTestId("settings-domain-title")).toHaveText(EN_HEADING, {
-            timeout: LONG_TIMEOUT_MS,
-        });
-        expect(await htmlLang(secondTab)).toBe("en");
-        await secondTab.close();
-    });
-
-    test("a hand-written fr-FR value falls back to zh-Hans and is cleaned in storage", async ({
-        page,
-    }) => {
-        await seedContext(page, user);
-        await page.goto(appPage(user), { waitUntil: "load" });
-        // Someone hand-edits the persisted key (or an older build wrote an unsupported locale).
-        await page.evaluate((key) => localStorage.setItem(key, "fr-FR"), LANGUAGE_KEY);
-        await page.reload({ waitUntil: "load" });
-        await page.goto(DOMAIN_PAGE, { waitUntil: "load" });
-
-        await expect(page.getByTestId("settings-domain-title")).toHaveText(ZH_HEADING, {
-            timeout: LONG_TIMEOUT_MS,
-        });
-        expect(await htmlLang(page)).toBe("zh-Hans");
-        expect(await persistedLanguage(page), "invalid value must be rewritten to zh-Hans").toBe(
-            "zh-Hans",
-        );
-        await page.screenshot({
-            path: "test-results/plan-0602/05-fallback-fr.png",
-            fullPage: true,
-        });
-        await expectPlatformScreenshot(page, "plan-0602-fallback-fr.png");
-    });
-
-    // task-125 / D-899：紧凑变体（rail + 移动抽屉）已全撤 ⇒ 移动端语言入口同走设置页。
-    // 本用例 = 390px 视口下的设置页窄屏可用性（无横向溢出 + 切换生效）。
-    test("language switching stays usable at 390px via the settings page", async ({ page }) => {
-        await seedContext(page, user);
-        await page.setViewportSize({ width: 390, height: 844 });
-        await page.goto(USER_PREFERENCE_PAGE, { waitUntil: "load" });
-
-        const langSelect = page.getByTestId("config-select-user-preference-language"),
-            overflow = await page.evaluate(() => {
-                const doc = document.documentElement;
-                return doc.scrollWidth > doc.clientWidth + 1;
-            });
-        await expect(langSelect).toBeVisible({ timeout: LONG_TIMEOUT_MS });
-        expect(overflow, "no horizontal overflow at 390px").toBe(false);
-
-        await switchLanguageViaSettings(page, 1, "en");
-        expect(await htmlLang(page)).toBe("en");
-        await page.goto(DOMAIN_PAGE, { waitUntil: "load" });
-        await expect(page.getByTestId("settings-domain-title")).toHaveText(EN_HEADING, {
-            timeout: ACTION_TIMEOUT_MS,
-        });
-        await page.screenshot({
-            path: "test-results/plan-0602/06-mobile-en.png",
-            fullPage: true,
-        });
-        await expectPlatformScreenshot(page, "plan-0602-mobile-en.png");
     });
 });
