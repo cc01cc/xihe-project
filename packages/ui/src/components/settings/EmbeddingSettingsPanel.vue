@@ -111,6 +111,40 @@ function profileScopeText(scope: string | null | undefined): string {
     return key ? t(key) : (scope ?? "");
 }
 
+const effectiveSourceScope = computed(
+    () => effective.value?.profileScope ?? effective.value?.resolved?.profileScope ?? "",
+);
+
+const effectiveConnection = computed(() => {
+    const resolved = effective.value?.resolved;
+    const profile = effective.value?.profile;
+    return (
+        candidateConnections.value.find((item) => item.id === resolved?.providerConnectionId) ??
+        candidateConnections.value.find(
+            (item) =>
+                profile !== null &&
+                profile !== undefined &&
+                item.providerId === profile.providerId &&
+                item.connectionKey === profile.connectionKey,
+        ) ??
+        null
+    );
+});
+
+const effectiveValueText = computed(() => {
+    const connection = effectiveConnection.value;
+    if (connection) return connection.label || connection.connectionKey;
+    const profile = effective.value?.profile;
+    if (profile) return `${profile.providerId} / ${profile.connectionKey}`;
+    return t("settings.ia.embeddingEffectiveUnset");
+});
+
+const effectiveSourceText = computed(
+    () =>
+        profileScopeText(effectiveSourceScope.value) ||
+        t("settings.ia.embeddingEffectiveSourceUnset"),
+);
+
 async function load() {
     loading.value = true;
     try {
@@ -274,18 +308,22 @@ onMounted(load);
                     <dd class="font-mono text-xs break-all">{{ contractModel }}</dd>
                     <dt class="text-muted-foreground">{{ t("settings.embeddingDimension") }}</dt>
                     <dd class="font-mono">{{ contractDimension }}</dd>
-                    <template v-if="effective?.profile">
-                        <dt class="text-muted-foreground">
-                            {{ t("settings.embeddingEffectiveScope") }}
-                        </dt>
-                        <dd>{{ profileScopeText(effective.profileScope) }}</dd>
+                    <dt class="text-muted-foreground">
+                        {{ t("settings.ia.embeddingEffectiveValue") }}
+                    </dt>
+                    <dd data-testid="embedding-effective-value">{{ effectiveValueText }}</dd>
+                    <dt class="text-muted-foreground">
+                        {{ t("settings.ia.embeddingEffectiveSource") }}
+                    </dt>
+                    <dd data-testid="embedding-effective-source">{{ effectiveSourceText }}</dd>
+                    <template v-if="effective?.resolved">
                         <dt class="text-muted-foreground">
                             {{ t("settings.embeddingModelSource") }}
                         </dt>
                         <dd>
                             {{
                                 modelSourceText(effective.resolved?.modelSource) ||
-                                effective.profile.model
+                                effective.profile?.model
                             }}
                         </dd>
                     </template>

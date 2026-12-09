@@ -38,6 +38,7 @@ const roots = ref<ManifestStorageRoot[]>([]);
 const initial = ref<ManifestStorageRoot[]>([]);
 const permissionsChecked = ref(false);
 const conflict = ref(false);
+const loadFailed = ref(false);
 
 const canWrite = computed(() => auth.hasInstanceAtom(WRITE_ATOM));
 const canRead = computed(() => auth.canReadInstanceContent);
@@ -66,6 +67,23 @@ function storageRootIssueCopy(issue: ManifestValidationIssue): string {
 }
 
 function errorPresentation(cause: unknown, fallback: string): ErrorPresentation {
+    const code =
+        typeof cause === "object" &&
+        cause !== null &&
+        "problem" in cause &&
+        typeof (cause as { problem?: { code?: unknown } }).problem?.code === "string"
+            ? (cause as { problem: { code: string } }).problem.code
+            : "";
+    if (code === "INSTANCE_MANIFEST_UNAVAILABLE") {
+        return {
+            copy: t("settings.ia.fileStorageUnavailable"),
+            code,
+            technicalDetail:
+                typeof cause === "object" && cause !== null && "problem" in cause
+                    ? ((cause as { problem?: { detail?: string } }).problem?.detail ?? null)
+                    : null,
+        };
+    }
     if (
         typeof cause === "object" &&
         cause !== null &&
@@ -96,12 +114,14 @@ function adopt(view: Awaited<ReturnType<typeof getInstanceManifest>>) {
 async function load(options: { preserveError?: boolean } = {}) {
     if (!canRead.value) return;
     loading.value = true;
+    loadFailed.value = false;
     if (!options.preserveError) error.value = null;
     result.value = null;
     conflict.value = false;
     try {
         adopt(await getInstanceManifest());
     } catch (cause) {
+        loadFailed.value = true;
         if (!options.preserveError) {
             error.value = errorPresentation(cause, t("files.storage.loadFailed"));
         }
@@ -263,7 +283,7 @@ onMounted(async () => {
             >
                 {{ t("files.storage.loading") }}
             </p>
-            <div v-else class="space-y-3">
+            <div v-else-if="!loadFailed" class="space-y-3">
                 <Empty
                     v-if="roots.length === 0"
                     data-testid="file-storage-empty"

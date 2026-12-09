@@ -165,6 +165,12 @@ export const shardMessages = {
             layerUserShort: "个人层",
             layerWorkspaceDefaultShort: "工作区默认层",
             layerWorkspaceShort: "工作区层",
+            embeddingEffectiveValue: "生效值",
+            embeddingEffectiveSource: "来源层",
+            embeddingEffectiveUnset: "未配置",
+            embeddingEffectiveSourceUnset: "未配置（没有任何层设置嵌入连接）",
+            fileStorageUnavailable:
+                "实例清单服务不可用：部署环境未注入 launcher/install 路径（XIHE_LAUNCHER_JAR 与 XIHE_INSTALL_DIR）。请补齐部署配置后重试；当前不会按空清单处理。",
             groupDomains: "域",
             groupWorkspaceDefaultDomains: "配置域（对没有单独覆盖的工作区生效）",
             // task-5（D-1521 M-1=B / M-2=B）：实例层的两个动作原子各自成条 —— 读缺 ⇒ 403，
@@ -464,6 +470,12 @@ export const shardMessages = {
             layerUserShort: "Personal layer",
             layerWorkspaceDefaultShort: "Workspace default layer",
             layerWorkspaceShort: "Workspace layer",
+            embeddingEffectiveValue: "Effective value",
+            embeddingEffectiveSource: "Source layer",
+            embeddingEffectiveUnset: "Not configured",
+            embeddingEffectiveSourceUnset: "Not configured (no layer sets an embedding connection)",
+            fileStorageUnavailable:
+                "Instance manifest service unavailable: the deployment did not inject launcher/install paths (XIHE_LAUNCHER_JAR and XIHE_INSTALL_DIR). Configure them and retry; this is not an empty storage-root list.",
             groupDomains: "Domains",
             groupWorkspaceDefaultDomains:
                 "Domains (applies to workspaces without an explicit override)",

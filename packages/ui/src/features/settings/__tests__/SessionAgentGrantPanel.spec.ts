@@ -162,9 +162,11 @@ describe("task-2210 SessionAgentGrantPanel", () => {
         expect(summary.text()).toContain("GitHub token");
         expect(summary.text()).toContain("This session");
         expect(summary.text()).toContain("2 available items to 1");
-        expect(wrapper.get('[data-testid="session-agent-grant-tool-mode"]').text()).toContain(
-            "toolMode: workspace",
-        );
+        const toolMode = wrapper.get('[data-testid="session-agent-grant-tool-mode"]');
+        expect(toolMode.text()).toContain("toolMode: workspace");
+        expect(toolMode.text()).toContain("Derived from grants; not directly configurable");
+        expect(toolMode.attributes("data-readonly")).toBe("true");
+        expect(toolMode.element.querySelector("button, input, select, textarea")).toBeNull();
         expect(wrapper.get('[data-testid="session-agent-grant-file-root-note"]').text()).toContain(
             "Exactly one root",
         );
@@ -191,15 +193,59 @@ describe("task-2210 SessionAgentGrantPanel", () => {
         );
         expect(put).toBeTruthy();
         expect((put?.[1]?.headers as Record<string, string>)?.["If-Match"]).toBe("7");
-        expect(JSON.parse(String(put?.[1]?.body))).toEqual({
+        const body = JSON.parse(String(put?.[1]?.body)) as Record<string, unknown>;
+        expect(body).toEqual({
             mcpServers: ["github", "slack"],
             toolNames: ["read_issue"],
             skillIds: [SKILL_A],
             credentialIds: [CREDENTIAL_A],
             revision: 7,
         });
+        expect(body).not.toHaveProperty("toolMode");
         expect(toastSuccess).toHaveBeenCalledWith("Per-Agent grants saved.");
     });
+
+    it.each([1280, 1366])(
+        "pins the overflow-safe summary layout contract at %ipx",
+        async (width) => {
+            const originalInnerWidth = window.innerWidth;
+            Object.defineProperty(window, "innerWidth", {
+                configurable: true,
+                value: width,
+            });
+            try {
+                const wrapper = mountPanel();
+                await flushPromises();
+
+                const table = wrapper.get('[data-testid="session-agent-grant-summary"]');
+                expect(table.classes()).toContain("w-full");
+                expect(table.classes()).toContain("table-fixed");
+                expect(table.element.parentElement?.className).toContain("overflow-x-auto");
+
+                const headers = table.findAll("thead th");
+                expect(headers).toHaveLength(4);
+                expect(headers.map((header) => header.attributes("style"))).toEqual([
+                    "width: 20%;",
+                    "width: 28%;",
+                    "width: 22%;",
+                    "width: 30%;",
+                ]);
+                const headerText = headers.map((header) => header.text());
+                expect(headerText).toEqual([
+                    "Resource",
+                    "Effective",
+                    "Source layer",
+                    "Narrowed by",
+                ]);
+                wrapper.unmount();
+            } finally {
+                Object.defineProperty(window, "innerWidth", {
+                    configurable: true,
+                    value: originalInnerWidth,
+                });
+            }
+        },
+    );
 
     it("serializes inherit as null and none as an explicit empty list", async () => {
         const wrapper = mountPanel();

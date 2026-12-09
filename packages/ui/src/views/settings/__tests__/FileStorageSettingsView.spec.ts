@@ -228,6 +228,31 @@ describe("FileStorageSettingsView", () => {
         ).toBe("default");
     });
 
+    it("does not turn INSTANCE_MANIFEST_UNAVAILABLE into an empty storage-root form", async () => {
+        manifestApi.getInstanceManifest.mockRejectedValue({
+            problem: {
+                status: 503,
+                code: "INSTANCE_MANIFEST_UNAVAILABLE",
+                detail: "XIHE_LAUNCHER_JAR and XIHE_INSTALL_DIR are not injected",
+                requestId: "req-unavailable",
+            },
+        });
+        const wrapper = await mountView();
+
+        expect(wrapper.get('[data-testid="file-storage-error"]').text()).toContain(
+            i18n.global.t("settings.ia.fileStorageUnavailable"),
+        );
+        expect(wrapper.find('[data-testid="file-storage-empty"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="file-storage-add"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="file-storage-save"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="file-storage-refresh"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain("XIHE_LAUNCHER_JAR");
+
+        await wrapper.get('[data-testid="file-storage-refresh"]').trigger("click");
+        await flushPromises();
+        expect(manifestApi.getInstanceManifest).toHaveBeenCalledTimes(2);
+    });
+
     it("renders a stable conflict message and reloads after a 409", async () => {
         manifestApi.patchInstanceManifest.mockRejectedValue({
             problem: {

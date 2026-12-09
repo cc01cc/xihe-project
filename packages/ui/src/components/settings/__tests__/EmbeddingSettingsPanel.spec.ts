@@ -151,6 +151,58 @@ describe("EmbeddingSettingsPanel", () => {
         await flushPromises();
         expect(selectValueAt(wrapper, 0)).toBe("embed-1");
         expect(wrapper.find("[data-testid='embedding-contract']").text()).toContain("768");
+        expect(wrapper.get("[data-testid='embedding-effective-value']").text()).toContain(
+            "Embedding",
+        );
+        expect(wrapper.get("[data-testid='embedding-effective-source']").text()).toBe(
+            "settings.ia.layerUserShort",
+        );
+    });
+
+    it("shows the inherited instance profile's effective value and source layer", async () => {
+        mockedConnections.mockResolvedValue({
+            connections: [connection({ id: "embed-1" })],
+        } as never);
+        mockedEffective.mockResolvedValue({
+            profile: {
+                providerId: "dashscope-qwen",
+                connectionKey: "embedding",
+                model: "tongyi-embedding-vision-flash-2026-03-06",
+            },
+            profileScope: "instance",
+            resolved: {
+                providerId: "dashscope-qwen",
+                connectionKey: "embedding",
+                providerConnectionId: "embed-1",
+                connectionOwnerScope: "INSTANCE",
+                connectionRevision: 2,
+                modelId: "tongyi-embedding-vision-flash-2026-03-06",
+                dimension: 768,
+                profileScope: "instance",
+                modelSource: "pinned-contract",
+            },
+        });
+        const wrapper = mount(EmbeddingSettingsPanel, { props: { layer: "user" } });
+        await flushPromises();
+
+        expect(wrapper.get("[data-testid='embedding-effective-value']").text()).toContain(
+            "Embedding",
+        );
+        expect(wrapper.get("[data-testid='embedding-effective-source']").text()).toBe(
+            "settings.ia.layerInstanceShort",
+        );
+    });
+
+    it("says no layer configured instead of inventing a source", async () => {
+        const wrapper = mount(EmbeddingSettingsPanel, { props: { layer: "user" } });
+        await flushPromises();
+
+        expect(wrapper.get("[data-testid='embedding-effective-value']").text()).toBe(
+            "settings.ia.embeddingEffectiveUnset",
+        );
+        expect(wrapper.get("[data-testid='embedding-effective-source']").text()).toBe(
+            "settings.ia.embeddingEffectiveSourceUnset",
+        );
     });
 
     it("本地化测试状态与错误文案，不直出 status/errorCode (F-07/R3)", async () => {
