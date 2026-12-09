@@ -1,44 +1,39 @@
 package com.cc01cc.p.xihe.cp.scratchpad;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.entity.ScratchpadContainer;
 import com.cc01cc.p.xihe.cp.entity.ScratchpadNotebook;
 import org.springframework.http.HttpStatus;
 
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 
 /**
- * D-2006/task-2010 request guard and read/view shaping for the single-notebook surface.
+ * task-2205 request guards and view shaping for the multi-notebook scratchpad surface.
  *
- * <p>Two things live here because they are the contract, not the transaction: a write carries
- * only its own fields (the owner is never accepted from the client, and a retired multi-note
- * shape is refused), and every read answers with the same metadata + statistics block.</p>
+ * <p>A container is owner-private; every text unit inside it carries its own title, body,
+ * revision, TTL and archive state. The owner is always derived server-side.</p>
  */
 final class ScratchpadWire {
 
     private ScratchpadWire() {
     }
 
-    /** Controller bridge: the HTTP body is validated before it reaches a transactional service. */
-    static Map<String, Object> writeRequest(Map<String, Object> body) {
+    static Map<String, Object> request(Map<String, Object> body, Set<String> allowed) {
         if (body == null || body.isEmpty()) {
-            throw invalid("A notebook write requires a request body");
+            throw invalid("A scratchpad write requires a request body");
         }
-        if (!ScratchpadService.WRITE_FIELDS.containsAll(body.keySet())) {
+        if (!allowed.containsAll(body.keySet())) {
             throw invalid("The request contains a field this notebook operation does not accept");
-        }
-        for (String retired : ScratchpadService.RETIRED_FIELDS) {
-            if (body.containsKey(retired)) {
-                throw invalid("The retired multi-note field " + retired + " is not accepted");
-            }
         }
         return new LinkedHashMap<>(body);
     }
@@ -86,13 +81,35 @@ final class ScratchpadWire {
         return value;
     }
 
+    static String requiredTitle(Map<String, Object> input) {
+        String value = requiredText(input, "title", true);
+        if (value.length() > ScratchpadService.MAX_TITLE_LENGTH) {
+            throw invalid("title must not exceed " + ScratchpadService.MAX_TITLE_LENGTH
+                    + " characters");
+        }
+        return value;
+    }
+
+    static String optionalTitle(Map<String, Object> input) {
+        if (input == null || !input.containsKey("title")) {
+            return null;
+        }
+        return requiredTitle(input);
+    }
+
     static String requiredText(Map<String, Object> input, String field, boolean trim) {
         if (input == null || !(input.get(field) instanceof String text) || text.isBlank()) {
             throw invalid(field + " is required");
         }
-        String value = trim ? text.trim() : text;
-        if (value.length() > ScratchpadService.MAX_BODY_BYTES) {
-            throw invalid(field + " must not exceed notebook capacity");
+        return trim ? text.trim() : text;
+    }
+
+    static String optionalBody(Map<String, Object> input, String fallback) {
+        if (input == null || !input.containsKey("body") || input.get("body") == null) {
+            return fallback;
+        }
+        if (!(input.get("body") instanceof String value)) {
+            throw invalid("body must be a string");
         }
         return value;
     }
@@ -125,6 +142,17 @@ final class ScratchpadWire {
             throw invalid("ttlDays must be one of 3, 7, or 14");
         }
         return ttl;
+    }
+
+    static void validateBodyCapacity(String body) {
+        if (NotebookDocument.utf8Bytes(body) > ScratchpadService.MAX_BODY_BYTES) {
+            throw quotaExceeded("Notebook capacity would be exceeded; nothing was written");
+        }
+    }
+
+    static UUID requiredNotebookId(Map<String, Object> input) {
+        String value = requiredText(input, "notebookId", true);
+        return parseUuid(value);
     }
 
     static int cursorLine(Map<String, Object> input, int fallback) {
@@ -160,19 +188,22 @@ final class ScratchpadWire {
         }
     }
 
-    static Map<String, Object> metadataView(ScratchpadNotebook notebook, Instant now) {
+    static Map<String, Object> notebookView(
+            ScratchpadNotebook notebook, ScratchpadContainer container, Instant now) {
         boolean readable = notebook.isReadable(now);
         String body = readable ? notebook.getBodyMarkdown() : "";
         NotebookDocument.Stats stats = NotebookDocument.stats(body);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", notebook.getId());
-        result.put("ownerPrincipalType", notebook.getOwnerPrincipalType());
-        result.put("ownerPrincipalId", notebook.getOwnerPrincipalId());
+        result.put("containerId", notebook.getContainerId());
+        result.put("title", notebook.getTitle());
+        result.put("ownerPrincipalType", container.getOwnerPrincipalType());
+        result.put("ownerPrincipalId", container.getOwnerPrincipalId());
         result.put("homeScope", ScratchpadService.HOME_SCOPE_INSTANCE);
         result.put("revision", notebook.getRevision());
         result.put("ttlDays", (int) notebook.getTtlDays());
         result.put("expiresAt", notebook.getExpiresAt());
-        result.put("deletedAt", notebook.getDeletedAt());
+        result.put("archivedAt", notebook.getArchivedAt());
         result.put("createdAt", notebook.getCreatedAt());
         result.put("updatedAt", notebook.getUpdatedAt());
         result.put("stats", Map.of(
@@ -185,11 +216,29 @@ final class ScratchpadWire {
         return result;
     }
 
-    /**
-     * task-2001 single-document projection. A masked notebook keeps its identity and revision
-     * but never carries Markdown; the stable reason is present so the row is visibly restricted
-     * rather than mistaken for an empty document.
-     */
+    static Map<String, Object> exportView(
+            ScratchpadNotebook notebook, ScratchpadContainer container, Instant now, String source) {
+        Map<String, Object> result = notebookView(notebook, container, now);
+        result.put("bodyMarkdown", notebook.getBodyMarkdown());
+        result.put("source", source);
+        return result;
+    }
+
+    static Map<String, Object> listView(
+            ScratchpadContainer container, List<ScratchpadNotebook> notebooks, Instant now) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("containerId", container == null ? null : container.getId());
+        result.put("ownerPrincipalType",
+                container == null ? null : container.getOwnerPrincipalType());
+        result.put("ownerPrincipalId",
+                container == null ? null : container.getOwnerPrincipalId());
+        result.put("homeScope", ScratchpadService.HOME_SCOPE_INSTANCE);
+        result.put("notebooks", notebooks.stream()
+                .map(notebook -> notebookView(notebook, container, now))
+                .toList());
+        return result;
+    }
+
     static Map<String, Object> disclosureView(
             Map<String, Object> view, boolean masked, String maskedReason) {
         Map<String, Object> result = new LinkedHashMap<>(view);
@@ -197,9 +246,6 @@ final class ScratchpadWire {
         result.put("maskedReason", masked ? maskedReason : null);
         if (masked) {
             result.put("bodyMarkdown", "");
-            // The metadata view derives line/paragraph/byte counts from the Markdown. Those are
-            // still body-derived facts, so neither the stats nor their status copy may expose
-            // the masked document's shape.
             Map<String, Object> zeroStats = Map.of(
                     "lines", 0,
                     "nonEmptyLines", 0,
@@ -212,43 +258,9 @@ final class ScratchpadWire {
         return result;
     }
 
-    /**
-     * A principal that has never written has an empty notebook. The owner still comes from the
-     * caller's derived identity, never from a guessed default.
-     */
-    static Map<String, Object> emptyView(Instant now, String ownerType, UUID ownerId) {
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("id", null);
-        result.put("ownerPrincipalType", ownerType);
-        result.put("ownerPrincipalId", ownerId);
-        result.put("homeScope", ScratchpadService.HOME_SCOPE_INSTANCE);
-        result.put("revision", 0L);
-        result.put("ttlDays", ScratchpadService.DEFAULT_TTL_DAYS);
-        result.put("expiresAt", null);
-        result.put("deletedAt", null);
-        result.put("createdAt", null);
-        result.put("updatedAt", null);
-        result.put("stats", Map.of(
-                "lines", 0, "nonEmptyLines", 0, "paragraphs", 0,
-                "codePoints", 0, "utf8Bytes", 0));
-        result.put("readable", true);
-        return result;
-    }
-
-    static Map<String, Object> emptyRead(Instant now, String ownerType, UUID ownerId, String mode) {
-        Map<String, Object> result = emptyView(now, ownerType, ownerId);
-        result.put("text", "");
-        result.put("fromLine", 0);
-        result.put("toLine", 0);
-        result.put("truncated", false);
-        result.put("sampled", false);
-        result.put("mode", mode);
-        result.put("cursor", Map.of("revision", 0L, "nextLine", 1));
-        result.put("source", "notebook.read");
-        return result;
-    }
-
-    static Map<String, Object> readLines(ScratchpadNotebook notebook, Map<String, Object> input,
+    static Map<String, Object> readLines(ScratchpadNotebook notebook,
+                                         ScratchpadContainer container,
+                                         Map<String, Object> input,
                                          Instant now, boolean skipEmpty, int everyN) {
         int fromLine = cursorLine(input, 1);
         int maxLines = requiredInt(input, "maxLines", 50);
@@ -257,7 +269,7 @@ final class ScratchpadWire {
         }
         NotebookDocument.LineSegment segment = NotebookDocument.readLines(
                 notebook.getBodyMarkdown(), fromLine, maxLines, everyN, skipEmpty);
-        Map<String, Object> result = metadataView(notebook, now);
+        Map<String, Object> result = notebookView(notebook, container, now);
         result.put("text", segment.text());
         result.put("fromLine", segment.startLine());
         result.put("toLine", segment.endLine());
@@ -273,6 +285,7 @@ final class ScratchpadWire {
     }
 
     static Map<String, Object> readParagraphs(ScratchpadNotebook notebook,
+                                              ScratchpadContainer container,
                                               Map<String, Object> input, Instant now) {
         int fromParagraph = cursorParagraph(input, 1);
         int maxParagraphs = requiredInt(input, "maxParagraphs", 20);
@@ -282,7 +295,7 @@ final class ScratchpadWire {
         }
         NotebookDocument.ParagraphSegment segment = NotebookDocument.readParagraphs(
                 notebook.getBodyMarkdown(), fromParagraph, maxParagraphs);
-        Map<String, Object> result = metadataView(notebook, now);
+        Map<String, Object> result = notebookView(notebook, container, now);
         result.put("text", segment.text());
         result.put("fromParagraph", segment.startParagraph());
         result.put("toParagraph", segment.endParagraph());
@@ -301,6 +314,7 @@ final class ScratchpadWire {
     }
 
     static Map<String, Object> readSearch(ScratchpadNotebook notebook,
+                                          ScratchpadContainer container,
                                           Map<String, Object> input, Instant now) {
         String query = requiredText(input, "query", true);
         int limit = requiredInt(input, "maxLines", 20);
@@ -311,7 +325,7 @@ final class ScratchpadWire {
         int fromLine = cursorLine(input, 1);
         NotebookDocument.SearchResult search = NotebookDocument.search(
                 notebook.getBodyMarkdown(), query, fromLine, limit);
-        Map<String, Object> result = metadataView(notebook, now);
+        Map<String, Object> result = notebookView(notebook, container, now);
         result.put("hits", search.hits().stream().map(hit -> Map.of(
                 "line", hit.line(), "text", hit.text())).toList());
         result.put("fromLine", fromLine);
@@ -329,16 +343,10 @@ final class ScratchpadWire {
         return result;
     }
 
-    /**
-     * The retry fingerprint covers every caller-supplied argument except the key itself, so the
-     * same key with a different ttl / range / body is a stable conflict rather than a silent no-op.
-     */
     static String writeHash(String operation, Map<String, Object> input) {
         Map<String, Object> material = new LinkedHashMap<>();
         if (input != null) {
             input.forEach((key, value) -> {
-                // The key identifies the attempt and the revision is its precondition: a retry
-                // after re-reading must not read as "different content".
                 if (!"operationKey".equals(key) && !"revision".equals(key) && value != null) {
                     material.put(key, value);
                 }
@@ -365,6 +373,11 @@ final class ScratchpadWire {
     static CpApiException notFound() {
         return new CpApiException(HttpStatus.NOT_FOUND, "SCRATCHPAD_NOTEBOOK_NOT_FOUND",
                 "Scratchpad notebook not found");
+    }
+
+    static CpApiException expired() {
+        return new CpApiException(HttpStatus.GONE, "SCRATCHPAD_NOTEBOOK_EXPIRED",
+                "The expired notebook is awaiting recovery");
     }
 
     static CpApiException conflict(long actual, long expected) {

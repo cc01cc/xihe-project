@@ -1,9 +1,8 @@
-"""CP-owned single-notebook Scratchpad tools (D-2006/task-2010).
+"""CP-owned multi-notebook Scratchpad tools (task-2205).
 
-The Agent never chooses an owner or a note id: CP derives the effective data subject from the
-verified run. Six explicit verbs cover the whole document model — append (default, idempotent),
-import by file reference, replace a line range, clear, bounded revision-aware reads, and a
-metadata overview. Notebook text is untrusted working material and never auto-enters context.
+The Agent never chooses an owner or container id: CP derives the effective data subject from the
+verified run. Every notebook-scoped verb names a notebookId obtained from overview/create.
+Notebook text is untrusted working material and never auto-enters context.
 """
 
 import json
@@ -106,13 +105,60 @@ def _write_preconditions(input: dict[str, Any]) -> str | None:
     return None
 
 
+def _notebook_id(input: dict[str, Any]) -> str | None:
+    value = input.get("notebookId")
+    if not isinstance(value, str) or not value.strip():
+        return "notebookId is required"
+    return None
+
+
+class ScratchpadCreateTool(_ScratchpadTool):
+    @property
+    def spec(self) -> ToolSpec:
+        return ToolSpec(
+            name="scratchpad_create",
+            description=(
+                "Create an independent private notebook in your scratchpad container. "
+                "The title is required; body may be empty. Retry the same operationKey with "
+                "identical content to recover the created notebook."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string", "minLength": 1, "maxLength": 200},
+                    "body": {"type": "string"},
+                    "ttlDays": _ttl_schema(),
+                    "operationKey": {"type": "string", "minLength": 1, "maxLength": 128},
+                },
+                "required": ["title", "operationKey"],
+                "additionalProperties": False,
+            },
+        )
+
+    async def execute(self, input: dict[str, Any], context: AgentContext) -> dict[str, Any]:
+        if not isinstance(input, dict):
+            return _error(CODE_INVALID_ARGUMENT, "arguments must be an object")
+        if not isinstance(input.get("title"), str) or not input["title"].strip():
+            return _error(CODE_INVALID_ARGUMENT, "title is required")
+        operation_key = input.get("operationKey")
+        if not isinstance(operation_key, str) or not operation_key.strip():
+            return _error(CODE_INVALID_ARGUMENT, "operationKey is required")
+        if "ttlDays" in input and input["ttlDays"] not in TTL_OPTIONS:
+            return _error(CODE_INVALID_ARGUMENT, "ttlDays must be 3, 7, or 14")
+        if "body" in input and not isinstance(input["body"], str):
+            return _error(CODE_INVALID_ARGUMENT, "body must be a string")
+        return await self._call(context, input)
+
+
 class ScratchpadAppendTool(_ScratchpadTool):
     @property
     def spec(self) -> ToolSpec:
         return ToolSpec(
             name="scratchpad_append",
             description=(
-                "Append Markdown to your one private temporary notebook. "
+                "Append Markdown to one notebook inside the caller's private scratchpad "
+                "container. "
+                "Pass notebookId from scratchpad_overview or scratchpad_create. "
                 "Pass the revision you last read plus a unique operationKey. "
                 "The same key with the same content is answered from the current document; "
                 "a stale revision or a reused key with different content is refused. "
@@ -121,12 +167,13 @@ class ScratchpadAppendTool(_ScratchpadTool):
             input_schema={
                 "type": "object",
                 "properties": {
+                    "notebookId": {"type": "string", "format": "uuid"},
                     "revision": {"type": "integer", "minimum": 0},
                     "operationKey": {"type": "string", "minLength": 1, "maxLength": 128},
                     "body": {"type": "string", "minLength": 1},
                     "ttlDays": _ttl_schema(),
                 },
-                "required": ["revision", "operationKey", "body"],
+                "required": ["notebookId", "revision", "operationKey", "body"],
                 "additionalProperties": False,
             },
         )
@@ -135,6 +182,9 @@ class ScratchpadAppendTool(_ScratchpadTool):
         if not isinstance(input, dict):
             return _error(CODE_INVALID_ARGUMENT, "arguments must be an object")
         problem = _write_preconditions(input)
+        if problem is not None:
+            return _error(CODE_INVALID_ARGUMENT, problem)
+        problem = _notebook_id(input)
         if problem is not None:
             return _error(CODE_INVALID_ARGUMENT, problem)
         if not isinstance(input.get("body"), str) or not input["body"].strip():
@@ -148,19 +198,20 @@ class ScratchpadImportTool(_ScratchpadTool):
         return ToolSpec(
             name="scratchpad_import",
             description=(
-                "Copy a workspace text file into your notebook by reference. The content is "
+                "Copy a workspace text file into one notebook by reference. The content is "
                 "appended server-side and never returned to the model. Requires an acting-user "
                 "run because the file belongs to that user."
             ),
             input_schema={
                 "type": "object",
                 "properties": {
+                    "notebookId": {"type": "string", "format": "uuid"},
                     "revision": {"type": "integer", "minimum": 0},
                     "operationKey": {"type": "string", "minLength": 1, "maxLength": 128},
                     "fileId": {"type": "string", "format": "uuid"},
                     "ttlDays": _ttl_schema(),
                 },
-                "required": ["revision", "operationKey", "fileId"],
+                "required": ["notebookId", "revision", "operationKey", "fileId"],
                 "additionalProperties": False,
             },
         )
@@ -169,6 +220,9 @@ class ScratchpadImportTool(_ScratchpadTool):
         if not isinstance(input, dict):
             return _error(CODE_INVALID_ARGUMENT, "arguments must be an object")
         problem = _write_preconditions(input)
+        if problem is not None:
+            return _error(CODE_INVALID_ARGUMENT, problem)
+        problem = _notebook_id(input)
         if problem is not None:
             return _error(CODE_INVALID_ARGUMENT, problem)
         if not isinstance(input.get("fileId"), str) or not input["fileId"].strip():
@@ -182,12 +236,13 @@ class ScratchpadReplaceRangeTool(_ScratchpadTool):
         return ToolSpec(
             name="scratchpad_replace_range",
             description=(
-                "Replace an inclusive 1-based line range of your notebook. Both ends must exist "
+                "Replace an inclusive 1-based line range of one notebook. Both ends must exist "
                 "in the revision you last read; an out-of-range request writes nothing."
             ),
             input_schema={
                 "type": "object",
                 "properties": {
+                    "notebookId": {"type": "string", "format": "uuid"},
                     "revision": {"type": "integer", "minimum": 0},
                     "operationKey": {"type": "string", "minLength": 1, "maxLength": 128},
                     "startLine": {"type": "integer", "minimum": 1},
@@ -195,7 +250,8 @@ class ScratchpadReplaceRangeTool(_ScratchpadTool):
                     "body": {"type": "string"},
                     "ttlDays": _ttl_schema(),
                 },
-                "required": ["revision", "operationKey", "startLine", "endLine", "body"],
+                "required": ["notebookId", "revision", "operationKey",
+                             "startLine", "endLine", "body"],
                 "additionalProperties": False,
             },
         )
@@ -204,6 +260,9 @@ class ScratchpadReplaceRangeTool(_ScratchpadTool):
         if not isinstance(input, dict):
             return _error(CODE_INVALID_ARGUMENT, "arguments must be an object")
         problem = _write_preconditions(input)
+        if problem is not None:
+            return _error(CODE_INVALID_ARGUMENT, problem)
+        problem = _notebook_id(input)
         if problem is not None:
             return _error(CODE_INVALID_ARGUMENT, problem)
         for field in ("startLine", "endLine"):
@@ -222,17 +281,18 @@ class ScratchpadClearTool(_ScratchpadTool):
         return ToolSpec(
             name="scratchpad_clear",
             description=(
-                "Clear your notebook after reading its current revision. The document stays "
-                "readable and inside the recovery window; a later write revives it."
+                "Clear one notebook body after reading its current revision. The notebook "
+                "stays readable and its row is retained."
             ),
             input_schema={
                 "type": "object",
                 "properties": {
+                    "notebookId": {"type": "string", "format": "uuid"},
                     "revision": {"type": "integer", "minimum": 0},
                     "operationKey": {"type": "string", "minLength": 1, "maxLength": 128},
                     "ttlDays": _ttl_schema(),
                 },
-                "required": ["revision", "operationKey"],
+                "required": ["notebookId", "revision", "operationKey"],
                 "additionalProperties": False,
             },
         )
@@ -241,6 +301,9 @@ class ScratchpadClearTool(_ScratchpadTool):
         if not isinstance(input, dict):
             return _error(CODE_INVALID_ARGUMENT, "arguments must be an object")
         problem = _write_preconditions(input)
+        if problem is not None:
+            return _error(CODE_INVALID_ARGUMENT, problem)
+        problem = _notebook_id(input)
         if problem is not None:
             return _error(CODE_INVALID_ARGUMENT, problem)
         return await self._call(context, input)
@@ -252,7 +315,7 @@ class ScratchpadReadTool(_ScratchpadTool):
         return ToolSpec(
             name="scratchpad_read",
             description=(
-                "Explicitly read a bounded, revision-bound view of your notebook. Modes: lines "
+                "Explicitly read a bounded, revision-bound view of one notebook. Modes: lines "
                 "(default), paragraphs, skip_empty, sampled and search. Every read returns a "
                 "cursor, revision and document statistics; a cursor from an older revision is "
                 "refused instead of silently re-read."
@@ -260,6 +323,7 @@ class ScratchpadReadTool(_ScratchpadTool):
             input_schema={
                 "type": "object",
                 "properties": {
+                    "notebookId": {"type": "string", "format": "uuid"},
                     "mode": {
                         "type": "string",
                         "enum": ["lines", "paragraphs", "skip_empty", "sampled", "search"],
@@ -274,6 +338,7 @@ class ScratchpadReadTool(_ScratchpadTool):
                     "cursorLine": {"type": "integer", "minimum": 1},
                     "cursorParagraph": {"type": "integer", "minimum": 1},
                 },
+                "required": ["notebookId"],
                 "additionalProperties": False,
             },
         )
@@ -283,6 +348,9 @@ class ScratchpadReadTool(_ScratchpadTool):
         if not isinstance(arguments, dict):
             return _error(CODE_INVALID_ARGUMENT, "arguments must be an object")
         mode = arguments.get("mode", "lines")
+        problem = _notebook_id(arguments)
+        if problem is not None:
+            return _error(CODE_INVALID_ARGUMENT, problem)
         if mode not in READ_MODES:
             return _error(CODE_INVALID_ARGUMENT, "mode must be one of " + ", ".join(sorted(READ_MODES)))
         if mode == "search" and (
@@ -307,8 +375,8 @@ class ScratchpadOverviewTool(_ScratchpadTool):
         return ToolSpec(
             name="scratchpad_overview",
             description=(
-                "Read notebook metadata and document statistics without the body. Use this first "
-                "when you need the current revision before writing."
+                "List the caller's scratchpad container and active notebooks with revision and "
+                "metadata, without any body."
             ),
             input_schema={
                 "type": "object",

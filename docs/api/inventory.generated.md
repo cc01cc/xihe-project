@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**525** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 422 · 服务间 103
+- 规模：**530** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 427 · 服务间 103
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（515 / 525 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（520 / 530 个操作带 tag）。
 
-## public（392 operations · 公开 · 17 tags）
+## public（393 operations · 公开 · 17 tags）
 
 ### auth（19）
 
@@ -76,7 +76,7 @@
 | `POST /api/v1/users/{userId}/password-reset` | `resetUserPassword` | `bearerAuth` | Admin password reset (PLAN-0581) | 公开 |
 | `PATCH /api/v1/users/{userId}/status` | `changeUserStatus` | `bearerAuth` | Enable or disable an account (PLAN-0581) | 公开 |
 
-### workspace（75）
+### workspace（76）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -97,6 +97,7 @@
 | `GET /api/v1/workspaces/current` | `getCurrentWorkspace` | `bearerAuth` | Get the caller's current workspace | 公开 |
 | `GET /api/v1/workspaces/import-source-roots` | `listWorkspaceImportSourceRoots` | `bearerAuth` | List host roots for the workspace import wizard | 公开 |
 | `GET /api/v1/workspaces/import-sources` | `listWorkspaceImportSources` | `bearerAuth` | List available workspace import sources | 公开 |
+| `POST /api/v1/workspaces/import-sources` | `createWorkspaceImportSourceDirectory` | `bearerAuth` | Create one directory below an import source parent | 公开 |
 | `GET /api/v1/workspaces/mxc-install` | `getMxcInstallSnapshot` | `bearerAuth` | MXC install state for the execution-mode selector | 公开 |
 | `POST /api/v1/workspaces/mxc-install` | `installManagedMxc` | `bearerAuth` | Download and install the pinned MXC release under the Xihe-owned directory | 公开 |
 | `PUT /api/v1/workspaces/mxc-install/override` | `setMxcInstanceOverride` | `bearerAuth` | Point the instance at an already installed MXC executable | 公开 |
@@ -245,9 +246,9 @@
 | `GET /api/v1/sessions/{sessionId}/messages` | `listMessages` | `bearerAuth` | List messages of one session | 公开 |
 | `DELETE /api/v1/sessions/{sessionId}/messages/{messageId}` | `deleteMessage` | `bearerAuth` | Delete one message | 公开 |
 | `GET /api/v1/sessions/{sessionId}/participants` | `listSessionParticipants` | `bearerAuth` | List the session participants (PLAN-0623 M0 contract; wired in M1) | 公开 |
-| `POST /api/v1/sessions/{sessionId}/participants` | `addSessionParticipant` | `bearerAuth` | Add a member or guard participant (PRIMARY is created with the session, never here) | 公开 |
+| `POST /api/v1/sessions/{sessionId}/participants` | `addSessionParticipant` | `bearerAuth` | Add a member or guard participant | 公开 |
 | `PATCH /api/v1/sessions/{sessionId}/participants/{participantId}` | `updateSessionParticipant` | `bearerAuth` | Change a participant's wake/respond policy or disable it | 公开 |
-| `DELETE /api/v1/sessions/{sessionId}/participants/{participantId}` | `removeSessionParticipant` | `bearerAuth` | Remove a member/guard participant (the PRIMARY is not removable) | 公开 |
+| `DELETE /api/v1/sessions/{sessionId}/participants/{participantId}` | `removeSessionParticipant` | `bearerAuth` | Remove a member or guard participant | 公开 |
 | `PATCH /api/v1/sessions/{sessionId}/participants/{participantId}/cursor` | `advanceParticipantCursor` | `bearerAuth` | Advance the caller's own read cursor for this session | 公开 |
 | `GET /api/v1/sessions/{sessionId}/team-tasks` | `getSessionTeamTasks` | `bearerAuth` | Read-only team-task board projection of the tree that owns this session (task-188 MVP⑤ S2) | 公开 |
 | `GET /api/v1/sessions/{sessionId}/team-tasks/{taskId}` | `getSessionTeamTask` | `bearerAuth` | One board card (same wire shape as a board row; the UI consumes the list row's expansion instead) | 公开 |
@@ -608,7 +609,7 @@
 | `GET /internal/v1/queries/tier2/access` | `tier2ContentAccess` | `bearerAuth` | Tier-2 content access decision through the single grant kernel | 服务间 |
 | `GET /internal/v1/workspaces/{workspaceId}/stdio-servers` | `getInternalWorkspaceStdioServers` | `bearerAuth` | — | 服务间 |
 
-## 其它（30 operations · 未归组，按 path 前缀兜底）
+## 其它（34 operations · 未归组，按 path 前缀兜底）
 
 ### /api/v1（10）
 
@@ -643,18 +644,22 @@
 | `GET /api/v1/browser-tools/allowlist` | `getBrowserToolsAllowlist` | `bearerAuth` | Read the effective browser origin allowlist | 公开 |
 | `PUT /api/v1/browser-tools/allowlist` | `putBrowserToolsAllowlist` | `bearerAuth` | Replace the browser origin allowlist | 公开 |
 
-### scratchpad（8）
+### scratchpad（12）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
-| `GET /api/v1/scratchpad/notebook` | `readScratchpadNotebook` | `bearerAuth` | Read the caller's single private notebook metadata | 公开 |
-| `POST /api/v1/scratchpad/notebook/append` | `appendScratchpadNotebook` | `bearerAuth` | Append one block to the caller's notebook | 公开 |
-| `POST /api/v1/scratchpad/notebook/clear` | `clearScratchpadNotebook` | `bearerAuth` | Clear the notebook body while keeping it readable | 公开 |
-| `GET /api/v1/scratchpad/notebook/export` | `exportScratchpadNotebook` | `bearerAuth` | Export the caller's single private notebook verbatim | 公开 |
-| `POST /api/v1/scratchpad/notebook/import` | `importScratchpadNotebookFile` | `bearerAuth` | Append a text workspace file to the caller's notebook | 公开 |
-| `GET /api/v1/scratchpad/notebook/read` | `readScratchpadNotebookRange` | `bearerAuth` | Read a range/search, or one persisted notebook under the disclosure gate | 公开 |
-| `POST /api/v1/scratchpad/notebook/replace-range` | `replaceScratchpadNotebookRange` | `bearerAuth` | Replace one inclusive line range of the caller's notebook | 公开 |
-| `GET /api/v1/scratchpad/notebook/{notebookId}/admin-read` | `adminReadScratchpadNotebook` | `bearerAuth` | Break-glass read of one notebook with a reason and a durable notice | 公开 |
+| `GET /api/v1/scratchpad/notebooks` | `listScratchpadNotebooks` | `bearerAuth` | List the caller's notebooks inside their private container | 公开 |
+| `POST /api/v1/scratchpad/notebooks` | `createScratchpadNotebook` | `bearerAuth` | Create one independent notebook | 公开 |
+| `GET /api/v1/scratchpad/notebooks/{notebookId}` | `readScratchpadNotebook` | `bearerAuth` | Read one notebook with its full body | 公开 |
+| `PATCH /api/v1/scratchpad/notebooks/{notebookId}` | `saveScratchpadNotebook` | `bearerAuth` | Save a full body and/or rename one notebook | 公开 |
+| `GET /api/v1/scratchpad/notebooks/{notebookId}/admin-read` | `adminReadScratchpadNotebook` | `bearerAuth` | Break-glass read of one notebook with a reason and a durable notice | 公开 |
+| `POST /api/v1/scratchpad/notebooks/{notebookId}/append` | `appendScratchpadNotebook` | `bearerAuth` | Append one block to one notebook | 公开 |
+| `POST /api/v1/scratchpad/notebooks/{notebookId}/archive` | `archiveScratchpadNotebook` | `bearerAuth` | Archive one notebook (recoverable soft delete) | 公开 |
+| `POST /api/v1/scratchpad/notebooks/{notebookId}/clear` | `clearScratchpadNotebook` | `bearerAuth` | Clear one notebook body without archiving it | 公开 |
+| `POST /api/v1/scratchpad/notebooks/{notebookId}/import` | `importScratchpadNotebookFile` | `bearerAuth` | Append a text workspace file to one notebook | 公开 |
+| `GET /api/v1/scratchpad/notebooks/{notebookId}/read` | `readScratchpadNotebookRange` | `bearerAuth` | Read a bounded window, or read another user's notebook under disclosure | 公开 |
+| `POST /api/v1/scratchpad/notebooks/{notebookId}/replace-range` | `replaceScratchpadNotebookRange` | `bearerAuth` | Replace one inclusive line range of one notebook (Agent surface) | 公开 |
+| `POST /api/v1/scratchpad/notebooks/{notebookId}/restore` | `restoreScratchpadNotebook` | `bearerAuth` | Restore one archived notebook and reset its TTL | 公开 |
 
 ### user-layouts（4）
 

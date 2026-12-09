@@ -39,7 +39,8 @@ class ScratchpadDispatchTest {
     private static final UUID RUN_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final UUID PRINCIPAL_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
     private static final String CALL_BODY = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
-            + "\"id\":1,\"params\":{\"name\":\"scratchpad_read\",\"arguments\":{\"noteId\":\"n-1\"}}}";
+            + "\"id\":1,\"params\":{\"name\":\"scratchpad_read\","
+            + "\"arguments\":{\"notebookId\":\"n-1\"}}}";
 
     private final AuditLogger audit = mock(AuditLogger.class);
     private final ScratchpadService scratchpadService = mock(ScratchpadService.class);

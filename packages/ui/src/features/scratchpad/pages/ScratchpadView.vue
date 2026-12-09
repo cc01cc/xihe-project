@@ -1,61 +1,72 @@
 <script setup lang="ts">
 import { computed, onMounted, onScopeDispose, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { request, workspaceHeaders } from "../../../composables/api";
+import { RotateCcw } from "@lucide/vue";
+import { request } from "../../../composables/api";
 import { useDraftLeaveGuard } from "../../../composables/useDraftLeaveGuard";
 import { presentCauseError, type ErrorPresentation } from "../../../lib/errorMessages";
-import { readActiveWorkspaceId } from "../../../lib/workspaceContext";
+import { Button } from "../../../components/ui/button";
 import { notesPanelPreferred, setNotesPanelPreferred } from "../lib/panelPreference";
-import NotebookReadPanel from "../components/NotebookReadPanel.vue";
 import NotebookEditorPanel from "../components/NotebookEditorPanel.vue";
-import NotebookStats from "../components/NotebookStats.vue";
-import NotebookStatus from "../components/NotebookStatus.vue";
-import NotebookEmptyState from "../components/NotebookEmptyState.vue";
-import NotebookLeaveDialog from "../components/NotebookLeaveDialog.vue";
 import NotebookHeader from "../components/NotebookHeader.vue";
+import NotebookLeaveDialog from "../components/NotebookLeaveDialog.vue";
+import NotebookListPanel from "../components/NotebookListPanel.vue";
+import NotebookStats from "../components/NotebookStats.vue";
 import {
-    nextPath,
-    readPath,
+    notebookPath,
     type NotebookExport,
+    type NotebookList,
     type NotebookMetadata,
-    type ReadMode,
-    type ReadWindow,
 } from "../lib/notebookWire";
 
-const READ_MODES: ReadMode[] = ["lines", "paragraphs", "skip_empty", "sampled", "search"];
-
 withDefaults(defineProps<{ compact?: boolean }>(), { compact: false });
-const { locale, t } = useI18n();
-const notebook = ref<NotebookMetadata | null>(null);
-const appendDraft = ref("");
-const replaceDraft = ref("");
-const replaceStart = ref(1);
-const replaceEnd = ref(1);
+
+const { t, locale } = useI18n();
+const notebooks = ref<NotebookMetadata[]>([]);
+const selectedId = ref<string | null>(null);
+const selected = ref<NotebookExport | null>(null);
+const titleDraft = ref("");
+const bodyDraft = ref("");
 const ttlDays = ref(7);
-const readMode = ref<ReadMode>("lines");
-const readQuery = ref("");
-const everyN = ref(2);
-const readWindow = ref<ReadWindow | null>(null);
+const includeArchived = ref(false);
 const loading = ref(false);
-const writing = ref<false | "append" | "replace" | "clear" | "import">(false);
-const reading = ref(false);
+const loadingDetail = ref(false);
+const saving = ref(false);
+const creating = ref(false);
+const archiving = ref(false);
+const restoring = ref(false);
+const archivingConfirmed = ref(false);
 const exporting = ref(false);
-const loadingRead = ref(false);
 const loadError = ref<ErrorPresentation | null>(null);
 const writeError = ref<ErrorPresentation | null>(null);
-const readError = ref<ErrorPresentation | null>(null);
 const exportError = ref<ErrorPresentation | null>(null);
 const notice = ref("");
-const clearConfirmation = ref(false);
-const editorClosed = ref(false);
 const preferringPanel = ref(notesPanelPreferred());
+const pendingAction = ref<(() => void) | null>(null);
 let requestSequence = 0;
-let readSequence = 0;
+let detailSequence = 0;
 
-const hasUnsavedChanges = computed(
-    () => appendDraft.value.length > 0 || replaceDraft.value.length > 0,
+const selectedMeta = computed(
+    () => notebooks.value.find((notebook) => notebook.id === selectedId.value) ?? null,
 );
-const { promptOpen: leavePromptOpen, setDrafts, keepEditing, discardDrafts } = useDraftLeaveGuard();
+const selectedArchived = computed(() => Boolean(selectedMeta.value?.archivedAt));
+const hasUnsavedChanges = computed(() => {
+    const current = selected.value;
+    if (!current) return false;
+    return (
+        titleDraft.value !== current.title ||
+        bodyDraft.value !== current.bodyMarkdown ||
+        ttlDays.value !== current.ttlDays
+    );
+});
+
+const {
+    promptOpen: leavePromptOpen,
+    setDrafts,
+    keepEditing,
+    discardDrafts,
+} = useDraftLeaveGuard();
+const dialogOpen = computed(() => leavePromptOpen.value || pendingAction.value !== null);
 
 function updateLeaveGuard(): void {
     setDrafts(hasUnsavedChanges.value ? [t("workspaceNav.scratchpadPage.title")] : []);
@@ -71,9 +82,10 @@ function localError(key: string): ErrorPresentation {
 
 const NOTEBOOK_ERROR_KEYS: Record<string, string> = {
     SCRATCHPAD_CONFLICT: "workspaceNav.scratchpadPage.conflict",
-    SCRATCHPAD_CURSOR_STALE: "workspaceNav.scratchpadPage.cursorStale",
+    SCRATCHPAD_IDEMPOTENCY_CONFLICT: "workspaceNav.scratchpadPage.conflict",
     SCRATCHPAD_QUOTA_EXCEEDED: "workspaceNav.scratchpadPage.quotaExceeded",
     SCRATCHPAD_NOTEBOOK_EXPIRED: "workspaceNav.scratchpadPage.expired",
+    SCRATCHPAD_NOTEBOOK_NOT_FOUND: "workspaceNav.scratchpadPage.notFound",
 };
 
 function notebookError(cause: unknown, fallbackKey: string): ErrorPresentation {
@@ -82,34 +94,82 @@ function notebookError(cause: unknown, fallbackKey: string): ErrorPresentation {
     return key ? localError(key) : errorMessage(fallbackKey, cause);
 }
 
-function formattedDate(value: string | null): string {
-    if (!value) return t("workspaceNav.scratchpadPage.neverExpires");
-    const language = locale.value === "en" ? "en-US" : "zh-Hans";
-    return new Intl.DateTimeFormat(language, {
+function formattedDate(value: string): string {
+    return new Intl.DateTimeFormat(locale.value === "en" ? "en-US" : "zh-Hans", {
         dateStyle: "medium",
         timeStyle: "short",
     }).format(new Date(value));
 }
 
-function applyMetadata(next: NotebookMetadata): void {
-    notebook.value = next;
-    ttlDays.value = next.ttlDays;
+function operationKey(): string {
+    return `ui-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function scopedHeaders(): Record<string, string> | undefined {
-    const workspaceId = readActiveWorkspaceId();
-    return workspaceId ? workspaceHeaders(workspaceId) : undefined;
+function runGuarded(action: () => void): void {
+    if (hasUnsavedChanges.value) {
+        pendingAction.value = action;
+        return;
+    }
+    action();
 }
 
-async function loadNotebook(): Promise<void> {
+async function loadDetail(notebookId: string): Promise<void> {
+    const sequence = ++detailSequence;
+    loadingDetail.value = true;
+    loadError.value = null;
+    writeError.value = null;
+    try {
+        const response = await request<NotebookExport>(notebookPath(notebookId));
+        if (sequence !== detailSequence) return;
+        selected.value = response;
+        selectedId.value = response.id;
+        titleDraft.value = response.title;
+        bodyDraft.value = response.bodyMarkdown;
+        ttlDays.value = response.ttlDays;
+        archivingConfirmed.value = false;
+        updateLeaveGuard();
+    } catch (cause) {
+        if (sequence === detailSequence) {
+            loadError.value = notebookError(cause, "workspaceNav.scratchpadPage.loadFailed");
+        }
+    } finally {
+        if (sequence === detailSequence) loadingDetail.value = false;
+    }
+}
+
+async function loadList(preferredId?: string): Promise<void> {
     const sequence = ++requestSequence;
     loading.value = true;
     loadError.value = null;
     notice.value = "";
     try {
-        const response = await request<NotebookMetadata>("/scratchpad/notebook");
+        const response = await request<NotebookList>(
+            `/scratchpad/notebooks?includeArchived=${includeArchived.value}`,
+        );
         if (sequence !== requestSequence) return;
-        applyMetadata(response);
+        notebooks.value = response.notebooks;
+        const wanted = preferredId ?? selectedId.value;
+        const next = response.notebooks.find((item) => item.id === wanted)
+            ?? response.notebooks.find((item) => !item.archivedAt)
+            ?? response.notebooks[0]
+            ?? null;
+        if (!next) {
+            selectedId.value = null;
+            selected.value = null;
+            titleDraft.value = "";
+            bodyDraft.value = "";
+            updateLeaveGuard();
+            return;
+        }
+        if (next.archivedAt) {
+            selectedId.value = next.id;
+            selected.value = null;
+            titleDraft.value = next.title;
+            bodyDraft.value = "";
+            updateLeaveGuard();
+            return;
+        }
+        await loadDetail(next.id);
     } catch (cause) {
         if (sequence === requestSequence) {
             loadError.value = errorMessage("workspaceNav.scratchpadPage.loadFailed", cause);
@@ -119,115 +179,157 @@ async function loadNotebook(): Promise<void> {
     }
 }
 
-function operationKey(): string {
-    return `ui-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+function selectNotebook(notebook: NotebookMetadata): void {
+    if (notebook.id === selectedId.value) return;
+    runGuarded(() => {
+        if (notebook.archivedAt) {
+            detailSequence += 1;
+            selectedId.value = notebook.id;
+            selected.value = null;
+            titleDraft.value = notebook.title;
+            bodyDraft.value = "";
+            updateLeaveGuard();
+            return;
+        }
+        selectedId.value = notebook.id;
+        void loadDetail(notebook.id);
+    });
 }
 
-async function submitWrite(
-    action: "append" | "replace" | "clear" | "import",
-    path: string,
-    body: Record<string, unknown>,
-): Promise<boolean> {
-    const current = notebook.value;
-    if (!current) return false;
-    writing.value = action;
+function toggleArchived(): void {
+    runGuarded(() => {
+        includeArchived.value = !includeArchived.value;
+        selectedId.value = null;
+        selected.value = null;
+        void loadList();
+    });
+}
+
+async function createNotebook(): Promise<void> {
+    creating.value = true;
     writeError.value = null;
-    notice.value = "";
     try {
-        const saved = await request<NotebookMetadata>(path, {
+        const created = await request<NotebookMetadata>("/scratchpad/notebooks", {
             method: "POST",
             body: JSON.stringify({
-                ...body,
+                title: t("workspaceNav.scratchpadPage.untitled"),
+                body: "",
+                ttlDays: 7,
                 operationKey: operationKey(),
+            }),
+        });
+        includeArchived.value = false;
+        await loadList(created.id);
+    } catch (cause) {
+        writeError.value = errorMessage("workspaceNav.scratchpadPage.createFailed", cause);
+    } finally {
+        creating.value = false;
+    }
+}
+
+async function saveNotebook(): Promise<void> {
+    const current = selected.value;
+    if (!current) return;
+    if (!titleDraft.value.trim()) {
+        writeError.value = localError("workspaceNav.scratchpadPage.titleRequired");
+        return;
+    }
+    saving.value = true;
+    writeError.value = null;
+    try {
+        const saved = await request<NotebookMetadata>(notebookPath(current.id), {
+            method: "PATCH",
+            body: JSON.stringify({
                 revision: current.revision,
+                operationKey: operationKey(),
+                title: titleDraft.value.trim(),
+                body: bodyDraft.value,
                 ttlDays: ttlDays.value,
             }),
         });
-        applyMetadata(saved);
+        selected.value = {
+            ...saved,
+            bodyMarkdown: bodyDraft.value,
+            source: "notebook.export",
+        };
+        const index = notebooks.value.findIndex((item) => item.id === saved.id);
+        if (index >= 0) notebooks.value[index] = saved;
         notice.value = t("workspaceNav.scratchpadPage.saved");
-        return true;
+        updateLeaveGuard();
     } catch (cause) {
         writeError.value = notebookError(cause, "workspaceNav.scratchpadPage.writeFailed");
-        if (
-            (cause as { problem?: { code?: string } } | null)?.problem?.code ===
-            "SCRATCHPAD_CONFLICT"
-        ) {
-            await loadNotebook();
-        }
-        return false;
+        const code = (cause as { problem?: { code?: string } } | null)?.problem?.code;
+        if (code === "SCRATCHPAD_CONFLICT") await loadDetail(current.id);
     } finally {
-        writing.value = false;
+        saving.value = false;
     }
 }
 
-async function append(): Promise<void> {
-    const body = appendDraft.value;
-    if (!body.trim()) {
-        writeError.value = localError("workspaceNav.scratchpadPage.appendRequired");
+async function archiveNotebook(): Promise<void> {
+    const current = selected.value;
+    if (!current) return;
+    if (hasUnsavedChanges.value) {
+        writeError.value = localError("workspaceNav.scratchpadPage.saveBeforeArchive");
         return;
     }
-    if (!(await submitWrite("append", "/scratchpad/notebook/append", { body }))) return;
-    appendDraft.value = "";
-    updateLeaveGuard();
-    await readNotebook();
+    if (!archivingConfirmed.value) {
+        archivingConfirmed.value = true;
+        return;
+    }
+    archiving.value = true;
+    writeError.value = null;
+    try {
+        await request<NotebookMetadata>(`${notebookPath(current.id)}/archive`, {
+            method: "POST",
+            body: JSON.stringify({
+                revision: current.revision,
+                operationKey: operationKey(),
+            }),
+        });
+        archivingConfirmed.value = false;
+        selectedId.value = null;
+        selected.value = null;
+        await loadList();
+    } catch (cause) {
+        writeError.value = notebookError(cause, "workspaceNav.scratchpadPage.archiveFailed");
+    } finally {
+        archiving.value = false;
+    }
 }
 
-async function replaceRange(): Promise<void> {
-    if (replaceStart.value < 1 || replaceEnd.value < replaceStart.value) {
-        writeError.value = localError("workspaceNav.scratchpadPage.rangeInvalid");
-        return;
+async function restoreNotebook(notebook: NotebookMetadata): Promise<void> {
+    restoring.value = true;
+    writeError.value = null;
+    try {
+        await request<NotebookMetadata>(`${notebookPath(notebook.id)}/restore`, {
+            method: "POST",
+            body: JSON.stringify({
+                revision: notebook.revision,
+                operationKey: operationKey(),
+                ttlDays: notebook.ttlDays,
+            }),
+        });
+        includeArchived.value = false;
+        await loadList(notebook.id);
+    } catch (cause) {
+        writeError.value = notebookError(cause, "workspaceNav.scratchpadPage.restoreFailed");
+    } finally {
+        restoring.value = false;
     }
-    if (
-        !(await submitWrite("replace", "/scratchpad/notebook/replace-range", {
-            body: replaceDraft.value,
-            startLine: replaceStart.value,
-            endLine: replaceEnd.value,
-        }))
-    ) {
-        return;
-    }
-    replaceDraft.value = "";
-    updateLeaveGuard();
-    await readNotebook();
 }
 
-async function importFile(fileId: string): Promise<void> {
-    const id = fileId.trim();
-    if (!id) {
-        writeError.value = localError("workspaceNav.scratchpadPage.importRequired");
-        return;
-    }
-    if (!(await submitWrite("import", "/scratchpad/notebook/import", { fileId: id }))) return;
-    await readNotebook();
-}
-
-async function clearNotebook(): Promise<void> {
-    if (!clearConfirmation.value) {
-        clearConfirmation.value = true;
-        return;
-    }
-    if (!(await submitWrite("clear", "/scratchpad/notebook/clear", {}))) return;
-    clearConfirmation.value = false;
-    appendDraft.value = "";
-    replaceDraft.value = "";
-    updateLeaveGuard();
-    readWindow.value = null;
-    await readNotebook();
-}
-
-async function exportNotebook(): Promise<void> {
+function exportNotebook(): void {
+    const current = selected.value;
+    if (!current) return;
     exporting.value = true;
     exportError.value = null;
-    notice.value = "";
     try {
-        const exported = await request<NotebookExport>("/scratchpad/notebook/export", {
-            headers: scopedHeaders(),
-        });
-        const blob = new Blob([exported.bodyMarkdown], { type: "text/markdown" });
+        const safeTitle = current.title.replace(/[\\/:*?"<>|]/g, "_").slice(0, 80);
+        const blob = new Blob([current.bodyMarkdown], { type: "text/markdown" });
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement("a");
         anchor.href = url;
-        anchor.download = `xihe-notebook-${new Date().toISOString().slice(0, 10)}.md`;
+        anchor.download = `${safeTitle || "notebook"}.md`;
         document.body.appendChild(anchor);
         anchor.click();
         anchor.remove();
@@ -240,58 +342,34 @@ async function exportNotebook(): Promise<void> {
     }
 }
 
-async function readNotebook(): Promise<void> {
-    const sequence = ++readSequence;
-    readError.value = null;
-    if (readMode.value === "search" && !readQuery.value.trim()) {
-        readError.value = localError("workspaceNav.scratchpadPage.searchRequired");
-        return;
-    }
-    reading.value = true;
-    try {
-        const response = await request<ReadWindow>(
-            readPath(readMode.value, { query: readQuery.value, everyN: everyN.value }),
-        );
-        if (sequence !== readSequence) return;
-        readWindow.value = response;
-        if (response.metadata) applyMetadata(response.metadata);
-    } catch (cause) {
-        if (sequence === readSequence) {
-            readError.value = notebookError(cause, "workspaceNav.scratchpadPage.readFailed");
-        }
-    } finally {
-        if (sequence === readSequence) reading.value = false;
-    }
-}
-
-async function nextWindow(): Promise<void> {
-    const current = readWindow.value;
-    if (!current) return;
-    loadingRead.value = true;
-    readError.value = null;
-    try {
-        readWindow.value = await request<ReadWindow>(
-            nextPath(current, { query: readQuery.value, everyN: everyN.value }),
-        );
-    } catch (cause) {
-        readError.value = notebookError(cause, "workspaceNav.scratchpadPage.readFailed");
-    } finally {
-        loadingRead.value = false;
-    }
-}
-
 function setPreferPanel(value: boolean | "indeterminate"): void {
     preferringPanel.value = value === true;
     setNotesPanelPreferred(preferringPanel.value);
 }
 
+function dialogDiscard(): void {
+    discardDrafts();
+    const action = pendingAction.value;
+    pendingAction.value = null;
+    if (action) {
+        action();
+    } else {
+        updateLeaveGuard();
+    }
+}
+
+function dialogKeep(): void {
+    keepEditing();
+    pendingAction.value = null;
+}
+
 onMounted(() => {
-    void loadNotebook();
+    void loadList();
 });
 
 onScopeDispose(() => {
     requestSequence += 1;
-    readSequence += 1;
+    detailSequence += 1;
 });
 </script>
 
@@ -306,86 +384,126 @@ onScopeDispose(() => {
     >
         <NotebookHeader
             :compact="compact"
-            :loading="loading"
+            :loading="loading || loadingDetail || creating || restoring"
             :exporting="exporting"
             :preferring-panel="preferringPanel"
-            @refresh="loadNotebook"
+            @refresh="runGuarded(loadList)"
             @export="exportNotebook"
             @update:preferring-panel="setPreferPanel"
         />
 
-        <NotebookStatus
-            :loading="loading"
-            :has-notebook="notebook !== null"
-            :load-error="loadError"
-            :export-error="exportError"
-            :notice="notice"
-        />
+        <div
+            v-if="loadError"
+            class="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive"
+            role="alert"
+        >
+            {{ loadError.copy }}
+        </div>
+        <div
+            v-else-if="notice"
+            class="rounded-lg border bg-muted px-3 py-2 text-sm text-muted-foreground"
+            role="status"
+        >
+            {{ notice }}
+        </div>
 
-        <template v-if="notebook">
-            <NotebookEmptyState v-if="notebook.stats.lines === 0" />
+        <div class="grid min-h-0 flex-1 gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
+            <NotebookListPanel
+                :notebooks="notebooks"
+                :selected-id="selectedId"
+                :include-archived="includeArchived"
+                :loading="loading || creating"
+                @select="selectNotebook"
+                @create="createNotebook"
+                @toggle-archived="toggleArchived"
+                @restore="restoreNotebook"
+            />
 
-            <NotebookStats :stats="notebook.stats" :expires-at="notebook.expiresAt" />
-
-            <div class="grid min-h-0 gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)]">
+            <div class="min-w-0">
+                <div v-if="loadingDetail" class="p-6 text-sm text-muted-foreground" role="status">
+                    {{ t("workspaceNav.scratchpadPage.loading") }}
+                </div>
+                <section
+                    v-else-if="selectedArchived && selectedMeta"
+                    class="flex h-full min-h-64 flex-col items-start justify-center gap-3 rounded-xl border bg-card p-8"
+                    data-testid="scratchpad-archived-detail"
+                >
+                    <h2 class="text-lg font-semibold">{{ selectedMeta.title }}</h2>
+                    <p class="text-sm text-muted-foreground">
+                        {{ t("workspaceNav.scratchpadPage.archivedHint", {
+                            date: formattedDate(selectedMeta.archivedAt ?? selectedMeta.updatedAt),
+                        }) }}
+                    </p>
+                    <Button
+                        :disabled="restoring"
+                        data-testid="scratchpad-restore"
+                        @click="restoreNotebook(selectedMeta)"
+                    >
+                        <RotateCcw class="mr-2 size-4" aria-hidden="true" />
+                        {{ restoring
+                            ? t("workspaceNav.scratchpadPage.restoring")
+                            : t("workspaceNav.scratchpadPage.restore") }}
+                    </Button>
+                </section>
                 <NotebookEditorPanel
-                    :revision="notebook.revision"
+                    v-else-if="selected"
+                    :title="titleDraft"
+                    :body="bodyDraft"
                     :ttl-days="ttlDays"
-                    :append-draft="appendDraft"
-                    :replace-draft="replaceDraft"
-                    :replace-start="replaceStart"
-                    :replace-end="replaceEnd"
-                    :writing="writing"
-                    :clear-confirmation="clearConfirmation"
+                    :revision="selected.revision"
+                    :saving="saving"
+                    :archiving="archiving"
+                    :dirty="hasUnsavedChanges"
+                    :archiving-confirmed="archivingConfirmed"
                     :error="writeError"
-                    :closed="editorClosed"
-                    @update:ttl-days="ttlDays = $event"
-                    @update:append-draft="
-                        appendDraft = $event;
+                    @update:title="
+                        titleDraft = $event;
                         updateLeaveGuard();
                     "
-                    @update:replace-draft="
-                        replaceDraft = $event;
+                    @update:body="
+                        bodyDraft = $event;
                         updateLeaveGuard();
                     "
-                    @update:replace-start="
-                        replaceStart = $event;
+                    @update:ttl-days="
+                        ttlDays = $event;
                         updateLeaveGuard();
                     "
-                    @update:replace-end="
-                        replaceEnd = $event;
-                        updateLeaveGuard();
-                    "
-                    @append="append"
-                    @replace="replaceRange"
-                    @clear="clearNotebook"
-                    @cancel-clear="clearConfirmation = false"
-                    @import="importFile"
-                    @close="editorClosed = true"
-                    @reopen="editorClosed = false"
+                    @save="saveNotebook"
+                    @archive="archiveNotebook"
+                    @cancel-archive="archivingConfirmed = false"
+                    @export="exportNotebook"
                 />
+                <div
+                    v-else-if="!notebooks.length"
+                    class="flex h-full min-h-64 flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-8 text-center"
+                    data-testid="scratchpad-empty"
+                >
+                    <h2 class="text-lg font-semibold">
+                        {{ t("workspaceNav.scratchpadPage.emptyTitle") }}
+                    </h2>
+                    <p class="max-w-md text-sm text-muted-foreground">
+                        {{ t("workspaceNav.scratchpadPage.emptyBody") }}
+                    </p>
+                    <Button :disabled="creating" data-testid="scratchpad-empty-create" @click="createNotebook">
+                        {{ t("workspaceNav.scratchpadPage.newNotebook") }}
+                    </Button>
+                </div>
+                <div
+                    v-else-if="!selectedArchived"
+                    class="flex h-full min-h-64 items-center justify-center rounded-xl border border-dashed p-8 text-sm text-muted-foreground"
+                >
+                    {{ t("workspaceNav.scratchpadPage.selectNotebook") }}
+                </div>
 
-                <NotebookReadPanel
-                    v-if="notebook.stats.lines > 0"
-                    :notebook="notebook"
-                    :read-window="readWindow"
-                    :mode="readMode"
-                    :modes="READ_MODES"
-                    :query="readQuery"
-                    :every-n="everyN"
-                    :reading="reading"
-                    :loading-read="loadingRead"
-                    :error="readError"
-                    :format-date="formattedDate"
-                    @update:mode="readMode = $event"
-                    @update:query="readQuery = $event"
-                    @update:every-n="everyN = $event"
-                    @read="readNotebook"
-                    @next="nextWindow"
+                <NotebookStats
+                    v-if="selected && !loadingDetail"
+                    class="mt-4"
+                    :stats="selected.stats"
+                    :expires-at="selected.expiresAt"
                 />
             </div>
-        </template>
+        </div>
 
-        <NotebookLeaveDialog :open="leavePromptOpen" @keep="keepEditing" @discard="discardDrafts" />
+        <NotebookLeaveDialog :open="dialogOpen" @keep="dialogKeep" @discard="dialogDiscard" />
     </section>
 </template>

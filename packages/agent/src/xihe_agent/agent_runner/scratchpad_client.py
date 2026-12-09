@@ -14,6 +14,7 @@ from xihe_agent.adapters.scratchpad_tools import (
     ScratchpadAppendTool,
     ScratchpadClearTool,
     ScratchpadClient,
+    ScratchpadCreateTool,
     ScratchpadImportTool,
     ScratchpadOverviewTool,
     ScratchpadReadTool,
@@ -22,6 +23,7 @@ from xihe_agent.adapters.scratchpad_tools import (
 from xihe_agent.interfaces.tool import BaseAgentTool
 
 SCRATCHPAD_TOOLS = frozenset({
+    "scratchpad_create",
     "scratchpad_append",
     "scratchpad_import",
     "scratchpad_replace_range",
@@ -88,9 +90,10 @@ def build_scratchpad_client(
         if not isinstance(structured, Mapping):
             raise ScratchpadMcpError("SCRATCHPAD_PROTOCOL")
         response = dict(structured)
-        # Every notebook tool answers with the same metadata block; a write also rolls the
-        # revision. Only the shape that every verb promises is required here.
-        if not isinstance(response.get("revision"), int) or isinstance(
+        if tool == "scratchpad_overview":
+            if not isinstance(response.get("notebooks"), list):
+                raise ScratchpadMcpError("SCRATCHPAD_PROTOCOL")
+        elif not isinstance(response.get("revision"), int) or isinstance(
             response.get("revision"), bool
         ):
             raise ScratchpadMcpError("SCRATCHPAD_PROTOCOL")
@@ -103,6 +106,7 @@ def build_scratchpad_client(
 
 def scratchpad_tool_faces() -> list[BaseAgentTool]:
     return [
+        ScratchpadCreateTool(),
         ScratchpadAppendTool(),
         ScratchpadImportTool(),
         ScratchpadReplaceRangeTool(),

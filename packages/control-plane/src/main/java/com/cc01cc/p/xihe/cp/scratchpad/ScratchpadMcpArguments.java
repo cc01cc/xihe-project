@@ -18,14 +18,18 @@ import java.util.Set;
 public final class ScratchpadMcpArguments {
 
     private static final Set<String> APPEND_FIELDS =
-            Set.of("revision", "operationKey", "body", "ttlDays");
+            Set.of("notebookId", "revision", "operationKey", "body", "ttlDays");
+    private static final Set<String> CREATE_FIELDS =
+            Set.of("title", "body", "ttlDays", "operationKey");
     private static final Set<String> REPLACE_FIELDS =
-            Set.of("revision", "operationKey", "startLine", "endLine", "body", "ttlDays");
-    private static final Set<String> CLEAR_FIELDS = Set.of("revision", "operationKey", "ttlDays");
+            Set.of("notebookId", "revision", "operationKey",
+                    "startLine", "endLine", "body", "ttlDays");
+    private static final Set<String> CLEAR_FIELDS =
+            Set.of("notebookId", "revision", "operationKey", "ttlDays");
     private static final Set<String> IMPORT_FIELDS =
-            Set.of("revision", "operationKey", "fileId", "ttlDays");
+            Set.of("notebookId", "revision", "operationKey", "fileId", "ttlDays");
     private static final Set<String> READ_FIELDS = Set.of(
-            "mode", "fromLine", "fromParagraph", "maxLines", "maxParagraphs",
+            "notebookId", "mode", "fromLine", "fromParagraph", "maxLines", "maxParagraphs",
             "everyN", "query", "cursorRevision", "cursorLine", "cursorParagraph");
 
     private ScratchpadMcpArguments() {
@@ -51,6 +55,7 @@ public final class ScratchpadMcpArguments {
 
     private static Set<String> allowedFields(String toolName) {
         return switch (toolName) {
+            case "scratchpad_create" -> CREATE_FIELDS;
             case "scratchpad_append" -> APPEND_FIELDS;
             case "scratchpad_replace_range" -> REPLACE_FIELDS;
             case "scratchpad_clear" -> CLEAR_FIELDS;

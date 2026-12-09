@@ -25,6 +25,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -80,12 +81,10 @@ class ScratchpadOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
                     agentId.toString());
         }
         if (targetA != null) {
-            jdbc.update("DELETE FROM scratchpad_notebooks WHERE owner_principal_id = CAST(? AS UUID)",
-                    targetA.toString());
+            deleteContainer(targetA);
         }
         if (targetB != null) {
-            jdbc.update("DELETE FROM scratchpad_notebooks WHERE owner_principal_id = CAST(? AS UUID)",
-                    targetB.toString());
+            deleteContainer(targetB);
         }
         jdbc.update("DELETE FROM audit_logs WHERE user_id = CAST(? AS UUID)", ownerId.toString());
         if (agentId != null) {
@@ -162,14 +161,49 @@ class ScratchpadOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
     }
 
     private UUID notebook(UUID owner, String body) {
+        UUID containerId = container(owner);
         UUID notebookId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO scratchpad_notebooks (
-                    id, owner_principal_type, owner_principal_id, home_scope,
-                    body_markdown, revision, ttl_days, expires_at
-                ) VALUES (?, 'user', ?, 'instance', ?, 0, 7, now() + interval '7 days')
-                """, notebookId, owner, body);
+                    id, container_id, title, body_markdown, revision,
+                    ttl_days, expires_at
+                ) VALUES (?, ?, 'owner read', ?, 0, 7, now() + interval '7 days')
+                """, notebookId, containerId, body);
         return notebookId;
+    }
+
+    private UUID container(UUID owner) {
+        List<UUID> existing = jdbc.query("""
+                SELECT id FROM scratchpad_containers
+                WHERE owner_principal_type = 'user'
+                  AND owner_principal_id = CAST(? AS UUID)
+                """, (rs, rowNum) -> rs.getObject("id", UUID.class), owner);
+        if (!existing.isEmpty()) {
+            return existing.getFirst();
+        }
+        UUID containerId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO scratchpad_containers (
+                    id, owner_principal_type, owner_principal_id, home_scope
+                ) VALUES (?, 'user', ?, 'instance')
+                """, containerId, owner);
+        return containerId;
+    }
+
+    private void deleteContainer(UUID owner) {
+        jdbc.update("""
+                DELETE FROM scratchpad_notebooks
+                WHERE container_id IN (
+                    SELECT id FROM scratchpad_containers
+                    WHERE owner_principal_type = 'user'
+                      AND owner_principal_id = CAST(? AS UUID)
+                )
+                """, owner);
+        jdbc.update("""
+                DELETE FROM scratchpad_containers
+                WHERE owner_principal_type = 'user'
+                  AND owner_principal_id = CAST(? AS UUID)
+                """, owner);
     }
 
     private void consent(UUID target, UUID notebookId) {
@@ -181,8 +215,8 @@ class ScratchpadOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(ownerToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return restClient.exchange(url("/api/v1/scratchpad/notebook/read?notebookId="
-                        + notebookId + "&agentPrincipalId=" + agentId),
+        return restClient.exchange(url("/api/v1/scratchpad/notebooks/"
+                        + notebookId + "/read?agentPrincipalId=" + agentId),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
     }
 

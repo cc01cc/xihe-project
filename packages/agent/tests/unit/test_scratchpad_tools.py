@@ -1,4 +1,4 @@
-"""D-2006/task-2010: six notebook faces, one CP client, no client-chosen owner."""
+"""task-2205: seven notebook faces, one CP client, no client-chosen owner."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from xihe_agent.adapters.scratchpad_tools import (
     SCRATCHPAD_CLIENT_KEY,
     ScratchpadAppendTool,
     ScratchpadClearTool,
+    ScratchpadCreateTool,
     ScratchpadImportTool,
     ScratchpadOverviewTool,
     ScratchpadReadTool,
@@ -28,6 +29,7 @@ def _context(client: Any = None) -> AgentContext:
 
 def _tool_faces() -> list[Any]:
     return [
+        ScratchpadCreateTool(),
         ScratchpadAppendTool(),
         ScratchpadImportTool(),
         ScratchpadReplaceRangeTool(),
@@ -38,7 +40,7 @@ def _tool_faces() -> list[Any]:
 
 
 @pytest.mark.asyncio
-async def test_six_tool_faces_dispatch_only_through_injected_cp_client() -> None:
+async def test_seven_tool_faces_dispatch_only_through_injected_cp_client() -> None:
     calls: list[tuple[str, dict[str, Any]]] = []
 
     async def client(tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -47,27 +49,34 @@ async def test_six_tool_faces_dispatch_only_through_injected_cp_client() -> None
 
     context = _context(client)
     append = await ScratchpadAppendTool().execute(
-        {"revision": 0, "operationKey": "append-1", "body": "private body"}, context
+        {"notebookId": "n-1", "revision": 0, "operationKey": "append-1",
+         "body": "private body"}, context
     )
-    read = await ScratchpadReadTool().execute({"mode": "lines"}, context)
+    read = await ScratchpadReadTool().execute({"notebookId": "n-1", "mode": "lines"}, context)
+    created = await ScratchpadCreateTool().execute(
+        {"title": "new", "operationKey": "create-1"}, context
+    )
     overview = await ScratchpadOverviewTool().execute({}, context)
     clear = await ScratchpadClearTool().execute(
-        {"revision": 1, "operationKey": "clear-1"}, context
+        {"notebookId": "n-1", "revision": 1, "operationKey": "clear-1"}, context
     )
 
     assert [call[0] for call in calls] == [
         "scratchpad_append",
         "scratchpad_read",
+        "scratchpad_create",
         "scratchpad_overview",
         "scratchpad_clear",
     ]
-    assert append["status"] == read["status"] == overview["status"] == clear["status"] == "ok"
+    assert append["status"] == read["status"] == created["status"] == overview["status"] == clear["status"] == "ok"
     assert calls[0][1]["body"] == "private body"
 
 
 @pytest.mark.asyncio
 async def test_tools_fail_closed_when_cp_dispatch_is_not_wired() -> None:
-    result = await ScratchpadReadTool().execute({"mode": "lines"}, _context())
+    result = await ScratchpadReadTool().execute(
+        {"notebookId": "n-1", "mode": "lines"}, _context()
+    )
 
     assert result["status"] == "error"
     assert result["code"] == "SCRATCHPAD_CLIENT_UNAVAILABLE"
@@ -77,13 +86,14 @@ async def test_tools_fail_closed_when_cp_dispatch_is_not_wired() -> None:
 async def test_every_write_requires_the_read_revision_and_an_operation_key() -> None:
     context = _context(lambda *_args: None)
 
-    append = await ScratchpadAppendTool().execute({"body": "x"}, context)
+    append = await ScratchpadAppendTool().execute({"notebookId": "n-1", "body": "x"}, context)
     replace = await ScratchpadReplaceRangeTool().execute(
-        {"revision": 0, "operationKey": "r-1", "startLine": 1, "body": "x"}, context
+        {"notebookId": "n-1", "revision": 0, "operationKey": "r-1",
+         "startLine": 1, "body": "x"}, context
     )
-    clear = await ScratchpadClearTool().execute({"revision": 0}, context)
+    clear = await ScratchpadClearTool().execute({"notebookId": "n-1", "revision": 0}, context)
     as_bool = await ScratchpadAppendTool().execute(
-        {"revision": True, "operationKey": "b-1", "body": "x"}, context
+        {"notebookId": "n-1", "revision": True, "operationKey": "b-1", "body": "x"}, context
     )
 
     assert append["code"] == "INVALID_ARGUMENT"
@@ -97,15 +107,18 @@ async def test_replace_range_requires_the_full_range_and_a_string_body() -> None
     context = _context(lambda *_args: None)
 
     inverted = await ScratchpadReplaceRangeTool().execute(
-        {"revision": 0, "operationKey": "r-1", "startLine": 3, "endLine": 2, "body": "x"},
+        {"notebookId": "n-1", "revision": 0, "operationKey": "r-1",
+         "startLine": 3, "endLine": 2, "body": "x"},
         context,
     )
     zero = await ScratchpadReplaceRangeTool().execute(
-        {"revision": 0, "operationKey": "r-2", "startLine": 0, "endLine": 1, "body": "x"},
+        {"notebookId": "n-1", "revision": 0, "operationKey": "r-2",
+         "startLine": 0, "endLine": 1, "body": "x"},
         context,
     )
     no_body = await ScratchpadReplaceRangeTool().execute(
-        {"revision": 0, "operationKey": "r-3", "startLine": 1, "endLine": 1}, context
+        {"notebookId": "n-1", "revision": 0, "operationKey": "r-3",
+         "startLine": 1, "endLine": 1}, context
     )
 
     assert inverted["code"] == "INVALID_ARGUMENT"
@@ -117,11 +130,18 @@ async def test_replace_range_requires_the_full_range_and_a_string_body() -> None
 async def test_read_validates_mode_search_and_sampling_before_dispatch() -> None:
     context = _context(lambda *_args: None)
 
-    bad_mode = await ScratchpadReadTool().execute({"mode": "everything"}, context)
-    no_query = await ScratchpadReadTool().execute({"mode": "search"}, context)
-    bad_step = await ScratchpadReadTool().execute({"mode": "sampled", "everyN": 1}, context)
+    bad_mode = await ScratchpadReadTool().execute(
+        {"notebookId": "n-1", "mode": "everything"}, context
+    )
+    no_query = await ScratchpadReadTool().execute(
+        {"notebookId": "n-1", "mode": "search"}, context
+    )
+    bad_step = await ScratchpadReadTool().execute(
+        {"notebookId": "n-1", "mode": "sampled", "everyN": 1}, context
+    )
     both_cursors = await ScratchpadReadTool().execute(
-        {"mode": "lines", "cursorLine": 1, "cursorParagraph": 1}, context
+        {"notebookId": "n-1", "mode": "lines", "cursorLine": 1,
+         "cursorParagraph": 1}, context
     )
 
     assert bad_mode["code"] == "INVALID_ARGUMENT"
@@ -140,15 +160,18 @@ async def test_append_accepts_only_supported_ttl_days() -> None:
 
     context = _context(client)
     invalid = await ScratchpadAppendTool().execute(
-        {"revision": 0, "operationKey": "a-1", "body": "x", "ttlDays": 5}, context
+        {"notebookId": "n-1", "revision": 0, "operationKey": "a-1",
+         "body": "x", "ttlDays": 5}, context
     )
     valid = await ScratchpadAppendTool().execute(
-        {"revision": 0, "operationKey": "a-2", "body": "x", "ttlDays": 14}, context
+        {"notebookId": "n-1", "revision": 0, "operationKey": "a-2",
+         "body": "x", "ttlDays": 14}, context
     )
 
     assert invalid["code"] == "INVALID_ARGUMENT"
     assert valid["status"] == "ok"
-    assert calls == [{"revision": 0, "operationKey": "a-2", "body": "x", "ttlDays": 14}]
+    assert calls == [{"notebookId": "n-1", "revision": 0, "operationKey": "a-2",
+                      "body": "x", "ttlDays": 14}]
 
 
 @pytest.mark.asyncio
@@ -197,7 +220,7 @@ async def test_cp_client_uses_logical_mcp_and_returns_the_notebook_metadata(
         api_token="opaque-test-token",
     )
     assert client is not None
-    result = await client("scratchpad_read", {"mode": "lines"})
+    result = await client("scratchpad_read", {"notebookId": "n-1", "mode": "lines"})
 
     assert recorded["manager"]["cp_url"] == "http://cp.example/api/v1/mcp"
     assert recorded["manager"]["workspace_id"] == "workspace-1"
@@ -247,6 +270,7 @@ def test_tool_specs_have_fixed_names_and_no_owner_field() -> None:
     tools = _tool_faces()
 
     assert [tool.spec.name for tool in tools] == [
+        "scratchpad_create",
         "scratchpad_append",
         "scratchpad_import",
         "scratchpad_replace_range",
@@ -258,5 +282,9 @@ def test_tool_specs_have_fixed_names_and_no_owner_field() -> None:
         properties = tool.spec.input_schema.get("properties", {})
         assert "ownerPrincipalId" not in properties
         assert "noteId" not in properties
-        assert "title" not in properties
+        if tool.spec.name != "scratchpad_create":
+            assert "title" not in properties
     assert tools[0].spec.input_schema["properties"]["ttlDays"]["enum"] == [3, 7, 14]
+    for tool in tools[1:]:
+        if tool.spec.name != "scratchpad_overview":
+            assert "notebookId" in tool.spec.input_schema["properties"]

@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.scratchpad;
 
 import com.cc01cc.p.xihe.cp.entity.ScratchpadNotebook;
+import com.cc01cc.p.xihe.cp.entity.ScratchpadContainer;
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;
@@ -58,6 +59,7 @@ class ScratchpadSchemaValidationPostgresTest {
 
         Configuration configuration = new Configuration();
         configuration.addAnnotatedClass(ScratchpadNotebook.class);
+        configuration.addAnnotatedClass(ScratchpadContainer.class);
         configuration.setProperty("hibernate.connection.driver_class",
                 TestDatabaseProvider.driverClassName());
         configuration.setProperty("hibernate.connection.url", database.jdbcUrl());

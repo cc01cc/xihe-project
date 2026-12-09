@@ -4,7 +4,7 @@
   "status": "current-plus-target",
   "generatedFrom": {
     "repository": "A03-xihe",
-    "head": "2c407b399ad59482ee27fe20c6cca1e2ae795806",
+    "head": "5258a61c05405e5da5aaf23345184954b4a4c343",
     "sourceDir": "packages/control-plane/src/main/resources/db/migration"
   },
   "database": {
@@ -57,11 +57,11 @@
     }
   },
   "migrationInventory": {
-    "count": 271,
-    "latest": "V288__task2090_context_source_root.sql",
-    "liveTableCount": 153,
+    "count": 277,
+    "latest": "V294__task2205_scratchpad_multi_notebooks.sql",
+    "liveTableCount": 154,
     "retiredTableCount": 13,
-    "renameCount": 8,
+    "renameCount": 9,
     "retiredTables": [
       "agent_memories",
       "diagnostic_artifacts",
@@ -1161,6 +1161,30 @@
       {
         "name": "V288__task2090_context_source_root.sql",
         "sha256": "14a720a7888a09de090f4ef370f966ceac0ca7b6e0ce1b4c79c374b9bb415241"
+      },
+      {
+        "name": "V290__task2136_outbound_proxy_mode.sql",
+        "sha256": "0f82d8531358ced0ce91ffc43c960d0d5e242362a7231c5131e60897551fc91c"
+      },
+      {
+        "name": "V291__task2182_instance_audit_view.sql",
+        "sha256": "b8d013a43cb4a6b3903591efa6664296a39852a497021330874c750f5241bc81"
+      },
+      {
+        "name": "V292__provider_egress_instance_config.sql",
+        "sha256": "85a1ac3cc6e5ef20d677195cc6fc87565ac63ce6ae8cc3ad3d63a13a4ea81d13"
+      },
+      {
+        "name": "V293__task2197_default_to_and_role_cleanup.sql",
+        "sha256": "3da987c155b65b8c02e2f453a7fdc27e362dcffab606730086ec846ae6ecb66b"
+      },
+      {
+        "name": "V293__task2201_default_calendar_subject_names.sql",
+        "sha256": "4bd522df955a8bdb0561bea7038e958966b0652882ac7c792e6086aeea0985cb"
+      },
+      {
+        "name": "V294__task2205_scratchpad_multi_notebooks.sql",
+        "sha256": "5f87e12a42a8703bc95d96ef4301a7e03c45b28bfc7ab56f9c191e5fb9758744"
       }
     ]
   },
@@ -1306,7 +1330,7 @@
       "status": "observed-gap",
       "observed": "V243 added FORCE RLS to the five original harness tables; V255/V256/V258 add the same policy shape to harness ingress, DSH projects and raw replay.",
       "exactPath": "packages/control-plane/src/main/resources/db/migration/V235__rag_document_chunks.sql",
-      "currentFact": "18 tables currently have current.forced=true; other workspace-scoped tables still rely on the intended force/parent split.",
+      "currentFact": "19 tables currently have current.forced=true; other workspace-scoped tables still rely on the intended force/parent split.",
       "followUp": "Keep the two-workspace probe in the harness PostgreSQL test and add equivalent probes as other tables receive policies."
     }
   ],
@@ -7341,11 +7365,15 @@
       ]
     },
     {
-      "name": "scratchpad_notebooks",
+      "name": "scratchpad_containers",
       "domain": "collaboration",
       "createdIn": "V268__task2010_scratchpad_single_notebook.sql",
-      "renamedFrom": [],
-      "renamedIn": [],
+      "renamedFrom": [
+        "scratchpad_notebooks"
+      ],
+      "renamedIn": [
+        "V294__task2205_scratchpad_multi_notebooks.sql"
+      ],
       "ownerRole": "xihe_migrator",
       "runtimeRole": "xihe_cp_app",
       "dataPlane": "cp",
@@ -7369,18 +7397,7 @@
         },
         "target": "force"
       },
-      "indexes": [
-        {
-          "name": "idx_scratchpad_notebook_expiry",
-          "unique": false,
-          "method": "btree",
-          "columns": [
-            "expires_at"
-          ],
-          "predicate": null,
-          "source": "V268__task2010_scratchpad_single_notebook.sql"
-        }
-      ],
+      "indexes": [],
       "uniqueConstraints": [
         {
           "name": "uq_scratchpad_notebook_owner",
@@ -7389,6 +7406,67 @@
             "owner_principal_id"
           ],
           "source": "V268__task2010_scratchpad_single_notebook.sql"
+        }
+      ],
+      "transactionBoundaries": []
+    },
+    {
+      "name": "scratchpad_notebooks",
+      "domain": "collaboration",
+      "createdIn": "V294__task2205_scratchpad_multi_notebooks.sql",
+      "renamedFrom": [],
+      "renamedIn": [],
+      "ownerRole": "xihe_migrator",
+      "runtimeRole": "xihe_cp_app",
+      "dataPlane": "cp",
+      "workspaceScope": {
+        "kind": "derived",
+        "via": "scratchpad_containers.id"
+      },
+      "rls": {
+        "current": {
+          "enabled": true,
+          "forced": true,
+          "policies": [
+            {
+              "name": "scratchpad_notebooks_principal_isolation",
+              "source": "V294__task2205_scratchpad_multi_notebooks.sql"
+            }
+          ]
+        },
+        "target": "force"
+      },
+      "indexes": [
+        {
+          "name": "idx_scratchpad_notebook_container_active",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "container_id",
+            "updated_at DESC"
+          ],
+          "predicate": "archived_at IS NULL",
+          "source": "V294__task2205_scratchpad_multi_notebooks.sql"
+        },
+        {
+          "name": "idx_scratchpad_notebook_expiry",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            "expires_at"
+          ],
+          "predicate": "archived_at IS NULL",
+          "source": "V294__task2205_scratchpad_multi_notebooks.sql"
+        }
+      ],
+      "uniqueConstraints": [
+        {
+          "name": "uq_scratchpad_notebook_container_title",
+          "columns": [
+            "container_id",
+            "title"
+          ],
+          "source": "V294__task2205_scratchpad_multi_notebooks.sql"
         }
       ],
       "transactionBoundaries": []
@@ -7742,26 +7820,6 @@
             "order_index"
           ],
           "predicate": null,
-          "source": "V92__session_participants.sql"
-        },
-        {
-          "name": "uq_session_participants_owner",
-          "unique": true,
-          "method": "btree",
-          "columns": [
-            "session_id"
-          ],
-          "predicate": "role = 'OWNER'",
-          "source": "V202__task1528_session_owner_participant.sql"
-        },
-        {
-          "name": "uq_session_participants_primary",
-          "unique": true,
-          "method": "btree",
-          "columns": [
-            "session_id"
-          ],
-          "predicate": "role = 'PRIMARY'",
           "source": "V92__session_participants.sql"
         },
         {
