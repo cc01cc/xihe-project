@@ -196,7 +196,8 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 + " AND r.name = 'WS_RUNNER' AND b.is_seed = TRUE", Integer.class),
                 "the exec grant must be reversible: the instance-admin switch owns it, so is_seed=false");
         assertEquals(4, count("org_units"), "the content seed adds no org unit beyond the V275 baseline");
-        assertEquals(4, count("org_unit_members"), "the admin in the root plus the three subjects");
+        assertEquals(8, count("org_unit_members"),
+                "the admin, three subjects and four guards are all placed");
         assertEquals(headBeforeContentSeed, appliedMigrationHead(),
                 "the content seed writes rows, never migrations");
 
@@ -297,10 +298,16 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         // longer answers「此工作区尚未绑定智能体」 the first time a session is created there.
         assertEquals(7, count("workspace_agents"),
                 "the seeded workspace carries Lead, both workers and the four guards");
+        assertEquals(4, jdbc.queryForObject(
+                        "SELECT count(*) FROM workspace_agents w"
+                                + " JOIN agent_principals p ON p.id = w.principal_id"
+                                + " WHERE w.workspace_id = ?::uuid AND p.origin = 'SYSTEM_PRESET'",
+                        Integer.class, workspace.getId().toString()),
+                "all four preset guards must be materialized as default workspace agents");
         assertEquals(List.of("ContextGuard", "DecisionGuard", "Lead", "SkillGuard", "ToolGuard",
                         "WorkerA", "WorkerB"),
                 jdbc.queryForList("SELECT p.name FROM workspace_agents w"
-                                + " JOIN agent_principals p ON p.id::text = w.principal_id"
+                                + " JOIN agent_principals p ON p.id = w.principal_id"
                                 + " WHERE w.workspace_id = ?::uuid AND w.cap_source = 'baseline'"
                                 + " ORDER BY p.name", String.class, workspace.getId().toString()),
                 "every default member is materialized as a baseline binding");
@@ -382,7 +389,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                         .orElseThrow(() -> new AssertionError("Lead must stay where the operator moved it")),
                 "a re-run must not move a placed subject back: place() is an upsert, so the guard is the"
                         + " findUnitOf(...).isPresent() check, not the INSERT's own semantics");
-        assertEquals(4, count("org_unit_members"), "no extra placement row appeared");
+        assertEquals(8, count("org_unit_members"), "no extra placement row appeared");
 
         // task-932 reverse proof on the seed path: changing the instance default AFTER the seeded
         // workspace exists must leave its local rows untouched (materialization is forward-only).
@@ -390,14 +397,15 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 Map.of("defaultParticipants", "[{\"principalKind\":\"AGENT\",\"principalId\":\""
                         + byName.get("WorkerA").getId() + "\"}]"), "admin", null, null);
         seeder(FirstRunContentSeeder.MODE_TRUE).seed(admin);
-        assertEquals(3, count("workspace_agents"),
+        assertEquals(7, count("workspace_agents"),
                 "an upper-layer default edit must never rewrite an existing workspace");
-        assertEquals(List.of(byName.get("Lead").getId().toString(),
-                        byName.get("WorkerA").getId().toString(),
-                        byName.get("WorkerB").getId().toString()).stream().sorted().toList(),
-                jdbc.queryForList("SELECT principal_id::text FROM workspace_agents WHERE workspace_id = ?::uuid"
-                                + " ORDER BY 1", String.class, workspace.getId().toString()),
-                "the three original bindings are still the only ones");
+        assertEquals(List.of("ContextGuard", "DecisionGuard", "Lead", "SkillGuard", "ToolGuard",
+                        "WorkerA", "WorkerB"),
+                jdbc.queryForList("SELECT p.name FROM workspace_agents w"
+                                + " JOIN agent_principals p ON p.id = w.principal_id"
+                                + " WHERE w.workspace_id = ?::uuid ORDER BY p.name", String.class,
+                        workspace.getId().toString()),
+                "the seven original bindings are still the only ones");
     }
 
     /**
@@ -455,7 +463,8 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
 
     /**
      * task-2181: the four guard principals are created from V276's template/preset pairs, and the
-     * seed neither enables a profile nor projects a subscription before a workspace binds them.
+     * seed neither enables a decision profile nor injects them into a session. As default workspace
+     * members they may project their declared subscriptions; that is not a default TO.
      */
     private void assertGuardSeeds(String adminId) {
         List<Map<String, Object>> guards = jdbc.queryForList(
@@ -477,12 +486,12 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         }
         assertEquals(0, count("decision_guard_profiles"), "no enabled decision profile is pre-created");
         assertEquals(0, count("guard_surface_applications"), "no apply row exists before an opt-in");
-        assertEquals(0, jdbc.queryForObject(
-                "SELECT count(*) FROM trigger_subscriptions"
-                        + " WHERE owner_principal_kind = 'agent' AND owner_principal_id IN"
-                        + " (SELECT id FROM agent_principals WHERE origin = ?)",
-                Integer.class, AgentPrincipal.ORIGIN_SYSTEM_PRESET),
-                "an unbound guard has no subscription row");
+        assertTrue(jdbc.queryForObject(
+                        "SELECT count(*) FROM trigger_subscriptions"
+                                + " WHERE owner_principal_kind = 'agent' AND owner_principal_id IN"
+                                + " (SELECT id FROM agent_principals WHERE origin = ?)",
+                        Integer.class, AgentPrincipal.ORIGIN_SYSTEM_PRESET) > 0,
+                "a default-bound guard projects its declared subscriptions");
         assertEquals(0, jdbc.queryForObject(
                 "SELECT count(*) FROM session_participants"
                         + " WHERE principal_kind = 'AGENT' AND principal_id IN"
@@ -492,7 +501,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * Prints the five table counts and the applied migration head, so the evidence file can quote a
+     * Prints the table counts and the applied migration head, so the evidence file can quote a
      * reading that came from the run instead of restating the assertions. {@code version} in
      * {@code flyway_schema_history} is TEXT, hence the {@code ::int} cast: a textual maximum would
      * answer {@code 99} for a chain that reached {@code 181}.
@@ -504,6 +513,11 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 + " agent_principals=" + count("agent_principals")
                 + " org_units=" + count("org_units")
                 + " org_unit_members=" + count("org_unit_members")
+                + " workspace_agents=" + count("workspace_agents")
+                + " guard_workspace_agents=" + jdbc.queryForObject(
+                        "SELECT count(*) FROM workspace_agents w"
+                                + " JOIN agent_principals p ON p.id = w.principal_id"
+                                + " WHERE p.origin = 'SYSTEM_PRESET'", Integer.class)
                 + " grant_preset_bindings=" + count("grant_preset_bindings")
                 + " flyway_max_version=" + appliedMigrationHead());
     }

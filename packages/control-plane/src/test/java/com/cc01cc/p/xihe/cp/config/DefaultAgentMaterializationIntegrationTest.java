@@ -116,6 +116,28 @@ class DefaultAgentMaterializationIntegrationTest extends AbstractIntegrationTest
     }
 
     @Test
+    void aPresetGuardCanBeMaterializedAsADefaultWorkspaceAgent() {
+        FirstRunContentSeeder.GuardSeed guardSeed = FirstRunContentSeeder.GUARD_SEEDS.get(0);
+        AgentPrincipal guard = agentPrincipalService.createPrincipalFromTemplate(
+                adminId(), "Task932DecisionGuard", guardSeed.templateId().toString(),
+                null, null, null, null, AgentPrincipal.ORIGIN_SYSTEM_PRESET,
+                guardSeed.presetId().toString(), null);
+        setInstanceDefault(List.of(guard.getId()));
+
+        Workspace workspace = createWorkspace("task932 guard default");
+
+        assertEquals(List.of(guard.getId()),
+                principalIds(workspaceAgents.findByIdWorkspaceId(workspace.getId())),
+                "a SYSTEM_PRESET guard must land in the default workspace roster");
+        assertEquals(WorkspaceAgent.CAP_SOURCE_BASELINE, workspaceAgents
+                        .findById(new com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId(
+                                guard.getId().toString(), workspace.getId().toString()))
+                        .orElseThrow()
+                        .getCapSource(),
+                "the guard binding inherits the baseline; materialization must not rewrite its cap");
+    }
+
+    @Test
     void reRunningThePassNeverDuplicatesAndNeverOverwritesALocalRow() {
         AgentPrincipal lead = newAgent("Task932LeadIdem");
         setInstanceDefault(List.of(lead.getId()));

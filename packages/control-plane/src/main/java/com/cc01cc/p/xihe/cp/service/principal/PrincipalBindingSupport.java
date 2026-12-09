@@ -40,7 +40,54 @@ class PrincipalBindingSupport {
 
     public WorkspaceAgent materializeDefaultWorkspaceAgent(String actorUserId, UUID workspaceId,
                                                           UUID principalId) {
+        AgentPrincipal principal = s.lifecycle.requireActivePrincipal(principalId);
+        if (AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
+            return materializePresetGuardWorkspaceAgent(actorUserId, workspaceId, principal);
+        }
         return upsertWorkspaceCap(actorUserId, workspaceId, principalId, null, false);
+    }
+
+    /**
+     * A preset guard's capability is fixed by its template/preset, not by a per-workspace cap.
+     * The ordinary binding path refuses it before writing ({@code GUARD_CAP_IMMUTABLE}), which is
+     * correct for explicit cap edits but wrong for the upper-layer default roster. This path writes
+     * the membership row only: the snapshot is the guard's current effective atom set, it is never
+     * re-derived from the workspace role, and no editable role binding is created.
+     */
+    private WorkspaceAgent materializePresetGuardWorkspaceAgent(String actorUserId, UUID workspaceId,
+                                                               AgentPrincipal principal) {
+        UUID actorId = s.lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
+        s.lifecycle.requireUser(actorId);
+        lockInstanceMutex();
+        s.workspaceService.requireActiveWorkspace(workspaceId.toString());
+        s.lifecycle.requireWorkspaceMember(actorId, workspaceId);
+        s.lifecycle.requireWorkspaceAgentManagement(actorId, workspaceId);
+
+        WorkspaceAgentId bindingId = new WorkspaceAgentId(principal.getId().toString(),
+                workspaceId.toString());
+        WorkspaceAgent existing = s.workspaceAgentRepository.findById(bindingId).orElse(null);
+        if (existing != null) {
+            return existing;
+        }
+
+        Set<GrantIntersectionEvaluator.PermissionAtom> fixedCap =
+                s.cap.principalEffectiveAtoms(principal.getId(), workspaceId);
+        WorkspaceAgent binding = new WorkspaceAgent(principal.getId().toString(), workspaceId.toString(),
+                s.cap.toJson(fixedCap), WorkspaceAgent.CAP_SOURCE_BASELINE);
+        WorkspaceAgent saved = s.workspaceAgentRepository.saveAndFlush(binding);
+
+        ObjectNode detail = s.objectMapper.createObjectNode();
+        detail.put("authorizationAction", AgentPrincipalService.DEFAULT_MATERIALIZE_SOURCE);
+        detail.put("source", AgentPrincipalService.DEFAULT_MATERIALIZE_SOURCE);
+        detail.put("principalId", principal.getId().toString());
+        detail.put("capSource", WorkspaceAgent.CAP_SOURCE_BASELINE);
+        detail.set("permissionsBefore", s.cap.toJson(Set.of()));
+        detail.set("permissionsAfter", s.cap.toJson(fixedCap));
+        detail.put("fixedCapability", true);
+        s.auditLogger.recordDurableChange(actorId.toString(), workspaceId.toString(),
+                "workspace_agent_bound", "agent_principal", principal.getId().toString(),
+                detail.toString());
+        return saved;
     }
 
     WorkspaceAgent upsertWorkspaceCap(String actorUserId, UUID workspaceId, UUID principalId,
@@ -56,6 +103,7 @@ class PrincipalBindingSupport {
         // Placed before the management check: the immutability is a property of the
         // TARGET principal, not of the actor's rights (origin is already member-visible).
         // resolveCapFor stays the single entry, untouched.
+        //
         s.settings.requireMutableCap(principal);
         s.lifecycle.requireWorkspaceAgentManagement(actorId, workspaceId);
         // A default workspace roster is materialized by the workspace owner, not by the
