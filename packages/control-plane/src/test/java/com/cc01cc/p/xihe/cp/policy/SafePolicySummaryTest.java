@@ -148,7 +148,7 @@ class SafePolicySummaryTest {
         String serialized = "{\"effect\":\"ask\",\"sourceLayer\":\"instance\","
                 + "\"matchedRule\":\"{ exec, \\\"*\\\", ask }\",\"reason\":\"requires approval\","
                 + "\"mode\":\"manual\",\"allowedBy\":null,\"actionClass\":\"exec\","
-                + "\"shape\":\"interpreter\"}";
+                + "\"shape\":\"interpreter\",\"reused\":null}";
 
         Map<String, Object> policy = SafePolicySummary.parse(serialized).orElseThrow();
 

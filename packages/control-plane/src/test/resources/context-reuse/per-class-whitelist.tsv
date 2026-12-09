@@ -52,11 +52,11 @@ com.cc01cc.p.xihe.cp.chat.RunTraceControllerIntegrationTest	chat-run-dispatch	de
 com.cc01cc.p.xihe.cp.chat.SessionAuxReadFacesParticipantTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（task-118 迁移 a8a6f557c 时未登记；task-194 补登）
 com.cc01cc.p.xihe.cp.chat.SessionBindDefaultsTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（HEAD 1d6c0d0e 未登记）
 com.cc01cc.p.xihe.cp.chat.SessionConfigFreezePostgresAcceptanceTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
+com.cc01cc.p.xihe.cp.chat.SessionDefaultToParticipantTest		继承 AbstractIntegrationTest；无自有 context key（task-2197）。
 com.cc01cc.p.xihe.cp.chat.SessionForkFailureInjectionIntegrationTest		自带 @DynamicPropertySource（context key 唯一）；@BeforeAll/@AfterAll 静态夹具
 com.cc01cc.p.xihe.cp.chat.SessionForkIntegrationTest	dynamic-property-source,mockito-bean,async-sse,before-all	自带 @DynamicPropertySource（context key 唯一）；Boot4 bean override：@MockitoBean/@MockitoSpyBean；异步/SSE/并发（executor/latch/SSE 类型）；@BeforeAll/@AfterAll 静态夹具
 com.cc01cc.p.xihe.cp.chat.SessionMultiToRunDerivationTest	dynamic-property-source,async-sse,before-all	自带 @DynamicPropertySource（context key 唯一）+ SSE/@AfterAll
 com.cc01cc.p.xihe.cp.chat.SessionParticipantHttpTest	chat-run-dispatch	design §4.1：提交/派发 async chat run（跨类串行已实测串扰）
-com.cc01cc.p.xihe.cp.chat.SessionPrimaryParticipantTest	chat-run-dispatch	design §4.1：提交/派发 async chat run（跨类串行已实测串扰）
 com.cc01cc.p.xihe.cp.chat.SessionTitleNamingIntegrationTest	dynamic-property-source,test-configuration,async-sse,before-all	自带 @DynamicPropertySource（context key 唯一）；@Import/@TestConfiguration/@ContextConfiguration；异步/SSE/并发（executor/latch/SSE 类型）；@BeforeAll/@AfterAll 静态夹具（task-31 登记 0cc9fb449/D-1866 新类）
 com.cc01cc.p.xihe.cp.chat.SessionWorkspaceBindingNegativeTest	dynamic-property-source,test-configuration	@DynamicPropertySource/@TestConfiguration（task-118 迁移 a8a6f557c 时未登记；task-194 补登）
 com.cc01cc.p.xihe.cp.chat.SkillSnapshotFreezeIntegrationTest	mockito-bean,chat-run-dispatch	Boot4 bean override：@MockitoBean/@MockitoSpyBean；design §4.1：提交/派发 async chat run（跨类串行已实测串扰）
@@ -64,8 +64,10 @@ com.cc01cc.p.xihe.cp.chat.SkillSnapshotPrincipalContrastTest	chat-run-dispatch	d
 com.cc01cc.p.xihe.cp.chat.SpawnCancelSerializationTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
 com.cc01cc.p.xihe.cp.chat.SpawnLifecycleConcurrencyTest	test-configuration,async-sse	自带 @TestConfiguration/@Import；异步/SSE/并发（executor/latch/SSE 类型）
 com.cc01cc.p.xihe.cp.chat.SpawnLifecycleTest	chat-run-dispatch	design §4.1：提交/派发 async chat run（跨类串行已实测串扰）
+com.cc01cc.p.xihe.cp.chat.SpawnReuseLifecycleTest		继承 AbstractIntegrationTest；无自有 context key（task-2130/task-2131）。
 com.cc01cc.p.xihe.cp.chat.SseMultiTabIntegrationTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
 com.cc01cc.p.xihe.cp.chat.SseParticipantDispatchTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
+com.cc01cc.p.xihe.cp.chat.TargetBindingIntegrationTest		继承 AbstractIntegrationTest；无自有 context key（task-2209）。
 com.cc01cc.p.xihe.cp.chat.TerminalInboxAtomicityIntegrationTest	mockito-bean,async-sse	Boot4 bean override：@MockitoBean/@MockitoSpyBean；异步/SSE/并发（executor/latch/SSE 类型）
 com.cc01cc.p.xihe.cp.chat.TerminalTransactionCoreIntegrationTest	mockito-bean,async-sse	Boot4 bean override：@MockitoBean/@MockitoSpyBean；异步/SSE/并发（executor/latch/SSE 类型）
 com.cc01cc.p.xihe.cp.chat.UserQuestionControllerIntegrationTest	dynamic-property-source,before-all	自带 @DynamicPropertySource（context key 唯一）；@BeforeAll/@AfterAll 静态夹具
@@ -105,6 +107,7 @@ com.cc01cc.p.xihe.cp.harness.HarnessImportQuotaPostgresTest		继承 AbstractInte
 com.cc01cc.p.xihe.cp.harness.HarnessQuotaProductionAdapterPostgresTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
 com.cc01cc.p.xihe.cp.instance.MultiuserUsageHttpTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
 com.cc01cc.p.xihe.cp.llm.LlmDispatchHttpTest	test-property-source,async-sse,before-all	自带 @TestPropertySource + @BeforeAll/@AfterAll 静态夹具
+com.cc01cc.p.xihe.cp.egress.ProviderEgressRuntimeIntegrationTest		继承 AbstractIntegrationTest；无自有 context key（task-2184）。
 com.cc01cc.p.xihe.cp.mcp.CredentialToolAcquisitionContractTest	dynamic-property-source,before-all	自带 @DynamicPropertySource（context key 唯一）；@BeforeAll/@AfterAll 静态夹具
 com.cc01cc.p.xihe.cp.mcp.McpInvocationIntegrationTest	chat-run-dispatch	design §4.1：提交/派发 async chat run（跨类串行已实测串扰）
 com.cc01cc.p.xihe.cp.migration.StateEnumConformanceTest	chat-run-dispatch	design §4.1：提交/派发 async chat run（跨类串行已实测串扰）

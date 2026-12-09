@@ -171,10 +171,10 @@ class ChatModelResolutionMvpIntegrationTest extends AbstractIntegrationTest {
                 () -> submit(fixture, bound, "after revision drift"));
         assertEquals("API_TYPE_REBIND_REQUIRED", refused.getCode());
         assertEquals("connection_revision_changed", refused.getExtra().get("reason"));
-        assertEquals(runsBeforeRefusal, jdbcTemplate.queryForObject(
+        assertEquals(runsBeforeRefusal + 1, jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM chat_runs WHERE session_id = CAST(? AS UUID)", Long.class,
                 bound.getId().toString()),
-                "refusal happens before the Run row is written");
+                "refusal leaves exactly one failed Run trace");
 
         Session unbound = unboundSession(fixture);
         com.cc01cc.p.xihe.cp.entity.ChatRun run = submit(fixture, unbound, "unbound after drift").run();

@@ -25,6 +25,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -137,9 +138,11 @@ class SessionParticipantHttpTest extends AbstractIntegrationTest {
 
     @Test
     void deleteSoftDisablesAndTheRowStaysVisible() throws Exception {
+        AuthResponse invited = register("P623 Delete Target");
         Reply added = send(ownerToken, "POST", participantsPath(),
                 """
-                {"principalKind":"HUMAN","principalId":"%s","role":"MEMBER"}""".formatted(ownerId));
+                {"principalKind":"HUMAN","principalId":"%s","role":"MEMBER"}"""
+                        .formatted(invited.getUser().getId()));
         assertEquals(201, added.status(), added.body().toString());
         String participantId = added.body().path("participantId").asText();
 
@@ -210,15 +213,11 @@ class SessionParticipantHttpTest extends AbstractIntegrationTest {
 
     @Test
     void speakAsIsTrueForTheOwnerAndFalseForEveryoneElse() throws Exception {
-        assertEquals(201, send(ownerToken, "POST", participantsPath(),
-                """
-                {"principalKind":"HUMAN","principalId":"%s","role":"MEMBER"}""".formatted(ownerId)).status());
-
         JsonNode ownerView = send(ownerToken, "GET", participantsPath(), null).body();
         assertTrue(ownerView.path("capabilities").path("speakAs").asBoolean(),
                 "the owner can speak as themselves");
-        assertTrue(find(ownerView.path("participants"), ownerId).path("selfOwned").asBoolean(),
-                "the owner's own HUMAN row is a legal speak-as target: " + ownerView);
+        assertNull(find(ownerView.path("participants"), ownerId),
+                "the owner is derived from the Session row and has no persisted HUMAN row: " + ownerView);
 
         // A workspace OWNER who does not own this conversation: manage may be true, speakAs is not.
         AuthResponse other = register("P623 Other Owner");

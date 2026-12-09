@@ -248,7 +248,7 @@ class CrossPrincipalDelegationCapIntegrationTest extends AbstractReusableIntegra
     }
 
     /**
-     * task-1373: a Session no longer freezes a cap column. Its authorization level is its PRIMARY
+     * task-1373: a Session no longer freezes a cap column. Its authorization level is its default-TO
      * participant's workspace binding cap — the same row every hop of the path is intersected with.
      */
     private List<String> snapshotAtoms(Session session) {
@@ -256,7 +256,8 @@ class CrossPrincipalDelegationCapIntegrationTest extends AbstractReusableIntegra
                 "SELECT a->>'actionClass' FROM workspace_agents w,"
                         + " jsonb_array_elements(w.permissions_snapshot) a"
                         + " WHERE w.workspace_id = ? AND w.principal_id = (SELECT principal_id"
-                        + " FROM session_participants WHERE session_id = ? AND role = 'PRIMARY')",
+                        + " FROM session_participants WHERE session_id = ?"
+                        + " ORDER BY order_index LIMIT 1)",
                 String.class, workspaceId, session.getId());
     }
 

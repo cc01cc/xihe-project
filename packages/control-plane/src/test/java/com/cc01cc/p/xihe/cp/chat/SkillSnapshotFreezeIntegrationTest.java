@@ -21,6 +21,7 @@ import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
 import com.cc01cc.p.xihe.cp.service.BranchPathService;
 import com.cc01cc.p.xihe.cp.service.ContextTemplateSourceService;
+import com.cc01cc.p.xihe.cp.service.SessionGrantService;
 import com.cc01cc.p.xihe.cp.skill.SkillBindingRepository;
 import com.cc01cc.p.xihe.cp.skill.Skill;
 import com.cc01cc.p.xihe.cp.skill.SkillBinding;
@@ -111,6 +112,9 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private ContextTemplateSourceService contextSources;
+
+    @Autowired
+    private SessionGrantService sessionGrants;
 
     @Autowired
     private WorkspaceFixture workspaceFixture;
@@ -302,6 +306,7 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
         child.setContextTemplateSnapshot(parent.getContextTemplateSnapshot());
         child.setSkillsSnapshot(SkillCatalogSnapshotService.inherited(parent.getSkillsSnapshot()));
         chatRuns.saveAndFlush(child);
+        sessionGrants.freezeForRun(child.getId().toString(), child.getSessionId());
 
         assertEquals(SkillCatalogSnapshotService.SNAPSHOT_SOURCE_INHERITED,
                 child.getSkillsSnapshot().path("snapshotSource").asText());

@@ -254,12 +254,12 @@ class AgentDisabledChatAdmissionPgHttpTest extends AbstractIntegrationTest {
 
     /**
      * task-1365 keeps an ordinary message legal when the Session has no addressee: disabling the
-     * Agent must not turn "just say something in this conversation" into a refusal. The same holds
-     * for the explicit-empty-TO suppression (D-1273): it never dispatches a model, so it keeps its
-     * terminal {@code suppressed_no_responder} outcome instead of 409.
+     * Agent must not turn "just say something in this conversation" into a refusal. task-2197 also
+     * makes an explicit empty TO a message-only send: it never dispatches a model and therefore
+     * creates no Run.
      */
     @Test
-    void ordinaryMessageAndExplicitSuppressionStillPersistWithTheAgentDisabled() {
+    void ordinaryMessageAndExplicitEmptySelectionStayMessageOnlyWithTheAgentDisabled() {
         fixture("message-only");
         assertEquals(HttpStatus.NO_CONTENT, disable().getStatusCode());
         long beforeMessages = userMessageCount();
@@ -273,15 +273,13 @@ class AgentDisabledChatAdmissionPgHttpTest extends AbstractIntegrationTest {
 
         ResponseEntity<Map> suppressed = postChat(Map.of("toParticipantIds", List.of()));
         assertEquals(HttpStatus.ACCEPTED, suppressed.getStatusCode(), String.valueOf(suppressed.getBody()));
-        assertEquals("primary_suppressed", suppressed.getBody().get("reason"),
-                "explicit-empty TO keeps its D-1273 suppression instead of 409");
-        assertEquals("suppressed_no_responder", suppressed.getBody().get("terminalOutcome"));
+        assertEquals("message_only", suppressed.getBody().get("status"));
+        assertNull(suppressed.getBody().get("runId"),
+                "explicit-empty TO is message-only under the task-2197 default-TO model");
         assertEquals(beforeMessages + 2, userMessageCount(),
-                "the suppression still persists the user Message");
-        String suppressedRunId = String.valueOf(suppressed.getBody().get("runId"));
-        ChatRun suppressedRun = runs.findById(UUID.fromString(suppressedRunId)).orElseThrow();
-        assertEquals("succeeded", suppressedRun.getStatus(),
-                "the suppression Run is terminal with no Agent dispatched to the disabled principal");
+                "both sends still persist the user Message");
+        assertTrue(chatRuns().isEmpty(),
+                "neither an empty default nor an explicit empty selection may create a Run");
     }
 
     /**
@@ -297,6 +295,10 @@ class AgentDisabledChatAdmissionPgHttpTest extends AbstractIntegrationTest {
                 UUID.fromString(sessionId),
                 SessionParticipant.KIND_AGENT, alwaysMember.getId(), SessionParticipant.ROLE_MEMBER,
                 20, SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS));
+        List<SessionParticipant> roster =
+                participants.findBySessionIdOrderByOrderIndexAsc(UUID.fromString(sessionId));
+        roster.forEach(row -> row.setDeliveryDefaults(new String[0]));
+        participants.saveAllAndFlush(roster);
         assertEquals(HttpStatus.NO_CONTENT, disableParticipant(alwaysMember.getId()).getStatusCode());
         long beforeMessages = userMessageCount();
         int beforeRuns = chatRuns().size();

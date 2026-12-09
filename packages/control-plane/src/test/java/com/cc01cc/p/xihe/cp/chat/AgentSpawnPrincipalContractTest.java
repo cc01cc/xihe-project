@@ -99,6 +99,9 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
     private com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService apiRequestTemplates;
 
     @Autowired
+    private com.cc01cc.p.xihe.cp.service.SessionGrantService sessionGrants;
+
+    @Autowired
     private MessageRepository messageRepository;
 
     @Autowired
@@ -811,6 +814,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
                 "restricted-parent-" + parentRunId, "restricted-parent-hash", "provider", "model", "workspace", "running");
         restrictedParentRun.setAgentPrincipalId(restricted.getId());
         chatRunRepository.saveAndFlush(restrictedParentRun);
+        sessionGrants.freezeForRun(parentRunId, parentSession.getId().toString());
         fixtureRunIds.add(parentRunId);
         bindPrimaryParticipant(parentSession.getId().toString(), restricted.getId().toString());
         String toolCallId = UUID.randomUUID().toString();
@@ -835,10 +839,12 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         sessionRepository.saveAndFlush(parentSession);
 
         String parentRunId = UUID.randomUUID().toString();
-        chatRunRepository.saveAndFlush(new ChatRun(
+        ChatRun crossWorkspaceRun = new ChatRun(
                 parentRunId, parentSession.getId().toString(), userId, otherWorkspaceId,
                 "cross-workspace-parent-" + parentRunId, "cross-workspace-parent-hash",
-                "provider", "model", "workspace", "running"));
+                "provider", "model", "workspace", "running");
+        chatRunRepository.saveAndFlush(crossWorkspaceRun);
+        sessionGrants.freezeForRun(parentRunId, parentSession.getId().toString());
         String toolCallId = UUID.randomUUID().toString();
         UUID invocationId = seedInvocation(parentSession.getId().toString(), parentRunId,
                 otherWorkspaceId, userId, toolCallId, "read_file", "{\"path\":\"other.md\"}", "agent");
@@ -989,6 +995,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
                 "parent-" + parentRunId, "parent-hash", "provider", "model", "workspace", "running");
         parentRun.setAgentPrincipalId(principalId);
         chatRunRepository.saveAndFlush(parentRun);
+        sessionGrants.freezeForRun(parentRunId, parentSession.getId().toString());
         fixtureRunIds.add(parentRunId);
         bindPrimaryParticipant(parentSession.getId().toString(), principalId.toString());
         String toolCallId = UUID.randomUUID().toString();

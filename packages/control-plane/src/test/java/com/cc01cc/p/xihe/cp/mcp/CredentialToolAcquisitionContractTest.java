@@ -154,6 +154,7 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
     @Autowired private CredentialService credentialService;
     @Autowired private ApprovalService approvalService;
     @Autowired private ConfigService configService;
+    @Autowired private com.cc01cc.p.xihe.cp.service.SessionGrantService sessionGrants;
     @Autowired private ObjectMapper objectMapper;
 
     private String userId;
@@ -208,6 +209,7 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
                 "provider", "model", "workspace", "running");
         run.setAgentPrincipalId(principalId);
         chatRunRepository.saveAndFlush(run);
+        sessionGrants.freezeForRun(runId, sessionId);
     }
 
     @AfterEach

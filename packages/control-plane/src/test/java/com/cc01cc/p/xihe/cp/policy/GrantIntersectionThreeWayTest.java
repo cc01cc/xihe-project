@@ -188,7 +188,7 @@ class GrantIntersectionThreeWayTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * task-1373: a Session no longer freezes a cap column. Its authorization level is its PRIMARY
+     * task-1373: a Session no longer freezes a cap column. Its authorization level is its default-TO
      * participant's workspace binding cap — the same row {@code GrantAuthorizationService} intersects
      * for every hop of the path.
      */
@@ -196,7 +196,7 @@ class GrantIntersectionThreeWayTest extends AbstractReusableIntegrationTest {
         return jdbcTemplate.queryForList(
                 "SELECT (a::jsonb)->>'actionClass' FROM session_participants p,"
                         + " unnest(p.session_permission) a"
-                        + " WHERE p.session_id = ? AND p.role = 'PRIMARY'",
+                        + " WHERE p.session_id = ? ORDER BY p.order_index LIMIT 1",
                 String.class, session.getId());
     }
 

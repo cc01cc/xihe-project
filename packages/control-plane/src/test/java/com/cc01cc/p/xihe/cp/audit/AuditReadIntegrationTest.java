@@ -86,7 +86,8 @@ class AuditReadIntegrationTest extends AbstractReusableIntegrationTest {
 
     private static final String VALID_APPROVAL_POLICY = "{\"effect\":\"ask\",\"sourceLayer\":\"builtin\","
             + "\"matchedRule\":null,\"reason\":\"manual approval required\","
-            + "\"mode\":\"manual\",\"actionClass\":\"write\",\"shape\":\"structured\"}";
+            + "\"mode\":\"manual\",\"actionClass\":\"write\",\"shape\":\"structured\","
+            + "\"principalId\":null}";
 
     @Autowired private UserRepository userRepository;
     @Autowired private WorkspaceRepository workspaceRepository;

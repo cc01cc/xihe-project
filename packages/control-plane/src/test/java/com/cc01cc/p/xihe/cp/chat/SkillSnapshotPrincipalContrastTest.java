@@ -20,6 +20,7 @@ import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
+import com.cc01cc.p.xihe.cp.service.SessionGrantService;
 import com.cc01cc.p.xihe.cp.skill.Skill;
 import com.cc01cc.p.xihe.cp.skill.SkillBinding;
 import com.cc01cc.p.xihe.cp.skill.SkillBindingRepository;
@@ -116,6 +117,9 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
 
     @Autowired
     private ApiRequestTemplateService templates;
+
+    @Autowired
+    private SessionGrantService sessionGrants;
 
     @Autowired
     private SkillRepository skills;
@@ -275,6 +279,7 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
                 "spawn-principal-hash", "provider", "model", "workspace", "running");
         parent.setAgentPrincipalId(fixture.sessionPrincipal().getId());
         chatRuns.saveAndFlush(parent);
+        sessionGrants.freezeForRun(parent.getId().toString(), parent.getSessionId());
         String toolCallId = UUID.randomUUID().toString();
         SpawnTestSupport.seedAgentInvocation(invocations, fixture.session().getId().toString(),
                 parent.getId().toString(), fixture.workspace().getId().toString(),

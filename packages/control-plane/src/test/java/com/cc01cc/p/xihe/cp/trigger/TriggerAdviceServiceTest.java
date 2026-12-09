@@ -368,7 +368,7 @@ class TriggerAdviceServiceTest {
                 INSERT INTO session_participants (
                     id, session_id, principal_kind, principal_id, role, order_index,
                     wake_policy, respond_policy
-                ) VALUES (?, ?, 'AGENT', ?, 'PRIMARY', 10, 'ALL_MESSAGES', 'ALWAYS')
+                ) VALUES (?, ?, 'AGENT', ?, 'MEMBER', 10, 'ALL_MESSAGES', 'ALWAYS')
                 """, UUID.randomUUID(), sessionId, principalId);
         jdbc.update("INSERT INTO session_branches (id, session_id) VALUES (?, ?)",
                 branchId, sessionId);

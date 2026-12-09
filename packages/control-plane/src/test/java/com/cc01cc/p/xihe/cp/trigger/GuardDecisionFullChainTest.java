@@ -100,7 +100,7 @@ class GuardDecisionFullChainTest extends AbstractIntegrationTest {
         jdbc.update("""
                 INSERT INTO session_participants (id, session_id, principal_kind, principal_id,
                                                   role, order_index, wake_policy, respond_policy)
-                VALUES (?, ?, 'AGENT', ?, 'PRIMARY', 10, 'ALL_MESSAGES', 'ALWAYS')
+                VALUES (?, ?, 'AGENT', ?, 'MEMBER', 10, 'ALL_MESSAGES', 'ALWAYS')
                 """, UUID.randomUUID(), sessionId, guardId);
         jdbc.execute("TRUNCATE decision_ledger, trigger_deliveries, trigger_subscriptions, "
                 + "trigger_events CASCADE");
@@ -130,7 +130,9 @@ class GuardDecisionFullChainTest extends AbstractIntegrationTest {
 
         assertEquals("approved", jdbc.queryForObject(
                 "SELECT state FROM approval_requests WHERE request_id = ?", String.class, requestId));
-        assertNotNull(relayed.get(), "the real bridge reached ApprovalService.decide");
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5))
+                .untilAsserted(() -> assertNotNull(
+                        relayed.get(), "the real bridge reached ApprovalService.decide"));
         List<DecisionLedgerStore.LedgerRow> rows = new DecisionLedgerStore(jdbc).forSubject(
                 DecisionGuardRecord.SubjectKind.APPROVAL, requestId.toString());
         assertEquals(1, rows.size());

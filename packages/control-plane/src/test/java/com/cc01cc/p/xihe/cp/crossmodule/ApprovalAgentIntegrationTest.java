@@ -152,11 +152,13 @@ class ApprovalAgentIntegrationTest extends AbstractWireMockTest {
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals("accepted", response.getBody().get("status"));
-        wireMock.verify(postRequestedFor(urlEqualTo("/internal/v1/agent/approval/respond"))
-                .withHeader("Authorization", containing("Bearer dev-token-not-secure"))
-                .withHeader("Content-Type", containing("application/json"))
-                .withRequestBody(equalToJson("{\"requestId\":\"" + requestId
-                        + "\",\"approved\":true,\"decision\":\"once\"}")));
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5))
+                .untilAsserted(() -> wireMock.verify(
+                        postRequestedFor(urlEqualTo("/internal/v1/agent/approval/respond"))
+                                .withHeader("Authorization", containing("Bearer dev-token-not-secure"))
+                                .withHeader("Content-Type", containing("application/json"))
+                                .withRequestBody(equalToJson("{\"requestId\":\"" + requestId
+                                        + "\",\"approved\":true,\"decision\":\"once\"}"))));
         assertEquals("approved", approvalRepository.findById(UUID.fromString(requestId)).orElseThrow().getState());
     }
 
@@ -176,9 +178,12 @@ class ApprovalAgentIntegrationTest extends AbstractWireMockTest {
                 Map.class);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        wireMock.verify(postRequestedFor(urlEqualTo("/internal/v1/agent/approval/respond"))
-                .withRequestBody(equalToJson("{\"requestId\":\"" + requestId
-                        + "\",\"approved\":false,\"decision\":\"reject\",\"feedback\":\"use append mode\"}")));
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5))
+                .untilAsserted(() -> wireMock.verify(
+                        postRequestedFor(urlEqualTo("/internal/v1/agent/approval/respond"))
+                                .withRequestBody(equalToJson("{\"requestId\":\"" + requestId
+                                        + "\",\"approved\":false,\"decision\":\"reject\","
+                                        + "\"feedback\":\"use append mode\"}"))));
         assertEquals("rejected", approvalRepository.findById(UUID.fromString(requestId)).orElseThrow().getState());
     }
 

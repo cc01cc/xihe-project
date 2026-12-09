@@ -365,7 +365,7 @@ class UserQuestionsMigrationTest {
     private static UUID insertParticipant(UUID sessionId) throws SQLException {
         UUID participantId = UUID.randomUUID();
         execute("INSERT INTO session_participants (id, session_id, principal_kind, principal_id,"
-                        + " role, order_index) VALUES (?, ?, 'AGENT', ?, 'PRIMARY', 10)",
+                        + " role, order_index) VALUES (?, ?, 'AGENT', ?, 'MEMBER', 10)",
                 participantId, sessionId, UUID.randomUUID());
         return participantId;
     }

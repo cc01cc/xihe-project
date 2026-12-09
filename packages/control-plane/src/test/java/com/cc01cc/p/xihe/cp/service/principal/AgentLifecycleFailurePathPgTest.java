@@ -346,7 +346,7 @@ class AgentLifecycleFailurePathPgTest extends AbstractIntegrationTest {
     private UUID participantIdForSession() {
         return UUID.fromString(jdbc.queryForObject(
                 "select CAST(id AS VARCHAR) from session_participants where CAST(session_id AS VARCHAR) = ?"
-                        + " and role = 'PRIMARY'", String.class, sessionId.toString()));
+                        + " and role = 'MEMBER'", String.class, sessionId.toString()));
     }
 
     private HttpHeaders headers(String token) {
