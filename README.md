@@ -202,6 +202,21 @@ without an English version remain in the Chinese original.
 | [spec/README.md](spec/README.md) | Project-level contract entry; not rendered by the documentation site |
 | [AGENTS.md](AGENTS.md) | Development guide and project conventions |
 
+### MVP acceptance entry
+
+The MVP milestone is the only milestone; `M0`–`M4` are gates and `W1`–`W5` are acceptance
+dimensions. The acceptance entry is `internal/A03-xihe/milestones/`;
+the retired acceptance contract remains history only:
+
+```bash
+onekit a03 milestones list
+node A03-xihe/scripts/mvp-verify.mjs --help
+```
+
+`mvp-verify.mjs` still reads the retired contract row set and its default `--contract` path
+does not exist; pass `--contract internal/A03-xihe/docs/history/standards/xh-mvp-acceptance-contract-v1.md`
+until a separate card migrates the verifier.
+
 ## 7. Philosophy
 
 **An Agent is not a tool; it is a role on the team.**
