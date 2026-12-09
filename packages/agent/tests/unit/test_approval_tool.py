@@ -11,10 +11,8 @@ from xihe_agent.adapters.approval_tool import (
     ApprovalAgentTool,
     ApprovalCoordinator,
     ApprovalExpiredError,
-    ApprovalInput,
     ApprovalProtocolError,
     ApprovalRejectedError,
-    ApprovalTool,
     is_valid_approval_request_id,
     parse_approval_expiry,
     redact_approval_details,
@@ -24,79 +22,68 @@ from xihe_agent.interfaces.context import AgentContext
 
 @pytest.fixture
 def tool():
-    return ApprovalTool()
+    return ApprovalAgentTool(timeout_seconds=1)
 
 
 def test_approval_tool_creation(tool):
     assert tool.name == "request_approval"
     assert "human approval" in tool.description
-    assert tool.args_schema == ApprovalInput
-    assert tool.pending_requests == {}
-    assert tool.pending_payloads == {}
-    assert tool.approval_results == {}
+    assert tool.spec.input_schema["required"] == ["action"]
+    assert tool.coordinator.pending_requests == {}
+    assert tool.coordinator.pending_payloads == {}
+    assert tool.coordinator.approval_results == {}
 
 
 @pytest.mark.asyncio
 async def test_approval_pending(tool):
-    async def track_approval(tool, action, details):
-        result = await tool._arun(action=action, details=details)
-        return result
+    published: list[dict] = []
+    context = _make_context("legacy-pending", {"runId": "run-pending"})
+    context.metadata[APPROVAL_EVENT_SINK_KEY] = _publishing_sink(published)
 
-    async def resolve_later(tool, action, details):
-        import asyncio
-
-        await asyncio.sleep(0.01)
-        for rid, payload in list(tool.pending_payloads.items()):
-            tool.resolve_approval(rid, True)
-
-    import asyncio
-
-    result = await asyncio.gather(
-        track_approval(tool, "delete file", details="/tmp/test.txt"),
-        resolve_later(tool, "delete file", details="/tmp/test.txt"),
+    request_task = asyncio.create_task(
+        tool.execute({"action": "delete file", "details": "/tmp/test.txt"}, context)
     )
+    await _wait_for_published(published)
 
     pending = tool.get_pending()
-    assert len(pending) == 0
+    assert len(pending) == 1
+    assert pending[0]["requestId"] == published[0]["requestId"]
+    assert pending[0]["action"] == "delete file"
+    assert pending[0]["details"] == "/tmp/test.txt"
 
-    approved_result = result[0]
-    assert "Approved" in approved_result
+    tool.resolve_approval(published[0]["requestId"], True)
+    approved_result = await request_task
+    assert approved_result["status"] == "approved"
 
 
 @pytest.mark.asyncio
 async def test_approval_resolve(tool):
-    import asyncio
+    published: list[dict] = []
+    context = _make_context("legacy-resolve")
+    context.metadata[APPROVAL_EVENT_SINK_KEY] = _publishing_sink(published)
 
-    async def request_and_resolve():
-        result = await tool._arun(action="format disk", details="/dev/sda")
-        return result
+    request_task = asyncio.create_task(tool.execute({"action": "format disk", "details": "/dev/sda"}, context))
+    await _wait_for_published(published)
 
-    async def do_resolve(tool):
-        await asyncio.sleep(0.01)
-        for rid in list(tool.pending_payloads.keys()):
-            tool.resolve_approval(rid, True)
-
-    result = await asyncio.gather(request_and_resolve(), do_resolve(tool))
-
-    assert "Approved" in result[0]
+    request_id = published[0]["requestId"]
+    assert tool.resolve_approval(request_id, True) is True
+    result = await request_task
+    assert result["status"] == "approved"
+    assert result["requestId"] == request_id
 
 
 @pytest.mark.asyncio
 async def test_approval_rejection(tool):
-    import asyncio
+    published: list[dict] = []
+    context = _make_context("legacy-reject")
+    context.metadata[APPROVAL_EVENT_SINK_KEY] = _publishing_sink(published)
 
-    async def request_and_resolve():
-        result = await tool._arun(action="delete database")
-        return result
+    request_task = asyncio.create_task(tool.execute({"action": "delete database"}, context))
+    await _wait_for_published(published)
 
-    async def do_reject(tool):
-        await asyncio.sleep(0.01)
-        for rid in list(tool.pending_payloads.keys()):
-            tool.resolve_approval(rid, False)
-
-    result = await asyncio.gather(request_and_resolve(), do_reject(tool))
-
-    assert "Rejected" in result[0]
+    tool.resolve_approval(published[0]["requestId"], False)
+    with pytest.raises(ApprovalRejectedError):
+        await request_task
 
 
 def test_approval_already_resolved(tool):
@@ -108,13 +95,14 @@ def test_approval_get_pending_returns_list(tool):
     pending = tool.get_pending()
     assert isinstance(pending, list)
 
-    tool.pending_payloads["test-id"] = {
+    tool.coordinator.pending_payloads["test-id"] = {
+        "requestId": "test-id",
         "action": "restart service",
         "details": "nginx",
-        "request_id": "test-id",
     }
     pending = tool.get_pending()
     assert len(pending) == 1
+    assert pending[0]["requestId"] == "test-id"
     assert pending[0]["action"] == "restart service"
 
 

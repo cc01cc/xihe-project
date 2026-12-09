@@ -1,4 +1,4 @@
-from xihe_agent.agent.prompts import PROMPT_LAYERS, XIHE_SYSTEM_PROMPT, build_prompt
+from xihe_agent.agent.prompts import XIHE_SYSTEM_PROMPT, build_prompt
 
 
 def test_system_prompt_template_contains_required_variables():
@@ -32,10 +32,3 @@ def test_template_variables_substitution():
     assert "2025-06-01" in formatted
     assert "custom instruction" in formatted
     assert "xihe Agent" in formatted
-
-
-def test_prompt_layers_contain_required_context():
-    has_user = any("{user_name}" in layer for layer in PROMPT_LAYERS)
-    has_date = any("{current_date}" in layer for layer in PROMPT_LAYERS)
-    assert has_user
-    assert has_date

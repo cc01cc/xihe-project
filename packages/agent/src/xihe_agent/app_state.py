@@ -15,7 +15,6 @@ from uuid import uuid4
 
 from loguru import logger
 
-from xihe_agent.adapters.approval_tool import ApprovalTool
 from xihe_agent.adapters.user_question_tool import UserQuestionTool
 from xihe_agent.cancel_registry import RunCancelRegistry
 from xihe_agent.config_client import ConfigClient, SyncReport
@@ -107,7 +106,6 @@ __all__ = [
     "run_config_resolver",
     "approval_tool",
     "user_question_tool",
-    "legacy_approval_tool",
     "mcp_manager",
     "mcp_shard_registry",
     "McpCompatView",
@@ -179,7 +177,6 @@ user_question_tool = UserQuestionTool()
 # singleton). `mcp_manager` stays as the read-only compatibility view.
 mcp_shard_registry = ShardedMcpRegistry()
 mcp_manager = McpCompatView(mcp_shard_registry)
-legacy_approval_tool = ApprovalTool()
 config_client = ConfigClient(
     cp_url=CP_URL,
     api_token=CP_API_TOKEN,

@@ -29,19 +29,6 @@ XIHE_SYSTEM_PROMPT = """You are xihe Agent, an intelligent assistant powered by 
 
 Available context: {instructions}"""
 
-PROMPT_LAYERS = [
-    "You are an AI assistant in the xihe platform.",
-    "Your responses must be accurate, safe, and helpful.",
-    "Current user context: {user_name}. Today is {current_date}.",
-    "Use the provided tools to answer questions about files, directories, and system state.",
-    "Report tool results faithfully — never fabricate outputs.",
-    "For multi-step operations, use tools sequentially and report progress.",
-    "Answer in Chinese by default unless the user requests otherwise.",
-    "If a tool call fails, explain the error and suggest alternatives.",
-    "After completing all tool calls, synthesize the results into a clear response.",
-]
-
-
 def build_prompt() -> str:
     """Return the xihe system prompt as a plain string template.
 
