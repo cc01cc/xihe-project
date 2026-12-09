@@ -1,7 +1,7 @@
 """
 E2E test: UI dev proxy forwards requests to the control plane.
 Precondition: the host integration runner starts CP/Agent/Runtime/UI
-(`mise run test:integration` or `mise run dev:host`); Compose is not a prerequisite.
+(`mise run test:integration` or `mise run dev`); Compose is not a prerequisite.
 """
 
 import os

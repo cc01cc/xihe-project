@@ -1,8 +1,8 @@
 /**
  * task-1119 — UI 冻结构建的身份戳与新鲜度判定（**唯一实现**）。
  *
- * 为什么抽到这里：`scripts/stack-run.mjs`（frozen 启动门 + `ui-status`）与
- * `scripts/dev-stack.mjs`（`status` 的 `uiBuild` 行）问的是**同一个问题**：
+ * 为什么抽到这里：`packages/xhkit/src/stack-run.mts`（frozen 启动门 + `ui-status`）与
+ * `packages/xhkit/src/dev-stack.mts`（`status` 的 `uiBuild` 行）问的是**同一个问题**：
  * 「这份 dist 是不是 HEAD 构建出来的」。两处各写一遍判定就会出现两个来源两个值
  * —— 与 CP 的 build-info 分叉是同一类事故。
  *

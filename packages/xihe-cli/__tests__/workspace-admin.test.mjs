@@ -157,7 +157,7 @@ test('task-10: workspace create --roots accepts the JSON object array (path + al
 });
 
 
-test('task-10: workspace create --roots maps a JSON string array to objects (wire compat)', async (t) => {
+test('task-10: workspace create --roots rejects a JSON string array (no legacy wire shape)', async (t) => {
   const cp = await startM63Mock();
   t.after(() => cp.close());
 
@@ -165,10 +165,10 @@ test('task-10: workspace create --roots maps a JSON string array to objects (wir
     'workspace', 'create', '--name', 'multi', '--storage-mode', 'direct_attach',
     '--roots', '["C:/data/a","C:/data/b"]', '--json',
   ], { env: cp.env, promptSecret: noPrompt, stderr: sink() });
-  assert.equal(result.exitCode, 0, JSON.stringify(result.error));
-
-  const post = cp.hits('POST', '/api/v1/workspaces');
-  assert.deepEqual(post[0].body.roots, [{ path: 'C:/data/a' }, { path: 'C:/data/b' }]);
+  assert.equal(result.exitCode, 2, JSON.stringify(result.error));
+  assert.equal(result.error.code, 'INVALID_ARGUMENT');
+  assert.match(result.error.message, /must be an object \{path, alias\?\}/);
+  assert.equal(cp.hits('POST', '/api/v1/workspaces').length, 0);
 });
 
 

@@ -60,7 +60,7 @@ import java.util.regex.Pattern;
  * control plane (D32-02 measurement), so the launcher reuses that runtime instead of adding a
  * second ~80 MB runtime just to execute a few hundred lines of supervision logic.
  *
- * <p>What it does (the same five-phase contract as {@code scripts/lib/service-supervisor.mjs},
+ * <p>What it does (the same five-phase contract as {@code packages/xhkit/src/lib/service-supervisor.mts},
  * PLAN-0632 M2-1 — this is a port, not a second design):
  *
  * <pre>
@@ -91,7 +91,7 @@ public final class Launcher {
 
     /**
      * Readiness budgets. Numbers and their evidence are copied from
-     * {@code scripts/lib/service-supervisor.mjs} so the two implementations cannot drift silently.
+     * {@code packages/xhkit/src/lib/service-supervisor.mts} so the two implementations cannot drift silently.
      */
     private static final long PG_TIMEOUT_MS = 45_000;
     private static final long CP_TIMEOUT_MS = 240_000;
@@ -128,7 +128,7 @@ public final class Launcher {
     /**
      * PLAN-0650 A-1: the two signatures the CP security validator emits
      * ({@code SecurityDefaultsValidator}). They are a cross-module contract — the CP owns the
-     * texts, this launcher only consumes them — so {@code scripts/pkg/launcher-security.test.mjs}
+     * texts, this launcher only consumes them — so {@code packages/pkg/launcher-security.test.mjs}
      * pins both literals: an upstream rewrite must fail that test rather than silently disarm
      * the gate.
      *
@@ -192,7 +192,7 @@ public final class Launcher {
     static final String CODE_SECRETS_ACL = "LAUNCHER_SECRETS_ACL_UNHARDENED";
 
     /**
-     * Enforcement convention, proved by {@code scripts/pkg/launcher-security.test.mjs}: every line
+     * Enforcement convention, proved by {@code packages/pkg/launcher-security.test.mjs}: every line
      * that reads the secrets file carries the literal marker {@code launcher-secret-read-ok:} in
      * its comment, so "no bare {@code getProperty} reaches an env map" is a machine-checked
      * invariant instead of a code-review habit. There is deliberately no Java constant for it — a
@@ -2526,7 +2526,7 @@ public final class Launcher {
     private Map<String, Integer> readPorts(Path file) throws IOException {
         if (!Files.isRegularFile(file)) {
             throw new LauncherException("ports.json 不存在：" + file,
-                    "安装包不完整：ports.json 由构建期从 scripts/lib/stack-ports.mjs 生成（D32-11），重新安装即可");
+                    "安装包不完整：ports.json 由构建期从 packages/xhkit/src/lib/stack-ports.mts 生成（D32-11），重新安装即可");
         }
         return portsFromText(Files.readString(file, StandardCharsets.UTF_8), file.toString());
     }
@@ -3502,7 +3502,7 @@ public final class Launcher {
      * instead of a {@code null} that the child receives as the literal 4-character string
      * {@code null} (PLAN-0650 M0 probe). Each read carries the literal marker
      * {@code launcher-secret-read-ok:} in its comment, so
-     * {@code scripts/pkg/launcher-security.test.mjs} can prove no bare read slipped back in.
+     * {@code packages/pkg/launcher-security.test.mjs} can prove no bare read slipped back in.
      */
     private static String requireSecret(Properties props, String key) {
         String value = props.getProperty(key); // launcher-secret-read-ok: the sanctioned reader
@@ -4460,7 +4460,7 @@ public final class Launcher {
         String noProxy = env.get("NO_PROXY");
         if (noProxy != null && (noProxy.contains("[") || noProxy.contains("]"))) {
             // Bracketed IPv6 literals break httpx URLPatterns in the Agent (`Invalid port ':1]'`),
-            // the same defect scripts/stack-run.mjs and the Node supervisor already scrub.
+            // the same defect packages/xhkit/src/stack-run.mts and the Node supervisor already scrub.
             env.put("NO_PROXY", scrubNoProxy(noProxy));
             env.put("no_proxy", scrubNoProxy(env.getOrDefault("no_proxy", noProxy)));
         }

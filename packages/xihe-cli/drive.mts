@@ -21,7 +21,7 @@
  * </ul>
  *
  * <h3>为什么 `validateDriveReceipt` 不直接调 `validateReceipt` 就完事（必须说清）</h3>
- * <p>`scripts/lib/gate-receipt.mjs#validateReceipt` 会做 `if (!GATES[r.gate]) problems.push('未知门 …')`
+ * <p>`packages/xhkit/src/lib/gate-receipt.mts#validateReceipt` 会做 `if (!GATES[r.gate]) problems.push('未知门 …')`
  * —— 它的结构判据全都可复用，**唯独这一条成员资格检查对 drive 恒假**。所以本文件的做法是：
  * 先调共享校验器，再按白名单减去一类问题，白名单是「**消息形态 + gate 取值**」双重限制：</p>
  * <pre>

@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-// task-43: 从 `scripts/xihe-cli/login-lock.mjs`（BL-396）抽出的**通用文件锁原语**。
+// task-43: 从 `packages/xihe-cli/login-lock.mts`（BL-396）抽出的**通用文件锁原语**。
 //
 // 为什么抽：登录锁那套 `wx` 独占 + staleness（pid 死 / 超龄）+ **pid 守卫的 release** 已被
-// `scripts/xihe-cli.test.mjs` 钉住；测试锁（`cp-test-run.mjs`）需要同一套语义但生命周期不同
+// `packages/xihe-cli/__tests__` 钉住；测试锁（`packages/xhkit/src/cp-test-run.mts`）需要同一套语义但生命周期不同
 // （fail-fast、不排队、锁在 target 目录内）。复制一份等于允许两套锁语义各自漂移。
 //
 // 边界：这里只放**与业务无关的原语**。登录锁的等待/backoff/reuse 逻辑留在 login-lock.mjs

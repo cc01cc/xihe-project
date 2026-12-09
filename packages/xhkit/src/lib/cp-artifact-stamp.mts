@@ -19,7 +19,7 @@
  * build is a separate question, answered by `verifyJarRepackaged()` in `cp-jar-sidecar.mjs`, which
  * both producers must call before stamping.
  *
- * Both producers in `scripts/e2e-host.mjs` call this and nothing else: `e2e-host-readiness.test.mjs`
+ * Both producers in `packages/xhkit/src/e2e-host.mts` call this and nothing else: `e2e-host-readiness.test.mts`
  * asserts there are no direct `writeBuildInfo` / `writeSidecarForJar` call sites left, so a future
  * branch cannot write half a pair.
  */
@@ -67,7 +67,7 @@ export function stampCpArtifact({ projectDir, targetDir, jarPath, writtenBy, run
   // skipped packaging — which `maven-jar-plugin` does silently when the jar is newer than the classes.
   // That is exactly what happened in task-42 Run A. The content-level defence lives in
   // `verifyJarRepackaged()` (in `cp-jar-sidecar.mjs`, the module that owns the jar's byte identity),
-  // and both producers in `scripts/e2e-host.mjs` must call it.
+  // and both producers in `packages/xhkit/src/e2e-host.mts` must call it.
   const sidecar = writeSidecarForJar({ projectDir, jarPath, writtenBy, run, ...sidecarDeps })
   return { head, buildInfo, sidecar, paired: buildInfo.ok && sidecar.ok === true }
 }

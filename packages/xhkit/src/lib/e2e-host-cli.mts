@@ -1,11 +1,11 @@
 /**
  * PLAN-0664 (BL-267): e2e-host CLI 三处易错的**纯判定**层。
  *
- * 为什么单独一个模块：`scripts/e2e-host.mjs` 是 2700 行的编排脚本，参数判定混在里面只能靠
+ * 为什么单独一个模块：`packages/xhkit/src/e2e-host.mts` 是 2700 行的编排脚本，参数判定混在里面只能靠
  * "跑一遍看结果"验证；而这三条恰恰是"跑一遍已经晚了"的错误（一次真栈跑 10–25 分钟）。把判定
  * 抽成无 IO、无 `process.env` 读取的纯函数后，三条行为都能用 `node --test` 秒级钉住。
  *
- * 契约（与 `scripts/lib/e2e-rounds.mjs`、`llm-env.mjs` 同构）：
+ * 契约（与 `packages/xhkit/src/lib/e2e-rounds.mts`、`packages/xhkit/src/lib/llm-env.mts` 同构）：
  * - 不读 env、不读文件、不 spawn、不绑定端口：调用方传值，本模块只回答"该说什么/该不该停"。
  * - 返回 `{ action: 'ok' | 'warn' | 'refuse', message }`；调用方负责打印与退出码。
  * - 消息必须同时给出「冲突双方取值」与「至少一条可执行修法」——只说"参数冲突"等于没说。

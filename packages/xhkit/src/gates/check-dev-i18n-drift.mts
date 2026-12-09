@@ -30,11 +30,11 @@
  *   d. **不在判据内**：组件名 / `data-testid` / CSS 类 / 参数值域 / 路由表 —— 这些只能人读或另立专用门。
  *
  * 用法
- *   node scripts/check-dev-i18n-drift.mjs                # report-only：有命中仍 exit 0，只打印
- *   node scripts/check-dev-i18n-drift.mjs --json         # 机器可读
- *   node scripts/check-dev-i18n-drift.mjs --coverage     # 追加「en 覆盖」轴（task-1394，同样 report-only）
- *   node scripts/check-dev-i18n-drift.mjs --enforce      # 有命中 exit 1（**手工用；绝对不要接 validate**）
- *   node scripts/check-dev-i18n-drift.mjs --selftest     # 夹具自测，不起任何外部依赖
+ *   node packages/xhkit/src/gates/check-dev-i18n-drift.mts                # report-only：有命中仍 exit 0，只打印
+ *   node packages/xhkit/src/gates/check-dev-i18n-drift.mts --json         # 机器可读
+ *   node packages/xhkit/src/gates/check-dev-i18n-drift.mts --coverage     # 追加「en 覆盖」轴（task-1394，同样 report-only）
+ *   node packages/xhkit/src/gates/check-dev-i18n-drift.mts --enforce      # 有命中 exit 1（**手工用；绝对不要接 validate**）
+ *   node packages/xhkit/src/gates/check-dev-i18n-drift.mts --selftest     # 夹具自测，不起任何外部依赖
  *
  * task-1394（用户裁定 2026-11-27：**MVP 前只维护中文，定稿后统一翻译 en**）：
  *   「改一侧必须同批改另一侧」这条硬规则在三处都不成立 —— 真树上 en 缺篇 11 份、本工具本就
@@ -213,7 +213,7 @@ export function renderCoverage(c) {
         }
     }
     lines.push(`[dev-i18n-drift] 本轴 report-only：MVP 前只维护中文（见 docs/AGENTS.md「双语节奏」），覆盖率低**不判红**。`);
-    lines.push(`              要卡发布用 node internal/A03-xihe/scripts/xh-mvp-verify.mjs --release（coverage<100% 才 exit 1）。`);
+    lines.push(`              要卡发布用 node scripts/mvp-verify.mjs --release（coverage<100% 才 exit 1）。`);
     return lines;
 }
 
@@ -1163,7 +1163,7 @@ function runSelftest() {
 // task-1394：整段收进 isMain 守卫。原来模块**一被 import 就跑 main 并 process.exit(0)** ——
 // 任何 `import { computeCoverage } from "check-dev-i18n-drift.mjs"` 的调用方（含 `node --test`
 // 的测试文件）都会在加载阶段直接退出、一条断言都不执行，且退出码还是 0（假绿）。
-// 直接 `node scripts/check-dev-i18n-drift.mjs` 的行为一字未变。
+// 直接 `node packages/xhkit/src/gates/check-dev-i18n-drift.mts` 的行为一字未变。
 const isMain =
     process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 if (isMain) try {

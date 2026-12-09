@@ -1235,7 +1235,7 @@ export async function runCommand(argv: string[], dependencies: any = {}) {
       ? error
       : new CliError('UNEXPECTED_ERROR', 'The command failed unexpectedly; sensitive details were not printed.');
     return {
-      exitCode: cliError.exitCode ?? exitCodeFor(cliError.code, env),
+      exitCode: cliError.exitCode ?? exitCodeFor(cliError.code),
       json,
       error: {
         code: cliError.code,

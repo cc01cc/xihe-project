@@ -152,3 +152,173 @@ test.describe("会话矩阵 M8 — 工具与命令过程", () => {
         await expect(cards.nth(1), "second call second").toContainText("exec_command");
     });
 });
+
+// ── M1 @ typeahead（原 session-matrix-mention.spec.ts，task-2177 合并）─────────
+// 覆盖：@ 候选面、↑↓/Enter/Tab/Esc、过滤、停用主体缺席、TO 多选。
+
+async function openMentionComposer(page: Page): Promise<void> {
+    await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`);
+    await expect(page.getByTestId("chat-input"), "composer mounts").toBeVisible({
+        timeout: LONG_TIMEOUT_MS,
+    });
+}
+
+test.describe("会话矩阵 M1 — @ typeahead 键盘", () => {
+    test.beforeEach(async ({ page }) => {
+        await setupMockAuth(page);
+        await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "Matrix M1" }] });
+        await setupMockParticipants(page, SESSION_ID);
+    });
+
+    test("输入 @ 打开统一候选面，mention 组渲染参与者", async ({ page }) => {
+        await openMentionComposer(page);
+        const input = page.getByTestId("chat-input");
+        await input.fill("@");
+        const menu = page.getByTestId("chat-input-trigger-menu");
+        await expect(menu, "mention listbox opens on @").toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        const options = menu.getByRole("option");
+        await expect(options.first(), "at least one candidate").toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        expect(await options.count(), "roster yields multiple candidates").toBeGreaterThanOrEqual(
+            2,
+        );
+        await expect(menu.getByText("Owner One"), "roster human visible").toBeVisible();
+        await expect(menu.getByText("Agent Alpha"), "roster agent visible").toBeVisible();
+        await expect(menu.getByText("Agent Retired"), "disabled agent must not appear").toHaveCount(
+            0,
+        );
+    });
+
+    test("↑↓ 在候选间循环并用 aria-selected 标出当前项", async ({ page }) => {
+        await openMentionComposer(page);
+        const input = page.getByTestId("chat-input");
+        await input.fill("@");
+        const menu = page.getByTestId("chat-input-trigger-menu");
+        await expect(menu).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        const options = menu.getByRole("option");
+        await expect(options.first()).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        const initialSelected = await options.evaluateAll((nodes) =>
+            nodes.map((node) => node.getAttribute("aria-selected") === "true"),
+        );
+        expect(initialSelected.filter(Boolean).length, "exactly one active option").toBe(1);
+        await input.press("ArrowDown");
+        const afterDown = await options.evaluateAll((nodes) =>
+            nodes.map((node) => node.getAttribute("aria-selected") === "true"),
+        );
+        expect(afterDown.filter(Boolean).length).toBe(1);
+        expect(afterDown.indexOf(true), "active index moves down").not.toBe(
+            initialSelected.indexOf(true),
+        );
+        await input.press("ArrowUp");
+        const afterUp = await options.evaluateAll((nodes) =>
+            nodes.map((node) => node.getAttribute("aria-selected") === "true"),
+        );
+        expect(afterUp.indexOf(true), "ArrowUp returns to the initial option").toBe(
+            initialSelected.indexOf(true),
+        );
+    });
+
+    test("Enter 选中当前候选：菜单关闭且草稿里出现该名字", async ({ page }) => {
+        await openMentionComposer(page);
+        const input = page.getByTestId("chat-input");
+        await input.fill("@");
+        const menu = page.getByTestId("chat-input-trigger-menu");
+        await expect(menu).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await input.press("ArrowDown");
+        await input.press("Enter");
+        await expect(menu, "menu closes after pick").toBeHidden({ timeout: EXPECT_TIMEOUT_MS });
+        await expect(input, "mention token inserted").toHaveValue(/@Owner One\s*/, {
+            timeout: ACTION_TIMEOUT_MS,
+        });
+    });
+
+    test("指针点击候选：菜单关闭且草稿里出现该名字", async ({ page }) => {
+        await openMentionComposer(page);
+        const input = page.getByTestId("chat-input");
+        await input.fill("@");
+        const menu = page.getByTestId("chat-input-trigger-menu");
+        await expect(menu).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await menu.getByText("Owner One").click();
+        await expect(menu, "menu closes after pointer pick").toBeHidden({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(input, "pointer inserts the mention").toHaveValue(/@Owner One\s*/, {
+            timeout: ACTION_TIMEOUT_MS,
+        });
+    });
+
+    test("Tab 同样选中当前候选（与 Enter 共用 selectActiveItem）", async ({ page }) => {
+        await openMentionComposer(page);
+        const input = page.getByTestId("chat-input");
+        await input.fill("@");
+        const menu = page.getByTestId("chat-input-trigger-menu");
+        await expect(menu).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await input.press("Tab");
+        await expect(menu, "Tab closes the menu").toBeHidden({ timeout: EXPECT_TIMEOUT_MS });
+        await expect(input, "Tab inserts the mention too").toHaveValue(/@\S+/, {
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+    });
+
+    test("Esc 关闭候选面但保留草稿文本", async ({ page }) => {
+        await openMentionComposer(page);
+        const input = page.getByTestId("chat-input");
+        await input.fill("@");
+        await expect(page.getByTestId("chat-input-trigger-menu")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await input.press("Escape");
+        await expect(page.getByTestId("chat-input-trigger-menu")).toBeHidden({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(input, "draft survives Esc").toHaveValue("@");
+    });
+
+    test("打字过滤：@member 只剩匹配候选（大小写不敏感）", async ({ page }) => {
+        await openMentionComposer(page);
+        const input = page.getByTestId("chat-input");
+        await input.fill("@member");
+        const menu = page.getByTestId("chat-input-trigger-menu");
+        await expect(menu).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
+        await expect(menu.getByText("Member Two"), "matched candidate").toBeVisible();
+        await expect(menu.getByText("Agent Alpha"), "non-matching candidate filtered").toHaveCount(
+            0,
+        );
+        await expect(menu.getByText("Viewer Three"), "non-matching candidate filtered").toHaveCount(
+            0,
+        );
+    });
+
+    test("「发送（TO）」栏多选：选第二个追加第二枚 chip（不叠加、也不取代）", async ({ page }) => {
+        await openMentionComposer(page);
+        const bar = page.getByTestId("to-targets-bar");
+        await expect(bar, "TO bar renders").toBeVisible({ timeout: ACTION_TIMEOUT_MS });
+        const chips = page.getByTestId("to-targets-chip");
+        await expect(chips, "TO starts empty (no PRIMARY preselection)").toHaveCount(0);
+        const field = page.getByTestId("to-targets-input");
+        await field.fill("Agent Alpha");
+        await expect(page.getByTestId("to-targets-menu"), "TO typeahead opens").toBeVisible({
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        await field.press("Enter");
+        await expect(chips, "first target committed").toHaveCount(1, {
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        await expect(chips.first(), "first target is the one just picked").toContainText(
+            "Agent Alpha",
+        );
+        await field.fill("Agent Beta");
+        await expect(page.getByTestId("to-targets-menu"), "second TO typeahead opens").toBeVisible({
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        await field.press("Enter");
+        await expect(chips, "multi-select appends instead of replacing").toHaveCount(2, {
+            timeout: ACTION_TIMEOUT_MS,
+        });
+        await expect(chips.filter({ hasText: "Agent Alpha" })).toHaveCount(1);
+        await expect(chips.filter({ hasText: "Agent Beta" })).toHaveCount(1);
+    });
+});

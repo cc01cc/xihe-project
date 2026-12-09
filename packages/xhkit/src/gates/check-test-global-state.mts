@@ -15,7 +15,7 @@
  * Nested helpers (e.g. a `Drop` guard inside an `#[ignore]` test) are allowed by walking outward.
  *
  * Usage:
- *   node scripts/check-test-global-state.mjs [--root <dir> ...] [--json]
+ *   node packages/xhkit/src/gates/check-test-global-state.mts [--root <dir> ...] [--json]
  *   (default roots: packages/runtime/src, packages/runtime/tests)
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -274,7 +274,7 @@ function main() {
         else if (arg === '--root') roots.push(argv[(index += 1)]);
         else if (arg.startsWith('--root=')) roots.push(arg.slice('--root='.length));
         else if (arg === '--help' || arg === '-h') {
-            console.log('usage: node scripts/check-test-global-state.mjs [--root <dir-or-file> ...] [--json]');
+            console.log('usage: node packages/xhkit/src/gates/check-test-global-state.mts [--root <dir-or-file> ...] [--json]');
             console.log('default roots: packages/runtime/src packages/runtime/tests');
             process.exit(0);
         } else {

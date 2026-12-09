@@ -13,8 +13,8 @@
 // 行注释里的同样写法**安全**，不计入：第一版误用 ts.createScanner 时曾在 4 个干净旧文件上误报，
 // 换成手写词法后归零。误报的门会让人去改本来没问题的文件，比没门更糟。
 //
-// 跑法：mise run lint:e2e（= 超时预算门 + 本门），或 node scripts/check-e2e-block-comments.mjs
-//      排障：node scripts/check-e2e-block-comments.mjs --dir <某个目录>
+// 跑法：xhkit gate run lint:e2e（= 超时预算门 + 本门），或 node packages/xhkit/src/gates/check-e2e-block-comments.mts
+//      排障：node packages/xhkit/src/gates/check-e2e-block-comments.mts --dir <某个目录>
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

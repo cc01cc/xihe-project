@@ -24,10 +24,10 @@
  *   3. 在基线且变小 / 消失 / 已低于 warn ⇒ 只提示可收缩，不阻断。
  *
  * 用法：
- *   node scripts/file-size-shared.mjs --config <file-size.config.json> [--profile <name>]
- *   node scripts/file-size-shared.mjs --config <cfg> --profile <name> --write-baseline --only <path>[,<path>…]
- *   node scripts/file-size-shared.mjs --config <cfg> --profile <name> --write-baseline --all --reason <文本> [--prune]
- *   node scripts/file-size-shared.mjs --config <cfg> --profile <name> --root <dir> [--baseline <path>]
+ *   node packages/xhkit/src/gates/file-size-shared.mts --config <file-size.config.json> [--profile <name>]
+ *   node packages/xhkit/src/gates/file-size-shared.mts --config <cfg> --profile <name> --write-baseline --only <path>[,<path>…]
+ *   node packages/xhkit/src/gates/file-size-shared.mts --config <cfg> --profile <name> --write-baseline --all --reason <文本> [--prune]
+ *   node packages/xhkit/src/gates/file-size-shared.mts --config <cfg> --profile <name> --root <dir> [--baseline <path>]
  *
  * `--write-baseline` 的写盘口径（task-1068：把「只吸收裁决过的条目」从自觉变成机器判据）：
  *   * `--only <path>`（可重复，也接受逗号分隔）：只有被点名的条目能写成新值，其余条目与

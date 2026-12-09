@@ -11,7 +11,7 @@
  * 契约：
  * - 本文件不读环境变量、不探活、不启动任何进程（纯数据 + 纯函数）。
  * - 修改 `STACK_PORTS` 属端口契约变更：必须同批更新 `one/` 的端口分配文档与
- *   `spec/stack-contract.md`，并跑 `node --test scripts/lib/stack-ports.test.mjs`。
+ *   `spec/stack-contract.md`，并跑 `node --test packages/xhkit/src/lib/stack-ports.test.mts`。
  * - stack-1 的端口必须与 `.env.dev` 的 XIHE_*_PORT 基线逐项相等（回归门）。
  */
 

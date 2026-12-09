@@ -1,6 +1,6 @@
 """
 MCP 工具调用链路测试：CP → Runtime。
-前置条件：host 集成 runner 起栈（`mise run test:integration` / `mise run dev:host`），
+前置条件：host 集成 runner 起栈（`mise run test:integration` / `mise run dev`），
 CP 与 Runtime 可达；Compose 不是前置条件。
 运行方式：pytest tests/integration/test_mcp_chain.py -v -m integration
 """

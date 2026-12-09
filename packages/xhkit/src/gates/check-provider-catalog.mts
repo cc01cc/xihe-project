@@ -29,9 +29,9 @@
  *   is a separate decision (it would need a run proving the gate does not go red).
  *
  * USAGE
- *   node scripts/check-provider-catalog.mjs                       # real catalog
- *   node scripts/check-provider-catalog.mjs --json                # machine-readable findings
- *   node scripts/check-provider-catalog.mjs --file <path>         # another catalog file
+ *   node packages/xhkit/src/gates/check-provider-catalog.mts                       # real catalog
+ *   node packages/xhkit/src/gates/check-provider-catalog.mts --json                # machine-readable findings
+ *   node packages/xhkit/src/gates/check-provider-catalog.mts --file <path>         # another catalog file
  *   node --test scripts/check-provider-catalog.test.mjs           # self-tests (3 fixtures)
  */
 

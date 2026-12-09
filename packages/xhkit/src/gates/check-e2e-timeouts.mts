@@ -28,8 +28,8 @@
 //   · 有调用但基线没登记 ⇒ 红（点名 file:line）—— 新增固定等待必须显式登记并给理由；
 //   · 基线有条目但代码里已无对应调用 ⇒ 红 —— 死条目会掩盖回归，必须同批删除。
 // 基线按 `file + 掩码后整行签名` 匹配（不按行号），行号漂移不会假红。
-// 自检：`node scripts/check-e2e-timeouts.mjs --selftest`
-// 重建/下调基线：`node scripts/check-e2e-timeouts.mjs --write-fixed-wait-baseline [--reason <为什么>]`
+// 自检：`node packages/xhkit/src/gates/check-e2e-timeouts.mts --selftest`
+// 重建/下调基线：`node packages/xhkit/src/gates/check-e2e-timeouts.mts --write-fixed-wait-baseline [--reason <为什么>]`
 //   （拒绝对新增调用静默抬高：新增条目必须给 `--reason`，否则 exit 2）
 import fs from "node:fs";
 import os from "node:os";
@@ -162,7 +162,7 @@ export function scanFixedWaits(dir, rootForRel) {
 export function loadFixedWaitBaseline(absPath) {
     if (!fs.existsSync(absPath)) {
         throw new Error(
-            `baseline 不存在：${path.relative(ROOT, absPath)}（先跑 node scripts/check-e2e-timeouts.mjs --write-fixed-wait-baseline）`,
+            `baseline 不存在：${path.relative(ROOT, absPath)}（先跑 node packages/xhkit/src/gates/check-e2e-timeouts.mts --write-fixed-wait-baseline）`,
         );
     }
     const parsed = JSON.parse(fs.readFileSync(absPath, "utf8"));
@@ -259,10 +259,10 @@ export function writeFixedWaitBaseline(absPath, hits, { reason } = {}) {
     const generatedAt = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     const payload = {
         $comment:
-            "task-133 固定 waitForTimeout 存量基线：只许降。判据与双向 ratchet 见 scripts/check-e2e-timeouts.mjs 文件头；" +
+            "task-133 固定 waitForTimeout 存量基线：只许降。判据与双向 ratchet 见 packages/xhkit/src/gates/check-e2e-timeouts.mts 文件头；" +
             "匹配键 = file + 掩码后整行签名（不按行号）。新增调用必须先登记并带 reason；条目失效必须同批删除。",
         version: 1,
-        generatedBy: "scripts/check-e2e-timeouts.mjs --write-fixed-wait-baseline",
+        generatedBy: "packages/xhkit/src/gates/check-e2e-timeouts.mts --write-fixed-wait-baseline",
         generatedAt,
         rule: "packages/ui/AGENTS.md:125 — 新 E2E 禁止固定 sleep/waitForTimeout",
         scan: "packages/ui/e2e/**/*.{ts,mjs}（注释/字符串先掩码）",

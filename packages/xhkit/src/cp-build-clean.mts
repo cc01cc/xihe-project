@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * BL-253 L3: per-stack CP build retention (`mise run dev:host:cp-build:clean`).
+ * BL-253 L3: per-stack CP build retention (`xhkit dev cp-clean`).
  *
  * Retention is **explicit only** — the start path never prunes (a build dir that a running stack
  * is still serving from must not vanish because someone restarted a sibling). Default is a
@@ -13,7 +13,7 @@
  * - directories modified in the last 2 minutes are skipped (a build may be writing).
  *
  * Usage:
- *   node scripts/cp-build-clean.mjs [--stack N | --all] [--keep N] [--apply] [--json]
+ *   node packages/xhkit/src/cp-build-clean.mts [--stack N | --all] [--keep N] [--apply] [--json]
  *   (dry-run is the default; `--apply` performs the removals)
  */
 import { rmSync, statSync } from 'node:fs';
@@ -32,7 +32,7 @@ import {
 const RECENT_WRITE_MS = 2 * 60 * 1000;
 
 function usage(exitCode = 2) {
-  console.log('usage: node scripts/cp-build-clean.mjs [--stack N | --all] [--keep N] [--apply] [--json]');
+  console.log('usage: node packages/xhkit/src/cp-build-clean.mts [--stack N | --all] [--keep N] [--apply] [--json]');
   console.log('  --stack N    only this stack (default: --all)');
   console.log('  --all        every stack dir under the CP build root');
   console.log('  --keep N     keep the newest N build dirs per stack (default 3; pointer target always kept)');

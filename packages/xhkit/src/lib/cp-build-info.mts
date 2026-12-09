@@ -5,7 +5,7 @@
  * came from. `health UP` says nothing about code version, so on 2026-11-04 a walkthrough read a
  * 20:01 build as `develop` and filed BL-240 against code that had already been fixed 11 merges ago.
  *
- * The stamp is written by the launcher (`scripts/stack-run.mjs`) right after it has compiled the
+ * The stamp is written by the launcher (`packages/xhkit/src/stack-run.mts`) right after it has compiled the
  * tree, not by the Spring build: no new Maven plugin, no placeholder plumbing for a git sha, and
  * `git diff --stat` for this plan stays inside pom/scripts/docs.
  *
@@ -109,7 +109,7 @@ export function parseBuildInfo(text) {
 export function formatBuildInfo({ commit, builtAt, dirty }) {
   return (
     [
-      '# PLAN-0662 L1: written by scripts/stack-run.mjs after compiling the CP tree.',
+      '# PLAN-0662 L1: written by packages/xhkit/src/stack-run.mts after compiling the CP tree.',
       `commit=${commit}`,
       `builtAt=${builtAt}`,
       `dirty=${dirty ? 'true' : 'false'}`,
@@ -280,7 +280,7 @@ export function commitDistance({ cwd, from, to, run = spawnSync }) {
 /**
  * PLAN-0662 L4: the per-stack build-freshness row.
  *
- * **Field names are a contract** (`dev:host:status --json` / `ports.mjs status --json`);
+ * **Field names are a contract** (`mise run dev:status -- --json` / `ports.mjs status --json`);
  * lane scripts assert on them, so renaming is a breaking change:
  *
  * - `runningCommit` stamped commit of the classes the stack's CP uses (`null` = no stamp)
@@ -357,7 +357,7 @@ export function externalCpBuildCheck({ targetDir, expectedCommit, headCommit }) 
       runningCommit: null,
       message:
         `no CP build-info at ${file}; the running CP cannot prove it was built from ${shortSha(expected)}.`
-        + ' Rebuild and restart CP first: `mise run dev:host:start:cp` (or `node scripts/stack-run.mjs cp`)',
+        + ' Rebuild and restart CP first: `mise run dev:cp` (or `node packages/xhkit/src/stack-run.mts cp`)',
     };
   }
   // BL-325: the E2E gate is a *verification* gate, so it must require fresh (clean tree), not just
@@ -377,11 +377,11 @@ export function externalCpBuildCheck({ targetDir, expectedCommit, headCommit }) 
         ? `CP build commit ${shortSha(info.commit)} matches expected ${shortSha(expected)} but the`
           + ' stamp says the tree was dirty at build time; the running CP may contain uncommitted code.'
           + ' Rebuild from a clean tree and restart CP first:'
-          + ' `mise run dev:host:start:cp` (or `node scripts/stack-run.mjs cp`)'
+          + ' `mise run dev:cp` (or `node packages/xhkit/src/stack-run.mts cp`)'
           + ` — stamp: ${file}`
         : `CP build commit ${shortSha(info.commit)} does not match expected ${shortSha(expected)};`
           + ' the running CP was built from a different commit. Rebuild and restart CP first:'
-          + ' `mise run dev:host:start:cp` (or `node scripts/stack-run.mjs cp`)'
+          + ' `mise run dev:cp` (or `node packages/xhkit/src/stack-run.mts cp`)'
           + ` — stamp: ${file}`,
   };
 }

@@ -241,7 +241,7 @@ test('--check fails with line numbers and a fix hint when the inventory drifts',
     assert.match(checked.stderr, /differing lines: 1/u)
     assert.match(checked.stderr, /committed: .*List things /u)
     assert.match(checked.stderr, /generated: .*List things \|/u)
-    assert.match(checked.stderr, /fix: mise run gen:api-docs/u)
+    assert.match(checked.stderr, /fix: node packages\/xhkit\/src\/gates\/gen-api-docs\.mts/u)
   } finally {
     fx.cleanup()
   }
@@ -252,7 +252,7 @@ test('--check fails closed when the generated file is missing', () => {
   try {
     const checked = fx.run('--check')
     assert.equal(checked.status, 1)
-    assert.match(checked.stderr, /不存在；先跑 mise run gen:api-docs/u)
+    assert.match(checked.stderr, /不存在；先跑 node packages\/xhkit\/src\/gates\/gen-api-docs\.mts/u)
   } finally {
     fx.cleanup()
   }
@@ -271,7 +271,7 @@ test('a missing contract is a preflight failure (exit 2), never a silent pass', 
 })
 
 test('the committed inventory.generated.md is up to date with the committed contract', () => {
-  // The same assertion 'mise run check:api-docs' makes, so a stale file fails node --test too.
+  // The same assertion `xhkit gate run check:api-docs` makes, so a stale file fails node --test too.
   const result = spawnSync(process.execPath, [SCRIPT, '--check'], {
     encoding: 'utf8',
     env: { ...process.env, XH_OPENAPI_CONTRACT: REAL_CONTRACT, XH_API_DOCS_OUT: REAL_OUTPUT },

@@ -15,7 +15,7 @@ import { ensureWorkspace } from "./helpers/workspace";
  * - V12 真栈取样：375×812 抽屉可开合 + 无横向滚动；截图留档，比较判定留 Linux 轮
  *   （expectPlatformScreenshot 在非 Linux 是空操作，helpers/visual.ts:16）。
  *
- * 依赖：`scripts/e2e-host.mjs`（或 `mise run dev:host`）提供的真实 CP；mock 车道另有
+ * 依赖：`packages/xhkit/src/e2e-host.mts`（或 `mise run dev`）提供的真实 CP；mock 车道另有
  * `e2e/mock/plan-0752-settings-ia.spec.ts` 覆盖同一判据的静态面。
  */
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;

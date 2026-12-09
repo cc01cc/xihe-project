@@ -37,11 +37,10 @@ async function confirmOrYes({ yes, confirm, stdin, message }: any) {
 // The CLI used to send a **string array** (`--roots a,b` -> ["a","b"]), which CP's
 // Jackson binding rejects with 400 INVALID_REQUEST before any validation runs.
 // CP is right; the CLI was wrong. This parser builds the object shape and accepts
-// three input forms:
+// two input forms:
 //
 //   1. JSON array of objects:  [{"path":"...","alias":"..."}, ...]
-//   2. JSON array of strings:  ["...", "..."]           (legacy wire shape, mapped)
-//   3. Comma-separated paths:  "path1,path2"            (the documented help form)
+//   2. Comma-separated paths:  "path1,path2"            (the documented help form)
 //
 // A JSON form is recognised by a leading `[` — no Windows path starts with that,
 // so the two forms cannot collide. A leading `{` is a named typo (the array wrapper
@@ -56,13 +55,8 @@ function invalidRoots(message) {
 }
 
 function rootEntryFromValue(value, index) {
-  if (typeof value === 'string') {
-    const path = value.trim();
-    if (path === '') throw invalidRoots(`--roots[${index}] must be a non-empty path.`);
-    return { path };
-  }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    throw invalidRoots(`--roots[${index}] must be an object {path, alias?} or a path string.`);
+    throw invalidRoots(`--roots[${index}] must be an object {path, alias?}.`);
   }
   const unknown = Object.keys(value).filter((key) => !ROOT_ENTRY_KEYS.has(key));
   if (unknown.length > 0) {

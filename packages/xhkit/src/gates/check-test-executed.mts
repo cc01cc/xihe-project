@@ -10,7 +10,7 @@
  *   - total tests > 0                            ⇒ exit 0
  *   - malformed args / unreadable XML            ⇒ exit 2
  *
- * Usage: node scripts/check-test-executed.mjs [--reports <dir>] [--json]
+ * Usage: node packages/xhkit/src/gates/check-test-executed.mts [--reports <dir>] [--json]
  * Default reports dir: <cwd>/target/surefire-reports (run from packages/control-plane,
  * or pass an explicit --reports when -Dxihe.target.dir is used).
  */

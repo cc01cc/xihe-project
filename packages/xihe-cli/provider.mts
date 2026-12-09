@@ -67,16 +67,8 @@ const USAGE_ERROR_CODES = new Set([
   'EXIT_USAGE',
 ]);
 
-export const LEGACY_EXIT_CODES_ENV = 'XIHE_CLI_LEGACY_EXIT_CODES';
-
-function legacyExitCodes(env: any = {}) {
-  const value = String(env[LEGACY_EXIT_CODES_ENV] ?? '').trim().toLowerCase();
-  return value === '1' || value === 'true' || value === 'yes' || value === 'on';
-}
-
-/** Map a CLI error code to the frozen exit-code table (design D7), with a one-batch legacy switch (D8). */
-export function exitCodeFor(code: string, env: any = {}) {
-  if (legacyExitCodes(env)) return 1;
+/** Map a CLI error code to the frozen exit-code table (design D7). */
+export function exitCodeFor(code: string) {
   return typeof code === 'string' && USAGE_ERROR_CODES.has(code) ? 2 : 1;
 }
 
@@ -180,7 +172,7 @@ function absoluteHttpUrl(value, code) {
  * PLAN-0643 T1.7 (design D5): one precedence chain for the CP endpoint —
  * `--base-url` > `XIHE_CP_URL` > `XIHE_CP_PORT` (loopback) > default 12631.
  * The CLI used to hardcode loopback, so a parallel stack (stack-2..8) or a remote
- * CP was unreachable even though `scripts/lib/stack-ports.mjs` already exports
+ * CP was unreachable even though `packages/xhkit/src/lib/stack-ports.mts` already exports
  * `XIHE_CP_URL`.
  */
 export function resolveBaseUrl(env: any = {}, override?: string) {

@@ -118,7 +118,7 @@ function collectMessages(ts, file) {
 }
 
 /**
- * task-1137：域文件导出契约，与 `A03-xihe/scripts/i18n-scan.mjs` 的 `SHARD_CONTRACT` 同口径。
+ * task-1137：域文件导出契约，与 `packages/xhkit/src/gates/i18n-scan.mts` 的 `SHARD_CONTRACT` 同口径。
  * 普通域 = 只导出 `messages`；分片 = 导出 `i18nRoot` + `shardMessages`；两者都不像就点名文件报错。
  */
 const PLAIN_CONTRACT = ["messages"];

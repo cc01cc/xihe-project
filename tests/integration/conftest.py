@@ -1,6 +1,6 @@
 """
 跨模块集成测试 conftest。
-宿主栈由 host 集成 runner 起栈（`mise run test:integration` / `mise run dev:host`）；
+宿主栈由 host 集成 runner 起栈（`mise run test:integration` / `mise run dev`）；
 本文件只复用可达服务，不启动、也不要求 Docker Compose。
 """
 import os

@@ -7,7 +7,7 @@
 // a watchdog that kills the process tree on timeout, then exits immediately.
 //
 // Usage:
-//   node scripts/e2e-host-detached.mjs [--timeout-min 30] [--log <path>] [runner args...]
+//   node packages/xhkit/src/e2e-host-detached.mts [--timeout-min 30] [--log <path>] [runner args...]
 //     runner args are passed to scripts/e2e-host.mjs verbatim
 //       e.g. --retries=0 e2e/real/job-resume.spec.ts --llm-mode=job
 // Outputs:

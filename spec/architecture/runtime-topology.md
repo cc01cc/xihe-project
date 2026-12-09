@@ -64,9 +64,9 @@ flowchart LR
   Go/MoonBit CP 是部分研究轨，不改变本拓扑的通信契约。
 - 每个 Workspace 对应一个由 `executionMode` 选定的 Sandbox 执行实体：
   `docker` 是容器，`windows-mxc` 是宿主侧 MXC `ProcessContainer`，`windows-host` 是宿主裸进程。
-  图中容器与 bind mount 只表示 `dev:host` 的 Docker 基线；非 Docker 模式不经过容器。
+  图中容器与 bind mount 只表示 `mise run dev` 的 Docker 基线；非 Docker 模式不经过容器。
 - shadow Git 与 WorkspaceStorage 同在宿主文件系统；checkpoint slice 由 Runtime host 侧引擎直接操作，不 bind 进 Sandbox。
-- 本图以 `dev:host` 开发拓扑为基准；Compose 部署把 CP/Agent/Runtime 放入容器，但职责划分与通信方向不变。
+- 本图以 `mise run dev` 开发拓扑为基准；Compose 部署把 CP/Agent/Runtime 放入容器，但职责划分与通信方向不变。
 
 ## 3. 宿主机资源归属
 

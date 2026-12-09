@@ -870,7 +870,7 @@
     }
 
     /// BL-568: `XIHE_MXC_EXECUTABLE` is process-global, so tests that pin it must
-    /// serialise — the BL-262 rule enforced by `scripts/check-test-global-state.mjs`.
+    /// serialise — the BL-262 rule enforced by `packages/xhkit/src/gates/check-test-global-state.mts`.
     static PROCESS_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
     /// The executable `process_guard::probe_mxc` falls back to when the override is

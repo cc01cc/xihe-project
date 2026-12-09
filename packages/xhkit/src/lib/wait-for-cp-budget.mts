@@ -1,5 +1,5 @@
 /**
- * task-180 (PLAN-0632 T4.4 follow-up): path-layered wait budget for `dev:host:wait-for-cp`.
+ * task-180 (PLAN-0632 T4.4 follow-up): path-layered wait budget for `dev:wait-cp`.
  *
  * Why this module exists: the 60 s window was sized for a **warm** CP. When `stack-run.mjs cp`
  * decides the classes are not from HEAD (stale/missing/dirty build-info stamp) it runs
@@ -68,7 +68,7 @@ export function classifyBuildPath(freshness) {
     if (REBUILD_VERDICTS.has(status)) return "rebuild";
     if (status === "unverified") return "reuse";
     // No verdict at all (probe failure) ⇒ assume the expensive path: a too-long wait is
-    // recoverable, a too-short one aborts `dev:host` exactly like task-178.
+    // recoverable, a too-short one aborts `mise run dev` exactly like task-178.
     return "rebuild";
 }
 

@@ -8,7 +8,7 @@
  *
  * 引用形态（一期）：
  *   `path/to/File.java:137#withFirstWorkspace`      ← 带锚（会被检查）
- *   `mise.toml:413#dev:host`                        ← 锚里允许 : # . - $ 等符号字符
+ *   `mise.toml:42#dev`                              ← 锚里允许 : # . - $ 等符号字符
  *   `path/to/File.java:137`                         ← **不带锚**：不判错，只计数（存量过渡口径）
  *
  * 判定：
@@ -26,7 +26,7 @@
  * openapi.yaml / useSSE.ts / main.css。白名单（默认跳过的目录）：plans、archive、evidence。
  *
  * 用法：
- *   node scripts/check-doc-line-refs.mjs [--root <dir>]... [--json] [--all-targets]
+ *   node packages/xhkit/src/gates/check-doc-line-refs.mts [--root <dir>]... [--json] [--all-targets]
  *        [--baseline <json>] [--write-baseline <json>] [--strict]
  * 零依赖（Node 24）。
  */

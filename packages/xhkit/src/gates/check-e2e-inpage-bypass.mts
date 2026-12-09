@@ -18,12 +18,12 @@
  * 是仓内被跟踪面，且 mock spec 会被单独执行 —— 此前只扫 `real` 等于把 `e2e/mock` 的改动判成「无脏」。
  *
  * 用法：
- *   node scripts/check-e2e-inpage-bypass.mjs                # 默认 report-only（exit 0）
- *   node scripts/check-e2e-inpage-bypass.mjs --enforce      # 有 violation ⇒ exit 1
- *   node scripts/check-e2e-inpage-bypass.mjs --json         # 机器可读
- *   node scripts/check-e2e-inpage-bypass.mjs --write-baseline  # 当前 violation 写进 allowlist
- *   node scripts/check-e2e-inpage-bypass.mjs --root <dir> --config <file>
- *   node scripts/check-e2e-inpage-bypass.mjs --expect-hits 12 --expect-annotated 12   # BL-430 基线计数断言
+ *   node packages/xhkit/src/gates/check-e2e-inpage-bypass.mts                # 默认 report-only（exit 0）
+ *   node packages/xhkit/src/gates/check-e2e-inpage-bypass.mts --enforce      # 有 violation ⇒ exit 1
+ *   node packages/xhkit/src/gates/check-e2e-inpage-bypass.mts --json         # 机器可读
+ *   node packages/xhkit/src/gates/check-e2e-inpage-bypass.mts --write-baseline  # 当前 violation 写进 allowlist
+ *   node packages/xhkit/src/gates/check-e2e-inpage-bypass.mts --root <dir> --config <file>
+ *   node packages/xhkit/src/gates/check-e2e-inpage-bypass.mts --expect-hits 12 --expect-annotated 12   # BL-430 基线计数断言
  *
  * BL-430 / PLAN-0736：report-only 门只看 violation，命中计数漂移会静默通过。加 `--expect-hits <n>`
  * 与 `--expect-annotated <n>`（或读 `config/e2e-inpage-bypass-baseline.json` 的 {hits, annotated}）后，
@@ -322,7 +322,7 @@ export function buildAllowlist({ hits, root, generatedAt }) {
     return {
         $comment: "PLAN-0687 in-page bypass allowlist：仅用于历史残留登记。新增命中优先加 `// fixture-only:` / `// read-only:` 标注；禁止用本文件洗白 bypass。",
         version: 1,
-        generatedBy: "scripts/check-e2e-inpage-bypass.mjs --write-baseline",
+        generatedBy: "packages/xhkit/src/gates/check-e2e-inpage-bypass.mts --write-baseline",
         generatedAt,
         generatedFrom: path.posix.join(path.basename(root) || "", "packages/ui/e2e"),
         entries,
@@ -390,7 +390,7 @@ function parseArgs(argv) {
 const HELP = `check:e2e-bypass —— E2E in-page bypass 静态门（PLAN-0687）
 
 用法:
-  node scripts/check-e2e-inpage-bypass.mjs [选项]
+  node packages/xhkit/src/gates/check-e2e-inpage-bypass.mts [选项]
 
 选项:
   --report-only       只报告，始终 exit 0（默认）

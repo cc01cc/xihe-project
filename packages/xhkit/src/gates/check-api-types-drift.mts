@@ -38,7 +38,7 @@ export const DEFAULT_BASELINE = "A03-xihe/packages/xhkit/src/gates/api-type-drif
 export const DEFAULT_UI_TSCONFIG = "A03-xihe/packages/ui/tsconfig.json";
 export const DEFAULT_TSC = "A03-xihe/packages/ui/node_modules/typescript/bin/tsc";
 export const DEFAULT_WORKDIR = ".tmp/xh/api-type-drift";
-// task-1276：生产者输入/工具。生成物由 `--generate` 产出（`mise run gen:ui-types`）。
+// task-1276：生产者输入/工具。生成物由 `--generate` 产出（`node packages/xhkit/src/gates/check-api-types-drift.mts --generate`）。
 export const DEFAULT_OPENAPI = "A03-xihe/spec/protocol/http/openapi.yaml";
 export const OPENAPI_TS_CLI = "A03-xihe/packages/ui/node_modules/openapi-typescript/bin/cli.js";
 export const OXFMT_BIN = "A03-xihe/packages/ui/node_modules/oxfmt/bin/oxfmt";
@@ -396,7 +396,7 @@ export function readGeneratorVersion() {
 }
 
 /**
- * `--generate`：生产者本体（task-1276）。`mise run gen:ui-types` 调这里，产物入库。
+ * `--generate`：生产者本体（task-1276）。运行本文件的 `--generate`，产物入库。
  *
  * 三步缺一步都会让下游判据失真：
  *   1. `openapi-typescript` 从 `spec/protocol/http/openapi.yaml` 生成 `.d.ts`；
@@ -530,7 +530,7 @@ function helpText() {
   return [
     "check-api-types-drift.mjs -- UI 手写类型 vs openapi.yaml 生成物 漂移门（task-73）",
     "",
-    "用法: node scripts/check-api-types-drift.mjs [选项]",
+    "用法: node packages/xhkit/src/gates/check-api-types-drift.mts [选项]",
     "",
     "  --handwritten <path>  手写类型文件或目录（默认 " + DEFAULT_HANDWRITTEN + "）",
     "  --generated <path>    生成物（默认 " + DEFAULT_GENERATED + "；由 task-39 产出）",
@@ -586,13 +586,13 @@ function run(opts) {
     if (!stamp) {
       return bail(
         "E_NO_STAMP",
-        "已入库产物没有 provenance 戳记: " + opts.generated + "（无法证明它由当前已提交的 openapi.yaml 生成；跑 `mise run gen:ui-types` 重新生成）",
+        "已入库产物没有 provenance 戳记: " + opts.generated + "（无法证明它由当前已提交的 openapi.yaml 生成；跑 `node packages/xhkit/src/gates/check-api-types-drift.mts --generate` 重新生成）",
       );
     }
     if (stamp !== ident.sha) {
       return bail(
         "E_STALE_ARTIFACT",
-        `${candidateTree ? "候选批次产物与工作树契约不一致" : "已入库产物落后于已提交契约"}: 产物戳 ${stamp.slice(0, 12)}… ≠ ${ident.how} ${ident.sha.slice(0, 12)}…（openapi.yaml 变了但没重生成；跑 \`mise run gen:ui-types\`，别手改产物）`,
+        `${candidateTree ? "候选批次产物与工作树契约不一致" : "已入库产物落后于已提交契约"}: 产物戳 ${stamp.slice(0, 12)}… ≠ ${ident.how} ${ident.sha.slice(0, 12)}…（openapi.yaml 变了但没重生成；跑 \`node packages/xhkit/src/gates/check-api-types-drift.mts --generate\`，别手改产物）`,
       );
     }
   }
@@ -635,7 +635,7 @@ function run(opts) {
   const toSpecifier = (abs) => relative(workdirAbs, abs).replace(/\\/gu, "/").replace(/\.ts$/u, ".js");
   const handImport = toSpecifier(handEntry); // 仅当目标是单个文件时才用得上（保持旧行为）
   const genImport = relative(workdirAbs, generatedAbs).replace(/\\/gu, "/").replace(/\.d\.ts$|\.ts$/u, ".js");
-  const lines = ["// 由 scripts/check-api-types-drift.mjs 生成，勿手改"];
+  const lines = ["// 由 packages/xhkit/src/gates/check-api-types-drift.mts 生成，勿手改"];
   const lineMap = {};
   for (const name of pairs) {
     const src = handFileOf.get(name);
@@ -783,7 +783,7 @@ function run(opts) {
       schema: "xh-baseline/v1",
       generatedAt: new Date().toISOString(),
       reviewedAt: new Date().toISOString().slice(0, 10),
-      generatedFrom: "internal/A03-xihe/docs/ui-type-drift.md §6（task-242 原型）+ scripts/check-api-types-drift.mjs",
+      generatedFrom: "internal/A03-xihe/docs/ui-type-drift.md §6（task-242 原型）+ packages/xhkit/src/gates/check-api-types-drift.mts",
       note: "由 --update-baseline 生成；只许缩小（转绿条目必须删）。exclude 每条必须有 reason。",
       stats: { pairs: stats.pairs, assertions: stats.assertions, excludedLiteralUnion: stats.excludedLiteralUnion },
       entries: {

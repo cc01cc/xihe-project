@@ -82,8 +82,12 @@ test('quarantine 拒绝把数据根指到别的栈或 checkout 之外', () => {
 test('judge 只有 DB 计数与 seed-status 同时齐全才通过', () => {
   const counts = {
     adminUsers: 1,
-    seededAgents: 3, seededSkills: 3, skillBindings: 3,
-    providerConnections: 2, workspaces: 1, workspaceAgents: 3,
+    agentPrincipals: 7,
+    seededAgents: 3, guardPrincipals: 4, guardOrgMembers: 4,
+    seededSkills: 3, skillBindings: 3,
+    providerConnections: 2, credentialedConnections: 0,
+    workspaces: 1, workspaceAgents: 7,
+    defaultWorkspaceAgents: 7, guardWorkspaceAgents: 4,
   };
   const seedStatus = {
     initialized: true,
@@ -106,9 +110,57 @@ test('judge 只有 DB 计数与 seed-status 同时齐全才通过', () => {
   assert.match(pending.reasons.join(' | '), /skills/);
 });
 
+test('3 个业务 Agent + 0 个 guard 成员不再判绿', () => {
+  const counts = {
+    adminUsers: 1,
+    agentPrincipals: 3,
+    seededAgents: 3, guardPrincipals: 0, guardOrgMembers: 0,
+    seededSkills: 3, skillBindings: 3,
+    providerConnections: 2, credentialedConnections: 0,
+    workspaces: 1, workspaceAgents: 3,
+    defaultWorkspaceAgents: 3, guardWorkspaceAgents: 0,
+  };
+  const seedStatus = {
+    initialized: true,
+    pending: false,
+    groups: Object.fromEntries(['connections', 'subjects', 'grants', 'defaultAgentSet', 'workspace', 'skills']
+      .map((name) => [name, { status: 'complete' }])),
+  };
+  const verdict = judgeFreshReviewSeed({ counts, seedStatus });
+  assert.equal(verdict.ok, false);
+  assert.match(verdict.reasons.join(' | '), /agentPrincipals=3 != 7/);
+  assert.match(verdict.reasons.join(' | '), /guardOrgMembers=0 != 4/);
+  assert.match(verdict.reasons.join(' | '), /guardWorkspaceAgents=0 != 4/);
+});
+
+test('任一 provider connection 带凭据时判红', () => {
+  const counts = {
+    adminUsers: 1,
+    agentPrincipals: 7,
+    seededAgents: 3, guardPrincipals: 4, guardOrgMembers: 4,
+    seededSkills: 3, skillBindings: 3,
+    providerConnections: 2, credentialedConnections: 1,
+    workspaces: 1, workspaceAgents: 7,
+    defaultWorkspaceAgents: 7, guardWorkspaceAgents: 4,
+  };
+  const seedStatus = {
+    initialized: true,
+    pending: false,
+    groups: Object.fromEntries(['connections', 'subjects', 'grants', 'defaultAgentSet', 'workspace', 'skills']
+      .map((name) => [name, { status: 'complete' }])),
+  };
+  const verdict = judgeFreshReviewSeed({ counts, seedStatus });
+  assert.equal(verdict.ok, false);
+  assert.match(verdict.reasons.join(' | '), /credentialedConnections=1 != 0/);
+});
+
 test('counts SQL 一行且覆盖全部默认内容读数', () => {
   assert.equal(FRESH_REVIEW_COUNTS_SQL.includes('\n'), false);
-  for (const key of ['adminUsers', 'seededAgents', 'seededSkills', 'skillBindings', 'providerConnections', 'workspaces', 'workspaceAgents']) {
+  for (const key of [
+    'adminUsers', 'agentPrincipals', 'seededAgents', 'guardPrincipals', 'guardOrgMembers',
+    'seededSkills', 'skillBindings', 'providerConnections', 'credentialedConnections',
+    'workspaces', 'workspaceAgents', 'defaultWorkspaceAgents', 'guardWorkspaceAgents',
+  ]) {
     assert.match(FRESH_REVIEW_COUNTS_SQL, new RegExp(`'${key}'`));
   }
   assert.deepEqual(parseFreshReviewCounts('{"seededAgents":3}'), { seededAgents: 3 });

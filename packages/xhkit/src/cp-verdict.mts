@@ -8,9 +8,9 @@
  *
  * **两个词表不是同一层的同一件事（task-69，可证伪）**：
  *   上面 7 值是**本模块的输出词表**（`commitVerdictOf` 自己算出）；它的**输入**是
- *   `scripts/lib/cp-build-info.mjs` 的 cpBuild 对象，该对象的 `verdict` 字段是 **5 值 JSON
+ *   `packages/xhkit/src/lib/cp-build-info.mts` 的 cpBuild 对象，该对象的 `verdict` 字段是 **5 值 JSON
  *   字段契约**（`fresh | stale | dirty | missing | unverified`，见该文件 `cpBuildStatus` 的
- *   字段表「Field names are a contract」，喂 `dev:host:status --json` / `ports.mjs status --json`）。
+ *   字段表「Field names are a contract」，喂 `mise run dev:status -- --json` / `ports.mjs status --json`）。
  *   `commitVerdictOf` 只显式吃 `missing` / `dirty` / `unverified` 三种；`stale` **没有分支**，
  *   因此落进后面的 running/head 祖先比较，被细化为 `behind` / `ahead` / `diverged`（判不了则
  *   `unverified`）⇒ **本模块从不输出 `stale`**。「两套词表」是分层设计，不是漏网值。

@@ -512,7 +512,7 @@ const generated = render(model)
 
 if (CHECK_ONLY) {
   if (!fs.existsSync(OUTPUT)) {
-    fail(1, rel(OUTPUT) + ' 不存在；先跑 mise run gen:api-docs')
+    fail(1, rel(OUTPUT) + ' 不存在；先跑 node packages/xhkit/src/gates/gen-api-docs.mts')
   }
   const committed = fs.readFileSync(OUTPUT, 'utf8')
   if (committed === generated) {
@@ -533,7 +533,7 @@ if (CHECK_ONLY) {
       LF +
       summariseDiff(committed, generated) +
       LF +
-      'fix: mise run gen:api-docs',
+      'fix: node packages/xhkit/src/gates/gen-api-docs.mts',
   )
 }
 

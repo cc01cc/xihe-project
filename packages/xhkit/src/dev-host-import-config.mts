@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Internal helper for the explicit `xihe config import` command.
-// It is not part of the default `dev:host` startup chain.
+// It is not part of the default `mise run dev` startup chain.
 // Credentials are passed through environment variables only and never printed.
 import fs from "node:fs";
 import path from "node:path";
@@ -94,7 +94,7 @@ async function main() {
   if (!adminPassword) {
     console.log(
       "[dev-host:import-config] skip: 未设置 XIHE_DEV_ADMIN_PASSWORD（通道：OS 环境变量 > .env 文件链，见 .env.example）。"
-      + " 显式导入请设置后运行 `mise run dev:host:import-config`，或使用 UI Settings。",
+      + " 显式导入请设置后运行 `mise run dev:import-config`，或使用 UI Settings。",
     );
     return;
   }

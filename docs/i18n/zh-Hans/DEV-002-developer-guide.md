@@ -106,7 +106,7 @@ mise run dev
 
 PostgreSQL 跑在 Docker 里，其余服务原生运行。PG 只绑回环地址，dev 允许空口令，prod 仍强制要求口令。启动前会跑 `mise run check:runtime-target`，命中 FORCE 线时阻止启动。
 
-`mise run dev` 默认不导入配置，也不创建 Provider Connection。需要时显式运行 `mise run dev:import-config`。它也不会自动加载 `.env.dev`，服务间 token 需要自行注入，或者改用 `packages/xhkit/src/dev-host.ps1 -Start`。
+`mise run dev` 默认不导入配置，也不创建 Provider Connection。需要时显式运行 `mise run dev:import-config`。它也不会自动加载 `.env.dev`，服务间 token 需要显式注入 `XIHE_AGENT_API_TOKEN` / `XIHE_CP_API_TOKEN`。
 
 没有导入 `llm-provider` profile 时，聊天会返回 `503 LLM_NOT_CONFIGURED`。配置导入只接受纯 JSON。Session 自带 root branch；发聊天前必须有活跃的 SSE 订阅；Bearer token 900 秒过期，且不会写入数据库。
 

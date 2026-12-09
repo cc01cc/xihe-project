@@ -65,7 +65,7 @@ line-length = 120
 # ratchet, not a blanket exemption: remove a file only after all of its functions/lines are within
 # the thresholds. Measured stock at wiring: E501=36 hits / 12 files, C901=49 hits / 25 files,
 # PLR0915=17 hits / 13 files. Ruff has no file-length rule (documented fact); file length is gated
-# by the shared ratchet profile `agent` in A03-xihe/scripts/length-gates.config.json.
+# by the shared ratchet profile `agent` in A03-xihe/packages/xhkit/src/gates/length-gates.config.json.
 #
 # Test-area widening MUST be configured in packages/agent/tests/ruff.toml with
 # `extend = "../pyproject.toml"`, NOT here: per-file-ignores can switch a rule off but cannot move

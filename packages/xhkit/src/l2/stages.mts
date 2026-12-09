@@ -2,7 +2,7 @@
 /**
  * L2 stage definition — the single current source for the W3 acceptance run.
  *
- * The legacy `scripts/run-l2-stages.mjs` runner was retired with the xhkit
+ * The legacy run-l2-stages runner was retired with the xhkit
  * migration. Its stage metadata must not be recovered from git history: this
  * module is the only current definition. `mvp-verify.mjs` imports it directly,
  * and `xhkit l2 stages` executes it for humans and planners.

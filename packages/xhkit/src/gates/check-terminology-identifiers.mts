@@ -27,10 +27,10 @@
  *   真不一致  以上都不是，且代码 0 命中 → 退出码 1
  *
  * 用法：
- *   node scripts/check-terminology-identifiers.mjs                    # 默认 A03-xihe + DEV-032
- *   node scripts/check-terminology-identifiers.mjs --repo A03-xihe --doc docs/i18n/zh-Hans/DEV-032-terminology.md
- *   node scripts/check-terminology-identifiers.mjs --repo A03-xihe/.worktrees/<wt>   # 在 PLAN worktree 上跑
- *   node scripts/check-terminology-identifiers.mjs --json             # 机器可读（CI/收尾脚本）
+ *   node packages/xhkit/src/gates/check-terminology-identifiers.mts                    # 默认 A03-xihe + DEV-032
+ *   node packages/xhkit/src/gates/check-terminology-identifiers.mts --repo A03-xihe --doc docs/i18n/zh-Hans/DEV-032-terminology.md
+ *   node packages/xhkit/src/gates/check-terminology-identifiers.mts --repo A03-xihe/.worktrees/<wt>   # 在 PLAN worktree 上跑
+ *   node packages/xhkit/src/gates/check-terminology-identifiers.mts --json             # 机器可读（CI/收尾脚本）
  *
  * 退出码：0 = 无真不一致；1 = 有真不一致（或用法错误）；2 = 文档/仓库路径不可读。
  */

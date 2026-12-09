@@ -52,10 +52,10 @@
  *      a gate that silently passes when its input is unreadable is worse than no gate.
  *
  * USAGE
- *   node scripts/check-migration-numbers.mjs                # real tree
- *   node scripts/check-migration-numbers.mjs --json         # machine-readable
- *   node scripts/check-migration-numbers.mjs --selftest     # 5 fixtures, each must fire
- *   node scripts/check-migration-numbers.mjs --dir <migration dir> --registry <registry.md>
+ *   node packages/xhkit/src/gates/check-migration-numbers.mts                # real tree
+ *   node packages/xhkit/src/gates/check-migration-numbers.mts --json         # machine-readable
+ *   node packages/xhkit/src/gates/check-migration-numbers.mts --selftest     # 5 fixtures, each must fire
+ *   node packages/xhkit/src/gates/check-migration-numbers.mts --dir <migration dir> --registry <registry.md>
  *
  * WIRING: not wired into mise/validate on purpose (task-164 = "prove the judgement fires before
  * hanging it on the pipeline"). Wiring is a separate card.

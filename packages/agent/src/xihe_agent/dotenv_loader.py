@@ -2,7 +2,7 @@
 
 Single-authority loader for the Agent module: CLI ``--set`` > process env snapshot >
 file chain (``.env`` → ``.env.$XIHE_ENV`` → ``.env.local``) > code default.
-``scripts/run-with-log.sh`` no longer sources env files; every module loads its own chain.
+Every module loads its own chain.
 """
 
 from __future__ import annotations

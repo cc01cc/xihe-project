@@ -23,7 +23,7 @@ import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
 /**
  * PLAN-0665 M2 —— TO 多目标 fan-out 的**真栈演示**（BL-239 可视闭环的判据脚本）。
  *
- * 运行方式（标准 real lane，必须经 e2e-host；手起 dev:host 不满足本 spec 的夹具契约）：
+ * 运行方式（标准 real lane，必须经 e2e-host；手起 `mise run dev` 不满足本 spec 的夹具契约）：
  *
  *   # 1) 起持久隔离栈（fake LLM = success，注入 XIHE_E2E_RUN_ID / PG 容器 / 端口 / agent fake env）
  *   node scripts/e2e-host.mjs --persistent --llm-mode=success
@@ -32,9 +32,9 @@ import { ACTION_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
  *   # 3) 收尾（必须，零残留）
  *   node scripts/e2e-host.mjs --teardown
  *
- * 为什么不能在 `mise run dev:host` 手起栈上跑：Agent 的 LLM base 只认 e2e-host 注入的
+ * 为什么不能在 `mise run dev` 手起栈上跑：Agent 的 LLM base 只认 e2e-host 注入的
  * `XIHE_API_BASE`，connection base / 启动 env 都不会改变它（2026-11-05 实测：fake server 收到
- * 0 个请求，run 报 LLM_CREDENTIALS_INVALID）；而手工重启 Agent 会被 dev:host 监工连带收掉
+ * 0 个请求，run 报 LLM_CREDENTIALS_INVALID）；而手工重启 Agent 会被 `mise run dev` 监工连带收掉
  * CP/Runtime/UI。这是 e2e-host 存在的理由，不是本 spec 的缺陷。
  *
  * 判据（一条消息、两个 TO 目标）：

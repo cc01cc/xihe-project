@@ -125,7 +125,7 @@ function Assert-NativePortsFree {
   )
   if ($listeners.Count -gt 0) {
     $used = ($listeners | ForEach-Object { "$($_.LocalPort)/$($_.OwningProcess)" }) -join ", "
-    throw "Native Xihe services of $StackId are still listening ($used). Stop dev:host before -Reset."
+    throw "Native Xihe services of $StackId are still listening ($used). Stop `mise run dev` before -Reset."
   }
 }
 

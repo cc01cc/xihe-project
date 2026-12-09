@@ -26,15 +26,15 @@
 //
 // Facts this planner relies on (read from the runner, not from memory):
 //   - batch fields actually consumed by the runner: description / llmMode / specs
-//     (scripts/e2e-host.mjs:195, :277, :279);
+//     (packages/xhkit/src/e2e-host.mts);
 //   - host profile filters Playwright by /@host/ (packages/ui/e2e/playwright.config.ts:42)
 //     and the runner pins XIHE_E2E_PROFILE=host for the Playwright child
-//     (scripts/e2e-host.mjs:1950) — a member without the tag executes nothing;
-//   - --report-name lands under .local/dev/ (scripts/e2e-host.mjs:1836-1837);
+//     (packages/xhkit/src/e2e-host.mts) — a member without the tag executes nothing;
+//   - --report-name lands under .local/dev/ (packages/xhkit/src/e2e-host.mts);
 //   - --expect-tests pins how many tests must actually execute (e2e-host.mjs:104-109);
 //   - --only narrows an expanded batch (e2e-host.mjs:280);
 //   - default build root is C:/xihe-build/e2e, per-run override is
-//     XIHE_CP_TARGET_DIR (scripts/e2e-host.mjs:59-63).
+//     XIHE_CP_TARGET_DIR (packages/xhkit/src/e2e-host.mts).
 
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -45,7 +45,7 @@ const batchesFile = join(projectDir, 'config', 'e2e-batches.jsonc')
 const defaultBuildRoot = 'C:/xihe-build/e2e'
 const perRunBuildRoot = 'C:/xihe-build/e2e-runs/<runId>'
 
-// Same JSONC stripper the runner uses (scripts/e2e-host.mjs:145-172). The manifest
+// Same JSONC stripper the runner uses (packages/xhkit/src/e2e-host.mts). The manifest
 // is JSONC by contract, so the planner must read it exactly like the runner does;
 // copying the known-good implementation keeps both sides in step instead of adding
 // a second, subtly different parser.

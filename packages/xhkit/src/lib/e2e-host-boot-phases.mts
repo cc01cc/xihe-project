@@ -15,7 +15,7 @@
  *    与实际计划不符**立即抛 `BootPhaseOrderError`** ⇒ 顺序漂移从"静默回归"变成"第一轮就炸"，
  *    而且错误信息直接点名"gate 必须晚于 CP 重建"。
  *
- * 观测点（行为级，不靠读源码）：`node scripts/e2e-host.mjs --plan-only` 干跑**同一批 `enter()`
+ * 观测点（行为级，不靠读源码）：`node packages/xhkit/src/e2e-host.mts --plan-only` 干跑**同一批 `enter()`
  * 语句**（重活短路：不重建、不跑 preflight、不起栈），打印 declared（计划）与 executed（实际进入
  * 顺序）。因为干跑走的就是生产路径上那两条语句，把 gate 连同 `enter()` 一起搬走 ⇒ executed 变形
  * ⇒ `--plan-only` exit 1 ⇒ 单测真的红。`scripts/lib/e2e-host-boot-phases.test.mjs` 的 T5 就是这么

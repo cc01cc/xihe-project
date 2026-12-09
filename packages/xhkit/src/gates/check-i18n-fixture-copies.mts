@@ -25,12 +25,12 @@
  *   负向 (d) := 与真源相同的负向断言字符串出现次数；与 (a)/(b)/(c) 的文件分档独立
  *
  * 用法
- *   node scripts/check-i18n-fixture-copies.mjs                    人读摘要 + 门判定
- *   node scripts/check-i18n-fixture-copies.mjs --json             机器读
- *   node scripts/check-i18n-fixture-copies.mjs --verbose          逐文件明细
- *   node scripts/check-i18n-fixture-copies.mjs --selftest         内存源码反例自检
- *   node scripts/check-i18n-fixture-copies.mjs --write-baseline   重写基线（只在收账后手工执行）
- *   node scripts/check-i18n-fixture-copies.mjs --report-only      只报不阻断（task-172 快档默认；命中仍 exit 0）
+ *   node packages/xhkit/src/gates/check-i18n-fixture-copies.mts                    人读摘要 + 门判定
+ *   node packages/xhkit/src/gates/check-i18n-fixture-copies.mts --json             机器读
+ *   node packages/xhkit/src/gates/check-i18n-fixture-copies.mts --verbose          逐文件明细
+ *   node packages/xhkit/src/gates/check-i18n-fixture-copies.mts --selftest         内存源码反例自检
+ *   node packages/xhkit/src/gates/check-i18n-fixture-copies.mts --write-baseline   重写基线（只在收账后手工执行）
+ *   node packages/xhkit/src/gates/check-i18n-fixture-copies.mts --report-only      只报不阻断（task-172 快档默认；命中仍 exit 0）
  *
  * 退出码：0 = 未超出基线（或 --report-only 下命中只报）；1 = 出现基线外的 (a) 文件（阻断态）；
  *         2 = 脚本自身/仓库结构问题（--report-only 也不吞 2：判不了绝不装绿）

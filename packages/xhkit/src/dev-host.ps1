@@ -2,7 +2,7 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-  dev:host — Windows native CP/Agent/Runtime/UI + Docker PostgreSQL/Sandbox
+  dev host preflight/stop — Windows native CP/Agent/Runtime/UI + Docker PostgreSQL/Sandbox
 
 .DESCRIPTION
   Stack-aware (PLAN-0533): reads XIHE_STACK_ID (default stack-1) through
@@ -11,14 +11,10 @@
   derivation. stack-1 keeps today's ports and paths unchanged.
 
 .PARAMETER Check  Preflight only
-.PARAMETER Start  Bring up postgres + native services (delegates to mise run dev:host)
-.PARAMETER Watch  Start + health loop with auto-restart (delegates to mise run dev:host:watch)
 .PARAMETER Stop   Tear down this stack's postgres + native services + sandbox containers
 #>
 param(
   [switch]$Check,
-  [switch]$Start,
-  [switch]$Watch,
   [switch]$Stop
 )
 
@@ -31,7 +27,7 @@ $ProjectRoot = (Resolve-Path "$PSScriptRoot/../../..").Path
 # Fail-fast on unregistered XIHE_STACK_ID (spec I4) happens inside stack-run.
 $StackJson = & node "$PSScriptRoot/stack-run.mts" env-json
 if ($LASTEXITCODE -ne 0 -or -not $StackJson) {
-  Write-Host "dev:host: cannot resolve XIHE_STACK_ID (see error above)" -ForegroundColor Red
+  Write-Host "dev host: cannot resolve XIHE_STACK_ID (see error above)" -ForegroundColor Red
   exit 2
 }
 $Stack = $StackJson | ConvertFrom-Json
@@ -160,7 +156,7 @@ function Ensure-Dirs {
 
 function Do-Check {
   Ensure-Dirs
-  Write-Host "=== dev:host -Check (stack=$StackId runId=$DevHostRunId) ===" -ForegroundColor Cyan
+  Write-Host "=== dev host -Check (stack=$StackId runId=$DevHostRunId) ===" -ForegroundColor Cyan
   Write-Host "stack: $StackId base=$($Stack.base) compose=$ComposeProject db=$Database" -ForegroundColor DarkGray
   Write-Host "ports: ui=$($Stack.ports.ui) cp=$($Stack.ports.cp) agent=$($Stack.ports.agent) runtime=$($Stack.ports.runtime) pg=$($Stack.ports.postgres)" -ForegroundColor DarkGray
   Write-DevHostEvent -Event "devhost_run_started" -Fields @{ mode = "check"; hostRootRef = "XIHE_WORKSPACE_HOST_ROOT"; hostRoot = $HostRoot }
@@ -207,13 +203,13 @@ function Do-Check {
   Write-Host (Test-Tool -Name "docker compose" -Cmd "docker compose version")
 
   Write-DevHostEvent -Event "devhost_run_finished" -Fields @{ mode = "check"; outcome = $(if ($ok) { "ok" } else { "degraded" }) }
-  if ($ok) { Write-Host "`nCheck OK — run `mise run dev:host` to bring up" -ForegroundColor Cyan }
+  if ($ok) { Write-Host "`nCheck OK — run `mise run dev` to bring up" -ForegroundColor Cyan }
   else { Write-Host "`nCheck finished with warnings — fix above before starting" -ForegroundColor Yellow }
 }
 
 function Do-Stop {
   Ensure-Dirs
-  Write-Host "=== dev:host -Stop (stack=$StackId) ===" -ForegroundColor Cyan
+  Write-Host "=== dev host -Stop (stack=$StackId) ===" -ForegroundColor Cyan
   Write-DevHostEvent -Event "cleanup_started" -Fields @{ scope = "dev-host" }
   Push-Location $ProjectRoot
   try {
@@ -240,13 +236,11 @@ function Do-Stop {
     }
   }
   Write-DevHostEvent -Event "cleanup_finished" -Fields @{ scope = "dev-host"; outcome = "ok" }
-  Write-Host "dev:host stopped. Host directories preserved: $HostRoot" -ForegroundColor Green
+  Write-Host "dev host stopped. Host directories preserved: $HostRoot" -ForegroundColor Green
 }
 
 if ($Check) { Do-Check; exit 0 }
 if ($Stop)  { Do-Stop; exit 0 }
-if ($Watch) { & mise run dev:host:watch; exit $LASTEXITCODE }
-if ($Start) { & mise run dev:host; exit $LASTEXITCODE }
 
 # default: check
 Do-Check

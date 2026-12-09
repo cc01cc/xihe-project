@@ -8,9 +8,9 @@
  *   ③ 登记表里 tier:* 的条目必须真的出现在对应 mise 任务的显式列名里，反之亦然
  *
  * 用法：
- *   node scripts/check-ignored-registry.mjs --check      # 对账，任一判据不满足即 exit 1
- *   node scripts/check-ignored-registry.mjs --list      # 只列实测条目
- *   node scripts/check-ignored-registry.mjs --selftest  # 解析器自测（6 例）
+ *   node packages/xhkit/src/gates/check-ignored-registry.mts --check      # 对账，任一判据不满足即 exit 1
+ *   node packages/xhkit/src/gates/check-ignored-registry.mts --list      # 只列实测条目
+ *   node packages/xhkit/src/gates/check-ignored-registry.mts --selftest  # 解析器自测（6 例）
  *
  * 口径：只认 packages/runtime 下所有 .rs 里真标注的 #[ignore]（注释文字不算）。
  */

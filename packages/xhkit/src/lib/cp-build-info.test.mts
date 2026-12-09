@@ -284,7 +284,7 @@ test('externalCpBuildCheck: mismatch fails fast with an actionable rebuild hint'
   assert.equal(result.verdict, 'stale');
   assert.match(result.message, /does not match expected/u);
   assert.match(result.message, /Rebuild and restart CP first/u);
-  assert.match(result.message, /mise run dev:host:start:cp/u);
+  assert.match(result.message, /mise run dev:cp/u);
 });
 
 test('externalCpBuildCheck: a missing stamp fails instead of silently passing', () => {

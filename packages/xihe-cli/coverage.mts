@@ -2,14 +2,14 @@
 // PLAN-0643 T5.5 — command/test coverage report for the XH CLI.
 //
 // Sources of truth:
-//   * command registry: `scripts/xihe-cli/index.mts` dispatch (`group === '…'` / `command === '…'`
+//   * command registry: `packages/xihe-cli/index.mts` dispatch (`group === '…'` / `command === '…'`
 //     blocks) plus the usage lines in `xihe-cli/help.mts` (the only evidence for 3-level commands such as
 //     `session participants list`).
 //   * contract snapshot: `plans/PLAN-0643-…/spec/cli-contract.md` §1 (16 existing groups +
 //     auth/api) and §2 (the "本期" command column). The snapshot is frozen here on purpose: the
 //     contract lives in the workspace `plans/` tree, outside this repository, so the gate must
 //     stay dependency-free and reproducible inside A03-xihe.
-//   * test evidence: top-level `test('…')` blocks in `scripts/xihe-cli/__tests__/*.test.mjs`.
+//   * test evidence: top-level `test('…')` blocks in `packages/xihe-cli/__tests__/*.test.mjs`.
 //
 // Usage:
 //   node packages/xihe-cli/coverage.mts           # human summary, exit 0

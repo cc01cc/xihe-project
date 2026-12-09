@@ -1,6 +1,6 @@
 # 供应链冷却期（滚动 48 小时）：仅允许解析上传满 48h 的包。
 # task-1344（用户裁定 2026-11-27）：MVP 前四生态统一 48h、不分 major/minor 档。
-# 本时间戳不再手写：由 `node internal/A03-xihe/scripts/check-deps-cooldown.mjs --roll`
+# 本时间戳不再手写：由 `node packages/xhkit/src/gates/vendored/check-deps-cooldown.mts --roll`
 # 按 `deps-cooldown.json` 的 windowHours 自动写 `now - windowHours`；窗口宽度只改那份 JSON。
 # 历史（窗口 7 天时代）：2026-09-26（PLAN-0417 T2.x）、2026-11-03（PLAN-0633 D33-04）两次滚动。
 exclude-newer = "2026-11-25T10:09:52Z"

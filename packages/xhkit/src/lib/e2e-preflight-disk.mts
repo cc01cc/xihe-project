@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * 开窗准入的磁盘门 —— `scripts/e2e-preflight.mjs` 的第 4 段检查（PLAN-0680 施行缺口）。
+ * 开窗准入的磁盘门 —— `packages/xhkit/src/e2e-preflight.mts` 的第 4 段检查（PLAN-0680 施行缺口）。
  *
- * 为什么单独成模块：`scripts/e2e-preflight.mjs` 是**纯脚本**（import 它就会真跑 docker/端口/
+ * 为什么单独成模块：`packages/xhkit/src/e2e-preflight.mts` 是**纯脚本**（import 它就会真跑 docker/端口/
  * 产物检查），所以仓库里对它的既有办法只能"读源码断言"（见
- * `scripts/e2e-host-readiness.test.mjs:150-162` 的注释）。磁盘判据是**会被门禁消费的数值逻辑**，
+ * `packages/xhkit/src/e2e-host-readiness.test.mts` 的注释）。磁盘判据是**会被门禁消费的数值逻辑**，
  * 必须能喂假数据单测，故按仓库既有先例（`lib/e2e-host-cli.mjs` + 同名 `.test.mjs`）抽到 lib。
  *
  * 阈值是用户 2026-11-05 定的，**不许改**（性质不同，不能合成一个数）：
@@ -64,7 +64,7 @@ export function parsePsDriveOutput(stdout) {
 }
 
 /**
- * 默认采盘实现：`Get-PSDrive H,C`（与 `internal/A03-xihe/scripts/xh-monitor.mjs:235-247` 同形态）。
+ * 默认采盘实现：`Get-PSDrive H,C`（与旧 xh-monitor 采盘同形态）。
  * 失败一律 throw —— 让 evaluateDisks 把"采不到"与"余量不够"区分开。
  * @param {{runCapture: (program: string, args: string[], timeoutMs?: number) => {ok: boolean, code: number|null, stdout: string, stderr: string}, timeoutMs?: number, drives?: readonly string[]}} options
  */

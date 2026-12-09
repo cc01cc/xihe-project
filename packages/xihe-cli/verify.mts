@@ -223,7 +223,6 @@ async function pollRun({ client, runId, waitMs, nowImpl, sleepImpl, pollInterval
 }
 
 function countModels(models) {
-  if (Array.isArray(models)) return models.length;
   if (models && typeof models === 'object') return Object.keys(models).length;
   return 0;
 }

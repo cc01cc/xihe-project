@@ -16,7 +16,7 @@ import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../timeouts";
  * - 整会话 permission tier 已退役：`/sessions/{id}/tier` 为 404，`/policy/mode` 不回 tier；
  * - 断言 request/response 与页面可见结果一致，不依赖 mock。
  *
- * 依赖：`mise run dev:host`（或 `scripts/e2e-host.mjs` 提供的隔离栈）。CP 重启后的保留性由
+ * 依赖：`mise run dev`（或 `packages/xhkit/src/e2e-host.mts` 提供的隔离栈）。CP 重启后的保留性由
  * evidence 中的进程级复跑单独记录，spec 内部只断言 DB 往返与页面一致。
  */
 const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;

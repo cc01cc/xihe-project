@@ -44,11 +44,11 @@
  *   a gate must leave a trace in the command line and in the output.
  *
  * USAGE
- *   node scripts/check-migration-immutability.mjs
- *   node scripts/check-migration-immutability.mjs --json
- *   node scripts/check-migration-immutability.mjs --repo <path> --base <ref>
- *   node scripts/check-migration-immutability.mjs --report-only
- *   node scripts/check-migration-immutability.mjs --selftest
+ *   node packages/xhkit/src/gates/check-migration-immutability.mts
+ *   node packages/xhkit/src/gates/check-migration-immutability.mts --json
+ *   node packages/xhkit/src/gates/check-migration-immutability.mts --repo <path> --base <ref>
+ *   node packages/xhkit/src/gates/check-migration-immutability.mts --report-only
+ *   node packages/xhkit/src/gates/check-migration-immutability.mts --selftest
  *
  * WIRING: not wired into mise/validate/xh-commit on purpose (task-134 = prove the judgement
  * fires before hanging it on the pipeline). Wiring is a separate ruling.
@@ -303,7 +303,7 @@ export function parseArgs(argv) {
 }
 
 const USAGE = [
-  '用法: node scripts/check-migration-immutability.mjs [选项]',
+  '用法: node packages/xhkit/src/gates/check-migration-immutability.mts [选项]',
   '  --repo <path>            仓库根（默认本脚本的上级目录）',
   '  --base <ref>             已发布基线分支（默认 develop）',
   '  --json                   机读输出',

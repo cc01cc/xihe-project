@@ -43,7 +43,7 @@
 
 ## 三步顺序
 
-1. **起 UI dev server（develop 树）**：`mise run dev:host`（或复用已在跑的 12630），
+1. **起 UI dev server（develop 树）**：`mise run dev`（或复用已在跑的 12630），
    确认 `XIHE_UI_PORT` 指向它。mock 变体**不写任何 CP 数据**（全部 mock 路由）。
 2. **出截图 / 卡片**（产物落 `XIHE_E2E_DEMO_DIR`）：
    - `x-demo-to-cc` → `01-to-cc-chips.png`、`02-delivery-header.png`、`03-members-panel.png`、

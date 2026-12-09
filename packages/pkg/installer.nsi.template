@@ -1,6 +1,6 @@
 ; PLAN-0632 M2-3: XH MVP installer (NSIS 3.x, per-user, no admin, no code signing).
 ;
-; This file is a TEMPLATE. `scripts/pkg/build-installer.mjs` replaces the __TOKENS__ and writes
+; This file is a TEMPLATE. `packages/pkg/build-installer.mjs` replaces the __TOKENS__ and writes
 ; `installer.generated.nsi` inside the staging directory, because every `File` path below is
 ; relative to the script and the script must sit next to the staged `app/` + `payload/` trees.
 ;
@@ -50,7 +50,7 @@ Function .onInit
 FunctionEnd
 
 ; ------------------------------------------------------------------ finish page (M2-4)
-; The list below is generated from scripts/pkg/capabilities.json, the same source as
+; The list below is generated from packages/pkg/capabilities.json, the same source as
 ; app\NOT-INCLUDED.txt and installer-scope.md. A user who reads only this page must still learn
 ; what this build does NOT do, in user-visible terms.
 !define MUI_FINISHPAGE_TITLE "XH 安装完成"

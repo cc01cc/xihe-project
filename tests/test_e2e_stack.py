@@ -1,6 +1,6 @@
 """
 跨模块端到端集成测试。
-前置条件：由 host 集成 runner 起栈（`mise run test:integration` / `mise run dev:host`），
+前置条件：由 host 集成 runner 起栈（`mise run test:integration` / `mise run dev`），
 CP/Agent/Runtime/PostgreSQL 全部可达；本文件不自起服务，也不要求 Compose 常驻。
 运行方式：uv run --with httpx pytest tests/test_e2e_stack.py -v -m e2e
 """

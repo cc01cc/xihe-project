@@ -152,53 +152,89 @@ describe("fake-llm-server（fixture 自测）", () => {
         });
         assert.equal(writeResponse.status, 200);
         const writeEvents = parseSseEvents(await writeResponse.text());
-        const writeCall = writeEvents[0]?.choices?.[0]?.delta?.tool_calls?.[0];
+        const overviewCall = writeEvents[0]?.choices?.[0]?.delta?.tool_calls?.[0];
+        assert.equal(overviewCall?.function?.name, "scratchpad_overview");
+        assert.deepEqual(JSON.parse(overviewCall.function.arguments), {});
+
+        const overviewHistory = [
+            ...body.messages,
+            { role: "assistant", tool_calls: [overviewCall] },
+            {
+                role: "tool",
+                tool_call_id: overviewCall.id,
+                content: JSON.stringify({ notebooks: [] }),
+            },
+        ];
+        const createResponse = await fetch(`${base}/chat/completions`, {
+            method: "POST",
+            headers: {
+                Authorization: "Bearer sk-fake-openai-key",
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ ...body, messages: overviewHistory }),
+        });
+        const createCall = parseSseEvents(await createResponse.text())[0]?.choices?.[0]?.delta
+            ?.tool_calls?.[0];
+        assert.equal(createCall?.function?.name, "scratchpad_create");
+        assert.deepEqual(JSON.parse(createCall.function.arguments), {
+            title: `E2E notebook ${token}`,
+            operationKey: `e2e-create-${token}`,
+        });
+
+        const createResult = { id: "notebook-fixture", revision: 0, body: "" };
+        const createHistory = [
+            ...overviewHistory,
+            { role: "assistant", tool_calls: [createCall] },
+            {
+                role: "tool",
+                tool_call_id: createCall.id,
+                content: JSON.stringify(createResult),
+            },
+        ];
+        const firstWriteResponse = await fetch(`${base}/chat/completions`, {
+            method: "POST",
+            headers: {
+                Authorization: "Bearer sk-fake-openai-key",
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ ...body, messages: createHistory }),
+        });
+        const writeCall = parseSseEvents(await firstWriteResponse.text())[0]?.choices?.[0]?.delta
+            ?.tool_calls?.[0];
         assert.equal(writeCall?.function?.name, "scratchpad_append");
         assert.deepEqual(JSON.parse(writeCall.function.arguments), {
+            notebookId: createResult.id,
             revision: 0,
             operationKey: `e2e-append-${token}`,
             body: `E2E_PRIVATE_NOTE_BODY_${token}`,
         });
 
+        const appendHistory = [
+            ...createHistory,
+            { role: "assistant", tool_calls: [writeCall] },
+            {
+                role: "tool",
+                tool_call_id: writeCall.id,
+                content: JSON.stringify({
+                    id: createResult.id,
+                    revision: 1,
+                    body: `E2E_PRIVATE_NOTE_BODY_${token}`,
+                }),
+            },
+        ];
         const writeFollowUp = await fetch(`${base}/chat/completions`, {
             method: "POST",
             headers: {
                 Authorization: "Bearer sk-fake-openai-key",
                 "Content-Type": "application/json",
             },
-            body: JSON.stringify({
-                ...body,
-                messages: [
-                    ...body.messages,
-                    { role: "assistant", tool_calls: [writeCall] },
-                    {
-                        role: "tool",
-                        tool_call_id: writeCall.id,
-                        content: JSON.stringify({
-                            revision: 1,
-                            body: `E2E_PRIVATE_NOTE_BODY_${token}`,
-                        }),
-                    },
-                ],
-            }),
+            body: JSON.stringify({ ...body, messages: appendHistory }),
         });
         assert.match(await writeFollowUp.text(), /SCRATCHPAD_WRITE_DONE/u);
 
         const retryBody = {
             ...body,
-            messages: [
-                ...body.messages,
-                { role: "assistant", tool_calls: [writeCall] },
-                {
-                    role: "tool",
-                    tool_call_id: writeCall.id,
-                    content: JSON.stringify({
-                        revision: 1,
-                        body: `E2E_PRIVATE_NOTE_BODY_${token}`,
-                    }),
-                },
-                { role: "user", content: marker },
-            ],
+            messages: [...appendHistory, { role: "user", content: marker }],
         };
         const retryAfterWriteResponse = await fetch(`${base}/chat/completions`, {
             method: "POST",
@@ -214,7 +250,7 @@ describe("fake-llm-server（fixture 自测）", () => {
         assert.equal(JSON.parse(retryCall.function.arguments).revision, 1);
 
         const readMarker = `XIHE-E2E-SCRATCHPAD-READ ${token}`;
-        const readResponse = await fetch(`${base}/chat/completions`, {
+        const readOverviewResponse = await fetch(`${base}/chat/completions`, {
             method: "POST",
             headers: {
                 Authorization: "Bearer sk-fake-openai-key",
@@ -222,10 +258,53 @@ describe("fake-llm-server（fixture 自测）", () => {
             },
             body: JSON.stringify({ ...body, messages: [{ role: "user", content: readMarker }] }),
         });
-        const readCall = parseSseEvents(await readResponse.text())[0]?.choices?.[0]?.delta
+        const readOverviewCall = parseSseEvents(await readOverviewResponse.text())[0]?.choices?.[0]
+            ?.delta?.tool_calls?.[0];
+        assert.equal(readOverviewCall?.function?.name, "scratchpad_overview");
+
+        const readOverviewHistory = [
+            { role: "user", content: readMarker },
+            { role: "assistant", tool_calls: [readOverviewCall] },
+            {
+                role: "tool",
+                tool_call_id: readOverviewCall.id,
+                content: JSON.stringify({ notebooks: [] }),
+            },
+        ];
+        const readCreateResponse = await fetch(`${base}/chat/completions`, {
+            method: "POST",
+            headers: {
+                Authorization: "Bearer sk-fake-openai-key",
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ ...body, messages: readOverviewHistory }),
+        });
+        const readCreateCall = parseSseEvents(await readCreateResponse.text())[0]?.choices?.[0]
+            ?.delta?.tool_calls?.[0];
+        assert.equal(readCreateCall?.function?.name, "scratchpad_create");
+
+        const readCreateHistory = [
+            ...readOverviewHistory,
+            { role: "assistant", tool_calls: [readCreateCall] },
+            {
+                role: "tool",
+                tool_call_id: readCreateCall.id,
+                content: JSON.stringify(createResult),
+            },
+        ];
+        const readNotebookResponse = await fetch(`${base}/chat/completions`, {
+            method: "POST",
+            headers: {
+                Authorization: "Bearer sk-fake-openai-key",
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ ...body, messages: readCreateHistory }),
+        });
+        const readCall = parseSseEvents(await readNotebookResponse.text())[0]?.choices?.[0]?.delta
             ?.tool_calls?.[0];
         assert.equal(readCall?.function?.name, "scratchpad_read");
         assert.deepEqual(JSON.parse(readCall.function.arguments), {
+            notebookId: createResult.id,
             mode: "lines",
             maxLines: 50,
         });
@@ -239,12 +318,16 @@ describe("fake-llm-server（fixture 自测）", () => {
             body: JSON.stringify({
                 ...body,
                 messages: [
-                    { role: "user", content: readMarker },
+                    ...readCreateHistory,
                     { role: "assistant", tool_calls: [readCall] },
                     {
                         role: "tool",
                         tool_call_id: readCall.id,
-                        content: JSON.stringify({ body: `E2E_PRIVATE_NOTE_BODY_${token}` }),
+                        content: JSON.stringify({
+                            id: createResult.id,
+                            revision: 1,
+                            text: `E2E_PRIVATE_NOTE_BODY_${token}`,
+                        }),
                     },
                 ],
             }),

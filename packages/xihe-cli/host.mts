@@ -32,7 +32,7 @@ const portChecks = [
   { name: 'PostgreSQL', port: stackPort('XIHE_PG_PORT', 12634), envKey: 'XIHE_PG_PORT' },
 ];
 
-// PLAN-0612 M3: `dev:host:check` 必须给出**可行动的**端口占用提示（谁占的 + 改哪个键）。
+// PLAN-0612 M3: `mise run dev -- -Check` 必须给出**可行动的**端口占用提示（谁占的 + 改哪个键）。
 // 探测是 best-effort：拿不到 owner 时仍给出改法，不因探测失败改变 ok。
 function describePortOwner(port, spawnSyncImpl) {
   try {

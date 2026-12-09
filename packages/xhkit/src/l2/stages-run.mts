@@ -2,7 +2,7 @@
 /**
  * W3 six-stage runner.
  *
- * The old `scripts/run-l2-stages.mjs` runner was retired with the xhkit
+ * The old run-l2-stages runner was retired with the xhkit
  * migration. This runner reads the current stage table from `stages.mts` and
  * writes the `run<N>-results.json` shape `mvp-verify.mjs` accepts.
  *

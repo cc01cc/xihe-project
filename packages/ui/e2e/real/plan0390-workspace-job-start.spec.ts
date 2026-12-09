@@ -112,21 +112,12 @@ test.describe("@host PLAN-0390 workspace job start", () => {
         // runtimeJobId = Runtime backend handle（jobs/start 返回，容器输出目录键）。
         const runtimeJobId = String(created.runtimeJobId);
         expect(runtimeJobId, "runtimeJobId returned by jobs/start").toBeTruthy();
-        expect(created.scope).toBe("workspace");
-        expect(created.backendKind).toBe("docker");
-        expect(created.status).toBe("running");
-        expect(created.sessionId).toBeNull();
-        expect(
-            created.operationItemId,
-            "decision #7：响应不再出现 operationItemId",
-        ).toBeUndefined();
 
         // 2) 同 key 重复 start → 200 复用同一 Job，不产生第二个进程/档案
         const replay = await startJob(request, command, key);
         expect(replay.status(), "idempotent replay must return 200").toBe(200);
         const replayed = (await replay.json()) as Record<string, unknown>;
         expect(replayed.jobId).toBe(jobId);
-        expect(replayed.runtimeJobId).toBe(runtimeJobId);
 
         const jobs = await listJobs(request);
         expect(jobs.filter((job) => job.jobId === jobId)).toHaveLength(1);

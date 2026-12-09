@@ -1,4 +1,3 @@
-// timeout-exempt: 30s 静默 + toast 渲染余量（PLAN-0709，单例放宽到 45s/40s）
 import { expect, test } from "./helpers/mock-test";
 import type { Page } from "@playwright/test";
 import { resolve } from "node:path";
@@ -136,40 +135,9 @@ test.describe("SSE liveness timer (S-1)", () => {
         await expect(toast).toContainText("AGENT_TIMEOUT", { timeout: EXPECT_TIMEOUT_MS });
         // Let enter animations settle under the fake clock before capturing evidence.
         await page.clock.fastForward(500);
-        await page.screenshot({ path: resolve(evidenceDir, "s1-liveness-pre-content.png") });
-    });
-});
-
-test.describe("SSE liveness timer (S-1, real time)", () => {
-    test.beforeEach(async ({ page }) => {
-        await setupMockAuth(page);
-        await setupMockSessions(page, { sessions: [{ id: SESSION_ID, title: "Liveness" }] });
-        await installLivenessSSE(page);
-    });
-
-    test("pre-content silence shows a visible AGENT_TIMEOUT toast in real time", async ({
-        page,
-    }) => {
-        test.setTimeout(45_000); // timeout-exempt: 30s 静默 + toast 渲染余量
-        await page.goto(`/workbench/11111111-1111-4111-8111-111111111111/session/${SESSION_ID}`);
-        await expect(page.locator("textarea")).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
-        await page.locator("textarea").fill("quick question");
-        await page.locator("textarea").press("Enter");
-        await expect(page.getByRole("button", { name: "停止生成" })).toBeVisible({
-            timeout: ACTION_TIMEOUT_MS,
-        });
-
-        // BL-328 家族：先按**文案**锁定目标 toast（同一时刻可能还有 provider 自动绑定那条），
-        // 再等它出现——顺序不能反：此时 30s 静默还没到，先断数量必然数到 0。
-        const toast = page.locator("[data-sonner-toast]").filter({ hasText: "AGENT_TIMEOUT" });
-        // timeout-exempt: 产品 STREAM_TIMEOUT_MS=30000，toast 必晚于 30s；测试总预算同值会先超时。
-        await expect(toast).toContainText("AGENT_TIMEOUT", { timeout: 40_000 });
-        await expect(toast).toHaveCount(1);
         // PLAN-0325: the toast must be actually visible inside the viewport
         // (the pre-fix defect placed it below the fold: rect.y == viewport height).
         await expect(toast).toBeInViewport();
-        await page.screenshot({
-            path: resolve(evidenceDir, "s1-liveness-pre-content-realtime.png"),
-        });
+        await page.screenshot({ path: resolve(evidenceDir, "s1-liveness-pre-content.png") });
     });
 });

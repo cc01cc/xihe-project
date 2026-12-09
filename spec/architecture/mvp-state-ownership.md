@@ -35,7 +35,7 @@
 | manifest | 268 个迁移 / `V285` / 153 表 | `generatedFrom.head=291e8e7c1`，落后 HEAD |
 | `verify.mjs` | exit 1，4 项 freshness 失败 | 见 §10；这是发布门缺口，不是已通过 |
 | V286 | 仅 `ALTER TABLE` | 新增工作根列/约束，不新增表；153 表计数不变 |
-| Scratchpad | `scratchpad_notebooks` | V268 一次性退役 `scratchpad_notes` |
+| Scratchpad | `scratchpad_containers` + `scratchpad_notebooks` | V294 把旧单文档迁为默认记事簿；多记事簿独立 revision/TTL |
 | Harness | 15 张 harness 表 | V243/V255/V256/V258 已落库，不再是 proposed-only |
 
 状态轴：
@@ -190,7 +190,7 @@ S08 的 `runtime-state` 子项以 `device.rs`、`job-output` 和 `ws_file_handle
 | ARCH-09 | Candidate 实例边界 | `effective` | D-2000 | task-1825/1828 | 只可创建/快照启动；不自晋升、不共享可写 |
 | ARCH-10 | 工作根四轴分离 | `effective` | D-2023 | V286/task-2088 | 默认根、Session 覆盖、Run 快照、权限根集分离 |
 | ARCH-11 | 用户身份与实例边界 | `effective` | D-1999/D-2000/D-1984 | MULTIUSER | 每实例 users；无跨实例 SSO；principal ≠ OS account |
-| ARCH-12 | Scratchpad 单文档 | `effective` | D-2006/D-2010 | V268/task-2010 | 每主体一本；`scratchpad_notes` 一次性退场 |
+| ARCH-12 | Scratchpad 多记事簿 | `effective` | task-2205 | V294/task-2205 | 每主体一个容器 + 多本独立记事簿；归档可恢复 |
 | OPEN-01 | `dbSchemaVersion` 是否进入 `instance.json` | `blocked_by decision` | D-2000/D-2001 口径未完全一致 | 当前在 manager/backup，不在 manifest | 不在本卡自行选默认 |
 | OPEN-02 | `persistence-manifest` 落后 `V286` | `open` | 本文 §2 | `verify.mjs` exit 1 | CP persistence 必须在封板 HEAD 前重建 |
 | OPEN-03 | manager SQLite 无 schema 版本 | `open` | `ManagerState.java` | 需版本/迁移守卫 | manager/launcher owner |

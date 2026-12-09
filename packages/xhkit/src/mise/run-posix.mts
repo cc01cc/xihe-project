@@ -5,7 +5,7 @@
  * 为什么不是直接写 `bash`：Windows 上 PATH 里的 `bash` 很可能是 **WSL** 的启动器
  * （`C:\WINDOWS\system32\bash.exe`），它拿到 Windows 相对路径会把 cwd 变成
  * `/mnt/h/.../H:/...`，导致 `git` 直接报 "not a git repository"。仓库里的 `.sh`
- * 脚本（`scripts/mise/*.sh`、`scripts/check-doc-links-entry.sh`）是 **Git Bash/MSYS**
+ * 脚本（`packages/xhkit/src/mise/*.sh`、`packages/xhkit/src/gates/check-doc-links-entry.sh`）是 **Git Bash/MSYS**
  * 语义，必须用 Git Bash 跑。
  *
  * 解析顺序（不写死任何机器路径）：

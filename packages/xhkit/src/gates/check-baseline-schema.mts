@@ -25,10 +25,10 @@
  * 空集不能当绿：total === 0 ⇒ exit 2。
  *
  * 用法：
- *   node scripts/check-baseline-schema.mjs
- *   node scripts/check-baseline-schema.mjs --json
- *   node scripts/check-baseline-schema.mjs --freeze --reason "初次冻结存量"
- *   node scripts/check-baseline-schema.mjs --root <repo-root> --legacy <file>
+ *   node packages/xhkit/src/gates/check-baseline-schema.mts
+ *   node packages/xhkit/src/gates/check-baseline-schema.mts --json
+ *   node packages/xhkit/src/gates/check-baseline-schema.mts --freeze --reason "初次冻结存量"
+ *   node packages/xhkit/src/gates/check-baseline-schema.mts --root <repo-root> --legacy <file>
  *
  * 退出码：0 通过｜1 新增不合规或清单增长｜2 判不了（扫描集为空、legacy 不可读/格式坏、用法错误）
  */
@@ -204,7 +204,7 @@ function main(argv) {
         booleans: ["json", "freeze", "help"],
     });
     if (values.help) {
-        console.log("node scripts/check-baseline-schema.mjs [--root <dir>] [--legacy <file>] [--json] [--freeze --reason <text>]");
+        console.log("node packages/xhkit/src/gates/check-baseline-schema.mts [--root <dir>] [--legacy <file>] [--json] [--freeze --reason <text>]");
         return EXIT_CODES.OK;
     }
     const root = path.resolve(values.root ?? DEFAULT_ROOT);

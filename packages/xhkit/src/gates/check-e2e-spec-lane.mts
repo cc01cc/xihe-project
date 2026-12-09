@@ -20,9 +20,9 @@
 // 已知残余盲区（记录不修）：行中缀块注释（`code; /* @host */`）里的标记词会计入 ——
 // 构造这种行来骗门比直接写对标记更费力，且真实树腿（单测里对 e2e/real 全量跑）兜底。
 //
-// 跑法：mise run lint:e2e（= run-e2e-static-gates.mjs 聚合，本门已登记 GATES 表）
-//       node scripts/check-e2e-spec-lane.mjs
-//       排障：node scripts/check-e2e-spec-lane.mjs --dir <某个目录>
+// 跑法：xhkit gate run lint:e2e（= run-e2e-static-gates.mts 聚合，本门已登记 GATES 表）
+//       node packages/xhkit/src/gates/check-e2e-spec-lane.mts
+//       排障：node packages/xhkit/src/gates/check-e2e-spec-lane.mts --dir <某个目录>
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

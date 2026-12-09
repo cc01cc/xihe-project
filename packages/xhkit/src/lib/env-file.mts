@@ -13,7 +13,7 @@
 //   const { values } = loadEnvFileChain({ env: new Map(...) });  // custom target
 //
 // CLI (for bash consumers like the reset-admin wrapper):
-//   node scripts/lib/env-file.mjs --print XIHE_DEV_ADMIN_PASSWORD
+//   node packages/xhkit/src/lib/env-file.mts --print XIHE_DEV_ADMIN_PASSWORD
 //   Prints exactly the resolved value (empty line when unset); never logs the value
 //   with any other text, so `$(...)` capture stays clean.
 

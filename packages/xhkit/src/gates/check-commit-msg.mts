@@ -8,14 +8,14 @@
  * 而且没人真的跑那段脚本。本脚本把它变成可执行门禁。
  *
  * 用法：
- *   node scripts/check-commit-msg.mjs --file .git/COMMIT_EDITMSG      # commit-msg hook 用
- *   node scripts/check-commit-msg.mjs --range develop~5..develop     # 复查最近若干条
- *   node scripts/check-commit-msg.mjs --range 1dd57056..HEAD --json
- *   node scripts/check-commit-msg.mjs --range a632de77..HEAD --stats     # 观察窗统计（翻阻断判据）
- *   node scripts/check-commit-msg.mjs --range a632de77..HEAD --enforce   # 显式阻断口径（默认即阻断；
- *       mise run check:commit-msg 走这条，并已是 validate 的依赖，见 D-216）
- *   node scripts/check-commit-msg.mjs --range 1dd57056..HEAD --report-only # 只打印、永不失败（回归/观察用）
- *   node scripts/check-commit-msg.mjs --range HEAD --strict   # ✗ 未知参数 ⇒ exit 2 + usage，不再静默忽略
+ *   node packages/xhkit/src/gates/check-commit-msg.mts --file .git/COMMIT_EDITMSG      # commit-msg hook 用
+ *   node packages/xhkit/src/gates/check-commit-msg.mts --range develop~5..develop     # 复查最近若干条
+ *   node packages/xhkit/src/gates/check-commit-msg.mts --range 1dd57056..HEAD --json
+ *   node packages/xhkit/src/gates/check-commit-msg.mts --range a632de77..HEAD --stats     # 观察窗统计（翻阻断判据）
+ *   node packages/xhkit/src/gates/check-commit-msg.mts --range a632de77..HEAD --enforce   # 显式阻断口径（默认即阻断；
+ *       xhkit gate run check:commit-msg 走这条，并已是 validate 的依赖，见 D-216）
+ *   node packages/xhkit/src/gates/check-commit-msg.mts --range 1dd57056..HEAD --report-only # 只打印、永不失败（回归/观察用）
+ *   node packages/xhkit/src/gates/check-commit-msg.mts --range HEAD --strict   # ✗ 未知参数 ⇒ exit 2 + usage，不再静默忽略
  *
  * 退出码：0 通过 / 1 违规 / 2 用法错误（含**未知参数**、参数缺值、`--report-only` 与 `--enforce` 同给）
  *         / 2 `git log` 读取失败（fail-closed：读不到提交就报错，**绝不**当成"没提交 ⇒ 通过"）
@@ -242,8 +242,8 @@ const VALUE_FLAGS = new Map([
   ["--path", "path"],
 ]);
 const USAGE =
-  "用法: node scripts/check-commit-msg.mjs [--file <路径>] [--range <a..b>] [--since <sha>] [--json] [--stats] [--report-only | --enforce]\n" +
-  "      node scripts/check-commit-msg.mjs --prose-tabs --repo <仓路径> --base <sha> --path <md> [--path <md>] [--json]";
+  "用法: node packages/xhkit/src/gates/check-commit-msg.mts [--file <路径>] [--range <a..b>] [--since <sha>] [--json] [--stats] [--report-only | --enforce]\n" +
+  "      node packages/xhkit/src/gates/check-commit-msg.mts --prose-tabs --repo <仓路径> --base <sha> --path <md> [--path <md>] [--json]";
 
 function parseArgs(argv) {
   const opts = {

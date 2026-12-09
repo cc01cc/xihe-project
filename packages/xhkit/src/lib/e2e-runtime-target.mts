@@ -2,7 +2,7 @@
 /**
  * 缺陷 3（PLAN-0680 / task-76）：开窗前置检查必须看**真的那个** cargo target 目录。
  *
- * 为什么单独成模块：`scripts/e2e-preflight.mjs` 是纯脚本（import 就会真跑 docker/端口/产物），
+ * 为什么单独成模块：`packages/xhkit/src/e2e-preflight.mts` 是纯脚本（import 就会真跑 docker/端口/产物），
  * 数值/路径判定必须能喂假数据单测，故按仓库既有先例（`lib/e2e-preflight-disk.mjs`、
  * `lib/stack-cargo-target.mjs`）抽到 lib。
  *

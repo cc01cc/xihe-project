@@ -15,10 +15,10 @@
  * 出问题不等于产品有问题）。
  *
  * 用法：
- *   node scripts/i18n-scan.mjs              # 扫本仓（脚本所在仓库根）
- *   node scripts/i18n-scan.mjs --json       # 结构化输出（CI/工具用）
- *   node scripts/i18n-scan.mjs --root <dir> # 扫另一个根（单测夹具用）
- *   node scripts/i18n-scan.mjs --help
+ *   node packages/xhkit/src/gates/i18n-scan.mts              # 扫本仓（脚本所在仓库根）
+ *   node packages/xhkit/src/gates/i18n-scan.mts --json       # 结构化输出（CI/工具用）
+ *   node packages/xhkit/src/gates/i18n-scan.mts --root <dir> # 扫另一个根（单测夹具用）
+ *   node packages/xhkit/src/gates/i18n-scan.mts --help
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
@@ -55,7 +55,7 @@ function parseArgs(argv) {
 }
 
 const USAGE = `用法：
-  node scripts/i18n-scan.mjs [--json] [--root <dir>]
+  node packages/xhkit/src/gates/i18n-scan.mts [--json] [--root <dir>]
 
   --json        以 JSON 输出（含 findings 明细）
   --root <dir>  扫描指定根目录（默认：脚本所在仓库根）

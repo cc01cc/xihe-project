@@ -2,7 +2,7 @@
 //!
 //! Single-authority loader for the Runtime module: CLI `--set` > process env snapshot >
 //! file chain (`.env` → `.env.$XIHE_ENV` → `.env.local`) > code default.
-//! `scripts/run-with-log.sh` no longer sources env files.
+//! Every module loads its own env chain.
 //!
 //! NOTE: callers must invoke [`load`] before starting threads (see `main`), so the
 //! process-env writes stay on the single main thread (`std::env::set_var` safety).

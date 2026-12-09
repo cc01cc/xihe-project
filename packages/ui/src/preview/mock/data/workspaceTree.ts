@@ -168,7 +168,7 @@ const MAIN_ROOT: MockFsNode = dir("", [
 
 const DOCS_ROOT: MockFsNode = dir("", [
     dir("guide", [
-        text("getting-started.md", "# 上手\n\n1. mise install\n2. mise run dev:host\n"),
+        text("getting-started.md", "# 上手\n\n1. mise install\n2. mise run dev\n"),
         text("DEV-002-developer-guide.md", "# 开发指引\n\n命令与端口见 mise.toml。\n"),
         dir("images", [binary("architecture.png", PNG_1PX, 68)]),
     ]),

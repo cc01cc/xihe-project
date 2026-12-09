@@ -125,12 +125,26 @@ export function planFreshReviewQuarantine({
  */
 export const FRESH_REVIEW_MINIMUMS = Object.freeze({
   adminUsers: 1,
-  seededAgents: 3,
   seededSkills: 3,
   skillBindings: 3,
   providerConnections: 2,
   workspaces: 1,
-  workspaceAgents: 3,
+});
+
+/**
+ * A fresh review stack is checked before any UI action, so the default roster is
+ * exact, not "at least". `credentialedConnections` is the reverse assertion for
+ * the empty-connection stage: any bound credential is red.
+ */
+export const FRESH_REVIEW_EXACT_COUNTS = Object.freeze({
+  agentPrincipals: 7,
+  seededAgents: 3,
+  guardPrincipals: 4,
+  guardOrgMembers: 4,
+  workspaceAgents: 7,
+  defaultWorkspaceAgents: 7,
+  guardWorkspaceAgents: 4,
+  credentialedConnections: 0,
 });
 
 export const FRESH_REVIEW_SEED_GROUPS = Object.freeze([
@@ -146,6 +160,12 @@ export function judgeFreshReviewSeed({ seedStatus = null, counts = null } = {}) 
       const value = Number(counts[key]);
       if (!Number.isFinite(value) || value < minimum) {
         reasons.push(`${key}=${Number.isFinite(value) ? value : '?'} < ${minimum}`);
+      }
+    }
+    for (const [key, expected] of Object.entries(FRESH_REVIEW_EXACT_COUNTS)) {
+      const value = Number(counts[key]);
+      if (!Number.isFinite(value) || value !== expected) {
+        reasons.push(`${key}=${Number.isFinite(value) ? value : '?'} != ${expected}`);
       }
     }
   }
@@ -171,12 +191,23 @@ export const FRESH_REVIEW_COUNTS_SQL = [
   "  'adminUsers', (select count(*) from users where email = 'admin@xihe.local'),",
   "  'agentPrincipals', (select count(*) from agent_principals),",
   "  'seededAgents', (select count(*) from agent_principals where name in ('Lead','WorkerA','WorkerB')),",
+  "  'guardPrincipals', (select count(*) from agent_principals where origin = 'SYSTEM_PRESET'),",
+  "  'guardOrgMembers', (select count(*) from org_unit_members m",
+  "    join agent_principals p on p.id = m.member_id",
+  "    where p.origin = 'SYSTEM_PRESET' and m.member_kind = 'agent_principal'),",
   "  'skills', (select count(*) from skills),",
   "  'seededSkills', (select count(*) from skills where name in ('create-skill','document-organizer','code-review')),",
   "  'skillBindings', (select count(*) from skill_bindings),",
   "  'providerConnections', (select count(*) from provider_connections),",
+  "  'credentialedConnections', (select count(*) from provider_connections where credential_id is not null),",
   "  'workspaces', (select count(*) from workspaces where deleted_at is null),",
-  "  'workspaceAgents', (select count(*) from workspace_agents)",
+  "  'workspaceAgents', (select count(*) from workspace_agents),",
+  "  'defaultWorkspaceAgents', (select count(*) from workspace_agents wa",
+  "    join workspaces w on w.id = wa.workspace_id",
+  "    where w.create_idempotency_key = 'first-run-seed-default-workspace'),",
+  "  'guardWorkspaceAgents', (select count(*) from workspace_agents wa",
+  "    join agent_principals p on p.id = wa.principal_id",
+  "    where p.origin = 'SYSTEM_PRESET')",
   ');',
 ].join(' ');
 

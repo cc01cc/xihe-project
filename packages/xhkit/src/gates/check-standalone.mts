@@ -6,9 +6,9 @@
  * 1. 从本仓库导出一份**没有父级目录**的副本到系统临时目录（默认 `git archive HEAD`，
  *    只含已跟踪文件；`--worktree` 用临时 index 打包工作树，便于提交前自检未提交改动，
  *    不会触碰真实 index）；
- * 2. 在副本内跑 `node scripts/stack-run.mjs env-json --stack 1`：必须成功，且输出不含
+ * 2. 在副本内跑 `node packages/xhkit/src/stack-run.mts env-json --stack 1`：必须成功，且输出不含
  *    `cannot locate the one workspace root`；
- * 3. 在副本内跑 `node scripts/xihe.mjs dev check --json`：只断言"不再依赖 one 根目录"
+ * 3. 在副本内跑 `node packages/xihe-cli/bin.mjs dev check --json`：只断言"不再依赖 one 根目录"
  *    （工具/端口状态随机器而变，不作为本门判据）；
  * 4. 扫描副本：`H:/`、`C:/Progra~`、跨仓库 `../scripts` 引用、`XIHE_ONE_ROOT` 必须为 0。
  *    扫描排除项及理由（避免后来者以为漏判）：
@@ -19,7 +19,7 @@
  *    其余位置出现上述模式一律判违规。
  *
  * 用法：
- *   node scripts/check-standalone.mjs [--json] [--worktree] [--keep]
+ *   node packages/xhkit/src/gates/check-standalone.mts [--json] [--worktree] [--keep]
  * 退出码：0 = 通过；1 = 任一步失败/发现违规。
  */
 import { spawnSync } from "node:child_process";

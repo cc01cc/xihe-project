@@ -3,9 +3,9 @@
  * mvp-verify.mjs — 按 `internal/A03-xihe/milestones/` 机械复核 XH MVP。
  *
  * 用法：
- *   node A03-xihe/scripts/mvp-verify.mjs
- *   node A03-xihe/scripts/mvp-verify.mjs --json
- *   node A03-xihe/scripts/mvp-verify.mjs --allow-in-progress
+ *   node scripts/mvp-verify.mjs
+ *   node scripts/mvp-verify.mjs --json
+ *   node scripts/mvp-verify.mjs --allow-in-progress
  *
  * 行集只来自 milestones：MVP、M0–M4 gate、W1–W5 验收维度；A1–A5 与 `W4'`
  * 已退役，不再出现在输出里。证据目录按 `evidence/YYYY-MM-DD-*` 动态发现，
@@ -30,7 +30,7 @@
  * - **默认 report-only**，不进 rows、不改 exit ⇒ 既有行的验收含义一字未动
  *   （翻译发生在定稿**之后**，若让它参与行判定，W3 会因为「还没译」永远红 —— 那是时序错置，不是验收）；
  * - 加 `--release` 才要求 coverage=100%，否则 exit 1 并点名缺篇；
- * - 覆盖率**只有一份实现**：调 `A03-xihe/scripts/check-dev-i18n-drift.mjs --coverage --json`，
+ * - 覆盖率**只有一份实现**：调 `packages/xhkit/src/gates/check-dev-i18n-drift.mts --coverage --json`，
  *   本脚本不重复实现「怎么数册数」，避免两处口径分叉（runner 可注入，单测不跑子进程）。
  *
  * 本脚本不启动服务、不修改证据、不连接生产库；DB 查询通过可注入 runner，
@@ -924,7 +924,7 @@ function defaultHeadRunner(rootDir) {
 }
 
 /**
- * task-1394：en 覆盖率取数。**委托给 `check-dev-i18n-drift.mjs --coverage --json`**，
+ * task-1394：en 覆盖率取数。**委托给 `check-dev-i18n-drift.mts --coverage --json`**，
  * 本脚本不自己数册数 —— 两处实现必然分叉（哪算一篇、是否递归子目录）。
  *
  * 该脚本在 onekit cutover 后已迁入 `packages/xhkit/src/gates/check-dev-i18n-drift.mts`；

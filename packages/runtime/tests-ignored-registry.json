@@ -293,5 +293,5 @@
       "tier": "test:runtime:lib:ignored:heavy"
     }
   ],
-  "policy": "unowned 必须为 0：任何新 #[ignore] 要么进某个 mise 档，要么挂 BL 号，要么登记为 helper。判据 = scripts/check-ignored-registry.mjs --check"
+  "policy": "unowned 必须为 0：任何新 #[ignore] 要么进某个 mise 档，要么挂 BL 号，要么登记为 helper。判据 = packages/xhkit/src/gates/check-ignored-registry.mts --check"
 }

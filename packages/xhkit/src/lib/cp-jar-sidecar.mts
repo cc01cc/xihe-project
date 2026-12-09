@@ -3,14 +3,14 @@
  * artifact, never inside it.
  *
  * ## The gap this closes
- * `scripts/lib/e2e-build-artifact.mjs` (task-84) judges the jar by *content evidence*, but for
+ * `packages/xhkit/src/lib/e2e-build-artifact.mts` (task-84) judges the jar by *content evidence*, but for
  * compiled `.java` sources the strongest evidence available was "the last commit is older than the
  * jar" plus "the class is present". That is an *interval* argument, not an identity: it cannot
  * prove the jar was produced from the tree that is checked out now.
  *
  * ## Why a sidecar and not `META-INF/build-info.properties`
  * The in-jar stamp is generated during the **package** phase by the Spring Boot build (and, for this
- * repo, *rewritten afterwards* by `scripts/stack-run.mjs` into `target/classes`), so the copy that
+ * repo, *rewritten afterwards* by `packages/xhkit/src/stack-run.mts` into `target/classes`), so the copy that
  * ends up inside the jar is always one generation behind. Measured on 2026-11-08: the jar carried
  * `commit=bd4dcf5c / builtAt=18:42:29Z` while it was repackaged at `19:59:02Z`, and
  * `git diff --name-only bd4dcf5c HEAD -- packages/control-plane` was **11 files** — i.e. the in-jar
@@ -32,7 +32,7 @@
  * - `dirty` / `writtenBy`  — honest provenance: a tree that was dirty at build time cannot be
  *                            proven from `commit`
  *
- * ## Reader priority (consumed by `scripts/e2e-preflight.mjs`)
+ * ## Reader priority (consumed by `packages/xhkit/src/e2e-preflight.mts`)
  * 1. sidecar `jarSha256` == actual jar hash → `fresh` only if `sourceTreeSha256` also == HEAD tree
  * 2. sidecar present but jar hash differs → **`stale`, non-deferrable** (`artifact-truth`): the jar
  *    on disk is not the artifact the manifest describes
@@ -376,7 +376,7 @@ export function writeSidecarForJar(input) {
 /**
  * Did the build actually produce new **bytes**? (task-703 — the content-level FAIL-FAST.)
  *
- * Both jar producers in `scripts/e2e-host.mjs` (`label: 'rebuild'` and `label: 'preflight 前自愈'`)
+ * Both jar producers in `packages/xhkit/src/e2e-host.mts` (`label: 'rebuild'` and `label: 'preflight 前自愈'`)
  * used to trust `mvn`'s exit code plus an mtime comparison. Neither proves anything about the bytes:
  * `maven-jar-plugin` **silently skips repackaging** when the jar is newer than `target/classes`, so
  * "mvn succeeded" + "a fresh sidecar" + "stale content" can all be true at once. Measured in task-42

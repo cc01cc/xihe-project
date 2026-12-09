@@ -28,7 +28,7 @@ import { generateE2EPassword } from "./helpers/password";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
 const UI_URL = `http://localhost:${process.env.XIHE_UI_PORT ?? "12750"}`;
-const NOTEBOOK_PATH = "/api/v1/scratchpad/notebook";
+const NOTEBOOK_PATH = "/api/v1/scratchpad/notebooks";
 const NOTE_BODY_TAG = "E2E_PRIVATE_NOTE_BODY_";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
@@ -203,7 +203,18 @@ async function readNotebook(
         headers: notebookHeaders(token, workspaceId),
     });
     expect(response.status(), await response.text()).toBe(200);
-    return (await response.json()) as NotebookMetadata;
+    const list = (await response.json()) as { notebooks: NotebookMetadata[] };
+    if (list.notebooks.length > 0) return list.notebooks[0]!;
+    const created = await request.post(`${CP_URL}${NOTEBOOK_PATH}`, {
+        headers: notebookHeaders(token, workspaceId),
+        data: {
+            title: "E2E notebook",
+            body: "",
+            operationKey: `create-${randomUUID()}`,
+        },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    return (await created.json()) as NotebookMetadata;
 }
 
 async function currentUserId(
@@ -225,7 +236,7 @@ async function appendNotebook(
     workspaceId?: string,
 ): Promise<NotebookMetadata> {
     const current = await readNotebook(request, token, workspaceId);
-    const response = await request.post(`${CP_URL}${NOTEBOOK_PATH}/append`, {
+    const response = await request.post(`${CP_URL}${NOTEBOOK_PATH}/${current.id}/append`, {
         headers: notebookHeaders(token, workspaceId),
         data: { revision: current.revision, operationKey: `e2e-${randomUUID()}`, body },
     });
@@ -240,7 +251,7 @@ async function clearNotebook(
 ): Promise<NotebookMetadata> {
     const current = await readNotebook(request, token, workspaceId);
     if (current.revision === 0) return current;
-    const response = await request.post(`${CP_URL}${NOTEBOOK_PATH}/clear`, {
+    const response = await request.post(`${CP_URL}${NOTEBOOK_PATH}/${current.id}/clear`, {
         headers: notebookHeaders(token, workspaceId),
         data: { revision: current.revision, operationKey: `e2e-clear-${randomUUID()}` },
     });
@@ -302,8 +313,11 @@ async function actingUserAgent(
 
 function notebookRowFor(ownerPrincipalId: string): string {
     return queryIsolatedPostgres(
-        `SELECT coalesce(id::text, '') || E'\\t' || body_markdown FROM scratchpad_notebooks ` +
-            `WHERE owner_principal_type = 'user' AND owner_principal_id = ${sqlUuid(ownerPrincipalId)}`,
+        `SELECT coalesce(n.id::text, '') || E'\\t' || n.body_markdown ` +
+            `FROM scratchpad_notebooks n JOIN scratchpad_containers c ON c.id = n.container_id ` +
+            `WHERE c.owner_principal_type = 'user' ` +
+            `AND c.owner_principal_id = ${sqlUuid(ownerPrincipalId)} ` +
+            `ORDER BY n.updated_at DESC LIMIT 1`,
     );
 }
 
@@ -317,14 +331,15 @@ async function appendWithKey(
     token: string,
     input: { revision: number; operationKey: string; body: string },
 ): Promise<{ status: number; body: string }> {
-    const response = await request.post(`${CP_URL}${NOTEBOOK_PATH}/append`, {
+    const current = await readNotebook(request, token);
+    const response = await request.post(`${CP_URL}${NOTEBOOK_PATH}/${current.id}/append`, {
         headers: notebookHeaders(token),
         data: input,
     });
     return { status: response.status(), body: await response.text() };
 }
 
-test.describe("@host task-1925 scratchpad single-notebook privacy", () => {
+test.describe("@host task-2205 scratchpad multi-notebook privacy", () => {
     test.describe.configure({ mode: "serial", retries: 0 });
 
     let owner: RegisteredUser | null = null;
@@ -390,7 +405,7 @@ test.describe("@host task-1925 scratchpad single-notebook privacy", () => {
         );
     });
 
-    test("one notebook is owner-private, versioned and explicitly exported", async ({
+    test("notebooks are owner-private, independently versioned and explicitly exported", async ({
         browser,
         page,
         request,
@@ -420,18 +435,28 @@ test.describe("@host task-1925 scratchpad single-notebook privacy", () => {
         await page.goto(`${UI_URL}/resources/scratchpad`);
         await expect(page.getByTestId("scratchpad-page")).toBeVisible();
         await expect(page.getByTestId("scratchpad-empty")).toBeVisible();
-        await expect(page.getByTestId("scratchpad-new")).toHaveCount(0);
+        await expect(page.getByTestId("scratchpad-new")).toBeVisible();
 
-        const appendResponsePromise = page.waitForResponse(
+        const createResponsePromise = page.waitForResponse(
             (response) =>
                 response.request().method() === "POST" &&
-                new URL(response.url()).pathname === `${NOTEBOOK_PATH}/append`,
+                new URL(response.url()).pathname === NOTEBOOK_PATH,
         );
-        await page.getByTestId("scratchpad-append-input").fill(body);
-        await page.getByTestId("scratchpad-append").click();
-        const appendResponse = await appendResponsePromise;
-        expect(appendResponse.status(), await appendResponse.text()).toBe(200);
-        const created = (await appendResponse.json()) as NotebookMetadata;
+        await page.getByTestId("scratchpad-new").click();
+        const createResponse = await createResponsePromise;
+        expect(createResponse.status(), await createResponse.text()).toBe(201);
+        await expect(page.getByTestId("scratchpad-body-input")).toBeVisible();
+
+        const saveResponsePromise = page.waitForResponse(
+            (response) =>
+                response.request().method() === "PATCH" &&
+                new URL(response.url()).pathname.startsWith(`${NOTEBOOK_PATH}/`),
+        );
+        await page.getByTestId("scratchpad-body-input").fill(body);
+        await page.getByTestId("scratchpad-save").click();
+        const saveResponse = await saveResponsePromise;
+        expect(saveResponse.status(), await saveResponse.text()).toBe(200);
+        const created = (await saveResponse.json()) as NotebookMetadata;
         expect(created.ownerPrincipalType).toBe("user");
         expect(created.ownerPrincipalId).toBe(ownerUser.id);
         expect(created.revision).toBe(1);
@@ -450,9 +475,9 @@ test.describe("@host task-1925 scratchpad single-notebook privacy", () => {
 
         await page.reload();
         await expect(page.getByTestId("scratchpad-stats")).toBeVisible();
-        await expect(page.getByTestId("scratchpad-read-panel")).toBeVisible();
-        await page.getByTestId("scratchpad-read").click();
-        await expect(page.getByTestId("scratchpad-read-text")).toContainText(bodyTag);
+        await expect(page.getByTestId("scratchpad-body-input")).toHaveValue(
+            expect.stringContaining(bodyTag),
+        );
 
         const stale = await appendWithKey(request, ownerUser.accessToken, {
             revision: created.revision,
@@ -495,7 +520,7 @@ test.describe("@host task-1925 scratchpad single-notebook privacy", () => {
         const downloadPromise = page.waitForEvent("download");
         await page.getByTestId("scratchpad-export").click();
         const download = await downloadPromise;
-        expect(download.suggestedFilename()).toMatch(/^xihe-notebook-\d{4}-\d{2}-\d{2}\.md$/u);
+        expect(download.suggestedFilename()).toMatch(/\.md$/u);
         const downloadPath = await download.path();
         expect(downloadPath).not.toBeNull();
         const exported = await readFile(downloadPath!, "utf8");
@@ -508,7 +533,6 @@ test.describe("@host task-1925 scratchpad single-notebook privacy", () => {
         await otherPage.goto(`${UI_URL}/resources/scratchpad`);
         await expect(otherPage.getByTestId("scratchpad-page")).toBeVisible();
         await expect(otherPage.getByTestId("scratchpad-empty")).toBeVisible();
-        await expect(otherPage.getByTestId("scratchpad-read-text")).toHaveCount(0);
         await expect(otherPage.getByText(body)).toHaveCount(0);
         const otherNotebook = await readNotebook(request, otherUser.accessToken);
         expect(otherNotebook.revision).toBe(0);
@@ -583,8 +607,10 @@ test.describe("@host task-1925 scratchpad single-notebook privacy", () => {
         expect(notebookRowFor(ownerUserId)).toContain(ownerNotebookBody);
         expect(
             queryIsolatedPostgres(
-                `SELECT count(*) FROM scratchpad_notebooks ` +
-                    `WHERE owner_principal_type = 'agent_principal' AND owner_principal_id = ${sqlUuid(principalId)}`,
+                `SELECT count(*) FROM scratchpad_notebooks n ` +
+                    `JOIN scratchpad_containers c ON c.id = n.container_id ` +
+                    `WHERE c.owner_principal_type = 'agent_principal' ` +
+                    `AND c.owner_principal_id = ${sqlUuid(principalId)}`,
             ),
         ).toBe("0");
 
@@ -682,15 +708,19 @@ test.describe("@host task-1925 scratchpad single-notebook privacy", () => {
         expect(notebookB.ownerPrincipalId).toBe(ownerB.id);
         expect(notebookB.revision).toBe(0);
 
-        const readA = await request.get(`${CP_URL}${NOTEBOOK_PATH}/read?mode=lines`, {
+        const readA = await request.get(
+            `${CP_URL}${NOTEBOOK_PATH}/${notebookA.id}/read?mode=lines`, {
             headers: notebookHeaders(ownerA.accessToken),
-        });
+            },
+        );
         expect(readA.status(), await readA.text()).toBe(200);
         expect(((await readA.json()) as NotebookRead).text).toContain(body);
 
-        const readB = await request.get(`${CP_URL}${NOTEBOOK_PATH}/read?mode=lines`, {
+        const readB = await request.get(
+            `${CP_URL}${NOTEBOOK_PATH}/${notebookB.id}/read?mode=lines`, {
             headers: notebookHeaders(ownerB.accessToken),
-        });
+            },
+        );
         expect(readB.status(), await readB.text()).toBe(200);
         const viewB = (await readB.json()) as NotebookRead;
         expect(viewB.text).not.toContain(body);

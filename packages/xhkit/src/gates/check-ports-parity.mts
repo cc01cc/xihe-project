@@ -12,7 +12,7 @@
  *    （base/ports/composeProject/containerPrefix/database/hostRoot/logDir/runtimeStateDir/env）；
  * 3. `.env.dev` 的 stack-1 端口基线 vs A03 内置表（仓库内自洽性）。
  *
- * 用法：node scripts/check-ports-parity.mjs [--json] [--require-mirror]
+ * 用法：node packages/xhkit/src/gates/check-ports-parity.mts [--json] [--require-mirror]
  * 退出码：0 = 一致，或（未给 --require-mirror 时）standalone 跳过并显式 SKIP；
  *         1 = 发现漂移（打印逐项差异；优先于下面的 2）；
  *         2 = --require-mirror 要求镜像比对，但找不到 ONE 工作区（fail-closed，不默认绿）。

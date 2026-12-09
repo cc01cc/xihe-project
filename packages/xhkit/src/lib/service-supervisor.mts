@@ -20,7 +20,7 @@
  * - Stops are reverse-order and process-tree based (`taskkill /PID /T /F` on Windows): on
  *   Windows killing only the parent leaves orphans that keep the port bound.
  *
- * The packaged launcher (`scripts/pkg/launcher.mjs`) owns the manifest/probes; this module
+ * The packaged launcher (`packages/pkg/launcher.mjs`) owns the manifest/probes; this module
  * owns the ordering, the gate, and the diagnostics.
  */
 
@@ -353,7 +353,7 @@ export function formatFailure({ failed, started, logDir }) {
  * Strip bracketed IPv6 entries (`[::1]`) from NO_PROXY.
  *
  * The Agent's httpx turns NO_PROXY entries into URLPatterns; a bracketed literal is parsed as
- * a URL and aborts startup with `Invalid port ':1]'`. `scripts/stack-run.mjs` already does this
+ * a URL and aborts startup with `Invalid port ':1]'`. `packages/xhkit/src/stack-run.mts` already does this
  * for the dev path — the packaged launcher must do it too, otherwise the bug only reproduces in
  * an installed build on a machine whose NO_PROXY contains `[::1]` (the hardest kind to diagnose).
  */

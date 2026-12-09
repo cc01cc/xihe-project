@@ -35,7 +35,7 @@ function lifecycle(event, fields = {}) {
   const suffix = Object.entries(fields)
     .map(([key, value]) => `${key}=${String(value).replace(/\s+/g, "_")}`)
     .join(" ");
-  const line = `[LIFECYCLE] service=dev-host event=${event}${suffix ? ` ${suffix}` : ""}`;
+  const line = `[LIFECYCLE] service=dev event=${event}${suffix ? ` ${suffix}` : ""}`;
   console.log(line);
   logStream.write(`${new Date().toISOString()} ${line}\n`);
 }
@@ -65,7 +65,7 @@ async function checkService(service) {
 
 function startStack() {
   const command = process.platform === "win32" ? "mise.exe" : "mise";
-  const child = spawn(command, ["run", "dev:host"], {
+  const child = spawn(command, ["run", "dev"], {
     cwd: projectRoot,
     env: process.env,
     stdio: ["ignore", "pipe", "pipe"],

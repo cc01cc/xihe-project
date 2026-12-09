@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 
 const SCRIPT = fileURLToPath(new URL("./check-commit-msg.mts", import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
-const USAGE_PREFIX = "用法: node scripts/check-commit-msg.mjs";
+const USAGE_PREFIX = "用法: node packages/xhkit/src/gates/check-commit-msg.mts";
 /** 改后 usage 行必须列全的合法参数（新增参数时同批改这里，逼着文档与解析器同步）。 */
 const LEGAL_FLAGS = ["--file", "--range", "--since", "--json", "--stats", "--report-only", "--enforce", "--prose-tabs", "--repo", "--base", "--path"];
 

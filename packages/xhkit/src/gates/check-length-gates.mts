@@ -11,9 +11,9 @@
  * 任一模块缺门 ⇒ exit 1 并按「模块 / 配置项」点名；配置读不到 ⇒ exit 2（判不了）。
  *
  * 用法：
- *   node scripts/check-length-gates.mjs
- *   node scripts/check-length-gates.mjs --config <path> --root <repo-root>
- *   node scripts/check-length-gates.mjs --selftest
+ *   node packages/xhkit/src/gates/check-length-gates.mts
+ *   node packages/xhkit/src/gates/check-length-gates.mts --config <path> --root <repo-root>
+ *   node packages/xhkit/src/gates/check-length-gates.mts --selftest
  *
  * 反证（验收时执行，不在本脚本内改真实文件）：
  *   在临时 fixture 里删掉任一模块的门配置 ⇒ 本门必须 exit 1 并点名。
@@ -567,7 +567,7 @@ function parseArgs(argv) {
 async function main(argv) {
     const args = parseArgs(argv);
     if (args.help) {
-        console.log("用法: node scripts/check-length-gates.mjs [--config <path>] [--root <repo-root>]");
+        console.log("用法: node packages/xhkit/src/gates/check-length-gates.mts [--config <path>] [--root <repo-root>]");
         return 0;
     }
     let config;

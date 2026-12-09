@@ -2,7 +2,7 @@
 /**
  * PLAN-0670 M1/M2b/M3b — long-session capacity + memory baseline orchestrator.
  *
- * Thin wrapper around the **existing** per-run isolated stack (`scripts/e2e-host.mjs`), which is a
+ * Thin wrapper around the **existing** per-run isolated stack (`packages/xhkit/src/e2e-host.mts`), which is a
  * CLI runner rather than a module API: `--persistent` boots an isolated stack and keeps it,
  * `--teardown` stops it and asserts zero residue. This script never boots its own stack and never
  * touches stack-1/stack-2 (PLAN-0670 constraint 3).

@@ -28,7 +28,6 @@ const COMMANDS: ToolCommands = {
 };
 
 const POWER_SHELL: Record<string, string> = {
-    host: "dev-host.ps1",
     stop: "dev-host.ps1",
     reset: "dev-reset.ps1",
     "reset-admin": "reset-admin.ps1",
@@ -52,11 +51,27 @@ function runPowerShell(context: XhkitContext, script: string, argv: string[], la
 export function runDevCommand(context: XhkitContext, argv: string[]): number {
     if (argv.length === 0 || argv.includes("--help") || argv.includes("-h")) {
         process.stdout.write(renderToolHelp(HELP, COMMANDS));
-        process.stdout.write("\nPowerShell entrypoints: host, stop, reset, reset-admin\n");
+        process.stdout.write("\nHost entrypoints: host (start; -Check for preflight), stop, reset, reset-admin\n");
         return 0;
     }
 
     const [name, ...rest] = argv;
+    if (name === "host") {
+        if (rest.length === 0) {
+            const result = spawnSync(process.platform === "win32" ? "mise.exe" : "mise", ["run", "dev:start"], {
+                cwd: context.a03Root,
+                env: process.env,
+                stdio: "inherit",
+                windowsHide: true,
+            });
+            if (result.error !== undefined) {
+                process.stderr.write(`xhkit dev host: ${result.error.message}\n`);
+                return 2;
+            }
+            return result.status ?? 2;
+        }
+        return runPowerShell(context, "dev-host.ps1", rest, "dev host");
+    }
     const command = COMMANDS[name];
     if (command !== undefined) {
         const routed = name === "ui" || name === "agent" || name === "cp" || name === "runtime"

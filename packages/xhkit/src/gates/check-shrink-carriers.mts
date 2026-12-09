@@ -15,10 +15,10 @@
  * baseline 只减不增：`entries` 数量超过 `frozen` ⇒ E_BASELINE_GROWTH（exit 2）。
  *
  * 用法：
- *   node scripts/check-shrink-carriers.mjs
- *   node scripts/check-shrink-carriers.mjs --config <cfg> --baseline <json> --root <repo>
- *   node scripts/check-shrink-carriers.mjs --report-only
- *   node scripts/check-shrink-carriers.mjs --selftest
+ *   node packages/xhkit/src/gates/check-shrink-carriers.mts
+ *   node packages/xhkit/src/gates/check-shrink-carriers.mts --config <cfg> --baseline <json> --root <repo>
+ *   node packages/xhkit/src/gates/check-shrink-carriers.mts --report-only
+ *   node packages/xhkit/src/gates/check-shrink-carriers.mts --selftest
  *
  * 退出码：0 通过｜1 存在无载体｜2 判不了（配置/基线坏、扫描集为空）
  */
@@ -205,7 +205,7 @@ function main(argv) {
         booleans: ["report-only", "json", "help"],
     });
     if (values.help) {
-        console.log("用法: node scripts/check-shrink-carriers.mjs [--config <cfg>] [--baseline <json>] [--root <repo>] [--report-only] [--json]");
+        console.log("用法: node packages/xhkit/src/gates/check-shrink-carriers.mts [--config <cfg>] [--baseline <json>] [--root <repo>] [--report-only] [--json]");
         return EXIT_CODES.OK;
     }
     const configPath = resolve(values.config ?? DEFAULT_CONFIG);

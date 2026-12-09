@@ -14,7 +14,7 @@
  *   <li>有分母且三项皆空 ⇒ `PASS`（退出码 0）。</li>
  * </ul>
  *
- * <p>退出码语义与 `mise run gate:agent-quality` 一致（`0/1/2` = PASS/FAIL/NOT_EVALUATED），
+ * <p>退出码语义与 Agent 质量门一致（`0/1/2` = PASS/FAIL/NOT_EVALUATED），
  * 免得同一个仓库里出现两套「2 是什么意思」。</p>
  */
 

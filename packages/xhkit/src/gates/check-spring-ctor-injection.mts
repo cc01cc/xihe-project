@@ -28,12 +28,12 @@
  *   - 方法与构造器同名的极少数写法会被当成构造器（Java 允许 `void Foo()`）。
  *
  * 用法：
- *   node scripts/check-spring-ctor-injection.mjs                    # 检查（真实树）
- *   node scripts/check-spring-ctor-injection.mjs --write-baseline   # 按当前命中重建基线
- *   node scripts/check-spring-ctor-injection.mjs --root <dir>       # 单树模式（测试/临时树）
- *   node scripts/check-spring-ctor-injection.mjs --baseline <file>
- *   node scripts/check-spring-ctor-injection.mjs --json
- *   node scripts/check-spring-ctor-injection.mjs --selftest
+ *   node packages/xhkit/src/gates/check-spring-ctor-injection.mts                    # 检查（真实树）
+ *   node packages/xhkit/src/gates/check-spring-ctor-injection.mts --write-baseline   # 按当前命中重建基线
+ *   node packages/xhkit/src/gates/check-spring-ctor-injection.mts --root <dir>       # 单树模式（测试/临时树）
+ *   node packages/xhkit/src/gates/check-spring-ctor-injection.mts --baseline <file>
+ *   node packages/xhkit/src/gates/check-spring-ctor-injection.mts --json
+ *   node packages/xhkit/src/gates/check-spring-ctor-injection.mts --selftest
  *
  * 退出码（task-156/157 同口径）：
  *   0 = 干净 / 命中已在基线内
@@ -533,7 +533,7 @@ export function parseArgs(argv) {
 export function main(argv) {
   const options = parseArgs(argv);
   if (options.help) {
-    console.log('usage: node scripts/check-spring-ctor-injection.mjs [--root <dir>] [--baseline <file>]');
+    console.log('usage: node packages/xhkit/src/gates/check-spring-ctor-injection.mts [--root <dir>] [--baseline <file>]');
     console.log('       [--write-baseline] [--json] [--selftest]');
     return 0;
   }

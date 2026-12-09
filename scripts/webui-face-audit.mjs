@@ -37,9 +37,9 @@
  *   - 新增最小 `--face <name>` 逐面诊断（只写 `faces.probe-<face>.json`，不污染 `faces.json`）。
  *
  * 用法：
- *   node internal/A03-xihe/scripts/webui-face-audit.mjs --dry-run
- *   node internal/A03-xihe/scripts/webui-face-audit.mjs --evidence-dir <合同 W2 目录>
- *   node internal/A03-xihe/scripts/webui-face-audit.mjs --face chat
+ *   node scripts/webui-face-audit.mjs --dry-run
+ *   node scripts/webui-face-audit.mjs --evidence-dir <合同 W2 目录>
+ *   node scripts/webui-face-audit.mjs --face chat
  *
  * 安全：
  *   - `--dry-run` 不启动浏览器、不写任何文件，只校验路径/映射并打印计划；
@@ -147,7 +147,7 @@ const FACES = [
 function usage() {
     console.log(
         [
-            "usage: node internal/A03-xihe/scripts/webui-face-audit.mjs [options]",
+            "usage: node scripts/webui-face-audit.mjs [options]",
             "",
             "  --dry-run              只校验并打印计划（不启动浏览器、不写文件）",
             "  --evidence-dir <name>  evidence 子目录名（必须等于合同 W2 目录；默认从合同读取）",

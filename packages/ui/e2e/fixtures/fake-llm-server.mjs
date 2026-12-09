@@ -271,11 +271,33 @@ function sendScratchpadPrivacyCompletion(response, requestBody) {
     const lastMessage = messages.at(-1) ?? {};
     const write = text.match(/XIHE-E2E-SCRATCHPAD-WRITE\s+([A-Za-z0-9_-]+)/);
     if (write) {
-        if (lastMessage.role === "tool") {
+        const notebookId = scratchpadNotebookIdFrom(messages);
+        if (!notebookId) {
+            if (scratchpadLastToolWasEmptyOverview(messages)) {
+                writeToolCall(response, `call-scratchpad-create-${write[1]}`,
+                    "scratchpad_create", {
+                        title: `E2E notebook ${write[1]}`,
+                        operationKey: `e2e-create-${write[1]}`,
+                    });
+            } else {
+                writeToolCall(response, `call-scratchpad-overview-${write[1]}`,
+                    "scratchpad_overview", {});
+            }
+        } else if (scratchpadLastToolCallName(messages) === "scratchpad_overview"
+                || scratchpadLastToolCallName(messages) === "scratchpad_create") {
+            const revision = scratchpadRevisionFrom(messages);
+            writeToolCall(response, `call-scratchpad-write-${write[1]}`, "scratchpad_append", {
+                notebookId,
+                revision,
+                operationKey: `e2e-append-${write[1]}`,
+                body: `E2E_PRIVATE_NOTE_BODY_${write[1]}`,
+            });
+        } else if (lastMessage.role === "tool") {
             writeText(response, "SCRATCHPAD_WRITE_DONE");
         } else {
             const revision = scratchpadRevisionFrom(messages);
             writeToolCall(response, `call-scratchpad-write-${write[1]}`, "scratchpad_append", {
+                notebookId,
                 revision,
                 operationKey: `e2e-append-${write[1]}`,
                 body: `E2E_PRIVATE_NOTE_BODY_${write[1]}`,
@@ -287,11 +309,31 @@ function sendScratchpadPrivacyCompletion(response, requestBody) {
 
     const read = text.match(/XIHE-E2E-SCRATCHPAD-READ\s+([A-Za-z0-9_-]+)/);
     if (read) {
-        if (lastMessage.role === "tool") {
+        const notebookId = scratchpadNotebookIdFrom(messages);
+        if (!notebookId) {
+            if (scratchpadLastToolWasEmptyOverview(messages)) {
+                writeToolCall(response, `call-scratchpad-create-${read[1]}`,
+                    "scratchpad_create", {
+                        title: `E2E notebook ${read[1]}`,
+                        operationKey: `e2e-create-${read[1]}`,
+                    });
+            } else {
+                writeToolCall(response, `call-scratchpad-read-overview-${read[1]}`,
+                    "scratchpad_overview", {});
+            }
+        } else if (scratchpadLastToolCallName(messages) === "scratchpad_overview"
+                || scratchpadLastToolCallName(messages) === "scratchpad_create") {
+            writeToolCall(response, `call-scratchpad-read-${read[1]}`, "scratchpad_read", {
+                notebookId,
+                mode: "lines",
+                maxLines: 50,
+            });
+        } else if (lastMessage.role === "tool") {
             const found = JSON.stringify(messages).includes(`E2E_PRIVATE_NOTE_BODY_${read[1]}`);
             writeText(response, found ? "SCRATCHPAD_READ_CONFIRMED" : "SCRATCHPAD_READ_MISSING");
         } else {
             writeToolCall(response, `call-scratchpad-read-${read[1]}`, "scratchpad_read", {
+                notebookId,
                 mode: "lines",
                 maxLines: 50,
             });
@@ -324,6 +366,56 @@ function scratchpadRevisionFrom(messages) {
         }
     }
     return 0;
+}
+
+function scratchpadNotebookIdFrom(messages) {
+    for (const message of messages.toReversed()) {
+        if (message.role !== "tool" || typeof message.content !== "string") continue;
+        try {
+            const parsed = JSON.parse(message.content);
+            const notebooks = Array.isArray(parsed?.notebooks) ? parsed.notebooks : [];
+            const id = notebooks.find((notebook) => typeof notebook?.id === "string")?.id;
+            if (typeof id === "string") return id;
+            if (typeof parsed?.id === "string" && typeof parsed?.revision === "number") {
+                return parsed.id;
+            }
+        } catch {
+            // Non-JSON tool output is not a scratchpad envelope.
+        }
+    }
+    return "";
+}
+
+function scratchpadLastToolWasOverview(messages) {
+    const last = messages.at(-1);
+    if (last?.role !== "tool" || typeof last.content !== "string") return false;
+    try {
+        return Array.isArray(JSON.parse(last.content)?.notebooks);
+    } catch {
+        return false;
+    }
+}
+
+function scratchpadLastToolCallName(messages) {
+    const last = messages.at(-1);
+    if (last?.role !== "tool") return "";
+    for (const message of messages.slice(0, -1).toReversed()) {
+        if (message.role !== "assistant" || !Array.isArray(message.tool_calls)) continue;
+        const call = message.tool_calls.find((candidate) => candidate?.id === last.tool_call_id);
+        if (call) return call.function?.name ?? "";
+    }
+    return "";
+}
+
+function scratchpadLastToolWasEmptyOverview(messages) {
+    const last = messages.at(-1);
+    if (last?.role !== "tool" || typeof last.content !== "string") return false;
+    try {
+        const notebooks = JSON.parse(last.content)?.notebooks;
+        return Array.isArray(notebooks) && notebooks.length === 0;
+    } catch {
+        return false;
+    }
 }
 
 function writeText(response, content) {

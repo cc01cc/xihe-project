@@ -20,9 +20,9 @@
  * - 参数与退出码透传给 playwright：本脚本自己只用 2 = 参数/环境错，3 = 栈未就绪。
  *
  * Usage:
- *   node scripts/e2e-real-stack.mjs --stack 2 e2e/real/ui-health.spec.ts
- *   node scripts/e2e-real-stack.mjs --stack 2 e2e/real/container-persistence.spec.ts --reporter=line
- *   node scripts/e2e-real-stack.mjs --stack 2 --dry-run e2e/real/ui-health.spec.ts   # 只打印解析结果
+ *   node packages/xhkit/src/e2e-real-stack.mts --stack 2 e2e/real/ui-health.spec.ts
+ *   node packages/xhkit/src/e2e-real-stack.mts --stack 2 e2e/real/container-persistence.spec.ts --reporter=line
+ *   node packages/xhkit/src/e2e-real-stack.mts --stack 2 --dry-run e2e/real/ui-health.spec.ts   # 只打印解析结果
  *
  * 选项（其余参数原样透传给 `playwright test`）：
  *   --stack <n|stack-n>   目标栈，缺省取 XIHE_STACK_ID，再缺省 stack-1；端口来自 SSOT
@@ -55,7 +55,7 @@ const TAG = '[e2e-real-stack]';
 function usage(code = 0) {
   const out = code === 0 ? console.log : console.error; // eslint-disable-line no-console
   out(`${TAG} 真栈 e2e 跑批（task-161）：按栈 id 从 SSOT 派生 XIHE_UI_PORT，强制 external=1`);
-  out('usage: node scripts/e2e-real-stack.mjs --stack <n|stack-n> [--ui-port <port>] [--dry-run] <spec...> [playwright args...]');
+  out('usage: node packages/xhkit/src/e2e-real-stack.mts --stack <n|stack-n> [--ui-port <port>] [--dry-run] <spec...> [playwright args...]');
   out('');
   out('  --stack      目标栈；缺省 XIHE_STACK_ID，再缺省 ' + DEFAULT_STACK_ID + '；可选 ' + STACK_IDS.join(' / '));
   out('  --ui-port    覆盖 UI 端口（非标准栈用；与 SSOT 不一致会 WARN）');
@@ -67,7 +67,7 @@ function usage(code = 0) {
 
 function badArgs(message) {
   console.error(`${TAG} FAIL ${message}`);
-  console.error(`${TAG} 用法见 node scripts/e2e-real-stack.mjs --help`);
+  console.error(`${TAG} 用法见 node packages/xhkit/src/e2e-real-stack.mts --help`);
   process.exit(2);
 }
 

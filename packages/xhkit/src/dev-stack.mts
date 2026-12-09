@@ -2,7 +2,7 @@
 /**
  * XH dev-stack — detached, turn-surviving full-stack supervisor (PLAN-0603 B′).
  *
- * Why: `mise run dev:host` is a foreground mise task; when the launching terminal /
+ * Why: `mise run dev` is a foreground mise task; when the launching terminal /
  * agent turn ends the child tree is reaped. The ONE workspace's `ports.mjs dev xihe`
  * wrapper is detached but only starts services that declare a `runner` (xihe: UI only)
  * and always uses the main checkout as cwd; it is also outside this repo (PLAN-0612).
@@ -410,8 +410,8 @@ function resolveOwnLauncher(service, entry, facts = listenFacts()) {
 
 // PLAN-0656 R3: kill ORPHANED processes of this stack (a crashed/partial stop leaves the
 // runtime holding our port, so the next `start` fails with "port already in use"). The
-// sweep itself is shared with `stack-run.mjs` (PLAN-0656 R5: the `dev:host` path) and
-// lives in `scripts/lib/stack-orphan.mjs`; see that file for the ownership contract
+// sweep itself is shared with `stack-run.mts` (PLAN-0656 R5: the `mise run dev` path) and
+// lives in `packages/xhkit/src/lib/stack-orphan.mts`; see that file for the ownership contract
 // (stack port + service identity profile; foreign occupants are warned, never killed).
 
 async function waitForPortFree(port, timeoutMs = 5000) {
@@ -460,8 +460,8 @@ function checkProjectRoot(projectRoot) {
  * Read-only: it never rebuilds and never touches a stack — it only reports `verdict`.
  */
 function cpBuildFor(root = projectRoot, stackId = derived.stackId) {
-  // task-283：解析整段收进 `lib/build-commit-env.mjs` 的 `cpBuildForStack`，与
-  // `scripts/stack-run.mjs`（单服务起栈路径）**共用同一个实现**。此前这段逻辑只在这里，
+  // task-283：解析整段收进 `lib/build-commit-env.mts` 的 `cpBuildForStack`，与
+  // `packages/xhkit/src/stack-run.mts`（单服务起栈路径）**共用同一个实现**。此前这段逻辑只在这里，
   // 单服务路径一行人没有 ⇒ 它的 `XIHE_BUILD_COMMIT` 恒缺省 ⇒ `/api/v1/version` 的
   // `commit` 恒 null ⇒ 「commit == HEAD」判据在单服务路径上**必假红**（task-260 实测）。
   return cpBuildForStack({ projectRoot: root, stackId, env: process.env });
@@ -1274,7 +1274,7 @@ async function stopPg() {
  * 为什么必须补这一步：`DataSeeder` 只在 `admin@xihe.local` 不存在时按
  * `XIHE_DEV_ADMIN_PASSWORD` 建行（只建不更）——存量库还挂着某个旧随机密码，
  * 起了栈也登不上，正是这张卡要消掉的空转。这里复用**既有**入口
- * `scripts/reset-admin.ps1`（内部 `ResetAdmin.java` 走 UPDATE/INSERT upsert），
+ * `packages/xhkit/src/reset-admin.ps1`（内部 `ResetAdmin.java` 走 UPDATE/INSERT upsert），
  * 不新写 SQL，也不碰产品代码。
  *
  * 秘密面：密码只从子进程 env（`$env:XIHE_DEV_ADMIN_PASSWORD`）读，不进命令行；
@@ -1879,7 +1879,7 @@ async function status() {
     if (!factsOk && deadServices.length > 0) {
       console.log(
         `[dev-stack] lease exists but process(es) are dead: ${deadServices.map((entry) => `${entry.service}(pid ${entry.pid})`).join(', ')}`
-          + ' — 租约与 pid 记录都还在，但监听进程已退出；确认后单服务重启（mise run dev:host:start:<svc>）或 stop 收尾',
+          + ' — 租约与 pid 记录都还在，但监听进程已退出；确认后单服务重启（mise run dev:<svc>）或 stop 收尾',
       );
     } else if (!factsOk && !existsSync(pidFile) && lease.lease !== null) {
       console.log(

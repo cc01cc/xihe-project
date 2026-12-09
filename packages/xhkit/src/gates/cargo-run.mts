@@ -8,7 +8,7 @@
 // a multi-GB cache while the dev stacks were already on the new root. This wrapper is the
 // missing link: it injects `CARGO_TARGET_DIR` for those tasks only.
 //
-// Usage: node scripts/cargo-run.mjs <cargo args…>
+// Usage: node packages/xhkit/src/gates/cargo-run.mts <cargo args…>
 //
 // Contract (deliberately boring — it must be indistinguishable from cargo):
 //   1. `spawnSync('cargo', args, { stdio: 'inherit' })` — no capture, no rewrite of
@@ -45,7 +45,7 @@ const projectRoot = A03_ROOT;
 const args = process.argv.slice(2);
 
 if (args.length === 0) {
-  console.error('usage: node scripts/cargo-run.mjs <cargo args…>');
+  console.error('usage: node packages/xhkit/src/gates/cargo-run.mts <cargo args…>');
   process.exit(2);
 }
 

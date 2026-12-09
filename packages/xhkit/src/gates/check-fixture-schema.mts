@@ -18,10 +18,10 @@
 //   · TypeScript → `packages/ui/node_modules/typescript` 的真编译器 API。
 //
 // 用法：
-//   node scripts/check-fixture-schema.mjs            # 只报告（report-only，exit 0）
-//   node scripts/check-fixture-schema.mjs --enforce   # 有缺项 ⇒ exit 1
-//   node scripts/check-fixture-schema.mjs --json      # 机器可读
-//   node scripts/check-fixture-schema.mjs --selftest  # 6 组夹具，逐组证明会响
+//   node packages/xhkit/src/gates/check-fixture-schema.mts            # 只报告（report-only，exit 0）
+//   node packages/xhkit/src/gates/check-fixture-schema.mts --enforce   # 有缺项 ⇒ exit 1
+//   node packages/xhkit/src/gates/check-fixture-schema.mts --json      # 机器可读
+//   node packages/xhkit/src/gates/check-fixture-schema.mts --selftest  # 6 组夹具，逐组证明会响
 //
 // **未接 `mise`**（task-166 禁区；task-172 也未要求接线）。
 import { spawnSync } from "node:child_process";

@@ -13,7 +13,7 @@ const CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`,
 if (!SERVICE_TOKEN) throw new Error("XIHE_CP_API_TOKEN must be set for real E2E");
 const TEST_PASSWORD = generateE2EPassword();
 
-test.describe("@host Runtime M1 — dev:host E2E via Playwright CLI", () => {
+test.describe("@host Runtime M1 — mise run dev E2E via Playwright CLI", () => {
     test("targeted file operation materializes one coding Sandbox, then delete preserves the contract", async ({
         request,
     }) => {

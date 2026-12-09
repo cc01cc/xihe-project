@@ -1,6 +1,6 @@
 // BL-162: contract gate for spec/protocol/http/openapi.yaml.
 //
-// Wiring: `mise run check:openapi`; the same task is a dependency of `test:cp` and `validate`, so a
+// Wiring: `xhkit gate run check:openapi`; the same gate is part of `validate`, so a
 // contract drift fails the CP test wave instead of relying on someone remembering to run this by hand
 // (that was the pre-BL-162 state: zero references from mise.toml / pom.xml / scripts/).
 //
@@ -32,7 +32,7 @@ const CONTRACT_FILE = process.env.XH_OPENAPI_CONTRACT
 // BL-451: reuse the repo's existing mature YAML parser (oxfmt / oxc) instead of adding a
 // dependency or hand-writing a parser. oxfmt parses YAML and reports source line:column.
 const OXFMT_BIN = new URL('../../../../packages/ui/node_modules/oxfmt/bin/oxfmt', import.meta.url)
-const FIX_COMMAND = '`mise run check:openapi` (test:cp runs it automatically too)'
+const FIX_COMMAND = '`xhkit gate run check:openapi`'
 
 /** A gate failure a reader can act on: what broke, where the first break is, and how to fix it. */
 class ContractError extends Error {

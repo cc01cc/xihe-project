@@ -6,9 +6,9 @@
 // 开不了的门等于没有门）。这里改成：**每门都跑，各自报 exit，退出码按最严聚合**
 // （2 环境/用法错误 > 1 判定失败 > 0 全绿）。红也要红得看得见全景，而不是只看得到第一个。
 //
-// 跑法：mise run lint:e2e（= 本执行器）
-//       node scripts/run-e2e-static-gates.mjs        # 直接用
-//       node scripts/run-e2e-static-gates.mjs --json # 机读
+// 跑法：xhkit gate run lint:e2e（= 本执行器）
+//       node packages/xhkit/src/gates/run-e2e-static-gates.mts        # 直接用
+//       node packages/xhkit/src/gates/run-e2e-static-gates.mts --json # 机读
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

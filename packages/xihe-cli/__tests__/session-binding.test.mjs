@@ -112,11 +112,11 @@ test('task-32 session-binding: object-keyed /models catalog yields a usable mode
 });
 
 
-test('task-32 session-binding: legacy array /models catalog keeps working', async () => {
+test('task-32 session-binding: legacy array /models catalog fails closed', async () => {
   const cp = sessionBindingFakeCp([{ id: 'legacy-model-1' }, { id: 'legacy-model-2' }]);
   const result = await resolveSessionBinding({ client: cp.client, stack: 'stack-2' });
-  assert.equal(result.error, undefined, JSON.stringify(result.error));
-  assert.equal(result.binding.modelName, 'legacy-model-1');
+  assert.equal(result.binding, undefined);
+  assert.equal(result.error.code, 'VERIFY_MODEL_MISSING');
 });
 
 

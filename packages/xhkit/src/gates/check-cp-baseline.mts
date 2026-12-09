@@ -20,13 +20,13 @@
  *   3. `reviewBy` is mandatory; an expired entry fails the gate.
  *
  * Usage:
- *   node scripts/check-cp-baseline.mjs                       # read default reports + baseline
- *   node scripts/check-cp-baseline.mjs --reports <dir>       # alternate surefire-reports dir
- *   node scripts/check-cp-baseline.mjs --baseline <file>     # alternate baseline JSON
- *   node scripts/check-cp-baseline.mjs --json                # {ok, baseline, reportHealth, ...}
- *   node scripts/check-cp-baseline.mjs --health-file <file>  # alternate report-health state
- *   node scripts/check-cp-baseline.mjs --allow-stale-reports # bypass the freshness gate (see below)
- *   node scripts/check-cp-baseline.mjs --head-time <unix>    # override HEAD time (tests / replay)
+ *   node packages/xhkit/src/gates/check-cp-baseline.mts                       # read default reports + baseline
+ *   node packages/xhkit/src/gates/check-cp-baseline.mts --reports <dir>       # alternate surefire-reports dir
+ *   node packages/xhkit/src/gates/check-cp-baseline.mts --baseline <file>     # alternate baseline JSON
+ *   node packages/xhkit/src/gates/check-cp-baseline.mts --json                # {ok, baseline, reportHealth, ...}
+ *   node packages/xhkit/src/gates/check-cp-baseline.mts --health-file <file>  # alternate report-health state
+ *   node packages/xhkit/src/gates/check-cp-baseline.mts --allow-stale-reports # bypass the freshness gate (see below)
+ *   node packages/xhkit/src/gates/check-cp-baseline.mts --head-time <unix>    # override HEAD time (tests / replay)
  *
  * Report freshness (2026-11-06) **does** change the exit code: the newest surefire report mtime is
  * compared with the HEAD commit time, and **reports older than HEAD ⇒ exit 2** (the verdict would

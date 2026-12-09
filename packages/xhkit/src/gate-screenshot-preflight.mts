@@ -36,14 +36,14 @@
  * 代价是任何一条读不出来（dev-stack 空 stdout / 非 JSON / 栈名不存在 / 判据模块缺失 / 没有 --pages）
  * 都必须走 verdict=error 并带可判 code。这就是 fail-closed：<b>判不了 ≠ 没问题</b>。</p>
  *
- * <p>schema 与 task-93 的 receipt 契约同一份（scripts/lib/gate-receipt.mjs 的 validateReceipt）；
+ * <p>schema 与 task-93 的 receipt 契约同一份（packages/xhkit/src/lib/gate-receipt.mts 的 validateReceipt）；
  * receipt 落盘前<b>先自校</b>，自校不过就改判 E_SCHEMA —— 不产出「看不出问题但其实不合规」的 receipt。</p>
  *
  * <h3>用法（第二人复算就这一行）</h3>
  * <pre>
- * node scripts/gate-screenshot-preflight.mjs --pages WorkspaceView.vue,WorkspaceMembersView.vue
- * node scripts/gate-screenshot-preflight.mjs --pages X.vue --json
- * node scripts/gate-screenshot-preflight.mjs --pages X.vue --stack-status fixture.json
+ * node packages/xhkit/src/gate-screenshot-preflight.mts --pages WorkspaceView.vue,WorkspaceMembersView.vue
+ * node packages/xhkit/src/gate-screenshot-preflight.mts --pages X.vue --json
+ * node packages/xhkit/src/gate-screenshot-preflight.mts --pages X.vue --stack-status fixture.json
  * </pre>
  *
  * <p>退出码：pass ⇒ 0，error ⇒ 2（本门不产 fail=1）。</p>
@@ -71,7 +71,7 @@ const STATUS_TIMEOUT_MS = 120000;
  * 读 dev-stack status --all --json。
  *
  * <p><b>非零退出不等于无输出</b>：dev-stack.mjs status --all 只要任一栈 ok=false 就 exit 1
- * （scripts/dev-stack.mjs:591），而「栈没起」正是本门最常遇到的处境 —— 那时 stdout 里的 cpBuild
+ * （packages/xhkit/src/dev-stack.mts），而「栈没起」正是本门最常遇到的处境 —— 那时 stdout 里的 cpBuild
  * 仍然完整。所以这里<b>不看退出码</b>，只看 stdout（同 xh-monitor 的既有教训）。</p>
  *
  * <p>--stack-status 是<b>显式</b>夹具入口（变异腿/用例用）：默认不带，带了会原样写进 receipt 的
@@ -159,7 +159,7 @@ function gitHeadNow() {
   }
 }
 
-/** 判据本体在 scripts/cp-verdict.mjs（唯一一份，此处不复刻）。 */
+/** 判据本体在 packages/xhkit/src/cp-verdict.mts（唯一一份，此处不复刻）。 */
 async function loadCpVerdictModule() {
   try {
     return await import(pathToFileURL(CP_VERDICT_MODULE).href);
@@ -182,7 +182,7 @@ function cpVerdictsOf(mod, cpBuild) {
 /**
  * dirty 行解析：porcelain -uall → [{code,path}]（rename 取新路径；剥引号）。
  * task-1304：把「解析」与「读 git」拆开，是为了让同源断言能逐字比较纯解析函数
- * （另一侧 `scripts/xihe-cli/window-preflight.mjs` 的 `parseDirtyRows` 就是纯函数形态；
+ * （另一侧 `packages/xihe-cli/window-preflight.mts` 的 `parseDirtyRows` 就是纯函数形态；
  * 比较「读 git + 解析」的复合体永远不可能相等，那样的断言是假判据）。
  */
 function parseDirtyRows(porcelain) {
@@ -221,9 +221,9 @@ function overlapOf(dirty, pages) {
 /* ───────────────────── 同源断言（task-1304 要求 4(b)）─────────────────────
  *
  * 为什么是 (b) 而不是 (a) 抽共享模块：真正与 `dirtyRows`/`overlapOf` 逐字重复的是
- * `scripts/xihe-cli/window-preflight.mjs`（它的注释自称「逐字对齐 gate-screenshot-preflight」）。
+ * `packages/xihe-cli/window-preflight.mts`（它的注释自称「逐字对齐 gate-screenshot-preflight」）。
  * 那张文件不在本卡 write_scopes（本卡只有本脚本 + registry + mise.toml + 证据），抽模块还要
- * 新建 `scripts/lib/<x>.mjs`（也不在写域）⇒ 抽不动，只能做字符串级同源断言把「声明同源」
+ * 新建 `packages/xhkit/src/lib/<x>.mts`（也不在写域）⇒ 抽不动，只能做字符串级同源断言把「声明同源」
  * 变成「机器可验的同源」。代价如实写进证据 shared-source.md。
  *
  * 判据：两个文件的 `parseDirtyRows`/`overlapOf`（本文件的 `dirtyRows`/`overlapOf`）
@@ -551,7 +551,7 @@ function printHelp() {
   console.log("退出码：pass ⇒ 0，error ⇒ 2（本门不产 fail）。");
   console.log("");
   console.log("复算（第二人）：");
-  console.log("  node scripts/gate-screenshot-preflight.mjs --pages <同一组页面> --json");
+  console.log("  node packages/xhkit/src/gate-screenshot-preflight.mts --pages <同一组页面> --json");
 }
 
 async function main() {

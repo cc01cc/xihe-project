@@ -19,7 +19,7 @@
 
 - `cargo build --locked` — 编译
 - `cargo test --locked` — 全部测试（lib + integration）
-- `cargo clippy --locked --all-targets -- -D warnings` — lint 门禁口径（`mise run lint:runtime` = fmt check + 本条）
+- `cargo clippy --locked --all-targets -- -D warnings` — lint 门禁口径（`xhkit gate run lint:runtime` = fmt check + 本条）
 - `cargo fmt` / `cargo fmt --check` — 格式化与格式校验
 
 ### Build output & target watermark
@@ -27,7 +27,7 @@
 - **构建产物外置**：`A03-xihe/.cargo/config.toml` 把 target 指向`<one>/.tmp/cargo-target/main`（相对路径，**不写盘符**）；临时覆盖用 `CARGO_TARGET_DIR`，其优先级更高。
 - 裸 `cargo build/check` 与 rust-analyzer 都走这条配置；**不要删除或提交该配置**，也不要再生成 `packages/runtime/target`。
 - **冷 target 显著更慢**：首次构建要重编依赖，热态增量才快。改 runtime 前先确认 target 是热的，不要冷启。
-- 改 runtime 构建或依赖后跑一次 `mise run check:runtime-target`；阈值与 force 条件以脚本输出为准，watch 级只打印。`mise run dev:host` 启动前会自动跑该检查。
+- 改 runtime 构建或依赖后跑一次 `mise run check:runtime-target`；阈值与 force 条件以脚本输出为准，watch 级只打印。`mise run dev` 启动前会自动跑该检查。
 
 ## Project Structure
 

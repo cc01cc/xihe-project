@@ -97,14 +97,10 @@ const {
 } = support;
 
 
-test('PLAN-0643 T3.6: usage errors answer 2 and XIHE_CLI_LEGACY_EXIT_CODES=1 restores 1', async () => {
+test('PLAN-0643 T3.6: usage errors answer 2', async () => {
   const strict = await runCommand(['nosuchgroup'], { env: {}, promptSecret: noPrompt });
   assert.equal(strict.exitCode, 2);
   assert.equal(strict.error.code, 'INVALID_ARGUMENT');
-
-  const legacy = await runCommand(['nosuchgroup'], { env: { XIHE_CLI_LEGACY_EXIT_CODES: '1' }, promptSecret: noPrompt });
-  assert.equal(legacy.exitCode, 1);
-  assert.equal(legacy.error.code, 'INVALID_ARGUMENT');
 });
 
 
@@ -113,7 +109,7 @@ test('PLAN-0643 T3.6: help documents the exit-code table', async () => {
 
   assert.equal(result.exitCode, 0);
   assert.match(result.data.help, /Exit codes: 0 = success; 1 = business\/runtime failure; 2 = usage error/);
-  assert.match(result.data.help, /XIHE_CLI_LEGACY_EXIT_CODES=1/);
+  assert.doesNotMatch(result.data.help, /XIHE_CLI_LEGACY_EXIT_CODES/);
 });
 
 

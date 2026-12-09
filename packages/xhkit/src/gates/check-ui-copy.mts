@@ -14,9 +14,9 @@
  *   2  判不了：vitest 没跑起来 / 崩溃 / 被杀 / 无汇总行 —— 绝不装绿（即使 report-only）
  *
  * 用法
- *   node scripts/check-ui-copy.mjs                # report-only（默认）
- *   node scripts/check-ui-copy.mjs --enforce      # 阻断（手工 / :enforce 任务）
- *   node scripts/check-ui-copy.mjs --selftest     # 决策逻辑夹具（8 例，含 DSD-1531 两条反向夹具）+ 一次真跑冒烟
+ *   node packages/xhkit/src/gates/check-ui-copy.mts                # report-only（默认）
+ *   node packages/xhkit/src/gates/check-ui-copy.mts --enforce      # 阻断
+ *   node packages/xhkit/src/gates/check-ui-copy.mts --selftest     # 决策逻辑夹具（8 例，含 DSD-1531 两条反向夹具）+ 一次真跑冒烟
  *
  * 转阻断判据（照 check:a11y-refs 形态）：连续两个窗口 findings=0 才提 :enforce 接线。
  */

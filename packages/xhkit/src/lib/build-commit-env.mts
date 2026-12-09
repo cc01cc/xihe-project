@@ -83,7 +83,7 @@ export function resolveBuildCommit({ targetDir, read = readBuildInfo } = {}) {
  *
  * **为什么不能直接读 `cpBuildFor(...).targetDir` 的戳**：`targetDir` 在有 `.current` 指针时是
  * **上一次** start 用过的目录（`targetDirSource=pointer`），而 CP 的重建发生在**之后**
- * （`scripts/stack-run.mjs` 的 stale 门，重建集 = `stale|missing|dirty`，见其注释 BL-325）。
+ * （`packages/xhkit/src/stack-run.mts` 的 stale 门，重建集 = `stale|missing|dirty`，见其注释 BL-325）。
  * ⇒ 只要本次 start 触发重建，指针里的 sha 就**不是**将要运行的那个构建，
  * 而 `/api/v1/version` 又会把它当「当前进程的构建提交」展示给用户 —— 那是一条**错的 sha**
  * （2026-11-12 实测：端点报 `be2cd4e9…`，跑着的 classes 是 `850a011cb…`）。
@@ -107,7 +107,7 @@ export function buildCommitForBoot({ cpBuild, resolve = resolveBuildCommit } = {
 /**
  * task-283：**「这套栈本次 start 该注入哪个 commit」的唯一解析入口**。
  *
- * 为什么必须抽出来：`scripts/dev-stack.mjs`（整栈）与 `scripts/stack-run.mjs`（单服务）问的是
+ * 为什么必须抽出来：`packages/xhkit/src/dev-stack.mts`（整栈）与 `packages/xhkit/src/stack-run.mts`（单服务）问的是
  * **同一个问题**，但历史上只有前者答过 ⇒ 单服务路径的 `XIHE_BUILD_COMMIT` 恒缺省 ⇒
  * `GET /api/v1/version` 的 `commit` 恒 `null` ⇒ 「commit == HEAD」判据**必假红**。
  * 两处各写一遍解析会造出「两个来源两个值」，正是本模块开头禁止的形态（D-896「能派生就不复制」）。

@@ -6,11 +6,11 @@
  * → 只补缺省 env（不覆盖已存在的 env）→ 以派生后的环境启动原命令。
  *
  * 用法：
- *   node packages/xhkit/src/stack-run.mts <pg|cp|agent|runtime|ui|watch|dev-host>
+ *   node packages/xhkit/src/stack-run.mts <pg|cp|agent|runtime|ui|watch>
  *   node packages/xhkit/src/stack-run.mts env-json [--stack N]   给 PowerShell 脚本用的派生值 JSON
  *   node packages/xhkit/src/stack-run.mts slots-json            全部已登记栈槽位（给 preflight）
  *
- * 契约：本文件不定义端口，全部来自仓库内 `scripts/lib/stack-ports.mjs` 的
+ * 契约：本文件不定义端口，全部来自仓库内 `packages/xhkit/src/lib/stack-ports.mts` 的
  * deriveStack()（PLAN-0612：端口事实源归 A03，不再向上查找 one 工作区）。
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -270,13 +270,12 @@ const targets = {
     };
   },
   watch: () => ({ command: process.execPath, args: [join(xhkitSrc, "dev-host-watch.mts")], cwd: projectRoot }),
-  "dev-host": () => ({ command: "mise", args: ["run", "dev:host"], cwd: projectRoot }),
 };
 
 const [target, ...rest] = process.argv.slice(2);
 
 if (!target || target === "--help" || target === "-h") {
-  console.log("usage: stack-run.mjs <pg|cp|agent|runtime|ui|watch|dev-host> [--stack N] [--set KEY=VALUE ...]");
+  console.log("usage: stack-run.mts <pg|cp|agent|runtime|ui|watch> [--stack N] [--set KEY=VALUE ...]");
   console.log("       stack-run.mjs cp [--no-rebuild] [--stack N]");
   console.log("       stack-run.mjs env-json [--stack N]");
   console.log("       stack-run.mjs slots-json");
@@ -325,7 +324,7 @@ if (derived.databaseSource === "env") {
   console.error(`[stack] database override ${PG_DATABASE_ENV}=${derived.database} (stack ${derived.stackId})`);
 }
 // task-172 (D-1532 ④): the dev lanes keep the "an empty database already has an admin"
-// convention. scripts/dev-stack.mjs (§dev 管理员密码自动注入) injects only
+// convention. packages/xhkit/src/dev-stack.mts (§dev 管理员密码自动注入) injects only
 // XIHE_DEV_ADMIN_PASSWORD and expects DataSeeder to create the row, and reset-admin is
 // UPDATE-only (missing row => exit 3) => without this the first stack start on an empty
 // database leaves nobody able to log in.
@@ -684,7 +683,7 @@ function isPortListening(port, timeoutMs = 500) {
   });
 }
 
-// PLAN-0656 R5: `mise run dev:host` (and any direct `stack-run <service>`) launches
+// PLAN-0656 R5: `mise run dev` (and any direct `stack-run <service>`) launches
 // services through THIS script, not through dev-stack — the R3 sweep in dev-stack never
 // ran on this path, and a leftover runtime from a crashed stop blocked the port (0648
 // lane, second incident). Guard every service launch the same way: if our port is busy,
@@ -698,7 +697,7 @@ if (GUARDED_TARGETS.includes(target) && process.platform === "win32") {
     if (recordedServiceAlive(projectRoot, derived, target)) {
       console.error(
         `[stack] ${derived.stackId} ${target} port ${port} is already running under dev-stack; ` +
-          "not killing a healthy service — use `mise run dev:stack -- status` / stop it first, or start it via dev:stack",
+          "not killing a healthy service — use `mise run dev:status` / `node packages/xhkit/src/cli.mts dev stack stop` first",
       );
       process.exit(2);
     }
@@ -719,7 +718,7 @@ if (GUARDED_TARGETS.includes(target) && process.platform === "win32") {
 
 // PLAN-0662 L2: **the** dev-stack build freshness gate, and the only one.
 //
-// `mise run dev:host:start:cp`, `mise run dev:host` and the detached `dev:stack` supervisor all
+// `mise run dev` and the detached `dev:stack` supervisor all
 // end up here (`dev-stack.mjs` spawns `stack-run.mjs cp`), so the decision lives in exactly one
 // place. Before Maven boots the service we compare the stamp the previous build left in
 // `classes/META-INF/build-info.properties` with `git rev-parse HEAD`:
@@ -764,7 +763,7 @@ if (target === "cp") {
   // compile into one directory again. Priority: explicit XIHE_CP_TARGET_DIR (rollback channel,
   // untouched) → `<root>/<stackId>/<sha12>[-dirty]`. Setting it on the effective env here is what
   // also fixes the old `dev-stack` gap: detached stacks spawn this script, so they get the same
-  // derivation as `mise run dev:host:start:cp` — no second implementation, no in-checkout target/.
+  // derivation as `mise run dev` — no second implementation, no in-checkout target/.
   const layout = resolveCpTargetDir({
     stackId: derived.stackId,
     env,
@@ -914,7 +913,7 @@ if (cpBuildCommitState !== null) {
 
 // task-64 (D-1715): a service started from a **captured** pipe dies with its caller.
 //
-// This script is a first-class entry — the `dev:host:start:*` mise tasks and PLAN-0656 R5's
+// This script is a first-class entry — the `dev:start:*` mise tasks and PLAN-0656 R5's
 // "any direct `stack-run <service>`" both run it — and by design it never opens a log file:
 // the destination is the CALLER's stdout/stderr (see `launch()`: `stdio: "inherit"` unless a
 // guard demands pipes). `dev-stack.mjs` is therefore what owns the log files: it redirects our
@@ -929,7 +928,7 @@ if (cpBuildCommitState !== null) {
 // We cannot detect "my caller will reap me"; "my output is captured by a pipe" IS measurable and
 // is precisely the shape that cannot survive — so say it out loud instead of starting a doomed
 // process quietly. Warn only (never refuse): a pipe is not proof of a bad caller, and refusing
-// here would break `mise run dev:host:start:*` under any harness that captures task output.
+// here would break `mise run dev:start:*` under any harness that captures task output.
 const SERVING_TARGETS = ["cp", "runtime", "agent", "ui", "watch"];
 
 function outputIsCaptured() {
@@ -955,7 +954,7 @@ if (SERVING_TARGETS.includes(target) && outputIsCaptured()) {
       "        pid record / lease may still report it as up.",
       "        Do this instead (managed: logs land in .xihe-stacks/<n>/logs/, status/stop work):",
       "          node packages/xhkit/src/dev-stack.mts start --stack <n>",
-      "          mise run dev:stack -- start",
+      "          mise run dev:stack",
       "        Foreground debugging in a terminal is fine — a TTY is not captured.",
       "        After-the-fact check: node packages/xhkit/src/dev-stack.mts status --all --json",
       "        (task-64 / D-1715; see AGENTS.md \"长驻服务只能走 dev-stack\")",

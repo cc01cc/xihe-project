@@ -253,7 +253,7 @@ export const HELP_GROUPS = Object.freeze([
     name: 'workspace',
     summary: 'Workspaces, members and roots',
     commands: Object.freeze([
-      cmd('workspace create', '--name <n> --storage-mode direct_attach (--host-path <dir> | --roots <dir,...> | --roots \'[{"path":"<dir>","alias":"<a>"},...]\') [--execution-mode <m>] [--idempotency-key <k>]', 'Create a direct_attach workspace (--roots entries are sent as {path, alias} objects; a comma path list or a JSON array are both accepted)'),
+      cmd('workspace create', '--name <n> --storage-mode direct_attach (--host-path <dir> | --roots <dir,...> | --roots \'[{"path":"<dir>","alias":"<a>"},...]\') [--execution-mode <m>] [--idempotency-key <k>]', 'Create a direct_attach workspace (--roots entries are sent as {path, alias} objects; a comma path list or a JSON object array are both accepted)'),
       cmd('workspace delete', '<wsId> [--yes]', 'Delete a workspace'),
       cmd('workspace get', '<wsId>', 'Show one workspace'),
       cmd('workspace list', '', 'List workspaces'),
@@ -276,7 +276,6 @@ const HEADER_LINES = Object.freeze([
 const GLOBAL_LINES = Object.freeze([
   'Global options: --json (machine envelope), --base-url <url>, --workspace <wsId>, --help.',
   'Exit codes: 0 = success; 1 = business/runtime failure; 2 = usage error (unknown command/option, missing argument, forbidden api target).',
-  'Set XIHE_CLI_LEGACY_EXIT_CODES=1 to restore the pre-0643 codes for one batch.',
 ]);
 
 // Group help keeps only the global lines: the notes below name commands from other

@@ -82,19 +82,12 @@ export function pickModelName(connection, models) {
     ? connection.models.filter(isChatModel).map((model) => (typeof model === 'string' ? model : model?.name ?? model?.id)).find(Boolean)
     : undefined;
   if (fromConnectionList) return fromConnectionList;
-  // task-32: CP `/api/v1/models` is contracted as a connectionId-keyed object
-  // (ProviderModelCatalog.models, openapi.yaml:8436); verify.mjs:countModels already accepts both
-  // that shape and the legacy array. Keep one definition of the wire shape — reuse countModels's
-  // compatibility口径 here via the same normalization (array or plain object), never a
-  // second bespoke parser.
-  const catalog = Array.isArray(models) ? models : models && typeof models === 'object' ? models : null;
-  // Prefer the pinned connection's own bucket: the object is keyed by connectionId and a
-  // foreign connection's models are not usable on this binding. Fall back to the first
-  // non-empty bucket only when the pinned key has no entry (legacy instance-fallback shape).
-  const entries = catalog
-    ? (connection?.id && Array.isArray(catalog[connection.id]) && catalog[connection.id].length > 0
-      ? [catalog[connection.id]]
-      : Object.values(catalog))
+  // CP `/api/v1/models` is contracted as a connectionId-keyed object
+  // (ProviderModelCatalog.models, openapi.yaml:8436). Only the pinned connection's bucket is
+  // usable on this binding; there is no legacy array or first-bucket fallback.
+  const catalog = models && typeof models === 'object' && !Array.isArray(models) ? models : null;
+  const entries = catalog && connection?.id && Array.isArray(catalog[connection.id])
+    ? [catalog[connection.id]]
     : [];
   const fromCatalog = entries.flatMap((entry) => (Array.isArray(entry) ? entry : [entry]))
     .filter(isChatModel)
@@ -167,10 +160,9 @@ export async function resolveSessionBinding({ client, stack = 'unknown', fetchMo
   let models = [];
   if (fetchModels) {
     const modelResponse = await client.call('GET', '/api/v1/models');
-    // task-32: the fetch gate must accept the same shapes as pickModelName/countModels —
     // CP returns ProviderModelCatalog.models as a connectionId-keyed object, not an array.
     const rawModels = modelResponse.body?.models;
-    if (modelResponse.status === 200 && (Array.isArray(rawModels) || (rawModels && typeof rawModels === 'object'))) {
+    if (modelResponse.status === 200 && rawModels && typeof rawModels === 'object' && !Array.isArray(rawModels)) {
       models = rawModels;
     }
   }

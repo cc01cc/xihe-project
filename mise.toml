@@ -39,6 +39,36 @@ dir = ".."
 [tasks.dev]
 run = "node packages/xhkit/src/cli.mts dev host"
 
+# Internal orchestration for `mise run dev`; `mise run dev` is the only public dev entry.
+[tasks."dev:start"]
+depends = ["dev:pg", "check:runtime-target"]
+run = [{ tasks = ["dev:start:cp", "dev:start:agent", "dev:start:runtime", "dev:start:ui"] }]
+
+[tasks."dev:pg"]
+run = "node packages/xhkit/src/stack-run.mts pg"
+
+[tasks."dev:wait-cp"]
+run = "node packages/xhkit/src/wait-for-cp.mts"
+
+[tasks."dev:start:cp"]
+run = "node packages/xhkit/src/cli.mts dev cp"
+
+[tasks."dev:start:agent"]
+depends = ["dev:wait-cp"]
+run = "node packages/xhkit/src/cli.mts dev agent"
+
+[tasks."dev:start:runtime"]
+run = "node packages/xhkit/src/cli.mts dev runtime"
+
+[tasks."dev:start:ui"]
+run = "node packages/xhkit/src/cli.mts dev ui"
+
+[tasks."check:runtime-target"]
+run = "node packages/xhkit/src/gates/check-runtime-target.mts"
+
+[tasks.xihe]
+run = "node packages/xihe-cli/bin.mjs"
+
 [tasks."dev:stack"]
 run = "node packages/xhkit/src/cli.mts dev stack start"
 
@@ -126,7 +156,7 @@ run = "node packages/xhkit/src/cli.mts e2e host"
 run = "node packages/xihe-cli/bin.mjs test real"
 
 [tasks."test:mock"]
-run = "pnpm exec playwright test --config e2e/playwright.config.ts e2e/mock --workers=4"
+run = "node ../../../internal/A03-xihe/test-governance/run-mock-shards.mjs --shards 3 --workers 4 --sequential"
 dir = "packages/ui"
 env = { XIHE_E2E_PROFILE = "mock", XIHE_E2E_BROWSER_CHANNEL = "chrome-beta", XIHE_MOCK_REPORT = "1" }
 

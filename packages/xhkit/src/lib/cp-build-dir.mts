@@ -230,7 +230,7 @@ export function listStacksUnderRoot({ root }, io = {}) {
 }
 
 /**
- * Which build dir a stack's CP is using — for **read-only** consumers (`dev:host:status`, the
+ * Which build dir a stack's CP is using — for **read-only** consumers (`mise run dev:status`, the
  * external-E2E assertion). Resolution order:
  *
  * 1. `.current` — the launcher's record of this stack's **last start** → `source: 'pointer'`

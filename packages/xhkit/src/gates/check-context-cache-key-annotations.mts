@@ -21,10 +21,10 @@
  * Comments are stripped before matching (an annotation named in a Javadoc is not evidence).
  *
  * Usage:
- *   node scripts/check-context-cache-key-annotations.mjs            # check (default)
- *   node scripts/check-context-cache-key-annotations.mjs --check    # same, explicit
- *   node scripts/check-context-cache-key-annotations.mjs --write    # regenerate the baseline TSV
- *   node scripts/check-context-cache-key-annotations.mjs --json     # {ok, rows, new, stale, ...}
+ *   node packages/xhkit/src/gates/check-context-cache-key-annotations.mts            # check (default)
+ *   node packages/xhkit/src/gates/check-context-cache-key-annotations.mts --check    # same, explicit
+ *   node packages/xhkit/src/gates/check-context-cache-key-annotations.mts --write    # regenerate the baseline TSV
+ *   node packages/xhkit/src/gates/check-context-cache-key-annotations.mts --json     # {ok, rows, new, stale, ...}
  *   options: --root <dir> (scan root), --baseline <file> (TSV)
  *
  * Exit codes: 0 = current == baseline; 1 = drift; 2 = usage / IO failure.
@@ -65,7 +65,7 @@ export const REASON_CODES = Object.freeze([...new Set(Object.values(ANNOTATION_R
 const HEADER = [
     '# context cache-key annotation baseline — task-29 (PLAN-0691 / PLAN-0682 context-reuse)',
     '#',
-    '# 生成：node scripts/check-context-cache-key-annotations.mjs --write（不得手抄；守卫会重算并逐行比对）',
+    '# 生成：node packages/xhkit/src/gates/check-context-cache-key-annotations.mts --write（不得手抄；守卫会重算并逐行比对）',
     '# 列：annotation <TAB> file（相对 src/test/java）<TAB> reasonCode（由注解类别推导，不接受自定义理由）',
     '# 词汇：' + ANNOTATIONS.map((name) => name + '=' + ANNOTATION_REASONS[name]).join(' | '),
     '# 规则：当前 ⊆ 基线（新增未登记即红）；基线 ⊆ 当前（消失的行必须同步删除，防腐化）；行序稳定（annotation,file）',
@@ -203,7 +203,7 @@ function describe(key) {
 function main(argv) {
     const args = parseArgs(argv);
     if (args.help) {
-        console.log('usage: node scripts/check-context-cache-key-annotations.mjs [--check|--write]');
+        console.log('usage: node packages/xhkit/src/gates/check-context-cache-key-annotations.mts [--check|--write]');
         console.log('       [--root <dir>] [--baseline <file>] [--json]');
         return 0;
     }

@@ -31,11 +31,11 @@
 // Exit codes: 0 clean / 1 findings / 2 unreadable input (including an empty scan).
 //
 // Usage:
-//   node scripts/check-migration-test-coverage.mjs            # check the real tree
-//   node scripts/check-migration-test-coverage.mjs --json     # same, machine-readable
-//   node scripts/check-migration-test-coverage.mjs --test-filter   # -! 'Dtest=' list: '*Migration*' + the classes it misses
-//   node scripts/check-migration-test-coverage.mjs --selftest
-//   node scripts/check-migration-test-coverage.mjs --root <dir> --manifest <file>
+//   node packages/xhkit/src/gates/check-migration-test-coverage.mts            # check the real tree
+//   node packages/xhkit/src/gates/check-migration-test-coverage.mts --json     # same, machine-readable
+//   node packages/xhkit/src/gates/check-migration-test-coverage.mts --test-filter   # -! 'Dtest=' list: '*Migration*' + the classes it misses
+//   node packages/xhkit/src/gates/check-migration-test-coverage.mts --selftest
+//   node packages/xhkit/src/gates/check-migration-test-coverage.mts --root <dir> --manifest <file>
 
 import { readFileSync, readdirSync, statSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from
     'node:fs';

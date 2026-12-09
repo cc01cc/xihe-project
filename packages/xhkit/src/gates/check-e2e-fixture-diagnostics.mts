@@ -18,7 +18,7 @@
 //   4 expectNoPageFailures 的函数体里只能有**一次** expect( —— 守 D-1475「合并不许减少输出」：
 //     三条独立 expect 会让第一条红就吞掉后两条的信息（task-75 实测：>=400 那条从未被打印）。
 //
-// 跑法：mise run lint:e2e（= 聚合器的第 3 道），或 node scripts/check-e2e-fixture-diagnostics.mjs
+// 跑法：xhkit gate run lint:e2e（= 聚合器的第 3 道），或 node packages/xhkit/src/gates/check-e2e-fixture-diagnostics.mts
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

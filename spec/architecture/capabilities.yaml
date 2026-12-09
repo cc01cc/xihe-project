@@ -623,6 +623,7 @@ capabilities:
     javaPackages:
       - "com.cc01cc.p.xihe.cp.scratchpad"
     ownedTables:
+      - scratchpad_containers
       - scratchpad_notebooks
     apis: []
     events: { produced: [], consumed: [] }

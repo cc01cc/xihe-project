@@ -1,6 +1,6 @@
 """
 完整聊天流测试：注册 → 登录 → 发送消息 → 接收 SSE 响应。
-前置条件：host 集成 runner 起栈（`mise run test:integration` / `mise run dev:host`）；
+前置条件：host 集成 runner 起栈（`mise run test:integration` / `mise run dev`）；
 backend_stack fixture 复用可达服务，Compose 不是前置条件。
 """
 import json

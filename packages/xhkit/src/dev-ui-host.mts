@@ -22,7 +22,7 @@ const viteEntry = path.join(uiRoot, "node_modules", "vite", "bin", "vite.js");
  * - `dev`（默认，逐字节保持原行为）：`vite` dev server，源码改动走 HMR。
  * - `frozen`：`vite preview` 只服务已构建的 `dist/`，**不 watch 源码、不得 HMR**。
  *   940 的 F14 就是并行 lane 的 HMR 把走查页面打成解析错误 ⇒ 走查必须跑在这个形态上。
- *   构建本身由 `scripts/stack-run.mjs` 在启动前完成并写戳（本文件不决定「用哪份 dist」，
+ *   构建本身由 `packages/xhkit/src/stack-run.mts` 在启动前完成并写戳（本文件不决定「用哪份 dist」，
  *   否则就会出现第二份构建判定，和 cp 的 build-info 一样会分叉）。
  */
 const UI_MODE_FLAG = "--ui-mode";

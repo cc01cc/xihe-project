@@ -15,7 +15,7 @@
 //   --strict       also fail (exit 1) on warnings, not only on blocking findings.
 //   --ignore-build skip the CP **fat jar** check in section 3; used by the runner
 //                  when the jar will not be booted at all (see
-//                  scripts/lib/e2e-preflight-gate.mjs for the exact policy).
+//                  packages/xhkit/src/lib/e2e-preflight-gate.mts for the exact policy).
 //                  The Rust runtime check is NOT skipped: every host E2E run boots
 //                  the runtime, so its freshness must stay enforced in every mode
 //                  (scope `runtime-target`, always blocking when unknown).
@@ -65,14 +65,14 @@
 //                       non-deferrable (`artifact-truth`); no sidecar ⇒ the content
 //                       path below (identical behaviour to task-84); sidecar
 //                       unreadable or the tree hash cannot be recomputed ⇒
-//                       unverifiable / fall back (scripts/lib/cp-jar-sidecar.mjs).
+//                       unverifiable / fall back (packages/xhkit/src/lib/cp-jar-sidecar.mts).
 //                       Content truth, not mtime (2026-11-08, task-84): the jar
 //                       lives outside git so its mtime is honest, but `git
 //                       checkout` rewrites tracked-file mtimes, which made the
 //                       same jar read red in one checkout and green in another.
 //                       Resources the jar stores verbatim are compared by sha256;
 //                       compiled sources by last-commit time; unknown is
-//                       UNVERIFIABLE and blocking (scripts/lib/e2e-build-artifact.mjs).
+//                       UNVERIFIABLE and blocking (packages/xhkit/src/lib/e2e-build-artifact.mts).
 //                       The runtime binary is looked up in the target dir cargo
 //                       itself resolves (`.cargo/config.toml [build] target-dir`
 //                       / CARGO_TARGET_DIR) *including sibling stack dirs*
@@ -93,7 +93,7 @@
 //                       unknown disk state must not open a window. Non-Windows
 //                       platforms print `skipped` and never block.
 //                       Machine-readable line: `  disk  {"name":"disk",…}`
-//                       (see scripts/lib/e2e-preflight-disk.mjs).
+//                       (see packages/xhkit/src/lib/e2e-preflight-disk.mts).
 //   5. run digest       recent .local/dev logs, live/stale runner pid files,
 //                       Playwright .last-run.json and the newest JSON report.
 
@@ -139,7 +139,7 @@ const E2E_DEFAULT_RANGE = [E2E_BASE_MIN, E2E_BASE_MIN + E2E_BASE_COUNT - 1 + E2E
 // listener there is never an e2e conflict (see e2e-host.mjs portBase).
 const OS_EXCLUDED_PORTS = new Set([27339])
 // PLAN-0533: dev ports are stack slots, not one fixed block. Derive them from
-// scripts/stack-run.mjs (which reads the workspace SSOT) so a second stack's
+// packages/xhkit/src/stack-run.mts (which reads the workspace SSOT) so a second stack's
 // ports are reported too; every stack's runtime port is blocking because a
 // running dev runtime holds the cargo binary lock for this checkout.
 function loadStackSlots() {
@@ -472,7 +472,7 @@ if (listenFindings === null) {
         console.log(`  FAIL  ${detail} — inside the e2e block`)
       }
     } else if (dev?.blocking) {
-      add('FAIL', 'ports', `${detail} — dev runtime blocks cargo-run (binary lock, os error 5)`, 'stop the dev runtime first: mise run dev:host:stop')
+      add('FAIL', 'ports', `${detail} — dev runtime blocks cargo-run (binary lock, os error 5)`, 'stop the dev runtime first: mise run dev:stop')
       console.log(`  FAIL  ${detail} — dev runtime binary lock`)
     } else {
       console.log(`  INFO  ${detail} — ${dev ? `daily dev ${dev.name} stack` : 'outside configured ranges'}; not used by an isolated e2e run`)
@@ -701,7 +701,7 @@ if (!cpJar) {
         `cannot prove the CP jar contains the current CP sources (${artifactVerdict.unverifiable.length} newer source(s) unverifiable): ${artifactVerdict.unverifiable[0].reason}`,
         'the shared jar carries no usable input fingerprint, so a newer-than-jar source with no git/content evidence must block'
           + ' (未知不等于安全); a runner rebuild now writes a sidecar (jar sha256 + CP tree hash) that settles this exactly'
-          + ' (see scripts/lib/cp-jar-sidecar.mjs)',
+          + ' (see packages/xhkit/src/lib/cp-jar-sidecar.mts)',
       )
       console.log(
         `  FAIL  CP jar ${cpJar.name} (${fmtAge(now - cpJar.mtimeMs)} old) freshness is UNVERIFIABLE (${artifactVerdict.unverifiable.length} of ${artifactVerdict.checked} newer source(s)):`,
@@ -723,7 +723,7 @@ const runtimeBinaryName = isWindows ? 'xihe-runtime.exe' : 'xihe-runtime'
 // days older than the one host E2E actually runs. Real runs use
 // `.tmp/cargo-target/{main,stack-2}/debug/xihe-runtime.exe`, i.e. whatever
 // `.cargo/config.toml [build] target-dir` (or CARGO_TARGET_DIR) resolves to, so
-// ask cargo itself (scripts/lib/e2e-runtime-target.mjs) instead of hard-coding.
+// ask cargo itself (packages/xhkit/src/lib/e2e-runtime-target.mts) instead of hard-coding.
 // Unresolvable ⇒ UNVERIFIABLE **and blocking**: an unknown binary freshness must
 // not open a window ("未知不等于安全", same rule as the disk gate).
 const runtimeTargets = resolveRuntimeTargetDirs({
@@ -802,7 +802,7 @@ console.log('')
 // ------------------------------------------------------------------ 4. disk
 // Window admission: the host lane writes tens of GB to H, and a run that dies
 // on a full disk pollutes the tree — the failure then looks like a test red.
-// The sampler is injectable (scripts/lib/e2e-preflight-disk.mjs) so the
+// The sampler is injectable (packages/xhkit/src/lib/e2e-preflight-disk.mts) so the
 // thresholds are unit-tested with fake samples, never by filling a real disk.
 // Kept as a function so `--disk-only` can run exactly this section and exit with
 // `diskExitCode`, printing the same machine-readable line as the full run.

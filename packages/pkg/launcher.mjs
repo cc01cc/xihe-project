@@ -7,7 +7,7 @@
  * second orchestration system: ports come from `packages/xhkit/src/lib/stack-ports.mts` (the repo's
  * single source of truth, PLAN-0612), the ordering/gate/diagnostics live in
  * `packages/xhkit/src/lib/service-supervisor.mts`, and the PID/teardown conventions mirror
- * `scripts/dev-stack.mjs` (PID JSON + `taskkill /PID /T /F` + residual port check).
+ * `packages/xhkit/src/dev-stack.mts` (PID JSON + `taskkill /PID /T /F` + residual port check).
  *
  * What it is not (this slice): the installer, the first-run data root/secret generation, or
  * the CP-served UI (PLAN-0632 D32-06). The manifest below uses **install-relative paths** and
@@ -223,7 +223,7 @@ export function buildServices({ installDir, exes = {}, skip = [], derived, dataD
 }
 
 /**
- * Environment for one service. Mirrors `scripts/stack-run.mjs`:
+ * Environment for one service. Mirrors `packages/xhkit/src/stack-run.mts`:
  * stack defaults only fill what the caller did not set, and NO_PROXY is scrubbed for the
  * Agent (bracketed `[::1]` breaks httpx URLPatterns — see sanitizeNoProxyEnv).
  */

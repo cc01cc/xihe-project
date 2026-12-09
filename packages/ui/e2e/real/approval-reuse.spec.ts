@@ -10,7 +10,7 @@
  *     其它模式（approval / exec_command / read_file）产出的工具与参数形态不同，本文件会 skip。
  *  2. 必须带 Runtime（**不得** `--skip-runtime`）：write_file 需要 Runtime 沙箱真正执行并落盘。
  *  3. 必须是隔离栈（`XIHE_E2E_RUN_ID` 存在）。durable 断言直接查该轮隔离库；无 run id
- *     （例如对着长期 `dev:host` 跑 `@host` 全量）时本文件整体 skip，绝不误查 dev 库。
+ *     （例如对着长期 `mise run dev` 栈跑 `@host` 全量）时本文件整体 skip，绝不误查 dev 库。
  *     设 `XIHE_E2E_REQUIRE_APPROVAL_GUARD=1` 可把"前置不满足"从 skip 升级为硬失败，
  *     供专用 lane 防止护栏静默跳过（Audit 2 B7）。
  *  4. **每个用例运行必须配一个新栈**：Agent 每进程只绑定一个 workspace，同一持久栈二次运行会

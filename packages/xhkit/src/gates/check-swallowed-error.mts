@@ -15,12 +15,12 @@
  * 只许降不许升）+ 同行 `// OK: <理由>`（Python 用 `# OK: <理由>`）。被否决的更简方案见证据 README。
  *
  * 用法：
- *   node scripts/check-swallowed-error.mjs                    # 检查（真实树）
- *   node scripts/check-swallowed-error.mjs --write-baseline   # 按当前命中重建基线
- *   node scripts/check-swallowed-error.mjs --root <dir>       # 单树模式（测试/临时树；不要求 git 面）
- *   node scripts/check-swallowed-error.mjs --baseline <file>
- *   node scripts/check-swallowed-error.mjs --json
- *   node scripts/check-swallowed-error.mjs --selftest         # 内置四类反例夹具
+ *   node packages/xhkit/src/gates/check-swallowed-error.mts                    # 检查（真实树）
+ *   node packages/xhkit/src/gates/check-swallowed-error.mts --write-baseline   # 按当前命中重建基线
+ *   node packages/xhkit/src/gates/check-swallowed-error.mts --root <dir>       # 单树模式（测试/临时树；不要求 git 面）
+ *   node packages/xhkit/src/gates/check-swallowed-error.mts --baseline <file>
+ *   node packages/xhkit/src/gates/check-swallowed-error.mts --json
+ *   node packages/xhkit/src/gates/check-swallowed-error.mts --selftest         # 内置四类反例夹具
  *
  * 退出码（task-156/157 同口径）：
  *   0 = 干净 / 命中已在基线内
@@ -569,7 +569,7 @@ export function parseArgs(argv) {
 export function main(argv) {
   const options = parseArgs(argv);
   if (options.help) {
-    console.log('usage: node scripts/check-swallowed-error.mjs [--root <dir>] [--baseline <file>]');
+    console.log('usage: node packages/xhkit/src/gates/check-swallowed-error.mts [--root <dir>] [--baseline <file>]');
     console.log('       [--write-baseline] [--json] [--selftest]');
     return 0;
   }

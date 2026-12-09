@@ -31,6 +31,7 @@ import org.springframework.http.ResponseEntity;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -121,11 +122,26 @@ class RunTraceControllerIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<Map> ownerResponse = getTrace(tracePath, ownerToken);
         assertEquals(HttpStatus.OK, ownerResponse.getStatusCode());
         assertEquals(run.getId().toString(), ownerResponse.getBody().get("runId"));
+        assertEquals(
+                Set.of("asOf", "completeness", "events", "nextCursor", "provenance", "runId", "sources"),
+                ownerResponse.getBody().keySet(),
+                "trace wire keys are owned by the CP contract");
+        Map<String, Object> provenance = (Map<String, Object>) ownerResponse.getBody().get("provenance");
+        assertEquals(
+                Set.of("apiTypeId", "apiTypeVersion", "connectionRevision", "contextTemplateId",
+                        "contextTemplateLayer", "contextTemplateVersion", "providerConnectionId", "status"),
+                provenance.keySet(),
+                "provenance wire keys are owned by the CP contract");
         List<Map<String, Object>> events = (List<Map<String, Object>>) ownerResponse.getBody().get("events");
         assertTrue(events.stream().anyMatch(event ->
                 "chat_run".equals(event.get("source"))
                         && "run.lifecycle".equals(event.get("kind"))
                         && "completed".equals(event.get("status"))));
+        assertEquals(
+                Set.of("durationMs", "errorCode", "eventId", "kind", "modelId", "occurredAt",
+                        "providerId", "references", "source", "status", "toolName", "usage"),
+                events.get(0).keySet(),
+                "trace event wire keys are owned by the CP contract");
 
         assertProblem(getTrace("/api/v1/chat/runs/not-a-uuid/trace", ownerToken),
                 HttpStatus.NOT_FOUND, "RUN_NOT_FOUND");

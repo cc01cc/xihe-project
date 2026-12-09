@@ -8,7 +8,7 @@
  * `packages/ui/e2e/mock-baseline.json`, and fails with `E_MOCK_BASELINE_DRIFT` on any
  * change (or `--allow-drift` to accept it deliberately).
  *
- * Usage: node scripts/check-mock-baseline.mjs [--report <json>] [--baseline <json>]
+ * Usage: node packages/xhkit/src/gates/check-mock-baseline.mts [--report <json>] [--baseline <json>]
  *        [--allow-drift] [--allow-stale-report] [--no-write-baseline] [--write-baseline]
  *
  * task-250（用户裁定「丙」，2026-11-15）：**计数默认自动跟随实际收集数**。
