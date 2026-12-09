@@ -60,7 +60,7 @@ public class WorkspacelessDefaultRoster {
     public static final String DOMAIN = "agent-config";
     public static final String KEY = "defaultParticipants";
 
-    /** Same spacing the roster uses everywhere ({@code PRIMARY_ORDER_INDEX} = 10, step 10). */
+    /** Same spacing the roster uses everywhere (first row at 10, step 10). */
     private static final int ORDER_STEP = 10;
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -118,7 +118,7 @@ public class WorkspacelessDefaultRoster {
         int orderIndex = participantRepository.maxOrderIndex(session.getId()) + ORDER_STEP;
         for (JsonNode entry : parsed) {
             try {
-                SessionParticipant row = toRow(session.getId(), entry, orderIndex);
+                SessionParticipant row = toRow(session.getId(), ownerUserId, entry, orderIndex);
                 if (row == null) {
                     continue;
                 }
@@ -142,23 +142,25 @@ public class WorkspacelessDefaultRoster {
     }
 
     /** Maps one configured entry to an unsaved row, or null when it is a no-op (already a member). */
-    private SessionParticipant toRow(UUID sessionId, JsonNode entry, int orderIndex) {
+    private SessionParticipant toRow(UUID sessionId, String ownerUserId, JsonNode entry,
+                                     int orderIndex) {
         String kind = entry.path("principalKind").asText("");
         UUID principalId = parseUuid(entry.path("principalId").asText(""));
         if (!SessionParticipant.KIND_HUMAN.equals(kind) && !SessionParticipant.KIND_AGENT.equals(kind)) {
             throw new IllegalArgumentException("unknown principalKind: " + kind);
         }
+        if (SessionParticipant.KIND_HUMAN.equals(kind)
+                && ownerUserId != null && ownerUserId.equals(principalId.toString())) {
+            throw new IllegalArgumentException("the Session owner is derived, not a HUMAN participant");
+        }
         requirePrincipalUsable(kind, principalId);
         if (participantRepository.existsBySessionIdAndPrincipalKindAndPrincipalId(
                 sessionId, kind, principalId)) {
-            // Named twice (config + the PRIMARY this very create already wrote) — not an error.
+            // Named twice (config + the Agent this create already made a default TO target).
             return null;
         }
         String role = entry.path("role").asText(SessionParticipant.ROLE_MEMBER);
-        if (SessionParticipant.ROLE_PRIMARY.equals(role)) {
-            // D23-13: PRIMARY is created with the session and never transferred (V92:95-96).
-            throw new IllegalArgumentException("PRIMARY cannot be configured as a default member");
-        }
+        List<String> defaults = deliveryDefaults(entry);
         if (!SessionParticipant.ROLE_MEMBER.equals(role) && !SessionParticipant.ROLE_GUARD.equals(role)) {
             throw new IllegalArgumentException("unknown role: " + role);
         }
@@ -166,7 +168,7 @@ public class WorkspacelessDefaultRoster {
         String respond = entry.path("respondPolicy").asText(SessionParticipant.RESPOND_WHEN_MENTIONED);
         SessionParticipant row = new SessionParticipant(sessionId, kind, principalId, role, orderIndex,
                 wake, respond);
-        row.setDeliveryDefaults(SessionParticipantDeliveryDefaults.normalize(deliveryDefaults(entry)));
+        row.setDeliveryDefaults(SessionParticipantDeliveryDefaults.normalize(defaults));
         return row;
     }
 

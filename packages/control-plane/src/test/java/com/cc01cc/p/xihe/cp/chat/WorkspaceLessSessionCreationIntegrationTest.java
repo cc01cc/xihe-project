@@ -163,8 +163,8 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         // notification (zero runs), so the participant gate asks for deliverability, not speak-as.
         // This harness has no agent, so admission now stops at a LATER gate (202, or 503
         // AGENT_UNAVAILABLE/readiness) — the point is that it is no longer the TO gate's refusal.
-        // task-104 narrows WHICH human: somebody else stays admissible (task-65 unchanged), the
-        // caller's own row is refused. Both halves are contract-level (real HTTP, real 400 body).
+        // task-2197: the caller/owner is derived from the Session row, so persisting a HUMAN row
+        // for the owner is refused; a peer human stays admissible.
         String peerUserId = register("wsless-peer").getUser().getId();
         Reply joined = send(null, "POST", "/api/v1/sessions/" + sessionId + "/participants",
                 """
@@ -176,7 +176,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
                 {"principalKind":"HUMAN","principalId":"%s"}""".formatted(userId));
         assertEquals(409, joinedSelf.status(),
                 "the owner is already a participant; a duplicate row is refused: " + joinedSelf.body());
-        String selfParticipantId = participantIdForPrincipal(sessionId, userId);
         try (java.io.InputStream stream = subscribe(sessionId, "").body()) {
             Reply fanout = send(null, "POST", "/api/v1/chat",
                     """
@@ -195,16 +194,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
             assertNotEquals("TO_TARGET_NOT_DELIVERABLE", fanout.body().path("code").asText(),
                     "task-65: deliverability of a HUMAN target is no longer the refusal: " + fanout.body());
 
-            // task-104: the same request against the caller's OWN participant row is a 400 with its
-            // own code — the door that used to deliver a notification to the author is closed.
-            Reply selfFanout = send(null, "POST", "/api/v1/chat",
-                    """
-                    {"sessionId":"%s","branchId":"%s","content":"hi","toolMode":"none",
-                    "toParticipantIds":["%s"]}"""
-                            .formatted(sessionId, branchId, selfParticipantId));
-            assertEquals(400, selfFanout.status(), "task-104: self-delivery is refused: " + selfFanout.body());
-            assertEquals("PARTICIPANT_SELF_TARGET", selfFanout.body().path("code").asText(),
-                    "task-104: the refusal names its own code: " + selfFanout.body());
         }
     }
 
@@ -212,14 +201,15 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
     void workspaceLessChatDoorAcceptsCcObservers() throws Exception {
         String sessionId = createWorkspaceless();
         String branchId = rootBranch(sessionId);
-        String primaryId = primaryParticipantId(sessionId);
+        String defaultToId = defaultToParticipantId(sessionId);
         // Chat admission requires an active SSE subscription (409 otherwise) — unrelated to the
         // workspace-less gate, so the stream is opened first and closed with the block.
         try (java.io.InputStream stream = subscribe(sessionId, "").body()) {
             Reply cc = send(null, "POST", "/api/v1/chat",
                     """
-                    {"sessionId":"%s","branchId":"%s","content":"hi","toolMode":"none","cc":["%s"]}"""
-                            .formatted(sessionId, branchId, primaryId));
+                    {"sessionId":"%s","branchId":"%s","content":"hi","toolMode":"none",
+                    "toParticipantIds":[],"cc":["%s"]}"""
+                            .formatted(sessionId, branchId, defaultToId));
             // The harness has no agent, so admission may stop at the LLM-readiness gate (503
             // AGENT_UNAVAILABLE) — that gate runs AFTER this one, which is exactly the proof the
             // cc request is no longer refused for being workspace-less. Before D-1438 it never
@@ -251,9 +241,9 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
     @Test
     void workspaceLessSessionAllowsADeclaredParticipantViewOnTheEventStream() throws Exception {
         String sessionId = createWorkspaceless();
-        String primaryId = primaryParticipantId(sessionId);
+        String defaultToId = defaultToParticipantId(sessionId);
         HttpResponse<java.io.InputStream> response =
-                subscribe(sessionId, "&asParticipantId=" + primaryId);
+                subscribe(sessionId, "&asParticipantId=" + defaultToId);
         assertEquals(200, response.statusCode(),
                 "D-1438: a declared participant view needs the participant gate, not a workspace");
         try (java.io.InputStream stream = response.body()) {
@@ -270,12 +260,13 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
      */
     @Test
     void workspaceLessSessionSeedsTheConfiguredRosterAndSkipsAStalePrincipal() {
+        String peerUserId = register("wsless-roster-peer").getUser().getId();
         String stalePrincipal = UUID.randomUUID().toString();
         String configured = """
                 [{"principalKind":"HUMAN","principalId":"%s","role":"MEMBER",
                   "wakePolicy":"MENTION","respondPolicy":"WHEN_MENTIONED","deliveryDefaults":["cc"]},
                  {"principalKind":"HUMAN","principalId":"%s"}]"""
-                .formatted(userId, stalePrincipal);
+                .formatted(peerUserId, stalePrincipal);
         configService.putLayer("user", "agent-config",
                 Map.of("defaultParticipants", configured), "test", UUID.fromString(userId), null);
 
@@ -287,23 +278,25 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
                 humanIds.add(participant.path("principalId").asText());
             }
         }
-        assertEquals(List.of(userId), humanIds,
-                "the stale principal is skipped, the configured human is seeded");
+        assertEquals(List.of(peerUserId), humanIds,
+                "the configured human is seeded; a stale principal is skipped");
     }
 
-    private String primaryParticipantId(String sessionId) {
+    private String defaultToParticipantId(String sessionId) {
         JsonNode participants = send(null, "GET",
                 "/api/v1/sessions/" + sessionId + "/participants", null).body().path("participants");
-        String primaryId = null;
-        int primaries = 0;
+        String defaultToId = null;
+        int defaultToCount = 0;
         for (JsonNode participant : participants) {
-            if ("PRIMARY".equals(participant.path("role").asText())) {
-                primaries++;
-                primaryId = participant.path("participantId").asText();
+            for (JsonNode flag : participant.path("deliveryDefaults")) {
+                if ("to".equals(flag.asText())) {
+                    defaultToCount++;
+                    defaultToId = participant.path("participantId").asText();
+                }
             }
         }
-        assertEquals(1, primaries, participants.toString());
-        return primaryId;
+        assertEquals(1, defaultToCount, participants.toString());
+        return defaultToId;
     }
 
     private String participantIdForPrincipal(String sessionId, String principalId) {

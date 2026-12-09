@@ -149,7 +149,7 @@ public class WakeFanOutService {
         // PLAN-0648 task-33: every branch of this method reports what it did. The suppression path
         // promises a hand-off ("I do not answer" must never mean "nobody answers"), so a round that
         // silently finds nothing is a lost message — it used to be unobservable, which is exactly how
-        // the as=PRIMARY rounds of session e1d08857 lost their wake with no trace at all.
+        // the old default-responder rounds of session e1d08857 lost their wake with no trace at all.
         if (roster == null || roster.isEmpty()) {
             logger.warn("[LIFECYCLE] service=cp event=wake_handoff_skipped sessionId={} round={} "
                             + "reason=empty_roster rosterSize=0",

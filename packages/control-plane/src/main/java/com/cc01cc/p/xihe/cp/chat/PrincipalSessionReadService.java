@@ -27,13 +27,13 @@ import java.util.UUID;
  * <p><b>Why this cannot be a client-side filter.</b> {@code GET /api/v1/sessions} answers the
  * CALLER's visible set (owner, or an enabled HUMAN participant; archived excluded —
  * {@code SessionRepository#findReadableByWorkspaceIdAndActor}), and that set never contains a
- * colleague's conversation. Filtering it by {@code SessionSummary.agentPrincipalId} (the PRIMARY
+ * colleague's conversation. Filtering it by {@code SessionSummary.agentPrincipalId} (the default-TO
  * row) would therefore (a) silently under-report and (b) miss MEMBER/GUARD rows by construction.
  * The same reasoning the {@code spawn-sessions} face froze for delegated children applies here.</p>
  *
  * <p><b>Source of truth.</b> {@code session_participants} — V92 calls it "the durable shape of who
  * is in this conversation". {@code (principal_kind='AGENT', principal_id)} with <b>no role
- * predicate</b> is exactly "as any participant", which is why PRIMARY, MEMBER and GUARD all land
+ * predicate</b> is exactly "as any participant", which is why default-TO members, MEMBER and GUARD all land
  * here. {@code chat_runs.agent_principal_id} is <b>not</b> used: it only exists once the subject
  * actually ran, so a member or guard that never spoke would vanish (and a second attribution source
  * would raise "which one wins" — D-215).</p>
@@ -66,9 +66,8 @@ public class PrincipalSessionReadService {
     public static final int DEFAULT_LIMIT = 100;
     public static final int MAX_LIMIT = 500;
 
-    /** The three participant roles in wire order; also the per-role count keys. */
+    /** The live participant roles in wire order; also the per-role count keys. */
     private static final String[] ROLES = {
-            SessionParticipant.ROLE_PRIMARY,
             SessionParticipant.ROLE_MEMBER,
             SessionParticipant.ROLE_GUARD,
     };
@@ -292,7 +291,6 @@ public class PrincipalSessionReadService {
         int guard = 0;
         for (Candidate candidate : cohort) {
             switch (candidate.role()) {
-                case SessionParticipant.ROLE_PRIMARY -> primary++;
                 case SessionParticipant.ROLE_MEMBER -> member++;
                 case SessionParticipant.ROLE_GUARD -> guard++;
                 default -> { }

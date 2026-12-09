@@ -45,7 +45,7 @@ public class GrantPrincipalPathResolver {
 
     /**
      * Resolves the permission path of one Session: <b>its identity</b> (the leaf principal, i.e. the
-     * Session's own PRIMARY participant) plus the <b>ordered Session chain</b> whose frozen caps
+     * Session's own default-TO participant) plus the <b>ordered Session chain</b> whose frozen caps
      * bound that identity.
      *
      * <h2>D-1865 (task-23): the chain is a scope + lineage check, not an identity check</h2>
@@ -53,13 +53,13 @@ public class GrantPrincipalPathResolver {
      * and (c) have complete, acyclic {@code spawned_from} lineage. It must <b>not</b> be the same
      * principal on every hop: a cross-principal chain is a normal product shape, not malformed data.
      * Human delegation (PLAN-0655 {@code POST /sessions/{id}/delegation-spawn}) stamps the child
-     * Session's PRIMARY with the delegated-to principal while the parent keeps its own
+     * Session's default TO with the delegated-to principal while the parent keeps its own
      * ({@code ChatSubmissionService.createDelegation}); an Agent may likewise hand work to another
      * Agent, whose sub-conversation inherits the provenance chain but not the identity.
      * Whole-chain equality made every such child fail closed here with
      * {@link IllegalArgumentException}, which {@code ChatSubmissionService.bindOrValidateAgentSession}
      * masks as 403 {@code AGENT_PRINCIPAL_MISSING} - a code that contradicts the fact on disk (the
-     * child does have a PRIMARY participant and an active Workspace binding).
+     * child does have a default-TO participant and an active Workspace binding).
      *
      * <h2>Why relaxing equality cannot escalate</h2>
      * The returned identity is still the <b>leaf's own</b> principal, so nothing here lets a caller
@@ -71,7 +71,7 @@ public class GrantPrincipalPathResolver {
      * broken lineage row and a cycle.
      *
      * <p>Every existing producer still writes single-principal chains (spawn copies the parent
-     * Run's principal, fork copies the source PRIMARY, create is a root), so for those chains the
+     * Run's principal, fork copies the source default TO, create is a root), so for those chains the
      * accepted set is identical before and after: "equals the leaf" and "is present" are the same
      * predicate when the chain carries exactly one principal.</p>
      */
@@ -82,7 +82,7 @@ public class GrantPrincipalPathResolver {
     /**
      * task-1591 first cut: responder-aware overload. The responder identity is not consumed yet —
      * this skeleton only carries the two extra arguments so {@link PolicyRequest} can flow through
-     * unchanged in behaviour. The actual "effective identity = responder" switch and the PRIMARY
+     * unchanged in behaviour. The actual "effective identity = responder" switch and the default-TO
      * ceiling land in the next cut.
      */
     public AgentPath resolveAgent(String userId, String workspaceId, String sessionId,
@@ -92,12 +92,12 @@ public class GrantPrincipalPathResolver {
         SessionReadService.SessionPathView current = sessionReadService.findById(parseUuid(sessionId))
                 .orElseThrow(() -> invalidPath("session-missing", sessionId));
         // task-1591: the run's own stamp is the execution identity when the caller resolved one.
-        // Fail closed on an unparsable value rather than silently keeping the PRIMARY — a broken
+        // Fail closed on an unparsable value rather than silently keeping the default TO — a broken
         // responder must never widen the decision back to the Session anchor.
         UUID responderUuid = responderPrincipalId == null || responderPrincipalId.isBlank()
                 ? null
                 : parseUuid(responderPrincipalId);
-        // Identity is the leaf's own principal; a leaf without a PRIMARY participant has no identity
+        // Identity is the leaf's own principal; a leaf without a default-TO participant has no identity
         // and stays fail closed (that is the genuine AGENT_PRINCIPAL_MISSING case).
         if (!hasResolvedPrincipal(current)) {
             throw invalidPath("leaf-principal-missing", sessionId);
@@ -112,7 +112,7 @@ public class GrantPrincipalPathResolver {
                     || !workspaceUuid.equals(parseUuid(current.workspaceId()))) {
                 throw invalidPath("chain-scope-mismatch", sessionId);
             }
-            // D-1865: an ancestor must still HAVE a resolved identity (a roster without PRIMARY is
+            // D-1865: an ancestor must still HAVE a resolved identity (a roster without a default TO is
             // malformed), but it must no longer EQUAL the leaf's identity.
             if (!hasResolvedPrincipal(current)) {
                 throw invalidPath("chain-node-principal-missing", sessionId, "node=" + currentId);
@@ -233,7 +233,7 @@ public class GrantPrincipalPathResolver {
 
     /**
      * D-1865: a chain node's identity must resolve, but it is no longer compared with any other
-     * node's. {@code null} (a roster without PRIMARY) or an unparsable value is malformed, so false.
+     * node's. {@code null} (a roster without a default TO) or an unparsable value is malformed, so false.
      */
     private static boolean hasResolvedPrincipal(SessionReadService.SessionPathView node) {
         try {

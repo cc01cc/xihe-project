@@ -9,10 +9,10 @@
 export type ParticipantPrincipalKind = "HUMAN" | "AGENT";
 
 /**
- * 会话内角色。`OWNER` = 会话创建者（task-1528），与工作区 OWNER 是两个域；
- * 其余 PRIMARY/MEMBER/GUARD 是会话内职责。
+ * 会话内角色。`OWNER` is a derived read label (sessions.user_id); a persisted participant row is
+ * MEMBER or GUARD. The answering default is the separate 0..N default TO set.
  */
-export type SessionParticipantRole = "OWNER" | "PRIMARY" | "MEMBER" | "GUARD";
+export type SessionParticipantRole = "OWNER" | "MEMBER" | "GUARD";
 
 export type ParticipantWakePolicy = "ALL_MESSAGES" | "MENTION";
 

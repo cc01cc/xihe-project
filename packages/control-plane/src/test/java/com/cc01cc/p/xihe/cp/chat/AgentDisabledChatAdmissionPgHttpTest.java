@@ -532,7 +532,7 @@ class AgentDisabledChatAdmissionPgHttpTest extends AbstractIntegrationTest {
         bindPrimaryParticipant(sessionId, agentId);
         branchPathService.ensureRootBranchId(sessionId);
         primaryParticipantId = participants.findBySessionIdOrderByOrderIndexAsc(saved.getId()).stream()
-                .filter(row -> SessionParticipant.ROLE_PRIMARY.equals(row.getRole()))
+                .filter(SessionParticipant::hasDefaultTo)
                 .findFirst().orElseThrow().getId().toString();
 
         healthMonitor.pollHealth();

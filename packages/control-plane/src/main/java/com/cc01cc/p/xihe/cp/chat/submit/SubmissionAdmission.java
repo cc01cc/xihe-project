@@ -66,7 +66,7 @@ public final class SubmissionAdmission {
             //   * the authorization snapshot is EXPECTED to be NULL (D-686: no tool face), which is
             //     explicitly allowed here instead of falling into the "no bound identity" 403;
             //   * no principal/workspace binding is resolved (D-47-04: owner-only, no workspace path).
-            // The run row keeps workspace_id = NULL; the PRIMARY participant is the only identity the
+            // The run row keeps workspace_id = NULL; the default-TO participant is the only identity the
             // admission needs (same invariant as the workspace path).
             Session pureChat = sessionRepository.findByIdForUpdate(sessionUuid)
                     .filter(candidate -> userId.equals(candidate.getUserId())

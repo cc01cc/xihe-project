@@ -90,7 +90,7 @@ class WorkspaceSessionControllerHttpTest {
         // PLAN-0689 A2c: the response's agentPrincipalId is the PRIMARY participant principal, so
         // the controller resolves it through the participant service.
         SessionParticipantService participantService = mock(SessionParticipantService.class);
-        when(participantService.primaryPrincipalIdFor(any()))
+        when(participantService.defaultToPrincipalIdFor(any()))
                 .thenReturn(Optional.of(UUID.fromString(PRINCIPAL_ID)));
         com.cc01cc.p.xihe.cp.policy.AuthzContext authzContext =
                 mock(com.cc01cc.p.xihe.cp.policy.AuthzContext.class);

@@ -31,8 +31,10 @@ export interface Session {
     updatedAt: string;
     /** task-373 / `D-1228`：独立会话 = null；工作区会话 = 其 id。 */
     workspaceId?: string | null;
-    /** PLAN-0689 D-54: response-only projection from the Session PRIMARY participant. UI never writes it. */
+    /** task-2197: response-only projection from the Session's first default-TO Agent. UI never writes it. */
     agentPrincipalId?: string | null;
+    /** task-2197: the human Session owner (`sessions.user_id`); owner-only Session settings read this. */
+    ownerUserId?: string | null;
     /** D-1982: the mode the next run freezes. */
     isolation?: "scoped" | "workspace";
     /** PLAN-0655 T1.5: `SPAWN` = a delegated child session (tree + badge + budget chip). */
@@ -140,7 +142,7 @@ export interface SessionDispatchQueueResponse {
 export interface SessionMonitorSession {
     id: string;
     title: string | null;
-    /** PLAN-0689 D-54: monitor view also projects the Session PRIMARY participant. */
+    /** task-2197: monitor view also projects the Session's first default-TO Agent. */
     agentPrincipalId: string | null;
     modelProvider: string | null;
     modelName: string | null;
@@ -790,7 +792,7 @@ export interface Message {
      * SSE envelope's `participantId` for live runs (openapi.yaml:1374), or the
      * `asParticipantId` the caller asked to speak as. **Local view only**: the history
      * DTO carries no attribution yet (BL-197), so `undefined` means "unknown" and the
-     * UI must not fill it in from `role` or the session's PRIMARY participant.
+     * UI must not fill it in from `role` or the session's default TO.
      */
     participantId?: string | null;
     /**

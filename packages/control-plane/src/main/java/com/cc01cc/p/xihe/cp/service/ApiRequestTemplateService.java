@@ -731,10 +731,8 @@ public class ApiRequestTemplateService {
                     session.getWorkspaceId() == null ? null : UUID.fromString(session.getWorkspaceId()),
                     sessionTemplateRef(session));
         }
-        if (isModelBindingPartial(session)) {
-            throw rebindRequired("Model/connection binding is incomplete; rebind or clear it",
-                    "partial_binding");
-        }
+        // task-2197: a half-written model bundle is treated as unbound for admission. The missing
+        // connection is surfaced by the target Run's own connection admission, not as a 409 here.
         return pinnedSnapshot(session);
     }
 

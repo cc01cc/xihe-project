@@ -13,7 +13,7 @@ const OWNER: SessionParticipantView = {
     principalKind: "HUMAN",
     principalId: "user-1",
     displayName: "Owner One",
-    role: "PRIMARY",
+    role: "OWNER",
     orderIndex: 10,
     wakePolicy: "ALL_MESSAGES",
     respondPolicy: "ALWAYS",

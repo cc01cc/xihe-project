@@ -29,7 +29,7 @@ class SessionReadServiceTest {
         SessionRepository sessions = mock(SessionRepository.class);
         SessionParticipantRepository participants = mock(SessionParticipantRepository.class);
         when(sessions.findById(SESSION_ID)).thenReturn(Optional.of(session()));
-        when(participants.primaryPrincipalId(SESSION_ID)).thenReturn(Optional.of(PRIMARY_ID));
+        when(participants.defaultToPrincipalId(SESSION_ID)).thenReturn(Optional.of(PRIMARY_ID));
 
         SessionReadService.SessionPathView view = new SessionReadService(sessions, participants)
                 .findById(SESSION_ID)
@@ -47,7 +47,7 @@ class SessionReadServiceTest {
         SessionParticipantRepository participants = mock(SessionParticipantRepository.class);
         // The legacy column still names a principal: it must be ignored, not used as a fallback.
         when(sessions.findById(SESSION_ID)).thenReturn(Optional.of(session()));
-        when(participants.primaryPrincipalId(SESSION_ID)).thenReturn(Optional.empty());
+        when(participants.defaultToPrincipalId(SESSION_ID)).thenReturn(Optional.empty());
 
         SessionReadService.SessionPathView view = new SessionReadService(sessions, participants)
                 .findById(SESSION_ID)

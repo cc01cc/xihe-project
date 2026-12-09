@@ -10,7 +10,7 @@ import { useAuthStore } from "../../../../stores/auth";
  * PLAN-0630 M5b (D30-14) composer to/cc 的单元契约。
  *
  * store 被替换为受控替身：这里只验证**渲染与发送契约**——
- * to 默认 = PRIMARY、cc 初始为空、chips 增删、@自动入 cc、to 改变不写回任何绑定。
+ * to 默认 = 会话的 default TO、cc 初始为空、chips 增删、@自动入 TO、to 改变不写回任何绑定。
  */
 const storeState = vi.hoisted(() => ({
     canSpeakAs: false,
@@ -96,7 +96,8 @@ function roster(): SessionParticipantView[] {
             participantId: PRIMARY_ID,
             principalKind: "AGENT",
             displayName: "Alpha",
-            role: "PRIMARY",
+            role: "MEMBER",
+            deliveryDefaults: ["to"],
             orderIndex: 10,
         }),
         // task-115：自己的行按真判据钉住 —— HUMAN + `principalId === user id`（`types/participant.ts:28`）。
@@ -280,7 +281,7 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
         expect(emitted![0][3]).toEqual([HELPER_ID]);
     });
 
-    it("输入 @displayName 自动把被提及者加入 cc（T5b.2）", async () => {
+    it("输入 @displayName 自动把被提及的 Agent 加入 TO（task-2197）", async () => {
         storeState.participants = roster();
         const wrapper = mountInputArea();
         await flushPromises();
@@ -288,11 +289,11 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
         await wrapper.get('[data-testid="chat-input"]').setValue("@Helper 看下这个");
         await flushPromises();
 
-        const chips = wrapper.findAll('[data-testid="cc-chip"]');
+        const chips = wrapper.findAll('[data-testid="to-targets-chip"]');
         expect(chips.map((chip) => chip.attributes("data-participant-id"))).toEqual([HELPER_ID]);
     });
 
-    it("自动入 cc 后发送，cc 字段含被 @ 的 participantId（T5b.2 判据）", async () => {
+    it("自动入 TO 后发送，TO 字段含被 @ 的 participantId（task-2197）", async () => {
         storeState.canSpeakAs = true;
         storeState.speakAsCandidates = roster().filter((item) => item.selfOwned);
         storeState.participants = roster();
@@ -305,7 +306,7 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
 
         const emitted = wrapper.emitted("send");
         expect(emitted).toBeTruthy();
-        expect(emitted![0][3]).toEqual([HELPER_ID]);
+        expect(emitted![0][4]).toEqual([HELPER_ID]);
     });
 
     it("手动移除的 chip 不会被同一个 @ 自动加回（直到该 @ 从文本消失）", async () => {
@@ -315,15 +316,15 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
 
         await wrapper.get('[data-testid="chat-input"]').setValue("@Helper 看下这个");
         await flushPromises();
-        expect(wrapper.findAll('[data-testid="cc-chip"]')).toHaveLength(1);
+        expect(wrapper.findAll('[data-testid="to-targets-chip"]')).toHaveLength(1);
 
-        await wrapper.get('[data-testid="cc-chip-remove"]').trigger("click");
-        expect(wrapper.findAll('[data-testid="cc-chip"]')).toHaveLength(0);
+        await wrapper.get('[data-testid="to-targets-chip-remove"]').trigger("click");
+        expect(wrapper.findAll('[data-testid="to-targets-chip"]')).toHaveLength(0);
 
         // 文本里仍挂着 @Helper —— 继续输入不自动加回。
         await wrapper.get('[data-testid="chat-input"]').setValue("@Helper 再看下这个");
         await flushPromises();
-        expect(wrapper.findAll('[data-testid="cc-chip"]')).toHaveLength(0);
+        expect(wrapper.findAll('[data-testid="to-targets-chip"]')).toHaveLength(0);
 
         // @ 消失后再重新 @，自动入 cc 恢复。
         await wrapper.get('[data-testid="chat-input"]').setValue("没有提及");
@@ -332,7 +333,7 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
         await flushPromises();
         expect(
             wrapper
-                .findAll('[data-testid="cc-chip"]')
+                .findAll('[data-testid="to-targets-chip"]')
                 .map((chip) => chip.attributes("data-participant-id")),
         ).toEqual([HELPER_ID]);
     });
@@ -465,7 +466,7 @@ describe("task-115：@ 自己不再把自己塞进抄送（名册口径对齐 CP
         wrapper.unmount();
     });
 
-    it("② @ 自己 + @ 别人 ⇒ 只把别人加入抄送", async () => {
+    it("② @ 自己 + @ 别人 ⇒ 只把 Agent 别人加入 TO，自己不进任何面", async () => {
         const wrapper = mountInputArea();
         await flushPromises();
         await wrapper.get('[data-testid="chat-input"]').setValue("@Helper 和 @Ada Lovelace 都看下");
@@ -473,13 +474,13 @@ describe("task-115：@ 自己不再把自己塞进抄送（名册口径对齐 CP
 
         expect(
             wrapper
-                .findAll('[data-testid="cc-chip"]')
+                .findAll('[data-testid="to-targets-chip"]')
                 .map((chip) => chip.attributes("data-participant-id")),
         ).toEqual([HELPER_ID]);
         wrapper.unmount();
     });
 
-    it("③ @ AGENT 不受影响（含与 as 同行的 PRIMARY）", async () => {
+    it("③ @ AGENT 不受自己剔除影响，进入 TO", async () => {
         storeState.canSpeakAs = true;
         storeState.speakAsCandidates = roster().filter((item) => item.selfOwned);
         const wrapper = mountInputArea();
@@ -489,7 +490,7 @@ describe("task-115：@ 自己不再把自己塞进抄送（名册口径对齐 CP
 
         expect(
             wrapper
-                .findAll('[data-testid="cc-chip"]')
+                .findAll('[data-testid="to-targets-chip"]')
                 .map((chip) => chip.attributes("data-participant-id")),
         ).toEqual([PRIMARY_ID]);
         wrapper.unmount();

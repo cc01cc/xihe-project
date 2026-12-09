@@ -77,7 +77,6 @@ public class SessionAttachmentAnchorService {
         Session saved = sessionRepository.save(session);
         // task-1543: task-1528's invariant is "every creation path writes the owner membership".
         // This anchor is a creation path, so it writes the owner row in the same transaction.
-        sessionParticipantService.ensureOwnerParticipant(saved.getId(), userId);
         logger.info("Session created for attachments session={} workspace={}", sessionId, workspaceId);
     }
 

@@ -180,20 +180,25 @@ final class ChatRunSubmission {
         if (ccFailure != null) {
             return ccFailure;
         }
-        // PLAN-0665 M1 (D6/Q3): explicit TO target set. Shape is validated here (fail-closed
-        // 400 INVALID_REQUEST; never silently dropped); roster authz runs with the other participant
-        // gates further down (task-65: DELIVERY permission for both kinds, not speak-as — a HUMAN
-        // target is notified, an AGENT target answers). Empty/absent ⇒ today's single-TO path.
-
-        // task-443 (F-12 / D-1273): an explicit empty array means "notify nobody" (suppress the
-        // primary); an absent field keeps the legacy single-responder path. parse() collapses both,
-        // so capture the presence distinction here before it is lost.
+        // PLAN-0665 M1 (D6/Q3) + task-2197: TO is the Session's default TO set when the field is
+        // absent, and the explicit selection (including []) when it is present. Shape is validated
+        // here (fail-closed 400, never silently dropped); roster authz runs further down.
         Object rawTargets = request.get(ChatToTargets.FIELD);
-        explicitNoResponder = ChatToTargets.isExplicitEmptySelection(rawTargets);
+        boolean toAbsent = ChatToTargets.isAbsent(rawTargets);
+        explicitNoResponder = false;
         try {
             toParticipantIds = ChatToTargets.parse(rawTargets);
         } catch (com.cc01cc.p.xihe.cp.config.CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
+        }
+        if (toAbsent) {
+            try {
+                toParticipantIds = c.sessionParticipantService.defaultToParticipantIds(
+                        UUID.fromString(sessionId));
+            } catch (IllegalArgumentException malformedSession) {
+                return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
+                        "INVALID_REQUEST", "sessionId must be a UUID");
+            }
         }
         provider = (String) request.get("provider");
         model = (String) request.get("model");
@@ -276,7 +281,7 @@ final class ChatRunSubmission {
 
     ResponseEntity<Map<String, Object>> prepare() {
         ChatMessageOnlyFlow.Routing routing = ChatMessageOnlyFlow.route(
-                request.get(ChatToTargets.FIELD), explicitNoResponder,
+                toParticipantIds,
                 c.support.hasAgentRecipient(userId, workspaceId, sessionId),
                 c.support.hasHumanOnlyTargetSelection(sessionId, toParticipantIds),
                 ccParticipantIds != null && !ccParticipantIds.isEmpty());
@@ -284,16 +289,14 @@ final class ChatRunSubmission {
             return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "NO_RECIPIENT",
                     "This session has no agent recipient; add an agent before sending");
         }
-        // task-1365: TO 拥有本 Run 时只解析那一个；否则按 respond_policy 求值。
+        // task-2197: the Run's answering identity is exactly the first AGENT TO target.
         responders = routing.ordinaryMessage()
                 ? List.of()
-                : c.support.respondersFor(userId, workspaceId, sessionId, content,
-                        responderParticipantId);
+                : c.support.respondersFor(sessionId, responderParticipantId);
         responder = responders.isEmpty() ? null : responders.get(0);
-        // 没有 TO、没有显式「谁都不答」、也解析不出任何回答者 ⇒ 这条消息只落库，不建 run。
-        // 显式 TO=[] 保留 D-1273 语义（仍旧建 run 并终结为 suppressed_no_responder）。
-        messageOnly = routing.ordinaryMessage()
-                || (responders.isEmpty() && toParticipantIds.isEmpty() && !explicitNoResponder);
+        // task-2197: an empty effective TO set (no stored default, explicit [], or no @Agent) is a
+        // plain conversation message — it is persisted and never creates a Run.
+        messageOnly = routing.ordinaryMessage();
         requestId = c.diagnostics.currentRequestId();
         runId = UUID.randomUUID().toString();
         if (!messageOnly && !c.sseManager.hasEmitter(sessionId)) {
@@ -344,13 +347,9 @@ final class ChatRunSubmission {
         // LLM readiness is separate from HTTP liveness and must use CP's effective chain, not the
         // Agent process's instance-only health cache. Message-only sends never call an Agent, so
         // they remain exempt. `resolveOrNull` is the same resolver durable Run admission uses.
-        if (!messageOnly) {
-            SessionParticipantService.Responder primary = c.sessionParticipantService.responderFor(
-                    UUID.fromString(sessionId), null);
-            String primaryAgentPrincipalId = primary != null
-                    && SessionParticipant.KIND_AGENT.equals(primary.principalKind())
-                    && primary.principalId() != null
-                    ? primary.principalId().toString() : null;
+        if (!messageOnly && toRunOwner != null) {
+            String primaryAgentPrincipalId = toRunOwner.getPrincipalId() == null
+                    ? null : toRunOwner.getPrincipalId().toString();
             try {
                 if (c.chatSubmissionService.resolveEffectiveModelOrNull(
                         session, primaryAgentPrincipalId) == null) {

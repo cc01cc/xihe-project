@@ -29,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Map;
@@ -51,9 +52,8 @@ import java.util.Comparator;
  *       speaking for someone else ({@code PARTICIPANT_CAP_DENIED}).</li>
  * </ul>
  *
- * <p>D23-13: the PRIMARY participant is unique (database partial index), cannot be removed and
- * cannot be transferred. Those refusals carry explicit business codes — never a 500 and never a
- * bare {@code DataIntegrityViolationException}.</p>
+ * <p>task-2197: a roster row is a member or guard. The answering default is the separate 0..N
+ * default-TO set; there is no privileged single role.</p>
  */
 @Service
 public class SessionParticipantService {
@@ -66,8 +66,8 @@ public class SessionParticipantService {
 
     private static final Set<String> KINDS = Set.of(SessionParticipant.KIND_HUMAN,
             SessionParticipant.KIND_AGENT);
-    private static final Set<String> ROLES = Set.of(SessionParticipant.ROLE_PRIMARY,
-            SessionParticipant.ROLE_MEMBER, SessionParticipant.ROLE_GUARD);
+    private static final Set<String> ROLES = Set.of(SessionParticipant.ROLE_MEMBER,
+            SessionParticipant.ROLE_GUARD);
     private static final Set<String> WAKES = Set.of(SessionParticipant.WAKE_ALL_MESSAGES,
             SessionParticipant.WAKE_MENTION, SessionParticipant.WAKE_SCHEDULE);
     private static final Set<String> RESPONDS = Set.of(SessionParticipant.RESPOND_ALWAYS,
@@ -345,13 +345,16 @@ public class SessionParticipantService {
 
         String kind = requireKind(request.principalKind());
         UUID principalId = parseUuid(request.principalId(), "PARTICIPANT_INVALID_PRINCIPAL");
+        if (SessionParticipant.KIND_HUMAN.equals(kind)
+                && session.getUserId() != null
+                && session.getUserId().equals(principalId.toString())) {
+            // task-2197: the owner is derived from sessions.user_id; persisting a HUMAN row would
+            // make the owner look like an ordinary TO/CC member.
+            throw new CpApiException(HttpStatus.CONFLICT, "PARTICIPANT_ALREADY_EXISTS",
+                    "The Session owner is derived from the Session row and is not a participant");
+        }
         String role = request.role() == null || request.role().isBlank()
                 ? SessionParticipant.ROLE_MEMBER : requireRole(request.role());
-        if (SessionParticipant.ROLE_PRIMARY.equals(role)) {
-            // D23-13: the PRIMARY is created with the session; a second one is never valid.
-            throw new CpApiException(HttpStatus.CONFLICT, "PARTICIPANT_PRIMARY_EXISTS",
-                    "The session already has a PRIMARY participant; PRIMARY is never added or transferred");
-        }
         requirePrincipalExists(kind, principalId);
         requireDisplayNameNotReserved(kind, principalId);
         if (participantRepository.existsBySessionIdAndPrincipalKindAndPrincipalId(
@@ -393,74 +396,57 @@ public class SessionParticipantService {
                 workspaceId);
     }
 
-    /** D23-13: the PRIMARY row's fixed position — the V92 backfill and every creation path agree. */
-    private static final int PRIMARY_ORDER_INDEX = 10;
-
-    /** task-1528: the OWNER row sits above every other member (order_index ascending). */
-    private static final int OWNER_ORDER_INDEX = 1;
+    /** task-2197: the first default-TO Agent sits above ordinary members. */
+    private static final int DEFAULT_TO_ORDER_INDEX = 10;
 
     /**
-     * task-1528: the Session creator is the conversation's owner and a member of its roster.
-     *
-     * <p>Runs inside the session-creation transaction, before the default-roster seed, so the
-     * duplicate check in those seeders already sees the owner row. Idempotent: an existing OWNER
-     * (or a Human row for the same principal) is left untouched.</p>
+     * task-2197: the owner is {@code sessions.user_id}, not a roster row. This method is kept as a
+     * no-op for older callers/tests; writing a HUMAN OWNER participant made the owner look like a
+     * TO/CC member and was the source of the 5-Agent roster regression.
      */
-    @Transactional
+    @Deprecated
     public void ensureOwnerParticipant(UUID sessionId, String ownerUserId) {
-        if (sessionId == null || ownerUserId == null || ownerUserId.isBlank()) {
-            return;
-        }
-        UUID owner = parseUuid(ownerUserId, "INVALID_SESSION_OWNER");
-        if (participantRepository.existsBySessionIdAndRole(sessionId, SessionParticipant.ROLE_OWNER)
-                || participantRepository.existsBySessionIdAndPrincipalKindAndPrincipalId(
-                        sessionId, SessionParticipant.KIND_HUMAN, owner)) {
-            return;
-        }
-        Session session = sessionRepository.findById(sessionId).orElse(null);
-        SessionParticipant row = new SessionParticipant(
-                sessionId, SessionParticipant.KIND_HUMAN, owner,
-                SessionParticipant.ROLE_OWNER, OWNER_ORDER_INDEX,
-                SessionParticipant.WAKE_MENTION, SessionParticipant.RESPOND_WHEN_MENTIONED);
-        row.setSessionPermission(defaultSessionPermission(session, SessionParticipant.KIND_HUMAN,
-                owner, resolveBasePermissions(SessionParticipant.KIND_HUMAN, owner,
-                        session == null ? null : session.getWorkspaceId())));
-        SessionParticipant saved = participantRepository.save(row);
-        cursorRepository.save(new SessionParticipantCursor(saved.getId(), 0L));
+        // Intentionally empty: ownership is the Session row, not a participant.
     }
 
     /**
-     * D23-13: keeps "a Session that has an Agent principal has exactly one PRIMARY participant" true
-     * on every path that establishes the principal — Session creation and the later bind of a
-     * principal-null placeholder.
+     * task-2197: adds (or promotes) an Agent participant as a default TO target. This is the
+     * session-creation counterpart of a composer selection: no role is invented, and an existing
+     * member merely gains the {@code to} delivery flag.
      *
-     * <p>Runs inside the caller's transaction on purpose: a Session without its PRIMARY (or a PRIMARY
-     * without its cursor row) is the inconsistency this method exists to prevent. Idempotent: an
-     * existing PRIMARY is left untouched, so create-then-bind cannot produce two.</p>
-     *
-     * <p>A principal-null Session (the 0614 placeholder) returns early — there is no conversation
-     * principal yet, so inventing a PRIMARY would fake one. That emptiness is deliberate.</p>
+     * <p>Idempotent and safe for a principal-null Session (returns early). Runs in the caller's
+     * transaction so the roster row, the cursor and the Session row commit together.</p>
      */
     @Transactional
-    public void ensurePrimaryParticipant(UUID sessionId, String agentPrincipalId) {
+    public void ensureDefaultToParticipant(UUID sessionId, String agentPrincipalId) {
         if (sessionId == null || agentPrincipalId == null || agentPrincipalId.isBlank()) {
             return;
         }
-        if (participantRepository.existsBySessionIdAndRole(sessionId, SessionParticipant.ROLE_PRIMARY)) {
+        UUID principalId = parseUuid(agentPrincipalId, "INVALID_AGENT_PRINCIPAL");
+        SessionParticipant existing = participantRepository
+                .findFirstBySessionIdAndPrincipalId(sessionId, principalId)
+                .orElse(null);
+        if (existing != null) {
+            if (SessionParticipant.KIND_AGENT.equals(existing.getPrincipalKind())
+                    && existing.getDisabledAt() == null && !existing.hasDefaultTo()) {
+                existing.setDeliveryDefaults(SessionParticipantDeliveryDefaults.withTo(
+                        existing.getDeliveryDefaults(), true));
+                participantRepository.save(existing);
+            }
             return;
         }
-        UUID principalId = parseUuid(agentPrincipalId, "INVALID_AGENT_PRINCIPAL");
         Session session = sessionRepository.findById(sessionId).orElse(null);
         SessionParticipant row = new SessionParticipant(
                 sessionId, SessionParticipant.KIND_AGENT,
                 principalId,
-                SessionParticipant.ROLE_PRIMARY, PRIMARY_ORDER_INDEX,
+                SessionParticipant.ROLE_MEMBER, DEFAULT_TO_ORDER_INDEX,
                 SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS);
+        row.setDeliveryDefaults(SessionParticipantDeliveryDefaults.withTo(null, true));
         row.setSessionPermission(defaultSessionPermission(session, SessionParticipant.KIND_AGENT,
                 principalId, resolveBasePermissions(SessionParticipant.KIND_AGENT, principalId,
                         session == null ? null : session.getWorkspaceId())));
         SessionParticipant saved = participantRepository.save(row);
-        // R7: the PRIMARY reads from the beginning — the same rule the V92 backfill applies.
+        // R7: a new default-TO Agent reads from the beginning.
         cursorRepository.save(new SessionParticipantCursor(saved.getId(), 0L));
     }
     @Transactional
@@ -474,20 +460,6 @@ public class SessionParticipantService {
 
         if (request.role() != null && !request.role().isBlank()) {
             String role = requireRole(request.role());
-            if (row.isOwner()) {
-                // task-1528: the conversation owner is never downgraded or transferred.
-                throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_OWNER_IMMUTABLE",
-                        "The session owner cannot be changed or transferred");
-            }
-            if (row.isPrimary()) {
-                // D23-13: PRIMARY is not transferable — a new conversation is the way to hand over.
-                throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_PRIMARY_IMMUTABLE",
-                        "The PRIMARY participant cannot be changed or transferred");
-            }
-            if (SessionParticipant.ROLE_PRIMARY.equals(role)) {
-                throw new CpApiException(HttpStatus.CONFLICT, "PARTICIPANT_PRIMARY_EXISTS",
-                        "The session already has a PRIMARY participant");
-            }
             row.setRole(role);
         }
         if (request.wakePolicy() != null && !request.wakePolicy().isBlank()) {
@@ -519,15 +491,6 @@ public class SessionParticipantService {
             row.setWakeConfig(requireValidWakeConfig(row.getWakePolicy(), request.wakeConfig()));
         }
         if (request.disabled() != null) {
-            if (row.isOwner() && Boolean.TRUE.equals(request.disabled())) {
-                // task-1528: the owner can never be disabled (removal is disable under D23-26).
-                throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_OWNER_IMMUTABLE",
-                        "The session owner cannot be disabled");
-            }
-            if (row.isPrimary() && Boolean.TRUE.equals(request.disabled())) {
-                throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_PRIMARY_IMMUTABLE",
-                        "The PRIMARY participant cannot be disabled");
-            }
             row.setDisabledAt(Boolean.TRUE.equals(request.disabled()) ? Instant.now() : null);
         }
         SessionParticipant saved = participantRepository.save(row);
@@ -555,16 +518,6 @@ public class SessionParticipantService {
         SessionParticipant row = participantRepository
                 .findByIdAndSessionId(parseUuid(participantId, "PARTICIPANT_NOT_FOUND"), session.getId())
                 .orElseThrow(SessionParticipantService::participantNotFound);
-        if (row.isOwner()) {
-            // task-1528: the owner is irreducible; a conversation always keeps its creator.
-            throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_OWNER_IMMUTABLE",
-                    "The session owner cannot be removed");
-        }
-        if (row.isPrimary()) {
-            // D23-13: PRIMARY is unique and irreducible; removal needs a new session.
-            throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_PRIMARY_IMMUTABLE",
-                    "The PRIMARY participant cannot be removed");
-        }
         // D23-26: "remove" is a soft disable. The row (and its cursor) stay so the UI can keep the
         // line with a "disabled" badge and the audit trail keeps "this person was in the
         // conversation". Hard deletion would silently drop the cursor history.
@@ -578,11 +531,11 @@ public class SessionParticipantService {
 
     // ------------------------------------------------------------------ D23-08
 
-        /**
-     * R1 (PLAN-0623): the principal this run answers as. An explicit participant wins (the caller
-     * was already authorized by {@code authorizeAsParticipant}); otherwise the PRIMARY participant
-     * answers for the conversation. null when the Session has neither — a legacy/placeholder run
-     * keeps NULL, exactly like the V92 backfill which never invents a responder.
+    /**
+     * R1 / task-2197: the principal this run answers as. An explicit participant wins (the caller
+     * was already authorized by {@code authorizeAsParticipant}); otherwise the first enabled Agent
+     * in the Session's default TO set answers. A Session whose default TO set is empty has no
+     * responder — null is the correct answer, never a role fallback.
      */
     @Transactional(readOnly = true)
     public UUID responderPrincipalIdFor(UUID sessionId, String responderParticipantId) {
@@ -594,7 +547,7 @@ public class SessionParticipantService {
      * PLAN-0623 M1b-②: the responder as a <b>single value object</b>.
      *
      * <p>Same resolution as {@link #responderPrincipalIdFor} (an explicit participant wins,
-     * otherwise the PRIMARY; a session without either keeps {@code null}), but it also carries the
+     * otherwise the first default-TO Agent; a session without either keeps {@code null}), but it also carries the
      * {@code principalKind}. Callers must derive <b>both</b> the run attribution
      * ({@code chat_runs.agent_principal_id}) and the run's capability from this one object — never
      * re-resolve either side on its own, otherwise "A's cap" can end up driving "B's" message.</p>
@@ -610,13 +563,65 @@ public class SessionParticipantService {
                     .findByIdAndSessionId(parseUuid(responderParticipantId, "PARTICIPANT_NOT_FOUND"), sessionId)
                     .orElseThrow(SessionParticipantService::participantNotFound);
         } else {
-            row = participantRepository.findBySessionIdOrderByOrderIndexAsc(sessionId).stream()
-                    .filter(participant -> SessionParticipant.ROLE_PRIMARY.equals(participant.getRole()))
-                    .findFirst()
-                    .orElse(null);
+            row = defaultToParticipants(sessionId).stream().findFirst().orElse(null);
         }
         return row == null ? null : new Responder(row.getId(), row.getPrincipalKind(),
                 row.getPrincipalId());
+    }
+
+    /**
+     * task-2197: the Session's default TO set as responder values. Empty means "no default target"
+     * (a legal state); disabled rows and non-Agent rows are excluded at the source.
+     */
+    @Transactional(readOnly = true)
+    public List<Responder> defaultToResponders(UUID sessionId) {
+        if (sessionId == null) {
+            return List.of();
+        }
+        return defaultToParticipants(sessionId).stream()
+                .map(row -> new Responder(row.getId(), row.getPrincipalKind(), row.getPrincipalId()))
+                .toList();
+    }
+
+    private List<SessionParticipant> defaultToParticipants(UUID sessionId) {
+        return participantRepository.findBySessionIdOrderByOrderIndexAsc(sessionId).stream()
+                .filter(row -> SessionParticipant.KIND_AGENT.equals(row.getPrincipalKind()))
+                .filter(row -> row.getDisabledAt() == null)
+                .filter(SessionParticipant::hasDefaultTo)
+                .toList();
+    }
+
+    /** task-2197: the default TO set as participant ids, in roster order. */
+    @Transactional(readOnly = true)
+    public List<UUID> defaultToParticipantIds(UUID sessionId) {
+        if (sessionId == null) {
+            return List.of();
+        }
+        return defaultToParticipants(sessionId).stream().map(SessionParticipant::getId).toList();
+    }
+
+    /**
+     * task-2197: persists the effective TO selection as the Session's next-turn default. Only an
+     * enabled AGENT can carry the flag; a HUMAN TO target is a one-turn notification. {@code null}
+     * is a no-op so a caller that never resolved a selection cannot erase the stored one.
+     */
+    @Transactional
+    public void replaceDefaultTo(UUID sessionId, Collection<UUID> requested) {
+        if (sessionId == null || requested == null) {
+            return;
+        }
+        Set<UUID> selected = new LinkedHashSet<>(requested);
+        for (SessionParticipant row : participantRepository.findBySessionIdOrderByOrderIndexAsc(sessionId)) {
+            boolean shouldCarry = SessionParticipant.KIND_AGENT.equals(row.getPrincipalKind())
+                    && row.getDisabledAt() == null
+                    && selected.contains(row.getId());
+            String[] next = SessionParticipantDeliveryDefaults.withTo(
+                    row.getDeliveryDefaults(), shouldCarry);
+            if (!java.util.Arrays.equals(next, row.getDeliveryDefaults())) {
+                row.setDeliveryDefaults(next);
+                participantRepository.save(row);
+            }
+        }
     }
 
     /** The responder triple: participant, its kind, and the principal that actually answers. */
@@ -638,20 +643,18 @@ public class SessionParticipantService {
     }
 
     /**
-     * PLAN-0689 A2c: PRIMARY-principal lookup kept at the service layer so controllers never inject
-     * a JPA repository (CpArchitectureTest's CONTROLLER_TO_REPOSITORY rule).
+     * task-2197: first default-TO Agent principal lookup, kept at the service layer so controllers
+     * never inject a JPA repository (CpArchitectureTest's CONTROLLER_TO_REPOSITORY rule).
      */
     @Transactional(readOnly = true)
-    public Optional<UUID> primaryPrincipalIdFor(UUID sessionId) {
-        return participantRepository.primaryPrincipalId(sessionId);
+    public Optional<UUID> defaultToPrincipalIdFor(UUID sessionId) {
+        return participantRepository.defaultToPrincipalId(sessionId);
     }
 
-    /**
-     * PLAN-0689 A2c: batched PRIMARY lookup for list views — one query for the page.
-     */
+    /** task-2197: batched default-TO projection for list views — one query for the page. */
     @Transactional(readOnly = true)
-    public Map<UUID, UUID> primaryPrincipalIdsFor(Collection<UUID> sessionIds) {
-        return participantRepository.primaryPrincipalIds(sessionIds);
+    public Map<UUID, UUID> defaultToPrincipalIdsFor(Collection<UUID> sessionIds) {
+        return participantRepository.defaultToPrincipalIds(sessionIds);
     }
 
 /**
@@ -1131,7 +1134,7 @@ public class SessionParticipantService {
     private static String requireRole(String value) {
         if (!ROLES.contains(value)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_INVALID_ROLE",
-                    "role must be PRIMARY, MEMBER or GUARD");
+                    "role must be MEMBER or GUARD");
         }
         return value;
     }

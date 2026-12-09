@@ -56,7 +56,8 @@ const AGENT: SessionParticipantView = {
     principalKind: "AGENT",
     principalId: "9f1d0c1e-1111-4111-8111-aaaaaaaaaaaa",
     displayName: "Research Agent",
-    role: "PRIMARY",
+    role: "MEMBER",
+    deliveryDefaults: ["to"],
     orderIndex: 10,
     wakePolicy: "ALL_MESSAGES",
     respondPolicy: "ALWAYS",
@@ -280,14 +281,14 @@ describe("SessionParticipantsPanel rows and gating (PLAN-0623 U2/F-01)", () => {
         ).toBeUndefined();
     });
 
-    it("never offers removal of the PRIMARY participant", async () => {
+    it("allows removing a MEMBER agent participant", async () => {
         getParticipants.mockResolvedValueOnce({ participants: [AGENT], capabilities: ALL_CAPS });
         const wrapper = mountPanel();
         await flushPromises();
 
         expect(
             wrapper.get('[data-testid="participant-remove-p-agent"]').attributes("disabled"),
-        ).toBeDefined();
+        ).toBeUndefined();
     });
 
     it("soft-disables a member: two clicks, DELETE, then refetch keeps the row with its badge", async () => {
@@ -387,44 +388,13 @@ describe("SessionParticipantsPanel T3.6/T3.7 and policy editing (PLAN-0623)", ()
         expect(getParticipants).toHaveBeenCalledTimes(2);
     });
 
-    it("shows the localized PRIMARY message and keeps the old value when PATCH is refused", async () => {
-        const { ApiError } = await import("../../../../composables/api");
-        getParticipants.mockResolvedValueOnce({ participants: [HUMAN], capabilities: ALL_CAPS });
-        apiUpdate.mockRejectedValueOnce(
-            new ApiError({
-                status: 409,
-                code: "PARTICIPANT_PRIMARY_IMMUTABLE",
-                detail: "PRIMARY is immutable",
-                requestId: "req-2",
-            }),
-        );
-
-        const wrapper = mountPanel();
-        await flushPromises();
-
-        await setSelectValue(
-            wrapper,
-            '[data-testid="participant-wake-select-p-human"]',
-            "ALL_MESSAGES",
-        );
-        await flushPromises();
-
-        expect(wrapper.get('[data-testid="participants-error-detail"]').text()).toBe(
-            i18n.global.t("workspace.participantPrimaryImmutable"),
-        );
-        // 旧值保留：props 没变，下拉仍回到原值。
-        expect(selectModelValue(wrapper, '[data-testid="participant-wake-select-p-human"]')).toBe(
-            "MENTION",
-        );
-    });
-
-    it("never offers policy selects for the PRIMARY participant", async () => {
+    it("offers policy selects for a default-TO agent participant", async () => {
         getParticipants.mockResolvedValueOnce({ participants: [AGENT], capabilities: ALL_CAPS });
         const wrapper = mountPanel();
         await flushPromises();
 
         expect(wrapper.find('[data-testid="participant-wake-select-p-agent"]').exists()).toBe(
-            false,
+            true,
         );
         expect(wrapper.find('[data-testid="participant-mention-p-agent"]').exists()).toBe(true);
     });

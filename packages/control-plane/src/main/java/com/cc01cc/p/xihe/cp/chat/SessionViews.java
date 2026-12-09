@@ -20,9 +20,9 @@ public final class SessionViews {
     }
 
     /**
-     * PLAN-0689 A2c: {@code agentPrincipalId} is the Session's PRIMARY participant principal, passed
-     * in by the caller from {@code SessionParticipantRepository} — the view must not read the
-     * {@code sessions.agent_principal_id} column any more. A missing PRIMARY leaves the field null
+     * task-2197: {@code agentPrincipalId} is the first enabled Agent in the Session default TO set,
+     * passed in by the caller from {@code SessionParticipantRepository}. The view never reads the
+     * dropped {@code sessions.agent_principal_id} column. An empty default TO leaves the field null
      * (display class: never an exception, never a fallback to the column).
      */
     public static Map<String, Object> toView(Session session, UUID agentPrincipalId) {
@@ -40,6 +40,9 @@ public final class SessionViews {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("id", session.getId());
         view.put("workspaceId", session.getWorkspaceId());
+        // task-2197: the human owner is derived from sessions.user_id, never a participant row.
+        // The UI needs it to decide who may edit Session settings (e.g. the model binding).
+        view.put("ownerUserId", session.getUserId());
         view.put("workingRootId", session.getWorkingRootId());
         UUID effective = effectiveWorkingRootId;
         String source = workingRootSource;

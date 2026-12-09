@@ -33,7 +33,7 @@ export interface LangChainTextBlock {
  *  - a string ⇒ that session participant produced this event;
  *  - `null` ⇒ the event is explicitly producer-less (CP writes `participantId: null`);
  *  - `undefined` ⇒ the key is absent (older CP / non-object payload) ⇒ **unknown**.
- * Unknown must never be turned into PRIMARY (DEV-032), so callers only stamp on a string.
+ * Unknown must never be turned into a default responder (DEV-032), so callers only stamp on a string.
  *
  * The `includes` fast path keeps this off the hot path: token payloads usually have no
  * attribution key, so the common case costs one scan instead of a second `JSON.parse`

@@ -52,7 +52,7 @@ class DelegationChainWalkerTest {
                 .thenAnswer(invocation -> Optional.ofNullable(sessionById.get(invocation.getArgument(0))));
         when(runs.findById(any()))
                 .thenAnswer(invocation -> Optional.ofNullable(runById.get(invocation.getArgument(0))));
-        when(participants.primaryPrincipalId(any()))
+        when(participants.defaultToPrincipalId(any()))
                 .thenAnswer(invocation -> Optional.ofNullable(principalOf.get(invocation.getArgument(0))));
     }
 

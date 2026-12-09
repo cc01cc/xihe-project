@@ -69,7 +69,7 @@ class SpawnChildSessionFactoryTest {
         when(sessions.findByIdForUpdate(target.getId())).thenReturn(Optional.of(target));
         when(budget.rootSessionIdOf(parent)).thenReturn(ROOT.toString());
         when(budget.rootSessionIdOf(target)).thenReturn(ROOT.toString());
-        when(participants.primaryPrincipalIdFor(target.getId()))
+        when(participants.defaultToPrincipalIdFor(target.getId()))
                 .thenReturn(Optional.of(CHILD_PRINCIPAL));
     }
 
@@ -130,7 +130,7 @@ class SpawnChildSessionFactoryTest {
 
     @Test
     void refusesAnAgentPrincipalMismatch() {
-        when(participants.primaryPrincipalIdFor(target.getId()))
+        when(participants.defaultToPrincipalIdFor(target.getId()))
                 .thenReturn(Optional.of(UUID.randomUUID()));
         assertRefused(target.getId().toString(), "SPAWN_TARGET_PRINCIPAL_MISMATCH",
                 "target_principal_mismatch");

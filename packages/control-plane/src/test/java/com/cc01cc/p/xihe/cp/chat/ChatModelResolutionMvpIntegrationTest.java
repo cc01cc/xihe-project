@@ -97,7 +97,7 @@ class ChatModelResolutionMvpIntegrationTest extends AbstractIntegrationTest {
                 fixture.user().getId().toString(), "unbound");
         session.setId(UUID.randomUUID());
         Session saved = sessionRepository.saveAndFlush(session);
-        sessionParticipantService.ensurePrimaryParticipant(saved.getId(),
+        sessionParticipantService.ensureDefaultToParticipant(saved.getId(),
                 fixture.principal().getId().toString());
         ChatBindingTestSupport.bind(saved, fixture.connection(), apiRequestTemplates);
         saved.setModelProvider(null);
@@ -112,7 +112,7 @@ class ChatModelResolutionMvpIntegrationTest extends AbstractIntegrationTest {
                 fixture.user().getId().toString(), "bound");
         session.setId(UUID.randomUUID());
         Session saved = sessionRepository.saveAndFlush(session);
-        sessionParticipantService.ensurePrimaryParticipant(saved.getId(),
+        sessionParticipantService.ensureDefaultToParticipant(saved.getId(),
                 fixture.principal().getId().toString());
         ChatBindingTestSupport.bind(saved, fixture.connection(), apiRequestTemplates);
         return sessionRepository.saveAndFlush(saved);

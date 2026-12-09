@@ -101,11 +101,11 @@ class ContextEventPayloadSafetyScratchpadTest {
     }
 
     @Test
-    void legacyToolCalledInputNeverPersistsScratchpadBodies() {
+    void toolCalledInputNeverPersistsScratchpadBodies() {
         ObjectNode payload = MAPPER.createObjectNode();
         payload.put("call_id", "call-legacy");
         payload.put("tool_name", "scratchpad_read");
-        payload.set("tool_input", MAPPER.createObjectNode().put("noteId", "note-1")
+        payload.set("tool_input", MAPPER.createObjectNode().put("notebookId", "notebook-1")
                 .put("body", PRIVATE_BODY));
 
         JsonNode safe = ContextEventPayloadSafety.sanitize("tool.called", payload, MAPPER);

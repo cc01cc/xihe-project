@@ -31,15 +31,8 @@ public class SessionParticipant {
     public static final String KIND_HUMAN = "HUMAN";
     public static final String KIND_AGENT = "AGENT";
 
-    public static final String ROLE_PRIMARY = "PRIMARY";
     public static final String ROLE_MEMBER = "MEMBER";
     public static final String ROLE_GUARD = "GUARD";
-    /**
-     * task-1528: the Session creator is a member and the conversation's owner. OWNER is a
-     * session-scoped role (distinct from the workspace OWNER), always HUMAN and never removed
-     * or downgraded.
-     */
-    public static final String ROLE_OWNER = "OWNER";
 
     public static final String WAKE_ALL_MESSAGES = "ALL_MESSAGES";
     public static final String WAKE_MENTION = "MENTION";
@@ -50,6 +43,9 @@ public class SessionParticipant {
     public static final String RESPOND_WHEN_MENTIONED = "WHEN_MENTIONED";
     public static final String RESPOND_JUDGE = "JUDGE";
     public static final String RESPOND_MUTED = "MUTED";
+
+    /** PLAN-0690 T2.1 wire token: this participant is part of the Session's default TO set. */
+    public static final String DELIVERY_TO = "to";
 
     @Id
     private UUID id;
@@ -128,12 +124,17 @@ public class SessionParticipant {
         }
     }
 
-    public boolean isPrimary() {
-        return ROLE_PRIMARY.equals(role);
-    }
-
-    public boolean isOwner() {
-        return ROLE_OWNER.equals(role);
+    /** True when this row carries the default-TO delivery flag ({@code delivery_defaults} contains "to"). */
+    public boolean hasDefaultTo() {
+        if (deliveryDefaults == null) {
+            return false;
+        }
+        for (String value : deliveryDefaults) {
+            if (DELIVERY_TO.equals(value)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public UUID getId() { return id; }

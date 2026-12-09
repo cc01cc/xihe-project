@@ -78,8 +78,8 @@ export function useChatProviderBinding(opts: {
 
     /**
      * The addressed Agent is the model subject. CP assigns the submission Run to the first Agent
-     * in TO order, so the UI checks that same owner rather than preferring PRIMARY. Follow-up queue
-     * entries without TO fall back to the session PRIMARY.
+     * in TO order, so the UI checks that same owner. Follow-up entries without TO fall back to the
+     * Session's first default-TO Agent, and an empty default TO set has no agent.
      */
     function runAgent(
         sessionId: string,
@@ -105,7 +105,9 @@ export function useChatProviderBinding(opts: {
         return (
             participants.find(
                 (item) =>
-                    item.principalKind === "AGENT" && item.role === "PRIMARY" && !item.disabledAt,
+                    item.principalKind === "AGENT" &&
+                    !item.disabledAt &&
+                    (item.deliveryDefaults ?? []).includes("to"),
             ) ?? null
         );
     }

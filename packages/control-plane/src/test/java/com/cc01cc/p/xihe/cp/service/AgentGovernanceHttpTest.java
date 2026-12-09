@@ -145,11 +145,15 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         session.setConfigSnapshot(objectMapper.createObjectNode());
         sessions.saveAndFlush(session);
         sessionIds.add(session.getId());
-        participants.saveAndFlush(new com.cc01cc.p.xihe.cp.entity.SessionParticipant(
+        com.cc01cc.p.xihe.cp.entity.SessionParticipant memberRow =
+                new com.cc01cc.p.xihe.cp.entity.SessionParticipant(
                 session.getId(), com.cc01cc.p.xihe.cp.entity.SessionParticipant.KIND_AGENT,
-                principalId, com.cc01cc.p.xihe.cp.entity.SessionParticipant.ROLE_PRIMARY,
+                principalId, com.cc01cc.p.xihe.cp.entity.SessionParticipant.ROLE_MEMBER,
                 10, com.cc01cc.p.xihe.cp.entity.SessionParticipant.WAKE_ALL_MESSAGES,
-                com.cc01cc.p.xihe.cp.entity.SessionParticipant.RESPOND_ALWAYS));
+                com.cc01cc.p.xihe.cp.entity.SessionParticipant.RESPOND_ALWAYS);
+        memberRow.setDeliveryDefaults(new String[] {
+                com.cc01cc.p.xihe.cp.entity.SessionParticipant.DELIVERY_TO});
+        participants.saveAndFlush(memberRow);
 
         ResponseEntity<Map> response = getGovernance(adminId);
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
@@ -166,7 +170,7 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
 
     @Test
     void readableRunResponseContainsOnlySummaryFields() {
-        Session session = createSessionWithPrimaryAgent(adminId,
+        Session session = createSessionWithDefaultToAgent(adminId,
                 "Readable governance conversation");
         insertPrivateRun(session);
 
@@ -219,8 +223,7 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
                 principalId.toString(), secondaryWorkspaceId.toString(),
                 objectMapper.createArrayNode()));
 
-        createSessionWithAgentRole(workspaceId, memberId, "Scoped primary session",
-                com.cc01cc.p.xihe.cp.entity.SessionParticipant.ROLE_PRIMARY);
+        createSessionWithDefaultToAgent(memberId, "Scoped default-TO session");
         createSessionWithAgentRole(secondaryWorkspaceId, adminId, "Other workspace member session",
                 com.cc01cc.p.xihe.cp.entity.SessionParticipant.ROLE_MEMBER);
 
@@ -229,8 +232,8 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         Map<String, Object> counts =
                 (Map<String, Object>) response.getBody().get("participationCounts");
         assertEquals(1, counts.get("all"));
-        assertEquals(1, counts.get("primary"));
-        assertEquals(0, counts.get("member"));
+        assertEquals(0, counts.get("primary"), "the single-value PRIMARY bucket is retired");
+        assertEquals(1, counts.get("member"));
         assertEquals(0, counts.get("guard"));
     }
 
@@ -268,14 +271,20 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
     }
 
     private void createUnreadableSessionAndRun() {
-        Session session = createSessionWithPrimaryAgent(memberId,
+        Session session = createSessionWithDefaultToAgent(memberId,
                 "Private colleague conversation");
         insertPrivateRun(session);
     }
 
-    private Session createSessionWithPrimaryAgent(UUID ownerId, String title) {
-        return createSessionWithAgentRole(workspaceId, ownerId, title,
-                com.cc01cc.p.xihe.cp.entity.SessionParticipant.ROLE_PRIMARY);
+    private Session createSessionWithDefaultToAgent(UUID ownerId, String title) {
+        Session session = createSessionWithAgentRole(workspaceId, ownerId, title,
+                com.cc01cc.p.xihe.cp.entity.SessionParticipant.ROLE_MEMBER);
+        participants.findBySessionIdOrderByOrderIndexAsc(session.getId()).forEach(row -> {
+            row.setDeliveryDefaults(new String[] {
+                    com.cc01cc.p.xihe.cp.entity.SessionParticipant.DELIVERY_TO});
+            participants.saveAndFlush(row);
+        });
+        return session;
     }
 
     private Session createSessionWithAgentRole(UUID sessionWorkspaceId, UUID ownerId,

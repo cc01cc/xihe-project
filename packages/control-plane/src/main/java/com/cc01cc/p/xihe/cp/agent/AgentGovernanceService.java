@@ -148,8 +148,8 @@ public class AgentGovernanceService {
     private PrincipalSessionReadService.Response readParticipation(
             UUID actorId, UUID workspaceId, UUID principalId) {
         Map<UUID, String> roleBySession = new LinkedHashMap<>();
-        for (String role : List.of(SessionParticipant.ROLE_PRIMARY,
-                SessionParticipant.ROLE_MEMBER, SessionParticipant.ROLE_GUARD)) {
+        for (String role : List.of(SessionParticipant.ROLE_MEMBER,
+                SessionParticipant.ROLE_GUARD)) {
             for (SessionParticipant participant : participants
                     .findByPrincipalKindAndPrincipalIdAndRole(
                             SessionParticipant.KIND_AGENT, principalId, role)) {
@@ -166,13 +166,14 @@ public class AgentGovernanceService {
                         .thenComparing(session -> session.getId().toString(),
                                 Comparator.reverseOrder()))
                 .toList();
+        // task-2197: OWNER and the old single-responder role are no longer participant roles; the wire field stays for
+        // compatibility of the count shape but is always zero.
         int primary = 0;
         int member = 0;
         int guard = 0;
         for (Session session : cohort) {
             String role = roleBySession.get(session.getId());
             switch (role) {
-                case SessionParticipant.ROLE_PRIMARY -> primary++;
                 case SessionParticipant.ROLE_MEMBER -> member++;
                 case SessionParticipant.ROLE_GUARD -> guard++;
                 default -> { }
@@ -198,7 +199,7 @@ public class AgentGovernanceService {
     private AgentSpawnSessionReadService.Counts readDelegatedCounts(
             UUID workspaceId, UUID principalId) {
         Set<UUID> candidates = participants.findByPrincipalKindAndPrincipalIdAndRole(
-                        SessionParticipant.KIND_AGENT, principalId, SessionParticipant.ROLE_PRIMARY)
+                        SessionParticipant.KIND_AGENT, principalId, SessionParticipant.ROLE_MEMBER)
                 .stream()
                 .filter(participant -> participant.getDisabledAt() == null)
                 .map(SessionParticipant::getSessionId)

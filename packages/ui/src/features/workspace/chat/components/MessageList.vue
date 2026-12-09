@@ -91,7 +91,7 @@ const props = defineProps<{
  * (`Message.participantId`, stamped from the SSE envelope), resolved against the session's
  * participant roster that the composer already loads (`ensureLoaded`). A message without
  * attribution resolves to `undefined` and renders **no** identity row — the rosters is the
- * only lookup, PRIMARY is never assumed.
+ * only lookup; a default responder is never assumed.
  */
 const participantsStore = useSessionParticipantsStore();
 const chatStore = useChatStore();

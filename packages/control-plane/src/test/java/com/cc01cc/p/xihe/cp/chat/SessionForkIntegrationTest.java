@@ -198,7 +198,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         Session child = sessionRepository.findById(UUID.fromString(childId)).orElseThrow();
         assertEquals(Session.KIND_FORK, child.getKind());
         assertEquals(principalId,
-                sessionParticipantRepository.primaryPrincipalId(child.getId()).orElse(null),
+                sessionParticipantRepository.defaultToPrincipalId(child.getId()).orElse(null),
                 "PLAN-0689 A7: the fork child's identity is its PRIMARY participant");
         // task-1373: no per-Session cap column any more — a fork's cap is resolved live from its own
         // principal + binding, so there is no frozen copy to compare here.
@@ -669,7 +669,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 providerConnectionRepository, "USER", userId, "fork-no-principal-" + UUID.randomUUID().toString().substring(0, 8), "openai");
         Session principalless = sessionService.createWithId(UUID.randomUUID().toString(), userId, workspaceId,
                 "Principal-less fork source", "openai", "gpt-test", openaiConnection.getId().toString());
-        assertTrue(sessionParticipantRepository.primaryPrincipalId(principalless.getId()).isEmpty(),
+        assertTrue(sessionParticipantRepository.defaultToPrincipalId(principalless.getId()).isEmpty(),
                 "a principal-less Session has no PRIMARY participant to fork from");
         String sessionId = principalless.getId().toString();
         String branchId = branchPathService.ensureRootBranchId(sessionId);

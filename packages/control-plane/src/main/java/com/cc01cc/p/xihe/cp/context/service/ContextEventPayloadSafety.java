@@ -38,7 +38,8 @@ public final class ContextEventPayloadSafety {
     public static final String SCRATCHPAD_ARGUMENTS_PLACEHOLDER =
             "Scratchpad note arguments withheld from durable history.";
     public static final Set<String> SCRATCHPAD_TOOLS = Set.of(
-            "scratchpad_append", "scratchpad_import", "scratchpad_replace_range",
+            "scratchpad_create", "scratchpad_append", "scratchpad_import",
+            "scratchpad_replace_range",
             "scratchpad_clear", "scratchpad_read", "scratchpad_overview");
     /** task-1798: the whole Scratchpad family fails closed, including tools added later. */
     static boolean isScratchpadTool(String name) {

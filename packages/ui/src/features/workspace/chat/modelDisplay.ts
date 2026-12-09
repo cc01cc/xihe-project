@@ -205,7 +205,7 @@ export function resolveModelDisplay(input: ModelDisplayInput): ModelDisplay {
  *
  * 与 CP `ChatModelResolutionService.java:62-103` 同构（三步 + 兜底）：
  *   1. 会话覆盖（Session 的四列模型绑定完整 ⇒ source=`session`）；
- *   2. PRIMARY（To 主体）Agent 的 `default_model_*`（binding 门在 `AgentPrincipalService#defaultModel`）；
+ *   2. 默认 TO Agent 的 `default_model_*`（binding 门在 `AgentPrincipalService#defaultModel`）；
  *   3. 生效的 model-config profile（source=`llm-profile`）；
  *   4. 全无 ⇒ `none`（CP 侧对应 409 `LLM_NOT_CONFIGURED`）。
  *
@@ -215,7 +215,7 @@ export function resolveModelDisplay(input: ModelDisplayInput): ModelDisplay {
  *   会话绑定判成不可用，UI 显示"未绑定"而真发出去却能成功 —— 展示与事实反了（J1）。
  * - 清单里没有只给**中性角标**，不禁用发送（J3 / DSD-1508 ②）。
  *
- * 这里是纯函数：store 只负责喂数据（会话本地镜像、PRIMARY 默认、profile、清单），组件只负责展示。
+ * 这里是纯函数：store 只负责喂数据（会话本地镜像、默认 TO、profile、清单），组件只负责展示。
  * 三个消费方（composer chip / SSEStream 发送 / ChatPanel 幂等签名）必须读同一份结果，禁止各自再算（J4）。
  */
 export type ChatModelSourceKind = "session" | "agent-principal" | "llm-profile" | "none";
@@ -223,7 +223,7 @@ export type ChatModelSourceKind = "session" | "agent-principal" | "llm-profile" 
 export interface ChatModelSourceInput {
     /** 本地镜像的会话绑定（`configStore.getActiveModel`）。 */
     sessionBinding?: { provider?: string | null; model?: string | null } | null;
-    /** PRIMARY（To 主体）Agent 的默认模型 —— **必须**来自带工作区 binding 门的列表。 */
+    /** 默认 TO Agent 的默认模型 —— **必须**来自带工作区 binding 门的列表。 */
     principalDefault?: { provider?: string | null; model?: string | null } | null;
     profile?: LlmProviderProfile | null;
     /** 已发现的 chat 模型清单；`null` = 清单还没就绪（角标未知，不等于"不在列表"）。 */
@@ -273,17 +273,19 @@ export function resolveChatModelSource(input: ChatModelSourceInput): ChatModelSo
 }
 
 /**
- * 从会话名册里取"To 主体"的 principal id —— 与 CP 的 `admissionPrincipalId` 同口径
- * （`ChatSubmissionService.java:1102-1116`：PRIMARY + AGENT + 取 responder）。
- *
- * 停用行不参与（CP 的 responder 不返回停用参与者）；若只剩停用行则返回 null，让来源判定落到 profile。
+ * task-2197: the Session's first default-TO Agent (enabled AGENT row whose deliveryDefaults
+ * contains "to"). An empty default TO set correctly returns null — the composer then falls back to
+ * the effective model profile instead of inventing a responder.
  */
-export function primaryAgentPrincipalId(
+export function defaultAgentPrincipalId(
     participants: SessionParticipantView[] | null,
 ): string | null {
     if (!participants) return null;
-    const primaryAgent = participants.find(
-        (item) => item.role === "PRIMARY" && item.principalKind === "AGENT",
+    const defaultToAgent = participants.find(
+        (item) =>
+            item.principalKind === "AGENT" &&
+            !item.disabledAt &&
+            (item.deliveryDefaults ?? []).includes("to"),
     );
-    return primaryAgent?.principalId ?? null;
+    return defaultToAgent?.principalId ?? null;
 }

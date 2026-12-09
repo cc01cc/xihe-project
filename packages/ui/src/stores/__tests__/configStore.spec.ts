@@ -82,12 +82,13 @@ function seedSessionRow(
     ];
 }
 
-function primaryAgent(principalId: string): SessionParticipantView {
+function defaultToAgent(principalId: string): SessionParticipantView {
     return {
         participantId: `p-${principalId}`,
         principalKind: "AGENT",
         principalId,
-        role: "PRIMARY",
+        role: "MEMBER",
+        deliveryDefaults: ["to"],
         orderIndex: 10,
         wakePolicy: "ALL_MESSAGES",
         respondPolicy: "ALWAYS",
@@ -483,7 +484,7 @@ describe("useConfigStore", () => {
             const store = useConfigStore();
             const roster = useSessionParticipantsStore();
             roster.sessionId = "s1";
-            seedRoster([primaryAgent("agent-1")]);
+            seedRoster([defaultToAgent("agent-1")]);
             writeTabWorkspace({ id: workspaceB });
             const getAgents = vi.spyOn(api, "getWorkspaceAgents").mockResolvedValue([]);
 
@@ -532,13 +533,13 @@ describe("useConfigStore", () => {
 
         it("waits for the workspace default before claiming there is no source", () => {
             const store = useConfigStore();
-            seedRoster([primaryAgent("agent-1")]);
+            seedRoster([defaultToAgent("agent-1")]);
 
             // 主体默认模型没读到（没缓存）⇒ 同样不能断言"没有来源"。
             expect(store.getChatModelSource("s1", "ws-1").status).toBe("loading");
         });
 
-        it("falls back to the PRIMARY agent workspace default", async () => {
+        it("falls back to the default-TO agent workspace default", async () => {
             const store = useConfigStore();
             const agents = vi.spyOn(api, "getWorkspaceAgents").mockResolvedValue([
                 {
@@ -547,7 +548,7 @@ describe("useConfigStore", () => {
                     defaultModelName: "deepseek-flash",
                 } as never,
             ]);
-            seedRoster([primaryAgent("agent-1")]);
+            seedRoster([defaultToAgent("agent-1")]);
 
             await store.ensureWorkspaceAgentDefaults("ws-1");
             expect(agents).toHaveBeenCalledWith("ws-1");
@@ -559,7 +560,7 @@ describe("useConfigStore", () => {
             });
         });
 
-        it("falls back to the llm profile when the PRIMARY agent has no default", async () => {
+        it("falls back to the llm profile when the default-TO agent has no default", async () => {
             const store = useConfigStore();
             vi.spyOn(api, "getWorkspaceAgents").mockResolvedValue([
                 {
@@ -568,7 +569,7 @@ describe("useConfigStore", () => {
                     defaultModelName: null,
                 } as never,
             ]);
-            seedRoster([primaryAgent("agent-1")]);
+            seedRoster([defaultToAgent("agent-1")]);
             await store.ensureWorkspaceAgentDefaults("ws-1");
             store.mergedConfig = {
                 "model-config": {
@@ -620,7 +621,7 @@ describe("useConfigStore", () => {
                     defaultModelName: "deepseek-flash",
                 } as never,
             ]);
-            seedRoster([primaryAgent("agent-1")]);
+            seedRoster([defaultToAgent("agent-1")]);
             await store.ensureWorkspaceAgentDefaults("ws-1");
             store.setSessionModel("s1", "openai", "gpt-4o");
             expect(store.getChatModelSource("s1", "ws-1").source).toBe("session");
@@ -695,7 +696,7 @@ describe("useConfigStore", () => {
         it("reports unavailable (not the profile) when the workspace defaults read failed", async () => {
             const store = useConfigStore();
             vi.spyOn(api, "getWorkspaceAgents").mockRejectedValue(new Error("network down"));
-            seedRoster([primaryAgent("agent-1")]);
+            seedRoster([defaultToAgent("agent-1")]);
             store.mergedConfig = {
                 "model-config": {
                     profile: JSON.stringify({
@@ -829,7 +830,7 @@ describe("useConfigStore", () => {
                         defaultModelName: "deepseek-flash",
                     } as never,
                 ]);
-            seedRoster([primaryAgent("agent-1")]);
+            seedRoster([defaultToAgent("agent-1")]);
             await store.ensureWorkspaceAgentDefaults("ws-1");
             expect(store.getChatModelSource("s1", "ws-1").status).toBe("unavailable");
 

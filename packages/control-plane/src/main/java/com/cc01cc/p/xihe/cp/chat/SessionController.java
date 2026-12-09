@@ -74,12 +74,12 @@ public class SessionController {
     }
 
     /**
-     * PLAN-0689 A2c: the Session view's {@code agentPrincipalId} is the PRIMARY participant
-     * principal. A Session without a PRIMARY row renders the field as null (display class — no
-     * exception, and never a fallback to the {@code sessions.agent_principal_id} column).
+     * task-2197: the Session view's {@code agentPrincipalId} is the first enabled Agent in the
+     * default TO set. An empty default TO renders the field as null (display class — no exception,
+     * and never a fallback to the dropped {@code sessions.agent_principal_id} column).
      */
     private Map<String, Object> view(Session session) {
-        UUID primaryPrincipalId = sessionParticipantService.primaryPrincipalIdFor(session.getId()).orElse(null);
+        UUID primaryPrincipalId = sessionParticipantService.defaultToPrincipalIdFor(session.getId()).orElse(null);
         var effective = sessionService.effectiveWorkingRoot(session).orElse(null);
         return SessionViews.toView(session, primaryPrincipalId,
                 effective == null ? null : effective.rootId(),
@@ -106,8 +106,8 @@ public class SessionController {
             return ProblemDetailsHandler.workspaceContextRequired();
         }
         List<Session> readable = sessionService.listReadable(userId, workspaceId, scope);
-        // PLAN-0689 A2c: one batched PRIMARY read for the whole page (no per-Session query).
-        Map<UUID, UUID> primaries = sessionParticipantService.primaryPrincipalIdsFor(
+        // task-2197: one batched default-TO read for the whole page (no per-Session query).
+        Map<UUID, UUID> primaries = sessionParticipantService.defaultToPrincipalIdsFor(
                 readable.stream().map(Session::getId).toList());
         List<Map<String, Object>> sessions = readable.stream()
                 .map(session -> toSummary(session, primaries.get(session.getId())))
@@ -362,9 +362,12 @@ public class SessionController {
         // when entering a workspace. Omitting this field makes direct workspace
         // navigation create a duplicate session.
         view.put("workspaceId", session.getWorkspaceId());
+        // task-2197: the owner is sessions.user_id (no OWNER participant row); the UI uses this
+        // projection to decide whether Session settings are editable for the current user.
+        view.put("ownerUserId", session.getUserId());
         view.put("workingRootId", session.getWorkingRootId());
-        // PLAN-0689 A2c: the list projection's agentPrincipalId is the PRIMARY participant
-        // principal (resolved once per page by `list()`), not the sessions column.
+        // task-2197: the list projection's agentPrincipalId is the first enabled Agent in the
+        // default TO set (resolved once per page by `list()`), not the sessions column.
         view.put("agentPrincipalId", agentPrincipalId == null ? null : agentPrincipalId.toString());
         view.put("contextTemplateLayer", session.getContextTemplateLayer());
         view.put("contextTemplateId", session.getContextTemplateId());

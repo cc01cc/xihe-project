@@ -24,19 +24,15 @@ final class ChatMessageOnlyFlow {
      * must have an enabled Agent recipient, except an explicit Human-only TO that notifies members
      * without invoking an Agent.
      */
-    static Routing route(Object rawTargets, boolean explicitNoResponder,
+    static Routing route(java.util.List<java.util.UUID> effectiveTargets,
                          boolean hasAgentRecipient, boolean humanOnlyTargetSelection,
                          boolean hasCcRecipients) {
-        // task-1673/task-2172: an omitted TO with no CC is an ordinary conversation message. CC is
-        // an observer audience on an accepted Run: dropping a CC-with-Agent send into message_only
-        // would persist the delivery list but never notify anyone, and would return no runId to
-        // track. A Session with no Agent has no Run to carry the notify round, so that send keeps
-        // its previous message_only shape.
-        boolean ordinaryMessage = ChatToTargets.isAbsent(rawTargets)
-                && (!hasCcRecipients || !hasAgentRecipient);
-        boolean recipientCheckRequired =
-                !ordinaryMessage && !explicitNoResponder && !hasAgentRecipient
-                        && !humanOnlyTargetSelection;
+        // task-2197: the effective TO set (stored default, explicit selection, or @Agent mentions
+        // already merged by the caller) is the only reason to create a Run. Empty means a plain
+        // conversation message — including an explicit clear — so no Run row is created.
+        boolean ordinaryMessage = effectiveTargets == null || effectiveTargets.isEmpty();
+        boolean recipientCheckRequired = !ordinaryMessage && !hasAgentRecipient
+                && !humanOnlyTargetSelection;
         return new Routing(ordinaryMessage, recipientCheckRequired);
     }
 
@@ -47,6 +43,8 @@ final class ChatMessageOnlyFlow {
                 q.sessionId, q.userId, q.workspaceId, q.branchId, q.idempotencyKey, q.requestHash,
                 q.content, q.attachmentsJson, q.attachmentIds,
                 ChatDeliveryPayload.toJson(c.objectMapper, q.toParticipantIds, q.ccParticipantIds));
+        c.sessionParticipantService.replaceDefaultTo(
+                java.util.UUID.fromString(q.sessionId), q.toParticipantIds);
         q.userMessage = only;
         q.handedOff = true;
         Map<String, Object> body = new LinkedHashMap<>();

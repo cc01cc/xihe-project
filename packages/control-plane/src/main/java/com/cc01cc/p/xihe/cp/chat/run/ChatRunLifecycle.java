@@ -330,25 +330,26 @@ class ChatRunLifecycle {
         }
         UUID workspaceUuid = UUID.fromString(workspaceId);
         JsonNode responderCap = c.participantCapabilityService.resolveParticipantCap(responder, workspaceUuid);
-        // task-1591 / D-1971: the lease cap must obey the same PRIMARY ceiling as the grant path.
-        UUID primaryPrincipalId = c.sessionParticipantService
-                .primaryPrincipalIdFor(UUID.fromString(sessionId)).orElse(null);
-        if (primaryPrincipalId == null) {
+        // task-2197: the lease cap follows the Session's first default-TO Agent. With no default
+        // target the Session has no answering authority, so the cap stays empty (fail closed).
+        UUID defaultToPrincipalId = c.sessionParticipantService
+                .defaultToPrincipalIdFor(UUID.fromString(sessionId)).orElse(null);
+        if (defaultToPrincipalId == null) {
             return c.objectMapper.createArrayNode(); // fail closed; null would mean "uncapped"
         }
-        if (primaryPrincipalId.equals(responder.principalId())) {
+        if (defaultToPrincipalId.equals(responder.principalId())) {
             return responderCap;
         }
-        // responderFor(sessionId, null) IS the PRIMARY row, so its principalKind is the real one —
-        // a HUMAN PRIMARY must go through the projection branch, not the AGENT cap.
-        SessionParticipantService.Responder primary = c.sessionParticipantService
+        // responderFor(sessionId, null) is the first default-TO Agent, so its principalKind is the
+        // real one — a HUMAN responder must go through the projection branch, not the AGENT cap.
+        SessionParticipantService.Responder defaultTo = c.sessionParticipantService
                 .responderFor(UUID.fromString(sessionId), null);
-        if (primary == null || primary.principalId() == null
-                || !primaryPrincipalId.equals(primary.principalId())) {
+        if (defaultTo == null || defaultTo.principalId() == null
+                || !defaultToPrincipalId.equals(defaultTo.principalId())) {
             return c.objectMapper.createArrayNode(); // fail closed; null would mean "uncapped"
         }
-        JsonNode primaryCap = c.participantCapabilityService.resolveParticipantCap(primary, workspaceUuid);
-        return c.participantCapabilityService.intersectCapWithCeiling(responderCap, primaryCap);
+        JsonNode defaultToCap = c.participantCapabilityService.resolveParticipantCap(defaultTo, workspaceUuid);
+        return c.participantCapabilityService.intersectCapWithCeiling(responderCap, defaultToCap);
     }
 
     boolean tryOverflowRecovery(String sessionId, String workspaceId, String userId,

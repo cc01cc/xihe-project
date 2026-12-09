@@ -17,7 +17,7 @@ import java.util.UUID;
 @Component
 public class AgentActingUserContextResolver {
 
-    private static final String OWNER_PRIMARY_CONTEXT_SQL = """
+    private static final String OWNER_AGENT_CONTEXT_SQL = """
             SELECT CAST(s.user_id AS UUID) AS acting_for_user_id
             FROM agent_run_tokens t
             JOIN chat_runs r
@@ -28,18 +28,12 @@ public class AgentActingUserContextResolver {
             JOIN sessions s
               ON s.id = t.session_id
              AND s.workspace_id IS NOT DISTINCT FROM t.workspace_id
-            JOIN session_participants owner_participant
-              ON owner_participant.session_id = s.id
-             AND owner_participant.role = 'OWNER'
-             AND owner_participant.principal_kind = 'HUMAN'
-             AND owner_participant.principal_id = CAST(s.user_id AS UUID)
-             AND owner_participant.disabled_at IS NULL
-            JOIN session_participants primary_agent
-              ON primary_agent.session_id = s.id
-             AND primary_agent.role = 'PRIMARY'
-             AND primary_agent.principal_kind = 'AGENT'
-             AND primary_agent.principal_id = r.agent_principal_id
-             AND primary_agent.disabled_at IS NULL
+            JOIN session_participants agent_participant
+              ON agent_participant.session_id = s.id
+             AND agent_participant.role IN ('MEMBER', 'GUARD')
+             AND agent_participant.principal_kind = 'AGENT'
+             AND agent_participant.principal_id = r.agent_principal_id
+             AND agent_participant.disabled_at IS NULL
             JOIN agent_principals p
               ON p.id = r.agent_principal_id
              AND p.data_partition = 'acting_user'
@@ -66,7 +60,8 @@ public class AgentActingUserContextResolver {
 
     /**
      * Returns empty for principal/workspace partitions. For acting_user, the owner is derived
-     * from the verified run's Session OWNER row after confirming the same Agent is PRIMARY.
+     * from the verified run's Session owner ({@code sessions.user_id}) after confirming the same
+     * Agent is an enabled participant.
      */
     @Transactional(readOnly = true)
     public Optional<ActingUserContext> resolveForPrincipal(UUID principalId) {
@@ -99,7 +94,7 @@ public class AgentActingUserContextResolver {
                 .addValue("workspaceId", run.workspaceId())
                 .addValue("agentPrincipalId", principalId);
         List<UUID> actingForUsers = jdbc.query(
-                OWNER_PRIMARY_CONTEXT_SQL,
+                OWNER_AGENT_CONTEXT_SQL,
                 runParameters,
                 (row, index) -> row.getObject("acting_for_user_id", UUID.class));
         if (actingForUsers.size() != 1) {

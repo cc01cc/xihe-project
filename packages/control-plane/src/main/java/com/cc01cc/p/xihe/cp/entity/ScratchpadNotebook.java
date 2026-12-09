@@ -11,11 +11,10 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * D-2006/task-2010: one private temporary Markdown notebook per owner principal.
+ * task-2205: one independent temporary text unit inside a {@link ScratchpadContainer}.
  *
- * <p>The row is instance-scoped and the owner principal is the only visibility boundary;
- * workspace stays a nullable context label, never an ownership key. Content is untrusted
- * working material: it is never auto-injected into context and never promoted to memory.</p>
+ * <p>Title, body, revision, TTL and timestamps belong to the notebook, not the container.
+ * Archived rows stay in place for recovery; no path hard-deletes the content.</p>
  */
 @Entity
 @Table(name = "scratchpad_notebooks")
@@ -25,14 +24,11 @@ public class ScratchpadNotebook {
     @Column(name = "id", columnDefinition = "uuid")
     private UUID id;
 
-    @Column(name = "owner_principal_type", nullable = false, length = 24)
-    private String ownerPrincipalType;
+    @Column(name = "container_id", nullable = false, columnDefinition = "uuid")
+    private UUID containerId;
 
-    @Column(name = "owner_principal_id", nullable = false, columnDefinition = "uuid")
-    private UUID ownerPrincipalId;
-
-    @Column(name = "home_scope", nullable = false, length = 16)
-    private String homeScope = "instance";
+    @Column(name = "title", nullable = false, length = 200)
+    private String title;
 
     @Column(name = "body_markdown", nullable = false, columnDefinition = "text")
     private String bodyMarkdown = "";
@@ -52,9 +48,8 @@ public class ScratchpadNotebook {
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
-    /** Soft delete: cleared or expired notebooks stay inside the recovery window. */
-    @Column(name = "deleted_at")
-    private Instant deletedAt;
+    @Column(name = "archived_at")
+    private Instant archivedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -86,12 +81,10 @@ public class ScratchpadNotebook {
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
-    public String getOwnerPrincipalType() { return ownerPrincipalType; }
-    public void setOwnerPrincipalType(String value) { this.ownerPrincipalType = value; }
-    public UUID getOwnerPrincipalId() { return ownerPrincipalId; }
-    public void setOwnerPrincipalId(UUID value) { this.ownerPrincipalId = value; }
-    public String getHomeScope() { return homeScope; }
-    public void setHomeScope(String value) { this.homeScope = value; }
+    public UUID getContainerId() { return containerId; }
+    public void setContainerId(UUID value) { this.containerId = value; }
+    public String getTitle() { return title; }
+    public void setTitle(String value) { this.title = value; }
     public String getBodyMarkdown() { return bodyMarkdown; }
     public void setBodyMarkdown(String value) { this.bodyMarkdown = value; }
     public long getRevision() { return revision; }
@@ -104,15 +97,15 @@ public class ScratchpadNotebook {
     public void setTtlDays(short value) { this.ttlDays = value; }
     public Instant getExpiresAt() { return expiresAt; }
     public void setExpiresAt(Instant value) { this.expiresAt = value; }
-    public Instant getDeletedAt() { return deletedAt; }
-    public void setDeletedAt(Instant value) { this.deletedAt = value; }
+    public Instant getArchivedAt() { return archivedAt; }
+    public void setArchivedAt(Instant value) { this.archivedAt = value; }
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant value) { this.createdAt = value; }
     public Instant getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(Instant value) { this.updatedAt = value; }
 
-    /** A readable notebook is unexpired and not soft-deleted. */
+    /** A readable notebook is neither archived nor past its TTL. */
     public boolean isReadable(Instant now) {
-        return deletedAt == null && expiresAt.isAfter(now);
+        return archivedAt == null && expiresAt.isAfter(now);
     }
 }

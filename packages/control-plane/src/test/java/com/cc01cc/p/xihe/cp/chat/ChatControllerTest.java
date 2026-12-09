@@ -1739,6 +1739,60 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void chat_providerStreamErrorPersistsDurableAmbiguousTerminalWithStableErrorCode()
+            throws IOException {
+        agentServer.createContext("/internal/v1/agent/chat", exchange -> {
+            byte[] body = ("event: error\n"
+                    + "data: {\"code\":\"LLM_PROVIDER_UNREACHABLE\",\"outcome\":\"ambiguous\"}\n\n")
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", MediaType.TEXT_EVENT_STREAM_VALUE);
+            exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream output = exchange.getResponseBody()) {
+                output.write(body);
+            }
+        });
+
+        Map<String, Object> request = Map.of(
+                "sessionId", sessionId,
+                "content", "provider stream error",
+                "toParticipantIds", List.of(primaryParticipantId()),
+                "workspaceId", workspaceId,
+                "userId", userId);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(authToken);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        ResponseEntity<Map> response = restClient.exchange(
+                baseUrl + "/api/v1/chat", HttpMethod.POST,
+                chatEntity(request, headers), Map.class);
+        assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
+        String runId = acceptedRunId(response);
+        assertEquals(runId, jdbcTemplate.queryForObject(
+                "SELECT CAST(id AS VARCHAR) FROM chat_runs WHERE CAST(id AS UUID) = CAST(? AS UUID)",
+                String.class, runId),
+                "the 202 runId must name the durable chat_runs row");
+
+        await().atMost(java.time.Duration.ofSeconds(10)).untilAsserted(() -> {
+            ChatRun settled = chatRunRepository.findById(UUID.fromString(runId)).orElseThrow();
+            assertEquals("ambiguous", settled.getStatus());
+            assertEquals("ambiguous", settled.getTerminalOutcome());
+            assertEquals("LLM_PROVIDER_UNREACHABLE", settled.getErrorCode());
+            assertEquals(1, jdbcTemplate.queryForObject(
+                    "SELECT count(*) FROM chat_run_history WHERE run_id = CAST(? AS UUID) "
+                            + "AND event_type = 'terminal' AND to_status = 'ambiguous' "
+                            + "AND terminal_outcome = 'ambiguous' "
+                            + "AND error_code = 'LLM_PROVIDER_UNREACHABLE'",
+                    Integer.class, runId),
+                    "the provider failure must persist one ambiguous terminal history row");
+            assertEquals(0, jdbcTemplate.queryForObject(
+                    "SELECT count(*) FROM chat_run_history WHERE run_id = CAST(? AS UUID) "
+                            + "AND to_status = 'succeeded'",
+                    Integer.class, runId),
+                    "a provider stream error must never be recorded as succeeded");
+        });
+    }
+
+    @Test
     void chat_forwardsAttachmentsToAgent() throws IOException, InterruptedException {
         FileStorageService.ChatAttachment file = ChatAttachmentTestData.draft(
                 fileStorageService, fileBindingService,
@@ -2672,25 +2726,46 @@ class ChatControllerTest extends AbstractIntegrationTest {
     // ── PLAN-0648 D1: mention semantics on the submission path (branch level) ─────────────
 
     private String seedAgentParticipant(AgentPrincipal principal, String role, String respondPolicy, int order) {
-        if (SessionParticipant.ROLE_PRIMARY.equals(role)) {
-            // The default fixture already carries a PRIMARY; participant-layout tests replace it.
+        return seedAgentParticipant(principal, role, respondPolicy, order, false);
+    }
+
+    private String seedAgentParticipant(AgentPrincipal principal, String role, String respondPolicy,
+                                        int order, boolean defaultTo) {
+        if (defaultTo) {
+            // The default fixture already carries a default TO row; layout tests replace it.
             sessionParticipantRepository.findBySessionIdOrderByOrderIndexAsc(UUID.fromString(sessionId))
                     .stream()
-                    .filter(SessionParticipant::isPrimary)
+                    .filter(SessionParticipant::hasDefaultTo)
                     .forEach(sessionParticipantRepository::delete);
         }
         SessionParticipant row = new SessionParticipant(UUID.fromString(sessionId),
                 SessionParticipant.KIND_AGENT, principal.getId(), role, order,
                 SessionParticipant.WAKE_ALL_MESSAGES, respondPolicy);
+        if (defaultTo) {
+            row.setDeliveryDefaults(new String[] {SessionParticipant.DELIVERY_TO});
+        }
         sessionParticipantRepository.saveAndFlush(row);
         return row.getId().toString();
     }
 
-    /** The SSE attribution row for the default PRIMARY: PLAN-0689 A7 resolves it from the participant. */
+    private void clearDefaultTo() {
+        clearDefaultTo(sessionId);
+    }
+
+    private void clearDefaultTo(String targetSessionId) {
+        sessionParticipantRepository
+                .findBySessionIdOrderByOrderIndexAsc(UUID.fromString(targetSessionId))
+                .forEach(row -> {
+                    row.setDeliveryDefaults(null);
+                    sessionParticipantRepository.saveAndFlush(row);
+                });
+    }
+
+    /** The SSE attribution row for the default TO: PLAN-0689 A7 resolves it from the participant. */
     private String primaryParticipantId() {
         return sessionParticipantRepository.findBySessionIdOrderByOrderIndexAsc(UUID.fromString(sessionId))
                 .stream()
-                .filter(SessionParticipant::isPrimary)
+                .filter(SessionParticipant::hasDefaultTo)
                 .findFirst()
                 .orElseThrow()
                 .getId()
@@ -2734,8 +2809,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
     @Test
     void chat_mentioningOnlyThePrimary_doesNotSuppress() {
         AgentPrincipal primary = primaryPrincipal();
-        seedAgentParticipant(primary, SessionParticipant.ROLE_PRIMARY,
-                SessionParticipant.RESPOND_ALWAYS, 0);
+        seedAgentParticipant(primary, SessionParticipant.ROLE_MEMBER,
+                SessionParticipant.RESPOND_ALWAYS, 0, true);
         AgentPrincipal member = seedMentionablePrincipal("MentionTargetC");
         seedAgentParticipant(member, SessionParticipant.ROLE_MEMBER,
                 SessionParticipant.RESPOND_WHEN_MENTIONED, 1);
@@ -2777,39 +2852,22 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void chat_explicitEmptyTo_suppressesPrimaryWithoutFanOutOrDispatch() {
-        seedAgentParticipant(primaryPrincipal(), SessionParticipant.ROLE_PRIMARY,
-                SessionParticipant.RESPOND_ALWAYS, 0);
+    void chat_explicitEmptyTo_persistsMessageOnlyWithoutFanOutOrDispatch() {
+        seedAgentParticipant(primaryPrincipal(), SessionParticipant.ROLE_MEMBER,
+                SessionParticipant.RESPOND_ALWAYS, 0, true);
 
-        // An explicit empty array means the caller cleared every TO chip: notify nobody.
+        // task-2197: an explicit empty array clears the default TO set for this turn.
         ResponseEntity<Map> response = postChatWithTo("这条谁都不通知", List.of());
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         Map body = response.getBody();
         java.util.Objects.requireNonNull(body);
-        assertEquals("succeeded", body.get("status"));
-        assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, body.get("terminalOutcome"),
-                "explicit empty TO must terminalize with the suppressed-no-responder outcome");
-        assertEquals("primary_suppressed", body.get("reason"));
-        String runId = (String) body.get("runId");
-        assertEquals(ChatController.SUPPRESSED_NO_RESPONDER, jdbcTemplate.queryForObject(
-                        "SELECT terminal_outcome FROM chat_runs WHERE CAST(id AS VARCHAR) = ?",
-                        String.class, runId),
-                "the durable Run row must carry the same outcome");
-        assertEquals(0, jdbcTemplate.queryForObject(
-                        "SELECT count(*) FROM messages WHERE CAST(run_id AS VARCHAR) = ? AND role = 'ASSISTANT'",
-                        Integer.class, runId),
-                "nobody answers: the PRIMARY must not produce an assistant Message");
-        assertEquals(0, jdbcTemplate.queryForObject(
-                        "SELECT count(*) FROM chat_run_transport_attempts WHERE CAST(run_id AS VARCHAR) = ?",
-                        Integer.class, runId),
-                "a suppressed submission never reaches the transport");
-        // D-1295 (mechanism quantity, not the run terminal state): the suppression branch must release
-        // the governor admission slots — a leaked slot would starve later submissions even though the
-        // Run row already reads "succeeded".
-        assertEquals(0, resourceGovernor.inflightForRun(runId),
-                "suppression must release the governor admission slots (no slot leak)");
-        // Unlike mention suppression, nobody is named ⇒ no fan-out at all.
+        assertEquals("message_only", body.get("status"));
+        assertNull(body.get("runId"), "an explicitly cleared TO creates no Run");
+        assertNull(body.get("terminalOutcome"));
+        assertEquals(0, sessionRunCount(), "nobody answers: an empty TO creates no Run");
+        assertEquals(1, sessionMessageCount(), "the message itself is still persisted");
+        // Nobody is named ⇒ no fan-out at all.
         Mockito.verify(wakeFanOutService, Mockito.never()).fanOut(Mockito.any(), Mockito.anyString(),
                 Mockito.anyString(), Mockito.anyString(), Mockito.anyString(), Mockito.any(), Mockito.any());
     }
@@ -3363,8 +3421,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
         // contained it would have written its notify row before the mentioned agent's run could even
         // start. That makes "0 notify rows for self" a deterministic assertion instead of a race
         // against the wake pool (D-1455: an assertion that can pass for the wrong reason is not one).
-        seedAgentParticipant(primaryPrincipal(), SessionParticipant.ROLE_PRIMARY,
-                SessionParticipant.RESPOND_ALWAYS, 10);
+        seedAgentParticipant(primaryPrincipal(), SessionParticipant.ROLE_MEMBER,
+                SessionParticipant.RESPOND_ALWAYS, 10, true);
         AgentPrincipal member = seedMentionablePrincipal("MentionTargetSelfJ");
         seedAgentParticipant(member, SessionParticipant.ROLE_MEMBER,
                 SessionParticipant.RESPOND_WHEN_MENTIONED, 20);
@@ -3402,11 +3460,12 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
     @Test
     void chat_absentTo_persistsMessageWithoutCreatingARun() {
-        seedAgentParticipant(primaryPrincipal(), SessionParticipant.ROLE_PRIMARY,
-                SessionParticipant.RESPOND_ALWAYS, 0);
+        seedAgentParticipant(primaryPrincipal(), SessionParticipant.ROLE_MEMBER,
+                SessionParticipant.RESPOND_ALWAYS, 0, true);
+        clearDefaultTo();
 
-        // task-1673: an omitted TO field is an ordinary conversation message, not an implicit
-        // request for the PRIMARY/ALWAYS agent to answer.
+        // task-2197: an omitted TO field means "use the Session default TO". With that set empty,
+        // this is an ordinary conversation message.
         ResponseEntity<Map> response = postChatWithTo("普通消息谁答", null);
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
@@ -3421,8 +3480,9 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
     @Test
     void chat_messageOnlyDoesNotConsultLlmReadiness() {
-        seedAgentParticipant(primaryPrincipal(), SessionParticipant.ROLE_PRIMARY,
-                SessionParticipant.RESPOND_ALWAYS, 0);
+        seedAgentParticipant(primaryPrincipal(), SessionParticipant.ROLE_MEMBER,
+                SessionParticipant.RESPOND_ALWAYS, 0, true);
+        clearDefaultTo();
         Session session = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();
         session.setModelProvider(null);
         session.setModelName(null);
@@ -3454,6 +3514,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         ChatBindingTestSupport.bind(pure, chatConnection(), apiRequestTemplates);
         sessionRepository.save(pure);
         bindPrimaryParticipant(pureSessionId, sessionPrincipal.getId().toString());
+        clearDefaultTo(pureSessionId);
         String pureBranchId = branchPathService.ensureRootBranchId(pureSessionId);
 
         Map<String, Object> request = new java.util.LinkedHashMap<>();
@@ -3502,7 +3563,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     /** {primaryParticipantId, memberParticipantId, memberPrincipalId} */
     private String[] seedMentionPair(String memberName) {
         String primaryParticipantId = seedAgentParticipant(primaryPrincipal(),
-                SessionParticipant.ROLE_PRIMARY, SessionParticipant.RESPOND_ALWAYS, 0);
+                SessionParticipant.ROLE_MEMBER, SessionParticipant.RESPOND_ALWAYS, 0, true);
         AgentPrincipal member = seedMentionablePrincipal(memberName);
         String memberParticipantId = seedAgentParticipant(member, SessionParticipant.ROLE_MEMBER,
                 SessionParticipant.RESPOND_WHEN_MENTIONED, 1);
@@ -3524,23 +3585,37 @@ class ChatControllerTest extends AbstractIntegrationTest {
         });
     }
 
+    /** The turn's own Run belongs to the mentioned Agent and produced its reply. */
+    private void assertRunAndReply(String runId, String memberPrincipalId) {
+        await().atMost(java.time.Duration.ofSeconds(20)).untilAsserted(() -> {
+            assertEquals(memberPrincipalId, jdbcTemplate.queryForObject(
+                    "SELECT CAST(agent_principal_id AS VARCHAR) FROM chat_runs "
+                            + "WHERE CAST(id AS VARCHAR) = ?",
+                    String.class, runId),
+                    "the mention becomes the turn's TO target");
+            Integer replies = jdbcTemplate.queryForObject(
+                    "SELECT count(*) FROM messages WHERE CAST(run_id AS VARCHAR) = ? "
+                            + "AND role = 'ASSISTANT'",
+                    Integer.class, runId);
+            assertEquals(1, replies, "the mentioned participant must have produced its answer");
+        });
+    }
+
     @Test
-    void chat_withoutTo_mentioningAnother_persistsMessageOnlyAndDoesNotHandOff() {
+    void chat_withoutTo_mentioningAnother_treatsTheMentionAsTheTurnTarget() {
         String[] pair = seedMentionPair("MentionTargetG");
+        clearDefaultTo();
         stubAgentSuccessReply();
 
-        // task-1673: absent TO is an ordinary conversation message. It must not create a Run and
-        // must not reinterpret the @ mention as a hand-off.
+        // task-2197: an @Agent joins the turn's TO, so the mention hands off even when the wire TO
+        // field is omitted.
         ResponseEntity<Map> response = postChatWithoutTo("@MentionTargetG 你来答这个");
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         Map body = java.util.Objects.requireNonNull(response.getBody());
-        assertEquals("message_only", body.get("status"));
-        assertNull(body.get("runId"), "message-only carries no Run id");
-        assertEquals(0, sessionRunCount());
-        assertEquals(1, sessionMessageCount());
-        Mockito.verify(wakeFanOutService, Mockito.never()).fanOut(Mockito.any(), Mockito.anyString(),
-                Mockito.anyString(), Mockito.anyString(), Mockito.anyString(), Mockito.any(), Mockito.any());
+        assertNotNull(body.get("runId"), "the mentioned Agent owns the turn");
+        assertRunAndReply((String) body.get("runId"), pair[2]);
+        assertEquals(2, sessionMessageCount(), "user message + the mentioned Agent's reply");
     }
 
     @Test

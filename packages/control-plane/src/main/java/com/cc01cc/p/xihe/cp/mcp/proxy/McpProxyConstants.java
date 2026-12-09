@@ -39,6 +39,8 @@ public final class McpProxyConstants {
 
     public static final String SCRATCHPAD_APPEND_TOOL = "scratchpad_append";
 
+    public static final String SCRATCHPAD_CREATE_TOOL = "scratchpad_create";
+
     public static final String SCRATCHPAD_IMPORT_TOOL = "scratchpad_import";
 
     public static final String SCRATCHPAD_REPLACE_RANGE_TOOL = "scratchpad_replace_range";
@@ -49,9 +51,10 @@ public final class McpProxyConstants {
 
     public static final String SCRATCHPAD_OVERVIEW_TOOL = "scratchpad_overview";
 
-    /** D-2006: one notebook, six explicit verbs; the multi-note write/read/search set is gone. */
+    /** task-2205: one container, many notebooks; every notebook verb names its notebook. */
     public static final Set<String> CP_OWNED_SCRATCHPAD_TOOLS = Set.of(
-            SCRATCHPAD_APPEND_TOOL, SCRATCHPAD_IMPORT_TOOL, SCRATCHPAD_REPLACE_RANGE_TOOL,
+            SCRATCHPAD_CREATE_TOOL, SCRATCHPAD_APPEND_TOOL,
+            SCRATCHPAD_IMPORT_TOOL, SCRATCHPAD_REPLACE_RANGE_TOOL,
             SCRATCHPAD_CLEAR_TOOL, SCRATCHPAD_READ_TOOL, SCRATCHPAD_OVERVIEW_TOOL);
 
     public static final String TOOLS_LIST_PROBE_BODY =

@@ -15,7 +15,9 @@ import java.util.UUID;
  * <p>背景：UI 建会话只发 {@code {agentPrincipalId, title}}，而 CP 以前对"三件套全空"的创建
  * 请求不补默认值，于是落一条"裸会话"（provider/model/connection/template 全 NULL），首次发消息
  * 被 {@code ApiRequestTemplateService.admissionSnapshot} 以 409 {@code API_TYPE_REBIND_REQUIRED}
- * 拦下。裸会话现在是<b>不可能状态</b>：本类解析不到默认值时抛 400 {@code PROVIDER_REQUIRED}。</p>
+ * 拦下。会话本身允许以“未绑定连接”状态存在；本类的 {@link #resolve} 仍给
+ * {@code bind-defaults} 等显式补绑路径提供 fail-closed 语义，创建路径使用
+ * {@link #resolveOrNull} 并把连接缺失延迟到目标 Agent 的发送/运行 admission。</p>
  *
  * <p>解析顺序（显式传值优先，只有三件套全空时才走到这里）：</p>
  * <ol>
@@ -24,7 +26,8 @@ import java.util.UUID;
  *       {@code SessionService.bindProviderConnection} 按"唯一可用 chat 连接"解析；</li>
  *   <li><b>生效 model-config profile</b>：{@code ConfigService.resolveLlmProfile}
  *       （workspace → user → instance 整层解析，并解析到具体 ready 连接 + revision）；</li>
- *   <li>两者都没有 ⇒ 400 {@code PROVIDER_REQUIRED}（提示先配 agent 默认模型或生效 profile）。</li>
+ *   <li>两者都没有 ⇒ {@link #resolveOrNull} 返回 {@code null}；显式补绑路径再转换 400
+ *       {@code PROVIDER_REQUIRED}。</li>
  * </ol>
  *
  * <p>profile 存在但解析不到可用连接时，沿用 {@code ConfigService} 既有的 409
@@ -48,13 +51,29 @@ public class SessionProviderDefaults {
 
     @Transactional(readOnly = true)
     public Defaults resolve(String userId, String workspaceId, String agentPrincipalId) {
+        Defaults resolved = resolveOrNull(userId, workspaceId, agentPrincipalId);
+        if (resolved != null) {
+            return resolved;
+        }
+        throw new CpApiException(HttpStatus.BAD_REQUEST, "PROVIDER_REQUIRED",
+                "No provider binding: set an agent default model or an effective model-config profile"
+                        + " before binding a session");
+    }
+
+    /**
+     * Creation-safe variant: “no default configured” is a legal unbound Session, not a failed create.
+     * A malformed profile still propagates its conflict because that is a configuration fault, not
+     * the absence of a binding.
+     */
+    @Transactional(readOnly = true)
+    public Defaults resolveOrNull(String userId, String workspaceId, String agentPrincipalId) {
         // D-687 (workspaceless sessions): the agent-default source is a WORKSPACE-layer default
         // (AgentPrincipalService.defaultModel requires an active workspace binding, D-49). With no
         // workspace it is explicitly not applicable — skip it instead of relaxing that binding gate;
         // the user -> instance model-config profile below remains the only default source.
         //
         // task-1412: the SAME "not applicable" verdict holds for a MISSING agent principal. The old
-        // ternary only asked the workspace half, so a workspace-bound Session without a PRIMARY
+        // ternary only asked the workspace half, so a workspace-bound Session without a default-TO Agent
         // participant carried a null id into defaultModel -> requireActivePrincipal -> JPA
         // findById(null). Spring Data rejects that with an IllegalArgumentException that the controller
         // does not catch (it only catches CpApiException), so the endpoint answered 500 — the exact
@@ -78,9 +97,7 @@ public class SessionProviderDefaults {
             return new Defaults(profile.providerId(), profile.model(), profile.providerConnectionId(),
                     "llm-profile");
         }
-        throw new CpApiException(HttpStatus.BAD_REQUEST, "PROVIDER_REQUIRED",
-                "No provider binding: set an agent default model or an effective model-config profile"
-                        + " before creating a session");
+        return null;
     }
 
     private static boolean hasText(String value) {

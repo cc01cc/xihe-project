@@ -617,6 +617,11 @@ describe("AgentPrincipalDetailDrawer", () => {
         const capabilities = q('[data-testid="apd-capabilities"]').textContent ?? "";
         expect(capabilities).toContain("默认绑定");
         expect(capabilities).not.toContain("系统角色");
+        expect(q('[data-testid="apd-permission-path"]').textContent).toContain("授权上下文");
+        expect(q('[data-testid="apd-permission-path-preset"]').textContent).toContain(
+            "Agent Worker",
+        );
+        expect(q('[data-testid="apd-permission-path-exec"]').textContent).toBeTruthy();
     });
 
     it("task-1740：空态与列表互斥，空态下仍可添加固定组合", async () => {
@@ -853,7 +858,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         expect(wrapper.emitted("changed")).toBeUndefined();
     });
 
-    it("连接诊断 · 0 条：告警新建会话会失败，并点名后端 PROVIDER_REQUIRED", async () => {
+    it("连接诊断 · 0 条：说明建会话仍可完成，发送到该 Agent 才需要连接", async () => {
         configState.providerConnections = configState.providerConnections.filter(
             (item) => item.providerId !== "openai",
         );
@@ -862,9 +867,9 @@ describe("AgentPrincipalDetailDrawer", () => {
 
         const diagnostic = q('[data-testid="apd-model-diagnostic"]');
         expect(diagnostic.dataset.state).toBe("none");
-        expect(diagnostic.textContent).toContain("新建会话会失败");
-        // 与 SessionService.bindProviderConnection 的 400 PROVIDER_REQUIRED 同义。
-        expect(diagnostic.textContent).toContain("PROVIDER_REQUIRED");
+        expect(diagnostic.textContent).toContain("新建会话仍可完成");
+        expect(diagnostic.textContent).toContain("发送消息时会提示配置连接");
+        expect(diagnostic.textContent).not.toContain("新建会话会失败");
     });
 
     it("连接诊断 · 1 条：告知会绑定哪条连接", async () => {
@@ -876,7 +881,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         expect(diagnostic.textContent).toContain("GPT 主连接");
     });
 
-    it("连接诊断 · N 条：文案对齐后端 400 PROVIDER_CONNECTION_AMBIGUOUS 的后果", async () => {
+    it("连接诊断 · N 条：说明建会话仍可完成，发送时才出现连接歧义", async () => {
         // 后端原文（SessionService.java:596-604）：
         // Multiple usable chat connections (N); pass providerConnectionId explicitly. Candidates: …
         configState.providerConnections = [
@@ -897,7 +902,8 @@ describe("AgentPrincipalDetailDrawer", () => {
         expect(diagnostic.dataset.state).toBe("ambiguous");
         expect(diagnostic.textContent).toContain("PROVIDER_CONNECTION_AMBIGUOUS");
         expect(diagnostic.textContent).toContain("2");
-        expect(diagnostic.textContent).toContain("新建会话会失败");
+        expect(diagnostic.textContent).toContain("新建会话仍可完成");
+        expect(diagnostic.textContent).not.toContain("新建会话会失败");
     });
 
     it("存量裸串：值不在任何已登记连接里 ⇒ 只警示、不清空、不改写", async () => {

@@ -84,8 +84,10 @@ export interface ApiSession {
     title: string;
     /** task-373 / `D-1228`：独立会话 = 显式 null（不是缺字段）。 */
     workspaceId?: string | null;
-    /** PLAN-0689 D-54: response-only projection from the Session PRIMARY participant. UI never writes it. */
+    /** task-2197: response-only projection from the Session's first default-TO Agent. UI never writes it. */
     agentPrincipalId?: string | null;
+    /** task-2197: the human Session owner (`sessions.user_id`); owner-only Session settings read this. */
+    ownerUserId?: string | null;
     /** D-1982: the mode the next run freezes. */
     isolation?: "scoped" | "workspace";
     createdAt?: string;

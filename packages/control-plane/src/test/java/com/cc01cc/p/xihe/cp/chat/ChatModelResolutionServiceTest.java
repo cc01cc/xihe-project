@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -68,11 +69,19 @@ class ChatModelResolutionServiceTest {
     }
 
     @Test
-    void partialSessionBindingIsNeverTreatedAsUnbound() {
+    void partialSessionBindingFallsThroughToThePrincipalIntent() {
         Session session = session();
         session.setModelProvider("p-session");
-        assertThrows(CpApiException.class, () -> service.resolve(session, PRINCIPAL),
-                "a half-written bundle must fail closed");
+        when(agentPrincipals.defaultModel(any(), any()))
+                .thenReturn(new AgentPrincipalService.DefaultModel("p-intent", "m-intent"));
+        when(templates.effectiveConnections(USER, WORKSPACE, "p-intent"))
+                .thenReturn(List.of(connection("p-intent")));
+
+        ChatModelResolutionService.Resolution resolved = service.resolve(session, PRINCIPAL);
+
+        assertEquals("p-intent", resolved.provider());
+        assertEquals("m-intent", resolved.model());
+        assertEquals("agent-principal", resolved.source());
     }
 
     @Test
@@ -158,14 +167,15 @@ class ChatModelResolutionServiceTest {
     }
 
     @Test
-    void ambiguousConnectionCandidatesFailClosedInsteadOfGuessing() {
+    void ambiguousConnectionCandidatesLeaveTheConnectionUnsetForAdmission() {
         Session session = session();
         when(agentPrincipals.defaultModel(any(), any()))
                 .thenReturn(new AgentPrincipalService.DefaultModel("p-intent", "m-intent"));
         when(templates.effectiveConnections(USER, WORKSPACE, "p-intent"))
                 .thenReturn(List.of(connection("p-intent"), connection("p-intent")));
-        CpApiException refused = assertThrows(CpApiException.class,
-                () -> service.resolve(session, PRINCIPAL));
-        assertEquals("LLM_NOT_CONFIGURED", refused.getCode());
+        ChatModelResolutionService.Resolution resolved = service.resolve(session, PRINCIPAL);
+        assertEquals("p-intent", resolved.provider());
+        assertNull(resolved.providerConnectionId(),
+                "ambiguity is resolved by the target Run's connection admission, not by guessing");
     }
 }

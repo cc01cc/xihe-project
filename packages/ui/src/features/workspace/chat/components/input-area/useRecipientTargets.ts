@@ -48,6 +48,8 @@ export function useRecipientTargets(deps: {
     );
     // task-450（D-1273）：清空 chips 必须显式发 []（省略该键 = 旧单响应者路径，CP 会照常 fanOut）。
     const toTargetsTouched = ref(false);
+    /** 手动移除过的自动 TO：文本里还挂着这个 @Agent 时不再自动加回。 */
+    let toSuppressed = new Set<string>();
     /** 深链「不可满足」的用户可见面（`blocked_unsat` 的落点）。 */
     const unsatRecipients = ref<string[]>([]);
 
@@ -58,8 +60,18 @@ export function useRecipientTargets(deps: {
     });
 
     function onToTargetsFieldChange(ids: string[]): void {
+        for (const id of toTargetIds.value) {
+            if (!ids.includes(id)) toSuppressed.add(id);
+        }
+        for (const id of ids) toSuppressed.delete(id);
         toTargetIds.value = [...ids];
         toTargetsTouched.value = true;
+    }
+
+    function resetTo(): void {
+        toTargetIds.value = [];
+        toTargetsTouched.value = false;
+        toSuppressed = new Set<string>();
     }
 
     const ccIds = ref<string[]>([]);
@@ -141,7 +153,7 @@ export function useRecipientTargets(deps: {
      * 里先剔掉调用者自己那一行（`isSelfPrincipal`）。所以这里对齐的是**输入名册**：匹配规则
      * 一行未动，也不在结果上打补丁。</p>
      */
-    function mentionedParticipantIds(text: string): string[] {
+    function mentionedParticipants(text: string): SessionParticipantView[] {
         const mentionedRoster = roster().filter(
             (item) =>
                 !item.disabledAt &&
@@ -149,7 +161,7 @@ export function useRecipientTargets(deps: {
                 !isSelfPrincipalRow(item, deps.currentUserId.value),
         );
         if (mentionedRoster.length === 0 || !text.includes("@")) return [];
-        const ids: string[] = [];
+        const found: SessionParticipantView[] = [];
         let index = 0;
         while (index < text.length) {
             const at = text.indexOf("@", index);
@@ -178,11 +190,19 @@ export function useRecipientTargets(deps: {
                     bestTies += 1;
                 }
             }
-            if (best !== null && bestTies === 1 && !ids.includes(best.participantId)) {
-                ids.push(best.participantId);
+            if (
+                best !== null &&
+                bestTies === 1 &&
+                !found.some((item) => item.participantId === best.participantId)
+            ) {
+                found.push(best);
             }
         }
-        return ids;
+        return found;
+    }
+
+    function mentionedParticipantIds(text: string): string[] {
+        return mentionedParticipants(text).map((item) => item.participantId);
     }
 
     /** `@all` is a real fan-out target even though it never lands in the CC chip list. */
@@ -195,16 +215,36 @@ export function useRecipientTargets(deps: {
         return hasAllMention(text) || mentionedParticipantIds(text).length > 0;
     }
 
-    // 草稿变化时把 @命中 的参与者放进抄送 chips；文本不再含某个 @ 时解除它的手动移除压制。
-    function syncMentionsToCc(text: string): void {
-        const mentioned = mentionedParticipantIds(text);
+    /**
+     * task-2197: an `@Agent` is a TO target; a human mention keeps the existing notify-only CC
+     * meaning. The same token is never added to both: TO wins for Agents.
+     */
+    function syncMentionsToTargets(text: string): void {
+        const mentioned = mentionedParticipants(text);
+        const mentionedIds = mentioned.map((item) => item.participantId);
         for (const id of ccSuppressed) {
-            if (!mentioned.includes(id)) ccSuppressed.delete(id);
+            if (!mentionedIds.includes(id)) ccSuppressed.delete(id);
         }
-        const additions = mentioned.filter(
-            (id) => !ccIds.value.includes(id) && !ccSuppressed.has(id),
-        );
-        if (additions.length > 0) ccIds.value = [...ccIds.value, ...additions];
+        for (const id of toSuppressed) {
+            if (!mentionedIds.includes(id)) toSuppressed.delete(id);
+        }
+        const agentAdditions = mentioned
+            .filter((item) => item.principalKind === "AGENT")
+            .map((item) => item.participantId)
+            .filter((id) => !toTargetIds.value.includes(id) && !toSuppressed.has(id));
+        if (agentAdditions.length > 0) {
+            toTargetIds.value = [...toTargetIds.value, ...agentAdditions];
+        }
+        const ccAdditions = mentioned
+            .filter((item) => item.principalKind === "HUMAN")
+            .map((item) => item.participantId)
+            .filter(
+                (id) =>
+                    !ccIds.value.includes(id) &&
+                    !ccSuppressed.has(id) &&
+                    !toTargetIds.value.includes(id),
+            );
+        if (ccAdditions.length > 0) ccIds.value = [...ccIds.value, ...ccAdditions];
     }
 
     /** 深链预填一处 cc 时解除这些 id 的手动移除压制（预填优先于用户上一次的手动选择）。 */
@@ -229,8 +269,9 @@ export function useRecipientTargets(deps: {
         expandCc,
         collapseCc,
         resetCc,
+        resetTo,
         onCcFieldChange,
-        syncMentionsToCc,
+        syncMentionsToTargets,
         unsuppressCc,
     };
 }

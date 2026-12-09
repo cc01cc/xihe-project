@@ -150,7 +150,8 @@ public class SubmissionTrace {
      * <p>A disabled Agent stays listed in {@code session_participants} until enable restores it, so a
      * real {@code POST /api/v1/chat} could otherwise persist a Run before anyone noticed it was
      * disabled. The existing roster checks already refuse an explicit TO/as target whose roster row
-     * is disabled; this gate also covers {@code ROLE_PRIMARY} (which cannot be marked disabled) and
+     * is disabled; this gate also covers the historical single-responder row (which could not be
+     * marked disabled) and
      * answers the stable {@code AGENT_PRINCIPAL_DISABLED} code that {@link AgentAvailabilityGuard}
      * owns, so a refusal can be told apart from a missing recipient.</p>
      *

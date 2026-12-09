@@ -70,7 +70,7 @@ const hasAgentRecipient = computed(() =>
         : true,
 );
 
-/** Welcome copy may only promise replies when this session really has a PRIMARY agent. */
+/** Welcome copy may only promise replies when this session really has a default TO agent. */
 const hasDefaultTo = computed(() =>
     participantsStore.sessionId === props.sessionId && participantsStore.participants !== null
         ? participantsStore.hasDefaultToAgent

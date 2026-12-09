@@ -97,7 +97,7 @@ class SessionNoAgentSendIntegrationTest extends AbstractH2Test {
         assertTrue(chatRunRepository.findBySessionIdOrderByCreatedAtDescIdDesc(
                 sessionId, PageRequest.of(0, 10)).isEmpty());
 
-        sessionParticipantService.ensurePrimaryParticipant(
+        sessionParticipantService.ensureDefaultToParticipant(
                 UUID.fromString(sessionId), UUID.randomUUID().toString());
 
         List<SessionParticipantService.ParticipantView> participants =

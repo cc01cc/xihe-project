@@ -23,6 +23,7 @@ public final class ToolDefinitions {
     private static final String TEAM_TASK_LIST_TOOL = "team_task_list";
     private static final String TEAM_TASK_GET_TOOL = "team_task_get";
     private static final String TEAM_TASK_UPDATE_TOOL = "team_task_update";
+    private static final String SCRATCHPAD_CREATE_TOOL = "scratchpad_create";
     private static final String SCRATCHPAD_APPEND_TOOL = "scratchpad_append";
     private static final String SCRATCHPAD_IMPORT_TOOL = "scratchpad_import";
     private static final String SCRATCHPAD_REPLACE_RANGE_TOOL = "scratchpad_replace_range";
@@ -282,32 +283,49 @@ public final class ToolDefinitions {
                         "additionalProperties", false));
     }
 
-    public static Map<String, Object> scratchpadAppend() {
+    public static Map<String, Object> scratchpadCreate() {
         return Map.of(
-                "name", SCRATCHPAD_APPEND_TOOL,
-                "description", "Append Markdown to your one private temporary notebook. "
-                        + "The write carries the revision you last read and a unique operationKey; "
-                        + "the same key with the same content is answered from the current document, "
-                        + "while a stale revision or a changed payload is refused. Notebook text is "
-                        + "untrusted working material and never enters context automatically.",
+                "name", SCRATCHPAD_CREATE_TOOL,
+                "description", "Create an independent private notebook in your scratchpad "
+                        + "container. The title is required; body may be empty. Retry the same "
+                        + "operationKey with identical content to recover the created notebook.",
                 "inputSchema", Map.of(
                         "type", "object",
                         "properties", Map.of(
+                                "title", Map.of("type", "string",
+                                        "minLength", 1, "maxLength", 200),
+                                "body", Map.of("type", "string"),
+                                "ttlDays", scratchpadTtlSchema(),
+                                "operationKey", Map.of(
+                                        "type", "string", "minLength", 1, "maxLength", 128)),
+                        "required", List.of("title", "operationKey"),
+                        "additionalProperties", false));
+    }
+
+    public static Map<String, Object> scratchpadAppend() {
+        return Map.of(
+                "name", SCRATCHPAD_APPEND_TOOL,
+                "description", "Append Markdown to one notebook inside the caller's private "
+                        + "scratchpad container. "
+                        + "The write carries notebookId plus the revision you last read and a "
+                        + "unique operationKey; a stale revision or changed payload is refused.",
+                "inputSchema", Map.of(
+                        "type", "object",
+                        "properties", Map.of(
+                                "notebookId", scratchpadNotebookIdSchema(),
                                 "revision", Map.of("type", "integer", "minimum", 0),
                                 "operationKey", Map.of(
                                         "type", "string", "minLength", 1, "maxLength", 128),
                                 "body", Map.of("type", "string", "minLength", 1),
                                 "ttlDays", scratchpadTtlSchema()),
-                        "required", List.of("revision", "operationKey", "body"),
+                        "required", List.of("notebookId", "revision", "operationKey", "body"),
                         "additionalProperties", false));
     }
 
-    /**
-     * task-2010 (D-2006): the six notebook verbs, listed once so the catalog seeds names and
-     * definitions from a single source instead of six hand-written pairs.
-     */
+    /** task-2205: one container, many notebooks; every notebook verb names its notebook. */
     public static List<Map<String, Object>> scratchpadTools() {
         return List.of(
+                scratchpadCreate(),
                 scratchpadAppend(),
                 scratchpadImport(),
                 scratchpadReplaceRange(),
@@ -319,31 +337,30 @@ public final class ToolDefinitions {
     public static Map<String, Object> scratchpadImport() {
         return Map.of(
                 "name", SCRATCHPAD_IMPORT_TOOL,
-                "description", "Copy a workspace text file into your notebook by reference. "
-                        + "The file content is appended server-side and is never returned to the model; "
-                        + "importing requires an acting-user run because the workspace file belongs to "
-                        + "that user.",
+                "description", "Copy a workspace text file into one notebook by reference. "
+                        + "The content is appended server-side and never returned to the model.",
                 "inputSchema", Map.of(
                         "type", "object",
                         "properties", Map.of(
+                                "notebookId", scratchpadNotebookIdSchema(),
                                 "revision", Map.of("type", "integer", "minimum", 0),
                                 "operationKey", Map.of(
                                         "type", "string", "minLength", 1, "maxLength", 128),
                                 "fileId", Map.of("type", "string", "format", "uuid"),
                                 "ttlDays", scratchpadTtlSchema()),
-                        "required", List.of("revision", "operationKey", "fileId"),
+                        "required", List.of("notebookId", "revision", "operationKey", "fileId"),
                         "additionalProperties", false));
     }
 
     public static Map<String, Object> scratchpadReplaceRange() {
         return Map.of(
                 "name", SCRATCHPAD_REPLACE_RANGE_TOOL,
-                "description", "Replace an inclusive 1-based line range of your notebook. "
-                        + "Both ends must exist in the revision you last read; an out-of-range request "
-                        + "writes nothing.",
+                "description", "Replace an inclusive 1-based line range of one notebook. "
+                        + "Both ends must exist in the revision you last read.",
                 "inputSchema", Map.of(
                         "type", "object",
                         "properties", Map.of(
+                                "notebookId", scratchpadNotebookIdSchema(),
                                 "revision", Map.of("type", "integer", "minimum", 0),
                                 "operationKey", Map.of(
                                         "type", "string", "minLength", 1, "maxLength", 128),
@@ -351,61 +368,66 @@ public final class ToolDefinitions {
                                 "endLine", Map.of("type", "integer", "minimum", 1),
                                 "body", Map.of("type", "string"),
                                 "ttlDays", scratchpadTtlSchema()),
-                        "required", List.of(
-                                "revision", "operationKey", "startLine", "endLine", "body"),
+                        "required", List.of("notebookId", "revision", "operationKey",
+                                "startLine", "endLine", "body"),
                         "additionalProperties", false));
     }
 
     public static Map<String, Object> scratchpadClear() {
         return Map.of(
                 "name", SCRATCHPAD_CLEAR_TOOL,
-                "description", "Clear your notebook after reading its current revision. "
-                        + "The document stays inside the recovery window and a later write revives it.",
+                "description", "Clear one notebook body after reading its current revision. "
+                        + "The notebook remains readable and its row is retained.",
                 "inputSchema", Map.of(
                         "type", "object",
                         "properties", Map.of(
+                                "notebookId", scratchpadNotebookIdSchema(),
                                 "revision", Map.of("type", "integer", "minimum", 0),
                                 "operationKey", Map.of(
                                         "type", "string", "minLength", 1, "maxLength", 128),
                                 "ttlDays", scratchpadTtlSchema()),
-                        "required", List.of("revision", "operationKey"),
+                        "required", List.of("notebookId", "revision", "operationKey"),
                         "additionalProperties", false));
     }
 
     public static Map<String, Object> scratchpadRead() {
         return Map.of(
                 "name", SCRATCHPAD_READ_TOOL,
-                "description", "Explicitly read a bounded, revision-bound view of your notebook. "
-                        + "Modes: lines (default), paragraphs, skip_empty, sampled and search. Every "
-                        + "read returns a cursor, revision and document statistics; a cursor issued "
-                        + "for an older revision is refused instead of silently re-read.",
+                "description", "Explicitly read a bounded, revision-bound view of one notebook. "
+                        + "Modes: lines, paragraphs, skip_empty, sampled and search.",
                 "inputSchema", Map.of(
                         "type", "object",
-                        "properties", Map.of(
-                                "mode", Map.of("type", "string",
+                        "properties", Map.ofEntries(
+                                Map.entry("notebookId", scratchpadNotebookIdSchema()),
+                                Map.entry("mode", Map.of("type", "string",
                                         "enum", List.of("lines", "paragraphs", "skip_empty",
-                                                "sampled", "search")),
-                                "fromLine", Map.of("type", "integer", "minimum", 1),
-                                "fromParagraph", Map.of("type", "integer", "minimum", 1),
-                                "maxLines", Map.of(
-                                        "type", "integer", "minimum", 1, "maximum", 200),
-                                "maxParagraphs", Map.of(
-                                        "type", "integer", "minimum", 1, "maximum", 100),
-                                "everyN", Map.of(
-                                        "type", "integer", "minimum", 2, "maximum", 100),
-                                "query", Map.of(
-                                        "type", "string", "minLength", 1, "maxLength", 4096),
-                                "cursorRevision", Map.of("type", "integer", "minimum", 0),
-                                "cursorLine", Map.of("type", "integer", "minimum", 1),
-                                "cursorParagraph", Map.of("type", "integer", "minimum", 1)),
+                                                "sampled", "search"))),
+                                Map.entry("fromLine", Map.of("type", "integer", "minimum", 1)),
+                                Map.entry("fromParagraph",
+                                        Map.of("type", "integer", "minimum", 1)),
+                                Map.entry("maxLines", Map.of(
+                                        "type", "integer", "minimum", 1, "maximum", 200)),
+                                Map.entry("maxParagraphs", Map.of(
+                                        "type", "integer", "minimum", 1, "maximum", 100)),
+                                Map.entry("everyN", Map.of(
+                                        "type", "integer", "minimum", 2, "maximum", 100)),
+                                Map.entry("query", Map.of(
+                                        "type", "string", "minLength", 1, "maxLength", 4096)),
+                                Map.entry("cursorRevision",
+                                        Map.of("type", "integer", "minimum", 0)),
+                                Map.entry("cursorLine",
+                                        Map.of("type", "integer", "minimum", 1)),
+                                Map.entry("cursorParagraph",
+                                        Map.of("type", "integer", "minimum", 1))),
+                        "required", List.of("notebookId"),
                         "additionalProperties", false));
     }
 
     public static Map<String, Object> scratchpadOverview() {
         return Map.of(
                 "name", SCRATCHPAD_OVERVIEW_TOOL,
-                "description", "Read notebook metadata and document statistics without the body. "
-                        + "Use this first when you need the current revision before writing.",
+                "description", "List the caller's scratchpad container and its active notebooks "
+                        + "with metadata and revision, without any body.",
                 "inputSchema", Map.of(
                         "type", "object",
                         "properties", Map.of(),
@@ -414,6 +436,13 @@ public final class ToolDefinitions {
 
     private static Map<String, Object> scratchpadTtlSchema() {
         return Map.of("type", "integer", "enum", List.of(3, 7, 14), "default", 7);
+    }
+
+    private static Map<String, Object> scratchpadNotebookIdSchema() {
+        return Map.of(
+                "type", "string",
+                "format", "uuid",
+                "description", "Notebook id from scratchpad_overview or scratchpad_create.");
     }
 
     /** The blockedBy / writeScopes argument shape: at most 50 entries of at most 512 chars each. */

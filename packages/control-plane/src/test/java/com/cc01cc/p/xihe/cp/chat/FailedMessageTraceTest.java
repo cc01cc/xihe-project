@@ -102,7 +102,7 @@ class FailedMessageTraceTest extends AbstractIntegrationTest {
         Session session = new Session(workspace.getId().toString(), user.getId().toString(), "trace");
         session.setId(UUID.randomUUID());
         Session saved = sessionRepository.saveAndFlush(session);
-        sessionParticipantService.ensurePrimaryParticipant(saved.getId(),
+        sessionParticipantService.ensureDefaultToParticipant(saved.getId(),
                 principal.getId().toString());
         ChatBindingTestSupport.bind(saved, connection, apiRequestTemplates);
         saved.setModelProvider(null);

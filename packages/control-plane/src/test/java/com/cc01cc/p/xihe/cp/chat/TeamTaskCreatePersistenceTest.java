@@ -223,9 +223,11 @@ class TeamTaskCreatePersistenceTest extends AbstractReusableIntegrationTest {
         ChatBindingTestSupport.bindNewChatConnection(session, providerConnectionRepository,
                 apiRequestTemplates, userId);
         Session saved = sessionRepository.saveAndFlush(session);
-        participantRepository.saveAndFlush(new SessionParticipant(saved.getId(),
-                SessionParticipant.KIND_AGENT, principalId, SessionParticipant.ROLE_PRIMARY, 10,
-                SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS));
+        SessionParticipant participant = new SessionParticipant(saved.getId(),
+                SessionParticipant.KIND_AGENT, principalId, SessionParticipant.ROLE_MEMBER, 10,
+                SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS);
+        participant.setDeliveryDefaults(new String[] {SessionParticipant.DELIVERY_TO});
+        participantRepository.saveAndFlush(participant);
         return saved;
     }
 

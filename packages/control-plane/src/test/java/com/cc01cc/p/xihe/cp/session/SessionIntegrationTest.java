@@ -336,7 +336,7 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         UUID sessionId = UUID.fromString((String) created.getBody().get("id"));
         Session session = sessionRepository.findById(sessionId).orElseThrow();
         assertEquals(principal.getId(),
-                sessionParticipantRepository.primaryPrincipalId(session.getId()).orElse(null),
+                sessionParticipantRepository.defaultToPrincipalId(session.getId()).orElse(null),
                 "PLAN-0689 A7: Session creation writes the PRIMARY participant");
         // task-1373: no per-Session cap column any more; the binding row above is the only cap.
         assertEquals(0L, authorizationGrantRepository.countBySubjectTypeAndSubjectIdAndSource(

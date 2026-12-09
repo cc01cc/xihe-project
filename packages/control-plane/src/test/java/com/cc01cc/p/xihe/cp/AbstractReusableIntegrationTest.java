@@ -57,7 +57,7 @@ public abstract class AbstractReusableIntegrationTest {
     protected SessionParticipantService sessionParticipantService;
 
     protected void bindPrimaryParticipant(String sessionId, String agentPrincipalId) {
-        sessionParticipantService.ensurePrimaryParticipant(
+        sessionParticipantService.ensureDefaultToParticipant(
                 java.util.UUID.fromString(sessionId), agentPrincipalId);
     }
 

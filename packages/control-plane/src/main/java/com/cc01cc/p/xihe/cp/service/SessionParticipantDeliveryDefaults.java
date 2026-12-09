@@ -49,6 +49,41 @@ public final class SessionParticipantDeliveryDefaults {
         return stored == null ? null : List.copyOf(Arrays.asList(stored));
     }
 
+    /** True when the stored array carries the default-TO flag. */
+    public static boolean hasTo(String[] stored) {
+        if (stored == null) {
+            return false;
+        }
+        for (String value : stored) {
+            if (TO.equals(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns the stored defaults with the default-TO flag added or removed. Other flags keep their
+     * order; a {@code null} input is treated as "no defaults configured" and becomes an empty array
+     * only when the caller is asking for a concrete value.
+     */
+    public static String[] withTo(String[] stored, boolean enabled) {
+        LinkedHashSet<String> values = new LinkedHashSet<>();
+        if (stored != null) {
+            for (String value : stored) {
+                if (ALLOWED.contains(value)) {
+                    values.add(value);
+                }
+            }
+        }
+        if (enabled) {
+            values.add(TO);
+        } else {
+            values.remove(TO);
+        }
+        return values.toArray(String[]::new);
+    }
+
     private static CpApiException invalid() {
         return new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_DELIVERY_DEFAULTS_INVALID",
                 "deliveryDefaults may contain only to, cc, mention_only");

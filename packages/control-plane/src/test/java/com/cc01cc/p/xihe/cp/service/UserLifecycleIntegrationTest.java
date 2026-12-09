@@ -286,9 +286,11 @@ class UserLifecycleIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void bindAgentParticipant(Session session, UUID agentPrincipalId) {
-        sessionParticipants.saveAndFlush(new SessionParticipant(session.getId(),
-                SessionParticipant.KIND_AGENT, agentPrincipalId, SessionParticipant.ROLE_PRIMARY, 10,
-                SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS));
+        SessionParticipant participant = new SessionParticipant(session.getId(),
+                SessionParticipant.KIND_AGENT, agentPrincipalId, SessionParticipant.ROLE_MEMBER, 10,
+                SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS);
+        participant.setDeliveryDefaults(new String[] {SessionParticipant.DELIVERY_TO});
+        sessionParticipants.saveAndFlush(participant);
     }
 
     private ChatRun newRunningRun(Session session, UUID owner, UUID agentPrincipalId) {

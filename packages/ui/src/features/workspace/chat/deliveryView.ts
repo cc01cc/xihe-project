@@ -11,7 +11,7 @@ import { participantDisplayName } from "../components/participantInitials";
  *  - **被 @**：从正文 + 会话花名册**重建**（`@显示名` 完整 token 匹配）。这是可以稳的：
  *    @ 属于投递语义（A2 裁定「@ = to-audience」），不是纯文本装饰，重建不需要 wire 改动。
  *
- * 未知 id/名字一律**不渲染**（不拿 UUID 上屏、不猜 PRIMARY，与 D31-08/DEV-032 同口径）。
+ * 未知 id/名字一律**不渲染**（不拿 UUID 上屏、不猜默认回答者，与 D31-08/DEV-032 同口径）。
  */
 export interface ResolvedDelivery {
     /** 「发送→」主体显示名（V120 起是集合：一条消息可定向多个 agent，各自起 run）。 */

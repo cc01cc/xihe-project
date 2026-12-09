@@ -111,13 +111,13 @@ const inheritanceSourceLabel = computed(() => {
 
 /**
  * 本动作走既有 `PATCH /api/v1/sessions/{id}`，其写门是会话创建者本人
- * （`SessionService#lockCurrentForMutation` 的 `userId.equals`）。owner 事实来自参与者投影：
- * `role=OWNER` + `selfOwned`，不是工作区角色名特判，也不拿 `SessionConfigWriteGuard` 授权。
+ * （`SessionService#lockCurrentForMutation` 的 `userId.equals`）。owner 事实来自会话读模型
+ * `ownerUserId`（sessions.user_id 投影），不是参与者行或工作区角色名特判。
  */
-const isSessionOwner = computed(() =>
-    (participantsStore.participants ?? []).some(
-        (item) => item.role === "OWNER" && item.selfOwned === true,
-    ),
+const isSessionOwner = computed(
+    () =>
+        Boolean(sessionRow.value?.ownerUserId) &&
+        sessionRow.value?.ownerUserId === authStore.user?.id,
 );
 const canWriteModel = computed(() => isSessionOwner.value);
 const permissionKnown = computed(() => participantsStore.participants !== null);

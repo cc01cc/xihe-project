@@ -70,7 +70,7 @@ public abstract class AbstractIntegrationTest {
      * the repository with only a snapshot is no longer a valid agent Session.
      */
     protected void bindPrimaryParticipant(String sessionId, String agentPrincipalId) {
-        sessionParticipantService.ensurePrimaryParticipant(
+        sessionParticipantService.ensureDefaultToParticipant(
                 java.util.UUID.fromString(sessionId), agentPrincipalId);
     }
 

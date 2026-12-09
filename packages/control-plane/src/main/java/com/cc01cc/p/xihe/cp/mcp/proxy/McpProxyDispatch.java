@@ -302,7 +302,7 @@ public class McpProxyDispatch {
             // PLAN-0689 A3b (T1.3 / design §3-A): D28-43's premise was "capture used the Session's
             // Agent principal", so the legacy fallback had to match it. Capture is run-based now
             // (ChatSubmissionService stamps the run), so this read must be the run's stamp too. A
-            // run without a stamp is refused rather than borrowing the Session's PRIMARY row.
+            // run without a stamp is refused rather than borrowing the Session's default-TO row.
             String principalId = chatRunStatusReadService.agentPrincipalIdByRunId(runId)
                     .map(UUID::toString)
                     .orElseThrow(() -> new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",

@@ -54,7 +54,7 @@ const props = withDefaults(
         message: Message;
         isStreaming?: boolean;
         branchBusy?: boolean;
-        /** PLAN-0631 D31-09: roster attribution; `undefined` renders no identity row (never PRIMARY). */
+        /** PLAN-0631 D31-09: roster attribution; `undefined` renders no identity row. */
         responder?: SessionParticipantView;
         /**
          * PLAN-0659 T1.2：给**过程行**挂 actor 徽标。只在混主体线程为 true（单主体线程重复
@@ -74,7 +74,7 @@ const { t } = useI18n();
 
 /**
  * PLAN-0659 T1.2：该消息的产出主体。只从服务端归因派生（`responder`），没有归因就没有
- * actor —— 与身份行同一口径，不猜 PRIMARY。颜色中立，靠首字母 + 名字。
+ * actor —— 与身份行同一口径，不猜默认回答者。颜色中立，靠首字母 + 名字。
  */
 const actorOfMessage = computed(() =>
     actorOf(props.responder, t("workspace.participantUnknownName")),
@@ -187,7 +187,6 @@ const responderInitials = computed(() =>
 
 const ROLE_KEYS: Record<SessionParticipantRole, string> = {
     OWNER: "workspace.participantRoleOwner",
-    PRIMARY: "workspace.participantRolePrimary",
     MEMBER: "workspace.participantRoleMember",
     GUARD: "workspace.participantRoleGuardBuiltin",
 };
@@ -501,7 +500,7 @@ onUnmounted(() => {
             <!--
                 PLAN-0631 D31-09: identity row, reusing the shipped-but-unused MessageHeader.
                 Only rendered for a **server-attributed** responder that is not the caller;
-                no attribution ⇒ nothing (never PRIMARY).
+                no attribution ⇒ nothing (never guess a default responder).
             -->
             <MessageHeader
                 v-if="showResponder"

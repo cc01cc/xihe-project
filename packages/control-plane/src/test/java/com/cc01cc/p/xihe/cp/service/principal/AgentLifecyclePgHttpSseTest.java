@@ -151,14 +151,14 @@ class AgentLifecyclePgHttpSseTest extends AbstractIntegrationTest {
         List<SessionParticipant> newRows = participants.findBySessionIdOrderByOrderIndexAsc(newSessionId);
         SessionParticipant primary = newRows.stream()
                 .filter(row -> SessionParticipant.KIND_AGENT.equals(row.getPrincipalKind()))
-                .filter(row -> SessionParticipant.ROLE_PRIMARY.equals(row.getRole()))
+                .filter(SessionParticipant::hasDefaultTo)
                 .findFirst().orElseThrow();
         assertEquals(agentId, primary.getPrincipalId(),
-                "the enabled Agent is bound as the PRIMARY of a new Session");
+                  "the enabled Agent is bound as the default TO of a new Session");
         assertEquals(1L, newRows.stream()
                 .filter(row -> SessionParticipant.KIND_AGENT.equals(row.getPrincipalKind())
-                        && SessionParticipant.ROLE_PRIMARY.equals(row.getRole()))
-                .count(), "exactly one Agent PRIMARY row");
+                        && row.hasDefaultTo())
+                  .count(), "exactly one Agent default-TO row");
         assertEquals("cancelled", runs.findById(run.getId()).orElseThrow().getStatus(),
                 "the old run is never resurrected by enable");
     }

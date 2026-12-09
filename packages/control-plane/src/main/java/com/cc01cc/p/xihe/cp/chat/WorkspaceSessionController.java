@@ -50,9 +50,9 @@ public class WorkspaceSessionController {
         try {
             Session session = sessionCreationService.create(TenantContext.getUserId(), workspaceId, workspaceHeader,
                     SessionRequests.paramsFrom(request));
-            // PLAN-0689 A2c: the created view's agentPrincipalId is the PRIMARY participant row
+            // task-2197: the created view's agentPrincipalId is the default-TO participant row
             // (null when the Session has none — display class, no exception, no column fallback).
-            UUID primaryPrincipalId = sessionParticipantService.primaryPrincipalIdFor(session.getId()).orElse(null);
+            UUID primaryPrincipalId = sessionParticipantService.defaultToPrincipalIdFor(session.getId()).orElse(null);
             var effective = sessionService == null ? null
                     : sessionService.effectiveWorkingRoot(session).orElse(null);
             return ResponseEntity.status(HttpStatus.CREATED)

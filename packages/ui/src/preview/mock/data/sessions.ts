@@ -90,7 +90,7 @@ const LONG_LOG = [
 /** 长代码行（code 桶）：单行 180+ 字符的 TypeScript。 */
 const LONG_CODE = [
     "export async function persistChunkBatch(sessionId: string, runId: string, chunks: ReadonlyArray<IngestionChunk>, options: PersistOptions = {}): Promise<PersistOutcome> {",
-    "    const outcome = await durableMessageStore.appendWithinTransaction(sessionId, runId, chunks.map((chunk) => ({ sequence: chunk.sequence, payload: chunk.payload, participantId: options.participantId ?? PRIMARY_PARTICIPANT })), { retry: options.retry ?? 3, backoffMs: options.backoffMs ?? 250 });",
+    "    const outcome = await durableMessageStore.appendWithinTransaction(sessionId, runId, chunks.map((chunk) => ({ sequence: chunk.sequence, payload: chunk.payload, participantId: options.participantId ?? DEFAULT_TO_PARTICIPANT })), { retry: options.retry ?? 3, backoffMs: options.backoffMs ?? 250 });",
     '    if (outcome.kind === "sequence-gap") return { kind: "partial", retryable: true, detail: outcome.detail };',
     '    return { kind: "committed", written: outcome.written, lastSequence: outcome.lastSequence };',
     "}",
@@ -407,7 +407,8 @@ export const mockSessionParticipants = [
         participantId: "d1f0c4d2-7b3e-4c55-8f10-5d2c9b000402",
         principalKind: "AGENT",
         principalId: MOCK_SESSION_PRINCIPAL_ID,
-        role: "PRIMARY",
+        role: "MEMBER",
+        deliveryDefaults: ["to"],
         orderIndex: 10,
         wakePolicy: "ALL_MESSAGES",
         respondPolicy: "ALWAYS",

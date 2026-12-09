@@ -152,12 +152,18 @@ public class ChatSubmissionService {
 
     /**
      * Pre-submit readiness uses the same effective resolution chain as durable admission.
-     * {@code null} means no Session binding, no PRIMARY Agent intent and no workspace/user/instance
+     * {@code null} means no Session binding, no default-TO Agent intent and no workspace/user/instance
      * profile exists; malformed or ambiguous configuration still throws its existing problem.
      */
     public ChatModelResolutionService.Resolution resolveEffectiveModelOrNull(
             Session session, String primaryAgentPrincipalId) {
         return modelResolution.resolveOrNull(session, primaryAgentPrincipalId);
+    }
+
+    /** task-2197: one TO target's own model connection, independent of the other targets. */
+    public ChatModelResolutionService.Resolution resolveTargetModelOrNull(
+            Session session, String agentPrincipalId) {
+        return modelResolution.resolveForTarget(session, agentPrincipalId);
     }
 
     /**
@@ -254,12 +260,12 @@ public class ChatSubmissionService {
 
     /**
      * R1 (PLAN-0623): record who answered. The TO-owned responder wins (already authorized by the
-     * controller); otherwise the PRIMARY participant answers; a Session with neither keeps NULL —
+     * controller); otherwise the default-TO participant answers; a Session with neither keeps NULL —
      * the same "never invent a responder" rule the V92 backfill follows.
      *
      * <p>`chat_runs.agent_principal_id` carries a FK to agent_principals (V92), so only an AGENT
      * responder can be recorded here. Persist has already stamped the admission responder (the
-     * session_participants PRIMARY row — BL-280); the main submission narrows that stamp to the
+     * session_participants default-TO member row — BL-280); the main submission narrows that stamp to the
      * actual responder, and a HUMAN responder <b>clears</b> it — the human id can never be stored,
      * and leaving the agent stamp would misname who answered (the PLAN-0669 participant
      * attribution carries the human).</p>
@@ -677,7 +683,7 @@ public class ChatSubmissionService {
      * {@code chat_runs.agent_principal_id}, the responder recorded at admission; ② nothing ⇒
      * {@code null}. The former step "fall back to {@code sessions.agent_principal_id}" is gone with
      * the column: every persisted Run now stamps its own responder at admission, so a Run without one
-     * genuinely has no responder. Never guess PRIMARY here: the attribution feeds a user-visible
+     * genuinely has no responder. Never guess a default responder here: the attribution feeds a user-visible
      * badge, and a wrong actor is worse than an absent one (review round-01 §2).</p>
      */
     private UUID resolveResponderParticipantId(String sessionId, ChatRun run) {

@@ -42,8 +42,10 @@ function toSession(record: ApiSession): Session {
         createdAt: record.createdAt ?? now,
         updatedAt: record.updatedAt ?? record.createdAt ?? now,
         workspaceId: record.workspaceId,
-        // PLAN-0689 D-54: read-only projection of the Session PRIMARY participant; never written back.
+        // task-2197: read-only projection of the Session's first default-TO Agent; never written back.
         agentPrincipalId: record.agentPrincipalId ?? null,
+        // task-2197: owner comes from sessions.user_id, not a participant row; never written back.
+        ownerUserId: record.ownerUserId ?? null,
         isolation: record.isolation,
         kind: record.kind ?? null,
         spawnedFromSessionId: record.spawnedFromSessionId ?? null,

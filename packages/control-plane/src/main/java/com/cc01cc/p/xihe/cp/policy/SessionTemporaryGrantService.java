@@ -38,7 +38,7 @@ import java.util.UUID;
  *       covers a different root), and capability atoms ({@code cap:*}) are refused outright: this
  *       table carries action atoms only. A token can therefore never hand out authority the issuer
  *       did not have.</li>
- *   <li><b>G3</b> — leaf-only: the row is written with the session's own PRIMARY principal and is
+ *   <li><b>G3</b> — leaf-only: the row is written with the session's own default-TO principal and is
  *       read back only for the request's own session id, so it neither inherits from a parent
  *       session nor propagates to a spawned child.</li>
  * </ul>
@@ -93,7 +93,7 @@ public class SessionTemporaryGrantService {
      *        resource means the wildcard, exactly as in {@code grants.permissions}
      * @param ttlSeconds requested lifetime; {@code null} means {@link #DEFAULT_TTL_SECONDS}
      * @throws CpApiException 400 for a malformed request/TTL, 403 for a gate, 404 for an unreadable
-     *         session, 409 when the session has no PRIMARY principal yet
+     *         session, 409 when the session has no default-TO principal yet
      */
     @Transactional
     public SessionTemporaryGrant issue(String actorId, String workspaceId, String sessionId,
@@ -304,7 +304,7 @@ public class SessionTemporaryGrantService {
         });
     }
 
-    /** G3: the token belongs to the session's own PRIMARY agent principal, never to a caller-supplied id. */
+    /** G3: the token belongs to the session's own default-TO agent principal, never to a caller-supplied id. */
     private UUID leafPrincipalId(String sessionId) {
         UUID sessionUuid = parseUuid(sessionId);
         String principalId = sessionUuid == null ? null

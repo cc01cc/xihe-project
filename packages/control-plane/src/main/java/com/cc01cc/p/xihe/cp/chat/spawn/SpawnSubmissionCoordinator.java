@@ -286,7 +286,7 @@ public class SpawnSubmissionCoordinator {
         // Session's frozen snapshot with the chosen principal's current cap. That input is dropped —
         // a run's cap is resolved live from its own principal (run stamp / lease cap) — while the
         // snapshot column survives (A7/D-54) as an authorization input: the write below stores the
-        // PRIMARY's binding-time cap. The child principal's active binding is still re-validated
+        // the default TO's binding-time cap. The child principal's active binding is still re-validated
         // below in persist() → bindOrValidateAgentSession → resolveAgent + requireActiveWorkspaceBinding.
         if (authorization.approvalGrantId() != null
                 && !approvalService.consumeApprovedGrant(authorization.approvalGrantId(), parentRun.getUserId(),
@@ -383,7 +383,7 @@ public class SpawnSubmissionCoordinator {
 
     /**
      * PLAN-0678 T2.2 (BL-347) + PLAN-0689 A1: the parent must have a usable agent principal on the
-     * initiating Run, and its Session a PRIMARY roster row. Same two refusals, moved out of the
+     * initiating Run, and its Session a default-TO roster row. Same two refusals, moved out of the
      * transaction body so {@code createSpawnFromParent} stays under the review length limit.
      */
     private void requireParentInteractionSurface(Session parentSession, ChatRun parentRun,

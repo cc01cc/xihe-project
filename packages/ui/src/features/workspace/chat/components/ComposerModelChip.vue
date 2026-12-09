@@ -5,7 +5,7 @@ import { useRouter } from "vue-router";
 import { useConfigStore } from "../../../../stores/config";
 import { useAuthStore } from "../../../../stores/auth";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
-import { primaryAgentPrincipalId } from "../modelDisplay";
+import { defaultAgentPrincipalId } from "../modelDisplay";
 import type { SessionParticipantView } from "../../../../types/participant";
 import { logger } from "../../../../lib/logger";
 import Dialog from "../../../../components/ui/dialog/Dialog.vue";
@@ -43,7 +43,7 @@ const props = defineProps<{
     responderNames?: string[];
     /**
      * task-1476：本次显式选中的 TO 参与者 id（父层 `activeToTargetIds`）。连接状态按**会话参与者**
-     * 逐个求值，需要 id 才能从名册拿到各自智能体的模型绑定；不传则回落到默认 PRIMARY 智能体。
+     * 逐个求值，需要 id 才能从名册拿到各自智能体的模型绑定；不传则回落到默认 TO 智能体。
      */
     responderIds?: string[];
     /** 宿主页的导航回调（`ChatPanel.openProviderSettings`）；本组件不自己拼路由。 */
@@ -64,8 +64,8 @@ const source = computed(() =>
  * 连接列表。每个参与者对应一个智能体，其「连接」落到该智能体的模型绑定
  * （参与者 view 的 `defaultModelProvider` / `defaultModelName`，CP `SessionParticipantView` 投影）。
  *
- * <p>作答者集合 = 显式 TO 里的 AGENT（`responderIds`，父层已按候选过滤）或默认的 PRIMARY
- * AGENT（与 CP `admissionPrincipalId` 同口径，见 `primaryAgentPrincipalId`）。会话没有参与者、
+ * <p>作答者集合 = 显式 TO 里的 AGENT（`responderIds`，父层已按候选过滤）或默认 TO
+ * AGENT（与 CP 默认 TO 同口径，见 `defaultAgentPrincipalId`）。会话没有参与者、
  * 或没有任何作答智能体时，整枚 chip 不渲染（空态由输入区那行「本会话还没有智能体」承载）。</p>
  */
 const participantsStore = useSessionParticipantsStore();
@@ -93,7 +93,7 @@ const rosterSettled = computed(
 const responderAgents = computed<SessionParticipantView[]>(() => {
     const parts = participantsStore.participants ?? [];
     const explicit = new Set(props.responderIds);
-    const primaryId = primaryAgentPrincipalId(parts);
+    const primaryId = defaultAgentPrincipalId(parts);
     const chosen =
         explicit.size > 0
             ? parts.filter((item) => explicit.has(item.participantId))

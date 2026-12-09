@@ -123,7 +123,8 @@ function participant(overrides: Partial<SessionParticipantView> = {}): SessionPa
         principalKind: "AGENT",
         principalId: "agent-primary",
         displayName: "Alpha",
-        role: "PRIMARY",
+        role: "MEMBER",
+        deliveryDefaults: ["to"],
         orderIndex: 10,
         wakePolicy: "ALL_MESSAGES",
         respondPolicy: "ALWAYS",
@@ -418,7 +419,7 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
         expect(chip.classes()).not.toContain("border-amber-500/60");
     });
 
-    it("显式多 TO 与默认 PRIMARY 都跟随 source 的一级状态", async () => {
+    it("显式多 TO 与默认 TO 都跟随 source 的一级状态", async () => {
         seedRoster([
             participant({ defaultModelProvider: null, defaultModelName: null }),
             participant({

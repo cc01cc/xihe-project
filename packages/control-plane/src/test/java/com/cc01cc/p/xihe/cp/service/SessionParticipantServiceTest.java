@@ -189,42 +189,38 @@ class SessionParticipantServiceTest {
         verify(participants).save(member);
     }
 
-    // ------------------------------------------------------------ D23-13 PRIMARY
+    // ------------------------------------------------------------ task-2197 role vocabulary
 
     @Test
-    void aSecondPrimaryIsRefusedWithABusinessCode() {
+    void theHistoricalPrimaryRoleIsNoLongerAccepted() {
         CpApiException refused = assertThrows(CpApiException.class, () -> service.add(OWNER,
                 WORKSPACE, SESSION_ID.toString(), new SessionParticipantService.AddRequest(
                         "AGENT", AGENT_ID.toString(), "PRIMARY", null, null, null, null)));
-        assertEquals("PARTICIPANT_PRIMARY_EXISTS", refused.getCode(),
-                "D23-13: a second PRIMARY is a conflict, never a 500");
-        assertEquals(HttpStatus.CONFLICT, refused.getStatus());
+        assertEquals("PARTICIPANT_INVALID_ROLE", refused.getCode(),
+                "task-2197: PRIMARY is not a participant role any more");
+        assertEquals(HttpStatus.BAD_REQUEST, refused.getStatus());
     }
 
     @Test
-    void thePrimaryCannotBeRemovedOrDowngraded() {
-        SessionParticipant primary = new SessionParticipant(SESSION_ID, "AGENT", AGENT_ID,
-                "PRIMARY", 10, "ALL_MESSAGES", "ALWAYS");
-        when(participants.findByIdAndSessionId(primary.getId(), SESSION_ID))
-                .thenReturn(Optional.of(primary));
+    void aDefaultToMemberIsRemovableAndCannotBecomePrimary() {
+        SessionParticipant member = new SessionParticipant(SESSION_ID, "AGENT", AGENT_ID,
+                "MEMBER", 10, "ALL_MESSAGES", "ALWAYS");
+        member.setDeliveryDefaults(new String[] {SessionParticipant.DELIVERY_TO});
+        when(participants.findByIdAndSessionId(member.getId(), SESSION_ID))
+                .thenReturn(Optional.of(member));
 
-        CpApiException removed = assertThrows(CpApiException.class,
-                () -> service.remove(OWNER, WORKSPACE, SESSION_ID.toString(),
-                        primary.getId().toString()));
-        assertEquals("PARTICIPANT_PRIMARY_IMMUTABLE", removed.getCode(),
-                "D23-13: PRIMARY is irreducible — a new session is the way to replace it");
-        assertEquals(HttpStatus.FORBIDDEN, removed.getStatus());
+        service.remove(OWNER, WORKSPACE, SESSION_ID.toString(), member.getId().toString());
+        assertNotNull(member.getDisabledAt(), "task-2197: a default TO row is a normal member");
 
-        CpApiException downgraded = assertThrows(CpApiException.class,
+        CpApiException refused = assertThrows(CpApiException.class,
                 () -> service.update(OWNER, WORKSPACE, SESSION_ID.toString(),
-                        primary.getId().toString(),
-                        new SessionParticipantService.UpdateRequest("MEMBER", null, null, null, null, null)));
-        assertEquals("PARTICIPANT_PRIMARY_IMMUTABLE", downgraded.getCode(),
-                "D23-13: PRIMARY is not transferable");
+                        member.getId().toString(),
+                        new SessionParticipantService.UpdateRequest("PRIMARY", null, null, null, null, null)));
+        assertEquals("PARTICIPANT_INVALID_ROLE", refused.getCode());
     }
 
     @Test
-    void aMemberCannotBePromotedToPrimary() {
+    void aMemberCannotBePromotedToTheRetiredPrimaryRole() {
         SessionParticipant member = new SessionParticipant(SESSION_ID, "AGENT", AGENT_ID,
                 "MEMBER", 20, "MENTION", "WHEN_MENTIONED");
         when(participants.findByIdAndSessionId(member.getId(), SESSION_ID))
@@ -234,7 +230,7 @@ class SessionParticipantServiceTest {
                 () -> service.update(OWNER, WORKSPACE, SESSION_ID.toString(),
                         member.getId().toString(),
                         new SessionParticipantService.UpdateRequest("PRIMARY", null, null, null, null, null)));
-        assertEquals("PARTICIPANT_PRIMARY_EXISTS", refused.getCode());
+        assertEquals("PARTICIPANT_INVALID_ROLE", refused.getCode());
     }
 
     @Test
@@ -355,7 +351,7 @@ class SessionParticipantServiceTest {
     @Test
     void theCapabilityBlockGatesTheUiBeforeTheClick() {
         SessionParticipant primary = new SessionParticipant(SESSION_ID, "AGENT", AGENT_ID,
-                "PRIMARY", 10, "ALL_MESSAGES", "ALWAYS");
+                "MEMBER", 10, "ALL_MESSAGES", "ALWAYS");
         when(participants.findBySessionIdOrderByOrderIndexAsc(SESSION_ID))
                 .thenReturn(List.of(primary));
 
@@ -472,7 +468,7 @@ class SessionParticipantServiceTest {
         when(grants.allowsUserOnly(any())).thenReturn(true);
 
         SessionParticipant agentRow = new SessionParticipant(SESSION_ID, "AGENT", AGENT_ID,
-                "PRIMARY", 10, "ALL_MESSAGES", "ALWAYS");
+                "MEMBER", 10, "ALL_MESSAGES", "ALWAYS");
         when(participants.findByIdAndSessionId(agentRow.getId(), SESSION_ID))
                 .thenReturn(Optional.of(agentRow));
 
@@ -486,7 +482,7 @@ class SessionParticipantServiceTest {
     @Test
     void theConversationOwnerMaySpeakForAnyActiveAgentMember() {
         SessionParticipant agentRow = new SessionParticipant(SESSION_ID, "AGENT", AGENT_ID,
-                "PRIMARY", 10, "ALL_MESSAGES", "ALWAYS");
+                "MEMBER", 10, "ALL_MESSAGES", "ALWAYS");
         when(participants.findByIdAndSessionId(agentRow.getId(), SESSION_ID))
                 .thenReturn(Optional.of(agentRow));
         AgentPrincipal member = mock(AgentPrincipal.class);
@@ -508,7 +504,7 @@ class SessionParticipantServiceTest {
     @Test
     void agentRowsCarryTheModelIntentAndSourceWhileHumanRowsStayNull() {
         SessionParticipant agentRow = new SessionParticipant(SESSION_ID, "AGENT", AGENT_ID,
-                "PRIMARY", 10, "ALL_MESSAGES", "ALWAYS");
+                "MEMBER", 10, "ALL_MESSAGES", "ALWAYS");
         SessionParticipant humanRow = new SessionParticipant(SESSION_ID, "HUMAN", HUMAN_ID,
                 "MEMBER", 20, "MENTION", "WHEN_MENTIONED");
         when(participants.findBySessionIdOrderByOrderIndexAsc(SESSION_ID))

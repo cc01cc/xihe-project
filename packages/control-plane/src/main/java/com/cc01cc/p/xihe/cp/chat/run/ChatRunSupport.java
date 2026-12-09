@@ -26,16 +26,6 @@ class ChatRunSupport {
                 && userId.equalsIgnoreCase(principalId.toString());
     }
 
-    String primaryParticipantId(String userId, String workspaceId, String sessionId) {
-        try {
-            SessionParticipantService.Responder primary =
-                    c.sessionParticipantService.responderFor(UUID.fromString(sessionId), null);
-            return primary == null ? null : primary.participantId().toString();
-        } catch (RuntimeException noPrimary) {
-            return null;
-        }
-    }
-
     /**
      * task-1512/task-1528: does this Session have an eligible <b>agent</b> recipient? The roster
      * always holds the human owner since task-1528, so "any participant" is no longer the right
@@ -78,72 +68,20 @@ class ChatRunSupport {
     }
 
     /**
-     * task-1365：TO 拥有本 Run 时只解析那一个；否则按每个成员自己的 {@code respond_policy}
-     * 求值：ALWAYS 全响应，WHEN_MENTIONED/JUDGE 仅在本消息 @ 到时响应，MUTED 永不响应。
-     *
-     * <p>空列表表示没有按策略命中的回答者；task-1673 之后“TO 字段省略”由调用方直接走
-     * message-only，不依赖本方法。显式 TO=[] 仍保留 D-1273 的 suppress 路径。</p>
+     * task-2197: a Run's answering identity is exactly its TO target. The former
+     * {@code respond_policy} scan and the single-role fallback are gone — a Session's default TO
+     * set is the only non-explicit source of multiple responders, and it is resolved by
+     * {@code SessionDefaultToService} before this point.
      */
-    List<SessionParticipantService.Responder> respondersFor(String userId, String workspaceId,
-                                                           String sessionId, String content,
+    List<SessionParticipantService.Responder> respondersFor(String sessionId,
                                                            String responderParticipantId) {
-        UUID sessionUuid = UUID.fromString(sessionId);
-        if (responderParticipantId != null && !responderParticipantId.isBlank()) {
-            SessionParticipantService.Responder explicit =
-                    c.sessionParticipantService.responderFor(sessionUuid, responderParticipantId);
-            return explicit == null ? List.of() : List.of(explicit);
+        if (responderParticipantId == null || responderParticipantId.isBlank()) {
+            return List.of();
         }
-        List<MentionParser.RosterEntry> roster = mentionRoster(userId, workspaceId, sessionId);
-        java.util.Set<UUID> mentioned = new java.util.HashSet<>();
-        for (MentionParser.Mention mention : MentionParser.parse(
-                content == null ? "" : content, roster).mentions()) {
-            mentioned.add(mention.participantId());
-        }
-        List<SessionParticipantService.Responder> responders = new ArrayList<>();
-        try {
-            for (SessionParticipantService.ParticipantView view
-                    : c.sessionParticipantService.list(userId, workspaceId, sessionId).participants()) {
-                if (!SessionParticipant.KIND_AGENT.equals(view.principalKind())
-                        || view.disabledAt() != null) {
-                    continue;
-                }
-                String policy = view.respondPolicy();
-                if (SessionParticipant.RESPOND_MUTED.equals(policy)) {
-                    continue;
-                }
-                boolean responds = SessionParticipant.RESPOND_ALWAYS.equals(policy)
-                        || ((SessionParticipant.RESPOND_WHEN_MENTIONED.equals(policy)
-                                || SessionParticipant.RESPOND_JUDGE.equals(policy))
-                                && mentioned.contains(view.participantId()));
-                if (responds) {
-                    responders.add(new SessionParticipantService.Responder(
-                            view.participantId(), view.principalKind(), view.principalId()));
-                }
-            }
-        } catch (RuntimeException noRoster) {
-            ChatController.logger.warn("[LIFECYCLE] service=cp event=responder_roster_unavailable "
-                            + "sessionId={} requestId={} reason={}", sessionId, requestIdOrNull(),
-                    noRoster.getClass().getSimpleName());
-            responders.clear();
-        }
-        if (responders.isEmpty()) {
-            SessionParticipantService.Responder legacy =
-                    c.sessionParticipantService.responderFor(sessionUuid, null);
-            return legacy == null ? List.of() : List.of(legacy);
-        }
-        // 旧语义里 PRIMARY 是缺省回答者：多回答者时仍让它排在第一位，run 归属不变。
-        String primaryId = primaryParticipantId(userId, workspaceId, sessionId);
-        if (primaryId != null) {
-            for (int i = 0; i < responders.size(); i++) {
-                if (primaryId.equalsIgnoreCase(responders.get(i).participantId().toString())) {
-                    if (i > 0) {
-                        responders.add(0, responders.remove(i));
-                    }
-                    break;
-                }
-            }
-        }
-        return List.copyOf(responders);
+        SessionParticipantService.Responder explicit =
+                c.sessionParticipantService.responderFor(UUID.fromString(sessionId),
+                        responderParticipantId);
+        return explicit == null ? List.of() : List.of(explicit);
     }
 
     List<MentionParser.RosterEntry> mentionRoster(String userId, String workspaceId,

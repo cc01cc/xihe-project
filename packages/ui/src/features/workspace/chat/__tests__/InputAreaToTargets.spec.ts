@@ -122,7 +122,8 @@ function roster(): SessionParticipantView[] {
         participant({
             participantId: PRIMARY_ID,
             displayName: "Alpha",
-            role: "PRIMARY",
+            role: "MEMBER",
+            deliveryDefaults: ["to"],
             orderIndex: 10,
         }),
         participant({ participantId: HELPER_ID, displayName: "Helper", orderIndex: 30 }),
@@ -538,7 +539,8 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
         await wrapper.get('[data-testid="chat-input"]').setValue("@Alpha ");
         await flushPromises();
 
-        expect(wrapper.findAll('[data-testid="cc-chip"]')).toHaveLength(1);
+        // task-2197: @Agent joins the current TO, not CC.
+        expect(wrapper.findAll('[data-testid="to-targets-chip"]')).toHaveLength(1);
         expect(wrapper.find(HINT).exists()).toBe(false);
     });
 

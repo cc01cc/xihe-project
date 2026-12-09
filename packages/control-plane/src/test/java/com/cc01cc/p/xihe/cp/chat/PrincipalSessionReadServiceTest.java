@@ -60,21 +60,18 @@ class PrincipalSessionReadServiceTest {
 
     @Test
     void countsEveryParticipantRoleAndKeepsCountsCompleteUnderLimit() {
-        Session primary = session("aaaaaaaa-0000-4000-8000-000000000001", "PRIMARY one",
-                Instant.parse("2026-11-20T10:00:00Z"), false);
         Session member = session("aaaaaaaa-0000-4000-8000-000000000002", "MEMBER two",
                 Instant.parse("2026-11-21T10:00:00Z"), false);
         Session guard = session("aaaaaaaa-0000-4000-8000-000000000003", "GUARD three",
                 Instant.parse("2026-11-22T10:00:00Z"), false);
-        stubRole(SessionParticipant.ROLE_PRIMARY, participant(primary.getId(), "PRIMARY", null));
         stubRole(SessionParticipant.ROLE_MEMBER, participant(member.getId(), "MEMBER", null));
         stubRole(SessionParticipant.ROLE_GUARD, participant(guard.getId(), "GUARD", null));
-        when(sessions.findAllById(any())).thenReturn(List.of(primary, member, guard));
+        when(sessions.findAllById(any())).thenReturn(List.of(member, guard));
 
         PrincipalSessionReadService.Response response =
                 service.read(OWNER, WORKSPACE, PRINCIPAL, false, 1);
 
-        assertEquals(new PrincipalSessionReadService.Counts(3, 1, 1, 1), response.counts());
+        assertEquals(new PrincipalSessionReadService.Counts(2, 0, 1, 1), response.counts());
         assertEquals(1, response.sessions().size(), "limit caps rows, never counts");
         assertTrue(response.truncated());
         assertEquals(1, response.limit());
@@ -124,8 +121,9 @@ class PrincipalSessionReadServiceTest {
         Session otherWorkspace = session("dddddddd-0000-4000-8000-000000000003", "elsewhere",
                 Instant.parse("2026-11-20T10:00:00Z"), false);
         otherWorkspace.setWorkspaceId("77777777-7777-7777-7777-777777777777");
-        stubRole(SessionParticipant.ROLE_PRIMARY, participant(inWorkspace.getId(), "PRIMARY", null));
-        stubRole(SessionParticipant.ROLE_MEMBER, participant(archived.getId(), "MEMBER", null));
+        stubRole(SessionParticipant.ROLE_MEMBER,
+                participant(inWorkspace.getId(), "MEMBER", null),
+                participant(archived.getId(), "MEMBER", null));
         stubRole(SessionParticipant.ROLE_GUARD, participant(otherWorkspace.getId(), "GUARD", null));
         when(sessions.findAllById(any()))
                 .thenReturn(List.of(inWorkspace, archived, otherWorkspace));

@@ -181,14 +181,12 @@ class AgentActingUserContextResolverPgTest extends AbstractReusableIntegrationTe
         session.setId(UUID.randomUUID());
         session.setConfigSnapshot(objectMapper.createObjectNode());
         session = sessions.saveAndFlush(session);
-        participants.saveAndFlush(new SessionParticipant(
-                session.getId(), SessionParticipant.KIND_HUMAN, owner.getId(),
-                SessionParticipant.ROLE_OWNER, 1,
-                SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_MUTED));
-        participants.saveAndFlush(new SessionParticipant(
+        SessionParticipant agentRow = new SessionParticipant(
                 session.getId(), SessionParticipant.KIND_AGENT, actingAgent.getId(),
-                SessionParticipant.ROLE_PRIMARY, 10,
-                SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS));
+                SessionParticipant.ROLE_MEMBER, 10,
+                SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS);
+        agentRow.setDeliveryDefaults(new String[] {SessionParticipant.DELIVERY_TO});
+        participants.saveAndFlush(agentRow);
         return session;
     }
 

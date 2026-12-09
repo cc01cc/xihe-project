@@ -147,7 +147,7 @@ class ChatAttachmentIntegrationTest extends AbstractIntegrationTest {
 
         assertEquals(HttpStatus.OK, uploadResponse.getStatusCode());
         Session placeholder = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();
-        assertTrue(sessionParticipantRepository.primaryPrincipalId(placeholder.getId()).isEmpty(),
+        assertTrue(sessionParticipantRepository.defaultToPrincipalId(placeholder.getId()).isEmpty(),
                 "PLAN-0689 A7: an upload-only placeholder carries no PRIMARY participant");
         assertEquals(0L, authorizationGrantRepository.countBySubjectTypeAndSubjectIdAndSource(
                 "agent", UUID.fromString(sessionId), "default"));

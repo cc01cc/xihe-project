@@ -647,7 +647,7 @@ public class PresetGrantMaterializer {
      * writes nothing, so the input-side cap writers never see audit churn.</p>
      *
      * <p>{@code liveSessionTokens} is not touched here (it is a live ledger). Since task-1373 there is
-     * no per-session cap copy at all: a session's ceiling follows the PRIMARY participant's current
+     * no per-session cap copy at all: a session's ceiling follows the default-TO participant's current
      * binding cap — a deliberate behaviour change recorded in the task-1373 evidence.</p>
      */
     private void syncBaselineBindingSnapshots(String subjectType, UUID subjectId) {

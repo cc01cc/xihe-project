@@ -53,8 +53,8 @@ public class SessionMonitorService {
 
     public Map<String, Object> getMonitor(Session session, String userId, String workspaceId) {
         String sessionId = session.getId().toString();
-        // PLAN-0689 A2c: the monitor's agentPrincipalId comes from the PRIMARY participant row.
-        UUID agentPrincipalId = sessionParticipants.primaryPrincipalId(session.getId()).orElse(null);
+        // task-2197: the monitor's agentPrincipalId comes from the default-TO participant row.
+        UUID agentPrincipalId = sessionParticipants.defaultToPrincipalId(session.getId()).orElse(null);
         List<ChatRun> window = chatRuns.findBySessionIdAndStatusInOrderByTerminalAtDescIdDesc(
                 sessionId, TERMINAL_STATUSES, PageRequest.of(0, HISTORY_WINDOW));
         Map<String, Object> body = new LinkedHashMap<>();
@@ -80,8 +80,8 @@ public class SessionMonitorService {
     }
 
     /**
-     * PLAN-0689 A2c: {@code agentPrincipalId} is the Session's PRIMARY participant principal,
-     * resolved by {@link #getMonitor}. Missing PRIMARY ⇒ null (display class: no exception, and
+     * task-2197: {@code agentPrincipalId} is the Session's default-TO participant principal,
+     * resolved by {@link #getMonitor}. Empty default TO ⇒ null (display class: no exception, and
      * never a fallback to the {@code sessions.agent_principal_id} column).
      */
     private static Map<String, Object> sessionView(Session session, UUID agentPrincipalId) {

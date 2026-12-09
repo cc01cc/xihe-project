@@ -49,6 +49,9 @@ import {
     DropdownMenuTrigger,
 } from "../../../../components/ui/dropdown-menu";
 import SessionList from "./SessionList.vue";
+import WorkspaceGroupSessionPager from "./WorkspaceGroupSessionPager.vue";
+
+const { showSessions = true } = defineProps<{ showSessions?: boolean }>();
 
 const { t } = useI18n();
 const router = useRouter();
@@ -182,7 +185,7 @@ const visibleStandalone = computed(() => {
     );
 });
 const showStandalone = computed(
-    () => standaloneSessions.value.length > 0 || standaloneError.value !== null,
+    () => showSessions && (standaloneSessions.value.length > 0 || standaloneError.value !== null),
 );
 
 async function loadStandalone(): Promise<void> {
@@ -362,7 +365,7 @@ watch(
         if (!listLoading.value && !workspaces.value.some((item) => item.id === workspaceId)) {
             void loadWorkspaces();
         }
-        void ensureGroup(workspaceId);
+        if (showSessions) void ensureGroup(workspaceId);
     },
     { immediate: true },
 );
@@ -377,6 +380,7 @@ watch(
 watch(
     () => sessionStore.readRevision,
     () => {
+        if (!showSessions) return;
         const workspaceId = currentWorkspaceId.value;
         if (workspaceId && isExpanded(workspaceId)) void ensureGroup(workspaceId, true);
         if (standaloneExpanded.value) {
@@ -393,14 +397,24 @@ watch(
 );
 
 onMounted(async () => {
-    // 独立会话与工作区列表互不依赖：并行发，谁先回都不挡谁。
-    void loadStandalone();
+    if (showSessions) void loadStandalone();
     await loadWorkspaces();
+    if (!showSessions) return;
     const first = currentWorkspaceId.value ?? orderedWorkspaces.value[0]?.id ?? null;
     if (!first) return;
     if (!isExpanded(first)) expanded.value = [...expanded.value, first];
     await ensureGroup(first);
 });
+
+watch(
+    () => showSessions,
+    (visible) => {
+        if (!visible) return;
+        void loadStandalone();
+        const first = currentWorkspaceId.value ?? orderedWorkspaces.value[0]?.id ?? null;
+        if (first) void ensureGroup(first);
+    },
+);
 
 // expose 放在声明之后：`defineExpose` 的对象字面量是就地求值的，提前引用后面的 const 会撞 TDZ。
 defineExpose({
@@ -646,7 +660,7 @@ defineExpose({
                 </div>
 
                 <div
-                    v-if="isExpanded(workspace.id)"
+                    v-if="showSessions && isExpanded(workspace.id)"
                     :data-testid="`sidebar-workspace-group-body-${workspace.id}`"
                 >
                     <div
@@ -681,24 +695,13 @@ defineExpose({
                             @select-foreign-session="openForeignSession(workspace, $event)"
                         />
                         <!-- task-1432 B：每个工作区各自的 7 条上限；分页读数与计数同源。 -->
-                        <div v-if="showsSessionPager(workspace.id)" class="px-2 pb-1">
-                            <button
-                                v-if="hasMoreSessions(workspace.id)"
-                                type="button"
-                                :data-testid="`sidebar-workspace-group-more-${workspace.id}`"
-                                class="w-full rounded-md px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                @click="showMoreSessions(workspace.id)"
-                            >
-                                {{ t("sidebar.showMoreSessions", { count: SESSION_PAGE_SIZE }) }}
-                            </button>
-                            <p
-                                v-else
-                                :data-testid="`sidebar-workspace-group-all-${workspace.id}`"
-                                class="px-2 py-1 text-xs text-muted-foreground/70"
-                            >
-                                {{ t("sidebar.allSessionsShown") }}
-                            </p>
-                        </div>
+                        <WorkspaceGroupSessionPager
+                            :workspace-id="workspace.id"
+                            :visible="showsSessionPager(workspace.id)"
+                            :has-more="hasMoreSessions(workspace.id)"
+                            :page-size="SESSION_PAGE_SIZE"
+                            @show-more="showMoreSessions(workspace.id)"
+                        />
                     </div>
                     <!-- 空态二：分组展开但该组无会话（与「一个分组都没有」不同块、不同出口）。 -->
                     <div

@@ -30,7 +30,8 @@ function participant(overrides: Partial<SessionParticipantView> = {}): SessionPa
         principalKind: "AGENT",
         principalId: PRINCIPAL_ID,
         displayName: "Agent One",
-        role: "PRIMARY",
+        role: "MEMBER",
+        deliveryDefaults: ["to"],
         orderIndex: 10,
         wakePolicy: "ALL_MESSAGES",
         respondPolicy: "ALWAYS",
@@ -174,7 +175,8 @@ describe("useChatProviderBinding · task-1741 auto-bind", () => {
                 participantId: "participant-agent-2",
                 principalId: "agent-principal-2",
                 displayName: "Agent Two",
-                role: "PRIMARY",
+                role: "MEMBER",
+                deliveryDefaults: ["to"],
             }),
         ];
         const config = useConfigStore();

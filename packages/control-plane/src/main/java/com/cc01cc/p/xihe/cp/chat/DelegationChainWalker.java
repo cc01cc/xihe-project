@@ -18,7 +18,7 @@ import java.util.UUID;
  * <p>One walk, two readings, both fail-closed (design §3.1): the path yields every hop
  * ({@code hops}), the spawn-edge count ({@code spawnHops}, the delegation depth the budget gate
  * consumes), and the principal of every hop on the path ({@code principalPath}, nearest-first,
- * the M3 cycle key — run responder first, the hop Session's PRIMARY participant as fallback). The
+ * the M3 cycle key — run responder first, the hop Session's default-TO participant as fallback). The
  * walk never persists anything — each derivation computes it fresh
  * (&le; 10 hops, one primary-key read per hop).</p>
  *
@@ -70,7 +70,7 @@ public final class DelegationChainWalker {
      * The walked path: every hop nearest-first, the number of spawn edges on it (the delegation
      * depth), and — nearest-first, the M3 cycle key — the principal of the agent that <b>ran</b>
      * each hop ({@code chat_runs.agent_principal_id}, the responder stamp), falling back to the
-     * hop Session's {@code session_participants} PRIMARY principal when the run carries no responder
+     * hop Session's {@code session_participants} default-TO principal when the run carries no responder
      * (pre-V92 rows, human turns). Null entries mark hops where neither principal exists.
      */
     public record ChainWalk(List<Hop> hops, int spawnHops, List<String> principalPath) {}
@@ -111,7 +111,7 @@ public final class DelegationChainWalker {
             if (!visited.add(current.getId()) || hops.size() >= MAX_TRAVERSAL_NODES) {
                 throw broken("session cycle or traversal cap at " + current.getId());
             }
-            String sessionPrincipalId = participantRepository.primaryPrincipalId(current.getId())
+            String sessionPrincipalId = participantRepository.defaultToPrincipalId(current.getId())
                     .map(UUID::toString).orElse(null);
             hops.add(new Hop(current.getId(), current.getId(), edge, sessionPrincipalId));
             principalPath.add(sessionPrincipalId);
@@ -154,13 +154,13 @@ public final class DelegationChainWalker {
             UUID sessionId = UUID.fromString(current.getSessionId());
             Session session = sessionRepository.findById(sessionId)
                     .orElseThrow(() -> missing("run session " + sessionId));
-            // T3.3: the cycle key is WHO RAN the hop, not the session PRIMARY. A session keeps its
-            // PRIMARY principal while its wake runs carry each responder's stamp, so the session
+            // T3.3: the cycle key is WHO RAN the hop, not the session default TO. A session keeps its
+            // default-TO principal while its wake runs carry each responder's stamp, so the session
             // reading alone would let two non-primary participants ping-pong forever (A→B→C→B is
             // invisible when every hop reads the same session principal).
             // PLAN-0689 A3b (T1.3 / design §2): the old responder fallback onto the Session's
-            // PRIMARY is gone — an unstamped run stays unattributed (run → NULL, never guess
-            // PRIMARY). Both root-principal readers already fail closed on the resulting null.
+            // default TO is empty — an unstamped run stays unattributed (run → NULL, never guess
+            // a responder). Both root-principal readers already fail closed on the resulting null.
             UUID runPrincipalId = current.getAgentPrincipalId();
             String principalId = runPrincipalId == null ? null : runPrincipalId.toString();
             hops.add(new Hop(current.getId(), sessionId, edge, principalId));

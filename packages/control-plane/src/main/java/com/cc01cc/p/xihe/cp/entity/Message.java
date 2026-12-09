@@ -90,7 +90,7 @@ public class Message {
      * PLAN-0669 M1 (V121): durable actor attribution — the session participant that produced this
      * Message. Assistant rows carry the Run's responder participant (resolved once at the single
      * assistant-write point); user rows stay NULL in v1 because the composer's {@code asParticipantId}
-     * is a target identity (PRIMARY is an AGENT participant), not the author. Rows written before
+     * is a target identity (an AGENT participant), not the author. Rows written before
      * V121 also keep NULL: "no attribution" renders no badge, never "unknown" (DEV-032: no UUID on wire).
      */
     @Column(name = "participant_id", columnDefinition = "uuid")

@@ -389,7 +389,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
         // alone and no PRIMARY/Run is created from the request.
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         assertEquals("message_only", response.getBody().get("status"));
-        assertFalse(sessionParticipantRepository.primaryPrincipalId(UUID.fromString(sessionId)).isPresent(),
+        assertFalse(sessionParticipantRepository.defaultToPrincipalId(UUID.fromString(sessionId)).isPresent(),
                 "no PRIMARY may be created from an explicit request principal");
         assertEquals(0, jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM chat_runs WHERE CAST(session_id AS VARCHAR) = ?", Integer.class, sessionId));
@@ -1041,7 +1041,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
     private String primaryParticipantId(String sessionId) {
         return sessionParticipantRepository
                 .findBySessionIdOrderByOrderIndexAsc(UUID.fromString(sessionId)).stream()
-                .filter(SessionParticipant::isPrimary)
+                .filter(SessionParticipant::hasDefaultTo)
                 .findFirst()
                 .map(participant -> participant.getId().toString())
                 // The unbound-session probe deliberately has no participant; any stable,

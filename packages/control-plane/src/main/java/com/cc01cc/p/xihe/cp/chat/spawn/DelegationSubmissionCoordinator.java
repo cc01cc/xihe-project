@@ -232,7 +232,7 @@ public class DelegationSubmissionCoordinator {
                 new com.cc01cc.p.xihe.cp.agent.SessionAllowedConfigService.ParentSnapshot(
                         parentSession.getId(), parentSession.getKind(), parentRun.getBudgetConsumed()),
                 childSession.getConfigSnapshot());
-        sessionParticipantService.ensurePrimaryParticipant(childSession.getId(), agentPrincipalId);
+        sessionParticipantService.ensureDefaultToParticipant(childSession.getId(), agentPrincipalId);
 
         String requestId = UUID.randomUUID().toString();
         String childRunId = UUID.randomUUID().toString();

@@ -307,30 +307,66 @@ public class SessionService {
         Session session = new Session(workspaceId, userId, normalizeTitle(title));
         session.setId(UUID.randomUUID());
         applyWorkingRootOverride(session, workspaceId, workingRootId, false);
-        // 2026-11-04 P0（task-24）：显式传值优先；只有三件套全空时才按权威顺序补默认
-        // （agent 主体默认 → 生效 model-config profile）。补不到 ⇒ 400 PROVIDER_REQUIRED，
-        // 裸会话从此是不允许落地的状态。
+        // Explicit values win. When the caller omits the binding bundle we still try the
+        // agent-default -> effective-profile chain, but “nothing configured yet” is a legal
+        // unbound Session. The target Agent's send/run admission is the only place that can
+        // decide whether a model connection is required.
+        SessionProviderDefaults.Defaults defaults = null;
         if (agentPrincipalId != null && !agentPrincipalId.isBlank() && isBlank(providerConnectionId) && isBlank(modelProvider) && isBlank(modelName)) {
-            SessionProviderDefaults.Defaults defaults =
-                    sessionProviderDefaults.resolve(userId, workspaceId, agentPrincipalId);
-            modelProvider = defaults.modelProvider();
-            modelName = defaults.modelName();
-            providerConnectionId = defaults.providerConnectionId();
-            logger.info("[LIFECYCLE] service=cp event=session_provider_defaults_applied "
-                    + "agentPrincipalId={} source={} provider={} model={}",
-                    agentPrincipalId, defaults.source(), modelProvider, modelName);
+            try {
+                defaults = sessionProviderDefaults.resolveOrNull(userId, workspaceId, agentPrincipalId);
+            } catch (CpApiException deferredConfigFault) {
+                // A broken/deferred provider configuration must not prevent the durable Session
+                // from existing. The failure resurfaces with the target Agent identity when that
+                // Agent is actually asked to run.
+                logger.warn("[LIFECYCLE] service=cp event=session_provider_defaults_deferred "
+                                + "agentPrincipalId={} code={} detail={}",
+                        agentPrincipalId, deferredConfigFault.getCode(), deferredConfigFault.getMessage());
+            }
+            if (defaults != null) {
+                modelProvider = defaults.modelProvider();
+                modelName = defaults.modelName();
+                providerConnectionId = defaults.providerConnectionId();
+                logger.info("[LIFECYCLE] service=cp event=session_provider_defaults_applied "
+                        + "agentPrincipalId={} source={} provider={} model={} connectionId={}",
+                        agentPrincipalId, defaults.source(), modelProvider, modelName,
+                        providerConnectionId);
+            } else {
+                logger.info("[LIFECYCLE] service=cp event=session_provider_defaults_unresolved "
+                        + "agentPrincipalId={} state=unbound", agentPrincipalId);
+            }
         }
-        session.setModelProvider(modelProvider);
-        session.setModelName(modelName);
-        bindProviderConnection(session, userId, workspaceId, providerConnectionId, modelProvider);
+        // task-2197: provider/model without a connection is not a binding. Leave the Session
+        // unbound so the run-time chain (Agent intent → profile) decides, instead of pinning a
+        // half-written bundle that admission would have to special-case.
+        if (!isBlank(providerConnectionId)) {
+            try {
+                bindProviderConnection(session, userId, workspaceId, providerConnectionId, modelProvider);
+                session.setModelProvider(modelProvider);
+                session.setModelName(modelName);
+            } catch (CpApiException explicitConnectionFailure) {
+                if (defaults == null || !providerConnectionId.equals(defaults.providerConnectionId())) {
+                    throw explicitConnectionFailure;
+                }
+                // A Connection discovered through the default profile may have gone stale between
+                // resolution and locking. Keep the Session creatable and let the target Agent
+                // surface the precise missing-connection reason on send.
+                logger.warn("[LIFECYCLE] service=cp event=session_provider_defaults_bind_deferred "
+                                + "agentPrincipalId={} connectionId={} code={}",
+                        agentPrincipalId, providerConnectionId, explicitConnectionFailure.getCode());
+                session.setModelProvider(null);
+                session.setModelName(null);
+                session.setProviderConnectionId(null);
+                session.setConnectionRevision(null);
+            }
+        }
         bindApiTemplate(session, templateSelection);
         // DEV-017 §3: freeze the merged configuration before the row is written.
         session.setConfigSnapshot(sessionConfigSnapshotService.compute(userId, workspaceId));
         Session saved = sessionRepository.save(session);
-        // task-1528: the creator is the conversation owner and a member of its roster.
-        sessionParticipantService.ensureOwnerParticipant(saved.getId(), userId);
-        // D23-13: the PRIMARY is part of creating a Session, not of the first message — same transaction.
-        sessionParticipantService.ensurePrimaryParticipant(saved.getId(), agentPrincipalId);
+        // task-2197: an explicitly named Agent (or the configured default Agent) becomes the first
+        // default TO target. It is an ordinary member row with the `to` delivery flag — no role.
+        sessionParticipantService.ensureDefaultToParticipant(saved.getId(), agentPrincipalId);
         // D-1438 (task-48): an independent session has no workspace membership to derive people
         // from, so its default roster comes from the config chain (workspace-default > user >
         // instance). Rows are snapshotted here and are the single source of truth afterwards; a
@@ -371,8 +407,8 @@ public class SessionService {
             return sessionRepository.save(session);
         }
         // PLAN-0689 A6 (R4 / design §3-B): the provider default is keyed by the conversation's default
-        // responder, which is the PRIMARY participant — the Session column is a copy that A7 drops.
-        // No PRIMARY (legacy/placeholder) keeps the previous NULL input: null means "no agent default",
+        // responder, which is the default-TO participant — the Session column is a copy that A7 drops.
+        // An empty default TO (legacy/placeholder) keeps the previous NULL input: null means "no agent default",
         // so the chain falls through to the effective model-config profile and then fails closed with
         // PROVIDER_REQUIRED. It is not a fallback to another principal.
         UUID primaryPrincipalId = sessionParticipantService.responderPrincipalIdFor(session.getId(), null);
@@ -392,18 +428,17 @@ public class SessionService {
     public Session createForkSession(String sourceSessionId, UUID childSessionId, String anchorRunId,
                                      String userId, String workspaceId) {
         Session source = requireCurrent(sourceSessionId, userId, workspaceId);
-        // PLAN-0689 A6 (R4 / design §3-B): the fork inherits the source conversation's default
-        // responder — its PRIMARY participant — not the Session column (A7 drops it). Missing PRIMARY
-        // keeps the same fail-closed 409 below; a HUMAN primary is refused later by resolveCapFor.
-        UUID sourcePrimaryPrincipalId = sessionParticipantService.responderPrincipalIdFor(source.getId(), null);
-        String agentPrincipalId = sourcePrimaryPrincipalId == null ? null : sourcePrimaryPrincipalId.toString();
-        if (agentPrincipalId == null || agentPrincipalId.isBlank()) {
-            throw new CpApiException(HttpStatus.CONFLICT, "SESSION_PRINCIPAL_REQUIRED",
-                    "A fork requires a stable AgentPrincipal on the source Session");
-        }
+        // task-2197: a fork inherits the source's first default TO Agent when one exists. A Session
+        // with an empty default TO set is a legal conversation, so the fork is legal too.
+        UUID sourceDefaultToPrincipalId = sessionParticipantService
+                .responderPrincipalIdFor(source.getId(), null);
+        String agentPrincipalId = sourceDefaultToPrincipalId == null
+                ? null : sourceDefaultToPrincipalId.toString();
 
         // task-1373: no per-Session cap column any more; keep the D-49 active-binding gate only.
-        agentPrincipalService.requireActiveWorkspaceBinding(agentPrincipalId, workspaceId);
+        if (agentPrincipalId != null && !agentPrincipalId.isBlank()) {
+            agentPrincipalService.requireActiveWorkspaceBinding(agentPrincipalId, workspaceId);
+        }
         multiuserUsage.requireSessionCreateAllowed(UUID.fromString(userId));
         Session child = new Session(workspaceId, userId, normalizeTitle("Fork of " + source.getTitle()));
         child.setId(childSessionId);
@@ -426,10 +461,8 @@ public class SessionService {
         child.setConfigSnapshot(sessionConfigSnapshotService
                 .inheritVerbatim(source.getConfigSnapshot(), source.getId()));
         Session savedChild = sessionRepository.saveAndFlush(child);
-        // task-1528: a fork is a new conversation too — its creator owns it.
-        sessionParticipantService.ensureOwnerParticipant(savedChild.getId(), userId);
-        // D23-13: a fork is a new conversation too — it gets its own PRIMARY.
-        sessionParticipantService.ensurePrimaryParticipant(savedChild.getId(), agentPrincipalId);
+        // task-2197: a fork keeps the source's first default TO Agent, if any.
+        sessionParticipantService.ensureDefaultToParticipant(savedChild.getId(), agentPrincipalId);
         return savedChild;
     }
 
@@ -459,8 +492,6 @@ public class SessionService {
         bindApiTemplate(session, null);
         session.setConfigSnapshot(sessionConfigSnapshotService.compute(userId, workspaceId));
         Session saved = sessionRepository.save(session);
-        // task-1528: every creation path writes the owner membership.
-        sessionParticipantService.ensureOwnerParticipant(saved.getId(), userId);
         return saved;
     }
 

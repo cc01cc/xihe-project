@@ -233,7 +233,7 @@ async function updatePolicy(
         await api.updateSessionParticipant(props.sessionId, participant.participantId, change);
         await store.reload();
     } catch (cause) {
-        // PRIMARY 不可改 / 其它 4xx：显示本地化提示，行内下拉仍显示旧值（props 未变）。
+        // 4xx：显示本地化提示，行内下拉仍显示旧值（props 未变）。
         actionError.value = policyErrorMessage(cause);
     } finally {
         savingId.value = null;
@@ -276,9 +276,6 @@ function cursorErrorMessage(cause: unknown): string {
 /** CP 错误码 → 本地化提示；不直显英文 detail。 */
 function policyErrorMessage(cause: unknown): string {
     const code = cause instanceof ApiError ? cause.problem.code : "";
-    if (code === "PARTICIPANT_PRIMARY_IMMUTABLE") {
-        return t("workspace.participantPrimaryImmutable");
-    }
     if (code === "PARTICIPANT_CAP_DENIED") {
         return t("workspace.participantManageDenied");
     }

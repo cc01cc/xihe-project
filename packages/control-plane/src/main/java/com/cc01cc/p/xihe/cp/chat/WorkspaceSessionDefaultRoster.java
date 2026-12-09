@@ -129,7 +129,8 @@ public class WorkspaceSessionDefaultRoster {
         int orderIndex = participantRepository.maxOrderIndex(session.getId()) + ORDER_STEP;
         for (JsonNode entry : parsed) {
             try {
-                SessionParticipant row = toRow(session.getId(), workspaceId, entry, orderIndex);
+                SessionParticipant row = toRow(session.getId(), workspaceId, ownerUserId, entry,
+                        orderIndex);
                 if (row == null) {
                     continue;
                 }
@@ -152,11 +153,16 @@ public class WorkspaceSessionDefaultRoster {
     }
 
     /** Maps one configured entry to an unsaved row, or null when the Principal is already present. */
-    private SessionParticipant toRow(UUID sessionId, UUID workspaceId, JsonNode entry, int orderIndex) {
+    private SessionParticipant toRow(UUID sessionId, UUID workspaceId, String ownerUserId,
+                                     JsonNode entry, int orderIndex) {
         String kind = entry.path("principalKind").asText("");
         UUID principalId = parseUuid(entry.path("principalId").asText(""));
         if (!SessionParticipant.KIND_HUMAN.equals(kind) && !SessionParticipant.KIND_AGENT.equals(kind)) {
             throw new IllegalArgumentException("unknown principalKind: " + kind);
+        }
+        if (SessionParticipant.KIND_HUMAN.equals(kind)
+                && ownerUserId != null && ownerUserId.equals(principalId.toString())) {
+            throw new IllegalArgumentException("the Session owner is derived, not a HUMAN participant");
         }
         requirePrincipalAdmitted(workspaceId, kind, principalId);
         if (participantRepository.existsBySessionIdAndPrincipalKindAndPrincipalId(
@@ -164,9 +170,7 @@ public class WorkspaceSessionDefaultRoster {
             return null;
         }
         String role = entry.path("role").asText(SessionParticipant.ROLE_MEMBER);
-        if (SessionParticipant.ROLE_PRIMARY.equals(role)) {
-            throw new IllegalArgumentException("PRIMARY cannot be configured as a default member");
-        }
+        List<String> defaults = deliveryDefaults(entry);
         if (!SessionParticipant.ROLE_MEMBER.equals(role) && !SessionParticipant.ROLE_GUARD.equals(role)) {
             throw new IllegalArgumentException("unknown role: " + role);
         }
@@ -174,7 +178,7 @@ public class WorkspaceSessionDefaultRoster {
         String respond = entry.path("respondPolicy").asText(SessionParticipant.RESPOND_WHEN_MENTIONED);
         SessionParticipant row = new SessionParticipant(sessionId, kind, principalId, role, orderIndex,
                 wake, respond);
-        row.setDeliveryDefaults(SessionParticipantDeliveryDefaults.normalize(deliveryDefaults(entry)));
+        row.setDeliveryDefaults(SessionParticipantDeliveryDefaults.normalize(defaults));
         row.setSessionPermission(sessionPermissionResolver.newSessionPermission(
                 workspaceId.toString(), kind, principalId));
         return row;

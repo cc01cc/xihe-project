@@ -433,7 +433,7 @@ async function createSessionForWorkspace() {
     agentUnavailableReason.value = "";
     agentSessionNotice.value = null;
     // task-1669：默认标记只认服务端列表（`isDefault`）。列表没有默认时不发空字符串请求 ——
-    // CP 的 resolveOrNull 会合法地建出无 PRIMARY 的会话，这正是本卡要消掉的静默路径。
+    // CP 的 resolveOrNull 会合法地建出无默认 TO 的会话，这正是本卡要消掉的静默路径。
     const defaultAgent = boundWorkspaceAgents.value.find((agent) => agent.isDefault === true);
     if (!defaultAgent) {
         // `isDefault` is the effective config chain projected by CP, so this is the server's

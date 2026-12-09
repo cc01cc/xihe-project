@@ -247,7 +247,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         assertEquals(parent.parentRunId, child.getSpawnedFromRunId().toString());
         assertNotNull(child.getSpawnedAt());
         assertEquals(principalId,
-                sessionParticipantRepository.primaryPrincipalId(child.getId()).orElse(null),
+                sessionParticipantRepository.defaultToPrincipalId(child.getId()).orElse(null),
                 "PLAN-0689 A7: the spawn child's identity is its PRIMARY participant");
         // task-1373: sessions.agent_permissions_snapshot is gone (V193) — the child's cap is resolved
         // live from its own principal + binding, so there is no per-session copy left to compare.
@@ -619,7 +619,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         UUID parentSessionId = UUID.fromString(parent.parentSessionId);
         SessionParticipant primary = sessionParticipantRepository
                 .findBySessionIdOrderByOrderIndexAsc(parentSessionId).stream()
-                .filter(participant -> SessionParticipant.ROLE_PRIMARY.equals(participant.getRole()))
+                .filter(SessionParticipant::hasDefaultTo)
                 .findFirst().orElseThrow();
         jdbcTemplate.update("DELETE FROM session_participant_cursors WHERE participant_id = ?", primary.getId());
         sessionParticipantRepository.delete(primary);

@@ -316,8 +316,8 @@ public class SessionForkService {
                     "Session is being deleted");
         }
         // PLAN-0689 A6 (R4 / design §3-B): the fork needs the source conversation's default responder —
-        // its PRIMARY participant — not the Session column (A7 drops it). Resolved with the existing
-        // responder query; a missing PRIMARY keeps the same fail-closed 409 below.
+        // its default-TO participant — not the Session column (A7 drops it). Resolved with the existing
+        // responder query; an empty default TO keeps the same fail-closed 409 below.
         UUID sourcePrimaryPrincipalId = sessionParticipantService.responderPrincipalIdFor(source.getId(), null);
         if (sourcePrimaryPrincipalId == null) {
             throw new CpApiException(HttpStatus.CONFLICT, "SESSION_PRINCIPAL_REQUIRED",

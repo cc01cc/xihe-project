@@ -680,7 +680,7 @@ public class ScheduledTaskApiService {
     /**
      * The behaviour a {@code session_wakeup} row needs from the service: resolve the target session
      * in this Workspace, and (PLAN-0689 A2c) require an agent-created wakeup target to be a Session
-     * of the creating principal, read off the target's PRIMARY participant row. A missing PRIMARY
+     * of the creating principal, read off the target's default-TO participant row. An empty default TO
      * matches no creator and therefore rejects (fail-closed, never a column fallback). Human
      * creators carry no principal, so the check — and the read — stays skipped for them.
      */
@@ -690,7 +690,7 @@ public class ScheduledTaskApiService {
             UUID sessionId = parseUuid(targetSessionId, "INVALID_REQUEST");
             Session session = sessionService.requireCurrent(sessionId.toString(), userId, workspaceId);
             if (creator.agentPrincipalId() != null) {
-                UUID targetPrincipalId = sessionParticipants.primaryPrincipalId(session.getId())
+                UUID targetPrincipalId = sessionParticipants.defaultToPrincipalId(session.getId())
                         .orElse(null);
                 if (!creator.agentPrincipalId().equals(targetPrincipalId)) {
                     throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",

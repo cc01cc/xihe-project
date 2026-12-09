@@ -74,7 +74,7 @@ public abstract class AbstractWireMockTest {
     protected com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipantService;
 
     protected void bindPrimaryParticipant(String sessionId, String agentPrincipalId) {
-        sessionParticipantService.ensurePrimaryParticipant(
+        sessionParticipantService.ensureDefaultToParticipant(
                 java.util.UUID.fromString(sessionId), agentPrincipalId);
     }
 

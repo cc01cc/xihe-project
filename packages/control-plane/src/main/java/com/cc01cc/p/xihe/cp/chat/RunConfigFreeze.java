@@ -431,7 +431,7 @@ public class RunConfigFreeze {
     }
 
     /**
-     * The subject this Run actually answers as. The caller passed the PRIMARY identity already,
+     * The subject this Run actually answers as. The caller passed the responder identity already,
      * so this is a bounded read of the same roster — never a second identity resolution.
      */
     private RunPrincipal runPrincipal(SessionParticipantService.Responder responder) {

@@ -133,7 +133,7 @@ export const messages = {
                 "Your role cannot see these sessions (workspace owner or editor required)",
             principalSessionsUnavailable: "Participating sessions are temporarily unavailable",
             principalSessionsCountAll: "{count} participating sessions",
-            principalSessionsCountPrimary: "PRIMARY {count}",
+            principalSessionsCountPrimary: "Default TO {count}",
             principalSessionsCountMember: "MEMBER {count}",
             principalSessionsCountGuard: "GUARD {count}",
             principalSessionsTruncated: "Showing the first {limit} (counts stay complete)",

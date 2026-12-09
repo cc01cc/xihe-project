@@ -171,7 +171,7 @@ public class WorkspaceAgentController {
      * <p>Why a new route instead of filtering the session list: {@code GET /api/v1/sessions} is the
      * CALLER's visible set (owner, or an enabled HUMAN participant), so a multi-member workspace makes
      * a client-side filter under-report silently. This face counts server-side by
-     * (workspace, PRIMARY agent principal) and is therefore the only honest source for the number.</p>
+     * (workspace, default-TO agent principal) and is therefore the only honest source for the number.</p>
      *
      * <p>Two invariants that must stay independent (Lead ruling 2026-11-17):</p>
      * <ol>

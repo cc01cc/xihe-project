@@ -23,7 +23,7 @@ import java.util.UUID;
  * behaviour, i.e. the hint never decides anything and no wire/OpenAPI semantics change):</p>
  * <ol>
  *   <li>Session explicit binding (four columns complete; admission already validated the revision);</li>
- *   <li>PRIMARY Agent principal {@code default_model_*};</li>
+ *   <li>the first enabled default-TO Agent principal {@code default_model_*};</li>
  *   <li>effective {@code model-config.profile} (workspace → user → instance via ConfigService);</li>
  *   <li>nothing resolved ⇒ 409 {@code LLM_NOT_CONFIGURED} (code reused per B-2 — no new code).</li>
  * </ol>
@@ -57,12 +57,12 @@ public class ChatModelResolutionService {
      * Resolve the model identity for one Run.
      *
      * <p>This is the single effective chain shared by Session creation, Chat readiness and the
-     * durable Run admission: Session binding → PRIMARY Agent intent → workspace/user/instance
+     * durable Run admission: Session binding → default-TO Agent intent → workspace/user/instance
      * {@code model-config.profile}. It intentionally does not consult the Agent's instance-only
      * health cache.</p>
      *
      * @param session                 the locked Session row
-     * @param primaryAgentPrincipalId the PRIMARY participant's agent principal (may be null)
+     * @param primaryAgentPrincipalId the first enabled default-TO Agent's principal (may be null)
      */
     public Resolution resolve(Session session, String primaryAgentPrincipalId) {
         Resolution resolved = resolveOrNull(session, primaryAgentPrincipalId);
@@ -71,7 +71,7 @@ public class ChatModelResolutionService {
         }
         // Nothing resolvable — the reused code (B-2), no new error code.
         throw new CpApiException(HttpStatus.CONFLICT, "LLM_NOT_CONFIGURED",
-                "No model resolved: set a PRIMARY agent default model or an effective model-config profile");
+                "No model resolved: set a default-TO agent default model or an effective model-config profile");
     }
 
     /**
@@ -87,27 +87,14 @@ public class ChatModelResolutionService {
             return new Resolution(session.getModelProvider(), session.getModelName(),
                     session.getProviderConnectionId(), session.getConnectionRevision(), "session");
         }
-        if (ApiRequestTemplateService.isModelBindingPartial(session)) {
-            throw rebindRequired("Session model binding is incomplete; rebind or clear it");
-        }
+        // task-2197: a half-written Session bundle (provider/model without a connection) must not
+        // refuse the send. Continue down the chain; the missing connection is an admission fact of
+        // the target Run and lands there as a durable, target-scoped failure.
 
-        // Step 3: the PRIMARY Agent principal's declared model intent.
-        if (primaryAgentPrincipalId != null && !primaryAgentPrincipalId.isBlank()) {
-            AgentPrincipalService.DefaultModel intent = null;
-            try {
-                intent = agentPrincipals.defaultModel(UUID.fromString(primaryAgentPrincipalId),
-                        UUID.fromString(session.getWorkspaceId()));
-            } catch (CpApiException notBound) {
-                // A legacy PRIMARY without an active workspace binding has no intent; the chain
-                // falls through to the profile layer instead of failing here.
-                logger.debug("[LIFECYCLE] service=cp event=model_resolution_principal_skipped "
-                        + "principalId={} code={}", primaryAgentPrincipalId, notBound.getCode());
-            }
-            if (intent != null && hasText(intent.provider()) && hasText(intent.model())) {
-                ProviderConnection connection = uniqueConnection(session, intent.provider().trim());
-                return new Resolution(intent.provider().trim(), intent.model().trim(),
-                        connection.getId().toString(), connection.getRevision(), "agent-principal");
-            }
+        // Step 3: the Agent principal's declared model intent.
+        Resolution intent = resolveAgentIntentOrNull(session, primaryAgentPrincipalId);
+        if (intent != null) {
+            return intent;
         }
 
         // Step 4/5: effective model-config profile (workspace → user → instance).
@@ -123,6 +110,45 @@ public class ChatModelResolutionService {
     }
 
     /**
+     * task-2197: per-target resolution for a multi-Agent TO round. The target's own declared model
+     * wins over the Session-wide binding, so two Agents can answer through different connections;
+     * a target with no resolvable model still falls through to the Session/profile chain. A failure
+     * here belongs to that target only.
+     */
+    public Resolution resolveForTarget(Session session, String agentPrincipalId) {
+        Resolution intent = resolveAgentIntentOrNull(session, agentPrincipalId);
+        if (intent != null) {
+            return intent;
+        }
+        return resolveOrNull(session, agentPrincipalId);
+    }
+
+    /** Step 3 as a value: no usable principal intent means "this step does not apply". */
+    private Resolution resolveAgentIntentOrNull(Session session, String agentPrincipalId) {
+        if (agentPrincipalId == null || agentPrincipalId.isBlank()
+                || !hasText(session.getWorkspaceId())) {
+            return null;
+        }
+        AgentPrincipalService.DefaultModel intent = null;
+        try {
+            intent = agentPrincipals.defaultModel(UUID.fromString(agentPrincipalId),
+                    UUID.fromString(session.getWorkspaceId()));
+        } catch (CpApiException notBound) {
+            // An Agent without an active workspace binding has no intent; the chain falls through to
+            // the profile layer instead of failing here.
+            logger.debug("[LIFECYCLE] service=cp event=model_resolution_principal_skipped "
+                    + "principalId={} code={}", agentPrincipalId, notBound.getCode());
+        }
+        if (intent != null && hasText(intent.provider()) && hasText(intent.model())) {
+            ProviderConnection connection = uniqueConnection(session, intent.provider().trim());
+            return new Resolution(intent.provider().trim(), intent.model().trim(),
+                    connection == null ? null : connection.getId().toString(),
+                    connection == null ? null : connection.getRevision(), "agent-principal");
+        }
+        return null;
+    }
+
+    /**
      * Step 3's connection half: the principal declares (provider, model) intent but never holds a
      * connection, so exactly one usable chat connection for that provider must exist. Zero or many
      * candidates fail closed with the reused {@code LLM_NOT_CONFIGURED} code (B-2) instead of
@@ -134,14 +160,9 @@ public class ChatModelResolutionService {
         if (candidates.size() == 1) {
             return candidates.getFirst();
         }
-        if (candidates.isEmpty()) {
-            throw new CpApiException(HttpStatus.CONFLICT, "LLM_NOT_CONFIGURED",
-                    "No usable chat connection for resolved provider '" + provider
-                            + "'; configure a ready provider connection first");
-        }
-        throw new CpApiException(HttpStatus.CONFLICT, "LLM_NOT_CONFIGURED",
-                "Multiple usable chat connections for resolved provider '" + provider
-                        + "'; bind the Session explicitly to choose one");
+        // task-2197: absence (or ambiguity) of a connection is not a submit-time refusal. The
+        // identity is still known; the target Run fails later with its own durable outcome.
+        return null;
     }
 
     private static CpApiException rebindRequired(String message) {

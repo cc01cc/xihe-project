@@ -53,7 +53,7 @@ public class SpawnChildSessionFactory {
 
     /**
      * Historical path: a standard spawn child that inherits the parent's frozen config and gets the
-     * one PRIMARY roster row the mention/wake chain needs (PLAN-0630 M1 / task-1520 ruling 3).
+     * one default-TO roster row the mention/wake chain needs (PLAN-0630 M1 / task-1520 ruling 3).
      */
     public Session createFresh(Session parentSession, ChatRun parentRun, String childAgentPrincipalId) {
         return createFresh(parentSession, parentSession, parentRun, childAgentPrincipalId);
@@ -94,14 +94,14 @@ public class SpawnChildSessionFactory {
                         sourceSession.getId(), sourceSession.getKind(), parentRun.getBudgetConsumed()),
                 childSession.getConfigSnapshot());
         // PLAN-0630 M1 (BL-192 / D23-13): a spawn child is a standard Session, so it must own
-        // exactly one PRIMARY (same rule as create/fork). Existing children are not backfilled.
-        sessionParticipantService.ensurePrimaryParticipant(childSession.getId(), childAgentPrincipalId);
+        // a default TO set (same rule as create/fork). Existing children are not backfilled.
+        sessionParticipantService.ensureDefaultToParticipant(childSession.getId(), childAgentPrincipalId);
         return childSession;
     }
 
     /**
      * task-1880: {@code targetSessionId} must name an existing spawn child of the SAME root tree,
-     * workspace and owner, whose PRIMARY agent is the one this spawn is addressed to. Any mismatch
+     * workspace and owner, whose default-TO agent is the one this spawn is addressed to. Any mismatch
      * fails closed before a run row is written.
      */
     public Session resolveReuseTarget(String targetSessionId, Session parentSession, ChatRun parentRun,
@@ -143,7 +143,7 @@ public class SpawnChildSessionFactory {
             throw new CpApiException(HttpStatus.CONFLICT, "SPAWN_TARGET_OUT_OF_TREE",
                     "Spawn target Session is not inside the parent's session tree");
         }
-        String targetPrimary = sessionParticipantService.primaryPrincipalIdFor(target.getId())
+        String targetPrimary = sessionParticipantService.defaultToPrincipalIdFor(target.getId())
                 .map(UUID::toString).orElse(null);
         if (targetPrimary == null || !targetPrimary.equals(childAgentPrincipalId)) {
             refused(parentRun, arguments, "target_principal_mismatch");

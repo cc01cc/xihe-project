@@ -92,7 +92,7 @@ const { t } = useI18n();
  *   一并恢复即可（原文在 task-55 的父提交上）；但那是**契约决定**，须先按 D-1882③ 重新裁定，
  *   不许当作排版修复顺手做。
  * - 曾经的语义（PLAN-0623 D23-27 → PLAN-0630 M5b D30-14 → 2026-11-04 改「输入 + 候选浮层」）：
- *   入口由 `capabilities.speakAs` 决定显不显示、候选 = `speakAsCandidates`、默认 = PRIMARY 行，
+ *   入口由 `capabilities.speakAs` 决定显不显示、候选 = `speakAsCandidates`、默认 = 默认 TO 行，
  *   选定值只随本条消息发出 —— 留在此处供审计追溯，不是待办。
  */
 const participantsStore = useSessionParticipantsStore();
@@ -181,8 +181,9 @@ const {
     expandCc,
     collapseCc,
     resetCc,
+    resetTo,
     onCcFieldChange,
-    syncMentionsToCc,
+    syncMentionsToTargets,
     unsuppressCc,
 } = useRecipientTargets({
     sessionId: () => props.sessionId,
@@ -204,6 +205,7 @@ watch(
     (id) => {
         // to/cc 是草稿级纯前端状态：换会话即重置，绝不跨会话残留。
         resetCc();
+        resetTo();
         // task-126 F3：深链「不可满足」提示同理 —— 它是给**这次**深链的读者看的，换会话即失效。
         unsatRecipients.value = [];
         void participantsStore.ensureLoaded(id ?? null);
@@ -283,8 +285,8 @@ watch(input, () => {
     draftRevision.value += 1;
 });
 
-// T5b.2「@ 自动入抄送」：草稿变化时把 @命中 的参与者放进抄送 chips。
-watch(input, syncMentionsToCc);
+// task-2197：@Agent 草稿变化时进入 TO；人类 @ 仍进 CC。
+watch(input, syncMentionsToTargets);
 let uploadedByFile = new WeakMap<File, Map<string, AttachmentFile>>();
 
 /**

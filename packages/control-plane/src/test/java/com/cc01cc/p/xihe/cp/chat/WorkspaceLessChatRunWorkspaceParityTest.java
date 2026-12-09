@@ -75,7 +75,7 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
         session.setId(UUID.randomUUID());
         ChatBindingTestSupport.bindNewChatConnection(session, providerConnections, apiRequestTemplates, userId);
         sessions.saveAndFlush(session);
-        sessionParticipantService.ensurePrimaryParticipant(session.getId(), principalId);
+        sessionParticipantService.ensureDefaultToParticipant(session.getId(), principalId);
         ProviderConnection connection = providerConnections.findById(
                 UUID.fromString(session.getProviderConnectionId())).orElseThrow();
         String runId = UUID.randomUUID().toString();
@@ -104,7 +104,7 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
         session.setId(UUID.randomUUID());
         ChatBindingTestSupport.bindNewChatConnection(session, providerConnections, apiRequestTemplates, userId);
         sessions.saveAndFlush(session);
-        sessionParticipantService.ensurePrimaryParticipant(session.getId(), principalId);
+        sessionParticipantService.ensureDefaultToParticipant(session.getId(), principalId);
         ProviderConnection connection = providerConnections.findById(UUID.fromString(
                 session.getProviderConnectionId())).orElseThrow();
         String runId = UUID.randomUUID().toString();

@@ -19,7 +19,7 @@ public record PolicyRequest(
         String workspaceId,
         String sessionId,
         // task-1591: the principal that actually answers this Run. Null for user-only paths; a
-        // tool call must carry it so authorization follows the responder, never the PRIMARY.
+        // tool call must carry it so authorization follows the responder, never the default TO.
         String responderPrincipalId,
         String responderParticipantId) {
 

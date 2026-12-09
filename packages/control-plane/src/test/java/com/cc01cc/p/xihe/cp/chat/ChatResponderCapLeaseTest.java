@@ -95,7 +95,9 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
         sessionRow = sessions.saveAndFlush(session);
         sessionId = sessionRow.getId();
 
-        participant(participantRow("PRIMARY", "AGENT", primaryAgentId, 10));
+        SessionParticipant primaryRow = participantRow("MEMBER", "AGENT", primaryAgentId, 10);
+        primaryRow.setDeliveryDefaults(new String[] {SessionParticipant.DELIVERY_TO});
+        participant(primaryRow);
         participant(participantRow("MEMBER", "HUMAN", UUID.fromString(ownerId), 20));
         participant(participantRow("GUARD", "AGENT", guardAgentId, 30));
     }
@@ -215,7 +217,7 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
         // is an authorization-intersection input only and must not leak into the lease cap.
         String primaryParticipantId = participantRows.findBySessionIdOrderByOrderIndexAsc(sessionId)
                 .stream()
-                .filter(row -> "PRIMARY".equals(row.getRole()))
+                .filter(SessionParticipant::hasDefaultTo)
                 .findFirst().orElseThrow().getId().toString();
 
         SessionParticipantService.Responder explicitPrimary =

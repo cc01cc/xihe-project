@@ -116,6 +116,18 @@ public class SessionWakeupService {
     public WakeupResult wakeup(String sessionId, String userId, String workspaceId,
                                String prompt, String idempotencyKey, String derivedToolMode,
                                TriggerRecords.Origin origin) {
+        return wakeup(sessionId, userId, workspaceId, prompt, idempotencyKey, derivedToolMode,
+                origin, null);
+    }
+
+    /**
+     * task-2197: a woken TO target answers as itself. Its model connection is resolved from that
+     * principal (then the Session/profile chain) so one target's missing connection cannot block
+     * another target.
+     */
+    private WakeupResult wakeup(String sessionId, String userId, String workspaceId,
+                                String prompt, String idempotencyKey, String derivedToolMode,
+                                TriggerRecords.Origin origin, UUID responderPrincipalId) {
         Session session;
         try {
             session = sessionService.requireCurrent(sessionId, userId, workspaceId);
@@ -143,7 +155,7 @@ public class SessionWakeupService {
             // (the caller then commits into UnexpectedRollbackException). `tryCreateScheduled` catches
             // only CHAT_IN_PROGRESS; everything else still throws.
             WakeupResult started = startScheduledRun(session, sessionId, userId, workspaceId, prompt,
-                    idempotencyKey, derivedToolMode, origin);
+                    idempotencyKey, derivedToolMode, origin, responderPrincipalId);
             if (started != null) {
                 return started;
             }
@@ -214,7 +226,7 @@ public class SessionWakeupService {
                                  String triggerSource, java.util.UUID parentRunId,
                                  String derivedToolMode, TriggerRecords.Origin origin) {
         WakeupResult result = wakeup(sessionId, userId, workspaceId, prompt, idempotencyKey,
-                derivedToolMode, origin);
+                derivedToolMode, origin, asResponderPrincipalId);
         if (result.started() && asResponderPrincipalId != null) {
             chatRunRepository.findById(result.runId()).ifPresent(run -> {
                 run.setAgentPrincipalId(asResponderPrincipalId);
@@ -239,19 +251,37 @@ public class SessionWakeupService {
      */
     private WakeupResult startScheduledRun(Session session, String sessionId, String userId,
                                            String workspaceId, String prompt, String idempotencyKey,
-                                           String derivedToolMode, TriggerRecords.Origin origin) {
+                                           String derivedToolMode, TriggerRecords.Origin origin,
+                                           UUID responderPrincipalId) {
         // task-86: the tool surface of a delegation-derived run is the resolved value; every other
         // path keeps the historical constant, so this is the only place the default used to apply.
         String toolMode = derivedToolMode == null ? SCHEDULED_TOOL_MODE : derivedToolMode;
         String branchId = branchPathService.ensureRootBranchId(sessionId);
-        // 镜像 follow-up dispatch 的连接权威规则：Session 绑定了 Provider Connection
-        // 则 provider/model 由 Session 行决定；未绑定则不带提示（Agent 侧走默认）。
+        // task-2197: a TO target resolves its own connection (Agent default → Session/profile),
+        // independently of the other targets. A scheduled wake with no target keeps the existing
+        // Session-first behaviour.
         String provider = session.getProviderConnectionId() == null ? null : session.getModelProvider();
         String model = session.getProviderConnectionId() == null ? null : session.getModelName();
-        // PLAN-0689 A2 (T1.2 / design B2-a): same value the Session column used to hold — the
-        // PRIMARY row's principal, written in the same transaction by every create/bind path.
-        UUID scheduledPrincipal =
-                sessionParticipantService.responderPrincipalIdFor(session.getId(), null);
+        String connectionId = session.getProviderConnectionId();
+        Long connectionRevision = session.getConnectionRevision();
+        UUID scheduledPrincipal = responderPrincipalId;
+        if (responderPrincipalId != null) {
+            ChatModelResolutionService.Resolution resolution =
+                    chatSubmissionService.resolveTargetModelOrNull(session,
+                            responderPrincipalId.toString());
+            if (resolution == null) {
+                throw new CpApiException(HttpStatus.CONFLICT, "LLM_NOT_CONFIGURED",
+                        "No model resolved for TO target " + responderPrincipalId
+                                + ": set that Agent's default model or an effective model-config profile");
+            }
+            provider = resolution.provider();
+            model = resolution.model();
+            connectionId = resolution.providerConnectionId();
+            connectionRevision = resolution.connectionRevision();
+        } else {
+            scheduledPrincipal = sessionParticipantService.responderPrincipalIdFor(
+                    session.getId(), null);
+        }
         String principalId = scheduledPrincipal == null ? null : scheduledPrincipal.toString();
         String runId = UUID.randomUUID().toString();
         String requestHash = ChatRequestHash.calculate(objectMapper, prompt, provider, model,
@@ -262,13 +292,13 @@ public class SessionWakeupService {
                 ? chatSubmissionService.tryCreateScheduled(
                         runId, sessionId, userId, workspaceId, branchId, idempotencyKey,
                         requestHash, provider, model, toolMode,
-                        session.getProviderConnectionId(), session.getConnectionRevision(), null,
+                        connectionId, connectionRevision, null,
                         UUID.randomUUID().toString(), prompt, "[]", List.of(),
                         Message.VISIBILITY_INTERNAL)
                 : chatSubmissionService.tryCreateScheduled(
                         runId, sessionId, userId, workspaceId, branchId, idempotencyKey,
                         requestHash, provider, model, toolMode,
-                        session.getProviderConnectionId(), session.getConnectionRevision(), null,
+                        connectionId, connectionRevision, null,
                         UUID.randomUUID().toString(), prompt, "[]", List.of(),
                         Message.VISIBILITY_INTERNAL, origin.toJson());
         if (created.isEmpty()) {

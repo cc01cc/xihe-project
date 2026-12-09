@@ -18,7 +18,7 @@ import java.util.UUID;
 /**
  * task-1365（用户裁定 2026-11-27）：**默认 TO 可以多选，不存在「主智能体」**。
  *
- * <p>{@code SessionParticipantService.responderFor} 只取 {@code ROLE_PRIMARY} 那一行，那是
+ * <p>{@code SessionParticipantService.responderFor} 取 default TO 集合里的第一个 enabled AGENT，那是
  * 「单个回答者」时代的模型。本类按每个成员自己的 {@code respond_policy} 求值，返回**多个**
  * responder：</p>
  *

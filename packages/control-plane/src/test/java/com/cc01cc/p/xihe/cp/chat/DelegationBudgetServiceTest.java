@@ -78,7 +78,7 @@ class DelegationBudgetServiceTest {
                         UUID.fromString(invocation.getArgument(0)), false));
         when(config.resolve(eq("agent-config"), anyString(), any(), any())).thenReturn(null);
         when(principals.readDelegationPolicy(anyString())).thenAnswer(invocation -> policy);
-        when(participants.primaryPrincipalId(any()))
+        when(participants.defaultToPrincipalId(any()))
                 .thenAnswer(invocation -> Optional.ofNullable(principalOf.get(invocation.getArgument(0))));
     }
 

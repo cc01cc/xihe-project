@@ -45,7 +45,7 @@ public class GrantAuthorizationService {
     private final WorkspaceRepository workspaceRepository;
     private final WorkspaceMembershipService memberships;
     private final SessionTemporaryGrantStore temporaryGrants;
-    /** task-1591: PRIMARY ceiling resolution by participant kind (breaks the existing bean cycle). */
+    /** task-1591: default-TO ceiling resolution by participant kind (breaks the existing bean cycle). */
     private final com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipants;
     private final com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService capabilityProjection;
     private final AgentActingUserContextResolver actingUserContextResolver;
@@ -190,15 +190,15 @@ public class GrantAuthorizationService {
                         GrantSources.EVALUATION_SOURCES, workspaceId);
                 permissionPath.add(evaluator.union(actingUserGrants));
             }
-            // task-1591 / D-1971: a responder that is not the Session PRIMARY may only use a SUBSET of
-            // the PRIMARY's binding cap. The leaf hop was skipped below because "the leaf's own binding
-            // cap is the layer above" — true only while the leaf identity IS the PRIMARY. Once the
-            // identity follows the responder, the PRIMARY cap must be added explicitly as a ceiling or
+            // task-1591 / D-1971: a responder that is not the Session default TO may only use a SUBSET of
+            // the default TO's binding cap. The leaf hop was skipped below because "the leaf's own binding
+            // cap is the layer above" — true only while the leaf identity IS the default TO. Once the
+            // identity follows the responder, the default-TO cap must be added explicitly as a ceiling or
             // a MEMBER could mint a second trust source.
             if (request.responderPrincipalId() != null && !request.responderPrincipalId().isBlank()) {
-                // task-1591: resolve the PRIMARY as a participant (kind included), never its raw
-                // principal id — a HUMAN PRIMARY's id is a users.id with no workspace_agents row.
-                // responderFor(sessionId, null) IS the PRIMARY row (kind included) — one resolver,
+                // task-1591: resolve the default TO as a participant (kind included), never its raw
+                // principal id — a HUMAN default responder's id is a users.id with no workspace_agents row.
+                // responderFor(sessionId, null) IS the default-TO row (kind included) — one resolver,
                 // no parallel lookup method.
                 Optional<com.cc01cc.p.xihe.cp.service.SessionParticipantService.Responder> primary =
                         Optional.ofNullable(sessionParticipants.responderFor(
@@ -218,7 +218,7 @@ public class GrantAuthorizationService {
                 permissionPath.add(primaryCeiling);
             }
             // task-1373: the per-session cap copy is gone (V193), so each hop's ceiling is read from
-            // the hop's PRIMARY participant (session_participants) + that principal's CURRENT
+            // the hop's default-TO participant (session_participants) + that principal's CURRENT
             // workspace binding cap — never from a per-session copy. Same reason as D-1865: attaching
             // Session under a foreign ancestor may only ADD a ceiling, never remove one.
             //
@@ -345,7 +345,7 @@ public class GrantAuthorizationService {
      * the request did not come from one and must not inherit a token from somewhere else.</p>
      */
     /**
-     * task-1591: the PRIMARY ceiling by participant kind. AGENT → its workspace binding snapshot;
+     * task-1591: the default-TO ceiling by participant kind. AGENT → its workspace binding snapshot;
      * HUMAN → the same permission projection {@code GET /me/permissions} uses, filtered to this
      * workspace. {@code null} means unresolved and the caller denies (fail closed).
      */

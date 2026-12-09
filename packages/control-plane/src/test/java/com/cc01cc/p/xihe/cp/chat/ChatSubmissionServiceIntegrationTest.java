@@ -164,7 +164,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
 
         Session rolledBack = sessionRepository.findById(persistedSession.getId()).orElseThrow();
         assertEquals(principal.getId(),
-                sessionParticipantRepository.primaryPrincipalId(rolledBack.getId()).orElse(null),
+                sessionParticipantRepository.defaultToPrincipalId(rolledBack.getId()).orElse(null),
                 "PLAN-0689 A7: the binding predates admission and is not rolled back with the Run");
         assertTrue(chatRunRepository.findById(UUID.fromString(runId)).isEmpty());
         assertTrue(messageRepository.findBySessionIdOrderByCreatedAtAsc(persistedSession.getId().toString()).isEmpty());
@@ -219,7 +219,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
         assertEquals(UUID.fromString(runId), submission.run().getId());
         Session bound = sessionRepository.findById(persistedSession.getId()).orElseThrow();
         assertEquals(principal.getId(),
-                sessionParticipantRepository.primaryPrincipalId(bound.getId()).orElse(null),
+                sessionParticipantRepository.defaultToPrincipalId(bound.getId()).orElse(null),
                 "PLAN-0689 A7: conversation identity is the session_participants PRIMARY row");
         assertEquals(principal.getId(), submission.run().getAgentPrincipalId(),
                 "the Run is stamped with the PRIMARY responder, not with a client-named principal");
@@ -235,7 +235,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
         assertEquals(principal.getId(), second.run().getAgentPrincipalId(),
                 "A4b removed the run-principal parameter: naming another principal cannot switch the responder");
         assertEquals(principal.getId(),
-                sessionParticipantRepository.primaryPrincipalId(bound.getId()).orElse(null),
+                sessionParticipantRepository.defaultToPrincipalId(bound.getId()).orElse(null),
                 "a later submission never rewrites the PRIMARY participant");
         assertTrue(sessionParticipantRepository.findFirstBySessionIdAndPrincipalId(
                         bound.getId(), differentPrincipal.getId()).isEmpty(),
@@ -259,7 +259,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
 
         assertNull(submission.run().getAgentPrincipalId(),
                 "imported history without a PRIMARY must keep the Run unattributed");
-        assertTrue(sessionParticipantRepository.primaryPrincipalId(persistedSession.getId()).isEmpty());
+        assertTrue(sessionParticipantRepository.defaultToPrincipalId(persistedSession.getId()).isEmpty());
         assertTrue(chatRunRepository.findById(UUID.fromString(runId)).isPresent());
         assertEquals(2, messageRepository.findBySessionIdOrderByCreatedAtAsc(
                 persistedSession.getId().toString()).size());
@@ -288,7 +288,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
                 submit(runId, session, user, workspace, "direct-user session submission");
 
         assertNull(submission.run().getAgentPrincipalId());
-        assertTrue(sessionParticipantRepository.primaryPrincipalId(session.getId()).isEmpty(),
+        assertTrue(sessionParticipantRepository.defaultToPrincipalId(session.getId()).isEmpty(),
                 "a direct-user Session has no Agent PRIMARY to infer");
         assertTrue(chatRunRepository.findById(UUID.fromString(runId)).isPresent());
         assertTrue(mcpInvocationRepository.existsBySessionId(session.getId().toString()));
@@ -308,7 +308,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
                 submit(runId, session, user, workspace, "tool-history session submission");
 
         assertNull(submission.run().getAgentPrincipalId());
-        assertTrue(sessionParticipantRepository.primaryPrincipalId(session.getId()).isEmpty(),
+        assertTrue(sessionParticipantRepository.defaultToPrincipalId(session.getId()).isEmpty(),
                 "tool history is not an Agent responder binding");
         assertTrue(chatRunRepository.findById(UUID.fromString(runId)).isPresent());
     }
@@ -999,7 +999,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
         assertEquals(parent.getId(), childSession.getSpawnedFromSessionId());
         assertEquals(UUID.fromString(parentRunId), childSession.getSpawnedFromRunId());
         assertEquals(principal.getId(),
-                sessionParticipantRepository.primaryPrincipalId(childSession.getId()).orElse(null),
+                sessionParticipantRepository.defaultToPrincipalId(childSession.getId()).orElse(null),
                 "the spawn child's conversation identity is its PRIMARY participant");
         assertEquals(1, sessionParticipantRepository.findBySessionIdOrderByOrderIndexAsc(childSession.getId()).size(),
                 "the child owns exactly one PRIMARY — the same rule as create/fork/spawn");
@@ -1382,8 +1382,9 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
 
     private UUID addPrimaryParticipant(Session session, AgentPrincipal principal) {
         SessionParticipant participant = new SessionParticipant(session.getId(),
-                SessionParticipant.KIND_AGENT, principal.getId(), SessionParticipant.ROLE_PRIMARY, 10,
+                SessionParticipant.KIND_AGENT, principal.getId(), SessionParticipant.ROLE_MEMBER, 10,
                 SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS);
+        participant.setDeliveryDefaults(new String[] {SessionParticipant.DELIVERY_TO});
         return sessionParticipantRepository.saveAndFlush(participant).getId();
     }
 }

@@ -173,7 +173,7 @@ describe("ChatPanel empty-state recipient truth (task-1796)", () => {
     /** Reuse the suite fixture, then replace its roster per case. */
     const mountForEmptyState = () => mountPanel();
 
-    it("passes hasDefaultTo=false when the roster has an agent but no PRIMARY row", async () => {
+    it("passes hasDefaultTo=false when the roster has an agent but no default TO", async () => {
         const participants = useSessionParticipantsStore();
         participants.participants = [
             {
@@ -208,7 +208,8 @@ describe("ChatPanel empty-state recipient truth (task-1796)", () => {
                 principalKind: "AGENT",
                 principalId: "agent-disabled",
                 displayName: "Agent Disabled",
-                role: "PRIMARY",
+                role: "MEMBER",
+                deliveryDefaults: ["to"],
                 orderIndex: 10,
                 wakePolicy: "ALL_MESSAGES",
                 respondPolicy: "ALWAYS",
@@ -267,7 +268,8 @@ beforeEach(() => {
             principalKind: "AGENT",
             principalId: "agent-other",
             displayName: "Agent Other",
-            role: "PRIMARY",
+            role: "MEMBER",
+            deliveryDefaults: ["to"],
             orderIndex: 10,
             wakePolicy: "ALL_MESSAGES",
             respondPolicy: "ALWAYS",

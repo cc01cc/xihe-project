@@ -63,10 +63,13 @@ export const useSessionParticipantsStore = defineStore("sessionParticipants", ()
         ),
     );
 
-    /** task-1528：「默认 TO 智能体」= 未停用的 PRIMARY AGENT 行（欢迎语只在它存在时渲染）。 */
+    /** task-2197: default TO targets are enabled AGENT rows carrying the `to` delivery flag. */
     const hasDefaultToAgent = computed(() =>
         (participants.value ?? []).some(
-            (item) => item.principalKind === "AGENT" && item.role === "PRIMARY" && !item.disabledAt,
+            (item) =>
+                item.principalKind === "AGENT" &&
+                !item.disabledAt &&
+                (item.deliveryDefaults ?? []).includes("to"),
         ),
     );
 

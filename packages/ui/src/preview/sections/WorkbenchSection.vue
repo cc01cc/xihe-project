@@ -206,7 +206,7 @@ const stop = () => {};
                         <div class="space-y-1.5 text-xs">
                             <div class="flex items-center justify-between">
                                 <span class="font-medium text-foreground">Atlas · 架构</span>
-                                <Badge variant="outline">PRIMARY</Badge>
+                                <Badge variant="outline">DEFAULT TO</Badge>
                             </div>
                             <div class="flex items-center justify-between text-muted-foreground">
                                 <span>Nova · 实现</span>

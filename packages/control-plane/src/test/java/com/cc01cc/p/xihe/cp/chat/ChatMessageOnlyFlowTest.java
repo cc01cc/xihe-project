@@ -3,35 +3,31 @@ package com.cc01cc.p.xihe.cp.chat;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** task-1673: omitted TO is message-only; explicit TO=[] keeps D-1273; TO on no-agent stays 400. */
+/**
+ * task-2197: the effective TO set is the only reason a send creates a Run. Empty (absent default,
+ * explicit clear, or no @Agent) is a plain conversation message; a non-empty selection still needs
+ * an enabled Agent recipient unless every target is a HUMAN notification.
+ */
 class ChatMessageOnlyFlowTest {
 
     @Test
-    void omittedTargetSelectionIsAnOrdinaryMessageEvenWithoutAgents() {
+    void emptyEffectiveTargetsAreAnOrdinaryMessage() {
         ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(null, false, false, false, false);
+                ChatMessageOnlyFlow.route(List.of(), true, false, false);
 
         assertTrue(routing.ordinaryMessage());
         assertFalse(routing.recipientCheckRequired());
     }
 
     @Test
-    void explicitEmptySelectionKeepsItsSuppressedRunSemantics() {
-        ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(List.of(), true, false, false, false);
-
-        assertFalse(routing.ordinaryMessage());
-        assertFalse(routing.recipientCheckRequired());
-    }
-
-    @Test
     void explicitTargetsWithoutAnAgentStillRequireARecipient() {
         ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(List.of("participant-1"), false, false, false, false);
+                ChatMessageOnlyFlow.route(List.of(UUID.randomUUID()), false, false, false);
 
         assertFalse(routing.ordinaryMessage());
         assertTrue(routing.recipientCheckRequired());
@@ -40,7 +36,7 @@ class ChatMessageOnlyFlowTest {
     @Test
     void explicitAgentRunWithAResolvedRecipientIsNotBlocked() {
         ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(List.of("participant-1"), false, true, false, false);
+                ChatMessageOnlyFlow.route(List.of(UUID.randomUUID()), true, false, false);
 
         assertFalse(routing.ordinaryMessage());
         assertFalse(routing.recipientCheckRequired());
@@ -49,28 +45,9 @@ class ChatMessageOnlyFlowTest {
     @Test
     void humanOnlyTargetsRemainValidWithoutAnAgentRecipient() {
         ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(List.of("human-1"), false, false, true, false);
+                ChatMessageOnlyFlow.route(List.of(UUID.randomUUID()), false, true, false);
 
         assertFalse(routing.ordinaryMessage());
-        assertFalse(routing.recipientCheckRequired());
-    }
-
-    @Test
-    void ccOnlySelectionRidesAnAcceptedRun() {
-        ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(null, false, true, false, true);
-
-        assertFalse(routing.ordinaryMessage(),
-                "CC observers need a Run to carry the notify round");
-        assertFalse(routing.recipientCheckRequired());
-    }
-
-    @Test
-    void ccWithoutAnAgentRecipientKeepsMessageOnlyShape() {
-        ChatMessageOnlyFlow.Routing routing =
-                ChatMessageOnlyFlow.route(null, false, false, false, true);
-
-        assertTrue(routing.ordinaryMessage());
         assertFalse(routing.recipientCheckRequired());
     }
 }

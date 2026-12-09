@@ -109,7 +109,7 @@ public class SubmissionPersistence {
                              boolean followUpAdmission, String messageVisibility, String deliveryJson,
                              String preResolvedBranchId, Message preexistingUserMessage) {
         Session session = admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
-        // Resolve the admission responder once: it is both the Run principal stamp and the PRIMARY
+        // Resolve the admission responder once: it is both the Run principal stamp and the default-TO
         // Agent whose declared model intent feeds runtime resolution (D42-03 step 3).
         SessionParticipantService.Responder admissionResponder = sessionParticipantService.responderFor(
                 parseUuidOrNull(sessionId, "run_principal_stamp"),
@@ -169,8 +169,8 @@ public class SubmissionPersistence {
         // of D28-14) — the same identity this Run's instructions are resolved from at dispatch.
         // A capture failure is recorded inside the document and never blocks the Run.
         // PLAN-0689 A1 (T1.1 / design §3-A): the Run principal is the responder resolved from
-        // admission (session_participants PRIMARY), not the Session column — that column is being
-        // dropped. A HUMAN PRIMARY can never be stored here: chat_runs.agent_principal_id carries a
+        // admission (session_participants default TO), not the Session column — that column is being
+        // dropped. A HUMAN default responder can never be stored here: chat_runs.agent_principal_id carries a
         // FK to agent_principals (V92), so it persists NULL and attribution falls back to nothing
         // rather than to a wrong actor (design §2.6). Resolved once so the skills capture and the
         // stamp cannot disagree.

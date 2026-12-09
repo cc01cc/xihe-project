@@ -10,7 +10,7 @@ import { parseLlmProfileValue } from "../services/llmProviderProfile";
 import { logger } from "../lib/logger";
 import { readActiveWorkspaceId, readTabWorkspaceId } from "../lib/workspaceContext";
 import {
-    primaryAgentPrincipalId,
+    defaultAgentPrincipalId,
     resolveChatModelSource,
     type ChatModelSourceKind,
 } from "../features/workspace/chat/modelDisplay";
@@ -651,7 +651,7 @@ export const useConfigStore = defineStore("config", () => {
     ): ChatModelSourceResolution {
         const roster = useSessionParticipantsStore();
         const participants = roster.participants;
-        const principalId = primaryAgentPrincipalId(participants);
+        const principalId = defaultAgentPrincipalId(participants);
         // 第 1 层的数据源顺序：本地镜像（手选/自动回填，含连接与修订号）→ 会话行四列（CP dispatch 的真源）。
         const mirror = sessionModels.value[sessionId];
         const mirrorBound = Boolean(
@@ -745,7 +745,7 @@ export const useConfigStore = defineStore("config", () => {
             workspaceId === readActiveWorkspaceId()
                 ? workspaceId
                 : null;
-        if (settledWorkspaceId && primaryAgentPrincipalId(roster.participants)) {
+        if (settledWorkspaceId && defaultAgentPrincipalId(roster.participants)) {
             await ensureWorkspaceAgentDefaults(settledWorkspaceId);
         }
     }

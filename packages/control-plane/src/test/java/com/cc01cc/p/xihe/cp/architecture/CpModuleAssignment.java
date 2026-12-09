@@ -132,9 +132,9 @@ final class CpModuleAssignment implements SliceAssignment {
         if (name.startsWith("Multiuser")) {
             return "auth";
         }
-        // task-2010 (D-2006): the single-notebook row moved from cp.scratchpad into cp.entity, a
-        // MIXED package, so the scratchpad slice no longer matches it by package. It is the same
-        // capability (one private notebook per principal), so it joins the scratchpad slice.
+        // task-2205: the container/notebook rows live in cp.entity, a MIXED package, so the
+        // scratchpad slice matches them explicitly. Both belong to the private scratchpad
+        // capability and retain its owner boundary.
         if (name.startsWith("Scratchpad")) {
             return "scratchpad";
         }

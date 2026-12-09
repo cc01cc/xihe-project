@@ -16,6 +16,9 @@ public interface SessionParticipantRepository extends JpaRepository<SessionParti
 
     List<SessionParticipant> findBySessionIdOrderByOrderIndexAsc(UUID sessionId);
 
+    /** task-2197: batched roster read for the Session list's default-TO projection. */
+    List<SessionParticipant> findBySessionIdInOrderBySessionIdAscOrderIndexAsc(Collection<UUID> sessionIds);
+
     Optional<SessionParticipant> findByIdAndSessionId(UUID id, UUID sessionId);
 
     boolean existsBySessionIdAndPrincipalKindAndPrincipalId(UUID sessionId, String principalKind,
@@ -62,42 +65,30 @@ public interface SessionParticipantRepository extends JpaRepository<SessionParti
             Collection<UUID> sessionIds, String principalKind, UUID principalId);
 
     /**
-     * PLAN-0689 A2c: the roster rows of the given Sessions in one role.
-     *
-     * <p>This is the single read entry behind every principal that used to be read off the
-     * {@code sessions.agent_principal_id} column — the chat views, the monitor aggregate, the
-     * authorization path view and the {@code session_wakeup} gate all resolve the PRIMARY row via
-     * {@link #primaryPrincipalId(UUID)} / {@link #primaryPrincipalIds(Collection)}. A Session with
-     * no matching row is simply absent from the result; each call site owns the absence policy
-     * (nullable display field vs fail-closed gate), so no exception is raised here.</p>
+     * task-2197: sessionId → first enabled AGENT default-TO participant id. Sessions without a
+     * default target are absent from the map (the selection is legitimately 0..N).
      */
-    List<SessionParticipant> findBySessionIdInAndRoleOrderByOrderIndexAsc(Collection<UUID> sessionIds, String role);
-
-    /** PLAN-0689 A2c: sessionId → PRIMARY principalId; Sessions without one are absent from the map. */
-    default Map<UUID, UUID> primaryPrincipalIds(Collection<UUID> sessionIds) {
+    default Map<UUID, UUID> defaultToPrincipalIds(Collection<UUID> sessionIds) {
         if (sessionIds == null || sessionIds.isEmpty()) {
             return Map.of();
         }
-        List<SessionParticipant> primaries =
-                findBySessionIdInAndRoleOrderByOrderIndexAsc(sessionIds, SessionParticipant.ROLE_PRIMARY);
+        List<SessionParticipant> rows = findBySessionIdInOrderBySessionIdAscOrderIndexAsc(sessionIds);
         Map<UUID, UUID> bySessionId = new HashMap<>();
-        for (SessionParticipant participant : primaries) {
-            UUID principalId = participant.getPrincipalId();
-            if (principalId != null) {
-                bySessionId.putIfAbsent(participant.getSessionId(), principalId);
+        for (SessionParticipant row : rows) {
+            if (SessionParticipant.KIND_AGENT.equals(row.getPrincipalKind())
+                    && row.getDisabledAt() == null
+                    && row.hasDefaultTo()) {
+                bySessionId.putIfAbsent(row.getSessionId(), row.getPrincipalId());
             }
         }
         return bySessionId;
     }
 
-    /**
-     * PLAN-0689 A2c: the PRIMARY principal of one Session. Empty means "no PRIMARY row" (or a row
-     * whose {@code principalId} is null — treated exactly like a missing row, never fabricated).
-     */
-    default Optional<UUID> primaryPrincipalId(UUID sessionId) {
+    /** task-2197: the first enabled AGENT default-TO participant id of one Session. */
+    default Optional<UUID> defaultToPrincipalId(UUID sessionId) {
         if (sessionId == null) {
             return Optional.empty();
         }
-        return Optional.ofNullable(primaryPrincipalIds(List.of(sessionId)).get(sessionId));
+        return Optional.ofNullable(defaultToPrincipalIds(List.of(sessionId)).get(sessionId));
     }
 }

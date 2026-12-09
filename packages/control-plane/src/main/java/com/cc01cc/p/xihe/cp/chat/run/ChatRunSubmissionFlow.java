@@ -24,6 +24,7 @@ final class ChatRunSubmissionFlow {
     }
 
     ResponseEntity<Map<String, Object>> authorizeTargets() {
+        mergeMentionedAgentTargets();
         // PLAN-0665 M1/Q3 + task-65: every explicit TO target is authorized for DELIVERY (roster
         // membership + enabled), never as a speak-as bypass — a selector must not become an
         // impersonation door.
@@ -80,10 +81,41 @@ final class ChatRunSubmissionFlow {
         }
         // PLAN-0623 M1b-②: cap 与 run 归属必须出自同一个 Responder —— 在请求线程解析一次并随
         // execAsync 链传到 lease 段；lease 段不得重新解析（否则"A 的 cap"可能驱动"B 的消息"）。
-        // 解析必须无条件：responderFor(sessionId, null) 落 PRIMARY 行（缺省回答者）；
+        // 解析必须无条件：responderFor(sessionId, null) 落默认 TO 成员行（缺省回答者）；
         // 只在显式 as 时解析会让缺省 run 的 SSE 归属丢失（真栈 A/B 联验抓到）。
-        // responder == null（会话既无 PRIMARY 也无显式 as）时 lease 段走 0622 C3 冻结语义（D23-31 双轨）。
+        // responder == null（会话既无默认 TO 也无显式 as）时 lease 段走 0622 C3 冻结语义（D23-31 双轨）。
         return null;
+    }
+
+    /**
+     * task-2197: an {@code @Agent} token is a TO target. Human mentions keep their existing
+     * notify-only meaning (the UI puts them in CC); agent mentions are unioned into the effective
+     * TO set before authorization so the same send cannot create a policy run and a mention run for
+     * one participant.
+     */
+    private void mergeMentionedAgentTargets() {
+        if (q.content == null || !q.content.contains("@")) {
+            return;
+        }
+        List<MentionParser.RosterEntry> roster =
+                c.support.mentionRoster(q.userId, q.workspaceId, q.sessionId);
+        Set<UUID> agents = new HashSet<>();
+        for (MentionParser.RosterEntry entry : roster) {
+            if (SessionParticipant.KIND_AGENT.equals(entry.principalKind())
+                    && entry.disabledAt() == null) {
+                agents.add(entry.participantId());
+            }
+        }
+        if (agents.isEmpty()) {
+            return;
+        }
+        java.util.LinkedHashSet<UUID> targets = new java.util.LinkedHashSet<>(q.toParticipantIds);
+        for (MentionParser.Mention mention : MentionParser.parse(q.content, roster).mentions()) {
+            if (agents.contains(mention.participantId())) {
+                targets.add(mention.participantId());
+            }
+        }
+        q.toParticipantIds = new ArrayList<>(targets);
     }
 
     ResponseEntity<Map<String, Object>> acquire() {
@@ -135,6 +167,9 @@ final class ChatRunSubmissionFlow {
                 c.governor.bindToRun(q.runId, q.runAdmission.leases());
             }
             q.userMessage = submission.userMessage();
+            // task-2197: a successful send persists this turn's effective TO as the next default.
+            c.sessionParticipantService.replaceDefaultTo(
+                    UUID.fromString(q.sessionId), q.toParticipantIds);
 
             if (!q.attachmentIds.isEmpty()) {
                 ChatController.logger.debug("[LIFECYCLE] service=cp event=chat_attachments_linked q.runId={} count={}",
@@ -202,8 +237,8 @@ final class ChatRunSubmissionFlow {
             }
 
             // PLAN-0648 D1 (interim ruling): an explicit @ of another participant outranks the
-            // PRIMARY's default answer. The Run still exists as the mention-wake anchor and the
-            // user Message stays in the conversation, but the PRIMARY must not answer: the Run is
+            // the default TO's default answer. The Run still exists as the mention-wake anchor and the
+            // user Message stays in the conversation, but the default TO must not answer: the Run is
             // terminalized with an explicit outcome instead of being dispatched, so "who replied"
             // stays observable (a silent non-dispatch would look like a stuck Run).
             // D-1438 (task-48): the roster is session-scoped (session_participants has no

@@ -28,12 +28,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -46,8 +44,8 @@ import static org.mockito.Mockito.when;
  * 2026-11-04 P0（task-24）：{@code SessionService.createAgentSession} 的默认绑定行为。
  *
  * <p>四个契约：①三件套全空 + 有默认 ⇒ 补齐 connection/model/template 且 revision 快照正确；
- * ②显式传值优先（不查默认、不被覆盖）；③解析不到默认 ⇒ 400 {@code PROVIDER_REQUIRED} 且不落库；
- * ④多候选连接 ⇒ 可读 400 {@code PROVIDER_CONNECTION_AMBIGUOUS}（不是 500）。</p>
+ * ②显式传值优先（不查默认、不被覆盖）；③解析不到默认 ⇒ 仍可创建未绑定会话；
+ * ④显式 provider/model 但不给 connection ⇒ 仍可创建未绑定会话，连接留给目标 Agent 发送时解析。</p>
  */
 @ExtendWith(MockitoExtension.class)
 class SessionServiceProviderDefaultsTest {
@@ -119,7 +117,7 @@ class SessionServiceProviderDefaultsTest {
     void defaultsFillBindingAndTemplateSnapshot() {
         stubCapAndSave();
         ProviderConnection bound = connection("deepseek", 7L);
-        when(sessionProviderDefaults.resolve(USER, WORKSPACE, PRINCIPAL))
+        when(sessionProviderDefaults.resolveOrNull(USER, WORKSPACE, PRINCIPAL))
                 .thenReturn(new SessionProviderDefaults.Defaults("deepseek", "deepseek-flash",
                         "conn-1", "llm-profile"));
         when(apiRequestTemplates.lockConnection("conn-1")).thenReturn(bound);
@@ -154,7 +152,7 @@ class SessionServiceProviderDefaultsTest {
         Session session = sessionService.createAgentSession(USER, WORKSPACE, "t",
                 "openai", "gpt-5.1", "conn-explicit", PRINCIPAL);
 
-        verify(sessionProviderDefaults, never()).resolve(any(), any(), any());
+        verify(sessionProviderDefaults, never()).resolveOrNull(any(), any(), any());
         assertEquals(explicit.getId().toString(), session.getProviderConnectionId());
         assertEquals(2L, session.getConnectionRevision());
         assertEquals("openai", session.getModelProvider());
@@ -162,35 +160,49 @@ class SessionServiceProviderDefaultsTest {
     }
 
     @Test
-    void missingDefaultsRejectsBareSession() {
-        when(sessionProviderDefaults.resolve(USER, WORKSPACE, PRINCIPAL))
-                .thenThrow(new CpApiException(HttpStatus.BAD_REQUEST, "PROVIDER_REQUIRED",
-                        "No provider binding"));
+    void missingDefaultsCreatesAnUnboundSession() {
+        stubCapAndSave();
+        when(sessionProviderDefaults.resolveOrNull(USER, WORKSPACE, PRINCIPAL)).thenReturn(null);
 
-        CpApiException error = assertThrows(CpApiException.class,
-                () -> sessionService.createAgentSession(USER, WORKSPACE, "t",
-                        null, null, null, PRINCIPAL));
+        Session session = sessionService.createAgentSession(USER, WORKSPACE, "t",
+                null, null, null, PRINCIPAL);
 
-        assertEquals("PROVIDER_REQUIRED", error.getCode());
-        assertEquals(400, error.getStatus().value());
-        verify(sessionRepository, never()).save(any(Session.class));
+        assertNull(session.getProviderConnectionId());
+        assertNull(session.getConnectionRevision());
+        assertNull(session.getModelProvider());
+        assertNull(session.getModelName());
+        assertNull(session.getContextTemplateLayer());
+        verify(apiRequestTemplates, never()).effectiveConnections(anyString(), anyString(), anyString());
+        verify(sessionRepository).save(session);
     }
 
     @Test
-    void ambiguousConnectionsFailWithReadable400() {
-        ProviderConnection first = mock(ProviderConnection.class);
-        ProviderConnection second = mock(ProviderConnection.class);
-        when(apiRequestTemplates.effectiveConnections(anyString(), anyString(), anyString()))
-                .thenReturn(List.of(first, second));
+    void explicitProviderWithoutConnectionCreatesAnUnboundSession() {
+        stubCapAndSave();
 
-        CpApiException error = assertThrows(CpApiException.class,
-                () -> sessionService.createAgentSession(USER, WORKSPACE, "t",
-                        "deepseek", "deepseek-flash", null, PRINCIPAL));
+        Session session = sessionService.createAgentSession(USER, WORKSPACE, "t",
+                "deepseek", "deepseek-flash", null, PRINCIPAL);
 
-        assertEquals("PROVIDER_CONNECTION_AMBIGUOUS", error.getCode());
-        assertEquals(400, error.getStatus().value());
-        assertTrue(error.getMessage().contains("Multiple usable chat connections"),
-                "多候选必须是可读 400：" + error.getMessage());
-        verify(sessionRepository, never()).save(any(Session.class));
+        assertNull(session.getProviderConnectionId());
+        assertEquals("deepseek", session.getModelProvider());
+        assertEquals("deepseek-flash", session.getModelName());
+        verify(apiRequestTemplates, never()).effectiveConnections(anyString(), anyString(), anyString());
+        verify(sessionRepository).save(session);
+    }
+
+    @Test
+    void deferredDefaultConfigurationStillCreatesTheSession() {
+        stubCapAndSave();
+        when(sessionProviderDefaults.resolveOrNull(USER, WORKSPACE, PRINCIPAL))
+                .thenThrow(new CpApiException(HttpStatus.CONFLICT, "LLM_PROFILE_CONFLICT",
+                        "No usable provider connection matches the profile"));
+
+        Session session = sessionService.createAgentSession(USER, WORKSPACE, "t",
+                null, null, null, PRINCIPAL);
+
+        assertNull(session.getProviderConnectionId());
+        assertNull(session.getModelProvider());
+        assertNull(session.getModelName());
+        verify(sessionRepository).save(session);
     }
 }

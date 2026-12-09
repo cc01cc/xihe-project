@@ -328,7 +328,7 @@ public class McpProxyCatalog {
             mapping.putAll(Map.of(TEAM_TASK_CREATE_TOOL, CP_MCP_SERVER_ID, TEAM_TASK_LIST_TOOL, CP_MCP_SERVER_ID, TEAM_TASK_GET_TOOL, CP_MCP_SERVER_ID, TEAM_TASK_UPDATE_TOOL, CP_MCP_SERVER_ID));
             result.addAll(List.of(ToolDefinitions.teamTaskCreate(), ToolDefinitions.teamTaskList(),
                     ToolDefinitions.teamTaskGet(), ToolDefinitions.teamTaskUpdate()));
-            // task-2010: one notebook, six verbs; the seed set and the definitions stay in one place.
+            // task-2205: one container, many notebooks; seed mappings and definitions stay together.
             CP_OWNED_SCRATCHPAD_TOOLS.forEach(name -> mapping.put(name, CP_MCP_SERVER_ID));
             result.addAll(ToolDefinitions.scratchpadTools());
         }

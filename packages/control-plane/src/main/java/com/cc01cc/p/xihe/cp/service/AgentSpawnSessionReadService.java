@@ -32,7 +32,7 @@ import java.util.UUID;
  * {@code SessionReadAccess:32-41}). In a multi-member workspace the sessions an Agent produced while
  * a colleague was chatting are therefore absent from that list, so a client-side filter over
  * {@code GET /api/v1/sessions} silently under-reports. This service answers from the workspace side
- * instead: attribution is the child's <b>PRIMARY</b> participant
+ * instead: attribution is the child's <b>default-TO</b> participant
  * ({@code ChatSubmissionService:582-614, 743-765}), never the caller's visibility.</p>
  *
  * <p><b>Two independent invariants (Lead ruling 2026-11-17, tightening #1).</b> The count face and
@@ -193,7 +193,7 @@ public class AgentSpawnSessionReadService {
             return List.of();
         }
         List<SessionParticipant> primaries = participants.findByPrincipalKindAndPrincipalIdAndRole(
-                SessionParticipant.KIND_AGENT, principalId, SessionParticipant.ROLE_PRIMARY);
+                SessionParticipant.KIND_AGENT, principalId, SessionParticipant.ROLE_MEMBER);
         if (primaries.isEmpty()) {
             return List.of();
         }

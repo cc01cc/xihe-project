@@ -341,7 +341,7 @@ class ScheduledTaskApiServiceTest {
         when(sessionService.requireCurrent(eq(SESSION_ID), eq(USER_ID), eq(WORKSPACE_ID)))
                 .thenReturn(sessionBoundTo("99999999-9999-4999-8999-999999999999"));
         // PLAN-0689 A2c: the gate reads the target Session's PRIMARY participant principal.
-        when(sessionParticipantRepository.primaryPrincipalId(any()))
+        when(sessionParticipantRepository.defaultToPrincipalId(any()))
                 .thenReturn(Optional.of(UUID.fromString("99999999-9999-4999-8999-999999999999")));
 
         CpApiException error = assertThrows(CpApiException.class, () -> service.create(
@@ -357,7 +357,7 @@ class ScheduledTaskApiServiceTest {
         // gate must reject (fail-closed) instead of falling back to the column.
         when(sessionService.requireCurrent(eq(SESSION_ID), eq(USER_ID), eq(WORKSPACE_ID)))
                 .thenReturn(sessionBoundTo(PRINCIPAL_ID));
-        when(sessionParticipantRepository.primaryPrincipalId(any())).thenReturn(Optional.empty());
+        when(sessionParticipantRepository.defaultToPrincipalId(any())).thenReturn(Optional.empty());
 
         CpApiException error = assertThrows(CpApiException.class, () -> service.create(
                 WORKSPACE_ID, USER_ID, agentCronRequest()));
@@ -371,7 +371,7 @@ class ScheduledTaskApiServiceTest {
         stubPrincipal(true);
         when(sessionService.requireCurrent(eq(SESSION_ID), eq(USER_ID), eq(WORKSPACE_ID)))
                 .thenReturn(sessionBoundTo(PRINCIPAL_ID));
-        when(sessionParticipantRepository.primaryPrincipalId(any()))
+        when(sessionParticipantRepository.defaultToPrincipalId(any()))
                 .thenReturn(Optional.of(UUID.fromString(PRINCIPAL_ID)));
         when(repository.save(any())).thenAnswer(invocation -> {
             ScheduledTask task = invocation.getArgument(0);

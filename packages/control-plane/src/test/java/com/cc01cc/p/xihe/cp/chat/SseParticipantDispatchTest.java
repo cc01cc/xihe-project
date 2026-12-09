@@ -65,10 +65,12 @@ class SseParticipantDispatchTest extends AbstractIntegrationTest {
         session.setTitle("P623 sse session");
         sessionId = sessions.saveAndFlush(session).getId();
 
-        participantRows.saveAndFlush(row("PRIMARY", "AGENT", principal.getId(), 10));
+        SessionParticipant agentRow = row("MEMBER", "AGENT", principal.getId(), 10);
+        agentRow.setDeliveryDefaults(new String[] {SessionParticipant.DELIVERY_TO});
+        participantRows.saveAndFlush(agentRow);
         humanParticipantId = participantRows.saveAndFlush(row("MEMBER", "HUMAN", UUID.fromString(ownerId), 20)).getId().toString();
         agentParticipantId = participantRows.findBySessionIdOrderByOrderIndexAsc(sessionId).stream()
-                .filter(row -> "PRIMARY".equals(row.getRole())).findFirst().orElseThrow().getId().toString();
+                .filter(SessionParticipant::hasDefaultTo).findFirst().orElseThrow().getId().toString();
     }
 
     private SessionParticipant row(String role, String kind, UUID principalId, int order) {

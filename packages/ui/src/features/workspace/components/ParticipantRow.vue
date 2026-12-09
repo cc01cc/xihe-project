@@ -50,7 +50,7 @@ const props = withDefaults(
         advancing?: boolean;
         /**
          * BL-317b（IM 调研 §4「行密度」）：移动端默认只露 头像/名字、HUMAN/AGENT 徽标、
-         * PRIMARY/MEMBER/GUARD、`@我 N`；策略/模型/移除收进**展开区**（`summary`）。
+         * MEMBER/GUARD、`@我 N`；策略/模型/移除收进**展开区**（`summary`）。
          * 缺省 `full` = 桌面既有行为，一行都不改。
          */
         density?: "full" | "summary";
@@ -147,14 +147,13 @@ const kindLabel = computed(() =>
 
 const ROLE_KEYS: Record<SessionParticipantRole, string> = {
     OWNER: "workspace.participantRoleOwner",
-    PRIMARY: "workspace.participantRolePrimary",
     MEMBER: "workspace.participantRoleMember",
     GUARD: "workspace.participantRoleGuardBuiltin",
 };
 
-/** task-1528：OWNER 与 PRIMARY 一样不可改策略/移除（角色不可降级）。 */
+/** task-1528：OWNER 是派生的会话所有者标签，不写策略也不可移除。 */
 const roleImmutable = computed(
-    () => props.participant.role === "PRIMARY" || props.participant.role === "OWNER",
+    () => props.participant.role === "OWNER",
 );
 
 const WAKE_KEYS: Record<ParticipantWakePolicy, string> = {
@@ -186,7 +185,7 @@ const disabled = computed(() => Boolean(props.participant.disabledAt));
  *
  * 身份判断沿用契约既有来源：CP 归约的 `selfOwned` + `principalKind`（`PATCH …/cursor` 只接受
  * HUMAN 且 `principal_id` 是调用者的行，其余 403 `CURSOR_SELF_ONLY`）。**不按角色名特判**——
- * PRIMARY/MEMBER/GUARD 说的是会话内职责，与"这个游标是不是我的"无关；也没有新增能力位：
+ * MEMBER/GUARD 说的是会话内职责，与"这个游标是不是我的"无关；也没有新增能力位：
  * 游标的所有权就是行自己的 `selfOwned`，再加一个 capability 只是把同一事实抄两份。
  * 停用行不显示：CP 侧游标虽还在，但替停用行做"已读"动作没有意义。
  */
@@ -249,7 +248,7 @@ function requestAdvance(): void {
                 >
                     <!--
                         PLAN-0625 M3：GUARD 的区分度用 **icon 不用新色**（色彩系统不为徽标破例，
-                        D25 纪律）；与 PRIMARY/MEMBER 同一徽标底色。
+                        D25 纪律）；与 MEMBER 同一徽标底色。
                     -->
                     <Shield v-if="participant.role === 'GUARD'" class="size-3" aria-hidden="true" />
                     {{ roleLabel }}

@@ -79,7 +79,7 @@ public class ParticipantCapabilityService {
     }
 
     /**
-     * task-1591 / D-1971: a responder may only use a subset of the Session PRIMARY's cap. This is
+     * task-1591 / D-1971: a responder may only use a subset of the Session default TO's cap. This is
      * the lease-side twin of the grant-path ceiling; both sides must agree or one Run runs with two
      * principals. Delegates atom parsing, coverage and rendering to {@link PrincipalCapSupport},
      * which already owns that comparison — no second JSON comparator here.

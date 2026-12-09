@@ -165,7 +165,7 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
         assertEquals(fixture.sessionPrincipal().getId(), childRun.getAgentPrincipalId(),
                 "spawn runs carry the Session-bound principal for dispatch context (BL-280)");
         assertEquals(fixture.sessionPrincipal().getId(),
-                participants.primaryPrincipalId(UUID.fromString(childRun.getSessionId())).orElse(null),
+                participants.defaultToPrincipalId(UUID.fromString(childRun.getSessionId())).orElse(null),
                 "the child Session runs as the parent Session's PRIMARY participant");
 
         List<String> frozen = snapshotNames(childRun);

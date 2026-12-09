@@ -344,7 +344,7 @@ class ChatRunAdmissionHttpTest extends AbstractIntegrationTest {
     private String primaryParticipantId(String sessionId) {
         return sessionParticipantRepository.findBySessionIdOrderByOrderIndexAsc(UUID.fromString(sessionId))
                 .stream()
-                .filter(participant -> SessionParticipant.ROLE_PRIMARY.equals(participant.getRole()))
+                .filter(SessionParticipant::hasDefaultTo)
                 .findFirst()
                 .orElseThrow()
                 .getId()

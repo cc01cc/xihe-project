@@ -32,9 +32,9 @@ class RunConfigFreezeSessionPermissionTest {
         session.setId(sessionId);
 
         SessionParticipant inherited = new SessionParticipant(sessionId, "HUMAN",
-                UUID.randomUUID(), "OWNER", 1, "MENTION", "WHEN_MENTIONED");
+                UUID.randomUUID(), "MEMBER", 1, "MENTION", "WHEN_MENTIONED");
         SessionParticipant narrowed = new SessionParticipant(sessionId, "AGENT",
-                UUID.randomUUID(), "PRIMARY", 10, "ALL_MESSAGES", "ALWAYS");
+                UUID.randomUUID(), "MEMBER", 10, "ALL_MESSAGES", "ALWAYS");
         narrowed.setSessionPermission(new String[] {
                 "{\"actionClass\":\"action:read\",\"resource\":\"*\"}"
         });

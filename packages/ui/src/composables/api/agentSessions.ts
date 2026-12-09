@@ -29,7 +29,7 @@ export interface DelegateSpawnSessions {
     truncated: boolean;
     limit: number;
 }
-export type AgentPrincipalSessionRole = "PRIMARY" | "MEMBER" | "GUARD";
+export type AgentPrincipalSessionRole = "OWNER" | "MEMBER" | "GUARD";
 export type AgentPrincipalSessionKind = "spawn" | "fork" | null;
 export interface AgentPrincipalSessionRow {
     id: string;
@@ -173,7 +173,7 @@ export const agentSessionsApi = {
             );
         }
         const roleOf = (value: unknown): AgentPrincipalSessionRole | null =>
-            isEnumValue(value, ["PRIMARY", "MEMBER", "GUARD"] as const) ? value : null;
+            isEnumValue(value, ["OWNER", "MEMBER", "GUARD"] as const) ? value : null;
         const kindOf = (value: unknown): AgentPrincipalSessionKind | undefined =>
             value === null
                 ? null
