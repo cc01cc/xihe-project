@@ -396,6 +396,36 @@ describe("成员列表读面与移除（迁移自旧 WorkspaceMembersPanel.spec�
         wrapper.unmount();
     });
 
+    it("权限列使用授权预设语义，不再出现权限角色词", async () => {
+        mockMembersWithHumans([
+            {
+                userId: "u-owner",
+                username: "owner",
+                name: "Owner",
+                email: "owner@example.com",
+                role: "OWNER",
+                createdAt: "2026-01-02T03:04:05Z",
+            },
+            {
+                userId: "u-editor",
+                username: "editor",
+                name: "Editor",
+                email: "editor@example.com",
+                role: "EDITOR",
+                createdAt: "2026-01-03T03:04:05Z",
+            },
+        ]);
+        const wrapper = await mountPage();
+        const text = wrapper.text();
+
+        expect(text).toContain("授权预设");
+        expect(text).toContain("可编辑授权");
+        expect(text).not.toContain("工作区角色");
+        expect(text).not.toContain("调整角色");
+        expect(text).not.toContain("角色已更新");
+        wrapper.unmount();
+    });
+
     it("加载态显示成员加载文案，不先渲染空态或表格", async () => {
         vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
             const url =
@@ -694,7 +724,7 @@ describe("WorkspaceMembersView 390px 移动卡片（P1-1）", () => {
             mobileLabels.length,
             "名称/类型/角色/创建时间至少要提供除操作外的列名",
         ).toBeGreaterThanOrEqual(3);
-        for (const label of ["名称", "类型", "角色"]) {
+        for (const label of ["名称", "类型", "授权预设"]) {
             expect(row.text()).toContain(label);
         }
         // 操作必须可见：删除入口属于能管理的工作区角色，空能力位下仍保留 testid

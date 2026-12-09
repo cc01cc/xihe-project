@@ -15,7 +15,7 @@ export const shardMessages = {
             "本工作区的常规信息与配置入口。配置按 实例 / 工作区默认 / 个人 分层；MCP 开关和技能在本页页签中维护，凭据在资源区（「资源」页），知识库暂不可用。实例层和个人层配置请前往全局「设置」。",
         settingsTabGeneral: "常规",
         // task-236（M4-3）：成员页（/workspace/:id/members）的描述文案。
-        membersPageDesc: "管理本工作区的成员：按用户名添加、调整角色或移除。",
+        membersPageDesc: "管理本工作区的成员：按用户名添加、调整授权预设或移除。",
         // task-44（a11y P0）：工作区资源页（/workspace/:id/resources）的 h1 —— 该页此前没有
         // 任何 heading，读屏「按标题导航」时整页不可达。文案与另三页同族（成员 / 设置 / 环境），
         // 并与页签组名（workspaceNav.resources =「资源」）区分开，避免 h1 与 tablist 同名。
@@ -32,7 +32,7 @@ export const shardMessages = {
         mcpWorkspaceEnable: "启用 {name}",
         mcpWorkspaceDisable: "关闭 {name}",
         mcpWorkspaceOwnerOnly: "只有工作区所有者可以开关 MCP 工具",
-        mcpWorkspaceReadonly: "当前角色只能查看 MCP 工具",
+        mcpWorkspaceReadonly: "当前账号只能查看 MCP 工具",
         mcpWorkspaceEmptyTitle: "实例尚未提供 MCP 工具",
         mcpWorkspaceEmptyHint: "MCP 由实例管理员统一注册；工作区只维护开关。",
         mcpWorkspaceEmptyAction: "前往设置 → 工具 → MCP",
@@ -57,7 +57,7 @@ export const shardMessages = {
         settingsLoadFailed: "加载工作区失败",
         settingsRetry: "重试",
         membersTitle: "工作区成员",
-        membersColRole: "工作区角色",
+        membersColRole: "授权预设",
         membersLoading: "加载成员中…",
         membersLoadFailed: "加载成员失败",
         membersErrorCode: "错误码",
@@ -67,8 +67,8 @@ export const shardMessages = {
         membersEmptyAction: "添加第一个成员",
         membersReadOnlyHint: "仅工作区所有者可以管理成员。",
         membersRoleOwner: "所有者",
-        membersRoleEditor: "可编辑",
-        membersRoleViewer: "只读",
+        membersRoleEditor: "可编辑授权",
+        membersRoleViewer: "只读授权",
         membersAddTitle: "添加成员",
         membersAddUsernamePlaceholder: "对方注册时使用的用户名",
         membersAddSearchPlaceholder: "输入用户名搜索",
@@ -87,7 +87,7 @@ export const shardMessages = {
         membersForbidden:
             "没有执行该操作的权限；仅工作区所有者可以管理成员，请联系工作区所有者，或改用其他账号操作",
         membersActionFailed: "操作失败",
-        membersRoleUpdated: "角色已更新",
+        membersRoleUpdated: "授权预设已更新",
         membersRemoved: "成员已移除",
         memberPermissionDefaultAction: "新会话默认权限",
         memberPermissionDefaultTitle: "新会话默认权限",
@@ -311,7 +311,7 @@ export const shardMessages = {
             "General information and configuration for this workspace. Configuration spans the instance, workspace-default, and personal layers. Manage MCP switches and skills in this page's tabs, credentials in Resources, and instance or personal settings in global Settings. Knowledge bases are not available yet.",
         settingsTabGeneral: "General",
         membersPageDesc:
-            "Manage this workspace's members: add by username, change roles, or remove.",
+            "Manage this workspace's members: add by username, change authorization presets, or remove.",
         // task-44 (a11y P0): h1 for the workspace resources page — the page had no heading at
         // all, so heading-based navigation could not reach it. Kept distinct from the tablist
         // group name (workspaceNav.resources = "Resources") so h1 and tablist are not twins.
@@ -328,7 +328,7 @@ export const shardMessages = {
         mcpWorkspaceEnable: "Enable {name}",
         mcpWorkspaceDisable: "Disable {name}",
         mcpWorkspaceOwnerOnly: "Only the workspace owner can switch MCP tools",
-        mcpWorkspaceReadonly: "Your role can only view MCP tools",
+        mcpWorkspaceReadonly: "Your account can only view MCP tools",
         mcpWorkspaceEmptyTitle: "The instance does not provide MCP tools yet",
         mcpWorkspaceEmptyHint:
             "An instance admin registers MCP centrally; the workspace only keeps switches.",
@@ -351,7 +351,7 @@ export const shardMessages = {
         settingsLoadFailed: "Failed to load the workspace",
         settingsRetry: "Retry",
         membersTitle: "Workspace members",
-        membersColRole: "Workspace role",
+        membersColRole: "Authorization preset",
         membersLoading: "Loading members…",
         membersLoadFailed: "Failed to load members",
         membersErrorCode: "Error code",
@@ -361,8 +361,8 @@ export const shardMessages = {
         membersEmptyAction: "Add the first member",
         membersReadOnlyHint: "Only the workspace owner can manage members.",
         membersRoleOwner: "Owner",
-        membersRoleEditor: "Editor",
-        membersRoleViewer: "Viewer",
+        membersRoleEditor: "Editable authorization",
+        membersRoleViewer: "Read-only authorization",
         membersAddTitle: "Add member",
         membersAddUsernamePlaceholder: "The username the other account registered with",
         membersAddSearchPlaceholder: "Search by username",
@@ -381,7 +381,7 @@ export const shardMessages = {
         membersForbidden:
             "You are not allowed to perform this action; only the workspace owner can manage members. Ask the workspace owner, or use an account with permission.",
         membersActionFailed: "The action failed",
-        membersRoleUpdated: "Role updated",
+        membersRoleUpdated: "Authorization preset updated",
         membersRemoved: "Member removed",
         memberPermissionDefaultAction: "New-session defaults",
         memberPermissionDefaultTitle: "New-session permission default",
