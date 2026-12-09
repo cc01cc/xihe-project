@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { ChevronDown, ChevronRight } from "@lucide/vue";
 import { useAuditStore } from "../../stores/audit";
 import { formatDateTime } from "../../lib/dateFormat";
 import type { AuditEntry } from "@/types";
 import AuditTracePanel from "./AuditTracePanel.vue";
+import { onSessionSignals } from "../../features/workspace/chat/sessionEvents";
 import {
     SESSION_AUDIT_TYPES,
     auditEntryTitle,
@@ -42,6 +43,33 @@ const state = computed<AuditLoadState>(() =>
 );
 const counts = computed(() => countByType(entries.value));
 
+/**
+ * task-2183 follow-up: the panel used to fetch once on mount, so a run that finished
+ * after the panel opened stayed invisible until the user switched sessions. Subscribe to
+ * the session's existing SSE invalidation signal instead of opening a second stream, and
+ * coalesce bursts with the same debounce shape the Monitor panel uses.
+ */
+const REFRESH_DEBOUNCE_MS = 400;
+let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+let detachSignals: (() => void) | null = null;
+
+function scheduleRefresh(): void {
+    if (!props.sessionId) return;
+    if (refreshTimer !== null) clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        load();
+    }, REFRESH_DEBOUNCE_MS);
+}
+
+function attachSignals(): void {
+    detachSignals?.();
+    detachSignals = null;
+    const sessionId = props.sessionId;
+    if (!sessionId) return;
+    detachSignals = onSessionSignals(sessionId, { onData: scheduleRefresh });
+}
+
 function load(): void {
     const sessionId = props.sessionId;
     if (!sessionId) return;
@@ -52,7 +80,21 @@ function load(): void {
     void auditStore.loadTypes({ sessionId }, SESSION_AUDIT_TYPES);
 }
 
-watch(() => props.sessionId, load, { immediate: true });
+watch(
+    () => props.sessionId,
+    () => {
+        attachSignals();
+        load();
+    },
+    { immediate: true },
+);
+
+onBeforeUnmount(() => {
+    detachSignals?.();
+    detachSignals = null;
+    if (refreshTimer !== null) clearTimeout(refreshTimer);
+    refreshTimer = null;
+});
 
 function retry(): void {
     load();

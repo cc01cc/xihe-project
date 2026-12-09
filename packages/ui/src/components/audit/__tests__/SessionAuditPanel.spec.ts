@@ -6,6 +6,7 @@ import { api, ApiError } from "../../../composables/api";
 import type * as apiModule from "../../../composables/api";
 import type { AuditListResponse } from "../../../types";
 import SessionAuditPanel from "../SessionAuditPanel.vue";
+import { notifySessionEvent } from "../../../features/workspace/chat/sessionEvents";
 
 vi.mock("../../../composables/api", async (importOriginal) => {
     const actual = await importOriginal<typeof apiModule>();
@@ -64,6 +65,21 @@ describe("SessionAuditPanel — 默认 scope 与会话过滤", () => {
         expect(wrapper.find('[data-testid="session-audit-empty"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="session-audit-denied"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="session-audit-failed"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
+
+    it("会话 run 完成后重新拉取，不需要切换会话", async () => {
+        vi.mocked(api.listAuditEntries).mockResolvedValue(list());
+        const wrapper = mountPanel("session-1");
+        await flushPromises();
+        expect(vi.mocked(api.listAuditEntries)).toHaveBeenCalledTimes(3);
+
+        notifySessionEvent("session-1");
+        await new Promise((resolve) => setTimeout(resolve, 450));
+        await flushPromises();
+
+        // Three types per refresh: the SSE signal must trigger exactly one newer read.
+        expect(vi.mocked(api.listAuditEntries)).toHaveBeenCalledTimes(6);
         wrapper.unmount();
     });
 

@@ -18,7 +18,7 @@ export const shardMessages = {
         // D-1777/D-1778：目录树的面板身份（右栏容器），树不再有自己的容器行。
         panelFiles: "文件",
         // task-939（R76）: 待提交读面只在「变更」面板（`diffPending*`），文件面板不再镜像它；
-        // 本键仍被 `useWorkspaceGitReadState` 的错误呈现引用。
+        // 本键在 task-2196 后已无产品引用，待 task-2197 收账。
         gitReadfaceLoadFailed: "仓库状态加载失败",
         // task-550 / Q-i 第二半（用户裁定）：会话头常显。**两半都要在** ——
         // 只写「无文件系统授权限制」会让人以为完全没有边界，而 host 模式下 cwd 仍受 grants 约束
@@ -177,7 +177,7 @@ export const shardMessages = {
         // D-1777/D-1778: the directory tree's panel identity inside the right container.
         panelFiles: "Files",
         // task-939（R76）: the pending-commit read face lives in the Changes panel only
-        // (`diffPending*`); this key is still used by `useWorkspaceGitReadState`'s error copy.
+        // (`diffPending*`); this key has no product reference after task-2196, pending task-2197.
         gitReadfaceLoadFailed: "Failed to load repository status",
         // task-550: session-header annotation; both halves are mandatory (see zh comment).
         // task-7 (2026-11-15, Lead ruled option A): the old parenthetical "workspace path

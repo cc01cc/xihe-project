@@ -39,7 +39,7 @@ describe("resolveModelDisplay — C1 binding truthfulness", () => {
             binding: { provider: "deepseek", model: "deepseek-flash", connectionId: "conn-1" },
         });
 
-        // 发送侧仍会用这个兜底（getEffectiveModel 同源），但显示不得声称"已绑"。
+        // 发送侧仍用同一口径的会话/Profile 兜底，但显示不得声称"已绑"。
         expect(display.model).toBe("deepseek-flash");
         expect(display.providerId).toBe("deepseek");
         expect(display.hasBinding).toBe(false);

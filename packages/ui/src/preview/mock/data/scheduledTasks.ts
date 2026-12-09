@@ -8,8 +8,8 @@
  * = 0 命中 ⇒ **mock 车道根本没有这条端点**（同类对照：credentials / workspaceMembers /
  * workspaceAgents / workspaceEnvironment / sessions / providerConnections / apiRequestTemplates /
  * orgUnits 都有 data 模块）。自动化任务是**当时唯一整页不可自审的工作区页**。
- * 同时 `/api/v1/git-status` 同类缺口：文件树面板的只读仓库状态（`FileTreePanel.vue:70` 经
- * `composables/useWorkspaceGitReadState.ts` 消费）一进工作区就打它，404 让该面板常驻「加载失败」。
+ * 同时 `/api/v1/git-status` 同类缺口：「变更」面板「待提交」tab 的只读仓库状态
+ * （`WorkspaceChangesPanel.vue` 消费）打开该 tab 就打它，404 让面板常驻「加载失败」。
  *
  * ## 形状照契约，不照页面（三个来源，逐条可回查）
  * ① **列表**：`docs/api/openapi.yaml:4802-4858` 的 `GET .../scheduled-tasks`（query `page` /

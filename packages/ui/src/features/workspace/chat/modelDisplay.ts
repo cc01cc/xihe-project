@@ -115,7 +115,7 @@ export function resolveModelDisplay(input: ModelDisplayInput): ModelDisplay {
         model = session!.modelName!;
         connectionId = session!.providerConnectionId;
     } else if (binding?.provider && binding.model) {
-        // 2. Local binding cache (also covers the profile fallback of getEffectiveModel).
+        // 2. Local binding cache (the send-time fallback when the source is not ready).
         providerId = binding.provider;
         model = binding.model;
         connectionId = binding.connectionId;
@@ -209,7 +209,7 @@ export function resolveModelDisplay(input: ModelDisplayInput): ModelDisplay {
  *   3. 生效的 model-config profile（source=`llm-profile`）；
  *   4. 全无 ⇒ `none`（CP 侧对应 409 `LLM_NOT_CONFIGURED`）。
  *
- * 两条与旧 `getEffectiveModel` 的**刻意差异**：
+ * 两条与旧兼容层实现（已删，task-2196）的**刻意差异**：
  * - **本地模型清单不参与裁决**。清单（`/models` 缓存）只回答"这个模型在不在这台机器已发现的列表里"，
  *   不回答"发送时会用哪个模型"；CP 的链路从头到尾不看 UI 清单。旧实现在清单过期/未就绪时把
  *   会话绑定判成不可用，UI 显示"未绑定"而真发出去却能成功 —— 展示与事实反了（J1）。

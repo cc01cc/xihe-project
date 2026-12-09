@@ -1088,9 +1088,8 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
                 /**
                  * task-72：工作区**仓库状态**读面（`GET /workspaces/{id}/git-status`）。
                  *
-                 * 消费方在产品代码里（不在 `src/preview/`）：`FileTreePanel.vue:70` 经
-                 * `features/workspace/composables/useWorkspaceGitReadState.ts:46` 调
-                 * `api.getWorkspaceGitStatus` —— 文件树一面世就打它，mock 缺 ⇒ 面板常驻
+                 * 消费方在产品代码里（不在 `src/preview/`）：`WorkspaceChangesPanel.vue`
+                 * 的「待提交」tab 调 `api.getWorkspaceGitStatus`，mock 缺 ⇒ 面板常驻
                  * 「仓库状态加载失败」。形状照 openapi `/api/v1/workspaces/{workspaceId}/git-status`
                  * （required `isRepository`/`entries`，entry `{status, path}`；非 Git 工作区
                  * `isRepository:false` + 空 entries）。夹具三条路径都在虚拟文件系统里真实存在。

@@ -63,7 +63,8 @@ vi.mock("../../../../stores/config", async (importOriginal) => {
     return {
         ...actual,
         useConfigStore: () => ({
-            getEffectiveModel: () => modelBinding.value,
+            getActiveModel: () => modelBinding.value,
+            mergedConfig: {},
             getChatModelSource: () => modelSource.value,
             ensureChatModelSource: async () => {},
             providerConnections: providerConnections.value,
