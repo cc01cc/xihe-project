@@ -65,6 +65,7 @@ const ICONS: Record<string, typeof Wrench> = {
     data: Database,
     "browser-tools": Globe,
     "file-storage": HardDrive,
+    "network-proxy": Network,
     "config-locks": LockKeyhole,
     // task-901：安全组的 `roles` 页改名 `presets`（`settingsIa.ts:719`）；
     // 元数据键必须同批跟，否则 `missingNavMeta` 会把新页记成「无图标」。
@@ -100,6 +101,7 @@ const LABELS: Record<string, string> = {
     data: "数据管理",
     "browser-tools": "浏览器工具",
     "file-storage": "文件存储",
+    "network-proxy": "网络代理",
     "config-locks": "配置锁定",
     // 标签与页面 h1 一致（`settings.presetsTitle` = 「授权预设与绑定」）。
     presets: "授权预设与绑定",
@@ -180,7 +182,7 @@ export const resourceItems: NavItem[] = resourceGroups().map((resource) =>
  * （CP 矩阵 `LAYER_DOMAINS.user` 含 `user-preference`）。所以它出现在两个分组里是矩阵事实，
  * 不是重复条目——这也是为什么左栏必须按层分组：同一条目在不同层是不同的写入目标。</p>
  */
-// 用户层只剩 8 个配置域（`domainsForLayer("user")`，含 user-preference：它在两层都存在，是矩阵事实）。
+// 用户层只剩 5 个配置域（`domainsForLayer("user")`，含 user-preference：它在两层都存在，是矩阵事实）。
 // 3 条资源入口已随 PLAN-0772 M2 搬到资源模块（`/resources/*`），设置区不再有资源条目。
 export const userItems: NavItem[] = domainsForLayer("user").map((domain) =>
     item(domain, badgeOf(domain)),
@@ -204,10 +206,9 @@ export const NAV_RECONCILIATION: { segment: string; count: number }[] = [
 /**
  * 徽标口径（与产品 `SettingsSidebar.vue` 的入口数一致：域 + ops 条目；资源已搬走不再计入）。
  *
- * <p>PLAN-0772 M2 的三个数（task-485 撤 agent-profile、task-96 撤智能体资源并加平台智能体入口、
- * task-8 加「授权总览」后）：实例层 **18** = 11 域 + 2 运维 + 5 安全（权限过滤前；缺
- * `MANAGE_ROLES` 时少 `roles` 一行 = 17，也非实例管理员时再少 `config-locks` = 16）；
- * 用户层 **8** = 8 域；资源模块 **4** = 4 资源条目。</p>
+ * <p>WUI-006 的数：实例层未折叠条目 = 8 域 + 2 运维 + 7 安全 = **17**（权限过滤前）；
+ * 缺 `MANAGE_ROLES` 时少 `presets` 一行、也非实例管理员时再少 `config-locks`。
+ * 用户层 = 5 域；资源模块 = 5 资源条目。</p>
  */
 export const NAV_COUNTS = {
     instance: domains.length + opsItems.length + securityItems.length,

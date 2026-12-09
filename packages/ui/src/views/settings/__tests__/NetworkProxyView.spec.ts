@@ -124,6 +124,9 @@ describe("NetworkProxyView（WUI-006 只读页）", () => {
             i18n.global.t("settings.downloadProxy.sourceInstance"),
         );
         expect(view.get('[data-testid="settings-network-proxy-system-mode"]').text()).toBe(
+            i18n.global.t("settings.proxy.systemRegistry"),
+        );
+        expect(view.get('[data-testid="settings-network-proxy-instance-default"]').text()).toBe(
             i18n.global.t("settings.proxy.selectionRegistry"),
         );
         expect(
@@ -142,7 +145,7 @@ describe("NetworkProxyView（WUI-006 只读页）", () => {
         expect(table.text()).toContain(i18n.global.t("settings.proxy.selectionSystem"));
         expect(
             view.get('[data-testid="settings-network-proxy-provider-summary"]').text(),
-        ).toContain("1/3");
+        ).toContain("2/3");
     });
 
     it("只读：页面没有任何写方法，且只命中两个既有读端点", async () => {
@@ -184,6 +187,41 @@ describe("NetworkProxyView（WUI-006 只读页）", () => {
         );
         expect(view.find('[data-testid="settings-network-proxy-provider-loading"]').exists()).toBe(
             false,
+        );
+    });
+
+    it("系统模式且宿主未配置代理：显式说等同直连，不拿空端点冒充已配置", async () => {
+        mocks.request.mockImplementation(async (path: string) => {
+            if (path === "/instance/mcp/runtimes/node/proxy") {
+                return {
+                    ...NODE_PROXY_VIEW,
+                    source: "environment",
+                    selection: "system",
+                    proxyKey: null,
+                    host: null,
+                    port: null,
+                    environment: "none",
+                    direct: false,
+                    instanceDefaultSelection: null,
+                };
+            }
+            if (path === "/provider-connections") return { connections: [] };
+            throw new Error(`unexpected endpoint: ${path}`);
+        });
+        const view = await mountView();
+
+        expect(view.find('[data-testid="settings-network-proxy-system-view"]').exists()).toBe(true);
+        expect(view.get('[data-testid="settings-network-proxy-system-mode"]').text()).toBe(
+            i18n.global.t("settings.proxy.systemMissing"),
+        );
+        expect(view.get('[data-testid="settings-network-proxy-instance-default"]').text()).toBe(
+            i18n.global.t("settings.proxy.instanceDefaultUnset"),
+        );
+        expect(view.get('[data-testid="settings-network-proxy-system-environment"]').text()).toBe(
+            "none",
+        );
+        expect(view.get('[data-testid="settings-network-proxy-system-endpoint"]').text()).toBe(
+            i18n.global.t("settings.proxy.endpointSystemMissing"),
         );
     });
 

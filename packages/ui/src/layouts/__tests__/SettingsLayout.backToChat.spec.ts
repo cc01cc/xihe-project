@@ -19,6 +19,7 @@ const messages = {
                 drawerTitle: "设置导航面板",
                 closeMenu: "关闭",
                 navMonitoring: "监控",
+                navNetworkProxy: "网络代理",
                 navData: "数据",
                 navPresets: "授权预设与授权",
                 navAudit: "审计日志",

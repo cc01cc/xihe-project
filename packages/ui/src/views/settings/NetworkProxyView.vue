@@ -91,15 +91,15 @@ const environmentConfigured = computed(() => {
     return Boolean(value && value !== "none");
 });
 
-const systemProxyState = computed<
-    "bypassed" | "registry" | "configured" | "missing" | "unknown"
->(() => {
-    if (!nodeProxy.value) return "unknown";
-    if (nodeProxy.value.configError) return "unknown";
-    if (nodeProxySelection.value === "direct") return "bypassed";
-    if (nodeProxySelection.value === "proxy") return "registry";
-    return environmentConfigured.value ? "configured" : "missing";
-});
+const systemProxyState = computed<"bypassed" | "registry" | "configured" | "missing" | "unknown">(
+    () => {
+        if (!nodeProxy.value) return "unknown";
+        if (nodeProxy.value.configError) return "unknown";
+        if (nodeProxySelection.value === "direct") return "bypassed";
+        if (nodeProxySelection.value === "proxy") return "registry";
+        return environmentConfigured.value ? "configured" : "missing";
+    },
+);
 
 const systemProxyStateLabel = computed(() => {
     switch (systemProxyState.value) {
@@ -130,7 +130,8 @@ const nodeProxyEndpoint = computed(() => {
     const view = nodeProxy.value;
     if (!view?.host) {
         if (!view) return t("settings.downloadProxy.noProxyNone");
-        if (normalizeSelection(view.selection) === "direct") return t("settings.proxy.endpointDirect");
+        if (normalizeSelection(view.selection) === "direct")
+            return t("settings.proxy.endpointDirect");
         if (normalizeSelection(view.selection) === "system") {
             return environmentConfigured.value
                 ? t("settings.proxy.endpointSystem")
@@ -253,7 +254,15 @@ onMounted(async () => {
                 <div class="flex items-baseline gap-2">
                     <span class="text-muted-foreground">{{ t("settings.proxy.systemMode") }}</span>
                     <span data-testid="settings-network-proxy-system-mode">
-                        {{ selectionLabelFromWire(nodeProxy.selection) }}
+                        {{ systemProxyStateLabel }}
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span class="text-muted-foreground">{{
+                        t("settings.proxy.instanceDefault")
+                    }}</span>
+                    <span data-testid="settings-network-proxy-instance-default">
+                        {{ instanceDefaultLabel }}
                     </span>
                 </div>
                 <div class="flex items-baseline gap-2 sm:col-span-2">

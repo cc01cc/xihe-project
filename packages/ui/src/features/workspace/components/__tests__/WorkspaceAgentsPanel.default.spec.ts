@@ -10,7 +10,8 @@ import WorkspaceMembersView from "../../pages/WorkspaceMembersView.vue";
  *
  * task-1561 后成员页与设置页分权：
  * - `WorkspaceMembersView` 只展示服务端返回的默认徽标与「尚无默认」提示；
- * - 默认 mutation 的 owner 是 `AgentWorkspaceBindingsPanel`（其 spec 已覆盖 PUT / DELETE / 失败态）。
+ * - 默认 mutation 的 owner 在设置域（`/settings/**`）；task-2167 删掉了已退役的
+ *   整页绑定壳与其子面板，所以本 spec 不再指向具体组件名 —— 它只钉成员页这一侧。
  *
  * 本 spec 钉成员页这一侧：徽标只认列表读面、刷新后跟随服务端；页面不再复制 set / clear 控件。
  */
@@ -229,7 +230,7 @@ describe("WorkspaceAgentsPanel · 默认智能体（task-116 方案 A）", () =>
                 .find(`[data-testid="workspace-agent-default-badge-${OTHER_AGENT_ID}"]`)
                 .exists(),
         ).toBe(false);
-        // task-1561：成员表只读展示；默认开关 owner 是 AgentWorkspaceBindingsPanel。
+        // task-1561：成员表只读展示；默认开关 owner 在设置域（task-2167 后不再指名已删面板）。
         expect(wrapper.find('[data-testid^="workspace-agent-default-set-"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid^="workspace-agent-default-clear-"]').exists()).toBe(
             false,
