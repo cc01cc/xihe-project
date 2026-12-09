@@ -1,11 +1,15 @@
 """
 完整聊天流测试：注册 → 登录 → 发送消息 → 接收 SSE 响应。
-前置条件：backend_stack fixture（conftest.py 启动 CP/Agent/Runtime）
+前置条件：host 集成 runner 起栈（`mise run test:integration` / `mise run dev:host`）；
+backend_stack fixture 复用可达服务，Compose 不是前置条件。
 """
 import json
 import os
 import time
+import tempfile
 import concurrent.futures
+import uuid
+from pathlib import Path
 
 import httpx
 import pytest
@@ -29,6 +33,31 @@ def _root_branch_id(cp_url: str, session_id: str, headers: dict[str, str]) -> st
     return response.json()["items"][0]["branchId"]
 
 
+def _workspace_headers(cp_url: str, auth: dict) -> dict[str, str]:
+    """Auth may return workspaceId=null; create a direct_attach workspace explicitly."""
+    headers = {"Authorization": f"Bearer {auth['accessToken']}"}
+    if auth.get("workspaceId"):
+        return {**headers, "X-Workspace-Id": auth["workspaceId"]}
+    host_path = tempfile.mkdtemp(prefix="xihe-flow-ws-")
+    Path(host_path, "src").mkdir(parents=True, exist_ok=True)
+    Path(host_path, "test.txt").write_text("Hello from xihe workspace\n", encoding="utf-8")
+    response = httpx.post(
+        f"{cp_url}/api/v1/workspaces",
+        json={
+            "name": f"flow-{uuid.uuid4().hex[:12]}",
+            "storageMode": "direct_attach",
+            "executionMode": "windows-host",
+            "acknowledgeNoIsolation": True,
+            "roots": [{"path": host_path}],
+        },
+        headers=headers,
+        timeout=15,
+        trust_env=False,
+    )
+    assert response.status_code == 201, response.text
+    return {**headers, "X-Workspace-Id": response.json()["id"]}
+
+
 @pytest.mark.integration
 class TestFullChatFlow:
     """验证注册 → 登录 → 发消息 → SSE 响应完整链路。"""
@@ -43,10 +72,7 @@ class TestFullChatFlow:
         )
         assert r.status_code == 201
         auth = r.json()
-        headers = {
-            "Authorization": f"Bearer {auth['accessToken']}",
-            "X-Workspace-Id": auth["workspaceId"],
-        }
+        headers = _workspace_headers(cp_url, auth)
         session = httpx.post(
             f"{cp_url}/api/v1/sessions",
             json={"title": name},
@@ -116,10 +142,7 @@ class TestSessionIsolation:
             )
             assert r.status_code == 201
             auth = r.json()
-            headers = {
-                "Authorization": f"Bearer {auth['accessToken']}",
-                "X-Workspace-Id": auth["workspaceId"],
-            }
+            headers = _workspace_headers(cp_url, auth)
         session = httpx.post(
             f"{cp_url}/api/v1/sessions", json={"title": title}, headers=headers, timeout=10, trust_env=False
         )
@@ -188,10 +211,7 @@ class TestChatPersistence:
         )
         assert r.status_code == 201
         auth = r.json()
-        headers = {
-            "Authorization": f"Bearer {auth['accessToken']}",
-            "X-Workspace-Id": auth["workspaceId"],
-        }
+        headers = _workspace_headers(cp_url, auth)
         session = httpx.post(
             f"{cp_url}/api/v1/sessions", json={"title": "Persistence"}, headers=headers, timeout=10, trust_env=False
         )

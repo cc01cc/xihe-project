@@ -102,7 +102,7 @@ const FACES = [
     },
     {
         face: "to",
-        spec: "e2e/mock/session-matrix-to.spec.ts",
+        spec: "e2e/mock/session-matrix-role-actor.spec.ts",
         route: "/workspace/:workspaceId/session/:sessionId",
         kind: "mock",
         capture: "mock",

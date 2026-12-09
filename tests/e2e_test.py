@@ -8,23 +8,52 @@ xihe 端到端集成测试：启动 CP → Agent → Runtime，发送聊天消�
 """
 import asyncio
 import json
+import os
 import subprocess
 import signal
 import time
 import httpx
 import sys
+import tempfile
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CP_DIR = ROOT / "packages/control-plane"
 AGENT_DIR = ROOT / "packages/agent"
 RUNTIME_DIR = ROOT / "packages/runtime"
-CP_URL = "http://localhost:8080"
+CP_URL = os.environ.get("XIHE_CP_URL", "http://localhost:12631").rstrip("/")
 
 SERVICES = []
 
+
 def log(msg):
     print(f"[e2e] {msg}", flush=True)
+
+
+async def ensure_workspace_id(client: httpx.AsyncClient, auth: dict) -> str:
+    """Auth may return workspaceId=null; create a direct_attach workspace explicitly."""
+    if auth.get("workspaceId"):
+        return auth["workspaceId"]
+    host = tempfile.mkdtemp(prefix="xihe-ws-")
+    Path(host, "src").mkdir(parents=True, exist_ok=True)
+    Path(host, "test.txt").write_text("Hello from xihe workspace\n", encoding="utf-8")
+    response = await client.post(
+        f"{CP_URL}/api/v1/workspaces",
+        json={
+            "name": f"e2e-{uuid.uuid4().hex[:12]}",
+            "storageMode": "direct_attach",
+            "executionMode": "windows-host",
+            "acknowledgeNoIsolation": True,
+            "roots": [{"path": host}],
+        },
+        headers={"Authorization": f"Bearer {auth['accessToken']}"},
+    )
+    if response.status_code != 201:
+        log(f"❌ 创建工作区失败 ({response.status_code}): {response.text}")
+        raise RuntimeError("workspace create failed")
+    return response.json()["id"]
+
 
 async def start_service(name, cwd, cmd, env=None):
     log(f"Starting {name}...")
@@ -72,9 +101,10 @@ async def test_chat_sse():
         else:
             auth = reg.json()
 
+        workspace_id = await ensure_workspace_id(c, auth)
         headers = {
             "Authorization": f"Bearer {auth['accessToken']}",
-            "X-Workspace-Id": auth["workspaceId"],
+            "X-Workspace-Id": workspace_id,
             "Content-Type": "application/json",
         }
         session = await c.post(f"{CP_URL}/api/v1/sessions", json={"title": "E2E"}, headers=headers)

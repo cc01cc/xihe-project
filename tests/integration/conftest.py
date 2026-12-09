@@ -1,9 +1,10 @@
 """
 跨模块集成测试 conftest。
-如果 Docker Compose 已运行，直接使用已有的服务；
-否则启动服务。
+宿主栈由 host 集成 runner 起栈（`mise run test:integration` / `mise run dev:host`）；
+本文件只复用可达服务，不启动、也不要求 Docker Compose。
 """
 import os
+
 import httpx
 import pytest
 
@@ -20,11 +21,11 @@ def _check_service(url: str, timeout: int = 3) -> bool:
 
 @pytest.fixture(scope="session")
 def backend_stack():
-    """返回已运行的服务 URL（Docker Compose 已启动）。"""
+    """返回 host runner 已启动的服务 URL（工作区由测试按需显式创建）。"""
     # 验证 CP 可达
     if not _check_service(f"{CP_URL}/actuator/health"):
         pytest.skip("CP not running at " + CP_URL)
-    
+
     return {
         "cp_url": CP_URL,
         "agent_url": AGENT_URL,

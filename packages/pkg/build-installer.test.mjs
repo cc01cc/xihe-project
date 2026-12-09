@@ -244,6 +244,14 @@ test('task-1978 frozen ship pin is explicit and the historical M1 pin is not acc
   assert.doesNotMatch(pinsBlock, /871814F1FBB339DD/);
 });
 
+test('pgvector resolution requires an explicit --pgvector path; legacy auto-detection is gone', () => {
+  const source = readFileSync(join(PKG_DIR, 'build-installer.mjs'), 'utf8');
+  const block = source.slice(source.indexOf('function resolvePgvector()'), source.indexOf('function resolveEmpiricalPgvector'));
+  assert.doesNotMatch(block, /plan-0632-pgvector/);
+  assert.doesNotMatch(block, /task-1978-pgvector/);
+  assert.match(block, /if \(!args\.pgvector\)/);
+});
+
 test('--pgvector-only accepts the real four-file dist and reports the ship pin', (t) => {
   const dist = findFrozenPgvectorDist();
   if (!dist) {

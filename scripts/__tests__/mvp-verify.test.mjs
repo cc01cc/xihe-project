@@ -586,7 +586,7 @@ maybeTest("currentL2StageCommands：六步齐全且与 commandSummary 同形", (
   }
 });
 
-test("W3：判定器不再回退历史脚本，且仍消费 step provenance", () => {
+test("W3：判定器只认 check-dev-i18n-drift 新落点，且仍消费 step provenance", () => {
   const verifierSource = readFileSync(
     fileURLToPath(new URL("../mvp-verify.mjs", import.meta.url)),
     "utf8",

@@ -782,9 +782,8 @@ function defaultHeadRunner(rootDir) {
  * task-1394：en 覆盖率取数。**委托给 `check-dev-i18n-drift.mjs --coverage --json`**，
  * 本脚本不自己数册数 —— 两处实现必然分叉（哪算一篇、是否递归子目录）。
  *
- * 该脚本在 onekit cutover 后已迁入 `packages/xhkit/src/gates/check-dev-i18n-drift.mts`，
- * 旧 `scripts/check-dev-i18n-drift.mjs` 只作为历史检出的回退；两者都不存在时按 unknown
- * 处理，**不**假装覆盖已满。
+ * 该脚本在 onekit cutover 后已迁入 `packages/xhkit/src/gates/check-dev-i18n-drift.mts`；
+ * 新落点不存在时直接抛错，由调用方按 unknown 处理，**不**假装覆盖已满，也不回退旧路径。
  *
  * 失败（脚本缺失 / 非 0 / JSON 不合法）⇒ 返回 null，调用方按 unknown 处理，
  * **绝不按 100% 放行**（拿不到读数不是「覆盖已满」）。
@@ -800,20 +799,10 @@ export function defaultCoverageRunner(rootDir) {
       "gates",
       "check-dev-i18n-drift.mts",
     );
-    const legacy = join(rootDir, "A03-xihe", "scripts", "check-dev-i18n-drift.mjs");
-    let script = null;
-    let args = [];
-    if (existsSync(modern)) {
-      script = modern;
-      args = ["--coverage", "--json"];
-    } else if (existsSync(legacy)) {
-      script = legacy;
-      args = ["--coverage", "--json"];
+    if (!existsSync(modern)) {
+      throw new Error("找不到 check-dev-i18n-drift 新落点：" + modern);
     }
-    if (!script) {
-      throw new Error("找不到 check-dev-i18n-drift（新落点与旧脚本均不存在）");
-    }
-    const out = execFileSync(process.execPath, ["--experimental-strip-types", script, ...args], {
+    const out = execFileSync(process.execPath, ["--experimental-strip-types", modern, "--coverage", "--json"], {
       encoding: "utf8",
       windowsHide: true,
       maxBuffer: 64 * 1024 * 1024,

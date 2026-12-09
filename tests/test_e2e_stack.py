@@ -1,15 +1,47 @@
 """
 跨模块端到端集成测试。
-前置条件：docker compose up -d（CP/Agent/Runtime/PostgreSQL 全部运行中）
+前置条件：由 host 集成 runner 起栈（`mise run test:integration` / `mise run dev:host`），
+CP/Agent/Runtime/PostgreSQL 全部可达；本文件不自起服务，也不要求 Compose 常驻。
 运行方式：uv run --with httpx pytest tests/test_e2e_stack.py -v -m e2e
 """
 import pytest
 import httpx
 import time
+import os
+import tempfile
+import uuid
+from pathlib import Path
 
-CP_URL = "http://localhost:8080"
-AGENT_URL = "http://localhost:8000"
-RUNTIME_URL = "http://localhost:8001"
+CP_URL = os.environ.get("XIHE_CP_URL", "http://localhost:12631").rstrip("/")
+AGENT_URL = os.environ.get("XIHE_AGENT_URL", "http://localhost:12632").rstrip("/")
+RUNTIME_URL = os.environ.get("XIHE_RUNTIME_URL", "http://localhost:12633").rstrip("/")
+
+
+def _with_workspace_headers(
+    client: httpx.Client, auth: dict, workspace_host: str | None = None
+) -> dict[str, str]:
+    """Auth returns the first active workspace or null; create one explicitly when null."""
+    headers = {"Authorization": f"Bearer {auth['accessToken']}"}
+    workspace_id = auth.get("workspaceId")
+    if workspace_id:
+        return {**headers, "X-Workspace-Id": workspace_id}
+
+    workspace_host = workspace_host or tempfile.mkdtemp(prefix="xihe-ws-")
+    Path(workspace_host, "src").mkdir(parents=True, exist_ok=True)
+    Path(workspace_host, "test.txt").write_text(
+        "Hello from xihe workspace\n", encoding="utf-8"
+    )
+    body = {
+        "name": f"e2e-{uuid.uuid4().hex[:12]}",
+        "storageMode": "direct_attach",
+        "executionMode": "windows-host",
+        "acknowledgeNoIsolation": True,
+        "roots": [{"path": workspace_host}],
+    }
+    response = client.post(f"{CP_URL}/api/v1/workspaces", json=body, headers=headers, timeout=15)
+    assert response.status_code == 201, response.text
+    workspace_id = response.json()["id"]
+    return {**headers, "X-Workspace-Id": workspace_id}
 
 
 def _root_branch_id(session_id, headers):
@@ -121,17 +153,15 @@ class TestChatFlow:
 
     def _create_session(self):
         email = f"chat-{int(time.time() * 1000)}@xihe.test"
-        r = httpx.post(f"{CP_URL}/api/v1/auth/register", json={
-            "email": email, "password": "Pass1234!", "name": "Chatter"
-        }, timeout=10)
-        data = r.json()
-        headers = {
-            "Authorization": f"Bearer {data['accessToken']}",
-            "X-Workspace-Id": data["workspaceId"],
-        }
-        session = httpx.post(
-            f"{CP_URL}/api/v1/sessions", json={"title": "Chatter"}, headers=headers, timeout=10
-        )
+        with httpx.Client(trust_env=False) as client:
+            r = client.post(f"{CP_URL}/api/v1/auth/register", json={
+                "email": email, "password": "Pass1234!", "name": "Chatter"
+            }, timeout=10)
+            data = r.json()
+            headers = _with_workspace_headers(client, data)
+            session = client.post(
+                f"{CP_URL}/api/v1/sessions", json={"title": "Chatter"}, headers=headers, timeout=10
+            )
         assert session.status_code == 201, session.text
         return session.json()["id"], headers
 

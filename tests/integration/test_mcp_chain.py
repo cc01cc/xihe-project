@@ -1,11 +1,15 @@
 """
 MCP 工具调用链路测试：CP → Runtime。
-前置条件：docker compose up -d（CP + Runtime 运行中）
+前置条件：host 集成 runner 起栈（`mise run test:integration` / `mise run dev:host`），
+CP 与 Runtime 可达；Compose 不是前置条件。
 运行方式：pytest tests/integration/test_mcp_chain.py -v -m integration
 """
 import json
 import os
 import time
+import tempfile
+import uuid
+from pathlib import Path
 
 import httpx
 import pytest
@@ -15,8 +19,8 @@ os.environ.pop("HTTPS_PROXY", None)
 os.environ.pop("http_proxy", None)
 os.environ.pop("https_proxy", None)
 
-CP_URL = os.environ.get("XIHE_CP_URL", "http://localhost:8080")
-RUNTIME_URL = os.environ.get("XIHE_RUNTIME_URL", "http://localhost:8001")
+CP_URL = os.environ.get("XIHE_CP_URL", "http://localhost:12631").rstrip("/")
+RUNTIME_URL = os.environ.get("XIHE_RUNTIME_URL", "http://localhost:12633").rstrip("/")
 
 MCP_HEADERS = {
     "Content-Type": "application/json",
@@ -25,7 +29,7 @@ MCP_HEADERS = {
 
 
 def _get_auth_headers() -> dict[str, str]:
-    """注册并获取 JWT token。"""
+    """注册并获取 JWT token；Auth may return workspaceId=null, so create one explicitly."""
     email = f"mcp-test-{int(time.time() * 1000)}@xihe.test"
     r = httpx.post(
         f"{CP_URL}/api/v1/auth/register",
@@ -35,10 +39,26 @@ def _get_auth_headers() -> dict[str, str]:
     )
     assert r.status_code == 201, f"Register failed: {r.status_code} {r.text}"
     data = r.json()
-    return {
-        "Authorization": f"Bearer {data['accessToken']}",
-        "X-Workspace-Id": data["workspaceId"],
-    }
+    headers = {"Authorization": f"Bearer {data['accessToken']}"}
+    if data.get("workspaceId"):
+        return {**headers, "X-Workspace-Id": data["workspaceId"]}
+    host = tempfile.mkdtemp(prefix="xihe-mcp-ws-")
+    Path(host, "src").mkdir(parents=True, exist_ok=True)
+    workspace = httpx.post(
+        f"{CP_URL}/api/v1/workspaces",
+        json={
+            "name": f"mcp-{uuid.uuid4().hex[:12]}",
+            "storageMode": "direct_attach",
+            "executionMode": "windows-host",
+            "acknowledgeNoIsolation": True,
+            "roots": [{"path": host}],
+        },
+        headers=headers,
+        timeout=15,
+        trust_env=False,
+    )
+    assert workspace.status_code == 201, f"Workspace create failed: {workspace.status_code} {workspace.text}"
+    return {**headers, "X-Workspace-Id": workspace.json()["id"]}
 
 
 def _mcp_init(base_url: str, headers: dict) -> httpx.Response:

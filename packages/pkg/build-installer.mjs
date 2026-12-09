@@ -452,26 +452,14 @@ function resolvePgvector() {
   // flag exists only for local, non-shipping empirical verification (parameterized
   // emergency-override contract: explicit switch / default false / audited).
   if (args.empiricalPgvector) return resolveEmpiricalPgvector(args.empiricalPgvector);
-  const candidates = [
-    args.pgvector,
-    join(REPO, '.tmp', 'plan-0632-pgvector', 'build', 'dist'),
-    // task-1978: the clean rebuild exists under the local XH cache on hosts where the
-    // historical M1 dist was not retained. This is a discovery path only; verifyPgvectorDist
-    // still enforces the frozen four-file pin, so an arbitrary cache directory cannot ship.
-    join(REPO, '.tmp', 'task-1978-pgvector', 'dist'),
-    // The worktree lives at <main-checkout>/.worktrees/<name>; the M1 artifacts are in the main checkout.
-    join(REPO, '..', '..', '.tmp', 'plan-0632-pgvector', 'build', 'dist'),
-  ].filter(Boolean);
-  for (const candidate of candidates) {
-    if (existsSync(join(candidate, 'vector.dll'))) {
-      try {
-        return verifyPgvectorDist(candidate);
-      } catch (error) {
-        fail(error.message, 'use the complete four-file dist from the task-1978 frozen rebuild; never ship an unverified ABI');
-      }
-    }
+  if (!args.pgvector) {
+    fail('pgvector dist not found', 'pass --pgvector <dir> pointing at a complete four-file dist (no auto-detection)');
   }
-  fail('pgvector dist not found', 'pass --pgvector <dir> pointing at a complete four-file dist, or rebuild per PLAN-0632 D32-18');
+  try {
+    return verifyPgvectorDist(args.pgvector);
+  } catch (error) {
+    fail(error.message, 'use the complete four-file dist from the task-1978 frozen rebuild; never ship an unverified ABI');
+  }
 }
 
 /**
