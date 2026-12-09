@@ -56,9 +56,22 @@ describe("TemplateCopyDialog", () => {
             "value",
             '{\n  "model": "x"\n}',
         );
+        expect(
+            wrapper.get('[data-testid="model-template-copy-description"]').element,
+        ).toHaveProperty("value", i18n.global.t("resources.modelTemplates.editorCopyDescription"));
         expect(wrapper.get('[data-testid="model-template-copy-advanced"]').text()).toContain(
             i18n.global.t("resources.modelTemplates.copyAdvanced"),
         );
+    });
+
+    it("keeps a user-owned template description unchanged", () => {
+        const wrapper = mountDialog({
+            source: { ...source, layer: "user", description: "My own description" },
+        });
+
+        expect(
+            wrapper.get('[data-testid="model-template-copy-description"]').element,
+        ).toHaveProperty("value", "My own description");
     });
 
     it("submits a draft or a published copy with the edited body", async () => {
