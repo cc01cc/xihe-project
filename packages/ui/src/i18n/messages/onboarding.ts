@@ -67,7 +67,7 @@ export const messages = {
                 "Node.js 已安装，但推荐 MCP 自动添加失败；请在上方推荐卡中重试添加。",
             resources: {
                 title: "核心资源就绪情况",
-                subtitle: "只读投影：默认智能体、实例技能与 MCP 目录的真实读面结果。",
+                subtitle: "只读概览：默认智能体、实例技能与 MCP 目录的当前内容。",
                 refresh: "刷新资源状态",
                 loading: "正在读取资源状态…",
                 agents: "默认智能体",
@@ -180,7 +180,7 @@ export const messages = {
             resources: {
                 title: "Core resource readiness",
                 subtitle:
-                    "Read-only projection of the default Agent, instance Skills and MCP catalog from their existing read faces.",
+                    "Read-only overview of the current default Agent, instance Skills and MCP catalog.",
                 refresh: "Refresh resource status",
                 loading: "Reading resource status…",
                 agents: "Default Agent",

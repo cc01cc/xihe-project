@@ -592,6 +592,7 @@ async function save(publish: boolean) {
                     <textarea
                         v-model="componentsDraft"
                         data-testid="api-request-components-json"
+                        :aria-label="t('resources.modelTemplates.editorComponents')"
                         spellcheck="false"
                         class="mt-2 min-h-32 w-full rounded border bg-background p-2 font-mono text-[11px]"
                     ></textarea>

@@ -125,7 +125,12 @@ async function mountLayout(
         global: {
             plugins: [router, i18n],
             stubs: {
-                Sidebar: { template: '<aside data-testid="sidebar-stub" />' },
+                Sidebar: {
+                    name: "Sidebar",
+                    props: ["open"],
+                    emits: ["update:open"],
+                    template: '<aside data-testid="sidebar-stub" />',
+                },
                 "router-view": { template: '<div data-testid="route-view" />' },
             },
         },
@@ -271,10 +276,9 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
     });
 
     it("collapses the nav panel to the rail button when the stored state is closed", async () => {
-        // The rail-open state is separate from the CP nav width. A collapsed rail
-        // is the current shell's equivalent of the old `navOpen:false` payload.
-        useGlobalRailState().value.open = false;
         const wrapper = await mountLayout(createTestRouter());
+        wrapper.findComponent({ name: "Sidebar" }).vm.$emit("update:open", false);
+        await flushPromises();
 
         // R-D: 收起只发生在 panel 内（collapsible + collapsedSize = 56px rail），
         // 面板 data-state 是 reka 的折叠语义（defaultSize === collapsedSize）。

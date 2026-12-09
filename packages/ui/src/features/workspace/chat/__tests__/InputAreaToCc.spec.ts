@@ -214,6 +214,9 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
         storeState.participants = roster();
         const wrapper = mountInputArea();
         await flushPromises();
+        await wrapper
+            .get('[data-testid="to-targets-chip"][data-participant-id="' + DEFAULT_TO_ID + '"] [data-testid="to-targets-chip-remove"]')
+            .trigger("click");
         await openCcBar(wrapper);
 
         await wrapper.get('[data-testid="cc-input"]').setValue("Helper Alpha");
@@ -290,7 +293,10 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
         await flushPromises();
 
         const chips = wrapper.findAll('[data-testid="to-targets-chip"]');
-        expect(chips.map((chip) => chip.attributes("data-participant-id"))).toEqual([HELPER_ID]);
+        expect(chips.map((chip) => chip.attributes("data-participant-id"))).toEqual([
+            DEFAULT_TO_ID,
+            HELPER_ID,
+        ]);
     });
 
     it("自动入 TO 后发送，TO 字段含被 @ 的 participantId（task-2197）", async () => {
@@ -306,7 +312,7 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
 
         const emitted = wrapper.emitted("send");
         expect(emitted).toBeTruthy();
-        expect(emitted![0][4]).toEqual([HELPER_ID]);
+        expect(emitted![0][4]).toEqual([DEFAULT_TO_ID, HELPER_ID]);
     });
 
     it("手动移除的 chip 不会被同一个 @ 自动加回（直到该 @ 从文本消失）", async () => {
@@ -316,15 +322,17 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
 
         await wrapper.get('[data-testid="chat-input"]').setValue("@Helper 看下这个");
         await flushPromises();
-        expect(wrapper.findAll('[data-testid="to-targets-chip"]')).toHaveLength(1);
+        expect(wrapper.findAll('[data-testid="to-targets-chip"]')).toHaveLength(2);
 
-        await wrapper.get('[data-testid="to-targets-chip-remove"]').trigger("click");
-        expect(wrapper.findAll('[data-testid="to-targets-chip"]')).toHaveLength(0);
+        await wrapper
+            .get('[data-testid="to-targets-chip"][data-participant-id="' + HELPER_ID + '"] [data-testid="to-targets-chip-remove"]')
+            .trigger("click");
+        expect(wrapper.findAll('[data-testid="to-targets-chip"]')).toHaveLength(1);
 
         // 文本里仍挂着 @Helper —— 继续输入不自动加回。
         await wrapper.get('[data-testid="chat-input"]').setValue("@Helper 再看下这个");
         await flushPromises();
-        expect(wrapper.findAll('[data-testid="to-targets-chip"]')).toHaveLength(0);
+        expect(wrapper.findAll('[data-testid="to-targets-chip"]')).toHaveLength(1);
 
         // @ 消失后再重新 @，自动入 cc 恢复。
         await wrapper.get('[data-testid="chat-input"]').setValue("没有提及");
@@ -335,7 +343,7 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
             wrapper
                 .findAll('[data-testid="to-targets-chip"]')
                 .map((chip) => chip.attributes("data-participant-id")),
-        ).toEqual([HELPER_ID]);
+        ).toEqual([DEFAULT_TO_ID, HELPER_ID]);
     });
 
     it("@all 不自动入 cc（保留 token 由 mention fan-out 处理）", async () => {
@@ -476,7 +484,7 @@ describe("task-115：@ 自己不再把自己塞进抄送（名册口径对齐 CP
             wrapper
                 .findAll('[data-testid="to-targets-chip"]')
                 .map((chip) => chip.attributes("data-participant-id")),
-        ).toEqual([HELPER_ID]);
+        ).toEqual([DEFAULT_TO_ID, HELPER_ID]);
         wrapper.unmount();
     });
 

@@ -33,8 +33,8 @@ describe("ResourcePaneLoading", () => {
         const skeleton = wrapper.findAll(
             '[data-testid="resource-pane-loading"] div[aria-hidden="true"]',
         );
-        expect(skeleton).toHaveLength(1);
-        expect(skeleton[0]?.text()).toBe("");
+        expect(skeleton).toHaveLength(3);
+        for (const block of skeleton) expect(block.text()).toBe("");
     });
 
     it("uses the shared loading surface and running motion primitive", () => {

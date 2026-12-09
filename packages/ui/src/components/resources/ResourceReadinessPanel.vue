@@ -2,6 +2,7 @@
 import { computed, onMounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Bot, Plug, RefreshCw, Sparkles } from "@lucide/vue";
+import MotionStateIcon from "../MotionStateIcon.vue";
 
 import { useAuthStore } from "../../stores/auth";
 import { Badge } from "../ui/badge";
@@ -122,11 +123,8 @@ const mcpSummary = computed(() => {
                 :aria-label="t('onboarding.resources.refresh')"
                 @click="reload"
             >
-                <RefreshCw
-                    class="size-3.5"
-                    :class="loading ? 'animate-spin' : ''"
-                    aria-hidden="true"
-                />
+                <MotionStateIcon v-if="loading" state="running" size="size-3.5" />
+                <RefreshCw v-else class="size-3.5" aria-hidden="true" />
             </Button>
         </div>
 

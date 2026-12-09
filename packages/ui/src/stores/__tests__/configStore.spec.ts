@@ -212,16 +212,17 @@ describe("useConfigStore", () => {
         });
 
         it("non-admin readable domain set mirrors CP isReadableByNonAdmin semantics", () => {
-            // CP ConfigService.java:90-96,137-141 — every UI domain except
-            // `logging` is readable without the ADMIN bypass.
-            const expectedUnreadable: string[] = ["logging"];
+            // CP ConfigService/ConfigKeyRegistry: instance-only domains are not in the
+            // non-admin read set.
+            const expectedUnreadable: string[] = ["logging", "provider-egress"];
             const unreadable = INSTANCE_DOMAINS.filter(
                 (domain) => !isDomainReadableWithoutAdmin(domain),
             );
             expect(unreadable).toEqual(expectedUnreadable);
-            // The merged pull surface (CONFIG_DOMAINS) sheds exactly `logging`.
+            // The merged pull surface (CONFIG_DOMAINS) sheds both instance-only domains.
             expect(CONFIG_DOMAINS.filter((d) => !isDomainReadableWithoutAdmin(d))).toEqual([
                 "logging",
+                "provider-egress",
             ]);
             // Layer surfaces (user/workspace tabs reachable by non-admins) stay
             // fully readable: no request there can 403 on domain grounds.

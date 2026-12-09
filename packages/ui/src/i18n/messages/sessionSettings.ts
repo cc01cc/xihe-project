@@ -94,17 +94,17 @@ export const messages = {
             workingRootSaveFailed: "保存会话工作根失败，请重试。",
             workingRootDefaultSaved: "工作区默认工作根已换绑。",
             workingRootDefaultSaveFailed: "换绑工作区默认工作根失败，请重试。",
-            grantTitle: "按 Agent 授予",
+            grantTitle: "按智能体授予",
             grantSectionDescription:
-                "会话是最终授予层，只能在实例、工作区与 Agent 基线之内收窄；修改只影响后续回合。",
+                "会话是最终授予层，只能在实例、工作区与智能体基线之内收窄；修改只影响后续回合。",
             grantAgentScope: "当前会话默认 Agent",
             grantDescription:
-                "继承 = 使用上层池；不给 = 显式空集合；自定义 = 只授予勾选项。保存后由 Run 冻结。",
+                "继承 = 使用上层池；不给 = 显式空集合；自定义 = 只授予勾选项。保存后由下一回合冻结。",
             grantLoading: "正在读取会话授予与可用池…",
             grantLoadFailed: "读取会话授予失败，请重试；持续失败请检查 CP 连接。",
             grantRetry: "重试",
             grantNoSession: "没有活动会话",
-            grantNoSessionDescription: "打开一个会话后才能查看按 Agent 授予。",
+            grantNoSessionDescription: "打开一个会话后才能查看按智能体授予。",
             grantWorkspaceless:
                 "独立会话没有工作区池，不能设置服务器、工具、Skill 或凭据授予；只允许继承空集合。",
             grantToolModeValue: "toolMode：{mode}",
@@ -160,7 +160,7 @@ export const messages = {
             grantErrorModelNotAllowed: "该 Agent 主体不允许当前模型，服务端已拒绝本次回合。",
             grantDiagnostic_grant_inherits_workspace: "当前授予继承工作区默认池。",
             grantDiagnostic_mcp_servers_narrowed_to_empty: "工作区 MCP 池非空，但本会话显式不给。",
-            grantDiagnostic_skills_narrowed_to_empty: "Agent 绑定非空，但本会话显式不给 Skill。",
+            grantDiagnostic_skills_narrowed_to_empty: "智能体绑定非空，但本会话显式不给 Skill。",
             grantDiagnosticUnknown: "诊断：{code}",
             modelLabel: "模型",
             modelInherited: "继承中 · 未设会话覆盖",
@@ -393,7 +393,7 @@ export const messages = {
                 "The session is the final grant layer and may only narrow the instance, workspace and Agent boundaries. Changes affect later turns.",
             grantAgentScope: "This session's default Agent",
             grantDescription:
-                "Inherit uses the upper-layer pool; None grants an explicit empty set; Custom grants only the checked items. The next Run freezes the result.",
+                "Inherit uses the upper-layer pool; No grant means an explicit empty set; Custom grants only the checked items. The next turn freezes the result.",
             grantLoading: "Reading the session grant and available pools…",
             grantLoadFailed:
                 "Could not read the session grant; retry, and check the CP connection if it persists.",
@@ -414,7 +414,7 @@ export const messages = {
             grantSkills: "Skills",
             grantCredentials: "Credentials",
             grantFileRoot: "File root",
-            grantNone: "None",
+            grantNone: "No grant",
             grantSourceSession: "This session",
             grantSourceWorkspace: "Workspace pool",
             grantSourceBinding: "Agent binding",
@@ -422,7 +422,7 @@ export const messages = {
             grantSourceWorkspaceDefault: "Workspace default",
             grantSourceUnknown: "Unknown source",
             grantModeInherit: "Inherit",
-            grantModeNone: "None",
+            grantModeNone: "No grant",
             grantModeCustom: "Custom",
             grantToolsNarrowedBySession: "This session explicitly narrows to {count} tools.",
             grantToolsNotNarrowed:
@@ -469,9 +469,9 @@ export const messages = {
             grantDiagnostic_grant_inherits_workspace:
                 "This grant inherits the workspace default pool.",
             grantDiagnostic_mcp_servers_narrowed_to_empty:
-                "The workspace MCP pool is non-empty, but this session explicitly grants none.",
+                "The workspace MCP pool is non-empty, but this session explicitly grants nothing.",
             grantDiagnostic_skills_narrowed_to_empty:
-                "The Agent has bound Skills, but this session explicitly grants none.",
+                "The Agent has bound Skills, but this session explicitly grants nothing.",
             grantDiagnosticUnknown: "Diagnostic: {code}",
             modelLabel: "Model",
             modelInherited: "Inherited · no session override",

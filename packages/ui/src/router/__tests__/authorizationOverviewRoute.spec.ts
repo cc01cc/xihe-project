@@ -51,7 +51,11 @@ describe("authorizationOverviewRoute（task-8：授权总览显式写层，不�
             expect(route!.meta.settingsLayer, `${item.path} 必须显式写 settingsLayer`).toBe(
                 "instance",
             );
-            expect(route!.meta.settingsDomain).toBeUndefined();
+            if (item.id === "provider-egress") {
+                expect(route!.meta.settingsDomain).toBe("provider-egress");
+            } else {
+                expect(route!.meta.settingsDomain).toBeUndefined();
+            }
         }
         // 本页在其中，且安全组末尾——顺序变了也当场红。
         expect(items.some((item) => item.path === PATH)).toBe(true);

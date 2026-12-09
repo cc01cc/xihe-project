@@ -463,7 +463,7 @@ describe("Sidebar", () => {
         routeState.path = "/workbench";
         const wrapper = await mountSidebar();
 
-        expect(wrapper.find('[data-testid="sidebar-workspace-groups"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="sidebar-workspace-groups"]').exists()).toBe(true);
         const collapse = wrapper.get('[data-testid="sidebar-collapse"]');
         expect(collapse.element.parentElement?.classList.contains("mt-auto")).toBe(true);
         expect(collapse.element.parentElement?.classList.contains("shrink-0")).toBe(true);

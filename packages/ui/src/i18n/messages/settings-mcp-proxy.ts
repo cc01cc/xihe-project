@@ -14,7 +14,7 @@ export const shardMessages = {
             scopeProvider: "Provider 连接：每条连接可选「跟随系统」或「直连」。",
             scopeDownload: "运行时下载：Node/MCP 运行时下载使用实例级下载代理。",
             scopeGlobalGap:
-                "全局出口：未配置统一代理；其余客户端（如 web_fetch、浏览器工具）各有独立策略。",
+                "全局出口：未配置统一代理；其余客户端（如网页抓取、浏览器工具）各有独立策略。",
             systemTitle: "系统代理解析",
             systemDescription: "实例级运行时下载代理的当前解析结果；只读。",
             systemMode: "生效模式",
@@ -156,7 +156,7 @@ export const shardMessages = {
             scopeDownload:
                 "Runtime downloads: Node/MCP runtime downloads use the instance download proxy.",
             scopeGlobalGap:
-                "Global egress: there is no unified proxy; other clients (web_fetch, browser tools) keep their own policies.",
+                "Global egress: there is no unified proxy; other clients (web fetch, browser tools) keep their own policies.",
             systemTitle: "System proxy resolution",
             systemDescription:
                 "Current resolution for the instance runtime-download proxy; read-only.",

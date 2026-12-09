@@ -167,7 +167,7 @@ export const shardMessages = {
                     },
                     apiTypeVersion: {
                         label: "API 类型版本",
-                        description: "所选 API 类型的契约版本；与 apiTypeId 一起定位请求形状。",
+                        description: "所选 API 类型的定义版本；与 apiTypeId 一起定位请求形状。",
                     },
                     bodySource: {
                         label: "请求正文",
@@ -213,7 +213,7 @@ export const shardMessages = {
                     },
                     rag_context: {
                         description: "检索上下文；位置受 RAG 白名单限制。",
-                        position: "仅限 RAG 数据角色内容或 tool_result 白名单位置。",
+                        position: "仅限 RAG 数据角色内容或工具结果白名单位置。",
                     },
                 },
             },
@@ -532,7 +532,7 @@ export const shardMessages = {
                     apiTypeVersion: {
                         label: "API type version",
                         description:
-                            "Contract version of the selected API type; together with apiTypeId it locates the request shape.",
+                            "Definition version of the selected API type; together with apiTypeId it locates the request shape.",
                     },
                     bodySource: {
                         label: "Request body",
@@ -582,7 +582,7 @@ export const shardMessages = {
                     rag_context: {
                         description:
                             "Retrieved context; placement is restricted by the RAG whitelist.",
-                        position: "Only RAG data-role content or tool_result whitelist positions.",
+                        position: "Only RAG data-role content or tool-result whitelist positions.",
                     },
                 },
             },
@@ -647,7 +647,7 @@ export const shardMessages = {
                 },
                 execute_command: {
                     name: "Execute command",
-                    description: "Run a foreground shell command in the workspace sandbox.",
+                    description: "Executes a foreground shell command in the workspace sandbox.",
                 },
                 start_background_process: {
                     name: "Start background process",

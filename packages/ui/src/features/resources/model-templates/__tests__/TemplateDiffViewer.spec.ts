@@ -36,7 +36,7 @@ describe("TemplateDiffViewer", () => {
         await flushPromises();
 
         expect(
-            wrapper.get('[data-testid="model-template-diff-unified"]').attributes("aria-pressed"),
+            wrapper.get('[data-testid="model-template-diff-unified"]').attributes("aria-checked"),
         ).toBe("true");
         expect(wrapper.get('[data-testid="diff-stub"]').attributes("data-mode")).toBe("4");
         expect(wrapper.get('[data-testid="diff-stub"]').attributes("data-wrap")).toBe("true");

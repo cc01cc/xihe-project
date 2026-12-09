@@ -284,14 +284,13 @@ describe("task-50 composer 两词制（发送 / 抄送）", () => {
 
         const kinds = candidateKinds("cc", wrapper);
         expect(kinds, "抄送栏必须渲染并带候选").not.toBeNull();
-        // 花名册 2 AGENT + 2 HUMAN。task-55（D-1882③）**翻转**了这里的读数：改前默认代发（默认 TO=Alpha）
-        // 被排除 ⇒ 3 条；代发入口移除后没有代发可排除 ⇒ 4 条全在。
-        // 这几个数仍是**读数**不是装饰：「人类从候选里消失」依旧只可能是回归。
+        // task-2197: Alpha is the active default TO, so CC and TO stay disjoint while it is
+        // selected. The remaining two humans and one agent are the CC pool.
         expect(kinds).toEqual({
-            total: 4,
+            total: 3,
             humans: 2,
-            agents: 2,
-            names: ["Alpha", "Ada Lovelace", "Helper", "Grace Hopper"],
+            agents: 1,
+            names: ["Ada Lovelace", "Helper", "Grace Hopper"],
         });
         wrapper.unmount();
     });

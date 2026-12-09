@@ -2,11 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import AgentTemplatesPanel from "../AgentTemplatesPanel.vue";
-import ConfigLayerPanels from "../ConfigLayerPanels.vue";
+import AgentTemplatesResourceView from "../../../views/resources/AgentTemplatesResourceView.vue";
 import { ApiError, api } from "../../../composables/api";
 import type * as apiModule from "../../../composables/api";
 import { i18n } from "../../../i18n";
-import { useConfigStore } from "../../../stores/config";
+
+vi.mock("vue-router", () => ({
+    useRoute: () => ({ query: {} }),
+}));
 
 vi.mock("../../../composables/api", async (importOriginal) => {
     const actual = await importOriginal<typeof apiModule>();
@@ -282,24 +285,15 @@ describe("AgentTemplatesPanel table-driven read face (task-2073)", () => {
     });
 });
 
-describe("AgentTemplatesPanel settings-page composition (task-2074)", () => {
-    it("reaches the real detail drawer through the agent-config settings domain", async () => {
+describe("AgentTemplatesResourceView composition (task-2199)", () => {
+    it("reaches the real detail drawer through the resource host", async () => {
         const pinia = createPinia();
         setActivePinia(pinia);
-        const config = useConfigStore();
-        vi.spyOn(config, "fetchModels").mockResolvedValue(undefined);
-        vi.spyOn(config, "loadLayerDomains").mockResolvedValue(undefined);
-        vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
-            return new Response(JSON.stringify({ catalogRevision: "v3", providers: [] }), {
-                status: 200,
-            });
-        });
 
-        const wrapper = mount(ConfigLayerPanels, {
-            props: { layer: "user" as const, domain: "agent-config" },
+        const wrapper = mount(AgentTemplatesResourceView, {
+            props: { layer: "USER" as const },
             global: {
                 plugins: [pinia, i18n],
-                stubs: { ConfigDomainPanel: true },
             },
             attachTo: document.body,
         });

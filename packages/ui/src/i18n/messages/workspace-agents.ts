@@ -303,7 +303,7 @@ export const shardMessages = {
         agentMemoryBreakGlassDialogDesc:
             "每次只读取一条具体记忆；必须填写原因并二次确认。服务端会在同一事务写入审计并通知数据主体，失败时不返回正文。",
         agentMemoryBreakGlassScope:
-            "范围：仅本条记忆（D-2005 已退役 principal 级申请回执；当前没有他人记忆列表接口，因此需要显式填写记忆 ID）。",
+            "范围：仅本条记忆；当前没有他人记忆列表入口，因此需要显式填写记忆 ID。",
         agentMemoryBreakGlassMemoryId: "记忆条目 ID",
         agentMemoryBreakGlassMemoryIdPlaceholder: "粘贴目标记忆的 UUID",
         agentMemoryBreakGlassReason: "读取原因",
@@ -320,7 +320,7 @@ export const shardMessages = {
         agentMemoryBreakGlassClose: "关闭回执",
         agentMemoryBreakGlassReceiptTitle: "break-glass 读取回执",
         agentMemoryBreakGlassReceiptAudit:
-            "服务端已按 D-2005 在同一事务写入 durable audit 与数据主体通知；该响应不返回审计编号。",
+            "服务端已在同一事务写入持久审计记录与数据主体通知；该响应不返回审计编号。",
         agentMemoryBreakGlassReceiptMasked: "目标条目仍被掩码，原因：{reason}；未返回正文。",
         agentDisabledSuccess: "智能体已禁用",
         agentDisableForbidden:
@@ -703,7 +703,7 @@ export const shardMessages = {
         agentMemoryBreakGlassDialogDesc:
             "Each request reads one concrete memory entry. A reason and a second confirmation are required. The server writes the audit and notifies the data subject in the same transaction; a failure returns no body.",
         agentMemoryBreakGlassScope:
-            "Scope: this memory entry only (D-2005 retired the principal-level receipt; no other-user list route exists, so the memory id must be supplied explicitly).",
+            "Scope: this memory entry only. There is no other-user list entry, so the memory id must be supplied explicitly.",
         agentMemoryBreakGlassMemoryId: "Memory entry id",
         agentMemoryBreakGlassMemoryIdPlaceholder: "Paste the target memory UUID",
         agentMemoryBreakGlassReason: "Reason for reading",
@@ -722,7 +722,7 @@ export const shardMessages = {
         agentMemoryBreakGlassClose: "Close receipt",
         agentMemoryBreakGlassReceiptTitle: "Break-glass read receipt",
         agentMemoryBreakGlassReceiptAudit:
-            "The server wrote the durable audit and the data-subject notice in one transaction per D-2005; this response carries no audit id.",
+            "The server wrote the durable audit and the data-subject notice in one transaction; this response carries no audit id.",
         agentMemoryBreakGlassReceiptMasked:
             "The target entry is still masked ({reason}); no content was returned.",
         agentDisabledSuccess: "Agent disabled",

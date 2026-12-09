@@ -460,6 +460,7 @@ onUnmounted(() => {
                 :min-size="NAV_PANEL_MIN_SIZE"
                 :max-size="NAV_PANEL_MAX_SIZE"
                 :collapsed-size="RAIL_WIDTH"
+                :data-state="navPanelCollapsed ? 'collapsed' : 'expanded'"
                 @resize="navBridge.onResize"
             >
                 <Sidebar

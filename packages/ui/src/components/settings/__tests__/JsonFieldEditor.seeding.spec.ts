@@ -31,7 +31,7 @@ function testI18n() {
                     jsonFieldInvalid: "非法",
                     jsonFieldInvalidDetail: "详情",
                     jsonFormat: "格式化",
-                    apiRequest: { variables: "变量" },
+                    apiRequestVariables: "API 请求变量",
                 },
                 chat: { copy: "复制" },
                 common: { reset: "重置" },

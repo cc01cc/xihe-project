@@ -205,7 +205,7 @@ describe("左栏工作区分组（task-352）", () => {
         // 当前组走 live 投影那条路（`loadSessions()`，workspace 由 tab 上下文的头决定，
         // 所以实参为空）；别组才带显式 workspaceId —— 两条路的分界就在这里被钉住。
         expect(getSessions).toHaveBeenCalledTimes(1);
-        expect(getSessions.mock.calls[0]).toEqual([]);
+        expect(getSessions.mock.calls[0]).toEqual([undefined, {}]);
         expect(wrapper.text()).toContain("Alpha 会话");
         expect(wrapper.text()).not.toContain("Beta 会话");
 

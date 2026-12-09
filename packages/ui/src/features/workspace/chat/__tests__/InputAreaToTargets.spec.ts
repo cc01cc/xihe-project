@@ -130,6 +130,13 @@ function roster(): SessionParticipantView[] {
     ];
 }
 
+/** Same roster with no stored default TO, for the plain-conversation hint contract. */
+function rosterWithoutDefault(): SessionParticipantView[] {
+    return roster().map((item) =>
+        item.participantId === DEFAULT_TO_ID ? { ...item, deliveryDefaults: [] } : item,
+    );
+}
+
 /** 名册里「我自己的真人行」：HUMAN + principalId === 当前用户 id（types/participant.ts:28）。 */
 function selfHumanRow(): SessionParticipantView {
     return participant({
@@ -221,12 +228,20 @@ describe("InputArea 发送多选（PLAN-0665 M2 T2.1）", () => {
         expect(wrapper.emitted("send")![0][4]).toEqual([HUMAN_ID]);
     });
 
-    it("does not preselect any target (empty set keeps the legacy single-responder path)", async () => {
+    it("preselects the stored default TO chip but keeps the payload omitted", async () => {
         storeState.participants = roster();
         const wrapper = mountInputArea();
         await flushPromises();
 
-        expect(wrapper.findAll('[data-testid="to-targets-chip"]')).toHaveLength(0);
+        expect(
+            wrapper
+                .findAll('[data-testid="to-targets-chip"]')
+                .map((chip) => chip.attributes("data-participant-id")),
+        ).toEqual([DEFAULT_TO_ID]);
+        await wrapper.get('[data-testid="chat-input"]').setValue("use the stored default");
+        await wrapper.get('[data-testid="chat-send-button"]').trigger("click");
+        await flushPromises();
+        expect(wrapper.emitted("send")![0][4]).toBeUndefined();
     });
 
     it("collects multiple targets and emits them as the 5th send argument", async () => {
@@ -261,7 +276,9 @@ describe("InputArea 发送多选（PLAN-0665 M2 T2.1）", () => {
         await wrapper.get('[data-testid="to-targets-input"]').setValue("Helper");
         await wrapper.get('[data-testid="to-targets-input"]').trigger("keydown", { key: " " });
         await flushPromises();
-        await wrapper.get('[data-testid="to-targets-chip-remove"]').trigger("click");
+        while (wrapper.findAll('[data-testid="to-targets-chip-remove"]').length > 0) {
+            await wrapper.get('[data-testid="to-targets-chip-remove"]').trigger("click");
+        }
         await flushPromises();
 
         expect(wrapper.findAll('[data-testid="to-targets-chip"]')).toHaveLength(0);
@@ -312,7 +329,9 @@ describe("InputArea · task-450 省略 vs 显式空集", () => {
         await wrapper.get('[data-testid="to-targets-input"]').setValue("Helper");
         await wrapper.get('[data-testid="to-targets-input"]').trigger("keydown", { key: " " });
         await flushPromises();
-        await wrapper.get('[data-testid="to-targets-chip-remove"]').trigger("click");
+        while (wrapper.findAll('[data-testid="to-targets-chip-remove"]').length > 0) {
+            await wrapper.get('[data-testid="to-targets-chip-remove"]').trigger("click");
+        }
         await flushPromises();
         await wrapper.get('[data-testid="chat-input"]').setValue("queued, nobody addressed");
         // 排队态的按钮是 chat-queue-button（InputArea.vue:1503），不是 chat-send-button
@@ -360,7 +379,7 @@ describe("InputArea · task-453 发送让位默认代发", () => {
         ).toHaveLength(0);
         await pickTo(wrapper, "Helper");
         const args = await send(wrapper);
-        expect(args[4]).toEqual([HELPER_ID]);
+        expect(args[4]).toEqual([DEFAULT_TO_ID, HELPER_ID]);
         expect(args[2]).toBeUndefined();
     });
 
@@ -384,6 +403,9 @@ describe("InputArea · task-453 发送让位默认代发", () => {
     it("To 首目标 == 原默认代发 ⇒ 仍不带 as（相等分支随入口一起消失）", async () => {
         const wrapper = mountWithSpeakAs();
         await flushPromises();
+        while (wrapper.findAll('[data-testid="to-targets-chip-remove"]').length > 0) {
+            await wrapper.get('[data-testid="to-targets-chip-remove"]').trigger("click");
+        }
         await pickTo(wrapper, "Alpha");
         const args = await send(wrapper);
         expect(args[4]).toEqual([DEFAULT_TO_ID]);
@@ -419,10 +441,15 @@ describe("InputArea · task-55 抄送候选不再排除代发身份", () => {
                 (c) => c.participantId,
             );
         };
-        // 改前这一格**不含**默认 TO（默认代发把它剔掉了）⇒ 翻转是本卡的真实语义变化，不是笔误。
-        expect(candidateIds()).toContain(DEFAULT_TO_ID);
+        // task-2197: while Alpha is the active TO it is excluded from CC; removing it from TO
+        // points it back into the CC pool. TO and CC remain disjoint per turn.
+        expect(candidateIds()).not.toContain(DEFAULT_TO_ID);
         await wrapper.get('[data-testid="to-targets-input"]').setValue("Helper");
         await wrapper.get('[data-testid="to-targets-input"]').trigger("keydown", { key: " " });
+        await flushPromises();
+        await wrapper
+            .get('[data-testid="to-targets-chip"][data-participant-id="' + DEFAULT_TO_ID + '"] [data-testid="to-targets-chip-remove"]')
+            .trigger("click");
         await flushPromises();
         const idsAfter = candidateIds();
         expect(idsAfter).toContain(DEFAULT_TO_ID);
@@ -445,7 +472,7 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
     }
 
     it("stays out of the empty resting state, appears with a draft, and never creates a composer receipt", async () => {
-        storeState.participants = roster();
+        storeState.participants = rosterWithoutDefault();
         const wrapper = mountInputArea(document.body);
         await flushPromises();
 
@@ -483,7 +510,7 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
     });
 
     it("keeps the Enter send path equivalent to the button", async () => {
-        storeState.participants = roster();
+        storeState.participants = rosterWithoutDefault();
         const wrapper = mountInputArea();
         await flushPromises();
 
@@ -500,7 +527,7 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
     });
 
     it("disappears when TO is selected and returns when it is cleared", async () => {
-        storeState.participants = roster();
+        storeState.participants = rosterWithoutDefault();
         const wrapper = mountInputArea();
         await flushPromises();
         await wrapper.get('[data-testid="chat-input"]').setValue("draft");
@@ -515,7 +542,7 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
     });
 
     it("disappears when CC is selected", async () => {
-        storeState.participants = roster();
+        storeState.participants = rosterWithoutDefault();
         const wrapper = mountInputArea();
         await flushPromises();
         await wrapper.get('[data-testid="chat-input"]').setValue("draft");
@@ -532,7 +559,7 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
     });
 
     it("disappears when the draft mentions a participant", async () => {
-        storeState.participants = roster();
+        storeState.participants = rosterWithoutDefault();
         const wrapper = mountInputArea();
         await flushPromises();
 
@@ -545,7 +572,7 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
     });
 
     it("uses the exact zh-Hans and en copy", async () => {
-        storeState.participants = roster();
+        storeState.participants = rosterWithoutDefault();
         const zh = mount(InputArea, {
             props: { sessionId: "session-1" },
             global: {
@@ -672,7 +699,7 @@ describe("task-102：TO/CC 候选排除「调用者自己的真人行」", () =>
         await flushPromises();
         const args = wrapper.emitted("send")![0];
         expect(args[2], "UI 恒不带 asParticipantId").toBeUndefined();
-        expect(args[4]).toEqual([DEFAULT_TO_ID]);
+        expect(args[4]).toBeUndefined();
         wrapper.unmount();
     });
 
@@ -713,16 +740,15 @@ describe("InputArea · task-124 显式空 TO 与非空 CC 同发", () => {
         // 抄送栏默认收起，先展开才有 RecipientField（cc-expand）
         await wrapper.get('[data-testid="cc-expand"]').trigger("click");
         await flushPromises();
-        await wrapper.get('[data-testid="cc-input"]').setValue("Alpha");
+        await wrapper.get('[data-testid="cc-input"]').setValue("Helper");
         await wrapper.get('[data-testid="cc-input"]').trigger("keydown", { key: " " });
         await flushPromises();
         expect(wrapper.findAll('[data-testid="cc-chip"]').length, "CC chip 必须先落座").toBe(1);
 
-        // 选一个 TO 再删光它 —— 这一删就是「用户清空了收件人」的意图。
-        await wrapper.get('[data-testid="to-targets-input"]').setValue("Helper");
-        await wrapper.get('[data-testid="to-targets-input"]').trigger("keydown", { key: " " });
-        await flushPromises();
-        await wrapper.get('[data-testid="to-targets-chip-remove"]').trigger("click");
+        // The default TO is preselected; removing every TO chip expresses the explicit clear.
+        while (wrapper.findAll('[data-testid="to-targets-chip-remove"]').length > 0) {
+            await wrapper.get('[data-testid="to-targets-chip-remove"]').trigger("click");
+        }
         await flushPromises();
 
         await wrapper.get('[data-testid="chat-input"]').setValue("hello");
@@ -734,7 +760,7 @@ describe("InputArea · task-124 显式空 TO 与非空 CC 同发", () => {
         expect(emitted[4], "TO 必须是显式空集").toEqual([]);
         // 索引 3 = cc：必须照发 —— 这半句才是 `cp-1` 缺的前提。
         expect(Array.isArray(emitted[3]), "CC 必须存在").toBe(true);
-        expect((emitted[3] as string[]).length).toBe(1);
+        expect(emitted[3]).toEqual([HELPER_ID]);
     });
 });
 

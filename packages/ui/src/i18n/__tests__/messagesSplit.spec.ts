@@ -28,22 +28,22 @@ const DOMAINS = [
     "workspaceAgents",
     "chat",
     "resources",
-    "knowledge",
     "settings",
     "settingsLlm",
     "multimodal",
     "validation",
     "common",
+    "catalog",
     "login",
     "register",
     "onboarding",
     "agentBindings",
-    "agentPrincipals",
     "agentPrincipalDetail",
     "agentPrincipalGovernance",
     "agentTemplates",
     "credentials",
     "sessionSettings",
+    "auditPanels",
 ];
 
 type Tree = Record<string, unknown>;
@@ -62,7 +62,7 @@ function keyPaths(node: unknown, prefix = "", out: string[] = []): string[] {
 }
 
 describe("i18n messages split", () => {
-    it("聚合入口按原顺序暴露 36 个顶层域，两个 locale 域集合一致", () => {
+    it("聚合入口按原顺序暴露 37 个顶层域，两个 locale 域集合一致", () => {
         const zh = messages["zh-Hans"] as Tree;
         const en = messages.en as Tree;
         expect(Object.keys(zh)).toEqual(DOMAINS);
