@@ -876,6 +876,22 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
 - `GET/PATCH /api/v1/sessions/{sessionId}/tier`
 - 说明：**已退役**；不保留双活，调用应得到 404。整会话权限没有 UI/API 读面。
 
+- `GET/PUT /api/v1/sessions/{sessionId}/grant` <!-- task-2207 -->
+  - 说明：会话授予层（工具 / Skill / 凭据）的唯一读写面。
+  - `GET` 返回生效值、`sources`（`session` / `workspace` / `binding` / `permission`）、`available`（工作区池与主体绑定池）、`fileRoot`、`toolMode`。
+  - `fileRoot` 只回显 `sessions.working_root_id`；未设置时为 `workspace_default`。
+  - `PUT` 是全量替换：`mcpServers` / `toolNames` / `skillIds` / `credentialIds` 四个键必须都出现。
+  - 值语义：`null` = 继承上一层，`[]` = 显式不给，数组 = 具体选择。
+  - 前置条件：`If-Match`（或 body `revision`）= 当前 revision；缺失 400，过期 409 `SESSION_GRANT_STALE`。
+  - 边界：服务器必须属于工作区有效池（403 `TOOL_GRANT_OUT_OF_BOUNDS`）。
+  - 边界：Skill 必须属于该主体的绑定集（403 `SKILL_GRANT_OUT_OF_BOUNDS`）。
+  - 边界：凭据必须可用（403 `CREDENTIAL_GRANT_OUT_OF_BOUNDS`）。
+  - 边界：Agent 模板 `allowedTools` / `allowedSkills` 是硬上限（403 `AGENT_TEMPLATE_*_BOUND_EXCEEDED`）。
+  - 运行：admission 冻结到 `chat_run_grants`；`tools/list` / `tools/call` / `skill_read` / `acquire_credential` 只读冻结结果。
+  - `toolMode` 由授予结果推导（无 workspace 或显式空授予 ⇒ `none`），不再采信请求体。
+  - 权限：读 = 会话可读者；写 = `SessionConfigWriteGuard`（owner 或 `MANAGE_SESSION_CONFIG`）。
+  - 文件根：MVP 只有一个 `workingRoot`（`sessions.working_root_id` 覆盖 → 工作区默认根），不提供 per-root 多选。
+
 - `GET/POST /api/v1/sessions/{sessionId}/temporary-grants`
 - 来源：会话级临时能力令牌（**new**, 该任务 / DSD-1509 ②） <!-- task-124 -->
   - 说明：`DELETE …/temporary-grants/{grantId}`。行 = `{id,sessionId,principalId,atoms, grantedBy,grantedAt,expiresAt,revokedAt}`（列表只回 live 行、最新在前）。POST body

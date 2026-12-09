@@ -197,7 +197,8 @@ A session is **multi-principal** (human participants + multiple Agent principals
 
 ## 6. ChatRun and toolMode
 
-`ChatPanel` defaults to `toolMode=none`; `WorkspaceView` explicitly passes `toolMode=workspace`. `SSEStream` submits `provider`, `model`, `toolMode`, and a fresh `Idempotency-Key` together.
+`toolMode` is derived by CP from the Session's final grant and frozen on the Run; the UI neither hard-codes nor submits it.
+`SSEStream` submits `provider`, `model`, and a fresh `Idempotency-Key` together.
     Chat UI, ChatStore, and Chat lifecycle UI adaptation live in `features/workspace/chat/`; SessionStore and CP's canonical Session/Message/ChatRun lifecycle do not move with the UI
     feature.
 
