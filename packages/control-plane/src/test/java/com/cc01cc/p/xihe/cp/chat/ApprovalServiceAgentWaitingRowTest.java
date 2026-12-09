@@ -64,7 +64,8 @@ class ApprovalServiceAgentWaitingRowTest {
                 mock(com.cc01cc.p.xihe.cp.event.TriggerEventPublisher.class),
                 mock(SseEmitterManager.class),
                 mock(ChatRunDispatchQueueService.class),
-                mock(com.cc01cc.p.xihe.cp.service.InstanceIdentityService.class));
+                mock(com.cc01cc.p.xihe.cp.service.InstanceIdentityService.class),
+                Runnable::run);
     }
 
     private int sequence;

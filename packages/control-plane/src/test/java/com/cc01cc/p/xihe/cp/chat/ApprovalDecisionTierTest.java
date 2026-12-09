@@ -68,7 +68,8 @@ class ApprovalDecisionTierTest {
             org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.event.TriggerEventPublisher.class),
             org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.chat.SseEmitterManager.class),
             dispatchQueue,
-            org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.service.InstanceIdentityService.class));
+            org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.service.InstanceIdentityService.class),
+            Runnable::run);
 
     private static final String TEST_RUN_ID = "11111111-1111-1111-1111-111111111111";
     private static final String TEST_REQUEST_ID = "22222222-2222-2222-2222-222222222222";

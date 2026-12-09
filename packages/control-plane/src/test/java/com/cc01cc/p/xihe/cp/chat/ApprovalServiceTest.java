@@ -43,6 +43,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -75,7 +76,7 @@ class ApprovalServiceTest {
     private final ApprovalService service = new ApprovalService(approvals, runs, agent, new ObjectMapper(),
             historyWriter, grantWriter, audit, policySummary, pendingStore, sessionPolicyState,
             sessionApprovalMode, policyRevision, workspaceRepository, answererChain,
-            triggerEvents, sse, dispatchQueue, identity);
+            triggerEvents, sse, dispatchQueue, identity, Runnable::run);
 
     private static final String TEST_RUN_ID = "11111111-1111-1111-1111-111111111111";
     private static final String TEST_REQUEST_ID = "22222222-2222-2222-2222-222222222222";
@@ -126,7 +127,7 @@ class ApprovalServiceTest {
                 historyWriter, grantWriter, audit, summary,
                 new ApprovalPendingStore(approvals, new ObjectMapper(), summary), sessionPolicyState,
                 sessionApprovalMode, policyRevision, workspaceRepository, answererChain,
-                triggerEvents, sse, dispatchQueue, identity);
+                triggerEvents, sse, dispatchQueue, identity, Runnable::run);
         return created;
     }
 
@@ -134,7 +135,7 @@ class ApprovalServiceTest {
         ApprovalService created = new ApprovalService(approvals, runs, agent, new ObjectMapper(),
                 historyWriter, grantWriter, audit, policySummary, pendingStore, sessionPolicyState,
                 sessionApprovalMode, policyRevision, workspaceRepository, new AnswererChain(List.of(answerers)),
-                triggerEvents, sse, dispatchQueue, identity);
+                triggerEvents, sse, dispatchQueue, identity, Runnable::run);
         return created;
     }
 
@@ -367,27 +368,107 @@ class ApprovalServiceTest {
     }
 
     @Test
-    void decideMarksDispatchUnknownForAgentRelayRowsWhenAgentUnavailable() {
-        // agent_relay rows keep the historical fail-closed behavior: the Agent owns the pending
-        // request, so a failed push must surface as dispatch_unknown instead of a silent accept.
+    void decideKeepsTheDurableDecisionWhenTheAgentRelayFails() {
+        // task-2185: the decision commits before the relay; a failed/slow Agent push must never
+        // roll the row back to dispatch_unknown (the user already answered).
         ChatApproval approval = pending(Instant.now().plusSeconds(60));
         approval.setOrigin(ChatApproval.ORIGIN_AGENT_RELAY);
         when(approvals.findById(UUID.fromString(TEST_REQUEST_ID))).thenReturn(Optional.of(approval));
         when(approvals.markDispatching(eq(UUID.fromString(TEST_REQUEST_ID)), eq(true), any(),
                 any(), any(), any(), any(Instant.class)))
                 .thenReturn(1);
+        when(approvals.markDecided(eq(UUID.fromString(TEST_REQUEST_ID)), eq("approved"), eq("once"),
+                any(Instant.class))).thenReturn(1);
         when(agent.respond(TEST_REQUEST_ID, true, "once", null))
                 .thenThrow(new CpApiException(HttpStatus.BAD_GATEWAY, "AGENT_UNAVAILABLE",
                         "agent unreachable"));
-        when(approvals.markDispatchUnknown(eq(UUID.fromString(TEST_REQUEST_ID)), eq("AGENT_UNAVAILABLE"),
+
+        Map<String, Object> response = service.decide(TEST_REQUEST_ID, TEST_USER, TEST_WORKSPACE,
+                ApprovalDecision.once());
+
+        assertEquals("accepted", response.get("status"));
+        assertEquals("approved", approval.getState());
+        assertNotNull(approval.getDecidedAt());
+        verify(approvals).markDecided(eq(UUID.fromString(TEST_REQUEST_ID)), eq("approved"), eq("once"), any());
+        verify(approvals, never()).markDispatchUnknown(any(), any(), any());
+        verify(historyWriter).append(eq(UUID.fromString(TEST_REQUEST_ID)), any(), any(),
+                eq("decided"), any(), eq("approved"), eq(true), any(), any(), any());
+        verify(audit).record(eq(TEST_SESSION), eq("request_approval"), eq("approval_respond_failed"),
+                eq("code=AGENT_UNAVAILABLE attempts=3"));
+    }
+
+    @Test
+    void slowAgentRelayDoesNotDelayTheDurableDecision() throws Exception {
+        // task-2185: the user's POST must return with decidedAt committed; a 10s Agent call
+        // that is still sleeping cannot hold it open.
+        ChatApproval approval = pending(Instant.now().plusSeconds(60));
+        when(approvals.findById(UUID.fromString(TEST_REQUEST_ID))).thenReturn(Optional.of(approval));
+        when(approvals.markDispatching(eq(UUID.fromString(TEST_REQUEST_ID)), eq(true), any(),
+                any(), any(), any(), any(Instant.class))).thenReturn(1);
+        when(approvals.markDecided(eq(UUID.fromString(TEST_REQUEST_ID)), eq("approved"), eq("once"),
                 any(Instant.class))).thenReturn(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        when(agent.respond(any(), anyBoolean(), any(), any())).thenAnswer(invocation -> {
+            release.await(10, java.util.concurrent.TimeUnit.SECONDS);
+            return Map.of("status", "accepted");
+        });
+        java.util.concurrent.atomic.AtomicReference<Runnable> queued =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        ApprovalService deferredService = new ApprovalService(approvals, runs, agent, new ObjectMapper(),
+                historyWriter, grantWriter, audit, policySummary, pendingStore, sessionPolicyState,
+                sessionApprovalMode, policyRevision, workspaceRepository, answererChain,
+                triggerEvents, sse, dispatchQueue, identity, queued::set);
 
-        CpApiException error = assertThrows(CpApiException.class,
-                () -> service.decide(TEST_REQUEST_ID, TEST_USER, TEST_WORKSPACE, ApprovalDecision.once()));
+        Map<String, Object> response = deferredService.decide(TEST_REQUEST_ID, TEST_USER, TEST_WORKSPACE,
+                ApprovalDecision.once());
 
-        assertEquals("AGENT_UNAVAILABLE", error.getCode());
-        verify(approvals).markDispatchUnknown(eq(UUID.fromString(TEST_REQUEST_ID)), eq("AGENT_UNAVAILABLE"), any());
-        verify(approvals, never()).markDecided(any(), any(), any(), any());
+        assertNotNull(approval.getDecidedAt());
+        assertTrue(approval.getDecidedAt().isBefore(Instant.now().plusSeconds(1)),
+                "decidedAt must be durable before the relay can finish");
+        assertEquals("accepted", response.get("status"));
+        verify(approvals).markDecided(eq(UUID.fromString(TEST_REQUEST_ID)), eq("approved"), eq("once"), any());
+        release.countDown();
+        queued.get().run();
+        verify(agent).respond(TEST_REQUEST_ID, true, "once", null);
+    }
+
+    @Test
+    void approvedGateRetryWithTheSameInvocationIsDedupedAndNotReAsked() {
+        // task-2185: after an approval, the same run/tool/arguments retry must not create a
+        // second pending row nor park the run again. The unconsumed grant releases the retry.
+        when(approvals.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(approvals.findBySessionIdAndToolAndArgumentsHashAndStateInOrderByCreatedAtAsc(
+                eq(TEST_SESSION), eq("write_file"), any(), any())).thenReturn(List.of());
+        when(approvals.markDispatching(any(), eq(true), any(),
+                any(), any(), any(), any(Instant.class))).thenReturn(1);
+        when(approvals.markDecided(any(), eq("approved"), eq("once"),
+                any(Instant.class))).thenReturn(1);
+        when(agent.respond(any(), anyBoolean(), any(), any())).thenReturn(Map.of("status", "accepted"));
+        when(runs.findById(UUID.fromString(TEST_RUN_ID))).thenReturn(Optional.of(runningRun()));
+        when(runs.transition(any(), any(), any(), any(), any(), any(), anyInt(), anyInt())).thenReturn(1);
+
+        String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"id\":7,\"params\":{\"name\":\"write_file\","
+                + "\"arguments\":{\"path\":\"README.md\"}}}";
+        Optional<ApprovalService.GateApprovalOutcome> first = service.recordGatePending(
+                TEST_SESSION, TEST_RUN_ID, TEST_USER, TEST_WORKSPACE, "write_file", body,
+                Instant.now().plusSeconds(300));
+        ChatApproval approval = first.orElseThrow().row();
+        String firstId = approval.getRequestId().toString();
+        when(approvals.findById(approval.getRequestId())).thenReturn(Optional.of(approval));
+        service.decide(firstId, TEST_USER, TEST_WORKSPACE, ApprovalDecision.once());
+        when(approvals.findBySessionIdAndToolAndArgumentsHashAndStateInOrderByCreatedAtAsc(
+                eq(TEST_SESSION), eq("write_file"), any(), any())).thenReturn(List.of());
+        String retry = body.replace("\"id\":7", "\"id\":8");
+        Optional<ApprovalService.GateApprovalOutcome> second = service.recordGatePending(
+                TEST_SESSION, TEST_RUN_ID, TEST_USER, TEST_WORKSPACE, "write_file", retry,
+                Instant.now().plusSeconds(300));
+
+        assertTrue(second.isPresent(), "the dedupe path must answer the retry, not fall back to 409");
+        assertEquals(firstId, second.orElseThrow().row().getRequestId().toString(),
+                "the retry must reuse the already approved row");
+        verify(approvals, times(1)).save(any());
+        verify(runs, times(1)).transition(eq(UUID.fromString(TEST_RUN_ID)), any(), eq("awaiting_approval"),
+                any(), any(), any(), anyInt(), anyInt());
     }
 
     @Test

@@ -19,19 +19,23 @@ import java.util.Map;
 public class ApprovalAgentClient {
 
     private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(5))
+            .connectTimeout(Duration.ofSeconds(2))
             .build();
     private final ObjectMapper objectMapper;
     private final String agentBaseUrl;
     private final String agentApiToken;
+    /** task-2185: the decision relay must never pin a caller thread for the old 10s budget. */
+    private final Duration respondTimeout;
 
     public ApprovalAgentClient(
             ObjectMapper objectMapper,
             @Value("${cp.agent-base-url:http://localhost:12632}") String agentBaseUrl,
-            @Value("${cp.agent-api-token:dev-token-not-secure}") String agentApiToken) {
+            @Value("${cp.agent-api-token:dev-token-not-secure}") String agentApiToken,
+            @Value("${cp.agent-approval-respond-timeout-ms:2000}") long respondTimeoutMs) {
         this.objectMapper = objectMapper;
         this.agentBaseUrl = agentBaseUrl.replaceAll("/+$", "");
         this.agentApiToken = agentApiToken;
+        this.respondTimeout = Duration.ofMillis(Math.max(500L, respondTimeoutMs));
     }
 
     /**
@@ -48,23 +52,23 @@ public class ApprovalAgentClient {
         if (feedback != null && !feedback.isBlank()) {
             body.put("feedback", feedback);
         }
-        return post("/internal/v1/agent/approval/respond", body);
+        return post("/internal/v1/agent/approval/respond", body, respondTimeout);
     }
 
     public Map<String, Object> status(String requestId) {
         if (requestId == null || !requestId.matches("[A-Za-z0-9-]{1,128}")) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "requestId is invalid");
         }
-        return get("/internal/v1/agent/approval/" + requestId);
+        return get("/internal/v1/agent/approval/" + requestId, Duration.ofSeconds(10));
     }
 
-    private Map<String, Object> post(String path, Map<String, Object> body) {
+    private Map<String, Object> post(String path, Map<String, Object> body, Duration timeout) {
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(agentBaseUrl + path))
                     .header("Content-Type", "application/json")
                     .header("Accept", "application/json")
                     .header("Authorization", "Bearer " + agentApiToken)
-                    .timeout(Duration.ofSeconds(10))
+                    .timeout(timeout)
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -76,12 +80,12 @@ public class ApprovalAgentClient {
         }
     }
 
-    private Map<String, Object> get(String path) {
+    private Map<String, Object> get(String path, Duration timeout) {
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(agentBaseUrl + path))
                     .header("Accept", "application/json")
                     .header("Authorization", "Bearer " + agentApiToken)
-                    .timeout(Duration.ofSeconds(10))
+                    .timeout(timeout)
                     .GET()
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());

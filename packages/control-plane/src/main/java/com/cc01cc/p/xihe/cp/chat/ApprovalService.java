@@ -25,6 +25,8 @@ import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.cc01cc.p.xihe.cp.event.EventKeys;
 import com.cc01cc.p.xihe.cp.logging.LogRedactor;
 import com.cc01cc.p.xihe.cp.mcp.PreviewLimits;
+import jakarta.annotation.PreDestroy;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -42,6 +44,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class ApprovalService {
@@ -57,6 +63,14 @@ public class ApprovalService {
     private static final int MAX_ARGUMENTS_HASH_LENGTH = 96;
     /** One decision may release/reject at most this many session peers (serial Agent HTTP bound). */
     private static final int MAX_PROPAGATION_PER_DECISION = 20;
+    /**
+     * task-2185: bounded decision relay. The user's decision is already durable before any
+     * Agent call; a transient Agent failure must not turn the row back into an actionable ask.
+     */
+    private static final int RESPOND_MAX_ATTEMPTS = 3;
+    private static final long RESPOND_BACKOFF_BASE_MILLIS = 500L;
+    /** task-2185: identical run+tool+arguments decisions inside this window are not re-asked. */
+    private static final long GATE_DEDUPE_WINDOW_SECONDS = 30;
     // PLAN-292 M1: canonical form must byte-match the Agent's
     // json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":")).
     private static final String HASH_ALGORITHM = "SHA-256";
@@ -86,7 +100,24 @@ public class ApprovalService {
     private final ChatRunDispatchQueueService dispatchQueueService;
     /** task-161：排水重放时把 parked（queued）run 换回 running 需要换发 lease。 */
     private final com.cc01cc.p.xihe.cp.service.InstanceIdentityService identity;
+    /** task-2185: the relay runs off the user request thread. */
+    private final Executor respondExecutor;
+    private final boolean ownsRespondExecutor;
+    /**
+     * task-2185: short-window gate dedupe. Keyed by runId + tool + a normalized argument
+     * fingerprint (absent/null `cwd` folds to ".", so a model retry cannot re-open the same ask).
+     * Bounded opportunistically: stale entries are pruned on insert.
+     */
+    private static final int GATE_DEDUPE_MAX_ENTRIES = 4096;
+    private final Map<String, GateDedupeEntry> gateDedupe = new ConcurrentHashMap<>();
 
+    private record GateDedupeEntry(String requestId, long createdAtMillis, long decidedAtMillis) {
+        GateDedupeEntry decided(long atMillis) {
+            return new GateDedupeEntry(requestId, createdAtMillis, atMillis);
+        }
+    }
+
+    @Autowired
     public ApprovalService(ChatApprovalRepository approvalRepository,
                            ChatRunRepository chatRunRepository,
                            ApprovalAgentClient agentClient,
@@ -105,6 +136,59 @@ public class ApprovalService {
                            SseEmitterManager sseManager,
                            ChatRunDispatchQueueService dispatchQueueService,
                            com.cc01cc.p.xihe.cp.service.InstanceIdentityService identity) {
+        this(approvalRepository, chatRunRepository, agentClient, objectMapper, historyWriter,
+                grantWriter, audit, policySummary, pendingStore, sessionPolicyState,
+                sessionApprovalMode, policyRevision, workspaceRepository, answererChain,
+                triggerEvents, sseManager, dispatchQueueService, identity,
+                Executors.newVirtualThreadPerTaskExecutor(), true);
+    }
+
+    /** Test seam: a direct executor keeps legacy assertions deterministic. */
+    ApprovalService(ChatApprovalRepository approvalRepository,
+                    ChatRunRepository chatRunRepository,
+                    ApprovalAgentClient agentClient,
+                    ObjectMapper objectMapper,
+                    ApprovalHistoryWriter historyWriter,
+                    ApprovalGrantWriter grantWriter,
+                    AuditLogger audit,
+                    ApprovalPolicySummary policySummary,
+                    ApprovalPendingStore pendingStore,
+                    SessionPolicyState sessionPolicyState,
+                    SessionApprovalMode sessionApprovalMode,
+                    PolicyRevision policyRevision,
+                    WorkspaceRepository workspaceRepository,
+                    AnswererChain answererChain,
+                    TriggerEventPublisher triggerEvents,
+                    SseEmitterManager sseManager,
+                    ChatRunDispatchQueueService dispatchQueueService,
+                    com.cc01cc.p.xihe.cp.service.InstanceIdentityService identity,
+                    Executor respondExecutor) {
+        this(approvalRepository, chatRunRepository, agentClient, objectMapper, historyWriter,
+                grantWriter, audit, policySummary, pendingStore, sessionPolicyState,
+                sessionApprovalMode, policyRevision, workspaceRepository, answererChain,
+                triggerEvents, sseManager, dispatchQueueService, identity, respondExecutor, false);
+    }
+
+    private ApprovalService(ChatApprovalRepository approvalRepository,
+                            ChatRunRepository chatRunRepository,
+                            ApprovalAgentClient agentClient,
+                            ObjectMapper objectMapper,
+                            ApprovalHistoryWriter historyWriter,
+                            ApprovalGrantWriter grantWriter,
+                            AuditLogger audit,
+                            ApprovalPolicySummary policySummary,
+                            ApprovalPendingStore pendingStore,
+                            SessionPolicyState sessionPolicyState,
+                            SessionApprovalMode sessionApprovalMode,
+                            PolicyRevision policyRevision,
+                            WorkspaceRepository workspaceRepository,
+                            AnswererChain answererChain,
+                            TriggerEventPublisher triggerEvents,
+                            SseEmitterManager sseManager,
+                            ChatRunDispatchQueueService dispatchQueueService,
+                            com.cc01cc.p.xihe.cp.service.InstanceIdentityService identity,
+                            Executor respondExecutor,
+                            boolean ownsRespondExecutor) {
         this.approvalRepository = approvalRepository;
         this.chatRunRepository = chatRunRepository;
         this.agentClient = agentClient;
@@ -126,6 +210,15 @@ public class ApprovalService {
         this.sseManager = sseManager;
         this.dispatchQueueService = dispatchQueueService;
         this.identity = identity;
+        this.respondExecutor = respondExecutor;
+        this.ownsRespondExecutor = ownsRespondExecutor;
+    }
+
+    @PreDestroy
+    void shutdownRespondExecutor() {
+        if (ownsRespondExecutor && respondExecutor instanceof ExecutorService service) {
+            service.shutdownNow();
+        }
     }
 
     /**
@@ -523,8 +616,12 @@ public class ApprovalService {
     }
 
     /**
-     * task-161：{@code decide} 的 claim 之后半段（规则物化 → respond → markDecided → returnRun →
-     * 广播 → propagate → 响应）。首个路径与排水重放共用，保证「同一个决定只有一套执行逻辑」。
+     * task-161：{@code decide} 的 claim 之后半段（规则物化 → markDecided → returnRun →
+     * 广播 → 异步 respond → propagate → 响应）。首个路径与排水重放共用，保证「同一个决定只有一套执行逻辑」。
+     *
+     * <p>task-2185：用户决定先落库。{@code markDecided} 必须发生在任何 Agent HTTP 之前，
+     * 这样 UI 的 {@code decided_at} 不受 Agent 超时影响；respond 失败只留告警与可重试记录，
+     * 绝不回滚已落库的决定。</p>
      */
     private Map<String, Object> decideAfterClaim(String requestId, String userId, String workspaceId,
                                                  ApprovalDecision decision, ChatApproval approval,
@@ -569,38 +666,17 @@ public class ApprovalService {
             throw new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR, "POLICY_RULE_WRITE_FAILED",
                     "Approval grant could not be materialized as a policy rule", e);
         }
-        try {
-            // BL-232: relay to the Agent for BOTH origins. A cp_gate row can absolutely have an
-            // Agent-side listener: the MCP gate answers the first tools/call with the 409 gate
-            // frame, the Agent registers a local waiter keyed by this request id (PLAN-0328 T1.9
-            // post-gate) and this push is the ONLY release path — without it the waiter sleeps
-            // until the approval TTL runs out and the run dies with CHAT_EXECUTION_FAILED
-            // (spawn_agent, 2026-11-04: decision at +1.2s, no retry ever observed).
-            // A cp_gate row with NO waiter (PLAN-0655 human delegation: CP talks to spawn
-            // directly) answers 404 APPROVAL_NOT_FOUND; that is expected and must not strand the
-            // row — the decision stays local and the caller's header retry continues.
-            agentClient.respond(requestId, approved, decision.kind().wireName(), decision.feedback());
-        } catch (CpApiException e) {
-            if (!ChatApproval.ORIGIN_CP_GATE.equals(approval.getOrigin())) {
-                // agent_relay rows keep the historical fail-closed behavior (untouched by BL-232).
-                int marked = approvalRepository.markDispatchUnknown(approval.getRequestId(), e.getCode(), Instant.now());
-                if (marked == 0) {
-                    logger.warn("[LIFECYCLE] service=cp event=chat_approval_dispatch_unknown_skipped requestId={} state was no longer dispatching", requestId);
-                }
-                appendApprovalHistoryQuietly(approval, ApprovalHistory.EVENT_DISPATCH_UNKNOWN,
-                        "dispatching", "dispatch_unknown", null, null, "system", e.getCode());
-                throw e;
-            }
-            // BL-232: best-effort relay for gate rows — WARN and keep the local decision.
-            // Never mark dispatch_unknown (that was PLAN-0655 T2's intent and stays intact).
-            logger.warn("[LIFECYCLE] service=cp event=approval_gate_relay_skipped requestId={} code={}",
-                    requestId, e.getCode());
-        }
+        long decideStartedNanos = System.nanoTime();
         int decided = approvalRepository.markDecided(approval.getRequestId(),
                 approved ? "approved" : "rejected", decision.kind().wireName(), Instant.now());
         if (decided == 0) {
             logger.error("[LIFECYCLE] service=cp event=chat_approval_decide_transition_lost requestId={} expected dispatching state", requestId);
         }
+        long decidedNanos = System.nanoTime();
+        logger.info("[LIFECYCLE] service=cp event=approval_decide_marked requestId={} origin={} "
+                        + "decision={} marked={} markDecidedMs={}",
+                requestId, approval.getOrigin(), decision.kind().wireName(), decided,
+                (decidedNanos - decideStartedNanos) / 1_000_000L);
         // task-1913: keep the managed entity coherent with the bulk transition. Without this
         // write-back the entity still carries state='pending' (from the caller's read) and the
         // flush after markDecided restores the old state, so a later read sees pending while
@@ -609,6 +685,7 @@ public class ApprovalService {
         approval.setApproved(approved);
         approval.setDecisionKind(decision.kind().wireName());
         approval.setDecidedAt(Instant.now());
+        markGateDeduped(approval.getRequestId().toString());
         // Approval history is now owned by the Approval domain.
         appendApprovalHistory(approval, ApprovalHistory.EVENT_DECIDED, "dispatching",
                 approved ? "approved" : "rejected", approved, decision.kind().wireName(), "user", null);
@@ -616,9 +693,156 @@ public class ApprovalService {
         audit.record(approval.getSessionId(), approval.getTool(), "approval_decision",
                 decision.kind().wireName() + (decision.feedback() == null ? "" : " feedback=" + safeFeedback(decision.feedback())));
         broadcastResolved(approval, requestId, userId, decision, approved);
+        // task-2185: the Agent relay is fire-and-forget *after* the durable decision. A slow or
+        // failing Agent can no longer hold the user's POST open or roll the row back.
+        scheduleAgentRespond(approval, approved, decision.kind().wireName(), decision.feedback(), 1);
         int propagated = propagate(approval, decision);
         return decisionResponse(requestId, "accepted", approved, decision.kind().wireName(), propagated,
                 plan, modeAtGrant);
+    }
+
+    /**
+     * task-2185: bounded, off-thread decision relay. The whole attempt sequence runs on one
+     * worker so a retry cannot outlive the executor shutdown; backoff is bounded by attempts.
+     */
+    private void scheduleAgentRespond(ChatApproval approval, boolean approved, String kind,
+                                      String feedback, int attempt) {
+        String requestId = approval.getRequestId().toString();
+        try {
+            respondExecutor.execute(() -> relayDecision(requestId, approval, approved, kind, feedback, attempt));
+        } catch (RuntimeException rejected) {
+            // Decision is already durable; a saturated executor only loses the push vector.
+            logger.error("[LIFECYCLE] service=cp event=approval_respond_not_scheduled requestId={} "
+                            + "failureType={} decisionDurable=true",
+                    requestId, rejected.getClass().getSimpleName());
+            audit.record(approval.getSessionId(), approval.getTool(), "approval_respond_failed",
+                    "code=EXECUTOR_REJECTED attempts=0");
+        }
+    }
+
+    void relayDecision(String requestId, ChatApproval approval, boolean approved, String kind,
+                       String feedback, int attempt) {
+        int current = attempt;
+        while (current <= RESPOND_MAX_ATTEMPTS) {
+            long started = System.nanoTime();
+            try {
+                agentClient.respond(requestId, approved, kind, feedback);
+                logger.info("[LIFECYCLE] service=cp event=approval_respond_done requestId={} attempt={} elapsedMs={}",
+                        requestId, current, (System.nanoTime() - started) / 1_000_000L);
+                return;
+            } catch (RuntimeException e) {
+                String code = e instanceof CpApiException cp ? cp.getCode() : "AGENT_UNAVAILABLE";
+                if (current == RESPOND_MAX_ATTEMPTS) {
+                    recordRelayFailure(requestId, approval, code, current);
+                    return;
+                }
+                if (!retryableRelayCode(code)) {
+                    logger.info("[LIFECYCLE] service=cp event=approval_respond_terminal requestId={} "
+                                    + "attempt={} code={} decisionDurable=true",
+                            requestId, current, code);
+                    return;
+                }
+                long delay = RESPOND_BACKOFF_BASE_MILLIS * (1L << (current - 1));
+                logger.warn("[LIFECYCLE] service=cp event=approval_respond_retry requestId={} attempt={} "
+                                + "code={} retryInMs={}",
+                        requestId, current, code, delay);
+                try {
+                    Thread.sleep(delay);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    recordRelayFailure(requestId, approval, code, current);
+                    return;
+                }
+                current++;
+            }
+        }
+    }
+
+    /**
+     * task-2185: a failed relay must not move the durable decision. The audit row is the
+     * retryable breadcrumb: state stays approved/rejected and the failure carries the code.
+     */
+    private void recordRelayFailure(String requestId, ChatApproval approval, String code, int attempts) {
+        logger.error("[LIFECYCLE] service=cp event=approval_respond_failed requestId={} origin={} code={} "
+                        + "attempts={} decisionDurable=true",
+                requestId, approval.getOrigin(), code, attempts);
+        audit.record(approval.getSessionId(), approval.getTool(), "approval_respond_failed",
+                "code=" + code + " attempts=" + attempts);
+    }
+
+    /** Only a transport-class failure is worth retrying; the Agent's own verdicts are terminal. */
+    private static boolean retryableRelayCode(String code) {
+        return "AGENT_UNAVAILABLE".equals(code) || "AGENT_APPROVAL_FAILED".equals(code);
+    }
+
+    /**
+     * task-2185 dedupe fingerprint. The canonical body hash already folds ordering and map keys;
+     * on top of it we remove volatile request ids (`id`, `requestId`, ids inside params) and fold
+     * the model's common `cwd` retry (null ↔ ".") so a semantically identical retry matches.
+     */
+    private String gateDedupeKey(String runId, String tool, String mcpBody) {
+        String argumentsHash = canonicalInvocationHash(tool, mcpBody);
+        String fingerprint = argumentsHash;
+        try {
+            JsonNode root = objectMapper.readTree(mcpBody);
+            JsonNode arguments = root.path("params").path("arguments");
+            if (!arguments.isMissingNode()) {
+                JsonNode normalized = normalizeCwd(arguments.deepCopy());
+                Map<String, Object> invocation = new LinkedHashMap<>();
+                invocation.put("tool", tool);
+                invocation.put("arguments", objectMapper.convertValue(normalized, Object.class));
+                fingerprint = "sha256:" + hexSha256(canonicalMapper.writeValueAsString(invocation));
+            }
+        } catch (Exception ignored) {
+            // canonicalInvocationHash already logged; fall back to its value (fail closed).
+        }
+        return runId + "|" + tool + "|" + fingerprint;
+    }
+
+    /** Model retries often flip an absent `cwd` between null and "."; fold both to ".". */
+    private static JsonNode normalizeCwd(JsonNode arguments) {
+        if (!arguments.isObject()) {
+            return arguments;
+        }
+        JsonNode cwd = arguments.get("cwd");
+        if (cwd == null || cwd.isNull() || (cwd.isTextual() && cwd.asText().isBlank())
+                || (cwd.isTextual() && ".".equals(cwd.asText().trim()))) {
+            ((ObjectNode) arguments).put("cwd", ".");
+        }
+        return arguments;
+    }
+
+    private void rememberGate(String key, String requestId, Instant now) {
+        pruneGateDedupe(now);
+        gateDedupe.put(key, new GateDedupeEntry(requestId, now.toEpochMilli(), 0L));
+    }
+
+    private void markGateDeduped(String requestId) {
+        long now = Instant.now().toEpochMilli();
+        gateDedupe.replaceAll((key, entry) ->
+                entry.requestId().equals(requestId) ? entry.decided(now) : entry);
+    }
+
+    private Optional<GateDedupeEntry> recentlyDecidedGate(String key) {
+        GateDedupeEntry entry = gateDedupe.get(key);
+        if (entry == null) {
+            return Optional.empty();
+        }
+        long reference = entry.decidedAtMillis() > 0 ? entry.decidedAtMillis() : entry.createdAtMillis();
+        long ageMillis = Instant.now().toEpochMilli() - reference;
+        if (ageMillis > GATE_DEDUPE_WINDOW_SECONDS * 1000L) {
+            gateDedupe.remove(key, entry);
+            return Optional.empty();
+        }
+        return entry.decidedAtMillis() > 0 ? Optional.of(entry) : Optional.empty();
+    }
+
+    private void pruneGateDedupe(Instant now) {
+        if (gateDedupe.size() < GATE_DEDUPE_MAX_ENTRIES) {
+            return;
+        }
+        long cutoff = now.toEpochMilli() - GATE_DEDUPE_WINDOW_SECONDS * 1000L;
+        gateDedupe.values().removeIf(entry -> entry.createdAtMillis() < cutoff);
     }
 
     /**
@@ -751,20 +975,16 @@ public class ApprovalService {
         row.setModeAtGrant(modeAtGrant);
         appendApprovalHistoryQuietly(row, ApprovalHistory.EVENT_DISPATCHING,
                 row.getState(), "dispatching", null, null, "user", null);
-        try {
-            agentClient.respond(requestId, approved, kind, null);
-        } catch (CpApiException e) {
-            approvalRepository.markDispatchUnknown(row.getRequestId(), e.getCode(), Instant.now());
-            appendApprovalHistoryQuietly(row, ApprovalHistory.EVENT_DISPATCH_UNKNOWN,
-                    "dispatching", "dispatch_unknown", null, null, "system", e.getCode());
-            logger.warn("[LIFECYCLE] service=cp event=approval_propagation_dispatch_unknown requestId={} code={}",
-                    requestId, e.getCode());
-            return false;
-        }
         approvalRepository.markDecided(row.getRequestId(), approved ? "approved" : "rejected", kind, Instant.now());
+        row.setState(approved ? "approved" : "rejected");
+        row.setApproved(approved);
+        row.setDecisionKind(kind);
+        row.setDecidedAt(Instant.now());
+        markGateDeduped(requestId);
         // Approval history is now owned by the Approval domain.
         appendApprovalHistory(row, ApprovalHistory.EVENT_DECIDED, "dispatching",
                 approved ? "approved" : "rejected", approved, kind, "user", null);
+        scheduleAgentRespond(row, approved, kind, null, 1);
         audit.record(row.getSessionId(), row.getTool(),
                 approved ? "approval_propagated_allow" : "approval_propagated_reject", requestId);
         logger.info("[LIFECYCLE] service=cp event=approval_propagated requestId={} approved={} sessionId={}",
@@ -1102,6 +1322,13 @@ public class ApprovalService {
         public static GateApprovalOutcome rejected(ChatApproval row) {
             return new GateApprovalOutcome(row, false);
         }
+
+        public static GateApprovalOutcome deduped(ChatApproval row) {
+            // Unconsumed approved grant: hand the retry the same 409 frame so it can consume.
+            // Consumed/rejected/expired: terminal refusal — a second modal would only loop.
+            boolean retryable = Boolean.TRUE.equals(row.getApproved()) && row.getGrantConsumedAt() == null;
+            return new GateApprovalOutcome(row, retryable);
+        }
     }
 
     /** True when the row is live and waiting for an answer (never for a terminal answerer reject). */
@@ -1126,9 +1353,29 @@ public class ApprovalService {
             return Optional.empty();
         }
         String argumentsHash = canonicalInvocationHash(tool, mcpBody);
+        String dedupeKey = gateDedupeKey(runId, tool, mcpBody);
         Optional<ChatApproval> existing = findLivePendingForInvocation(sessionId, tool, argumentsHash);
         boolean reused = existing.isPresent();
         if (!reused) {
+            // task-2185: a just-approved identical ask is a retry, not a new user decision.
+            // The user decided this exact run+tool+arguments moments ago; re-parking the run
+            // and opening a second card is the "approve → new modal" loop.
+            Optional<GateDedupeEntry> deduped = recentlyDecidedGate(dedupeKey);
+            if (deduped.isPresent()) {
+                ChatApproval decided = approvalRepository.findById(UUID.fromString(deduped.get().requestId()))
+                        .filter(row -> userId.equals(row.getUserId()) && workspaceId.equals(row.getWorkspaceId()))
+                        .orElse(null);
+                // A consumed one-shot grant is no longer "the same decision": a genuine second
+                // invocation must surface as a refusal, never as another pending card.
+                if (decided != null && isTerminal(decided.getState())) {
+                    logger.info("[LIFECYCLE] service=cp event=gate_approval_deduped requestId={} "
+                                    + "runId={} tool={} state={} retryable={} windowS={}",
+                            decided.getRequestId(), runId, tool, decided.getState(),
+                            Boolean.TRUE.equals(decided.getApproved()) && decided.getGrantConsumedAt() == null,
+                            GATE_DEDUPE_WINDOW_SECONDS);
+                    return Optional.of(GateApprovalOutcome.deduped(decided));
+                }
+            }
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("requestId", UUID.randomUUID().toString());
             payload.put("runId", runId);
@@ -1142,6 +1389,7 @@ public class ApprovalService {
             // audit/statistics query) can tell them apart from Agent-relayed model requests.
             existing = Optional.of(recordPending(payload, sessionId, runId, userId, workspaceId,
                     ChatApproval.ORIGIN_CP_GATE));
+            rememberGate(dedupeKey, existing.get().getRequestId().toString(), Instant.now());
         }
         ChatApproval row = existing.get();
         // T1.9: an answerer-rejected row is terminal from creation; parking the run on
