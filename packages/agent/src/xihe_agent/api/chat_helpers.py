@@ -9,6 +9,37 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+from xihe_agent.context.skill_catalog import render_from_component_sources
+
+#: task-2207: `toolMode=none` means no MCP client, so `skill_read` is not in the tool table.
+#: A catalog injected then would advertise a capability that can never be used.
+SKILL_CATALOG_SKIPPED_NONE = "skill_catalog_skipped_tool_mode_none"
+
+
+def render_skill_catalog_for_mode(
+    tool_mode: str, context: Any, component_sources: Any
+) -> tuple[str, dict[str, Any]]:
+    """Render the skill slot only for a run that also has the reader tool.
+
+    The listing and `skill_read` are one layer. All four `none` sources (API default,
+    workspace-less Session, scheduled wake default, non-workspace ChatPanel) land here;
+    suppressing the listing in one place keeps the directory and the tool table aligned.
+    """
+    if tool_mode == "none":
+        return "", {
+            "components": 0,
+            "componentStatuses": [],
+            "cpDiagnostics": [],
+            "cpTruncated": False,
+            "items": 0,
+            "status": "skipped",
+            "charged": 0,
+            "truncated": False,
+            "diagnostics": [SKILL_CATALOG_SKIPPED_NONE],
+        }
+    return render_from_component_sources(context, component_sources)
+
+
 _CONTINUATION_FIELDS = frozenset(
     {
         "mode",

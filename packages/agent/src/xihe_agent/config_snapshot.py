@@ -26,12 +26,11 @@ from loguru import logger
 
 from xihe_agent.config_client import ConfigClient
 
-#: Domains with per-run Agent consumers; RAG retrieval is CP-owned and the Agent
-#: embedding adapter is request-scoped, so no embedding/vector domain is read here.
+#: Domains with per-run Agent consumers. RAG retrieval is CP-owned, so `rag` is not
+#: read here; `agent-profile` only supplies the run's `userName`.
 RUN_CONFIG_DOMAINS: tuple[str, ...] = (
     "model-config",
     "agent-profile",
-    "rag",
     "agent-config",
 )
 

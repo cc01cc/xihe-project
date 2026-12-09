@@ -30,6 +30,7 @@ from xihe_agent.api.chat_helpers import (  # noqa: F401 - re-exported
     WAKEE_ADDRESSEE_FRAME,
     _validate_continuation,
     model_input_content,
+    render_skill_catalog_for_mode,
     xh_context_slots,
 )
 from xihe_agent.api.shared import problem_details, verify_api_token
@@ -73,7 +74,7 @@ from xihe_agent.context.path_mentions import (
     parse_path_mentions,
     render_for_context,
 )
-from xihe_agent.context.skill_catalog import render_from_component_sources
+from xihe_agent.context.skill_catalog import render_from_component_sources  # noqa: F401
 from xihe_agent.interfaces.agent_runner import RunnerConfig
 from xihe_agent.interfaces.chat_run_context import ContextBuildError
 from xihe_agent.interfaces.event import Event
@@ -660,9 +661,29 @@ async def chat(request: Request):
                 # PLAN-0628 M1 (G-0 seam): fill ${xh.skill_catalog} from the CP component source.
                 # It goes into the SLOT, never into `messages`: in template mode only the slots are
                 # rendered into the provider body (same finding as PLAN-0635 M2 for path mentions).
-                skill_catalog_content, skill_catalog_diagnostics = render_from_component_sources(
-                    context, data.get("componentSources")
+                #
+                # task-2207: the listing and `skill_read` are one layer. `toolMode=none` means no
+                # MCP client at all, so `skill_read` cannot be in the tool table; injecting a
+                # catalog the model cannot read would advertise a capability that always fails.
+                # Suppress the listing instead (all four `none` sources land here).
+                skill_catalog_content, skill_catalog_diagnostics = render_skill_catalog_for_mode(
+                    tool_mode, context, data.get("componentSources")
                 )
+                visible_tool_names = {
+                    getattr(spec, "name", "")
+                    for tool in all_tools
+                    if isinstance((spec := getattr(tool, "spec", None)), ToolSpec)
+                }
+                if skill_catalog_content and "skill_read" not in visible_tool_names:
+                    skill_catalog_content = ""
+                    skill_catalog_diagnostics = {
+                        **skill_catalog_diagnostics,
+                        "status": "skipped",
+                        "diagnostics": [
+                            *skill_catalog_diagnostics.get("diagnostics", []),
+                            "skill_catalog_without_skill_read",
+                        ],
+                    }
                 if skill_catalog_diagnostics["components"]:
                     context.runtime_state["skillCatalogDiagnostics"] = skill_catalog_diagnostics
                     # PLAN-0627 收尾③: the listing is charged through `charge_assembly` on the run
