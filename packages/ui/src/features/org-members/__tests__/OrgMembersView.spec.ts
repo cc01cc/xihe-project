@@ -733,3 +733,20 @@ describe("OrgMembersView — 详情动作跳到行内角色编辑", () => {
         wrapper.unmount();
     });
 });
+
+describe("OrgMembersView — WUI-013 member semantics", () => {
+    it("uses the authorization-preset column and gives Agents no workspace-scope placeholder", async () => {
+        grantOrgWrites();
+        mockFetch(happyHandler);
+        const wrapper = await mountView();
+        await selectRoot(wrapper);
+
+        const table = wrapper.get('[data-testid="org-member-table"]');
+        expect(table.text()).toContain(i18n.global.t("orgMembers.colRole"));
+        expect(table.text()).not.toContain("角色");
+        expect(table.text()).not.toContain("工作区范围");
+        expect(wrapper.get('[data-testid="org-member-role-none-m-2"]').text()).toBe("—");
+
+        wrapper.unmount();
+    });
+});

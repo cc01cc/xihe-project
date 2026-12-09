@@ -194,7 +194,7 @@ class AgentDelegatorGrantIntegrationTest extends AbstractReusableIntegrationTest
      */
     private String sessionSnapshot(String sessionId) {
         Session session = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();
-        UUID principal = sessionParticipantRepository.primaryPrincipalId(session.getId()).orElse(null);
+        UUID principal = sessionParticipantRepository.defaultToPrincipalId(session.getId()).orElse(null);
         if (principal == null) {
             return "[]";
         }

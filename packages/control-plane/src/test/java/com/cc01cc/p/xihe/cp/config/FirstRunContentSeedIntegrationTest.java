@@ -249,6 +249,9 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         assertGuardSeeds(adminId);
         Map<String, AgentPrincipal> byName = subjects.stream()
                 .collect(Collectors.toMap(AgentPrincipal::getName, subject -> subject));
+        Map<String, AgentPrincipal> guardsByName = agentPrincipals.findByCreatedByUserId(adminId).stream()
+                .filter(subject -> AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(subject.getOrigin()))
+                .collect(Collectors.toMap(AgentPrincipal::getName, subject -> subject));
         for (AgentPrincipal subject : subjects) {
             // task-1670: the DeepSeek catalog entry now declares its machine-readable default, so the
             // first-run subjects must land with that provider/model pair instead of staying 待绑定.
@@ -275,34 +278,52 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         }
         int roleBindingsAfterFirst = count("grant_preset_bindings");
         assertTrue(roleBindingsAfterFirst > roleBindingsBefore, "materialising subjects writes role bindings");
+        assertEquals(7, count("agent_principals"),
+                "task-2200: a fresh seed must expose three USER subjects plus four guard Agents");
+        assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),
+                "task-2200: decision/context/tool/skill guards are created from their templates");
+        assertEquals(8, count("org_unit_members"),
+                "task-2200: three subjects, four guards and the admin are all org-unit members");
+        for (String guardName : List.of("DecisionGuard", "ContextGuard", "ToolGuard", "SkillGuard")) {
+            assertEquals(FirstRunContentSeeder.CENTRAL_UNIT_ID,
+                    orgUnitMembers.findUnitOf(FirstRunContentSeeder.AGENT_MEMBER_KIND,
+                                    guardsByName.get(guardName).getId())
+                            .orElseThrow(() -> new AssertionError(
+                                    guardName + " must sit in the central unit")));
+        }
 
         // task-932 (D-1922 / 根源1): the default agent SET is materialized onto the seeded workspace
         // through the ordinary create path (not written by the seed itself), so a fresh install no
         // longer answers「此工作区尚未绑定智能体」 the first time a session is created there.
-        assertEquals(3, count("workspace_agents"),
-                "the seeded workspace must carry one baseline binding per seeded subject");
-        assertEquals(List.of(byName.get("Lead").getId().toString(),
-                        byName.get("WorkerA").getId().toString(),
-                        byName.get("WorkerB").getId().toString()).stream().sorted().toList(),
-                jdbc.queryForList("SELECT principal_id::text FROM workspace_agents WHERE workspace_id = ?::uuid"
-                                + " AND cap_source = 'baseline' ORDER BY 1", String.class,
-                        workspace.getId().toString()),
-                "every binding is baseline and every seeded subject is present");
+        assertEquals(7, count("workspace_agents"),
+                "the seeded workspace carries Lead, both workers and the four guards");
+        assertEquals(List.of("ContextGuard", "DecisionGuard", "Lead", "SkillGuard", "ToolGuard",
+                        "WorkerA", "WorkerB"),
+                jdbc.queryForList("SELECT p.name FROM workspace_agents w"
+                                + " JOIN agent_principals p ON p.id::text = w.principal_id"
+                                + " WHERE w.workspace_id = ?::uuid AND w.cap_source = 'baseline'"
+                                + " ORDER BY p.name", String.class, workspace.getId().toString()),
+                "every default member is materialized as a baseline binding");
         String seededDefaultSet = configService.layerEntries("instance", "agent-config", null, null)
                 .get("defaultParticipants");
         assertNotNull(seededDefaultSet, "the instance default agent set must be seeded");
         assertTrue(seededDefaultSet.contains(byName.get("Lead").getId().toString())
                         && seededDefaultSet.contains(byName.get("WorkerA").getId().toString())
-                        && seededDefaultSet.contains(byName.get("WorkerB").getId().toString()),
-                "the default set names all three seeded subjects: " + seededDefaultSet);
+                        && seededDefaultSet.contains(byName.get("WorkerB").getId().toString())
+                        && seededDefaultSet.contains("\"role\":\"GUARD\""),
+                "the default roster names every seeded subject and marks guards explicitly: "
+                        + seededDefaultSet);
         assertTrue(seededDefaultSet.indexOf(byName.get("Lead").getId().toString())
                         < seededDefaultSet.indexOf(byName.get("WorkerA").getId().toString()),
                 "Lead is listed first, matching the order seedSubjects creates them in");
-        assertEquals(3, jdbc.queryForObject(
+        assertFalse(seededDefaultSet.contains("deliveryDefaults"),
+                "task-2200: default membership must not imply a default TO; guards stay out of TO"
+                        + " until a trigger/config entry adds it: " + seededDefaultSet);
+        assertEquals(7, jdbc.queryForObject(
                 "SELECT jsonb_array_length(config_value::jsonb) FROM config"
                         + " WHERE layer = 'instance' AND domain = 'agent-config'"
                         + " AND config_key = 'defaultParticipants'", Integer.class),
-                "task-2181: guards are provided members, not per-session defaults");
+                "task-2200: guards are provided default members, never implicit TO targets");
         assertEquals(0, jdbc.queryForObject(
                 "SELECT count(*) FROM agent_principals p"
                         + " JOIN agent_templates t ON t.id::text = p.template_id"
@@ -325,9 +346,9 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 "second start inserts no subject");
         assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),
                 "second start inserts no guard");
-        assertEquals(3, count("workspace_agents"), "second start inserts no default binding");
+        assertEquals(7, count("workspace_agents"), "second start inserts no default binding");
         assertEquals(4, count("org_units"), "second start inserts no org unit beyond the V275 baseline");
-        assertEquals(4, count("org_unit_members"), "second start moves nobody");
+        assertEquals(8, count("org_unit_members"), "second start moves nobody");
         assertEquals(roleBindingsAfterFirst, count("grant_preset_bindings"), "second start inserts no role binding");
         assertEquals(headBeforeContentSeed, appliedMigrationHead(),
                 "second start applies no migration");
@@ -343,7 +364,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 "auto must not touch a non-empty instance");
         assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),
                 "auto must not touch a non-empty instance");
-        assertEquals(4, count("org_unit_members"), "auto must not touch a non-empty instance");
+        assertEquals(8, count("org_unit_members"), "auto must not touch a non-empty instance");
 
         // task-1702: losing the placement half must be repairable without re-creating a subject,
         // re-granting a preset, or appending a second persona revision.
@@ -386,12 +407,8 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
      */
     private void assertPlacementRecovery(User admin, Map<String, AgentPrincipal> byName,
                                          int roleBindingsAfterFirst) {
-        jdbc.update("DELETE FROM org_unit_members WHERE member_kind = ?"
-                        + " AND member_id IN (?::uuid, ?::uuid, ?::uuid)",
-                FirstRunContentSeeder.AGENT_MEMBER_KIND,
-                byName.get("Lead").getId().toString(),
-                byName.get("WorkerA").getId().toString(),
-                byName.get("WorkerB").getId().toString());
+        jdbc.update("DELETE FROM org_unit_members WHERE member_kind = ?",
+                FirstRunContentSeeder.AGENT_MEMBER_KIND);
         assertEquals(1, count("org_unit_members"),
                 "only the admin is left after the placement rows are dropped");
         int personaRevisionsBeforeRecovery = jdbc.queryForObject(
@@ -404,7 +421,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 workspaceRoot.resolve("recovery"));
         recovery.seed(admin);
         assertEquals(List.of(), recovery.lastRunWarnings(), "the placement repair warns about nothing");
-        assertEquals(4, count("org_unit_members"), "the three missing placements are restored");
+        assertEquals(8, count("org_unit_members"), "all seven missing placements are restored");
         assertEquals(FirstRunContentSeeder.LEADERS_UNIT_ID,
                 orgUnitMembers.findUnitOf(FirstRunContentSeeder.AGENT_MEMBER_KIND, byName.get("Lead").getId())
                         .orElseThrow(() -> new AssertionError("Lead must be re-placed in the leaders unit")));
@@ -415,11 +432,19 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                             .orElseThrow(() -> new AssertionError(
                                     worker + " must be re-placed in the execution unit")));
         }
+        for (Map<String, Object> guard : jdbc.queryForList(
+                "SELECT id FROM agent_principals WHERE origin = ?", AgentPrincipal.ORIGIN_SYSTEM_PRESET)) {
+            assertEquals(FirstRunContentSeeder.CENTRAL_UNIT_ID,
+                    orgUnitMembers.findUnitOf(FirstRunContentSeeder.AGENT_MEMBER_KIND,
+                                    (UUID) guard.get("id"))
+                            .orElseThrow(() -> new AssertionError(
+                                    "guard " + guard.get("id") + " must be re-placed in the central unit")));
+        }
         assertEquals(3, countWhere("agent_principals", "origin = 'USER'"),
                 "placement repair must not re-create a subject");
         assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),
                 "placement repair must not re-create a guard");
-        assertEquals(3, count("workspace_agents"), "placement repair must not duplicate workspace bindings");
+        assertEquals(7, count("workspace_agents"), "placement repair must not duplicate workspace bindings");
         assertEquals(roleBindingsAfterFirst, count("grant_preset_bindings"),
                 "placement repair must not duplicate the seeded exec grant");
         assertEquals(personaRevisionsBeforeRecovery,

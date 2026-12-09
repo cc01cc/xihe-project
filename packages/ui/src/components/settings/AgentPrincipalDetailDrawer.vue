@@ -39,6 +39,7 @@ import AgentModelBindingFields, {
     type AgentModelBindingDraft,
 } from "./AgentModelBindingFields.vue";
 import AgentPrincipalGovernanceSummary from "./AgentPrincipalGovernanceSummary.vue";
+import AgentPrincipalPermissionPath from "./AgentPrincipalPermissionPath.vue";
 import { useConfigStore } from "../../stores/config";
 import { chatModelNamesOf } from "../../services/providerConnectionService";
 import DelegationPolicyFields from "./DelegationPolicyFields.vue";
@@ -255,15 +256,12 @@ const modelSaving = ref(false);
 const delegationSaving = ref(false);
 const memorySaving = ref(false);
 const hooksSaving = ref(false);
-
 /** task-994: instance exec switch state (declared here so {@link resetDrafts} can clear it). */
 const execBusy = ref(false);
 const execError = ref<ErrorPresentation | null>(null);
-
 function isPlainRecord(raw: unknown): raw is Record<string, unknown> {
     return typeof raw === "object" && raw !== null && !Array.isArray(raw);
 }
-
 /** fail-closed：hooks 文档 → advisor 行（非对象/畸形行丢弃，与 CP 解析口径一致）。 */
 function parseAdvisors(doc: Record<string, unknown> | null): HookAdvisorDraft[] {
     const raw = doc?.advisors;
@@ -276,18 +274,15 @@ function parseAdvisors(doc: Record<string, unknown> | null): HookAdvisorDraft[] 
         return [{ kind: entry.kind, on }];
     });
 }
-
 /** Wire values stay untouched; the main path only renders the fixed action label. */
 function hookActionLabel(kind: string): string {
     if (kind === HOOK_ADVICE_KIND) return t(K + "hookActionAdvise");
     return t(K + "hookActionUnknown");
 }
-
 function hookEventLabel(action: string): string {
     if (action === HOOK_APPROVAL_EVENT) return t(K + "hookEventApprovalRequested");
     return t(K + "hookEventUnknown");
 }
-
 function hookEventSummary(advisor: HookAdvisorDraft): string {
     if (advisor.on.length === 0) return t(K + "hookEventUnknown");
     return advisor.on.map(hookEventLabel).join(" · ");
@@ -483,7 +478,8 @@ const modelProviderConnections = computed(() =>
 /**
  * task-138 J2：连接诊断三态。文案对应后端真实后果 —— 建会话时
  * SessionService.bindProviderConnection 按 provider 现查可用 chat 连接：0 条 ⇒ 400
- * PROVIDER_REQUIRED；恰 1 条才自动绑定；≥2 条 ⇒ 400 PROVIDER_CONNECTION_AMBIGUOUS
+ * 创建会话本身不再失败；恰 1 条会在发送时使用，≥2 条会在发送时产生
+ * PROVIDER_CONNECTION_AMBIGUOUS。
  * （detail: "Multiple usable chat connections (N); pass providerConnectionId explicitly"）。
  */
 const modelDiagnostic = computed<null | {
@@ -1300,12 +1296,16 @@ function discardAndClose() {
                     <h3 class="text-sm font-medium text-muted-foreground">
                         {{ t(K + "sectionCapabilities") }}
                     </h3>
-                    <p class="text-xs leading-5 text-muted-foreground">
-                        {{ t(K + "authorizationVocabulary") }}
-                    </p>
-                    <p class="text-xs leading-5 text-muted-foreground">
-                        {{ t(K + "rolesHelp") }}
-                    </p>
+                    <AgentPrincipalPermissionPath
+                        v-bind="{
+                            workspaceId,
+                            execToggle,
+                            execGranted,
+                            rolesLoading,
+                            rolesError,
+                            roles,
+                        }"
+                    />
                     <div class="flex flex-wrap items-center gap-2">
                         <Button
                             type="button"

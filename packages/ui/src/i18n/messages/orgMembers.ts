@@ -34,7 +34,7 @@ export const messages = {
             colName: "名称",
             colKind: "类型",
             colUnit: "所在单元",
-            colRole: "角色",
+            colRole: "授权预设",
             colActions: "操作",
             filterSearch: "筛选",
             filterSearchPlaceholder: "按名称或成员标识搜索…",
@@ -46,10 +46,10 @@ export const messages = {
             batchSelectOne: "选择 {name}",
             batchMove: "移动到单元",
             batchRemove: "移出单元",
-            batchRole: "改角色",
+            batchRole: "改授权预设",
             batchAlreadyInUnit: "已在该单元，未移动。",
-            batchAgentRole: "智能体角色在工作区管理，不能在这里批量改。",
-            batchRoleGated: "缺少 MANAGE_ROLES 权限，无法改角色。",
+            batchAgentRole: "智能体授权预设在工作区管理，不能在这里批量改。",
+            batchRoleGated: "缺少 MANAGE_ROLES 权限，无法修改授权预设。",
             batchMoveTitle: "批量移动到单元",
             batchMoveDesc: "把选中的成员移动到目标单元；成功项不会因其他项失败而回滚。",
             batchMoveTarget: "选择目标单元",
@@ -59,10 +59,10 @@ export const messages = {
             batchMoveConfirm: "确认移动",
             batchRemoveTitle: "批量移出成员",
             batchRemoveDesc:
-                "把选中的 {count} 名成员从各自当前单元移出；账号与角色绑定不变。成功项不回滚。",
+                "把选中的 {count} 名成员从各自当前单元移出；账号与授权预设绑定不变。成功项不回滚。",
             batchRemoveConfirm: "确认移出",
-            batchRoleTitle: "批量修改角色",
-            batchRoleDesc: "用所选角色替换每个成员的实例级角色绑定；保留其他人的绑定。",
+            batchRoleTitle: "批量修改授权预设",
+            batchRoleDesc: "用所选授权预设替换每个成员的实例级绑定；保留其他人的绑定。",
             batchRoleConfirm: "确认修改",
             batchResultSummary: "成功 {ok} · 失败 {failed}",
             batchResultSuccess: "成功",
@@ -71,7 +71,7 @@ export const messages = {
             guardPermissionsLoading: "正在读取权限…",
             guardPermissionsUnread: "权限读取失败，写操作暂时关闭；稍后重试。",
             guardManageMembers: "缺少成员管理权限，不能移动或移出。",
-            guardManageRoles: "缺少 MANAGE_ROLES 权限，不能修改角色。",
+            guardManageRoles: "缺少 MANAGE_ROLES 权限，不能修改授权预设。",
             guardSelf: "当前账号不能修改自己；请由另一名有权限的管理员操作。",
             guardSuperUnknown: "无法确认该成员是否超级管理员，已禁止移出。",
             guardSuperAdmin:
@@ -83,18 +83,19 @@ export const messages = {
             rowMoveTitle: "移动成员",
             rowMoveDesc: "把 {name} 移动到目标单元。",
             currentUnit: "当前单元：{name}",
-            roleLoading: "正在读取角色…",
+            roleLoading: "正在读取授权预设…",
             roleLoadingShort: "加载中",
             roleBlockedShort: "不可编辑",
             roleGated: "需实例管理员",
-            roleUnread: "角色读取失败",
-            roleNone: "无角色",
-            roleAgentScoped: "工作区范围",
-            roleEdit: "编辑角色",
-            rolePopoverTitle: "分配实例访问角色",
-            rolePopoverHint: "保存会全量替换该成员的实例角色绑定，并保留其他人的绑定。",
-            roleNoneAvailable: "没有可分配的角色。",
-            roleSave: "保存角色",
+            roleUnread: "授权预设读取失败",
+            roleNone: "无授权预设",
+            roleAgentScoped: "—",
+            roleAgentNoneHint: "智能体没有实例级授权预设；权限由工作区授权。",
+            roleEdit: "编辑授权预设",
+            rolePopoverTitle: "分配实例授权预设",
+            rolePopoverHint: "保存会全量替换该成员的实例授权预设绑定，并保留其他人的绑定。",
+            roleNoneAvailable: "没有可分配的授权预设。",
+            roleSave: "保存授权预设",
             actionsDetail: "详情",
             actionsRemove: "移出",
             // task-1481：操作列只留详情与 ⋯；⋯ 的无障碍名必须点名成员。
@@ -126,7 +127,7 @@ export const messages = {
             writeMove: "搬移",
             writeAddMember: "加成员",
             writeRemoveMember: "移成员",
-            writeChangeRole: "改角色",
+            writeChangeRole: "改授权预设",
             // 组织成员中的 Agent 配置面（原「实例主体」写能力）。
             agentAbilityTitle: "智能体配置",
             agentAbilityDesc: "模型、技能与文档配置都在这里改。",
@@ -206,19 +207,22 @@ export const messages = {
             detailPermUnavailable: "—",
             detailPermShowAtoms: "查看原子",
             detailPermAgentHint: "有效权限由服务端计算。",
+            detailPermAtomHint:
+                "原子显示名来自服务端权限目录；原始机器码保留在悬停标题中，便于排查。",
             detailActionsTitle: "可执行动作",
-            detailActionChangeRole: "改角色",
+            detailActionChangeRole: "改授权预设",
             detailActionRemove: "移除成员",
             detailActionsBatchReason:
                 "这里的两个按钮与成员表行内的操作是同一套写面；移除会先要求确认。",
-            detailActionsAdminReason: "改角色与移除都需要相应管理权限；实例管理员覆盖全部工作区。",
+            detailActionsAdminReason:
+                "改授权预设与移除都需要相应管理权限；实例管理员覆盖全部工作区。",
             // task-136（J1/J2/J3）：写面接真实契约后的文案。服务端原文刻意不改写 ——
             // code/detail/requestId 由组件原样渲染，这里只提供标签。键名不出现在模板注释里（test-utils 裸键护栏）。
             writeHint:
-                "在这里新建或改名单元，或添加、移动、移出成员、修改角色。每次保存成功后，页面都会自动刷新为最新结果。",
+                "在这里新建或改名单元，或添加、移动、移出成员、修改授权预设。每次保存成功后，页面都会自动刷新为最新结果。",
             writeNeedsSelection: "先在左栏选择一个组织单元。",
             writeNeedsSelectionHint:
-                "先选择一个单元，才能新建子单元 / 改名 / 加成员 / 移成员 / 改角色。",
+                "先选择一个单元，才能新建子单元 / 改名 / 加成员 / 移成员 / 改授权预设。",
             writeCancel: "取消",
             writeSubmit: "提交",
             writeBusy: "提交中…",
@@ -260,25 +264,27 @@ export const messages = {
             writeConfirmRemoveSelf:
                 "被移除的是你自己：移除后你会立刻失去这个子树的查看权限，而且目前无法自行恢复。",
             writeConfirmRemove: "确认移出",
-            writeConfirmRemoveOther: "移出只影响这个单元的成员列表，不动成员本身的账号或角色绑定。",
+            writeConfirmRemoveOther:
+                "移出只影响这个单元的成员列表，不动成员本身的账号或授权预设绑定。",
             writeProblemTitle: "服务端拒绝了这次写入（原文）",
             writeProblemStatus: "HTTP",
             writeProblemCode: "code",
             writeProblemDetail: "detail",
             writeProblemRequest: "requestId",
             writeProblemNoCode: "服务端没有返回错误码（可能是网络问题或未知错误）。",
-            writeRolesBaselineUnknown: "目前无法读取这个单元已绑定的角色，所以这里不显示角色列表。",
+            writeRolesBaselineUnknown:
+                "目前无法读取这个单元已绑定的授权预设，所以这里不显示预设列表。",
             writeRolesBaselineHint:
-                "角色写入是整集覆盖：先以空集建立基线，再逐条加上；直接提交会静默清掉既有绑定。",
+                "授权预设写入是整集覆盖：先以空集建立基线，再逐条加上；直接提交会静默清掉既有绑定。",
             writeRolesEstablish: "以空集建立基线",
-            writeRolesBaseline: "本地基线：{count} 个角色",
+            writeRolesBaseline: "本地基线：{count} 个授权预设",
             writeRolesEmpty:
-                "角色目录里没有命中治理白名单的角色（服务端只接受 MANAGE_ORG_UNITS / MANAGE_ORG_UNIT_MEMBERS / READ_ORG_UNIT_MEMBERS 三个原子）。这是环境限制，不等于没有权限。",
+                "授权预设目录里没有命中治理白名单的项（服务端只接受 MANAGE_ORG_UNITS / MANAGE_ORG_UNIT_MEMBERS / READ_ORG_UNIT_MEMBERS 三个原子）。这是环境限制，不等于没有权限。",
             writeRolesAdd: "加上",
             writeRolesUnbind: "解绑",
-            writeRolesNoCandidates: "没有可加的角色。",
+            writeRolesNoCandidates: "没有可加的授权预设。",
             writeRolesMirror: "白名单是服务端规则的映射副本，判定仍在服务端；越界会原样返回 409。",
-            writeRolesNotConfirmed: "基线未知：先按上面说的建立基线，再改角色。",
+            writeRolesNotConfirmed: "基线未知：先按上面说的建立基线，再改授权预设。",
             // task-1400 M5（用户 2026-11-28 裁定）：表内「＋」→ 一个对话框、同一个表单，
             // 类型是表单字段；人类账号的一次性临时密码只在页内展示一次，不发邮件。
             createEntry: "＋ 新建成员",
@@ -335,7 +341,7 @@ export const messages = {
             colName: "Name",
             colKind: "Type",
             colUnit: "Unit",
-            colRole: "Role",
+            colRole: "Authorization preset",
             colActions: "Actions",
             filterSearch: "Filter",
             filterSearchPlaceholder: "Search by name or member ID…",
@@ -347,11 +353,12 @@ export const messages = {
             batchSelectOne: "Select {name}",
             batchMove: "Move to unit",
             batchRemove: "Remove from unit",
-            batchRole: "Change role",
+            batchRole: "Change preset",
             batchAlreadyInUnit: "Already in this unit; not moved.",
             batchAgentRole:
-                "Agent roles are managed in the workspace and cannot be changed in bulk here.",
-            batchRoleGated: "Missing MANAGE_ROLES permission; role changes are unavailable.",
+                "Agent authorization presets are managed in the workspace and cannot be changed in bulk here.",
+            batchRoleGated:
+                "Missing MANAGE_ROLES permission; authorization presets cannot be changed.",
             batchMoveTitle: "Move members to a unit",
             batchMoveDesc:
                 "Move the selected members to the target unit. Successful rows do not roll back if another row fails.",
@@ -363,11 +370,11 @@ export const messages = {
             batchMoveConfirm: "Confirm move",
             batchRemoveTitle: "Remove members from their units",
             batchRemoveDesc:
-                "Remove the selected {count} members from their current units. Accounts and role bindings are unchanged. Successful rows do not roll back.",
+                "Remove the selected {count} members from their current units. Accounts and authorization-preset bindings are unchanged. Successful rows do not roll back.",
             batchRemoveConfirm: "Confirm removal",
-            batchRoleTitle: "Change roles in bulk",
+            batchRoleTitle: "Change authorization presets in bulk",
             batchRoleDesc:
-                "Replace each member's instance-level role bindings with the chosen role; other subjects' bindings are kept.",
+                "Replace each member's instance-level binding with the chosen authorization preset; other subjects' bindings are kept.",
             batchRoleConfirm: "Confirm change",
             batchResultSummary: "Succeeded {ok} · Failed {failed}",
             batchResultSuccess: "Succeeded",
@@ -378,7 +385,8 @@ export const messages = {
                 "Could not read permissions; write actions are temporarily unavailable. Try again later.",
             guardManageMembers:
                 "Missing MANAGE_ORG_UNIT_MEMBERS permission; members cannot be moved or removed.",
-            guardManageRoles: "Missing MANAGE_ROLES permission; roles cannot be changed.",
+            guardManageRoles:
+                "Missing MANAGE_ROLES permission; authorization presets cannot be changed.",
             guardSelf:
                 "You cannot modify your own account here; ask another administrator with permission to do it.",
             guardSuperUnknown:
@@ -392,19 +400,21 @@ export const messages = {
             rowMoveTitle: "Move member",
             rowMoveDesc: "Move {name} to the target unit.",
             currentUnit: "Current unit: {name}",
-            roleLoading: "Reading roles…",
+            roleLoading: "Reading authorization presets…",
             roleLoadingShort: "Loading",
             roleBlockedShort: "Read-only",
             roleGated: "Instance administrator required",
-            roleUnread: "Could not read roles",
-            roleNone: "No role",
-            roleAgentScoped: "Workspace scope",
-            roleEdit: "Edit roles",
-            rolePopoverTitle: "Assign instance access roles",
+            roleUnread: "Could not read authorization presets",
+            roleNone: "No preset",
+            roleAgentScoped: "—",
+            roleAgentNoneHint:
+                "This Agent has no instance-level authorization preset; its permissions are granted by the workspace.",
+            roleEdit: "Edit authorization presets",
+            rolePopoverTitle: "Assign instance authorization presets",
             rolePopoverHint:
-                "Saving replaces this member's instance role bindings wholesale and keeps other subjects' bindings.",
-            roleNoneAvailable: "No role available to assign.",
-            roleSave: "Save roles",
+                "Saving replaces this member's instance authorization-preset bindings wholesale and keeps other subjects' bindings.",
+            roleNoneAvailable: "No authorization preset available to assign.",
+            roleSave: "Save presets",
             actionsDetail: "Details",
             actionsRemove: "Remove",
             actionsMoreFor: "More actions for {name}",
@@ -437,7 +447,7 @@ export const messages = {
             writeMove: "Move",
             writeAddMember: "Add member",
             writeRemoveMember: "Remove member",
-            writeChangeRole: "Change role",
+            writeChangeRole: "Change preset",
             // Agent configuration inside the organization-member detail.
             agentAbilityTitle: "Agent configuration",
             agentAbilityDesc: "Model, skills and document settings all live here.",
@@ -521,20 +531,22 @@ export const messages = {
             detailPermUnavailable: "—",
             detailPermShowAtoms: "Show atoms",
             detailPermAgentHint: "Effective permissions are computed by the server.",
+            detailPermAtomHint:
+                "Atom labels come from the server permission catalog; the raw machine code remains in the hover title for troubleshooting.",
             detailActionsTitle: "Available actions",
-            detailActionChangeRole: "Change role",
+            detailActionChangeRole: "Change preset",
             detailActionRemove: "Remove member",
             detailActionsBatchReason:
                 "These two buttons use the same write surface as the inline member-row actions; removal asks for confirmation first.",
             detailActionsAdminReason:
-                "Changing roles and removal both need management rights; an instance administrator covers every workspace.",
+                "Changing authorization presets and removal both need management rights; an instance administrator covers every workspace.",
             // task-136 (J1/J2/J3): copy for the write surface. The server raw text is never rewritten —
             // code/detail/requestId are rendered verbatim by the component; these are labels only.
             writeHint:
-                "Create or rename units, add, move or remove members, change roles. After every successful save the page refreshes to the latest result.",
+                "Create or rename units, add, move or remove members, change authorization presets. After every successful save the page refreshes to the latest result.",
             writeNeedsSelection: "Select an org unit in the left column first.",
             writeNeedsSelectionHint:
-                "Select a unit first to create sub-units, rename, add or remove members, or change roles.",
+                "Select a unit first to create sub-units, rename, add or remove members, or change authorization presets.",
             writeCancel: "Cancel",
             writeSubmit: "Submit",
             writeBusy: "Submitting…",
@@ -580,7 +592,7 @@ export const messages = {
                 "The subject is you: after removal you immediately lose access to this subtree, and you cannot restore it yourself.",
             writeConfirmRemove: "Confirm removal",
             writeConfirmRemoveOther:
-                "Removal only changes this unit's member list; the member's account and role bindings are untouched.",
+                "Removal only changes this unit's member list; the member's account and authorization-preset bindings are untouched.",
             writeProblemTitle: "The server rejected this write (raw text)",
             writeProblemStatus: "HTTP",
             writeProblemCode: "code",
@@ -589,20 +601,20 @@ export const messages = {
             writeProblemNoCode:
                 "The server returned no error code (possibly a network problem or an unknown error).",
             writeRolesBaselineUnknown:
-                "The roles bound to this unit cannot be read right now, so no role list is shown here.",
+                "The authorization presets bound to this unit cannot be read right now, so no preset list is shown here.",
             writeRolesBaselineHint:
-                "Role writes replace the whole set: establish an empty baseline first, then add one by one; submitting directly silently clears existing bindings.",
+                "Authorization-preset writes replace the whole set: establish an empty baseline first, then add one by one; submitting directly silently clears existing bindings.",
             writeRolesEstablish: "Establish empty baseline",
-            writeRolesBaseline: "Local baseline: {count} role(s)",
+            writeRolesBaseline: "Local baseline: {count} preset(s)",
             writeRolesEmpty:
-                "No role in the catalog hits the governance whitelist (the server only accepts MANAGE_ORG_UNITS / MANAGE_ORG_UNIT_MEMBERS / READ_ORG_UNIT_MEMBERS). That is an environment limit, not a permission denial.",
+                "No authorization preset in the catalog hits the governance whitelist (the server only accepts MANAGE_ORG_UNITS / MANAGE_ORG_UNIT_MEMBERS / READ_ORG_UNIT_MEMBERS). That is an environment limit, not a permission denial.",
             writeRolesAdd: "Add",
             writeRolesUnbind: "Unbind",
-            writeRolesNoCandidates: "No role left to add.",
+            writeRolesNoCandidates: "No authorization preset left to add.",
             writeRolesMirror:
-                "The whitelist mirrors the server rule; the decision stays server-side and out-of-scope roles still return 409.",
+                "The whitelist mirrors the server rule; the decision stays server-side and out-of-scope presets still return 409.",
             writeRolesNotConfirmed:
-                "Baseline unknown: establish the baseline above before changing roles.",
+                "Baseline unknown: establish the baseline above before changing authorization presets.",
             createEntry: "+ New member",
             createTitle: "New member",
             createDesc:

@@ -395,7 +395,8 @@ public class ToolFaceRegistry {
         builder.put("team_task_list", new Face(ACTION_TEAM_TASK_MANAGE, ToolShape.STRUCTURED));
         builder.put("team_task_get", new Face(ACTION_TEAM_TASK_MANAGE, ToolShape.STRUCTURED));
         builder.put("team_task_update", new Face(ACTION_TEAM_TASK_MANAGE, ToolShape.STRUCTURED));
-        // D-2006: one notebook per principal; all six notebook verbs share the self-manage atom.
+        // task-2205: all notebook verbs share the self-manage atom.
+        builder.put("scratchpad_create", new Face(ACTION_SCRATCHPAD_SELF_MANAGE, ToolShape.STRUCTURED));
         builder.put("scratchpad_append", new Face(ACTION_SCRATCHPAD_SELF_MANAGE, ToolShape.STRUCTURED));
         builder.put("scratchpad_import", new Face(ACTION_SCRATCHPAD_SELF_MANAGE, ToolShape.STRUCTURED));
         builder.put("scratchpad_replace_range", new Face(ACTION_SCRATCHPAD_SELF_MANAGE, ToolShape.STRUCTURED));

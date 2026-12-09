@@ -188,6 +188,8 @@ public class FirstRunContentSeeder {
     /** The three sentinel ids {@code V181} inserts; the placement below must not invent its own. */
     static final UUID LEADERS_UNIT_ID = UUID.fromString("00000000-0000-4000-8000-0000000000e2");
     static final UUID EXECUTION_UNIT_ID = UUID.fromString("00000000-0000-4000-8000-0000000000e3");
+    /** task-1909/V275 seeds the central group; task-2200 places guards there and nowhere else. */
+    static final UUID CENTRAL_UNIT_ID = UUID.fromString("00000000-0000-4000-8000-0000000000e4");
 
     /**
      * task-944: the two instance-layer defaults a fresh install ships with. Both are OpenAI
@@ -858,11 +860,13 @@ public class FirstRunContentSeeder {
      */
     private boolean seedSubjects(User admin, ProviderConnection connection) {
         boolean treeReady = orgUnits.findUnit(LEADERS_UNIT_ID).isPresent()
-                && orgUnits.findUnit(EXECUTION_UNIT_ID).isPresent();
+                && orgUnits.findUnit(EXECUTION_UNIT_ID).isPresent()
+                && orgUnits.findUnit(CENTRAL_UNIT_ID).isPresent();
         if (!treeReady) {
             warn("seed-content: the organisation half of the seed was skipped -- org units "
-                    + LEADERS_UNIT_ID + " / " + EXECUTION_UNIT_ID + " are missing (V181 has not reached this"
-                    + " database); the subjects are created without a unit");
+                    + LEADERS_UNIT_ID + " / " + EXECUTION_UNIT_ID + " / " + CENTRAL_UNIT_ID
+                    + " are missing (V181/V275 has not reached this database); the subjects are"
+                    + " created without a unit");
         }
         FirstRunSeedModelIntent.Intent intent = modelIntent(connection);
         if (intent.pendingBinding()) {
@@ -888,6 +892,16 @@ public class FirstRunContentSeeder {
                 continue;
             }
             orgUnitMembers.place(AGENT_MEMBER_KIND, subject.getId(), unitId);
+        }
+        for (GuardSeed guard : GUARD_SEEDS) {
+            AgentPrincipal subject = guardPrincipal(admin, guard);
+            if (subject == null) {
+                guardsComplete = false;
+                continue;
+            }
+            if (orgUnitMembers.findUnitOf(AGENT_MEMBER_KIND, subject.getId()).isEmpty()) {
+                orgUnitMembers.place(AGENT_MEMBER_KIND, subject.getId(), CENTRAL_UNIT_ID);
+            }
         }
         return guardsComplete;
     }
@@ -931,6 +945,14 @@ public class FirstRunContentSeeder {
         return agentPrincipals.findByTemplateId(guard.templateId().toString()).stream()
                 .anyMatch(principal -> principal.isSystemPreset()
                         && guard.presetId().toString().equals(principal.getPresetId()));
+    }
+
+    private AgentPrincipal guardPrincipal(User admin, GuardSeed guard) {
+        return agentPrincipals.findByCreatedByUserId(admin.getId().toString()).stream()
+                .filter(principal -> principal.isSystemPreset()
+                        && guard.presetId().toString().equals(principal.getPresetId()))
+                .findFirst()
+                .orElse(null);
     }
 
     /**
@@ -1041,7 +1063,7 @@ public class FirstRunContentSeeder {
             return;
         }
         List<String> ids = new ArrayList<>();
-        for (String name : seedSubjectNames()) {
+        for (String name : defaultRosterNames()) {
             for (AgentPrincipal subject : agentPrincipals.findByCreatedByUserId(admin.getId().toString())) {
                 if (name.equals(subject.getName())) {
                     ids.add(subject.getId().toString());
@@ -1058,7 +1080,9 @@ public class FirstRunContentSeeder {
             if (i > 0) {
                 value.append(',');
             }
-            value.append("{\"principalKind\":\"AGENT\",\"principalId\":\"").append(ids.get(i)).append("\"}");
+            String role = guardName(ids.get(i), admin) ? "GUARD" : "MEMBER";
+            value.append("{\"principalKind\":\"AGENT\",\"role\":\"").append(role)
+                    .append("\",\"principalId\":\"").append(ids.get(i)).append("\"}");
         }
         value.append(']');
         configService.putLayer("instance", DEFAULT_SET_DOMAIN,
@@ -1102,6 +1126,25 @@ public class FirstRunContentSeeder {
         names.add(LEAD_NAME);
         names.addAll(WORKER_NAMES);
         return List.copyOf(names);
+    }
+
+    /** task-2200: workspace/session default members include the four system guards. */
+    private static List<String> defaultRosterNames() {
+        List<String> names = new ArrayList<>(seedSubjectNames());
+        for (GuardSeed guard : GUARD_SEEDS) {
+            names.add(guard.name());
+        }
+        return List.copyOf(names);
+    }
+
+    private boolean guardName(String principalId, User admin) {
+        for (GuardSeed guard : GUARD_SEEDS) {
+            AgentPrincipal subject = guardPrincipal(admin, guard);
+            if (subject != null && subject.getId().toString().equals(principalId)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -27,7 +27,12 @@ import OrgMemberWorkspacePicker from "./OrgMemberWorkspacePicker.vue";
  * 一次命中就带出该成员的全部工作区行与有效原子；智能体读 `effective-cap`。两者都是
  * 服务端求值，本组件**不做交集**。404 / 403 在契约里与「不可读」同形，界面只说「未加入或不可读」。</p>
  */
-type AtomRow = { actionClass: string; resource?: string; label?: string };
+type AtomRow = {
+    actionClass: string;
+    resource?: string;
+    label?: string;
+    description?: string;
+};
 /** 与 `GET /members/{id}/effective-permissions` 的投影同形（显式再导出清单不在本卡写域内）。 */
 type Projection = {
     instanceCapabilities: string[];
@@ -57,6 +62,7 @@ const router = useRouter();
 const workspaces = ref<Array<{ id: string; name: string }>>([]);
 const listState = ref<"idle" | "loading" | "ready" | "error">("idle");
 const probes = ref<Record<string, Probe>>({});
+const catalogAtoms = ref<Array<{ name: string; displayName?: string; description?: string }>>([]);
 const checked = ref(0);
 const probeGoal = ref(0);
 const presets = ref<ApiPreset[]>([]);
@@ -74,6 +80,7 @@ function reset(): void {
     workspaces.value = [];
     listState.value = "idle";
     probes.value = {};
+    catalogAtoms.value = [];
     checked.value = 0;
     probeGoal.value = 0;
     presets.value = [];
@@ -120,6 +127,43 @@ async function loadPresets(): Promise<void> {
         // 缺少 MANAGE_ROLES 时上限列显示「—」；有效权限仍由投影给出，不因此报错。
         logger.warn("Failed to list presets for the member detail sheet: " + String(cause));
     }
+}
+
+async function loadAtomCatalog(): Promise<void> {
+    try {
+        catalogAtoms.value = (await api.presetsCatalog()).atoms;
+    } catch (cause) {
+        // The member detail remains readable without descriptions; atoms fall back to the
+        // localized preset label or the wire code.
+        logger.warn("Failed to read the permission-atom catalog: " + String(cause));
+    }
+}
+
+/**
+ * task-2200: effective-cap rows carry only the canonical atom code. Reuse the
+ * server-localized names and descriptions from the permission catalog instead
+ * of printing the machine code; an atom outside the catalog still falls back.
+ */
+const atomMeta = computed(() => {
+    const meta = new Map<string, { label?: string; description?: string }>();
+    for (const atom of catalogAtoms.value) {
+        meta.set(atom.name, { label: atom.displayName, description: atom.description });
+    }
+    for (const preset of presets.value) {
+        for (const atom of preset.atoms) {
+            const existing = meta.get(atom.name);
+            meta.set(atom.name, {
+                label: existing?.label ?? atom.displayName,
+                description: existing?.description ?? atom.description,
+            });
+        }
+    }
+    return meta;
+});
+
+function atomFields(code: string) {
+    const meta = atomMeta.value.get(code);
+    return { label: meta?.label, description: meta?.description };
 }
 
 async function probeHuman(workspace: { id: string; name: string }): Promise<void> {
@@ -199,6 +243,7 @@ async function load(): Promise<void> {
         return;
     }
     if (props.member.memberKind === "human") void loadPresets();
+    void loadAtomCatalog();
     probeGoal.value = Math.min(PROBE_STEP, workspaces.value.length);
     await runProbes(probeGoal.value);
 }
@@ -357,10 +402,14 @@ function selfAtoms(): AtomRow[] | null {
     const row = projection.value;
     if (!row) return null;
     return [
-        ...row.instanceCapabilities.map((code) => ({ actionClass: code })),
+        ...row.instanceCapabilities.map((code) => ({
+            actionClass: code,
+            ...atomFields(code),
+        })),
         ...row.instancePermissions.map((atom) => ({
             actionClass: atom.actionClass,
             resource: atom.resource,
+            ...atomFields(atom.actionClass),
         })),
     ];
 }
@@ -372,6 +421,7 @@ function ceilingAtoms(role: string | null): AtomRow[] | null {
         actionClass: atom.name,
         resource: String(atom.resource),
         label: atom.displayName ?? atom.name,
+        description: atom.description,
     }));
 }
 
@@ -381,6 +431,7 @@ function effectiveAtoms(workspaceId: string): AtomRow[] | null {
     return row.permissions.map((atom) => ({
         actionClass: atom.actionClass,
         resource: atom.resource,
+        ...atomFields(atom.actionClass),
     }));
 }
 
@@ -389,6 +440,7 @@ function agentAtoms(cap: WorkspaceAgentEffectiveCap | null): AtomRow[] | null {
     return cap.effectiveCap.map((atom) => ({
         actionClass: atom.actionClass,
         resource: atom.resource,
+        ...atomFields(atom.actionClass),
     }));
 }
 

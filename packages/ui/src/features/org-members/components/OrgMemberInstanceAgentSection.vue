@@ -11,7 +11,6 @@ import {
 import { logger } from "../../../lib/logger";
 import { withErrorCode } from "../../../lib/errorMessages";
 import { useInstanceWriteGate } from "../../../composables/useInstanceWriteGate";
-import InstanceAgentSkillsDialog from "../../../components/resources/InstanceAgentSkillsDialog.vue";
 import AgentPrincipalDetailDrawer, {
     type AgentPrincipalDetail,
 } from "../../../components/settings/AgentPrincipalDetailDrawer.vue";
@@ -48,7 +47,6 @@ const principalRow = ref<AgentPrincipalSummary | null>(null);
 const sectionState = ref<SectionState>("loading");
 const loadError = ref("");
 const detailOpen = ref(false);
-const skillsOpen = ref(false);
 const actionOpen = ref<"clone" | "save-as-template" | null>(null);
 const actionName = ref("");
 const actionDescription = ref("");
@@ -118,10 +116,6 @@ const modelLabel = computed(() => {
     return provider ? `${provider} / ${model}` : model;
 });
 
-const skillsPrincipal = computed(() =>
-    principal.value ? { id: principal.value.principalId, name: principal.value.name } : null,
-);
-
 function onDetailChanged(patch: Partial<AgentPrincipalDetail> & { principalId: string }): void {
     const row = principalRow.value;
     if (!row || row.principalId !== patch.principalId) return;
@@ -148,7 +142,6 @@ watch(
     () => {
         principalRow.value = null;
         detailOpen.value = false;
-        skillsOpen.value = false;
         void loadAgent();
     },
     { immediate: true },
@@ -297,16 +290,6 @@ async function confirmAction(): Promise<void> {
             </dl>
             <div class="mt-3 flex flex-wrap items-center gap-2">
                 <Button
-                    v-if="skillsGateState === 'allowed'"
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    data-testid="org-member-detail-instance-agent-skills"
-                    @click="skillsOpen = true"
-                >
-                    {{ t("orgMembers.agentAbilitySkills") }}
-                </Button>
-                <Button
                     type="button"
                     variant="outline"
                     size="sm"
@@ -363,17 +346,13 @@ async function confirmAction(): Promise<void> {
         </template>
     </section>
 
-    <InstanceAgentSkillsDialog
-        v-if="skillsOpen && skillsPrincipal"
-        :open="true"
-        :principal="skillsPrincipal"
-        @update:open="skillsOpen = $event"
-    />
     <AgentPrincipalDetailDrawer
         v-if="detailOpen && principal"
         :open="true"
         :principal="principal"
         :workspace-id="null"
+        :exec-toggle="true"
+        :exec-toggle-editable="skillsGateState === 'allowed'"
         :show-danger="principal?.origin === 'USER'"
         @update:open="detailOpen = $event"
         @changed="onDetailChanged"

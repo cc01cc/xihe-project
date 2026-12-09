@@ -21,6 +21,8 @@ type PermissionAtomRow = {
     resource?: string;
     /** 预设原子自带的服务端显示名；缺省时按 canonical 名本地化。 */
     label?: string;
+    /** 服务端按 locale 解析的权限说明。 */
+    description?: string;
 };
 
 defineProps<{
@@ -50,7 +52,10 @@ function atomLabel(atom: PermissionAtomRow): string {
 /** 行内完整文本：窄列下会被截断，`title` 保留原文供悬停查看。 */
 function atomTitle(atom: PermissionAtomRow): string {
     const label = atomLabel(atom);
-    return atom.resource && atom.resource !== "*" ? `${label} @ ${atom.resource}` : label;
+    const parts = [label];
+    if (atom.description) parts.push(atom.description);
+    if (atom.resource && atom.resource !== "*") parts.push(`@ ${atom.resource}`);
+    return parts.join(" · ");
 }
 </script>
 
@@ -168,5 +173,8 @@ function atomTitle(atom: PermissionAtomRow): string {
                 </ul>
             </details>
         </section>
+        <p class="text-[11px] text-muted-foreground" data-testid="org-member-detail-perm-hint">
+            {{ t("orgMembers.detailPermAtomHint") }}
+        </p>
     </div>
 </template>

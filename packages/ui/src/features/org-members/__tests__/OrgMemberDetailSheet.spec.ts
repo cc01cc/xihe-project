@@ -18,6 +18,7 @@ const apiState = vi.hoisted(() => ({
     listWorkspaces: vi.fn<() => Promise<unknown>>(),
     getBindings: vi.fn<(scope: string) => Promise<unknown>>(),
     listPresets: vi.fn<() => Promise<unknown>>(),
+    presetsCatalog: vi.fn<() => Promise<unknown>>(),
     replaceBindings:
         vi.fn<(scope: string, scopeId: string | null, rows: unknown[]) => Promise<unknown>>(),
     getMemberEffectivePermissions:
@@ -42,6 +43,7 @@ vi.mock("../../../composables/api", async (importOriginal) => {
             listWorkspaces: apiState.listWorkspaces,
             getBindings: apiState.getBindings,
             listPresets: apiState.listPresets,
+            presetsCatalog: apiState.presetsCatalog,
             replaceBindings: apiState.replaceBindings,
             getMemberEffectivePermissions: apiState.getMemberEffectivePermissions,
             addWorkspaceMember: apiState.addWorkspaceMember,
@@ -121,6 +123,7 @@ const PRESETS = [
                 capability: true,
                 resource: "*",
                 displayName: "管理权限",
+                description: "允许创建、修改和绑定授权预设。",
             },
         ],
         bindingCount: 1,
@@ -188,7 +191,7 @@ function projection(workspaceIds: string[]) {
             workspaceId,
             workspaceRole: workspaceId === "w-1" ? "OWNER" : "EDITOR",
             workspaceAdmin: false,
-            permissions: [{ actionClass: "file:read", resource: "*" }],
+            permissions: [{ actionClass: "MANAGE_ROLES", resource: "*" }],
         })),
     };
 }
@@ -197,7 +200,7 @@ function agentCap(workspaceId: string) {
     return {
         principalId: BOT.memberId,
         workspaceId,
-        effectiveCap: [{ actionClass: "file:read", resource: "*" }],
+        effectiveCap: [{ actionClass: "MANAGE_ROLES", resource: "*" }],
         capSource: { binding: "binding-snapshot" },
         provenance: { principalGrantIds: [], bindingGrantIds: [], grantSources: {} },
         defaultGrants: { readFace: [] },
@@ -304,6 +307,20 @@ beforeEach(() => {
     apiState.listWorkspaces.mockResolvedValue(WORKSPACES.slice(0, 2));
     apiState.getBindings.mockResolvedValue(BINDINGS);
     apiState.listPresets.mockResolvedValue(PRESETS);
+    apiState.presetsCatalog.mockResolvedValue({
+        atoms: [
+            {
+                name: "MANAGE_ROLES",
+                scopeClass: "instance",
+                capability: false,
+                resource: "*",
+                displayName: "管理角色与绑定",
+                description: "允许创建、修改和绑定授权预设。",
+            },
+        ],
+        scopes: ["instance", "workspace"],
+        defaultGrants: [],
+    });
     apiState.replaceBindings.mockResolvedValue(BINDINGS);
     apiState.getMemberEffectivePermissions.mockResolvedValue(projection(["w-1"]));
     apiState.addWorkspaceMember.mockResolvedValue({});
@@ -544,6 +561,11 @@ describe("OrgMemberWorkspaceSection", () => {
                 '[data-testid="org-member-detail-perm-effective"]',
             ),
         ).toBeTruthy();
+        expect(
+            q("org-member-detail-workspace-w-1")?.querySelector(
+                '[data-testid="org-member-detail-perm-effective"]',
+            )?.innerHTML,
+        ).toContain("允许创建、修改和绑定授权预设。");
         expect((q("org-member-detail-workspaces-pick-w-1") as HTMLInputElement).disabled).toBe(
             true,
         );
@@ -624,6 +646,7 @@ describe("OrgMemberWorkspaceSection", () => {
 
         expect(apiState.getWorkspaceAgentEffectiveCap).toHaveBeenCalledTimes(5);
         expect(apiState.listPresets).not.toHaveBeenCalled();
+        expect(apiState.presetsCatalog).toHaveBeenCalledTimes(1);
         expect(q("org-member-detail-workspaces-probe-more")).toBeTruthy();
 
         (q("org-member-detail-workspaces-probe-more") as HTMLButtonElement).click();
@@ -658,7 +681,8 @@ describe("OrgMemberInstanceAgentSection", () => {
         expect(q("org-member-detail-agent-origin")?.textContent).toContain(
             i18n.global.t("agentPrincipalDetail.originUser"),
         );
-        expect(q("org-member-detail-instance-agent-skills")).toBeTruthy();
+        expect(q("org-member-detail-instance-agent-skills")).toBeNull();
+        expect(q("org-member-detail-instance-agent-detail")).toBeTruthy();
         expect((q("org-member-detail-agent-clone") as HTMLButtonElement).disabled).toBe(false);
         expect((q("org-member-detail-agent-save-as-template") as HTMLButtonElement).disabled).toBe(
             false,
@@ -673,7 +697,7 @@ describe("OrgMemberInstanceAgentSection", () => {
         await flushPromises();
 
         expect(q("org-member-detail-instance-agent")).toBeTruthy();
-        expect(q("org-member-detail-instance-agent-skills")).toBeNull();
+        expect(q("org-member-detail-instance-agent-detail")).toBeTruthy();
         expect((q("org-member-detail-agent-clone") as HTMLButtonElement).disabled).toBe(true);
         expect(q("org-member-detail-agent-skills-gate")?.getAttribute("data-gate-state")).toBe(
             "loading",

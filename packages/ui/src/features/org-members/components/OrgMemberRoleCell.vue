@@ -81,12 +81,13 @@ const stateReason = computed(() => {
         data-testid="org-member-role-cell"
     >
         <template v-if="member.memberKind === 'agent_principal'">
-            <span class="text-xs text-muted-foreground">{{ t("orgMembers.roleAgentScoped") }}</span>
-            <OrgMemberReasonHint
-                :reason="blockedReason || t('orgMembers.batchAgentRole')"
-                :testid="'org-member-role-reason-' + member.memberId"
-                icon="info"
-            />
+            <span
+                class="text-xs text-muted-foreground"
+                :title="t('orgMembers.roleAgentNoneHint')"
+                :data-testid="'org-member-role-none-' + member.memberId"
+            >
+                {{ t("orgMembers.roleAgentScoped") }}
+            </span>
         </template>
         <template v-else-if="state === 'loading'">
             <span class="text-xs text-muted-foreground">

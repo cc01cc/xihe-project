@@ -39,7 +39,8 @@ public final class GrantPresetAdminViews {
      * would hide the narrowing from the editor that has to display and diff it.</p>
      */
     public record AtomView(String name, String scopeClass, boolean capability, String resource,
-                           String displayName, boolean agentPrincipalForbidden) {
+                           String displayName, String description,
+                           boolean agentPrincipalForbidden) {
 
         static AtomView of(PermissionAtomCatalog.Atom atom, String locale) {
             return of(atom, atom.canonicalResource(), locale);
@@ -49,6 +50,7 @@ public final class GrantPresetAdminViews {
             return new AtomView(atom.name(), atom.scopeClass(), atom.capability(),
                     resource == null || resource.isBlank() ? atom.canonicalResource() : resource,
                     PermissionAtomLabels.label(atom.name(), locale),
+                    PermissionAtomDescriptions.description(atom.name(), locale),
                     // task-415 (RBAC P0-1): the catalog already computed this flag; the view used to
                     // drop it, so a binding UI could offer a role the CP would refuse. Projecting it
                     // lets the UI pre-disable instead of walking into AGENT_PRINCIPAL_FORBIDDEN.

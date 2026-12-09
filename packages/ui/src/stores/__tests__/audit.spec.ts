@@ -135,8 +135,10 @@ describe("audit store", () => {
 
     it("task-2183：loadTypes 合成三类结果并保持会话 scope", async () => {
         const store = useAuditStore();
-        vi.mocked(api.listAuditEntries).mockImplementation(async ({ type, sessionId }) =>
-            auditEntries({
+        vi.mocked(api.listAuditEntries).mockImplementation(async (filters) => {
+            const type = filters?.type;
+            const sessionId = filters?.sessionId;
+            return auditEntries({
                 entries: [
                     {
                         type: (type || "chat_run") as AuditEntry["type"],
@@ -148,8 +150,8 @@ describe("audit store", () => {
                 ],
                 totalElements: 1,
                 totalPages: 1,
-            }),
-        );
+            });
+        });
 
         await store.loadTypes({ sessionId: "session-1" }, [
             "chat_run",

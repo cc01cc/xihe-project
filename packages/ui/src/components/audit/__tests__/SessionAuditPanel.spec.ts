@@ -49,7 +49,7 @@ describe("SessionAuditPanel — 默认 scope 与会话过滤", () => {
             expect(filters).not.toHaveProperty("workspaceId");
             expect(filters).not.toHaveProperty("principalId");
         }
-        expect(calls.map((filters) => filters.type).sort()).toEqual([
+        expect(calls.map((filters) => filters!.type).sort()).toEqual([
             "approval",
             "chat_run",
             "mcp_invocation",

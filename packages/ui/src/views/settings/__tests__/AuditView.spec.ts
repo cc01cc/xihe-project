@@ -171,7 +171,7 @@ describe("AuditView instance ledger (task-2182)", () => {
             action: "instance_page_two",
         };
         mocks.listAuditInstance.mockImplementation(async (filters) =>
-            filters.page === 0
+            filters!.page === 0
                 ? page({ entries: [ENTRIES[0]!], totalPages: 2 })
                 : page({ entries: [secondPageEntry], page: 1, totalPages: 2 }),
         );
@@ -198,7 +198,7 @@ describe("AuditView instance ledger (task-2182)", () => {
 
     it("restarts at page one when a filter changes while reading page two", async () => {
         mocks.listAuditInstance.mockImplementation(async (filters) => {
-            if (filters.action === "instance_owner_assigned") {
+            if (filters!.action === "instance_owner_assigned") {
                 return page({
                     entries: [],
                     page: 0,
@@ -206,7 +206,7 @@ describe("AuditView instance ledger (task-2182)", () => {
                     totalPages: 0,
                 });
             }
-            return filters.page === 0
+            return filters!.page === 0
                 ? page({ entries: [ENTRIES[0]!], totalPages: 2 })
                 : page({ entries: [ENTRIES[1]!], page: 1, totalPages: 2 });
         });

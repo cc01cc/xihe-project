@@ -3,7 +3,7 @@ import { computed, ref, useId, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
-import { api, type MemberAssignableRole } from "../../../composables/api";
+import { api, type ApiWorkspaceMember, type MemberAssignableRole } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
 import { withErrorCode } from "../../../lib/errorMessages";
 import { usernameError } from "../../../lib/principalName";
@@ -31,7 +31,7 @@ const props = withDefaults(
     { readonly: undefined },
 );
 
-const emit = defineEmits<{ added: [] }>();
+const emit = defineEmits<{ added: [member: ApiWorkspaceMember] }>();
 
 const addFormInteractive = computed(() => props.readonly === false);
 
@@ -85,11 +85,14 @@ async function handleAdd() {
     adding.value = true;
     addError.value = "";
     try {
-        await api.addWorkspaceMember(props.workspaceId, { username, role: addRole.value });
+        const created = await api.addWorkspaceMember(props.workspaceId, {
+            username,
+            role: addRole.value,
+        });
         toast.success(t("workspace.membersAdded"));
         addUsername.value = "";
         addRole.value = "EDITOR";
-        emit("added");
+        emit("added", created);
     } catch (cause) {
         logger.warn("Failed to add workspace member", cause);
         // task-846：可读文案 + 稳定错误码（两个都在，toast 与内联行同一串）。

@@ -36,10 +36,10 @@ export const messages = {
             allowedModels: "允许模型白名单",
             allowedModelsHint: "留空 = 不限制；给了白名单后该主体只能使用列出的模型。",
             modelDiagnosticNone:
-                "新建会话会失败：provider「{provider}」没有可用的 chat 连接（后端会返回 400 PROVIDER_REQUIRED）。",
-            modelDiagnosticSingle: "新建会话会自动绑定连接「{name}」。",
+                "provider「{provider}」暂无可用的 chat 连接。新建会话仍可完成；向该 Agent 发送消息时会提示配置连接。",
+            modelDiagnosticSingle: "向该 Agent 发送消息时会使用连接「{name}」。",
             modelDiagnosticAmbiguous:
-                "新建会话会失败：该 provider 有 {count} 条可用连接，后端会给 400 PROVIDER_CONNECTION_AMBIGUOUS（要求显式传 providerConnectionId）。请只保留一条，或改用实例/工作区模型 profile。",
+                "新建会话仍可完成。向该 Agent 发送消息时，该 provider 的 {count} 条可用连接会产生歧义（PROVIDER_CONNECTION_AMBIGUOUS）；请只保留一条，或在目标会话中显式指定连接。",
             modelLegacyUnmapped:
                 "当前：{provider} / {model} —— 不在已登记连接中；保留原值可以直接保存，也可以在上面重新选择。",
             allowedModelsAdd: "添加模型",
@@ -116,9 +116,19 @@ export const messages = {
             hooksAdvanced: "高级详情",
             hooksRawKind: "原始类型（kind）",
             hooksRawOn: "原始事件（on）",
-            sectionCapabilities: "授权预设",
+            sectionCapabilities: "权限",
             authorizationVocabulary:
-                "成员角色回答“是谁”；授权预设回答“能做什么”；权限原子是最小可授予项。",
+                "成员回答“是谁”；授权预设回答“能做什么”；权限原子是最小可授予项，并带中英文显示名。",
+            permissionPathContext: "授权上下文",
+            permissionPathWorkspaceValue: "工作区 {workspaceId}",
+            permissionPathInstanceValue: "实例层；工作区级权限见下方工作区段",
+            permissionPathPreset: "工作区授权预设",
+            permissionPathExec: "实例执行授予",
+            permissionPathExecGranted: "已授予",
+            permissionPathExecMissing: "未授予",
+            permissionPathExecNotShown: "不在本层展示；见所属工作区",
+            permissionPathEffective: "有效权限",
+            permissionPathEffectiveHint: "按工作区在下方逐行显示服务端求值结果。",
             rolesHelp: "这里展示主体绑定的授权预设；默认绑定由平台维护，不能解绑。",
             rolesLoading: "加载中…",
             rolesLoadFailed: "授权预设加载失败，请重试",
@@ -270,10 +280,10 @@ export const messages = {
             allowedModelsHint:
                 "Empty = unrestricted; with a whitelist this principal may only use the listed models.",
             modelDiagnosticNone:
-                'New sessions will fail: provider "{provider}" has no usable chat connection (the backend returns 400 PROVIDER_REQUIRED).',
-            modelDiagnosticSingle: 'New sessions will bind connection "{name}" automatically.',
+                'Provider "{provider}" has no usable chat connection yet. Session creation still succeeds; sending to this Agent will prompt for a connection.',
+            modelDiagnosticSingle: 'Sending to this Agent will use connection "{name}".',
             modelDiagnosticAmbiguous:
-                "New sessions will fail: this provider has {count} usable connections and the backend answers 400 PROVIDER_CONNECTION_AMBIGUOUS (it wants an explicit providerConnectionId). Keep only one, or switch to an instance/workspace model profile.",
+                "Session creation still succeeds. Sending to this Agent is ambiguous because this provider has {count} usable connections (PROVIDER_CONNECTION_AMBIGUOUS). Keep only one, or choose a connection explicitly in the target session.",
             modelLegacyUnmapped:
                 "Current: {provider} / {model} — not in any registered connection; keeping the value saves as-is, or pick again above.",
             allowedModelsAdd: "Add model",
@@ -356,9 +366,21 @@ export const messages = {
             hooksAdvanced: "Advanced details",
             hooksRawKind: "Raw kind",
             hooksRawOn: "Raw on",
-            sectionCapabilities: "Authorization presets",
+            sectionCapabilities: "Permissions",
             authorizationVocabulary:
-                "Member roles answer who someone is; authorization presets answer what they may do; permission atoms are the smallest grantable unit.",
+                "Members answer who someone is; authorization presets answer what they may do; permission atoms are the smallest grantable unit and carry localized labels.",
+            permissionPathContext: "Authorization context",
+            permissionPathWorkspaceValue: "Workspace {workspaceId}",
+            permissionPathInstanceValue:
+                "Instance layer; workspace-level permissions are listed in the Workspace section below",
+            permissionPathPreset: "Workspace authorization preset",
+            permissionPathExec: "Instance execution grant",
+            permissionPathExecGranted: "Granted",
+            permissionPathExecMissing: "Not granted",
+            permissionPathExecNotShown: "Not shown at this layer; see the owning workspace",
+            permissionPathEffective: "Effective permissions",
+            permissionPathEffectiveHint:
+                "The server-evaluated result is shown per workspace in the Workspace section below.",
             rolesHelp:
                 "These are the authorization presets bound to this principal; a default binding is platform-managed and cannot be unbound.",
             rolesLoading: "Loading…",

@@ -36,10 +36,7 @@ import AlertDialogFooter from "../../../components/ui/alert-dialog/AlertDialogFo
 import AlertDialogCancel from "../../../components/ui/alert-dialog/AlertDialogCancel.vue";
 import WorkspaceAgentsPanel from "../components/WorkspaceAgentsPanel.vue";
 import WorkspaceMembersPanel from "../components/WorkspaceMembersPanel.vue";
-import AgentCapSnapshotSection from "../components/agents/AgentCapSnapshotSection.vue";
-import AgentCapEditorSection from "../components/agents/AgentCapEditorSection.vue";
-import AgentMemoryPartitions from "../components/agents/AgentMemoryPartitions.vue";
-import AgentDelegatedSection from "../components/agents/AgentDelegatedSection.vue";
+import WorkspaceAgentMemberExpanded from "../components/agents/WorkspaceAgentMemberExpanded.vue";
 import MemberPermissionDefaultsDialog from "../components/MemberPermissionDefaultsDialog.vue";
 
 /**
@@ -125,6 +122,16 @@ async function loadMembers() {
         membersErrorCode.value = errorCodeOf(cause);
     } finally {
         membersLoading.value = false;
+    }
+}
+
+/**
+ * task-2175: the POST already returned the durable row. Append it immediately instead of
+ * relying on a follow-up list read (which can race a stale cache and leave only the toast).
+ */
+function onMemberAdded(member: ApiWorkspaceMember): void {
+    if (!members.value.some((row) => row.userId === member.userId)) {
+        members.value = [...members.value, member];
     }
 }
 
@@ -229,7 +236,7 @@ const columns = computed<TableColumn<MemberRow>[]>(() => [
     { key: "kind", label: t("orgMembers.colKind"), sortValue: (row) => row.kind },
     {
         key: "role",
-        label: t("orgMembers.colRole"),
+        label: t("workspace.membersColRole"),
         sortable: true,
         sortValue: (row) => row.role,
     },
@@ -434,7 +441,7 @@ function openPermissionDefaults(row: MemberRow): void {
                     ref="membersPanelRef"
                     :workspace-id="workspaceId"
                     :readonly="panelReadonly"
-                    @added="loadMembers()"
+                    @added="onMemberAdded"
                 />
             </div>
             <!--
@@ -592,7 +599,7 @@ function openPermissionDefaults(row: MemberRow): void {
 
                     <template #cell-role="{ row }">
                         <span class="mb-1 block text-xs text-muted-foreground md:hidden">
-                            {{ t("orgMembers.colRole") }}
+                            {{ t("workspace.membersColRole") }}
                         </span>
                         <!-- 人类行的角色即工作区角色，可在此改为 EDITOR/VIEWER（既有裁定保留）。 -->
                         <div v-if="row.human" class="flex flex-wrap items-center gap-2">
@@ -710,115 +717,14 @@ function openPermissionDefaults(row: MemberRow): void {
 
                     <!-- 智能体的工作区维度与主体维度：行内展开区，不再是并列卡片。 -->
                     <template #row-expanded="{ row }">
-                        <div
+                        <WorkspaceAgentMemberExpanded
                             v-if="row.agent"
-                            data-testid="ws-members-expanded-card"
-                            class="space-y-3 py-2 max-md:my-2 max-md:rounded-lg max-md:border max-md:p-3"
-                        >
-                            <AgentCapSnapshotSection
-                                v-if="
-                                    agentsPanel &&
-                                    agentsPanel.editingPrincipalId !== row.agent.principalId
-                                "
-                                :panel="agentsPanel"
-                                :agent="row.agent"
-                                :workspace-id="workspaceId"
-                            />
-                            <AgentCapEditorSection
-                                v-else-if="agentsPanel"
-                                :panel="agentsPanel"
-                                :agent="row.agent"
-                            />
-                            <AgentMemoryPartitions
-                                v-if="agentsPanel"
-                                :panel="agentsPanel"
-                                :agent="row.agent"
-                                :workspace-id="workspaceId"
-                            />
-                            <AgentDelegatedSection
-                                v-if="agentsPanel"
-                                :panel="agentsPanel"
-                                :agent="row.agent"
-                            />
-
-                            <!-- 主体维度：只读展示 + 纯链接（裁定丁：不引入深链协议）。 -->
-                            <div class="space-y-2 border-t pt-3 text-xs">
-                                <p class="font-medium">{{ t("workspace.agentRolesTitle") }}</p>
-                                <p
-                                    v-if="!roles[row.agent.principalId]"
-                                    class="text-muted-foreground"
-                                >
-                                    {{ t("workspace.agentRbacLoading") }}
-                                </p>
-                                <ul
-                                    v-else
-                                    class="flex flex-wrap gap-1.5"
-                                    :data-testid="`agent-roles-readonly-${row.agent.principalId}`"
-                                >
-                                    <li
-                                        v-for="binding in roles[row.agent.principalId]"
-                                        :key="binding.bindingId"
-                                        class="rounded border px-1.5 py-0.5"
-                                    >
-                                        {{ binding.displayName || binding.name }}
-                                    </li>
-                                    <li
-                                        v-if="roles[row.agent.principalId]?.length === 0"
-                                        class="text-muted-foreground"
-                                    >
-                                        {{ t("workspace.agentRolesEmpty") }}
-                                    </li>
-                                </ul>
-
-                                <p
-                                    class="font-medium"
-                                    :data-testid="`agent-skills-label-${row.agent.principalId}`"
-                                >
-                                    {{ t("workspace.agentSkillsTitle") }}
-                                </p>
-                                <p
-                                    v-if="skillPanel(row.agent.principalId).state === 'loading'"
-                                    class="text-muted-foreground"
-                                >
-                                    {{ t("workspace.agentRbacLoading") }}
-                                </p>
-                                <p
-                                    v-else-if="skillPanel(row.agent.principalId).state === 'failed'"
-                                    class="text-destructive"
-                                    :data-testid="`agent-skills-failed-${row.agent.principalId}`"
-                                >
-                                    {{ skillPanel(row.agent.principalId).error }}
-                                </p>
-                                <ul
-                                    v-else
-                                    class="flex flex-wrap gap-1.5"
-                                    :data-testid="`agent-skills-readonly-${row.agent.principalId}`"
-                                >
-                                    <li
-                                        v-for="binding in skillPanel(row.agent.principalId).rows"
-                                        :key="binding.bindingId"
-                                        class="rounded border px-1.5 py-0.5"
-                                    >
-                                        {{ binding.name }}
-                                    </li>
-                                    <li
-                                        v-if="
-                                            skillPanel(row.agent.principalId).state === 'ready' &&
-                                            skillPanel(row.agent.principalId).rows.length === 0
-                                        "
-                                        class="text-muted-foreground"
-                                    >
-                                        {{ t("workspace.agentSkillsEmpty") }}
-                                    </li>
-                                </ul>
-                                <!-- 技能绑定是主体级能力，统一在组织成员详情里编辑。 -->
-                                <p :data-testid="`agent-skills-edit-link-${row.agent.principalId}`">
-                                    <router-link to="/members" class="text-primary underline">
-                                        {{ t("workspace.agentCandidatesCreateLink") }}
-                                    </router-link>
-                                </p>
-                            </div>
-                        </div>
+                            :panel="agentsPanel"
+                            :agent="row.agent"
+                            :workspace-id="workspaceId"
+                            :roles="roles[row.agent.principalId]"
+                            :skills="skillPanel(row.agent.principalId)"
+                        />
                     </template>
                 </DataTable>
             </div>

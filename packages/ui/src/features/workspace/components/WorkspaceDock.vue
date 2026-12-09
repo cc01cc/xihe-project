@@ -220,23 +220,13 @@ const panelStyle = computed(() => {
     return { width: `${effectiveWidth.value}px` } as Record<string, string>;
 });
 
-/**
- * task-1484：可用宽度按页签数均分。页签列表把实测宽度回传到这里；
- * 超过放得下数量的页签进「更多面板」，容器变宽会自动回到栏内。
- *
- * <p>task-2165 / WUI-009：右栏使用 compact 触发器的宽度预算。旧值 72px 是给
- * 非 compact 形态（`min-w-[72px]` + `pr-8` 关闭位）算的；右栏去掉最小宽后仍按 72
- * 切分，1366 下第三个页签会被错误地移进溢出桶 ⇒ DOM 里只剩「文件 / 监控」。
- * 这里按实际紧凑预算（图标 12 + 间距 4 + 两汉字约 22 + 左右内距 12 + 余量）取 52px，
- * 只影响右栏，非 compact 行仍由各自的最小宽约束。</p>
- */
+/** task-1484/task-2165：按实测宽度均分页签；右栏 compact 预算 52px，避免 1366 下第三页签误入溢出桶。 */
 const DOCK_TAB_MIN_WIDTH_COMPACT = 52;
 const tabListWidth = ref(0);
 const visibleCount = computed(() => {
     const cap = Math.min(props.tabs.length, props.maxVisibleTabs);
     if (tabListWidth.value <= 0) return cap;
-    const minWidth = DOCK_TAB_MIN_WIDTH_COMPACT;
-    return Math.max(1, Math.min(cap, Math.floor(tabListWidth.value / minWidth)));
+    return Math.max(1, Math.min(cap, Math.floor(tabListWidth.value / DOCK_TAB_MIN_WIDTH_COMPACT)));
 });
 const visibleTabs = computed(() => props.tabs.slice(0, visibleCount.value));
 
