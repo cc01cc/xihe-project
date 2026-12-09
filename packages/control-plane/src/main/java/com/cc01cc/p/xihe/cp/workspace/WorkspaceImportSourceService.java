@@ -93,7 +93,9 @@ public class WorkspaceImportSourceService {
         }
         if (audit != null) {
             audit.recordDurableChange(actorUserId, null, "workspace_source_directory_created",
-                    "workspace_import_source", target.toString(), "parent=" + parent);
+                    "workspace_import_source", null,
+                    "path=" + AuditLogger.escapeField(target.toString())
+                            + ";parent=" + AuditLogger.escapeField(parent.toString()));
         }
         return target.toString();
     }

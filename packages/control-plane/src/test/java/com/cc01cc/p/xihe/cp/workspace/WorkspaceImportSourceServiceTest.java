@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.workspace;
 
+import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -13,6 +14,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 class WorkspaceImportSourceServiceTest {
 
@@ -81,6 +87,24 @@ class WorkspaceImportSourceServiceTest {
         assertEquals("SOURCE_DIRECTORY_EXISTS", assertThrows(
                 com.cc01cc.p.xihe.cp.config.CpApiException.class,
                 () -> service.createDirectory("actor-1", parent.toString(), "child")).getCode());
+    }
+
+    @Test
+    void auditsCreatedPathInDetailsWithoutOverflowingResourceId() throws Exception {
+        Path parent = Files.createDirectories(tempDir.resolve("parent"));
+        AuditLogger audit = mock(AuditLogger.class);
+        WorkspaceImportSourceService service = new WorkspaceImportSourceService(audit);
+        String longName = "child-" + "x".repeat(40);
+
+        String created = service.createDirectory("actor-1", parent.toString(), longName);
+
+        verify(audit).recordDurableChange(
+                eq("actor-1"),
+                isNull(),
+                eq("workspace_source_directory_created"),
+                eq("workspace_import_source"),
+                isNull(),
+                contains(created));
     }
 
     @Test
