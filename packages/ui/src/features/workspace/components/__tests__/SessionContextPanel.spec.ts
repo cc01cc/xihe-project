@@ -125,6 +125,18 @@ const McpBudgetSectionStub = defineComponent({
             "data-workspace": props.workspaceId,
         }),
 });
+const AgentGrantStub = defineComponent({
+    props: {
+        sessionId: { type: String, default: "" },
+        workspaceId: { type: String, default: "" },
+    },
+    setup: (props) => () =>
+        h("div", {
+            "data-testid": "stub-session-agent-grant",
+            "data-session": props.sessionId,
+            "data-workspace": props.workspaceId,
+        }),
+});
 
 function mountPanel(sessionId: string | null = SESSION_ID) {
     return mount(SessionContextPanel, {
@@ -136,6 +148,7 @@ function mountPanel(sessionId: string | null = SESSION_ID) {
                 SessionContextTemplate: TemplateStub,
                 ContextSourcesU1: ContextSourcesStub,
                 SessionMcpBudgetSection: McpBudgetSectionStub,
+                SessionAgentGrantPanel: AgentGrantStub,
             },
         },
     });
@@ -231,6 +244,12 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
         expect(wrapper.find('[data-testid="session-settings-section-mcp-budget"]').exists()).toBe(
             true,
         );
+        expect(wrapper.find('[data-testid="session-settings-section-agent-grant"]').exists()).toBe(
+            true,
+        );
+        const grant = wrapper.get('[data-testid="stub-session-agent-grant"]');
+        expect(grant.attributes("data-session")).toBe(SESSION_ID);
+        expect(grant.attributes("data-workspace")).toBe("22222222-2222-4222-8222-222222222222");
         expect(budget.attributes("data-session")).toBe(SESSION_ID);
         expect(budget.attributes("data-workspace")).toBe("22222222-2222-4222-8222-222222222222");
         expect(wrapper.get('[data-testid="session-branch-select"]').element).toBeTruthy();

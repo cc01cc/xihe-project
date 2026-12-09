@@ -23,6 +23,7 @@ import SettingsSectionCard from "../../../components/settings/SettingsSectionCar
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../../../components/ui/empty";
 import SessionConfigEditor from "./SessionConfigEditor.vue";
 import SessionMcpBudgetSection from "./SessionMcpBudgetSection.vue";
+import SessionAgentGrantPanel from "../../settings/SessionAgentGrantPanel.vue";
 import WorkingRootSection from "./WorkingRootSection.vue";
 import { useSessionConfigSnapshot } from "../composables/useSessionConfigSnapshot";
 
@@ -204,6 +205,16 @@ async function reloadParticipants(): Promise<void> {
                 data-testid="session-settings-section-working-root"
             >
                 <WorkingRootSection :session-id="sessionId" />
+            </SettingsSectionCard>
+
+            <SettingsSectionCard
+                :title="t('sessionSettings.grantTitle')"
+                :description="t('sessionSettings.grantSectionDescription')"
+                variant="nested"
+                :padded="false"
+                data-testid="session-settings-section-agent-grant"
+            >
+                <SessionAgentGrantPanel :session-id="sessionId" :workspace-id="workspaceId" />
             </SettingsSectionCard>
 
             <SettingsSectionCard
