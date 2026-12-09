@@ -20,6 +20,7 @@ import com.cc01cc.p.xihe.cp.repository.OrgUnitReadRepository;
 import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.service.AgentTemplateService;
 import com.cc01cc.p.xihe.cp.service.InstanceIdentityService;
 import com.cc01cc.p.xihe.cp.service.InstanceOwnershipService;
 import com.cc01cc.p.xihe.cp.service.WorkspacelessDefaultRoster;
@@ -144,6 +145,28 @@ public class FirstRunContentSeeder {
     static final String LEAD_NAME = "Lead";
     static final List<String> WORKER_NAMES = List.of("WorkerA", "WorkerB");
 
+    /**
+     * task-2181: the four system guards are default <b>provided</b> members, not per-session
+     * default participants. They are created from the V276/V280 templates as
+     * {@code origin=SYSTEM_PRESET} + {@code preset_id}; nothing here binds, enables or subscribes.
+     */
+    record GuardSeed(String name, UUID templateId, UUID presetId) {
+    }
+
+    static final List<GuardSeed> GUARD_SEEDS = List.of(
+            new GuardSeed("DecisionGuard",
+                    UUID.fromString("00000000-0000-4000-8000-0000000000c1"),
+                    UUID.fromString("00000000-0000-4000-8000-0000000000b1")),
+            new GuardSeed("ContextGuard",
+                    UUID.fromString("00000000-0000-4000-8000-0000000000c2"),
+                    UUID.fromString("00000000-0000-4000-8000-0000000000b2")),
+            new GuardSeed("ToolGuard",
+                    UUID.fromString("00000000-0000-4000-8000-0000000000c3"),
+                    UUID.fromString("00000000-0000-4000-8000-0000000000b3")),
+            new GuardSeed("SkillGuard",
+                    UUID.fromString("00000000-0000-4000-8000-0000000000c4"),
+                    UUID.fromString("00000000-0000-4000-8000-0000000000b4")));
+
     /** task-1675: the persona bodies are seed resources, not Java string literals. */
     static final String LEAD_PERSONA_RESOURCE = "agent-personas/lead.md";
     static final String WORKER_A_PERSONA_RESOURCE = "agent-personas/worker-a.md";
@@ -230,6 +253,7 @@ public class FirstRunContentSeeder {
     private final ProviderConnectionService providerConnectionService;
     private final ProviderConnectionRepository providerConnections;
     private final AgentPrincipalService agentPrincipalService;
+    private final AgentTemplateService agentTemplateService;
     private final AgentPrincipalRepository agentPrincipals;
     private final OrgUnitReadRepository orgUnits;
     private final OrgUnitMemberRepository orgUnitMembers;
@@ -306,6 +330,7 @@ public class FirstRunContentSeeder {
                                  ProviderConnectionService providerConnectionService,
                                  ProviderConnectionRepository providerConnections,
                                  AgentPrincipalService agentPrincipalService,
+                                 AgentTemplateService agentTemplateService,
                                  AgentPrincipalRepository agentPrincipals,
                                  OrgUnitReadRepository orgUnits,
                                  OrgUnitMemberRepository orgUnitMembers,
@@ -327,6 +352,7 @@ public class FirstRunContentSeeder {
         this.providerConnectionService = providerConnectionService;
         this.providerConnections = providerConnections;
         this.agentPrincipalService = agentPrincipalService;
+        this.agentTemplateService = agentTemplateService;
         this.agentPrincipals = agentPrincipals;
         this.orgUnits = orgUnits;
         this.orgUnitMembers = orgUnitMembers;
@@ -587,8 +613,9 @@ public class FirstRunContentSeeder {
             return;
         }
         int warningsBefore = lastRunWarnings.size();
-        seedSubjects(admin, connection);
-        record(GROUP_SUBJECTS, STATUS_COMPLETE, warningSince(warningsBefore));
+        boolean complete = seedSubjects(admin, connection);
+        record(GROUP_SUBJECTS, complete ? STATUS_COMPLETE : STATUS_PENDING,
+                warningSince(warningsBefore));
     }
 
     private void groupExecGrant(User admin) {
@@ -829,7 +856,7 @@ public class FirstRunContentSeeder {
      * present membership is left untouched because {@link OrgUnitMemberRepository#place} is an
      * upsert and an operator may have moved the subject deliberately.
      */
-    private void seedSubjects(User admin, ProviderConnection connection) {
+    private boolean seedSubjects(User admin, ProviderConnection connection) {
         boolean treeReady = orgUnits.findUnit(LEADERS_UNIT_ID).isPresent()
                 && orgUnits.findUnit(EXECUTION_UNIT_ID).isPresent();
         if (!treeReady) {
@@ -848,8 +875,9 @@ public class FirstRunContentSeeder {
         for (String workerName : WORKER_NAMES) {
             seeded.add(seedSubject(admin, workerName, intent));
         }
+        boolean guardsComplete = seedGuardPrincipals(admin);
         if (!treeReady) {
-            return;
+            return guardsComplete;
         }
         for (AgentPrincipal subject : seeded) {
             if (subject == null) {
@@ -861,6 +889,48 @@ public class FirstRunContentSeeder {
             }
             orgUnitMembers.place(AGENT_MEMBER_KIND, subject.getId(), unitId);
         }
+        return guardsComplete;
+    }
+
+    /**
+     * task-2181: the four guard principals are default <b>provided</b> members. The lookup key is
+     * the frozen template id plus the preset id, not the creator or the display name: a guard stays
+     * the same system asset across boots and administrators. A found row is never updated: disabling,
+     * moving or editing it is an operator decision this seed must not undo. A deleted row is recreated
+     * because this method is create-keyed.
+     *
+     * <p>Template resolution happens before any write, so a database that has not reached V280
+     * warns and leaves the subjects group pending instead of turning boot into a rollback.</p>
+     */
+    private boolean seedGuardPrincipals(User admin) {
+        String adminId = admin.getId().toString();
+        boolean complete = true;
+        for (GuardSeed guard : GUARD_SEEDS) {
+            if (guardPrincipalPresent(guard)) {
+                continue;
+            }
+            try {
+                agentTemplateService.resolveForCreation(adminId, null, guard.templateId().toString());
+            } catch (RuntimeException missingTemplate) {
+                complete = false;
+                warn("seed-content: skipped guard " + guard.name() + " -- template "
+                        + guard.templateId() + " is not readable ("
+                        + missingTemplate.getClass().getSimpleName() + ")");
+                continue;
+            }
+            AgentPrincipal created = agentPrincipalService.createPrincipalFromTemplate(
+                    adminId, guard.name(), guard.templateId().toString(), null, null, null, null,
+                    AgentPrincipal.ORIGIN_SYSTEM_PRESET, guard.presetId().toString(), null);
+            logger.info("seed-content: seeded guard name={} id={} template={} preset={}",
+                    guard.name(), created.getId(), guard.templateId(), guard.presetId());
+        }
+        return complete;
+    }
+
+    private boolean guardPrincipalPresent(GuardSeed guard) {
+        return agentPrincipals.findByTemplateId(guard.templateId().toString()).stream()
+                .anyMatch(principal -> principal.isSystemPreset()
+                        && guard.presetId().toString().equals(principal.getPresetId()));
     }
 
     /**

@@ -301,7 +301,7 @@ class FirstRunProviderBindingTest {
                                                 AgentPrincipalRepository principals,
                                                 ProviderCatalogService catalog,
                                                 ConfigService config) {
-        return new FirstRunContentSeeder(null, null, null, null, service,
+        return new FirstRunContentSeeder(null, null, null, null, service, null,
                 principals, null, null, null, null, null,
                 "jdbc:postgresql://127.0.0.1:1/xihe-unused-only-for-the-postgres-predicate",
                 FirstRunContentSeeder.MODE_TRUE, null, catalog, config,

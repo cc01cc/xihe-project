@@ -19,6 +19,7 @@ import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.service.AgentTemplateService;
 import com.cc01cc.p.xihe.cp.service.InstanceIdentityService;
 import com.cc01cc.p.xihe.cp.service.InstanceOwnershipService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
@@ -91,6 +92,8 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
     private ProviderConnectionRepository providerConnections;
     @Autowired
     private AgentPrincipalService agentPrincipalService;
+    @Autowired
+    private AgentTemplateService agentTemplateService;
     @Autowired
     private AgentPrincipalRepository agentPrincipals;
     @Autowired
@@ -170,7 +173,9 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 "the seed set may only name providers the catalog declares; seed=" + seedProviderIds());
         assertEquals(0, countWhere("provider_connections", "provider_id = 'ollama'"),
                 "a fresh install must not seed the retired single Ollama default");
-        assertEquals(3, count("agent_principals"), "Lead + WorkerA + WorkerB");
+        assertEquals(3, countWhere("agent_principals", "origin = 'USER'"), "Lead + WorkerA + WorkerB");
+        assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),
+                "one principal per guard template");
         // task-994: a fresh install grants instance-scope WS_RUNNER (exec reach) to the Lead only.
         // This is the DB reading behind the "default surface stays minimal" ruling — Workers must
         // not be executable by default, and the row must be deletable (is_seed=false).
@@ -236,9 +241,12 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                     "model discovery is catalog-derived, never a seed literal");
         }
 
-        List<AgentPrincipal> subjects = agentPrincipals.findByCreatedByUserId(adminId);
+        List<AgentPrincipal> subjects = agentPrincipals.findByCreatedByUserId(adminId).stream()
+                .filter(subject -> AgentPrincipal.ORIGIN_USER.equals(subject.getOrigin()))
+                .toList();
         assertEquals(Set.of(FirstRunContentSeeder.LEAD_NAME, "WorkerA", "WorkerB"),
                 subjects.stream().map(AgentPrincipal::getName).collect(Collectors.toSet()));
+        assertGuardSeeds(adminId);
         Map<String, AgentPrincipal> byName = subjects.stream()
                 .collect(Collectors.toMap(AgentPrincipal::getName, subject -> subject));
         for (AgentPrincipal subject : subjects) {
@@ -290,6 +298,17 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         assertTrue(seededDefaultSet.indexOf(byName.get("Lead").getId().toString())
                         < seededDefaultSet.indexOf(byName.get("WorkerA").getId().toString()),
                 "Lead is listed first, matching the order seedSubjects creates them in");
+        assertEquals(3, jdbc.queryForObject(
+                "SELECT jsonb_array_length(config_value::jsonb) FROM config"
+                        + " WHERE layer = 'instance' AND domain = 'agent-config'"
+                        + " AND config_key = 'defaultParticipants'", Integer.class),
+                "task-2181: guards are provided members, not per-session defaults");
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT count(*) FROM agent_principals p"
+                        + " JOIN agent_templates t ON t.id::text = p.template_id"
+                        + " WHERE p.origin = ? AND t.enabled",
+                Integer.class, AgentPrincipal.ORIGIN_SYSTEM_PRESET),
+                "every guard template stays disabled after the seed");
         assertEquals(byName.get("Lead").getId().toString(),
                 configService.instanceValue("agent-config", "defaultAgentPrincipalId"),
                 "the seeded default Agent points at Lead, independently of defaultParticipants");
@@ -302,7 +321,10 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, count("workspaces"), "second start inserts no workspace");
         assertEquals(FirstRunContentSeeder.SEED_CONNECTIONS.size(), count("provider_connections"),
                 "second start inserts no provider connection");
-        assertEquals(3, count("agent_principals"), "second start inserts no subject");
+        assertEquals(3, countWhere("agent_principals", "origin = 'USER'"),
+                "second start inserts no subject");
+        assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),
+                "second start inserts no guard");
         assertEquals(3, count("workspace_agents"), "second start inserts no default binding");
         assertEquals(4, count("org_units"), "second start inserts no org unit beyond the V275 baseline");
         assertEquals(4, count("org_unit_members"), "second start moves nobody");
@@ -317,7 +339,10 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, count("workspaces"), "auto must not touch a non-empty instance");
         assertEquals(FirstRunContentSeeder.SEED_CONNECTIONS.size(), count("provider_connections"),
                 "auto must not touch a non-empty instance");
-        assertEquals(3, count("agent_principals"), "auto must not touch a non-empty instance");
+        assertEquals(3, countWhere("agent_principals", "origin = 'USER'"),
+                "auto must not touch a non-empty instance");
+        assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),
+                "auto must not touch a non-empty instance");
         assertEquals(4, count("org_unit_members"), "auto must not touch a non-empty instance");
 
         // task-1702: losing the placement half must be repairable without re-creating a subject,
@@ -371,7 +396,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 "only the admin is left after the placement rows are dropped");
         int personaRevisionsBeforeRecovery = jdbc.queryForObject(
                 "SELECT coalesce(sum(jsonb_array_length(template_snapshot->'personaRevisions')), 0)"
-                        + " FROM agent_principals", Integer.class);
+                        + " FROM agent_principals WHERE origin = 'USER'", Integer.class);
         assertEquals(3, personaRevisionsBeforeRecovery,
                 "each seeded subject starts with exactly one persona revision");
 
@@ -390,14 +415,55 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                             .orElseThrow(() -> new AssertionError(
                                     worker + " must be re-placed in the execution unit")));
         }
-        assertEquals(3, count("agent_principals"), "placement repair must not re-create a subject");
+        assertEquals(3, countWhere("agent_principals", "origin = 'USER'"),
+                "placement repair must not re-create a subject");
+        assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),
+                "placement repair must not re-create a guard");
         assertEquals(3, count("workspace_agents"), "placement repair must not duplicate workspace bindings");
         assertEquals(roleBindingsAfterFirst, count("grant_preset_bindings"),
                 "placement repair must not duplicate the seeded exec grant");
         assertEquals(personaRevisionsBeforeRecovery,
                 jdbc.queryForObject("SELECT coalesce(sum(jsonb_array_length(template_snapshot->'personaRevisions')), 0)"
-                        + " FROM agent_principals", Integer.class),
+                        + " FROM agent_principals WHERE origin = 'USER'", Integer.class),
                 "placement repair must not append a persona revision");
+    }
+
+    /**
+     * task-2181: the four guard principals are created from V276's template/preset pairs, and the
+     * seed neither enables a profile nor projects a subscription before a workspace binds them.
+     */
+    private void assertGuardSeeds(String adminId) {
+        List<Map<String, Object>> guards = jdbc.queryForList(
+                "SELECT id, name, template_id, preset_id, origin, created_by_user_id"
+                        + " FROM agent_principals WHERE origin = ? ORDER BY template_id",
+                AgentPrincipal.ORIGIN_SYSTEM_PRESET);
+        assertEquals(FirstRunContentSeeder.GUARD_SEEDS.size(), guards.size(),
+                "one guard principal per seeded template");
+        for (FirstRunContentSeeder.GuardSeed spec : FirstRunContentSeeder.GUARD_SEEDS) {
+            Map<String, Object> row = guards.stream()
+                    .filter(candidate -> spec.templateId().toString().equals(candidate.get("template_id")))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("missing guard for template " + spec.templateId()));
+            assertEquals(spec.name(), row.get("name"), "the display name is the seed's stable name");
+            assertEquals(spec.presetId().toString(), row.get("preset_id"),
+                    "the principal carries the matching V276 preset");
+            assertEquals(UUID.fromString(adminId), row.get("created_by_user_id"),
+                    "the seed admin is the audit creator");
+        }
+        assertEquals(0, count("decision_guard_profiles"), "no enabled decision profile is pre-created");
+        assertEquals(0, count("guard_surface_applications"), "no apply row exists before an opt-in");
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT count(*) FROM trigger_subscriptions"
+                        + " WHERE owner_principal_kind = 'agent' AND owner_principal_id IN"
+                        + " (SELECT id FROM agent_principals WHERE origin = ?)",
+                Integer.class, AgentPrincipal.ORIGIN_SYSTEM_PRESET),
+                "an unbound guard has no subscription row");
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT count(*) FROM session_participants"
+                        + " WHERE principal_kind = 'AGENT' AND principal_id IN"
+                        + " (SELECT id FROM agent_principals WHERE origin = ?)",
+                Integer.class, AgentPrincipal.ORIGIN_SYSTEM_PRESET),
+                "the seed never injects the guard into a session");
     }
 
     /**
@@ -424,7 +490,8 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
 
     private FirstRunContentSeeder seeder(String mode, Path root) {
         return new FirstRunContentSeeder(workspaceService, workspaces, providerConnectionService,
-                providerConnections, agentPrincipalService, agentPrincipals, orgUnits, orgUnitMembers,
+                providerConnections, agentPrincipalService, agentTemplateService, agentPrincipals,
+                orgUnits, orgUnitMembers,
                 instanceIdentity, instanceOwnership, environment,
                 "jdbc:postgresql://127.0.0.1:1/xihe-unused-only-for-the-postgres-predicate", mode,
                 root.toString(), providerCatalog, configService,

@@ -181,7 +181,10 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
                     "every seeded provider must exist in the catalog, got: " + seededConnection.get("provider_id"));
         }
 
-        List<AgentPrincipal> subjects = agentPrincipals.findByCreatedByUserId(first.getId().toString());
+        List<AgentPrincipal> subjects = agentPrincipals.findByCreatedByUserId(first.getId().toString())
+                .stream()
+                .filter(subject -> AgentPrincipal.ORIGIN_USER.equals(subject.getOrigin()))
+                .toList();
         assertEquals(Set.of(FirstRunContentSeeder.LEAD_NAME, "WorkerA", "WorkerB"),
                 subjects.stream().map(AgentPrincipal::getName).collect(Collectors.toSet()),
                 "the three first-run subjects are created by the onboarding account");
@@ -214,7 +217,10 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
 
         assertEquals(2, count("users"), "the second account exists");
         assertEquals(1, count("workspaces"), "a second account/login seeds no second workspace");
-        assertEquals(3, count("agent_principals"), "and no second set of subjects");
+        assertEquals(3, countWhere("agent_principals", "origin = 'USER'"),
+                "and no second set of subjects");
+        assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),
+                "the four guard members are present once");
         assertEquals(FirstRunContentSeeder.SEED_CONNECTIONS.size(), count("provider_connections"),
                 "a second account/login adds no second connection");
         assertEquals(FirstRunContentSeeder.SEED_CONNECTIONS.size(),
@@ -228,9 +234,12 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
                 "a provider may be seeded at most once under the default key");
         assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM org_unit_members WHERE member_kind = ?",
                         Integer.class, FirstRunContentSeeder.AGENT_MEMBER_KIND),
-                "the repeat adds and moves no seeded subject");
+                "the repeat adds and moves no seeded subject; the four guards are not org members");
         assertEquals(5, count("org_unit_members"),
                 "the second account adds only its own root membership");
+        assertEquals(0, countWhere("org_unit_members", "member_id IN (SELECT id FROM agent_principals"
+                        + " WHERE origin = 'SYSTEM_PRESET') AND member_kind = 'agent_principal'"),
+                "the seed does not auto-place the guards into the organization tree");
         assertFalse(trigger.retryPending(), "the first attempt succeeded, so no retry is owed");
         dumpReadings("after-second-account");
     }
@@ -239,7 +248,7 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
     private void awaitSeeded() {
         long deadline = System.nanoTime() + 30_000_000_000L;
         while (System.nanoTime() < deadline) {
-            if (count("workspaces") == 1 && count("agent_principals") == 3) {
+            if (count("workspaces") == 1 && countWhere("agent_principals", "origin = 'USER'") == 3) {
                 return;
             }
             try {
@@ -250,12 +259,20 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
             }
         }
         throw new AssertionError("the onboarding path did not seed within 30s; readings: "
-                + "workspaces=" + count("workspaces") + " agent_principals=" + count("agent_principals")
+                + "workspaces=" + count("workspaces")
+                + " agent_principals=" + countWhere("agent_principals", "origin = 'USER'")
                 + " warnings=" + seeder.lastRunWarnings());
     }
 
     private int count(String table) {
         Integer rows = jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
+        assertNotNull(rows, "count(*) must never be null for " + table);
+        return rows;
+    }
+
+    private int countWhere(String table, String predicate) {
+        Integer rows = jdbc.queryForObject(
+                "SELECT count(*) FROM " + table + " WHERE " + predicate, Integer.class);
         assertNotNull(rows, "count(*) must never be null for " + table);
         return rows;
     }
@@ -273,6 +290,8 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
                 + " workspaces=" + count("workspaces")
                 + " provider_connections=" + count("provider_connections")
                 + " agent_principals=" + count("agent_principals")
+                + " user_agents=" + countWhere("agent_principals", "origin = 'USER'")
+                + " guard_principals=" + countWhere("agent_principals", "origin = 'SYSTEM_PRESET'")
                 + " org_units=" + count("org_units")
                 + " org_unit_members=" + count("org_unit_members")
                 + " pendingModelIntent=" + seeder.lastModelIntentPending()

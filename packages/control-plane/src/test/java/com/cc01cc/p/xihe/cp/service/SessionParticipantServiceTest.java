@@ -155,6 +155,27 @@ class SessionParticipantServiceTest {
     }
 
     @Test
+    void aGuardJoinsMutedUntilTheUserExplicitlyChangesThePolicy() {
+        when(agents.findById(AGENT_ID)).thenReturn(Optional.of(mock(AgentPrincipal.class)));
+        when(participants.maxOrderIndex(SESSION_ID)).thenReturn(20);
+
+        service.add(OWNER, WORKSPACE, SESSION_ID.toString(), new SessionParticipantService.AddRequest(
+                "AGENT", AGENT_ID.toString(), "GUARD", null, null, null, null));
+
+        ArgumentCaptor<SessionParticipant> persisted = ArgumentCaptor.forClass(SessionParticipant.class);
+        verify(participants).save(persisted.capture());
+        assertEquals("MUTED", persisted.getValue().getRespondPolicy(),
+                "task-2181: a guard member is silent until a user opts it back in");
+
+        when(participants.findByIdAndSessionId(persisted.getValue().getId(), SESSION_ID))
+                .thenReturn(Optional.of(persisted.getValue()));
+        service.update(OWNER, WORKSPACE, SESSION_ID.toString(), persisted.getValue().getId().toString(),
+                new SessionParticipantService.UpdateRequest(null, null, "WHEN_MENTIONED", null, null, null));
+        assertEquals("WHEN_MENTIONED", persisted.getValue().getRespondPolicy(),
+                "the existing member-level setting is the opt-in; no origin branch is involved");
+    }
+
+    @Test
     void removingAMemberSoftDisablesTheRowSoTheUiKeepsTheDisabledBadge() {
         SessionParticipant member = new SessionParticipant(SESSION_ID, "AGENT", AGENT_ID, "MEMBER",
                 20, "MENTION", "WHEN_MENTIONED");

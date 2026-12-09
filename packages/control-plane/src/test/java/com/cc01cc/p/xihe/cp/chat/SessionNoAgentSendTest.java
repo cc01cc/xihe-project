@@ -86,6 +86,27 @@ class SessionNoAgentSendTest {
     }
 
     @Test
+    @DisplayName("守卫默认 MUTED 不进回答者；显式改为 WHEN_MENTIONED 后被 @ 才进入")
+    void aMutedGuardIsNotAResponderUntilTheUserOptsItIn() {
+        UUID sessionId = UUID.randomUUID();
+        UUID guardPrincipal = UUID.randomUUID();
+        SessionParticipant guard = participant(guardPrincipal, SessionParticipant.RESPOND_MUTED);
+        when(guard.getRole()).thenReturn(SessionParticipant.ROLE_GUARD);
+        SessionParticipantRepository repository = mock(SessionParticipantRepository.class);
+        when(repository.findBySessionIdOrderByOrderIndexAsc(sessionId)).thenReturn(List.of(guard));
+
+        SessionResponderResolver service = newService(repository);
+        assertTrue(service.respondersFor(sessionId, null, List.of(guardPrincipal)).isEmpty(),
+                "task-2181: the default guard membership never answers, even when mentioned");
+
+        when(guard.getRespondPolicy()).thenReturn(SessionParticipant.RESPOND_WHEN_MENTIONED);
+        assertTrue(service.respondersFor(sessionId, null, List.of()).isEmpty(),
+                "WHEN_MENTIONED without a mention stays out");
+        assertEquals(1, service.respondersFor(sessionId, null, List.of(guardPrincipal)).size(),
+                "the explicit member-level opt-in makes @Guard hit the responder set");
+    }
+
+    @Test
     @DisplayName("无 TO：responders 为空列表（调用方据此只落消息、不派发 run）")
     void noRespondersMeansMessageOnly() {
         UUID sessionId = UUID.randomUUID();

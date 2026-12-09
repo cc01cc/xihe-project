@@ -16,6 +16,7 @@ import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.service.AgentTemplateService;
 import com.cc01cc.p.xihe.cp.service.InstanceIdentityService;
 import com.cc01cc.p.xihe.cp.service.InstanceOwnershipService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
@@ -71,6 +72,8 @@ class FirstRunContentSeedReadinessIntegrationTest extends AbstractIntegrationTes
     private ProviderConnectionRepository providerConnections;
     @Autowired
     private AgentPrincipalService agentPrincipalService;
+    @Autowired
+    private AgentTemplateService agentTemplateService;
     @Autowired
     private AgentPrincipalRepository agentPrincipals;
     @Autowired
@@ -140,12 +143,16 @@ class FirstRunContentSeedReadinessIntegrationTest extends AbstractIntegrationTes
                 "the retried workspace carries the seed idempotency key");
         assertEquals(FirstRunContentSeeder.SEED_CONNECTIONS.size(), count("provider_connections"),
                 "the readiness retry does not duplicate the connections");
-        assertEquals(3, count("agent_principals"), "the readiness retry does not duplicate subjects");
+        assertEquals(3, countWhere("agent_principals", "origin = 'USER'"),
+                "the readiness retry does not duplicate subjects");
+        assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),
+                "the readiness retry does not duplicate guards");
     }
 
     private FirstRunContentSeeder seeder() {
         return new FirstRunContentSeeder(workspaceService, workspaces, providerConnectionService,
-                providerConnections, agentPrincipalService, agentPrincipals, orgUnits, orgUnitMembers,
+                providerConnections, agentPrincipalService, agentTemplateService, agentPrincipals,
+                orgUnits, orgUnitMembers,
                 instanceIdentity, instanceOwnership, environment,
                 "jdbc:postgresql://127.0.0.1:1/xihe-unused-only-for-the-postgres-predicate",
                 FirstRunContentSeeder.MODE_TRUE, workspaceRoot.toString(), providerCatalog, configService,
@@ -154,6 +161,13 @@ class FirstRunContentSeedReadinessIntegrationTest extends AbstractIntegrationTes
 
     private int count(String table) {
         Integer rows = jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
+        assertNotNull(rows, "count(*) must never be null for " + table);
+        return rows;
+    }
+
+    private int countWhere(String table, String predicate) {
+        Integer rows = jdbc.queryForObject(
+                "SELECT count(*) FROM " + table + " WHERE " + predicate, Integer.class);
         assertNotNull(rows, "count(*) must never be null for " + table);
         return rows;
     }

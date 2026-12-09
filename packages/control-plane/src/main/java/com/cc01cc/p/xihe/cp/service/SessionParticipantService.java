@@ -364,7 +364,9 @@ public class SessionParticipantService {
         tools.jackson.databind.JsonNode wakeConfig =
                 requireValidWakeConfig(wake, request.wakeConfig());
         String respond = request.respondPolicy() == null || request.respondPolicy().isBlank()
-                ? SessionParticipant.RESPOND_WHEN_MENTIONED : requireRespond(request.respondPolicy());
+                ? (SessionParticipant.ROLE_GUARD.equals(role)
+                        ? SessionParticipant.RESPOND_MUTED : SessionParticipant.RESPOND_WHEN_MENTIONED)
+                : requireRespond(request.respondPolicy());
         int orderIndex = participantRepository.maxOrderIndex(session.getId()) + 10;
 
         SessionParticipant toSave = new SessionParticipant(

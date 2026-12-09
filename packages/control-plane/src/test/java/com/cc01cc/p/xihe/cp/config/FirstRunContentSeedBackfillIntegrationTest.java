@@ -16,6 +16,7 @@ import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.service.AgentTemplateService;
 import com.cc01cc.p.xihe.cp.service.InstanceIdentityService;
 import com.cc01cc.p.xihe.cp.service.InstanceOwnershipService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
@@ -83,6 +84,8 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
     @Autowired
     private AgentPrincipalService agentPrincipalService;
     @Autowired
+    private AgentTemplateService agentTemplateService;
+    @Autowired
     private AgentPrincipalRepository agentPrincipals;
     @Autowired
     private OrgUnitReadRepository orgUnits;
@@ -134,8 +137,12 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
                 "the degraded run still writes exactly the declared first-run default set");
         assertTrue(providerCatalog.providerIds().containsAll(seedProviderIds()),
                 "the seed set may only name providers the catalog declares; seed=" + seedProviderIds());
-        assertEquals(3, count("agent_principals"), "the subjects do not depend on the workspace either");
+        assertEquals(3, countWhere("agent_principals", "origin = 'USER'"),
+                "the subjects do not depend on the workspace either");
+        assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),
+                "the guards are default provided members, independent of the workspace");
         AgentPrincipal lead = agentPrincipals.findByCreatedByUserId(admin.getId().toString()).stream()
+                .filter(principal -> AgentPrincipal.ORIGIN_USER.equals(principal.getOrigin()))
                 .filter(principal -> FirstRunContentSeeder.LEAD_NAME.equals(principal.getName()))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("the seeded Lead subject must exist"));
@@ -144,6 +151,7 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
                 "task-1669: the instance default Agent is the seeded Lead");
         Set<String> seededPersonas = agentPrincipals.findByCreatedByUserId(admin.getId().toString())
                 .stream()
+                .filter(principal -> AgentPrincipal.ORIGIN_USER.equals(principal.getOrigin()))
                 .map(principal -> principal.getTemplateSnapshot().path("systemPrompt").asText())
                 .collect(Collectors.toSet());
         assertEquals(3, seededPersonas.size(),
@@ -173,7 +181,10 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
                 "backfill does not duplicate the connections");
         assertEquals(seedProviderIds(), instanceProviderIds(),
                 "backfill leaves the instance connection set at the declared default set");
-        assertEquals(3, count("agent_principals"), "backfill does not duplicate the subjects");
+        assertEquals(3, countWhere("agent_principals", "origin = 'USER'"),
+                "backfill does not duplicate the subjects");
+        assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),
+                "backfill does not duplicate the guards");
         assertEquals(4, count("org_units"), "backfill adds no org unit beyond the V275 baseline");
         assertEquals(4, count("org_unit_members"), "backfill does not move anybody");
         assertTrue(workspaces.findByCreateIdempotencyKeyAndDeletedAtIsNull(
@@ -183,7 +194,8 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
 
     private FirstRunContentSeeder seeder(String mode) {
         return new FirstRunContentSeeder(workspaceService, workspaces, providerConnectionService,
-                providerConnections, agentPrincipalService, agentPrincipals, orgUnits, orgUnitMembers,
+                providerConnections, agentPrincipalService, agentTemplateService, agentPrincipals,
+                orgUnits, orgUnitMembers,
                 instanceIdentity, instanceOwnership, environment,
                 "jdbc:postgresql://127.0.0.1:1/xihe-unused-only-for-the-postgres-predicate", mode,
                 workspaceRoot.toString(), providerCatalog, configService,
@@ -192,6 +204,13 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
 
     private int count(String table) {
         Integer rows = jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
+        assertNotNull(rows, "count(*) must never be null for " + table);
+        return rows;
+    }
+
+    private int countWhere(String table, String predicate) {
+        Integer rows = jdbc.queryForObject(
+                "SELECT count(*) FROM " + table + " WHERE " + predicate, Integer.class);
         assertNotNull(rows, "count(*) must never be null for " + table);
         return rows;
     }

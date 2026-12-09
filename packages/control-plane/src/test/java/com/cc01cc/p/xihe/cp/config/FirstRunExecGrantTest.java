@@ -219,7 +219,7 @@ class FirstRunExecGrantTest {
     private FirstRunContentSeeder seeder() {
         // Only the five collaborators below are read by seedExecGrant; the rest are unused on this
         // path, and the constructor does not dereference them.
-        return new FirstRunContentSeeder(null, null, null, null, null, agentPrincipals, null, null, null,
+        return new FirstRunContentSeeder(null, null, null, null, null, null, agentPrincipals, null, null, null,
                 null, null,
                 "jdbc:postgresql://127.0.0.1:1/xihe-unused-only-for-the-postgres-predicate",
                 FirstRunContentSeeder.MODE_TRUE, null, null, null,
