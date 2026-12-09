@@ -43,6 +43,9 @@ const i18n = createI18n({
                 approvalDescription: "Review this action",
                 approvalAction: "Action",
                 approvalDetails: "Parameter preview",
+                approvalDetailsRaw: "Raw arguments (technical detail)",
+                approvalDetailUnspecified: "Not specified",
+                approvalDetailWorkspaceRoot: "Workspace root",
                 approvalEvidence: "Policy evidence",
                 approvalEvidenceActionClass: "Action class",
                 approvalEvidenceShape: "Tool shape",
@@ -52,13 +55,35 @@ const i18n = createI18n({
                 approvalEvidenceMode: "Mode",
                 approvalEvidenceModeAtGrant: "Mode at decision",
                 approvalEvidenceUnavailable: "Policy evidence unavailable",
+                approvalConclusionExplicitAllow:
+                    "An explicit rule matched; this call is allowed by it.",
+                approvalConclusionExplicitAsk:
+                    "An explicit rule matched; this call requires your confirmation.",
+                approvalConclusionExplicitDeny: "An explicit rule matched; this call is denied.",
+                approvalConclusionDefaultAllow:
+                    "No explicit rule matched; the {layer} default policy allows this call.",
+                approvalConclusionDefaultAsk:
+                    "No explicit rule matched; the {layer} default policy requires confirmation.",
+                approvalConclusionDefaultDeny:
+                    "No explicit rule matched; the {layer} default policy denies this call.",
+                approvalConclusionBuiltinAllow:
+                    "No explicit rule matched; the built-in default policy allows this call.",
+                approvalConclusionBuiltinAsk:
+                    "No explicit rule matched; the built-in default policy requires confirmation.",
+                approvalConclusionBuiltinDeny:
+                    "No explicit rule matched; the built-in default policy denies this call.",
+                approvalBasisExplicit: "Basis: rule {rule}, effective at {layer}.",
+                approvalBasisDefault:
+                    "Basis: {layer} is the effective configured layer for action class {actionClass}; no explicit rule matched.",
+                approvalBasisBuiltin:
+                    "Basis: no configured layer supplies a policy, so the built-in default layer falls back to action class {actionClass}.",
                 approvalOriginCpGate: "Policy gate",
                 approvalOriginAgentRelay: "Model request",
-                approvalNoMatchedRule: "No specific rule matched",
                 approvalLayerBuiltin: "Built-in layer",
                 approvalLayerInstance: "Instance layer",
                 approvalLayerUser: "User layer",
                 approvalLayerWorkspace: "Workspace layer",
+                approvalLayerWorkspaceDefault: "Workspace default layer",
                 approvalLayerSession: "Session layer",
                 approvalLayerPerCall: "Per-call layer",
                 approvalModeManual: "Manual approval",
@@ -232,6 +257,99 @@ describe("ApprovalModal", () => {
         expect(wrapper.find('[data-testid="approval-evidence-mode-at-grant"]').text()).toBe(
             "Manual approval",
         );
+    });
+
+    /**
+     * task-2187：三种策略来源互斥，每张卡只能命中一句结论。
+     * 显式命中不能再出现「未命中显式规则」，兜底也不能再出现「命中规则」。
+     */
+    it("states exactly one policy conclusion per source (explicit / default / builtin)", () => {
+        const cases = [
+            {
+                name: "explicit rule",
+                kind: "explicit",
+                policy: {
+                    ...policy,
+                    matchedRule: "write:/test.txt",
+                    sourceLayer: "workspace" as const,
+                },
+                sentence: "An explicit rule matched; this call requires your confirmation.",
+                basis: "Basis: rule write:/test.txt, effective at Workspace layer.",
+            },
+            {
+                name: "layer default",
+                kind: "default",
+                policy: { ...policy, matchedRule: null, sourceLayer: "user" as const },
+                sentence:
+                    "No explicit rule matched; the User layer default policy requires confirmation.",
+                basis: "Basis: User layer is the effective configured layer for action class write; no explicit rule matched.",
+            },
+            {
+                name: "builtin fallback",
+                kind: "builtin",
+                policy: { ...policy, matchedRule: null, sourceLayer: "builtin" as const },
+                sentence:
+                    "No explicit rule matched; the built-in default policy requires confirmation.",
+                basis: "Basis: no configured layer supplies a policy, so the built-in default layer falls back to action class write.",
+            },
+        ];
+
+        for (const item of cases) {
+            const wrapper = mountModal({
+                approval: { ...baseApproval, policy: item.policy },
+                show: true,
+            });
+            const conclusion = wrapper.get('[data-testid="approval-policy-conclusion"]');
+            expect(conclusion.attributes("data-conclusion-kind")).toBe(item.kind);
+            expect(wrapper.get('[data-testid="approval-policy-conclusion-sentence"]').text()).toBe(
+                item.sentence,
+            );
+            expect(wrapper.get('[data-testid="approval-policy-conclusion-basis"]').text()).toBe(
+                item.basis,
+            );
+            // 「未命中具体规则」这个自相矛盾的旧标签在任何一种来源下都不再出现。
+            expect(wrapper.text()).not.toContain("No specific rule matched");
+            wrapper.unmount();
+        }
+    });
+
+    it("renders cwd null/'.' and rootId null as readable text, never raw JSON null", () => {
+        const wrapper = mountModal({
+            approval: {
+                ...baseApproval,
+                details: JSON.stringify({
+                    tool: "execute_command",
+                    arguments: {
+                        command: "echo XH-APPROVAL-PROBE",
+                        cwd: ".",
+                    },
+                }),
+            },
+            show: true,
+        });
+        const readable = wrapper.get('[data-testid="approval-details-readable"]');
+        expect(readable.text()).toContain("cwd");
+        expect(readable.text()).toContain("Workspace root");
+        expect(readable.text()).toContain("echo XH-APPROVAL-PROBE");
+        expect(readable.text()).not.toContain("null");
+        // 原始 JSON 只留在可展开的技术详情里。
+        expect(wrapper.find('[data-testid="approval-details-raw"]').exists()).toBe(true);
+        wrapper.unmount();
+
+        const nullWrapper = mountModal({
+            approval: {
+                ...baseApproval,
+                details: JSON.stringify({
+                    tool: "execute_command",
+                    arguments: { command: "echo XH-APPROVAL-PROBE", cwd: null, rootId: null },
+                }),
+            },
+            show: true,
+        });
+        const nullReadable = nullWrapper.get('[data-testid="approval-details-readable"]');
+        expect(nullReadable.text()).toContain("Not specified");
+        expect(nullReadable.text()).not.toContain("null");
+        nullWrapper.unmount();
     });
 
     /**

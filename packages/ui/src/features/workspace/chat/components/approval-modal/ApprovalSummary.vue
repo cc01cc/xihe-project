@@ -9,6 +9,8 @@ import type {
     ApprovalRequestOrigin,
 } from "../../../../../types";
 import { Bot } from "@lucide/vue";
+import { presentPolicyConclusion } from "./approvalPolicyConclusion";
+import { presentApprovalDetails } from "./approvalDetailsPresentation";
 
 const props = defineProps<{
     approval: ApprovalRequest;
@@ -25,6 +27,19 @@ const sourceLayerLabels: Record<ApprovalPolicySourceLayer, string> = {
     session: "chat.approvalLayerSession",
     per_call: "chat.approvalLayerPerCall",
 };
+
+/** CP 的合法值 `workspace-default` 不在 UI 的类型联合里，单独补一条层名。 */
+const sourceLayerExtraLabels: Record<string, string> = {
+    "workspace-default": "chat.approvalLayerWorkspaceDefault",
+};
+
+const sourceLayerName = computed(() => {
+    const layer = props.approval.policy?.sourceLayer;
+    if (!layer) return "";
+    const key =
+        sourceLayerLabels[layer as ApprovalPolicySourceLayer] ?? sourceLayerExtraLabels[layer];
+    return key ? t(key) : layer;
+});
 
 const modeLabels: Record<Exclude<ApprovalPolicyMode, null>, string> = {
     manual: "chat.approvalModeManual",
@@ -70,6 +85,21 @@ const modeAtGrant = computed(() =>
         ? props.approval.modeAtGrant
         : props.approval.policy?.modeAtGrant,
 );
+
+/** One exclusive verdict: explicit rule / default policy / built-in fallback. */
+const policyConclusion = computed(() => {
+    const policy = props.approval.policy;
+    if (!policy) return null;
+    const conclusion = presentPolicyConclusion(policy);
+    const params = { ...conclusion.params, layer: sourceLayerName.value };
+    return {
+        kind: conclusion.kind,
+        conclusion: t(conclusion.conclusionKey, params),
+        basis: t(conclusion.basisKey, params),
+    };
+});
+
+const detailsPresentation = computed(() => presentApprovalDetails(props.approval.details));
 </script>
 
 <template>
@@ -120,7 +150,42 @@ const modeAtGrant = computed(() =>
             <p class="mb-1 text-xs font-medium tracking-wide text-muted-foreground">
                 {{ t("chat.approvalDetails") }}
             </p>
+            <dl
+                v-if="detailsPresentation.rows.length > 0"
+                data-testid="approval-details-readable"
+                class="space-y-1 rounded-lg border bg-muted/50 p-3 text-xs"
+            >
+                <div
+                    v-for="row in detailsPresentation.rows"
+                    :key="row.key"
+                    class="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3"
+                >
+                    <dt class="text-muted-foreground font-mono">{{ row.key }}</dt>
+                    <dd class="break-all font-mono" :data-kind="row.kind">
+                        {{
+                            row.kind === "unspecified"
+                                ? t("chat.approvalDetailUnspecified")
+                                : row.kind === "workspaceRoot"
+                                  ? t("chat.approvalDetailWorkspaceRoot")
+                                  : row.value
+                        }}
+                    </dd>
+                </div>
+            </dl>
+            <details
+                v-if="detailsPresentation.rows.length > 0"
+                data-testid="approval-details-raw"
+                class="mt-2"
+            >
+                <summary class="cursor-pointer text-xs text-muted-foreground">
+                    {{ t("chat.approvalDetailsRaw") }}
+                </summary>
+                <pre
+                    class="mt-1 max-h-48 overflow-y-auto whitespace-pre-wrap break-all rounded-lg border bg-muted/50 p-3 text-xs font-mono"
+                    >{{ detailsPresentation.raw }}</pre>
+            </details>
             <pre
+                v-else
                 data-testid="approval-details"
                 class="max-h-48 overflow-y-auto whitespace-pre-wrap break-all rounded-lg border bg-muted/50 p-3 text-xs font-mono"
                 >{{ approval.details }}</pre>
@@ -129,6 +194,22 @@ const modeAtGrant = computed(() =>
 
     <section data-testid="approval-evidence-section" class="mb-4 rounded-lg border bg-muted/20 p-3">
         <h3 class="mb-2 text-sm font-semibold">{{ t("chat.approvalEvidence") }}</h3>
+        <div
+            v-if="policyConclusion"
+            data-testid="approval-policy-conclusion"
+            :data-conclusion-kind="policyConclusion.kind"
+            class="mb-3 rounded border border-border/70 bg-background/60 px-3 py-2"
+        >
+            <p data-testid="approval-policy-conclusion-sentence" class="text-sm font-medium">
+                {{ policyConclusion.conclusion }}
+            </p>
+            <p
+                data-testid="approval-policy-conclusion-basis"
+                class="mt-1 text-xs text-muted-foreground"
+            >
+                {{ policyConclusion.basis }}
+            </p>
+        </div>
         <div
             v-if="approval.policy || modeAtGrant !== undefined"
             data-testid="approval-evidence"
@@ -146,18 +227,23 @@ const modeAtGrant = computed(() =>
                         {{ t("chat.approvalEvidenceShape") }}
                     </dt>
                     <dd data-testid="approval-evidence-shape">{{ shapeLabel }}</dd>
-                    <dt class="text-muted-foreground">
-                        {{ t("chat.approvalEvidenceMatchedRule") }}
-                    </dt>
-                    <dd data-testid="approval-evidence-matched-rule" class="break-all font-mono">
-                        {{ approval.policy.matchedRule ?? t("chat.approvalNoMatchedRule") }}
-                    </dd>
-                    <dt class="text-muted-foreground">
-                        {{ t("chat.approvalEvidenceSourceLayer") }}
-                    </dt>
-                    <dd data-testid="approval-evidence-source-layer">
-                        {{ t(sourceLayerLabels[approval.policy.sourceLayer]) }}
-                    </dd>
+                    <template v-if="approval.policy.matchedRule">
+                        <dt class="text-muted-foreground">
+                            {{ t("chat.approvalEvidenceMatchedRule") }}
+                        </dt>
+                        <dd
+                            data-testid="approval-evidence-matched-rule"
+                            class="break-all font-mono"
+                        >
+                            {{ approval.policy.matchedRule }}
+                        </dd>
+                        <dt class="text-muted-foreground">
+                            {{ t("chat.approvalEvidenceSourceLayer") }}
+                        </dt>
+                        <dd data-testid="approval-evidence-source-layer">
+                            {{ sourceLayerName }}
+                        </dd>
+                    </template>
                     <dt class="text-muted-foreground">
                         {{ t("chat.approvalEvidenceReason") }}
                     </dt>
