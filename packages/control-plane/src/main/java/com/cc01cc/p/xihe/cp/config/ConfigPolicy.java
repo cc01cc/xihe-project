@@ -26,7 +26,7 @@ public final class ConfigPolicy {
         "model-config", "embedding", "rag",
         "agent-config", "agent-profile", "user-preference", "logging",
         "approval-policy", "context-templates", "pricing", "job-policy",
-        "multiuser-policy");
+        "multiuser-policy", "provider-egress");
 
     /** PLAN-0554: the 9 domains exposed by the settings UI. */
     public static final Set<String> UI_DOMAINS = Set.of(
@@ -36,6 +36,7 @@ public final class ConfigPolicy {
     /** Whole-unit domains edited by dedicated panels, not the generic Instance rows. */
     static final Set<String> INSTANCE_DEDICATED_DOMAINS = Set.of(
         "model-config", "embedding", "context-templates", "pricing");
+
 
     private ConfigPolicy() {}
 

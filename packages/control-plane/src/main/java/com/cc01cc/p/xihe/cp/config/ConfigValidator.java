@@ -459,6 +459,14 @@ public class ConfigValidator {
         if (!ConfigPolicy.DOMAINS.contains(domain)) {
             return List.of("Unsupported domain: " + domain);
         }
-        return ConfigKeyRegistry.current().validateEntries(domain, entries);
+        List<String> errors = new ArrayList<>(
+                ConfigKeyRegistry.current().validateEntries(domain, entries));
+        if (CompanionValidator.EGRESS_DOMAIN.equals(domain) && errors.isEmpty()) {
+            String egressError = CompanionValidator.validateEgress(entries);
+            if (egressError != null) {
+                errors.add(egressError);
+            }
+        }
+        return errors;
     }
 }

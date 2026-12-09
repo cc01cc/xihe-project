@@ -106,25 +106,17 @@ test('D-1818 (task-205): the packaged CP seeds the instance admin so FIRST-RUN.t
   );
 });
 
-test('packaged provider origins come from the shipped catalog, never from loopback defaults', () => {
+test('provider origins are seeded by the instance migration, not injected by the launcher', () => {
+  for (const key of ['XIHE_CP_EGRESS_ALLOWED_HOSTS', 'XIHE_CP_EGRESS_ALLOW_LOOPBACK',
+    'XIHE_CP_EGRESS_ALLOW_PRIVATE']) {
+    assert.ok(
+      !source.includes(key),
+      `provider egress is an instance config domain; the launcher must not inject ${key}`,
+    );
+  }
   assert.ok(
-    source.includes('parseCatalogProviderOrigins')
-      || source.includes('catalogProviderOrigins'),
-    'Launcher must derive the packaged provider allowlist from the shipped catalog',
-  );
-  assert.ok(
-    source.includes('XIHE_CP_EGRESS_ALLOWED_HOSTS'),
-    'Launcher must pass an egress allowlist to the CP; the CP default is empty (fail closed)',
-  );
-  // The catalog contains loopback defaults (Ollama/LM Studio/Magpie). The packaged default must
-  // keep them out of the auto-approved list; approving local/private space stays explicit.
-  assert.ok(
-    source.includes('!"https".equals(scheme)'),
-    'catalog origin derivation must drop non-HTTPS (loopback) defaults',
-  );
-  assert.ok(
-    source.includes('normalized.equals("localhost")') && source.includes('normalized.equals("127.0.0.1")'),
-    'catalog origin derivation must exclude loopback host names',
+    !source.includes('catalogProviderOrigins'),
+    'the packaged provider allowlist no longer needs a jar-parsing derivation',
   );
 });
 

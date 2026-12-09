@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "properties": {
+    "allowedHosts": {
+      "type": "string",
+      "description": "Comma-separated provider origins. Exact host, host:port, origin or *.suffix wildcard; empty fails closed. Seeded with the MVP public provider origins; no egress env is required."
+    },
+    "allowLoopback": {
+      "type": "boolean",
+      "description": "Permit loopback provider endpoints (for example Magpie at http://127.0.0.1:3425/v1). Default false; runtime config only."
+    },
+    "allowPrivate": {
+      "type": "boolean",
+      "description": "Permit RFC1918/ULA provider endpoints. Default false; runtime config only."
+    }
+  },
+  "additionalProperties": false
+}

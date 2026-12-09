@@ -49,8 +49,6 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -1606,75 +1604,6 @@ public final class Launcher {
 
     private Path appPayloadDir() {
         return activeAppPayload == null ? payloadDir : activeAppPayload;
-    }
-
-    /**
-     * Public provider origins from the CP's shipped catalog. This is a packaged-install default,
-     * not a policy override: the CP still enforces shape/DNS/HTTPS, and any non-catalog origin
-     * needs an explicit operator allowlist entry. Parse the jar's own
-     * {@code BOOT-INF/classes/provider-catalog/providers.json} so the list can never drift from
-     * the catalog the wizard displays.
-     */
-    private static String catalogProviderOrigins(Path cpJar) {
-        if (!Files.isRegularFile(cpJar)) {
-            throw new LauncherException("CP 载荷缺失，无法读取 provider catalog：" + cpJar,
-                    "安装包不完整（payload/cp/xihe-control-plane.jar 缺失），重新安装");
-        }
-        String catalogEntry = "BOOT-INF/classes/provider-catalog/providers.json";
-        String text;
-        try (ZipFile jar = new ZipFile(cpJar.toFile(), StandardCharsets.UTF_8)) {
-            ZipEntry entry = jar.getEntry(catalogEntry);
-            if (entry == null) {
-                throw new LauncherException("CP 载荷缺少 " + catalogEntry,
-                        "Control Plane 打包未包含 provider catalog，重新构建安装包");
-            }
-            try (InputStream input = jar.getInputStream(entry)) {
-                text = new String(input.readAllBytes(), StandardCharsets.UTF_8);
-            }
-        } catch (IOException error) {
-            throw new LauncherException("读取 provider catalog 失败：" + error.getMessage(),
-                    "确认 " + cpJar + " 可读且未损坏");
-        }
-        Object parsed;
-        try {
-            parsed = InstanceJson.parseArray(text);
-        } catch (RuntimeException invalid) {
-            throw new LauncherException("provider catalog 不是合法的 JSON 数组：" + invalid.getMessage(),
-                    "重新构建 Control Plane jar；不要手工编辑安装包内 catalog");
-        }
-        Set<String> origins = new java.util.TreeSet<>();
-        for (Object definition : (List<?>) parsed) {
-            if (!(definition instanceof Map<?, ?> map)) continue;
-            collectCatalogOrigin(map, origins);
-            Object supported = map.get("supportedApiTypes");
-            if (supported instanceof List<?> pairs) {
-                for (Object pair : pairs) {
-                    if (pair instanceof Map<?, ?> pairMap) collectCatalogOrigin(pairMap, origins);
-                }
-            }
-        }
-        return String.join(",", origins);
-    }
-
-    private static void collectCatalogOrigin(Map<?, ?> definition, Set<String> origins) {
-        Object raw = definition.get("defaultBaseUrl");
-        if (!(raw instanceof String url) || url.isBlank()) return;
-        try {
-            URI uri = new URI(url.trim());
-            String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
-            String host = uri.getHost();
-            // Public catalog defaults are HTTPS. Loopback entries (Ollama/LM Studio/Magpie) stay
-            // excluded: approving a private/local origin must be an explicit operator action.
-            if (host == null || host.isBlank() || !"https".equals(scheme)) return;
-            String normalized = host.toLowerCase(Locale.ROOT);
-            if (normalized.equals("localhost") || normalized.equals("127.0.0.1")
-                    || normalized.equals("::1")) return;
-            int port = uri.getPort();
-            origins.add(port == -1 ? "https://" + normalized : "https://" + normalized + ":" + port);
-        } catch (URISyntaxException invalid) {
-            throw new LauncherException("provider catalog 含非法 URL：" + url,
-                    "重新构建 Control Plane jar；catalog 的 defaultBaseUrl 必须是绝对 URL");
-        }
     }
 
     private Path pgPayloadDir() {
@@ -4150,26 +4079,10 @@ public final class Launcher {
         String corsOrigin = ownOrigin(cpPort);
         common.put("XIHE_CP_CORS_ALLOWED_ORIGINS", corsOrigin);
         common.put("XIHE_RUNTIME_CORS_ALLOWED_ORIGINS", corsOrigin);
-        // Packaged first install must be able to verify a catalog-default provider. The CP fails
-        // closed when cp.egress.allowed-hosts is empty (application.properties), and this launcher
-        // builds each child env map from scratch, so neither the catalog nor an operator's exported
-        // value would otherwise reach the CP. The default is exactly the catalog's public origins,
-        // derived from the shipped jar; loopback/unspecified endpoints stay excluded. The operator
-        // can still override (or be explicit) with XIHE_CP_EGRESS_ALLOWED_HOSTS.
-        String providerOrigins = System.getenv("XIHE_CP_EGRESS_ALLOWED_HOSTS");
-        if (providerOrigins == null || providerOrigins.isBlank()) {
-            providerOrigins = catalogProviderOrigins(appPayloadDir()
-                    .resolve("cp").resolve("xihe-control-plane.jar"));
-        }
-        common.put("XIHE_CP_EGRESS_ALLOWED_HOSTS", providerOrigins);
-        for (String key : List.of("XIHE_CP_EGRESS_ALLOW_LOOPBACK",
-                "XIHE_CP_EGRESS_ALLOW_PRIVATE",
-                "XIHE_CP_EGRESS_WEB_FETCH_ALLOWED_HOSTS")) {
-            String value = System.getenv(key);
-            if (value != null && !value.isBlank()) {
-                common.put(key, value);
-            }
-        }
+        // Provider egress is an instance config domain now (provider-egress.allowedHosts seeded by
+        // the DB migration), so the launcher no longer injects XIHE_CP_EGRESS_* env at all: an
+        // operator edits the instance config and the next request sees it without a restart.
+        common.put("XIHE_CP_EGRESS_WEB_FETCH_ALLOWED_HOSTS", "");
         // PLAN-0650 A-1/A-3: the five CP security envs plus the three "no dev fallback" switches
         // come from ONE builder, so "what we attest" and "what we pass" cannot drift apart.
         // Secrets are read through requireSecret(): a missing key is a named refusal here instead

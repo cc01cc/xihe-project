@@ -19,10 +19,22 @@ public class TestEgressConfiguration {
     @Bean
     @Primary
     OutboundUrlPolicy testOutboundUrlPolicy(
-            @Value("${cp.egress.allowed-hosts:}") String allowedHosts,
-            @Value("${cp.egress.allow-loopback:false}") boolean allowLoopback,
             @Value("${cp.egress.web-fetch-allowed-hosts:}") String webFetchAllowedHosts) {
         return TestOutboundUrlPolicies.publicResolver(
-                allowedHosts, allowLoopback, webFetchAllowedHosts);
+                EGRESS_TEST_ALLOWED_HOSTS, true, webFetchAllowedHosts);
     }
+
+    /**
+     * Integration fixtures still use the deterministic public resolver; the product policy itself
+     * reads provider-egress from the database, so context tests do not need an allowlist property.
+     * Keep the fixture list broad for existing provider tests, while loopback stays explicit.
+     */
+    private static final String EGRESS_TEST_ALLOWED_HOSTS = String.join(",",
+            "provider.invalid", "127.0.0.1", "localhost",
+            "api.anthropic.com", "api.baichuan-ai.com", "api.cohere.ai", "api.deepseek.com",
+            "api.fireworks.ai", "api.groq.com", "api.lingyiwanwu.com", "api.minimax.cn",
+            "api.mistral.ai", "api.moonshot.cn", "api.openai.com", "api.together.xyz",
+            "api.x.ai", "api.xiaomimimo.com", "ark.cn-beijing.volces.com",
+            "dashscope.aliyuncs.com", "generativelanguage.googleapis.com", "open.bigmodel.cn",
+            "opencode.ai", "openrouter.ai");
 }

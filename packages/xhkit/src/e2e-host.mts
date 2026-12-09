@@ -12,7 +12,6 @@ import { isRestrictedServiceEnvKey } from './lib/service-env.mts'
 import { cpBuildRoot, resolveBuildTargetForStack } from './lib/cp-build-dir.mts'
 import { cpTargetDir, externalCpBuildCheck, gitHead, mavenTargetDirArg } from './lib/cp-build-info.mts'
 import { DEFAULT_REAL_API_BASE, llmEnv } from './lib/llm-env.mts'
-import { cpEgressAllowedHostsForLane } from './lib/cp-egress-env.mts'
 import { chooseBindablePortBase, probePortBindByBinding } from './lib/e2e-port-bind-guard.mts'
 import { decideCpBoot } from './lib/cp-boot-plan.mts'
 import { evaluateSidecar, readSidecar, resolveArtifactTruth, sha256File, verifyJarRepackaged } from './lib/cp-jar-sidecar.mts'
@@ -4058,19 +4057,12 @@ async function main() {
     const useCpJar = cpBootPlan?.mode === 'jar'
     const cpJar = useCpJar ? cpBootPlan.jar.path : null
     const cpNativeExecutable = useCpNative ? cpBootPlan.executable.path : null
-    // task-1209: the e2e profile opens loopback but leaves the provider
-    // allowlist empty, so CP rejects the fake connection this harness creates.
-    // Derive the allowlist from the run's own endpoints; production keeps the
-    // shipped fail-closed default.
-    const cpEgressAllowedHostsValue = cpEgressAllowedHostsForLane({
-      realKey: realXiaomiKey,
-      fakeLlmPort,
-      realApiBase: process.env.XIHE_E2E_REAL_OPENAI_BASE ?? DEFAULT_REAL_API_BASE,
-      // Remote-MCP / OAuth fixtures are reached by both loopback spellings.
-      extraOrigins: [fakeOAuthPort, fakeMcpPort]
-        .filter(Boolean)
-        .flatMap((port) => [`http://127.0.0.1:${port}`, `http://localhost:${port}`]),
-    })
+    // task-2184: provider egress is an instance config domain seeded by V292, so the lane no
+    // longer injects an allowlist env. Fixture origins (fake LLM, remote MCP, OAuth) are granted
+    // through the explicit E2E fixture seed, which writes the same instance keys an admin would.
+    const cpEgressFixtureExtraOrigins = [fakeLlmPort, fakeOAuthPort, fakeMcpPort]
+      .filter(Boolean)
+      .flatMap((port) => [`http://127.0.0.1:${port}`, `http://localhost:${port}`]);
     const commonCpEnv = {
       XIHE_CP_PORT: cpPort,
       // task-1209: CP's InstanceIdentityInitializer is an ApplicationRunner and fails fast when
@@ -4100,7 +4092,24 @@ async function main() {
       // (`event=circuitBreakerOpen service=runtime failureCount=…`); chat runs then fail with no
       // chat-side error line to look at.
       XIHE_CHANNEL_ENABLED: 'true',
-      ...(cpEgressAllowedHostsValue ? { XIHE_CP_EGRESS_ALLOWED_HOSTS: cpEgressAllowedHostsValue } : {}),
+      // Fixture gateways: opt into the same provider-egress instance keys an admin would write.
+      // Once written the lane is closed again, so this never widens the shipped default.
+      ...(cpEgressFixtureExtraOrigins.length > 0
+        ? {
+            SPRING_APPLICATION_JSON: JSON.stringify({
+              'cp': {
+                'egress': {
+                  'fixture-seed': {
+                    'enabled': true,
+                    'loopback': true,
+                    'private': true,
+                    'extra-origins': cpEgressFixtureExtraOrigins.join(','),
+                  },
+                },
+              },
+            }),
+          }
+        : {}),
       // The browser UI and the CP listen on *different* ports in this lane, so every UI call is
       // cross-origin. `SecurityConfig.parseCorsAllowedOrigins` keeps CORS closed unless the
       // launcher supplies exact origins; the packaged path does, the host lane did not. Measured
