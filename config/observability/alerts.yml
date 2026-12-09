@@ -4,9 +4,8 @@
 # thresholds (queue / 5xx / provider / SSE) must not be re-written as
 # literals anywhere else in the repo; validate-alerts.mjs enforces that.
 #
-# Disk watermarks reuse the pre-existing policy 30 / 25 / 20 owned by
-# internal/A03-xihe/scripts/lane-signals.mjs (DISK_H_WARN/CRIT/FLOOR) and
-# are intentionally not changed here.
+# Disk watermarks reuse the pre-existing policy 30 / 25 / 20
+# (DISK_H_WARN/CRIT/FLOOR) and are intentionally not changed here.
 #
 # Every expr names a metric that was observed on the real export; the
 # "# source:" line points at the committed scrape evidence.

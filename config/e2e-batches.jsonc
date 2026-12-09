@@ -2,7 +2,7 @@
   // XH host E2E batch manifest (PLAN-0375 R4, BL-40).
   //
   // One batch = one isolated run with a single llm-mode. `--batch=<name>` on
-  // xhkit l2 batch-plan and scripts/e2e-host.mjs expand `specs`; the batch `llmMode` applies unless
+  // xhkit l2 batch-plan and packages/xhkit/src/e2e-host.mts expand `specs`; the batch `llmMode` applies unless
   // --llm-mode= (or XIHE_E2E_LLM_MODE) is given explicitly. Spec mode gates
   // live in the specs themselves: a run executes the cases whose gate matches
   // the selected mode and skips the rest (that is expected, not a failure).

@@ -93,7 +93,7 @@ one turn span several runs.
 | — | `GET /api/v1/workspaces/{workspaceId}/nested-repos` | user Bearer + Workspace membership | UI「未声明嵌套仓」区（PLAN-0641 T2.5） | — |
 | `/workspaces/current`, `/workspaces`, `/workspaces/{workspaceId}` | `/api/v1/workspaces/...`, `GET /api/v1/workspaces`, `DELETE /api/v1/workspaces/{workspaceId}` | user… | UI… | — |
 | Workspace Agent bindings | `GET /api/v1/workspaces/{workspaceId}/agents`, `PUT /api/v1/workspaces/{workspaceId}/agents/{principalId}` | user Bearer… | UI Workspace… | — |
-| — | `GET /api/v1/agent-principals/{principalId}/memories?workspaceId={workspaceId}&status=active\|retired\|all`, `GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories` | — | — | — |
+| — | `GET /api/v1/agent-principals/{principalId}/memories?workspaceId={workspaceId}&status=active\|retired\|all` | — | — | — |
 | — | `GET/POST /api/v1/agent-principals/{principalId}/presets` | user Bearer + `MANAGE_AGENT_PRINCIPALS`… | UI 0667 角色区块（isSystem 🔒 + scopeName… | — |
 | — | `GET/POST /api/v1/agent-principals/{principalId}/skills`, `/api/v1/skill-bindings` | 同角色面授权… | UI 0667 技能区块（PLAN-0680 加档位… | — |
 | — | `GET /api/v1/presets?workspaceId=` | user Bearer + 上述三原子之一 | PLAN-0667 UI 绑定候选下拉（lane-0659 实测 OWNER… | — |
@@ -238,14 +238,14 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
   - 权限：user Bearer + Workspace membership; writes require independent action grant
   - 调用方：UI Workspace Agent settings
 
-- `GET /api/v1/agent-principals/{principalId}/memories?workspaceId={workspaceId}&status=active|retired|all`, `GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories`,
-  `POST /api/v1/agent-principals/{principalId}/memories?workspaceId={workspaceId}`, `POST /api/v1/workspaces/{workspaceId}/agents/{principalId}/memories`,
+- `GET /api/v1/agent-principals/{principalId}/memories?workspaceId={workspaceId}&status=active|retired|all`,
+  `POST /api/v1/agent-principals/{principalId}/memories?workspaceId={workspaceId}`,
   `PATCH /api/v1/agent-principals/{principalId}/memories/{memoryId}?workspaceId={workspaceId}`, `DELETE /api/v1/agent-principals/{principalId}/memories/{memoryId}?workspaceId={workspaceId}`
   - 来源：Agent memory（读 + 写，PLAN-0629 M1-4 / **M1-5 写面 + V106 去分类**）
-  - 说明：读（**V107 主体级**）： （`workspaceId` 必填、只作授权上下文；缺参 400 `INVALID_REQUEST`。旧 保留为 deprecated 别名，语义相同、不再按工作区分区数据）（默认 `active`；复用 workspace agents 列
+  - 说明：读（**V107 主体级**）：主体级路由的 `workspaceId` 必填、只作授权上下文，缺参 400 `INVALID_REQUEST`（默认 `active`；复用 workspace agents 列
     表的可见性门；`{memories:[…]}` 冻结信封，行含 `id/pinned/createdAt/updatedAt/origin/archived/deletedAt/content`（**V107 起无 workspace 字段**）；**V106 起无 `type` 分类**；`origin` 是 UI 口径
     `manual`(ui/cli)/`run`(tool/passive.*)；candidate 任何模式都不列；不可见与不存在同为 404 `AGENT_PRINCIPAL_NOT_FOUND`；非法 `status` 400 `INVALID_REQUEST` 不静默回落）。写（**V107 主体级**）： （旧
-    deprecated 别名）（`{content, pinned?}`，201 `{memory:{…}}`；`origin=ui`/`sourceRef=userId` 由 CP 注入、`content_sha256` 服务端计算；同规范化内容重复写返回既有行并刷新 `updatedAt`，去重键
+    （`{content, pinned?}`，201 `{memory:{…}}`；`origin=ui`/`sourceRef=userId` 由 CP 注入、`content_sha256` 服务端计算；同规范化内容重复写返回既有行并刷新 `updatedAt`，去重键
     `(principal, content_sha256)`（V107 去掉 workspace 维度，同一主体跨工作区共享一份记忆））、 （`{content?, pinned?}` 至少一项，200 `{memory:{…}}`；改内容重算 hash，撞另一条存量断言 409
     `MEMORY_DUPLICATE`；只对 `status=active` 行可达）、 （**归档**=V99 软删 `deleted_at`，不新增状态值；204，审计 `memory_deleted`，去重键释放后可再写；用 `status=retired|all` 读回）。内容 1..8000 字
     符（规范化后），超限 400 `MEMORY_CONTENT_TOO_LONG`
@@ -449,8 +449,9 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
   - 权限：user Bearer + Workspace membership
   - 调用方：UI/Runtime import flow
 
-- `GET /api/v1/workspaces/import-sources?path=...`
-  - 说明：lists Runtime-visible source directory entries for the UI picker
+- `GET/POST /api/v1/workspaces/import-sources`
+  - `GET ?path=...`：lists Runtime-visible source directory entries for the UI picker
+  - `POST` (task-2198/WUI-028)：creates one directory from `{parentPath,name}` and returns `201 {path}` under `WRITE_INSTANCE_CONTENT`
 
 - `/api/v1/...`
   - 说明：equivalent
@@ -668,9 +669,17 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
 - 说明：**PLAN-0647 该裁定**: body gains optional `workspaceId` — omitted/null with no `X-Workspace-Id` creates a **workspace-less** (pure-chat) session; explicit UUID is an explicit
   workspace <!-- D-678 -->
     surface (membership + write-role gate)，无「首个活跃工作区」fallback。 now requires explicit `agentPrincipalId`, validates active Workspace binding and snapshots principal-grants ∩ Workspace cap;
-    **2026-11-04 P0**：`providerConnectionId`/`modelProvider`/`modelName` 全缺时由 CP 按默认绑定补齐（agent 主体 `defaultModel*` → 生效 `llm-provider` profile），补不到 ⇒ `400 PROVIDER_REQUIRED`（裸会
-    话不再允许落地；显式传值优先，不覆盖）； Session/list/detail views return `agentPrincipalId`; principal-null attachment/import/MCP placeholder Sessions remain possible only through their existing
-    producer paths; `DELETE` returns `409 FORK_REQUEST_IN_PROGRESS` while source snapshot copy is active; `DELETE` records a durable delete intent (V47 `sessions.delete_requested_at`) inside its short
+    **2026-12-09 WUI-037**：缺绑定三件套时仍尝试默认绑定
+    （agent 主体 `defaultModel*` → 生效 `llm-provider` profile）。
+    补不到时创建仍成功并保持未绑定态。
+    连接解析与 `PROVIDER_REQUIRED` 延迟到目标 Agent 的发送/运行 admission。
+    显式传入的连接仍先校验。
+    Session/list/detail views return `agentPrincipalId`;
+    principal-null attachment/import/MCP placeholder Sessions remain possible only through
+    their existing producer paths;
+    `DELETE` returns `409 FORK_REQUEST_IN_PROGRESS` while source snapshot copy is active;
+    `DELETE` records a durable delete intent (V47 `sessions.delete_requested_at`)
+    inside its short
     precheck lock, after which fork claims and mutation guards return `409 SESSION_DELETING` until the row is removed (re-entrant resume, no undo)
   - 权限：user Bearer + current workspace; Session create requires Workspace binding
 
@@ -1000,7 +1009,7 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
 
 | Source route | Target route | Auth | Caller/consumer | 备注 |
 | --- | --- | --- | --- | --- |
-| `/config/**` | `/api/v1/config/**`, `/api/v1/providers`, `PUT /api/v1/config/workspace/{domain}`, `PUT /api/v1/config/workspace-default/{domain}` | user/admin… | UI | — |
+| `/config/**` | `/api/v1/config/**`, `/api/v1/providers`, `PUT /api/v1/workspaces/{workspaceId}/config/{domain}`, `PUT /api/v1/config/workspace-default/{domain}` | user/admin… | UI | — |
 | Config bundle（zip 导入导出） | `GET /api/v1/config/bundle/export`, `POST /api/v1/config/bundle/import` | user Bearer（导出… | DSD-1480 / 该任务最小竖… | — <!-- task-84 --> |
 | Provider catalog | `GET /api/v1/provider-catalog` | user/admin Bearer | PLAN-0591：`catalogRevision` bump `v2`… | — |
 | API Type registry/validator | `GET /api/v1/api-input-types`, `POST /api/v1/api-input-types/{apiTypeId}/versions/{version}/validate` | user/admin Bearer | Immutable Type… | — |
@@ -1018,12 +1027,11 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
 
 #### Provider 路由详细说明
 
-- `/api/v1/config/**`, `/api/v1/providers`, `PUT /api/v1/config/workspace/{domain}`, `PUT /api/v1/config/workspace-default/{domain}`, `DELETE /api/v1/config/workspace-default/{domain}/{key}`,
+- `/api/v1/config/**`, `/api/v1/providers`, `PUT /api/v1/workspaces/{workspaceId}/config/{domain}`,
+  `PUT /api/v1/config/workspace-default/{domain}`, `DELETE /api/v1/config/workspace-default/{domain}/{key}`,
   `GET /config/{domain}?layer=workspace-default`, `GET /config/{domain}/meta`, `/api/v1/config-locks`, `DELETE /config/instance/{domain}/{key}`
-  - 说明：（`instance` / `user` 两层 + **PLAN-0766 共享 `workspace-default` 层** + **已废弃的 `workspace` 层**； 已删除 → `provider-connections` + `provider-catalog`）。**2026-11-10 用户裁定
-（PLAN-0763 该任务）**：workspace 配置层不再属于全局配置 API，工作区级设置将迁入各工作区内； 保留但标 `deprecated: true`，四个 `layer` 参数保留 `workspace` 值并在描述里标注废弃（删 enum <!--
-    task-250 D-800 -->
-属破坏式变更）；移除前置 = ① UI 停止调用 workspace 层（该任务）② 工作区设置页改造上线（该任务）。**PLAN-0766（该裁定）**：`workspace-default` 是部署级共享默认层（wire 值 <!-- task-253
+  - 说明：（`instance` / `user` 两层 + **PLAN-0766 共享 `workspace-default` 层**； 已删除 → `provider-connections` + `provider-catalog`）。workspace 级配置走
+    `PUT /api/v1/workspaces/{workspaceId}/config/{domain}`，全局配置 API 不再接受 `workspace` 层。**PLAN-0766（该裁定）**：`workspace-default` 是部署级共享默认层（wire 值 <!-- task-253
     task-247 D-928 D-931 -->
     `workspace-default`，每键一行、适用于所有工作区）；数据库优先级 `workspace > workspace-default > user > instance`，env overlay 与管理员 lock pin 仍在所有数据库层之上，code default 最后；恰好八个可
     写域 = `WORKSPACE_WRITABLE ∩ UI_DOMAINS`（llm-provider/context-policy/embedding/rag/agent-runtime/approval-policy/agent-templates/job-policy；`context-templates` 是 service-only 内部层，只有自己的
@@ -1050,12 +1058,11 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
   - 来源：API Type registry/validator
   - 调用方：Immutable Type registry and non-persistent bodySource validation
 
-- `GET /api/v1/config/api-request-templates`, `PUT /api/v1/config/{layer}/api-request-templates`, `GET /api/v1/config/{domain}`, `PUT /api/v1/config/{instance|user|workspace}/{domain}`, `/config/**`,
-  `PUT /config/workspace/{domain}`
+- `GET /api/v1/config/api-request-templates`, `PUT /api/v1/config/{layer}/api-request-templates`, `GET /api/v1/config/{domain}`, `PUT /api/v1/config/{instance|user}/{domain}`, `/config/**`
   - 来源：API request templates
 - 说明：（**该缺陷第 3 批 / 2026-11-05 Lead 裁定**：这两条是 与 在 `domain=api-request-templates` 的**具体示例写法（intentionally kept-by-design）**，控制器并不单独注册它们；
   保留是为了把本域的专属 <!-- BL-320 -->
-    query / 不可变修订语义写清楚，删除反而是把"契约更详细"当缺陷）；**2026-11-10 更新**：`{layer}` 的 `workspace` 值仍在契约里但标 deprecated（见 行），移除与 同批；PLAN-0766 的共享默认层对
+    query / 不可变修订语义写清楚，删除反而是把"契约更详细"当缺陷）；PLAN-0766 的共享默认层对
     `api-request-templates` 不可写（不在八域内，400 `DOMAIN_NOT_WORKSPACE_WRITABLE`），该域保持 instance-only
   - 权限：user/admin + owner/workspace ACL
   - 调用方：JSON-string config envelope; immutable published versions, raw drafts, defaults and user Model overrides. `${xh.*}` slot set is machine-pinned by `spec/fixtures/xh-variables.json` (both

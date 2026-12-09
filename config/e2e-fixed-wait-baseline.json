@@ -1,7 +1,7 @@
 {
-  "$comment": "task-133 固定 waitForTimeout 存量基线：只许降。判据与双向 ratchet 见 scripts/check-e2e-timeouts.mjs 文件头；匹配键 = file + 掩码后整行签名（不按行号）。新增调用必须先登记并带 reason；条目失效必须同批删除。",
+  "$comment": "task-133 固定 waitForTimeout 存量基线：只许降。判据与双向 ratchet 见 packages/xhkit/src/gates/check-e2e-timeouts.mts 文件头；匹配键 = file + 掩码后整行签名（不按行号）。新增调用必须先登记并带 reason；条目失效必须同批删除。",
   "version": 1,
-  "generatedBy": "scripts/check-e2e-timeouts.mjs --write-fixed-wait-baseline",
+  "generatedBy": "packages/xhkit/src/gates/check-e2e-timeouts.mts --write-fixed-wait-baseline",
   "generatedAt": "2026-12-07",
   "rule": "packages/ui/AGENTS.md:125 — 新 E2E 禁止固定 sleep/waitForTimeout",
   "scan": "packages/ui/e2e/**/*.{ts,mjs}（注释/字符串先掩码）",

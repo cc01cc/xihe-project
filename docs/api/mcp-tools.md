@@ -314,7 +314,7 @@ an auth or endpoint problem. A `403 MCP_SESSION_INVALID` is expected if you copi
 **Diff the two sides.** Name sets must be identical; `description` must be byte-identical;
 `inputSchema` must agree on property names, `required` lists and leaf types **after resolving `$defs`**
 (§3). A mismatch means either the source registration and the running binary are out of sync (stale
-build — check `dev-stack status --json` / `mise run dev:host:status`) or someone edited one side only.
+build — check `dev-stack status --json` / `mise run dev:status`) or someone edited one side only.
 If only `inputSchema` differs, that is a **true bug**: report it with the file:line of the registration
 and both sides of the schema — do not "fix" this snapshot to match, because the snapshot is the
 evidence. The reusable scripts (static extractor, handshake probe) live in
