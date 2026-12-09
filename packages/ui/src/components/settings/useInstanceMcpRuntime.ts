@@ -56,6 +56,8 @@ export interface NodeDownloadProxyTestResult {
     errorCode: string | null;
 }
 
+export type NodeProxyMode = "system" | "custom" | "direct";
+
 /**
  * 实例 MCP 的 Node 运行时与下载代理状态。面板只保留列表/表单职责；
  * 运行时卡片、安装/卸载确认与代理条目提交都走这里。
@@ -75,6 +77,7 @@ export function useInstanceMcpRuntime(deps: {
     const nodeProxy = ref<NodeDownloadProxyView | null>(null);
     const nodeProxyCause = ref<unknown>(null);
     const nodeProxySubmitting = ref(false);
+    const nodeProxyMode = ref<NodeProxyMode>("system");
     const nodeProxyTest = ref<NodeDownloadProxyTestResult | null>(null);
     const nodeProxyTestCause = ref<unknown>(null);
     const nodeProxyEntry = ref({
@@ -120,6 +123,12 @@ export function useInstanceMcpRuntime(deps: {
 
     function nodeProxyEndpoint(view: NodeDownloadProxyView): string {
         return view.host ? `${view.host}${view.port ? `:${view.port}` : ""}` : "—";
+    }
+
+    function modeFromSelection(selection: string | null | undefined): NodeProxyMode {
+        if (selection === "direct") return "direct";
+        if (typeof selection === "string" && selection.startsWith("proxy:")) return "custom";
+        return "system";
     }
 
     async function loadNodeRuntime(quiet = false): Promise<void> {
@@ -196,6 +205,9 @@ export function useInstanceMcpRuntime(deps: {
         nodeProxyCause.value = null;
         try {
             nodeProxy.value = await request<NodeDownloadProxyView>(`${NODE_RUNTIME_PATH}/proxy`);
+            nodeProxyMode.value = modeFromSelection(
+                nodeProxy.value.instanceDefaultSelection ?? nodeProxy.value.selection,
+            );
             nodeProxyEntry.value = {
                 proxyKey: nodeProxy.value.proxyKey ?? "",
                 url: nodeProxy.value.host
@@ -272,6 +284,33 @@ export function useInstanceMcpRuntime(deps: {
                     }),
                 },
             );
+            nodeProxyMode.value = "custom";
+            toast.success(t("settings.downloadProxy.saved"));
+        } catch (cause) {
+            nodeProxyCause.value = cause;
+        } finally {
+            nodeProxySubmitting.value = false;
+        }
+    }
+
+    async function selectNodeProxyMode(mode: NodeProxyMode): Promise<void> {
+        if (mode === "custom") {
+            nodeProxyMode.value = "custom";
+            return;
+        }
+        if (nodeProxySubmitting.value) return;
+        nodeProxySubmitting.value = true;
+        nodeProxyCause.value = null;
+        try {
+            nodeProxy.value = await request<NodeDownloadProxyView>(`${NODE_RUNTIME_PATH}/proxy`, {
+                method: "PUT",
+                body: JSON.stringify({
+                    defaultSelection: mode,
+                    approvedProxyKeys: [],
+                    allowDirect: true,
+                }),
+            });
+            nodeProxyMode.value = mode;
             toast.success(t("settings.downloadProxy.saved"));
         } catch (cause) {
             nodeProxyCause.value = cause;
@@ -292,6 +331,7 @@ export function useInstanceMcpRuntime(deps: {
         nodeProxy,
         nodeProxyCause,
         nodeProxySubmitting,
+        nodeProxyMode,
         nodeProxyTest,
         nodeProxyTestCause,
         nodeProxyEntry,
@@ -309,5 +349,6 @@ export function useInstanceMcpRuntime(deps: {
         loadNodeProxy,
         testNodeProxy,
         saveNodeProxyEntry,
+        selectNodeProxyMode,
     };
 }

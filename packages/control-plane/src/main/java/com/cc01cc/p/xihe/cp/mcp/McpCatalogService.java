@@ -94,9 +94,11 @@ public class McpCatalogService {
                     "catalog entry " + entry.id() + " is " + entry.availability()
                             + " and cannot be added from this build");
         }
-        String command = entry.command();
-        List<String> args = entry.args() == null ? List.of() : List.copyOf(entry.args());
+        String command = null;
+        List<String> args = null;
         if ("stdio".equals(entry.transport())) {
+            command = entry.command();
+            args = entry.args() == null ? List.of() : List.copyOf(entry.args());
             if (entry.runtime() != null && "node".equalsIgnoreCase(entry.runtime().kind())) {
                 if (runtimes == null) {
                     throw new CpApiException(HttpStatus.CONFLICT,

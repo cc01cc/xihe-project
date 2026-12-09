@@ -215,4 +215,67 @@ describe("InstanceMcpPanel catalog runtime wiring", () => {
         expect(JSON.stringify(body)).not.toContain("proxy-secret");
         wrapper.unmount();
     });
+
+    it("提供系统/自定义/直连三档，并在选择系统或直连时写实例策略", async () => {
+        const wrapper = mount(InstanceMcpPanel, {
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        expect(
+            wrapper.find('[data-testid="instance-node-download-proxy-mode-system"]').exists(),
+        ).toBe(true);
+        expect(
+            wrapper.find('[data-testid="instance-node-download-proxy-mode-custom"]').exists(),
+        ).toBe(true);
+        expect(
+            wrapper.find('[data-testid="instance-node-download-proxy-mode-direct"]').exists(),
+        ).toBe(true);
+        expect(wrapper.find('[data-testid="instance-node-download-proxy-form"]').exists()).toBe(
+            true,
+        );
+
+        await wrapper
+            .get('[data-testid="instance-node-download-proxy-mode-system"]')
+            .setValue(true);
+        await flushPromises();
+
+        let write = mockedRequest.mock.calls.find(
+            ([path, options]) =>
+                String(path).endsWith("/runtimes/node/proxy") &&
+                (options as { method?: string } | undefined)?.method === "PUT",
+        );
+        expect(write).toBeTruthy();
+        expect(
+            JSON.parse(String((write?.[1] as { body?: string } | undefined)?.body)),
+        ).toMatchObject({
+            defaultSelection: "system",
+            approvedProxyKeys: [],
+            allowDirect: true,
+        });
+        expect(wrapper.find('[data-testid="instance-node-download-proxy-form"]').exists()).toBe(
+            false,
+        );
+
+        mockedRequest.mockClear();
+        await wrapper
+            .get('[data-testid="instance-node-download-proxy-mode-direct"]')
+            .setValue(true);
+        await flushPromises();
+
+        write = mockedRequest.mock.calls.find(
+            ([path, options]) =>
+                String(path).endsWith("/runtimes/node/proxy") &&
+                (options as { method?: string } | undefined)?.method === "PUT",
+        );
+        expect(write).toBeTruthy();
+        expect(
+            JSON.parse(String((write?.[1] as { body?: string } | undefined)?.body)),
+        ).toMatchObject({
+            defaultSelection: "direct",
+            approvedProxyKeys: [],
+            allowDirect: true,
+        });
+        wrapper.unmount();
+    });
 });

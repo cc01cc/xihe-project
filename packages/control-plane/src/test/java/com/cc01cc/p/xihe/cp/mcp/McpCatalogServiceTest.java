@@ -20,6 +20,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -135,6 +136,63 @@ class McpCatalogServiceTest {
         assertTrue(service.catalog().entries().stream()
                 .filter(entry -> "playwright".equals(entry.id()))
                 .findFirst().orElseThrow().defaultEnabled());
+    }
+
+    @Test
+    void httpCatalogEntriesCreateWithoutStdioFields() {
+        registry = mock(InstanceMcpRegistryService.class);
+        when(registry.create(eq("admin"), any(UpsertRequest.class)))
+                .thenAnswer(invocation -> viewOf(invocation.getArgument(1)));
+        McpCatalogService service = new McpCatalogService(
+                registry, mock(AuditLogger.class), new ObjectMapper(), "");
+        List<McpCatalogService.CatalogEntry> remoteEntries = service.catalog().entries().stream()
+                .filter(entry -> "http".equals(entry.transport()) || "sse".equals(entry.transport()))
+                .toList();
+        assertFalse(remoteEntries.isEmpty());
+
+        for (McpCatalogService.CatalogEntry entry : remoteEntries) {
+            service.add("admin", entry.id(), new McpCatalogService.AddRequest(null, false));
+        }
+
+        ArgumentCaptor<UpsertRequest> captured = ArgumentCaptor.forClass(UpsertRequest.class);
+        verify(registry, times(remoteEntries.size())).create(eq("admin"), captured.capture());
+        for (UpsertRequest request : captured.getAllValues()) {
+            assertNull(request.command());
+            assertNull(request.args());
+        }
+    }
+
+    @Test
+    void stdioEntriesKeepCommandAndArguments() throws Exception {
+        McpCatalogService service = serviceWith("""
+                {
+                  "version": 1,
+                  "entries": [
+                    {
+                      "id": "local-tool",
+                      "name": "Local tool",
+                      "category": "tools",
+                      "description": "stdio",
+                      "transport": "stdio",
+                      "command": "node",
+                      "args": ["server.js"],
+                      "risk": "low",
+                      "sideEffect": "read",
+                      "defaultEnabled": false,
+                      "availability": "ready"
+                    }
+                  ]
+                }
+                """);
+        when(registry.create(eq("admin"), any(UpsertRequest.class)))
+                .thenAnswer(invocation -> viewOf(invocation.getArgument(1)));
+
+        service.add("admin", "local-tool", null);
+
+        ArgumentCaptor<UpsertRequest> captured = ArgumentCaptor.forClass(UpsertRequest.class);
+        verify(registry).create(eq("admin"), captured.capture());
+        assertEquals("node", captured.getValue().command());
+        assertEquals(List.of("server.js"), captured.getValue().args());
     }
 
     @Test

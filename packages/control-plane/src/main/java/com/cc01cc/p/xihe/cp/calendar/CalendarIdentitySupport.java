@@ -7,6 +7,7 @@ import com.cc01cc.p.xihe.cp.calendar.CalendarEvent.ParticipantRef;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,11 +43,14 @@ public class CalendarIdentitySupport {
     private final CalendarAudit calendarAudit;
     private final ObjectMapper objectMapper;
     private final CalendarOwnerDisclosure ownerDisclosure;
+    private final CalendarDisplayNameDirectory displayNames;
 
+    @Autowired
     public CalendarIdentitySupport(CalendarRepository calendars, CalendarAgentLookup principals,
                                    CalendarAccess access, CalendarWorkspaceAccess workspaces,
                                    CalendarAudit calendarAudit, ObjectMapper objectMapper,
-                                   CalendarOwnerDisclosure ownerDisclosure) {
+                                   CalendarOwnerDisclosure ownerDisclosure,
+                                   CalendarDisplayNameDirectory displayNames) {
         this.calendars = calendars;
         this.principals = principals;
         this.access = access;
@@ -54,6 +58,16 @@ public class CalendarIdentitySupport {
         this.calendarAudit = calendarAudit;
         this.objectMapper = objectMapper;
         this.ownerDisclosure = ownerDisclosure;
+        this.displayNames = displayNames;
+    }
+
+    /** Test seam: name lookup is optional so existing unit fixtures keep their constructor. */
+    CalendarIdentitySupport(CalendarRepository calendars, CalendarAgentLookup principals,
+                            CalendarAccess access, CalendarWorkspaceAccess workspaces,
+                            CalendarAudit calendarAudit, ObjectMapper objectMapper,
+                            CalendarOwnerDisclosure ownerDisclosure) {
+        this(calendars, principals, access, workspaces, calendarAudit, objectMapper,
+                ownerDisclosure, null);
     }
 
     public CalendarSubject resolveHumanCreate(UUID actor, EventInput input, UUID workspaceId) {
@@ -453,7 +467,11 @@ public class CalendarIdentitySupport {
         CalendarSubject row = CalendarSubject.create();
         row.setOwnerPrincipalKind(ownerKind);
         row.setOwnerPrincipalId(ownerId);
-        row.setName(ownerKind + " calendar");
+        String fallback = ownerId.toString().substring(0, 8);
+        String displayName = displayNames == null ? null
+                : displayNames.find(ownerKind, ownerId).orElse(null);
+        row.setName((displayName == null || displayName.isBlank() ? fallback : displayName)
+                + " 的日历");
         row.setTimezone("UTC");
         row.setVisibilityDefault(CalendarVisibility.toJson(objectMapper,
                 CalendarVisibility.defaultSettings()));

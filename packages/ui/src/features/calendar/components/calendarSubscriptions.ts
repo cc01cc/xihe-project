@@ -72,23 +72,26 @@ export function subscriptionsFromCalendars(
     previous: readonly CalendarSubscription[] = [],
 ): CalendarSubscription[] {
     const visibleByCalendar = new Map(previous.map((row) => [row.calendarId, row.visible]));
-    const rows: CalendarSubscription[] = calendars.map((calendar) => ({
-        calendarId: calendar.id,
-        name: calendar.name,
-        ownerPrincipalKind: calendar.ownerPrincipalKind,
-        ownerPrincipalId: calendar.ownerPrincipalId,
-        identity: {
-            key: `${calendar.ownerPrincipalKind}:${calendar.ownerPrincipalId}`,
-            kind: calendar.ownerPrincipalKind,
-            id: calendar.ownerPrincipalId,
-            label: calendar.name,
-        },
-        group: GROUP_BY_ACCESS[calendar.accessGroup],
-        timeVisibility: timeVisibilityOf(calendar.effectiveVisibility),
-        writeEvents: calendar.writeEvents,
-        defaultCalendar: calendar.defaultCalendar,
-        visible: visibleByCalendar.get(calendar.id) ?? true,
-    }));
+    const rows: CalendarSubscription[] = calendars.map((calendar) => {
+        const name = calendarSubscriptionName(calendar);
+        return {
+            calendarId: calendar.id,
+            name,
+            ownerPrincipalKind: calendar.ownerPrincipalKind,
+            ownerPrincipalId: calendar.ownerPrincipalId,
+            identity: {
+                key: `${calendar.ownerPrincipalKind}:${calendar.ownerPrincipalId}`,
+                kind: calendar.ownerPrincipalKind,
+                id: calendar.ownerPrincipalId,
+                label: name,
+            },
+            group: GROUP_BY_ACCESS[calendar.accessGroup],
+            timeVisibility: timeVisibilityOf(calendar.effectiveVisibility),
+            writeEvents: calendar.writeEvents,
+            defaultCalendar: calendar.defaultCalendar,
+            visible: visibleByCalendar.get(calendar.id) ?? true,
+        };
+    });
     return rows.sort(
         (left, right) =>
             CALENDAR_SUBSCRIPTION_GROUPS.indexOf(left.group) -
@@ -96,6 +99,18 @@ export function subscriptionsFromCalendars(
             left.name.localeCompare(right.name) ||
             left.calendarId.localeCompare(right.calendarId),
     );
+}
+
+/**
+ * Pre-V293 rows can still carry the generic seed names. The API only exposes the calendar name
+ * (not a separate owner display name), so the client falls back to a short subject identifier
+ * instead of rendering "human calendar" / "agent calendar" again.
+ */
+function calendarSubscriptionName(calendar: CalendarListEntry): string {
+    const name = calendar.name?.trim() ?? "";
+    if (name && name !== "human calendar" && name !== "agent calendar") return name;
+    const kind = calendar.ownerPrincipalKind === "agent" ? "Agent" : "Human";
+    return `${kind} ${calendar.ownerPrincipalId.slice(0, 8)}`;
 }
 
 export function visibleForSubscriptions(
