@@ -120,9 +120,9 @@ const CROSS_MODULE_DELEGATES = [
     {
         name: "addWorkspacelessSession",
         file: "src/stores/session.ts",
-        line: 238,
-        // 定义体内部刷新：:245 `invalidateReadViews()`（命中判据 a 的 `invalidate*`）。
-        refreshAt: "src/stores/session.ts:245 invalidateReadViews()",
+        line: 240,
+        // 定义体内部刷新：:247 `invalidateReadViews()`（命中判据 a 的 `invalidate*`）。
+        refreshAt: "src/stores/session.ts:247 invalidateReadViews()",
     },
 ];
 
@@ -190,7 +190,7 @@ const EMIT_DELEGATES = [
         functionName: "handleAdd",
         event: "added",
         consumerFile: "src/features/workspace/pages/WorkspaceMembersView.vue",
-        refreshCall: "loadMembers",
+        refreshCall: "onMemberAdded",
     },
 ];
 

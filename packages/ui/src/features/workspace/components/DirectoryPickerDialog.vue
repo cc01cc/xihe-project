@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { api, ApiError } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
+import { validateField } from "../../../lib/formValidation";
 import Dialog from "../../../components/ui/dialog/Dialog.vue";
 import DialogContent from "../../../components/ui/dialog/DialogContent.vue";
 import DialogHeader from "../../../components/ui/dialog/DialogHeader.vue";
@@ -221,6 +222,11 @@ function openCreateDirectory() {
 }
 
 async function createDirectory() {
+    const shared = validateField("workspaceForm.name", newDirectoryName.value);
+    if (shared.primaryIssue) {
+        createError.value = t(shared.primaryIssue.messageKey);
+        return;
+    }
     const issue = newDirectoryIssue.value;
     if (issue !== null) {
         createError.value = directoryNameMessage(issue);
@@ -412,6 +418,7 @@ watch(
                     <div class="flex gap-2">
                         <Input
                             v-model="newDirectoryName"
+                            data-form-field="workspaceForm.name"
                             data-testid="directory-picker-new-name"
                             :placeholder="t('workspace.newDirectoryPlaceholder')"
                             @keyup.enter="createDirectory"

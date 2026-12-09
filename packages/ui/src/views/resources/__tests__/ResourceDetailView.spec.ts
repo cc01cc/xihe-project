@@ -6,8 +6,6 @@ import type * as apiModule from "../../../composables/api";
 import type * as workspaceContextModule from "../../../lib/workspaceContext";
 import ResourceDetailView from "../ResourceDetailView.vue";
 import { i18n } from "../../../i18n";
-import { useAuditStore } from "../../../stores/audit";
-
 /**
  * task-228：详情页**四态 + 数据接线**（组件级）。
  *

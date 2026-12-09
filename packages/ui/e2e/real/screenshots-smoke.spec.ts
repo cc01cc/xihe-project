@@ -18,4 +18,3 @@ test("real stack login page renders and captures a smoke screenshot", async ({ p
     expect(bodyTextLength, "login page rendered no text").toBeGreaterThan(0);
     await expectPlatformScreenshot(page, "real-login-smoke.png");
 });
-

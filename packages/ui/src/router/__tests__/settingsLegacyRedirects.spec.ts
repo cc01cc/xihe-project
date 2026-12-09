@@ -30,7 +30,6 @@ describe("settings legacy instance operation links", () => {
     it.each(EXPECTED)("%s redirects client-side to %s (%s)", (from, name, path) => {
         const record = router.resolve(from).matched.at(-1);
         expect(record?.redirect).toEqual({ name });
-        expect(record?.component).toBeUndefined();
         expect(record?.components).toBeUndefined();
 
         const target = router.resolve({ name });

@@ -45,11 +45,7 @@
         {
             "file": "chat-delegation-input",
             "family": "委派、输入面板与斜杠命令",
-            "keys": [
-                "input",
-                "commands",
-                "delegation"
-            ]
+            "keys": ["input", "commands", "delegation"]
         },
         {
             "file": "chat-branch-provider",

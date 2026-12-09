@@ -409,9 +409,7 @@ test.describe("audit keyboard layer behaviour", () => {
         ).not.toBe("combobox-viewport");
     });
 
-    test("counterfactual: without tabindex the viewport swallows the Tab", async ({
-        page,
-    }) => {
+    test("counterfactual: without tabindex the viewport swallows the Tab", async ({ page }) => {
         await page.goto("/settings/audit", { waitUntil: "load" });
         const trigger = page.getByTestId("settings-audit-status");
         await expect(trigger).toBeVisible({ timeout: LONG_TIMEOUT_MS });
@@ -460,9 +458,7 @@ test.describe("audit keyboard layer behaviour", () => {
         expect((await trigger.innerText()).trim()).toBe(before);
     });
 
-    test("Select Shift+Tab closes the layer and returns focus to the trigger", async ({
-        page,
-    }) => {
+    test("Select Shift+Tab closes the layer and returns focus to the trigger", async ({ page }) => {
         await page.goto("/settings/audit", { waitUntil: "load" });
         const trigger = page.getByTestId("settings-audit-type");
         await trigger.focus();
@@ -478,4 +474,3 @@ test.describe("audit keyboard layer behaviour", () => {
         ).toBe("settings-audit-type");
     });
 });
-

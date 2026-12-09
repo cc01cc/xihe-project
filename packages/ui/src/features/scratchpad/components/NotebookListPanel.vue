@@ -29,7 +29,10 @@ function formatUpdated(value: string): string {
 </script>
 
 <template>
-    <aside class="flex min-h-0 flex-col gap-3 rounded-xl border bg-card p-3" data-testid="scratchpad-list">
+    <aside
+        class="flex min-h-0 flex-col gap-3 rounded-xl border bg-card p-3"
+        data-testid="scratchpad-list"
+    >
         <div class="flex items-center justify-between gap-2">
             <div class="inline-flex rounded-lg border p-0.5">
                 <button
@@ -62,10 +65,15 @@ function formatUpdated(value: string): string {
             </Button>
         </div>
 
-        <div v-if="notebooks.length === 0" class="px-2 py-8 text-center text-sm text-muted-foreground">
-            {{ includeArchived
-                ? t("workspaceNav.scratchpadPage.noArchived")
-                : t("workspaceNav.scratchpadPage.noNotebooks") }}
+        <div
+            v-if="notebooks.length === 0"
+            class="px-2 py-8 text-center text-sm text-muted-foreground"
+        >
+            {{
+                includeArchived
+                    ? t("workspaceNav.scratchpadPage.noArchived")
+                    : t("workspaceNav.scratchpadPage.noNotebooks")
+            }}
         </div>
 
         <ul v-else class="min-h-0 space-y-1 overflow-y-auto" role="list">
@@ -86,12 +94,17 @@ function formatUpdated(value: string): string {
                                 class="size-3.5 shrink-0 text-muted-foreground"
                                 aria-hidden="true"
                             />
-                            <FileText v-else class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                            <FileText
+                                v-else
+                                class="size-3.5 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
                             <span class="truncate text-sm font-medium">{{ notebook.title }}</span>
                         </span>
                         <span class="mt-1 block truncate text-xs text-muted-foreground">
                             {{ formatUpdated(notebook.updatedAt) }} ·
-                            {{ t("workspaceNav.scratchpadPage.statLines") }} {{ notebook.stats.lines }}
+                            {{ t("workspaceNav.scratchpadPage.statLines") }}
+                            {{ notebook.stats.lines }}
                         </span>
                     </button>
                     <Button

@@ -236,7 +236,7 @@ onMounted(() => {
         </p>
 
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <label class="relative min-w-0 flex-1">
+            <div class="relative min-w-0 flex-1">
                 <Search
                     class="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
                     aria-hidden="true"
@@ -248,7 +248,7 @@ onMounted(() => {
                     :placeholder="t('resources.skills.searchPlaceholder')"
                     :aria-label="t('resources.skills.searchPlaceholder')"
                 />
-            </label>
+            </div>
             <div class="flex flex-wrap items-center gap-1.5">
                 <Button
                     v-for="option in filterOptions"

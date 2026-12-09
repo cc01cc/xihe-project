@@ -72,10 +72,9 @@ test.describe("会话矩阵 M5 — 并发排队", () => {
         await expect(page.getByTestId("chat-stop-button"), "run is active").toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
-        await expect(
-            page.getByTestId("chat-queue-button"),
-            "queue affordance appears",
-        ).toBeVisible({ timeout: ACTION_TIMEOUT_MS });
+        await expect(page.getByTestId("chat-queue-button"), "queue affordance appears").toBeVisible(
+            { timeout: ACTION_TIMEOUT_MS },
+        );
 
         // 第二条：排队（wire 断言：follow-ups POST，content 正确，且没有第二个 /chat）。
         await input.fill("第二条任务");
@@ -216,10 +215,9 @@ test.describe("会话矩阵 M7 — 思考过程", () => {
         await expect(page.getByText("纯文本答复"), "answer renders").toBeVisible({
             timeout: LONG_TIMEOUT_MS,
         });
-        await expect(
-            page.getByTestId("process-reasoning"),
-            "no empty reasoning row",
-        ).toHaveCount(0);
+        await expect(page.getByTestId("process-reasoning"), "no empty reasoning row").toHaveCount(
+            0,
+        );
         await pushContextEvent(page, "done", {});
     });
 
@@ -234,4 +232,3 @@ test.describe("会话矩阵 M7 — 思考过程", () => {
         );
     });
 });
-

@@ -709,16 +709,18 @@ test.describe("@host task-2205 scratchpad multi-notebook privacy", () => {
         expect(notebookB.revision).toBe(0);
 
         const readA = await request.get(
-            `${CP_URL}${NOTEBOOK_PATH}/${notebookA.id}/read?mode=lines`, {
-            headers: notebookHeaders(ownerA.accessToken),
+            `${CP_URL}${NOTEBOOK_PATH}/${notebookA.id}/read?mode=lines`,
+            {
+                headers: notebookHeaders(ownerA.accessToken),
             },
         );
         expect(readA.status(), await readA.text()).toBe(200);
         expect(((await readA.json()) as NotebookRead).text).toContain(body);
 
         const readB = await request.get(
-            `${CP_URL}${NOTEBOOK_PATH}/${notebookB.id}/read?mode=lines`, {
-            headers: notebookHeaders(ownerB.accessToken),
+            `${CP_URL}${NOTEBOOK_PATH}/${notebookB.id}/read?mode=lines`,
+            {
+                headers: notebookHeaders(ownerB.accessToken),
             },
         );
         expect(readB.status(), await readB.text()).toBe(200);

@@ -214,8 +214,7 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
 
         // TO 是参与者行 id，不是 agent 主体 id：先解析会话 PRIMARY 的行。
         const primaryRow = (await participants(request)).participants?.find(
-            (row) =>
-                row.principalKind === "AGENT" && row.principalId === primaryPrincipalId,
+            (row) => row.principalKind === "AGENT" && row.principalId === primaryPrincipalId,
         );
         expect(primaryRow, "PRIMARY agent participant row must be resolvable").toBeTruthy();
         primaryParticipantId = primaryRow!.participantId;

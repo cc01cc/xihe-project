@@ -69,15 +69,16 @@ watch(() => [props.original, props.modified, props.language], buildDiffFile, {
                 -{{ deleted }}
             </Badge>
             <span
-                role="group"
+                role="radiogroup"
                 :aria-label="t('resources.modelTemplates.diffViewModeLabel')"
                 class="ml-auto flex items-center gap-1"
             >
                 <Button
                     type="button"
                     size="sm"
+                    role="radio"
+                    :aria-checked="viewMode === 'unified'"
                     :variant="viewMode === 'unified' ? 'secondary' : 'ghost'"
-                    :aria-pressed="viewMode === 'unified'"
                     data-testid="model-template-diff-unified"
                     @click="viewMode = 'unified'"
                 >
@@ -86,8 +87,9 @@ watch(() => [props.original, props.modified, props.language], buildDiffFile, {
                 <Button
                     type="button"
                     size="sm"
+                    role="radio"
+                    :aria-checked="viewMode === 'split'"
                     :variant="viewMode === 'split' ? 'secondary' : 'ghost'"
-                    :aria-pressed="viewMode === 'split'"
                     data-testid="model-template-diff-split"
                     @click="viewMode = 'split'"
                 >

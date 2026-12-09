@@ -60,12 +60,7 @@ const hasUnsavedChanges = computed(() => {
     );
 });
 
-const {
-    promptOpen: leavePromptOpen,
-    setDrafts,
-    keepEditing,
-    discardDrafts,
-} = useDraftLeaveGuard();
+const { promptOpen: leavePromptOpen, setDrafts, keepEditing, discardDrafts } = useDraftLeaveGuard();
 const dialogOpen = computed(() => leavePromptOpen.value || pendingAction.value !== null);
 
 function updateLeaveGuard(): void {
@@ -149,10 +144,11 @@ async function loadList(preferredId?: string): Promise<void> {
         if (sequence !== requestSequence) return;
         notebooks.value = response.notebooks;
         const wanted = preferredId ?? selectedId.value;
-        const next = response.notebooks.find((item) => item.id === wanted)
-            ?? response.notebooks.find((item) => !item.archivedAt)
-            ?? response.notebooks[0]
-            ?? null;
+        const next =
+            response.notebooks.find((item) => item.id === wanted) ??
+            response.notebooks.find((item) => !item.archivedAt) ??
+            response.notebooks[0] ??
+            null;
         if (!next) {
             selectedId.value = null;
             selected.value = null;
@@ -430,9 +426,13 @@ onScopeDispose(() => {
                 >
                     <h2 class="text-lg font-semibold">{{ selectedMeta.title }}</h2>
                     <p class="text-sm text-muted-foreground">
-                        {{ t("workspaceNav.scratchpadPage.archivedHint", {
-                            date: formattedDate(selectedMeta.archivedAt ?? selectedMeta.updatedAt),
-                        }) }}
+                        {{
+                            t("workspaceNav.scratchpadPage.archivedHint", {
+                                date: formattedDate(
+                                    selectedMeta.archivedAt ?? selectedMeta.updatedAt,
+                                ),
+                            })
+                        }}
                     </p>
                     <Button
                         :disabled="restoring"
@@ -440,9 +440,11 @@ onScopeDispose(() => {
                         @click="restoreNotebook(selectedMeta)"
                     >
                         <RotateCcw class="mr-2 size-4" aria-hidden="true" />
-                        {{ restoring
-                            ? t("workspaceNav.scratchpadPage.restoring")
-                            : t("workspaceNav.scratchpadPage.restore") }}
+                        {{
+                            restoring
+                                ? t("workspaceNav.scratchpadPage.restoring")
+                                : t("workspaceNav.scratchpadPage.restore")
+                        }}
                     </Button>
                 </section>
                 <NotebookEditorPanel
@@ -484,7 +486,11 @@ onScopeDispose(() => {
                     <p class="max-w-md text-sm text-muted-foreground">
                         {{ t("workspaceNav.scratchpadPage.emptyBody") }}
                     </p>
-                    <Button :disabled="creating" data-testid="scratchpad-empty-create" @click="createNotebook">
+                    <Button
+                        :disabled="creating"
+                        data-testid="scratchpad-empty-create"
+                        @click="createNotebook"
+                    >
                         {{ t("workspaceNav.scratchpadPage.newNotebook") }}
                     </Button>
                 </div>

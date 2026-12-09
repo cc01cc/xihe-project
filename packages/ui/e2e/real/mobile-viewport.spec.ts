@@ -9,7 +9,10 @@ import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { expectPlatformScreenshot } from "../helpers/visual";
 import { ensureWorkspace } from "./helpers/workspace";
-import { createSessionWithPrincipal, provisionWorkspaceAgentPrincipal } from "./helpers/agent-principal";
+import {
+    createSessionWithPrincipal,
+    provisionWorkspaceAgentPrincipal,
+} from "./helpers/agent-principal";
 
 const SHARED_PASSWORD = process.env.XIHE_E2E_PASSWORD ?? generateE2EPassword();
 

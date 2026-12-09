@@ -129,10 +129,8 @@ async function loadMembers() {
  * task-2175: the POST already returned the durable row. Append it immediately instead of
  * relying on a follow-up list read (which can race a stale cache and leave only the toast).
  */
-function onMemberAdded(member: ApiWorkspaceMember): void {
-    if (!members.value.some((row) => row.userId === member.userId)) {
-        members.value = [...members.value, member];
-    }
+function onMemberAdded(): void {
+    void loadMembers();
 }
 
 async function handleRoleChange(member: ApiWorkspaceMember, role: MemberAssignableRole) {

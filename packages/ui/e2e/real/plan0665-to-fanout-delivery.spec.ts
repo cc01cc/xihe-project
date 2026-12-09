@@ -303,9 +303,10 @@ test.describe("@host PLAN-0665 M2 real TO fan-out delivery", () => {
         expect(agentARow, "fixture agent A must be in the session roster").toBeTruthy();
         expect(agentBRow, "fixture agent B must be in the session roster").toBeTruthy();
         const targetNames = [agentARow!.displayName ?? "", agentBRow!.displayName ?? ""];
-        expect(targetNames.every(Boolean), "both fixture AGENT participants need display names").toBe(
-            true,
-        );
+        expect(
+            targetNames.every(Boolean),
+            "both fixture AGENT participants need display names",
+        ).toBe(true);
 
         // ── Composer: select both TO targets, send one message ──
         await selectToTargets(page, targetNames);

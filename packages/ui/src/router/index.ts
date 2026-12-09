@@ -431,14 +431,8 @@ const router = createRouter({
                     path: "principal-grants",
                     redirect: { name: "settings-presets" },
                 },
-                /**
-                 * Settings IA canonical scheme:
-                 * - config domains: `/settings/{layer}/{domain}`
-                 * - instance operations/security: flat `/settings/{name}`
-                 *
-                 * Old `/settings/instance/{name}` bookmarks redirect to the flat route.
-                 * These are redirect records only; no second page component is registered here.
-                 */
+                // Legacy `/settings/instance/<ops|security>` bookmarks: see
+                // `settingsLegacyRedirects.ts` for the contract and the route list.
                 ...SETTINGS_LEGACY_INSTANCE_OPS_ROUTES,
                 {
                     // V3/V25：层×域矩阵里没有的组合（含手输 URL 与外部书签）⇒ 404 视图。

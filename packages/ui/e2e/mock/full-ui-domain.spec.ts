@@ -953,4 +953,3 @@ test.describe("PLAN-269 full UI acceptance: workspace and mobile", () => {
         await expectPlatformScreenshot(page, "plan-269-screen-capture-attachment.png");
     });
 });
-

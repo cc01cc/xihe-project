@@ -340,7 +340,7 @@ describe("task-2210 SessionAgentGrantPanel", () => {
         const wrapper = mountPanel("");
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="session-agent-grant-workspaceless"]').exists()).toBe(
+        expect(wrapper.find('[data-testid="session-agent-grant-workspaceless"]').exists()).toBe(
             true,
         );
         for (const field of ["mcpServers", "toolNames", "skillIds", "credentialIds"]) {

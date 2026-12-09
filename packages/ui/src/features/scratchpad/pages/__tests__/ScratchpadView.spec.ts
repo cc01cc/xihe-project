@@ -86,10 +86,6 @@ async function mountView(): Promise<VueWrapper> {
     return wrapper;
 }
 
-function bodyOf(call: number): Record<string, unknown> {
-    return JSON.parse(String(requestMock.mock.calls[call]?.[1]?.body ?? "{}"));
-}
-
 beforeEach(() => {
     requestMock.mockReset();
     requestMock.mockImplementation(async (path, options) => {
@@ -144,7 +140,9 @@ describe("ScratchpadView multi-notebook", () => {
 
         expect(requestMock).toHaveBeenCalledWith("/scratchpad/notebooks?includeArchived=false");
         expect(requestMock).toHaveBeenCalledWith("/scratchpad/notebooks/notebook-a");
-        expect(wrapper.find('[data-testid="scratchpad-item-notebook-a"]').text()).toContain("Alpha");
+        expect(wrapper.find('[data-testid="scratchpad-item-notebook-a"]').text()).toContain(
+            "Alpha",
+        );
         expect(
             (wrapper.find('[data-testid="scratchpad-body-input"]').element as HTMLTextAreaElement)
                 .value,
@@ -196,10 +194,12 @@ describe("ScratchpadView multi-notebook", () => {
 
         const archive = requestMock.mock.calls.find(([path]) => String(path).includes("/archive"));
         expect(archive).toBeTruthy();
-        expect(requestMock.mock.calls.some(([path]) => String(path).includes("replace-range")))
-            .toBe(false);
-        expect(requestMock.mock.calls.some(([path]) => String(path).includes("/clear")))
-            .toBe(false);
+        expect(
+            requestMock.mock.calls.some(([path]) => String(path).includes("replace-range")),
+        ).toBe(false);
+        expect(requestMock.mock.calls.some(([path]) => String(path).includes("/clear"))).toBe(
+            false,
+        );
     });
 
     it("shows archived notebooks with a restore action", async () => {

@@ -152,9 +152,7 @@ const ROLE_KEYS: Record<SessionParticipantRole, string> = {
 };
 
 /** task-1528：OWNER 是派生的会话所有者标签，不写策略也不可移除。 */
-const roleImmutable = computed(
-    () => props.participant.role === "OWNER",
-);
+const roleImmutable = computed(() => props.participant.role === "OWNER");
 
 const WAKE_KEYS: Record<ParticipantWakePolicy, string> = {
     ALL_MESSAGES: "workspace.participantWakeAllMessages",

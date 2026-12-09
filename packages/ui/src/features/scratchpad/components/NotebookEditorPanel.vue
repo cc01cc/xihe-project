@@ -43,7 +43,10 @@ const TTL_OPTIONS = [3, 7, 14] as const;
     <section class="flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 sm:p-5">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div class="min-w-0 flex-1">
-                <label for="scratchpad-title" class="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                    for="scratchpad-title"
+                    class="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                     {{ t("workspaceNav.scratchpadPage.titleLabel") }}
                 </label>
                 <Input
@@ -55,7 +58,10 @@ const TTL_OPTIONS = [3, 7, 14] as const;
                 />
             </div>
             <div class="w-40">
-                <label for="scratchpad-ttl" class="mb-1 block text-xs font-medium text-muted-foreground">
+                <label
+                    for="scratchpad-ttl"
+                    class="mb-1 block text-xs font-medium text-muted-foreground"
+                >
                     {{ t("workspaceNav.scratchpadPage.ttlLabel") }}
                 </label>
                 <Select
@@ -76,7 +82,10 @@ const TTL_OPTIONS = [3, 7, 14] as const;
         </div>
 
         <div>
-            <label for="scratchpad-body" class="mb-1 block text-xs font-medium text-muted-foreground">
+            <label
+                for="scratchpad-body"
+                class="mb-1 block text-xs font-medium text-muted-foreground"
+            >
                 {{ t("workspaceNav.scratchpadPage.bodyLabel") }}
             </label>
             <Textarea

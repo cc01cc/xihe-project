@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { i18n } from "../../../../i18n";
 import SessionParticipantsPanel from "../SessionParticipantsPanel.vue";
-import { findSelectRoot, selectModelValue, setSelectValue } from "../../../../test-utils/select";
+import { findSelectRoot, setSelectValue } from "../../../../test-utils/select";
 import { SelectItem } from "@/components/ui/select";
 import { useUserQuestionsStore } from "../../stores/userQuestions";
 import type {
@@ -393,9 +393,7 @@ describe("SessionParticipantsPanel T3.6/T3.7 and policy editing (PLAN-0623)", ()
         const wrapper = mountPanel();
         await flushPromises();
 
-        expect(wrapper.find('[data-testid="participant-wake-select-p-agent"]').exists()).toBe(
-            true,
-        );
+        expect(wrapper.find('[data-testid="participant-wake-select-p-agent"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="participant-mention-p-agent"]').exists()).toBe(true);
     });
 
