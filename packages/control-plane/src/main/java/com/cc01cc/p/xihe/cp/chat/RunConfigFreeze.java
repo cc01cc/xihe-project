@@ -104,6 +104,7 @@ public class RunConfigFreeze {
                 fingerprint(provider, model, providerConnectionId, connectionRevision));
         run.setPermissionSnapshot(permissionPath(run, session, !bound, responder));
         freezeWorkingRoot(run, session);
+        PinnedSnapshotBinder.bind(run, providerConnections, providerConnectionId, connectionRevision);
         assertFrozenAgrees(run, providerConnectionId, connectionRevision);
     }
 
