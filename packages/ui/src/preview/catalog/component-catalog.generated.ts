@@ -141,7 +141,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "AlertDialog",
                     path: "src/components/ui/alert-dialog/AlertDialog.vue",
-                    usageCount: 84,
+                    usageCount: 81,
                     usedBy: [
                         "components/settings/AgentPrincipalDetailDrawer.vue",
                         "components/settings/InstanceCredentialsPanel.vue",
@@ -178,7 +178,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "AlertDialogCancel",
                     path: "src/components/ui/alert-dialog/AlertDialogCancel.vue",
-                    usageCount: 69,
+                    usageCount: 66,
                     usedBy: [
                         "components/settings/AgentPrincipalDetailDrawer.vue",
                         "components/settings/InstanceCredentialsPanel.vue",
@@ -198,7 +198,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "AlertDialogContent",
                     path: "src/components/ui/alert-dialog/AlertDialogContent.vue",
-                    usageCount: 79,
+                    usageCount: 76,
                     usedBy: [
                         "components/settings/AgentPrincipalDetailDrawer.vue",
                         "components/settings/InstanceCredentialsPanel.vue",
@@ -218,7 +218,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "AlertDialogDescription",
                     path: "src/components/ui/alert-dialog/AlertDialogDescription.vue",
-                    usageCount: 77,
+                    usageCount: 74,
                     usedBy: [
                         "components/settings/AgentPrincipalDetailDrawer.vue",
                         "components/settings/InstanceCredentialsPanel.vue",
@@ -238,7 +238,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "AlertDialogFooter",
                     path: "src/components/ui/alert-dialog/AlertDialogFooter.vue",
-                    usageCount: 73,
+                    usageCount: 70,
                     usedBy: [
                         "components/settings/AgentPrincipalDetailDrawer.vue",
                         "components/settings/InstanceCredentialsPanel.vue",
@@ -258,7 +258,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "AlertDialogHeader",
                     path: "src/components/ui/alert-dialog/AlertDialogHeader.vue",
-                    usageCount: 73,
+                    usageCount: 70,
                     usedBy: [
                         "components/settings/AgentPrincipalDetailDrawer.vue",
                         "components/settings/InstanceCredentialsPanel.vue",
@@ -285,7 +285,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "AlertDialogTitle",
                     path: "src/components/ui/alert-dialog/AlertDialogTitle.vue",
-                    usageCount: 77,
+                    usageCount: 74,
                     usedBy: [
                         "components/settings/AgentPrincipalDetailDrawer.vue",
                         "components/settings/InstanceCredentialsPanel.vue",
@@ -401,13 +401,13 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "components/resources/WorkspaceSkillsPanel.vue",
                         "components/settings/AgentPrincipalDetailDrawer.vue",
                         "components/settings/AgentPrincipalGovernanceSummary.vue",
-                        "components/settings/AgentPrincipalSessionsTable.vue",
                         "components/settings/AgentPrincipalsPanel.vue",
                         "components/settings/AgentRoleBindingsSection.vue",
                         "components/settings/AgentTemplateDetailDrawer.vue",
                         "components/settings/InstanceCredentialsPanel.vue",
                         "components/settings/InstanceMcpCatalogSection.vue",
                         "components/settings/InstanceMcpNodeRuntimeCard.vue",
+                        "components/settings/InstanceMcpServerTable.vue",
                     ],
                     hasLivePreview: true,
                 },
@@ -525,7 +525,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "Button",
                     path: "src/components/ui/button/Button.vue",
-                    usageCount: 1087,
+                    usageCount: 1073,
                     usedBy: [
                         "components/ShortIdText.vue",
                         "components/resources/InstanceAgentSkillsDialog.vue",
@@ -655,10 +655,9 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "Checkbox",
                     path: "src/components/ui/checkbox/Checkbox.vue",
-                    usageCount: 17,
+                    usageCount: 14,
                     usedBy: [
                         "components/settings/AgentModelBindingFields.vue",
-                        "components/settings/AgentWorkspaceBindingsPanel.vue",
                         "components/settings/RoleEditorDialog.vue",
                         "components/settings/instance-agents/InstanceAgentEditDialog.vue",
                         "features/org-members/components/OrgMemberAccessSection.vue",
@@ -676,12 +675,11 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "Collapsible",
                     path: "src/components/ui/collapsible/Collapsible.vue",
-                    usageCount: 92,
+                    usageCount: 89,
                     usedBy: [
                         "components/resources/PersonalSkillsPanel.vue",
                         "components/resources/WorkspaceSkillsPanel.vue",
                         "components/settings/AgentPrincipalDetailErrorBlock.vue",
-                        "components/settings/AgentWorkspaceBindingsPanel.vue",
                         "components/settings/SettingsSidebar.vue",
                         "components/settings/SkillsImportDialog.vue",
                         "components/settings/SkillsPanel.vue",
@@ -690,18 +688,18 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "features/workspace/chat/components/ChatSteerBanner.vue",
                         "features/workspace/chat/components/TeamBoardRow.vue",
                         "features/workspace/components/DiffViewer.vue",
+                        "features/workspace/components/WorkspaceAgentSessionNotices.vue",
                     ],
                     hasLivePreview: false,
                 },
                 {
                     name: "CollapsibleContent",
                     path: "src/components/ui/collapsible/CollapsibleContent.vue",
-                    usageCount: 92,
+                    usageCount: 89,
                     usedBy: [
                         "components/resources/PersonalSkillsPanel.vue",
                         "components/resources/WorkspaceSkillsPanel.vue",
                         "components/settings/AgentPrincipalDetailErrorBlock.vue",
-                        "components/settings/AgentWorkspaceBindingsPanel.vue",
                         "components/settings/SettingsSidebar.vue",
                         "components/settings/SkillsImportDialog.vue",
                         "components/settings/SkillsPanel.vue",
@@ -710,18 +708,18 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "features/workspace/chat/components/ChatSteerBanner.vue",
                         "features/workspace/chat/components/TeamBoardRow.vue",
                         "features/workspace/components/DiffViewer.vue",
+                        "features/workspace/components/WorkspaceAgentSessionNotices.vue",
                     ],
                     hasLivePreview: false,
                 },
                 {
                     name: "CollapsibleTrigger",
                     path: "src/components/ui/collapsible/CollapsibleTrigger.vue",
-                    usageCount: 91,
+                    usageCount: 88,
                     usedBy: [
                         "components/resources/PersonalSkillsPanel.vue",
                         "components/resources/WorkspaceSkillsPanel.vue",
                         "components/settings/AgentPrincipalDetailErrorBlock.vue",
-                        "components/settings/AgentWorkspaceBindingsPanel.vue",
                         "components/settings/SettingsSidebar.vue",
                         "components/settings/SkillsImportDialog.vue",
                         "components/settings/SkillsPanel.vue",
@@ -730,6 +728,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "features/workspace/chat/components/ChatSteerBanner.vue",
                         "features/workspace/chat/components/TeamBoardRow.vue",
                         "features/workspace/components/DiffViewer.vue",
+                        "features/workspace/components/WorkspaceAgentSessionNotices.vue",
                     ],
                     hasLivePreview: false,
                 },
@@ -1916,10 +1915,9 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "Select",
                     path: "src/components/ui/select/Select.vue",
-                    usageCount: 282,
+                    usageCount: 276,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
-                        "components/settings/AgentDelegatedSessionsTable.vue",
                         "components/settings/AgentModelBindingFields.vue",
                         "components/settings/AgentRoleBindingsSection.vue",
                         "components/settings/AgentTemplatesPanel.vue",
@@ -1930,16 +1928,16 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "components/settings/ContextTemplatesPanelProbeBar.vue",
                         "components/settings/EmbeddingSettingsPanel.vue",
                         "components/settings/InstanceCredentialsPanel.vue",
+                        "components/settings/InstanceMcpFormDialog.vue",
                     ],
                     hasLivePreview: false,
                 },
                 {
                     name: "SelectContent",
                     path: "src/components/ui/select/SelectContent.vue",
-                    usageCount: 222,
+                    usageCount: 216,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
-                        "components/settings/AgentDelegatedSessionsTable.vue",
                         "components/settings/AgentModelBindingFields.vue",
                         "components/settings/AgentRoleBindingsSection.vue",
                         "components/settings/AgentTemplatesPanel.vue",
@@ -1950,6 +1948,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "components/settings/ContextTemplatesPanelProbeBar.vue",
                         "components/settings/EmbeddingSettingsPanel.vue",
                         "components/settings/InstanceCredentialsPanel.vue",
+                        "components/settings/InstanceMcpFormDialog.vue",
                     ],
                     hasLivePreview: false,
                 },
@@ -1963,10 +1962,9 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "SelectItem",
                     path: "src/components/ui/select/SelectItem.vue",
-                    usageCount: 342,
+                    usageCount: 336,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
-                        "components/settings/AgentDelegatedSessionsTable.vue",
                         "components/settings/AgentModelBindingFields.vue",
                         "components/settings/AgentRoleBindingsSection.vue",
                         "components/settings/AgentTemplatesPanel.vue",
@@ -1977,6 +1975,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "components/settings/ContextTemplatesPanelProbeBar.vue",
                         "components/settings/EmbeddingSettingsPanel.vue",
                         "components/settings/InstanceCredentialsPanel.vue",
+                        "components/settings/InstanceMcpFormDialog.vue",
                     ],
                     hasLivePreview: false,
                 },
@@ -2018,10 +2017,9 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "SelectTrigger",
                     path: "src/components/ui/select/SelectTrigger.vue",
-                    usageCount: 223,
+                    usageCount: 217,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
-                        "components/settings/AgentDelegatedSessionsTable.vue",
                         "components/settings/AgentModelBindingFields.vue",
                         "components/settings/AgentRoleBindingsSection.vue",
                         "components/settings/AgentTemplatesPanel.vue",
@@ -2032,16 +2030,16 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "components/settings/ContextTemplatesPanelProbeBar.vue",
                         "components/settings/EmbeddingSettingsPanel.vue",
                         "components/settings/InstanceCredentialsPanel.vue",
+                        "components/settings/InstanceMcpFormDialog.vue",
                     ],
                     hasLivePreview: false,
                 },
                 {
                     name: "SelectValue",
                     path: "src/components/ui/select/SelectValue.vue",
-                    usageCount: 154,
+                    usageCount: 150,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
-                        "components/settings/AgentDelegatedSessionsTable.vue",
                         "components/settings/AgentModelBindingFields.vue",
                         "components/settings/AgentRoleBindingsSection.vue",
                         "components/settings/AgentTemplatesPanel.vue",
@@ -2052,6 +2050,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                         "components/settings/ContextTemplatesPanelProbeBar.vue",
                         "components/settings/EmbeddingSettingsPanel.vue",
                         "components/settings/InstanceCredentialsPanel.vue",
+                        "components/settings/InstanceMcpFormDialog.vue",
                     ],
                     hasLivePreview: false,
                 },
@@ -2268,10 +2267,11 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "SidebarGroupLabel",
                     path: "src/components/ui/sidebar/SidebarGroupLabel.vue",
-                    usageCount: 14,
+                    usageCount: 17,
                     usedBy: [
                         "components/settings/SettingsResourceNav.vue",
                         "components/settings/SettingsSidebar.vue",
+                        "features/resources/components/ResourceNav.vue",
                     ],
                     hasLivePreview: false,
                 },
@@ -2303,11 +2303,12 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "SidebarMenu",
                     path: "src/components/ui/sidebar/SidebarMenu.vue",
-                    usageCount: 21,
+                    usageCount: 24,
                     usedBy: [
                         "components/settings/SettingsResourceNav.vue",
                         "components/settings/SettingsSidebar.vue",
                         "components/sidebar/GlobalRail.vue",
+                        "features/resources/components/ResourceNav.vue",
                     ],
                     hasLivePreview: false,
                 },
@@ -2328,12 +2329,13 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "SidebarMenuButton",
                     path: "src/components/ui/sidebar/SidebarMenuButton.vue",
-                    usageCount: 32,
+                    usageCount: 36,
                     usedBy: [
                         "components/settings/SettingsResourceNav.vue",
                         "components/settings/SettingsSidebar.vue",
                         "components/sidebar/GlobalRail.vue",
                         "components/sidebar/GlobalRailModule.vue",
+                        "features/resources/components/ResourceNav.vue",
                         "layouts/ResourcesLayout.vue",
                     ],
                     hasLivePreview: false,
@@ -2348,12 +2350,13 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "SidebarMenuItem",
                     path: "src/components/ui/sidebar/SidebarMenuItem.vue",
-                    usageCount: 21,
+                    usageCount: 24,
                     usedBy: [
                         "components/settings/SettingsResourceNav.vue",
                         "components/settings/SettingsSidebar.vue",
                         "components/sidebar/GlobalRail.vue",
                         "components/sidebar/GlobalRailModule.vue",
+                        "features/resources/components/ResourceNav.vue",
                     ],
                     hasLivePreview: false,
                 },

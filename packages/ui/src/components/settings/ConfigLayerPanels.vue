@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch, watchEffect } from "vue";
 import { useI18n } from "vue-i18n";
-import { RouterLink } from "vue-router";
 import { toast } from "vue-sonner";
 import {
     useConfigStore,
@@ -26,7 +25,6 @@ import { parseLlmProfileValue } from "../../services/llmProviderProfile";
 import { usesOwnCredential } from "./llmProfileNotices";
 import { DOMAIN_LABEL_KEY } from "../../lib/settingsIa";
 import ModelConfigOverridesSection from "./ModelConfigOverridesSection.vue";
-import SettingsSectionCard from "./SettingsSectionCard.vue";
 import {
     CONTEXT_POLICY_DOMAIN,
     DEFAULTS_KEY,
@@ -621,9 +619,9 @@ const editableFieldCount = computed<number>(() => {
     // 那两层**没有**可编辑字段（面板根本不渲染，见下方分派守卫），不是"渲染了但禁用"。
     if (domain === "embedding") return isEmbeddingWriteLayer(props.layer) ? 1 : 0;
     // task-1411：合并域 = 专用面板字段数 + 通用表单字段数，两者都算。
-    // model-config：ProviderHub 0 + API 请求模板 3（类型/名称/正文）+ context-policy 的 typed 叶子。
+    // model-config：ProviderHub 0 + context-policy 的 typed 叶子；模板编辑已只在资源区。
     // task-2073：agent-config 不再挂旧模板/角色编辑器，本域只数通用运行阈值。
-    const dedicated = domain === "model-config" ? 3 : 0;
+    const dedicated = 0;
     const meta = configStore.layerMeta[props.layer]?.[domain] ?? {};
     const envLocked = envLockedFor(domain);
     return (
@@ -994,19 +992,6 @@ async function handleReset(domain: string, key: string) {
                     />
                 </template>
             </ConfigDomainPanel>
-            <SettingsSectionCard
-                data-testid="model-templates-moved"
-                :title="t('settings.ia.modelSectionTemplates')"
-                :description="t('settings.ia.modelTemplatesMovedBody')"
-                :heading-level="3"
-            >
-                <RouterLink
-                    to="/resources/model-templates"
-                    class="inline-flex items-center rounded-md border px-3 py-2 text-sm hover:bg-muted"
-                >
-                    {{ t("settings.ia.modelTemplatesMovedAction") }}
-                </RouterLink>
-            </SettingsSectionCard>
         </template>
         <template v-else-if="domain === 'agent-config'">
             <AgentTemplatesPanel

@@ -7,6 +7,13 @@ export const i18nRoot = "settings";
 
 export const shardMessages = {
     "zh-Hans": {
+        title: "设置",
+        model: "模型配置",
+        theme: "主题设置",
+        mcp: "MCP 服务",
+        config: "配置管理",
+        knowledge: "知识库",
+        dataControls: "数据管理",
         colorScheme: {
             title: "配色方案",
             hint: "选中后立即生效，并记住你的选择。",
@@ -185,11 +192,6 @@ export const shardMessages = {
             modelSectionOverrides: "按模型覆盖",
             modelSectionContext: "上下文策略",
             modelSectionContextHint: "决定上下文何时压缩、保留多少，以及按模型如何覆盖。",
-            modelSectionTemplates: "API 请求模板",
-            modelSectionTemplatesHint: "决定发给模型的请求体如何拼装。",
-            modelTemplatesMovedBody:
-                "请求模板的创建、复制与发布已迁到资源区；本页只保留连接默认与按模型绑定。",
-            modelTemplatesMovedAction: "前往资源区管理请求模板",
             // H4：组徽标数**入口数**、行徽标才数**字段数**。
             entryCount: "{count} 个入口",
             groupOps: "实例运维",
@@ -297,18 +299,15 @@ export const shardMessages = {
             menuButton: "目录",
             closeMenu: "关闭目录",
         },
-        title: "设置",
-        model: "模型配置",
-        theme: "主题设置",
-        mcp: "MCP 服务",
-        config: "配置管理",
-        knowledge: "知识库",
-        dataControls: "数据管理",
-        configTab: "配置管理",
-        tabUser: "用户",
-        tabInstance: "实例",
     },
     en: {
+        title: "Settings",
+        model: "Model Config",
+        theme: "Theme",
+        mcp: "MCP Servers",
+        config: "Config",
+        knowledge: "Knowledge Base",
+        dataControls: "Data Controls",
         colorScheme: {
             title: "Color scheme",
             hint: "Picking one applies immediately and is remembered.",
@@ -494,11 +493,6 @@ export const shardMessages = {
             modelSectionContext: "Context policy",
             modelSectionContextHint:
                 "When context is compacted, how much is kept, and per-model overrides.",
-            modelSectionTemplates: "API request templates",
-            modelSectionTemplatesHint: "How the request body sent to the model is assembled.",
-            modelTemplatesMovedBody:
-                "Creating, copying and publishing request templates now lives in Resources. This page keeps connection defaults and per-model bindings.",
-            modelTemplatesMovedAction: "Manage request templates in Resources",
             entryCount: "{count} entries",
             groupOps: "Instance operations",
             groupSecurity: "Security & permissions",
@@ -587,15 +581,5 @@ export const shardMessages = {
             menuButton: "Contents",
             closeMenu: "Close contents",
         },
-        title: "Settings",
-        model: "Model Config",
-        theme: "Theme",
-        mcp: "MCP Servers",
-        config: "Config",
-        knowledge: "Knowledge Base",
-        dataControls: "Data Controls",
-        configTab: "Config",
-        tabUser: "User",
-        tabInstance: "Instance",
     },
 };

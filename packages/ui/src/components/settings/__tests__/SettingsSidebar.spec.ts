@@ -82,7 +82,6 @@ const messages = {
             domainLogging: "日志",
             domainApprovalPolicy: "审批策略",
             domainAgentTemplates: "智能体模板",
-            domainContextTemplates: "API 请求模板",
             domainJobPolicy: "任务策略",
             ia: {
                 layerInstance: "实例配置",

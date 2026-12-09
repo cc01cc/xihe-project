@@ -8,9 +8,15 @@
  * <p><b>覆盖任务面</b>（task-846 要求至少 chat / members / settings / auth；task-855 扩到
  * 三处净差文件）：
  * chat = `features/workspace/chat/**`；members = `WorkspaceMembersPanel.vue`；
- * settings = `ConfigLayerPanels.vue` + `ConfigSettings.vue`；auth = `stores/auth.ts` +
+ * settings = `ConfigLayerPanels.vue`(组件面) + `DataControlsView.vue`(页)；auth = `stores/auth.ts` +
  * `views/auth/**`；error-followup = `AgentPrincipalsPanel.vue` + `roleErrorMessages.ts` +
  * `WorkspaceAgentsPanel.vue`。</p>
+ *
+ * <p><b>task-2167 ui lane：settings 的页文件换了，判定不缩小</b>：原第 2 条指向已移除的死页
+ * `views/settings/ConfigSettings.vue`（当时导出/导入文案的唯一落点）；死页删除后，同一段
+ * 导出/导入/错误文案的现行落点是 `views/settings/DataControlsView.vue`，组件面
+ * `ConfigLayerPanels.vue` 保持不变。**不是白名单、也没删面**：第 2 个用例照旧逐行全量扫这两个
+ * 文件，`DataControlsView.vue` 出现原始 `.message` 或硬编码英文同样判红。</p>
  *
  * <p><b>为什么门文件放在 chat 目录</b>：task-846 的写域是
  * `packages/ui/src/features/workspace/chat`，扫描面不限于本目录（只读其他文件）。
@@ -26,7 +32,7 @@ const SRC = resolve(process.cwd(), "src");
 const FACE_ROOTS: Record<string, string[]> = {
     chat: ["features/workspace/chat"],
     members: ["features/workspace/components/WorkspaceMembersPanel.vue"],
-    settings: ["components/settings/ConfigLayerPanels.vue", "views/settings/ConfigSettings.vue"],
+    settings: ["components/settings/ConfigLayerPanels.vue", "views/settings/DataControlsView.vue"],
     auth: ["stores/auth.ts", "views/auth"],
     "error-followup": [
         "components/settings/AgentPrincipalsPanel.vue",

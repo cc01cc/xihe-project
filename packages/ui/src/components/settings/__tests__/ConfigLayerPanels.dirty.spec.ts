@@ -7,7 +7,7 @@ import { i18n } from "../../../i18n";
 import { useConfigStore } from "../../../stores/config";
 
 /**
- * task-26：四个**专用面板**（ProviderHub / ContextTemplatesPanel /
+ * task-26：三个**专用面板**（ProviderHub /
  * EmbeddingSettingsPanel / ContextModelOverrides）的脏状态必须汇进 task-190 J1 的**同一张**
  * 聚合表（\`ConfigLayerPanels.draftDomains\`），再经 \`dirty-change\` 喂给路由离开守卫。
  *
@@ -17,7 +17,6 @@ import { useConfigStore } from "../../../stores/config";
  */
 const DIRTY_PANELS = [
     { domain: "model-config", name: "ProviderHub" },
-    { domain: "model-config", name: "ContextTemplatesPanel" },
     { domain: "embedding", name: "EmbeddingSettingsPanel" },
     { domain: "model-config", name: "ContextModelOverrides" },
 ] as const;
@@ -52,7 +51,6 @@ const DomainPanelStub = defineComponent({
 
 const stubs = {
     ProviderHub: panelStub("ProviderHub"),
-    ContextTemplatesPanel: panelStub("ContextTemplatesPanel"),
     EmbeddingSettingsPanel: panelStub("EmbeddingSettingsPanel"),
     ContextModelOverrides: panelStub("ContextModelOverrides"),
     ConfigDomainPanel: DomainPanelStub,

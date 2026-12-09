@@ -110,8 +110,8 @@ describe("ConfigLayerPanels model-config 域分派（task-284 / D-1140）", () =
         expect(wrapper.findComponent(DomainPanelStub).props("domain")).toBe("model-config");
         // 「前往个人层管理连接」入口随同构撤掉：实例层自己就有连接管理。
         expect(wrapper.find("[data-testid='provider-instance-go-user']").exists()).toBe(false);
-        // task-1411：M = 模板 3 + context-policy 13 个 typed 叶子 = 16（连接管理本身仍 0）。
-        expect(wrapper.emitted("editable-count")?.at(-1)).toEqual([16]);
+        // task-2164：模板编辑器只在资源区；M = context-policy 13 个 typed 叶子（连接管理本身仍 0）。
+        expect(wrapper.emitted("editable-count")?.at(-1)).toEqual([13]);
     });
 
     it("user 层渲染同一个 ProviderHub(layer=user, scope=USER)，行为不变", async () => {
@@ -120,7 +120,7 @@ describe("ConfigLayerPanels model-config 域分派（task-284 / D-1140）", () =
         expect(wrapper.findComponent(ProviderHubStub).props("layer")).toBe("user");
         expect(wrapper.findComponent(ProviderHubStub).props("scope")).toBe("USER");
         expect(wrapper.findComponent(LlmDefaultPanelStub).exists()).toBe(false);
-        expect(wrapper.emitted("editable-count")?.at(-1)).toEqual([16]);
+        expect(wrapper.emitted("editable-count")?.at(-1)).toEqual([13]);
     });
 
     // task-227 ⑨ 类 H-04：分区卡不再是手搓 `border rounded-lg` + 灰头 div + 自造 h3，

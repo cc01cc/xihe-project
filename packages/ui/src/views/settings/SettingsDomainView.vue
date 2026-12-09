@@ -163,7 +163,15 @@ const panelReadonly = computed(
 const layerSettled = computed(
     () => Object.keys(configStore.layerConfig[layer.value] ?? {}).length > 0,
 );
-const pending = computed(() => !layerSettled.value && !fetchError.value);
+/**
+ * 首帧必须在任何取数结论前就有反馈：权限投影未落定时既不能判 403，也不能展示空域页；
+ * 层载荷未回同样不能折成「没有配置」。两条都属于 pending，页面因此始终先给骨架。
+ */
+const pending = computed(
+    () =>
+        (!layerSettled.value && !fetchError.value) ||
+        (projectionPending.value && !fetchError.value),
+);
 /**
  * 失败时同样不渲染计数——「取数失败」也不是「没有配置」。
  *

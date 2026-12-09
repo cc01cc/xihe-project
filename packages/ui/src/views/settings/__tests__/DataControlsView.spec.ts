@@ -74,7 +74,6 @@ const mockedApi = vi.mocked(api, true),
                 exportChatsUnavailable:
                     "批量会话导出暂未实现；需要导出单个会话时，在会话输入框里发送 {command} 命令（下载 Markdown 文件）。",
                 import: "导入",
-                configTab: "配置管理",
                 knowledge: "知识库",
                 // PLAN-0752 T4.4：权限面文案（无 atom 信息条 / atom 缺失 403 卡片）。
                 ia: {

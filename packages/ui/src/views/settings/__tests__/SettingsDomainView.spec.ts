@@ -321,6 +321,22 @@ describe("SettingsDomainView", () => {
         expect(state.loadLayerDomains).not.toHaveBeenCalled();
     });
 
+    it("WUI-009：投影未落定但层数据未回时也先给首帧骨架，不留空白内容区", async () => {
+        state.readAtom = false;
+        state.capability = false;
+        state.permissionsStatus = "loading";
+        state.layerConfig.value = { instance: {}, user: {} };
+        state.loadLayerDomains.mockImplementation(() => new Promise(() => {}));
+        const wrapper = mountView("instance", "model-config");
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="settings-forbidden"]').exists()).toBe(false);
+        const loading = wrapper.get('[data-testid="settings-domain-loading"]');
+        expect(loading.attributes("aria-busy")).toBe("true");
+        expect(loading.findAll('[data-slot="skeleton"]').length).toBeGreaterThan(1);
+        expect(loading.text().trim().length).toBeGreaterThan(0);
+    });
+
     it("renders the instance layer read-only (not 403) when WRITE_INSTANCE_CONTENT is missing", async () => {
         // M-2=B：能读就让他读，写面降级成只读 + 点名缺的原子。
         state.readAtom = true;

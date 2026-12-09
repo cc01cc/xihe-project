@@ -113,6 +113,22 @@ afterEach(() => {
 });
 
 describe("API request built-ins · task-964", () => {
+    it("task-2164：面板标题来自资源命名空间，不依赖设置页已删除的旧键", async () => {
+        const wrapper = mountPanel();
+        await flushPromises();
+        const title = wrapper.get('[data-testid="model-config-panel"]').text();
+        expect(title).toContain(i18n.global.t("resources.modelTemplates.navLabel"));
+        for (const key of [
+            "settings.ia.modelSectionTemplates",
+            "settings.ia.modelSectionTemplatesHint",
+            "settings.ia.modelTemplatesMovedBody",
+            "settings.ia.modelTemplatesMovedAction",
+        ]) {
+            expect(i18n.global.te(key)).toBe(false);
+            expect(title).not.toContain(key);
+        }
+    });
+
     it("中文界面用本地化内置名，不直出 Built-in / default v2 / @1", async () => {
         const wrapper = mountPanel();
         await flushPromises();

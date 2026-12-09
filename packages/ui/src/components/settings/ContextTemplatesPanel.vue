@@ -392,8 +392,8 @@ async function save(publish: boolean) {
 <template>
     <SettingsSectionCard
         data-testid="model-config-panel"
-        :title="t('settings.ia.modelSectionTemplates')"
-        :description="t('settings.ia.modelSectionTemplatesHint')"
+        :title="t('resources.modelTemplates.navLabel')"
+        :description="t('resources.modelTemplates.description')"
         :heading-level="3"
         :padded="false"
     >
