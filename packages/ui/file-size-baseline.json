@@ -1,6 +1,6 @@
 {
     "$comment": "文件长度 ratchet 基线（task-1030）：行数 + 字节双阈值，存量只许变小。只能由 node scripts/check-file-size.mjs --write-baseline 生成/收缩，勿手改；新增超标文件或基线内变大都会被限制。",
-    "total": 57,
+    "total": 56,
     "files": {
         "src/components/settings/AgentPrincipalDetailDrawer.vue": {
             "lines": 1641,
@@ -9,10 +9,6 @@
         "src/components/settings/AgentTemplatesPanel.vue": {
             "lines": 788,
             "bytes": 32886
-        },
-        "src/components/settings/AgentWorkspaceBindingsPanel.vue": {
-            "lines": 510,
-            "bytes": 22746
         },
         "src/components/settings/ConfigDomainPanel.vue": {
             "lines": 1144,
@@ -235,5 +231,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-12-08T18:15:02.538Z"
+    "generatedAt": "2026-12-09T02:17:21.361Z"
 }

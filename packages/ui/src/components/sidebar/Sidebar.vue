@@ -428,14 +428,16 @@ function handleLogout() {
                 <button
                     type="button"
                     data-testid="sidebar-collapse"
-                    :aria-label="t('sidebar.collapse')"
-                    :title="t('sidebar.collapse')"
+                    :aria-label="t('sidebar.collapse') + ' · ' + t('sidebar.panelLabel')"
+                    :title="t('sidebar.collapse') + ' · ' + t('sidebar.panelLabel')"
                     :aria-expanded="open"
                     class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     @click="toggleSidebar"
                 >
                     <PanelLeftClose class="size-4" aria-hidden="true" />
-                    <span class="truncate">{{ t("sidebar.collapse") }}</span>
+                    <span class="truncate"
+                        >{{ t("sidebar.collapse") }} · {{ t("sidebar.panelLabel") }}</span
+                    >
                 </button>
             </div>
 

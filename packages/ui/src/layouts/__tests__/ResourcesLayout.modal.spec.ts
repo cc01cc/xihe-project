@@ -32,7 +32,7 @@ vi.mock("vue-router", () => ({
 }));
 
 const ResourcesNavStub = defineComponent({
-    name: "SettingsResourceNav",
+    name: "ResourceNav",
     inheritAttrs: false,
     props: {
         groupLabelKey: String,
@@ -61,7 +61,7 @@ function mountLayout() {
                 ResourceLayerTabs: { template: "<div />" },
                 RouterView: { template: "<main data-testid='router-view-stub' />" },
                 "router-link": { template: "<a><slot /></a>" },
-                SettingsResourceNav: ResourcesNavStub,
+                ResourceNav: ResourcesNavStub,
             },
         },
         attachTo: document.body,

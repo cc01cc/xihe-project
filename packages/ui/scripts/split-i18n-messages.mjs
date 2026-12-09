@@ -18,6 +18,10 @@
 //     → task-1500：分片文件里已存在、清单尚未登记的键，按文件顺序补进所属组，并重算
 //       expectedLeaves。键只能跟着它已经在的分片走，不做语义猜测；清单里的键在分片里
 //       消失则直接报错（丢键不是漂移）。
+//   node scripts/split-i18n-messages.mjs --shard settings --drop <file>:<key,...> --write
+//     → task-2167：从**清单**删掉指定分片的键并重算 expectedLeaves，再从该分片源文件里删掉
+//       两 locale 的同名属性；每键都必须先在源文件里消失（删不存在/已删的键直接报错）。
+//       「键在清单里消失」不是漂移，所以不走 --write-manifest（那条路径会把它回填）。
 //   node scripts/split-i18n-messages.mjs --shard all --check
 //     → 对 `messages/*.shards.json` 全部域逐个跑 --check；任一域 findings>0 即 exit 1。
 //   node scripts/split-i18n-messages.mjs --shard settings --split settings-resources:settings-instance-data:instanceResources --write
@@ -318,6 +322,37 @@ function extractShardSource(source, filePath) {
         throw new Error("两个 locale 的键集合不一致，拒绝分片（需人工确认）");
     }
     return { root, keys: zh, locales };
+}
+
+/** 分片（`i18nRoot` + `shardMessages`）形态：取每个 locale 下「键 → 源码切片」的 Map。 */
+function shardKeySlices(source, filePath) {
+    const sourceFile = ts.createSourceFile(
+        filePath,
+        source,
+        ts.ScriptTarget.Latest,
+        true,
+        ts.ScriptKind.TS,
+    );
+    const literal = findMessagesLiteral(sourceFile, "shardMessages");
+    if (!literal) return null;
+    const locales = {};
+    for (const localeProp of literal.properties) {
+        if (
+            !ts.isPropertyAssignment(localeProp) ||
+            !ts.isObjectLiteralExpression(localeProp.initializer)
+        )
+            continue;
+        const byKey = new Map();
+        for (const prop of localeProp.initializer.properties) {
+            if (!ts.isPropertyAssignment(prop)) continue;
+            byKey.set(
+                propertyName(prop.name, sourceFile),
+                source.slice(prop.getFullStart(), prop.getEnd()),
+            );
+        }
+        locales[propertyName(localeProp.name, sourceFile)] = byKey;
+    }
+    return Object.keys(locales).length > 0 ? locales : null;
 }
 
 function renderShardFile(manifest, group, locales) {
@@ -702,10 +737,168 @@ export function syncShardManifest(domain, messagesDir = MESSAGES_DIR) {
     raw.expectedLeaves = leavesByLocale[ZH];
     raw.$comment = String(raw.$comment ?? "").replace(
         /--write 消费[^；。]*/,
-        "--write 消费、--write-manifest 回填",
+        "--write 消费、--write-manifest 回填、--drop 删除",
     );
     fs.writeFileSync(manifestPath, JSON.stringify(raw, null, 4) + "\n", "utf8");
     return { domain, beforeLeaves, afterLeaves: raw.expectedLeaves, appended };
+}
+
+/**
+ * task-2167：死页删除后的逐键收口。
+ *
+ * <p>`--write-manifest` 只会**追加**（键在分片里消失属于「真丢键」直接报错）；死页专属键要删，
+ * 清单也得同步收缩 ⇒ 单独一条 `--drop <file>:<key,...>`。三道前置，缺一直接停：</p>
+ * - 键必须登记在该分片组里（键只能跟着它已经在的分片走）；
+ * - 键必须**已经不在**分片源文件里（先手删两 locale 属性，生成器负责重排/重算）；
+ * - 键不得在扫描面（排除分片对与已退役死页）还有任何引用（残余消费者 = 删了会静默失效）。
+ */
+function dropShardKeys(options, messagesDir = MESSAGES_DIR) {
+    const [targetFile, keyList] = String(options.drop).split(":");
+    const keys = String(keyList ?? "")
+        .split(",")
+        .map((key) => key.trim())
+        .filter(Boolean);
+    if (!targetFile || keys.length === 0) {
+        throw new Error("[split-i18n] --drop 需要 <分片文件名>:<键,...>");
+    }
+    const manifestPath = shardManifestPath(options.shard, messagesDir);
+    const raw = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    const target = raw.groups.find((group) => group.file === targetFile);
+    if (!target) throw new Error(`[split-i18n] ${targetFile} 不在 ${options.shard} 清单里`);
+
+    const sourcePath = path.join(messagesDir, `${targetFile}.ts`);
+    const source = fs.readFileSync(sourcePath, "utf8");
+    const actual = readShardFile(sourcePath);
+    const srcKeys = actual.perLocale[ZH]?.keys ?? [];
+    const stillPresent = keys.filter((key) => srcKeys.includes(key));
+    if (stillPresent.length > 0) {
+        throw new Error(
+            `[split-i18n] 先从分片源文件删掉两 locale 属性再 --drop：${stillPresent.join(", ")}`,
+        );
+    }
+    const unregistered = keys.filter((key) => !target.keys.includes(key));
+    if (unregistered.length > 0) {
+        throw new Error(`[split-i18n] 这些键不登记在 ${targetFile}：${unregistered.join(", ")}`);
+    }
+
+    const uiRoot = path.resolve(messagesDir, "..", "..");
+    const evidence = path.join(
+        uiRoot,
+        "..",
+        "..",
+        "..",
+        "internal",
+        "A03-xihe",
+        "evidence",
+        "2026-12-09-legacy-sweep",
+        "ui",
+        "retired",
+    );
+    const scanRoots = ["src", "e2e", "scripts"].map((dir) => path.join(uiRoot, dir));
+    const exempt = new Set(
+        [path.join(messagesDir, `${targetFile}.ts`), manifestPath].map((file) =>
+            path.resolve(file),
+        ),
+    );
+    // 已退役死页的**归档副本**不算消费者：它们只存在于 retired/ 证据目录，不是产品源码。
+    const retiredExempt = ["retired/", "legacy-sweep-evidence"];
+    const accept = (name) => name === "node_modules" || name === ".git" || name === "retired";
+    const files = [];
+    const walk = (dir) => {
+        let entries;
+        try {
+            entries = fs.readdirSync(dir, { withFileTypes: true });
+        } catch {
+            return;
+        }
+        for (const entry of entries) {
+            if (accept(entry.name)) continue;
+            const full = path.join(dir, entry.name);
+            if (entry.isDirectory()) walk(full);
+            else if (/\.(?:ts|vue|mjs|json)$/.test(entry.name)) files.push(full);
+        }
+    };
+    for (const root of scanRoots) walk(root);
+
+    const escapes = new Map();
+    for (const key of keys) {
+        escapes.set(key, []);
+    }
+    for (const file of files) {
+        if (exempt.has(path.resolve(file))) continue;
+        // 已退役、只存在于 evidence 归档里的死页/死页 spec 不算消费者（它们的副本留在 retired/）。
+        const relToEvidence = path.relative(evidence, path.resolve(file)).replaceAll("\\", "/");
+        if (!relToEvidence.startsWith("..") && !path.isAbsolute(relToEvidence)) continue;
+        if (retiredExempt.some((name) => file.includes(name))) continue;
+        let text;
+        try {
+            text = fs.readFileSync(file, "utf8");
+        } catch {
+            continue;
+        }
+        for (const key of keys) {
+            if (
+                text.includes(`settings.${key}`) ||
+                (file.endsWith(".ts") && new RegExp(`\\b${key}:`).test(text))
+            ) {
+                escapes.get(key).push(path.relative(uiRoot, file));
+            }
+        }
+    }
+    const referenced = [...escapes.entries()].filter(([, hits]) => hits.length > 0);
+    if (referenced.length > 0) {
+        throw new Error(
+            "[split-i18n] 仍有引用，拒绝删键：" +
+                referenced.map(([key, hits]) => `${key} -> ${hits.join(", ")}`).join(" | "),
+        );
+    }
+
+    const before = target.keys.length;
+    target.keys = target.keys.filter((key) => !keys.includes(key));
+    // renderShardFile 要的是「locale → 键的源码切片」(Map)，不是 readShardFile 的键列表。
+    const slices = shardKeySlices(source, sourcePath);
+    if (!slices) throw new Error(`[split-i18n] 无法从 ${targetFile}.ts 取键源码切片`);
+    const updated = renderShardFile(raw, target, slices);
+    // 被清空的分片不再保留空壳（清单要求每组 ≥ SHARD_MIN_KEYS；空组直接移除）。
+    raw.groups = raw.groups.filter((group) => group.keys.length > 0);
+    // expectedLeaves 用与 --write-manifest 同一读数（逐分片 countStringLeaves 求和），
+    // 被 drop 的分片改用**删除后**的文本重解析，避免拿旧叶子数。
+    let leaves = 0;
+    for (const group of raw.groups) {
+        if (group.file === targetFile) {
+            const updatedFile = ts.createSourceFile(
+                sourcePath,
+                updated,
+                ts.ScriptTarget.Latest,
+                true,
+                ts.ScriptKind.TS,
+            );
+            const literal = findMessagesLiteral(updatedFile, "shardMessages");
+            for (const prop of literal?.properties ?? []) {
+                if (
+                    !ts.isPropertyAssignment(prop) ||
+                    !ts.isObjectLiteralExpression(prop.initializer)
+                )
+                    continue;
+                if (propertyName(prop.name, updatedFile) === ZH)
+                    leaves += countStringLeaves(prop.initializer);
+            }
+            continue;
+        }
+        const filePath = path.join(messagesDir, `${group.file}.ts`);
+        if (!fs.existsSync(filePath)) continue;
+        leaves += readShardFile(filePath).perLocale[ZH]?.leaves ?? 0;
+    }
+    raw.expectedLeaves = leaves;
+    fs.writeFileSync(manifestPath, JSON.stringify(raw, null, 4) + "\n", "utf8");
+    fs.writeFileSync(sourcePath, updated, "utf8");
+    return {
+        file: targetFile,
+        dropped: keys,
+        before,
+        after: target.keys.length,
+        leaves: raw.expectedLeaves,
+    };
 }
 
 function runShardMode(options) {
@@ -749,6 +942,20 @@ function runShardMode(options) {
         return;
     }
     let manifest = readShardManifest(options.shard, messagesDir);
+    if (options.drop) {
+        if (options.writeManifest || options.split) {
+            throw new Error("[split-i18n] --drop 不能与 --write-manifest / --split 同批");
+        }
+        const dropped = dropShardKeys(options, messagesDir);
+        console.log(
+            `[split-i18n] dropped ${dropped.file}: ${dropped.dropped.join(", ")} ` +
+                `keys ${dropped.before}→${dropped.after} leaves=${dropped.leaves}`,
+        );
+        if (!options.write) {
+            console.log("[split-i18n] --drop 已是写操作：先手删分片属性，再 --drop 收口清单。");
+        }
+        return;
+    }
     if (options.writeManifest) {
         const synced = syncShardManifest(options.shard, messagesDir);
         console.log(
@@ -1076,6 +1283,7 @@ function parseArgs(argv) {
         i18nDir: null,
         selftest: false,
         writeManifest: false,
+        drop: null,
         split: null,
         normalizeShard: null,
     };
@@ -1085,6 +1293,7 @@ function parseArgs(argv) {
         else if (arg === "--write-manifest") options.writeManifest = true;
         else if (arg === "--split") options.split = argv[++i];
         else if (arg === "--normalize-shard") options.normalizeShard = argv[++i];
+        else if (arg === "--drop") options.drop = argv[++i];
         else if (arg === "--check") options.check = true;
         else if (arg === "--selftest") options.selftest = true;
         else if (arg === "--shard") options.shard = argv[++i];

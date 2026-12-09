@@ -445,7 +445,9 @@ describe("Sidebar", () => {
 
         const collapse = wrapper.get('[data-testid="sidebar-collapse"]');
         expect(collapse.attributes("aria-expanded")).toBe("true");
-        expect(collapse.attributes("aria-label")).toBe("收起导航面板");
+        expect(collapse.attributes("aria-label")).toBe(
+            `${appI18n.global.t("sidebar.collapse")} · ${appI18n.global.t("sidebar.panelLabel")}`,
+        );
 
         await collapse.trigger("click");
 
@@ -465,6 +467,18 @@ describe("Sidebar", () => {
         const collapse = wrapper.get('[data-testid="sidebar-collapse"]');
         expect(collapse.element.parentElement?.classList.contains("mt-auto")).toBe(true);
         expect(collapse.element.parentElement?.classList.contains("shrink-0")).toBe(true);
+    });
+
+    it("labels the sessions panel collapse apart from the global rail (task-2165 / WUI-008)", async () => {
+        mockAuth();
+        const wrapper = await mountSidebar();
+        const collapse = wrapper.get('[data-testid="sidebar-collapse"]');
+        const label = collapse.attributes("aria-label");
+        expect(label).toBe(
+            `${appI18n.global.t("sidebar.collapse")} · ${appI18n.global.t("sidebar.panelLabel")}`,
+        );
+        expect(collapse.text()).toContain(appI18n.global.t("sidebar.panelLabel"));
+        expect(collapse.attributes("title")).toBe(label);
     });
 });
 describe("Sidebar nav yield (PLAN-0582 S5-W2)", () => {

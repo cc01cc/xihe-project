@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { Menu, X } from "@lucide/vue";
-import SettingsResourceNav from "../components/settings/SettingsResourceNav.vue";
+import ResourceNav from "../features/resources/components/ResourceNav.vue";
 import ResourceLayerTabs from "../components/resources/ResourceLayerTabs.vue";
 import Sheet from "../components/ui/sheet/Sheet.vue";
 import SheetClose from "../components/ui/sheet/SheetClose.vue";
@@ -158,7 +158,7 @@ const drawerOpen = ref(false);
 
 /**
  * vendor `SidebarMenuButton` 在 setup 里直接 `useSidebar()`（reka `createContext` 无 fallback）⇒
- * 任何用到 `SettingsResourceNav` 的布局都**必须**提供 context。这里手工 provide（与 `SettingsSidebar.vue:118`
+ * 任何用到 `SidebarMenuButton`（资源左栏 `ResourceNav` 也走它）的布局都**必须**提供 context。这里手工 provide（与 `SettingsSidebar.vue:118`
  * 同一手法），**不挂第二个 `SidebarProvider`** —— 它自带 ⌘B 监听与宽度副作用，设置区已经吃过一次亏
  * （`SettingsSidebar.vue:66-76` 的逐条实证）。本布局的宽度口径只有一个：`--resources-sidebar-width`。
  */
@@ -208,10 +208,10 @@ watch(
             <div class="sticky top-0 h-full overflow-y-auto">
                 <!--
                     task-1132 / F6+A-08：此前这里先渲染一枚「资源」标题，紧接着
-                    `SettingsResourceNav` 又渲染「资源 4」组标签 ⇒ 同一栏两行写着同一个词。
+                    `ResourceNav` 又渲染「资源 4」组标签 ⇒ 同一栏两行写着同一个词。
                     导航组标签本身已带计数，删掉外层重复标题即可，不新增第二套名字。
                 -->
-                <SettingsResourceNav
+                <ResourceNav
                     group-label-key="resources.navGroup"
                     :items="navItems"
                     :active-id="resourceId ?? undefined"
@@ -254,7 +254,7 @@ watch(
                     </SheetClose>
                 </SheetHeader>
                 <div class="min-h-0 flex-1 overflow-y-auto">
-                    <SettingsResourceNav
+                    <ResourceNav
                         group-label-key="resources.navGroup"
                         :items="navItems"
                         :active-id="resourceId ?? undefined"

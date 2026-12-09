@@ -96,3 +96,33 @@ describe("D-02：未知路由显示 NotFound，不静默恢复上一会话", () 
         expect(router.resolve("/definitely-not-a-route").meta.requiresAuth).toBe(true);
     });
 });
+
+/**
+ * task-2165 / WUI-002: "Messages" is a top-level, workspace-independent page.
+ *
+ * <p>Two contracts meet here: the route is a direct child of the root router
+ * (not under `/workbench/:workspaceId`), and its guard must not perform any
+ * workspace-context bounce. The latter is the real regression: a route that
+ * exists but sits under a workspace shell can still be redirected to
+ * `workbench-home` before the page ever mounts.</p>
+ */
+describe("task-2165: /notifications stays a global page without workspace context", () => {
+    it("resolves to a real named route that is not nested under a workspace container", () => {
+        const resolved = router.resolve("/notifications");
+        expect(resolved.name).toBe("notifications");
+        expect(resolved.meta.requiresAuth).toBe(true);
+        expect(resolved.params.workspaceId).toBeUndefined();
+        expect(
+            resolved.matched.some((record) => record.path.includes("/workbench/:workspaceId")),
+        ).toBe(false);
+    });
+
+    it("no workspace context + a seeded last location ⇒ stays on /notifications", async () => {
+        seedLastLocation();
+        await navigate("/notifications");
+
+        expect(router.currentRoute.value.name).toBe("notifications");
+        expect(router.currentRoute.value.path).toBe("/notifications");
+        expect(window.location.pathname).toBe("/notifications");
+    });
+});
