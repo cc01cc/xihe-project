@@ -20,21 +20,22 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  *
  * <p>This class exists because "make the column nullable" on its own is a <b>silent failure</b>, not
  * a neutral schema change. The claim statement is
- * {@code ... where t.id = :id and t.status = 'scheduled' and t.nextFireAt = :expectedNextFire}
- * ({@code ScheduledTaskRepository#claimToFiring}). For a NULL row the parameter is NULL too, so SQL
+ * {@code ... where t.id = :id and t.status = 'scheduled' and t.enabled = true
+ * and t.nextFireAt = :expectedNextFire} ({@code ScheduledTaskRepository#claimDueByNextFireAt}).
+ * For a NULL row the parameter is NULL too, so SQL
  * three-valued logic makes {@code NULL = NULL} evaluate to <b>UNKNOWN</b> — the WHERE clause is not
  * satisfied, the UPDATE affects <b>0 rows</b>, and <b>nothing raises an error</b>.
  * {@code ScheduledTaskScanService} reads 0 as "the row was changed by a concurrent path" and
  * continues. The composed behaviour is therefore "quietly never fires".
  *
  * <p>So the null path is not asserted as a happy path here: it is asserted as an <b>explicit
- * negative</b>. If a future change makes {@code claimToFiring} succeed on a null row (for example by
+ * negative</b>. If a future change makes {@code claimDueByNextFireAt} succeed on a null row (for example by
  * relaxing the CAS to an {@code OR nextFireAt IS NULL} predicate), this class goes red and the
  * author has to think about the event-trigger claim semantics instead of inheriting them.
  *
  * <p>Three readings, all against the real repository/JPQL (not a hand-written SQL copy):
  * <ol>
- *   <li><b>Claim is impossible</b> — {@code claimToFiring} returns 0 and the row stays
+ *   <li><b>Claim is impossible</b> — {@code claimDueByNextFireAt} returns 0 and the row stays
  *       {@code scheduled};</li>
  *   <li><b>Discovery is impossible</b> — the due scan query returns no row, and neither does the
  *       overdue sweep, so a null row cannot be picked up or marked missed;</li>
@@ -89,13 +90,14 @@ class ScheduledTaskNullabilityTest extends AbstractH2Test {
      * null row, and the failure is silent — 0 rows, still {@code scheduled}, no exception.
      */
     @Test
-    void claimToFiring_affects_zero_rows_for_a_null_next_fire_at() {
+    void claimDueByNextFireAt_affects_zero_rows_for_a_null_next_fire_at() {
         ScheduledTask saved = nullFireRow();
 
-        int claimed = repository.claimToFiring(saved.getId(), null);
+        int claimed = repository.claimDueByNextFireAt(saved.getId(), null);
 
         assertEquals(0, claimed,
-                "claimToFiring MUST affect 0 rows when next_fire_at is NULL: 'NULL = NULL' is UNKNOWN "
+                "claimDueByNextFireAt MUST affect 0 rows when next_fire_at is NULL: "
+                        + "'NULL = NULL' is UNKNOWN "
                         + "in SQL, so this CAS can never match. Stage two must add its own claim "
                         + "statement instead of reusing this one.");
         assertEquals(ScheduledTask.STATUS_SCHEDULED,
@@ -113,30 +115,34 @@ class ScheduledTaskNullabilityTest extends AbstractH2Test {
      * claim logic. Reading it back also documents why the null case is the only structural one.</p>
      */
     @Test
-    void claimToFiring_still_claims_a_non_null_next_fire_at() {
+    void claimDueByNextFireAt_still_claims_a_non_null_next_fire_at() {
         ScheduledTask timed = nullFireRow();
         Instant fireAt = Instant.now().minus(1, ChronoUnit.MINUTES);
         timed.setNextFireAt(fireAt);
         repository.saveAndFlush(timed);
 
         Instant persisted = repository.findById(timed.getId()).orElseThrow().getNextFireAt();
-        assertEquals(1, repository.claimToFiring(timed.getId(), persisted),
+        assertEquals(1, repository.claimDueByNextFireAt(timed.getId(), persisted),
                 "a time-triggered row is still claimable — the null result above is specific to NULL");
     }
 
-    /** Null rows are invisible to both time-based sweeps: discovery and overdue marking. */
+    /**
+     * Null rows are invisible to due discovery and the due CAS. The live expiry sweep is
+     * {@code delay_once + non-null expires_at}; this fixture has neither, so it cannot be expired
+     * either — the old missed-marking sweep no longer exists.
+     */
     @Test
-    void null_next_fire_at_row_is_invisible_to_the_time_based_scans() {
+    void null_next_fire_at_row_is_invisible_to_due_discovery_and_expiry() {
         ScheduledTask saved = nullFireRow();
         Instant roughlyNow = Instant.now().plus(1, ChronoUnit.MINUTES);
 
-        List<ScheduledTask> due = repository.findByStatusAndNextFireAtBeforeOrderByNextFireAtAsc(
-                ScheduledTask.STATUS_SCHEDULED, roughlyNow);
-        int overdue = repository.markOverdueMissed(ScheduledTask.STATUS_SCHEDULED, roughlyNow,
-                ScheduledTask.REASON_OVERDUE_GRACE, Instant.now());
+        List<ScheduledTask> due = repository.findDueEnabled(roughlyNow);
+        int expired = repository.expireDueOnceTasks(roughlyNow);
 
         assertEquals(0, due.size(), "the due scan must not discover a null next_fire_at row");
-        assertEquals(0, overdue, "the overdue sweep must not mark a null next_fire_at row missed");
+        assertEquals(0, expired,
+                "the live expiry sweep only touches delay_once rows with a non-null expires_at; "
+                        + "this row is neither, and the missed-marking sweep was retired");
         assertEquals(ScheduledTask.STATUS_SCHEDULED,
                 repository.findById(saved.getId()).orElseThrow().getStatus(),
                 "an event row stays scheduled: 'no expected instant' is not 'overdue'");

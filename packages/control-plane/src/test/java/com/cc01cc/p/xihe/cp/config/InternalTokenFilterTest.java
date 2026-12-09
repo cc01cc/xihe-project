@@ -46,7 +46,9 @@ class InternalTokenFilterTest {
         assertNotNull(auth);
         assertEquals("internal-service", auth.getPrincipal());
         assertTrue(auth.getAuthorities().stream()
-            .anyMatch(a -> a.getAuthority().equals("ROLE_INTERNAL_SERVICE")));
+            .anyMatch(a -> a.getAuthority().equals("cap:internal_service")));
+        assertTrue(auth.getAuthorities().stream()
+            .noneMatch(a -> a.getAuthority().equals("ROLE_INTERNAL_SERVICE")));
         assertTrue(auth.getAuthorities().stream()
             .noneMatch(a -> a.getAuthority().equals(AgentRunTokenAuthentication.ROLE_AGENT_RUN)));
     }
@@ -110,7 +112,9 @@ class InternalTokenFilterTest {
             .anyMatch(a -> a.getAuthority().equals(AgentRunTokenAuthentication.ROLE_AGENT_RUN)));
         // The transport authority must survive: /internal/v1/** is unchanged.
         assertTrue(auth.getAuthorities().stream()
-            .anyMatch(a -> a.getAuthority().equals("ROLE_INTERNAL_SERVICE")));
+            .anyMatch(a -> a.getAuthority().equals("cap:internal_service")));
+        assertTrue(auth.getAuthorities().stream()
+            .noneMatch(a -> a.getAuthority().equals("ROLE_INTERNAL_SERVICE")));
         assertEquals(context, AgentRunTokenAuthentication.contextOf(auth).orElseThrow());
         verify(chain).doFilter(request, response);
     }

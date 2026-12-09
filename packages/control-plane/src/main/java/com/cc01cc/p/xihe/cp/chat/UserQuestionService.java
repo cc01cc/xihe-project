@@ -198,23 +198,6 @@ public class UserQuestionService {
                 transactionManager, clock, dispatchQueueService, null);
     }
 
-    /**
-     * Test-seam overload retained only so the task-837 test tree keeps compiling while that card
-     * owns the assertions. With no requester authority the addressee rule alone applies (fail
-     * closed, never widen).
-     *
-     * @deprecated task-837 removes this once the tests construct the production shape.
-     */
-    @Deprecated(forRemoval = true)
-    UserQuestionService(UserQuestionRepository questions, ChatRunRepository runs,
-            ChatApprovalRepository approvals, SessionRepository sessions,
-            UserQuestionAgentClient agentClient, SessionReadAccess sessionReadAccess, AuditLogger audit,
-            PlatformTransactionManager transactionManager,
-            ChatRunDispatchQueueService dispatchQueueService) {
-        this(questions, runs, approvals, sessions, agentClient, sessionReadAccess, audit,
-                transactionManager, Clock.systemUTC(), dispatchQueueService, null);
-    }
-
     UserQuestionService(UserQuestionRepository questions, ChatRunRepository runs,
             ChatApprovalRepository approvals, SessionRepository sessions,
             UserQuestionAgentClient agentClient, SessionReadAccess sessionReadAccess, AuditLogger audit,

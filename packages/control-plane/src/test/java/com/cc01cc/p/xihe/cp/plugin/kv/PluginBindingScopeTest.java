@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  * edge cases:
  * <ul>
  *   <li><b>SEC-1</b> — the only accepted credential is a binding-scoped token. Anonymous, garbage and
- *       expired tokens are 401; the global {@code ROLE_INTERNAL_SERVICE} token is <b>403</b>, because
+ *       expired tokens are 401; the global service-token credential is <b>403</b>, because
  *       "service authentication is not plugin authorization".</li>
  *   <li><b>SEC-2</b> — a valid token still cannot reach a binding it is not scoped to (403
  *       {@code PLUGIN_GRANT_DENIED}), a binding that is not {@code enabled} (403

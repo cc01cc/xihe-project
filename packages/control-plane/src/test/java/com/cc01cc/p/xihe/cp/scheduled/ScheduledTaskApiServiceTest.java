@@ -12,6 +12,7 @@ import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
+import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
 import com.cc01cc.p.xihe.cp.event.WorkspaceEventManager;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.cc01cc.p.xihe.cp.policy.PolicyRequest;
@@ -46,6 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -65,7 +67,9 @@ class ScheduledTaskApiServiceTest {
     private static final String PRINCIPAL_ID = "55555555-5555-4555-8555-555555555555";
 
     private ScheduledTaskRepository repository;
-    private ScheduledTaskDispatcher dispatcher;
+    private TriggerScheduleOccurrenceRepository occurrences;
+    private TriggerEventPublisher triggerEvents;
+    private TriggerScheduleOccurrenceService occurrenceService;
     private WorkspaceService workspaceService;
     private SessionService sessionService;
     private GrantIntersectionEvaluator evaluator;
@@ -82,7 +86,10 @@ class ScheduledTaskApiServiceTest {
     @BeforeEach
     void setUp() {
         repository = Mockito.mock(ScheduledTaskRepository.class);
-        dispatcher = Mockito.mock(ScheduledTaskDispatcher.class);
+        occurrences = Mockito.mock(TriggerScheduleOccurrenceRepository.class);
+        triggerEvents = Mockito.mock(TriggerEventPublisher.class);
+        occurrenceService = Mockito.spy(new TriggerScheduleOccurrenceService(
+                repository, occurrences, triggerEvents, new ObjectMapper()));
         workspaceService = Mockito.mock(WorkspaceService.class);
         sessionService = Mockito.mock(SessionService.class);
         evaluator = Mockito.mock(GrantIntersectionEvaluator.class);
@@ -94,11 +101,16 @@ class ScheduledTaskApiServiceTest {
         eventManager = Mockito.mock(WorkspaceEventManager.class);
         sessionParticipantRepository = Mockito.mock(SessionParticipantRepository.class);
         membershipService = Mockito.mock(WorkspaceMembershipService.class);
-        service = new ScheduledTaskApiService(repository, dispatcher, workspaceService, sessionService,
+        service = new ScheduledTaskApiService(repository, occurrenceService, workspaceService, sessionService,
                 evaluator, grantRepository, agentPrincipalRepository, workspaceAgentRepository,
                 userRepository, auditLogger, eventManager, sessionParticipantRepository,
                 com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows(),
                 new ScheduledTaskContracts(), cursorCodec(), membershipService);
+        when(repository.completeDue(any(), anyCollection(), any())).thenReturn(1);
+        when(repository.rescheduleDue(any(), anyCollection(), any(), any())).thenReturn(1);
+        when(occurrences.insertClaimed(any(), anyString(), any(), any())).thenReturn(UUID.randomUUID());
+        when(occurrences.markPublished(any(), any())).thenReturn(1);
+        when(triggerEvents.publish(any())).thenReturn(UUID.randomUUID());
         when(repository.countByWorkspaceIdAndStatusIn(any(), anyCollection())).thenReturn(0L);
         when(repository.countByWorkspaceIdAndUserIdAndStatusIn(any(), any(), anyCollection()))
                 .thenReturn(0L);
@@ -254,7 +266,7 @@ class ScheduledTaskApiServiceTest {
                         OrgUnitGrantExpander.MEMBER_HUMAN, UUID.fromString(USER_ID), unit)),
                 List.of(new OrgUnitGrantExpander.RoleBindingRow(unit, role, "ORG_ROLE",
                         List.of(atom), permissions)));
-        return new ScheduledTaskApiService(repository, dispatcher, workspaceService, sessionService,
+        return new ScheduledTaskApiService(repository, occurrenceService, workspaceService, sessionService,
                 new GrantIntersectionEvaluator(), grantRepository, agentPrincipalRepository,
                 workspaceAgentRepository, userRepository, auditLogger, eventManager,
                 sessionParticipantRepository,
@@ -455,8 +467,10 @@ class ScheduledTaskApiServiceTest {
                 WORKSPACE_ID, USER_ID, missed.getId().toString(), null);
 
         assertEquals(ScheduledTask.STATUS_COMPLETED, view.status());
+        verify(triggerEvents).publish(argThat(draft -> draft.payload().path("occurrenceKey").asText()
+                .startsWith(missed.getId() + ":")));
         ArgumentCaptor<String> retryKey = ArgumentCaptor.forClass(String.class);
-        verify(dispatcher).dispatchRerun(any(ScheduledTask.class), retryKey.capture());
+        verify(occurrenceService).dispatchRerun(any(ScheduledTask.class), retryKey.capture());
         assertTrue(retryKey.getValue().startsWith("sched:" + missed.getId() + ":"),
                 "retry key must be sched:{task_id}:{fire_at_ms}:retry:{uuid}");
         assertTrue(retryKey.getValue().contains(":retry:"), "rerun uses the dedicated retry key");

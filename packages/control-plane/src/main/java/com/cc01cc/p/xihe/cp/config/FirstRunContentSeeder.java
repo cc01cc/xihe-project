@@ -182,25 +182,6 @@ public class FirstRunContentSeeder {
             new SeedConnection("deepseek", "DeepSeek"),
             new SeedConnection("opencode-go", "OpenCode Go"));
 
-    /**
-     * Legacy (pre-task-944): the single Ollama default this seeder used to create. The seed no longer
-     * reads these two constants — they exist only so {@code FirstRunContentSeedIntegrationTest} keeps
-     * compiling until that test is updated to the two-connection reading (task-944 write scope does
-     * not include {@code src/test/java}). Delete both together with that test change.
-     *
-     * @deprecated no production reader remains; the current first-run seed uses the two
-     *     connection definitions above.
-     */
-    @Deprecated(forRemoval = true)
-    static final String PROVIDER_ID = "ollama";
-    /**
-     * Legacy display label of the seeded Ollama connection.
-     *
-     * @deprecated no production reader remains; see {@link #PROVIDER_ID}.
-     */
-    @Deprecated(forRemoval = true)
-    static final String CONNECTION_LABEL = "Ollama (local)";
-
     static final String CONNECTION_KEY = "default";
 
     /**

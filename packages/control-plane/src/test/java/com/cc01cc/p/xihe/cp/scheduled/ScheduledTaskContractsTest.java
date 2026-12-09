@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.scheduled;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
 import com.cc01cc.p.xihe.cp.event.WorkspaceEventManager;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture;
@@ -69,7 +70,8 @@ class ScheduledTaskContractsTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private ScheduledTaskRepository repository;
-    private ScheduledTaskDispatcher dispatcher;
+    private TriggerScheduleOccurrenceRepository occurrences;
+    private TriggerEventPublisher triggerEvents;
     private WorkspaceService workspaceService;
     private SessionService sessionService;
     private GrantIntersectionEvaluator evaluator;
@@ -84,7 +86,8 @@ class ScheduledTaskContractsTest {
     @BeforeEach
     void setUp() {
         repository = Mockito.mock(ScheduledTaskRepository.class);
-        dispatcher = Mockito.mock(ScheduledTaskDispatcher.class);
+        occurrences = Mockito.mock(TriggerScheduleOccurrenceRepository.class);
+        triggerEvents = Mockito.mock(TriggerEventPublisher.class);
         workspaceService = Mockito.mock(WorkspaceService.class);
         sessionService = Mockito.mock(SessionService.class);
         evaluator = Mockito.mock(GrantIntersectionEvaluator.class);
@@ -109,13 +112,18 @@ class ScheduledTaskContractsTest {
     }
 
     private ScheduledTaskApiService serviceWith(ScheduledTaskContracts contracts) {
-        return new ScheduledTaskApiService(repository, dispatcher, workspaceService, sessionService,
+        return new ScheduledTaskApiService(repository, occurrenceService(), workspaceService, sessionService,
                 evaluator, grantRepository, agentPrincipalRepository, workspaceAgentRepository,
                 userRepository, auditLogger, eventManager, sessionParticipantRepository,
                 OrgUnitGrantsTestFixture.withoutRows(), contracts,
                 new ScheduledTaskCursorCodec("test-scheduled-task-cursor-secret",
                         new tools.jackson.databind.ObjectMapper()),
                 org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService.class));
+    }
+
+    private TriggerScheduleOccurrenceService occurrenceService() {
+        return new TriggerScheduleOccurrenceService(repository, occurrences, triggerEvents,
+                new ObjectMapper());
     }
 
     /** job_dispatch is the action that needs no pre-existing Session, so it isolates the trigger. */

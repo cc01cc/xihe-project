@@ -14,16 +14,13 @@ import java.util.Set;
  * <p>Authorities are the only place a "role" name is allowed to survive: the authentication chain
  * turns the subject's capability bindings into {@code cap:...} authorities
  * ({@link AuthzContext}), and every method-body decision reads a capability, never
- * {@code ROLE_ADMIN} or {@code TenantContext.getUserRole()}. {@code ROLE_<role>} and
- * {@code ROLE_INTERNAL_SERVICE} remain as <b>compatibility</b> authorities only:</p>
+ * {@code ROLE_ADMIN} or {@code TenantContext.getUserRole()}. No {@code ROLE_<role>}
+ * compatibility authority is granted or judged on here:</p>
  *
  * <ul>
- *   <li>{@code ROLE_INTERNAL_SERVICE} is still <b>granted</b> by both producers so nothing breaks
- *       before W3 deletes it, but no gate judges on it any more: {@code /internal/v1/**} and the ten
- *       {@code @PreAuthorize("hasAuthority('cap:internal_service')")} endpoints read the capability
- *       (task-1255 W1);</li>
- *   <li>{@code ROLE_USER}/{@code ROLE_ADMIN} stay until W1b-2 rewrites the 121
- *       {@code @PreAuthorize} expressions; no decision in this wave may use them.</li>
+ *   <li>{@code /internal/v1/**} and the internal annotations read
+ *       {@code cap:internal_service};</li>
+ *   <li>service identity is distinguished by that same capability, never by a role name.</li>
  * </ul>
  *
  * <p>Workspace-scoped capability ({@code workspace:admin}) is deliberately <b>not</b> an
@@ -40,17 +37,9 @@ public final class CapabilityAuthorities {
     public static final String CAP_INSTANCE_SUPER =
             PermissionAtomCatalog.authorityOf(PermissionAtomCatalog.CAP_INSTANCE_SUPER);
 
-    /** Service identity capability; mirrors {@link #LEGACY_ROLE_INTERNAL_SERVICE}. */
+    /** Service identity capability. */
     public static final String CAP_INTERNAL_SERVICE = PermissionAtomCatalog.AUTHORITY_PREFIX
             + "internal_service";
-
-    /**
-     * Compatibility authority: still granted by both producers and still consulted by
-     * {@link #isInternalService(Authentication)} and {@code SecurityConfig.userPrincipalOnly},
-     * but no longer what admits {@code /internal/v1/**} or the ten internal endpoints
-     * (task-1255 W1); W3 deletes it.
-     */
-    public static final String LEGACY_ROLE_INTERNAL_SERVICE = "ROLE_INTERNAL_SERVICE";
 
     private CapabilityAuthorities() {
     }
@@ -101,8 +90,7 @@ public final class CapabilityAuthorities {
     }
 
     public static boolean isInternalService(Authentication authentication) {
-        return hasCapability(authentication, CAP_INTERNAL_SERVICE)
-                || hasCapability(authentication, LEGACY_ROLE_INTERNAL_SERVICE);
+        return hasCapability(authentication, CAP_INTERNAL_SERVICE);
     }
 
     private static Authentication currentAuthentication() {

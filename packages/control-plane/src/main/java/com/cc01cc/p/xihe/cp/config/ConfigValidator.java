@@ -4,7 +4,6 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -17,7 +16,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.provider.ProviderCatalogService;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 
@@ -44,9 +42,6 @@ public class ConfigValidator {
 
     @Autowired
     private LlmProfileCodec llmProfiles;
-
-    @Value("${cp.llm.profile-legacy-connection-fallback:false}")
-    private boolean legacyConnectionFallback;
 
     /**
      * PLAN-0485 round-4 item 1: the embedding domain only carries the whole
@@ -322,13 +317,9 @@ public class ConfigValidator {
      * profile's own layer owner. Workspace profiles never borrow user
      * connections, user profiles never borrow workspace connections, and
      * instance profiles are validated at run time (no layer connection).
-     * The transition switch restores the legacy workspace->user fallback.
      */
     private boolean hasReadyProfileConnection(LlmProfileCodec.LlmProfile profile, String layer,
                                               UUID userId, UUID workspaceId) {
-        if (legacyConnectionFallback) {
-            return legacyReadyProfileConnection(profile, userId, workspaceId);
-        }
         // D-922 / task-152: the layer's own connection first, INSTANCE only as the last fallback.
         if ("workspace".equals(layer)) {
             return workspaceId != null && providerConnectionService.findReadyForProfileScope(
@@ -348,19 +339,6 @@ public class ConfigValidator {
                     profile.providerId(), profile.connectionKey()).isPresent();
         }
         return false;
-    }
-
-    /** Legacy (PLAN-0307) workspace-first then user fallback; rollback only. */
-    private boolean legacyReadyProfileConnection(LlmProfileCodec.LlmProfile profile, UUID userId,
-                                                 UUID workspaceId) {
-        if (workspaceId != null && providerConnectionService.findReadyByKey(
-                ProviderConnection.OWNER_WORKSPACE, workspaceId.toString(),
-                profile.providerId(), profile.connectionKey()).isPresent()) {
-            return true;
-        }
-        return userId != null && providerConnectionService.findReadyByKey(
-                ProviderConnection.OWNER_USER, userId.toString(),
-                profile.providerId(), profile.connectionKey()).isPresent();
     }
 
     /**

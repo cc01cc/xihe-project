@@ -188,7 +188,7 @@ class ExecutionModeAuthorityTest extends AbstractIntegrationTest {
         ResponseEntity<Map> rejected = exchangeExecutionMode(INTERNAL_SERVICE_TOKEN, "windows-host");
 
         assertEquals(HttpStatus.FORBIDDEN, rejected.getStatusCode(),
-                "the service bearer carries only ROLE_INTERNAL_SERVICE, never USER/ADMIN");
+                "the service bearer carries only cap:internal_service, never USER/ADMIN");
         assertNotNull(rejected.getBody());
         assertEquals("FORBIDDEN", rejected.getBody().get("code"));
         assertEquals("windows-host", workspaceRow().getExecutionMode(),

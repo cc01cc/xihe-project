@@ -11,10 +11,10 @@ import java.util.Optional;
 /**
  * Authentication produced by a per-run credential (task-1231).
  *
- * <p>It still carries {@code ROLE_INTERNAL_SERVICE} as a compatibility authority until W3 deletes
- * it, but that is no longer what admits the transport: {@code /internal/v1/**} and the ten internal
- * endpoints judge {@code hasAuthority('cap:internal_service')} (task-1255 W1), which this principal
- * also carries. What matters for narrowing is that the principal is no longer
+ * <p>It carries {@code cap:internal_service}, which admits the transport:
+ * {@code /internal/v1/**} and the ten internal endpoints judge
+ * {@code hasAuthority('cap:internal_service')} (task-1255 W1).
+ * What matters for narrowing is that the principal is no longer
  * anonymous: {@link #runContext()} narrows it to exactly one run, and
  * {@code McpProxyController.authorize()} asks {@link RunTokenContext#covers} whether the request's
  * declared workspace / session are inside that run — a contradiction answers
@@ -31,8 +31,6 @@ public final class AgentRunTokenAuthentication extends UsernamePasswordAuthentic
 
     private AgentRunTokenAuthentication(String name, RunTokenContext runContext) {
         super(name, null, List.of(
-                // Legacy role is kept for W3 compatibility only; the transport judges the capability.
-                new SimpleGrantedAuthority(CapabilityAuthorities.LEGACY_ROLE_INTERNAL_SERVICE),
                 new SimpleGrantedAuthority(CapabilityAuthorities.CAP_INTERNAL_SERVICE),
                 // Distinguishes a run credential from the instance-wide service token.
                 new SimpleGrantedAuthority(ROLE_AGENT_RUN)));

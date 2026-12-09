@@ -117,9 +117,7 @@ class WorkspaceProjectionTest {
         assertNull(WorkspaceController
                 .toMap(workspace, "owner-1", "owner-1", false, "OWNER", null).get("hostPath"));
 
-        assertNull(WorkspaceEnvironmentController.visibleHostPath(workspace, "owner-1", "member-1", false));
-        assertEquals("C:/work/repo",
-                WorkspaceEnvironmentController.visibleHostPath(workspace, true));
+        assertEquals("C:/work/repo", WorkspaceEnvironmentController.visibleHostPath(workspace, true));
         assertNull(WorkspaceEnvironmentController.visibleHostPath(workspace, false));
     }
 

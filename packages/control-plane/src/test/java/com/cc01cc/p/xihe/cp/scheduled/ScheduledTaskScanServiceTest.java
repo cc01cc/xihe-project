@@ -93,8 +93,8 @@ class ScheduledTaskScanServiceTest {
 
         scanService.scanScheduledTasks();
 
-        verify(repository, never()).markOverdueMissed(anyString(), any(), anyString(), any());
-        verify(repository, never()).claimToFiring(any(), any());
+        verify(repository, times(1)).expireDueOnceTasks(any(Instant.class));
+        verify(repository, never()).claimDueByNextFireAt(any(), any());
         verify(eventManager, never()).publishScheduledTasksChanged(anyString());
     }
 

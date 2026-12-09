@@ -142,40 +142,6 @@ public interface ScheduledTaskRepository extends JpaRepository<ScheduledTask, UU
     int expireDueOnceTasks(@Param("now") Instant now);
 
     /**
-     * Legacy time-source stall marker. task-1712 no longer calls it from the scanner; it remains
-     * only because the nullability contract pins this predicate against the real JPQL.
-     *
-     * @deprecated retain only for the nullability contract; production uses
-     *     {@link #expireDueOnceTasks(Instant)} and the trigger-bus path.
-     */
-    @Deprecated
-    @Modifying
-    @Transactional
-    @Query("update ScheduledTask t set t.status = 'missed', t.missedReason = :reason, "
-            + "t.missedCount = t.missedCount + 1, t.lastMissedAt = :now, t.enabled = false, "
-            + "t.updatedAt = CURRENT_INSTANT "
-            + "where t.status = :expected and t.nextFireAt < :cutoff")
-    int markOverdueMissed(@Param("expected") String expected,
-                          @Param("cutoff") Instant cutoff,
-                          @Param("reason") String reason,
-                          @Param("now") Instant now);
-
-    /**
-     * Legacy name kept only for the nullability contract. task-1712's production claim is
-     * {@link #claimDueByNextFireAt(UUID, Instant)}: it is a CAS on the time-source row without
-     * borrowing the retired {@code firing} action state.
-     *
-     * @deprecated production uses {@link #claimDueByNextFireAt(UUID, Instant)}; retain only
-     *     for the nullability contract.
-     */
-    @Deprecated
-    @Modifying
-    @Transactional
-    @Query("update ScheduledTask t set t.updatedAt = CURRENT_INSTANT "
-            + "where t.id = :id and t.status = 'scheduled' and t.nextFireAt = :expectedNextFire")
-    int claimToFiring(@Param("id") UUID id, @Param("expectedNextFire") Instant expectedNextFire);
-
-    /**
      * task-1712 due CAS: update the row's timestamp while it still has the scanned
      * {@code next_fire_at}. The row lock is held until the occurrence/event transaction commits;
      * no action state is written.

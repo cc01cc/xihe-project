@@ -77,7 +77,7 @@ class UserQuestionSurfaceGateTest {
             mock(SessionParticipantRepository.class);
 
     private final UserQuestionService service = new UserQuestionService(questions, runs, approvals,
-            sessions, agentClient, sessionReadAccess, audit, TX_MANAGER, dispatchQueue);
+            sessions, agentClient, sessionReadAccess, audit, TX_MANAGER, dispatchQueue, null);
 
     @BeforeEach
     void wireSurfaceRepository() {

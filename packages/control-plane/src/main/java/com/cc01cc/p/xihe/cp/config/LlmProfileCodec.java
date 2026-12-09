@@ -4,7 +4,6 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -34,9 +33,6 @@ public class LlmProfileCodec {
 
     @Autowired
     private ConfigJpaRepository repo;
-
-    @Value("${cp.llm.profile-legacy-connection-fallback:false}")
-    private boolean legacyConnectionFallback;
 
     /** One complete model-config default profile unit. */
     public record LlmProfile(String providerId, String connectionKey, String model) {}
@@ -130,8 +126,7 @@ public class LlmProfileCodec {
      * profile's own layer (decision #4, 2026-10-26): workspace -> workspace,
      * user -> user, instance -> the consuming user's USER connection. A profile
      * that cannot be resolved fails with LLM_PROFILE_CONFLICT instead of
-     * silently falling back to another owner. The transition switch restores
-     * the legacy workspace->user fallback.
+     * silently falling back to another owner.
      */
     public ResolvedLlmProfile resolve(UUID userId, UUID workspaceId) {
         EffectiveLlmProfile effective = effective(userId, workspaceId);
@@ -139,9 +134,8 @@ public class LlmProfileCodec {
             return null;
         }
         LlmProfile profile = effective.profile();
-        ProviderConnection connection = legacyConnectionFallback
-                ? legacyResolveConnection(profile, userId, workspaceId)
-                : strictResolveConnection(profile, effective.profileScope(), userId, workspaceId);
+        ProviderConnection connection =
+                strictResolveConnection(profile, effective.profileScope(), userId, workspaceId);
         if (connection == null) {
             throw new CpApiException(org.springframework.http.HttpStatus.CONFLICT,
                     "LLM_PROFILE_CONFLICT",
@@ -166,20 +160,6 @@ public class LlmProfileCodec {
                 userId == null ? null : userId.toString(),
                 workspaceId == null ? null : workspaceId.toString(),
                 profile.providerId(), profile.connectionKey()).orElse(null);
-    }
-
-    private ProviderConnection legacyResolveConnection(LlmProfile profile, UUID userId,
-                                                       UUID workspaceId) {
-        ProviderConnection connection = workspaceId == null ? null
-                : providerConnectionService.findReadyByKey(
-                        ProviderConnection.OWNER_WORKSPACE, workspaceId.toString(),
-                        profile.providerId(), profile.connectionKey()).orElse(null);
-        if (connection == null && userId != null) {
-            connection = providerConnectionService.findReadyByKey(
-                    ProviderConnection.OWNER_USER, userId.toString(),
-                    profile.providerId(), profile.connectionKey()).orElse(null);
-        }
-        return connection;
     }
 
     /**

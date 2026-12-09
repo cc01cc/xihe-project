@@ -132,36 +132,6 @@ public class ScheduledTaskApiService {
                 orgUnitGrants, contracts, cursorCodec, workspaceMembershipService);
     }
 
-    /**
-     * Compatibility constructor for the existing service tests. Production wiring uses the
-     * occurrence publisher above; the legacy dispatcher is a loud RETIRED stub.
-     *
-     * @deprecated production wiring uses the occurrence publisher constructor; this overload is
-     *     only for the existing service tests.
-     */
-    @Deprecated(forRemoval = true)
-    ScheduledTaskApiService(ScheduledTaskRepository scheduledTaskRepository,
-                            ScheduledTaskDispatcher dispatcher,
-                            WorkspaceService workspaceService,
-                            SessionService sessionService,
-                            GrantIntersectionEvaluator evaluator,
-                            AuthorizationGrantRepository grantRepository,
-                            AgentPrincipalRepository agentPrincipalRepository,
-                            WorkspaceAgentRepository workspaceAgentRepository,
-                            UserRepository userRepository,
-                            AuditLogger auditLogger,
-                            WorkspaceEventManager workspaceEventManager,
-                            SessionParticipantRepository sessionParticipants,
-                            com.cc01cc.p.xihe.cp.policy.OrgUnitGrants orgUnitGrants,
-                            ScheduledTaskContracts contracts,
-                            ScheduledTaskCursorCodec cursorCodec,
-                            WorkspaceMembershipService workspaceMembershipService) {
-        this(scheduledTaskRepository, dispatcher::dispatchRerun, workspaceService, sessionService,
-                evaluator, grantRepository, agentPrincipalRepository, workspaceAgentRepository,
-                userRepository, auditLogger, workspaceEventManager, sessionParticipants,
-                orgUnitGrants, contracts, cursorCodec, workspaceMembershipService);
-    }
-
     private ScheduledTaskApiService(ScheduledTaskRepository scheduledTaskRepository,
                                     BiConsumer<ScheduledTask, String> rerunPublisher,
                                     WorkspaceService workspaceService,

@@ -294,18 +294,6 @@ public class WorkspaceEnvironmentController {
     }
 
     /**
-     * Test-seam overload retained only so the task-837 test tree keeps compiling. Production calls
-     * {@link #visibleHostPath(Workspace, boolean)} with an atom-derived flag; this overload keeps its
-     * historical owner-or-admin semantics for direct callers and must not be used by new code.
-     *
-     * @deprecated task-837 removes this once the tests assert the atom-based flag.
-     */
-    @Deprecated(forRemoval = true)
-    static String visibleHostPath(Workspace workspace, String ownerId, String userId, boolean admin) {
-        return visibleHostPath(workspace, admin || (userId != null && userId.equals(ownerId)));
-    }
-
-    /**
      * task-859: the host-path read decision is an atom + resource check, not an owner comparison.
      * See {@code WorkspaceController#canSeeHostPaths} for why MANAGE_WORKSPACE_RUNTIME is the atom
      * whose default population equals the old "instance admin or workspace owner" rule.

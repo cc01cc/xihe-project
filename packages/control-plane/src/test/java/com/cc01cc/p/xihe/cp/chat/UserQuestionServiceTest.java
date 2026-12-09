@@ -100,7 +100,7 @@ class UserQuestionServiceTest {
     }
 
     private final UserQuestionService service = new UserQuestionService(questions, runs, approvals,
-            sessions, agentClient, sessionReadAccess, audit, TX_MANAGER, dispatchQueue);
+            sessions, agentClient, sessionReadAccess, audit, TX_MANAGER, dispatchQueue, null);
 
     /** task-161 / D-1786 面 B：拿不到执行槽时答案仍 durable，但 Agent 不被唤醒。 */
     @Test
@@ -667,7 +667,7 @@ class UserQuestionServiceTest {
     /** Same wiring as the shared {@link #service}, but with an injected clock. */
     private UserQuestionService serviceAt(java.time.Clock clock) {
         return new UserQuestionService(questions, runs, approvals, sessions, agentClient,
-                sessionReadAccess, audit, TX_MANAGER, clock, dispatchQueue);
+                sessionReadAccess, audit, TX_MANAGER, clock, dispatchQueue, null);
     }
 
     /** Fixed-instant clock that counts how many times the service asked for the time. */

@@ -41,12 +41,6 @@ class ConfigServiceTest {
     private ConfigKeyRegistry configKeyRegistry;
 
     @Autowired
-    private ConfigValidator configValidator;
-
-    @Autowired
-    private LlmProfileCodec llmProfiles;
-
-    @Autowired
     private ConfigJsoncIo configJsoncIo;
 
     @Autowired
@@ -560,17 +554,6 @@ class ConfigServiceTest {
         repo.save(entity);
     }
 
-    private void setLegacyFallback(boolean enabled) {
-        // The service delegates profile validation to ConfigValidator and profile resolution to
-        // LlmProfileCodec; the switch moved out of ConfigService with that split.
-        Object validator = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(configValidator);
-        org.springframework.test.util.ReflectionTestUtils.setField(
-            validator, "legacyConnectionFallback", enabled);
-        Object codec = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(llmProfiles);
-        org.springframework.test.util.ReflectionTestUtils.setField(
-            codec, "legacyConnectionFallback", enabled);
-    }
-
     @Test
     void putLayer_llmProfileRejectsPartialProfile() {
         // A missing field fails the profile-unit parser (400 INVALID_REQUEST).
@@ -856,20 +839,6 @@ class ConfigServiceTest {
     }
 
     @Test
-    void resolveLlmProfile_legacyFallbackRestoresWorkspaceThenUser() {
-        saveConnection("WORKSPACE", wsA.toString(), "deepseek", "default", true, "READY");
-        saveRawProfile("user", userA, null, profile("deepseek", "default", "deepseek-chat"));
-        setLegacyFallback(true);
-        try {
-            ConfigService.ResolvedLlmProfile resolved =
-                configService.resolveLlmProfile(userA, wsA);
-            assertEquals("WORKSPACE", resolved.connectionOwnerType());
-        } finally {
-            setLegacyFallback(false);
-        }
-    }
-
-    @Test
     void putLayer_llmProfileUserLayerRejectedWhenOnlyWorkspaceConnection() {
         saveConnection("WORKSPACE", wsA.toString(), "deepseek", "default", true, "READY");
 
@@ -894,24 +863,6 @@ class ConfigServiceTest {
                 Map.of("profile", profile("deepseek", "default", "deepseek-chat")),
                 "user", null, wsA));
         assertTrue(refused.getMessage().contains("not writable at the workspace layer"));
-    }
-
-    @Test
-    void putLayer_llmProfileLegacyFallbackDoesNotBypassTheLayerVerdict() {
-        // T2.4: the legacy-fallback switch governs connection validation, not layer
-        // writability — the workspace layer refuses model-config either way.
-        saveConnection("USER", userA.toString(), "deepseek", "default", true, "READY");
-        setLegacyFallback(true);
-        try {
-            ConfigService.ConfigAccessException refused =
-                assertThrows(ConfigService.ConfigAccessException.class, () ->
-                configService.putLayer("workspace", "model-config",
-                    Map.of("profile", profile("deepseek", "default", "deepseek-chat")),
-                    "user", userA, wsA));
-            assertTrue(refused.getMessage().contains("not writable at the workspace layer"));
-        } finally {
-            setLegacyFallback(false);
-        }
     }
 
     @Test

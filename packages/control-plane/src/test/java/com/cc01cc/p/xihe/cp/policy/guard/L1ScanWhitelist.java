@@ -21,12 +21,7 @@ final class L1ScanWhitelist {
     record Entry(String file, String pattern, int allowed, String reason, String owner, String reviewDate) {
     }
 
-    static final List<Entry> ENTRIES = List.of(
-            new Entry("WorkspaceEnvironmentController.java", "userId.equals(", 1,
-                    "deprecated visibleHostPath(4-arg) test seam added by task-859 so the task-837 "
-                            + "test tree kept compiling; production calls visibleHostPath(Workspace, "
-                            + "boolean) only. Removing it is a src/main/java change owned by task-863.",
-                    "task-863", "2026-12-08"));
+    static final List<Entry> ENTRIES = List.of();
 
     private L1ScanWhitelist() {
     }

@@ -168,17 +168,15 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/**").access((authentication, context) -> userPrincipalOnly(authentication.get()))
                 // PLAN-0691 T1.5 (SEC-1): the plugin KV data plane accepts exactly one credential —
                 // a binding-scoped token minted by PluginKvTokenService. It is deliberately registered
-                // *before* the /internal/v1/** role rule: SEC-1 says the global ROLE_INTERNAL_SERVICE
-                // token is 403 on this surface, which only holds if this matcher wins first.
+                // *before* the /internal/v1/** service rule: SEC-1 says the global service token is
+                // 403 on this surface, which only holds if this matcher wins first.
                 // PLAN-0691 T2.3 adds the records data plane (API-5..API-7): same credential, same
                 // authority, so it belongs on the same rule rather than a second one that could drift.
                 .requestMatchers(PluginKvTokenFilter.KV_PATH_PATTERN,
                         PluginKvTokenFilter.RECORDS_PATH_PATTERN)
                     .access((authentication, context) -> pluginKvDataPlane(authentication.get()))
                 // Service authentication is not user authorization. The judgement is the capability,
-                // not the role name (task-1255 W1): both producers grant CAP_INTERNAL_SERVICE beside
-                // the legacy role, so this is behaviour-neutral while the URL layer stops depending
-                // on ROLE_INTERNAL_SERVICE. The legacy grant itself is removed only in W3.
+                // not the role name (task-1255 W1).
                 .requestMatchers("/internal/v1/**")
                         .hasAuthority(CapabilityAuthorities.CAP_INTERNAL_SERVICE)
                 .anyRequest().authenticated()
@@ -204,11 +202,8 @@ public class SecurityConfig {
         // excluded explicitly — otherwise an unauthenticated call would reach the controller and
         // the chain would answer 500 instead of 401.
         boolean anonymous = auth instanceof AnonymousAuthenticationToken;
-        boolean serviceIdentity = auth != null && auth.getAuthorities().stream()
-                .anyMatch(authority -> CapabilityAuthorities.CAP_INTERNAL_SERVICE
-                                .equals(authority.getAuthority())
-                        || CapabilityAuthorities.LEGACY_ROLE_INTERNAL_SERVICE
-                                .equals(authority.getAuthority()));
+        boolean serviceIdentity = CapabilityAuthorities.hasCapability(
+                auth, CapabilityAuthorities.CAP_INTERNAL_SERVICE);
         return new AuthorizationDecision(
                 auth != null && auth.isAuthenticated() && !anonymous && !serviceIdentity);
     }

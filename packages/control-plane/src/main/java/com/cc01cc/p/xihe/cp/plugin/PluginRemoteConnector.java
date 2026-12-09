@@ -130,8 +130,8 @@ public class PluginRemoteConnector {
 
     /**
      * Credential request for one binding. {@code exp} is not a claim here: the minter derives it as
-     * {@code issuedAt + ttlSeconds} (SEC-1: 300s, binding scoped only — a global
-     * {@code ROLE_INTERNAL_SERVICE} token must never be used for this face).
+     * {@code issuedAt + ttlSeconds} (SEC-1: 300s, binding scoped only — the global
+     * service-token credential must never be used for this face).
      */
     public static CredentialRequest credentialRequest(PluginProvenance provenance) {
         Map<String, String> claims = new LinkedHashMap<>();

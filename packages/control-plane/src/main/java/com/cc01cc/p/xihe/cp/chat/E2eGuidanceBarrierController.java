@@ -21,8 +21,8 @@ import java.util.UUID;
  *
  * <p>Registered only under the {@code e2e} profile, so the routes do not exist
  * for {@code dev} or {@code prod}. Sitting under {@code /internal/v1/**} means
- * {@code SecurityConfig} already restricts every call to
- * {@code ROLE_INTERNAL_SERVICE}, which only the runner-issued service token can
+ * {@code SecurityConfig} already restricts every call to the
+ * {@code cap:internal_service} capability, which only the runner-issued service token can
  * obtain — a normal user JWT is rejected by the security chain before reaching
  * this class.
  *

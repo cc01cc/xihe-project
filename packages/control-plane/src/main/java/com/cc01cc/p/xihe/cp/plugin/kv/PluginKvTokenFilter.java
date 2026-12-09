@@ -21,7 +21,7 @@ import java.util.List;
  * (spec/data-plane.md SEC-1).
  *
  * <p>SEC-1 requires that a binding token is the <em>only</em> accepted credential on this surface and
- * that the global {@code ROLE_INTERNAL_SERVICE} token is rejected with 403. That is enforced in two
+ * that the global service-token credential is rejected with 403. That is enforced in two
  * halves: this filter turns a valid binding token into the {@value #AUTHORITY} authority, and
  * {@code SecurityConfig} requires that authority on exactly {@link #KV_PATH_PATTERN} and
  * {@link #RECORDS_PATH_PATTERN}. The internal

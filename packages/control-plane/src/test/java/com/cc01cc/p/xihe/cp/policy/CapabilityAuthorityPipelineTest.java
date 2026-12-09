@@ -113,7 +113,7 @@ class CapabilityAuthorityPipelineTest extends AbstractIntegrationTest {
                 new HttpEntity<>(Map.of("deviceId", "cap-pipeline-test", "status", "READY"), headers),
                 Map.class);
         assertEquals(HttpStatus.OK.value(), heartbeat.getStatusCode().value(),
-                "ROLE_INTERNAL_SERVICE (+ cap:internal_service) still passes /internal/v1/**");
+                "cap:internal_service still passes /internal/v1/**");
 
         assertEquals(HttpStatus.FORBIDDEN.value(), postLogs(INTERNAL_TOKEN),
                 "the service identity is not an instance administrator");

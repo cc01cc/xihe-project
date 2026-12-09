@@ -24,7 +24,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * must refuse a {@code (userId, workspaceId)} pair that is not a membership.
  *
  * <p>Before this fix the endpoint was authenticated as a service
- * ({@code ROLE_INTERNAL_SERVICE}) but never checked that the user belongs to the
+ * ({@code cap:internal_service}) but never checked that the user belongs to the
  * workspace, so an internal caller could read any user's layer by pairing that
  * id with any workspace (reproduced as "ws + foreign userId → 200" in PLAN-0590).
  *

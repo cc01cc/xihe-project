@@ -40,7 +40,7 @@ class InternalServiceCapabilityRuleTest extends AbstractIntegrationTest {
     @Test
     void serviceTokenStillReachesTheInternalSurface() {
         assertEquals(HttpStatus.OK.value(), heartbeat(INTERNAL_TOKEN).getStatusCode().value(),
-                "cap:internal_service (granted with ROLE_INTERNAL_SERVICE by InternalTokenFilter)"
+                "cap:internal_service (granted by InternalTokenFilter)"
                         + " still passes the /internal/v1/** rule after task-1255 W1");
     }
 
