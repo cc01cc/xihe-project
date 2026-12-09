@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.audit;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.config.PolicyChecked;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +48,7 @@ public class AuditInstanceController {
     }
 
     @PreAuthorize("hasAuthority('cap:instance:admin')")
+    @PolicyChecked(atom = "cap:instance:admin")
     @GetMapping
     public ResponseEntity<?> list(
             @RequestParam(required = false) String action,

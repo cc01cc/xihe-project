@@ -492,7 +492,8 @@ public class SpawnSubmissionCoordinator {
     }
 
     private void requireWorkspaceSpawn(ChatRun parentRun, Session parentSession) {
-        if (!"workspace".equals(parentRun.getToolMode())) {
+        String isolation = parentSession.getIsolationMode() == null ? Session.ISOLATION_WORKSPACE : parentSession.getIsolationMode();
+        if (!Session.ISOLATION_WORKSPACE.equals(isolation)) {
             throw SpawnAgents.agentSpawnForbidden("spawn_agent is available only to workspace-mode runs");
         }
     }

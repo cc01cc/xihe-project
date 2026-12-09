@@ -31,6 +31,7 @@ import java.util.UUID;
 
 /** Template write surface; the two services own validation, built-ins and immutable revisions. */
 @RestController
+@PolicyChecked(atom = "action:write")
 public class TemplateWriteController {
     private static final Set<String> LAYERS =
             Set.of("instance", "user", "workspace-default", "workspace");

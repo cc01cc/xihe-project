@@ -29,7 +29,8 @@ final class PinnedSnapshotBinder {
         if (connections == null) {
             throw new IllegalStateException("provider connection service is unavailable");
         }
-        ProviderConnection connection = connections.requireVisible(providerConnectionId);
+        ProviderConnection connection = connections.requireVisibleForRun(
+                providerConnectionId, run.getUserId(), run.getWorkspaceId());
         ObjectNode bound = ((ObjectNode) snapshot).deepCopy();
         bound.put("apiTypeId", connection.getApiTypeId());
         bound.put("apiTypeVersion", connection.getApiTypeVersion());

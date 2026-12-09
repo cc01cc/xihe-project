@@ -599,12 +599,36 @@ public class ProviderConnectionService {
         ProviderConnection connection = repository.findById(UUID.fromString(id))
                 .orElseThrow(() -> new IllegalArgumentException("Provider connection not found"));
         String userId = requireUserId();
+        return requireVisible(connection, userId, TenantContext.getWorkspaceId());
+    }
+
+    /**
+     * Admission-time freeze owner check. The Run carries the exact user/workspace it was admitted
+     * for, so a direct service call (workspace jobs, tests, continuation) does not depend on an
+     * ambient request thread. Instance-owned connections still use the full instance-admin gate.
+     */
+    public ProviderConnection requireVisibleForRun(String id, String userId, String workspaceId) {
+        ProviderConnection connection = repository.findById(UUID.fromString(id))
+                .orElseThrow(() -> new IllegalArgumentException("Provider connection not found"));
+        if (ProviderConnection.OWNER_USER.equals(connection.getOwnerType())
+                && userId != null && userId.equals(connection.getOwnerId())) {
+            return connection;
+        }
+        if (ProviderConnection.OWNER_WORKSPACE.equals(connection.getOwnerType())
+                && workspaceId != null && workspaceId.equals(connection.getOwnerId())) {
+            return connection;
+        }
+        return requireVisible(connection, requireUserId(), TenantContext.getWorkspaceId());
+    }
+
+    private ProviderConnection requireVisible(ProviderConnection connection, String userId,
+                                              String workspaceId) {
         if (ProviderConnection.OWNER_USER.equals(connection.getOwnerType())
                 && userId.equals(connection.getOwnerId())) {
             return connection;
         }
         if (ProviderConnection.OWNER_WORKSPACE.equals(connection.getOwnerType())
-                && connection.getOwnerId().equals(TenantContext.getWorkspaceId())) {
+                && connection.getOwnerId().equals(workspaceId)) {
             return connection;
         }
         if (ProviderConnection.OWNER_INSTANCE.equals(connection.getOwnerType())) {

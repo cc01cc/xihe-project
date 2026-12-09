@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.service;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.config.PolicyChecked;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import tools.jackson.databind.JsonNode;
@@ -38,6 +39,7 @@ public class SessionGrantController {
     }
 
     @PreAuthorize("isAuthenticated()")
+    @PolicyChecked(atom = "action:read")
     @GetMapping
     public ResponseEntity<?> read(@PathVariable String sessionId) {
         String userId = TenantContext.getUserId();
@@ -53,6 +55,7 @@ public class SessionGrantController {
     }
 
     @PreAuthorize("isAuthenticated()")
+    @PolicyChecked(atom = "action:MANAGE_SESSION_CONFIG")
     @PutMapping
     public ResponseEntity<?> write(@PathVariable String sessionId,
                                    @RequestHeader(value = "If-Match", required = false) String ifMatch,

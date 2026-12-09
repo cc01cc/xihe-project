@@ -76,7 +76,8 @@ public class SessionGrantPools {
             return new ToolBaseline(Set.of(), Set.of(), false, false);
         }
         AgentPrincipal principal = principals.findById(principalId).orElse(null);
-        JsonNode raw = principal == null ? null : principal.getTemplateSnapshot().path("allowedTools");
+        JsonNode snapshot = principal == null ? null : principal.getTemplateSnapshot();
+        JsonNode raw = snapshot == null ? null : snapshot.path("allowedTools");
         if (raw == null || raw.isMissingNode() || raw.isNull()) {
             return new ToolBaseline(Set.of(), Set.of(), false, false);
         }
@@ -206,7 +207,8 @@ public class SessionGrantPools {
             return null;
         }
         AgentPrincipal principal = principals.findById(principalId).orElse(null);
-        JsonNode raw = principal == null ? null : principal.getTemplateSnapshot().path("allowedSkills");
+        JsonNode snapshot = principal == null ? null : principal.getTemplateSnapshot();
+        JsonNode raw = snapshot == null ? null : snapshot.path("allowedSkills");
         if (raw == null || raw.isMissingNode() || raw.isNull()) {
             return null;
         }
