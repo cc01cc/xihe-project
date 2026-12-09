@@ -14,16 +14,16 @@ import java.util.Set;
 /**
  * Safe policy snapshot parser owned by the audit read facility.
  *
- * <p>Two writers persisted this TEXT column: the MCP invocation path
+ * <p>The column is written by two paths: the MCP invocation path
  * ({@code SafePolicySummary}, with {@code allowedBy}/{@code reused}) and the
  * approval-creation path ({@code ApprovalPolicySummary}, with
- * {@code principalId}). The audit view accepts exactly those two frozen
- * whitelists and projects the same lower-case, nullable shape; any extra key
+ * {@code principalId}). The audit view accepts exactly those two key sets and
+ * projects the same lower-case, nullable shape; any extra key
  * makes the snapshot unreadable and therefore omitted.</p>
  *
  * <p>The parser is deliberately local: importing either writer would put the
- * facility back on the chat/mcp/policy slices, which is the edge this card
- * removes. The accepted key sets are frozen here as data, not as a second
+ * facility back on the chat/mcp/policy slices, which the audit facility must
+ * not depend on. The accepted key sets are frozen here as data, not as a second
  * evaluator — both writers' own parsers remain the write-side authority.</p>
  */
 final class AuditPolicySummary {
@@ -85,7 +85,7 @@ final class AuditPolicySummary {
                 summary.put("allowedBy", optionalLowerCase(root, "allowedBy"));
                 summary.put("reused", optionalBoolean(root, "reused"));
             } else {
-                // The approval wire shape has always carried both keys explicitly, null when
+                // The approval projection carries both keys explicitly; both are null because
                 // the concept is not applicable to a creation-time snapshot.
                 summary.put("allowedBy", null);
                 summary.put("reused", null);

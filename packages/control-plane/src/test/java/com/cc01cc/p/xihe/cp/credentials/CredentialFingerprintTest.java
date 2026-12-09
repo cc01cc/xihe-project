@@ -3,6 +3,8 @@ package com.cc01cc.p.xihe.cp.credentials;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -32,9 +34,11 @@ class CredentialFingerprintTest {
     }
 
     @Test
-    void hmacDiffersFromLegacySha256() {
-        assertNotEquals(CredentialFingerprint.legacySha256("token-value"),
-                fingerprint.fingerprint("token-value"));
+    void hmacDiffersFromBareSha256() throws Exception {
+        String bare = HexFormat.of().formatHex(
+                MessageDigest.getInstance("SHA-256")
+                        .digest("token-value".getBytes(StandardCharsets.UTF_8)));
+        assertNotEquals(bare, fingerprint.fingerprint("token-value"));
     }
 
     @Test

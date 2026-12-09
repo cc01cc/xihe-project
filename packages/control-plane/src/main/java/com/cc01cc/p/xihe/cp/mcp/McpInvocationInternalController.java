@@ -21,9 +21,9 @@ import java.util.UUID;
  * execution domain.
  *
  * <p>Contract (see {@code plans/PLAN-0463-xh-mcp-execution-domain/evidence/wire-contract.md} §3):
- * append-only history event, {@code unknown → late_confirmed} when Runtime
- * confirms, never a rewrite of an already settled invocation. The legacy item
- * target stays available (deprecated) and is removed by PLAN-0467.</p>
+ * the invocation is addressed by its execution-domain UUID; a Runtime
+ * confirmation appends {@code unknown → late_confirmed} to the history and
+ * never rewrites an already settled invocation.</p>
  */
 @RestController
 @RequestMapping("/internal/v1/mcp/invocations")

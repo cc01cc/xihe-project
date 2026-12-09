@@ -11,7 +11,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -236,7 +239,7 @@ class CredentialServiceIntegrationTest extends AbstractReusableIntegrationTest {
     }
 
     @Test
-    void fingerprintIsDeterministicAndDistinct() {
+    void fingerprintIsDeterministicAndDistinct() throws Exception {
         String tokenCanonical = CredentialSecretCodec.canonical("token",
                 CredentialService.SecretPayload.ofToken("abc"));
         String a1 = credentialFingerprint.fingerprint(tokenCanonical);
@@ -251,8 +254,10 @@ class CredentialServiceIntegrationTest extends AbstractReusableIntegrationTest {
         assertNotEquals(a1, b);
         assertNotEquals(a1, pair);
         assertEquals(64, a1.length());
-        assertNotEquals(CredentialFingerprint.legacySha256(tokenCanonical), a1,
-                "the keyed fingerprint must differ from the legacy bare SHA-256 (V5)");
+        byte[] bareDigest = MessageDigest.getInstance("SHA-256")
+                .digest(tokenCanonical.getBytes(StandardCharsets.UTF_8));
+        assertNotEquals(HexFormat.of().formatHex(bareDigest), a1,
+                "the keyed fingerprint must differ from the bare SHA-256");
     }
 
     @Test

@@ -28,7 +28,7 @@ public class ApprovalPolicySummary {
     private static final Set<String> POLICY_KEYS = Set.of(
             "effect", "sourceLayer", "matchedRule", "reason", "mode", "actionClass", "shape",
             "principalId");
-    /** Snapshots written before the principal field was added. */
+    /** Snapshot shape without an explicit principalId; the parser projects it as null. */
     private static final Set<String> LEGACY_POLICY_KEYS = Set.of(
             "effect", "sourceLayer", "matchedRule", "reason", "mode", "actionClass", "shape");
     private static final Set<String> EFFECTS = Set.of("allow", "ask", "deny");
@@ -44,7 +44,7 @@ public class ApprovalPolicySummary {
         this.objectMapper = objectMapper;
     }
 
-    /** Source-compatible constructor for focused unit tests. */
+    /** Convenience constructor for focused unit tests; uses a default mapper. */
     public ApprovalPolicySummary(PolicyEngine policyEngine) {
         this(policyEngine, new ObjectMapper());
     }
