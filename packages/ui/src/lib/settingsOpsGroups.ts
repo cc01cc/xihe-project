@@ -47,6 +47,12 @@ export function instanceOpsGroups(): SettingsNavGroup[] {
                     path: "/settings/file-storage",
                 },
                 {
+                    id: "network-proxy",
+                    labelKey: "settings.ia.navNetworkProxy",
+                    pageTitleKey: "settings.proxy.pageTitle",
+                    path: "/settings/network-proxy",
+                },
+                {
                     id: "config-locks",
                     labelKey: "settings.ia.navConfigLocks",
                     pageTitleKey: "settings.configLockTitle",

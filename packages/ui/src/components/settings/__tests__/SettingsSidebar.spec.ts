@@ -93,6 +93,7 @@ const messages = {
                 groupSecurity: "安全与权限",
                 navMonitoring: "监控",
                 navData: "数据",
+                navNetworkProxy: "网络代理",
                 navToolFaces: "工具分类",
                 navConfigLocks: "配置锁定",
                 navPresets: "授权预设与授权",
@@ -171,16 +172,17 @@ describe("SettingsSidebar", () => {
         expect(new Set(links.map((link) => link.attributes("data-testid"))).size).toBe(13);
 
         // task-171：运维/安全项有 per-item testid，顺序 = ops(monitoring,data) +
-        // security(browser-tools,file-storage,config-locks,presets,audit,authorization-overview)。
+        // security(browser-tools,file-storage,network-proxy,config-locks,presets,audit,authorization-overview)。
         // task-8：`authorization-overview`（授权总览）加在安全组**末尾** —— 恒显、不受
         // MANAGE_ROLES 门控（它只读登录者自己的 `/me/permissions` 与自我 explain），
-        // 所以它是唯一一条「有无该原子都在」的安全项；本断言钉的是**全权档 8 条**。
+        // 所以它是唯一一条「有无该原子都在」的安全项；本断言钉的是**全权档 9 条**。
         const ops = wrapper.findAll('[data-testid^="settings-nav-ops-"]');
         expect(ops.map((item) => item.attributes("data-testid"))).toEqual([
             "settings-nav-ops-monitoring",
             "settings-nav-ops-data",
             "settings-nav-ops-browser-tools",
             "settings-nav-ops-file-storage",
+            "settings-nav-ops-network-proxy",
             "settings-nav-ops-config-locks",
             "settings-nav-ops-presets",
             "settings-nav-ops-audit",
@@ -191,6 +193,7 @@ describe("SettingsSidebar", () => {
             "/settings/data",
             "/settings/browser-tools",
             "/settings/file-storage",
+            "/settings/network-proxy",
             "/settings/config-locks",
             "/settings/presets",
             "/settings/audit",
@@ -250,10 +253,10 @@ describe("SettingsSidebar", () => {
      * 或去掉一个操作数，就会给「没有任何实例权限的人」画出一个点进去必然 403 的层组。</p>
      *
      * <p><b>三档语义差（改这里之前先读）</b>：
-     * 15 = instance-admin（能力位 + MANAGE_ROLES）→ 域 8 条 + ops/安全 7 条（本文件首例）；
-     * 14 = atom-only（**有** MANAGE_ROLES、无能力位）→ 可见 ops/安全 6 条 + 徽标 14（BL-552 例）；
-     * 「皆无」= 实例段整段不渲染 ⇒ **不存在 13 这个可见值**（13 只是 `instanceEntryCount` 的
-     * 未渲染计算值：8 域条目 + 5 个不被能力位/权限门挡掉的 ops/安全项）。</p>
+     * 17 = instance-admin（能力位 + MANAGE_ROLES）→ 域 8 条 + ops/安全 9 条（本文件首例）；
+     * 16 = atom-only（**有** MANAGE_ROLES、无能力位）→ 可见 ops/安全 8 条 + 徽标 16（BL-552 例）；
+     * 「皆无」= 实例段整段不渲染 ⇒ **不存在 16 这个可见值**（16 只是 `instanceEntryCount` 的
+     * 未渲染计算值：8 域条目 + 8 个不被能力位/权限门挡掉的 ops/安全项）。</p>
      */
     it("task-70: renders no instance section at all when the capability and MANAGE_ROLES are both absent", () => {
         state.capability = false;
@@ -290,11 +293,11 @@ describe("SettingsSidebar", () => {
         expect(wrapper.find('[data-testid="settings-nav-ops-presets"]').exists()).toBe(true);
         // config-locks 走能力位（BL-392），atom-only 下必须隐藏 —— 证明两组门没有互相污染。
         expect(wrapper.find('[data-testid="settings-nav-ops-config-locks"]').exists()).toBe(false);
-        // task-70（audit-1 实测）：这一档**可见条目 = 7**（2 ops + 4 恒显安全项 + presets；
+        // WUI-006：这一档**可见条目 = 8**（2 ops + 5 恒显安全项 + presets；
         // config-locks 被能力位挡住，domains 8 条被能力位挡住）；
-        // 徽标仍报 **15**（= 8 域条目 + 7 个可见 ops/安全项）。
-        expect(wrapper.findAll('[data-testid^="settings-nav-ops-"]')).toHaveLength(7);
-        expect(wrapper.find('[data-testid="settings-nav-count-instance"]').text()).toContain("15");
+        // 徽标仍报 **16**（= 8 域条目 + 8 个可见 ops/安全项）。
+        expect(wrapper.findAll('[data-testid^="settings-nav-ops-"]')).toHaveLength(8);
+        expect(wrapper.find('[data-testid="settings-nav-count-instance"]').text()).toContain("16");
     });
 
     it("T4.0 → M2：资源组已整体搬出设置区（两层都不再渲染任何资源条目）", async () => {
@@ -313,29 +316,30 @@ describe("SettingsSidebar", () => {
             true,
         );
         expect(wrapper.find('[data-testid="settings-nav-ops-audit"]').exists()).toBe(true);
-        // 入口计数 = 条目数（不是域数）：实例层 = 8 条目 + 2 运维 + **6** 安全 = **16**。
-        // 算式必须可复算（只改数字等于改断言凑绿）：**19 未折叠 − 3 折叠 = 16**
-        //   19 = 11 定位域 + 2 运维 + 6 安全；3 折叠 = 3 模型域折 1 组（−2）+ 2 智能体域折 1 组（−1）。
+        expect(wrapper.find('[data-testid="settings-nav-ops-network-proxy"]').exists()).toBe(true);
+        // 入口计数 = 条目数（不是域数）：实例层 = 8 条目 + 2 运维 + **7** 安全 = **17**。
+        // 算式必须可复算（只改数字等于改断言凑绿）：**20 未折叠 − 3 折叠 = 17**
+        //   20 = 11 定位域 + 2 运维 + 7 安全；3 折叠 = 3 模型域折 1 组（−2）+ 2 智能体域折 1 组（−1）。
         // task-8 把「授权总览」加进安全组；后续文件存储设置加入安全组 ⇒ 5 → 6。
         // **三档口径一起看，别与 `e2e/mock/resources-ia.spec.ts` 的 14 混**（那边只给
         // `isInstanceAdmin` 能力位、没有 `MANAGE_ROLES` 原子）：
-        //   · 能力位 + MANAGE_ROLES 都在 ⇒ **16**（本用例）
-        //   · 有 `isInstanceAdmin`、无 MANAGE_ROLES ⇒ **15**（presets 被权限门隐藏）
-        //   · atom-only（**有** MANAGE_ROLES、无 `isInstanceAdmin`）⇒ 徽标仍 **15**、可见条目 **7**
-        //     （8 域条目被能力位挡住；ops/安全 7 条可见，config-locks 仍被能力位挡）—— 实测钉在
+        //   · 能力位 + MANAGE_ROLES 都在 ⇒ **17**（本用例）
+        //   · 有 `isInstanceAdmin`、无 MANAGE_ROLES ⇒ **16**（presets 被权限门隐藏）
+        //   · atom-only（**有** MANAGE_ROLES、无 `isInstanceAdmin`）⇒ 徽标仍 **16**、可见条目 **8**
+        //     （8 域条目被能力位挡住；ops/安全 8 条可见，config-locks 仍被能力位挡）—— 实测钉在
         //     "BL-552: keeps the presets entry visible for an atom-only user" 用例里（task-70）。
-        //   · 两者皆无 ⇒ 实例段**整段不渲染**（能力位与 MANAGE_ROLES 都不在），此时"14"只是
+        //   · 两者皆无 ⇒ 实例段**整段不渲染**（能力位与 MANAGE_ROLES 都不在），此时"15"只是
         //     `instanceEntryCount` 的未渲染计算值，**不是任何用户看得到的口径**，别拿它当断言。
-        // 与 `src/preview/mock/data.ts` 的 `NAV_COUNTS.instance = 19` **互证**：那边钉的是
-        // 未折叠条目数（19），这边钉的是折叠后条目数（16），差的 3 正是两个折叠组省下的条目。
+        // 与 `src/preview/mock/data.ts` 的 `NAV_COUNTS.instance = 20` **互证**：那边钉的是
+        // 未折叠条目数（20），这边钉的是折叠后条目数（17），差的 3 正是两个折叠组省下的条目。
         // 用户层 = 5 条目（task-227 把三个模型域折成一个组条目）。
         // 2 + 5 也从 SSOT 现算（task-68）：旧写法 `+ 7` 是魔法常数，改一处计数就得回头猜 7 是什么。
         const opsAndSecurityEntryCount = instanceOpsGroups()
             .filter((group) => group.id === "ops" || group.id === "security")
             .reduce((sum, group) => sum + group.items.length, 0);
         const instanceCount = navItemsForLayer("instance").length + opsAndSecurityEntryCount;
-        expect(instanceCount).toBe(16);
-        expect(wrapper.find('[data-testid="settings-nav-count-instance"]').text()).toContain("16");
+        expect(instanceCount).toBe(17);
+        expect(wrapper.find('[data-testid="settings-nav-count-instance"]').text()).toContain("17");
         expect(wrapper.find('[data-testid="settings-nav-count-user"]').text()).toContain(
             String(navItemsForLayer("user").length),
         );
@@ -380,9 +384,9 @@ describe("SettingsSidebar", () => {
         for (const link of wrapper.findAll('[data-testid^="settings-nav-domain-"]')) {
             expect(link.attributes("data-slot")).toBe("sidebar-menu-button");
         }
-        // 条目总数同样是派生的（实例层 10 条目 + 5 运维/安全 = 15；task-227 之前是 17）。
+        // 条目总数同样是派生的（实例层 10 条目 + 5 运维/安全 = 15；WUI-006 安全组多 1 条）。
         expect(wrapper.findAll('[data-slot="sidebar-menu-button"]').length).toBeGreaterThanOrEqual(
-            navItemsForLayer("instance").length + 5,
+            navItemsForLayer("instance").length + 6,
         );
         // 选中态走 vendor 的 `data-active` 语义（`bg-sidebar-accent` / `text-sidebar-accent-foreground`）；
         // task-50 A 案去掉了条目自带的 2px 左竖条（用户看到的「半截括号」）。

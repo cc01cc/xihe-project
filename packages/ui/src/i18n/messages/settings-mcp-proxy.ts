@@ -7,6 +7,35 @@ export const i18nRoot = "settings";
 
 export const shardMessages = {
     "zh-Hans": {
+        proxy: {
+            pageTitle: "网络代理",
+            scopeTitle: "生效范围",
+            scopeDescription: "先确认一个请求走哪条出口，再判断它是否受代理策略约束。",
+            scopeProvider: "Provider 连接：每条连接可选「跟随系统」或「直连」。",
+            scopeDownload: "运行时下载：Node/MCP 运行时下载使用实例级下载代理。",
+            scopeGlobalGap:
+                "全局出口：未配置统一代理；其余客户端（如 web_fetch、浏览器工具）各有独立策略。",
+            systemTitle: "系统代理解析",
+            systemDescription: "实例级运行时下载代理的当前解析结果；只读。",
+            systemMode: "生效模式",
+            systemEnvironment: "环境变量",
+            systemRestricted: "当前账号不能读取实例级运行时代理状态；请联系实例管理员。",
+            loadFailed: "读取运行时下载代理状态失败，请刷新重试。",
+            sourceUnknown: "未识别的来源：{source}",
+            selectionSystem: "跟随系统",
+            selectionDirect: "直连",
+            selectionRegistry: "实例代理",
+            providerTitle: "Provider 连接代理",
+            providerDescription: "本页列出的每条连接都独立选择代理出口；修改请打开对应连接。",
+            providerSummary: "直连 {overrides}/{total} 条",
+            providerLoadFailed: "读取 Provider 连接列表失败，请刷新重试。",
+            providerEmptyTitle: "当前没有可见的 Provider 连接",
+            providerEmptyDescription: "新建连接时可在连接表单里选择「网络代理」。",
+            providerEditHint: "修改入口：Provider 连接编辑页的「网络代理」；本页不提供写入。",
+            columnConnection: "连接",
+            columnScope: "作用域",
+            columnSelection: "代理",
+        },
         downloadProxy: {
             title: "运行时下载代理",
             scopeNote: "只影响 Node/MCP 运行时下载，不影响 Provider 或浏览器出口。",
@@ -105,6 +134,42 @@ export const shardMessages = {
         },
     },
     en: {
+        proxy: {
+            pageTitle: "Network proxy",
+            scopeTitle: "Effective scope",
+            scopeDescription:
+                "Identify which egress a request uses before deciding whether proxy policy applies.",
+            scopeProvider: "Provider connections: each connection chooses Follow system or Direct.",
+            scopeDownload:
+                "Runtime downloads: Node/MCP runtime downloads use the instance download proxy.",
+            scopeGlobalGap:
+                "Global egress: there is no unified proxy; other clients (web_fetch, browser tools) keep their own policies.",
+            systemTitle: "System proxy resolution",
+            systemDescription:
+                "Current resolution for the instance runtime-download proxy; read-only.",
+            systemMode: "Effective mode",
+            systemEnvironment: "Environment variables",
+            systemRestricted:
+                "Your account cannot read instance runtime proxy status; ask an instance admin.",
+            loadFailed: "Could not load the runtime download proxy status; refresh to retry.",
+            sourceUnknown: "Unrecognized source: {source}",
+            selectionSystem: "Follow system",
+            selectionDirect: "Direct",
+            selectionRegistry: "Instance proxy",
+            providerTitle: "Provider connection proxies",
+            providerDescription:
+                "Every connection below chooses its own proxy egress; edit it on the connection.",
+            providerSummary: "Direct {overrides}/{total} connections",
+            providerLoadFailed: "Could not load the provider connection list; refresh to retry.",
+            providerEmptyTitle: "No visible provider connections",
+            providerEmptyDescription:
+                "Choose Network proxy in the connection form when creating a connection.",
+            providerEditHint:
+                "Edit location: the Network proxy field in the provider connection editor; this page is read-only.",
+            columnConnection: "Connection",
+            columnScope: "Scope",
+            columnSelection: "Proxy",
+        },
         downloadProxy: {
             title: "Runtime download proxy",
             scopeNote: "Affects Node/MCP runtime downloads only; not Provider or browser egress.",

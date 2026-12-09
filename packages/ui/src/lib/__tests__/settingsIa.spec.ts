@@ -219,7 +219,7 @@ describe("path helpers", () => {
 });
 
 describe("instance ops groups", () => {
-    it("keeps the design's two groups with seven entries", () => {
+    it("keeps the design's two groups with eight entries", () => {
         const groups = instanceOpsGroups();
         expect(groups.map((group) => group.id)).toEqual(["ops", "security"]);
         // task-74 T3.3 后 tool-faces 已并入 approval-policy 域页签，运维分组回到 2 项（不再有过渡项）。
@@ -231,6 +231,7 @@ describe("instance ops groups", () => {
             "data",
             "browser-tools",
             "file-storage",
+            "network-proxy",
             "config-locks",
             "presets",
             "audit",
@@ -367,9 +368,9 @@ describe("面包屑末段标题来源守卫（task-74）", () => {
     });
 
     it("全部已登记 path 的末段标题 = 页标题键，或该条目自己的 labelKey（没有第三条路）", () => {
-        // task-73 盘点读数：24 条（instance 16 = 8 域/组 + 8 运维安全 / user 5 / workspace-default 3）
+        // WUI-006 盘点读数：25 条（instance 17 = 8 域/组 + 9 运维安全 / user 5 / workspace-default 3）
         // ⇒ 新增或删除条目时这条必须显式跟着改，不许改成「等于当前实际有什么」。
-        expect(REGISTERED_ENTRIES).toHaveLength(24);
+        expect(REGISTERED_ENTRIES).toHaveLength(25);
 
         // 左栏条目必须真有条：新增条目却忘了注册路由 ⇒ 点进去 404，先在这里红。
         const unrouted = REGISTERED_ENTRIES.filter(
@@ -377,7 +378,7 @@ describe("面包屑末段标题来源守卫（task-74）", () => {
         ).map((entry) => `${entry.layer}/${entry.id} → ${entry.path}`);
         expect(unrouted).toEqual([]);
 
-        // L3 命中的**精确成员表**（task-73 读数：8 条，占 24 条的 33%，全在 instance 运维/安全组）。
+        // L3 命中的**精确成员表**（WUI-006 读数：9 条，占 25 条的 36%，全在 instance 运维/安全组）。
         const keyed = REGISTERED_ENTRIES.filter(
             (entry) => settingsPageTitleKey(entry.path) !== undefined,
         );
@@ -386,6 +387,7 @@ describe("面包屑末段标题来源守卫（task-74）", () => {
             "data",
             "browser-tools",
             "file-storage",
+            "network-proxy",
             "config-locks",
             "presets",
             "audit",

@@ -380,6 +380,20 @@ const router = createRouter({
                     meta: { settingsLayer: "instance" },
                 },
                 {
+                    /**
+                     * WUI-006（方案 A）：网络代理只读入口。
+                     *
+                     * 与 monitoring/data 同形：不是配置域，路径不进 LAYER_DOMAINS，因此
+                     * settingsLayer 必须显式写。页面只复用既有
+                     * GET /instance/mcp/runtimes/node/proxy 与 GET /provider-connections，
+                     * 不新增实例级代理写 API。
+                     */
+                    path: "network-proxy",
+                    name: "settings-network-proxy",
+                    component: () => import("../views/settings/NetworkProxyView.vue"),
+                    meta: { settingsLayer: "instance" },
+                },
+                {
                     path: "config-locks",
                     name: "settings-config-locks",
                     component: () => import("../views/settings/ConfigLocksView.vue"),
