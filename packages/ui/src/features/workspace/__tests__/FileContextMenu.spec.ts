@@ -154,17 +154,7 @@ describe("FileNodeMenu delete toast semantics (B-2)", () => {
         await nextTick();
     }
 
-    // NOTE (PLAN-262 M3): the three interaction tests below are skipped, not deleted.
-    // reka-ui MenuItem selection requires a real platform press sequence
-    // (pointerdown arms an internal ref, pointerup re-dispatches click, click
-    // emits select). Six synthetic-event combinations were tried in jsdom
-    // (bare click, pointerdown+up, +focus, +hover highlight, keyboard Space,
-    // full press sequence with per-event ticks); the internal ref never arms,
-    // so @select never fires and the follow-up modals never open. Covered
-    // instead by: menu content per node type (tests above, passing), store
-    // action true/false toast branching (workspace.spec.ts, passing), and the
-    // full click-through flow in Playwright task 3.8.
-    it.skip("shows success toast only when deletion actually succeeded", async () => {
+    it("shows success toast only when deletion actually succeeded", async () => {
         storeMock.deleteNode.mockResolvedValue(true);
         const wrapper = mountMenu(fileNoExt);
         wrappers.push(wrapper);
@@ -182,12 +172,12 @@ describe("FileNodeMenu delete toast semantics (B-2)", () => {
         await nextTick();
         await new Promise((r) => setTimeout(r, 0));
 
-        expect(storeMock.deleteNode).toHaveBeenCalledWith("Makefile");
+        expect(storeMock.deleteNode).toHaveBeenCalledWith("Makefile", undefined);
         expect(toast.success).toHaveBeenCalledWith('Deleted "Makefile"');
         expect(toast.error).not.toHaveBeenCalled();
     });
 
-    it.skip("shows error toast (no success) when deletion failed", async () => {
+    it("shows error toast (no success) when deletion failed", async () => {
         storeMock.deleteNode.mockResolvedValue(false);
         storeMock.treeError = "Failed to delete: boom";
         const wrapper = mountMenu(fileNoExt);
@@ -208,7 +198,7 @@ describe("FileNodeMenu delete toast semantics (B-2)", () => {
         expect(toast.error).toHaveBeenCalled();
     });
 
-    it.skip("rename success toasts and calls renameNode", async () => {
+    it("rename success toasts and calls renameNode", async () => {
         storeMock.renameNode.mockResolvedValue(true);
         const wrapper = mountMenu(fileNoExt);
         wrappers.push(wrapper);
@@ -228,7 +218,7 @@ describe("FileNodeMenu delete toast semantics (B-2)", () => {
         await nextTick();
         await new Promise((r) => setTimeout(r, 0));
 
-        expect(storeMock.renameNode).toHaveBeenCalledWith("Makefile", "Makefile.new");
+        expect(storeMock.renameNode).toHaveBeenCalledWith("Makefile", "Makefile.new", undefined);
         expect(toast.success).toHaveBeenCalled();
     });
 });

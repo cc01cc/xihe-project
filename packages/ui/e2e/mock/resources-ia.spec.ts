@@ -39,7 +39,7 @@ import { GLOBAL_MODULES } from "../../src/lib/globalModules";
 test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
     test.use({ viewport: { width: 1440, height: 900 } });
 
-    test("全局条第三入口 + 设置区左栏不再有资源条目（计数变 17 / 9）", async ({ page }) => {
+    test("全局条第三入口 + 设置区左栏不再有资源条目（计数变 5 / 17）", async ({ page }) => {
         // task-163：显式点名「不给 MANAGE_ROLES」——此前夹具无条件给全量原子，本用例算术里那步
         // 「−1 按权限过滤（roles 要 MANAGE_ROLES）」在夹具层根本不成立（实测 14 vs 期望 13）。
         await setupMockAuth(page, {
@@ -87,12 +87,16 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         //  − 2 个智能体域（`agent-templates` / `agent-runtime`）折 1 个「智能体配置」组（task-485 新组）
         //  ⇒ 8 − 3 − 2 + 2 = **5 个入口**。域一个都没合并（锁定/继承/env 覆盖仍按域求值）。
         await expect(page.getByTestId("settings-nav-count-user")).toHaveText("5 个入口");
-        // 实例层现在是 **15 个入口**（全权限为 16，本用例按 MANAGE_ROLES 去掉 presets）：
+        // 实例层现在是 **17 个入口**：
         //    8 个实例配置域折成 7 个入口（3 模型域 −2；2 智能体域 −1）
-        //  + 2 运维 + 7 安全 = 16
-        //  − 1：`presets` 要 `MANAGE_ROLES` 原子，本用例只给了 `isInstanceAdmin` 能力位
-        //  ⇒ **15**。a11y 面 ⑤ 的全权限读数是 16，两者是同一条算术。
-        await expect(page.getByTestId("settings-nav-count-instance")).toHaveText("15 个入口");
+        //  + 1 个设置页跨区入口「UI 组件目录」
+        //  + 2 运维 + 7 安全 = 17
+        await expect(page.getByTestId("settings-nav-count-instance")).toHaveText("17 个入口");
+        await expect(page.getByTestId("settings-nav-domain-instance-components")).toHaveAttribute(
+            "href",
+            "/components",
+        );
+        await expect(page.getByTestId("global-rail-module-components")).toHaveCount(0);
     });
 
     test("凭据：按「归属」合并三层，无层 tab，筛选项来自行数据", async ({ page }) => {

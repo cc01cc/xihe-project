@@ -158,7 +158,6 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         ).toEqual([
             "global-rail-module-workbench",
             "global-rail-module-calendar",
-            "global-rail-module-components",
             "global-rail-module-org-members",
             "global-rail-module-resources",
             // task-11（D-1220 ③ 回退）：自动化任务从工作区面板项回退成实例级模块，落 content 区末位。
@@ -443,7 +442,6 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         const expected: Record<string, string> = {
             "global-rail-module-workbench": "工作台",
             "global-rail-module-calendar": "日历",
-            "global-rail-module-components": "UI 组件目录",
             "global-rail-module-notifications": "消息",
             "global-rail-module-org-members": "组织成员",
             "global-rail-module-resources": "资源",
@@ -536,7 +534,6 @@ describe("GlobalRail renders modules only (task-11 / D-1220 ③ 回退)", () => 
     const MODULE_ROW_BASELINE: ReadonlyArray<readonly [string, string]> = [
         ["global-rail-module-workbench", "工作台"],
         ["global-rail-module-calendar", "日历"],
-        ["global-rail-module-components", "UI 组件目录"],
         ["global-rail-module-org-members", "组织成员"],
         ["global-rail-module-resources", "资源"],
         // task-11：第五个模块的标签复用 `workspaceNav.scheduledTasks`（值「自动化任务」未动）。

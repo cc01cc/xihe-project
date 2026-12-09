@@ -318,7 +318,8 @@ type ExpectedFaceDeltas = Partial<
  *   sidebar session list, so this face-scoped removal does not drop that coverage.
  * - ②/③/⑥: chat tab/dock consolidation and the composer shortcut hint (task-1868 era), plus the
  *   second file-panel toolbar entry.
- * - ⑤: Settings instance IA grew from 15 to 16 entries.
+ * - ⑤: Settings instance IA grew from 15 to 18 entries (8 domains + catalog + 9 ops/security);
+ *   the workbench sidebar collapse control was renamed to the global-navigation label.
  */
 const EXPECTED_BASELINE_DELTAS: Record<string, ExpectedFaceDeltas> = {
     "01-session-list": {
@@ -471,14 +472,24 @@ const EXPECTED_BASELINE_DELTAS: Record<string, ExpectedFaceDeltas> = {
         "zh-CN": [
             {
                 from: { role: "button", name: "实例配置 15 个入口" },
-                to: { role: "button", name: "实例配置 16 个入口" },
+                to: { role: "button", name: "实例配置 18 个入口" },
             },
+            {
+                from: { role: "button", name: "收起导航面板" },
+                to: { role: "button", name: "收起全局导航" },
+            },
+            { from: { role: "button", name: "+ 新建模板" } },
         ],
         "en-US": [
             {
                 from: { role: "button", name: "Instance settings 15 entries" },
-                to: { role: "button", name: "Instance settings 16 entries" },
+                to: { role: "button", name: "Instance settings 18 entries" },
             },
+            {
+                from: { role: "button", name: "Collapse navigation panel" },
+                to: { role: "button", name: "Collapse global navigation" },
+            },
+            { from: { role: "button", name: "+ New template" } },
         ],
     },
     "06-approval": {

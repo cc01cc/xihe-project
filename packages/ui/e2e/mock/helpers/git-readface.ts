@@ -1,11 +1,9 @@
 /**
  * task-185 / F2：mock 工作区建成 git 仓库 —— `GET /git-status` 单一共享 GET 的桩。
  *
- * 为什么是「一个桩点亮两处」：`GET /api/v1/workspaces/{id}/git-status` 是
- * `src/features/workspace/composables/useWorkspaceGitReadState.ts:21` 注释明写的
- * 「单一共享 GET 的薄封装」（git readface 用），`WorkspaceChangesPanel.vue:159` 的
- * 待提交 tab 调**同一个** `api.getWorkspaceGitStatus`（composables/api.ts:5497）⇒
- * 两份消费者同源，只需一个 route 桩。
+ * 为什么是「一个桩点亮一处」：`GET /api/v1/workspaces/{id}/git-status` 的唯一产品消费者是
+ * `WorkspaceChangesPanel.vue:159` 的待提交 tab（`api.getWorkspaceGitStatus`，
+ * composables/api.ts:5497）⇒ 只需一个 route 桩。
  *
  * 契约：`WorkspaceGitStatus { isRepository, entries: {status, path}[] }`
  * （`src/types/index.ts:1136-1145`）。

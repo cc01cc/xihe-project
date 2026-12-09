@@ -15,7 +15,7 @@ const LLM_MODE = process.env.XIHE_E2E_LLM_MODE ?? "mock";
 const FAKE_LLM_BASE = `http://127.0.0.1:${process.env.XIHE_FAKE_LLM_PORT || "12639"}/openai/v1`;
 
 // PLAN-0504：用户层 profile 改动必须真正到达下一轮 chat 的 run payload。
-// 链路：UI 保存 profile → CP user 层存储 → 合并配置 → getEffectiveModel 解析 →
+// 链路：UI 保存 profile → CP user 层存储 → 合并配置 → getChatModelSource 解析 →
 // POST /api/v1/chat 的 provider/model。会话经 API 创建（不携带 model 绑定），
 // 因此 payload 即 UI 默认解析结果；PLAN-0439 后未绑定会话在 Agent 侧按设计拒绝
 // 派发（PROVIDER_CONNECTION_UNAVAILABLE），故以 payload 为断言边界。

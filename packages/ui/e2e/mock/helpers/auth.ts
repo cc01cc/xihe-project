@@ -2068,9 +2068,9 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
         });
     });
 
-    // task-65 A 段（`D-1777`/`D-1778`）：文件树从「容器级特例」变成**右栏 `files` 面板**，
-    // 且宽屏首启默认就是 active 页签 ⇒ **每个挂工作台的用例**一进页面就打这条路
-    // （`FileTreePanel.vue` → `useWorkspaceGitReadState` → `api.getWorkspaceGitStatus`）。
+    // task-65 A 段（`D-1777`/`D-1778`）：文件树从「容器级特例」变成**右栏 `files` 面板**；
+    // 打开「变更」面板的「待提交」tab 时，`WorkspaceChangesPanel.vue` 会打这条路
+    // （→ `api.getWorkspaceGitStatus`）。
     // 没有桩就落 `**/api/v1/**` 的 404 兜底 ⇒ `page-failures` 三通道门把整条用例判红：
     // 实测 task174/task184/task2/bl576/task353/task369/task497 共 20+ 条**正文断言全过**、
     // 红只来自这一条 404（红点落点与根因相距最远的那类假红）。
@@ -2079,10 +2079,10 @@ export async function setupMockAuth(page: Page, options: MockAuthOptions = {}) {
     // 合法读数就是 `isRepository:false` + 空 entries —— 不虚构脏文件（脏文件数会改文件树徽标，
     // 那属于各 spec 自己的夹具面；spec 内后注册的 `page.route` 照旧覆盖本桩）。
     //
-    // ⚠️ **新增工作台 spec 的硬规矩**：任何 `goto("/workspace/**")` 的用例都必须经
-    // `setupMockAuth()`（本桩在这里）；自己拼 `page.route` 的，同批补一条 `git-status` 桩。
-    // 缺桩 = 正文断言全过却被三通道门判红（假红），排查入口见 `e2e/README.md`
-    // §「公共桩：工作台任意用例都会打 git-status」。
+    // ⚠️ **新增工作台 spec 的硬规矩**：任何 `goto("/workspace/**")` 且会打开「变更」面板
+    // 「待提交」tab 的用例都必须经 `setupMockAuth()`（本桩在这里）；自己拼 `page.route` 的，
+    // 同批补一条 `git-status` 桩。缺桩 = 正文断言全过却被三通道门判红（假红），排查入口见
+    // `e2e/README.md` §「公共桩：待提交 tab 打 git-status」。
     await page.route("**/api/v1/workspaces/*/git-status", async (route) => {
         if (route.request().method() !== "GET") return route.fallback();
         await route.fulfill({

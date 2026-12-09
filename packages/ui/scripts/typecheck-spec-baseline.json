@@ -146,13 +146,11 @@
         "src/composables/__tests__/useDraftLeaveGuard.spec.ts",
         "src/composables/__tests__/useFocusTarget.spec.ts",
         "src/composables/__tests__/useInstanceWriteGate.spec.ts",
-        "src/composables/__tests__/useLangChainSSE.spec.ts",
         "src/composables/__tests__/useLiveResize.spec.ts",
         "src/composables/__tests__/usePdfDocument.spec.ts",
         "src/composables/__tests__/useSharedEventLeader.spec.ts",
         "src/composables/__tests__/useShiki.spec.ts",
         "src/composables/__tests__/useSplitterPanelBridge.spec.ts",
-        "src/composables/__tests__/useSplitterPanelWidthSync.spec.ts",
         "src/composables/__tests__/useTheme.spec.ts",
         "src/composables/__tests__/useWorkspaceLayout.spec.ts",
         "src/composables/__tests__/userLayoutSanitize.spec.ts",
@@ -666,9 +664,6 @@
         "src/composables/__tests__/api.spec.ts": {
             "TS7006": 2,
             "TS7031": 8
-        },
-        "src/composables/__tests__/useLangChainSSE.spec.ts": {
-            "TS2322": 1
         },
         "src/composables/__tests__/useSplitterPanelBridge.spec.ts": {
             "TS2362": 1,

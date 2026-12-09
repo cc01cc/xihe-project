@@ -420,8 +420,8 @@ async function stubWorkspace(page: Page): Promise<void> {
             body: JSON.stringify({ servers: [], count: 0 }),
         }),
     );
-    // task-39 追加（同卡实测）：ui-3 lane 的 task-36 WIP（FileTreePanel.vue +
-    // useWorkspaceGitReadState.ts，未提交）让文件树挂载即读 GET /workspaces/{id}/git-status，
+    // task-39 追加（同卡实测）：ui-3 lane 的 task-36 WIP（FileTreePanel.vue，
+    // 未提交）让文件树挂载即读 GET /workspaces/{id}/git-status，
     // 本 spec 的 workbench/environment 页因此多出一条 404（dark 背景与对比度扫描两用例被门禁判红）。
     // 空态信封照 types/index.ts WorkspaceGitStatus（isRepository:false + entries:[]，
     // normalizeWorkspaceGitStatus 原样接受）；非 git 工作区是合法状态，不放宽门禁。

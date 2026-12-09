@@ -8,7 +8,7 @@
  *
  * 规则（红 = exit 1）：
  *   FT1 文件面板不得再渲染仓库状态块：`workspace-git-readface*` 与
- *       `useWorkspaceGitReadState` 都不得出现在 FileTreePanel.vue
+ *       `getWorkspaceGitStatus` 都不得出现在 FileTreePanel.vue
  *       （待提交读数的权威宿主是 dock「变更」面板 WorkspaceChangesPanel 的「待提交」tab）。
  *   FT2 文件面板不得再渲染嵌套声明卡片块：`nested-repos-panel` / `nested-repo-row` 不得出现。
  *   FT3 树行展开控件必须是 `aria-expanded`，且 `▼`/`▶` 字形不得再出现在 TreeNodeList.vue。
@@ -272,7 +272,7 @@ export function evaluate(sources) {
     if (panel.includes("workspace-git-readface")) {
         problems.push("FT1 文件面板仍渲染仓库状态块（workspace-git-readface）");
     }
-    if (/useWorkspaceGitReadState|getWorkspaceGitStatus/.test(sources.panel)) {
+    if (/getWorkspaceGitStatus/.test(sources.panel)) {
         problems.push("FT1 文件面板仍是 git-status 的消费者（读数只归 dock「变更」面板）");
     }
 
@@ -439,11 +439,11 @@ function runSelftest(root) {
         expectFail(
             "藏块但保留取数通道",
             (s) => {
-                s.panel = `${s.panel}\n// const gitRead = useWorkspaceGitReadState();\n`;
+                s.panel = `${s.panel}\n// const gitRead = getWorkspaceGitStatus();\n`;
                 // 注释不算 ⇒ 用真 import 再判一次。
                 s.panel = s.panel.replace(
                     'import FileTree from "./FileTree.vue";',
-                    'import FileTree from "./FileTree.vue";\nimport { useWorkspaceGitReadState } from "../composables/useWorkspaceGitReadState";',
+                    'import FileTree from "./FileTree.vue";\nimport { getWorkspaceGitStatus } from "../../../composables/api";',
                 );
             },
             "FT1",

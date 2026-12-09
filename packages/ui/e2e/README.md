@@ -80,9 +80,9 @@ $env:XIHE_E2E_HEADED="1"; pnpm test:e2e:nav-click   # 需目视时显式开有�
 把 chevron 改回 `absolute` 并去掉独立列 ⇒ 第 2 条红。读数见
 `internal/A03-xihe/evidence/2026-11-24-nav-click-e2e/`。
 
-**规则（新增工作台 spec 必须核这条）**：自 `D-1777` / `D-1778` 起，文件树是右栏 `files` 面板，
-宽屏首启就是 active 页签 ⇒ **任何挂到 `/workspace/**` 的用例**一进页面就会发
-`GET /api/v1/workspaces/{id}/git-status`（`FileTreePanel.vue` → `useWorkspaceGitReadState`）。
+**规则（新增工作台 spec 必须核这条）**：自 `D-1777` / `D-1778` 起，文件树是右栏 `files` 面板；
+打开「变更」面板的「待提交」tab 时，`WorkspaceChangesPanel.vue` 会发
+`GET /api/v1/workspaces/{id}/git-status`。
 
 - 桩在 `e2e/mock/helpers/auth.ts` 的 `setupMockAuth()` 里（`{isRepository:false, entries:[]}`，
   形状照 `docs/api/openapi.yaml` 的 `GET /workspaces/{workspaceId}/git-status`）。
