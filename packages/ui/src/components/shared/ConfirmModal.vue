@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
 import { AlertCircle, CheckCircle } from "@lucide/vue";
-import LoaderCircle from "@/components/MotionStateIcon.vue";
+import MotionStateIcon from "@/components/MotionStateIcon.vue";
 import BaseModal from "./BaseModal.vue";
 import type { DialogWidthTier } from "@/components/ui/dialog/dialogWidths";
+import { Alert, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 
 /**
  * task-150（D-1782 同族：UI 报告了它并不知道的结果）——为什么不能在点击时立刻置 succeeded：
@@ -57,6 +60,10 @@ const emit = defineEmits<{
     cancel: [];
     close: [];
 }>();
+
+const { t } = useI18n();
+const cancelText = computed(() => props.cancelLabel ?? t("common.cancel"));
+const confirmText = computed(() => props.confirmLabel ?? t("common.confirm"));
 
 const autoCloseTimer = ref<ReturnType<typeof setTimeout> | null>(null),
     succeeded = ref(false),
@@ -151,55 +158,52 @@ watch(
 </script>
 
 <template>
-    <BaseModal :width="width" :show="show || holdOpen" @close="onClose">
+    <BaseModal :width="width" :show="show || holdOpen" :aria-label="title" @close="onClose">
         <h3 class="text-base font-semibold mb-2">{{ title }}</h3>
         <p v-if="description" class="text-sm text-muted-foreground mb-4">{{ description }}</p>
 
         <!-- task-150：失败原因留在窗内（关闭前可见），不再等 1.5s 定时器把它盖到窗外 -->
-        <div
-            v-if="lastError"
-            data-testid="confirm-error"
-            role="alert"
-            class="flex items-center gap-2 text-sm text-destructive mb-4"
-        >
+        <Alert v-if="lastError" data-testid="confirm-error" variant="destructive" class="mb-4">
             <AlertCircle class="size-4 shrink-0" aria-hidden="true" />
-            <span>{{ lastError }}</span>
-        </div>
+            <AlertTitle>{{ lastError }}</AlertTitle>
+        </Alert>
 
-        <div
+        <Alert
             v-if="succeeded"
-            class="flex items-center gap-2 text-sm text-green-600 dark:text-green-400 mb-4"
+            role="status"
+            variant="success"
+            data-testid="confirm-success"
+            class="mb-4"
         >
             <CheckCircle class="size-4" aria-hidden="true" />
-            <span>Operation completed</span>
-        </div>
+            <AlertTitle>{{ t("common.operationCompleted") }}</AlertTitle>
+        </Alert>
 
         <div class="flex justify-end gap-2 pt-2">
-            <button
+            <Button
                 v-if="!succeeded"
-                class="px-3 py-1.5 text-sm rounded border hover:bg-accent transition-colors"
+                type="button"
+                variant="outline"
+                data-testid="confirm-modal-cancel"
                 @click="onCancel"
             >
-                {{ cancelLabel || "Cancel" }}
-            </button>
-            <button
+                {{ cancelText }}
+            </Button>
+            <Button
                 v-if="!succeeded"
-                class="px-3 py-1.5 text-sm rounded transition-colors"
-                :class="
-                    destructive
-                        ? 'bg-destructive text-destructive-foreground hover:opacity-90'
-                        : 'bg-primary text-primary-foreground hover:opacity-90'
-                "
+                type="button"
+                :variant="destructive ? 'destructive' : 'default'"
                 :disabled="loading || busy"
+                data-testid="confirm-modal-confirm"
                 @click="handleConfirm"
             >
-                <LoaderCircle
+                <MotionStateIcon
                     v-if="loading || busy"
                     class="mr-1 inline-block size-3"
                     aria-hidden="true"
                 />
-                {{ confirmLabel || "Confirm" }}
-            </button>
+                {{ confirmText }}
+            </Button>
         </div>
     </BaseModal>
 </template>

@@ -4,6 +4,8 @@ import type { VueWrapper } from "@vue/test-utils";
 import ConfirmModal from "../shared/ConfirmModal.vue";
 import { i18n } from "../../i18n";
 
+const COMPLETED = i18n.global.t("common.operationCompleted");
+
 /**
  * task-150：ConfirmModal 的「成功」必须有依据 —— 组件旧实现把「用户点了确认」无条件当成
  * 「操作成功了」（D-1782 同族：UI 报告了它并不知道的结果）。现行契约（卡面形态①）：
@@ -26,7 +28,11 @@ function mountModal(props: Record<string, unknown> = {}): VueWrapper {
 }
 
 function confirmButton(wrapper: VueWrapper) {
-    return wrapper.findAll("button").filter((b) => b.text().includes("Confirm"))[0];
+    return wrapper.find('[data-testid="confirm-modal-confirm"]');
+}
+
+function cancelButton(wrapper: VueWrapper) {
+    return wrapper.find('[data-testid="confirm-modal-cancel"]');
 }
 
 /** 可手动 settle 的 Promise —— 用来钉「等待期间用户取消」的时序。 */
@@ -50,6 +56,9 @@ describe("ConfirmModal（存量行为：无 onConfirm 的 emit 路径，向后�
         });
         expect(wrapper.text()).toContain("Delete?");
         expect(wrapper.text()).toContain("This cannot be undone");
+        expect(wrapper.get('[data-testid="modal-content"]').attributes("aria-label")).toBe(
+            "Delete?",
+        );
     });
 
     it("emits confirm on confirm button click", async () => {
@@ -60,8 +69,7 @@ describe("ConfirmModal（存量行为：无 onConfirm 的 emit 路径，向后�
 
     it("emits cancel on cancel button click", async () => {
         const wrapper = mountModal();
-        const cancelBtn = wrapper.findAll("button").filter((b) => b.text().includes("Cancel"));
-        if (cancelBtn.length) await cancelBtn[0].trigger("click");
+        await cancelButton(wrapper).trigger("click");
         expect(wrapper.emitted("cancel")).toBeTruthy();
     });
 
@@ -78,7 +86,13 @@ describe("ConfirmModal（存量行为：无 onConfirm 的 emit 路径，向后�
             global: { plugins: [i18n] },
             props: { show: true, title: "Delete?", destructive: true },
         });
-        expect(wrapper.html()).toContain("bg-destructive");
+        expect(confirmButton(wrapper).attributes("data-variant")).toBe("destructive");
+    });
+
+    it("uses shared localized labels by default", () => {
+        const wrapper = mountModal();
+        expect(confirmButton(wrapper).text()).toBe(i18n.global.t("common.confirm"));
+        expect(cancelButton(wrapper).text()).toBe(i18n.global.t("common.cancel"));
     });
 });
 
@@ -91,10 +105,11 @@ describe("ConfirmModal（task-150 异步契约：成功才置 succeeded）", () 
         const wrapper = mountModal({ onConfirm: () => d.promise });
         await confirmButton(wrapper).trigger("click");
         // 结果未回来之前不许先报成功 —— 「点了确认即成功」正是旧缺陷的行为。
-        expect(wrapper.text()).not.toContain("Operation completed");
+        expect(wrapper.text()).not.toContain(COMPLETED);
         d.resolve();
         await flushPromises();
-        expect(wrapper.text()).toContain("Operation completed");
+        expect(wrapper.text()).toContain(COMPLETED);
+        expect(wrapper.find('[data-testid="confirm-success"]').exists()).toBe(true);
         expect(wrapper.emitted("close")).toBeFalsy();
         vi.advanceTimersByTime(1500);
         expect(wrapper.emitted("close")).toBeTruthy();
@@ -107,7 +122,7 @@ describe("ConfirmModal（task-150 异步契约：成功才置 succeeded）", () 
         // 模拟 KnowledgeBaseView 的成功路径：resolve 前先 pendingDeleteId = null（:show → false）。
         await wrapper.setProps({ show: false });
         expect(wrapper.find('[data-testid="modal-content"]').exists()).toBe(true);
-        expect(wrapper.text()).toContain("Operation completed");
+        expect(wrapper.text()).toContain(COMPLETED);
         vi.advanceTimersByTime(1500);
         expect(wrapper.emitted("close")).toBeTruthy();
     });
@@ -116,7 +131,7 @@ describe("ConfirmModal（task-150 异步契约：成功才置 succeeded）", () 
         const wrapper = mountModal({ onConfirm: () => undefined });
         await confirmButton(wrapper).trigger("click");
         await flushPromises();
-        expect(wrapper.text()).toContain("Operation completed");
+        expect(wrapper.text()).toContain(COMPLETED);
         vi.advanceTimersByTime(1500);
         expect(wrapper.emitted("close")).toBeTruthy();
     });
@@ -125,11 +140,10 @@ describe("ConfirmModal（task-150 异步契约：成功才置 succeeded）", () 
         const d = deferred();
         const wrapper = mountModal({ onConfirm: () => d.promise });
         await confirmButton(wrapper).trigger("click");
-        const cancelBtn = wrapper.findAll("button").find((b) => b.text().includes("Cancel"))!;
-        await cancelBtn.trigger("click");
+        await cancelButton(wrapper).trigger("click");
         d.resolve();
         await flushPromises();
-        expect(wrapper.text()).not.toContain("Operation completed");
+        expect(wrapper.text()).not.toContain(COMPLETED);
         // close 只来自取消那一次，成功定时器被代次守卫拦掉。
         expect(wrapper.emitted("close")).toHaveLength(1);
     });
@@ -150,7 +164,7 @@ describe("ConfirmModal（task-150 失败路径：卡面验收——API 500 时�
         const errorBox = wrapper.find('[data-testid="confirm-error"]');
         expect(errorBox.exists()).toBe(true);
         expect(errorBox.text()).toContain("500");
-        expect(wrapper.text()).not.toContain("Operation completed");
+        expect(wrapper.text()).not.toContain(COMPLETED);
         // 按钮仍在 ⇒ 用户可重试或取消；close 未发 ⇒ 窗口不自动关。
         expect(confirmButton(wrapper).exists()).toBe(true);
         vi.advanceTimersByTime(5000);
@@ -198,6 +212,6 @@ describe("ConfirmModal（task-150 失败路径：卡面验收——API 500 时�
         await confirmButton(wrapper).trigger("click");
         await flushPromises();
         expect(wrapper.find('[data-testid="confirm-error"]').exists()).toBe(false);
-        expect(wrapper.text()).toContain("Operation completed");
+        expect(wrapper.text()).toContain(COMPLETED);
     });
 });

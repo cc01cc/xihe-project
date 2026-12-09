@@ -16,6 +16,7 @@ describe("LoadingSurface", () => {
         const skeleton = box.get('div[aria-hidden="true"]');
         expect(skeleton.text()).toBe("");
         expect(skeleton.findAll("div")).toHaveLength(2);
+        expect(skeleton.findAll('[data-slot="skeleton"]')).toHaveLength(2);
     });
 
     it("uses the running motion primitive rather than a bespoke spinner", () => {

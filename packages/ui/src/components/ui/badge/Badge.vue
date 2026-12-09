@@ -5,12 +5,17 @@ import { badgeVariants, type BadgeVariants } from ".";
 import { reactiveOmit } from "@vueuse/core";
 import { cn } from "@/lib/utils";
 
-const props = defineProps<
-    PrimitiveProps & {
-        variant?: BadgeVariants["variant"];
-        class?: HTMLAttributes["class"];
-    }
->();
+const props = withDefaults(
+    defineProps<
+        PrimitiveProps & {
+            variant?: BadgeVariants["variant"];
+            class?: HTMLAttributes["class"];
+        }
+    >(),
+    {
+        as: "span",
+    },
+);
 
 const delegatedProps = reactiveOmit(props, "class");
 </script>

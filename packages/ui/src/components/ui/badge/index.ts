@@ -1,6 +1,8 @@
 import { cva, type VariantProps } from "class-variance-authority";
 
 export { default as Badge } from "./Badge.vue";
+export { default as StatusBadge } from "./StatusBadge.vue";
+export type { StatusTone } from "./types";
 
 export const badgeVariants = cva(
     "h-5 gap-1 rounded-4xl border px-2 py-0.5 text-xs font-medium transition-all has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&>svg]:size-3! group/badge inline-flex w-fit shrink-0 items-center justify-center overflow-hidden whitespace-nowrap focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none",
@@ -23,6 +25,10 @@ export const badgeVariants = cva(
                    ConfigSection:100 的动态 variant（INVALID_CREDENTIALS）。 */
                 destructive:
                     "border-destructive/40 bg-background [a]:hover:bg-destructive/10 dark:bg-background dark:[a]:hover:bg-destructive/20 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 text-destructive",
+                success:
+                    "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+                warning: "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
+                info: "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300",
                 outline:
                     "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
                 ghost: "border-transparent hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50",

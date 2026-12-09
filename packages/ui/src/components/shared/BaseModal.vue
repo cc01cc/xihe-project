@@ -23,6 +23,7 @@ import { FocusScope } from "reka-ui";
 import { useI18n } from "vue-i18n";
 import { useScrollLock } from "@/composables/useScrollLock";
 import { dialogWidthClass, type DialogWidthTier } from "@/components/ui/dialog/dialogWidths";
+import { Button } from "@/components/ui/button";
 
 const { t } = useI18n();
 
@@ -214,15 +215,17 @@ function preventMountAutoFocus(event: Event) {
                     >
                         <div v-if="title" class="flex items-center justify-between mb-4">
                             <h2 :id="titleId" class="text-lg font-semibold">{{ title }}</h2>
-                            <button
+                            <Button
                                 type="button"
-                                class="p-1 rounded hover:bg-accent"
+                                variant="ghost"
+                                size="icon-sm"
+                                class="shrink-0"
                                 :aria-label="t('common.close')"
                                 data-testid="modal-close"
                                 @click="emit('close')"
                             >
                                 <X class="size-4" aria-hidden="true" />
-                            </button>
+                            </Button>
                         </div>
                         <slot />
                     </div>

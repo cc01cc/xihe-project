@@ -16,6 +16,7 @@ function mountModal(options: Parameters<typeof mount>[1] = {}) {
     const wrapper = mount(BaseModal, {
         attachTo: document.body,
         ...options,
+        props: { width: "confirm", ...(options.props ?? {}) },
         global: { plugins: [i18n], ...(options.global ?? {}) },
     } as never);
     mounted.push(wrapper);
@@ -53,7 +54,10 @@ describe("BaseModal", () => {
 
     it("renders close button with aria-label", () => {
         const wrapper = mountModal({ props: { show: true, title: "Test" } });
-        expect(wrapper.find('button[aria-label="关闭"]').exists()).toBe(true);
+        const close = wrapper.get('button[aria-label="关闭"]');
+        expect(close.attributes("data-slot")).toBe("button");
+        expect(close.attributes("data-variant")).toBe("ghost");
+        expect(close.attributes("data-size")).toBe("icon-sm");
     });
 
     it("exposes dialog semantics and names itself through the title heading", () => {

@@ -8,6 +8,7 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import MotionStateIcon from "./MotionStateIcon.vue";
+import { Skeleton } from "./ui/skeleton";
 
 const props = withDefaults(
     defineProps<{
@@ -44,10 +45,10 @@ const widths = ["w-1/3", "w-2/3", "w-1/2", "w-3/4", "w-2/5"];
             {{ text }}
         </p>
         <div :class="compact ? 'mt-2 space-y-1.5' : 'mt-3 space-y-2'" aria-hidden="true">
-            <div
+            <Skeleton
                 v-for="index in rowCount"
                 :key="index"
-                class="h-4 rounded bg-muted/50 animate-pulse motion-reduce:animate-none"
+                class="h-4 bg-muted/50"
                 :class="widths[(index - 1) % widths.length]"
             />
         </div>

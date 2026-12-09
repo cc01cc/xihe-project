@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue";
+import { useI18n } from "vue-i18n";
 import { cn } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
 
 const props = defineProps<{
     class?: HTMLAttributes["class"];
+    required?: boolean;
 }>();
+
+const { t } = useI18n();
 </script>
 
 <template>
@@ -20,5 +24,7 @@ const props = defineProps<{
         "
     >
         <slot />
+        <span v-if="props.required" aria-hidden="true" class="text-destructive">*</span>
+        <span v-if="props.required" class="sr-only">{{ t("common.required") }}</span>
     </Label>
 </template>
