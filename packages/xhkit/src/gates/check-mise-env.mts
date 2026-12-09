@@ -6,9 +6,10 @@
  * 于是"永远绿"、红只可能来自崩溃 —— 这正是它被误当"环境问题"的机制，见 task-272/273）。
  *
  * 退出码：0 = 无 WARN（PASS）/ 1 = 有未登记变量（fail-closed）/ 崩溃保持非 0（fail-closed，不许绿着死）。
- * 自测：`node scripts/check-mise-env.mjs --selftest`（内置 fixture，2 例：WARN 非空 ⇒ 1 / WARN 为空 ⇒ 0）。
- * 注：本脚本刻意不带同名 `.test.mjs` —— `scripts/test-wiring.test.mjs` 要求每个 `*.test.mjs` 都被
- * 某个 mise 任务真的执行，而 `mise.toml` 不在本卡写面；故自测内建在脚本里，不新增需接线的测试文件。
+ * 自测：`node packages/xhkit/src/gates/check-mise-env.mts --selftest`。
+ * 接线状态（task-2167）：本门未进入 `gates.registry.json` / `mise.toml`，属**手工诊断**。
+ * 直接跑会被存量未登记变量判红，不能先挂进 `validate`；自测内建在脚本里，不再依赖已移除的
+ * `scripts/test-wiring.test.mjs`。
  */
 import {
   copyFileSync,
@@ -26,7 +27,8 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const SELF = fileURLToPath(import.meta.url);
-const ROOT = resolve(dirname(SELF), ".."); // = <A03 仓库根>
+// 本文件在 packages/xhkit/src/gates/；`..` 只会到 src，不是 A03 根（task-2167 修正）。
+const ROOT = resolve(dirname(SELF), "..", "..", "..", ".."); // = <A03 仓库根>
 // ONE = one 工作区根 = A03 仓库根的**父目录**（退 1 级）。曾写成 "..","..",".." ⇒ 退到盘根，
 // 于是 `.agents/...` 解析成 `H:\.agents\...` 直接 ENOENT（task-272；别按层数猜根，按语义只退一级）。
 const ONE = resolve(ROOT, "..");
@@ -111,7 +113,8 @@ function selftest() {
     mkdirSync(join(fxA03, "scripts"), { recursive: true });
     mkdirSync(join(fxA03, "packages"), { recursive: true });
     mkdirSync(join(fxOne, ".agents", "skills", "xc-cross-cutting-checklist"), { recursive: true });
-    const script = join(fxA03, "scripts", "check-mise-env.mjs");
+    const script = join(fxA03, "packages", "xhkit", "src", "gates", "check-mise-env.mts");
+    mkdirSync(dirname(script), { recursive: true });
     copyFileSync(SELF, script);
     writeFileSync(join(fxA03, "AGENTS.md"), "# fixture AGENTS.md\n");
     writeFileSync(
@@ -122,7 +125,7 @@ function selftest() {
 
     // 例 1：1 条未登记 ⇒ exit 1（fail-closed 生效）
     writeFileSync(props, "a.registered=${XIHE_FX_REGISTERED}\nb.unregistered=${XIHE_FX_UNREGISTERED}\nc.white=${XIHE_PG_PORT}\n");
-    const red = spawnSync(process.execPath, [script], { encoding: "utf8" });
+    const red = spawnSync(process.execPath, [script], { encoding: "utf8", windowsHide: true });
     results.push(["WARN 非空 ⇒ exit 1", red.status === 1 && (red.stdout ?? "").includes("1 条 WARN"), `exit=${red.status}`]);
     // 附带钉住 task-272 的第二处修复：WARN 的 loc 必须是仓库相对路径，不得含盘符
     const loc = /WARN 未登记：XIHE_FX_UNREGISTERED @ ([^\r\n]+)/.exec(red.stdout ?? "");
@@ -134,7 +137,7 @@ function selftest() {
 
     // 例 2：全部已登记（含白名单变量） ⇒ exit 0（不许把"没扫到问题"误翻成红）
     writeFileSync(props, "a.registered=${XIHE_FX_REGISTERED}\nc.white=${XIHE_PG_PORT}\n");
-    const green = spawnSync(process.execPath, [script], { encoding: "utf8" });
+    const green = spawnSync(process.execPath, [script], { encoding: "utf8", windowsHide: true });
     results.push(["WARN 为空 ⇒ exit 0", green.status === 0 && (green.stdout ?? "").includes("PASS"), `exit=${green.status}`]);
   } finally {
     rmSync(fx, { recursive: true, force: true });
@@ -150,9 +153,9 @@ if (process.argv.includes("--selftest")) {
 } else if (process.argv.includes("--help") || process.argv.includes("-h")) {
   console.log(
     [
-      "check-mise-env.mjs — env 变量登记门（task-131 v1 → task-273 v2 fail-closed）",
+      "check-mise-env.mts — env 变量登记手工诊断（task-131 v1 → task-273 v2 fail-closed）",
       "",
-      "用法: node scripts/check-mise-env.mjs [--selftest] [--help]",
+      "用法: node packages/xhkit/src/gates/check-mise-env.mts [--selftest] [--help]",
       "",
       "  --selftest  跑内置 fixture（WARN 非空 ⇒ exit 1 / WARN 为空 ⇒ exit 0）",
       "",

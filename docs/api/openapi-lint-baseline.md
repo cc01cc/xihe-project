@@ -18,7 +18,7 @@ cd packages/ui && pnpm exec redocly lint --config ../../.redocly.yaml ../../spec
 |---|---|---|
 | errors | **0** | task-60 把最后 4 条 `nullable` 清到 0（明细与证据见下节） |
 | warnings | **126** | 存量清账归 task-245，本门不设 `--max-warnings` ⇒ 不阻断 |
-| 门退出码 | **0（绿）** | redocly 按 errors 退出；本门是 `scripts/validate-run.mjs` 的 `GATES` 成员（task-313 接线，task-176 起门列表在脚本里而非 mise `depends`）⇒ 它红则 `mise run validate` 红 |
+| 门退出码 | **0（绿）** | redocly 按 errors 退出；本门登记在 `packages/devkit-core/gates.registry.json`，由 `mise run validate` 的 `xhkit gate run --all` 执行 ⇒ 它红则 `mise run validate` 红 |
 
 **判据：errors 只许减不许增。** 基线 = **0**。任何提交让 errors > 0 ⇒ 该门红、`mise run validate` 红，必须在本卡/新卡里说明并修掉（没有「加一条基线」这条路）。
 
@@ -55,9 +55,10 @@ cd packages/ui && pnpm exec redocly lint --config ../../.redocly.yaml ../../spec
 
 「errors 当前 0 / 124 warnings」与「report-only / 不接 validate」这两类失真，task-60 已按工作区规则（改 `mise run` 命令须同批同步 README、AGENTS.md 与该命令所在 DEV 编号中英）逐处改准：
 
-- `A03-xihe/AGENTS.md:31` —— 从 **report-only** 名单里移出，改标「属 validate 门段（`scripts/validate-run.mjs` 的 `GATES`，errors-only，基线 0）」并注明「它 exit 1 时 `mise run validate` 恒红」。
+- `A03-xihe/AGENTS.md` —— 从 **report-only** 名单里移出，改标「属 validate 门段（registry + `xhkit gate run --all`，errors-only，基线 0）」并注明「它 exit 1 时 `mise run validate` 恒红」。
+- `docs/i18n/zh-Hans/DEV-002-developer-guide.md` 与 `docs/i18n/en/DEV-002-developer-guide.md` —— 「接入 `validate.depends`」改为「接入 `validate` 门段（registry + `xhkit gate run --all`）」。
 - `A03-xihe/README.md:190` —— 命令表注改为 `errors baseline 0 since task-60`，warnings 计数 124 → 126。
-- `docs/i18n/zh-Hans/DEV-002-developer-guide.md:608` 与 `docs/i18n/en/DEV-002-developer-guide.md:661` —— 「接入 `validate.depends`」改为「接入 `validate` 门段（task-176 起门列表在 `scripts/validate-run.mjs` 的 `GATES`）」；「当前 0」改为「基线 0」，并补一句「2026-11-19 前该门因 4 条 `nullable` 恒 exit 1 ⇒ validate 恒红」。
+- `docs/i18n/zh-Hans/DEV-002-developer-guide.md` 与 `docs/i18n/en/DEV-002-developer-guide.md` —— 「接入 `validate.depends`」改为「接入 `validate` 门段（registry + `xhkit gate run --all`）」；「当前 0」改为「基线 0」，并补一句「2026-11-19 前该门因 4 条 `nullable` 恒 exit 1 ⇒ validate 恒红」。
 - `A03-xihe/mise.toml` —— 任务 description 的基线 4 → 0；接线注释块（原写「dev-only；lint 未接入 validate」「本门 report-only 且无自动执行者」）改为如实描述；另一处「实测 errors=0 / warnings=124」更新为 0 / 126 并注明 task-60 清账。
 
 复跑核对（2026-11-19 实测）：`mise run check:openapi:lint` **exit 0**（0 errors / 126 warnings）、`mise run check:openapi` **exit 0**（paths 297，冻结切片全过）。

@@ -33,6 +33,20 @@
       "aggregate": false
     },
     {
+      "id": "check:api-docs",
+      "category": "docs",
+      "since": "task-237",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/packages/xhkit/src/gates/gen-api-docs.mts",
+        "args": ["--check"]
+      },
+      "mode": "enforce",
+      "command": "node packages/xhkit/src/gates/gen-api-docs.mts --check"
+    },
+    {
       "id": "lint:links",
       "category": "docs",
       "since": "task-313",

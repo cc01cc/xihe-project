@@ -18,8 +18,8 @@
  * drives). Workspace rules forbid hand-writing a YAML parser, so parsing is delegated to PyYAML
  * while every formatting/policy decision stays here in Node.
  *
- * Wiring: `mise run check:api-docs` (`--check`). See mise.toml for why this joins the
- * `validate` chain next to `check:openapi` instead of being bolted onto `test:cp`.
+ * Wiring: `xhkit gate run check:api-docs` (`--check`, registered in gates.registry.json next to
+ * `check:openapi`). Manual regeneration: `node packages/xhkit/src/gates/gen-api-docs.mts`.
  *
  * Output is deterministic — no timestamps, stable ordering — so `--check` can be a byte compare.
  */

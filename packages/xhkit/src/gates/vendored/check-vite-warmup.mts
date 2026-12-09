@@ -25,7 +25,7 @@
  * ## 为什么是 report-only、为什么不做成 E 阻断
  * Vite 自身不校验 `clientFiles`，改名属正常重构：清单少一条只是慢一点，不是错。
  * 若把「条目比现网少」判红，任何合法的路由重构都会被误伤 ⇒ 本门只判**路径失效**（E），
- * 跨包写法与风格问题只报 W。接线面 = `one/mise.toml` 的 `check:vite-warmup`（独立任务，不进 lint-run / validate-run）。
+ * 跨包写法与风格问题只报 W。接线面 = `one/mise.toml` 的 `check:vite-warmup`（独立任务，不进 lint-run / validate）。
  *
  * ## 用法
  *   node internal/A03-xihe/scripts/check-vite-warmup.mjs              # 真树

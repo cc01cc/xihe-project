@@ -130,8 +130,6 @@ packages/xhkit/src/gates/check-ignored-registry.mts:134 execFileSync
 packages/xhkit/src/gates/check-ignored-registry.mts:137 execFileSync
 packages/xhkit/src/gates/check-migration-immutability.test.mts:32 spawnSync
 packages/xhkit/src/gates/check-migration-numbers.mts:120 execFileSync
-packages/xhkit/src/gates/check-mise-env.mts:125 spawnSync
-packages/xhkit/src/gates/check-mise-env.mts:137 spawnSync
 packages/xhkit/src/gates/check-mock-baseline.mts:75 execFileSync
 packages/xhkit/src/gates/check-mock-baseline.mts:407 execFileSync
 packages/xhkit/src/gates/check-mock-baseline.mts:420 execFileSync
@@ -165,7 +163,6 @@ packages/xhkit/src/gates/check-mock-baseline.test.mts:802 spawnSync
 packages/xhkit/src/gates/check-mock-baseline.test.mts:828 spawnSync
 packages/xhkit/src/gates/check-mock-baseline.test.mts:853 spawnSync
 packages/xhkit/src/gates/check-test-executed.test.mts:23 spawnSync
-packages/xhkit/src/gates/check-ui-inplace-mutation.test.mts:21 spawnSync
 packages/xhkit/src/gates/run-e2e-static-gates.mts:56 spawnSync
 packages/xhkit/src/gates/vendored/check-agent-import-boundary.mts:233 spawnSync
 packages/xhkit/src/gates/vendored/check-agent-import-boundary.mts:275 spawnSync
@@ -204,4 +201,3 @@ packages/xhkit/src/mise/run-posix.mts:60 spawnSync
 packages/xhkit/src/run-migration-tests.mts:20 spawnSync
 packages/xhkit/src/run-migration-tests.mts:34 spawnSync
 packages/xhkit/src/validate-openapi.test.mts:26 spawnSync
-packages/xhkit/src/validate-run.mts:53 spawnSync

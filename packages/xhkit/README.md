@@ -42,3 +42,4 @@ Node 24 直接运行 `.mts`，不生成构建产物；类型检查脚本使用 A
 
 - `src/` 与 `test/` 统一使用 `.mts`，不再新增 `.mjs`。
 - 迁移期 `tsconfig.json` 只检查已收口的 CLI 壳层；`checks/`、`l2/`、`perf/`、`log.mts` 等历史实现先完成扩展名迁移，再按域补类型。
+- 未纳入 `tsconfig.json` 的目录保持未类型检查状态，按域补 `.mts` 与类型后再扩大 include。

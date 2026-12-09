@@ -45,7 +45,7 @@ function run(fx: Fixture, extra: string[] = []) {
         "--baseline", fx.baseline,
         "--slow-registry", fx.registry,
         ...extra,
-    ], { encoding: "utf8" });
+    ], { encoding: "utf8", windowsHide: true });
 }
 
 function playwright(tests: Array<{ title: string; duration: number; status?: string }>) {

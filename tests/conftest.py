@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import signal
 import subprocess
 import time
@@ -13,7 +14,8 @@ import pytest
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-RUN_WITH_LOG = PROJECT_ROOT / "scripts" / "run-with-log.sh"
+STACK_RUNNER = Path(os.environ.get("XIHE_STACK_RUNNER", PROJECT_ROOT / "packages" / "xhkit" / "src" / "stack-run.mts"))
+NODE = shutil.which("node") or "node"
 TEST_LOG_DIR = PROJECT_ROOT / "logs" / "test-stack"
 LOCAL_HOST = "127.0.0.1"
 STARTUP_TIMEOUT_SECONDS = float(os.environ.get("XIHE_TEST_STARTUP_TIMEOUT", "180"))
@@ -127,16 +129,18 @@ def _read_log_tail(module_name: str) -> str:
 
 def _start_service(module_name: str, cwd: Path, command: list[str], env: dict[str, str]) -> subprocess.Popen[str]:
     TEST_LOG_DIR.mkdir(parents=True, exist_ok=True)
-    process = subprocess.Popen(
-        command,
-        cwd=cwd,
-        env=env,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.STDOUT,
-        text=True,
-        start_new_session=True,
-    )
+    log_file = TEST_LOG_DIR / f"{module_name}.log"
+    with log_file.open("w", encoding="utf-8") as handle:
+        process = subprocess.Popen(
+            command,
+            cwd=cwd,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=handle,
+            stderr=subprocess.STDOUT,
+            text=True,
+            start_new_session=True,
+        )
     return process
 
 
@@ -227,8 +231,8 @@ def backend_stack() -> dict[str, Any]:
         try:
             runtime_process = _start_service(
                 "runtime",
-                PROJECT_ROOT / "packages" / "runtime",
-                ["bash", str(RUN_WITH_LOG), "runtime", "cargo", "run"],
+                PROJECT_ROOT,
+                [NODE, str(STACK_RUNNER), "runtime"],
                 env,
             )
             services.append(("runtime", runtime_process))
@@ -236,8 +240,8 @@ def backend_stack() -> dict[str, Any]:
 
             cp_process = _start_service(
                 "cp",
-                PROJECT_ROOT / "packages" / "control-plane",
-                ["bash", str(RUN_WITH_LOG), "cp", "mvn", "spring-boot:run"],
+                PROJECT_ROOT,
+                [NODE, str(STACK_RUNNER), "cp"],
                 env,
             )
             services.append(("cp", cp_process))
@@ -245,8 +249,8 @@ def backend_stack() -> dict[str, Any]:
 
             agent_process = _start_service(
                 "agent",
-                PROJECT_ROOT / "packages" / "agent",
-                ["bash", str(RUN_WITH_LOG), "agent", "uv", "run", "python", "-m", "xihe_agent.main"],
+                PROJECT_ROOT,
+                [NODE, str(STACK_RUNNER), "agent"],
                 env,
             )
             services.append(("agent", agent_process))
@@ -272,8 +276,8 @@ def ui_stack(backend_stack: dict[str, Any]) -> dict[str, Any]:
     env = dict(backend_stack["env"])
     ui_process = _start_service(
         "ui",
-        PROJECT_ROOT / "packages" / "ui",
-        ["bash", str(RUN_WITH_LOG), "ui", "pnpm", "--ignore-workspace", "run", "dev"],
+        PROJECT_ROOT,
+        [NODE, str(STACK_RUNNER), "ui"],
         env,
     )
 

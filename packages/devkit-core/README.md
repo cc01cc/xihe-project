@@ -15,10 +15,11 @@
 
 | 入口 | 目标 | 状态 |
 | --- | --- | --- |
-| `./kernel` | `src/kernel/index.mjs` | 本包交付四件套 |
-| `./ratchet` | `src/ratchet/index.mjs` | 占位，后续任务实现 |
+| `./kernel` | `src/kernel/index.mts` | 本包交付四件套 |
+| `./ratchet` | `src/ratchet/index.mts` | 基线棘轮引擎（被 UI 门直接导入） |
 
-`gates.registry.json` 当前是空骨架（`schema=devkit-gates`、`gates=[]`），由后续任务填充。
+`gates.registry.json` 是门清单唯一源（`schema=devkit-gates/2`）。
+门数由 `node packages/xhkit/src/cli.mts gate list` 给出，不在这里维护第二份计数。
 
 ## 使用
 
