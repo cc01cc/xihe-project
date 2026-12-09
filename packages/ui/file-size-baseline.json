@@ -207,8 +207,8 @@
             "bytes": 28272
         },
         "src/views/settings/AuditView.vue": {
-            "lines": 251,
-            "bytes": 10997
+            "lines": 287,
+            "bytes": 12913
         },
         "src/views/settings/AuthorizationOverviewView.vue": {
             "lines": 987,
@@ -231,5 +231,5 @@
         "src/test-utils/virtual-modules.d.ts": "纯类型声明（.d.ts），无运行时代码",
         "src/vite-env.d.ts": "纯类型声明（.d.ts），无运行时代码"
     },
-    "generatedAt": "2026-12-09T06:12:17.391Z"
+    "generatedAt": "2026-12-09T07:10:08.878Z"
 }

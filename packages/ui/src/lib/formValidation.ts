@@ -34,6 +34,7 @@ export type FormFieldRuleId =
     | "instance.nodeProxyUrl"
     | "instance.nodeProxyCredential"
     | "instance.nodeProxyNoProxy"
+    | "instance.auditFilter"
     | "username";
 
 export type FieldIssueCode =
@@ -330,6 +331,24 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
         messages: {
             required: "validation.fieldRequired",
             invalid: "workspace.agentMemoryBreakGlassConfirm",
+        },
+    },
+    /**
+     * task-2182: the instance audit page's two exact-match filters. They are optional, and the only
+     * real constraints are the ones the CP query carries: no control characters, and the
+     * `audit_logs.action` / `resource_type` column bound (64). Anything stricter would invent a
+     * contract the route does not have.
+     */
+    "instance.auditFilter": {
+        id: "instance.auditFilter",
+        required: false,
+        trim: true,
+        maxLength: 64,
+        maxLengthUnit: "code-point",
+        forbidControlCharacters: true,
+        messages: {
+            "max-length": "validation.nameTooLong",
+            "control-character": "validation.controlCharacter",
         },
     },
     username: {

@@ -33,10 +33,12 @@ export const useAuditInstanceStore = defineStore("auditInstance", () => {
             });
             if (token !== requestToken) return;
             entries.value = result.entries;
-            page.value = result.page;
             size.value = result.size;
             totalElements.value = result.totalElements;
             totalPages.value = result.totalPages;
+            // task-2182: a filter change can land past the new last page. Normalise the cursor
+            // to the server's real bound so the footer never renders `2 / 1` or `2 / 0`.
+            page.value = result.totalPages === 0 ? 0 : Math.min(result.page, result.totalPages - 1);
         } catch (e) {
             if (token !== requestToken) return;
             entries.value = [];

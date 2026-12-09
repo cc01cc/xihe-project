@@ -4,10 +4,7 @@ import { createPinia, setActivePinia } from "pinia";
 import type { RouteLocationNormalizedLoaded } from "vue-router";
 import { i18n } from "../../../i18n";
 import type * as apiModule from "../../../composables/api";
-import type {
-    AuditInstanceEntry,
-    AuditInstanceListResponse,
-} from "../../../types/auditInstance";
+import type { AuditInstanceEntry, AuditInstanceListResponse } from "../../../types/auditInstance";
 
 vi.mock("vue-router", () => ({
     createRouter: () => ({
@@ -181,9 +178,7 @@ describe("AuditView instance ledger (task-2182)", () => {
         const wrapper = await mountView();
         expect(mocks.listAuditInstance).toHaveBeenCalledTimes(1);
 
-        const next = wrapper
-            .findAll("footer button")
-            .find((button) => button.text() === "下一页");
+        const next = wrapper.findAll("footer button").find((button) => button.text() === "下一页");
         expect(next).toBeDefined();
         await next!.trigger("click");
         await flushPromises();
@@ -199,6 +194,43 @@ describe("AuditView instance ledger (task-2182)", () => {
             true,
         );
         expect(wrapper.find('[data-testid="settings-audit-entry-audit-1"]').exists()).toBe(false);
+    });
+
+    it("restarts at page one when a filter changes while reading page two", async () => {
+        mocks.listAuditInstance.mockImplementation(async (filters) => {
+            if (filters.action === "instance_owner_assigned") {
+                return page({
+                    entries: [],
+                    page: 0,
+                    totalElements: 0,
+                    totalPages: 0,
+                });
+            }
+            return filters.page === 0
+                ? page({ entries: [ENTRIES[0]!], totalPages: 2 })
+                : page({ entries: [ENTRIES[1]!], page: 1, totalPages: 2 });
+        });
+        const wrapper = await mountView();
+
+        await wrapper
+            .findAll("footer button")
+            .find((button) => button.text() === "下一页")!
+            .trigger("click");
+        await flushPromises();
+        expect(wrapper.get("footer span").text()).toBe("2 / 2");
+
+        const action = wrapper.get('[data-testid="settings-audit-action"]');
+        await action.setValue("instance_owner_assigned");
+        await action.trigger("change");
+        await flushPromises();
+
+        expect(mocks.listAuditInstance).toHaveBeenLastCalledWith({
+            action: "instance_owner_assigned",
+            resourceType: undefined,
+            page: 0,
+            size: 20,
+        });
+        expect(wrapper.get("footer span").text()).toBe("1 / 1");
     });
 
     it("does not call the instance API when the account lacks cap:instance:admin", async () => {

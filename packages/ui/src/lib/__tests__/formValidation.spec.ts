@@ -298,6 +298,7 @@ describe("rule table ↔ i18n helper text", () => {
                 "agent.breakGlassConfirm",
                 "agent.breakGlassReason",
                 "agent.memoryId",
+                "instance.auditFilter",
                 "instance.nodeProxyCredential",
                 "instance.nodeProxyKey",
                 "instance.nodeProxyNoProxy",

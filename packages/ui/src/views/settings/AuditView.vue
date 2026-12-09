@@ -8,6 +8,7 @@ import SettingsSectionCard from "../../components/settings/SettingsSectionCard.v
 import { useAuthStore } from "../../stores/auth";
 import { useAuditInstanceStore } from "../../stores/auditInstance";
 import type { AuditInstanceEntry } from "../../types/auditInstance";
+import { validateField } from "../../lib/formValidation";
 
 /**
  * task-2182: the instance audit page.
@@ -25,7 +26,12 @@ const { t } = useI18n(),
     store = useAuditInstanceStore(),
     actionFilter = ref(""),
     resourceTypeFilter = ref(""),
-    selectedId = ref<string | null>(null);
+    selectedId = ref<string | null>(null),
+    // task-2182: both filters are free-text exact matches, so the shared validator only contributes
+    // the same trim/control-char/length guard every other settings input uses. There is no
+    // `FormFieldRuleId` for an audit action yet, so these stay optional with an inline bound check.
+    actionIssue = ref<string>(""),
+    resourceTypeIssue = ref<string>("");
 
 const canRead = computed(() => auth.hasInstanceAdminCapability);
 const selectedEntry = computed<AuditInstanceEntry | null>(
@@ -33,6 +39,8 @@ const selectedEntry = computed<AuditInstanceEntry | null>(
 );
 
 async function load(page = 0) {
+    actionIssue.value = filterIssue(actionFilter.value);
+    resourceTypeIssue.value = filterIssue(resourceTypeFilter.value);
     await store.load({
         action: actionFilter.value || undefined,
         resourceType: resourceTypeFilter.value || undefined,
@@ -41,13 +49,25 @@ async function load(page = 0) {
     });
 }
 
+/**
+ * task-2182: both filters go through the shared rule table (`instance.auditFilter`), so the
+ * control-character set and the 64-char column bound live in exactly one place.
+ */
+function filterIssue(value: string): string {
+    const first = validateField("instance.auditFilter", value).issues[0];
+    return first ? t(first.messageKey) : "";
+}
+
 function retryLoad() {
     void load(store.page);
 }
 
 function applyFilter() {
     selectedId.value = null;
-    void load();
+    // task-2182: filtering is a new query, so it must restart at page 1. Reusing the current
+    // cursor is how a page-2 view could re-request page 2 against a now-empty filter and render
+    // `2 / 1` under an empty table.
+    void load(0);
 }
 
 function changePage(delta: number) {
@@ -87,11 +107,7 @@ onMounted(() => {
 
 <template>
     <div data-testid="audit-view">
-        <SettingsPermissionGate
-            v-if="!canRead"
-            variant="atom-denied"
-            atom="cap:instance:admin"
-        />
+        <SettingsPermissionGate v-if="!canRead" variant="atom-denied" atom="cap:instance:admin" />
         <template v-else>
             <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
                 <div>
@@ -111,21 +127,37 @@ onMounted(() => {
                         <span class="text-muted-foreground">{{ t("settings.auditKind") }}</span>
                         <input
                             v-model="actionFilter"
+                            data-form-field="settings.auditAction"
                             data-testid="settings-audit-action"
                             class="h-8 w-44 rounded-md border border-border bg-background px-2 text-sm"
                             :placeholder="t('settings.auditAllTypes')"
                             @change="applyFilter"
                         />
+                        <span
+                            v-if="actionIssue"
+                            class="text-xs text-destructive"
+                            data-testid="settings-audit-action-error"
+                        >
+                            {{ actionIssue }}
+                        </span>
                     </label>
                     <label class="flex items-center gap-2">
                         <span class="text-muted-foreground">{{ t("settings.auditStatus") }}</span>
                         <input
                             v-model="resourceTypeFilter"
+                            data-form-field="settings.auditResourceType"
                             data-testid="settings-audit-resource-type"
                             class="h-8 w-44 rounded-md border border-border bg-background px-2 text-sm"
                             :placeholder="t('settings.auditAllStatuses')"
                             @change="applyFilter"
                         />
+                        <span
+                            v-if="resourceTypeIssue"
+                            class="text-xs text-destructive"
+                            data-testid="settings-audit-resource-type-error"
+                        >
+                            {{ resourceTypeIssue }}
+                        </span>
                     </label>
                 </div>
             </header>
@@ -222,7 +254,9 @@ onMounted(() => {
                 </div>
                 <dl v-else class="grid gap-3 p-4 text-sm sm:grid-cols-2">
                     <div>
-                        <dt class="text-xs text-muted-foreground">{{ t("settings.auditCreated") }}</dt>
+                        <dt class="text-xs text-muted-foreground">
+                            {{ t("settings.auditCreated") }}
+                        </dt>
                         <dd class="mt-1">{{ formatTime(selectedEntry.createdAt) }}</dd>
                     </div>
                     <div>
@@ -230,7 +264,9 @@ onMounted(() => {
                         <dd class="mt-1">{{ typeLabel(selectedEntry) }}</dd>
                     </div>
                     <div class="sm:col-span-2">
-                        <dt class="text-xs text-muted-foreground">{{ t("settings.auditItems") }}</dt>
+                        <dt class="text-xs text-muted-foreground">
+                            {{ t("settings.auditItems") }}
+                        </dt>
                         <dd class="mt-1 break-all font-mono text-xs">
                             {{ sourceOf(selectedEntry) }}
                         </dd>

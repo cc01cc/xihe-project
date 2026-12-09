@@ -1013,12 +1013,11 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "SearchableCombobox",
                     path: "src/components/ui/combobox/SearchableCombobox.vue",
-                    usageCount: 13,
+                    usageCount: 10,
                     usedBy: [
                         "components/settings/RoleBindingsPanel.vue",
                         "features/workspace/components/WorkspaceMemberCandidateCombobox.vue",
                         "test-utils/select.ts",
-                        "views/settings/AuditView.vue",
                         "views/settings/ConfigLocksView.vue",
                     ],
                     indexed: true,
@@ -2392,7 +2391,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "Select",
                     path: "src/components/ui/select/Select.vue",
-                    usageCount: 276,
+                    usageCount: 272,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/AgentModelBindingFields.vue",
@@ -2415,7 +2414,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "SelectContent",
                     path: "src/components/ui/select/SelectContent.vue",
-                    usageCount: 216,
+                    usageCount: 212,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/AgentModelBindingFields.vue",
@@ -2448,7 +2447,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "SelectItem",
                     path: "src/components/ui/select/SelectItem.vue",
-                    usageCount: 336,
+                    usageCount: 331,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/AgentModelBindingFields.vue",
@@ -2521,7 +2520,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "SelectTrigger",
                     path: "src/components/ui/select/SelectTrigger.vue",
-                    usageCount: 217,
+                    usageCount: 214,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/AgentModelBindingFields.vue",
@@ -2544,7 +2543,7 @@ export const COMPONENT_CATALOG: ComponentCatalog = {
                 {
                     name: "SelectValue",
                     path: "src/components/ui/select/SelectValue.vue",
-                    usageCount: 150,
+                    usageCount: 147,
                     usedBy: [
                         "components/resources/InstanceAgentSkillsDialog.vue",
                         "components/settings/AgentModelBindingFields.vue",

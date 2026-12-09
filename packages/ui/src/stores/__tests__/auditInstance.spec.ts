@@ -61,6 +61,23 @@ describe("audit instance store", () => {
         expect(store.page).toBe(1);
     });
 
+    it("normalises a cursor that lands past the new last page", async () => {
+        const store = useAuditInstanceStore();
+        vi.mocked(api.listAuditInstance)
+            .mockResolvedValueOnce(page({ page: 1, totalElements: 36, totalPages: 2 }))
+            .mockResolvedValueOnce(page({ entries: [], page: 1, totalElements: 0, totalPages: 0 }));
+
+        await store.load({ page: 1, size: 20 });
+        expect(store.page).toBe(1);
+
+        // Simulates a filter applied while the ledger was on page 2: the backend answers with a
+        // page index no longer reachable. The UI must fall back to the only page that exists.
+        await store.load({ page: 1, size: 20, action: "does-not-exist" });
+        expect(store.entries).toHaveLength(0);
+        expect(store.totalPages).toBe(0);
+        expect(store.page).toBe(0);
+    });
+
     it("clears the page and surfaces errors", async () => {
         const store = useAuditInstanceStore();
         vi.mocked(api.listAuditInstance).mockRejectedValue(new Error("503 unavailable"));
