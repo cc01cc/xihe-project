@@ -251,11 +251,17 @@ test.describe("@host PLAN-0665 M2 real TO fan-out delivery", () => {
             name: agentName("FanoutAlpha", Date.now()),
             actions: ["read"],
             systemPrompt: "Reply with a single short sentence naming yourself as Alpha.",
+            // task-1741：被 TO 的 Agent 必须自带模型意图，否则 composer 的 provider 绑定守卫
+            // 会先弹引导/自动绑定而不发 POST（真栈实测：请求根本没到 CP，run-header=0）。
+            defaultModelProvider: "openai",
+            defaultModelName: FAKE_MODEL,
         });
         const agentB = await provisionWorkspaceAgentPrincipal(request, auth, {
             name: agentName("FanoutBeta", Date.now()),
             actions: ["read"],
             systemPrompt: "Reply with a single short sentence naming yourself as Beta.",
+            defaultModelProvider: "openai",
+            defaultModelName: FAKE_MODEL,
         });
 
         const sessionId = await createSessionWithPrincipal(request, auth, {

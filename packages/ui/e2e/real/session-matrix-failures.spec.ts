@@ -190,7 +190,7 @@ test.describe("@host PLAN-0658 R7 失败终态（durable）", () => {
                 content: `XIHE-E2E-DROP r7 ${NONCE}`,
                 // task-1673：没有 TO 的普通发言走 message_only（202、runId=null），不会触发
                 // provider 调用。本用例要测 provider 流错误，必须显式把 PRIMARY 作为 TO 目标。
-                to: [primaryParticipantId],
+                toParticipantIds: [primaryParticipantId],
             },
         });
         expect(sent.status(), await sent.text()).toBe(202);

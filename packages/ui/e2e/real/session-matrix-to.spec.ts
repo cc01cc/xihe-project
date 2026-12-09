@@ -9,7 +9,8 @@
  *  1. selfOwned / capabilities.speakAs 在真栈的取值（owner 视角）；
  *  2. 默认发送（不带 as）⇒ run 归属 PRIMARY agent（durable：`chat_runs.agent_principal_id`）；
  *  3. 显式 `asParticipantId` = 工作区 agent ⇒ 202 且 run 归属**该 agent**（D23-08 授权通过）；
- *  4. 越权 as：owner 冒充另一个**人类**参与者 ⇒ 403 `PARTICIPANT_CAP_DENIED`（不是 500、不是静默降级）；
+ *  4. TO 他人人类：显式 TO 他人 HUMAN 行 ⇒ 202 仅投递通知（`notifiedTargets`、零回答），
+ *     不是代发、不归属任何 agent（task-65：TO 判的是可投递性，不是 speak-as）；
  *  5. 停用主体：AGENT 参与者被 soft-disable 后，名册 `disabledAt` 非空（候选过滤依据），
  *     且 as 它发送 ⇒ 403 `PARTICIPANT_DISABLED`。
  *
@@ -70,6 +71,7 @@ let workspaceId = "";
 let sessionId = "";
 let rootBranchId = "";
 let primaryPrincipalId = "";
+let primaryParticipantId = "";
 let extraPrincipalId = "";
 let memberUserId = "";
 let memberParticipantId = "";
@@ -210,6 +212,14 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
         );
         rootBranchId = await getRootBranchId(request, sessionId, ownerHeaders);
 
+        // TO 是参与者行 id，不是 agent 主体 id：先解析会话 PRIMARY 的行。
+        const primaryRow = (await participants(request)).participants?.find(
+            (row) =>
+                row.principalKind === "AGENT" && row.principalId === primaryPrincipalId,
+        );
+        expect(primaryRow, "PRIMARY agent participant row must be resolvable").toBeTruthy();
+        primaryParticipantId = primaryRow!.participantId;
+
         // HUMAN 参与者（他人）
         const humanParticipant = await request.post(participantsPath(), {
             headers: ownerHeaders,
@@ -333,13 +343,26 @@ test.describe("@host PLAN-0658 R2 TO（发送）wire 面", () => {
             .toBe(true);
     });
 
-    test("R2-4 越权 as：显式 TO 他人人类参与者被拒（不构成代发）", async ({ request }) => {
-        const denied = await postChat(request, {
+    test("R2-4 显式 TO 他人人类参与者：只投递通知，不构成代发", async ({ request }) => {
+        // task-65（D-1438 兑现②）：TO 的判据是**可投递性**，HUMAN 目标被接受并落到
+        // `notifiedTargets[]`（投递即通知本身），零 run 归属；旧断言（403 PARTICIPANT_CAP_DENIED）
+        // 属于 speak-as 时代，随 task-1864 退役。
+        const notified = await postChat(request, {
             content: `R2 impersonate ${NONCE}`,
             toParticipantIds: [memberParticipantId],
         });
-        expect(denied.status(), "impersonation must be refused").toBe(403);
-        expect(await problemCode(denied), "稳定错误码").toBe("PARTICIPANT_CAP_DENIED");
+        expect(notified.status(), await notified.text()).toBe(202);
+        const accepted = (await notified.json()) as RunView & {
+            notifiedTargets?: Array<{ participantId?: string }>;
+            terminalOutcome?: string;
+        };
+        expect(
+            accepted.notifiedTargets?.some(
+                (target) => target.participantId === memberParticipantId,
+            ),
+            `HUMAN TO target must be notified: ${JSON.stringify(accepted.notifiedTargets)}`,
+        ).toBe(true);
+        expect(accepted.agentPrincipalId, "HUMAN 目标不归属任何 agent（不是代发）").toBeNull();
     });
 
     /**

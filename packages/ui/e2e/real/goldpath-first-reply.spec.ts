@@ -48,6 +48,23 @@ test.describe("@host task-1662 gold path — login to first assistant reply", ()
                     accessToken: account.accessToken,
                     workspaceId,
                 });
+                // task-1655：概览页的「新建会话」要求用户层 llm profile 能解析到一条 READY
+                // 连接（否则在 CTA 处就弹「没有可用的模型连接」，选择器根本不开）。连接只是
+                // 一半，profile 指向它才是可解析的默认模型。
+                const profile = await request.put(
+                    `${GOLDPATH_CP_URL}/api/v1/config/user/model-config`,
+                    {
+                        headers: goldPathHeaders(account, workspaceId),
+                        data: {
+                            profile: JSON.stringify({
+                                providerId: "openai",
+                                connectionKey: "default",
+                                model: "fake-openai",
+                            }),
+                        },
+                    },
+                );
+                expect(profile.status(), await profile.text()).toBe(200);
                 principalId = await provisionWorkspaceAgentPrincipal(
                     request,
                     { accessToken: account.accessToken, workspaceId },
@@ -57,6 +74,14 @@ test.describe("@host task-1662 gold path — login to first assistant reply", ()
                         defaultModelName: "fake-openai",
                     },
                 );
+                // 工作区没有任何 Agent 是「默认」时，概览 CTA 只会提示缺模型连接并要求先
+                // 「选择智能体」；本 spec 的夹具 Agent 自带 openai/fake-openai 意图，把它设为
+                // 默认即可让真实入口一步建会话（产品支持的显式绑定，不是绕过断言）。
+                const setDefault = await request.put(
+                    `${GOLDPATH_CP_URL}/api/v1/workspaces/${workspaceId}/agents/${principalId}/default`,
+                    { headers: goldPathHeaders(account, workspaceId) },
+                );
+                expect(setDefault.status(), await setDefault.text()).toBe(200);
             });
 
             await test.step("bind the Agent process to this workspace", async () => {

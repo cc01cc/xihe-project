@@ -10,7 +10,11 @@ import { EXPECT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "../../timeouts";
 import fs from "node:fs";
 import path from "node:path";
 import { generateE2EPassword } from "./password";
-import { chooseWorkspacePrincipalById, isSessionCreateRequest } from "./agent-principal";
+import {
+    chooseWorkspacePrincipalById,
+    isSessionCreateRequest,
+    openAgentSessionSelector,
+} from "./agent-principal";
 
 export const GOLDPATH_CP_URL = `http://localhost:${process.env.XIHE_CP_PORT || "12631"}`;
 
@@ -218,30 +222,28 @@ export async function createSessionThroughUi(
     principalId: string,
     ledger: GoldPathLedger,
 ): Promise<string> {
-    const groupNew = page.getByTestId(`sidebar-workspace-group-new-${workspaceId}`);
-    const emptyNew = page.getByTestId("workspace-create-session");
-    const indexNew = page.getByTestId("sessions-index-new");
-    await expect
-        .poll(
-            async () => {
-                if (await groupNew.isVisible().catch(() => false)) return "group";
-                if (await emptyNew.isVisible().catch(() => false)) return "empty";
-                if (await indexNew.isVisible().catch(() => false)) return "index";
-                return "";
-            },
-            {
-                timeout: LONG_TIMEOUT_MS,
-                intervals: [250, 500],
-                message: "the workspace must expose its real new-session entry",
-            },
-        )
-        .not.toBe("");
-    const entry = (await groupNew.isVisible().catch(() => false))
-        ? groupNew
-        : (await emptyNew.isVisible().catch(() => false))
-          ? emptyNew
-          : indexNew;
-    await entry.click();
+    // task-1655：会话页左栏首屏是折叠 rail，旧 `sidebar-workspace-group-new-*` 根本不渲染；
+    // 概览页（`/workbench/:id`）的主 CTA 是 `workspace-overview-open-sessions`。两条现行入口
+    // 的判定已由共享 helper 收口（含移动端与 `?newChat=1` 分支），这里不再维护第二份。
+    //
+    // task-1655 另一面：会话卡在概览页时不能点 `?newChat=1` 自己——那里没有会话，只能从
+    // 概览的「新建会话」加 `newChat=1` 进会话再创建。`/workbench/:id` 首页也不暴露
+    // `sidebar-new-chat*`（那是 `WorkspaceView` 的会话内入口）。
+    const overview = page.getByTestId("workspace-overview-open-sessions");
+    if (await overview.isVisible().catch(() => false)) {
+        const newChatUrl = new URL(page.url());
+        newChatUrl.searchParams.set("newChat", "1");
+        await page.goto(newChatUrl.toString(), { waitUntil: "load" });
+        // 首启工作区快照的默认 Agent（Lead）指向 deepseek；空 body 打开选择器会先撞
+        // PROVIDER_REQUIRED / 推理链，而本 spec 的 fake LLM 是 openai。选择器一旦先弹
+        // 「没有可用的模型连接」，点「选择智能体」仍能出来——先把这张提示收起再等选择器，
+        // 否则 `openAgentSessionSelector` 在提示态上干等（真栈读数：agentSelect=0）。
+        const providerBlocked = page.getByRole("button", { name: "选择智能体" });
+        if (await providerBlocked.isVisible().catch(() => false)) {
+            await providerBlocked.click();
+        }
+    }
+    await openAgentSessionSelector(page);
     await expect(page.getByTestId("workspace-agent-principal-select")).toBeVisible({
         timeout: LONG_TIMEOUT_MS,
     });

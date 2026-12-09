@@ -27,10 +27,38 @@ async function register(request: APIRequestContext, name: string): Promise<Auth>
     expect(response.status(), await response.text()).toBe(201);
     const body = await response.json();
     // PLAN-0614: registration no longer creates a workspace — create one explicitly.
+    const workspaceId = await ensureWorkspace(request, body.accessToken);
     return {
         accessToken: body.accessToken,
-        workspaceId: await ensureWorkspace(request, body.accessToken),
+        workspaceId,
     };
+}
+
+/**
+ * task-2091：`direct_attach` 建区只声明主根，`defaultWorkingRootId` 仍是 null（"no-default"）
+ * ⇒ 文件树按设计「工作区暂无文件」、编辑/上传路径全不可达。这里显式把主根绑成默认根，
+ * 让编辑器/文件树用例走真实产品入口，而不是把产品的拦截态当通过。
+ */
+async function bindDefaultWorkingRoot(request: APIRequestContext, auth: Auth): Promise<void> {
+    const workspace = await request.get(
+        `${CP_URL}/api/v1/workspaces/${encodeURIComponent(auth.workspaceId)}`,
+        { headers: { Authorization: `Bearer ${auth.accessToken}` } },
+    );
+    expect(workspace.status(), await workspace.text()).toBe(200);
+    const roots = ((await workspace.json()) as { roots?: Array<{ id: string }> }).roots ?? [];
+    expect(roots.length, "the direct_attach workspace must declare its primary root").toBeGreaterThan(0);
+    const patched = await request.patch(
+        `${CP_URL}/api/v1/workspaces/${encodeURIComponent(auth.workspaceId)}`,
+        {
+            headers: {
+                Authorization: `Bearer ${auth.accessToken}`,
+                "Content-Type": "application/json",
+                "X-Workspace-Id": auth.workspaceId,
+            },
+            data: { defaultWorkingRootId: roots[0]!.id },
+        },
+    );
+    expect(patched.status(), await patched.text()).toBe(200);
 }
 
 async function installAuth(page: Page, auth: Auth) {
@@ -41,6 +69,13 @@ async function installAuth(page: Page, auth: Auth) {
             localStorage.setItem(
                 "xihe-workspace",
                 JSON.stringify({ id: workspaceId, name: "Default Workspace" }),
+            );
+            // task-1681：全局 rail 首启是折叠态，`useRailAwareNavOpen` 会把工作台会话栏一起
+            // 压掉（`sidebar-panel` 不渲染）。会话动作要在全局 rail 展开的前提下断言，否则
+            // 「展开」按钮只打开全局条、会话行永远不出现。键与产品同源（`{ open, width }`）。
+            localStorage.setItem(
+                "xihe-global-rail",
+                JSON.stringify({ open: true, width: 192 }),
             );
         },
         { token: auth.accessToken, workspaceId: auth.workspaceId },
@@ -131,6 +166,7 @@ test.describe("@host PLAN-269 full UI acceptance: real core flows", () => {
 
     test("real workspace editor saves content through the UI path", async ({ page, request }) => {
         const auth = await register(request, "workspace-editor");
+        await bindDefaultWorkingRoot(request, auth);
         const principalId = await provisionWorkspaceAgentPrincipal(request, auth, {
             name: "WorkspaceEditorFixture",
         });
