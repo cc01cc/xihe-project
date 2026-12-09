@@ -44,3 +44,15 @@ export function safeRedirect(raw: unknown, fallback = "/workbench"): string {
     }
     return candidate;
 }
+
+/**
+ * 入口守卫写 `?redirect=` 的唯一取值点（task-2165 / WUI-013）。
+ *
+ * <p>守卫构造的是**登录后的目标**，不是「当前这一跳的 URL」。直接塞 `to.fullPath`
+ * 会在任何一次「当前就在 `/login?redirect=…`」的导航上再套一层；`safeRedirect`
+ * 只在消费侧兜底，入口侧仍会生成一个带 `login` 的串。这里先把目标规范化成一个
+ * 单层站内路径，消费侧再因入口页前缀回落。</p>
+ */
+export function loginRedirectTarget(fullPath: string): string {
+    return safeRedirect(fullPath);
+}

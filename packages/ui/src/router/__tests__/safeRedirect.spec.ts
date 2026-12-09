@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeRedirect } from "../safeRedirect";
+import { loginRedirectTarget, safeRedirect } from "../safeRedirect";
 
 /**
  * task-224 档 4：`safeRedirect` 的反向用例。
@@ -47,5 +47,31 @@ describe("safeRedirect", () => {
         expect(safeRedirect(undefined)).toBe("/workbench");
         expect(safeRedirect(null)).toBe("/workbench");
         expect(safeRedirect(["a", "b"])).toBe("/workbench");
+    });
+
+    /**
+     * task-2165 / WUI-013：入口守卫只能写入**单层** redirect。
+     *
+     * <p>复现：清 localStorage 后访问 `/workbench/<id>` ⇒ 守卫记下 target；浏览器入口
+     * 在 `?redirect=` 上把整串 URL 再套一次就变成 `login?redirect=/login?redirect=…`。
+     * 守卫侧的取值必须先规范化，消费侧的 `safeRedirect` 只是第二道闸。</p>
+     */
+    it("守卫写入的 redirect 恒为单层且不含 login", () => {
+        expect(loginRedirectTarget("/workbench/ws-1")).toBe("/workbench/ws-1");
+        // 如果上一跳已经是登录页，守卫不能把整串再写进下一层 redirect。
+        expect(loginRedirectTarget("/login?redirect=/workbench/ws-1")).toBe("/workbench");
+        expect(loginRedirectTarget("/login")).toBe("/workbench");
+        // 两层：`login?redirect=/login?redirect=/workbench/<id>` 也必须整串丢弃，
+        // 不允许「只剥一层」后把内层的 login 再写出去。
+        expect(loginRedirectTarget("/login?redirect=/login?redirect=/workbench/ws-1")).toBe(
+            "/workbench",
+        );
+        // 编码形态：查询参数被外层 encode 一次时同样命中 `redirect=` 闸。
+        expect(loginRedirectTarget("/login?redirect=%2Flogin%3Fredirect%3D%2Fworkbench")).toBe(
+            "/workbench",
+        );
+        expect(loginRedirectTarget("/workbench/ws-1/session/s-1")).toBe(
+            "/workbench/ws-1/session/s-1",
+        );
     });
 });

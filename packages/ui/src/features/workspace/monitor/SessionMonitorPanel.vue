@@ -572,6 +572,21 @@ const connectionChipClass = computed(() => {
     if (connection.value === "stale") return "text-amber-800 dark:text-amber-300";
     return "text-muted-foreground";
 });
+
+/**
+ * task-2187：`READY`（连接可用性）与 `missing_credentials`（Agent 进程级 LLM 就绪）是两个维度。
+ * 两者解码后语义不同 ⇒ 追加一行解释；相同时保持安静，避免制造新的噪音。
+ */
+const readinessMismatch = computed(() => {
+    const readiness = data.value?.readiness;
+    const connectionFact = readiness?.connection;
+    if (!readiness || !connectionFact || typeof connectionFact.status !== "string") return null;
+    const connectionReady = connectionFact.status.toUpperCase() === "READY";
+    const agentReady = readiness.agent.llmReady === "ready";
+    if (connectionReady && !agentReady) return "connectionReadyAgentNot";
+    if (!connectionReady && agentReady) return "agentReadyConnectionNot";
+    return null;
+});
 </script>
 
 <template>
@@ -951,12 +966,21 @@ const connectionChipClass = computed(() => {
                 </section>
 
                 <!-- Readiness -->
-                <section class="rounded border">
+                <section class="rounded border" data-testid="monitor-readiness-section">
                     <header class="border-b px-2 py-1 text-xs font-medium text-muted-foreground">
                         {{ t("monitor.readinessTitle") }}
                     </header>
                     <div class="divide-y text-xs">
-                        <div class="flex items-center gap-2 px-2 py-1.5">
+                        <p
+                            class="px-2 pt-1 text-[11px] font-semibold tracking-wide text-muted-foreground"
+                            data-testid="monitor-readiness-connection-heading"
+                        >
+                            {{ t("monitor.readinessConnectionHeading") }}
+                        </p>
+                        <div
+                            class="flex items-center gap-2 px-2 py-1.5"
+                            data-testid="monitor-connection-readiness"
+                        >
                             <span class="flex-1 text-muted-foreground">
                                 {{ t("monitor.readinessConnection") }}
                             </span>
@@ -976,23 +1000,53 @@ const connectionChipClass = computed(() => {
                                 {{ t("monitor.notProvided") }}
                             </span>
                         </div>
-                        <div class="flex items-center gap-2 px-2 py-1.5">
-                            <span class="flex-1 text-muted-foreground">
-                                {{ t("monitor.readinessAgent") }}
-                            </span>
-                            <span
-                                class="rounded-full border border-dashed px-1.5 py-0.5 text-xs text-muted-foreground"
-                                data-testid="monitor-agent-global-tag"
+                        <p
+                            class="px-2 pt-1 text-[11px] font-semibold tracking-wide text-muted-foreground"
+                            data-testid="monitor-readiness-agent-heading"
+                        >
+                            {{ t("monitor.readinessAgentHeading") }}
+                        </p>
+                        <div class="px-2 py-1.5" data-testid="monitor-agent-readiness">
+                            <div class="flex items-center gap-2">
+                                <span class="flex-1 text-muted-foreground">
+                                    {{ t("monitor.readinessAgent") }}
+                                </span>
+                                <span
+                                    class="rounded-full border border-dashed px-1.5 py-0.5 text-xs text-muted-foreground"
+                                    data-testid="monitor-agent-global-tag"
+                                    :title="t('monitor.agentGlobalLine')"
+                                >
+                                    {{ t("monitor.agentGlobalTag") }}
+                                </span>
+                                <span
+                                    class="rounded-full bg-muted px-1.5 py-0.5 text-xs"
+                                    data-testid="monitor-agent-llm-readiness"
+                                >
+                                    {{ data.readiness.agent.llmReady }}
+                                </span>
+                                <span class="text-xs text-muted-foreground">
+                                    {{ formatTime(data.readiness.agent.verifiedAt) }}
+                                </span>
+                            </div>
+                            <p
+                                class="mt-1 text-[11px] leading-4 text-muted-foreground"
+                                data-testid="monitor-agent-global-line"
                             >
-                                {{ t("monitor.agentGlobalTag") }}
-                            </span>
-                            <span class="rounded-full bg-muted px-1.5 py-0.5 text-xs">
-                                {{ data.readiness.agent.llmReady }}
-                            </span>
-                            <span class="text-xs text-muted-foreground">
-                                {{ formatTime(data.readiness.agent.verifiedAt) }}
-                            </span>
+                                {{ t("monitor.agentGlobalLine") }}
+                            </p>
                         </div>
+                        <p
+                            v-if="readinessMismatch"
+                            class="px-2 py-1.5 text-[11px] leading-4 text-amber-800 dark:text-amber-300"
+                            data-testid="monitor-readiness-mismatch"
+                            :data-mismatch="readinessMismatch"
+                        >
+                            {{
+                                readinessMismatch === "connectionReadyAgentNot"
+                                    ? t("monitor.readinessMismatchConnectionReadyAgentNot")
+                                    : t("monitor.readinessMismatchAgentReadyConnectionNot")
+                            }}
+                        </p>
                         <div class="flex items-center gap-2 px-2 py-1.5">
                             <span class="flex-1 text-muted-foreground">
                                 {{ t("monitor.readinessLastRun") }}

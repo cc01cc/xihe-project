@@ -951,6 +951,8 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
         await flushPromises();
 
         await wrapper.get('[data-testid="workspace-container-plus-main"]').trigger("click");
+        // task-2165 / WUI-010：默认磁贴集合已含 audit，首屏不搜索也应可直接点开。
+        expect(wrapper.find('[data-testid="dock-panel-picker-tile-audit"]').exists()).toBe(true);
         await wrapper.get('[data-testid="dock-panel-picker-search"]').setValue("audit");
         await wrapper.get('[data-testid="dock-panel-picker-option-audit"]').trigger("click");
         await flushPromises();

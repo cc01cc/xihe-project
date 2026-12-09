@@ -61,20 +61,25 @@ const workspaceDescription = computed(() => identity.value?.description?.trim() 
 
 const environment = ref<WorkspaceEnvironment | null>(null),
     environmentFailed = ref(false),
+    environmentLoading = ref(true),
     memberCount = ref<number | null>(null),
     agentCount = ref<number | null>(null),
-    membersFailed = ref(false);
+    membersFailed = ref(false),
+    membersLoading = ref(true);
 
 /** 四路读数是**独立**的：任一失败只让那一格说「读不到」，不把整页打成错误态。 */
 async function loadEnvironment(): Promise<void> {
     const id = workspaceId.value;
     if (!id) return;
     environmentFailed.value = false;
+    environmentLoading.value = true;
     try {
         environment.value = await api.getWorkspaceEnvironment(id);
     } catch (cause) {
         environmentFailed.value = true;
         logger.warn("Overview: environment summary failed", cause);
+    } finally {
+        environmentLoading.value = false;
     }
 }
 
@@ -82,6 +87,7 @@ async function loadMembers(): Promise<void> {
     const id = workspaceId.value;
     if (!id) return;
     membersFailed.value = false;
+    membersLoading.value = true;
     try {
         memberCount.value = (await api.listWorkspaceMembers(id)).length;
     } catch (cause) {
@@ -99,6 +105,8 @@ async function loadMembers(): Promise<void> {
         membersFailed.value = true;
         agentCount.value = null;
         logger.warn("Overview: agent summary failed", cause);
+    } finally {
+        membersLoading.value = false;
     }
 }
 
@@ -298,16 +306,30 @@ const settingsPath = computed(() => workspaceSettingsPath(workspaceId.value));
                             <dt class="text-xs text-muted-foreground">
                                 {{ t("orgMembers.kindHuman") }}
                             </dt>
-                            <dd class="mt-0.5 text-xl font-semibold tabular-nums">
-                                {{ memberCount ?? "—" }}
+                            <dd
+                                class="mt-0.5 text-xl font-semibold tabular-nums"
+                                data-testid="workspace-overview-human-count"
+                            >
+                                {{
+                                    membersLoading && memberCount === null
+                                        ? t("workspace.overviewLoadingCount")
+                                        : (memberCount ?? "—")
+                                }}
                             </dd>
                         </div>
                         <div>
                             <dt class="text-xs text-muted-foreground">
                                 {{ t("orgMembers.kindAgent") }}
                             </dt>
-                            <dd class="mt-0.5 text-xl font-semibold tabular-nums">
-                                {{ agentCount ?? "—" }}
+                            <dd
+                                class="mt-0.5 text-xl font-semibold tabular-nums"
+                                data-testid="workspace-overview-agent-count"
+                            >
+                                {{
+                                    membersLoading && agentCount === null
+                                        ? t("workspace.overviewLoadingCount")
+                                        : (agentCount ?? "—")
+                                }}
                             </dd>
                         </div>
                     </dl>

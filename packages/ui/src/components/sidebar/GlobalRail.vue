@@ -132,6 +132,15 @@ function isModuleActive(moduleId: GlobalModuleId) {
     return moduleForPath(route.path ?? "")?.id === moduleId;
 }
 
+/**
+ * 工作台模块内的侧栏自己承担「收起导航面板 · 会话面板」；它同时也会写全局 rail 的
+ * 展开/收起（`Sidebar#toggleSidebar` 只翻 `navOpen`，`AppLayout` 再把渲染态翻成 rail
+ * 折叠，展开侧栏时 `Sidebar#expandSidebar` 先开 rail）。因此工作台里再放一个全局导航
+ * 收起键，等于同一动作的第二个入口 —— 判据是 `workbenchModule` 而不是路径字面量，
+ * 与 rail 的激活态共用 `moduleForPath`。
+ */
+const workbenchModule = computed(() => isModuleActive("workbench"));
+
 function navigate(path: string) {
     if (path === WORKBENCH_PATH) {
         navigateToWorkspacePicker(router);
@@ -335,12 +344,28 @@ const footerModules = computed(() =>
 
                         task-214：位置移到动作组之后（footer 最底）—— 控件本身一字未改。
                     -->
-                    <SidebarMenuItem>
+                    <!--
+                        task-2165 / WUI-008：同一动作在同一视口只留一个可见入口。
+
+                        <p>工作台模块（`/workbench/**`）内，工作台导航面板底栏的
+                        `sidebar-collapse` 是**两级同时收起**的入口（`toggleSidebar`
+                        只写 `navOpen`，`AppLayout` 把它翻成 `navPanelCollapsed`，否定
+                        写法经 `useRailAwareNavOpen` 的 setter 写回存储态；展开侧栏的
+                        `expandSidebar` 会先打开全局 rail）。所以工作台里本控件是第二个
+                        指向同一结果的按钮，必须隐藏，而不是只改文案。</p>
+
+                        <p>其余模块（设置 / 资源 / 日历 / 消息 …）没有工作台侧栏，
+                        本控件是它们唯一的全局导航收起入口；保留并明确写「全局导航」，
+                        避免和侧栏的「收起导航面板 · 会话面板」同词。</p>
+                    -->
+                    <SidebarMenuItem v-if="!workbenchModule">
                         <SidebarMenuButton
                             data-testid="global-rail-toggle"
                             :aria-expanded="railOpen"
-                            :aria-label="railOpen ? t('sidebar.collapse') : t('sidebar.expand')"
-                            :tooltip="railOpen ? undefined : t('sidebar.expand')"
+                            :aria-label="
+                                railOpen ? t('sidebar.globalCollapse') : t('sidebar.globalExpand')
+                            "
+                            :tooltip="railOpen ? undefined : t('sidebar.globalExpand')"
                             class="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring"
                             @click="railOpen = !railOpen"
                         >
@@ -351,7 +376,7 @@ const footerModules = computed(() =>
                             />
                             <PanelLeftOpen v-else class="size-4 shrink-0" aria-hidden="true" />
                             <span class="truncate group-data-[collapsible=icon]:hidden">{{
-                                t("sidebar.collapse")
+                                railOpen ? t("sidebar.globalCollapse") : t("sidebar.globalExpand")
                             }}</span>
                         </SidebarMenuButton>
                     </SidebarMenuItem>

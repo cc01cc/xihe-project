@@ -9,6 +9,7 @@ import {
     type EntryBootstrap,
 } from "../lib/authEntry";
 import { isEntryRouteName, shouldBounceEntryToWorkspace } from "./loginEntry";
+import { loginRedirectTarget } from "./safeRedirect";
 
 /**
  * 首启 provider 向导的续跑标记。
@@ -112,7 +113,7 @@ export async function resolveEntryGuardRedirect({
     ) {
         return {
             name: "onboarding",
-            query: { providerSetup: "1", redirect: to.fullPath },
+            query: { providerSetup: "1", redirect: loginRedirectTarget(to.fullPath) },
         };
     }
 
@@ -124,11 +125,11 @@ export async function resolveEntryGuardRedirect({
         } else if (bootstrap.firstRunPending) {
             return {
                 name: "onboarding",
-                query: { firstRun: "1", redirect: to.fullPath },
+                query: { firstRun: "1", redirect: loginRedirectTarget(to.fullPath) },
             };
         }
         if (to.name === "login" && bootstrap.initialized === false) {
-            return { name: "onboarding", query: { redirect: to.fullPath } };
+            return { name: "onboarding", query: { redirect: loginRedirectTarget(to.fullPath) } };
         }
     }
 
@@ -141,11 +142,11 @@ export async function resolveEntryGuardRedirect({
             return {
                 name: "onboarding",
                 query: bootstrap.firstRunPending
-                    ? { firstRun: "1", redirect: to.fullPath }
-                    : { redirect: to.fullPath },
+                    ? { firstRun: "1", redirect: loginRedirectTarget(to.fullPath) }
+                    : { redirect: loginRedirectTarget(to.fullPath) },
             };
         }
-        return { name: "login", query: { redirect: to.fullPath } };
+        return { name: "login", query: { redirect: loginRedirectTarget(to.fullPath) } };
     }
 
     if (

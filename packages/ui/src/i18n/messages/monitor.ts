@@ -15,11 +15,19 @@ export const messages = {
             historyWindowTag: "最近 {size} 条终态",
             historyEmpty: "还没有运行记录",
             readinessTitle: "就绪",
+            readinessConnectionHeading: "连接维度 · 本会话绑定的模型连接",
+            readinessAgentHeading: "Agent 全局维度 · 进程级 LLM 兜底",
             readinessConnection: "连接验证",
             readinessAgent: "智能体就绪",
             readinessLastRun: "最近一次调用",
             notProvided: "未提供",
             agentGlobalTag: "智能体全局",
+            agentGlobalLine:
+                "Agent 进程级兜底凭据状态。本会话已绑定的连接单独读取这一行的「连接验证」，两者的结论互不覆盖。",
+            readinessMismatchConnectionReadyAgentNot:
+                "本会话连接已就绪，但 Agent 全局凭据缺失：连接维度可用，Agent 全局维度未就绪，两者不代表同一件事。",
+            readinessMismatchAgentReadyConnectionNot:
+                "Agent 全局凭据已就绪，但本会话连接未验证通过：Agent 可运行，本会话所用连接仍需验证。",
             generatedAt: "更新于 {time}",
             // task-112：回合的用量/预算读数（口径与「未记录 / 真实 0」的分辨见组件注释）。
             budget: {
@@ -197,11 +205,20 @@ export const messages = {
             historyWindowTag: "last {size} terminal runs",
             historyEmpty: "No runs yet",
             readinessTitle: "Readiness",
+            readinessConnectionHeading:
+                "Connection dimension · model connection bound to this session",
+            readinessAgentHeading: "Agent-wide dimension · process-level LLM fallback",
             readinessConnection: "Connection verify",
             readinessAgent: "Agent readiness",
             readinessLastRun: "Last observed run",
             notProvided: "Not provided",
             agentGlobalTag: "Agent-wide",
+            agentGlobalLine:
+                "Process-wide fallback credential state for the Agent. The connection bound to this session is read separately under Connection verify; neither verdict overwrites the other.",
+            readinessMismatchConnectionReadyAgentNot:
+                "This session's connection is ready, but the Agent-wide credentials are missing: the connection dimension is available while the Agent-wide dimension is not ready. They do not describe the same thing.",
+            readinessMismatchAgentReadyConnectionNot:
+                "The Agent-wide credentials are ready, but this session's connection has not verified: the Agent can run, but the connection this session uses still needs verification.",
             generatedAt: "Updated {time}",
             budget: {
                 title: "Usage and budget",

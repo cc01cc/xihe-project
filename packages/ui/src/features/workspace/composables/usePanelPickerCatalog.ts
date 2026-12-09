@@ -12,8 +12,20 @@ import { useUserLayoutState } from "../../../composables/useUserLayout";
  * `user_layout_preferences.pinnedPanelViews`，不按工作区各存一份。</p>
  */
 
-/** 「常用面板默认露出 4 个」的 4 = 从这里取，模板里不写字面量。 */
-export const DEFAULT_PINNED_VIEWS: readonly string[] = ["files", "code", "changes", "monitor"];
+/**
+ * 「常用面板默认露出」的集合 = 从这里取，模板里不写字面量。
+ *
+ * <p>task-2165 / WUI-010：审计是会话级只读面板，默认不可发现会让「会话审计」首屏等于
+ * 不存在。追加在末尾而不是插到前面：磁贴顺序是使用习惯，老用户已有的
+ * `pinnedPanelViews`（非空即自定义）不会被这次默认变更改写。</p>
+ */
+export const DEFAULT_PINNED_VIEWS: readonly string[] = [
+    "files",
+    "code",
+    "changes",
+    "monitor",
+    "audit",
+];
 
 export interface PanelPickerEntry {
     readonly id: string;

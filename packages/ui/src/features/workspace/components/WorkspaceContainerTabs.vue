@@ -12,6 +12,7 @@ import {
     useDockTabDrag,
 } from "../composables/useDockTabDrag";
 import {
+    workspaceDockTabTriggerClass,
     workspaceTabCloseClass,
     workspaceTabInlineCloseClass,
     workspaceTabItemClass,
@@ -65,6 +66,11 @@ const props = withDefaults(
         closeActiveOnly?: boolean;
         /** task-1484 / task-1491：页签等分容器宽度（所有容器行默认启用）。 */
         equalWidth?: boolean;
+        /**
+         * 右栏紧凑形态（task-2165 / WUI-009）：不预留 32px 关闭位、不设 72px 最小宽。
+         * 只影响宽度预算；页签身份 / testid / 关闭键全部保留。
+         */
+        compact?: boolean;
         /** task-1484 / task-1491：非 active 页签也渲染 close 按钮并预留位置。 */
         reserveClose?: boolean;
         /** 单测可直接覆盖；产品路径由 WorkspaceWorkbench provide 的 scope 提供。 */
@@ -461,7 +467,11 @@ function chooseMenuTransfer(): void {
                         :data-dock-tab-movable="tab.movable === true ? 'true' : 'false'"
                         :class="
                             workspaceTabItemClass(
-                                equalWidth ? 'min-w-[72px] max-w-52 flex-1 basis-0' : '',
+                                equalWidth
+                                    ? props.compact
+                                        ? 'min-w-0 max-w-52 flex-1 basis-0'
+                                        : 'min-w-[72px] max-w-52 flex-1 basis-0'
+                                    : '',
                             )
                         "
                     >
@@ -485,10 +495,14 @@ function chooseMenuTransfer(): void {
                             :title="tab.label"
                             :aria-keyshortcuts="tab.movable === true ? tabShortcuts : undefined"
                             :class="
-                                workspaceTabTriggerClass(
-                                    containerId === 'right' ? 'session' : 'workbench',
-                                    equalWidth ? 'w-full max-w-none' : '',
-                                )
+                                props.compact
+                                    ? workspaceDockTabTriggerClass(
+                                          equalWidth ? 'w-full max-w-none' : '',
+                                      )
+                                    : workspaceTabTriggerClass(
+                                          containerId === 'right' ? 'session' : 'workbench',
+                                          equalWidth ? 'w-full max-w-none' : '',
+                                      )
                             "
                             @click="emit('select', tab.id)"
                         >

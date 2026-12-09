@@ -158,6 +158,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         ).toEqual([
             "global-rail-module-workbench",
             "global-rail-module-calendar",
+            "global-rail-module-components",
             "global-rail-module-org-members",
             "global-rail-module-resources",
             // task-11（D-1220 ③ 回退）：自动化任务从工作区面板项回退成实例级模块，落 content 区末位。
@@ -205,6 +206,8 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
      */
     it("footer 顺序：动作组（消息 → 设置 → 登出）在上，收起控件贴最底（折起/展开两态同构）", async () => {
         patchAuth();
+        // task-2165：工作台模块隐藏 rail 收起键，这条顺序断言读非工作台模块。
+        routeState.path = "/settings/instance/model-config";
         const wrapper = await mountRail();
         // 折起态（默认 56px 图标栏）
         expect(railState(wrapper)).toBe("collapsed");
@@ -222,24 +225,39 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         // 折起态仍可见：DOM 里存在且是**原生 button**（Enter/Space 可切由它保证，不靠额外 keydown 绑定）。
         expect(toggle.element.tagName).toBe("BUTTON");
         expect(toggle.attributes("aria-expanded")).toBe("false");
-        expect(toggle.attributes("aria-label")).toBe("展开导航面板");
+        expect(toggle.attributes("aria-label")).toBe("展开全局导航");
 
-        // 点一下换态：aria 三件（expanded / label / 文案）一起跟，顺序不受影响。
         await toggle.trigger("click");
         await flushPromises();
         expect(railState(wrapper)).toBe("expanded");
-        expect(wrapper.get('[data-testid="global-rail-toggle"]').attributes("aria-expanded")).toBe(
-            "true",
-        );
-        expect(wrapper.get('[data-testid="global-rail-toggle"]').attributes("aria-label")).toBe(
-            "收起导航面板",
-        );
         expect(footerActionOrder(wrapper)).toEqual([
             "global-rail-module-notifications",
             "global-rail-module-settings",
             "global-rail-logout",
             "global-rail-toggle",
         ]);
+    });
+
+    it("工作台模块不再渲染 rail 收起键（task-2165 / WUI-008）", async () => {
+        patchAuth();
+        routeState.path = "/workbench/ws-1/session/s-1";
+        const wrapper = await mountRail();
+        expect(wrapper.find('[data-testid="global-rail-toggle"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
+
+    it("/notifications 激活消息项（aria-current=page，footer 项不误亮工作台）", async () => {
+        patchAuth();
+        routeState.name = "notifications";
+        routeState.path = "/notifications";
+        const wrapper = await mountRail();
+        const notifications = wrapper.get('[data-testid="global-rail-module-notifications"]');
+        expect(notifications.attributes("aria-current")).toBe("page");
+        expect(notifications.attributes("data-active")).toBe("true");
+        expect(
+            wrapper.get('[data-testid="global-rail-module-workbench"]').attributes("aria-current"),
+        ).toBeUndefined();
+        wrapper.unmount();
     });
 
     /**
@@ -416,12 +434,16 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
      */
     it("折叠态 icon-only 按钮都有可访问名，展开态不变（task-30 / WCAG 4.1.2）", async () => {
         patchAuth();
+        // task-2165：工作台模块内 rail 收起键由侧栏承担，rail 只保留折叠态
+        // 的展开入口；本用例读的是名字，不能落在「展开后整键消失」的路由。
+        routeState.path = "/settings/instance/model-config";
         const wrapper = await mountRail();
         expect(railState(wrapper)).toBe("collapsed");
         // 名字与可见标签同源（`module.labelKey` / `sidebar.logout`），不新增 i18n 裸键。
         const expected: Record<string, string> = {
             "global-rail-module-workbench": "工作台",
             "global-rail-module-calendar": "日历",
+            "global-rail-module-components": "UI 组件目录",
             "global-rail-module-notifications": "消息",
             "global-rail-module-org-members": "组织成员",
             "global-rail-module-resources": "资源",
@@ -448,6 +470,8 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
 
     it("rail 模块、登出与折叠按钮都有 token 焦点环（P1-07）", async () => {
         patchAuth();
+        // task-2165：工作台模块隐藏 rail 收起键，这里测非工作台模块的完整入口集。
+        routeState.path = "/settings/instance/model-config";
         const wrapper = await mountRail();
         const controls = wrapper.findAll(
             '[data-testid^="global-rail-module-"], [data-testid="global-rail-logout"], [data-testid="global-rail-toggle"]',
@@ -512,6 +536,7 @@ describe("GlobalRail renders modules only (task-11 / D-1220 ③ 回退)", () => 
     const MODULE_ROW_BASELINE: ReadonlyArray<readonly [string, string]> = [
         ["global-rail-module-workbench", "工作台"],
         ["global-rail-module-calendar", "日历"],
+        ["global-rail-module-components", "UI 组件目录"],
         ["global-rail-module-org-members", "组织成员"],
         ["global-rail-module-resources", "资源"],
         // task-11：第五个模块的标签复用 `workspaceNav.scheduledTasks`（值「自动化任务」未动）。

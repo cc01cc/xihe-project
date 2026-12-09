@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { mount } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
 import WorkspaceDock from "../WorkspaceDock.vue";
+import WorkspaceContainerTabs from "../WorkspaceContainerTabs.vue";
+import { workspaceDockTabTriggerClass } from "../../lib/workTabs";
 
 const i18n = createI18n({
     legacy: false,
@@ -104,6 +106,39 @@ describe("WorkspaceDock (PLAN-0582 S2)", () => {
         await wrapper.get('[data-testid="dock-tab-monitor"]').trigger("click");
 
         expect(wrapper.emitted("update:activeTab")?.at(-1)).toEqual(["monitor"]);
+    });
+
+    it("右栏页签不再用 72px 最小宽（两个汉字在 360px 行内完整可见）", () => {
+        const wrapper = mountDock();
+        for (const id of ["code", "changes", "monitor"]) {
+            const item = wrapper.get(`[data-dock-tab-id="${id}"]`);
+            expect(item.classes(), `${id} item 不得带 min-w-[72px]`).not.toContain("min-w-[72px]");
+            expect(item.classes()).toContain("min-w-0");
+        }
+        const trigger = wrapper.get('[data-testid="dock-tab-code"]');
+        expect(trigger.classes()).toContain("text-[11px]");
+        // 关闭键仍绝对定位在 item 内，右侧只让出 16px；再大就会把两汉字挤回单字。
+        // 断言类串而不是 `classes()`：vendored trigger 的 `px-2` 会被 tailwind-merge 保留，
+        // 但本类的 `pl-1 pr-4` 仍是方向覆盖；真正决定左右内距的是后者。
+        expect(workspaceDockTabTriggerClass()).toContain("pr-4");
+        expect(workspaceDockTabTriggerClass()).toContain("pl-1");
+    });
+
+    it("右栏报出 1366 下的实测宽度后仍渲染全部三个页签（不把第三个挤进溢出桶）", async () => {
+        const wrapper = mountDock();
+        const tabsRow = wrapper.findComponent(WorkspaceContainerTabs);
+        // 1366 预算：右栏 320–360px，行内还要让出「+ / 聚焦 / 关闭」与溢出位。
+        // 旧 72px 预算下 180px 只能容 2 枚 ⇒ 第三枚被移入 overflow，本断言会红。
+        tabsRow.vm.$emit("list-resize", 180);
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.findAll('[role="tab"]')).toHaveLength(3);
+        for (const label of ["Code", "Changes", "Monitor"]) {
+            expect(wrapper.findAll('[role="tab"]').some((tab) => tab.text().includes(label))).toBe(
+                true,
+            );
+        }
+        expect(wrapper.find('[data-testid="dock-overflow-trigger"]').exists()).toBe(false);
     });
 
     it("closes a tab from its own close affordance and from a middle click", async () => {

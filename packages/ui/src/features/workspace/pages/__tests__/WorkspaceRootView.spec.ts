@@ -198,6 +198,39 @@ describe("WorkspaceRootView hierarchy (task-1870)", () => {
         wrapper.unmount();
     });
 
+    it("摘要首帧不把未返回的计数画成「—」（task-2165 / WUI-011）", async () => {
+        let releaseMembers!: (value: never[]) => void;
+        let releaseAgents!: (value: never[]) => void;
+        apiMock.listWorkspaceMembers.mockReturnValue(
+            new Promise<never[]>((resolve) => {
+                releaseMembers = resolve;
+            }) as never,
+        );
+        apiMock.getWorkspaceAgents.mockReturnValue(
+            new Promise<never[]>((resolve) => {
+                releaseAgents = resolve;
+            }) as never,
+        );
+        const wrapper = mount(WorkspaceRootView, { global: { plugins: [i18n] } });
+        await flushPromises();
+
+        // 请求仍在飞：两个计数都应是「读取中…」，而不是「—」这种「没有」的语义。
+        expect(wrapper.get('[data-testid="workspace-overview-human-count"]').text()).toBe(
+            i18n.global.t("workspace.overviewLoadingCount", {}, { locale: "zh-Hans" }),
+        );
+        expect(wrapper.get('[data-testid="workspace-overview-agent-count"]').text()).toBe(
+            i18n.global.t("workspace.overviewLoadingCount", {}, { locale: "zh-Hans" }),
+        );
+
+        // 返回后读数落定；0 是真实读数，也不能退回「—」。
+        releaseMembers([]);
+        releaseAgents([]);
+        await flushPromises();
+        expect(wrapper.get('[data-testid="workspace-overview-human-count"]').text()).toBe("0");
+        expect(wrapper.get('[data-testid="workspace-overview-agent-count"]').text()).toBe("0");
+        wrapper.unmount();
+    });
+
     it("opens the recent-session index entry as a session route", async () => {
         const wrapper = mount(WorkspaceRootView, { global: { plugins: [i18n] } });
         await flushPromises();

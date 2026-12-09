@@ -168,6 +168,19 @@ const TAB_SCOPE_CLASS: Record<WorkspaceTabScope, string> = {
         "data-active:bg-selected-bg/60! data-active:text-selected-fg! data-active:font-semibold! after:bg-selected-indicator! after:h-px!",
 };
 
+/**
+ * 右栏页签行的紧凑基线（task-2165 / WUI-009）。
+ *
+ * <p>右栏在 1366、默认 360px 宽时，页签行要同时容纳页签列表与行尾「+ / 聚焦 / 关闭」
+ * 三枚 28px 动作。原形态给每个页签预留 `pr-8`（32px）关闭位，再叠加
+ * `min-w-[72px]` ⇒ 3 个页签只剩每枚约 24px，两个汉字的「文件 / 监控 / 审计」都被
+ * 截成单字。</p>
+ *
+ * <p>紧凑形态只收紧**行的宽度预算**，不改页签身份：图标、文字、关闭键、选中底色与
+ * `data-testid` 全部保留；非 active 页签本来就用 `opacity-0` 借 `group-hover` 显形。</p>
+ */
+const TAB_TRIGGER_COMPACT = "gap-1 pl-1 text-left text-[11px] leading-4 after:hidden";
+
 export function workspaceTabItemClass(extra = ""): string {
     return `group relative inline-flex min-w-0 items-center rounded-md ${extra}`.trim();
 }
@@ -176,6 +189,16 @@ export function workspaceTabTriggerClass(scope: WorkspaceTabScope, extra = ""): 
     // The close button is a sibling absolutely positioned inside the tab item (task-1687),
     // so the trigger reserves its hit box on the right instead of shrinking underneath it.
     return `${TAB_TRIGGER_BASE} pr-8 ${TAB_SCOPE_CLASS[scope]} ${extra}`.trim();
+}
+
+/**
+ * 右栏容器行的紧凑触发器：关闭键仍绝对定位在 item 内，但触发器的右内距收到 6px。
+ *
+ * <p>非 active 页签的关闭键默认透明，active 页签最多遮住最后一个字的一小段；以这点
+ * 可读宽度换两个汉字完整可见，优先满足「先读得懂，再谈可点」。</p>
+ */
+export function workspaceDockTabTriggerClass(extra = ""): string {
+    return `${TAB_TRIGGER_BASE} pr-4 ${TAB_TRIGGER_COMPACT} ${TAB_SCOPE_CLASS.session} ${extra}`.trim();
 }
 
 /** In-tab close button: anchored to the tab item, never a sibling in the flex flow. */

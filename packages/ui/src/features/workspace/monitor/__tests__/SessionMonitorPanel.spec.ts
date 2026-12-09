@@ -304,6 +304,54 @@ describe("SessionMonitorPanel", () => {
         expect(panel.get('[data-testid="monitor-connection-chip"]').text()).toBe(
             i18n.global.t("monitor.connection.snapshot"),
         );
+        // task-2165 / WUI-012：READY 与 Agent 全局兜底是两个维度，必须有可读说明
+        // 解释「为什么它们不是同一件事」，而不是让用户读成矛盾。
+        expect(panel.get('[data-testid="monitor-agent-global-line"]').text()).toBe(
+            i18n.global.t("monitor.agentGlobalLine"),
+        );
+        expect(panel.get('[data-testid="monitor-agent-global-tag"]').attributes("title")).toBe(
+            i18n.global.t("monitor.agentGlobalLine"),
+        );
+        expect(panel.get('[data-testid="monitor-agent-llm-readiness"]').text()).toBe("ready");
+        expect(panel.get('[data-testid="monitor-connection-readiness"]').text()).toContain("READY");
+        // task-2187：两个维度各有小标题，不会被读成同一组状态。
+        expect(panel.get('[data-testid="monitor-readiness-connection-heading"]').text()).toBe(
+            i18n.global.t("monitor.readinessConnectionHeading"),
+        );
+        expect(panel.get('[data-testid="monitor-readiness-agent-heading"]').text()).toBe(
+            i18n.global.t("monitor.readinessAgentHeading"),
+        );
+    });
+
+    it("explains a READY connection next to missing Agent-wide credentials", async () => {
+        getSessionMonitor.mockResolvedValue(
+            monitorResponse({
+                readiness: {
+                    connection: {
+                        status: "READY",
+                        lastErrorCode: null,
+                        lastVerifiedAt: "2026-10-13T22:10:00Z",
+                    },
+                    agent: {
+                        status: "up",
+                        llmReady: "missing_credentials",
+                        verifiedAt: "2026-10-14T01:55:00Z",
+                        configRevision: "r1",
+                    },
+                    lastObservedRun: null,
+                },
+            }),
+        );
+        const panel = mountPanel();
+        await flushPromises();
+
+        expect(panel.get('[data-testid="monitor-connection-readiness"]').text()).toContain("READY");
+        expect(panel.get('[data-testid="monitor-agent-llm-readiness"]').text()).toBe(
+            "missing_credentials",
+        );
+        expect(panel.get('[data-testid="monitor-readiness-mismatch"]').text()).toBe(
+            i18n.global.t("monitor.readinessMismatchConnectionReadyAgentNot"),
+        );
     });
 
     it("shows empty states when there are no runs", async () => {
