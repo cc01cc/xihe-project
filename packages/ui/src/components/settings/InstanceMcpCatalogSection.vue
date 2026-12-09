@@ -450,7 +450,7 @@ onMounted(() => {
                         {{ t("settings.mcpCatalog.runtime") }}: Node.js
                     </p>
                     <p class="mt-0.5 text-muted-foreground">
-                        {{ t("settings.mcpCatalog.subtitle") }}
+                        {{ t("settings.mcpCatalog.runtimeBlockerHint") }}
                     </p>
                 </div>
                 <Button

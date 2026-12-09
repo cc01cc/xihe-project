@@ -1,5 +1,6 @@
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { useI18n } from "vue-i18n";
 import { useAuthStore } from "../../../stores/auth";
 import { workspaceDisplayName } from "../../../lib/workspaceName";
 import {
@@ -21,6 +22,7 @@ import {
 export function useWorkspaceNav(fallbackWorkspaceId?: () => string) {
     const route = useRoute();
     const router = useRouter();
+    const { t } = useI18n();
     const auth = useAuthStore();
 
     /**
@@ -46,9 +48,9 @@ export function useWorkspaceNav(fallbackWorkspaceId?: () => string) {
     const workspaceName = computed(() => {
         const current = auth.workspace;
         if (current && current.id === workspaceId.value) {
-            return workspaceDisplayName(current.id, current.name);
+            return workspaceDisplayName(current.id, current.name, t("workspace.defaultName"));
         }
-        return workspaceDisplayName(workspaceId.value, undefined);
+        return workspaceDisplayName(workspaceId.value, undefined, t("workspace.defaultName"));
     });
 
     /** 路由表里所有工作区二级页，按 `meta.workspacePage.order` 排序。 */

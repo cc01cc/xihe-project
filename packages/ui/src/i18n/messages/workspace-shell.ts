@@ -10,6 +10,8 @@ export const shardMessages = {
         panelCode: "代码",
         panelChanges: "变更",
         panelScratchpad: "私人记事本",
+        // 首装种子工作区名对用户展示为本地化名称；数据库与 CP 种子保持原值。
+        defaultName: "默认工作区",
         noWorkspaceTitle: "暂无工作区",
         noWorkspaceBody: "上一个工作区已删除。创建一个新的工作区开始使用文件、终端与智能体工具。",
         noWorkspaceCreate: "创建工作区",
@@ -168,6 +170,7 @@ export const shardMessages = {
         panelCode: "Code",
         panelChanges: "Changes",
         panelScratchpad: "Private notes",
+        defaultName: "Default workspace",
         noWorkspaceTitle: "No workspace yet",
         noWorkspaceBody:
             "The previous workspace was deleted. Create a new one to use files, terminals, and Agent tools again.",

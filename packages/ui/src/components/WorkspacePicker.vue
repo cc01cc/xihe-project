@@ -27,6 +27,7 @@ import { api, type ApiWorkspace, type SessionResponse } from "../composables/api
 import { standaloneChatPath, workspacePath } from "../lib/routes";
 import { isExplicitPickerEntry } from "../lib/lastLocation";
 import { shortId } from "../lib/shortId";
+import { workspaceDisplayName } from "../lib/workspaceName";
 import { clearTabWorkspace, readTabWorkspaceId, writeTabWorkspace } from "../lib/workspaceContext";
 import { logger } from "../lib/logger";
 import { presentCauseError } from "../lib/errorMessages";
@@ -87,12 +88,15 @@ const error = ref<string | null>(null);
 const selecting = ref<string | null>(null);
 /** task-169 / F-02：列表页三件套 —— 新建入口（header）+ 搜索过滤 + 空态出口。 */
 const query = ref("");
+const workspaceLabel = (workspace: ApiWorkspace): string =>
+    workspaceDisplayName(workspace.id, workspace.name, t("workspace.defaultName"));
 const filteredWorkspaces = computed(() => {
     const q = query.value.trim().toLowerCase();
     if (!q) return workspaces.value;
     return workspaces.value.filter(
         (workspace) =>
             (workspace.name ?? "").toLowerCase().includes(q) ||
+            workspaceLabel(workspace).toLowerCase().includes(q) ||
             workspace.id.toLowerCase().includes(q),
     );
 });
@@ -415,7 +419,7 @@ onMounted(async () => {
                             >
                                 <span class="flex min-w-0 flex-col">
                                     <span class="truncate text-sm font-medium">{{
-                                        workspace.name || workspaceCode(workspace.id)
+                                        workspaceLabel(workspace)
                                     }}</span>
                                     <span class="text-xs text-muted-foreground">{{
                                         t("workspacePicker.shortId", {

@@ -87,6 +87,7 @@ vi.mock("vue-sonner", () => ({
 }));
 
 const WORKSPACE_ID = "66666666-6666-4666-8666-666666666666";
+const workspaceNameState = { name: "Workspace" };
 
 /**
  * PLAN-0560 M1：WorkspaceSettingsView 承载 workspace 层常规信息与成员。
@@ -113,7 +114,7 @@ function mockConfigFetchResponse(input: RequestInfo | URL): Promise<Response> {
                 JSON.stringify(
                     makeWorkspace({
                         id: WORKSPACE_ID,
-                        name: "Workspace",
+                        name: workspaceNameState.name,
                         workspaceRole: roleState.workspaceRole,
                         ownerId: "u1",
                         hostPath: String.raw`C:\Users\u1\AppData\Local\Xihe\workspaces\default`,
@@ -157,11 +158,15 @@ beforeEach(() => {
     routeState.domain = "";
     routeState.query = {};
     roleState.workspaceRole = "OWNER";
+    workspaceNameState.name = "Workspace";
     localStorage.setItem("xihe-token", "test-token");
     // PLAN-0610 W3-2b: the wire no longer carries `role`; this spec covers the workspace settings
     // tabs, which are gated by the workspace role/ownership, not by instance capabilities.
     localStorage.setItem("xihe-user", JSON.stringify({ id: "u1", email: "owner@xihe.local" }));
-    localStorage.setItem("xihe-workspace", JSON.stringify({ id: WORKSPACE_ID, name: "Workspace" }));
+    localStorage.setItem(
+        "xihe-workspace",
+        JSON.stringify({ id: WORKSPACE_ID, name: workspaceNameState.name }),
+    );
     mockConfigFetch();
 });
 
@@ -315,6 +320,18 @@ describe("WorkspaceSettingsView (PLAN-0560)", () => {
         const general = wrapper.find('[data-testid="ws-settings-general"]');
         expect(general.exists()).toBe(true);
         expect(wrapper.find('[data-testid="ws-settings-name"]').text()).toBe("Workspace");
+        wrapper.unmount();
+    });
+
+    it("种子默认名展示为「默认工作区」", async () => {
+        workspaceNameState.name = "Default workspace";
+        localStorage.setItem(
+            "xihe-workspace",
+            JSON.stringify({ id: WORKSPACE_ID, name: workspaceNameState.name }),
+        );
+        const wrapper = await mountView();
+
+        expect(wrapper.find('[data-testid="ws-settings-name"]').text()).toBe("默认工作区");
         wrapper.unmount();
     });
 });

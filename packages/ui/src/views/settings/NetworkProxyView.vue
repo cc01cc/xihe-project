@@ -238,10 +238,10 @@ onMounted(async () => {
             <div
                 v-else-if="nodeProxy"
                 data-testid="settings-network-proxy-system-view"
-                class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2"
+                class="grid gap-x-6 gap-y-2 text-sm lg:grid-cols-2"
             >
                 <div class="flex items-baseline gap-2">
-                    <span class="text-muted-foreground">{{
+                    <span class="shrink-0 text-muted-foreground whitespace-nowrap">{{
                         t("settings.downloadProxy.source")
                     }}</span>
                     <code
@@ -252,21 +252,29 @@ onMounted(async () => {
                     </code>
                 </div>
                 <div class="flex items-baseline gap-2">
-                    <span class="text-muted-foreground">{{ t("settings.proxy.systemMode") }}</span>
-                    <span data-testid="settings-network-proxy-system-mode">
+                    <span class="shrink-0 text-muted-foreground whitespace-nowrap">{{
+                        t("settings.proxy.systemMode")
+                    }}</span>
+                    <span
+                        data-testid="settings-network-proxy-system-mode"
+                        class="min-w-0 break-words"
+                    >
                         {{ systemProxyStateLabel }}
                     </span>
                 </div>
                 <div class="flex items-baseline gap-2">
-                    <span class="text-muted-foreground">{{
+                    <span class="shrink-0 text-muted-foreground whitespace-nowrap">{{
                         t("settings.proxy.instanceDefault")
                     }}</span>
-                    <span data-testid="settings-network-proxy-instance-default">
+                    <span
+                        data-testid="settings-network-proxy-instance-default"
+                        class="min-w-0 break-words"
+                    >
                         {{ instanceDefaultLabel }}
                     </span>
                 </div>
-                <div class="flex items-baseline gap-2 sm:col-span-2">
-                    <span class="text-muted-foreground">{{
+                <div class="flex items-baseline gap-2 lg:col-span-2">
+                    <span class="shrink-0 text-muted-foreground whitespace-nowrap">{{
                         t("settings.proxy.systemEnvironment")
                     }}</span>
                     <code
@@ -276,8 +284,8 @@ onMounted(async () => {
                         {{ nodeProxy.environment ?? t("settings.downloadProxy.noProxyNone") }}
                     </code>
                 </div>
-                <div class="flex items-baseline gap-2 sm:col-span-2">
-                    <span class="text-muted-foreground">{{
+                <div class="flex items-baseline gap-2 lg:col-span-2">
+                    <span class="shrink-0 text-muted-foreground whitespace-nowrap">{{
                         t("settings.downloadProxy.endpoint")
                     }}</span>
                     <code
@@ -290,7 +298,7 @@ onMounted(async () => {
                 <div
                     v-if="nodeProxy.configError"
                     data-testid="settings-network-proxy-system-config-error"
-                    class="sm:col-span-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+                    class="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive lg:col-span-2"
                 >
                     {{ t("settings.downloadProxy.configError", { detail: nodeProxy.configError }) }}
                 </div>

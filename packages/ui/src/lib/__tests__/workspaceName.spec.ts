@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { shortId } from "../shortId";
-import { workspaceDisplayName } from "../workspaceName";
+import { SEEDED_DEFAULT_WORKSPACE_NAME, workspaceDisplayName } from "../workspaceName";
 
 const WORKSPACE_ID = "55555555-5555-4555-8555-555555555555";
 
@@ -19,6 +19,17 @@ describe("workspaceDisplayName（task-1753）", () => {
 
     it("空白名字按缺名处理（两个工作区仍可区分）", () => {
         expect(workspaceDisplayName(WORKSPACE_ID, "   ")).toBe(shortId(WORKSPACE_ID));
+    });
+
+    it("种子默认名按本地化标签展示，用户改名后按真实名称展示", () => {
+        expect(
+            workspaceDisplayName(WORKSPACE_ID, SEEDED_DEFAULT_WORKSPACE_NAME, "默认工作区"),
+        ).toBe("默认工作区");
+        expect(workspaceDisplayName(WORKSPACE_ID, "研发工作区", "默认工作区")).toBe("研发工作区");
+        // 未提供本地化标签时保持原值，避免非 UI 场景被意外改名。
+        expect(workspaceDisplayName(WORKSPACE_ID, SEEDED_DEFAULT_WORKSPACE_NAME)).toBe(
+            SEEDED_DEFAULT_WORKSPACE_NAME,
+        );
     });
 
     it("没有 id 时返回空串，不伪造上下文", () => {

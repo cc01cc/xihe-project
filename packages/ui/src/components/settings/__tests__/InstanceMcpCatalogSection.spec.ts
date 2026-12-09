@@ -186,7 +186,8 @@ describe("InstanceMcpCatalogSection", () => {
 
         const blocker = wrapper.get('[data-testid="instance-mcp-catalog-runtime-blocker"]');
         expect(blocker.text()).toContain(i18n.global.t("settings.mcpCatalog.runtime"));
-        expect(blocker.text()).toContain(i18n.global.t("settings.mcpCatalog.subtitle"));
+        expect(blocker.text()).toContain(i18n.global.t("settings.mcpCatalog.runtimeBlockerHint"));
+        expect(blocker.text()).not.toContain(i18n.global.t("settings.mcpCatalog.subtitle"));
         expect(
             wrapper.findAll('[data-testid="instance-mcp-catalog-runtime-blocker-install"]'),
         ).toHaveLength(1);

@@ -126,6 +126,17 @@ describe("NetworkProxyView（WUI-006 只读页）", () => {
         expect(view.get('[data-testid="settings-network-proxy-system-mode"]').text()).toBe(
             i18n.global.t("settings.proxy.systemRegistry"),
         );
+        // 窄栏不能把「生效模式」拆成两行：标签不换行，且两列布局只在 lg 以上启用。
+        const modeRow = view.get('[data-testid="settings-network-proxy-system-mode"]');
+        expect(modeRow.element.parentElement?.firstElementChild?.className).toContain(
+            "whitespace-nowrap",
+        );
+        expect(view.get('[data-testid="settings-network-proxy-system-view"]').classes()).toContain(
+            "lg:grid-cols-2",
+        );
+        expect(
+            view.get('[data-testid="settings-network-proxy-system-view"]').classes(),
+        ).not.toContain("sm:grid-cols-2");
         expect(view.get('[data-testid="settings-network-proxy-instance-default"]').text()).toBe(
             i18n.global.t("settings.proxy.selectionRegistry"),
         );

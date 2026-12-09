@@ -85,7 +85,7 @@ function isExpanded(workspaceId: string): boolean {
 }
 
 function workspaceLabel(workspace: ApiWorkspace): string {
-    return workspaceDisplayName(workspace.id, workspace.name);
+    return workspaceDisplayName(workspace.id, workspace.name, t("workspace.defaultName"));
 }
 
 function sessionTitle(session: Session): string {

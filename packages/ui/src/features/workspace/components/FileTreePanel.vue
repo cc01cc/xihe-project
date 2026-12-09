@@ -16,6 +16,7 @@ import type { ApiNestedRepoItem, ApiWorkspaceRoot } from "../../../composables/a
 import { api } from "../../../composables/api";
 import { useAuthStore } from "../../../stores/auth";
 import { readTabWorkspaceId } from "../../../lib/workspaceContext";
+import { workspaceDisplayName } from "../../../lib/workspaceName";
 import { toast } from "vue-sonner";
 import FileTree from "./FileTree.vue";
 import WorkspaceRootGroups from "./WorkspaceRootGroups.vue";
@@ -53,7 +54,14 @@ const searchQuery = ref(""),
  */
 const nestedRepos = ref<ApiNestedRepoItem[]>([]),
     declaringNestedRepo = ref(false);
-const workspaceName = computed(() => auth.workspace?.name ?? t("sidebar.workspace"));
+const workspaceName = computed(
+    () =>
+        workspaceDisplayName(
+            auth.workspace?.id,
+            auth.workspace?.name,
+            t("workspace.defaultName"),
+        ) || t("sidebar.workspace"),
+);
 
 /**
  * task-365 E（D-1220 邻域）：**当前打开文件的路径**从 workbench 顶部工具栏搬进本面板头。

@@ -202,6 +202,24 @@ describe("WorkspacePicker", () => {
         expect(wrapper.text()).toContain("workspacePicker.title");
     });
 
+    it("种子默认名走本地化标签，用户改名后显示真实名称", async () => {
+        const renamedId = "44444444-4444-4444-4444-444444444444";
+        mocks.listWorkspaces.mockResolvedValue([
+            { id: NEW_ID, name: "Default workspace" },
+            { id: renamedId, name: "研发工作区" },
+        ]);
+
+        const wrapper = mountPicker();
+        await flushPromises();
+
+        const seeded = wrapper.get(`[data-testid="workspace-picker-item-${NEW_ID}"]`);
+        expect(seeded.text()).toContain("workspace.defaultName");
+        expect(seeded.text()).not.toContain("Default workspace");
+        expect(wrapper.get(`[data-testid="workspace-picker-item-${renamedId}"]`).text()).toContain(
+            "研发工作区",
+        );
+    });
+
     it("BL-540: 多工作区时保留副标题（正向对照，避免上一条恒真）", async () => {
         mocks.listWorkspaces.mockResolvedValue([
             { id: NEW_ID, name: "First" },

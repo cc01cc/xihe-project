@@ -10,6 +10,7 @@ import { api, ApiError } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
 import { clearTabWorkspace, writeTabWorkspace } from "../../../lib/workspaceContext";
 import { workspacePath } from "../../../lib/routes";
+import { workspaceDisplayName } from "../../../lib/workspaceName";
 import {
     discloseHostPath as discloseHostPathFor,
     type HostPathPrincipal,
@@ -70,6 +71,9 @@ const route = useRoute(),
     { t } = useI18n();
 
 const workspaceId = computed(() => String(route.params.workspaceId ?? "").trim());
+const workspaceDisplayLabel = computed(() =>
+    workspaceDisplayName(auth.workspace?.id, auth.workspace?.name, t("workspace.defaultName")),
+);
 /**
  * task-1505 的真栈权限门：`mcp-settings` 只认 `workspace:admin`（WS_OWNER 含它），
  * **实例管理员不自动放行**。不能用 `auth.canManageWorkspace` —— 它把 `isAdmin` 也算进来；
@@ -296,25 +300,27 @@ const confirmDeleteOpen = ref(false),
  * 程序化触发、或将来有人把按钮换成别的形态时不至于裸奔）。</p>
  */
 const deleteNameConfirmed = computed(() => {
-    const expected = auth.workspace?.name ?? "";
-    return expected.trim().length > 0 && deleteConfirmName.value.trim() === expected;
+    const expected = auth.workspace?.name?.trim() ?? "";
+    const entered = deleteConfirmName.value.trim();
+    return entered.length > 0 && (entered === expected || entered === workspaceDisplayLabel.value);
 });
 
 async function handleDelete() {
     const ws = auth.workspace;
     if (!ws || deleting.value) return;
-    if (deleteConfirmName.value.trim() !== (ws.name ?? "")) {
+    if (!deleteNameConfirmed.value) {
         deleteError.value = t("workspace.settingsDeleteNameMismatch");
         return;
     }
     deleting.value = true;
     deleteError.value = "";
+    const deletedLabel = workspaceDisplayLabel.value;
     try {
         await api.deleteWorkspace(ws.id);
         auth.workspace = null;
         clearTabWorkspace();
         confirmDeleteOpen.value = false;
-        toast.success(t("workspace.settingsDeleted", { name: ws.name }));
+        toast.success(t("workspace.settingsDeleted", { name: deletedLabel }));
         sessionStore.resetForUserSwitch();
         await router.replace({ name: "workbench-home" });
     } catch (cause) {
@@ -606,7 +612,7 @@ onMounted(async () => {
                                         t("workspace.settingsName")
                                     }}</span>
                                     <span data-testid="ws-settings-name">{{
-                                        auth.workspace?.name ?? "—"
+                                        workspaceDisplayLabel || "—"
                                     }}</span>
                                 </div>
                                 <div class="flex justify-between gap-3">
@@ -655,7 +661,9 @@ onMounted(async () => {
                     </AlertDialogTitle>
                     <AlertDialogDescription>
                         {{
-                            t("workspace.settingsDeleteConfirmDesc", { name: auth.workspace?.name })
+                            t("workspace.settingsDeleteConfirmDesc", {
+                                name: workspaceDisplayLabel,
+                            })
                         }}
                     </AlertDialogDescription>
                 </AlertDialogHeader>
@@ -678,7 +686,7 @@ onMounted(async () => {
                         id="ws-delete-confirm-input"
                         aria-labelledby="ws-delete-confirm-label"
                         v-model="deleteConfirmName"
-                        :placeholder="auth.workspace?.name ?? ''"
+                        :placeholder="workspaceDisplayLabel"
                         data-testid="ws-delete-confirm-input"
                     />
                     <p v-if="deleteError" class="text-sm text-destructive">{{ deleteError }}</p>
