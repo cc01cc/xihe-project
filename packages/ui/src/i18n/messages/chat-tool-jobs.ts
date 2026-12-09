@@ -25,7 +25,7 @@ export const shardMessages = {
         toolRefusalGrantDenied:
             "本次运行没有被授予该工具所需的能力（读取/执行等），因此 CP 拒绝了这次调用",
         toolRefusalGrantDeniedHint:
-            "到「工作区 → 智能体 → 编辑工作区角色」为这个智能体勾上对应能力后，新建一个会话再试；当前会话的权限在创建时已冻结，改角色不会追溯生效",
+            "到「工作区 → 智能体 → 编辑工作区授权」为这个智能体勾上对应能力后，新建一个会话再试；当前会话的权限在创建时已冻结，改授权不会追溯生效",
         jobOutputTitle: "后台任务输出",
         jobOutputLoad: "查看输出",
         jobOutputReload: "重新加载",
@@ -71,7 +71,7 @@ export const shardMessages = {
         toolRefusalGrantDenied:
             "This run was not granted the capability this tool needs (read/exec), so CP refused the call",
         toolRefusalGrantDeniedHint:
-            'Grant the capability under "Workspace → Agents → Edit workspace role", then start a new session and retry; the current session\'s permissions were frozen at creation, so a role edit does not apply retroactively',
+            'Grant the capability under "Workspace → Agents → Edit workspace authorization", then start a new session and retry; the current session\'s permissions were frozen at creation, so an authorization edit does not apply retroactively',
         jobOutputTitle: "Background job output",
         jobOutputLoad: "View output",
         jobOutputReload: "Reload",

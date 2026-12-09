@@ -123,7 +123,7 @@ export const shardMessages = {
                     "role-binding": "角色绑定",
                 },
                 capMode: {
-                    baseline: "角色基线",
+                    baseline: "授权预设基线",
                     explicit: "显式冻结",
                     none: "未标注",
                 },
@@ -422,7 +422,7 @@ export const shardMessages = {
                     "role-binding": "role binding",
                 },
                 capMode: {
-                    baseline: "role baseline",
+                    baseline: "authorization preset baseline",
                     explicit: "explicitly frozen",
                     none: "unspecified",
                 },

@@ -201,7 +201,7 @@ export const shardMessages = {
             "宿主执行不提供沙盒隔离，进程可访问工作区之外的资源，不受工作区外写保护。",
         hostRiskAckLabel: "我已了解风险，并确认使用宿主执行",
         hostRiskAckRequired: "请先勾选风险确认",
-        createdToast: "Workspace 已创建",
+        createdToast: "工作区已创建",
         createFailed: "创建工作区失败",
         directAttachUnavailable: "目录直挂后端不可用，请检查 Runtime 与目录权限",
         idempotencyConflict: "该创建请求已使用过，且参数不同，请修改后重试",

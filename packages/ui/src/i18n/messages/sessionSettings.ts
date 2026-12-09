@@ -47,7 +47,7 @@ export const messages = {
             memberPermissionSaved: "成员权限已保存",
             memberPermissionExceedsBase: "会话内权限不能超过成员自身权限。",
             memberPermissionInvalid: "权限原子无效，请重新选择。",
-            memberPermissionSourceWorkspaceRole: "工作区角色/预设",
+            memberPermissionSourceWorkspaceRole: "工作区授权预设",
             memberPermissionSourceAgentPersonal: "个人智能体的现有能力",
             memberPermissionSourceAgentWorkspace: "工作区智能体绑定的现有能力",
             memberPermissionEffectiveCount: "生效 {count} 项",
@@ -264,7 +264,7 @@ export const messages = {
             memberPermissionExceedsBase:
                 "Session permission cannot exceed the member's own permission.",
             memberPermissionInvalid: "Invalid permission atom; choose again.",
-            memberPermissionSourceWorkspaceRole: "workspace role/preset",
+            memberPermissionSourceWorkspaceRole: "workspace authorization preset",
             memberPermissionSourceAgentPersonal: "personal agent's effective capability",
             memberPermissionSourceAgentWorkspace: "workspace agent binding capability",
             memberPermissionEffectiveCount: "{count} effective",
