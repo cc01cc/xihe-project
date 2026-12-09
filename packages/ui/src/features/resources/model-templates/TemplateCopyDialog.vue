@@ -54,7 +54,10 @@ watch(
     ([open, source]) => {
         if (!open || !source) return;
         name.value = `${source.name} ${t("resources.modelTemplates.copySuffix")}`.trim();
-        description.value = source.description ?? "";
+        description.value =
+            source.layer === "instance"
+                ? t("resources.modelTemplates.editorCopyDescription")
+                : (source.description ?? "");
         bodySource.value = prettyBody(source.bodySource);
         apiTypeId.value = source.apiTypeId;
         apiTypeVersion.value = source.apiTypeVersion;

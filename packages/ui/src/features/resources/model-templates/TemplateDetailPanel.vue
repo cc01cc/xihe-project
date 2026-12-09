@@ -5,11 +5,11 @@ import { BookOpen, Copy, FileJson, GitCompareArrows, History, Link2, Pencil } fr
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatApiType } from "@/lib/apiTypeLabels";
-import DiffViewer from "../../workspace/components/DiffViewer.vue";
 import ContextTemplatesPanelProbeBar from "../../../components/settings/ContextTemplatesPanelProbeBar.vue";
 import TemplateSchemaHelp from "../../../components/settings/TemplateSchemaHelp.vue";
 import type { ProviderConnection } from "../../../types/providerConnection";
 import JsonSourceView from "./JsonSourceView.vue";
+import TemplateDiffViewer from "./TemplateDiffViewer.vue";
 import TemplateReferenceList from "./TemplateReferenceList.vue";
 import {
     diffBaseOptions,
@@ -204,8 +204,8 @@ function referenceCountFor(version: number): number {
                     <p v-else-if="diffSame" class="text-xs text-muted-foreground">
                         {{ t("resources.modelTemplates.diffSame") }}
                     </p>
-                    <div v-else class="h-80 overflow-hidden rounded-md border">
-                        <DiffViewer
+                    <div v-else class="h-96 overflow-hidden rounded-md border">
+                        <TemplateDiffViewer
                             :original="diffOriginal"
                             :modified="diffModified"
                             language="json"

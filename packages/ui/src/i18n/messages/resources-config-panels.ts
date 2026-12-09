@@ -61,6 +61,9 @@ export const shardMessages = {
             diffBuiltin: "与平台内置对比",
             diffNoBase: "没有可对比的基线：这是首个修订，且同一 API 类型没有内置模板。",
             diffSame: "两个修订的正文相同。",
+            diffViewModeLabel: "差异视图",
+            diffUnified: "统一",
+            diffSplit: "并排",
             rawJson: "原始 JSON（只读）",
             rawJsonHint: "原始 JSON 只作为高级查看入口；普通流程使用默认模板与引导副本。",
             copyToMine: "创建我的副本",
@@ -410,6 +413,9 @@ export const shardMessages = {
             diffNoBase:
                 "No comparison baseline: this is the first revision and no built-in template exists for the same API type.",
             diffSame: "The two revisions have the same body.",
+            diffViewModeLabel: "Diff view",
+            diffUnified: "Unified",
+            diffSplit: "Side by side",
             rawJson: "Raw JSON (read-only)",
             rawJsonHint:
                 "Raw JSON is an advanced read-only entry; the normal flow uses the default template and guided copy.",

@@ -82,7 +82,7 @@ function mountView() {
         global: {
             plugins: [i18n],
             stubs: {
-                DiffViewer: { template: '<div data-testid="diff-stub" />' },
+                TemplateDiffViewer: { template: '<div data-testid="diff-stub" />' },
                 ContextTemplatesPanelProbeBar: {
                     template: '<div data-testid="probe-stub" />',
                 },
