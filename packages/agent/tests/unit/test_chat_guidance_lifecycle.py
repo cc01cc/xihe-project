@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from loguru import logger
+from run_lease_support import make_run_lease
 
 import xihe_agent.api.chat as chat_api
 import xihe_agent.app_state as app_state
@@ -27,9 +28,9 @@ class _RecordingConsumer:
     instances: list["_RecordingConsumer"] = []
     close_error: Exception | None = None
 
-    def __init__(self, base_url: str, service_token: str, run_id: str, **_kwargs: Any) -> None:
+    def __init__(self, base_url: str, run_lease: str, run_id: str, **_kwargs: Any) -> None:
         self.base_url = base_url
-        self.service_token = service_token
+        self.run_lease = run_lease
         self.run_id = run_id
         self.close_calls = 0
         type(self).instances.append(self)
@@ -102,7 +103,9 @@ def recording_consumer(monkeypatch: pytest.MonkeyPatch) -> Iterator[type[_Record
     )
     monkeypatch.setattr(chat_api, "render_request", lambda *a, **k: {})
 
-    async def _redeem(payload: dict[str, Any], request_id: str | None = None) -> dict[str, Any]:
+    async def _redeem(
+        payload: dict[str, Any], *, run_lease: str, request_id: str | None = None
+    ) -> dict[str, Any]:
         return {
             "apiTypeId": _StubApiType.id,
             "apiTypeVersion": _StubApiType.version,
@@ -154,7 +157,7 @@ def _post_chat(run_id: str) -> Any:
         headers={
             "Authorization": "Bearer xihe-agent-test-token",
             "X-Chat-Run-Id": run_id,
-            "X-Run-Token": "run-token-fixture",
+            "X-Run-Token": make_run_lease(run_id=run_id, session_id="s-guidance-lifecycle", workspace_id=None),
         },
     )
 

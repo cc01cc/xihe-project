@@ -236,7 +236,6 @@ class MCPClientManager:
         cp_url: str,
         server_name: str = "cp",
         workspace_id: str | None = None,
-        api_token: str | None = None,
         approval_tool: ApprovalAgentTool | None = None,
         retry_interval: float = DEFAULT_RETRY_INTERVAL,
         max_retries: float = DEFAULT_MAX_RETRIES,
@@ -245,7 +244,6 @@ class MCPClientManager:
         self.cp_url = cp_url
         self.server_name = server_name
         self.workspace_id = workspace_id
-        self.api_token = api_token
         self.approval_tool = approval_tool
         self.retry_interval = retry_interval
         self.max_retries = max_retries
@@ -269,8 +267,6 @@ class MCPClientManager:
         headers: dict[str, str] = {}
         if self.workspace_id:
             headers["X-Workspace-Id"] = self.workspace_id
-        if self.api_token:
-            headers["Authorization"] = f"Bearer {self.api_token}"
         return headers
 
     def request_headers(self, dynamic: dict[str, str]) -> dict[str, str]:
@@ -308,7 +304,11 @@ class MCPClientManager:
         async with self.new_client(merged) as client:
             return await client.call_tool(name, arguments, raise_on_error=False)
 
-    async def initialize(self, workspace_id: str | None = None) -> None:
+    async def initialize(
+        self,
+        workspace_id: str | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> None:
         async with self._lock:
             if self._initialized:
                 if workspace_id and workspace_id != self.workspace_id:
@@ -318,8 +318,8 @@ class MCPClientManager:
                 self.workspace_id = workspace_id
             if not self.workspace_id:
                 raise ValueError("XIHE_WORKSPACE_ID is required for MCP initialization")
-            headers = self._static_headers()
-            discovery = self.new_client(headers, timeout=DISCOVERY_READ_TIMEOUT_S)
+            discovery_headers = self.request_headers(headers or {})
+            discovery = self.new_client(discovery_headers, timeout=DISCOVERY_READ_TIMEOUT_S)
             async with discovery:
                 raw_tools = await discovery.list_tools()
                 lc_tools = [await as_langchain_tool(tool, discovery) for tool in raw_tools]
@@ -355,12 +355,12 @@ class MCPClientManager:
             lc_tools = [await as_langchain_tool(tool, discovery) for tool in raw_tools]
         return [MCPAgentTool(tool, self) for tool in lc_tools]
 
-    async def reinitialize(self) -> None:
+    async def reinitialize(self, headers: dict[str, str] | None = None) -> None:
         async with self._lock:
             self._initialized = False
             self._discovery_client = None
             self._tools = []
-        await self.initialize()
+        await self.initialize(headers=headers)
 
     async def ensure_ready(self) -> None:
         attempt = 0

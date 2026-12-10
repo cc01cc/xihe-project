@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from collections.abc import Mapping
 from typing import Any
 
@@ -16,6 +15,7 @@ from xihe_agent.adapters.harness_history_tools import (
     HarnessHistorySearchTool,
 )
 from xihe_agent.interfaces.tool import BaseAgentTool
+from xihe_agent.run_lease import lease_headers, require_context_lease
 
 CODE_TRANSPORT = "HARNESS_HISTORY_TRANSPORT"
 
@@ -24,12 +24,6 @@ class HarnessHistoryClientError(RuntimeError):
     def __init__(self, code: str, detail: str = "") -> None:
         self.code = code
         super().__init__(detail or code)
-
-
-def _resolve_api_token() -> str | None:
-    from xihe_agent.app_state import CP_API_TOKEN
-
-    return CP_API_TOKEN
 
 
 def _problem(response: httpx.Response) -> tuple[str, str]:
@@ -94,8 +88,9 @@ def build_harness_history_client(
     context: Any,
     *,
     environ: Mapping[str, str] | None = None,
-    api_token: str | None = None,
 ) -> HarnessHistoryClient | None:
+    import os
+
     env = os.environ if environ is None else environ
     base = (env.get("XIHE_CP_URL") or "").strip().rstrip("/")
     if not base:
@@ -107,10 +102,7 @@ def build_harness_history_client(
     if not raw_run:
         return None
     run_id = str(raw_run)
-    if api_token is None:
-        api_token = _resolve_api_token()
-    if not api_token:
-        return None
+    lease = require_context_lease(context, run_id=run_id)
     logger.info(
         "[LIFECYCLE] service=agent event=harness_history_client_wired cpOrigin={} runId={}",
         base,
@@ -121,7 +113,7 @@ def build_harness_history_client(
         base_url = f"{base}/internal/v1/harness/runs/{run_id}/history"
         return await _request(
             base_url,
-            {"Authorization": f"Bearer {api_token}"},
+            lease_headers(lease),
             tool,
             arguments,
         )

@@ -44,14 +44,18 @@ class FakeManager:
         self.fail = False
         self._gate = gate
 
-    async def initialize(self, workspace_id: str | None = None) -> None:
+    async def initialize(
+        self,
+        workspace_id: str | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> None:
         self.initialize_calls.append(workspace_id)
         if self._gate is not None:
             await self._gate.wait()
         if self.fail:
             raise OSError("runtime unavailable")
 
-    async def reinitialize(self) -> None:
+    async def reinitialize(self, headers: dict[str, str] | None = None) -> None:
         self.reinitialize_calls += 1
 
     async def discover_for_run(self, headers: dict[str, str], workspace_id: str | None = None) -> list[Any]:
@@ -115,9 +119,13 @@ async def test_slow_discovery_of_one_workspace_does_not_block_another():
     """I3b: B's first call must not wait for A's slow discovery (no global lock)."""
 
     class SlowManager(FakeManager):
-        async def initialize(self, workspace_id: str | None = None) -> None:
+        async def initialize(
+            self,
+            workspace_id: str | None = None,
+            headers: dict[str, str] | None = None,
+        ) -> None:
             await asyncio.sleep(0.3)
-            await super().initialize(workspace_id)
+            await super().initialize(workspace_id, headers)
 
     slow = SlowManager("ws-a")
     fast = FakeManager("ws-b")
@@ -178,9 +186,13 @@ async def test_concurrent_first_calls_after_a_failure_each_retry():
             super().__init__(workspace_id)
             self.calls = 0
 
-        async def initialize(self, workspace_id: str | None = None) -> None:
+        async def initialize(
+            self,
+            workspace_id: str | None = None,
+            headers: dict[str, str] | None = None,
+        ) -> None:
             self.calls += 1
-            await super().initialize(workspace_id)
+            await super().initialize(workspace_id, headers)
             if self.calls == 1:
                 raise OSError("first discovery failed")
 

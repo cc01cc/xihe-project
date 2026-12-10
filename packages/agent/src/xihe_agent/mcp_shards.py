@@ -18,7 +18,7 @@ from loguru import logger
 
 from xihe_agent.adapters.approval_tool import ApprovalAgentTool
 from xihe_agent.adapters.mcp_client import MCPClientManager
-from xihe_agent.service_token import resolve_service_token
+from xihe_agent.run_lease import RunLeaseError, parse_run_lease
 
 
 def get_int_env(name: str, default: int) -> int:
@@ -60,9 +60,6 @@ MCP_URL = f"{CP_URL}/api/v1/mcp"
 
 
 MCP_RETRY_INTERVAL = 2.0
-
-
-CP_API_TOKEN = resolve_service_token()
 
 
 approval_tool = ApprovalAgentTool()
@@ -130,7 +127,6 @@ class ShardedMcpRegistry:
             cp_url=MCP_URL,
             server_name="cp",
             workspace_id=workspace_id,
-            api_token=CP_API_TOKEN,
             approval_tool=approval_tool,
             retry_interval=MCP_RETRY_INTERVAL,
             on_use=lambda: self.touch(workspace_id),
@@ -208,7 +204,11 @@ class ShardedMcpRegistry:
         self._shards.move_to_end(workspace_id)
 
     # ── lifecycle ──────────────────────────────────────────────────────────
-    async def get_or_create(self, workspace_id: str) -> McpShard:
+    async def get_or_create(
+        self,
+        workspace_id: str,
+        headers: dict[str, str] | None = None,
+    ) -> McpShard:
         """Return this workspace's shard, discovering it under its own lock (R1)."""
         self._evict_idle()
         shard = self._shards.get(workspace_id)
@@ -226,7 +226,7 @@ class ShardedMcpRegistry:
             started = time.monotonic()
             try:
                 # R2: no registry-level lock is held across this await.
-                await manager.initialize(workspace_id=workspace_id)
+                await manager.initialize(workspace_id=workspace_id, headers=headers)
             except Exception:
                 # Failure semantics ①: nothing stored, cached or throttled.
                 self._init_failures += 1
@@ -247,11 +247,19 @@ class ShardedMcpRegistry:
         The shard still owns the connection for `tools/call`; this Run gets its own tool table so
         a grant read at admission cannot be widened by a neighbouring Session's discovery.
         """
-        shard = await self.get_or_create(workspace_id)
+        lease = headers.get("x-xh-run-lease", "")
+        if not lease:
+            raise RunLeaseError("RUN_LEASE_MISSING", "MCP discovery requires a run Lease")
+        parse_run_lease(lease)
+        shard = await self.get_or_create(workspace_id, headers=headers)
         self.touch(workspace_id)
         return await shard.manager.discover_for_run(headers, workspace_id=workspace_id)
 
-    async def reinitialize(self, workspace_id: str | None = None) -> list[str]:
+    async def reinitialize(
+        self,
+        workspace_id: str | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> list[str]:
         """Re-discover one shard (given) or every shard (spec §3.5)."""
         if workspace_id:
             lock = self._locks.setdefault(workspace_id, asyncio.Lock())
@@ -259,7 +267,7 @@ class ShardedMcpRegistry:
                 shard = self._shards.get(workspace_id)
                 if shard is None:
                     raise McpShardNotFoundError(workspace_id)
-                await shard.manager.reinitialize()
+                await shard.manager.reinitialize(headers=headers)
                 self.touch(workspace_id)
             return [workspace_id]
 
@@ -270,7 +278,7 @@ class ShardedMcpRegistry:
                 shard = self._shards.get(target)
                 if shard is None:
                     continue
-                await shard.manager.reinitialize()
+                await shard.manager.reinitialize(headers=headers)
                 self.touch(target)
                 reinitialized.append(target)
         return reinitialized

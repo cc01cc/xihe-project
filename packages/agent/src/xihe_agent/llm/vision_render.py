@@ -25,6 +25,7 @@ import httpx
 
 from xihe_agent.llm.api_request import ApiRequestError
 from xihe_agent.llm.api_sender import VISION_RENDERERS
+from xihe_agent.run_lease import lease_headers, parse_run_lease
 
 SUPPORTED_IMAGE_MIMES: frozenset[str] = frozenset({"image/png", "image/jpeg", "image/webp"})
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -63,7 +64,7 @@ async def fetch_image_data_urls(
     refs: Sequence[dict[str, Any]],
     *,
     cp_url: str,
-    service_token: str,
+    run_lease: str,
     run_id: str,
     workspace_id: str | None,
     timeout: float = FETCH_TIMEOUT_SECONDS,
@@ -76,7 +77,7 @@ async def fetch_image_data_urls(
     if not refs:
         return []
     base = cp_url.rstrip("/")
-    headers = {"Authorization": f"Bearer {service_token}"}
+    headers = lease_headers(parse_run_lease(run_lease))
     if workspace_id:
         headers["X-Workspace-Id"] = workspace_id
     urls: list[str] = []

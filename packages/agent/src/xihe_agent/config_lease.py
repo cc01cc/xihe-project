@@ -1,8 +1,9 @@
 """Provider credential-lease redemption extracted from `config_client.py` (task-1268).
 
 Kept as a module function operating on the client so the persistence-free contract
-(never store the key) stays in one place. Behavior moved verbatim;
-`ConfigClient.redeem_provider_lease` keeps its signature and delegates here.
+(never store the key) stays in one place. The identity credential is either a
+run Lease (normal runs) or the explicit service-token whitelist (manual
+compaction).
 """
 
 from __future__ import annotations
@@ -13,18 +14,33 @@ import httpx
 from loguru import logger
 
 from xihe_agent.config_client_types import ProviderLeaseError
+from xihe_agent.run_lease import lease_headers, parse_run_lease
 
 
-async def redeem_provider_lease(self, payload: dict[str, Any], *, request_id: str | None = None) -> dict[str, Any]:
+async def redeem_provider_lease(
+    self,
+    payload: dict[str, Any],
+    *,
+    run_lease: str | None = None,
+    service_token: str | None = None,
+    request_id: str | None = None,
+) -> dict[str, Any]:
     """Redeem a short-lived CP credential lease without persisting the key."""
+    if run_lease and service_token:
+        raise ValueError("provider lease redeem accepts exactly one identity credential")
+    if run_lease:
+        headers = lease_headers(parse_run_lease(run_lease))
+    elif service_token:
+        headers = {"Authorization": f"Bearer {service_token}"}
+    else:
+        raise ValueError("provider lease redeem requires a run Lease or service token")
+    if request_id:
+        headers["X-Request-Id"] = request_id
     # Internal CP only: never read env proxies (PLAN-0539).
     async with httpx.AsyncClient(trust_env=False) as client:
         response = await client.post(
             f"{self.cp_url}/internal/v1/provider-leases/redeem",
-            headers={
-                "Authorization": f"Bearer {self.api_token}",
-                **({"X-Request-Id": request_id} if request_id else {}),
-            },
+            headers=headers,
             json=payload,
             timeout=5,
         )

@@ -14,6 +14,7 @@ from uuid import uuid4
 import httpx
 import pytest
 from langchain_core.messages import ToolMessage
+from run_lease_support import make_run_lease
 
 import xihe_agent.agent_runner.tool_adapter as tool_adapter_module
 from xihe_agent.agent_runner import LangGraphRunner
@@ -98,12 +99,17 @@ async def test_snapshot_request_carries_run_and_branch_selectors():
 
     def handler(request: httpx.Request) -> httpx.Response:
         captured["query"] = urlparse(str(request.url)).query
+        captured["lease"] = request.headers.get("x-xh-run-lease", "")
+        captured["authorization"] = request.headers.get("authorization", "")
         return httpx.Response(
             200,
             json={"aggregate_id": "session-1", "branch_id": "branch-a", "messages": []},
         )
 
-    client = CPContextServiceClient("http://cp.test", "token")
+    lease = make_run_lease(
+        run_id="run-1", session_id="session-1", workspace_id="workspace-1"
+    )
+    client = CPContextServiceClient("http://cp.test").with_run_lease(lease)
     client._client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
     snapshot = await client.get_context_snapshot(
@@ -114,6 +120,8 @@ async def test_snapshot_request_carries_run_and_branch_selectors():
     assert query["afterSequence"] == ["0"]
     assert query["runId"] == ["run-1"]
     assert query["branchId"] == ["branch-a"]
+    assert captured["lease"] == lease
+    assert captured["authorization"] == ""
     assert snapshot["branch_id"] == "branch-a"
 
 

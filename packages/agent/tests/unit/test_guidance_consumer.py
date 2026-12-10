@@ -9,8 +9,11 @@ from typing import Any
 
 import httpx
 import pytest
+from run_lease_support import make_run_lease
 
 from xihe_agent.agent_runner.guidance import GuidanceConsumer, build_guidance_envelope
+
+RUN_LEASE = make_run_lease(run_id="run-1", session_id="session-1", workspace_id=None)
 
 
 def _transport(handler: Any) -> httpx.AsyncClient:
@@ -18,7 +21,7 @@ def _transport(handler: Any) -> httpx.AsyncClient:
 
 
 def _consumer(transport: httpx.AsyncClient) -> GuidanceConsumer:
-    consumer = GuidanceConsumer(base_url="http://cp.test", service_token="svc", run_id="run-1")
+    consumer = GuidanceConsumer(base_url="http://cp.test", run_lease=RUN_LEASE, run_id="run-1")
     consumer._client = transport  # noqa: SLF001 — test seam
     return consumer
 
@@ -38,7 +41,8 @@ async def test_fetch_pending_fail_open_on_error() -> None:
 async def test_collect_new_filters_injected_ids_in_sequence_order() -> None:
     async def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path.endswith("/chat/runs/run-1/guidance/pending")
-        assert request.headers["Authorization"] == "Bearer svc"
+        assert request.headers["x-xh-run-lease"] == RUN_LEASE
+        assert "Authorization" not in request.headers
         return httpx.Response(200, json={"runId": "run-1", "items": [
             {"id": "g1", "sequence": 1, "sourceKind": "user", "content": "one"},
             {"id": "g2", "sequence": 2, "sourceKind": "user", "content": "two"},

@@ -36,6 +36,7 @@ from xihe_agent.adapters.handoff_tools import (
     TOOL_DISPATCH,
     TOOL_LIST_PARTICIPANTS,
 )
+from xihe_agent.run_lease import lease_headers, require_context_lease
 
 CODE_INPUT_REQUIRED = "HANDOFF_INPUT_REQUIRED"
 CODE_TRANSPORT = "HANDOFF_TRANSPORT_ERROR"
@@ -58,13 +59,6 @@ def resolve_cp_base_url(environ: Mapping[str, str] | None = None) -> str | None:
     if not raw:
         return None
     return raw.rstrip("/")
-
-
-def _resolve_api_token() -> str | None:
-    """服务鉴权令牌的单属主是 app_state（懒加载避免模块导入环与测试副作用）。"""
-    from xihe_agent.app_state import CP_API_TOKEN
-
-    return CP_API_TOKEN
 
 
 def _idempotency_key(run_id: str, target: str, instruction: str) -> str:
@@ -92,7 +86,6 @@ def build_handoff_client(
     context: Any,
     *,
     environ: Mapping[str, str] | None = None,
-    api_token: str | None = None,
 ) -> Any | None:
     """Build the run-scoped callable, or ``None`` to stay un-wired."""
     base = resolve_cp_base_url(environ)
@@ -105,8 +98,7 @@ def build_handoff_client(
     if not raw_run:
         return None
     run_id = str(raw_run)
-    if api_token is None:
-        api_token = _resolve_api_token()
+    lease = require_context_lease(context, run_id=run_id)
     # 接线必须可观测（Lead 的验收判据是「模型自己发起」，出问题时第一个要能回答的就是
     # 「工具到底进没进表、指向哪个 CP」）。这一行还顺带钉住一个真实坑：栈派生 env 与
     # .env.dev 里写死的 12631 谁赢——不打印就只能靠猜。
@@ -114,11 +106,11 @@ def build_handoff_client(
         "[LIFECYCLE] service=agent event=handoff_client_wired cpOrigin={} runId={} tokenSet={}",
         base,
         run_id,
-        bool(api_token),
+        bool(lease.token),
     )
 
     async def client(tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
-        headers = {"Authorization": f"Bearer {api_token}"}
+        headers = lease_headers(lease)
         run_url = f"{base}/internal/v1/chat/runs/{run_id}"
         try:
             async with httpx.AsyncClient(trust_env=False, timeout=30) as http:

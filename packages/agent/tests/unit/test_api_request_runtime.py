@@ -9,9 +9,11 @@ import pytest
 from cp_sender import CpChatModel as ApiChatModel
 from cp_sender import CpSender as ApiSender
 from langchain_core.messages import HumanMessage, ToolMessage
+from run_lease_support import make_run_lease
 
 from xihe_agent.llm.api_request import ApiRequestError, chat_type, render_request, strict_json, validate_snapshot
 from xihe_agent.llm.api_sender import ApiSender as ProductionApiSender
+from xihe_agent.llm.api_sender import CpDispatch
 from xihe_agent.llm.transport_metrics import STAGE_ATTEMPT_STARTED, TransportMetricsCollector
 
 TYPES = ["openai-chat-completions", "anthropic-messages", "openai-responses"]
@@ -317,7 +319,8 @@ async def test_real_recording_sender_native_response(type_id, stream):
         assert captures[0][0] == f"POST /v1{sender.api_type.path} HTTP/1.1"
         assert captures[0][1]["x-request-id"] == "request-1"
         assert captures[0][2] == rendered
-        assert captures[0][1]["authorization"] == "bearer fixture-run-token"
+        assert captures[0][1]["x-xh-run-lease"].startswith("xhlease.v1.")
+        assert "authorization" not in captures[0][1]
         assert "x-api-key" not in captures[0][1]
         assert "api-key" not in captures[0][1]
         if type_id == TYPES[1]:
@@ -755,7 +758,13 @@ async def test_chat_route_uses_product_model_and_safe_terminal(monkeypatch, type
             result = await client.post(
                 "/internal/v1/agent/chat",
                 json=snapshot_request(type_id),
-                headers={"Authorization": f"Bearer {CP_API_TOKEN}", "X-Request-Id": "request-fixture", "X-Run-Token": "run-token-fixture"},
+                headers={
+                    "Authorization": f"Bearer {CP_API_TOKEN}",
+                    "X-Request-Id": "request-fixture",
+                    "X-Run-Token": make_run_lease(
+                        run_id="run-fixture", session_id="session-fixture", workspace_id=None
+                    ),
+                },
             )
         assert result.status_code == 200
         assert '"outcome": "success"' in result.text
@@ -770,7 +779,8 @@ async def test_chat_route_uses_product_model_and_safe_terminal(monkeypatch, type
         # D-1956: chat egress is CP-mediated — the per-run token authorises the
         # dispatch, the provider credential never leaves CP, and the envelope
         # carries byte-identical bytes (task-1201 parity).
-        assert seen_headers[0]["authorization"] == "Bearer run-token-fixture"
+        assert seen_headers[0]["x-xh-run-lease"].startswith("xhlease.v1.")
+        assert "authorization" not in seen_headers[0]
         assert "x-api-key" not in seen_headers[0]
         assert "api-key" not in seen_headers[0]
         assert "fixture-only" not in json.dumps(envelopes[0])
@@ -811,7 +821,14 @@ async def test_chat_fail_closed_before_lease(monkeypatch, mutate, code):
     mutate(data)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent-fixture") as client:
         result = await client.post(
-            "/internal/v1/agent/chat", json=data, headers={"Authorization": f"Bearer {CP_API_TOKEN}", "X-Run-Token": "run-token-fixture"}
+            "/internal/v1/agent/chat",
+            json=data,
+            headers={
+                "Authorization": f"Bearer {CP_API_TOKEN}",
+                "X-Run-Token": make_run_lease(
+                    run_id="run-fixture", session_id="session-fixture", workspace_id=None
+                ),
+            },
         )
     assert result.status_code in {400, 409}
     assert result.json()["code"] == code
@@ -830,11 +847,99 @@ async def test_config_client_preserves_problem_code_and_request_id(httpx_mock):
     )
     client = ConfigClient("http://cp-fixture", "fixture-only")
     with pytest.raises(ProviderLeaseError) as error:
-        await client.redeem_provider_lease({}, request_id="request-fixture")
+        await client.redeem_provider_lease(
+            {},
+            run_lease=make_run_lease(
+                run_id="run-fixture", session_id="session-fixture", workspace_id=None
+            ),
+            request_id="request-fixture",
+        )
     assert error.value.code == "STALE_PROVIDER_CONNECTION"
     assert error.value.status == 409
     assert "must-never-copy" not in str(error.value)
     assert httpx_mock.get_request().headers["X-Request-Id"] == "request-fixture"
+
+
+async def test_config_client_connection_scoped_redeem_uses_the_service_token(
+    httpx_mock,
+):
+    from xihe_agent.config_client import ConfigClient
+
+    httpx_mock.add_response(
+        url="http://cp-fixture/internal/v1/provider-leases/redeem",
+        status_code=200,
+        json={"apiTypeId": "openai-chat-completions"},
+    )
+    client = ConfigClient("http://cp-fixture", "fixture-only")
+
+    await client.redeem_provider_lease({}, service_token="agent-service-token")
+
+    request = httpx_mock.get_request()
+    assert request.headers["Authorization"] == "Bearer agent-service-token"
+    assert "x-xh-run-lease" not in request.headers
+
+
+async def test_config_client_rejects_two_identity_credentials():
+    from xihe_agent.config_client import ConfigClient
+
+    client = ConfigClient("http://cp-fixture", "fixture-only")
+    with pytest.raises(ValueError, match="exactly one identity credential"):
+        await client.redeem_provider_lease(
+            {},
+            run_lease=make_run_lease(),
+            service_token="agent-service-token",
+        )
+
+
+def test_connection_scoped_dispatch_uses_the_service_token_whitelist():
+    """Judge/template-probe have no run; only they may take the service-token path."""
+    sender = ProductionApiSender(
+        chat_type(TYPES[0], 1),
+        grant(TYPES[0], "http://fixture.invalid/v1"),
+        "request-connection-scoped",
+        3,
+        dispatch=CpDispatch(
+            cp_url="http://cp-fixture",
+            service_token="agent-service-token",
+        ),
+    )
+
+    assert sender.headers["Authorization"] == "Bearer agent-service-token"
+    assert "x-xh-run-lease" not in sender.headers
+
+
+def test_run_scoped_dispatch_rejects_the_service_token():
+    with pytest.raises(ApiRequestError) as error:
+        ProductionApiSender(
+            chat_type(TYPES[0], 1),
+            grant(TYPES[0], "http://fixture.invalid/v1"),
+            "request-run",
+            3,
+            dispatch=CpDispatch(
+                cp_url="http://cp-fixture",
+                service_token="agent-service-token",
+                run_id="run-fixture",
+            ),
+        )
+
+    assert error.value.code == "SERVICE_TOKEN_NOT_ALLOWED_FOR_RUN"
+
+
+def test_dispatch_rejects_two_identity_credentials():
+    with pytest.raises(ApiRequestError) as error:
+        ProductionApiSender(
+            chat_type(TYPES[0], 1),
+            grant(TYPES[0], "http://fixture.invalid/v1"),
+            "request-conflict",
+            3,
+            dispatch=CpDispatch(
+                cp_url="http://cp-fixture",
+                service_token="agent-service-token",
+                run_lease=make_run_lease(),
+            ),
+        )
+
+    assert error.value.code == "CP_DISPATCH_CREDENTIAL_CONFLICT"
 
 
 def test_repeated_readonly_tools_and_credential_optional_grant():
@@ -846,7 +951,8 @@ def test_repeated_readonly_tools_and_credential_optional_grant():
     sender = ApiSender(
         chat_type(TYPES[0], 1), {**grant(TYPES[0], "http://fixture.invalid/v1"), "apiKey": None}, "request-fixture", 3
     )
-    assert sender.headers["Authorization"] == "Bearer fixture-run-token"
+    assert sender.headers["x-xh-run-lease"].startswith("xhlease.v1.")
+    assert "Authorization" not in sender.headers
     assert "fixture-only" not in sender.headers.values()
 
 
@@ -1538,7 +1644,15 @@ async def test_chat_route_surfaces_capability_gate_terminal(monkeypatch, type_id
             result = await client.post(
                 "/internal/v1/agent/chat",
                 json=request,
-                headers={"Authorization": f"Bearer {CP_API_TOKEN}", "X-Request-Id": "request-fixture", "X-Run-Token": "run-token-fixture"},
+                headers={
+                    "Authorization": f"Bearer {CP_API_TOKEN}",
+                    "X-Request-Id": "request-fixture",
+                    "X-Run-Token": make_run_lease(
+                        run_id="run-fixture",
+                        session_id="session-fixture",
+                        workspace_id="ws-fixture",
+                    ),
+                },
             )
         assert result.status_code == 200, result.text[:400]
         events = {}

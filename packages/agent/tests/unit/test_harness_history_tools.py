@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from run_lease_support import make_run_lease
 
 import xihe_agent.agent_runner.harness_history_client as client_module
 from xihe_agent.adapters.harness_history_tools import (
@@ -26,6 +27,9 @@ def _context(client: Any = None, run_id: str | None = "run-1") -> AgentContext:
     metadata = {"workspaceId": "workspace-1"}
     if run_id is not None:
         metadata["runId"] = run_id
+        metadata["runLease"] = make_run_lease(
+            run_id=run_id, session_id="session-1", workspace_id="workspace-1"
+        )
     context = AgentContext(aggregate_id="session-1", metadata=metadata)
     if client is not None:
         context.metadata[HARNESS_HISTORY_CLIENT_KEY] = client
@@ -85,8 +89,7 @@ async def test_invalid_arguments_never_reach_cp() -> None:
     assert calls == []
 
 
-def test_client_requires_cp_url_run_id_and_token(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(client_module, "_resolve_api_token", lambda: "service-token")
+def test_client_requires_cp_url_run_id_and_lease() -> None:
     assert build_harness_history_client(_context(), environ={}) is None
     assert build_harness_history_client(_context(run_id=None), environ={"XIHE_CP_URL": "http://cp:12631"}) is None
     assert build_harness_history_client(_context(), environ={"XIHE_CP_URL": "http://cp:12631"}) is not None
@@ -130,7 +133,6 @@ async def test_client_uses_the_run_scoped_internal_route(
 ) -> None:
     _FakeHttp.calls = []
     _FakeHttp.response = _FakeResponse(200, {"contextEligible": False, "hits": []})
-    monkeypatch.setattr(client_module, "_resolve_api_token", lambda: "service-token")
     monkeypatch.setattr(client_module.httpx, "AsyncClient", _FakeHttp)
     client = build_harness_history_client(_context(), environ={"XIHE_CP_URL": "http://cp:12631/"})
     assert client is not None
@@ -140,7 +142,8 @@ async def test_client_uses_the_run_scoped_internal_route(
     assert result["contextEligible"] is False
     url, headers, params = _FakeHttp.calls[0]
     assert url == "http://cp:12631/internal/v1/harness/runs/run-1/history/search"
-    assert headers == {"Authorization": "Bearer service-token"}
+    assert headers["x-xh-run-lease"].startswith("xhlease.v1.")
+    assert "Authorization" not in headers
     assert params == {"q": "release", "limit": 5}
 
 
@@ -148,7 +151,6 @@ async def test_client_uses_the_run_scoped_internal_route(
 async def test_client_passes_cp_problem_code_and_rejects_uninjected_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(client_module, "_resolve_api_token", lambda: "service-token")
     monkeypatch.setattr(
         client_module.httpx,
         "AsyncClient",

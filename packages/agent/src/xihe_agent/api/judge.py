@@ -29,6 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from xihe_agent.api.shared import problem_details, verify_api_token
 from xihe_agent.llm.api_request import CHAT_TYPES, SHAPE_RESPONSES, ApiRequestError, chat_type
 from xihe_agent.llm.api_sender import ApiSender, CpDispatch, NativeResponse
+from xihe_agent.service_token import resolve_service_token
 
 router = APIRouter()
 
@@ -199,7 +200,7 @@ async def judge_decide(request: Request) -> JSONResponse:
     except ApiRequestError as exc:
         return problem_details(request_id, 409, "API_TYPE_CONTRACT_INVALID", exc.code)
     try:
-        from xihe_agent.app_state import CP_API_TOKEN, CP_URL
+        from xihe_agent.app_state import CP_URL
 
         # The grant only carries capabilities; CP owns the credential, endpoint and headers.
         # The judge sends no tools/images, so both capability gates are off.
@@ -213,7 +214,7 @@ async def judge_decide(request: Request) -> JSONResponse:
         dispatch = CpDispatch(
             cp_url=CP_URL,
             lease=payload.judge_credential_lease,
-            service_token=CP_API_TOKEN,
+            service_token=resolve_service_token(),
         )
         result = await _run_judge(grant, payload.model_name, payload.prompt, request_id, dispatch=dispatch)
     except ApiRequestError as exc:

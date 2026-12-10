@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
+from run_lease_support import make_run_lease
 
 import xihe_agent.app_state as main_module
 from xihe_agent.llm.summarize import (
@@ -24,6 +25,15 @@ from xihe_agent.main import app as agent_app
 # `llm.ainvoke(messages)` call against a provider connection) is gone (D-1953).
 
 DEV_TOKEN = {"Authorization": "Bearer xihe-agent-test-token"}
+
+
+def _lease_headers(session_id: str = "s-1") -> dict[str, str]:
+    return {
+        **DEV_TOKEN,
+        "X-Run-Token": make_run_lease(
+            run_id="run-sum", session_id=session_id, workspace_id=None
+        ),
+    }
 
 
 # ── prompt and usage ─────────────────────────────────────────────────────────
@@ -140,7 +150,14 @@ async def _run_against_fake_cp(responder) -> tuple[str, dict[str, Any], list[dic
         summary, usage = await summarize_with_llm(
             chat_type("openai-chat-completions", 1),
             _dispatch_grant(),
-            CpDispatch(cp_url=f"http://127.0.0.1:{port}", run_token="rt", run_id="run-sum", connection_revision=1),
+            CpDispatch(
+                cp_url=f"http://127.0.0.1:{port}",
+                run_lease=make_run_lease(
+                    run_id="run-sum", session_id="s-1", workspace_id=None
+                ),
+                run_id="run-sum",
+                connection_revision=1,
+            ),
             "human: do the thing",
             None,
             request_id="req-sum",
@@ -183,7 +200,13 @@ async def test_summarize_returns_content_and_usage_via_cp_dispatch():
 
 
 def _install_lease(monkeypatch, error: Exception | None = None) -> None:
-    async def fake_redeem(_payload: dict[str, Any]) -> dict[str, Any]:
+    async def fake_redeem(
+        _payload: dict[str, Any],
+        *,
+        run_lease: str | None = None,
+        service_token: str | None = None,
+    ) -> dict[str, Any]:
+        assert (run_lease is None) != (service_token is None)
         if error is not None:
             raise error
         return {
@@ -244,7 +267,7 @@ def test_summarize_endpoint_returns_summary_and_usage(monkeypatch):
             "text": "human: hello",
             "runConfig": _run_config(),
         },
-        headers=DEV_TOKEN,
+        headers=_lease_headers(),
     )
 
     assert resp.status_code == 200
@@ -260,6 +283,44 @@ def test_summarize_endpoint_returns_summary_and_usage(monkeypatch):
     # never includes the key (asserted in the CP-dispatch test). This request omits
     # `runId`, so only the endpoint is asserted here.
     assert captured["dispatch"].cp_url
+
+
+def test_manual_compaction_without_a_run_uses_the_service_token_whitelist(
+    monkeypatch,
+):
+    """Manual compaction has no run subject; it is the connection-scoped hop."""
+    _install_lease(monkeypatch)
+    captured: dict[str, Any] = {}
+
+    async def fake_summarize(api_type, grant, dispatch, text, prior_summary, **kwargs):
+        captured["dispatch"] = dispatch
+        return "[Goal] manual", {
+            "source": "real",
+            "inputTokens": 1,
+            "outputTokens": 1,
+            "totalTokens": 2,
+        }
+
+    monkeypatch.setattr("xihe_agent.api.misc.summarize_with_llm", fake_summarize)
+    response = TestClient(agent_app).post(
+        "/internal/v1/agent/summarize",
+        json={
+            "sessionId": "s-1",
+            "provider": "deepseek",
+            "model": "m1",
+            "credentialLease": "pl_test",
+            "connectionRevision": 1,
+            "text": "human: hello",
+            "runConfig": _run_config(),
+        },
+        headers=DEV_TOKEN,
+    )
+
+    assert response.status_code == 200, response.text
+    dispatch = captured["dispatch"]
+    assert dispatch.service_token == "xihe-agent-test-token"
+    assert dispatch.run_lease is None
+    assert dispatch.run_id is None
 
 
 def test_summarize_endpoint_does_not_build_a_provider_llm(monkeypatch):
@@ -286,7 +347,7 @@ def test_summarize_endpoint_does_not_build_a_provider_llm(monkeypatch):
             "text": "human: hello",
             "runConfig": _run_config(),
         },
-        headers=DEV_TOKEN,
+        headers=_lease_headers(),
     )
     assert resp.status_code == 200
 
@@ -297,7 +358,7 @@ def test_summarize_endpoint_requires_credential_lease():
     resp = client.post(
         "/internal/v1/agent/summarize",
         json={"sessionId": "s-1", "text": "human: hello"},
-        headers=DEV_TOKEN,
+        headers=_lease_headers(),
     )
 
     assert resp.status_code == 400
@@ -316,7 +377,7 @@ def test_summarize_endpoint_maps_lease_failure_to_503(monkeypatch):
             "credentialLease": "pl_dead",
             "runConfig": _run_config(),
         },
-        headers=DEV_TOKEN,
+        headers=_lease_headers(),
     )
 
     assert resp.status_code == 503
@@ -336,7 +397,7 @@ def test_summarize_endpoint_fails_closed_without_run_config(monkeypatch):
             "connectionRevision": 1,
             "text": "human: hello",
         },
-        headers=DEV_TOKEN,
+        headers=_lease_headers(),
     )
 
     assert resp.status_code == 400
@@ -357,7 +418,7 @@ def test_summarize_endpoint_fails_closed_with_corrupt_run_config(monkeypatch):
             "text": "human: hello",
             "runConfig": {"values": "not-an-object", "digest": "d", "boundsRevision": "b"},
         },
-        headers=DEV_TOKEN,
+        headers=_lease_headers(),
     )
 
     assert resp.status_code == 400

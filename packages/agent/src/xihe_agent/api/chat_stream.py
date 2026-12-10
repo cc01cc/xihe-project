@@ -10,6 +10,7 @@ from loguru import logger
 from xihe_agent import event_keys as event_key
 from xihe_agent.adapters.sse_adapter import render_sse
 from xihe_agent.agent_runner.spawn_join import SPAWN_AGENT_CHECKPOINT_SAFE_SCHEMA, SPAWN_TOOL_NAME
+from xihe_agent.run_lease import lease_headers
 
 
 def _correlated_data(request_id: str, run_id: str, event_data: dict[str, Any]) -> dict[str, Any]:
@@ -75,7 +76,7 @@ async def _attach_checkpoint_saver(
     ]
     saver_args = {
         "cp_url": chat_mod.CP_URL,
-        "service_token": state["run_token"],
+        "run_lease": state["run_lease"],
         "session_id": session_id,
         "user_id": user_id,
         "workspace_id": workspace_id,
@@ -155,7 +156,7 @@ async def _fetch_images_if_present(*, chat_mod: Any, state: dict[str, Any]) -> l
     return await chat_mod.fetch_image_data_urls(
         image_refs,
         cp_url=chat_mod.CP_URL,
-        service_token=state["run_token"],
+        run_lease=state["run_lease"],
         run_id=state["run_id"],
         workspace_id=state["workspace_id"],
     )
@@ -247,13 +248,17 @@ async def _prepare_runner_and_inputs(
     session_id = state["session_id"]
     workspace_id = state["workspace_id"]
     run_id = state["run_id"]
-    run_token = state["run_token"]
+    run_lease = state["run_lease"]
     tool_mode = state["tool_mode"]
     config_snapshot = state["config_snapshot"]
     request_config = state["request_config"]
     continuation = state["continuation"]
 
-    run_headers = {"X-Session-Id": session_id, "X-Chat-Run-Id": run_id}
+    run_headers = {
+        "X-Session-Id": session_id,
+        "X-Chat-Run-Id": run_id,
+        **lease_headers(run_lease),
+    }
     mcp_tools = await chat_mod._get_tools_for_mode(tool_mode, workspace_id, run_headers)
     if config_snapshot.get_bool("agent-config", "useSupervisor") and tool_mode == "workspace":
         raise chat_mod.ApprovalExecutorUnsupportedError(
@@ -276,6 +281,7 @@ async def _prepare_runner_and_inputs(
         {
             "requestId": request_id,
             "runId": run_id,
+            "runLease": run_lease,
             "parentRunId": state["parent_run_id"],
             "sessionId": session_id,
             "workspaceId": workspace_id,
@@ -328,14 +334,16 @@ async def _prepare_runner_and_inputs(
         fingerprint_enabled=chat_mod._resolve_provider_fingerprint_enabled(config_snapshot),
         audit_tier=chat_mod._resolve_provider_audit_tier(config_snapshot),
         cp_url=chat_mod.CP_URL,
-        run_token=run_token,
+        run_lease=run_lease,
         run_id=run_id,
     )
     request_runner = chat_mod.LangGraphRunner(model_factory=lambda _model: model, event_store=state["run_event_store"])
     resume_pending = continuation is not None and continuation["mode"] == "resume_pending"
     messages = [] if resume_pending else [chat_mod.TextMessage(role="human", content=state["prompt_content"])]
     loop_thresholds, loop_exempt_tools = chat_mod._resolve_loop_guard(config_snapshot)
-    guidance_consumer = chat_mod.GuidanceConsumer(base_url=chat_mod.CP_URL, service_token=run_token, run_id=run_id)
+    guidance_consumer = chat_mod.GuidanceConsumer(
+        base_url=chat_mod.CP_URL, run_lease=run_lease, run_id=run_id
+    )
     config = chat_mod.RunnerConfig(
         model=state["model_override"] or request_config.model,
         system_prompt="",

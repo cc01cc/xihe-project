@@ -13,7 +13,7 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import empty_checkpoint
 
 from xihe_agent.agent_runner.checkpoint_saver import CpAgentCheckpointSaver
-from xihe_agent.app_state import CP_API_TOKEN, CP_URL
+from xihe_agent.app_state import CP_URL
 from xihe_agent.interfaces.tool import (
     ACQUIRE_CREDENTIAL_TOOL_NAME,
     CHECKPOINT_SAFE_OUTPUT_PREFIX,
@@ -43,6 +43,7 @@ async def run_checkpoint_saver_probe(
     session_id: UUID,
     user_id: UUID,
     workspace_id: UUID,
+    run_lease: str,
     thread_id: str | None = None,
     checkpoint_id: str | None = None,
     probe_id: UUID | None = None,
@@ -54,7 +55,7 @@ async def run_checkpoint_saver_probe(
     isolated_probe_id = probe_id or uuid4()
     saver_args = {
         "cp_url": CP_URL,
-        "service_token": CP_API_TOKEN,
+        "run_lease": run_lease,
         "session_id": str(session_id),
         "user_id": str(user_id),
         "workspace_id": str(workspace_id),

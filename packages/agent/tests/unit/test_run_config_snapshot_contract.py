@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from run_lease_support import make_run_lease
 
 import xihe_agent.api.chat as chat_api
 import xihe_agent.api.misc as misc_api
@@ -36,13 +37,18 @@ def _post_chat(payload: dict[str, Any]) -> Any:
     }
     body.update(payload)
     client = TestClient(app)
+    lease = make_run_lease(
+        run_id="run-snapshot-contract",
+        session_id="s-snapshot-contract",
+        workspace_id=body.get("workspaceId"),
+    )
     return client.post(
         "/internal/v1/agent/chat",
         json=body,
         headers={
             "Authorization": "Bearer xihe-agent-test-token",
             "X-Chat-Run-Id": "run-snapshot-contract",
-            "X-Run-Token": "run-token-fixture",
+            "X-Run-Token": lease,
         },
     )
 
@@ -103,7 +109,14 @@ def test_supervisor_gate_uses_run_snapshot_not_process_global(monkeypatch: pytes
     )
     monkeypatch.setattr(chat_api, "render_request", lambda *a, **k: {})
 
-    async def _redeem(payload: dict[str, Any], request_id: str | None = None) -> dict[str, Any]:
+    async def _redeem(
+        payload: dict[str, Any],
+        *,
+        run_lease: str | None = None,
+        service_token: str | None = None,
+        request_id: str | None = None,
+    ) -> dict[str, Any]:
+        assert (run_lease is None) != (service_token is None)
         return {
             "apiTypeId": "stub",
             "apiTypeVersion": 1,
@@ -139,7 +152,14 @@ async def test_summarize_uses_payload_run_config(monkeypatch: pytest.MonkeyPatch
     model_params = json.dumps({"mock": {"timeout": 12, "maxTokens": 1024}})
     captured: dict[str, Any] = {}
 
-    async def _redeem(payload: dict[str, Any], request_id: str | None = None) -> dict[str, Any]:
+    async def _redeem(
+        payload: dict[str, Any],
+        *,
+        run_lease: str | None = None,
+        service_token: str | None = None,
+        request_id: str | None = None,
+    ) -> dict[str, Any]:
+        assert (run_lease is None) != (service_token is None)
         return {
             "provider": "openai",
             "model": "mock",
@@ -179,7 +199,12 @@ async def test_summarize_uses_payload_run_config(monkeypatch: pytest.MonkeyPatch
             "userId": "u-sum",
             "runConfig": _run_config(**{"model-config": {"modelParams": model_params}}),
         },
-        headers={"Authorization": "Bearer xihe-agent-test-token"},
+        headers={
+            "Authorization": "Bearer xihe-agent-test-token",
+            "X-Run-Token": make_run_lease(
+                run_id="r-sum", session_id="s-sum", workspace_id="ws-sum"
+            ),
+        },
     )
 
     assert response.status_code == 200
@@ -193,7 +218,14 @@ async def test_summarize_uses_payload_run_config(monkeypatch: pytest.MonkeyPatch
 async def test_summarize_empty_run_config_uses_code_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     captured: dict[str, Any] = {}
 
-    async def _redeem(payload: dict[str, Any], request_id: str | None = None) -> dict[str, Any]:
+    async def _redeem(
+        payload: dict[str, Any],
+        *,
+        run_lease: str | None = None,
+        service_token: str | None = None,
+        request_id: str | None = None,
+    ) -> dict[str, Any]:
+        assert (run_lease is None) != (service_token is None)
         return {
             "provider": "openai",
             "model": "mock",
@@ -227,7 +259,10 @@ async def test_summarize_empty_run_config_uses_code_defaults(monkeypatch: pytest
             "text": "long text",
             "runConfig": _run_config(**{"model-config": {}}),
         },
-        headers={"Authorization": "Bearer xihe-agent-test-token"},
+        headers={
+            "Authorization": "Bearer xihe-agent-test-token",
+            "X-Run-Token": make_run_lease(run_id="r-sum", session_id="s-sum", workspace_id=None),
+        },
     )
 
     assert response.status_code == 200
@@ -250,7 +285,10 @@ async def test_summarize_without_run_config_fails_closed() -> None:
             "connectionRevision": 1,
             "text": "long text",
         },
-        headers={"Authorization": "Bearer xihe-agent-test-token"},
+        headers={
+            "Authorization": "Bearer xihe-agent-test-token",
+            "X-Run-Token": make_run_lease(run_id="r-sum", session_id="s-sum", workspace_id=None),
+        },
     )
 
     assert response.status_code == 400

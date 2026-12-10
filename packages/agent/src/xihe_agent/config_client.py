@@ -403,9 +403,22 @@ class ConfigClient:
         val = self.get(domain, key)
         return val is not None and val.lower() in ("true", "1", "yes")
 
-    async def redeem_provider_lease(self, payload: dict[str, Any], *, request_id: str | None = None) -> dict[str, Any]:
+    async def redeem_provider_lease(
+        self,
+        payload: dict[str, Any],
+        *,
+        run_lease: str | None = None,
+        service_token: str | None = None,
+        request_id: str | None = None,
+    ) -> dict[str, Any]:
         """Redeem a short-lived CP credential lease without persisting the key."""
-        return await redeem_provider_lease(self, payload, request_id=request_id)
+        return await redeem_provider_lease(
+            self,
+            payload,
+            run_lease=run_lease,
+            service_token=service_token,
+            request_id=request_id,
+        )
 
     @property
     def last_fetch(self) -> float:

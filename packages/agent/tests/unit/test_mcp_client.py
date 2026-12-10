@@ -10,6 +10,7 @@ import pytest
 from loguru import logger
 from mcp.shared.exceptions import MCPError
 from mcp.types import TextContent
+from run_lease_support import make_run_lease
 
 import xihe_agent.app_state as main
 from xihe_agent.adapters import mcp_client as mcp_client_module
@@ -128,11 +129,10 @@ def test_client_pins_stateless_protocol_generation():
 
 
 def test_request_headers_merges_static_and_dynamic():
-    manager = MCPClientManager(cp_url="http://localhost:12631", workspace_id="ws-1", api_token="tok")
+    manager = MCPClientManager(cp_url="http://localhost:12631", workspace_id="ws-1")
     headers = manager.request_headers({"X-Session-Id": "s1"})
     assert headers == {
         "X-Workspace-Id": "ws-1",
-        "Authorization": "Bearer tok",
         "X-Session-Id": "s1",
     }
 
@@ -271,6 +271,9 @@ class TestMCPAgentToolApproval:
                 "runId": "run-1",
             }
         )
+        context.metadata["runLease"] = make_run_lease(
+            run_id="run-1", session_id="session-1", workspace_id="workspace-1"
+        )
         return context
 
     @pytest.fixture
@@ -298,6 +301,7 @@ class TestMCPAgentToolApproval:
         assert headers == {
             "X-Session-Id": "session-1",
             "X-Chat-Run-Id": "run-1",
+            "x-xh-run-lease": context.metadata["runLease"],
             # Canonical tool-call correlation header.
             "X-Tool-Call-Id": "item-1",
             "X-Originating-Tool-Call-Id": "provider-call-id-not-a-uuid",
@@ -345,6 +349,7 @@ class TestMCPAgentToolApproval:
         assert headers == {
             "X-Session-Id": "session-1",
             "X-Chat-Run-Id": "run-1",
+            "x-xh-run-lease": context.metadata["runLease"],
         }
 
     @pytest.mark.asyncio
@@ -405,6 +410,7 @@ class TestMCPAgentToolApproval:
             {
                 "X-Session-Id": "session-1",
                 "X-Chat-Run-Id": "run-1",
+                "x-xh-run-lease": context.metadata["runLease"],
                 "X-Tool-Call-Id": "spawn-item-1",
             },
         )
@@ -554,6 +560,9 @@ class TestSpawnAgentBudgetRefusal:
         context.metadata.update(
             {"sessionId": "session-budget", "workspaceId": "workspace-1", "runId": "run-1"}
         )
+        context.metadata["runLease"] = make_run_lease(
+            run_id="run-1", session_id="session-budget", workspace_id="workspace-1"
+        )
         return context
 
     @pytest.mark.asyncio
@@ -638,6 +647,9 @@ class TestRefusalCodeExtraction:
         context = AgentContext.empty("session-budget")
         context.metadata.update(
             {"sessionId": "session-budget", "workspaceId": "workspace-1", "runId": "run-1"}
+        )
+        context.metadata["runLease"] = make_run_lease(
+            run_id="run-1", session_id="session-budget", workspace_id="workspace-1"
         )
         return context
 
@@ -848,6 +860,9 @@ def _publishing_context(session_id: str = "session-gate") -> tuple[AgentContext,
             "runId": "run-1",
         }
     )
+    context.metadata["runLease"] = make_run_lease(
+        run_id="run-1", session_id=session_id, workspace_id="workspace-1"
+    )
     published: list[dict] = []
 
     async def publish(payload):
@@ -867,6 +882,9 @@ class TestMCPAgentToolPostGateApproval:
                 "workspaceId": "workspace-1",
                 "runId": "run-1",
             }
+        )
+        context.metadata["runLease"] = make_run_lease(
+            run_id="run-1", session_id="session-gate", workspace_id="workspace-1"
         )
         return context
 

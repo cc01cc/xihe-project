@@ -11,8 +11,9 @@ CC (notify-only, "just telling somebody") is deliberately NOT a field of the dis
 carrying both would make the model unsure whether it is assigning work or copying somebody, and that
 ambiguity is the one thing this batch must not add. A notify face gets its own tool when it is needed.
 
-Transport is CP's internal service-Bearer face; resolution of the display name happens in CP (the
-same roster ``MentionParser`` resolves against), and an unresolved name comes back as
+Transport is CP's run-scoped internal face authenticated by ``x-xh-run-lease``; resolution of the
+display name happens in CP (the same roster ``MentionParser`` resolves against), and an unresolved
+name comes back as
 ``reason=mention_unresolved`` — the parser's existing vocabulary, never a new code invented here.
 
 Gray-release seam, copied from the team-task board (task-188 MVP⑤): the client is injected as

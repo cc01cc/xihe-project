@@ -18,7 +18,7 @@ import httpx
 from loguru import logger
 
 from xihe_agent.mcp_shards import resolve_cp_url
-from xihe_agent.service_token import ServiceTokenMissingError, resolve_service_token
+from xihe_agent.run_lease import RunLeaseError, lease_headers, require_context_lease
 
 TOOL_AUDIT_PATH = "/internal/v1/agent/tool-audit"
 
@@ -60,13 +60,12 @@ async def report(
         return
     run_id, session_id = identity
     try:
-        token = resolve_service_token()
-    except ServiceTokenMissingError:
-        token = ""
-    if not token:
+        lease = require_context_lease(context, run_id=run_id, session_id=session_id)
+    except RunLeaseError as exc:
         logger.warning(
-            "[LIFECYCLE] service=agent event=tool_audit_unwired runId={} reason=no_service_token",
+            "[LIFECYCLE] service=agent event=tool_audit_unwired runId={} reason={}",
             run_id,
+            exc.code,
         )
         return
     payload = {
@@ -88,7 +87,7 @@ async def report(
             resp = await http.post(
                 url,
                 headers={
-                    "Authorization": f"Bearer {token}",
+                    **lease_headers(lease),
                     "X-Chat-Run-Id": run_id,
                     "X-Session-Id": session_id,
                 },

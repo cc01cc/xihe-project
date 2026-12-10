@@ -13,6 +13,7 @@ from typing import Any
 import pytest
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
+from run_lease_support import make_run_lease
 
 from xihe_agent.agent_runner.guidance import GuidanceConsumer, GuidanceInjectionModel
 from xihe_agent.agent_runner.langgraph_runner import LangGraphRunner
@@ -65,7 +66,11 @@ class RecordingConsumer(GuidanceConsumer):
     """GuidanceConsumer with the HTTP client replaced by scripted responses."""
 
     def __init__(self, script: list[tuple[int, list[dict[str, Any]]]]) -> None:
-        super().__init__(base_url="http://cp.test", service_token="svc", run_id="run-1")
+        super().__init__(
+            base_url="http://cp.test",
+            run_lease=make_run_lease(run_id="run-1", session_id="session-1", workspace_id=None),
+            run_id="run-1",
+        )
         self._script = script
         self.consumed: list[str] = []
 

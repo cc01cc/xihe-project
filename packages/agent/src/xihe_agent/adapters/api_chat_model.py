@@ -102,7 +102,7 @@ class ApiChatModel(BaseChatModel):
         fingerprint_enabled: bool = True,
         audit_tier: str = DEFAULT_AUDIT_TIER,
         cp_url: str | None = None,
-        run_token: str | None = None,
+        run_lease: str | None = None,
         run_id: str | None = None,
     ):
         super().__init__(cache=False)
@@ -117,12 +117,12 @@ class ApiChatModel(BaseChatModel):
         # all three; a partial set is a wiring bug, never a silent fall back to the
         # provider-direct credential path.
         dispatch = None
-        if cp_url or run_token or run_id:
-            if not (cp_url and run_token and run_id):
-                raise ValueError("cp_url / run_token / run_id must be supplied together")
+        if cp_url or run_lease or run_id:
+            if not (cp_url and run_lease and run_id):
+                raise ValueError("cp_url / run_lease / run_id must be supplied together")
             dispatch = CpDispatch(
                 cp_url=cp_url,
-                run_token=run_token,
+                run_lease=run_lease,
                 run_id=run_id,
                 connection_revision=grant.get("connectionRevision"),
             )

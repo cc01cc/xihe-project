@@ -41,7 +41,6 @@ from xihe_agent.llm.error_classification import (
 from xihe_agent.llm.models import _models_router
 from xihe_agent.llm.token_counter import TokenCounter
 from xihe_agent.mcp_shards import (
-    CP_API_TOKEN,
     CP_URL,
     MCP_RETRY_INTERVAL,
     MCP_URL,
@@ -82,6 +81,7 @@ from xihe_agent.runtime_limits import (  # noqa: F401 - re-exported
     _resolve_provider_fingerprint_enabled,
     _resolve_run_budget,
 )
+from xihe_agent.service_token import resolve_service_token
 
 # Re-exported so the route modules (and tests that patched `main.create_llm`
 # pre-split) keep the late-bound provider-construction semantics.
@@ -165,6 +165,7 @@ user_question_tool = UserQuestionTool()
 # PLAN-0588: one MCP tool context per workspace (replaces the process-bound
 # singleton). All readers go through the shard registry.
 mcp_shard_registry = ShardedMcpRegistry()
+CP_API_TOKEN = resolve_service_token()
 config_client = ConfigClient(
     cp_url=CP_URL,
     api_token=CP_API_TOKEN,
@@ -174,8 +175,8 @@ _models_router.bind(config_client)
 
 llm_config = LLMConfig.from_config_client(config_client)
 
-cp_context_service_client = CPContextServiceClient(base_url=CP_URL, api_token=CP_API_TOKEN)
-cp_event_store_client = CPEventStoreClient(base_url=CP_URL, api_token=CP_API_TOKEN)
+cp_context_service_client = CPContextServiceClient(base_url=CP_URL)
+cp_event_store_client = CPEventStoreClient(base_url=CP_URL)
 context_provider = EventSourcedContextProvider(cp_context_service_client)
 crash_recovery = CrashRecovery(cp_event_store_client)
 

@@ -81,6 +81,7 @@ from xihe_agent.llm.api_request import ApiRequestError, render_request, uses_rag
 from xihe_agent.llm.base import LLMConfig, parse_model_params
 from xihe_agent.llm.error_classification import LLM_PROVIDER_UNREACHABLE
 from xihe_agent.llm.vision_render import fetch_image_data_urls, normalize_image_refs
+from xihe_agent.run_lease import RunLeaseError, read_dispatch_lease
 from xihe_agent.run_overrides import _retired_run_override_fields
 from xihe_agent.tool_catalog import assemble_declared_tools
 
@@ -146,14 +147,14 @@ async def _close_guidance_consumer(consumer: GuidanceConsumer | None) -> None:
         logger.warning("guidance consumer close failed: {}", e)
 
 
-def _run_scoped_event_store(run_token: str):
+def _run_scoped_event_store(run_lease: str):
     """The run's view of the CP event store; module-level so tests can substitute it."""
-    return cp_event_store_client.with_token(run_token)
+    return cp_event_store_client.with_run_lease(run_lease)
 
 
-def _run_scoped_context_provider(run_token: str):
+def _run_scoped_context_provider(run_lease: str):
     """The run's view of the CP context provider; module-level so tests can substitute it."""
-    return EventSourcedContextProvider(cp_context_service_client.with_token(run_token))
+    return EventSourcedContextProvider(cp_context_service_client.with_run_lease(run_lease))
 
 
 @router.post(
@@ -194,19 +195,29 @@ async def chat(request: Request):
     # CP at dispatch. There is deliberately no fallback to the instance service token: an absent
     # token means the caller is not a CP dispatch, and serving it would keep the old anonymous
     # instance identity alive (the exact thing this card removes).
-    run_token: str = (request.headers.get("X-Run-Token") or "").strip()
-    if not run_token:
+    try:
+        lease = read_dispatch_lease(
+            request.headers,
+            run_id=run_id,
+            session_id=session_id,
+            workspace_id=workspace_id,
+        )
+    except RunLeaseError as exc:
         logger.warning(
-            "Chat rejected requestId={} runId={} code=RUN_TOKEN_MISSING", request_id, run_id
+            "Chat rejected requestId={} runId={} code={}", request_id, run_id, exc.code
         )
         return problem_details(
-            request_id, 401, "RUN_TOKEN_MISSING", "Run credential is missing from the dispatch"
+            request_id,
+            403 if exc.code == "RUN_LEASE_SCOPE_DENIED" else 401,
+            exc.code,
+            "Run credential is missing or invalid for this dispatch",
         )
-    # Process-level singletons keep the instance credential for channels with no run subject
-    # (startup crash recovery). Everything THIS run sends to CP uses the run's own credential;
-    # these two seams are what tests substitute.
-    run_event_store = _run_scoped_event_store(run_token)
-    run_context_provider = _run_scoped_context_provider(run_token)
+    run_lease = lease.token
+    # The process-level clients hold no credential of their own. This run gets views bound to
+    # its Lease; runless paths (startup crash recovery) fail closed instead of falling back.
+    # These two seams are what tests substitute.
+    run_event_store = _run_scoped_event_store(run_lease)
+    run_context_provider = _run_scoped_context_provider(run_lease)
     # PLAN-0660 T5.16 (LD-16=A): CP marks a spawned (child) run with the parent run's id so
     # ask_user can refuse at the door. Additive/optional — absent or blank means a root run, and
     # the pre-T5.16 CP never sends this key.
@@ -369,6 +380,7 @@ async def chat(request: Request):
                 "model": model_override,
                 "connectionRevision": connection_revision,
             },
+            run_lease=run_lease,
             request_id=request_id,
         )
         if (
@@ -447,7 +459,7 @@ async def chat(request: Request):
         "workspace_id": workspace_id,
         "run_id": run_id,
         "parent_run_id": parent_run_id,
-        "run_token": run_token,
+        "run_lease": run_lease,
         "user_id": user_id,
         "user_name": user_name,
         "instructions": instructions,

@@ -82,13 +82,13 @@ async def test_agent_uses_only_the_cp_http_boundary() -> None:
     fixture = LocalCPFixture()
     cp_url = await fixture.start()
     try:
+        lease = "xhlease.v1.fixture-payload.fixture-signature"
         manager = MCPClientManager(
             cp_url=cp_url,
             server_name="cp",
             workspace_id="ws-wire",
-            api_token="agent-token",
         )
-        await manager.initialize()
+        await manager.initialize(headers={"x-xh-run-lease": lease})
 
         assert manager.initialized is True
         assert [tool.spec.name for tool in manager.tools] == ["cp_echo"]
@@ -101,7 +101,8 @@ async def test_agent_uses_only_the_cp_http_boundary() -> None:
         assert not any(request[0] == "GET" for request in fixture.requests)
         assert all(request[1] == "/api/v1/mcp" for request in fixture.requests)
         assert all("remote" not in request[1].lower() for request in fixture.requests)
-        assert all(request[2]["authorization"] == "Bearer agent-token" for request in fixture.requests)
+        assert all("authorization" not in request[2] for request in fixture.requests)
+        assert all(request[2]["x-xh-run-lease"] == lease for request in fixture.requests)
         assert all(request[2]["x-workspace-id"] == "ws-wire" for request in fixture.requests)
         # 无会话世代：每个请求自带协议版本与方法头（SDK v2 modern 信封）。
         assert all(request[2]["mcp-protocol-version"] == "2026-07-28" for request in fixture.requests)

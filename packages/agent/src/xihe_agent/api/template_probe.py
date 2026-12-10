@@ -29,6 +29,7 @@ from xihe_agent.api.shared import problem_details, verify_api_token
 from xihe_agent.llm.api_request import CHAT_TYPES, ApiRequestError, render_request
 from xihe_agent.llm.api_sender import ApiSender, CpDispatch
 from xihe_agent.llm.error_classification import LLM_PROVIDER_INVALID_RESPONSE
+from xihe_agent.service_token import resolve_service_token
 
 router = APIRouter()
 
@@ -192,7 +193,7 @@ async def template_probe(request: Request) -> JSONResponse:
         # task-1284: the probe holds no chat run, so it hands CP the connection-scoped
         # lease and CP resolves the connection/credential/apiType. The body is still
         # rendered here (the template is Agent-owned); the credential never leaves CP.
-        from xihe_agent.app_state import CP_API_TOKEN, CP_URL
+        from xihe_agent.app_state import CP_URL
 
         grant = {
             "operation": "chat",
@@ -204,7 +205,7 @@ async def template_probe(request: Request) -> JSONResponse:
         dispatch = CpDispatch(
             cp_url=CP_URL,
             lease=payload.credential_lease,
-            service_token=CP_API_TOKEN,
+            service_token=resolve_service_token(),
             connection_revision=payload.connection_revision,
         )
         result = await _run_probe(grant, payload, request_id, dispatch=dispatch)

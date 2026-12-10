@@ -18,6 +18,7 @@ from types import SimpleNamespace
 
 import pytest
 from langchain_core.messages import AIMessage
+from run_lease_support import make_run_lease
 
 import xihe_agent.agent_runner.langgraph_runner as langgraph_runner_module
 import xihe_agent.agent_runner.team_task_client as team_task_client_module
@@ -26,6 +27,7 @@ from xihe_agent.adapters.team_task_tools import (
     TeamTaskUpdateTool,
 )
 from xihe_agent.agent_runner import LangGraphRunner
+from xihe_agent.agent_runner import conditional_faces as conditional_faces_module
 from xihe_agent.agent_runner.team_task_client import (
     CODE_PROTOCOL,
     TeamTaskMcpError,
@@ -87,6 +89,9 @@ def _context() -> AgentContext:
     context = AgentContext.empty("session-1")
     context.metadata.update(
         {"runId": "run-1", "sessionId": "session-1", "workspaceId": "workspace-1"}
+    )
+    context.metadata["runLease"] = make_run_lease(
+        run_id="run-1", session_id="session-1", workspace_id="workspace-1"
     )
     return context
 
@@ -158,7 +163,6 @@ async def test_runner_injects_client_when_cp_configured(monkeypatch):
             yield _llm_usage_event("m0")
 
     monkeypatch.setenv("XIHE_CP_URL", "http://cp:12631")
-    monkeypatch.setattr(team_task_client_module, "_resolve_api_token", lambda: "token-1")
     monkeypatch.setattr(langgraph_runner_module, "build_react_graph", lambda _model, tools, **_kwargs: FakeAgent())
     context = _context()
     runner = LangGraphRunner(model_factory=lambda _model: object())
@@ -204,10 +208,14 @@ async def test_runner_skips_injection_when_assembly_fails(monkeypatch):
     seen: list = []
     monkeypatch.setenv("XIHE_CP_URL", "http://cp:12631")
 
-    def _boom():
-        raise RuntimeError("token resolution unavailable")
+    def _boom(_context):
+        raise RuntimeError("client assembly unavailable")
 
-    monkeypatch.setattr(team_task_client_module, "_resolve_api_token", _boom)
+    monkeypatch.setattr(
+        conditional_faces_module,
+        "GRANT_SET",
+        (("team_task", TEAM_TASK_CLIENT_KEY, _boom, lambda: []),),
+    )
     monkeypatch.setattr(langgraph_runner_module, "build_react_graph", lambda _model, tools, **_kwargs: FakeAgent())
     context = _context()
     runner = LangGraphRunner(model_factory=lambda _model: object())
@@ -227,7 +235,7 @@ async def test_client_wraps_flat_row_as_task(stub_manager):
     stub_manager.result = _ok_result(_row())
     context = _context()
     client = build_team_task_client(
-        context, environ={"XIHE_CP_URL": "http://cp:12631"}, api_token="token-1"
+        context, environ={"XIHE_CP_URL": "http://cp:12631"}
     )
     assert client is not None
 
@@ -237,20 +245,21 @@ async def test_client_wraps_flat_row_as_task(stub_manager):
     manager = stub_manager.instances[0]
     assert manager.kwargs["cp_url"] == "http://cp:12631/api/v1/mcp"
     assert manager.kwargs["workspace_id"] == "workspace-1"
-    assert manager.kwargs["api_token"] == "token-1"
+    assert "api_token" not in manager.kwargs
     name, arguments, headers = manager.calls[0]
     assert name == "team_task_create"
     assert arguments == {"subject": "Wire the board client"}
     # per-call identity headers are read at call time from the run context
     assert headers["X-Session-Id"] == "session-1"
     assert headers["X-Chat-Run-Id"] == "run-1"
+    assert headers["x-xh-run-lease"] == context.metadata["runLease"]
 
 
 @pytest.mark.asyncio
 async def test_client_passes_list_shape_through(stub_manager):
     stub_manager.result = _ok_result({"tasks": [_row(), _row(taskNo=8)]})
     client = build_team_task_client(
-        _context(), environ={"XIHE_CP_URL": "http://cp:12631"}, api_token="t"
+        _context(), environ={"XIHE_CP_URL": "http://cp:12631"}
     )
 
     result = await client("team_task_list", {})
@@ -262,7 +271,7 @@ async def test_client_passes_list_shape_through(stub_manager):
 async def test_client_raises_cp_code_verbatim_on_is_error(stub_manager):
     stub_manager.result = _ok_result({"code": "TEAM_TASK_CONFLICT"}, is_error=True)
     client = build_team_task_client(
-        _context(), environ={"XIHE_CP_URL": "http://cp:12631"}, api_token="t"
+        _context(), environ={"XIHE_CP_URL": "http://cp:12631"}
     )
 
     with pytest.raises(TeamTaskMcpError) as err:
@@ -288,7 +297,7 @@ async def test_client_raises_cp_code_verbatim_on_is_error(stub_manager):
 async def test_client_propagates_transport_errors(stub_manager):
     stub_manager.error = ConnectionError("cp unreachable")
     client = build_team_task_client(
-        _context(), environ={"XIHE_CP_URL": "http://cp:12631"}, api_token="t"
+        _context(), environ={"XIHE_CP_URL": "http://cp:12631"}
     )
 
     with pytest.raises(ConnectionError):
@@ -310,7 +319,7 @@ async def test_client_propagates_transport_errors(stub_manager):
 async def test_client_reports_missing_structured_content_as_protocol(stub_manager):
     stub_manager.result = _ok_result(None)
     client = build_team_task_client(
-        _context(), environ={"XIHE_CP_URL": "http://cp:12631"}, api_token="t"
+        _context(), environ={"XIHE_CP_URL": "http://cp:12631"}
     )
 
     with pytest.raises(TeamTaskMcpError) as err:
@@ -335,7 +344,6 @@ async def test_runner_registers_faces_when_client_wired(monkeypatch):
         return FakeAgent()
 
     monkeypatch.setenv("XIHE_CP_URL", "http://cp:12631")
-    monkeypatch.setattr(team_task_client_module, "_resolve_api_token", lambda: "token-1")
     monkeypatch.setattr(langgraph_runner_module, "build_react_graph", _fake_graph)
     context = _context()
     runner = LangGraphRunner(model_factory=lambda _model: object())
@@ -393,7 +401,6 @@ async def test_create_end_to_end_through_the_run_table(monkeypatch, stub_manager
 
     stub_manager.result = _ok_result(_row())
     monkeypatch.setenv("XIHE_CP_URL", "http://cp:12631")
-    monkeypatch.setattr(team_task_client_module, "_resolve_api_token", lambda: "token-1")
     monkeypatch.setattr(langgraph_runner_module, "build_react_graph", _fake_graph)
     context = _context()
     runner = LangGraphRunner(model_factory=lambda _model: object())
@@ -412,5 +419,6 @@ async def test_create_end_to_end_through_the_run_table(monkeypatch, stub_manager
     assert arguments == {"subject": "End to end card"}
     assert headers["X-Session-Id"] == "session-1"
     assert headers["X-Chat-Run-Id"] == "run-1"
+    assert headers["x-xh-run-lease"] == context.metadata["runLease"]
     # LCToolAdapter stamps the per-call tool identity before executing.
     assert headers["X-Tool-Call-Id"]

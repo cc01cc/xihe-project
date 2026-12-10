@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
+from run_lease_support import make_run_lease
 
 from xihe_agent.llm.api_request import ApiRequestError, chat_type
 from xihe_agent.llm.api_sender import ApiSender, CpDispatch
@@ -128,7 +129,15 @@ async def test_hostile_env_proxy_cannot_intercept_cp_dispatch(monkeypatch: pytes
             grant("http://127.0.0.1:1/provider"),
             "request-proxy-isolation",
             3,
-            dispatch=CpDispatch(cp_url=cp_url, run_token="fixture-run-token", run_id="fixture-run-id"),
+            dispatch=CpDispatch(
+                cp_url=cp_url,
+                run_lease=make_run_lease(
+                    run_id="fixture-run-id",
+                    session_id="fixture-session",
+                    workspace_id=None,
+                ),
+                run_id="fixture-run-id",
+            ),
         )
         parts = [part async for part in sender.stream(BODY)]
 

@@ -23,6 +23,8 @@ from langchain_core.messages import HumanMessage
 from langchain_core.outputs import ChatResult
 from loguru import logger
 
+from xihe_agent.run_lease import lease_headers, parse_run_lease
+
 GUIDANCE_INJECT_KEY_HEADER = "Idempotency-Key"
 GUIDANCE_ALREADY_EXPIRED = "GUIDANCE_ALREADY_TERMINAL_EXPIRED"
 ENVELOPE_PREFIX = "[guidance]"
@@ -61,16 +63,17 @@ class GuidanceConsumer:
     the CP idempotency key, and the terminal-expired 409 stop signal.
     """
 
-    def __init__(self, base_url: str, service_token: str, run_id: str,
+    def __init__(self, base_url: str, run_lease: str, run_id: str,
                  timeout: float = 30.0) -> None:
         self._base_url = base_url.rstrip("/")
         self._run_id = run_id
+        lease = parse_run_lease(run_lease)
         # Internal CP only: never read env proxies (PLAN-0539).
         self._client = httpx.AsyncClient(timeout=timeout, trust_env=False)
         self._headers = {
             "Accept": "application/json",
-            "Authorization": f"Bearer {service_token}",
             "Content-Type": "application/json",
+            **lease_headers(lease),
         }
         self.injected_ids: set[str] = set()
 

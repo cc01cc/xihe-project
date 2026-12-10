@@ -8,31 +8,30 @@ import httpx
 
 from xihe_agent.interfaces.event import Event
 from xihe_agent.interfaces.event_store import EventStore
+from xihe_agent.run_lease import RunLeaseError, lease_headers, parse_run_lease
 
 
 class CPContextServiceClient:
     """Client for fetching `AgentContext` snapshots from CP."""
 
-    def __init__(self, base_url: str, api_token: str) -> None:
+    def __init__(self, base_url: str) -> None:
         self._base_url = base_url.rstrip("/")
-        self._api_token = api_token
+        self._run_lease: str | None = None
         # Internal CP only: never read env proxies (PLAN-0539) — `trust_env`
         # parses NO_PROXY entries and a malformed one aborts construction.
         self._client = httpx.AsyncClient(timeout=30.0, trust_env=False)
 
-    def with_token(self, api_token: str) -> "CPContextServiceClient":
-        """A view of this client that authenticates with `api_token` (task-1231).
+    def with_run_lease(self, run_lease: str) -> "CPContextServiceClient":
+        """A view of this client bound to one run Lease.
 
-        The process-level singleton keeps the instance credential for the channels that have no
-        run subject (startup crash recovery); a chat run takes a per-run credential through this
-        view, which shares the underlying connection pool. Nothing here falls back: a blank token
-        is the caller's bug and fails closed at construction.
+        The process-level singleton has no credential of its own: a CP context
+        endpoint is run-scoped and a runless caller must fail closed. The run
+        view shares the underlying connection pool.
         """
-        if not isinstance(api_token, str) or not api_token.strip():
-            raise ValueError("run token is required for a run-scoped CP context client")
+        lease = parse_run_lease(run_lease)
         clone = object.__new__(type(self))
         clone.__dict__.update(self.__dict__)
-        clone._api_token = api_token
+        clone._run_lease = lease.token
         return clone
 
     async def get_context_snapshot(
@@ -95,28 +94,26 @@ class CPContextServiceClient:
         return response.json()
 
     def _headers(self) -> dict[str, str]:
-        return {
-            "Accept": "application/json",
-            "Authorization": f"Bearer {self._api_token}",
-        }
+        if self._run_lease is None:
+            raise RunLeaseError("RUN_LEASE_MISSING", "CP context client has no run Lease")
+        return {"Accept": "application/json", **lease_headers(self._run_lease)}
 
 
 class CPEventStoreClient(EventStore):
     """Client that appends domain events to the CP Event Store."""
 
-    def __init__(self, base_url: str, api_token: str) -> None:
+    def __init__(self, base_url: str) -> None:
         self._base_url = base_url.rstrip("/")
-        self._api_token = api_token
+        self._run_lease: str | None = None
         # Internal CP only: never read env proxies (PLAN-0539).
         self._client = httpx.AsyncClient(timeout=30.0, trust_env=False)
 
-    def with_token(self, api_token: str) -> "CPEventStoreClient":
-        """Per-run view; see `CPContextServiceClient.with_token` (task-1231)."""
-        if not isinstance(api_token, str) or not api_token.strip():
-            raise ValueError("run token is required for a run-scoped CP event store client")
+    def with_run_lease(self, run_lease: str) -> "CPEventStoreClient":
+        """Per-run view; see `CPContextServiceClient.with_run_lease`."""
+        lease = parse_run_lease(run_lease)
         clone = object.__new__(type(self))
         clone.__dict__.update(self.__dict__)
-        clone._api_token = api_token
+        clone._run_lease = lease.token
         return clone
 
     async def append(self, event: Event) -> Event:
@@ -178,10 +175,12 @@ class CPEventStoreClient(EventStore):
         return response.json()["sequence"]
 
     def _headers(self) -> dict[str, str]:
+        if self._run_lease is None:
+            raise RunLeaseError("RUN_LEASE_MISSING", "CP event store client has no run Lease")
         return {
             "Accept": "application/json",
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {self._api_token}",
+            **lease_headers(self._run_lease),
         }
 
     def _event_to_dict(self, event: Event) -> dict[str, Any]:

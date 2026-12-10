@@ -22,6 +22,7 @@ from uuid import uuid4
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.base import empty_checkpoint
+from run_lease_support import make_run_lease
 
 from xihe_agent.adapters.approval_tool import (
     REQUEST_APPROVAL_ENVELOPE_VERSION,
@@ -49,7 +50,7 @@ ANSWER_CANARY = "g3a-answer-canary-9c41"
 def _saver(*, tool_specs: tuple[ToolSpec, ...] = ()) -> CpAgentCheckpointSaver:
     saver = CpAgentCheckpointSaver(
         cp_url="http://cp.invalid",
-        service_token="test-token",
+        run_lease=make_run_lease(run_id="run-fixture", session_id="session-fixture", workspace_id="ws-1"),
         session_id=str(uuid4()),
         user_id=str(uuid4()),
         workspace_id=str(uuid4()),

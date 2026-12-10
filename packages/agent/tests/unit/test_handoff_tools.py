@@ -16,6 +16,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+from run_lease_support import make_run_lease
 
 from xihe_agent.adapters.handoff_tools import (
     CODE_CLIENT_UNAVAILABLE,
@@ -40,13 +41,16 @@ def _context(run_id: str | None = RUN_ID, client=None):
     metadata = {}
     if run_id is not None:
         metadata["runId"] = run_id
+        metadata["runLease"] = make_run_lease(
+            run_id=run_id, session_id="session-fixture", workspace_id=None
+        )
     if client is not None:
         metadata[HANDOFF_CLIENT_KEY] = client
     return SimpleNamespace(metadata=metadata)
 
 
 def _client(run_id: str | None = RUN_ID):
-    return build_handoff_client(_context(run_id), environ={"XIHE_CP_URL": CP}, api_token="tok")
+    return build_handoff_client(_context(run_id), environ={"XIHE_CP_URL": CP})
 
 
 # ── gray seam ────────────────────────────────────────────────────────────────────────────────────
@@ -59,7 +63,7 @@ def test_base_url_gate_requires_an_explicit_cp(monkeypatch=None):
 
 
 def test_builder_stays_unwired_without_cp_or_run():
-    assert build_handoff_client(_context(), environ={}, api_token="tok") is None
+    assert build_handoff_client(_context(), environ={}) is None
     assert build_handoff_client(_context(run_id=None), environ={"XIHE_CP_URL": CP}) is None
 
 

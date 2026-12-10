@@ -19,6 +19,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
+from run_lease_support import make_run_lease
 
 from xihe_agent.agent_runner.checkpoint_saver import CpAgentCheckpointSaver
 from xihe_agent.agent_runner.checkpoint_types import (
@@ -675,7 +676,7 @@ def test_barrier_node_name_matches_checkpoint_allowlist() -> None:
 def _saver_for_projection() -> CpAgentCheckpointSaver:
     return CpAgentCheckpointSaver(
         cp_url="http://cp.invalid",
-        service_token="test-token",
+        run_lease=make_run_lease(run_id="run-fixture", session_id="session-fixture", workspace_id="ws-1"),
         session_id="session-1",
         user_id="user-1",
         workspace_id="workspace-1",

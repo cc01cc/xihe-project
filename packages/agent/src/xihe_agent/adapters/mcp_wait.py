@@ -27,6 +27,7 @@ from xihe_agent.adapters.approval_tool import (
 )
 from xihe_agent.interfaces.context import AgentContext
 from xihe_agent.interfaces.tool import CheckpointSafeToolSchema, normalize_tool_refusal_code
+from xihe_agent.run_lease import RunLeaseError, lease_headers, require_context_lease
 
 STATELESS_PROTOCOL_VERSION = "2026-07-28"
 
@@ -223,6 +224,7 @@ def _context_headers(
     headers: dict[str, str] = {}
     if context is not None:
         metadata = context.metadata
+        headers.update(_run_lease_headers(context))
         session_id = metadata.get("sessionId")
         run_id = metadata.get("runId")
         if session_id:
@@ -254,6 +256,22 @@ def _context_headers(
     # T1.9：per-call 值随工具调用单独携带（CP 校验后采纳为最高优先输入）。
     headers.update(_per_call_timeout_header(context, tool_name))
     return headers
+
+
+def _run_lease_headers(context: AgentContext) -> dict[str, str]:
+    metadata = context.metadata
+    try:
+        lease = require_context_lease(
+            context,
+            run_id=metadata.get("runId"),
+            session_id=metadata.get("sessionId"),
+            workspace_id=metadata.get("workspaceId"),
+        )
+    except RunLeaseError:
+        if metadata.get("runId"):
+            raise
+        return {}
+    return lease_headers(lease)
 
 
 APPROVAL_REQUIRED_CODE = "APPROVAL_REQUIRED"

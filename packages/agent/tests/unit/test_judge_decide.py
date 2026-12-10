@@ -189,6 +189,8 @@ def test_default_sender_factory_dispatches_through_cp_with_injected_timeout(monk
             assert isinstance(dispatch, CpDispatch)
             assert dispatch.lease == "lease-token"
             assert dispatch.run_id is None
+            assert dispatch.service_token == "agent-service-token"
+            assert dispatch.run_lease is None
             return cls(NativeResponse(
                 text='{"speak": false}',
                 usage={"input_tokens": 1, "output_tokens": 1},
@@ -199,7 +201,11 @@ def test_default_sender_factory_dispatches_through_cp_with_injected_timeout(monk
             yield "text", "", self._response
 
     monkeypatch.setattr(judge_module, "ApiSender", _RecordingSender)
-    dispatch = CpDispatch(cp_url="http://cp", lease="lease-token", service_token="svc")
+    dispatch = CpDispatch(
+        cp_url="http://cp",
+        lease="lease-token",
+        service_token="agent-service-token",
+    )
 
     async def scenario():
         return await _run_judge(

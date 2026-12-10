@@ -10,6 +10,7 @@ import base64
 from typing import Any
 
 import pytest
+from run_lease_support import make_run_lease
 
 from xihe_agent.llm import vision_render
 from xihe_agent.llm.api_request import ApiRequestError
@@ -18,6 +19,8 @@ from xihe_agent.llm.vision_render import (
     fetch_image_data_urls,
     normalize_image_refs,
 )
+
+RUN_LEASE = make_run_lease(run_id="run-1", session_id="session-1", workspace_id="ws-1")
 
 PNG_BYTES = b"\x89PNG\r\n\x1a\nfixture"
 PNG_DATA_URL_PREFIX = "data:image/png;base64,"
@@ -90,12 +93,13 @@ def test_normalize_rejects_bad_refs(raw, code):
 async def test_fetch_builds_data_urls_and_uses_run_bound_route(monkeypatch):
     client = _patch_client(monkeypatch, [_FakeResponse(200, PNG_BYTES)])
     urls = await fetch_image_data_urls(
-        [_ref()], cp_url="http://cp.local/", service_token="svc", run_id="run-1", workspace_id="ws-1"
+        [_ref()], cp_url="http://cp.local/", run_lease=RUN_LEASE, run_id="run-1", workspace_id="ws-1"
     )
     assert urls == [PNG_DATA_URL_PREFIX + base64.b64encode(PNG_BYTES).decode("ascii")]
     url, headers = client.calls[0]
     assert url == "http://cp.local/internal/v1/attachments/att-1/content?runId=run-1"
-    assert headers["Authorization"] == "Bearer svc"
+    assert headers["x-xh-run-lease"] == RUN_LEASE
+    assert "Authorization" not in headers
     assert headers["X-Workspace-Id"] == "ws-1"
 
 
@@ -104,7 +108,7 @@ async def test_fetch_failures_do_not_degrade_to_text(monkeypatch, status):
     _patch_client(monkeypatch, [_FakeResponse(status)])
     with pytest.raises(ApiRequestError, match="LLM_VISION_ATTACHMENT_UNAVAILABLE"):
         await fetch_image_data_urls(
-            [_ref()], cp_url="http://cp.local", service_token="svc", run_id="run-1", workspace_id=None
+            [_ref()], cp_url="http://cp.local", run_lease=RUN_LEASE, run_id="run-1", workspace_id=None
         )
 
 
@@ -112,14 +116,14 @@ async def test_fetch_rejects_oversized_payload(monkeypatch):
     _patch_client(monkeypatch, [_FakeResponse(200, b"x" * (vision_render.MAX_IMAGE_BYTES + 1))])
     with pytest.raises(ApiRequestError, match="LLM_VISION_ATTACHMENT_TOO_LARGE"):
         await fetch_image_data_urls(
-            [_ref()], cp_url="http://cp.local", service_token="svc", run_id="run-1", workspace_id=None
+            [_ref()], cp_url="http://cp.local", run_lease=RUN_LEASE, run_id="run-1", workspace_id=None
         )
 
 
 async def test_fetch_empty_refs_makes_no_calls(monkeypatch):
     client = _patch_client(monkeypatch, [])
     assert await fetch_image_data_urls(
-        [], cp_url="http://cp.local", service_token="svc", run_id="run-1", workspace_id=None
+        [], cp_url="http://cp.local", run_lease=RUN_LEASE, run_id="run-1", workspace_id=None
     ) == []
     assert client.calls == []
 

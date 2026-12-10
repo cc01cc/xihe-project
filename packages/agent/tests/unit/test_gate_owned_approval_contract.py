@@ -26,6 +26,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from mcp.shared.exceptions import MCPError
 from mcp.types import TextContent
+from run_lease_support import make_run_lease
 
 from xihe_agent.adapters import mcp_client as mcp_client_module
 from xihe_agent.adapters.approval_tool import ApprovalAgentTool
@@ -118,6 +119,9 @@ def _publishing_context(session_id: str = "session-gate") -> tuple[AgentContext,
             "sessionId": session_id,
             "workspaceId": "workspace-1",
             "runId": "run-1",
+            "runLease": make_run_lease(
+                run_id="run-1", session_id=session_id, workspace_id="workspace-1"
+            ),
             "toolCallId": "item-1",
         }
     )

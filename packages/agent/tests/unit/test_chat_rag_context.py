@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from run_lease_support import make_run_lease
 from test_api_request_runtime import TYPES, VALUES, body, cp_recorder, grant, snapshot_request
 
 from xihe_agent import app_state
@@ -143,13 +144,18 @@ async def _chat_response(monkeypatch, data):
         )
         monkeypatch.setattr(app_state.config_client, "redeem_provider_lease", redeem)
         monkeypatch.setattr(route, "CP_URL", base)
+        lease = make_run_lease(
+            run_id=str(data.get("runId") or "run-fixture"),
+            session_id=str(data.get("sessionId") or "default"),
+            workspace_id=data.get("workspaceId"),
+        )
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent-fixture") as client:
             response = await client.post(
                 "/internal/v1/agent/chat",
                 json=data,
                 headers={
                     "Authorization": f"Bearer {app_state.CP_API_TOKEN}",
-                    "X-Run-Token": "run-token-fixture",
+                    "X-Run-Token": lease,
                 },
             )
     return response, context, captures, seen_headers, redeem, append
@@ -172,7 +178,8 @@ async def test_chat_consumes_run_rag_context_without_db_lookup(monkeypatch, rag_
     assert '"outcome": "success"' in response.text
     assert f'"state": "{"ready" if rag_context else "empty"}"' in response.text
     assert len(captures) == 1
-    assert seen_headers[0]["authorization"] == "Bearer run-token-fixture"
+    assert seen_headers[0]["x-xh-run-lease"].startswith("xhlease.v1.")
+    assert "authorization" not in seen_headers[0]
     assert "api-key" not in seen_headers[0] and "x-api-key" not in seen_headers[0]
     wire = captures[0][2]
     assert wire["messages"][0] == {"role": "system", "content": data["instructions"]}

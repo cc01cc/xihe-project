@@ -37,6 +37,7 @@ from xihe_agent.llm.native_response import (  # noqa: F401 - re-exported for exi
 from xihe_agent.llm.stream_parser import StreamParser
 from xihe_agent.llm.transport_metrics import TransportMetricsCollector
 from xihe_agent.outbound_proxy import internal_hop_trust_env
+from xihe_agent.run_lease import RunLeaseError, lease_headers, parse_run_lease
 
 __all__ = [
     "AUDIT_ONLY_USAGE_COUNTERS",
@@ -82,17 +83,19 @@ class CpDispatch:
     credential, endpoint validation and auth-header construction (D-1956). ``run_id``
     is the identity carrier CP resolves the connection and revision from.
 
-    task-1284: callers that hold no chat run (the judge and the template probe) carry a
-    connection-scoped ``lease`` instead, authenticating with the CP service token. Exactly
-    one identity is used; ``lease`` wins when set, otherwise the run fields apply.
+    Run-scoped callers authenticate with a run Lease. The judge and template
+    probe have no run context, so they are the only callers allowed to set
+    ``service_token``; the sender rejects it when ``run_id`` is present.
+    ``lease`` is the provider credential lease carried in the body; it is never
+    an identity credential.
     """
 
     cp_url: str
-    run_token: str | None = None
+    run_lease: str | None = None
+    service_token: str | None = None
     run_id: str | None = None
     connection_revision: int | None = None
     lease: str | None = None
-    service_token: str | None = None
 
 
 def tools_non_empty(body: dict[str, Any]) -> bool:
@@ -209,23 +212,33 @@ class ApiSender:
         self.headers: dict[str, str] = {}
         if dispatch is not None:
             # task-1202 / D-1956: CP owns the provider credential, endpoint and
-            # auth header. task-1284: a connection-scoped lease carries its own
-            # identity (no chat run), so it authenticates with the CP service
-            # token instead of a run token.
-            if dispatch.lease:
-                if not dispatch.service_token:
-                    raise ApiRequestError("SERVICE_TOKEN_MISSING", 401)
-                token = dispatch.service_token
+            # auth header. Run-scoped callers authenticate with the run Lease;
+            # the only service-token callers are the connection-scoped
+            # judge/template-probe hops, and they must not carry a run id.
+            if dispatch.run_lease and dispatch.service_token:
+                raise ApiRequestError("CP_DISPATCH_CREDENTIAL_CONFLICT", 500)
+            if dispatch.service_token:
+                if dispatch.run_id:
+                    raise ApiRequestError("SERVICE_TOKEN_NOT_ALLOWED_FOR_RUN", 403)
+                self.url = dispatch.cp_url.rstrip("/") + "/internal/v1/llm/dispatch"
+                self.headers = {
+                    "Content-Type": "application/json",
+                    "X-Request-Id": request_id,
+                    "Authorization": f"Bearer {dispatch.service_token}",
+                }
             else:
-                if not dispatch.run_token or not dispatch.run_id:
-                    raise ApiRequestError("RUN_TOKEN_MISSING", 401)
-                token = dispatch.run_token
-            self.url = dispatch.cp_url.rstrip("/") + "/internal/v1/llm/dispatch"
-            self.headers = {
-                "Content-Type": "application/json",
-                "X-Request-Id": request_id,
-                "Authorization": f"Bearer {token}",
-            }
+                if not dispatch.run_lease:
+                    raise ApiRequestError("RUN_LEASE_MISSING", 401)
+                try:
+                    run_lease = parse_run_lease(dispatch.run_lease)
+                except RunLeaseError as exc:
+                    raise ApiRequestError(exc.code, 401) from exc
+                self.url = dispatch.cp_url.rstrip("/") + "/internal/v1/llm/dispatch"
+                self.headers = {
+                    "Content-Type": "application/json",
+                    "X-Request-Id": request_id,
+                    **lease_headers(run_lease),
+                }
 
     @classmethod
     def dispatch_via_cp(
@@ -236,10 +249,10 @@ class ApiSender:
         timeout: float,
         dispatch: CpDispatch,
     ) -> ApiSender:
-        """CP-mediated sender for callers without a chat run (judge / template probe, task-1284).
+        """CP-mediated sender for the judge / template-probe hops (task-1284).
 
         Named as a factory so the only literal construction site stays in the chat adapter and
-        this class; the judge/probe hold a connection-scoped lease and send through CP.
+        this class; the judge/probe have no run and use the explicit service-token whitelist.
         """
         return cls(api_type, grant, request_id, timeout, dispatch=dispatch)
 

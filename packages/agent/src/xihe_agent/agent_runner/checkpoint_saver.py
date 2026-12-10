@@ -39,6 +39,7 @@ from xihe_agent.interfaces.tool import (
     CheckpointSafeToolSchema,
     ToolSpec,
 )
+from xihe_agent.run_lease import lease_headers, parse_run_lease
 
 # Bounded readiness retry for pending writes whose checkpoint is not yet visible
 # to CP (see CheckpointNotFoundError). Total wait ~5s across the attempts.
@@ -63,7 +64,7 @@ class CpAgentCheckpointSaver(
         self,
         *,
         cp_url: str,
-        service_token: str,
+        run_lease: str,
         session_id: str,
         user_id: str,
         workspace_id: str,
@@ -76,13 +77,9 @@ class CpAgentCheckpointSaver(
         serde: Any | None = None,
     ) -> None:
         super().__init__(serde=serde)
-        if not isinstance(service_token, str) or not service_token.strip():
-            # task-1231 (D-1953): the checkpointer writes into CP under this run's identity.
-            # A blank token is a dispatch bug, not something to paper over with the instance
-            # credential — fail where the mistake is, not as a 403 three layers down.
-            raise ValueError("CpAgentCheckpointSaver requires a per-run service token")
+        lease = parse_run_lease(run_lease)
         self._base_url = cp_url.rstrip("/") + "/internal/v1/agent/checkpoints"
-        self._headers = {"Authorization": f"Bearer {service_token}"}
+        self._headers = lease_headers(lease)
         self._owner = {
             "sessionId": session_id,
             "userId": user_id,

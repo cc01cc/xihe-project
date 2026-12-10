@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from run_lease_support import make_run_lease
 
 import xihe_agent.app_state as app_state
 import xihe_agent.config_state as config_state
@@ -386,7 +387,11 @@ async def test_chat_request_fails_closed_with_config_unavailable_not_a_crash():
         headers={
             "Authorization": f"Bearer {app_state.CP_API_TOKEN}",
             "X-Chat-Run-Id": "run-config-unavailable",
-            "X-Run-Token": "run-token-fixture",
+            "X-Run-Token": make_run_lease(
+                run_id="run-config-unavailable",
+                session_id="s-config-unavailable",
+                workspace_id=None,
+            ),
         },
     )
 

@@ -130,7 +130,7 @@ async def empty_server() -> AsyncIterator[_FixtureServer]:
 
 async def test_discover_project_and_call_through_a_real_server(tool_server: _FixtureServer) -> None:
     manager = MCPClientManager(cp_url=tool_server.url, server_name="fixture",
-                               workspace_id="ws-fixture", api_token="fixture-token")
+                               workspace_id="ws-fixture")
     await manager.initialize()
 
     names = [tool.spec.name for tool in manager.tools]

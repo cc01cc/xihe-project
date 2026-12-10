@@ -27,6 +27,8 @@ from xihe_agent.llm.api_request import chat_type
 from xihe_agent.llm.api_sender import CpDispatch
 from xihe_agent.llm.base import LLMConfig, parse_model_params
 from xihe_agent.llm.summarize import summarize_with_llm
+from xihe_agent.run_lease import RunLeaseError, read_dispatch_lease
+from xihe_agent.service_token import resolve_service_token
 from xihe_agent.version import agent_version, build_commit
 
 router = APIRouter()
@@ -62,6 +64,34 @@ def _summarize_run_config(
     if snapshot is None:
         return None, "invalid"
     return snapshot, None
+
+
+def _summarize_identity(
+    request: Request,
+    *,
+    run_id: str,
+    session_id: str,
+    workspace_id: str | None,
+) -> tuple[str | None, str | None]:
+    """Return (run Lease, service token) for the summarize hop's two scopes.
+
+    A run id or a Lease header means the run-scoped contract: a missing,
+    expired or mismatched Lease fails closed. Manual compaction has neither,
+    so it uses the explicit connection-scoped service-token whitelist.
+    """
+    lease_header_present = any(
+        request.headers.get(name)
+        for name in ("X-Run-Token", "x-xh-run-lease", "X-XH-Run-Lease")
+    )
+    if run_id or lease_header_present:
+        lease = read_dispatch_lease(
+            request.headers,
+            run_id=run_id or None,
+            session_id=session_id or None,
+            workspace_id=workspace_id,
+        )
+        return lease.token, None
+    return None, resolve_service_token()
 
 
 @router.post("/internal/v1/agent/runs/{run_id}/cancel", dependencies=[Depends(verify_api_token)])
@@ -140,16 +170,31 @@ async def summarize(request: Request):
     credential_lease: str | None = data.get("credentialLease") or None
     provider_connection_id: str | None = data.get("providerConnectionId") or None
     connection_revision = data.get("connectionRevision")
-    # task-1203 / D-1956: this hop is CP→Agent, authorised by the inbound service
-    # token. The per-run token belongs to the Agent→CP direction, so when CP echoes
-    # one we reuse it for the outbound dispatch; absent just means "send under the
-    # CP-issued lease" (the redeem below is the actual authority).
-    run_token: str = (request.headers.get("X-Run-Token") or "").strip()
     text: str = data.get("text") or ""
     prior_summary: str | None = data.get("priorSummary") or None
     # PLAN-0590 spec §8: CP sends the run identity with the summarize hop.
     workspace_id: str | None = data.get("workspaceId") if isinstance(data.get("workspaceId"), str) else None
     user_id: str | None = data.get("userId") if isinstance(data.get("userId"), str) else None
+    try:
+        run_lease, service_token = _summarize_identity(
+            request,
+            run_id=run_id,
+            session_id=session_id,
+            workspace_id=workspace_id,
+        )
+    except RunLeaseError as exc:
+        logger.warning(
+            "[LIFECYCLE] service=agent event=summarize_rejected requestId={} runId={} code={}",
+            request_id,
+            run_id,
+            exc.code,
+        )
+        return problem_details(
+            request_id,
+            403 if exc.code == "RUN_LEASE_SCOPE_DENIED" else 401,
+            exc.code,
+            "Run credential is missing or invalid for this summarize hop",
+        )
 
     if not credential_lease:
         return problem_details(request_id, 400, "INVALID_REQUEST", "credentialLease is required")
@@ -182,7 +227,9 @@ async def summarize(request: Request):
                 "providerId": provider_override or "",
                 "model": model_override or "",
                 "connectionRevision": int(connection_revision or 0),
-            }
+            },
+            run_lease=run_lease,
+            service_token=service_token,
         )
     except Exception as exc:
         logger.warning(
@@ -213,8 +260,9 @@ async def summarize(request: Request):
     # provider credential in this process (D-1953).
     dispatch = CpDispatch(
         cp_url=CP_URL,
-        run_token=run_token,
-        run_id=run_id,
+        run_lease=run_lease,
+        service_token=service_token,
+        run_id=run_id or None,
         connection_revision=int(connection_revision or 0),
     )
     try:

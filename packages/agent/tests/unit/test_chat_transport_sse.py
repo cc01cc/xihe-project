@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from run_lease_support import make_run_lease
 
 import xihe_agent.api.chat as chat_api
 import xihe_agent.app_state as app_state
@@ -118,7 +119,9 @@ def stub_transport_runner(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     )
     monkeypatch.setattr(chat_api, "render_request", lambda *a, **k: {})
 
-    async def _redeem(payload: dict[str, Any], request_id: str | None = None) -> dict[str, Any]:
+    async def _redeem(
+        payload: dict[str, Any], *, run_lease: str, request_id: str | None = None
+    ) -> dict[str, Any]:
         return {
             "apiTypeId": _StubApiType.id,
             "apiTypeVersion": _StubApiType.version,
@@ -150,7 +153,7 @@ def test_transport_events_reach_sse_with_correlation(stub_transport_runner: None
         headers={
             "Authorization": "Bearer xihe-agent-test-token",
             "X-Chat-Run-Id": "run-transport-sse",
-            "X-Run-Token": "run-token-fixture",
+            "X-Run-Token": make_run_lease(run_id="run-transport-sse", session_id="s1", workspace_id=None),
             "X-Request-Id": "req-transport-sse",
         },
     ) as response:

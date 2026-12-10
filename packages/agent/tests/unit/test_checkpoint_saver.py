@@ -14,6 +14,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMe
 from langgraph.checkpoint.base import empty_checkpoint
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
+from run_lease_support import make_run_lease
 
 from xihe_agent.agent_runner import checkpoint_saver as checkpoint_saver_module
 from xihe_agent.agent_runner.checkpoint_saver import CheckpointNotFoundError, CpAgentCheckpointSaver
@@ -34,7 +35,7 @@ from xihe_agent.interfaces.tool import (
 def _saver(*, tool_specs: tuple[ToolSpec, ...] = ()) -> CpAgentCheckpointSaver:
     saver = CpAgentCheckpointSaver(
         cp_url="http://cp.invalid",
-        service_token="test-token",
+        run_lease=make_run_lease(run_id="run-fixture", session_id="session-fixture", workspace_id="ws-1"),
         session_id=str(uuid4()),
         user_id=str(uuid4()),
         workspace_id=str(uuid4()),

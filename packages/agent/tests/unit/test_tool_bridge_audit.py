@@ -5,6 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import pytest
+from run_lease_support import make_run_lease
 
 import xihe_agent.adapters.tool_bridge_audit as reporter
 
@@ -31,7 +32,12 @@ class _FakeClient:
 
 
 def _context(run_id: str | None = "run-1", session_id: str | None = "session-1"):
-    return SimpleNamespace(metadata={"runId": run_id, "sessionId": session_id})
+    metadata = {"runId": run_id, "sessionId": session_id}
+    if run_id and session_id:
+        metadata["runLease"] = make_run_lease(
+            run_id=run_id, session_id=session_id, workspace_id=None
+        )
+    return SimpleNamespace(metadata=metadata)
 
 
 def test_query_digest_is_stable_and_does_not_echo_the_text():
@@ -44,7 +50,6 @@ def test_query_digest_is_stable_and_does_not_echo_the_text():
 @pytest.mark.asyncio
 async def test_report_posts_a_bounded_summary(monkeypatch):
     requests: list[dict] = []
-    monkeypatch.setenv("XIHE_AGENT_API_TOKEN", "svc-token")
     monkeypatch.setenv("XIHE_CP_URL", "http://cp.test")
     monkeypatch.setattr(reporter.httpx, "AsyncClient",
                         lambda **_kwargs: _FakeClient(requests, _FakeResponse(200)))
@@ -64,13 +69,14 @@ async def test_report_posts_a_bounded_summary(monkeypatch):
     assert request["url"] == "http://cp.test/internal/v1/agent/tool-audit"
     assert request["headers"]["X-Chat-Run-Id"] == "run-1"
     assert request["headers"]["X-Session-Id"] == "session-1"
+    assert request["headers"]["x-xh-run-lease"].startswith("xhlease.v1.")
+    assert "Authorization" not in request["headers"]
     assert "query" not in request["json"]
     assert request["json"]["queryLength"] == len("create issue")
 
 
 @pytest.mark.asyncio
 async def test_a_transport_failure_is_logged_not_raised(monkeypatch):
-    monkeypatch.setenv("XIHE_AGENT_API_TOKEN", "svc-token")
     monkeypatch.setenv("XIHE_CP_URL", "http://cp.test")
 
     def broken(**_kwargs):

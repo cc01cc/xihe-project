@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from run_lease_support import make_run_lease
 
 from xihe_agent.context.store_client import CPContextServiceClient, CPEventStoreClient
 from xihe_agent.env_sanitize import sanitize_no_proxy_env, sanitize_no_proxy_value
@@ -70,7 +71,7 @@ def test_sanitize_leaves_clean_values_untouched() -> None:
 @pytest.mark.parametrize("client_type", [CPContextServiceClient, CPEventStoreClient])
 def test_internal_clients_ignore_env_proxies(client_type: type) -> None:
     """CP clients only talk to localhost, so they must not read proxy env at all."""
-    client = client_type(base_url="http://localhost:1", api_token="test-token")
+    client = client_type(base_url="http://localhost:1").with_run_lease(make_run_lease())
 
     # Both inspected attributes are the only observable effect of trust_env.
     assert client._client._trust_env is False  # noqa: SLF001 - asserting the setting itself

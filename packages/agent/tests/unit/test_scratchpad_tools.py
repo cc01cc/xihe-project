@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from run_lease_support import make_run_lease
 
 from xihe_agent.adapters.scratchpad_tools import (
     SCRATCHPAD_CLIENT_KEY,
@@ -217,7 +218,6 @@ async def test_cp_client_uses_logical_mcp_and_returns_the_notebook_metadata(
     client = scratchpad_client.build_scratchpad_client(
         context,
         environ={"XIHE_CP_URL": "http://cp.example"},
-        api_token="opaque-test-token",
     )
     assert client is not None
     result = await client("scratchpad_read", {"notebookId": "n-1", "mode": "lines"})
@@ -257,13 +257,60 @@ async def test_the_client_refuses_a_response_without_a_revision(
     )
 
     client = scratchpad_client.build_scratchpad_client(
-        _context(), environ={"XIHE_CP_URL": "http://cp.example"}, api_token="t"
+        _context(), environ={"XIHE_CP_URL": "http://cp.example"}
     )
     assert client is not None
     with pytest.raises(scratchpad_client.ScratchpadMcpError) as failure:
         await client("scratchpad_overview", {})
 
     assert failure.value.code == "SCRATCHPAD_PROTOCOL"
+
+
+@pytest.mark.asyncio
+async def test_the_client_forwards_the_run_lease_and_never_a_bearer_token(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    recorded: dict[str, Any] = {}
+
+    class FakeResult:
+        is_error = False
+        structured_content = {"notebooks": []}
+
+    class FakeManager:
+        def __init__(self, **_kwargs: Any) -> None:
+            pass
+
+        async def call_tool(
+            self, tool: str, arguments: dict[str, Any], headers: dict[str, str]
+        ) -> FakeResult:
+            recorded["call"] = (tool, arguments, headers)
+            return FakeResult()
+
+    monkeypatch.setattr(scratchpad_client, "MCPClientManager", FakeManager)
+    monkeypatch.setattr(
+        scratchpad_client,
+        "_resolve_tool_wait",
+        lambda *_args: type(
+            "Wait", (), {"seconds": 2, "tool_call_id": None, "source": "test"}
+        )(),
+    )
+    context = _context()
+    lease = make_run_lease(
+        run_id="run-1", session_id="session-1", workspace_id="workspace-1"
+    )
+    context.metadata.update(
+        {"runId": "run-1", "sessionId": "session-1", "runLease": lease}
+    )
+    client = scratchpad_client.build_scratchpad_client(
+        context, environ={"XIHE_CP_URL": "http://cp.example"}
+    )
+    assert client is not None
+
+    await client("scratchpad_overview", {})
+
+    headers = recorded["call"][2]
+    assert headers["x-xh-run-lease"] == lease
+    assert "Authorization" not in headers
 
 
 def test_tool_specs_have_fixed_names_and_no_owner_field() -> None:

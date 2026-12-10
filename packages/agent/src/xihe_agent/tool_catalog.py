@@ -27,10 +27,10 @@ from typing import Any
 
 from loguru import logger
 
+from xihe_agent.adapters import tool_bridge_audit
 from xihe_agent.interfaces.context import AgentContext
 from xihe_agent.interfaces.tool import BaseAgentTool, ToolSpec
 from xihe_agent.interfaces.tool_entity_refs import TOOL_RESULT_ENTITY_REFS_KEY
-from xihe_agent.adapters import tool_bridge_audit
 
 #: The one kill switch. Any value other than "0"/"false"/"off" keeps the bridge enabled.
 TOOL_SEARCH_ENABLED_ENV = "XIHE_TOOL_SEARCH_ENABLED"

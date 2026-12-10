@@ -40,12 +40,6 @@ class ScratchpadMcpError(RuntimeError):
         super().__init__(detail or code)
 
 
-def _api_token() -> str:
-    from xihe_agent.app_state import CP_API_TOKEN
-
-    return CP_API_TOKEN
-
-
 def _raise_scratchpad_error(result: Any) -> None:
     if not getattr(result, "is_error", False):
         return
@@ -68,20 +62,16 @@ def build_scratchpad_client(
     context: Any,
     *,
     environ: Mapping[str, str] | None = None,
-    api_token: str | None = None,
 ) -> ScratchpadClient | None:
     env = os.environ if environ is None else environ
     base_url = (env.get("XIHE_CP_URL") or "").strip().rstrip("/")
     if not base_url:
         return None
-    if api_token is None:
-        api_token = _api_token()
     workspace_id = str(context.metadata.get("workspaceId") or "")
     manager = MCPClientManager(
         cp_url=base_url + MCP_PATH,
         server_name="cp",
         workspace_id=workspace_id,
-        api_token=api_token,
     )
 
     async def client(tool: str, arguments: dict[str, Any]) -> dict[str, Any]:

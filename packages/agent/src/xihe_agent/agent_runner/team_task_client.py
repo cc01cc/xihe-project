@@ -92,13 +92,6 @@ def resolve_team_task_mcp_url(environ: Mapping[str, str] | None = None) -> str |
     return raw.rstrip("/") + _MCP_PATH
 
 
-def _resolve_api_token() -> str | None:
-    """服务鉴权令牌的单属主是 app_state（懒加载避免模块导入环与测试副作用）。"""
-    from xihe_agent.app_state import CP_API_TOKEN
-
-    return CP_API_TOKEN
-
-
 def _error_text(result: Any) -> str:
     blocks = getattr(result, "content", None) or []
     parts = [getattr(block, "text", "") for block in blocks]
@@ -137,21 +130,17 @@ def build_team_task_client(
     context: Any,
     *,
     environ: Mapping[str, str] | None = None,
-    api_token: str | None = None,
 ) -> TeamTaskClient | None:
     """Build the run-scoped team-task client callable; ``None` = stay gray.
 
     The returned closure binds the run's ``context`` by reference, so the
     per-call identity headers (``X-Session-Id` / ``X-Chat-Run-Id` /
-    ``X-Tool-Call-Id``) are read at call time — ``toolCallId`` rotates with
-    every tool invocation. ``api_token=None` resolves the process token from
-    its single owner (``app_state.CP_API_TOKEN``) lazily.
+    ``x-xh-run-lease`` / ``X-Tool-Call-Id``) are read at call time —
+    ``toolCallId`` rotates with every tool invocation.
     """
     mcp_url = resolve_team_task_mcp_url(environ)
     if mcp_url is None:
         return None
-    if api_token is None:
-        api_token = _resolve_api_token()
     workspace_id = None
     if context is not None:
         raw_ws = context.metadata.get("workspaceId")
@@ -161,7 +150,6 @@ def build_team_task_client(
         cp_url=mcp_url,
         server_name="cp",
         workspace_id=workspace_id,
-        api_token=api_token,
     )
 
     async def client(tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
