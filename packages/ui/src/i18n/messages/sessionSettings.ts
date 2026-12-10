@@ -295,6 +295,10 @@ export const messages = {
             configEditorBoundsRevision: "边界版本：{revision}",
             configEditorClampedBy: "被 {key} 窄化",
             configEditorGuardrail: "实例边界决定，会话不能放宽；此字段只读。",
+            guardrailMetaUnavailable: "本键缺少服务端元数据，暂按只读处理",
+            guardrailInstanceOnly: "仅实例层可设置",
+            guardrailEnvLocked: "由环境变量锁定",
+            guardrailAdminLocked: "由管理员锁定",
             configEditorDraftLabel: "编辑 {key} 的期望值",
             configEditorReset: "恢复继承",
             configEditorDiscardDraft: "撤销草稿",
@@ -637,6 +641,11 @@ export const messages = {
             configEditorBoundsSources: "Bound sources: {sources}",
             configEditorBoundsRevision: "Bounds revision: {revision}",
             configEditorClampedBy: "Narrowed by {key}",
+            guardrailMetaUnavailable:
+                "Server metadata is unavailable; this setting is read-only for now",
+            guardrailInstanceOnly: "Only configurable at the instance level",
+            guardrailEnvLocked: "Locked by an environment variable",
+            guardrailAdminLocked: "Locked by an administrator",
             configEditorGuardrail:
                 "Decided by the instance boundary; a session cannot widen it. This field is read-only.",
             configEditorDraftLabel: "Edit the desired value of {key}",

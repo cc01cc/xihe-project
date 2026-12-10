@@ -151,6 +151,33 @@ beforeEach(() => {
 });
 
 describe("task-1861 SessionConfigEditor", () => {
+    it.each([
+        ["INSTANCE_ONLY", "Only configurable at the instance level"],
+        ["ENV_LOCKED", "Locked by an environment variable"],
+        ["ADMIN_LOCKED", "Locked by an administrator"],
+        ["custom reason", "custom reason"],
+    ])("renders the guardrail reason %s", async (reason, expected) => {
+        requestMock.mockResolvedValue({
+            keys: [{ key: "agent-config.runMaxTurnsCeiling", overridable: false, reason }],
+        });
+        const wrapper = mountEditor();
+        await flushPromises();
+        const guardrail = wrapper.get(
+            '[data-testid="session-config-editor-guardrail-agent-config.runMaxTurnsCeiling"]',
+        );
+        expect(guardrail.text()).toContain(expected);
+        if (reason !== expected) expect(guardrail.text()).not.toContain(reason);
+    });
+
+    it("renders a localized reason when metadata is unavailable", async () => {
+        requestMock.mockResolvedValue({ keys: [] });
+        const wrapper = mountEditor();
+        await flushPromises();
+        expect(wrapper.text()).toContain(
+            "Server metadata is unavailable; this setting is read-only for now",
+        );
+        expect(wrapper.text()).not.toContain("meta-unavailable");
+    });
     it("renders only Run-consumed rows and never requests meta for a ghost row", async () => {
         const wrapper = mount(SessionConfigEditor, {
             props: { sessionId: SESSION_ID, snapshot: SNAPSHOT_WITH_FAKE_CONFIG },
@@ -234,7 +261,7 @@ describe("task-1861 SessionConfigEditor", () => {
                     '[data-testid="session-config-editor-guardrail-agent-config.runMaxTurnsCeiling"]',
                 )
                 .text(),
-        ).toContain("INSTANCE_ONLY");
+        ).toContain("Only configurable at the instance level");
     });
 
     it("PATCHes only changed keys with the current digest", async () => {

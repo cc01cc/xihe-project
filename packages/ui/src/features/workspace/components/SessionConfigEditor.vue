@@ -91,6 +91,21 @@ function sourceLabel(src: string): string {
     return key ? t(key) : src;
 }
 
+function guardrailReasonLabel(reason: string): string {
+    switch (reason) {
+        case "meta-unavailable":
+            return t("sessionSettings.guardrailMetaUnavailable");
+        case "INSTANCE_ONLY":
+            return t("sessionSettings.guardrailInstanceOnly");
+        case "ENV_LOCKED":
+            return t("sessionSettings.guardrailEnvLocked");
+        case "ADMIN_LOCKED":
+            return t("sessionSettings.guardrailAdminLocked");
+        default:
+            return reason;
+    }
+}
+
 /**
  * Snapshot keys are `domain.leaf`; meta is requested per domain, then merged into the
  * fully qualified key the snapshot uses. Never assume one domain is the whole surface.
@@ -505,7 +520,9 @@ async function reloadAfterConflict(): Promise<void> {
                     :data-testid="rowFieldTestId(row.key, 'guardrail')"
                 >
                     {{ t("sessionSettings.configEditorGuardrail") }}
-                    <template v-if="row.guardrailReason"> · {{ row.guardrailReason }} </template>
+                    <template v-if="row.guardrailReason">
+                        · {{ guardrailReasonLabel(row.guardrailReason) }}
+                    </template>
                 </p>
                 <p
                     v-else-if="rowError && rowErrorKey === row.key"

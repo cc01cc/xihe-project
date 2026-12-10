@@ -4,8 +4,8 @@
         "en",
         "zh-Hans"
     ],
-    "total": 11860,
-    "unique": 5930,
+    "total": 11868,
+    "unique": 5934,
     "keys": [
         "agentBindings.badgeDefault",
         "agentBindings.crumbBindings",
@@ -2510,6 +2510,10 @@
         "sessionSettings.grantToolsNarrowedBySession",
         "sessionSettings.grantToolsNotNarrowed",
         "sessionSettings.grantWorkspaceless",
+        "sessionSettings.guardrailAdminLocked",
+        "sessionSettings.guardrailEnvLocked",
+        "sessionSettings.guardrailInstanceOnly",
+        "sessionSettings.guardrailMetaUnavailable",
         "sessionSettings.isolationAffectsNextRun",
         "sessionSettings.isolationHostCapabilities",
         "sessionSettings.isolationHostCommandPath",
