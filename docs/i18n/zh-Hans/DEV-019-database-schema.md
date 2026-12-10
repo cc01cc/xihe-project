@@ -143,10 +143,9 @@ mise run test:cp:migration
 
 ### 4.4 当前链的阅读方式
 
-V1 是 rebaseline 基线；当前迁移链到 V288。V56 退役 Ledger；V70、V71 未使用；
-V235 建立 CP 持有的 `document_chunks`，V286 引入工作根四轴模型，
-V287 补齐 `context-templates` 的 `workspace-default` 层声明；
-V288 给 `context_source_hashes` 增加 `root_id`，收口 working root 上下文。
+V1 是 rebaseline 基线，V2 是基线种子；当前迁移链到 V3（2026-12-11 基线 squash）。
+V3 为 `chat_run_child_joins` 增加子 Run 终态摘要、错误码与截断标记。
+历史单文件迁移已折叠；不要再按旧 V150/V288 之类的编号找文件。
 迁移数、最大版本与逐文件哈希以 `spec/persistence/persistence-manifest.json` 和
 `node spec/persistence/verify.mjs` 输出为准。
 

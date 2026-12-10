@@ -85,9 +85,9 @@ tags:
 
 ## 5. ④ 持久化
 
-- **正文**：`packages/control-plane/src/main/resources/db/migration/` —— Flyway 迁移目录就是 **Schema Source of Truth**（[DEV-019](DEV-019-database-schema.md) `:19` 明写）。当前 `V1..V150`，共 142 个脚本（2026-11-10 实测）。
+- **正文**：`packages/control-plane/src/main/resources/db/migration/` —— Flyway 迁移目录就是 **Schema Source of Truth**（[DEV-019](DEV-019-database-schema.md) `:19` 明写）。当前 `V1..V3`（2026-12-11 基线 squash；脚本数不写死）。
 - **辅助**：DEV-019 是**按域分组的表结构速查**（结论先行、字段约束、索引、本地查看方法），适合"这张表有什么列"，不适合"某个迁移改了啥"。
-- **已知漂移**：DEV-019 的迁移对照表覆盖到 `V75` 并补了 `V133/V134` 行；晚于它的迁移（如 `V148__plan0750_create_own_agent_atom.sql`、`V150__message_reasoning.sql`）**只在目录里**，DEV-019 未逐条列 ⇒ 判定"某 schema 何时引入"以**迁移文件名 + 目录**为准。
+- **已知漂移**：历史单文件迁移已折叠，旧 V150/V288 之类编号不再对应现存文件；判定"某 schema 何时引入"以**当前迁移目录 + DEV-019 分组表**为准。
 
 ## 6. 维护规则
 

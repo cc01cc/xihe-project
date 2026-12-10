@@ -82,9 +82,9 @@ A document that **freezes, field by field**, the six session events `token` / `t
 
 ## 5. ④ Persistence
 
-- **Body**: `packages/control-plane/src/main/resources/db/migration/` — the Flyway migration directory **is** the schema source of truth ([DEV-019 (zh)](../zh-Hans/DEV-019-database-schema.md) `:19` says so explicitly). Currently `V1..V150`, 142 scripts (verified 2026-11-10).
+- **Body**: `packages/control-plane/src/main/resources/db/migration/` — the Flyway migration directory **is** the schema source of truth ([DEV-019 (zh)](../zh-Hans/DEV-019-database-schema.md) `:19` says so explicitly). Currently `V1..V3` (2026-12-11 baseline squash; the script count is intentionally not pinned here).
 - **Supporting**: DEV-019 is a **domain-grouped schema quick reference** (conclusions first, constraints, indexes, local inspection). Good for "what columns does this table have", not for "what did a given migration change".
-- **Known drift**: DEV-019's migration table covers up to `V75` plus `V133/V134` rows; later migrations (e.g. `V148__plan0750_create_own_agent_atom.sql`, `V150__message_reasoning.sql`) exist **only in the directory** and are not listed row by row ⇒ for "when was this schema introduced", use **the migration filename and the directory**.
+- **Known drift**: legacy per-change migrations are folded; old numbers such as V150/V288 no longer map to files. For "when was this schema introduced", use **the current migration directory and DEV-019's grouped table**.
 
 ## 6. Maintenance rules
 
