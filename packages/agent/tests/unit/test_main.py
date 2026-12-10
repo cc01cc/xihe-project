@@ -238,6 +238,29 @@ async def test_two_workspaces_get_isolated_shards(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_workspace_mode_with_an_empty_external_grant_still_discovers(monkeypatch):
+    import xihe_agent.app_state as agent_main
+
+    class _Registry:
+        def __init__(self):
+            self.calls = []
+
+        async def get_or_create(self, workspace_id):
+            self.calls.append(workspace_id)
+            return type("Shard", (), {"manager": type("Manager", (), {"tools": []})()})()
+
+    registry = _Registry()
+    monkeypatch.setattr(agent_main, "mcp_shard_registry", registry)
+
+    tools = await agent_main._get_tools_for_mode("workspace", "workspace-a")
+
+    assert registry.calls == ["workspace-a"], (
+        "an empty external grant is a workspace tool face with built-in tools, not none"
+    )
+    assert tools == []
+
+
+@pytest.mark.asyncio
 async def test_workspace_tool_mode_requires_workspace_id():
     import xihe_agent.app_state as agent_main
 

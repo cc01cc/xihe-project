@@ -636,7 +636,11 @@ watch(
             >
                 <StatusBadge
                     tone="neutral"
-                    :label="t('sessionSettings.grantToolModeValue', { mode: view.toolMode })"
+                    :label="
+                        view.toolMode === 'none'
+                            ? t('sessionSettings.grantToolModeNoWorkspace')
+                            : t('sessionSettings.grantToolModeWorkspace')
+                    "
                 />
                 <span class="text-[11px] text-muted-foreground">
                     {{ t("sessionSettings.grantToolModeDerived") }}

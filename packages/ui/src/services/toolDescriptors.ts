@@ -68,7 +68,9 @@ export interface ToolDescriptorView {
     loading?: string;
     alwaysLoad?: boolean;
     risk?: string;
+    /** CP `_meta["xihe/catalog"].displayName` mirror; optional on older rows. */
     displayNameI18n?: { en?: string; zh?: string };
+    /** CP `_meta["xihe/catalog"].description` mirror; optional on older rows. */
     descriptionI18n?: { en?: string; zh?: string };
     source: "RUNTIME" | "MCP";
     parameterSchema: ToolParameterSchema;

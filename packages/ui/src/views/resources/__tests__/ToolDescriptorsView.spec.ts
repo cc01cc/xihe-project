@@ -313,4 +313,35 @@ describe("ToolDescriptorsView", () => {
             i18n.global.t("resources.toolDescriptors.riskUnknown"),
         );
     });
+
+    it("task-2234 renders the CP catalog fields instead of the builtin fallback", async () => {
+        const service = await import("../../../services/toolDescriptors");
+        vi.mocked(service.listToolDescriptors).mockResolvedValue([
+            {
+                ...descriptor,
+                namespace: "core",
+                loading: "eager",
+                risk: "low",
+                displayNameI18n: { en: "read_file", zh: "读取文件（CP）" },
+                descriptionI18n: { en: "Read a file.", zh: "读取工作区文件内容（CP）。" },
+            },
+        ]);
+
+        const wrapper = await mountView();
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="tool-descriptor-group-core"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="tool-descriptor-load-execute_command"]').text()).toBe(
+            i18n.global.t("resources.toolDescriptors.loadEager"),
+        );
+        expect(wrapper.get('[data-testid="tool-descriptor-risk-execute_command"]').text()).toBe(
+            i18n.global.t("resources.toolDescriptors.riskLow"),
+        );
+        expect(wrapper.get('[data-testid="tool-descriptor-row-execute_command"]').text()).toContain(
+            "读取文件（CP）",
+        );
+        expect(
+            wrapper.get('[data-testid="tool-descriptor-row-execute_command"]').text(),
+        ).not.toContain("风险未标注");
+    });
 });

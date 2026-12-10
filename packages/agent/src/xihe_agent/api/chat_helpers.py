@@ -11,7 +11,8 @@ from uuid import UUID
 
 from xihe_agent.context.skill_catalog import render_from_component_sources
 
-#: task-2207: `toolMode=none` means no MCP client, so `skill_read` is not in the tool table.
+#: task-2207: a workspace-less Session (`toolMode=none`) has no MCP client, so `skill_read`
+#: is not in the tool table. An empty external grant in a workspace Session is still `workspace`.
 #: A catalog injected then would advertise a capability that can never be used.
 SKILL_CATALOG_SKIPPED_NONE = "skill_catalog_skipped_tool_mode_none"
 

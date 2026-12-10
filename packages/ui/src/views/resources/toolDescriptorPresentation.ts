@@ -9,7 +9,6 @@ import {
     type ToolParameterProperty,
 } from "../../services/toolDescriptors";
 import {
-    localizedToolDescription,
     localizedToolName,
     toolLoadPolicy,
     toolNamespace,
@@ -107,19 +106,22 @@ export function useToolDescriptorPresentation() {
     }
 
     function toolDisplayName(descriptor: ToolDescriptorView): string {
+        const catalogName = localizedToolName(descriptor);
+        if (catalogName !== descriptor.id) return catalogName;
         const key = toolNameKeys[descriptor.id];
         if (key) return t(key);
-        const localized = localizedToolName(descriptor);
-        return localized === descriptor.id
-            ? t("resources.toolDescriptors.toolFallbackName", { id: descriptor.id })
-            : localized;
+        return t("resources.toolDescriptors.toolFallbackName", { id: descriptor.id });
     }
 
     function toolDescription(descriptor: ToolDescriptorView): string {
+        const zh =
+            typeof descriptor.descriptionI18n?.zh === "string"
+                ? descriptor.descriptionI18n.zh.trim()
+                : "";
+        if (zh) return zh;
         const key = toolDescriptionKeys[descriptor.id];
         if (key) return t(key);
-        const localized = localizedToolDescription(descriptor);
-        if (localized) return localized;
+        if (descriptor.description) return descriptor.description;
         if (descriptor.source === "MCP") {
             return t("resources.toolDescriptors.mcpToolDescription");
         }

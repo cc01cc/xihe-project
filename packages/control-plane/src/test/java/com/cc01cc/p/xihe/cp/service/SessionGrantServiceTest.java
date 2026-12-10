@@ -69,7 +69,7 @@ class SessionGrantServiceTest {
     }
 
     @Test
-    void explicitEmptyGrantDerivesNone() {
+    void explicitEmptyGrantKeepsTheWorkspaceBuiltinFace() {
         Session session = session();
         SessionGrantRow row = new SessionGrantRow();
         row.setSessionId(session.getId());
@@ -86,8 +86,23 @@ class SessionGrantServiceTest {
 
         SessionGrantService.ToolModeResolution mode =
                 service.effectiveToolMode(session.getId().toString(), USER.toString(), WORKSPACE.toString());
-        assertEquals("none", mode.mode());
-        assertEquals("grant_empty", mode.reason());
+        assertEquals("workspace", mode.mode());
+        assertEquals("session_grant", mode.reason());
+    }
+
+    @Test
+    void emptyExternalPoolsKeepTheWorkspaceBuiltinFace() {
+        Session session = session();
+        when(sessionService.requireCurrent(session.getId().toString(), USER.toString(),
+                WORKSPACE.toString())).thenReturn(session);
+        when(grants.findById(session.getId())).thenReturn(Optional.empty());
+        stubEmptyGrant(session);
+        when(pools.workspacePool(WORKSPACE)).thenReturn(List.of());
+
+        SessionGrantService.ToolModeResolution mode =
+                service.effectiveToolMode(session.getId().toString(), USER.toString(), WORKSPACE.toString());
+        assertEquals("workspace", mode.mode());
+        assertEquals("workspace", mode.source());
     }
 
     @Test

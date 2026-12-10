@@ -3,6 +3,7 @@ package com.cc01cc.p.xihe.cp.policy;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
+import com.cc01cc.p.xihe.cp.mcp.proxy.ToolCatalogMetadata;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -122,12 +123,13 @@ public class ToolDescriptorController {
         return ResponseEntity.ok(resolved.stream().map(this::view).toList());
     }
 
-    private Map<String, Object> view(ToolDescriptorModel.ResolvedTool resolved) {
+    Map<String, Object> view(ToolDescriptorModel.ResolvedTool resolved) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", resolved.descriptor().id());
         result.put("displayName", resolved.descriptor().displayName());
         result.put("description", resolved.descriptor().description());
         result.put("source", resolved.descriptor().source());
+        putCatalog(result, resolved.descriptor());
         result.put("parameterSchema", resolved.descriptor().parameterSchema());
         result.put("instanceDefaults", resolved.descriptor().instanceDefaults());
         result.put("hardBounds", resolved.descriptor().hardBounds());
@@ -138,6 +140,38 @@ public class ToolDescriptorController {
         result.put("layers", resolved.layers());
         result.put("effectiveValues", resolved.effectiveValues());
         return result;
+    }
+
+    /**
+     * task-2234: the resource page reads the same catalog fields that {@code tools/list}
+     * publishes. Built-in Runtime descriptors come from the {@code __system__} server; a live MCP
+     * alias has no server id on this descriptor row, so its issued prefix is the namespace name.
+     */
+    static Map<String, Object> catalogView(ToolDescriptorModel.DescriptorView descriptor) {
+        String description = descriptor.description();
+        String serverId = ToolDescriptorRegistry.SOURCE_RUNTIME.equals(descriptor.source())
+                ? "__system__" : "__descriptor_mcp__:" + mcpServerNamespace(descriptor.id());
+        Map<String, Object> catalog = ToolCatalogMetadata.catalog(
+                descriptor.id(), serverId, description);
+        Map<String, Object> view = new LinkedHashMap<>();
+        view.put("namespace", catalog.get("namespace"));
+        view.put("loading", catalog.get("loading"));
+        view.put("alwaysLoad", catalog.get("alwaysLoad"));
+        Object risk = catalog.get("risk");
+        view.put("risk", risk == null ? "high" : risk);
+        view.put("displayNameI18n", catalog.get("displayName"));
+        view.put("descriptionI18n", catalog.get("description"));
+        return view;
+    }
+
+    private static void putCatalog(Map<String, Object> result,
+                                   ToolDescriptorModel.DescriptorView descriptor) {
+        result.putAll(catalogView(descriptor));
+    }
+
+    private static String mcpServerNamespace(String toolId) {
+        int separator = toolId.indexOf("__");
+        return separator > 0 ? toolId.substring(0, separator) : toolId;
     }
 
     private static ResponseEntity<?> problem(CpApiException e) {

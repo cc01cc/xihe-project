@@ -292,11 +292,12 @@ public class SessionGrantService {
     // ---------------------------------------------------------------------------------------
 
     /**
-     * The run's tool face, derived from the effective grant instead of the request body.
+     * The run's tool face, derived from the Session's workspace instead of the request body.
      *
-     * <p>{@code none} means "do not initialize MCP at all". That is also why the Agent must not
-     * inject a Skill catalog in {@code none} mode: the catalog and {@code skill_read} are the same
-     * layer, so a listing without the reader would be a capability the model cannot use.</p>
+     * <p>{@code workspace} is the built-in tool face of a workspace Session: the Runtime's
+     * file/exec faces and the CP-owned tools exist even when no external MCP server or Skill was
+     * granted. An empty external grant means "no external tools", not "no tools". Only a
+     * workspace-less Session is {@code none}, because it has no workspace roots to act on.</p>
      */
     @Transactional(readOnly = true)
     public ToolModeResolution effectiveToolMode(String sessionId, String userId, String workspaceId) {
@@ -304,8 +305,12 @@ public class SessionGrantService {
     }
 
     /**
-     * The same derivation, bounded by the Run's target Agent rather than the Session's default TO.
-     * A target with no bindings must not inherit the default Agent's Skill set through the grant.
+     * The same derivation for a target-Agent run.
+     *
+     * <p>The built-in face is a property of the Session's workspace, not of the target Agent; the
+     * target principal is still accepted because dispatch call sites carry it, and the external
+     * grant is narrowed per target later by {@link #requireAdmissible}. No Agent can turn the
+     * built-in file/exec face off by having an empty binding set.</p>
      */
     @Transactional(readOnly = true)
     public ToolModeResolution effectiveToolMode(String sessionId, String userId, String workspaceId,
@@ -316,16 +321,9 @@ public class SessionGrantService {
         }
         Session session = sessionService.requireCurrent(sessionId, userId, workspaceId);
         SessionGrantRow row = grants.findById(session.getId()).orElse(null);
-        Resolution resolution = resolve(session, stored(row), row == null ? 0L : row.getRevision(),
-                true, principalId);
-        if (!resolution.mcpServers().isEmpty() || !resolution.skillIds().isEmpty()) {
-            return new ToolModeResolution(TOOL_MODE_WORKSPACE,
-                    row == null ? SOURCE_WORKSPACE : SOURCE_SESSION,
-                    row == null ? "workspace_default" : "session_grant");
-        }
-        return new ToolModeResolution(TOOL_MODE_NONE,
+        return new ToolModeResolution(toolModeForSession(session),
                 row == null ? SOURCE_WORKSPACE : SOURCE_SESSION,
-                row == null ? "workspace_pool_empty" : "grant_empty");
+                row == null ? "workspace_default" : "session_grant");
     }
 
     // ---------------------------------------------------------------------------------------
@@ -464,8 +462,7 @@ public class SessionGrantService {
         if (resolution.skillIds().isEmpty() && !skills.isEmpty()) {
             diagnostics.add("skills_narrowed_to_empty");
         }
-        String toolMode = resolution.mcpServers().isEmpty() && resolution.skillIds().isEmpty()
-                ? TOOL_MODE_NONE : TOOL_MODE_WORKSPACE;
+        String toolMode = toolModeForSession(session);
         return new GrantView(session.getId().toString(), row == null ? 0L : row.getRevision(),
                 resolution.mcpServers(), resolution.toolNames(), resolution.skillIds(),
                 resolution.credentialIds(),
@@ -474,6 +471,16 @@ public class SessionGrantService {
                         resolution.skillSource(), resolution.credentialSource()),
                 new Available(pool, skills, credentials), fileRoot(session),
                 toolMode, List.copyOf(diagnostics));
+    }
+
+    /**
+     * The one derivation of the tool face. A workspace Session always has its built-in face;
+     * external grants only decide which external tools are additionally visible.
+     */
+    private static String toolModeForSession(Session session) {
+        String workspaceId = session.getWorkspaceId();
+        return workspaceId == null || workspaceId.isBlank()
+                ? TOOL_MODE_NONE : TOOL_MODE_WORKSPACE;
     }
 
     private FileRoot fileRoot(Session session) {

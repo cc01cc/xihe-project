@@ -107,8 +107,9 @@ export const messages = {
             grantNoSessionDescription: "打开一个会话后才能查看按智能体授予。",
             grantWorkspaceless:
                 "独立会话没有工作区池，不能设置服务器、工具、Skill 或凭据授予；只允许继承空集合。",
-            grantToolModeValue: "工具模式：{mode}",
-            grantToolModeDerived: "由授予推导，不可直接配置",
+            grantToolModeWorkspace: "工具面：工作区内置 + 已授予的外部工具",
+            grantToolModeNoWorkspace: "工具面：无工作区，不启用工作区文件与命令工具",
+            grantToolModeDerived: "由会话所在工作区推导，不可直接配置",
             grantColumnResource: "资源",
             grantColumnEffective: "生效值",
             grantColumnSource: "来源层",
@@ -421,8 +422,10 @@ export const messages = {
             grantNoSessionDescription: "Open a session to view its per-Agent grants.",
             grantWorkspaceless:
                 "A workspace-less session has no workspace pool, so servers, tools, Skills and credentials cannot be granted. Only the empty inherited set is allowed.",
-            grantToolModeValue: "toolMode: {mode}",
-            grantToolModeDerived: "Derived from grants; not directly configurable",
+            grantToolModeWorkspace: "Tool face: workspace built-ins + granted external tools",
+            grantToolModeNoWorkspace:
+                "Tool face: no workspace; workspace file and command tools are disabled",
+            grantToolModeDerived: "Derived from the Session workspace; not directly configurable",
             grantColumnResource: "Resource",
             grantColumnEffective: "Effective",
             grantColumnSource: "Source layer",

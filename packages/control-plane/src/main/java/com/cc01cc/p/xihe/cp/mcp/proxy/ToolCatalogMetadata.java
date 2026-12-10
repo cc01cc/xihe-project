@@ -164,11 +164,12 @@ public final class ToolCatalogMetadata {
                     || ToolFaceRegistry.ACTION_NETWORK.equals(action)) {
                 return RISK_HIGH;
             }
+            // E.g. an explicitly classified custom face: higher bucket is still the safe one.
+            return RISK_HIGH;
         } catch (RuntimeException unknownFace) {
             // Unknown is not low: it is an unclassified face, and the higher bucket is the safe one.
             return RISK_HIGH;
         }
-        return RISK_MEDIUM;
     }
 
     /** A copy of the tool with the CP metadata attached under the protocol `_meta` field. */
@@ -179,9 +180,6 @@ public final class ToolCatalogMetadata {
             return tool;
         }
         String name = (String) rawName;
-        String namespace = namespaceFor(serverId);
-        boolean alwaysLoadFlag = alwaysLoad(name, namespace);
-        String loading = alwaysLoadFlag || EAGER_NAMES.contains(name) ? LOADING_EAGER : LOADING_DEFERRED;
         Map<String, Object> copy = new LinkedHashMap<>(tool);
         Map<String, Object> meta = new LinkedHashMap<>();
         Object existing = copy.get("_meta");
@@ -191,20 +189,39 @@ public final class ToolCatalogMetadata {
             map.forEach((key, value) -> meta.put(String.valueOf(key), value));
         }
         String englishDescription = String.valueOf(tool.getOrDefault("description", ""));
-        String chineseDescription = ZH_DESCRIPTIONS.getOrDefault(name, englishDescription);
-        meta.put(META_NAMESPACE, Map.of(
-                "namespace", namespace,
-                "loading", loading,
-                "alwaysLoad", alwaysLoadFlag,
-                "risk", risk(name),
-                "displayName", Map.of(
-                        "en", name,
-                        "zh", ZH_NAMES.getOrDefault(name, name)),
-                "description", Map.of(
-                        "en", englishDescription,
-                        "zh", chineseDescription)));
+        meta.put(META_NAMESPACE, catalog(name, serverId, englishDescription));
         copy.put("_meta", meta);
         return copy;
+    }
+
+    /**
+     * The same catalog metadata that {@link #enrich} publishes under {@code _meta}, without the
+     * MCP envelope. The descriptor resource view consumes this helper so built-in tools and MCP
+     * tools cannot drift into two separate namespace/load/risk tables.
+     */
+    public static Map<String, Object> catalog(String name, String serverId, String description) {
+        String namespace = namespaceFor(serverId);
+        boolean alwaysLoadFlag = alwaysLoad(name, namespace);
+        String loading = alwaysLoadFlag || EAGER_NAMES.contains(name)
+                ? LOADING_EAGER : LOADING_DEFERRED;
+        String englishDescription = description == null ? "" : description;
+
+        Map<String, Object> displayName = new LinkedHashMap<>();
+        displayName.put("en", name);
+        displayName.put("zh", ZH_NAMES.getOrDefault(name, name));
+
+        Map<String, Object> descriptions = new LinkedHashMap<>();
+        descriptions.put("en", englishDescription);
+        descriptions.put("zh", ZH_DESCRIPTIONS.getOrDefault(name, englishDescription));
+
+        Map<String, Object> catalog = new LinkedHashMap<>();
+        catalog.put("namespace", namespace);
+        catalog.put("loading", loading);
+        catalog.put("alwaysLoad", alwaysLoadFlag);
+        catalog.put("risk", risk(name));
+        catalog.put("displayName", displayName);
+        catalog.put("description", descriptions);
+        return catalog;
     }
 
     @SuppressWarnings("unchecked")
