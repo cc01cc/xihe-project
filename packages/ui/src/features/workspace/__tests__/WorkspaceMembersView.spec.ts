@@ -396,7 +396,7 @@ describe("成员列表读面与移除（迁移自旧 WorkspaceMembersPanel.spec�
         wrapper.unmount();
     });
 
-    it("权限列使用授权预设语义，不再出现权限角色词", async () => {
+    it("权限列使用授权来源语义，不再出现权限角色词", async () => {
         mockMembersWithHumans([
             {
                 userId: "u-owner",
@@ -418,8 +418,7 @@ describe("成员列表读面与移除（迁移自旧 WorkspaceMembersPanel.spec�
         const wrapper = await mountPage();
         const text = wrapper.text();
 
-        expect(text).toContain("授权预设");
-        expect(text).toContain("可编辑授权");
+        expect(text).toContain("授权来源");
         expect(text).not.toContain("工作区角色");
         expect(text).not.toContain("调整角色");
         expect(text).not.toContain("角色已更新");
@@ -560,8 +559,8 @@ describe("成员列表读面与移除（迁移自旧 WorkspaceMembersPanel.spec�
         wrapper.unmount();
     });
 
-    it("普通成员行的角色下拉可修改为更窄角色", async () => {
-        const fetchSpy = mockMembersWithHumans([
+    it("人类成员行不再提供角色改写入口", async () => {
+        mockMembersWithHumans([
             {
                 userId: "u-editor",
                 username: "editor",
@@ -573,25 +572,13 @@ describe("成员列表读面与移除（迁移自旧 WorkspaceMembersPanel.spec�
         ]);
         grantWorkspaceAdmin();
         const wrapper = await mountPage();
-        const callsBefore = fetchSpy.mock.calls.length;
+        const row = wrapper.get('[data-testid="ws-members-row"]');
 
-        await setSelectValue(wrapper, '[data-testid="ws-members-role-u-editor"]', "VIEWER");
-        await flushPromises();
-
-        const patchCall = fetchSpy.mock.calls
-            .slice(callsBefore)
-            .find(([, init]) => init?.method === "PATCH");
-        expect(patchCall, "改角色必须调用 PATCH 成员接口").toBeDefined();
-        const patchInput = patchCall?.[0];
-        const patchUrl = String(
-            typeof patchInput === "string"
-                ? patchInput
-                : patchInput instanceof URL
-                  ? patchInput.href
-                  : patchInput?.url,
-        );
-        expect(patchUrl).toContain(`/workspaces/${WORKSPACE_ID}/members/u-editor`);
-        expect(String(patchCall?.[1]?.body)).toContain('"role":"VIEWER"');
+        expect(
+            row.find('[data-testid^="ws-members-role-"]').exists(),
+            "人类行不得再有角色下拉",
+        ).toBe(false);
+        expect(row.text()).toContain("—");
         wrapper.unmount();
     });
 
@@ -724,7 +711,7 @@ describe("WorkspaceMembersView 390px 移动卡片（P1-1）", () => {
             mobileLabels.length,
             "名称/类型/角色/创建时间至少要提供除操作外的列名",
         ).toBeGreaterThanOrEqual(3);
-        for (const label of ["名称", "类型", "授权预设"]) {
+        for (const label of ["名称", "类型", "授权来源"]) {
             expect(row.text()).toContain(label);
         }
         // 操作必须可见：删除入口属于能管理的工作区角色，空能力位下仍保留 testid

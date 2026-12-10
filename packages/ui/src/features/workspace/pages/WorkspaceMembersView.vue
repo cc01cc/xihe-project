@@ -11,7 +11,6 @@ import {
     type AgentRoleBinding,
     type AgentSkillBinding,
     type ApiWorkspaceMember,
-    type MemberAssignableRole,
     type WorkspaceAgentBinding,
 } from "../../../composables/api";
 import { formatDateTime } from "../../../lib/dateFormat";
@@ -20,13 +19,6 @@ import { withErrorCode } from "../../../lib/errorMessages";
 import DataTable from "../../../components/ui/table/DataTable.vue";
 import { useTableState, type TableColumn } from "../../../composables/useTableState";
 import { Button } from "../../../components/ui/button";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "../../../components/ui/select";
 import AlertDialog from "../../../components/ui/alert-dialog/AlertDialog.vue";
 import AlertDialogContent from "../../../components/ui/alert-dialog/AlertDialogContent.vue";
 import AlertDialogHeader from "../../../components/ui/alert-dialog/AlertDialogHeader.vue";
@@ -70,8 +62,7 @@ onMounted(() => {
 const members = ref<ApiWorkspaceMember[]>([]),
     membersLoading = ref(false),
     membersError = ref(""),
-    membersErrorCode = ref(""),
-    roleBusyUserIds = ref<Set<string>>(new Set());
+    membersErrorCode = ref("");
 
 function memberMessage(cause: unknown, fallbackKey: string): string {
     const code = cause instanceof ApiError ? cause.problem.code : "";
@@ -88,22 +79,7 @@ function errorCodeOf(cause: unknown): string {
     return cause instanceof ApiError ? cause.problem.code : "";
 }
 
-function roleLabel(role: ApiWorkspaceMember["role"]): string {
-    return t(
-        role === "OWNER"
-            ? "workspace.membersRoleOwner"
-            : role === "EDITOR"
-              ? "workspace.membersRoleEditor"
-              : "workspace.membersRoleViewer",
-    );
-}
-
 const ownerCount = computed(() => members.value.filter((m) => m.role === "OWNER").length);
-
-function isRoleLocked(member: ApiWorkspaceMember): boolean {
-    // OWNER 行不能经 API 升降级（ruling #4 暂缓所有权转移）；唯一所有者也不能被移除（spec §4）。
-    return member.role === "OWNER";
-}
 
 function isRemovalLocked(member: ApiWorkspaceMember): boolean {
     return member.role === "OWNER" && ownerCount.value <= 1;
@@ -133,30 +109,6 @@ function onMemberAdded(): void {
     void loadMembers();
 }
 
-async function handleRoleChange(member: ApiWorkspaceMember, role: MemberAssignableRole) {
-    if (panelReadonly.value || isRoleLocked(member) || role === member.role) return;
-    if (roleBusyUserIds.value.has(member.userId)) return;
-    const next = new Set(roleBusyUserIds.value);
-    next.add(member.userId);
-    roleBusyUserIds.value = next;
-    try {
-        await api.updateWorkspaceMemberRole(workspaceId.value, member.userId, role);
-        toast.success(t("workspace.membersRoleUpdated"));
-        await loadMembers();
-    } catch (cause) {
-        logger.warn("Failed to update member role", cause);
-        const message = withErrorCode(
-            memberMessage(cause, "workspace.membersActionFailed"),
-            errorCodeOf(cause),
-        );
-        toast.error(message);
-    } finally {
-        const settled = new Set(roleBusyUserIds.value);
-        settled.delete(member.userId);
-        roleBusyUserIds.value = settled;
-    }
-}
-
 /* ------------------------------------------------------------------ 智能体读面 */
 /**
  * 智能体状态仍由 `WorkspaceAgentsPanel` 持有（task-1098 的拆法，写域外文件不改）；
@@ -179,8 +131,8 @@ interface MemberRow {
     kind: MemberRowKind;
     name: string;
     secondary: string;
-    /** 人类 = 工作区角色；智能体 = 工作区上限来源（继承/显式）。 */
-    role: string;
+    /** 智能体的工作区上限来源；人类无此来源。 */
+    grantSource: string;
     isDefault: boolean;
     disabled: boolean;
     bound: boolean;
@@ -189,7 +141,7 @@ interface MemberRow {
     agent: WorkspaceAgentBinding | null;
 }
 
-function agentRoleLabel(agent: WorkspaceAgentBinding): string {
+function agentGrantSourceLabel(agent: WorkspaceAgentBinding): string {
     return agent.capSource === "explicit"
         ? t("workspace.agentCapExplicit")
         : t("workspace.agentCapInherit");
@@ -201,7 +153,7 @@ const rows = computed<MemberRow[]>(() => [
         kind: "human",
         name: member.username,
         secondary: [member.name, member.email].filter((part) => !!part).join(" · "),
-        role: roleLabel(member.role),
+        grantSource: "—",
         isDefault: false,
         disabled: false,
         bound: true,
@@ -214,7 +166,7 @@ const rows = computed<MemberRow[]>(() => [
         kind: "agent",
         name: agent.name,
         secondary: agent.templateName ?? t("workspace.defaultAgentTemplate"),
-        role: agentRoleLabel(agent),
+        grantSource: agentGrantSourceLabel(agent),
         isDefault: agent.isDefault === true,
         disabled: agent.disabled === true,
         bound: agent.bound !== false,
@@ -233,10 +185,10 @@ const columns = computed<TableColumn<MemberRow>[]>(() => [
     },
     { key: "kind", label: t("orgMembers.colKind"), sortValue: (row) => row.kind },
     {
-        key: "role",
+        key: "grantSource",
         label: t("workspace.membersColRole"),
         sortable: true,
-        sortValue: (row) => row.role,
+        sortValue: (row) => row.grantSource,
     },
     {
         key: "joined",
@@ -595,45 +547,11 @@ function openPermissionDefaults(row: MemberRow): void {
                         </span>
                     </template>
 
-                    <template #cell-role="{ row }">
+                    <template #cell-grantSource="{ row }">
                         <span class="mb-1 block text-xs text-muted-foreground md:hidden">
                             {{ t("workspace.membersColRole") }}
                         </span>
-                        <!-- 人类行的角色即工作区角色，可在此改为 EDITOR/VIEWER（既有裁定保留）。 -->
-                        <div v-if="row.human" class="flex flex-wrap items-center gap-2">
-                            <span class="text-xs">{{ row.role }}</span>
-                            <Select
-                                v-if="!panelReadonly && !isRoleLocked(row.human)"
-                                :model-value="row.human.role"
-                                :disabled="roleBusyUserIds.has(row.human.userId)"
-                                @update:model-value="
-                                    (value) =>
-                                        row.human &&
-                                        handleRoleChange(
-                                            row.human,
-                                            String(value) as MemberAssignableRole,
-                                        )
-                                "
-                            >
-                                <SelectTrigger
-                                    class="w-28 text-xs border rounded px-2 py-1 bg-background disabled:opacity-50"
-                                    :data-testid="`ws-members-role-${row.human.userId}`"
-                                >
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem
-                                        v-for="role in ['EDITOR', 'VIEWER']"
-                                        :key="role"
-                                        :value="role"
-                                    >
-                                        {{ roleLabel(role) }}
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <!-- OWNER 行不渲染空 Select（既有裁定：没有 OWNER 选项的空白控件是坏控件）。 -->
-                        </div>
-                        <span v-else class="text-xs text-muted-foreground">{{ row.role }}</span>
+                        <span class="text-xs text-muted-foreground">{{ row.grantSource }}</span>
                     </template>
 
                     <template #cell-joined="{ row }">
@@ -668,10 +586,7 @@ function openPermissionDefaults(row: MemberRow): void {
                                     variant="outline"
                                     size="sm"
                                     :data-testid="`ws-members-remove-${row.human.userId}`"
-                                    :disabled="
-                                        isRemovalLocked(row.human) ||
-                                        roleBusyUserIds.has(row.human.userId)
-                                    "
+                                    :disabled="isRemovalLocked(row.human)"
                                     :title="
                                         isRemovalLocked(row.human)
                                             ? t('workspace.membersLastOwner')
