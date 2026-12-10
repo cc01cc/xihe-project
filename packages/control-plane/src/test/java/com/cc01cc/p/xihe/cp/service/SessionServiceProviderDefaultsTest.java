@@ -178,6 +178,17 @@ class SessionServiceProviderDefaultsTest {
     }
 
     @Test
+    void noExplicitAgentCreatesUnboundSessionAndSeedsWorkspaceRoster() {
+        stubCapAndSave();
+        Session session = sessionService.createAgentSession(USER, WORKSPACE, "t",
+                null, null, null, null);
+        assertNull(session.getProviderConnectionId());
+        verify(workspaceSessionDefaultRoster).seed(session, USER);
+        verify(sessionProviderDefaults, never()).resolveOrNull(any(), any(), any());
+        verify(sessionParticipantService).ensureDefaultToParticipant(session.getId(), null);
+    }
+
+    @Test
     void explicitProviderWithoutConnectionCreatesAnUnboundSession() {
         stubCapAndSave();
         when(providerConnectionService.listVisibleEntities()).thenReturn(List.of());
