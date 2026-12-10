@@ -9,8 +9,8 @@ import { hasResourceDetail } from "../../lib/resourceViews";
 /**
  * 资源列表行尾的**详情**入口（PLAN-0772 M2 / task-228）。
  *
- * <p>为什么单独一个组件而不是每行抄一段：三个面板（`CredentialsPanel` / `SkillsPanel` /
- * `WorkspaceSkillsPanel`）的行都要拿同一份「pk + 层 ⇒ 详情 URL」口径；抄三遍就会漂成三种
+ * <p>为什么单独一个组件而不是每行抄一段：资源列表（凭据、统一技能列表、工作区技能）的行
+ * 都要拿同一份「pk + 层 ⇒ 详情 URL」口径；抄三遍就会漂成三种
  * pk 语义（一边用 `credential.id`、一边用 `skill.name` 的那种事故）。本组件只做一件事：
  * 用 `resourceDetailPath` 拼 URL，层由**调用方传**（面板自己知道它渲染的是哪一层，
  * 不在这里猜 `?layer=`）。</p>

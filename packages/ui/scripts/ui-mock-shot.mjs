@@ -152,16 +152,15 @@ const SHOTS = [
         name: "resources-skills",
         path: "/resources/skills?layer=INSTANCE",
         app: true,
-        // task-206 P0：等技能计数渲染（`SkillsPanel` 的 `settings-skills-count`）—— 异步技能行
-        // 落地前后列表高度不同，会推整页；等计数出现 = 「行已落地」。
-        waitFor: '[data-testid="settings-skills-count"]',
+        // 等统一技能列表渲染——异步技能行落地前后列表高度不同，会推整页。
+        waitFor: '[data-testid="skills-resource-view"]',
     },
     {
         id: "12",
         name: "skills-import-dialog",
         path: "/resources/skills?layer=INSTANCE",
         app: true,
-        expand: "[data-testid=settings-skills-import]",
+        expand: "[data-testid=skills-import]",
     },
     // task-189（D-896 / BL-584）/ task-259（D-899 回退）：全局条双态。
     // 13 = **折叠态**（56px）—— `task-259` 删掉了「折叠态悬停打开二级菜单」通道（D-899 判

@@ -727,18 +727,14 @@ export type MessagePart =
       };
 
 /**
- * PLAN-0665 M2 / V120：一条消息的**投递语义**。
+ * 一条消息的 durable 投递语义：`{ to: string[], cc: string[] }`。
  *
- * 两代形状共存（兼容期）：
- *  - **durable**（`messages.delivery` jsonb，跨刷新仍在）：`{ to: string[], cc: string[] }`，
- *    只含 participantId，名字走花名册解析；@ 不在此列（正文重建）。无 TO 无 CC ⇒ 字段为 null。
- *  - **legacy 本地发送态**（V120 之前乐观消息）：`toParticipantId`/`ccParticipantIds`；
- *    仅在 durable 缺失时作为回落，`resolveDelivery` 负责优先级。
+ * 只含 participantId，名字走花名册解析；@ 不在此列（正文重建）。无 TO 无 CC ⇒ 字段为 null。
  */
 export interface MessageDelivery {
-    /** V120 durable：显式 TO 集合（participantId）；若调用方只给 asParticipantId，CP 回落为该单值。 */
+    /** 显式 TO 集合（participantId）；若调用方只给 asParticipantId，CP 回落为该单值。 */
     to?: string[];
-    /** V120 durable：抄送集合（participantId）。 */
+    /** 抄送集合（participantId）。 */
     cc?: string[];
     /**
      * task-66①（D-1884-B）：花名册解析不掉的**原文 @token**（打错的名字、被停用的名字、
@@ -746,10 +742,6 @@ export interface MessageDelivery {
      * 无未解析项时键缺失（CP 不造空标记）。
      */
     unresolved?: string[];
-    /** @deprecated legacy 本地发送态：单值 TO；durable `to` 存在时不读它。 */
-    toParticipantId?: string | null;
-    /** @deprecated legacy 本地发送态：单值 cc 名单；durable `cc` 存在时不读它。 */
-    ccParticipantIds?: string[];
 }
 
 export interface Message {
@@ -795,11 +787,7 @@ export interface Message {
      * UI must not fill it in from `role` or the session's default TO.
      */
     participantId?: string | null;
-    /**
-     * PLAN-0665 M2 / V120: 投递语义（TO/CC）。**durable**：历史 DTO 已带
-     * `messages.delivery`，刷新后徽标仍在；V120 之前的乐观消息仍写 legacy 形状。
-     * 读侧优先级由 `resolveDelivery` 统一：durable `to`/`cc` 优先，缺失才回落 legacy 单值。
-     */
+    /** durable 投递语义（TO/CC）；`messages.delivery` 跨刷新保留。 */
     delivery?: MessageDelivery;
 }
 

@@ -18278,8 +18278,8 @@ components:
       type: object
       additionalProperties: false
       description: |
-        task-1990: effective managed-Node download proxy plus the instance boundary and
-        legacy sources. The response deliberately carries a `credentialId` reference,
+        task-1990: effective managed-Node download proxy plus the instance boundary.
+        The response deliberately carries a `credentialId` reference,
         never a credential username, password or decrypted value.
       required:
         - source
@@ -18290,7 +18290,6 @@ components:
         - port
         - credentialId
         - noProxy
-        - legacyConfig
         - environment
         - direct
         - instanceDefaultSelection
@@ -18301,10 +18300,10 @@ components:
       properties:
         source:
           type: string
-          enum: [instance, legacy_config, environment, direct]
+          enum: [instance, environment, direct]
         selection:
           type: [string, "null"]
-          description: 'Persisted spelling: `direct`, `proxy:<key>`, or a legacy source label.'
+          description: 'Persisted spelling: `direct` or `proxy:<key>`.'
         proxyKey:
           type: [string, "null"]
           maxLength: 64
@@ -18324,8 +18323,6 @@ components:
           type: array
           items:
             type: string
-        legacyConfig:
-          type: [string, "null"]
         environment:
           type: [string, "null"]
         direct:

@@ -28,7 +28,7 @@ export interface ManagedNodeRuntimeStatus {
 }
 
 export interface NodeDownloadProxyView {
-    source: "instance" | "legacy_config" | "environment" | "direct" | string;
+    source: "instance" | "environment" | "direct" | string;
     selection: string | null;
     proxyKey: string | null;
     protocol: string | null;
@@ -36,7 +36,6 @@ export interface NodeDownloadProxyView {
     port: number | null;
     credentialId: string | null;
     noProxy: string[];
-    legacyConfig: string | null;
     environment: string | null;
     direct: boolean;
     instanceDefaultSelection: string | null;
@@ -116,7 +115,6 @@ export function useInstanceMcpRuntime(deps: {
 
     function nodeProxySourceLabel(source: string): string {
         if (source === "instance") return t("settings.downloadProxy.sourceInstance");
-        if (source === "legacy_config") return t("settings.downloadProxy.sourceLegacyConfig");
         if (source === "environment") return t("settings.downloadProxy.sourceEnvironment");
         return t("settings.downloadProxy.sourceDirect");
     }

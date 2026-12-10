@@ -4,8 +4,7 @@ export const shardMessages = {
     "zh-Hans": {
         modelTemplates: {
             navLabel: "请求模板",
-            description:
-                "查看平台内置、工作区默认与个人请求模板。存储仍在 model-config；CP 的 ApiRequestTemplateService 继续负责内建、修订、绑定与会话固定。",
+            description: "查看或复制内置模板、创建工作区或个人模板，并将模板绑定到连接或模型。",
             refresh: "刷新",
             loading: "正在读取请求模板…",
             partialInstance: "平台层模板未读取，列表可能不完整。",
@@ -43,7 +42,7 @@ export const shardMessages = {
             referencesEmpty: "当前没有发现引用。",
             referencesEmptyRevision: "本修订没有引用；该模板其他修订共有 {count} 条引用。",
             referencesScopeNote:
-                "引用来自 model-config 的 connectionDefaultTemplates、providerModelBindings 与会话固定字段。CP 在派发时仍有最终解析权，本页不重算优先级。",
+                "引用来自连接默认、按模型绑定与会话固定；最终生效版本以发送时解析结果为准，本页不重新计算优先级。",
             refKindConnectionDefault: "连接默认模板",
             refKindModelBinding: "按模型绑定",
             refKindSessionPin: "会话固定",
@@ -55,7 +54,7 @@ export const shardMessages = {
             refTemplateLayer: "模板层：{layer}",
             effectiveTitle: "生效模板与来源",
             effectiveBody:
-                "每条绑定记录自带层、模板 id 与版本；被引用的版本就是该绑定的生效版本。没有显式绑定时由 CP 回落到内置默认。",
+                "每条绑定记录自带层、模板 id 与版本；被引用的版本就是该绑定的生效版本。没有显式绑定时，会回落到平台内置默认。",
             diffTitle: "版本差异",
             diffPrevious: "与上一修订对比",
             diffBuiltin: "与平台内置对比",
@@ -71,8 +70,7 @@ export const shardMessages = {
             editTemplate: "编辑模板",
             newTemplate: "新建模板",
             editorTitle: "请求模板编辑器",
-            editorDescription:
-                "创建、复制和发布请求模板。存储仍在 model-config；连接默认与按模型绑定继续在设置中维护。",
+            editorDescription: "创建、复制和发布请求模板；连接默认与按模型绑定可在设置中维护。",
             editorLoading: "正在读取模板…",
             editorLoadFailed: "模板读取失败，暂时无法编辑。",
             editorUntitled: "未命名请求模板",
@@ -86,7 +84,7 @@ export const shardMessages = {
             editorSource: "API 请求 JSON 原文",
             editorComponents: "上下文组件（可选，JSON 数组）",
             editorComponentsHint:
-                "与请求正文冻结在同一个版本里；留空表示该版本不内嵌组件，由上下文 resolver 提供默认值。",
+                "与请求正文冻结在同一个版本里；留空表示该版本不内嵌组件，使用平台默认组件。",
             editorComponentsInvalid: "上下文组件不是合法 JSON，请修正后再保存。",
             editorComponentsArrayRequired: "上下文组件必须是 JSON 数组。",
             editorRawHelpShort: "保存草稿保留原文；发布前校验并生成新版本。",
@@ -114,7 +112,7 @@ export const shardMessages = {
             copyNameRequired: "请填写名称。",
             copyDescriptionLabel: "说明（可选）",
             copyAdvanced: "高级：编辑原始 JSON",
-            copyAdvancedHint: "严格 JSON；变量槽位沿用现有规则，发布前会走 CP 校验。",
+            copyAdvancedHint: "严格 JSON；变量槽位沿用现有规则，发布前会自动校验。",
             copyBodyRequired: "正文不能为空。",
             copySaveDraft: "保存草稿",
             copySavePublish: "保存并发布",
@@ -134,7 +132,7 @@ export const shardMessages = {
             bodyTitle: "请求正文",
             componentsTitle: "上下文组件（同一模板版本）",
             componentsBody:
-                "这些组件与请求正文一起冻结在同一个请求模板版本里；内部仍由上下文 resolver 解析，但用户只需绑定这一个版本。",
+                "这些组件与请求正文一起冻结在同一个请求模板版本里；绑定时只需选择这一个版本。",
             help: {
                 title: "模板字段与变量说明",
                 fieldsTitle: "模板字段",
@@ -352,7 +350,7 @@ export const shardMessages = {
         modelTemplates: {
             navLabel: "Request templates",
             description:
-                "Inspect platform built-in, workspace-default and personal request templates. Storage remains in model-config; ApiRequestTemplateService still owns built-ins, revisions, bindings and Session pins.",
+                "View or copy built-in templates, create a workspace or personal template, and bind it to a connection or model.",
             refresh: "Refresh",
             loading: "Reading request templates…",
             partialInstance: "The platform layer could not be read; the list may be incomplete.",
@@ -394,7 +392,7 @@ export const shardMessages = {
             referencesEmptyRevision:
                 "This revision has no references; other revisions of this template have {count} in total.",
             referencesScopeNote:
-                "References come from model-config connectionDefaultTemplates, providerModelBindings and Session pin fields. CP still owns the final dispatch resolution; this page does not recompute precedence.",
+                "References come from connection defaults, per-model bindings, and Session pins; the version resolved at send time is authoritative, and this page does not recompute precedence.",
             refKindConnectionDefault: "Connection default template",
             refKindModelBinding: "Per-model binding",
             refKindSessionPin: "Session pin",
@@ -406,7 +404,7 @@ export const shardMessages = {
             refTemplateLayer: "Template layer: {layer}",
             effectiveTitle: "Effective template and source",
             effectiveBody:
-                "Each binding stores its layer, template id and version; the pinned version is that binding's effective version. Without an explicit binding, CP falls back to the built-in default.",
+                "Each binding stores its layer, template id and version; the pinned version is that binding's effective version. Without an explicit binding, the platform built-in default is used.",
             diffTitle: "Revision diff",
             diffPrevious: "Compare with previous revision",
             diffBuiltin: "Compare with platform built-in",
@@ -425,7 +423,7 @@ export const shardMessages = {
             newTemplate: "New template",
             editorTitle: "Request template editor",
             editorDescription:
-                "Create, copy and publish request templates. Storage stays in model-config; connection defaults and per-model bindings stay in settings.",
+                "Create, copy and publish request templates; connection defaults and per-model bindings can be maintained in settings.",
             editorLoading: "Loading templates…",
             editorLoadFailed: "Templates could not be loaded, so editing is unavailable.",
             editorUntitled: "Untitled request template",
@@ -440,7 +438,7 @@ export const shardMessages = {
             editorSource: "API request JSON source",
             editorComponents: "Context components (optional JSON array)",
             editorComponentsHint:
-                "Frozen with the request body in the same revision; leave empty when this revision carries no inline components and the context resolver supplies defaults.",
+                "Frozen with the request body in the same revision; leave empty when this revision carries no inline components and the platform defaults apply.",
             editorComponentsInvalid:
                 "Context components are not valid JSON; fix them before saving.",
             editorComponentsArrayRequired: "Context components must be a JSON array.",
@@ -473,7 +471,7 @@ export const shardMessages = {
             copyDescriptionLabel: "Description (optional)",
             copyAdvanced: "Advanced: edit raw JSON",
             copyAdvancedHint:
-                "Strict JSON; variable slots follow the existing rules and publishing runs CP validation.",
+                "Strict JSON; variable slots follow the existing rules and publishing validates automatically.",
             copyBodyRequired: "The body must not be empty.",
             copySaveDraft: "Save draft",
             copySavePublish: "Save and publish",
@@ -495,7 +493,7 @@ export const shardMessages = {
             bodyTitle: "Request body",
             componentsTitle: "Context components (same template revision)",
             componentsBody:
-                "These components are frozen together with the request body in one request-template revision; the context resolver still runs internally, but users bind only this revision.",
+                "These components are frozen together with the request body in one request-template revision; binding the version selects both.",
             help: {
                 title: "Template fields and variables",
                 fieldsTitle: "Template fields",

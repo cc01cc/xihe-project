@@ -138,8 +138,12 @@ const INSTANCE_PRE = async (p) => {
     await p.getByTestId("resource-layer-tab-INSTANCE").click();
     await p.waitForTimeout(1500);
 };
-const USER_PRE = async (p) => {
-    await p.getByTestId("resource-layer-tab-USER").click();
+const SKILLS_USER_PRE = async (p) => {
+    await p.getByTestId("skills-scope-filter-user").click();
+    await p.waitForTimeout(1500);
+};
+const SKILLS_INSTANCE_PRE = async (p) => {
+    await p.getByTestId("skills-scope-filter-instance").click();
     await p.waitForTimeout(1500);
 };
 const SITES = [
@@ -276,8 +280,8 @@ const SITES = [
     {
         id: "personalSkillCreate",
         route: "/resources/skills",
-        pre: USER_PRE,
-        open: (p) => p.getByTestId("personal-skills-create").click({ timeout: 8000 }),
+        pre: SKILLS_USER_PRE,
+        open: (p) => p.getByTestId("skills-create").click({ timeout: 8000 }),
         panel: '[data-testid="personal-skill-create-dialog"]',
         expect: { text: "创建" },
         covers: ["src/components/settings/PersonalSkillCreateDialog.vue:213"],
@@ -285,8 +289,8 @@ const SITES = [
     {
         id: "skillsImport",
         route: "/resources/skills",
-        pre: INSTANCE_PRE,
-        open: (p) => p.getByTestId("settings-skills-import").click({ timeout: 8000 }),
+        pre: SKILLS_INSTANCE_PRE,
+        open: (p) => p.getByTestId("skills-import").click({ timeout: 8000 }),
         panel: '[data-testid="skills-import-dialog"]',
         expect: { text: "开始导入" },
         covers: ["src/components/settings/SkillsImportDialog.vue:185"],

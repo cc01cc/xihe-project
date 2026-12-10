@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute } from "vue-router";
 import { AlertCircle, ChevronDown, Plus, RefreshCw, Search, Upload } from "@lucide/vue";
@@ -9,8 +9,10 @@ import {
     type SkillDefinitionSummary,
     type SkillImportResultPayload,
 } from "../../composables/api";
+import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessages";
 import { logger } from "../../lib/logger";
-import { resolveResourceLayer, type ResourceLayer } from "../../lib/settingsIa";
+import type { ResourceLayer } from "../../lib/settingsIa";
+import { readTabWorkspaceId, tabWorkspaceRevisionRef } from "../../lib/workspaceContext";
 import { useAuthStore } from "../../stores/auth";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -24,14 +26,15 @@ import PersonalSkillCreateDialog from "../../components/settings/PersonalSkillCr
 import SkillsImportDialog from "../../components/settings/SkillsImportDialog.vue";
 
 /**
- * task-2199 / WUI-019: one skill list with a scope filter.
+ * task-2224: one skill list with definition-layer filters.
  *
- * <p>The two scopes are the same `skill_definitions` collection filtered by
- * `definitionScope.type=user|instance`; they are not two page-level modes. Reading both
- * scopes in parallel keeps the backend contract unchanged (no second endpoint).</p>
+ * <p>USER, WORKSPACE and INSTANCE are rows in the same `skill_definitions` collection.
+ * The resource page has no page-level layer tabs; the filter pills narrow this one list.
+ * The three reads run in parallel so the backend contract stays unchanged.</p>
  */
-type SkillScope = "USER" | "INSTANCE";
+type SkillScope = "USER" | "WORKSPACE" | "INSTANCE";
 type ScopeFilter = "ALL" | SkillScope;
+type WriteScope = "instance" | "user";
 
 interface SkillRow {
     skill: SkillDefinitionSummary;
@@ -43,24 +46,32 @@ const route = useRoute();
 const { t, locale } = useI18n();
 const auth = useAuthStore();
 
-const queryLayer =
-    props.layer ??
-    (typeof route.query.layer === "string"
-        ? resolveResourceLayer("skills", route.query.layer)
-        : null);
-const initialFilter: ScopeFilter =
-    queryLayer === "INSTANCE" ? "INSTANCE" : queryLayer === "USER" ? "USER" : "ALL";
+function filterFromLayer(value: unknown): ScopeFilter | null {
+    if (typeof value !== "string") return null;
+    const normalized = value.trim().toUpperCase();
+    return normalized === "USER" || normalized === "WORKSPACE" || normalized === "INSTANCE"
+        ? normalized
+        : null;
+}
+
+const initialFilter = filterFromLayer(props.layer) ?? filterFromLayer(route.query.layer) ?? "ALL";
 
 const scopeFilter = ref<ScopeFilter>(initialFilter);
 const search = ref("");
 const loading = ref(false);
-const loadError = ref("");
+const loadError = ref<ErrorPresentation | null>(null);
 const partialError = ref(false);
 const instanceSkills = ref<SkillDefinitionSummary[]>([]);
 const personalSkills = ref<SkillDefinitionSummary[]>([]);
+const workspaceSkills = ref<SkillDefinitionSummary[]>([]);
 const createOpen = ref(false);
 const importOpen = ref(false);
 const lastImport = ref<SkillImportResultPayload | null>(null);
+
+const workspaceId = computed(() => {
+    void tabWorkspaceRevisionRef().value;
+    return readTabWorkspaceId();
+});
 
 const open = reactive<Record<string, boolean>>({});
 const bodies = reactive<Record<string, { loading: boolean; text: string | null; error: boolean }>>(
@@ -68,14 +79,27 @@ const bodies = reactive<Record<string, { loading: boolean; text: string | null; 
 );
 
 const allRows = computed<SkillRow[]>(() => {
-    const instance = instanceSkills.value
-        .filter((skill) => skill.definitionScope?.type === "instance")
-        .map((skill) => ({ skill, scope: "INSTANCE" as const }));
-    const personal = personalSkills.value
-        .filter((skill) => skill.definitionScope?.type === "user")
-        .map((skill) => ({ skill, scope: "USER" as const }));
-    return [...instance, ...personal].sort((left, right) =>
-        left.skill.name.localeCompare(right.skill.name),
+    const scopeOrder: Record<SkillScope, number> = { USER: 0, WORKSPACE: 1, INSTANCE: 2 };
+    const rows: SkillRow[] = [
+        ...personalSkills.value
+            .filter((skill) => skill.definitionScope?.type === "user")
+            .map((skill) => ({ skill, scope: "USER" as const })),
+        ...workspaceSkills.value
+            .filter(
+                (skill) =>
+                    skill.definitionScope?.type === "workspace" &&
+                    (!skill.definitionScope.workspaceId ||
+                        skill.definitionScope.workspaceId === workspaceId.value),
+            )
+            .map((skill) => ({ skill, scope: "WORKSPACE" as const })),
+        ...instanceSkills.value
+            .filter((skill) => skill.definitionScope?.type === "instance")
+            .map((skill) => ({ skill, scope: "INSTANCE" as const })),
+    ];
+    return rows.sort(
+        (left, right) =>
+            left.skill.name.localeCompare(right.skill.name) ||
+            scopeOrder[left.scope] - scopeOrder[right.scope],
     );
 });
 
@@ -91,13 +115,15 @@ const visibleRows = computed(() => {
 });
 
 const countLabel = computed(() => t("settings.skills.count", { count: visibleRows.value.length }));
-const actionScope = computed<"instance" | "user">(() =>
-    scopeFilter.value === "INSTANCE" ? "instance" : "user",
+const actionScope = computed<WriteScope | null>(() =>
+    scopeFilter.value === "USER" ? "user" : scopeFilter.value === "INSTANCE" ? "instance" : null,
 );
 const canWrite = computed(() =>
-    actionScope.value === "instance"
-        ? auth.hasInstanceAtom("MANAGE_SKILL_LIBRARY")
-        : auth.hasInstanceAtom("MANAGE_PERSONAL_SKILLS"),
+    actionScope.value === null
+        ? false
+        : actionScope.value === "instance"
+          ? auth.hasInstanceAtom("MANAGE_SKILL_LIBRARY")
+          : auth.hasInstanceAtom("MANAGE_PERSONAL_SKILLS"),
 );
 const disabledReason = computed(() =>
     actionScope.value === "instance"
@@ -106,15 +132,34 @@ const disabledReason = computed(() =>
 );
 const existingForCreate = computed(() =>
     allRows.value
-        .filter((row) => row.scope === (actionScope.value === "instance" ? "INSTANCE" : "USER"))
+        .filter(
+            (row) =>
+                row.scope ===
+                (actionScope.value === "instance"
+                    ? "INSTANCE"
+                    : actionScope.value === "user"
+                      ? "USER"
+                      : ""),
+        )
         .map((row) => ({ name: row.skill.name, version: row.skill.version })),
+);
+const writeScope = computed<WriteScope>(() => actionScope.value ?? "user");
+const workspaceFilterUnavailable = computed(
+    () => scopeFilter.value === "WORKSPACE" && !workspaceId.value,
 );
 
 const filterOptions: Array<{ id: ScopeFilter; labelKey: string }> = [
     { id: "ALL", labelKey: "resources.skills.filterAll" },
     { id: "USER", labelKey: "resources.layerUser" },
+    { id: "WORKSPACE", labelKey: "resources.layerWorkspace" },
     { id: "INSTANCE", labelKey: "resources.layerInstance" },
 ];
+
+function requestScopeLabel(scope: SkillScope): string {
+    if (scope === "INSTANCE") return t("resources.layerInstance");
+    if (scope === "WORKSPACE") return t("resources.layerWorkspace");
+    return t("resources.layerUser");
+}
 
 function formatTime(iso: string | null): string {
     if (!iso) return "—";
@@ -127,16 +172,21 @@ function formatTime(iso: string | null): string {
 }
 
 function scopeLabel(scope: SkillScope): string {
-    return scope === "INSTANCE" ? t("resources.layerInstance") : t("resources.layerUser");
+    return requestScopeLabel(scope);
 }
 
 async function load(): Promise<void> {
     loading.value = true;
-    loadError.value = "";
+    loadError.value = null;
     partialError.value = false;
-    const [instance, personal] = await Promise.allSettled([
+    const currentWorkspaceId = workspaceId.value;
+    const workspaceRequest: Promise<SkillDefinitionSummary[]> = currentWorkspaceId
+        ? api.listWorkspaceSkillDefinitions(currentWorkspaceId)
+        : Promise.resolve([]);
+    const [instance, personal, workspace] = await Promise.allSettled([
         api.listSkillDefinitions(),
         api.listPersonalSkills(),
+        workspaceRequest,
     ]);
     instanceSkills.value =
         instance.status === "fulfilled"
@@ -146,15 +196,23 @@ async function load(): Promise<void> {
         personal.status === "fulfilled"
             ? personal.value.filter((skill) => skill.definitionScope?.type === "user")
             : [];
-    if (instance.status === "rejected" && personal.status === "rejected") {
-        const cause = instance.reason;
-        loadError.value = cause instanceof Error ? cause.message : String(cause);
-        logger.warn("Failed to load skills: " + loadError.value);
-    } else if (instance.status === "rejected" || personal.status === "rejected") {
+    workspaceSkills.value = workspace.status === "fulfilled" ? workspace.value : [];
+    const failures = [instance, personal, workspace].filter(
+        (result) => result.status === "rejected",
+    );
+    if (failures.length === 3) {
+        const cause = failures[0].reason;
+        loadError.value = presentCauseError(t, cause, t("resources.skills.loadErrorTitle"));
+        logger.warn("Failed to load all skill scopes", cause);
+    } else if (failures.length > 0) {
         partialError.value = true;
-        logger.warn("One skill scope failed to load");
+        logger.warn(`Failed to load ${failures.length} skill scope(s)`);
     }
     loading.value = false;
+}
+
+function rowKey(row: SkillRow): string {
+    return `${row.scope}:${row.skill.skillId}`;
 }
 
 async function toggleBody(skill: SkillDefinitionSummary): Promise<void> {
@@ -186,6 +244,15 @@ onMounted(() => {
     void auth.ensureSelfPermissions();
     void load();
 });
+
+watch(workspaceId, (next, previous) => {
+    if (previous !== undefined && next !== previous) void load();
+});
+
+watch(scopeFilter, () => {
+    createOpen.value = false;
+    importOpen.value = false;
+});
 </script>
 
 <template>
@@ -194,27 +261,29 @@ onMounted(() => {
             <h2 class="text-base font-medium">{{ t("settings.skills.title") }}</h2>
             <span class="text-xs text-muted-foreground">{{ countLabel }}</span>
             <div class="ml-auto flex flex-wrap items-center gap-2">
-                <Button
-                    size="sm"
-                    :disabled="!canWrite"
-                    :title="canWrite ? t('resources.skills.create.cta') : disabledReason"
-                    data-testid="skills-create"
-                    @click="createOpen = true"
-                >
-                    <Plus class="size-3.5" aria-hidden="true" />
-                    {{ t("resources.skills.create.cta") }}
-                </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    :disabled="!canWrite"
-                    :title="canWrite ? t('resources.skills.importMine') : disabledReason"
-                    data-testid="skills-import"
-                    @click="importOpen = true"
-                >
-                    <Upload class="size-3.5" aria-hidden="true" />
-                    {{ t("resources.skills.importMine") }}
-                </Button>
+                <template v-if="actionScope">
+                    <Button
+                        size="sm"
+                        :disabled="!canWrite"
+                        :title="canWrite ? t('resources.skills.create.cta') : disabledReason"
+                        data-testid="skills-create"
+                        @click="createOpen = true"
+                    >
+                        <Plus class="size-3.5" aria-hidden="true" />
+                        {{ t("resources.skills.create.cta") }}
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        :disabled="!canWrite"
+                        :title="canWrite ? t('resources.skills.importMine') : disabledReason"
+                        data-testid="skills-import"
+                        @click="importOpen = true"
+                    >
+                        <Upload class="size-3.5" aria-hidden="true" />
+                        {{ t("resources.skills.importMine") }}
+                    </Button>
+                </template>
                 <Button
                     variant="outline"
                     size="sm"
@@ -231,7 +300,18 @@ onMounted(() => {
         <p class="text-xs leading-5 text-muted-foreground">
             {{ t("resources.skills.unifiedSubtitle") }}
         </p>
-        <p v-if="!canWrite" class="text-xs leading-5 text-muted-foreground">
+        <p
+            v-if="!actionScope"
+            data-testid="skills-choose-write-layer"
+            class="text-xs leading-5 text-muted-foreground"
+        >
+            {{ t("resources.skills.chooseWriteLayer") }}
+        </p>
+        <p
+            v-else-if="!canWrite"
+            data-testid="skills-write-disabled"
+            class="text-xs leading-5 text-muted-foreground"
+        >
             {{ disabledReason }}
         </p>
 
@@ -279,7 +359,10 @@ onMounted(() => {
         >
             <AlertCircle class="size-6" aria-hidden="true" />
             <p>{{ t("settings.skills.errorTitle") }}</p>
-            <p class="text-xs">{{ loadError }}</p>
+            <p class="text-xs">{{ loadError.copy }}</p>
+            <p v-if="loadError.code" class="font-mono text-xs text-muted-foreground">
+                {{ t("errors.errorCodeLabel") }} <code>{{ loadError.code }}</code>
+            </p>
             <Button variant="outline" size="sm" data-testid="skills-retry" @click="load">
                 {{ t("settings.skills.retry") }}
             </Button>
@@ -294,18 +377,31 @@ onMounted(() => {
         </div>
 
         <div
-            v-if="!loading && !loadError && visibleRows.length === 0"
+            v-if="!loading && !loadError && workspaceFilterUnavailable"
+            data-testid="skills-workspace-unavailable"
+            class="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground"
+        >
+            {{ t("resources.skills.workspaceFilterNoWorkspace") }}
+        </div>
+
+        <div
+            v-else-if="!loading && !loadError && visibleRows.length === 0"
             data-testid="skills-empty"
             class="rounded-lg border border-dashed px-4 py-8 text-center text-sm text-muted-foreground"
         >
-            {{ t("resources.skills.emptyUnified") }}
+            {{
+                scopeFilter === "WORKSPACE"
+                    ? t("resources.skills.emptyWorkspace")
+                    : t("resources.skills.emptyUnified")
+            }}
         </div>
 
         <ul v-else-if="!loading && !loadError" data-testid="skills-unified-list" class="space-y-2">
             <li
                 v-for="row in visibleRows"
-                :key="row.skill.skillId"
+                :key="rowKey(row)"
                 :data-testid="`skill-item-${row.skill.skillId}`"
+                :data-skill-scope="row.scope"
                 class="rounded-lg border border-border bg-card px-3 py-2.5"
             >
                 <div class="flex flex-wrap items-center gap-2">
@@ -443,16 +539,18 @@ onMounted(() => {
         </section>
 
         <PersonalSkillCreateDialog
+            v-if="actionScope"
             :open="createOpen"
             :submit="submitImport"
             :existing="existingForCreate"
-            :scope="actionScope"
+            :scope="writeScope"
             @update:open="createOpen = $event"
             @imported="onImported"
         />
         <SkillsImportDialog
+            v-if="actionScope"
             :open="importOpen"
-            :scope="actionScope"
+            :scope="writeScope"
             :submit="submitImport"
             @update:open="importOpen = $event"
             @imported="onImported"

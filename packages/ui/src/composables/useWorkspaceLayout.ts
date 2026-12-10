@@ -21,13 +21,6 @@ import { type UserLayoutState } from "./useUserLayout";
  */
 export * from "../lib/workbenchGeometry";
 
-/** Retired browser keys, listed only so logout can remove leftovers from older builds. */
-export const LEGACY_GLOBAL_LAYOUT_STORAGE_KEY = "xihe-layout-global";
-export const LEGACY_WORKSPACE_LAYOUT_STORAGE_PREFIX = "xihe-layout-ws:";
-export const LEGACY_MAIN_FLOOR_HINT_STORAGE_KEY = "xihe-main-floor-hint-shown";
-export const LEGACY_PANEL_PIN_STORAGE_KEY = "xihe-panel-pins";
-export const LEGACY_ORG_TREE_WIDTH_STORAGE_KEY = "xihe-org-members:tree-width";
-
 /** Icon rail: fixed width, icon-only. */
 export const RAIL_WIDTH = 56;
 
@@ -248,32 +241,6 @@ export function sanitizeSessionOrder(value: unknown): string[] {
         order.push(item);
     }
     return order;
-}
-
-/** Retired browser keys, used only by logout cleanup. Product code never reads or writes them. */
-export function legacyLayoutStorageKeys(): string[] {
-    if (typeof localStorage === "undefined") return [];
-    try {
-        const keys: string[] = [
-            LEGACY_GLOBAL_LAYOUT_STORAGE_KEY,
-            LEGACY_MAIN_FLOOR_HINT_STORAGE_KEY,
-            LEGACY_PANEL_PIN_STORAGE_KEY,
-            LEGACY_ORG_TREE_WIDTH_STORAGE_KEY,
-        ];
-        for (let index = 0; index < localStorage.length; index += 1) {
-            const key = localStorage.key(index);
-            if (
-                key?.startsWith(LEGACY_WORKSPACE_LAYOUT_STORAGE_PREFIX) ||
-                key?.startsWith("xihe-layout-session-main:") ||
-                key?.startsWith("xihe-layout-session-right:")
-            ) {
-                keys.push(key);
-            }
-        }
-        return [...new Set(keys)];
-    } catch {
-        return [];
-    }
 }
 
 export type WorkbenchSqueezeDemand = Omit<

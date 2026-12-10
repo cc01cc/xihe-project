@@ -194,10 +194,6 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
     });
 
     it("renders nav|main as splitter panels with the resize handle between them", async () => {
-        localStorage.setItem(
-            "xihe-layout-global",
-            JSON.stringify({ navOpen: true, navWidth: 280 }),
-        );
         const wrapper = await mountLayout(createTestRouter());
 
         // PLAN-0753 T3: 壳的几何归 reka SplitterGroup —— 导航是 panel #1（aside 不再
@@ -406,18 +402,6 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
         await wrapper.get('[data-testid="sidebar-resizer"]').trigger("keydown", { key: "End" });
         await flushPromises();
         expect(readNavWidth()).toBe(NAV_WIDTH_MAX);
-    });
-
-    it("clears the user-scoped layout keys when the session is logged out", async () => {
-        localStorage.setItem("xihe-layout-global", JSON.stringify({ navOpen: true }));
-        localStorage.setItem("xihe-layout-ws:workspace-1", "{}");
-        await mountLayout(createTestRouter());
-
-        useAuthStore().$patch({ token: null, user: null });
-        await flushPromises();
-
-        expect(localStorage.getItem("xihe-layout-global")).toBeNull();
-        expect(localStorage.getItem("xihe-layout-ws:workspace-1")).toBeNull();
     });
 });
 

@@ -53,6 +53,23 @@ export interface TemplateFamily {
     apiTypeVersion: number;
 }
 
+const BUILTIN_TEMPLATE_DESCRIPTION_KEYS: Readonly<Record<string, string>> = {
+    "Built-in API Request Template (read-only). Copy it to create your own editable template.":
+        "resources.modelTemplates.editorBuiltinReadonly",
+};
+
+/**
+ * Known platform descriptions are wire data but user-facing copy. Translate only the exact
+ * published built-in strings; every custom template keeps its own description unchanged.
+ */
+export function builtinTemplateDescriptionKey(
+    row: Pick<TemplateRow, "layer" | "status" | "description">,
+): string | null {
+    if (row.layer !== "instance" || row.status !== "published") return null;
+    const description = row.description?.trim();
+    return description ? (BUILTIN_TEMPLATE_DESCRIPTION_KEYS[description] ?? null) : null;
+}
+
 export interface TemplateReference {
     kind: TemplateReferenceKind;
     /** Where the binding is stored. Session pins are stored on the Session row. */

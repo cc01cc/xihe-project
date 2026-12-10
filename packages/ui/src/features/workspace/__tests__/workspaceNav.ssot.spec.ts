@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import router from "../../../router";
-import { isSessionSurfaceRoute, workspacePageOfMeta } from "../../../lib/workspacePages";
+import { isSidebarSessionRoute, workspacePageOfMeta } from "../../../lib/workspacePages";
 
 /**
  * PLAN-0773 `M4-4`（`task-190`）的**机器判据**：工作区二级导航项必须**由路由表派生**。
@@ -68,21 +68,24 @@ describe("工作区二级导航 SSOT（路由 meta 派生）", () => {
     });
 
     /**
-     * task-1870 / task-373：会话列表只属于会话页。判据挂在路由 name 上
-     * （`lib/workspacePages.ts` 的 `isSessionSurfaceRoute`），这里对整张路由表做穷举：
-     * 只有工作区会话页与独立会话页会被当成会话面 —— 工作区根页、工作区各页与工作台
-     * picker 都不得常驻会话栏。
+     * task-2225：侧栏会话栏常驻于工作台 picker、工作区概览与具体会话页。判据挂在路由 name 上
+     * （`lib/workspacePages.ts` 的 `isSidebarSessionRoute`），这里对整张路由表做穷举：
+     * 任务、决策、成员、资源、自动化、环境与设置页都不得常驻会话栏。
      */
-    it("会话面判据只认 workbench-session 与 standalone-chat", () => {
-        const sessionNames = router
+    it("会话栏判据只认工作台 picker、工作区概览与具体会话页", () => {
+        const sidebarSessionNames = router
             .getRoutes()
             .map((record) => record.name)
-            .filter((name) => isSessionSurfaceRoute(name));
-        expect(sessionNames).toEqual(["workbench-session", "standalone-chat"]);
+            .filter((name) => isSidebarSessionRoute(name))
+            .sort();
+        expect(sidebarSessionNames).toEqual([
+            "standalone-chat",
+            "workbench-home",
+            "workbench-session",
+            "workbench-workspace",
+        ]);
 
         for (const name of [
-            "workbench-home",
-            "workbench-workspace",
             "workspace-tasks",
             "workspace-decisions",
             "workspace-members",
@@ -91,7 +94,7 @@ describe("工作区二级导航 SSOT（路由 meta 派生）", () => {
             "workspace-environment",
             "workspace-settings",
         ]) {
-            expect(isSessionSurfaceRoute(name), name).toBe(false);
+            expect(isSidebarSessionRoute(name), name).toBe(false);
         }
     });
 

@@ -31,7 +31,7 @@ function json(body: unknown) {
 }
 
 /**
- * 能力/原子投影：SkillsPanel.vue:43 的 canImport 判的是**实例域原子** MANAGE_SKILL_LIBRARY
+ * 能力/原子投影：统一技能列表的写入口判的是**实例域原子** MANAGE_SKILL_LIBRARY
  * （不是粗粒度 cap:instance:admin）⇒ 给不给这个原子就是开关。
  * 必须注册在 setupMockAuth 之后（Playwright 后注册优先）。
  */
@@ -63,10 +63,10 @@ async function stubSkillsList(page: Page): Promise<void> {
  */
 const WS_ID = "11111111-1111-4111-8111-111111111111";
 /**
- * 落点 = **资源区 › 技能 › 实例层**（`SkillsResourceView.vue:37`：`<SkillsPanel v-if="layer === 'INSTANCE'">`）。
+ * 落点 = **资源区 › 技能 › 全平台筛选**（`SkillsResourceView.vue` 的统一列表）。
  *
  * <p>不是工作区设置 › 技能 tab —— 第一版派到那里，页面自己写着「写面未接线：导入对话框的 scope 由
- * JSON 里的 definitionScope 决定」，`settings-skills-import` 一个都不渲染，`toBeEnabled` 直接
+ * JSON 里的 definitionScope 决定」，技能导入入口一个都不渲染，`toBeEnabled` 直接
  * element(s) not found。**「按钮找不到」的第一因是落点错，不是文案没渲染**：这条读数如果跳过，
  * 下一步就会去改文案，改完还是找不到 —— 同一个坑在 task-47 已经踩过一次（先怀疑仪器与落点）。</p>
  */
@@ -84,7 +84,7 @@ test.describe("task-57: 技能导入三个面的文案受众判据", () => {
         await stubSkillsList(page);
         await page.goto(URL_SKILLS);
 
-        const entry = page.getByTestId("settings-skills-import");
+        const entry = page.getByTestId("skills-import");
         await expect(entry).toBeEnabled({ timeout: EXPECT_TIMEOUT_MS });
         await entry.click({ timeout: ACTION_TIMEOUT_MS });
 
@@ -100,10 +100,10 @@ test.describe("task-57: 技能导入三个面的文案受众判据", () => {
         await stubSkillsList(page);
         await page.goto(URL_SKILLS);
 
-        const reason = page.getByTestId("settings-skills-import-disabled-reason");
+        const reason = page.getByTestId("skills-write-disabled");
         await expect(reason).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
         // 阳性对照：入口确实同时被置灰（否则这段文案挂在能点的按钮上，语义就错了）
-        await expect(page.getByTestId("settings-skills-import")).toBeDisabled();
+        await expect(page.getByTestId("skills-import")).toBeDisabled();
         const leaks = findLeaks(await reason.innerText());
         expect(leaks, "置灰原因泄露审查者形态：" + summarizeLeaks(leaks)).toEqual([]);
     });
@@ -123,13 +123,11 @@ test.describe("task-57: 技能导入三个面的文案受众判据", () => {
         await stubSkillsList(page);
         await page.goto("/resources/skills?layer=USER");
 
-        // 个人库为空时，头部按钮不渲染（避免与空态 CTA 重复），主入口是
-        // `personal-skills-empty-create`；它能出现本身就证明 `MANAGE_PERSONAL_SKILLS` 已生效
-        //（无权时整块 CTA 不渲染，只留说明）。
-        await expect(page.getByTestId("personal-skills-empty")).toBeVisible({
+        // 个人筛选下列表为空；写入口按 USER 层显式呈现。
+        await expect(page.getByTestId("skills-empty")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
-        const create = page.getByTestId("personal-skills-empty-create");
+        const create = page.getByTestId("skills-create");
         await expect(create).toBeEnabled({ timeout: EXPECT_TIMEOUT_MS });
         await create.click({ timeout: ACTION_TIMEOUT_MS });
 
@@ -172,7 +170,7 @@ test.describe("task-57: 技能导入 403 卡（故意 4xx，逐条放行）", ()
             }),
         );
         await page.goto(URL_SKILLS);
-        await page.getByTestId("settings-skills-import").click({ timeout: ACTION_TIMEOUT_MS });
+        await page.getByTestId("skills-import").click({ timeout: ACTION_TIMEOUT_MS });
         const dialog = page.getByTestId("skills-import-dialog");
         await expect(dialog).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 

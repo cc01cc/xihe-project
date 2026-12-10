@@ -406,9 +406,6 @@ function proxyModeLabel(mode: (typeof NODE_PROXY_MODES)[number]): string {
                         })
                     }}
                 </p>
-                <p v-if="nodeProxy?.legacyConfig" class="mt-2 text-xs text-muted-foreground">
-                    {{ t("settings.downloadProxy.legacyHint") }}
-                </p>
                 <p
                     v-if="nodeProxyTest"
                     data-testid="instance-node-download-proxy-test-result"

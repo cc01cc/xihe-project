@@ -134,10 +134,9 @@ test.describe("实例层技能导入（task-167）", () => {
         // PLAN-0772 M2：技能页在资源模块，全平台层是 `?layer=INSTANCE`（默认层是本工作区）。
         await page.goto("/resources/skills?layer=INSTANCE");
 
-        const entry = page.getByTestId("settings-skills-import");
+        const entry = page.getByTestId("skills-import");
         await expect(entry).toBeVisible();
         await expect(entry).toBeEnabled();
-        await expect(page.getByTestId("settings-skills-import-disabled-reason")).toHaveCount(0);
         await expect(page.locator('[data-testid^="skill-item-"]')).toHaveCount(1);
 
         await entry.click();
@@ -174,11 +173,11 @@ test.describe("实例层技能导入（task-167）", () => {
         // PLAN-0772 M2：技能页在资源模块，全平台层是 `?layer=INSTANCE`（默认层是本工作区）。
         await page.goto("/resources/skills?layer=INSTANCE");
 
-        const entry = page.getByTestId("settings-skills-import");
+        const entry = page.getByTestId("skills-import");
         // 隐藏 = 让人以为产品没有导入能力 ⇒ 入口必须还在。
         await expect(entry).toBeVisible();
         await expect(entry).toBeDisabled();
-        const reason = page.getByTestId("settings-skills-import-disabled-reason");
+        const reason = page.getByTestId("skills-write-disabled");
         await expect(reason).toBeVisible();
         // task-67（F-17 补条）：这条原先钉的是**原子常量** `MANAGE_SKILL_LIBRARY`，文案去泄露后
         // （A03 f63195fc3）它恒红 —— 改文案没改断言，且当时只跑了改过的 spec，所以红了两笔才被发现。

@@ -49,7 +49,6 @@ const NODE_PROXY_VIEW = {
     port: 8080,
     credentialId: null,
     noProxy: [],
-    legacyConfig: null,
     environment: "HTTPS_PROXY",
     direct: false,
     instanceDefaultSelection: "proxy:corp",

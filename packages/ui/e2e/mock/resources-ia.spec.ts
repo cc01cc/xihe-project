@@ -276,41 +276,55 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         await expect(page.getByTestId("credentials-create-button")).toHaveCount(0);
     });
 
-    test("技能：可见两层（个人 + 全平台），个人层**不因原子置灰**（读面不挂原子）", async ({
-        page,
-    }) => {
+    test("技能：三类共用一个列表，不再渲染资源层 tab", async ({ page }) => {
         await setupMockAuth(page, { capabilities: { isInstanceAdmin: true } });
-        // 可见层变成 [USER, INSTANCE] 后默认层从 WORKSPACE 回落成 USER ⇒ 首屏渲染的是个人层，
-        // 它的读面 `GET /skills?definitionScope=user` 兜底桩不认（task-64）⇒ 显式给一条空列表桩
-        // （后注册者优先；只影响本用例）。
-        const skillReads: string[] = [];
-        await page.route(/\/api\/v1\/skills(\?|$)/, (route) => {
-            skillReads.push(route.request().url());
-            return route.fulfill({
+        await page.route(/\/api\/v1\/skills(\?.*)?$/, (route) =>
+            route.fulfill({
                 status: 200,
                 contentType: "application/json",
-                body: JSON.stringify({ items: [] }),
-            });
-        });
+                body: JSON.stringify({
+                    items: [
+                        {
+                            skillId: "skill-user-1",
+                            name: "my-snippets",
+                            definitionScope: { type: "user", workspaceId: null },
+                            description: "只属于我",
+                            bodyTokensEst: 120,
+                            oversize: false,
+                            trusted: false,
+                            sourcePath: "skills/my-snippets/SKILL.md",
+                            contentHash: "a".repeat(64),
+                            version: 2,
+                            attachments: [],
+                            updatedAt: "2026-11-12T08:00:00.000Z",
+                        },
+                        {
+                            skillId: "skill-instance-1",
+                            name: "platform-skill",
+                            definitionScope: { type: "instance", workspaceId: null },
+                            description: "平台定义",
+                            bodyTokensEst: 10,
+                            oversize: false,
+                            trusted: true,
+                            sourcePath: "skills/platform-skill/SKILL.md",
+                            contentHash: "b".repeat(64),
+                            version: 1,
+                            attachments: [],
+                            updatedAt: "2026-11-12T08:00:00.000Z",
+                        },
+                    ],
+                }),
+            }),
+        );
+
         await page.goto("/resources/skills");
 
-        // task-145 / DSD-1511：WORKSPACE 层迁到「工作区设置 → 技能」（本文件下一条用例）
-        // ⇒ 资源区可见层 = [USER, INSTANCE]（`settingsIa.ts:498-502`），默认层 = USER（:504-517）。
-        // 默认层的正面证据 = 首屏读面带 `definitionScope=user`（列表路由不把默认层写回 URL，实测）。
-        await expect
-            .poll(() => skillReads.some((url) => url.includes("definitionScope=user")))
-            .toBe(true);
-        await expect(page.locator('[data-testid^="resource-layer-tab-"]')).toHaveCount(2);
-        await expect(page.getByTestId("resource-layer-tab-WORKSPACE")).toHaveCount(0);
-        // `T2b.3`：个人层读面不挂 `MANAGE_PERSONAL_SKILLS`（P-189-3）⇒ tab 照常可点；
-        // 置灰整页会让无原子用户看不到自己已存的技能。写面才置灰（见下一条用例）。
-        await expect(page.getByTestId("resource-layer-tab-USER")).toBeEnabled();
-        // 技能页现在没有任何"真进不去"的层 ⇒ 页头理由列表不该出现（不是把理由功能关掉，见下一条反例）。
-        await expect(page.getByTestId("resource-layer-disabled-reasons")).toHaveCount(0);
-
-        // 全平台层是现成读面：切过去有 URL 证据（列表行数由 `skills-import` 那组 spec 钉）。
-        await page.getByTestId("resource-layer-tab-INSTANCE").click();
-        await expect(page).toHaveURL(/\/resources\/skills\?layer=INSTANCE/);
+        await expect(page.locator('[data-testid^="resource-layer-tab-"]')).toHaveCount(0);
+        await expect(page.getByTestId("resource-layer-tabs")).toHaveCount(0);
+        await expect(page.locator('[data-testid^="skills-scope-filter-"]')).toHaveCount(4);
+        await expect(page.locator('[data-testid^="skill-item-"]')).toHaveCount(2);
+        await expect(page.locator('[data-skill-scope="USER"]')).toHaveCount(1);
+        await expect(page.locator('[data-skill-scope="INSTANCE"]')).toHaveCount(1);
     });
 
     test("技能：本工作区层有只读面板（不是空白页）", async ({ page }) => {
@@ -424,38 +438,44 @@ test.describe("PLAN-0772 M2: 资源模块（/resources）信息架构", () => {
         );
 
         await page.goto("/resources/skills?layer=USER");
-        await expect(page.getByTestId("personal-skills-panel")).toBeVisible();
-        // 只显示个人库的行：混进来的 instance 行被挡住并计数说出来。
-        await expect(page.locator('[data-testid^="personal-skill-item-"]')).toHaveCount(1);
-        await expect(page.getByTestId("personal-skills-foreign-ignored")).toContainText("1 条");
-        await expect(
-            page.locator('[data-testid="personal-skill-item-skill-instance-leak"]'),
-        ).toHaveCount(0);
-        // 读面不挂原子 ⇒ 个人层页头**不该**有置灰理由（置灰整页会让无原子用户看不到自己已存的技能）。
-        await expect(page.getByTestId("resource-layer-disabled-reasons")).toHaveCount(0);
+        await expect(page.getByTestId("skills-resource-view")).toBeVisible();
+        // USER 筛选只显示个人库的行；instance 行不会因共用列表而漏进来。
+        await expect(page.locator('[data-testid^="skill-item-"]')).toHaveCount(1);
+        await expect(page.locator('[data-testid="skill-item-skill-instance-leak"]')).toHaveCount(0);
         // 写面按原子判：夹具默认授予 `MANAGE_PERSONAL_SKILLS`（CP 默认授予每个账号，D-1019）⇒ 按钮可点。
-        await expect(page.getByTestId("personal-skills-import")).toBeEnabled();
-        await expect(page.getByTestId("personal-skills-import-disabled-reason")).toHaveCount(0);
+        await expect(page.getByTestId("skills-import")).toBeEnabled();
+        await expect(page.getByTestId("skills-write-disabled")).toHaveCount(0);
     });
-    test("技能：两层读面对已认证用户开放，页头不捏造置灰理由", async ({ page }) => {
-        // 现行 `settingsIa` 对技能只暴露 USER + INSTANCE，且两层读面都不挂原子
-        // （`resources-ia` 上一条用例已验个人层；全平台层 openapi 对所有已认证调用者开放）。
-        // 因此“真进不去的层”已不存在；这里钉住的是：不得为了保留旧反例而把 INSTANCE 假置灰。
+    test("技能：全平台筛选对已认证用户开放，且不伪造层 tab", async ({ page }) => {
         await setupMockAuth(page, { capabilities: { isInstanceAdmin: false } });
         await page.route(/\/api\/v1\/skills(?:\?.*)?$/, (route) =>
             route.fulfill({
                 status: 200,
                 contentType: "application/json",
-                body: JSON.stringify({ items: [] }),
+                body: JSON.stringify({
+                    items: [
+                        {
+                            skillId: "skill-instance-1",
+                            name: "platform-skill",
+                            definitionScope: { type: "instance", workspaceId: null },
+                            description: "平台定义",
+                            bodyTokensEst: 10,
+                            oversize: false,
+                            trusted: true,
+                            sourcePath: "skills/platform-skill/SKILL.md",
+                            contentHash: "b".repeat(64),
+                            version: 1,
+                            attachments: [],
+                            updatedAt: "2026-11-12T08:00:00.000Z",
+                        },
+                    ],
+                }),
             }),
         );
-        await page.goto("/resources/skills?layer=USER");
-        await expect(page.locator('[data-testid^="resource-layer-tab-"]')).toHaveCount(2);
-        await expect(page.getByTestId("resource-layer-disabled-reasons")).toHaveCount(0);
-        await expect(page.getByTestId("resource-layer-tab-INSTANCE")).toBeEnabled();
-        await page.getByTestId("resource-layer-tab-INSTANCE").click();
-        await expect(page).toHaveURL(/\/resources\/skills\?layer=INSTANCE$/);
-        await expect(page.getByTestId("settings-skills-panel")).toBeVisible();
+        await page.goto("/resources/skills?layer=INSTANCE");
+        await expect(page.locator('[data-testid^="resource-layer-tab-"]')).toHaveCount(0);
+        await expect(page.getByTestId("skills-scope-filter-instance")).toBeVisible();
+        await expect(page.locator('[data-skill-scope="INSTANCE"]')).toHaveCount(1);
     });
     /*
      * task-96/task-97：这里原有三条「智能体在资源区」的用例 —— 三层 tab、工作区层诚实态、

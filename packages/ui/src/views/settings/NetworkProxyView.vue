@@ -78,7 +78,6 @@ function scopeLabel(scope: string): string {
 
 function nodeProxySourceLabel(source: string | null | undefined): string {
     if (source === "instance") return t("settings.downloadProxy.sourceInstance");
-    if (source === "legacy_config") return t("settings.downloadProxy.sourceLegacyConfig");
     if (source === "environment") return t("settings.downloadProxy.sourceEnvironment");
     if (source === "direct") return t("settings.downloadProxy.sourceDirect");
     return t("settings.proxy.sourceUnknown", { source: source ?? "—" });

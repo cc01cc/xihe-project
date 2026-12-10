@@ -24,6 +24,7 @@ import {
     resourceDef,
     resourceGroups,
     resourceNavGroups,
+    resourcePageLayerTabs,
     resourceLayerPath,
     resourcePath,
     SETTINGS_LAYERS,
@@ -495,6 +496,13 @@ describe("资源×层矩阵（PLAN-0772 M2）", () => {
         expect(gapped.map((item) => item.id)).toEqual(["knowledge"]);
         expect(gapped.flatMap((item) => item.gaps ?? [])).toEqual(["G3"]);
         expect(gapped.every((item) => !!item.gapNoteKey)).toBe(true);
+    });
+
+    it("统一列表资源不再渲染整页层 tab", () => {
+        expect(resourcePageLayerTabs("credentials")).toEqual([]);
+        expect(resourcePageLayerTabs("skills")).toEqual([]);
+        expect(resourcePageLayerTabs("mcp")).toEqual(["INSTANCE"]);
+        expect(resourcePageLayerTabs("tool-faces")).toEqual(["INSTANCE"]);
     });
 
     it("task-1857/task-2085：资源区页面宿主不和实体资源混在一起", () => {

@@ -5,7 +5,7 @@ import { mentionParticipantIds, resolveDelivery } from "../deliveryView";
 /**
  * PLAN-0659 T1.3：投递语义展示的纯函数面。
  *
- * 钉三件事：① TO/CC 只认本地发送态（`Message.delivery`），花名册里没有的 id 不渲染；
+ * 钉三件事：① TO/CC 只认 durable `Message.delivery.to[]/cc[]`，花名册里没有的 id 不渲染；
  * ② @ 从正文 + 花名册重建，长名优先、只认完整 token；③ 三态去重（@ 不再重复进抄送）。
  */
 const OWNER: SessionParticipantView = {
@@ -88,8 +88,8 @@ describe("resolveDelivery (PLAN-0659 T1.3)", () => {
             ...base,
             content: "请 @Member Two 一起看",
             delivery: {
-                toParticipantId: "part-owner",
-                ccParticipantIds: ["part-member", "part-viewer"],
+                to: ["part-owner"],
+                cc: ["part-member", "part-viewer"],
             },
         });
         expect(resolved).toEqual({
@@ -116,7 +116,7 @@ describe("resolveDelivery (PLAN-0659 T1.3)", () => {
             resolveDelivery({
                 ...base,
                 content: "普通提问",
-                delivery: { toParticipantId: "part-unknown", ccParticipantIds: ["part-ghost"] },
+                delivery: { to: ["part-unknown"], cc: ["part-ghost"] },
             }),
             "unknown ids never render (no UUID on screen)",
         ).toBeUndefined();
@@ -136,7 +136,7 @@ describe("resolveDelivery (PLAN-0659 T1.3)", () => {
         const resolved = resolveDelivery({
             ...base,
             content: "走查一下",
-            delivery: { ccParticipantIds: ["part-viewer", "part-member"] },
+            delivery: { cc: ["part-viewer", "part-member"] },
         });
         expect(resolved).toEqual({
             to: [],
@@ -147,18 +147,12 @@ describe("resolveDelivery (PLAN-0659 T1.3)", () => {
     });
 
     describe("durable delivery (PLAN-0665 M2 / V120)", () => {
-        it("renders the durable to/cc arrays (multi-target) instead of legacy single values", () => {
+        it("renders durable to/cc arrays with multiple targets", () => {
             const resolved = resolveDelivery({
                 ...base,
                 content: "普通提问",
-                delivery: {
-                    to: ["part-alpha", "part-owner"],
-                    cc: ["part-viewer"],
-                    toParticipantId: "part-member",
-                    ccParticipantIds: ["part-member"],
-                },
+                delivery: { to: ["part-alpha", "part-owner"], cc: ["part-viewer"] },
             });
-            // durable 优先：legacy 单值被忽略，TO 是集合。
             expect(resolved).toEqual({
                 to: ["Agent Alpha", "Owner One"],
                 mentions: [],
@@ -172,24 +166,9 @@ describe("resolveDelivery (PLAN-0659 T1.3)", () => {
             const resolved = resolveDelivery({
                 ...base,
                 content: "普通提问",
-                delivery: { to: [], cc: [], toParticipantId: "part-owner" },
+                delivery: { to: [], cc: [] },
             });
             expect(resolved).toBeUndefined();
-        });
-
-        it("falls back to the legacy local state when durable delivery is absent", () => {
-            // 安全网：V120 之前的历史消息 / 本地乐观消息只有 legacy 形状，仍要显示徽标。
-            const resolved = resolveDelivery({
-                ...base,
-                content: "普通提问",
-                delivery: { toParticipantId: "part-owner", ccParticipantIds: ["part-member"] },
-            });
-            expect(resolved).toEqual({
-                to: ["Owner One"],
-                mentions: [],
-                cc: ["Member Two"],
-                unresolved: [],
-            });
         });
 
         it("dedupes durable to/cc overlaps and @ mentions", () => {
@@ -232,7 +211,7 @@ describe("legacy @old-display-name after D-183 (PLAN-0684)", () => {
         const resolved = resolveDelivery({
             ...base,
             content: LEGACY_BODY,
-            delivery: { toParticipantId: "part-member", ccParticipantIds: [] },
+            delivery: { to: ["part-member"], cc: [] },
         });
         // 只渲染名册里查得到的 username；失配的旧 @ 不进 mentions。
         expect(resolved).toEqual({ to: ["member_two"], mentions: [], cc: [], unresolved: [] });

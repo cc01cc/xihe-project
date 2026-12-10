@@ -2,7 +2,7 @@
     "$comment": "task-2199 · resources 域按语义族分片；请求模板与工具配置文案独立成片以控制单文件长度。",
     "domain": "resources",
     "root": "resources",
-    "expectedLeaves": 430,
+    "expectedLeaves": 420,
     "groups": [
         {
             "file": "resources",

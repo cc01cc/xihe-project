@@ -31,7 +31,6 @@
         "src/components/audit/__tests__/WorkspaceAuditPanel.spec.ts",
         "src/components/audit/__tests__/auditPresentation.spec.ts",
         "src/components/resources/__tests__/InstanceAgentSkillsDialog.spec.ts",
-        "src/components/resources/__tests__/PersonalSkillsPanel.spec.ts",
         "src/components/resources/__tests__/ResourceDetailLink.spec.ts",
         "src/components/resources/__tests__/ResourceLayerTabs.spec.ts",
         "src/components/resources/__tests__/ResourceReadinessPanel.spec.ts",
@@ -93,9 +92,6 @@
         "src/components/settings/__tests__/SettingsPermissionGate.spec.ts",
         "src/components/settings/__tests__/SettingsSidebar.spec.ts",
         "src/components/settings/__tests__/SkillsImportDialog.spec.ts",
-        "src/components/settings/__tests__/SkillsPanel.create.spec.ts",
-        "src/components/settings/__tests__/SkillsPanel.import.spec.ts",
-        "src/components/settings/__tests__/SkillsPanel.spec.ts",
         "src/components/settings/__tests__/configDraft.spec.ts",
         "src/components/settings/__tests__/contextPolicyForm.spec.ts",
         "src/components/settings/__tests__/delegationPolicyValue.spec.ts",
@@ -639,9 +635,6 @@
         },
         "src/components/settings/__tests__/SettingsSidebar.spec.ts": {
             "TS2339": 1
-        },
-        "src/components/settings/__tests__/SkillsPanel.import.spec.ts": {
-            "TS18046": 1
         },
         "src/components/settings/credentials/__tests__/CredentialBindingsSection.spec.ts": {
             "TS2739": 1

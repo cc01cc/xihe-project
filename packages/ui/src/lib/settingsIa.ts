@@ -267,7 +267,7 @@ export type ResourceNavGroupId = (typeof RESOURCE_NAV_GROUPS)[number]["id"];
  * - `capability: "instance:admin"`：CP 控制器上就是
  *   `@PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")`
  *   （`InstanceCredentialController.java:61`），这是**CP 的选择**，不是 UI 抄角色；
- * - `atom`：实例域 action atom（`MANAGE_SKILL_LIBRARY` 等，见 `SkillsPanel.vue:42`）。
+ * - `atom`：实例域 action atom（`MANAGE_SKILL_LIBRARY` 等）。
  *
  * 缺省（无 `requires`）= 任何已认证调用者都能读该层（CP 这些读面就是 `isAuthenticated()`）。
  */
@@ -347,10 +347,10 @@ export const RESOURCE_DEFS: readonly ResourceDef[] = [
          * <p><b>`USER` 层不给 `requires`</b>（`T2b.2` 交付后改的真话）：读面**不挂任何原子**
          * —— P-189-3 明写撤销 `MANAGE_PERSONAL_SKILLS` 之后**读仍开放**，只有写面 403。
          * ⇒ 把 tab 置灰会让没有该原子的用户**连自己已存的个人技能都看不到**（比"看不到按钮"
-         * 严重得多）。该原子只门面板里的「导入技能」按钮，见 `PersonalSkillsPanel`。</p>
+         * 严重得多）。该原子只门统一技能列表里的写入口。</p>
          *
          * <p>实例层读面任何已认证调用者都能进（openapi「visible to every authenticated caller」）；
-         * 写面原子 `MANAGE_SKILL_LIBRARY` 由面板自己守（不在 tab 上重复挡）。</p>
+         * 写面原子 `MANAGE_SKILL_LIBRARY` 由统一列表的写入口自己守（不在层上重复挡）。</p>
          */
         layerRules: [
             { layer: "USER" },
@@ -413,6 +413,14 @@ export function visibleLayersForResource(id: ResourceId): readonly ResourceLayer
     return layersForResource(id).filter(
         (layer) => !(layer === "WORKSPACE" && workspaceLayerMoved(id)),
     );
+}
+
+/**
+ * 资源区页面顶部的层 tab。凭据与技能已经改成单列表内按行标层，不再提供整页层切换。
+ */
+export function resourcePageLayerTabs(id: ResourceId): readonly ResourceLayer[] {
+    if (id === "credentials" || id === "skills") return [];
+    return visibleLayersForResource(id);
 }
 
 /**

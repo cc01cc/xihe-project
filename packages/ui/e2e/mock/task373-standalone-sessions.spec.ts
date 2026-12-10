@@ -217,11 +217,14 @@ test.describe("standalone sessions in the sidebar (task-373)", () => {
         });
         await page.goto("/workbench");
 
-        // task-1870 之后没有工作区的账号落在工作区选择器索引页；独立会话在
-        // `workspace-picker-standalone` 里继续可达，不再渲染无工作区侧栏分组。
+        // task-2225：没有工作区的账号落在工作台 picker；独立会话同时出现在
+        // `workspace-picker-standalone` 与左栏分组里，两条入口都可直接打开。
         // 工作区列表自身的空态（`workspace-picker-empty`）仍会出现，但它是 section 级
         // 引导，不是页面级死路 —— 独立会话块在它上方且可点击，这就是本用例的判据。
         await expect(page.getByTestId("workspace-picker-standalone")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(page.getByTestId("sidebar-standalone-group")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expect(page.getByTestId("workspace-picker-empty")).toBeVisible({

@@ -74,6 +74,8 @@ function template(id: string, version: number, status: "draft" | "published", na
 
 const builtinV1 = template("builtin-1", 1, "draft", "OpenAI Chat");
 const builtinV2 = template("builtin-1", 2, "published", "OpenAI Chat");
+builtinV2.description =
+    "Built-in API Request Template (read-only). Copy it to create your own editable template.";
 const customV1 = template("custom-1", 1, "published", "My OpenAI Chat");
 const deploymentV1 = template("deployment-1", 1, "draft", "Deployment default");
 
@@ -201,6 +203,26 @@ describe("ModelRequestTemplatesView", () => {
         expect(wrapper.find('[data-testid="probe-stub"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="model-template-copy"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="model-template-edit"]').exists()).toBe(true);
+    });
+
+    it("localizes known built-in descriptions and keeps custom descriptions unchanged", async () => {
+        const wrapper = await mountAndLoad();
+        const detail = wrapper.get('[data-testid="model-template-detail"]');
+
+        expect(detail.text()).toContain(
+            i18n.global.t("resources.modelTemplates.editorBuiltinReadonly"),
+        );
+        expect(detail.text()).not.toContain("Built-in API Request Template (read-only)");
+
+        const customRow = wrapper
+            .findAll('[data-testid="model-template-row"]')
+            .find((row) => row.attributes("data-family-key") === "user:custom-1");
+        expect(customRow).toBeTruthy();
+        await customRow!.trigger("click");
+
+        expect(wrapper.get('[data-testid="model-template-detail"]').text()).toContain(
+            "My OpenAI Chat description",
+        );
     });
 
     it("filters by custom/built-in and clears a no-match state", async () => {

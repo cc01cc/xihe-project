@@ -312,6 +312,12 @@ export const agentSkillApi = {
     async listPersonalSkills(): Promise<SkillDefinitionSummary[]> {
         return this.listSkillDefinitions("user");
     },
+    async listWorkspaceSkillDefinitions(workspaceId: string): Promise<SkillDefinitionSummary[]> {
+        const raw = await request<{ items?: Array<Record<string, unknown>> }>(
+            `/skills?definitionScope=workspace&workspaceId=${encodeURIComponent(workspaceId)}`,
+        );
+        return parseSkillDefinitions(raw);
+    },
     async getSkillDefinition(
         skillId: string,
         includeBody = false,

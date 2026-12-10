@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createI18n } from "vue-i18n";
@@ -8,12 +9,11 @@ import { useAuthStore } from "../../../stores/auth";
 import { api } from "../../../composables/api";
 
 /**
- * task-1870 / task-373：会话列表只属于**会话页**。
+ * task-2225：侧栏会话栏常驻于工作台 picker、工作区概览与具体会话页。
  *
- * <p>层级是 `工作台（全局 picker） > 工作区（根页/工作区页） > 会话（独立页）`：
- * 工作区根页用页内最近会话索引，工作区其它页与会话无关；工作台 picker 只选工作区。
- * 独立会话本身也是会话页，必须保留同一份入口。因此侧栏的「会话搜索 + 会话列表」必须
- * 按路由 name 条件渲染，而不是用 CSS 藏。</p>
+ * <p>进入会话、返回概览或切换工作区时，搜索与工作区分组保持同一份入口；任务、决策、
+ * 成员、资源、自动化、环境与设置页仍不常驻会话栏。组件必须按路由 name 条件渲染，
+ * 而不是用 CSS 藏。</p>
  */
 const { pushSpy, routeState } = vi.hoisted(() => ({
     pushSpy: vi.fn<() => Promise<void>>(),
@@ -88,28 +88,30 @@ beforeEach(() => {
     stubWorkspaceData();
 });
 
-describe("Sidebar 会话栏只属于会话页（task-1870 / task-373）", () => {
-    it("renders the session search and list on the session route", async () => {
-        const wrapper = await mountSidebar("workbench-session");
+function stubTwoWorkspaces() {
+    vi.spyOn(api, "listWorkspaces").mockResolvedValue([
+        { id: "ws-test", name: "Default Workspace" },
+        { id: "ws-next", name: "Next Workspace" },
+    ] as never);
+}
+
+describe("Sidebar 会话栏常驻工作台入口、概览与会话页（task-2225）", () => {
+    it.each([
+        ["workspace overview", "workbench-workspace"],
+        ["workbench picker", "workbench-home"],
+        ["session", "workbench-session"],
+        ["standalone chat", "standalone-chat"],
+    ])("renders the session search and list on %s", async (_label, routeName) => {
+        const wrapper = await mountSidebar(routeName);
 
         expect(wrapper.find('[data-testid="sidebar-session-search"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="sidebar-workspace-groups"]').exists()).toBe(true);
-        // Work区层级的内容仍在：只摘会话面，不摘整个侧栏。
-        expect(wrapper.find('[data-testid="sidebar-new-workspace"]').exists()).toBe(true);
-        wrapper.unmount();
-    });
-
-    it("keeps the session search and list on a standalone chat", async () => {
-        const wrapper = await mountSidebar("standalone-chat");
-
-        expect(wrapper.find('[data-testid="sidebar-session-search"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="sidebar-workspace-groups"]').exists()).toBe(true);
+        // 工作区层级的内容仍在：只摘会话面，不摘整个侧栏。
         expect(wrapper.find('[data-testid="sidebar-new-workspace"]').exists()).toBe(true);
         wrapper.unmount();
     });
 
     it.each([
-        ["workspace root overview", "workbench-workspace"],
         ["tasks", "workspace-tasks"],
         ["decisions", "workspace-decisions"],
         ["members", "workspace-members"],
@@ -117,7 +119,6 @@ describe("Sidebar 会话栏只属于会话页（task-1870 / task-373）", () => 
         ["automation", "workspace-scheduled-tasks"],
         ["environment", "workspace-environment"],
         ["settings", "workspace-settings"],
-        ["workbench picker", "workbench-home"],
     ])(
         "hides only the session column on %s and keeps workspace groups",
         async (_label, routeName) => {
@@ -135,4 +136,25 @@ describe("Sidebar 会话栏只属于会话页（task-1870 / task-373）", () => 
             wrapper.unmount();
         },
     );
+
+    it("keeps the list mounted and follows the active workspace after switching", async () => {
+        stubTwoWorkspaces();
+        const wrapper = await mountSidebar("workbench-workspace");
+        const auth = useAuthStore();
+
+        expect(wrapper.find('[data-testid="sidebar-session-search"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sidebar-workspace-group-body-ws-test"]').exists()).toBe(
+            true,
+        );
+
+        auth.$patch({ workspace: { id: "ws-next", name: "Next Workspace" } });
+        await nextTick();
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="sidebar-session-search"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sidebar-workspace-group-body-ws-next"]').exists()).toBe(
+            true,
+        );
+        wrapper.unmount();
+    });
 });

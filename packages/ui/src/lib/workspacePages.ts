@@ -20,17 +20,24 @@ export const WORKSPACE_PAGE_META_KEY = "workspacePage";
 export const WORKSPACE_ROOT_PREFIX = "/workbench";
 
 /**
- * task-1870 / task-373：会话列表只属于**会话页**。
+ * task-2225：左栏会话栏常驻于工作台入口、工作区概览与具体会话页。
  *
- * <p>层级是 `工作台（全局 picker） > 工作区（根页/工作区页） > 会话（独立页）`：
- * 工作区根页只给“最近会话索引”，任务/决策/成员/资源/自动化/环境/设置等页不得常驻会话栏。
- * 独立会话也是会话页，必须保留同一份搜索与分组入口。判据按**路由 name**（路由表自己的稳定
- * 标识），不按路径前缀 —— 前缀会让 `/workbench/:id/*` 下所有页都被当成会话面。</p>
+ * <p>工作台 picker 与工作区概览需要直接回答“有哪些会话”，因此搜索、工作区分组与
+ * 会话项必须在左栏常驻；进入具体会话后继续复用同一份列表。任务、决策、成员、资源、
+ * 自动化、环境与设置页仍不常驻会话栏，避免把工作区层级和会话层级混在一起。</p>
+ *
+ * <p>判据按**路由 name**（路由表自己的稳定标识），不按路径前缀 —— 前缀会让
+ * `/workbench/:id/*` 下所有页都被当成会话面。</p>
  */
-export const SESSION_SURFACE_ROUTES = ["workbench-session", "standalone-chat"] as const;
+export const SIDEBAR_SESSION_ROUTES = [
+    "workbench-home",
+    "workbench-workspace",
+    "workbench-session",
+    "standalone-chat",
+] as const;
 
-export function isSessionSurfaceRoute(name: unknown): boolean {
-    return SESSION_SURFACE_ROUTES.some((routeName) => routeName === name);
+export function isSidebarSessionRoute(name: unknown): boolean {
+    return SIDEBAR_SESSION_ROUTES.some((routeName) => routeName === name);
 }
 
 /** 路由 `meta.workspacePage` 的形状（挂在路由记录上，由本文件的守卫函数校验）。 */

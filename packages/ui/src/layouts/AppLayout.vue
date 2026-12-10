@@ -38,7 +38,6 @@ import {
     WORKSPACE_LAYOUT_KEY,
     clampNavWidth,
     clampNavWidthForViewport,
-    legacyLayoutStorageKeys,
     mobileDrawerWidth,
     useWorkspaceLayout,
 } from "../composables/useWorkspaceLayout";
@@ -282,7 +281,6 @@ watch(
     (isAuthenticated) => {
         if (!isAuthenticated) {
             void workspaceLayout.flush();
-            legacyLayoutStorageKeys().forEach((key) => localStorage.removeItem(key));
         }
     },
 );

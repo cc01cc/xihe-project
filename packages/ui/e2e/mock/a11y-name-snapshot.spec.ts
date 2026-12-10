@@ -192,9 +192,8 @@ async function serveApprovalDeps(page: Page): Promise<void> {
 const FACES: Face[] = [
     {
         id: "01-session-list",
-        // task-1870: the session list/search only render on session routes now. Face ② keeps
-        // that coverage; this face samples the workspace overview shell that `/workbench/:id`
-        // actually renders today.
+        // task-2225: the workspace overview keeps the same sidebar session list/search as a
+        // concrete Session, so this face covers both the overview shell and that shared entry.
         label: "① 工作区概览 / 工作区外壳",
         url: `/workbench/${WORKSPACE_ID}`,
         prepare: bootWorkspaceShell,
@@ -314,8 +313,9 @@ type ExpectedFaceDeltas = Partial<
  * `to` makes the normal diff fail. Anything not listed still fails as drift.
  *
  * Causes:
- * - ①/④/⑦: task-1870 moved the session list/search to session routes. Face ② still samples the
- *   sidebar session list, so this face-scoped removal does not drop that coverage.
+ * - ①: task-2225 restores the shared sidebar session list/search on the workspace overview;
+ *   only the two panel-collapse accessible names changed.
+ * - ④/⑦: task-1870 keeps the session list/search off these non-session workspace pages.
  * - ②/③/⑥: chat tab/dock consolidation and the composer shortcut hint (task-1868 era), plus the
  *   second file-panel toolbar entry.
  * - ⑤: Settings instance IA grew from 15 to 18 entries (8 domains + catalog + 9 ops/security);
@@ -324,23 +324,24 @@ type ExpectedFaceDeltas = Partial<
 const EXPECTED_BASELINE_DELTAS: Record<string, ExpectedFaceDeltas> = {
     "01-session-list": {
         "zh-CN": [
-            { from: { role: "button", name: "更多操作" } },
-            { from: { role: "button", name: "更多操作" } },
-            { from: { role: "button", name: "在工作区「Mock Workspace」新建会话" } },
-            { from: { role: "button", name: "Mock Workspace" } },
-            { from: { role: "textbox", name: "搜索会话" } },
+            {
+                from: { role: "button", name: "收起导航面板" },
+                to: { role: "button", name: "收起全局导航" },
+            },
+            {
+                from: { role: "button", name: "收起导航面板" },
+                to: { role: "button", name: "收起导航面板 · 会话面板" },
+            },
         ],
         "en-US": [
-            { from: { role: "button", name: "More actions" } },
-            { from: { role: "button", name: "More actions" } },
             {
-                from: {
-                    role: "button",
-                    name: "New session in workspace “Mock Workspace”",
-                },
+                from: { role: "button", name: "Collapse navigation panel" },
+                to: { role: "button", name: "Collapse global navigation" },
             },
-            { from: { role: "button", name: "Mock Workspace" } },
-            { from: { role: "textbox", name: "Search sessions" } },
+            {
+                from: { role: "button", name: "Collapse navigation panel" },
+                to: { role: "button", name: "Collapse navigation panel · Sessions panel" },
+            },
         ],
     },
     "02-chat-composer": {

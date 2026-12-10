@@ -12,6 +12,7 @@ import JsonSourceView from "./JsonSourceView.vue";
 import TemplateDiffViewer from "./TemplateDiffViewer.vue";
 import TemplateReferenceList from "./TemplateReferenceList.vue";
 import {
+    builtinTemplateDescriptionKey,
     diffBaseOptions,
     prettyBody,
     TEMPLATE_LAYER_LABEL_KEYS,
@@ -72,6 +73,10 @@ const diffSame = computed(
     () => diffBase.value !== null && diffOriginal.value === diffModified.value,
 );
 const sourceLabel = computed(() => t(TEMPLATE_LAYER_LABEL_KEYS[props.family.layer]));
+const description = computed(() => {
+    const descriptionKey = builtinTemplateDescriptionKey(props.selectedRow);
+    return descriptionKey ? t(descriptionKey) : props.selectedRow.description;
+});
 const componentsJson = computed(() =>
     props.selectedRow.components ? JSON.stringify(props.selectedRow.components, null, 2) : "",
 );
@@ -116,8 +121,8 @@ function referenceCountFor(version: number): number {
                         {{ statusLabel(selectedRow.status) }}
                     </Badge>
                 </div>
-                <p v-if="selectedRow.description" class="mt-1 text-xs text-muted-foreground">
-                    {{ selectedRow.description }}
+                <p v-if="description" class="mt-1 text-xs text-muted-foreground">
+                    {{ description }}
                 </p>
                 <p class="mt-1 text-xs text-muted-foreground">
                     {{ formatApiType(selectedRow.apiTypeId, selectedRow.apiTypeVersion, t) }}

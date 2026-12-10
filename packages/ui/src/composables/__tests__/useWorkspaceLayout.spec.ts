@@ -58,22 +58,6 @@ describe("global layout defaults and CP fallback (task-1867)", () => {
         expect(clampNavWidth(281.6)).toBe(282);
     });
 
-    it("keeps the retired global key untouched and uses the CP-backed value", () => {
-        localStorage.setItem("xihe-layout-global", JSON.stringify({ navWidth: 900 }));
-        const layout = useWorkspaceLayout({
-            isMobile: ref(false),
-            globalLayout: {
-                values: ref({ navWidth: 300 }),
-                revision: ref(2),
-                preview: vi.fn<(patch: unknown) => void>(),
-                saveNow: vi.fn<() => Promise<void>>(() => Promise.resolve()),
-            } as never,
-        });
-
-        expect(layout.navWidth.value).toBe(300);
-        expect(localStorage.getItem("xihe-layout-global")).toBe(JSON.stringify({ navWidth: 900 }));
-    });
-
     it("falls back to the in-memory default when the CP layout read fails", async () => {
         const { useUserLayoutState } = await import("../useUserLayout");
         const state = useUserLayoutState({ scope: () => ({ kind: "global" }) });
@@ -115,13 +99,6 @@ describe("per-workspace dock layout defaults (task-1867)", () => {
         expect(clampDockWidth(9999)).toBe(DOCK_WIDTH_MAX);
         expect(clampDockWidth(Number.NaN)).toBe(DOCK_WIDTH_DEFAULT);
         expect(clampDockWidth(359.4)).toBe(359);
-    });
-
-    it("leaves the retired workspace browser key untouched", () => {
-        const raw = JSON.stringify({ treeWidth: 300, dockWidth: 420 });
-        localStorage.setItem("xihe-layout-ws:ws-1", raw);
-        expect(localStorage.getItem("xihe-layout-ws:ws-1")).toBe(raw);
-        expect(defaultWorkspaceLayout().treeWidth).toBe(TREE_WIDTH_DEFAULT);
     });
 
     it("refuses the next dock tab once DOCK_MAX_TABS is reached (D26-06)", () => {

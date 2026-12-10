@@ -39,7 +39,7 @@ export const shardMessages = {
         workspaceSkillsCount: "{count} 个",
         workspaceSkillsSubtitle: "这里只读列出本工作区自建的技能定义。",
         workspaceSkillsWriteUnavailable:
-            "本页只读，不提供导入或编辑入口。技能导入在“我的技能”或“全平台技能”页；导入哪一层由导入文件指定的作用域决定，本页不会预先填入工作区作用域。",
+            "本工作区技能当前只读，这里不提供导入或编辑入口。个人与全平台技能请在技能资源页选择对应筛选后新建或导入。",
         workspaceSkillsLoading: "正在读取本工作区技能…",
         workspaceSkillsForeignIgnored:
             "接口返回了 {count} 条不属于本工作区的条目，已忽略（本层只显示本工作区自建的定义）。",
@@ -60,11 +60,6 @@ export const shardMessages = {
                 INSTANCE: "全平台凭据",
             },
             mcp: { WORKSPACE: "本工作区 MCP", INSTANCE: "全平台 MCP" },
-            skills: {
-                USER: "我的技能",
-                WORKSPACE: "本工作区技能",
-                INSTANCE: "全平台技能",
-            },
             // task-96：`agents` 段已删 —— `ResourceLayerTabs` 的 `resourceId` 是 `ResourceId`，
             // 智能体撤出资源面后这个键**物理不可达**（三层标签由落点页各自持有）。
         },
@@ -76,34 +71,24 @@ export const shardMessages = {
         // task-22（C-4 同族，树外）：点名能力位用用户语言，不写 wire 标识 instance:admin。
         reasonCapability: "需要实例管理员能力",
         skills: {
-            panelMine: "我的技能",
             filterAll: "全部",
             unifiedSubtitle:
-                "同一份技能定义列表，按归属范围筛选：全平台技能所有人可见，我的技能只有你自己可见。",
+                "同一份技能定义列表，按归属范围筛选：个人技能只有你自己可见，工作区技能属于当前工作区，全平台技能所有人可见。",
+            chooseWriteLayer:
+                "选择“我的”或“全平台”筛选后可新建或导入对应层的技能；全部视图只用于浏览。",
             searchPlaceholder: "搜索名称、说明或来源路径",
             partialLoad: "有一个技能范围读取失败，列表可能不完整。",
             emptyUnified: "当前筛选下没有技能。",
-            subtitleMine: "个人技能库只属于你：其他用户、本工作区和其他工作区都看不到这些定义。",
-            count: "{count} 条",
-            loading: "正在读取个人技能…",
-            loadErrorTitle: "读取个人技能失败",
-            loadErrorBody:
-                "读取请求失败。这不代表你没有个人技能 —— 请重试；仍然失败请查看服务健康。",
-            retry: "重试",
-            emptyTitle: "个人技能库还是空的",
-            emptyBody: "用「导入技能」把已有的技能定义（JSON）导入进来；只有你自己能看到它们。",
+            emptyWorkspace: "当前工作区还没有技能。",
+            workspaceFilterNoWorkspace:
+                "当前没有工作区上下文，无法读取本工作区技能。请先在工作台选择或创建一个工作区。",
+            loadErrorTitle: "读取技能失败",
             importMine: "导入技能",
             importDisabledReason:
                 "写入需要「管理个人技能」权限；读取不受该权限限制（撤销权限后仍可读自己已有的个人技能）。",
-            importEntryNote:
-                "导入时归属人由服务端按当前登录账号确定，请求里不带也不接受他人的 id。",
-            foreignIgnored: "{count} 条不属于个人库的行被忽略（它们不属于这一层）",
             importResultTitle: "导入结果",
             importResultLine:
                 "新建 {created} · 更新 {updated} · 未变 {unchanged} · 被拒 {rejected} · 超长 {oversize}",
-            importRefreshed: "列表已刷新。",
-            rejectedHeading: "被拒条目",
-            rejectedRow: "{path}：{reason}",
             /**
              * task-312 · 个人层「新建技能」（按钮 + 单条表单对话框）。
              * `sameNameBody` 必须同时说出「会更新」与「原内容不可恢复」——只说"同名已存在"
@@ -315,7 +300,7 @@ export const shardMessages = {
         workspaceSkillsSubtitle:
             "This read-only list shows skill definitions created in this workspace.",
         workspaceSkillsWriteUnavailable:
-            "This page is read-only and offers no import or edit entry. Import skills from the “My skills” or “Platform skills” page; the import file specifies which layer receives them, and this page never pre-fills the workspace scope.",
+            "Workspace skills are read-only here. To create or import personal or platform skills, choose the matching filter on the skills resource page.",
         workspaceSkillsLoading: "Loading workspace skills…",
         workspaceSkillsForeignIgnored:
             "{count} entries returned by the API do not belong to this workspace and were ignored (this layer only shows definitions created here).",
@@ -336,11 +321,6 @@ export const shardMessages = {
                 INSTANCE: "Platform credentials",
             },
             mcp: { WORKSPACE: "Workspace MCP", INSTANCE: "Platform MCP" },
-            skills: {
-                USER: "My skills",
-                WORKSPACE: "Workspace skills",
-                INSTANCE: "Platform skills",
-            },
             // task-96：`agents` 段已删（与 zh 同步）—— 资源面不再有智能体，层标签键不可达。
         },
         tabsLabel: "Resource layer",
@@ -350,37 +330,24 @@ export const shardMessages = {
         // task-22 (same family as C-4, outside the settings subtree): user language, no wire token.
         reasonCapability: "Requires instance-admin capability",
         skills: {
-            panelMine: "My skills",
             filterAll: "All",
             unifiedSubtitle:
-                "One skill-definition list filtered by ownership: platform skills are visible to everyone, while personal skills are visible only to you.",
+                "One skill-definition list filtered by ownership: personal skills are visible only to you, workspace skills belong to the current workspace, and platform skills are visible to everyone.",
+            chooseWriteLayer:
+                "Choose the Mine or Platform filter to create or import skills for that layer. The All view is for browsing only.",
             searchPlaceholder: "Search name, description or source path",
             partialLoad: "One skill scope failed to load; the list may be incomplete.",
             emptyUnified: "No skills match this filter.",
-            subtitleMine:
-                "The personal library belongs to you alone: other users, this workspace and every other workspace cannot see these definitions.",
-            count: "{count} total",
-            loading: "Loading personal skills…",
-            loadErrorTitle: "Could not load personal skills",
-            loadErrorBody:
-                "The read request failed. This does not mean you have no personal skills — retry; if it keeps failing, check service health.",
-            retry: "Retry",
-            emptyTitle: "Your personal library is still empty",
-            emptyBody:
-                "Use “Import skills” to bring existing skill definitions (JSON) in here; only you can see them.",
+            emptyWorkspace: "This workspace has no skills yet.",
+            workspaceFilterNoWorkspace:
+                "There is no workspace context, so workspace skills cannot be loaded. Pick or create a workspace on the workbench first.",
+            loadErrorTitle: "Could not load skills",
             importMine: "Import skills",
             importDisabledReason:
                 "Writing requires the “Manage personal skills” permission; reading is not gated by it (after a revocation you can still read your own personal skills).",
-            importEntryNote:
-                "On import the owner is determined server-side from the signed-in account; the request carries no id of anyone else and does not accept one.",
-            foreignIgnored:
-                "{count} row(s) outside the personal library were ignored (they do not belong to this layer)",
             importResultTitle: "Import result",
             importResultLine:
                 "created {created} · updated {updated} · unchanged {unchanged} · rejected {rejected} · oversize {oversize}",
-            importRefreshed: "The list has been refreshed.",
-            rejectedHeading: "Rejected items",
-            rejectedRow: "{path}: {reason}",
             /**
              * task-312 · the personal-layer "new skill" entry (button + single-item form dialog).
              * `sameNameBody` must say both "will update it" and "cannot be recovered": "a skill

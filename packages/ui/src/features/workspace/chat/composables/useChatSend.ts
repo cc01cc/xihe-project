@@ -352,8 +352,8 @@ export function useChatSend(opts: {
             userMessage.attachments,
             userMessage.branchId,
             userMessage.participantId ?? undefined,
-            delivery?.cc ?? delivery?.ccParticipantIds,
-            delivery?.to ?? (delivery?.toParticipantId ? [delivery.toParticipantId] : undefined),
+            delivery?.cc,
+            delivery?.to,
         );
     }
 

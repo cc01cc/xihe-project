@@ -73,8 +73,20 @@ test.describe("Session switch between chat and workspace", () => {
             timeout: EXPECT_TIMEOUT_MS,
         });
         await expect(page.locator(`text=${userMessage}`)).toHaveCount(0);
-        // task-1870：工作区概览页不再常驻会话栏；“回到这个会话”的入口是该页内的最近会话。
-        await page.getByTestId(`recent-sessions-item-${sessionId}`).click();
+        // task-2225：工作区概览与具体会话页共用同一份左栏会话入口。
+        const recentEntry = page.getByTestId(`recent-sessions-item-${sessionId}`);
+        await expect(page.getByTestId("sidebar-session-search")).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(recentEntry).toBeVisible({
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        await expect(recentEntry).toHaveAttribute("aria-label", sessionTitle);
+        await page
+            .getByTestId("sidebar-panel")
+            .getByTestId("session-item")
+            .filter({ hasText: sessionTitle })
+            .click();
         await page.waitForURL(`**/workbench/${workspaceId}/session/${sessionId}`);
         await expect(page.locator(`text=${userMessage}`)).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
@@ -89,7 +101,7 @@ test.describe("Session switch between chat and workspace", () => {
             ],
         });
 
-        // task-1870：会话切换器只在会话页挂载；从具体会话开始，再验证它能切到另一条会话。
+        // task-2225：会话切换器在概览与会话页共用；从具体会话开始，再验证它能切到另一条会话。
         await page.goto(`/workbench/${workspaceId}/session/${sessionId}`);
         await expect(page.getByTestId("sidebar-panel")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,

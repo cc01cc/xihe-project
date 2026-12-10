@@ -21,7 +21,6 @@ import { EXPECT_TIMEOUT_MS } from "../timeouts";
  */
 
 const WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
-const SESSION_ID = "probe-task187";
 
 interface AuthProbe {
     status: string | null;
@@ -229,47 +228,20 @@ test.describe("task-187 探针（只读分诊）", () => {
         expect(dom.forbiddenVisible, "前提：403 卡片渲染").toBe(true);
     });
 
-    test("探针 3：resources-ia:160 —— active 反推 + 每层禁用态", async ({ page }) => {
+    test("探针 3：技能统一列表不再用资源层 tab", async ({ page }) => {
         await setupMockAuth(page, { capabilitiesPreset: "owner" });
-        await page.route(
-            (url) =>
-                url.pathname === "/api/v1/skills" &&
-                url.searchParams.get("definitionScope") === "user",
-            async (route) => {
-                await route.fulfill({
-                    status: 200,
-                    contentType: "application/json",
-                    body: "[]",
-                });
-            },
+        await page.route(/\/api\/v1\/skills(?:\?.*)?$/, (route) =>
+            route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ items: [] }),
+            }),
         );
-        // credentials 已按「归属」列合并三层，不再渲染层页签；技能仍保留 USER/WORKSPACE/INSTANCE 三层。
         await page.goto("/resources/skills");
-        await page.locator('[data-testid="resource-layer-tabs"]').waitFor({
-            state: "visible",
+        await expect(page.getByTestId("skills-resource-view")).toBeVisible({
             timeout: EXPECT_TIMEOUT_MS,
         });
-
-        const tabs = await page.evaluate(() => {
-            const rows = Array.from(
-                document.querySelectorAll<HTMLElement>('[data-testid^="resource-layer-tab-"]'),
-            );
-            const selected = rows.find((row) => row.getAttribute("aria-selected") === "true");
-            return {
-                active: selected?.getAttribute("data-testid") ?? null,
-                tabs: rows.map((row) => ({
-                    id: row.getAttribute("data-testid"),
-                    selected: row.getAttribute("aria-selected"),
-                    disabled: row instanceof HTMLButtonElement ? row.disabled : null,
-                    title: row.getAttribute("title"),
-                })),
-                disabledReasons:
-                    document
-                        .querySelector('[data-testid="resource-layer-disabled-reasons"]')
-                        ?.textContent?.trim() ?? null,
-            };
-        });
-        log("resources160", { tabs, session: SESSION_ID });
-        expect(tabs.tabs.length, "前提：层签渲染了").toBeGreaterThan(0);
+        await expect(page.locator('[data-testid^="resource-layer-tab-"]')).toHaveCount(0);
+        await expect(page.locator('[data-testid^="skills-scope-filter-"]')).toHaveCount(4);
     });
 });

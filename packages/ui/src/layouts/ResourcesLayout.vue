@@ -30,7 +30,7 @@ import {
     resourceDef,
     resourceNavGroups,
     resourcePath,
-    visibleLayersForResource,
+    resourcePageLayerTabs,
     type ResourceId,
     type ResourceLayer,
 } from "../lib/settingsIa";
@@ -64,9 +64,8 @@ const def = computed(() => (resourceId.value ? resourceDef(resourceId.value) : n
  * 页签条上，继续用 `layersForResource`（后端实体口径）会把这一层渲染成一张「请到别处」的空壳。
  */
 const layers = computed<readonly ResourceLayer[]>(() => {
-    // 凭据页已按「归属」列合并三层，不再保留层 tab；其它资源仍走原有可见层矩阵。
-    if (!resourceId.value || resourceId.value === "credentials") return [];
-    return visibleLayersForResource(resourceId.value);
+    if (!resourceId.value) return [];
+    return resourcePageLayerTabs(resourceId.value);
 });
 const active = computed<ResourceLayer>(() =>
     resourceId.value ? resolveResourceLayer(resourceId.value, route.query.layer) : "USER",

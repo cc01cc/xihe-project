@@ -50,7 +50,6 @@ export const shardMessages = {
             scopeNote: "只影响 Node/MCP 运行时下载，不影响 Provider 或浏览器出口。",
             source: "生效来源",
             sourceInstance: "实例配置",
-            sourceLegacyConfig: "旧配置（cp.mcp.node.proxy）",
             sourceEnvironment: "环境变量",
             sourceDirect: "直连",
             modeLabel: "下载代理档位",
@@ -96,7 +95,6 @@ export const shardMessages = {
             saved: "运行时下载代理已保存",
             saveFailed: "保存失败：{code}",
             configError: "当前配置不可用：{detail}",
-            legacyHint: "旧配置只读展示；要修改请用上面的实例代理策略。",
         },
         // task-1457：分区壳只留「标题 + 说明」两行；kicker 位保留但不再显示。
         mcpCatalog: {
@@ -198,7 +196,6 @@ export const shardMessages = {
             scopeNote: "Affects Node/MCP runtime downloads only; not Provider or browser egress.",
             source: "Effective source",
             sourceInstance: "Instance configuration",
-            sourceLegacyConfig: "Legacy config (cp.mcp.node.proxy)",
             sourceEnvironment: "Environment",
             sourceDirect: "Direct",
             modeLabel: "Download proxy mode",
@@ -250,8 +247,6 @@ export const shardMessages = {
             saved: "Runtime download proxy saved",
             saveFailed: "Save failed: {code}",
             configError: "Current configuration is not usable: {detail}",
-            legacyHint:
-                "The legacy value is shown read-only; change the instance proxy policy above instead.",
         },
         // task-1457: section shell keeps title + description only; the kicker slot stays empty.
         mcpCatalog: {

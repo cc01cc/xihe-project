@@ -42,7 +42,7 @@ import { useWorkspaceStore } from "../../features/workspace/stores/workspace";
 import { standaloneChatPath, WORKSPACE_PICKER_PATH, workspacePath } from "../../lib/routes";
 import { useSessionStore } from "../../stores/session";
 import { GLOBAL_MODULES } from "../../lib/globalModules";
-import { isSessionSurfaceRoute } from "../../lib/workspacePages";
+import { isSidebarSessionRoute } from "../../lib/workspacePages";
 
 const props = defineProps<{
     /**
@@ -80,13 +80,12 @@ const auth = useAuthStore();
 const sessionStore = useSessionStore();
 const isOpen = computed(() => Boolean(props.open) && !props.forceCollapsed);
 /**
- * task-1870：会话栏只在会话页常驻。
+ * task-2225：会话栏在工作台 picker、工作区概览与具体会话页常驻。
  *
- * <p>工作区根页（概览）用页内的最近会话索引回答“有哪些会话”；任务/决策/成员/资源等
- * 工作区页与会话无关，左侧再挂一份会话列表会把“工作区层级”和“会话层级”混在一起。
- * 工作台 picker 同理：它只选工作区，不列具体会话。</p>
+ * <p>概览与 picker 都需要直接回答“有哪些会话”；任务/决策/成员/资源等
+ * 工作区页与会话无关，左侧再挂一份会话列表会把“工作区层级”和“会话层级”混在一起。</p>
  */
-const showSessionList = computed(() => isSessionSurfaceRoute(route.name));
+const showSessionList = computed(() => isSidebarSessionRoute(route.name));
 const mobileGlobalModules = computed(() =>
     GLOBAL_MODULES.map((module) => ({
         id: module.id,
@@ -384,7 +383,7 @@ function handleLogout() {
                 「在此工作区新建 / 新建独立会话」两义，已删除。工作区内新建交给工作区行常显「＋」，
                 独立会话入口迁入区头「⋯」菜单（`sidebar-new-chat-standalone`）。
             -->
-            <!-- task-1870：会话搜索与会话列表只在会话页渲染（工作区根页用页内最近会话索引）。 -->
+            <!-- task-2225：会话搜索与会话列表在工作台入口、概览与具体会话页渲染。 -->
             <div v-if="showSessionList" class="px-3 pb-2">
                 <div class="sidebar-search-row flex items-center gap-1 overflow-hidden">
                     <SidebarSearchField

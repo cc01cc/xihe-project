@@ -71,7 +71,6 @@ const proxyView = {
     port: 8080,
     credentialId: "cred-1",
     noProxy: [".internal"],
-    legacyConfig: null,
     environment: null,
     direct: false,
     instanceDefaultSelection: "proxy:corp-out",

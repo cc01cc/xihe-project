@@ -12,7 +12,7 @@
  * | --- | --- | --- | --- |
  * | `/resources/mcp` | JSON 配置 textarea（+ 保存按钮、远程 OAuth 授权按钮） | textarea **在 DOM 且 disabled**；保存/授权按钮 **不渲染** | `McpResourceView.vue:42` 传 `:readonly`；`WorkspaceMcpPanel.vue:240` `disabled`、`:245`/`:279` `v-if="!readonly"` |
  * | `/resources/credentials` | 新建 / 删除凭据 | 没有原子 `credential_manage` ⇒ 403 说明卡**在 DOM**、新建按钮**不渲染** | `CredentialsPanel.vue:43` `canManage`、`:185`/`:196` |
- * | `/resources/skills?layer=WORKSPACE` | **本层没有写面**（未接线，与角色无关） | 「写面未接线」提示在 DOM，无任何写控件 | `WorkspaceSkillsPanel.vue:137` |
+ * | 工作区设置 › 技能 | **本层没有写面**（未接线，与角色无关） | 「写面未接线」提示在 DOM，无任何写控件 | `WorkspaceSkillsPanel.vue` |
  * | `/resources/knowledge` | **没有实体**（后端缺口 G3，D-1019） | 缺口说明在 DOM，写入口已撤 | `KnowledgeResourceView.vue:26/35` |
  *
  * ⇒ 判据必须**逐页取本页的真形态**。硬套「控件 disabled 且在 DOM」会得到两种假绿：
