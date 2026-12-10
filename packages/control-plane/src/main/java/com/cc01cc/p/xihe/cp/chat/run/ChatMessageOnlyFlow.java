@@ -43,8 +43,9 @@ final class ChatMessageOnlyFlow {
                 q.sessionId, q.userId, q.workspaceId, q.branchId, q.idempotencyKey, q.requestHash,
                 q.content, q.attachmentsJson, q.attachmentIds,
                 ChatDeliveryPayload.toJson(c.objectMapper, q.toParticipantIds, q.ccParticipantIds));
-        c.sessionParticipantService.replaceDefaultTo(
-                java.util.UUID.fromString(q.sessionId), q.toParticipantIds);
+        // task-2278: a message-only send records this turn only. The stored default TO changes
+        // exclusively through an explicit participant update, never as a side effect of an
+        // ordinary message — an explicit empty TO must not erase the Session's default.
         q.userMessage = only;
         q.handedOff = true;
         Map<String, Object> body = new LinkedHashMap<>();

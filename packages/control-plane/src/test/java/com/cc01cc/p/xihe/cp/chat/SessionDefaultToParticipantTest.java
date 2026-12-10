@@ -162,6 +162,69 @@ class SessionDefaultToParticipantTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void explicitEmptyToMessageOnlyKeepsTheStoredDefaultTo() {
+        String sessionId = createAgentSession();
+        JsonNode before = participantsOf(sessionId);
+        assertEquals(1, before.size());
+        assertTrue(containsTo(before.get(0)), "fixture starts with a default TO: " + before);
+
+        Reply sent = send(ownerToken, "POST", "/api/v1/chat",
+                chatBody(sessionId, "record only", "[]"));
+        assertEquals(202, sent.status(), sent.body().toString());
+        assertEquals("message_only", sent.body().path("status").asText());
+        assertTrue(sent.body().path("runId").isNull());
+        assertFalse(chatRuns.existsBySessionId(sessionId),
+                "message-only must not create a Run");
+
+        JsonNode reloaded = participantsOf(sessionId);
+        assertEquals(1, reloaded.size());
+        assertTrue(containsTo(reloaded.get(0)),
+                "an explicit empty TO must not erase the stored default: " + reloaded);
+    }
+
+    @Test
+    void explicitDefaultClearStillClearsAndMessageOnlyDoesNotRecreateIt() {
+        String sessionId = createAgentSession();
+        String rowId = participantsOf(sessionId).get(0).path("participantId").asText();
+
+        Reply cleared = send(ownerToken, "PATCH",
+                "/api/v1/sessions/" + sessionId + "/participants/" + rowId,
+                """
+                {"deliveryDefaults":[]}""");
+        assertEquals(200, cleared.status(), cleared.body().toString());
+        assertFalse(containsTo(cleared.body()), "explicit clear must remove the to flag");
+
+        Reply sent = send(ownerToken, "POST", "/api/v1/chat",
+                chatBody(sessionId, "record only after clear", "[]"));
+        assertEquals(202, sent.status(), sent.body().toString());
+        assertEquals("message_only", sent.body().path("status").asText());
+
+        JsonNode reloaded = participantsOf(sessionId);
+        assertFalse(containsTo(reloaded.get(0)),
+                "message-only must not re-create an explicitly cleared default: " + reloaded);
+        assertFalse(chatRuns.existsBySessionId(sessionId));
+    }
+
+    @Test
+    void messageOnlyWithoutAnyDefaultLeavesTheRosterEmpty() {
+        String sessionId = UUID.randomUUID().toString();
+        sessionService.createWithId(sessionId, ownerId, workspaceId, "No default TO", null, null);
+        assertEquals(0, participantsOf(sessionId).size());
+
+        Reply sent = send(ownerToken, "POST", "/api/v1/chat",
+                """
+                {"sessionId":"%s","branchId":"%s","content":"no default either",
+                 "toParticipantIds":[]}"""
+                        .formatted(sessionId,
+                                branchPathService.ensureRootBranchId(sessionId)));
+        assertEquals(202, sent.status(), sent.body().toString());
+        assertEquals("message_only", sent.body().path("status").asText());
+        assertEquals(0, participantsOf(sessionId).size(),
+                "a message-only send must never fabricate a default TO");
+        assertFalse(chatRuns.existsBySessionId(sessionId));
+    }
+
+    @Test
     void aRunRecordsItsDefaultToResponderAndAHumanResponderIsNotStamped() {
         com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection connection =
                 ChatBindingTestSupport.ensureChatConnection(providerConnections,
@@ -260,6 +323,26 @@ class SessionDefaultToParticipantTest extends AbstractIntegrationTest {
             }
         }
         return false;
+    }
+
+    private String createAgentSession() {
+        return send(ownerToken, "POST", "/api/v1/sessions",
+                """
+                {"agentPrincipalId":"%s"%s}""".formatted(principalId, bindingFields))
+                .body().path("id").asText();
+    }
+
+    private JsonNode participantsOf(String sessionId) {
+        return send(ownerToken, "GET",
+                "/api/v1/sessions/" + sessionId + "/participants", null)
+                .body().path("participants");
+    }
+
+    private String chatBody(String sessionId, String content, String toParticipantIds) {
+        return """
+                {"sessionId":"%s","branchId":"%s","content":"%s","toParticipantIds":%s}"""
+                .formatted(sessionId, branchPathService.ensureRootBranchId(sessionId),
+                        content, toParticipantIds);
     }
 
     private AuthResponse register(String label) {
