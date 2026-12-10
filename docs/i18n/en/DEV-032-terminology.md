@@ -6,7 +6,7 @@ lang: en
 sidebar_group: "Developer Guide"
 status: active
 created: 2026-09-16
-updated: 2026-11-06
+updated: 2026-12-10
 ---
 
 # DEV-032: Terminology (Polysemy and Synonyms)
@@ -223,6 +223,86 @@ Caution: do not read "membership equivalence" as "fully interchangeable" — a h
 | **durable job continuation** | **Workspace `unpause` / `run resume`** — reading existing Job output (`job-output`, read-only cursor) is not reactivating execution |
 | **job `interrupted`** | **run `ambiguous`** — Job judged dead by a Runtime restart (never replayed) vs run terminal still undecided |
 | converge | route-to-seam |
+
+### 2.4 Retired and UI-banned wording (2026-12-10)
+
+The Chinese edition records the ledger retirement in §6.1.
+This section is the English counterpart; historical archives are not rewritten.
+The `ledger` senses in §1 stay in force, including the live `DiagnosticsLedger` and the ban on new "ledger" structures.
+
+#### 2.4.1 Ledger-family retirement
+
+| Retired | Canonical |
+|---|---|
+| run ledger | run record |
+| step ledger | step list |
+| task ledger | task record |
+| budget ledger | budget pool |
+| proxy-decision ledger (代决账本) | record of decisions on the user's behalf |
+| operation ledger | operation record |
+| time ledger | time record |
+| undispatched ledger | undispatched record |
+| card ledger (卡账) | task-card record |
+| ledger / 台账 (generic) | record / list, by context |
+
+#### 2.4.2 UI banned / rewrite families (22 families)
+
+Ordered P0 → P1 → P2; P2 rows group related words.
+"Banned" means the user interface must not show it; code identifiers, DTOs and historical table names are out of scope.
+
+| Priority | Banned / rewrite (UI) | Canonical | Notes |
+|---|---|---|---|
+| P0 | slice (checkpoint sense) | checkpoint | Keep `slice`, `sliceRef`, DTOs; RAG uses "chunk" |
+| P0 | proxy decision (代决) | decision on the user's behalf | Never a bare noun; keep `DECIDE_ON_BEHALF` |
+| P0 | proxy read (代读) | read on the user's behalf | Never a bare noun; keep the `proxy` contract |
+| P0 | close-out (收口) | close / archive / mark | Always name the object and terminal state |
+| P0 | orphan / orphaned (孤儿) | disconnected | Resource sense: "unowned resource" |
+| P0 | accounting (记账) | billed usage / metering | Money → billing; tokens → metering |
+| P0 | caliber / basis (口径) | metering method / explanation | Not bare in UI |
+| P0 | clamp (钳制) | limit / cap | Avoid the mechanical metaphor |
+| P0 | raw enums | localized display name | See 2.4.3; never render `to`, `cc`, `mention_only`, `PRIMARY`, `MEMBER`, `GUARD` |
+| P1 | align / realign (对齐) | matches template / sync from template | Authorization diff; state added/removed grants; "sync" is not a bidirectional merge |
+| P1 | guard (bare, 守卫) | built-in member / approval suggestion rule / route interception | Split senses; ordinary badge says "Built-in" |
+| P1 | fallback (bare, 兜底) | default fallback / standby estimate | Say what it falls back to |
+| P1 | link (product copy, 链路) | path / connection | Architecture docs may keep "link" |
+| P1 | stalled / rerun (停摆 / 补跑) | stopped / run again | Avoid colloquial operations wording |
+| P1 | read face / write face / permission face (读面 / 写面 / 权限面) | read API / write API / authorization scope | Internal architecture only; banned in UI |
+| P1 | slot (bare, 槽位) | variable placeholder / position | Worktree slot stays in the internal glossary |
+| P2 | enforcement layer / IO face (执法层 / IO 面) | I/O enforcement layer / I/O interface boundary | Architecture docs only |
+| P2 | watermark (水位) | threshold / current level | No monitoring metaphor |
+| P2 | handle / granularity (抓手 / 颗粒度) | entry point, means / granularity, detail level | Do not add |
+| P2 | align up / connect through / empower (拉齐 / 拉通 / 赋能) | align / connect / support | Do not add |
+| P2 | pinned target / station (钉靶 / 工位) | pinned commit / role | Internal docs only; never in UI |
+| P2 | lane (bare) | module branch / parallel group | `lane` is retained; UI must qualify it |
+
+#### 2.4.3 Raw enum display names
+
+| Raw value | Chinese display | English display |
+|---|---|---|
+| `to` | 收件人（TO） | Recipient (TO) |
+| `cc` | 抄送（CC） | Copy (CC) |
+| `mention_only` | 仅在被 @ 时通知 | Notify only when mentioned |
+| `PRIMARY` | 主智能体 | Primary agent |
+| `MEMBER` | 成员 | Member |
+| `GUARD` | 系统内置成员 | Built-in member |
+
+Implementation rule: templates render the display name only; a new enum value must add both language mappings and tests in the same change.
+
+#### 2.4.4 Retained terms and boundaries
+
+- `run`, `session`, `checkpoint`, `approval`, `steer`, `lane`, `sink` and `dispatch` are domain terms and stay; Chinese uses 回合、会话、检查点、审批、插话、并行组 / 模块分支、汇、分派.
+- `slice`, `sliceRef`, DTOs and table names stay; only "slice" as the checkpoint display name is banned.
+- The `DECIDE_ON_BEHALF`, `proxy` and `acting user` contracts behind proxy decision / proxy read stay; only user-facing copy changes.
+- `ledger` survives only as `DiagnosticsLedger` and in historical identifiers; no new structure may be called a ledger.
+- The delivery concept (投递) stays; fix the `to / cc / mention_only` display only.
+- `lease` (租约) stays in technical details; primary UI says "temporary access credential (lease)".
+- `station` (工位) and `pinned target` (钉靶) stay in internal docs and never reach the UI.
+
+#### 2.4.5 Documentation-only cautious terms
+
+`闭环`, `落地`, `沉淀`, `打通`, `复盘`, `切面` and `破窗` do not enter the 22-family table.
+New docs prefer "completed / resolved", "implemented / shipped", "record / organize", "connect / support", "review / summarize", "aspect" and "emergency access (break-glass)".
+The UI must not bring them back.
 
 ## 3. Recommended phrasings
 

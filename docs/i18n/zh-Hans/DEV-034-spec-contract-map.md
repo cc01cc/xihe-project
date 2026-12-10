@@ -102,7 +102,7 @@ tags:
 - [DEV-001](DEV-001-system-architecture.md)：全局架构与模块边界（本页是它的**契约入口细化**，不重复架构叙述）。
 - [DEV-030](DEV-030-documentation-layout-and-frontmatter.md)：文档归属与 frontmatter 规范（本页遵守它）。
 - `spec/README.md`：项目级 SPEC 入口（本页不替代 SPEC，只标注哪类契约的 SPEC/正文在哪）。
-- [DEV-018](DEV-018-known-issues.md)：Known Issues 入口；② 的 payload 正文档缺口**不**登记在那里（那是缺陷台账，这是文档缺口），本页 §3.2 就是它的登记处。
+- [DEV-018](DEV-018-known-issues.md)：Known Issues 入口；② 的 payload 正文档缺口**不**登记在那里（那是缺陷记录，这是文档缺口），本页 §3.2 就是它的登记处。
 
 ## 8. `RouteContractParityTest` 豁免规则（task-9；2026-11-15 从 `AGENTS.md` 下沉）
 
@@ -142,6 +142,6 @@ tags:
 
 **`proposed` 不是运行事实**：`spec/README.md` 是项目契约入口；Security 是 authentication / principal / role / scope / authorization 的**唯一正文 owner**；一个根 SPEC 同时只由一个 active PLAN 承接，XH PLAN 须声明 Spec Impact 并与 DEV/OpenAPI/测试同批同步。
 
-**台账依据**：上述治理口径来自用户裁定 **D-800**（2026-11-10「API 契约治理」，见台账）；本节与 §8 的分工是「门管哪个轴（本节）」与「豁免怎么收（§8）」。
+**记录依据**：上述治理口径来自用户裁定 **D-800**（2026-11-10「API 契约治理」，见记录）；本节与 §8 的分工是「门管哪个轴（本节）」与「豁免怎么收（§8）」。
 
 **配置域与 env 登记**：`{domain}` 合法集合的权威是 `ConfigService.DOMAINS`（14 域，**schema 文件集合不是权威**）⇒ DEV-014「配置域权威与新增域流程」；`XIHE_*` 变量登记 ⇒ workspace skill `xc-cross-cutting-checklist` §env 变量登记（`check-mise-env` 的 SSOT）。

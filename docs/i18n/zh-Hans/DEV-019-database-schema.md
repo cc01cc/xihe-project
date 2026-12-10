@@ -50,7 +50,7 @@ CP 的所有持久事实都落在 PostgreSQL。表很多，但读法只有一条
 | 上下文与 RAG | `config`、`context_events`、`context_projections`、`document_chunks` | 配置分层；事件与投影按 session/branch 分键；RAG 表由 CP 持有 |
 | 审计与文件 | `files`、`audit_logs`、`v_audit_entries` | 文件与审计事实分离；view 只读 |
 | 任务 | `task_plans`、`task_items`、`workspace_jobs`、`scheduled_tasks` | 长任务、定时唤醒与 Job 历史 |
-| 账本 | `mcp_invocations`、`mcp_attempts`、`mcp_dispatch_history`、`chat_run_history` | append-only 执行事实 |
+| 记录 | `mcp_invocations`、`mcp_attempts`、`mcp_dispatch_history`、`chat_run_history` | append-only 执行事实 |
 
 跨域关系只在所属域显示。完整基数和字段以各迁移文件为准。下面的总览图只画主链路：
 

@@ -1324,7 +1324,7 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
     ，传输/契约失败整链 fail-closed 返回空 entries（`_runtime_unavailable|failed`）。响应 `{status: ready|truncated|failed|unavailable, entries:[{path,content,truncated}], diagnostics[]}`，单文件原始
     读取 ≤64KiB
   - 权限：service Bearer（`ROLE_INTERNAL_SERVICE`）
-  - 调用方：Agent `NestedAgentsInjector`（工具结果尾部注入 + run 级预算账本）
+  - 调用方：Agent `NestedAgentsInjector`（工具结果尾部注入 + run 级预算池）
 
 - `POST /internal/v1/runtime/workspaces/{workspaceId}/files/read`
   - 来源：workspace file read
@@ -1425,10 +1425,10 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
     文档、向量与审计都由 CP 在 `app.workspace_id` + RLS 事务内读写。
     **PLAN-0635 M2（加法、可选、无破坏性）**：chat payload 可增带 `pathMentions:[{path,kind,content?,truncated?}]`——
     CP 解析消息里 `@文件/目录` 令牌（**参与者优先**：roster 已解析的令牌不当
-    路径；路径规则复用 PLAN-0627 normalizer、读取复用 `read_file`/`list_directory` 策略，单文件 ≤64KiB 并回 `truncated`）；**token 计数与 run 级预算账本归 Agent**（`source="nested"` + 路径为 key，与
+    路径；路径规则复用 PLAN-0627 normalizer、读取复用 `read_file`/`list_directory` 策略，单文件 ≤64KiB 并回 `truncated`）；**token 计数与 run 级预算池归 Agent**（`source="nested"` + 路径为 key，与
     0627 nested AGENTS.md 天然互斥去重），字段缺失即无路径提及；**PLAN-0628 M1（加法、无破坏性）**：`componentSources` 可再带 `skill_catalog` 组件（
     `{status, source:"skill_bindings", items:[已渲染单行], truncated, diagnostics}`，`items` 只有字符串），CP 只给**计数**上限（`maxSkills`）与排序（`sort` 仅 `binding`，预留 `usage` 显式
-    400），**token 预算仍归 Agent**（复用 `charge_assembly`，与 0627/0629 共用同一账本）；Agent 渲染进 `${xh.skill_catalog}` 槽（**不进 `messages`**），无绑定为空串而非 `MISSING_VARIABLE`，截断同时给
+    400），**token 预算仍归 Agent**（复用 `charge_assembly`，与 0627/0629 共用同一记录）；Agent 渲染进 `${xh.skill_catalog}` 槽（**不进 `messages`**），无绑定为空串而非 `MISSING_VARIABLE`，截断同时给
     结构化诊断与模型可见提示
 
 - `/internal/v1/agent/...`
