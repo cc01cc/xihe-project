@@ -217,9 +217,9 @@ class CredentialRotationIntegrationTest {
     }
 
     @Test
-    void currentKeyRowsWithLegacyAadAndFingerprintAreMigrated() {
+    void currentKeyRowsWithLegacyFingerprintAreMigrated() {
         Credential seeded = seedRow(UUID.randomUUID(), "current-key-legacy-aad", "v2",
-                credentialEncryption, Credential.AAD_VERSION_LEGACY,
+                credentialEncryption, Credential.AAD_VERSION_V2,
                 Credential.FINGERPRINT_VERSION_SHA256);
         assertEquals(0L, rotationService.status().pendingTotal(),
                 "the key-version retirement counter starts at zero");
@@ -250,7 +250,7 @@ class CredentialRotationIntegrationTest {
         assertEquals(0L, credentialRepository.countPendingMigration("v2"));
         Credential row = credentialRepository.findById(deleted.getId()).orElseThrow();
         assertEquals("v1", row.getKeyVersion());
-        assertEquals(Credential.AAD_VERSION_LEGACY, row.getAadVersion());
+        assertEquals(Credential.AAD_VERSION_V2, row.getAadVersion());
         assertEquals(originalCiphertext, row.getSecretCiphertext());
         assertNotNull(row.getDeletedAt(), "rotation must not revive a deleted row");
     }
@@ -258,15 +258,15 @@ class CredentialRotationIntegrationTest {
     @Test
     void corruptedRowIsCrossedAndDoesNotBlockLaterRows() {
         Credential corrupted = seedRow(UUID.fromString("00000000-0000-0000-0000-000000000001"),
-                "corrupted-secret", "v1", legacyEncryption, Credential.AAD_VERSION_LEGACY,
+                "corrupted-secret", "v1", legacyEncryption, Credential.AAD_VERSION_V2,
                 Credential.FINGERPRINT_VERSION_SHA256);
         corrupted.setSecretCiphertext("v1:AAAAAAAAAAAAAAAA:BBBB");
         credentialRepository.save(corrupted);
         Credential second = seedRow(UUID.fromString("00000000-0000-0000-0000-000000000002"),
-                "second-secret", "v1", legacyEncryption, Credential.AAD_VERSION_LEGACY,
+                "second-secret", "v1", legacyEncryption, Credential.AAD_VERSION_V2,
                 Credential.FINGERPRINT_VERSION_SHA256);
         Credential third = seedRow(UUID.fromString("00000000-0000-0000-0000-000000000003"),
-                "third-secret", "v1", legacyEncryption, Credential.AAD_VERSION_LEGACY,
+                "third-secret", "v1", legacyEncryption, Credential.AAD_VERSION_V2,
                 Credential.FINGERPRINT_VERSION_SHA256);
 
         CredentialRotationService.BatchResult result = rotationService.rotateBatch(2);
@@ -279,7 +279,7 @@ class CredentialRotationIntegrationTest {
         assertEquals("v2", credentialRepository.findById(third.getId()).orElseThrow().getKeyVersion(),
                 "the cursor must cross the failed row and reach later ids");
         assertEquals("v1", credentialRepository.findById(corrupted.getId()).orElseThrow().getKeyVersion());
-        assertEquals(Credential.AAD_VERSION_LEGACY,
+        assertEquals(Credential.AAD_VERSION_V2,
                 credentialRepository.findById(corrupted.getId()).orElseThrow().getAadVersion());
     }
 
@@ -407,7 +407,7 @@ class CredentialRotationIntegrationTest {
 
     private Credential seedV1Row(String tokenValue) {
         return seedRow(UUID.randomUUID(), tokenValue, "v1", legacyEncryption,
-                Credential.AAD_VERSION_LEGACY, Credential.FINGERPRINT_VERSION_SHA256);
+                Credential.AAD_VERSION_V2, Credential.FINGERPRINT_VERSION_SHA256);
     }
 
     private Credential seedCurrentRow(String tokenValue) {
@@ -427,10 +427,8 @@ class CredentialRotationIntegrationTest {
         row.setKind(Credential.KIND_TOKEN);
         row.setDeliveryTier(Credential.TIER_LEASE);
         row.setSecretCiphertext(service.encrypt("{\"token\":\"" + tokenValue + "\"}",
-                aadVersion == Credential.AAD_VERSION_V2
-                        ? CredentialAad.formatV2(id.toString(), Credential.OWNER_USER, ownerId,
-                                Credential.KIND_TOKEN, 1, keyVersion)
-                        : CredentialAad.formatV1(id.toString(), Credential.OWNER_USER, ownerId)));
+                CredentialAad.formatV2(id.toString(), Credential.OWNER_USER, ownerId,
+                        Credential.KIND_TOKEN, 1, keyVersion)));
         row.setKeyVersion(keyVersion);
         row.setAadVersion(aadVersion);
         row.setFingerprint("fp-" + id);

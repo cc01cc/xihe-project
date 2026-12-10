@@ -13,8 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0576 T1.4/T1.7: the unified envelope entry point — v1 compatibility,
- * v2 round-trip, explicit unknown-version failure and the "only the ciphertext
+ * PLAN-0576 T1.4/T1.7: the unified envelope entry point — v2 round-trip,
+ * explicit unsupported-version failure and the "only the ciphertext
  * column was swapped" negatives (old revision / other kind / other key version
  * / other owner).
  */
@@ -30,12 +30,12 @@ class CredentialEnvelopeTest {
     private final CredentialEnvelope envelope = new CredentialEnvelope(encryption);
 
     @Test
-    void v1RowStillDecryptsWithTheLegacyAad() {
+    void v1RowIsRejected() {
         Credential row = row(Credential.AAD_VERSION_LEGACY, 1, "v1");
         row.setSecretCiphertext(encryption.encrypt("{\"token\":\"legacy\"}",
                 CredentialAad.formatV1(row.getId().toString(), row.getOwnerType(), row.getOwnerId())));
 
-        assertEquals("{\"token\":\"legacy\"}", envelope.decrypt(row));
+        assertThrows(IllegalArgumentException.class, () -> envelope.decrypt(row));
     }
 
     @Test

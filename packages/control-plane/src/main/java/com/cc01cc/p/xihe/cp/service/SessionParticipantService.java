@@ -276,10 +276,10 @@ public class SessionParticipantService {
         capabilities.put(CAP_VIEW, true);
         capabilities.put(CAP_MANAGE, canManage(actorId, workspaceId, session));
         capabilities.put(CAP_MENTION, true);
-        // D23-27 single truth: the block is true exactly when some row is selfOwned.
-        capabilities.put(CAP_SPEAK_AS,
-                (actorId != null && actorId.equals(session.getUserId()))
-                        || views.stream().anyMatch(ParticipantView::selfOwned));
+        // D23-27 single truth: the block is true exactly when some row is selfOwned. Owning the
+        // conversation does not by itself grant speak-as: the write path also requires a live agent
+        // principal for AGENT rows, so the block must not advertise what the click would refuse.
+        capabilities.put(CAP_SPEAK_AS, views.stream().anyMatch(ParticipantView::selfOwned));
         return new ListView(views, capabilities);
     }
 

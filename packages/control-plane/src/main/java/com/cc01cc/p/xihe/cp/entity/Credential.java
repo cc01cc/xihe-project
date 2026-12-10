@@ -41,8 +41,9 @@ public class Credential {
     public static final String STATUS_ACTIVE = "active";
     public static final String STATUS_DISABLED = "disabled";
 
-    /** PLAN-0576: AAD format version stored per row (V84 default 1 = PLAN-0495 format). */
+    /** Historical AAD identifier used only in negative tests. */
     public static final short AAD_VERSION_LEGACY = 1;
+    /** The only supported AAD format for credential rows. */
     public static final short AAD_VERSION_V2 = 2;
 
     /** PLAN-0576: fingerprint algorithm/key version stored per row. */
@@ -90,7 +91,7 @@ public class Credential {
     private String keyVersion;
 
     @Column(name = "aad_version", nullable = false)
-    private short aadVersion = AAD_VERSION_LEGACY;
+    private short aadVersion = AAD_VERSION_V2;
 
     @Column(name = "fingerprint_version", nullable = false, length = 32)
     private String fingerprintVersion = FINGERPRINT_VERSION_SHA256;

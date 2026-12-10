@@ -108,6 +108,18 @@ class SessionParticipantServiceTest {
         return new tools.jackson.databind.ObjectMapper().createArrayNode();
     }
 
+    @Test
+    void explicitlySelectedGuardDoesNotBecomeDefaultTo() {
+        SessionParticipant guard = new SessionParticipant(SESSION_ID, "AGENT", AGENT_ID,
+                "GUARD", 10, "MENTION", "MUTED");
+        when(participants.findFirstBySessionIdAndPrincipalId(SESSION_ID, AGENT_ID))
+                .thenReturn(Optional.of(guard));
+        service.ensureDefaultToParticipant(SESSION_ID, AGENT_ID.toString());
+        assertFalse(guard.hasDefaultTo());
+        assertEquals("MUTED", guard.getRespondPolicy());
+        verify(participants, never()).save(any(SessionParticipant.class));
+    }
+
     private static tools.jackson.databind.JsonNode atoms(String... actionResources) {
         var mapper = new tools.jackson.databind.ObjectMapper();
         var array = mapper.createArrayNode();

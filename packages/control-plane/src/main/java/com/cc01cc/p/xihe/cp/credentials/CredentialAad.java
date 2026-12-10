@@ -5,9 +5,7 @@ import com.cc01cc.p.xihe.cp.entity.Credential;
 /**
  * PLAN-0495 I2 / PLAN-0576 决策 #1: AAD binding contract for credential envelopes.
  *
- * <p>v1 (legacy, {@code aad_version=1}) binds row identity and owner only:
- * {@code credentialId|ownerType|ownerId}. v2 (new writes) additionally binds
- * {@code kind|revision|keyVersion}, prefixed with {@code v2} for domain
+ * <p>v2 binds identity, owner, {@code kind|revision|keyVersion}, prefixed with {@code v2} for domain
  * separation: {@code v2|credentialId|ownerType|ownerId|kind|revision|keyVersion}.
  *
  * <p>Threat model (PLAN-0576 design #8): v2 rejects a ciphertext swapped into a
@@ -24,7 +22,7 @@ public final class CredentialAad {
 
     private CredentialAad() {}
 
-    /** PLAN-0495 format, kept verbatim so existing v1 ciphertexts stay readable. */
+    /** Historical format used by migration and negative test fixtures. */
     public static String formatV1(String credentialId, String ownerType, String ownerId) {
         return credentialId + "|" + ownerType + "|" + ownerId;
     }

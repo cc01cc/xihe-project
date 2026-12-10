@@ -267,12 +267,12 @@ class CredentialServiceIntegrationTest extends AbstractReusableIntegrationTest {
                 CredentialService.SecretPayload.ofToken("fence-secret-1")), null);
 
         int stale = credentialRepository.replaceSecretIfRevisionMatches(created.getId(), 99,
-                "v1:stale:write", "fp-stale", "v1", Credential.AAD_VERSION_LEGACY,
+                "v1:stale:write", "fp-stale", "v1", Credential.AAD_VERSION_V2,
                 Credential.FINGERPRINT_VERSION_SHA256, Instant.now());
         assertEquals(0, stale, "a stale revision must never overwrite a concurrent change");
 
         int fresh = credentialRepository.replaceSecretIfRevisionMatches(created.getId(), 1,
-                "v1:fresh:write", "fp-fresh", "v1", Credential.AAD_VERSION_LEGACY,
+                "v1:fresh:write", "fp-fresh", "v1", Credential.AAD_VERSION_V2,
                 Credential.FINGERPRINT_VERSION_SHA256, Instant.now());
         assertEquals(1, fresh);
         assertEquals(2, credentialRepository.findById(created.getId()).orElseThrow().getRevision());

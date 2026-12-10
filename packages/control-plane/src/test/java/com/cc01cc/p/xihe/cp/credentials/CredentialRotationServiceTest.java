@@ -105,11 +105,12 @@ class CredentialRotationServiceTest {
         row.setKind(Credential.KIND_TOKEN);
         row.setRevision(1);
         row.setKeyVersion("v1");
-        row.setAadVersion(Credential.AAD_VERSION_LEGACY);
+        row.setAadVersion(Credential.AAD_VERSION_V2);
         row.setFingerprintVersion(Credential.FINGERPRINT_VERSION_SHA256);
         row.setSecretCiphertext(new EnvelopeEncryptionService(KEY_V1).encrypt(
                 "{\"token\":\"" + token + "\"}",
-                CredentialAad.formatV1(id.toString(), Credential.OWNER_USER, ownerId)));
+                CredentialAad.formatV2(id.toString(), Credential.OWNER_USER, ownerId,
+                        Credential.KIND_TOKEN, 1, "v1")));
         return row;
     }
 }

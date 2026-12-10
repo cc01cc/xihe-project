@@ -589,7 +589,7 @@ public class ContextProjectionService {
         // PLAN-0416 T2.2: origin event sequence keeps prune targeting precise;
         // equal content in different events stays independently addressable.
         putSequence(message, sequence);
-        String callId = pairingField(payload, "toolCallId", "call_id");
+        String callId = payload.path("toolCallId").asText("");
         if (!callId.isBlank()) {
             message.put("tool_call_id", callId);
         }
@@ -666,15 +666,6 @@ public class ContextProjectionService {
             "Tool result withheld from durable history because no checkpoint-safe output schema is registered.";
     private static final String CREDENTIAL_RESULT_PLACEHOLDER =
             "<credential variable token; five minute TTL>";
-
-    /** Contract §3 dual-read: v2 camelCase payload keys fall back to legacy. */
-    private static String pairingField(ObjectNode payload, String v2Key, String legacyKey) {
-        JsonNode value = payload.get(v2Key);
-        if (value == null || value.isNull() || value.asText("").isBlank()) {
-            value = payload.get(legacyKey);
-        }
-        return value == null || value.isNull() ? "" : value.asText("");
-    }
 
     private static String utf16SafeCut(String value, int limit) {
         if (value.length() <= limit) {
@@ -803,9 +794,9 @@ public class ContextProjectionService {
      * {@code system}: buildForkSeed only accepts human/ai/tool roles).
      */
     private void addToolCalled(ObjectNode context, ObjectNode payload, String runId, ReplayState replay) {
-        String callId = pairingField(payload, "toolCallId", "call_id");
-        String toolName = pairingField(payload, "toolName", "tool_name");
-        JsonNode rawArguments = payload.hasNonNull("arguments") ? payload.get("arguments") : payload.get("tool_input");
+        String callId = payload.path("toolCallId").asText("");
+        String toolName = payload.path("toolName").asText("");
+        JsonNode rawArguments = payload.get("arguments");
         JsonNode arguments = boundArguments(rawArguments);
         ArrayNode messages = (ArrayNode) context.get("messages");
         if (callId.isBlank()) {
@@ -896,8 +887,8 @@ public class ContextProjectionService {
     }
 
     private void addToolResult(ObjectNode context, ObjectNode payload, long sequence, String runId, ReplayState replay) {
-        String callId = pairingField(payload, "toolCallId", "call_id");
-        String toolName = pairingField(payload, "toolName", "tool_name");
+        String callId = payload.path("toolCallId").asText("");
+        String toolName = payload.path("toolName").asText("");
         ArrayNode messages = (ArrayNode) context.get("messages");
         // m3-contract §3: first-wins on the call id — a replayed event is the
         // same fact, so the first result stays authoritative. A blank/absent

@@ -251,7 +251,7 @@ class CredentialLeaseIntegrationTest extends AbstractReusableIntegrationTest {
     }
 
     @Test
-    void legacyV1AadRowIsStillDeliverable() {
+    void v2AadRowIsDeliverable() {
         Credential row = new Credential();
         row.setId(UUID.randomUUID());
         row.setOwnerType(Credential.OWNER_USER);
@@ -261,7 +261,8 @@ class CredentialLeaseIntegrationTest extends AbstractReusableIntegrationTest {
         row.setDeliveryTier(Credential.TIER_LEASE);
         row.setKeyVersion("v1");
         row.setSecretCiphertext(credentialEncryption.encrypt("{\"token\":\"legacy-value\"}",
-                CredentialAad.formatV1(row.getId().toString(), row.getOwnerType(), row.getOwnerId())));
+                CredentialAad.formatV2(row.getId().toString(), row.getOwnerType(), row.getOwnerId(),
+                        row.getKind(), row.getRevision(), row.getKeyVersion())));
         row.setFingerprint("legacy-fingerprint");
         Credential saved = credentialRepository.save(row);
         credentialIds.add(saved.getId());
@@ -269,9 +270,8 @@ class CredentialLeaseIntegrationTest extends AbstractReusableIntegrationTest {
         CredentialLeaseService.AcquiredCredential acquired = leaseService.acquire(
                 saved.getId().toString(), PRINCIPAL_ID, SESSION_ID, RUN_ID, WORKSPACE_ID);
 
-        assertEquals(Credential.AAD_VERSION_LEGACY, saved.getAadVersion());
-        assertEquals("{\"token\":\"legacy-value\"}", acquired.plaintext(),
-                "rows written before V84 must stay readable through the unified entry point (V2)");
+        assertEquals(Credential.AAD_VERSION_V2, saved.getAadVersion());
+        assertEquals("{\"token\":\"legacy-value\"}", acquired.plaintext());
     }
 
     private Credential createLeaseCredential(String label, String secret, String tier) {

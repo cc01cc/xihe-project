@@ -7,11 +7,10 @@ import org.springframework.stereotype.Component;
 
 /**
  * PLAN-0576 T1.4 (decision #5): the single encrypt/decrypt entry point for the
- * credential domain. Dispatches on {@code row.aadVersion} — 1 = PLAN-0495 legacy
- * AAD, 2 = v2 AAD — and never guesses: any other value fails explicitly.
+ * credential domain. Only AAD version 2 is accepted; other values fail explicitly.
  *
  * <p>{@link #encryptV2} stamps {@code aad_version=2} on the row (new writes must
- * not rely on the V84 column default) and always builds the AAD from the values
+ * not rely on the column default) and always builds the AAD from the values
  * written by the operation: create uses revision 1; replace uses
  * {@code oldRevision + 1} and the current key version.
  */
@@ -65,9 +64,6 @@ public class CredentialEnvelope {
             throw new IllegalArgumentException("credential row is required");
         }
         short version = row.getAadVersion();
-        if (version == Credential.AAD_VERSION_LEGACY) {
-            return CredentialAad.formatV1(row.getId().toString(), row.getOwnerType(), row.getOwnerId());
-        }
         if (version == Credential.AAD_VERSION_V2) {
             return CredentialAad.formatV2(row.getId().toString(), row.getOwnerType(), row.getOwnerId(),
                     row.getKind(), row.getRevision(), row.getKeyVersion());

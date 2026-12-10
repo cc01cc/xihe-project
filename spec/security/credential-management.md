@@ -2,7 +2,7 @@
 
 > 契约状态：`proposed`；实现状态：`partial`；Profile：`security`；Owner：Security（授权/审计）+ CP ConfigService（存储/密钥）；来源：PLAN-0495（承接 PLAN-0494 决策基线 22 条）、PLAN-0576（AAD v2 / HMAC 指纹 / 迁移）；更新：2026-12-01（task-1659：agent 的 `credential_use` 只按精确资源生效）。
 > 消费者：CP 凭据域（存储/生命周期/轮换）、PLAN-0496（授权接入与 API）、PLAN-0497（交付通道）、PLAN-0498（UI）、运维轮换（internal rotation runs）。
-> 实现状态说明：存储、生命周期与轮换（PLAN-0495 M1–M3）、授权接入与管理 API（PLAN-0496 M1–M3）、交付通道（PLAN-0497 M1–M3：租约交付、工具获取、reveal、事件读面）已实现并验证；PLAN-0576 的 V84 schema、AAD v2、HMAC 指纹与迁移作业已实现并测试，**真实环境迁移（T3.5）待停写窗口另行执行**；UI（0498）未实现——本节所有 `MUST` 均为目标契约，不得当作当前运行事实。
+> 实现状态说明：存储、生命周期与轮换（PLAN-0495 M1–M3）、授权接入与管理 API（PLAN-0496 M1–M3）、交付通道（PLAN-0497 M1–M3：租约交付、工具获取、reveal、事件读面）已实现并验证；PLAN-0576 的 V84 schema、AAD v2、HMAC 指纹与迁移作业已实现并测试，AAD 仅读取 v2，本轮 fresh 库不保留 v1 行；UI（0498）未实现——本节所有 `MUST` 均为目标契约，不得当作当前运行事实。
 
 ## 1. 范围与边界
 
@@ -13,10 +13,10 @@
 
 ## 2. 对象与不变式
 
-`credentials` 行字段：`id`、`owner_type`/`owner_id`、`label`、`kind`、`delivery_tier`、`status`（`active`/`disabled`；删除=软删位）、`revision`（单调，replace 递增；rotate 不改内容、不 bump——内容版本语义）、`secret_ciphertext`（单字段 JSON 载荷整体加密：token 或 access/secret 对）、`fingerprint`、`key_version`、`aad_version`（`1`/`2`）、`fingerprint_version`（`sha256`/`hmac-sha256-v1`）、`created_by`、`replaced_at`/`rotated_at`、时间戳与软删位。`credential_events` 为域审计存储（event_type/actor/owner/时间；永不落值）。
+`credentials` 行字段：`id`、`owner_type`/`owner_id`、`label`、`kind`、`delivery_tier`、`status`（`active`/`disabled`；删除=软删位）、`revision`（单调，replace 递增；rotate 不改内容、不 bump——内容版本语义）、`secret_ciphertext`（单字段 JSON 载荷整体加密：token 或 access/secret 对）、`fingerprint`、`key_version`、`aad_version`（`2`）、`fingerprint_version`（`sha256`/`hmac-sha256-v1`）、`created_by`、`replaced_at`/`rotated_at`、时间戳与软删位。`credential_events` 为域审计存储（event_type/actor/owner/时间；永不落值）。
 
 - I1：密文行与元数据 **MUST** 同行事务写入；加密域不可用时登记失败。
-- I2（PLAN-0576）：AAD 版本化——新写 **MUST** 使用 v2：`v2|credentialId|ownerType|ownerId|kind|revision|keyVersion`，与 `aad_version=2` 同时写入（不得依赖列默认值）；旧行以 `aad_version=1` 保持 `credentialId|ownerType|ownerId` 可解；`aad_version` 不是 1/2 时 **MUST** 显式失败，不猜测/不回退。AAD 取值顺序：create 用 `revision=1`；replace 用 `revision+1` 且先取 `keyVersion=current`。
+- I2（PLAN-0576）：AAD 只接受 v2：`v2|credentialId|ownerType|ownerId|kind|revision|keyVersion`；`aad_version` 默认 2，仅允许 2，其他值显式失败。create 用 `revision=1`；replace 用 `revision+1` 且先取 `keyVersion=current`。
 - I3：轮换 **MUST NOT** 改变 credential id；replace 保 id 且 `revision` +1。
 - I4：删除前 **MUST** 可产出引用报告（反查 grants 由 0496 提供查询，作业编排归本域）。
 - I5：明文只存在于解密调用栈内，**MUST NOT** 写入任何持久面（日志、审计、DB 非密文列、响应）。
@@ -41,9 +41,9 @@
 
 ## 5. 轮换与 crypto 迁移（key ring rotation + PLAN-0576）
 
-- 两类待迁移行：`key_version != current`（既有轮换），或 `aad_version != 2` / `fingerprint_version != 'hmac-sha256-v1'`（本契约迁移）。两者由同一作业处理。
+- 待处理行为 `key_version != current` 或 `fingerprint_version != 'hmac-sha256-v1'`；AAD 必须为 v2。
 - 扫描 **MUST** 用 id 游标（`id > lastId AND deleted_at IS NULL`，按 id 升序），单次运行在服务内部循环分页直到游标结束；**不得**恒取 page0。软删行跳过，不重加密、不复活。
-- 每条：按 `row.aad_version` 解密（`CredentialEnvelope`）→ 用当前 `keyVersion` + v2 AAD 重加密 → `CredentialSecretCodec` 从 JSON 明文重算 HMAC → CAS 写回 `secret_ciphertext`、`key_version`、`aad_version=2`、`fingerprint`、`fingerprint_version='hmac-sha256-v1'`、`rotated_at`。
+- 每条：以 v2 AAD 解密（`CredentialEnvelope`）→ 用当前 `keyVersion` + v2 AAD 重加密 → `CredentialSecretCodec` 从 JSON 明文重算 HMAC → CAS 写回 `secret_ciphertext`、`key_version`、`aad_version=2`、`fingerprint`、`fingerprint_version='hmac-sha256-v1'`、`rotated_at`。
 - CAS **MUST** 以「读取时的密文 + `deleted_at IS NULL`」为条件：replaceSecret 与轮换/迁移互不覆盖，已删除行不得被写回。
 - 失败分类仅本次运行：解密失败/未知 AAD 版本/持续 CAS 冲突记 `unmigratable`（逐行 id + reason 日志/evidence），**不新增持久化状态列**；游标必须跨过失败行，不设失败上限（失败上限会让尾部行永远到不了），后续运行会重试。
 - 运行记录审计只含批次/条数/结果与 unmigratable id，不含值。

@@ -122,7 +122,7 @@ class CredentialRevealIntegrationTest extends AbstractReusableIntegrationTest {
     }
 
     @Test
-    void legacyV1AadRowIsStillRevealable() {
+    void v2AadRowIsRevealable() {
         register();
         grantUser("{\"actionClass\":\"credential_manage\",\"resource\":\"credential:*\"}");
         grantUser("{\"actionClass\":\"credential_reveal\",\"resource\":\"credential:*\"}");
@@ -130,20 +130,20 @@ class CredentialRevealIntegrationTest extends AbstractReusableIntegrationTest {
         String credentialId = createCredential("reveal", secret);
 
         Credential row = credentialRepository.findById(UUID.fromString(credentialId)).orElseThrow();
-        row.setAadVersion(Credential.AAD_VERSION_LEGACY);
+        row.setAadVersion(Credential.AAD_VERSION_V2);
         row.setSecretCiphertext(credentialEncryption.encrypt("{\"token\":\"" + secret + "\"}",
-                CredentialAad.formatV1(row.getId().toString(), row.getOwnerType(), row.getOwnerId())));
+                CredentialAad.formatV2(row.getId().toString(), row.getOwnerType(), row.getOwnerId(),
+                        row.getKind(), row.getRevision(), row.getKeyVersion())));
         credentialRepository.save(row);
 
         ResponseEntity<String> revealed = reveal(credentialId, TestDataFactory.PASSWORD);
 
         assertEquals(HttpStatus.OK, revealed.getStatusCode(), revealed.getBody());
-        assertTrue(revealed.getBody().contains(secret),
-                "pre-V84 rows must stay revealable through the unified entry point (V2)");
+        assertTrue(revealed.getBody().contains(secret));
     }
 
     @Test
-    void migratedV1RowIsRevealableAfterRotation() {
+    void migratedFingerprintRowIsRevealableAfterRotation() {
         register();
         grantUser("{\"actionClass\":\"credential_manage\",\"resource\":\"credential:*\"}");
         grantUser("{\"actionClass\":\"credential_reveal\",\"resource\":\"credential:*\"}");
@@ -151,14 +151,15 @@ class CredentialRevealIntegrationTest extends AbstractReusableIntegrationTest {
         String credentialId = createCredential("reveal", secret);
 
         Credential row = credentialRepository.findById(UUID.fromString(credentialId)).orElseThrow();
-        row.setAadVersion(Credential.AAD_VERSION_LEGACY);
+        row.setAadVersion(Credential.AAD_VERSION_V2);
         row.setFingerprintVersion(Credential.FINGERPRINT_VERSION_SHA256);
         row.setSecretCiphertext(credentialEncryption.encrypt("{\"token\":\"" + secret + "\"}",
-                CredentialAad.formatV1(row.getId().toString(), row.getOwnerType(), row.getOwnerId())));
+                CredentialAad.formatV2(row.getId().toString(), row.getOwnerType(), row.getOwnerId(),
+                        row.getKind(), row.getRevision(), row.getKeyVersion())));
         credentialRepository.save(row);
 
         assertEquals(1, credentialRotationService.rotateBatch(50).migrated(),
-                "the migration run must promote the v1 row to AAD v2 + HMAC");
+                "the migration run must promote the fingerprint to HMAC");
         Credential migrated = credentialRepository.findById(UUID.fromString(credentialId)).orElseThrow();
         assertEquals(Credential.AAD_VERSION_V2, migrated.getAadVersion());
         assertEquals(Credential.FINGERPRINT_VERSION_HMAC_SHA256_V1, migrated.getFingerprintVersion());

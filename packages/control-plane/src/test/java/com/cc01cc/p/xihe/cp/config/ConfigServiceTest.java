@@ -972,8 +972,9 @@ class ConfigServiceTest {
         credential.setFingerprint("fingerprint");
         credential.setSecretCiphertext(credentialEncryption.encrypt(
                 "{\"token\":\"sk-export-secret\"}",
-                com.cc01cc.p.xihe.cp.credentials.CredentialAad.formatV1(credentialId.toString(),
-                        Credential.OWNER_USER, ownerId)));
+                com.cc01cc.p.xihe.cp.credentials.CredentialAad.formatV2(credentialId.toString(),
+                        Credential.OWNER_USER, ownerId, credential.getKind(), credential.getRevision(),
+                        credential.getKeyVersion())));
         credentials.save(credential);
 
         ProviderConnection connection = new ProviderConnection();

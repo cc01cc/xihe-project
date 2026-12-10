@@ -226,7 +226,7 @@ class CredentialMigrationIntegrationTest {
     }
 
     @Test
-    void v84_aad_and_fingerprint_versions_have_legacy_defaults() throws SQLException {
+    void aad_v2_and_fingerprint_versions_have_expected_defaults() throws SQLException {
         assertEquals(1, scalarInt(
                 "SELECT count(*) FROM flyway_schema_history WHERE version = '84' AND success = true"),
                 "V84 must be recorded as applied");
@@ -236,7 +236,7 @@ class CredentialMigrationIntegrationTest {
         assertEquals("NO", scalarString(
                 "SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'public' "
                         + "AND table_name = 'credentials' AND column_name = 'aad_version'"));
-        assertEquals("1", scalarString(
+        assertEquals("2", scalarString(
                 "SELECT column_default FROM information_schema.columns WHERE table_schema = 'public' "
                         + "AND table_name = 'credentials' AND column_name = 'aad_version'"));
         assertEquals("character varying", scalarString(
@@ -251,14 +251,17 @@ class CredentialMigrationIntegrationTest {
                 + "status, secret_ciphertext, fingerprint, key_version) VALUES ('"
                 + credentialId + "'::uuid, 'USER', '" + UUID.randomUUID()
                 + "'::uuid, 'legacy-default', 'token', 'lease', 'active', 'v1:a:b', 'fp', 'v1')");
-        assertEquals(1, scalarInt("SELECT aad_version FROM credentials WHERE id = '"
-                + credentialId + "'::uuid"), "legacy rows default to AAD v1");
+        assertEquals(2, scalarInt("SELECT aad_version FROM credentials WHERE id = '"
+                + credentialId + "'::uuid"), "rows default to AAD v2");
         assertEquals("sha256", scalarString("SELECT fingerprint_version FROM credentials WHERE id = '"
                 + credentialId + "'::uuid"), "legacy rows default to the bare SHA-256 fingerprint");
 
         assertThrows(SQLException.class, () -> execute(
                 "UPDATE credentials SET aad_version = 3 WHERE id = '" + credentialId + "'::uuid"),
                 "ck_credentials_aad_version must reject unknown AAD versions");
+        assertThrows(SQLException.class, () -> execute(
+                "UPDATE credentials SET aad_version = 1 WHERE id = '" + credentialId + "'::uuid"),
+                "ck_credentials_aad_version must reject AAD v1");
         assertThrows(SQLException.class, () -> execute(
                 "UPDATE credentials SET fingerprint_version = 'md5' WHERE id = '" + credentialId + "'::uuid"),
                 "ck_credentials_fingerprint_version must reject unknown fingerprint versions");

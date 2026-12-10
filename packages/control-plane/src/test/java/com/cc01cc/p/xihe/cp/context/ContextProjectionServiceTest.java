@@ -278,7 +278,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
         ));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
                 "result", toolContent,
-                "call_id", "call-1"
+                "toolCallId", "call-1"
         ));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
                 "message", Map.of("role", "human", "content", "continue")
@@ -328,11 +328,11 @@ class ContextProjectionServiceTest extends AbstractH2Test {
         String shared = "duplicated tool output";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
                 "result", shared,
-                "call_id", "call-a"
+                "toolCallId", "call-a"
         ));
         var second = contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
                 "result", shared,
-                "call_id", "call-b"
+                "toolCallId", "call-b"
         ));
 
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "context.prune", Map.of(
@@ -376,11 +376,11 @@ class ContextProjectionServiceTest extends AbstractH2Test {
         String shared = "same content twice";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
                 "result", shared,
-                "call_id", "call-first"
+                "toolCallId", "call-first"
         ));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
                 "result", shared,
-                "call_id", "call-second"
+                "toolCallId", "call-second"
         ));
 
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "context.prune", Map.of(
@@ -487,12 +487,12 @@ class ContextProjectionServiceTest extends AbstractH2Test {
     }
 
     @Test
-    void legacyToolCalledPayloadDualRead() {
+    void camelCaseToolCalledPayloadProjectsPairing() {
         String sessionId = "aaaaab00-0000-0000-0000-000000000002";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
-                "call_id", "c9",
-                "tool_name", "read_file",
-                "tool_input", Map.of("path", "b")
+                "toolCallId", "c9",
+                "toolName", "read_file",
+                "arguments", Map.of("path", "b")
         ));
 
         ObjectNode ctx = projectionService.project(sessionId, 0L);
@@ -505,10 +505,10 @@ class ContextProjectionServiceTest extends AbstractH2Test {
     void adjacentToolCalledMergeIntoSingleAssistantMessage() {
         String sessionId = "aaaaab00-0000-0000-0000-000000000003";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
-                "call_id", "c1", "tool_name", "t", "tool_input", Map.of()
+                "toolCallId", "c1", "toolName", "t", "arguments", Map.of()
         ));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
-                "call_id", "c2", "tool_name", "t", "tool_input", Map.of()
+                "toolCallId", "c2", "toolName", "t", "arguments", Map.of()
         ));
 
         ObjectNode ctx = projectionService.project(sessionId, 0L);
@@ -523,8 +523,8 @@ class ContextProjectionServiceTest extends AbstractH2Test {
     void toolCalledWithoutIdDegradesToTextFact() {
         String sessionId = "aaaaab00-0000-0000-0000-000000000004";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
-                "tool_name", "read_file",
-                "tool_input", Map.of("path", "x")
+                "toolName", "read_file",
+                "arguments", Map.of("path", "x")
         ));
 
         ObjectNode ctx = projectionService.project(sessionId, 0L);
@@ -540,8 +540,8 @@ class ContextProjectionServiceTest extends AbstractH2Test {
         // PLAN-0381 B1 regression: object results used to collapse to "".
         String sessionId = "aaaaab00-0000-0000-0000-000000000005";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
-                "call_id", "c1",
-                "tool_name", "read_file",
+                "toolCallId", "c1",
+                "toolName", "read_file",
                 "result", Map.of("content", "file content")
         ));
 
@@ -561,8 +561,8 @@ class ContextProjectionServiceTest extends AbstractH2Test {
     void toolResultStringKeepsPlainContent() {
         String sessionId = "aaaaab00-0000-0000-0000-000000000006";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
-                "call_id", "c1",
-                "tool_name", "read_file",
+                "toolCallId", "c1",
+                "toolName", "read_file",
                 "result", "plain output"
         ));
 
@@ -577,8 +577,8 @@ class ContextProjectionServiceTest extends AbstractH2Test {
     void toolResultContentlessObjectNormalizesToJsonPreview() {
         String sessionId = "aaaaab00-0000-0000-0000-000000000007";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
-                "call_id", "c1",
-                "tool_name", "t",
+                "toolCallId", "c1",
+                "toolName", "t",
                 "result", Map.of("foo", 1)
         ));
 
@@ -593,8 +593,8 @@ class ContextProjectionServiceTest extends AbstractH2Test {
     void toolResultArrayNormalizesToJsonPreview() {
         String sessionId = "aaaaab00-0000-0000-0000-000000000008";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
-                "call_id", "c1",
-                "tool_name", "t",
+                "toolCallId", "c1",
+                "toolName", "t",
                 "result", List.of(1, 2)
         ));
 
@@ -703,7 +703,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
     void toolResultMissingCallIdMarksDegraded() {
         String sessionId = "aaaaab00-0000-0000-0000-00000000000a";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
-                "tool_name", "t",
+                "toolName", "t",
                 "result", "legacy"
         ));
 
@@ -720,10 +720,10 @@ class ContextProjectionServiceTest extends AbstractH2Test {
     void pairingRoundTripThroughProjection() {
         String sessionId = "aaaaab00-0000-0000-0000-00000000000b";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
-                "call_id", "c1", "tool_name", "read_file", "tool_input", Map.of("path", "a")
+                "toolCallId", "c1", "toolName", "read_file", "arguments", Map.of("path", "a")
         ));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
-                "call_id", "c1", "tool_name", "read_file", "result", Map.of("content", "out")
+                "toolCallId", "c1", "toolName", "read_file", "result", Map.of("content", "out")
         ));
 
         ObjectNode ctx = projectionService.project(sessionId, 0L);
@@ -737,9 +737,9 @@ class ContextProjectionServiceTest extends AbstractH2Test {
     void oversizedToolArgumentsBoundedWithMarker() {
         String sessionId = "aaaaab00-0000-0000-0000-00000000000c";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
-                "call_id", "c1",
-                "tool_name", "write_file",
-                "tool_input", Map.of("content", "x".repeat(5000))
+                "toolCallId", "c1",
+                "toolName", "write_file",
+                "arguments", Map.of("content", "x".repeat(5000))
         ));
 
         ObjectNode ctx = projectionService.project(sessionId, 0L);
@@ -754,9 +754,9 @@ class ContextProjectionServiceTest extends AbstractH2Test {
         // 标记对象自身序列化后必须仍 ≤ ARG_LIMIT（与 Python _fit_marker_payload 同规则）。
         String sessionId = "aaaaab00-0000-0000-0000-00000000000d";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
-                "call_id", "c1",
-                "tool_name", "write_file",
-                "tool_input", Map.of("path", "\\".repeat(6000))
+                "toolCallId", "c1",
+                "toolName", "write_file",
+                "arguments", Map.of("path", "\\".repeat(6000))
         ));
 
         ObjectNode ctx = projectionService.project(sessionId, 0L);
@@ -772,9 +772,9 @@ class ContextProjectionServiceTest extends AbstractH2Test {
         // review P1-3 / contract §4：UTF-16 截断（含收缩切点）不得劈开代理对。
         String sessionId = "aaaaab00-0000-0000-0000-00000000000e";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
-                "call_id", "c1",
-                "tool_name", "write_file",
-                "tool_input", Map.of("content", "😀".repeat(3000))
+                "toolCallId", "c1",
+                "toolName", "write_file",
+                "arguments", Map.of("content", "😀".repeat(3000))
         ));
 
         ObjectNode ctx = projectionService.project(sessionId, 0L);
@@ -881,23 +881,23 @@ class ContextProjectionServiceTest extends AbstractH2Test {
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
                 "message", Map.of("role", "human", "content", "q1")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
-                "call_id", "c1", "tool_name", "read_file", "tool_input", Map.of("path", "a")));
+                "toolCallId", "c1", "toolName", "read_file", "arguments", Map.of("path", "a")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
-                "call_id", "c1", "tool_name", "read_file", "result", "r1"));
+                "toolCallId", "c1", "toolName", "read_file", "result", "r1"));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
                 "message", Map.of("role", "human", "content", "q2")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
-                "call_id", "c2", "tool_name", "read_file", "tool_input", Map.of("path", "b")));
+                "toolCallId", "c2", "toolName", "read_file", "arguments", Map.of("path", "b")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
-                "call_id", "c2", "tool_name", "read_file", "result", "r2"));
+                "toolCallId", "c2", "toolName", "read_file", "result", "r2"));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
                 "message", Map.of("role", "human", "content", "q3")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "assistant.responded", Map.of(
                 "message", Map.of("role", "ai", "content", "a3")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
-                "call_id", "c3", "tool_name", "read_file", "tool_input", Map.of("path", "c")));
+                "toolCallId", "c3", "toolName", "read_file", "arguments", Map.of("path", "c")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
-                "call_id", "c3", "tool_name", "read_file", "result", "r3"));
+                "toolCallId", "c3", "toolName", "read_file", "result", "r3"));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "assistant.responded", Map.of(
                 "message", Map.of("role", "ai", "content", "a4")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
@@ -932,7 +932,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
         String sessionId = "aaaaab00-0000-0000-0000-000000000010";
         for (int i = 0; i < 2; i++) {
             contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
-                    "call_id", "dup-call", "tool_name", "read_file", "tool_input", Map.of("path", "a")));
+                    "toolCallId", "dup-call", "toolName", "read_file", "arguments", Map.of("path", "a")));
         }
 
         ObjectNode ctx = projectionService.project(sessionId, 0L);
@@ -950,7 +950,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
         String sessionId = "aaaaab00-0000-0000-0000-000000000011";
         for (int i = 0; i < 2; i++) {
             contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
-                    "call_id", "dup-result", "tool_name", "read_file", "result", "output"));
+                    "toolCallId", "dup-result", "toolName", "read_file", "result", "output"));
         }
 
         ObjectNode ctx = projectionService.project(sessionId, 0L);
@@ -967,13 +967,13 @@ class ContextProjectionServiceTest extends AbstractH2Test {
         // m3-contract §3: distinct ids must never be collapsed by a duplicate.
         String sessionId = "aaaaab00-0000-0000-0000-000000000012";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
-                "call_id", "id-a", "tool_name", "read_file", "tool_input", Map.of("path", "a")));
+                "toolCallId", "id-a", "toolName", "read_file", "arguments", Map.of("path", "a")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
-                "call_id", "id-b", "tool_name", "read_file", "tool_input", Map.of("path", "b")));
+                "toolCallId", "id-b", "toolName", "read_file", "arguments", Map.of("path", "b")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
-                "call_id", "id-a", "tool_name", "read_file", "tool_input", Map.of("path", "a")));
+                "toolCallId", "id-a", "toolName", "read_file", "arguments", Map.of("path", "a")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
-                "call_id", "id-b", "tool_name", "read_file", "tool_input", Map.of("path", "b")));
+                "toolCallId", "id-b", "toolName", "read_file", "arguments", Map.of("path", "b")));
 
         ObjectNode ctx = projectionService.project(sessionId, 0L);
         var messages = ctx.get("messages");

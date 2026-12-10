@@ -31,7 +31,7 @@ class CredentialCryptoConfigTest {
     @Test
     void singleKeyRoundTripsAndUsesCurrentVersion() {
         var service = config.credentialEncryption(base64(KEY_V1), "", "v1", true);
-        String aad = CredentialAad.formatV1("c-1", "USER", "u-1");
+        String aad = CredentialAad.formatV2("c-1", "USER", "u-1", "token", 1, "v1");
         String envelope = service.encrypt("{\"token\":\"secret\"}", aad);
 
         assertTrue(envelope.startsWith("v1:"));
@@ -41,15 +41,15 @@ class CredentialCryptoConfigTest {
     @Test
     void ciphertextBoundToCredentialAndOwnerFailsWhenReused() {
         var service = config.credentialEncryption(base64(KEY_V1), "", "v1", true);
-        String envelope = service.encrypt("payload", CredentialAad.formatV1("c-1", "USER", "u-1"));
+        String envelope = service.encrypt("payload", CredentialAad.formatV2("c-1", "USER", "u-1", "token", 1, "v1"));
 
         assertNotEquals(
-                CredentialAad.formatV1("c-1", "USER", "u-1"),
-                CredentialAad.formatV1("c-2", "USER", "u-1"));
+                CredentialAad.formatV2("c-1", "USER", "u-1", "token", 1, "v1"),
+                CredentialAad.formatV2("c-2", "USER", "u-1", "token", 1, "v1"));
         assertThrows(IllegalArgumentException.class,
-                () -> service.decrypt(envelope, CredentialAad.formatV1("c-2", "USER", "u-1")));
+                () -> service.decrypt(envelope, CredentialAad.formatV2("c-2", "USER", "u-1", "token", 1, "v1")));
         assertThrows(IllegalArgumentException.class,
-                () -> service.decrypt(envelope, CredentialAad.formatV1("c-1", "WORKSPACE", "u-1")));
+                () -> service.decrypt(envelope, CredentialAad.formatV2("c-1", "WORKSPACE", "u-1", "token", 1, "v1")));
     }
 
     @Test
