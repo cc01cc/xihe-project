@@ -206,7 +206,7 @@ describe("WorkspaceCreateDialog current single-page flow", () => {
         expect(document.body.querySelector('[data-testid="workspace-root-path"]')).toBeNull();
     });
 
-    it("asks for the directory before the execution backend", async () => {
+    it("asks for the directory workspace before the execution backend", async () => {
         await mountCreateDialog();
 
         const roots = document.body.querySelector('[data-testid="workspace-roots"]');
@@ -218,7 +218,7 @@ describe("WorkspaceCreateDialog current single-page flow", () => {
         ).toBeTruthy();
     });
 
-    it("keeps execution cards selectable before a directory is chosen and still blocks submit", async () => {
+    it("keeps a directory-free backend selectable before a directory is chosen and still blocks submit", async () => {
         await mountCreateDialog();
         await setBodyValue('[data-testid="workspace-create-name"]', "No directory yet");
 
@@ -230,10 +230,56 @@ describe("WorkspaceCreateDialog current single-page flow", () => {
         ) as HTMLButtonElement;
         expect(mxc.disabled).toBe(false);
         expect(host.disabled).toBe(false);
+        await clickBody('[data-testid="workspace-execution-mode-host"]');
+        expect(host.getAttribute("aria-pressed")).toBe("true");
         expect(submitDisabled()).toBe(true);
         expect(
             document.body.querySelector('[data-testid="workspace-submit-blocked"]')?.textContent,
         ).toContain(i18n.global.t("workspace.submitBlockedNoRoot"));
+    });
+
+    it("sends one rapid directory read and disables navigation while it is pending", async () => {
+        let resolveRead: ((value: { path: string; entries: [] }) => void) | undefined;
+        mockedApi.listImportSources.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    resolveRead = resolve as (value: { path: string; entries: [] }) => void;
+                }),
+        );
+        await mountCreateDialog();
+        await clickBody('[data-testid="workspace-root-add"]');
+        await bodyEl('[data-testid="directory-picker-dialog"]');
+        await vi.waitFor(() => expect(mockedApi.listImportSources).toHaveBeenCalledWith("/work"));
+        const pathInput = await bodyEl<HTMLInputElement>('[data-testid="directory-picker-path"]');
+        expect(pathInput.disabled).toBe(true);
+        expect(
+            (await bodyEl<HTMLButtonElement>('[data-testid="directory-picker-read"]')).disabled,
+        ).toBe(true);
+        expect(
+            (await bodyEl<HTMLElement>('[data-testid="directory-picker-tree"]')).getAttribute(
+                "aria-busy",
+            ),
+        ).toBe("true");
+        resolveRead?.({ path: "/work", entries: [] });
+        await vi.waitFor(() => expect(pathInput.disabled).toBe(false));
+
+        mockedApi.listImportSources.mockClear();
+        let resolveRapidRead: ((value: { path: string; entries: [] }) => void) | undefined;
+        mockedApi.listImportSources.mockImplementationOnce(
+            () =>
+                new Promise((resolve) => {
+                    resolveRapidRead = resolve as (value: { path: string; entries: [] }) => void;
+                }),
+        );
+        await setBodyValue('[data-testid="directory-picker-path"]', "/rapid");
+        await clickBody('[data-testid="directory-picker-read"]');
+        await clickBody('[data-testid="directory-picker-read"]');
+        expect(mockedApi.listImportSources).toHaveBeenCalledTimes(1);
+        expect(mockedApi.listImportSources).toHaveBeenCalledWith("/rapid");
+        expect(
+            (await bodyEl<HTMLButtonElement>('[data-testid="directory-picker-read"]')).disabled,
+        ).toBe(true);
+        resolveRapidRead?.({ path: "/rapid", entries: [] });
     });
 
     it("validates a full path locally and never asks CP to read a nested-drive path", async () => {

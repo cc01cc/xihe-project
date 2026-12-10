@@ -68,6 +68,12 @@ export interface SplitterPanelExposed {
     resize: (size: number) => void;
     isCollapsed: () => boolean;
     isExpanded: () => boolean;
+    /**
+     * reka 在首次 resize/collapse 之前必须已经初始化 layout。
+     * Vendor 不发布这个状态，因此宿主显式注入：返回 false 时桥接层只排队，
+     * 不把 reka 的内部断言变成未捕获异常。
+     */
+    isLayoutReady?: () => boolean;
 }
 
 const RESIZE_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"]);
@@ -92,6 +98,24 @@ export function useSplitterPanelBridge(options: SplitterPanelBridgeOptions) {
 
     function widthToPx(width: number): number {
         return options.toPx ? options.toPx(width) : width;
+    }
+
+    /**
+     * reka 的 layout 是否真的可用。
+     *
+     * <p>`layoutReady` 只记录「第一帧 resize 到达过」；它不能覆盖之后的重渲染窗口：
+     * 面板被 v-if/remote 组件替换、或 group 暂时还没有 geometry 时，reka 内部
+     * `layout[panelIndex]` 仍是 `undefined`，但我们的布尔值仍是 true。直接调用
+     * `resize()`/`collapse()` 会走 vendor 的 `assert(panelSize != null)`，在 watcher
+     * 里抛出未捕获错误（实测 fresh-review 布局切换即复现）。</p>
+     *
+     * <p>所以唯一真相是「首帧已到 + 当前面板实例声明可用」。面板实例在 `:ref` 替换后
+     * 会重新提供 `isLayoutReady`；没有提供时退回旧的 `layoutReady` 语义。</p>
+     */
+    function canDrivePanel(): boolean {
+        const panel = panelRef.value;
+        if (!panel) return false;
+        return panel.isLayoutReady ? panel.isLayoutReady() : layoutReady.value;
     }
 
     /** reka 报出的尺寸 → 元素像素；percent 组按当前组宽折算。 */
@@ -177,6 +201,10 @@ export function useSplitterPanelBridge(options: SplitterPanelBridgeOptions) {
             warnDrop("面板引用已释放");
             return;
         }
+        if (!canDrivePanel()) {
+            enqueue({ kind: "resize", width });
+            return;
+        }
         const px = widthToPx(width);
         panel.resize(options.sizeUnit ? options.sizeUnit.fromPx(px) : px);
     }
@@ -186,6 +214,10 @@ export function useSplitterPanelBridge(options: SplitterPanelBridgeOptions) {
         const panel = panelRef.value;
         if (!panel) {
             warnDrop("面板引用已释放");
+            return;
+        }
+        if (!canDrivePanel()) {
+            enqueue({ kind });
             return;
         }
         if (kind === "collapse") panel.collapse();
@@ -250,11 +282,15 @@ export function useSplitterPanelBridge(options: SplitterPanelBridgeOptions) {
         }
     }
 
-    /** 首帧尺寸到达 ⇒ layout 已初始化，按序补上积压的意图。 */
+    /**
+     * 尺寸信号到达 ⇒ layout 已初始化。
+     *
+     * <p>不只在第一帧补发：面板实例在重渲染后可能重新需要几何初始化，排队意图必须
+     * 在后续可驱动的 resize 信号上继续补发，否则「首帧已到」只会掩盖新的空窗。</p>
+     */
     function markLayoutReady(): void {
-        if (layoutReady.value) return;
         layoutReady.value = true;
-        flushPendingIntents();
+        if (canDrivePanel()) flushPendingIntents();
     }
 
     function onResize(size: number): void {
@@ -326,7 +362,7 @@ export function useSplitterPanelBridge(options: SplitterPanelBridgeOptions) {
      * 响应式投影。</p>
      */
     function resizeToWidth(width: number): boolean {
-        if (!layoutReady.value) {
+        if (!canDrivePanel()) {
             enqueue({ kind: "resize", width });
             return false;
         }
@@ -350,7 +386,7 @@ export function useSplitterPanelBridge(options: SplitterPanelBridgeOptions) {
      * 「pinned 右栏 + 会话列让位」这条路的**必经**时序。</p>
      */
     function collapse(): boolean {
-        if (!layoutReady.value) {
+        if (!canDrivePanel()) {
             enqueue({ kind: "collapse" });
             return false;
         }
@@ -360,7 +396,7 @@ export function useSplitterPanelBridge(options: SplitterPanelBridgeOptions) {
 
     /** 展开：与 `collapse` 同一道门、同一条队列（顺序由调用方决定，见 `enqueue`）。 */
     function expand(): boolean {
-        if (!layoutReady.value) {
+        if (!canDrivePanel()) {
             enqueue({ kind: "expand" });
             return false;
         }

@@ -25,16 +25,13 @@ const props = defineProps<{
     results: ReadonlyArray<OrgMemberBatchOutcome>;
     unitChoices: ReadonlyArray<{ id: string; name: string; depth: number }>;
     unitChoicesState: "idle" | "loading" | "ready" | "error";
-    roleOptions: ReadonlyArray<{ id: string; name: string }>;
     moveBlockedReason: string;
     removeBlockedReason: string;
-    roleBlockedReason: string;
 }>();
 
 const emit = defineEmits<{
     move: [unitId: string];
     remove: [];
-    "change-role": [roleId: string];
     "load-units": [];
     "clear-results": [];
 }>();
@@ -42,33 +39,18 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const moveOpen = ref(false);
 const removeOpen = ref(false);
-const roleOpen = ref(false);
 const targetUnit = ref("");
-const targetRole = ref("__none__");
 
-const roleChoices = computed(() => [
-    { id: "__none__", name: t("orgMembers.roleNone") },
-    ...props.roleOptions,
-]);
 const succeed = computed(() => props.results.filter((row) => row.ok).length);
 const failed = computed(() => props.results.filter((row) => !row.ok).length);
 const blockedReasons = computed(() => [
-    ...new Set(
-        [props.moveBlockedReason, props.removeBlockedReason, props.roleBlockedReason].filter(
-            Boolean,
-        ),
-    ),
+    ...new Set([props.moveBlockedReason, props.removeBlockedReason].filter(Boolean)),
 ]);
 
 function openMove(): void {
     targetUnit.value = "";
     moveOpen.value = true;
     emit("load-units");
-}
-
-function openRole(): void {
-    targetRole.value = "__none__";
-    roleOpen.value = true;
 }
 
 function confirmMove(): void {
@@ -82,10 +64,6 @@ function confirmRemove(): void {
     removeOpen.value = false;
 }
 
-function confirmRole(): void {
-    emit("change-role", targetRole.value === "__none__" ? "" : targetRole.value);
-    roleOpen.value = false;
-}
 </script>
 
 <template>
@@ -119,17 +97,6 @@ function confirmRole(): void {
             @click="removeOpen = true"
         >
             {{ t("orgMembers.batchRemove") }}
-        </Button>
-        <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            :disabled="busy || selectedCount === 0 || !!roleBlockedReason"
-            :title="roleBlockedReason || undefined"
-            data-testid="org-member-batch-role"
-            @click="openRole"
-        >
-            {{ t("orgMembers.batchRole") }}
         </Button>
         <p
             v-for="reason in blockedReasons"
@@ -256,45 +223,5 @@ function confirmRole(): void {
             </DialogContent>
         </Dialog>
 
-        <Dialog :open="roleOpen" @update:open="roleOpen = $event">
-            <DialogContent width="form" data-testid="org-member-batch-role-dialog">
-                <DialogHeader>
-                    <DialogTitle>{{ t("orgMembers.batchRoleTitle") }}</DialogTitle>
-                    <DialogDescription>{{ t("orgMembers.batchRoleDesc") }}</DialogDescription>
-                </DialogHeader>
-                <Select v-model="targetRole">
-                    <SelectTrigger class="w-full" data-testid="org-member-batch-role-target">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem
-                            v-for="choice in roleChoices"
-                            :key="choice.id"
-                            :value="choice.id"
-                        >
-                            {{ choice.name }}
-                        </SelectItem>
-                    </SelectContent>
-                </Select>
-                <DialogFooter>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        :disabled="busy"
-                        @click="roleOpen = false"
-                    >
-                        {{ t("orgMembers.writeCancel") }}
-                    </Button>
-                    <Button
-                        type="button"
-                        :disabled="busy"
-                        data-testid="org-member-batch-role-confirm"
-                        @click="confirmRole"
-                    >
-                        {{ busy ? t("orgMembers.writeBusy") : t("orgMembers.batchRoleConfirm") }}
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
     </div>
 </template>

@@ -3,7 +3,6 @@ import { useI18n } from "vue-i18n";
 import {
     api,
     ApiError,
-    type ApiBindingRow,
     type ApiOrgUnitMember,
     type ApiOrgUnitNode,
 } from "../../../composables/api";
@@ -23,7 +22,6 @@ interface OrgMemberTableFilters extends Record<string, unknown> {
     search: string;
     kind: MemberKindFilter;
     unit: string;
-    role: string;
 }
 
 export interface OrgMemberBatchOutcome {
@@ -36,14 +34,9 @@ export interface OrgMemberBatchOutcome {
 export interface UseOrgMemberTableOptions {
     members: Ref<OrgMemberRow[]>;
     unit: Ref<ApiOrgUnitNode | null>;
-    rolesFor: (member: OrgMemberRow) => ReadonlyArray<{ id: string; name: string }>;
-    rolePresets: Ref<ReadonlyArray<{ id: string; name: string }>>;
-    rolesState: Ref<"idle" | "loading" | "gated" | "error" | "ready">;
-    instanceBindings: Ref<ApiBindingRow[]>;
     onReload: () => Promise<void> | void;
-    onRolesReload: () => Promise<void> | void;
     /** task-1474：身份 + 权限护栏；返回空串表示可执行，否则为可读原因。 */
-    guard?: (member: OrgMemberRow) => { move: string; remove: string; role: string };
+    guard?: (member: OrgMemberRow) => { move: string; remove: string };
     /** task-1474：自己那行不允许进入批量写集合。 */
     selectable?: (member: OrgMemberRow) => boolean;
 }
@@ -59,7 +52,6 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         search: "",
         kind: "all",
         unit: "all",
-        role: "all",
     };
     const kindOptions = computed(() => [
         { value: "all", label: t("orgMembers.filterAll") },
@@ -81,33 +73,9 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
             })),
         ];
     });
-    const roleOptions = computed(() => [
-        { value: "all", label: t("orgMembers.filterAll") },
-        { value: "__none__", label: t("orgMembers.roleNone") },
-        ...options.rolePresets.value.map((preset) => ({
-            value: preset.id,
-            label: preset.name,
-        })),
-    ]);
-    const roleFilterDisabled = computed(() => options.rolesState.value !== "ready");
-    const roleFilterReason = computed(() =>
-        options.rolesState.value === "gated"
-            ? t("orgMembers.roleGated")
-            : options.rolesState.value === "error"
-              ? t("orgMembers.roleUnread")
-              : "",
-    );
-
     function matchesUnit(member: OrgMemberRow, filter: string): boolean {
         if (filter === "all") return true;
         return member.orgUnitId === filter;
-    }
-
-    function matchesRole(member: OrgMemberRow, filter: string): boolean {
-        if (filter === "all") return true;
-        const roleIds = options.rolesFor(member).map((role) => role.id);
-        if (filter === "__none__") return roleIds.length === 0;
-        return roleIds.includes(filter);
     }
 
     const tableColumns = computed<TableColumn<OrgMemberRow>[]>(() => [
@@ -129,13 +97,13 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         {
             key: "unit",
             label: t("orgMembers.colUnit"),
-            width: "19%",
+            width: "22%",
             cellClass: "overflow-hidden",
         },
         {
-            key: "role",
-            label: t("orgMembers.colRole"),
-            width: "18%",
+            key: "workspaceScope",
+            label: t("orgMembers.colWorkspaceScope"),
+            width: "20%",
             cellClass: "overflow-hidden",
         },
         {
@@ -154,9 +122,7 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         initialFilters,
         filter: (member, filters) => {
             if (filters.kind !== "all" && member.memberKind !== filters.kind) return false;
-            if (!matchesUnit(member, filters.unit) || !matchesRole(member, filters.role)) {
-                return false;
-            }
+            if (!matchesUnit(member, filters.unit)) return false;
             const term = filters.search.trim().toLowerCase();
             if (!term) return true;
             return `${member.displayName ?? ""} ${member.memberId}`.toLowerCase().includes(term);
@@ -176,11 +142,6 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         get: () => table.filters.value.unit,
         set: (value: string) => table.setFilter("unit", value),
     });
-    const roleFilter = computed({
-        get: () => table.filters.value.role,
-        set: (value: string) => table.setFilter("role", value),
-    });
-
     const filteredMembers = table.rows;
     const sortDir = table.sortDirection;
     const nameSort = computed(() => table.ariaSort("name"));
@@ -203,7 +164,6 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         () => options.unit.value?.id,
         () => {
             table.setFilter("unit", "all");
-            table.setFilter("role", "all");
             clearSelection();
         },
     );
@@ -227,26 +187,9 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         return member.displayName ?? member.memberId;
     }
 
-    function asBindingRow(row: {
-        subjectType: string;
-        subjectId: string;
-        roleId: string;
-    }): ApiBindingRow {
-        return {
-            id: "",
-            subjectType: row.subjectType,
-            subjectId: row.subjectId,
-            roleId: row.roleId,
-            roleName: "",
-            grantedBy: null,
-            grantedAt: null,
-        };
-    }
-
     async function finishBatch(): Promise<void> {
         if (batchResults.value.some((row) => row.ok)) {
             await options.onReload();
-            await options.onRolesReload();
             clearSelection();
         }
         batchBusy.value = false;
@@ -336,72 +279,6 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         await finishBatch();
     }
 
-    async function changeRoleSelected(roleId: string): Promise<void> {
-        if (batchBusy.value) return;
-        batchBusy.value = true;
-        batchResults.value = [];
-        let working = options.instanceBindings.value.map((row) => ({ ...row }));
-        for (const member of selectedRows.value) {
-            const key = memberRowKey(member);
-            const blocked = options.guard?.(member).role ?? "";
-            if (blocked) {
-                batchResults.value.push({
-                    key,
-                    name: displayName(member),
-                    ok: false,
-                    detail: blocked,
-                });
-                continue;
-            }
-            if (member.memberKind !== "human") {
-                batchResults.value.push({
-                    key,
-                    name: displayName(member),
-                    ok: false,
-                    detail: t("orgMembers.batchAgentRole"),
-                });
-                continue;
-            }
-            if (options.rolesState.value !== "ready") {
-                batchResults.value.push({
-                    key,
-                    name: displayName(member),
-                    ok: false,
-                    detail: t("orgMembers.batchRoleGated"),
-                });
-                continue;
-            }
-            const subjectType =
-                working.find((row) => row.subjectId === member.memberId)?.subjectType ?? "user";
-            const kept = working
-                .filter((row) => row.subjectId !== member.memberId)
-                .map((row) => ({
-                    subjectType: row.subjectType,
-                    subjectId: row.subjectId,
-                    roleId: row.roleId,
-                }));
-            const mine = roleId ? [{ subjectType, subjectId: member.memberId, roleId }] : [];
-            try {
-                await api.replaceBindings("instance", null, [...kept, ...mine]);
-                working = [...kept, ...mine].map(asBindingRow);
-                batchResults.value.push({
-                    key,
-                    name: displayName(member),
-                    ok: true,
-                    detail: "",
-                });
-            } catch (cause) {
-                batchResults.value.push({
-                    key,
-                    name: displayName(member),
-                    ok: false,
-                    detail: problemText(cause),
-                });
-            }
-        }
-        await finishBatch();
-    }
-
     const unitChoices = ref<Array<{ id: string; name: string; depth: number }>>([]);
     const unitChoicesState = ref<"idle" | "loading" | "ready" | "error">("idle");
 
@@ -441,14 +318,10 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         search,
         kindFilter,
         unitFilter,
-        roleFilter,
         sortDir,
         nameSort,
         kindOptions,
         unitOptions,
-        roleOptions,
-        roleFilterDisabled,
-        roleFilterReason,
         hasActiveFilters,
         columns: tableColumns,
         filteredMembers,
@@ -468,7 +341,6 @@ export function useOrgMemberTable(options: UseOrgMemberTableOptions) {
         clearBatchResults,
         moveSelected,
         removeSelected,
-        changeRoleSelected,
         unitChoices,
         unitChoicesState,
         loadUnitChoices,

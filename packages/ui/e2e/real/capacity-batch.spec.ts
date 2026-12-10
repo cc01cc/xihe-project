@@ -185,7 +185,7 @@ async function expectWorkspaceContextPolicyNotWritable(
     ctx: JourneyContext,
 ): Promise<void> {
     const response = await request.put(
-        `${CP_URL}/api/v1/config/workspace/model-config?workspaceId=${ctx.workspaceId}`,
+        `${CP_URL}/api/v1/workspaces/${ctx.workspaceId}/config/model-config`,
         {
             headers: ctx.headers,
             data: {

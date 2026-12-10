@@ -6,14 +6,13 @@ import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
  * task-136：组织成员页写操作在当前 IA 下的真实契约。
  *
  * <p>task-1449 把写面下沉到树行、成员行与表内创建/挂载行；task-1474 又明确移除了
- * “搬移组织单元”。因此这里不再操作已退役的 `OrgUnitWritePanel`，而是覆盖现行入口：
- * 树内新建/改名、成员行移动/移除、表内挂载成员、成员角色编辑。</p>
+ * “搬移组织单元”。因此这里覆盖现行入口：树内新建/改名、成员行移动/移除与表内挂载成员。</p>
  *
  * <p>保留原卡的三条契约判据：409 确认门、服务端原文可见、写后重取而不是乐观插入。</p>
  */
 
 test.use({
-    mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`/api/v1/org-units`, String.raw`/api/v1/bindings`],
+    mockAllow: [...DEFAULT_MOCK_ALLOW, String.raw`/api/v1/org-units`],
 });
 
 const CALLER_ID = "user-1";
@@ -38,7 +37,6 @@ interface Plan {
     memberMove: Reply;
     memberMoveConfirmed: Reply;
     remove: Reply;
-    bindingWrite: Reply;
 }
 
 function problem(status: number, code: string, detail: string, requestId = "req-mock"): Reply {
@@ -83,7 +81,6 @@ function defaultPlan(): Plan {
             },
         },
         remove: { status: 204 },
-        bindingWrite: { status: 200 },
     };
 }
 
@@ -94,37 +91,10 @@ const NODES: Record<string, unknown[]> = {
     ],
 };
 
-const ORGANIZATION_ROLE = {
-    id: "role-org",
-    name: "ORG_GOVERNOR",
-    displayName: "组织治理员",
-    description: "",
-    system: false,
-    bindingCount: 0,
-    atoms: [
-        {
-            name: "MANAGE_ORG_UNITS",
-            scopeClass: "instance",
-            capability: "manage",
-            resource: "org_unit",
-        },
-    ],
-};
-
 let seen: Seen[] = [];
 let plan: Plan = defaultPlan();
 let memberId = CALLER_ID;
 let candidateId = CALLER_ID;
-let bindingRows: Array<{
-    id: string;
-    subjectType: string;
-    subjectId: string;
-    presetId: string;
-    roleName: string;
-    grantedBy: string | null;
-    grantedAt: string | null;
-}> = [];
-
 function reply(value: Reply): { status: number; contentType: string; body: string } {
     return {
         status: value.status,
@@ -201,49 +171,6 @@ async function stubOrgApi(page: Page): Promise<void> {
         return route.fulfill(reply(plan.rename));
     });
 
-    await page.route(/\/api\/v1\/bindings(\?.*)?$/, async (route) => {
-        const request = route.request();
-        record(request.method(), request.url(), request.postData() ?? "");
-        if (request.method() === "GET") {
-            return route.fulfill(
-                reply({
-                    status: 200,
-                    body: { scopeType: "instance", scopeId: null, bindings: bindingRows },
-                }),
-            );
-        }
-        if (request.method() !== "PUT") {
-            return route.fulfill(reply({ status: 405, body: { code: "METHOD_NOT_ALLOWED" } }));
-        }
-        if (plan.bindingWrite.status !== 200) return route.fulfill(reply(plan.bindingWrite));
-        const body = request.postDataJSON() as {
-            bindings?: Array<{ subjectType?: string; subjectId: string; presetId: string }>;
-        };
-        bindingRows = (body.bindings ?? []).map((row, index) => ({
-            id: `binding-${index + 1}`,
-            subjectType: row.subjectType ?? "user",
-            subjectId: row.subjectId,
-            presetId: row.presetId,
-            roleName: ORGANIZATION_ROLE.displayName,
-            grantedBy: CALLER_ID,
-            grantedAt: "2026-12-02T00:00:00Z",
-        }));
-        return route.fulfill(
-            reply({
-                status: 200,
-                body: { scopeType: "instance", scopeId: null, bindings: bindingRows },
-            }),
-        );
-    });
-
-    await page.route(/\/api\/v1\/presets(\?.*)?$/, (route) =>
-        route.fulfill({
-            status: 200,
-            contentType: "application/json",
-            body: JSON.stringify([ORGANIZATION_ROLE]),
-        }),
-    );
-
     await page.route(/\/api\/v1\/users(\?.*)?$/, (route) =>
         route.fulfill({
             status: 200,
@@ -296,7 +223,6 @@ test.beforeEach(() => {
     plan = defaultPlan();
     memberId = CALLER_ID;
     candidateId = CALLER_ID;
-    bindingRows = [];
 });
 
 test.describe("task-136 organization writes on the current member IA", () => {
@@ -442,47 +368,4 @@ test.describe("task-136 organization writes on the current member IA", () => {
         await expect(page.getByTestId("org-member-remove-dialog")).toHaveCount(0);
     });
 
-    test("member roles: row popover writes the instance binding set", async ({ page }) => {
-        memberId = OTHER_ID;
-        await openMembers(page);
-        await selectRootUnit(page);
-
-        await page.getByTestId("org-member-role-" + OTHER_ID).click();
-        await page.getByTestId(`org-member-role-pick-${OTHER_ID}-role-org`).check();
-        await page.getByTestId("org-member-role-save-" + OTHER_ID).click();
-
-        await expect.poll(() => wrote("PUT", "/api/v1/bindings").length).toBe(1);
-        expect(JSON.parse(wrote("PUT", "/api/v1/bindings")[0].body)).toEqual({
-            bindings: [
-                {
-                    subjectType: "user",
-                    subjectId: OTHER_ID,
-                    presetId: "role-org",
-                },
-            ],
-        });
-        await expect(page.getByTestId("org-member-role-" + OTHER_ID)).toContainText("组织治理员");
-    });
-
-    test("member role 409 keeps the popover open with the server code and detail", async ({
-        page,
-    }) => {
-        memberId = OTHER_ID;
-        plan.bindingWrite = problem(
-            409,
-            "ORG_SCOPE_ROLE_FORBIDDEN",
-            "role 'ORG_GOVERNOR' is not an org-unit governance role; atom(s) outside the whitelist: CREATE_OWN_AGENT",
-        );
-        await openMembers(page);
-        await selectRootUnit(page);
-
-        await page.getByTestId("org-member-role-" + OTHER_ID).click();
-        await page.getByTestId(`org-member-role-pick-${OTHER_ID}-role-org`).check();
-        await page.getByTestId("org-member-role-save-" + OTHER_ID).click();
-
-        const failure = page.getByTestId("org-member-role-problem-" + OTHER_ID);
-        await expect(failure).toContainText("ORG_SCOPE_ROLE_FORBIDDEN");
-        await expect(failure).toContainText("atom(s) outside the whitelist");
-        await expect(page.getByTestId("org-member-role-" + OTHER_ID)).toBeVisible();
-    });
 });

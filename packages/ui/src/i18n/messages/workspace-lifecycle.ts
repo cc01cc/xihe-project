@@ -74,7 +74,7 @@ export const shardMessages = {
         capabilityPendingHint: "选择目录后自动检测",
         addWorkspace: "添加 Workspace",
         addWorkspaceTitle: "添加工作区",
-        addWorkspaceDesc: "选择目录处理方式，确认执行后端后创建一个新的工作区。",
+        addWorkspaceDesc: "先选择目录工作区，再选择执行后端并添加目录。",
         addWorkspaceStorageHint:
             "托管副本会复制到 XH 管理目录；直接使用会保留原目录，并建立原目录绑定。",
         stepStorageMode: "① 存储方式",
@@ -177,6 +177,7 @@ export const shardMessages = {
         overviewEnvironmentUnknownMode: "执行模式未知",
         overviewExecutionModeLine: "执行模式：{mode}",
         overviewMembersHeading: "成员",
+        overviewGuardCount: "系统守卫",
         overviewMembersHidden: "当前角色看不到成员明细。",
         overviewSessionsHeading: "会话",
         overviewRecentSessions: "最近会话",
@@ -439,7 +440,7 @@ export const shardMessages = {
         addWorkspace: "Add workspace",
         addWorkspaceTitle: "Add workspace",
         addWorkspaceDesc:
-            "Pick how the directory is handled, confirm the execution backend, then create a new workspace.",
+            "Choose a directory workspace, select an execution backend, then add its directory.",
         addWorkspaceStorageHint:
             "A managed copy is copied into the XH managed directory; direct attach keeps the original directory and binds the workspace to it in place.",
         stepStorageMode: "1. Storage mode",
@@ -541,6 +542,7 @@ export const shardMessages = {
         overviewEnvironmentUnknownMode: "Execution mode unknown",
         overviewExecutionModeLine: "Execution mode: {mode}",
         overviewMembersHeading: "Members",
+        overviewGuardCount: "System guards",
         overviewMembersHidden: "Your role cannot see member details.",
         overviewSessionsHeading: "Sessions",
         overviewRecentSessions: "Recent sessions",

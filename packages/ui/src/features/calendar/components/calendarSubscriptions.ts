@@ -101,16 +101,11 @@ export function subscriptionsFromCalendars(
     );
 }
 
-/**
- * Pre-V293 rows can still carry the generic seed names. The API only exposes the calendar name
- * (not a separate owner display name), so the client falls back to a short subject identifier
- * instead of rendering "human calendar" / "agent calendar" again.
- */
+/** The calendar API exposes the persisted subject-bearing name; legacy generic names use the ID. */
 function calendarSubscriptionName(calendar: CalendarListEntry): string {
     const name = calendar.name?.trim() ?? "";
     if (name && name !== "human calendar" && name !== "agent calendar") return name;
-    const kind = calendar.ownerPrincipalKind === "agent" ? "Agent" : "Human";
-    return `${kind} ${calendar.ownerPrincipalId.slice(0, 8)}`;
+    return calendar.ownerPrincipalId.slice(0, 8);
 }
 
 export function visibleForSubscriptions(

@@ -242,7 +242,7 @@ test("@host credential acquisition — manual ask, delivery, memory-only value",
 
     // V5: manual ask on the credential_use action class parks the tool call.
     const policyResponse = await request.put(
-        `${CP_URL}/api/v1/config/workspace/approval-policy?workspaceId=${wsId}`,
+        `${CP_URL}/api/v1/workspaces/${wsId}/config/approval-policy`,
         {
             headers: authHeaders,
             data: { mode: "manual", askActionClasses: JSON.stringify(["credential_use"]) },

@@ -42,6 +42,9 @@ export const messages = {
             emptyNoMatch: "没有匹配的会话",
             groupsLoading: "正在加载工作区…",
             groupsFailed: "工作区列表加载失败，请刷新页面重试；持续失败请检查 CP 连接",
+            defaultWorkspaceDirectory: "默认目录：{path}",
+            defaultWorkspaceDirectoryRecommended:
+                "推荐目录：%USERPROFILE%\\.xihe\\workspaces\\default（由 XIHE_DATA_DIR 等配置覆盖）",
             groupSessionsLoading: "正在加载会话…",
             groupSessionsFailed: "这个分组的会话加载失败，请刷新页面重试；持续失败请检查 CP 连接",
             groupNewSession: "在此工作区新建会话",
@@ -164,6 +167,9 @@ export const messages = {
             groupsLoading: "Loading workspaces…",
             groupsFailed:
                 "Failed to load workspaces; refresh the page to retry, and check the CP connection if it persists.",
+            defaultWorkspaceDirectory: "Default directory: {path}",
+            defaultWorkspaceDirectoryRecommended:
+                "Recommended directory: %USERPROFILE%\\.xihe\\workspaces\\default (overridden by settings such as XIHE_DATA_DIR)",
             groupSessionsLoading: "Loading sessions…",
             groupSessionsFailed:
                 "Failed to load this group’s sessions; refresh the page to retry, and check the CP connection if it persists.",

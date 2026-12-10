@@ -221,6 +221,9 @@ describe("WorkspaceRootView hierarchy (task-1870)", () => {
         expect(wrapper.get('[data-testid="workspace-overview-agent-count"]').text()).toBe(
             i18n.global.t("workspace.overviewLoadingCount", {}, { locale: "zh-Hans" }),
         );
+        expect(wrapper.get('[data-testid="workspace-overview-guard-count"]').text()).toBe(
+            i18n.global.t("workspace.overviewLoadingCount", {}, { locale: "zh-Hans" }),
+        );
 
         // 返回后读数落定；0 是真实读数，也不能退回「—」。
         releaseMembers([]);
@@ -228,6 +231,25 @@ describe("WorkspaceRootView hierarchy (task-1870)", () => {
         await flushPromises();
         expect(wrapper.get('[data-testid="workspace-overview-human-count"]').text()).toBe("0");
         expect(wrapper.get('[data-testid="workspace-overview-agent-count"]').text()).toBe("0");
+        expect(wrapper.get('[data-testid="workspace-overview-guard-count"]').text()).toBe("0");
+        wrapper.unmount();
+    });
+
+    it("按来源区分已启用且已绑定的智能体和系统守卫", async () => {
+        apiMock.getWorkspaceAgents.mockResolvedValue([
+            ...Array.from({ length: 3 }, () => ({ origin: "USER", bound: true, disabled: false })),
+            ...Array.from({ length: 4 }, () => ({
+                origin: "SYSTEM_PRESET",
+                bound: true,
+                disabled: false,
+            })),
+            { origin: "USER", bound: false, disabled: false },
+            { origin: "SYSTEM_PRESET", bound: true, disabled: true },
+        ] as never);
+        const wrapper = mount(WorkspaceRootView, { global: { plugins: [i18n] } });
+        await flushPromises();
+        expect(wrapper.get('[data-testid="workspace-overview-agent-count"]').text()).toBe("3");
+        expect(wrapper.get('[data-testid="workspace-overview-guard-count"]').text()).toBe("4");
         wrapper.unmount();
     });
 

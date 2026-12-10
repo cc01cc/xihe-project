@@ -910,18 +910,11 @@ test.describe("task-83 ⑤ 点击验证", () => {
         // 精确 testid（源码 WorkspaceEnvironmentView.vue:1042 workspace-spec-digest-copy）；
         // 摘要区要等投影返回才渲染，所以先等它出现而不是直接 count()。
         const copyBtn = page.locator('[data-testid="workspace-spec-digest-copy"]');
-        await copyBtn
-            .first()
-            .waitFor({ state: "visible", timeout: 10000 })
-            .catch(() => undefined);
-        const copyButtons = copyBtn;
-        const count = await copyButtons.count();
-        console.log("[click] 找到复制类按钮 " + count + " 个");
-        test.skip(count === 0, "环境页无复制按钮（可能该页无摘要区）");
+        await expect(copyBtn.first()).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
 
         // 先清空剪贴板，再点，再读 —— 读到的必须非空且与页面显示值一致
         await page.evaluate(() => navigator.clipboard.writeText("__CLEAR__"));
-        await copyButtons.first().click();
+        await copyBtn.first().click();
         await expect
             .poll(() => page.evaluate(() => navigator.clipboard.readText()), {
                 timeout: EXPECT_TIMEOUT_MS,
@@ -940,31 +933,24 @@ test.describe("task-83 ⑤ 点击验证", () => {
         // 实测：404 视图是 data-testid=settings-not-found，其「回到默认页」是 **<a>（链接）**
         // 而不是 button；用 [data-testid*="back"] 会抓到别的元素（本卡第一版就是这样，
         // 抓到 2 个并点到错误的那个 ⇒ 超时）。按文本精确取。
+        await expect(page.getByTestId("settings-not-found")).toBeVisible();
         const backBtn = page.locator('a:has-text("回到默认页")');
-        const count = await backBtn.count();
-        console.log(
-            "[click] 404 视图 notFound=" +
-                (await page.locator('[data-testid="settings-not-found"]').count()),
+        await expect(backBtn).toHaveCount(1);
+        const before = page.url();
+        await backBtn.click();
+        // 用 waitForURL 显式等待导航完成（不靠固定 sleep；本包禁 waitForTimeout 用作同步）
+        await page.waitForFunction((prev) => location.href !== prev, before, {
+            timeout: EXPECT_TIMEOUT_MS,
+        });
+        const after = page.url();
+        console.log("[click] 点击后 URL = " + after);
+        // 注意：这里**不能**写 expect(page.url()).not.toBe(page.url()) —— 那是一次自反比较，
+        // 恒等、永远通过（本卡第一版就是这么写的：断言写在了对的位置，却比较了同一个值）。
+        // 必须与**点击前**的 URL 比。
+        expect(after, "点「回到默认页」后 URL 必须与点击前不同").not.toBe(before);
+        expect(after, "且必须真的离开 404 页（不含 __nonexistent__）").not.toContain(
+            "__nonexistent__",
         );
-        console.log("[click] 404 页回到默认页按钮 " + count + " 个，URL=" + page.url());
-        if (count > 0) {
-            const before = page.url();
-            await backBtn.first().click();
-            // 用 waitForURL 显式等待导航完成（不靠固定 sleep；本包禁 waitForTimeout 用作同步）
-            await page.waitForFunction((prev) => location.href !== prev, before, {
-                timeout: 10000,
-            });
-            const after = page.url();
-            console.log("[click] 点击后 URL = " + after);
-            // 注意：这里**不能**写 expect(page.url()).not.toBe(page.url()) —— 那是一次自反比较，
-            // 恒等、永远通过（本卡第一版就是这么写的：断言写在了对的位置，却比较了同一个值）。
-            // 必须与**点击前**的 URL 比。
-            expect(after, "点「回到默认页」后 URL 必须与点击前不同").not.toBe(before);
-            expect(after, "且必须真的离开 404 页（不含 __nonexistent__）").not.toContain(
-                "__nonexistent__",
-            );
-        }
-        test.skip(count === 0, "该 404 形状没有「回到默认页」按钮");
     });
 });
 

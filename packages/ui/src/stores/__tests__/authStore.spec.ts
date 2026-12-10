@@ -260,25 +260,22 @@ describe("useAuthStore", () => {
         await store.login("tab@test.com", "pass");
 
         expect(sessionStorage.getItem("xihe-workspace")).toBeNull();
-        expect(localStorage.getItem("xihe-workspace")).toBeNull();
 
         // 只写一次的通道是 selectWorkspace（用户显式选择），不是 login。
         const otherId = "55555555-5555-4555-8555-555555555555";
         vi.mocked(api.getWorkspace).mockResolvedValue({ id: otherId, name: "Other" });
         await store.selectWorkspace(otherId);
         expect(JSON.parse(sessionStorage.getItem("xihe-workspace") ?? "{}").id).toBe(otherId);
-        expect(localStorage.getItem("xihe-workspace")).toBeNull();
     });
 
-    it("migrates the legacy localStorage workspace once", () => {
-        localStorage.setItem(
+    it("restores the current tab workspace from sessionStorage", () => {
+        sessionStorage.setItem(
             "xihe-workspace",
-            JSON.stringify({ id: WORKSPACE_ID, name: "Legacy" }),
+            JSON.stringify({ id: WORKSPACE_ID, name: "Current" }),
         );
         const store = useAuthStore();
         expect(store.workspace?.id).toBe(WORKSPACE_ID);
         expect(sessionStorage.getItem("xihe-workspace")).toContain(WORKSPACE_ID);
-        expect(localStorage.getItem("xihe-workspace")).toBeNull();
     });
 
     /**

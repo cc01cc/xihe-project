@@ -345,7 +345,7 @@ async function handleDelete() {
  *
  * <p>旧写法 `onMounted(() => { startEdit(); void loadWorkspace(); })` 让 `startEdit()` 先跑且不等加载：
  * `editDescription` 的初值取 `auth.workspace?.description ?? ""`（`:206-210`），而此刻 store 里的
- * workspace 可能只有 `{ id }`（深链/刷新、或 `migrateLegacyWorkspace` 迁出来的 `{ id, name }`）
+ * workspace 可能只有 `{ id }`（深链或刷新）。
  * ⇒ 输入框停在空串，且`startEdit` 之后没有任何 watch 重新初始化。`handleSave()` 又**无条件**发送
  * `description`（`name` 有 `|| undefined` 兜底，`description` 没有）⇒ 只改名字点保存就把既有描述清空。
  * 实测读数见 `e2e/mock/task63-wire-field-behavior.spec.ts` 与 `task-63`。</p>

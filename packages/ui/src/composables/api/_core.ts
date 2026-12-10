@@ -31,6 +31,7 @@ function acceptLanguageHeader(): string {
 export function apiAuthHeaders(
     headers?: HeadersInit,
     includeContentType = true,
+    includeTabWorkspace = true,
 ): Record<string, string> {
     const result: Record<string, string> = {};
     if (headers instanceof Headers)
@@ -49,7 +50,7 @@ export function apiAuthHeaders(
     const hasWorkspaceHeader = Object.keys(result).some(
         (key) => key.toLowerCase() === "x-workspace-id",
     );
-    if (!hasWorkspaceHeader) {
+    if (includeTabWorkspace && !hasWorkspaceHeader) {
         const workspaceId = readActiveWorkspaceId();
         if (workspaceId) result["X-Workspace-Id"] = workspaceId;
     }
@@ -221,9 +222,10 @@ export async function checkedFetch(path: string, options?: XiheRequestInit): Pro
     ) {
         await ensureRefreshed();
     }
+    const includeTabWorkspace = path !== "/workspaces" && path !== "/api/v1/workspaces";
     const res = await fetch(endpoint(path), {
         ...options,
-        headers: apiAuthHeaders(options?.headers, includeContentType),
+        headers: apiAuthHeaders(options?.headers, includeContentType, includeTabWorkspace),
     });
     if (res.status === 401 && !isAuthEndpoint && !isStepUpEndpoint) {
         // PLAN-0546: silent refresh with single-flight, then one replay. Logout only when
@@ -232,7 +234,7 @@ export async function checkedFetch(path: string, options?: XiheRequestInit): Pro
         if (refreshed) {
             const replay = await fetch(endpoint(path), {
                 ...options,
-                headers: apiAuthHeaders(options?.headers, includeContentType),
+                headers: apiAuthHeaders(options?.headers, includeContentType, includeTabWorkspace),
             });
             if (replay.status === 401) {
                 forceLogout();

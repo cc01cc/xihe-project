@@ -511,17 +511,7 @@ test.describe.serial("@host PLAN-0416 context reliability", () => {
         }
     });
 
-    // PLAN-0689 (V133) / BL-444: the original negative probe here posted a *different*
-    // `agentPrincipalId` in the `POST /api/v1/chat` body and expected 409
-    // `SESSION_PRINCIPAL_MISMATCH`. That field no longer exists on `ChatRequest` — identity
-    // is now resolved server-side from the Session's PRIMARY participant / responder lease,
-    // so a client can no longer express "mismatched principal" at all. The equivalent
-    // fail-closed coverage (foreign principal must not touch another's Session) now lives in
-    // the `foreignChat` assertions further down this same test; the mismatch-probe branch is
-    // kept unreachable via `test.fixme` rather than deleted, so the intent is not lost.
-    // When a constructible cross-principal lease/session-bound negative path lands, restore
-    // this test and assert on that path's 403/409 instead.
-    test.fixme("principal/session resolution and sensitive boundaries stay isolated across principals and workspaces", async ({
+    test("sessions resolve each principal baseline without cross-principal leakage", async ({
         page,
         request,
     }) => {
@@ -546,29 +536,6 @@ test.describe.serial("@host PLAN-0416 context reliability", () => {
                     systemPrompt: secondBaseline,
                 },
             );
-
-            // A different principalId on an existing Session is rejected before
-            // any provider dispatch (the Session's principal is authoritative).
-            const rootBranchId = await getRootBranchId(request, firstSession, fixture.headers);
-            let mismatchStatus = 0;
-            let mismatchCode = "";
-            for (let attempt = 0; attempt < 10; attempt += 1) {
-                const probe = await request.post(`${CP_URL}/api/v1/chat`, {
-                    headers: fixture.headers,
-                    data: {
-                        sessionId: firstSession,
-                        branchId: rootBranchId,
-                        content: "mismatched principal probe",
-                    },
-                });
-                mismatchStatus = probe.status();
-                mismatchCode = ((await probe.json()) as { code?: string }).code ?? "";
-                if (mismatchCode !== "CHAT_IN_PROGRESS") break;
-                await new Promise((resolve) => setTimeout(resolve, 500));
-            }
-            expect(mismatchStatus).toBe(409);
-            expect(mismatchCode).toBe("SESSION_PRINCIPAL_MISMATCH");
-            expect(fixture.observed).toHaveLength(1);
 
             // The second principal's Session resolves its own baseline only.
             fixture.observed.length = 0;
@@ -602,8 +569,16 @@ test.describe.serial("@host PLAN-0416 context reliability", () => {
                 expect(firstWireBody.includes(injectedEmbeddingKey)).toBe(false);
                 expect(secondWireBody.includes(injectedEmbeddingKey)).toBe(false);
             }
+        } finally {
+            await closeProvider(fixture.provider);
+        }
+    });
 
-            // Cross-workspace access to the Session is denied without dispatch.
+    test("foreign workspace cannot read or chat in another session", async ({ page, request }) => {
+        const fixture = await setup(request);
+        try {
+            const firstSession = await publishAndOpen(page, request, fixture, "security-foreign");
+            const rootBranchId = await getRootBranchId(request, firstSession, fixture.headers);
             const otherRegistered = await request.post(`${CP_URL}/api/v1/auth/register`, {
                 data: {
                     email: `context-foreign-${randomUUID()}@test.local`,
@@ -634,12 +609,28 @@ test.describe.serial("@host PLAN-0416 context reliability", () => {
             );
             const foreignSession = await request.post(`${CP_URL}/api/v1/sessions`, {
                 headers: otherHeaders,
-                data: { title: "Foreign principal probe", agentPrincipalId: secondPrincipalId },
+                data: { title: "Foreign principal probe", agentPrincipalId: fixture.principalId },
             });
             expect(foreignSession.status()).toBe(403);
             expect(((await foreignSession.json()) as { code?: string }).code).toBe("FORBIDDEN");
-            expect(fixture.observed).toHaveLength(1);
+            expect(fixture.observed).toHaveLength(0);
+        } finally {
+            await closeProvider(fixture.provider);
+        }
+    });
 
+    test("durable payloads and logs retain audit context without credential material", async ({
+        page,
+        request,
+    }) => {
+        const fixture = await setup(request);
+        try {
+            const firstSession = await publishAndOpen(page, request, fixture, "security-durable");
+            await send(page, "durable boundary query");
+            await expect(page.getByText("context-wire-confirmed", { exact: true })).toBeVisible();
+            await expectPersistedRun(request, fixture, firstSession, "succeeded");
+            expect(fixture.observed).toHaveLength(1);
+            const injectedEmbeddingKey = process.env.XIHE_E2E_REAL_DASHSCOPE_KEY;
             // Durable payload boundary: the credential never enters durable
             // context payloads, while the fixture Sessions do own durable events.
             expect(
@@ -657,12 +648,6 @@ test.describe.serial("@host PLAN-0416 context reliability", () => {
                     `SELECT count(*) FROM context_events WHERE session_id = '${firstSession}'`,
                 ),
             ).toBeGreaterThan(0);
-            expect(
-                psqlScalar(
-                    `SELECT count(*) FROM context_events WHERE session_id = '${secondSession}'`,
-                ),
-            ).toBeGreaterThan(0);
-
             // Log boundary: the fixed fake credential is absent while the audit
             // trail and correlated requestIds are retained.
             const cpLog = readRunLog("cp.log");

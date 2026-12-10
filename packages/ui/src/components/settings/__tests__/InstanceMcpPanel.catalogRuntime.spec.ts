@@ -71,11 +71,11 @@ const proxyView = {
     port: 8080,
     credentialId: "cred-1",
     noProxy: [".internal"],
-    environment: null,
+    environment: "HTTPS_PROXY",
     direct: false,
     instanceDefaultSelection: "proxy:corp-out",
     approvedProxyKeys: ["corp-out"],
-    allowDirect: false,
+    allowDirect: true,
     revision: 1,
     configError: null,
 };
@@ -118,8 +118,18 @@ beforeEach(() => {
     vi.clearAllMocks();
     mockedServers.mockResolvedValue({ servers: [], count: 0 });
     mockedCredentials.mockResolvedValue({ credentials: [], count: 0 });
-    mockedRequest.mockImplementation(async (path: string) => {
+    mockedRequest.mockImplementation(async (path: string, options?: RequestInit) => {
         if (path === "/instance/mcp/runtimes/node") return runtime as never;
+        if (path === "/instance/mcp/runtimes/node/proxy" && options?.method === "PUT") {
+            const body = JSON.parse(String(options.body));
+            return {
+                ...proxyView,
+                selection: body.defaultSelection,
+                instanceDefaultSelection: body.defaultSelection,
+                approvedProxyKeys: body.approvedProxyKeys,
+                allowDirect: body.allowDirect,
+            } as never;
+        }
         if (path === "/instance/mcp/runtimes/node/proxy") return proxyView as never;
         if (path === "/instance/mcp/runtimes/node/proxy/test") {
             return {
@@ -165,6 +175,68 @@ describe("InstanceMcpPanel catalog runtime wiring", () => {
                 String(path).endsWith("/runtimes/node/install"),
             ),
         ).toHaveLength(0);
+        wrapper.unmount();
+    });
+
+    it("确认安装会调用真实安装端点并刷新 installed 状态", async () => {
+        let runtimeReads = 0;
+        mockedRequest.mockImplementation(async (path: string, options?: RequestInit) => {
+            if (path === "/instance/mcp/runtimes/node/install" && options?.method === "POST") {
+                return { ...runtime, state: "installed", probedVersion: "v24.22.3" } as never;
+            }
+            if (path === "/instance/mcp/runtimes/node") {
+                runtimeReads += 1;
+                return runtimeReads === 1
+                    ? (runtime as never)
+                    : ({ ...runtime, state: "installed", probedVersion: "v24.22.3" } as never);
+            }
+            if (path === "/instance/mcp/runtimes/node/proxy") return proxyView as never;
+            if (path === "/instance/mcp/catalog") return catalog as never;
+            throw new Error(`unexpected request: ${path}`);
+        });
+        const wrapper = mount(InstanceMcpPanel, {
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        await wrapper.get('[data-testid="instance-node-runtime-install"]').trigger("click");
+        await wrapper.get('[data-testid="instance-node-runtime-install-confirm"]').trigger("click");
+        await flushPromises();
+
+        expect(
+            mockedRequest.mock.calls.some(
+                ([path, options]) =>
+                    path === "/instance/mcp/runtimes/node/install" && options?.method === "POST",
+            ),
+        ).toBe(true);
+        expect(wrapper.get('[data-testid="instance-node-runtime-state"]').text()).toBe("已安装");
+        expect(wrapper.text()).toContain("v24.22.3");
+        wrapper.unmount();
+    });
+
+    it("安装请求失败时显示可读失败状态并保留诊断详情边界", async () => {
+        mockedRequest.mockImplementation(async (path: string, options?: RequestInit) => {
+            if (path === "/instance/mcp/runtimes/node/install" && options?.method === "POST") {
+                throw new Error("download proxy refused the connection");
+            }
+            if (path === "/instance/mcp/runtimes/node") return runtime as never;
+            if (path === "/instance/mcp/runtimes/node/proxy") return proxyView as never;
+            if (path === "/instance/mcp/catalog") return catalog as never;
+            throw new Error(`unexpected request: ${path}`);
+        });
+        const wrapper = mount(InstanceMcpPanel, {
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        await wrapper.get('[data-testid="instance-node-runtime-install"]').trigger("click");
+        await wrapper.get('[data-testid="instance-node-runtime-install-confirm"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="instance-node-runtime-load-error"]').text()).toContain(
+            "操作失败",
+        );
+        expect(wrapper.text()).not.toContain("download proxy refused the connection");
         wrapper.unmount();
     });
 
@@ -271,12 +343,15 @@ describe("InstanceMcpPanel catalog runtime wiring", () => {
         wrapper.unmount();
     });
 
-    it("提供系统/自定义/直连三档，并在选择系统或直连时写实例策略", async () => {
+    it("系统与直连切换保留批准边界，系统不要求 URL，直连明确绕过系统代理", async () => {
         const wrapper = mount(InstanceMcpPanel, {
             global: { plugins: [i18n] },
         });
         await flushPromises();
 
+        const effective = wrapper.get('[data-testid="instance-node-download-proxy-effective"]');
+        expect(effective.text()).toContain("自定义代理");
+        expect(effective.text()).toContain("实例配置");
         expect(
             wrapper.find('[data-testid="instance-node-download-proxy-mode-system"]').exists(),
         ).toBe(true);
@@ -305,12 +380,22 @@ describe("InstanceMcpPanel catalog runtime wiring", () => {
             JSON.parse(String((write?.[1] as { body?: string } | undefined)?.body)),
         ).toMatchObject({
             defaultSelection: "system",
-            approvedProxyKeys: [],
+            approvedProxyKeys: ["corp-out"],
             allowDirect: true,
         });
         expect(wrapper.find('[data-testid="instance-node-download-proxy-form"]').exists()).toBe(
             false,
         );
+        expect(wrapper.text()).toContain("不需要填写 URL 或凭据");
+        expect(
+            wrapper.get('[data-testid="instance-node-download-proxy-effective-mode"]').text(),
+        ).toBe("跟随系统");
+        expect(
+            wrapper.get('[data-testid="instance-node-download-proxy-effective-source"]').text(),
+        ).toBe("实例配置");
+        expect(
+            wrapper.get('[data-testid="instance-node-download-proxy-effective-summary"]').text(),
+        ).toContain("HTTPS_PROXY");
 
         mockedRequest.mockClear();
         await wrapper
@@ -328,9 +413,52 @@ describe("InstanceMcpPanel catalog runtime wiring", () => {
             JSON.parse(String((write?.[1] as { body?: string } | undefined)?.body)),
         ).toMatchObject({
             defaultSelection: "direct",
-            approvedProxyKeys: [],
+            approvedProxyKeys: ["corp-out"],
             allowDirect: true,
         });
+        expect(wrapper.text()).toContain("显式绕过系统代理");
+        expect(
+            wrapper.get('[data-testid="instance-node-download-proxy-effective-mode"]').text(),
+        ).toBe("直连");
+        expect(
+            wrapper.get('[data-testid="instance-node-download-proxy-effective-summary"]').text(),
+        ).toContain("不经过任何代理");
+        expect(wrapper.find('[data-testid="instance-node-download-proxy-form"]').exists()).toBe(
+            false,
+        );
+        wrapper.unmount();
+    });
+
+    it("系统与直连模式测试已保存的决策，不发送自定义 URL 候选", async () => {
+        const wrapper = mount(InstanceMcpPanel, {
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        await wrapper
+            .get('[data-testid="instance-node-download-proxy-mode-system"]')
+            .setValue(true);
+        await flushPromises();
+        mockedRequest.mockClear();
+
+        await wrapper.find('[data-testid="instance-node-download-proxy-test"]').trigger("click");
+        await flushPromises();
+        let call = mockedRequest.mock.calls.find(([path]) => String(path).endsWith("/proxy/test"));
+        expect(call).toBeTruthy();
+        expect((call?.[1] as { body?: string } | undefined)?.body).toBeUndefined();
+
+        mockedRequest.mockClear();
+        await wrapper
+            .get('[data-testid="instance-node-download-proxy-mode-direct"]')
+            .setValue(true);
+        await flushPromises();
+        mockedRequest.mockClear();
+
+        await wrapper.find('[data-testid="instance-node-download-proxy-test"]').trigger("click");
+        await flushPromises();
+        call = mockedRequest.mock.calls.find(([path]) => String(path).endsWith("/proxy/test"));
+        expect(call).toBeTruthy();
+        expect((call?.[1] as { body?: string } | undefined)?.body).toBeUndefined();
         wrapper.unmount();
     });
 });

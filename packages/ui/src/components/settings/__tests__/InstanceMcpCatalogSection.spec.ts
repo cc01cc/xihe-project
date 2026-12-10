@@ -422,6 +422,10 @@ describe("InstanceMcpCatalogSection", () => {
             method: "POST",
             body: JSON.stringify({ enabled: false }),
         });
+        const remoteRequest = mockedRequest.mock.calls.find(([path]) =>
+            String(path).endsWith("/context7/add"),
+        );
+        expect(JSON.parse(String(remoteRequest?.[1]?.body))).toEqual({ enabled: false });
         expect(wrapper.emitted("added")).toHaveLength(1);
         wrapper.unmount();
     });

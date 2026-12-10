@@ -706,45 +706,24 @@ describe("OrgMembersView — 选中态 / 默认选中 / 展开恢复（task-1400
     });
 });
 
-/**
- * task-1449 后「改角色」从详情抽屉跳回成员行内角色编辑器：抽屉关闭，编辑态只保留一处。
- */
-describe("OrgMembersView — 详情动作跳到行内角色编辑", () => {
-    it("点「改角色」⇒ 详情关闭、该成员角色编辑器打开", async () => {
-        grantOrgWrites();
-        mockFetch(happyHandler);
-        const wrapper = await mountView();
-        await selectRoot(wrapper);
-
-        await wrapper.get('[data-testid="org-member-open-m-1"]').trigger("click");
-        await flushPromises();
-        expect(document.body.querySelector('[data-testid="org-member-detail"]')).toBeTruthy();
-
-        await wrapper.get('[data-testid="org-member-detail-change-role"]').trigger("click");
-        await flushPromises();
-
-        expect(document.body.querySelector('[data-testid="org-member-detail"]')).toBeNull();
-        await vi.waitFor(() => {
-            expect(
-                document.body.querySelector('[data-testid="org-member-role-save-m-1"]'),
-            ).toBeTruthy();
-        });
-        wrapper.unmount();
-    });
-});
-
 describe("OrgMembersView — WUI-013 member semantics", () => {
-    it("uses the authorization-preset column and gives Agents no workspace-scope placeholder", async () => {
-        grantOrgWrites();
+    it("removes role controls and opens workspace scope from the scope column", async () => {
         mockFetch(happyHandler);
         const wrapper = await mountView();
         await selectRoot(wrapper);
 
         const table = wrapper.get('[data-testid="org-member-table"]');
-        expect(table.text()).toContain(i18n.global.t("orgMembers.colRole"));
-        expect(table.text()).not.toContain("角色");
-        expect(table.text()).not.toContain("工作区范围");
-        expect(wrapper.get('[data-testid="org-member-role-none-m-2"]').text()).toBe("—");
+        expect(table.text()).toContain(i18n.global.t("orgMembers.colWorkspaceScope"));
+        expect(table.text()).not.toContain("授权预设");
+        expect(table.text()).not.toMatch(/WS_OWNER|WS_EDITOR|VIEWER/);
+        expect(table.find('[data-testid="org-member-filter-role"]').exists()).toBe(false);
+        expect(table.find('[data-testid="org-member-batch-role"]').exists()).toBe(false);
+        expect(table.find('[data-testid="org-member-role-cell"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="org-member-workspace-scope-m-1"]').trigger("click");
+        await flushPromises();
+        expect(document.body.querySelector('[data-testid="org-member-detail-workspaces"]')).toBeTruthy();
+        expect(document.body.querySelector('[data-testid="org-member-detail-change-role"]')).toBeNull();
 
         wrapper.unmount();
     });

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, provide, watch, type ComponentPublicInstance } from "vue";
 import { useI18n } from "vue-i18n";
-import { FolderTree, PanelRightClose, PanelRightOpen } from "@lucide/vue";
+import { FolderTree, History, PanelRightClose, PanelRightOpen } from "@lucide/vue";
 import { DOCK_WIDTH_DEFAULT, TREE_COLLAPSED_WIDTH } from "../../../composables/useWorkspaceLayout";
 import WorkspaceContainerAddButton from "./WorkspaceContainerAddButton.vue";
 import DockPanelPicker from "./DockPanelPicker.vue";
@@ -477,6 +477,21 @@ defineExpose({
                                         aria-hidden="true"
                                     />
                                     <PanelRightOpen v-else class="size-3.5" aria-hidden="true" />
+                                </button>
+                                <!--
+                                    task-2257：会话审计的桌面入口。
+                                    审计面板本身已按「当前会话」收窄；这里只把打开动作放到主列行尾，
+                                    与右栏开合图标并列，不再新增一整行工具栏，也不改变 dock 的写入方。
+                                -->
+                                <button
+                                    type="button"
+                                    data-testid="workspace-audit-entry"
+                                    class="hidden md:inline-flex min-h-7 min-w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    :aria-label="t('auditPanels.sessionTitle')"
+                                    :title="t('auditPanels.sessionTitle')"
+                                    @click="toggleDockTab('audit')"
+                                >
+                                    <History class="size-3.5" aria-hidden="true" />
                                 </button>
                             </template>
                         </WorkspaceContainerTabs>

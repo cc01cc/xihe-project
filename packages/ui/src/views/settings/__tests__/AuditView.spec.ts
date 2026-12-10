@@ -66,6 +66,8 @@ const ENTRIES: AuditInstanceEntry[] = [
         actorUserId: "user-1",
         createdAt: "2026-12-09T10:00:00Z",
         detail: "token=[credential-token]",
+        source: "audit_logs",
+        requestId: null,
     },
     {
         entryType: "config_audit",
@@ -79,6 +81,8 @@ const ENTRIES: AuditInstanceEntry[] = [
         layer: "instance",
         domain: "approval-policy",
         configKey: "mode",
+        source: "config_audit",
+        requestId: null,
     },
 ];
 
@@ -143,8 +147,32 @@ describe("AuditView instance ledger (task-2182)", () => {
 
         expect(wrapper.text()).toContain("approval-policy");
         expect(wrapper.text()).toContain("mode");
+        expect(wrapper.text()).toContain("config_audit");
+        expect(wrapper.text()).toContain("当前事件来源类型未提供 request ID");
+        expect(wrapper.text()).toContain("无附加详情");
         expect(wrapper.text()).not.toContain("secret-before");
         expect(wrapper.text()).not.toContain("secret-after");
+    });
+
+    it("shows source and request ID when supplied by the instance audit API", async () => {
+        mocks.listAuditInstance.mockResolvedValue(
+            page({
+                entries: [
+                    {
+                        ...ENTRIES[0]!,
+                        source: "audit_logs",
+                        requestId: "req-instance-123",
+                        detail: "safe summary detail",
+                    },
+                ],
+            }),
+        );
+        const wrapper = await mountView();
+        await wrapper.find('[data-testid="settings-audit-entry-audit-1"]').trigger("click");
+
+        expect(wrapper.text()).toContain("audit_logs");
+        expect(wrapper.text()).toContain("req-instance-123");
+        expect(wrapper.text()).toContain("safe summary detail");
     });
 
     it("renders readable type, title and short resource reference", async () => {

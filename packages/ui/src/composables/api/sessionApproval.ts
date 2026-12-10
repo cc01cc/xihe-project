@@ -48,15 +48,13 @@ export function normalizePendingApprovalSummary(value: unknown): PendingApproval
 export const sessionApprovalApi = {
     decideChatApproval(
         requestId: string,
-        decision: ApprovalDecision | boolean,
+        decision: ApprovalDecision,
     ): Promise<ChatApprovalDecisionResponse> {
         return request<ChatApprovalDecisionResponse>(
             `/chat/approvals/${encodeURIComponent(requestId)}/decision`,
             {
                 method: "POST",
-                body: JSON.stringify(
-                    typeof decision === "boolean" ? { approved: decision } : decision,
-                ),
+                body: JSON.stringify(decision),
             },
         );
     },

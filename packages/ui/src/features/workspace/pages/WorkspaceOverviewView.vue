@@ -30,7 +30,7 @@ import { projectWorkspaceSessions, workspaceSessionSource } from "./workspaceSes
  *
  * <p><b>三条边界（卡面要求 3/4）</b>：</p>
  * <p>① **只读**：名称/描述不放编辑表单，编辑入口跳「设置」。概览不该是第二个可写面。</p>
- * <p>② **摘要即止**：环境只给状态徽标 + 一句话；成员只给人类/智能体两个计数（明细归「成员」页）；
+ * <p>② **摘要即止**：环境只给状态徽标 + 一句话；成员区分人类、智能体和系统预置守卫（明细归「成员」页）；
  * 会话只给数量 + 最近一条时间，列表只保留最近会话索引。三处明细页保持各自权威，本页只做指针 ——
  * 这是「不得引入第三处重复」的落地。</p>
  * <p>③ **不新增聚合端点**：四个摘要位各打一个**既有**端点（环境 / 成员 / 智能体 / 会话），
@@ -70,6 +70,7 @@ const environment = ref<WorkspaceEnvironment | null>(null),
     environmentLoading = ref(true),
     memberCount = ref<number | null>(null),
     agentCount = ref<number | null>(null),
+    guardCount = ref<number | null>(null),
     membersFailed = ref(false),
     membersLoading = ref(true);
 
@@ -102,14 +103,15 @@ async function loadMembers(): Promise<void> {
         logger.warn("Overview: member summary failed", cause);
     }
     try {
-        // 智能体计数与成员页同一判据（`bound === true && disabled !== true`），不另立口径。
+        // 与成员页采用相同的绑定与启用判据；来源区分系统预置守卫。
         const agents = await api.getWorkspaceAgents(id);
-        agentCount.value = agents.filter(
-            (agent) => agent.bound === true && agent.disabled !== true,
-        ).length;
+        const active = agents.filter((agent) => agent.bound === true && agent.disabled !== true);
+        agentCount.value = active.filter((agent) => agent.origin === "USER").length;
+        guardCount.value = active.filter((agent) => agent.origin === "SYSTEM_PRESET").length;
     } catch (cause) {
         membersFailed.value = true;
         agentCount.value = null;
+        guardCount.value = null;
         logger.warn("Overview: agent summary failed", cause);
     } finally {
         membersLoading.value = false;
@@ -305,7 +307,7 @@ const settingsPath = computed(() => workspaceSettingsPath(workspaceId.value));
                     </div>
                     <dl
                         v-if="canViewMembers"
-                        class="mt-3 flex gap-8"
+                        class="mt-3 flex flex-wrap gap-8"
                         data-testid="workspace-overview-member-counts"
                     >
                         <div>
@@ -335,6 +337,21 @@ const settingsPath = computed(() => workspaceSettingsPath(workspaceId.value));
                                     membersLoading && agentCount === null
                                         ? t("workspace.overviewLoadingCount")
                                         : (agentCount ?? "—")
+                                }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-muted-foreground">
+                                {{ t("workspace.overviewGuardCount") }}
+                            </dt>
+                            <dd
+                                class="mt-0.5 text-xl font-semibold tabular-nums"
+                                data-testid="workspace-overview-guard-count"
+                            >
+                                {{
+                                    membersLoading && guardCount === null
+                                        ? t("workspace.overviewLoadingCount")
+                                        : (guardCount ?? "—")
                                 }}
                             </dd>
                         </div>

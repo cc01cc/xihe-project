@@ -265,7 +265,6 @@ function mountSheet(member: ApiOrgUnitMember | null, props: Record<string, unkno
                 member,
                 open: true,
                 unitName: "研发部",
-                canChangeRole: true,
                 canRemove: true,
                 ...props,
             },
@@ -364,7 +363,6 @@ describe("OrgMemberDetailSheet shell", () => {
         expect(q("workspace-section-stub")).toBeTruthy();
         expect(q("instance-agent-section-stub")).toBeNull();
         expect(q("org-member-detail-actions")).toBeTruthy();
-        expect(q("org-member-detail-change-role")).toBeTruthy();
         expect(q("org-member-detail-remove")).toBeTruthy();
     });
 
@@ -382,33 +380,28 @@ describe("OrgMemberDetailSheet shell", () => {
         expect(q("access-section-stub")).toBeNull();
         expect(q("instance-agent-section-stub")).toBeTruthy();
         expect(q("workspace-section-stub")).toBeTruthy();
-        expect(q("org-member-detail-change-role")).toBeNull();
         expect(q("org-member-detail-remove")).toBeTruthy();
     });
 
     it("honours write guards without hiding the read-only detail", async () => {
         mountSheet(HUMAN, {
-            canChangeRole: false,
             canRemove: false,
             blockedReason: "当前角色不可修改",
         });
         await flushPromises();
 
-        expect(q("org-member-detail-change-role")).toBeNull();
         expect(q("org-member-detail-remove")).toBeNull();
         expect(q("org-member-detail-blocked-reason")?.textContent).toContain("当前角色不可修改");
         expect(q("org-member-detail-name")?.textContent).toContain("alice");
     });
 
-    it("action buttons only forward intent; the sheet itself does not issue writes", async () => {
+    it("remove action only forwards intent; the sheet itself does not issue writes", async () => {
         const wrapper = mountSheet(HUMAN);
         await flushPromises();
 
-        (q("org-member-detail-change-role") as HTMLButtonElement).click();
         (q("org-member-detail-remove") as HTMLButtonElement).click();
         await nextTick();
 
-        expect(wrapper.emitted("change-role")?.[0]?.[0]).toMatchObject({ memberId: "m-alice" });
         expect(wrapper.emitted("remove")?.[0]?.[0]).toMatchObject({ memberId: "m-alice" });
         expect(wrapper.emitted("update:open")).toBeUndefined();
         expect(apiState.replaceBindings).not.toHaveBeenCalled();

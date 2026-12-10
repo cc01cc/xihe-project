@@ -34,7 +34,8 @@ export const messages = {
             colName: "名称",
             colKind: "类型",
             colUnit: "所在单元",
-            colRole: "授权预设",
+            colWorkspaceScope: "工作区范围",
+            workspaceScopeOpen: "查看范围",
             colActions: "操作",
             filterSearch: "筛选",
             filterSearchPlaceholder: "按名称或成员标识搜索…",
@@ -46,10 +47,7 @@ export const messages = {
             batchSelectOne: "选择 {name}",
             batchMove: "移动到单元",
             batchRemove: "移出单元",
-            batchRole: "改授权预设",
             batchAlreadyInUnit: "已在该单元，未移动。",
-            batchAgentRole: "智能体授权预设在工作区管理，不能在这里批量改。",
-            batchRoleGated: "缺少 MANAGE_ROLES 权限，无法修改授权预设。",
             batchMoveTitle: "批量移动到单元",
             batchMoveDesc: "把选中的成员移动到目标单元；成功项不会因其他项失败而回滚。",
             batchMoveTarget: "选择目标单元",
@@ -61,9 +59,6 @@ export const messages = {
             batchRemoveDesc:
                 "把选中的 {count} 名成员从各自当前单元移出；账号与授权预设绑定不变。成功项不回滚。",
             batchRemoveConfirm: "确认移出",
-            batchRoleTitle: "批量修改授权预设",
-            batchRoleDesc: "用所选授权预设替换每个成员的实例级绑定；保留其他人的绑定。",
-            batchRoleConfirm: "确认修改",
             batchResultSummary: "成功 {ok} · 失败 {failed}",
             batchResultSuccess: "成功",
             batchResultFailure: "失败：{detail}",
@@ -71,7 +66,6 @@ export const messages = {
             guardPermissionsLoading: "正在读取权限…",
             guardPermissionsUnread: "权限读取失败，写操作暂时关闭；稍后重试。",
             guardManageMembers: "缺少成员管理权限，不能移动或移出。",
-            guardManageRoles: "缺少 MANAGE_ROLES 权限，不能修改授权预设。",
             guardSelf: "当前账号不能修改自己；请由另一名有权限的管理员操作。",
             guardSuperUnknown: "无法确认该成员是否超级管理员，已禁止移出。",
             guardSuperAdmin:
@@ -83,19 +77,6 @@ export const messages = {
             rowMoveTitle: "移动成员",
             rowMoveDesc: "把 {name} 移动到目标单元。",
             currentUnit: "当前单元：{name}",
-            roleLoading: "正在读取授权预设…",
-            roleLoadingShort: "加载中",
-            roleBlockedShort: "不可编辑",
-            roleGated: "需实例管理员",
-            roleUnread: "授权预设读取失败",
-            roleNone: "无授权预设",
-            roleAgentScoped: "—",
-            roleAgentNoneHint: "智能体没有实例级授权预设；权限由工作区授权。",
-            roleEdit: "编辑授权预设",
-            rolePopoverTitle: "分配实例授权预设",
-            rolePopoverHint: "保存会全量替换该成员的实例授权预设绑定，并保留其他人的绑定。",
-            roleNoneAvailable: "没有可分配的授权预设。",
-            roleSave: "保存授权预设",
             actionsDetail: "详情",
             actionsRemove: "移出",
             // task-1481：操作列只留详情与 ⋯；⋯ 的无障碍名必须点名成员。
@@ -210,7 +191,6 @@ export const messages = {
             detailPermAtomHint:
                 "原子显示名来自服务端权限目录；原始机器码保留在悬停标题中，便于排查。",
             detailActionsTitle: "可执行动作",
-            detailActionChangeRole: "改授权预设",
             detailActionRemove: "移除成员",
             detailActionsBatchReason:
                 "这里的两个按钮与成员表行内的操作是同一套写面；移除会先要求确认。",
@@ -341,7 +321,8 @@ export const messages = {
             colName: "Name",
             colKind: "Type",
             colUnit: "Unit",
-            colRole: "Authorization preset",
+            colWorkspaceScope: "Workspace scope",
+            workspaceScopeOpen: "View scope",
             colActions: "Actions",
             filterSearch: "Filter",
             filterSearchPlaceholder: "Search by name or member ID…",
@@ -353,12 +334,7 @@ export const messages = {
             batchSelectOne: "Select {name}",
             batchMove: "Move to unit",
             batchRemove: "Remove from unit",
-            batchRole: "Change preset",
             batchAlreadyInUnit: "Already in this unit; not moved.",
-            batchAgentRole:
-                "Agent authorization presets are managed in the workspace and cannot be changed in bulk here.",
-            batchRoleGated:
-                "Missing MANAGE_ROLES permission; authorization presets cannot be changed.",
             batchMoveTitle: "Move members to a unit",
             batchMoveDesc:
                 "Move the selected members to the target unit. Successful rows do not roll back if another row fails.",
@@ -372,10 +348,6 @@ export const messages = {
             batchRemoveDesc:
                 "Remove the selected {count} members from their current units. Accounts and authorization-preset bindings are unchanged. Successful rows do not roll back.",
             batchRemoveConfirm: "Confirm removal",
-            batchRoleTitle: "Change authorization presets in bulk",
-            batchRoleDesc:
-                "Replace each member's instance-level binding with the chosen authorization preset; other subjects' bindings are kept.",
-            batchRoleConfirm: "Confirm change",
             batchResultSummary: "Succeeded {ok} · Failed {failed}",
             batchResultSuccess: "Succeeded",
             batchResultFailure: "Failed: {detail}",
@@ -385,8 +357,6 @@ export const messages = {
                 "Could not read permissions; write actions are temporarily unavailable. Try again later.",
             guardManageMembers:
                 "Missing MANAGE_ORG_UNIT_MEMBERS permission; members cannot be moved or removed.",
-            guardManageRoles:
-                "Missing MANAGE_ROLES permission; authorization presets cannot be changed.",
             guardSelf:
                 "You cannot modify your own account here; ask another administrator with permission to do it.",
             guardSuperUnknown:
@@ -400,21 +370,6 @@ export const messages = {
             rowMoveTitle: "Move member",
             rowMoveDesc: "Move {name} to the target unit.",
             currentUnit: "Current unit: {name}",
-            roleLoading: "Reading authorization presets…",
-            roleLoadingShort: "Loading",
-            roleBlockedShort: "Read-only",
-            roleGated: "Instance administrator required",
-            roleUnread: "Could not read authorization presets",
-            roleNone: "No preset",
-            roleAgentScoped: "—",
-            roleAgentNoneHint:
-                "This Agent has no instance-level authorization preset; its permissions are granted by the workspace.",
-            roleEdit: "Edit authorization presets",
-            rolePopoverTitle: "Assign instance authorization presets",
-            rolePopoverHint:
-                "Saving replaces this member's instance authorization-preset bindings wholesale and keeps other subjects' bindings.",
-            roleNoneAvailable: "No authorization preset available to assign.",
-            roleSave: "Save presets",
             actionsDetail: "Details",
             actionsRemove: "Remove",
             actionsMoreFor: "More actions for {name}",
@@ -534,7 +489,6 @@ export const messages = {
             detailPermAtomHint:
                 "Atom labels come from the server permission catalog; the raw machine code remains in the hover title for troubleshooting.",
             detailActionsTitle: "Available actions",
-            detailActionChangeRole: "Change preset",
             detailActionRemove: "Remove member",
             detailActionsBatchReason:
                 "These two buttons use the same write surface as the inline member-row actions; removal asks for confirmation first.",

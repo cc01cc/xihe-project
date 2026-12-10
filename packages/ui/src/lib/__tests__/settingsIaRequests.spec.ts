@@ -37,7 +37,7 @@ describe("isWorkspaceLayerConfigRequest —— 正例（必须识别为工作区
         ).toBe(true);
     });
 
-    it("写路径：层在 path 段（域级与单键级都算）", () => {
+    it("防复活：已退役写路径仍识别为工作区层，此纯函数不会发产品请求", () => {
         expect(isWorkspaceLayerConfigRequest(`${BASE}/api/v1/config/workspace/rag`)).toBe(true);
         expect(
             isWorkspaceLayerConfigRequest(
@@ -46,7 +46,7 @@ describe("isWorkspaceLayerConfigRequest —— 正例（必须识别为工作区
         ).toBe(true);
     });
 
-    it("新写路径：workspace id 在 path 段（task-1863）", () => {
+    it("现行写路径：workspace id 在 path 段（task-1863）", () => {
         expect(isWorkspaceLayerConfigRequest(`${BASE}/api/v1/workspaces/ws-1/config/rag`)).toBe(
             true,
         );
@@ -99,7 +99,7 @@ describe("parseConfigRequest —— 层与域的归属", () => {
         );
     });
 
-    it("写路径从 path 段取层与域", () => {
+    it("防复活：已退役写路径可解析层与域，仅分类而不发请求", () => {
         expect(configRequestLayer(`${BASE}/api/v1/config/workspace/logging`)).toBe("workspace");
         expect(configRequestDomain(`${BASE}/api/v1/config/workspace/logging`)).toBe("logging");
     });

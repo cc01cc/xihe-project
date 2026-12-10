@@ -4,6 +4,7 @@ import { toast } from "vue-sonner";
 
 import { request } from "../../composables/api";
 import { logger } from "../../lib/logger";
+import { presentCauseError } from "../../lib/errorMessages";
 import type { InstanceCredential } from "../../services/instanceResources";
 
 const NODE_RUNTIME_PATH = "/instance/mcp/runtimes/node";
@@ -56,6 +57,12 @@ export interface NodeDownloadProxyTestResult {
 }
 
 export type NodeProxyMode = "system" | "custom" | "direct";
+
+export interface NodeProxyPolicyDraft {
+    defaultSelection: NodeProxyMode;
+    approvedProxyKeys: string[];
+    allowDirect: boolean;
+}
 
 /**
  * 实例 MCP 的 Node 运行时与下载代理状态。面板只保留列表/表单职责；
@@ -112,6 +119,9 @@ export function useInstanceMcpRuntime(deps: {
         }
         return "outline";
     });
+    const nodeRuntimeActionFailure = computed(() =>
+        presentCauseError(t, nodeRuntimeCause.value, t("settings.instanceResources.actionFailed")),
+    );
 
     function nodeProxySourceLabel(source: string): string {
         if (source === "instance") return t("settings.downloadProxy.sourceInstance");
@@ -132,7 +142,7 @@ export function useInstanceMcpRuntime(deps: {
     async function loadNodeRuntime(quiet = false): Promise<void> {
         if (!deps.canManage.value) return;
         if (!quiet) nodeRuntimeLoading.value = true;
-        nodeRuntimeCause.value = null;
+        if (!quiet) nodeRuntimeCause.value = null;
         try {
             nodeRuntime.value = await request<ManagedNodeRuntimeStatus>(NODE_RUNTIME_PATH);
         } catch (cause) {
@@ -220,29 +230,48 @@ export function useInstanceMcpRuntime(deps: {
         }
     }
 
+    function capturedPolicy(): NodeProxyPolicyDraft {
+        const view = nodeProxy.value;
+        return {
+            defaultSelection: nodeProxyMode.value,
+            approvedProxyKeys: view?.approvedProxyKeys ?? [],
+            allowDirect: view?.allowDirect ?? true,
+        };
+    }
+
+    /**
+     * Testing a custom entry is a candidate test; system/direct must test the saved decision.
+     * Sending the form fields while the persisted mode is system/direct would silently exercise
+     * the wrong egress, so only the custom mode carries a candidate body.
+     */
     async function testNodeProxy(): Promise<void> {
         if (nodeProxySubmitting.value) return;
         nodeProxySubmitting.value = true;
         nodeProxyTest.value = null;
         nodeProxyTestCause.value = null;
         try {
-            const urlValue = nodeProxyEntry.value.url.trim();
-            const body =
-                urlValue && urlValue !== "http://"
-                    ? {
-                          host: new URL(urlValue).hostname,
-                          port: new URL(urlValue).port ? Number(new URL(urlValue).port) : 80,
-                          protocol: "http",
-                          credentialId: nodeProxyEntry.value.credentialId || null,
-                          noProxy: nodeProxyEntry.value.noProxy
-                              .split(/[,\s]+/)
-                              .map((value) => value.trim())
-                              .filter(Boolean),
-                      }
-                    : {};
+            let body: Record<string, unknown> = {};
+            if (nodeProxyMode.value === "custom") {
+                const urlValue = nodeProxyEntry.value.url.trim();
+                if (urlValue && urlValue !== "http://") {
+                    const endpoint = parseProxyUrl(urlValue);
+                    body = {
+                        host: endpoint.host,
+                        port: endpoint.port,
+                        protocol: "http",
+                        credentialId: nodeProxyEntry.value.credentialId || null,
+                        noProxy: nodeProxyEntry.value.noProxy
+                            .split(/[,\s]+/)
+                            .map((value) => value.trim())
+                            .filter(Boolean),
+                    };
+                }
+            }
             nodeProxyTest.value = await request<NodeDownloadProxyTestResult>(
                 `${NODE_RUNTIME_PATH}/proxy/test`,
-                { method: "POST", body: JSON.stringify(body) },
+                Object.keys(body).length
+                    ? { method: "POST", body: JSON.stringify(body) }
+                    : { method: "POST" },
             );
         } catch (cause) {
             nodeProxyTestCause.value = cause;
@@ -283,6 +312,10 @@ export function useInstanceMcpRuntime(deps: {
                 },
             );
             nodeProxyMode.value = "custom";
+            const selection = nodeProxy.value?.instanceDefaultSelection;
+            if (typeof selection === "string" && selection.startsWith("proxy:")) {
+                nodeProxyEntry.value.proxyKey = selection.slice("proxy:".length);
+            }
             toast.success(t("settings.downloadProxy.saved"));
         } catch (cause) {
             nodeProxyCause.value = cause;
@@ -293,10 +326,23 @@ export function useInstanceMcpRuntime(deps: {
 
     async function selectNodeProxyMode(mode: NodeProxyMode): Promise<void> {
         if (mode === "custom") {
+            if (!nodeProxy.value?.host) {
+                nodeProxyEntry.value = {
+                    proxyKey: nodeProxy.value?.proxyKey ?? "",
+                    url: "http://",
+                    credentialId: nodeProxy.value?.credentialId ?? "",
+                    noProxy: nodeProxy.value?.noProxy.join(", ") ?? "",
+                };
+            }
             nodeProxyMode.value = "custom";
             return;
         }
         if (nodeProxySubmitting.value) return;
+        const policy = capturedPolicy();
+        if (mode === policy.defaultSelection) {
+            nodeProxyMode.value = mode;
+            return;
+        }
         nodeProxySubmitting.value = true;
         nodeProxyCause.value = null;
         try {
@@ -304,8 +350,8 @@ export function useInstanceMcpRuntime(deps: {
                 method: "PUT",
                 body: JSON.stringify({
                     defaultSelection: mode,
-                    approvedProxyKeys: [],
-                    allowDirect: true,
+                    approvedProxyKeys: policy.approvedProxyKeys,
+                    allowDirect: policy.allowDirect,
                 }),
             });
             nodeProxyMode.value = mode;
@@ -339,6 +385,7 @@ export function useInstanceMcpRuntime(deps: {
         nodeRuntimeCanInstall,
         nodeRuntimeProgress,
         nodeRuntimeVariant,
+        nodeRuntimeActionFailure,
         nodeProxySourceLabel,
         nodeProxyEndpoint,
         loadNodeRuntime,

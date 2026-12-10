@@ -13,19 +13,14 @@ const props = defineProps<{
     search: string;
     kind: MemberKindFilter;
     unit: string;
-    role: string;
     kindOptions: ReadonlyArray<{ value: string; label: string }>;
     unitOptions: ReadonlyArray<{ value: string; label: string }>;
-    roleOptions: ReadonlyArray<{ value: string; label: string }>;
-    roleDisabled: boolean;
-    roleReason: string;
 }>();
 
 const emit = defineEmits<{
     "update:search": [value: string];
     "update:kind": [value: MemberKindFilter];
     "update:unit": [value: string];
-    "update:role": [value: string];
 }>();
 
 const { t } = useI18n();
@@ -85,33 +80,5 @@ const { t } = useI18n();
                 </SelectContent>
             </Select>
         </label>
-        <label class="flex flex-col gap-1 text-xs text-muted-foreground">
-            {{ t("orgMembers.colRole") }}
-            <Select
-                :model-value="role"
-                :disabled="roleDisabled"
-                @update:model-value="emit('update:role', String($event))"
-            >
-                <SelectTrigger
-                    class="w-40"
-                    :title="roleDisabled ? roleReason : undefined"
-                    data-testid="org-member-filter-role"
-                >
-                    <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem
-                        v-for="option in roleOptions"
-                        :key="option.value"
-                        :value="option.value"
-                    >
-                        {{ option.label }}
-                    </SelectItem>
-                </SelectContent>
-            </Select>
-        </label>
-        <p v-if="roleDisabled && roleReason" class="w-full text-xs text-muted-foreground">
-            {{ roleReason }}
-        </p>
     </div>
 </template>

@@ -296,6 +296,7 @@ watch(
                         data-testid="directory-picker-path"
                         class="font-mono text-xs"
                         :placeholder="t('workspace.sourcePathPlaceholder')"
+                        :disabled="loading || creating"
                         :aria-invalid="manualPathError ? true : undefined"
                         @focus="selectManualPath"
                         @input="manualPathError = ''"
@@ -421,6 +422,7 @@ watch(
                             data-form-field="workspaceForm.name"
                             data-testid="directory-picker-new-name"
                             :placeholder="t('workspace.newDirectoryPlaceholder')"
+                            :disabled="loading || creating"
                             @keyup.enter="createDirectory"
                         />
                         <Button

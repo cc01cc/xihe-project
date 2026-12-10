@@ -658,6 +658,21 @@ describe("WorkspaceWorkbench skeleton (PLAN-0582 S2)", () => {
         });
     });
 
+    it("opens the session audit panel from the main-row audit entry (task-2257)", async () => {
+        const wrapper = mountWorkbench();
+        await flushPromises();
+
+        await wrapper.get('[data-testid="workspace-audit-entry"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="dock-tab-audit"]').text()).toContain("Audit");
+        await expectStored(() => {
+            expect(storedRightScope().tabs).toContain("audit");
+            expect(storedRightScope().activeId).toBe("audit");
+        });
+        wrapper.unmount();
+    });
+
     /**
      * task-88 ③：旧语义「再点已激活的面板图标 = 收起整列」被用户判为缺陷（点自己正在看的面板，
      * 面板却消失了）。现在面板簇只负责「打开/聚焦」，**收起只有两条显式通道**：行尾开合图标

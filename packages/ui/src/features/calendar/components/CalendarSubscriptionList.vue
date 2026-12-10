@@ -71,7 +71,9 @@ function toggle(subscription: CalendarSubscription): void {
                     >
                         <Check v-if="subscription.visible" class="size-3" aria-hidden="true" />
                     </span>
-                    <span class="min-w-0 flex-1 truncate">{{ subscription.name }}</span>
+                    <span class="min-w-0 flex-1 whitespace-normal break-words">{{
+                        subscription.name
+                    }}</span>
                     <span
                         class="shrink-0 rounded border border-border px-1 py-0.5 text-[10px] text-muted-foreground"
                         :data-testid="`calendar-source-visibility-${subscription.calendarId}`"

@@ -83,14 +83,24 @@ beforeEach(() => {
     auth.$patch({
         token: "mock-token",
         user: { id: "u-1", email: "tester@xihe.local" },
-        workspace: { id: "ws-test", name: "Default Workspace" },
+        workspace: {
+            id: "ws-test",
+            name: "Default workspace",
+            workspaceRole: "OWNER",
+            hostPath: String.raw`C:\Users\tester\.xihe\workspaces\default`,
+        },
     });
     stubWorkspaceData();
 });
 
 function stubTwoWorkspaces() {
     vi.spyOn(api, "listWorkspaces").mockResolvedValue([
-        { id: "ws-test", name: "Default Workspace" },
+        {
+            id: "ws-test",
+            name: "Default workspace",
+            workspaceRole: "OWNER",
+            hostPath: String.raw`C:\Users\tester\.xihe\workspaces\default`,
+        },
         { id: "ws-next", name: "Next Workspace" },
     ] as never);
 }
@@ -155,6 +165,42 @@ describe("Sidebar 会话栏常驻工作台入口、概览与会话页（task-222
         expect(wrapper.find('[data-testid="sidebar-workspace-group-body-ws-next"]').exists()).toBe(
             true,
         );
+        wrapper.unmount();
+    });
+
+    it("shows the seeded default workspace, its directory, and newly created workspaces", async () => {
+        stubTwoWorkspaces();
+        const wrapper = await mountSidebar("workbench-session");
+
+        expect(wrapper.find('[data-testid="sidebar-workspace-group-ws-test"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sidebar-workspace-group-ws-next"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="sidebar-workspace-directory-ws-test"]').text()).toContain(
+            String.raw`C:\Users\tester\.xihe\workspaces\default`,
+        );
+        expect(wrapper.text()).not.toContain("Default workspace");
+        wrapper.unmount();
+    });
+
+    it("keeps the current default workspace visible with a recommended directory after list failure", async () => {
+        useAuthStore().$patch({
+            workspace: {
+                id: "ws-test",
+                name: "Default workspace",
+                workspaceRole: "VIEWER",
+                hostPath: null,
+            },
+        });
+        vi.spyOn(api, "listWorkspaces").mockRejectedValue(
+            new Error("403 workspace list unavailable"),
+        );
+        const wrapper = await mountSidebar("workbench-session");
+
+        expect(wrapper.find('[data-testid="sidebar-groups-warning"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sidebar-workspace-group-ws-test"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="sidebar-workspace-directory-ws-test"]').text()).toContain(
+            String.raw`%USERPROFILE%\.xihe\workspaces\default`,
+        );
+        expect(wrapper.find('[data-testid="sidebar-groups-warning-retry"]').exists()).toBe(true);
         wrapper.unmount();
     });
 });

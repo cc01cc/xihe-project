@@ -1,15 +1,13 @@
-import { computed, onMounted, ref, watch, type Ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { api, type ApiBindingRow, type ApiOrgUnitMember } from "../../../composables/api";
+import { api, type ApiOrgUnitMember } from "../../../composables/api";
 import type { useAuthStore } from "../../../stores/auth";
 
 type AuthStore = ReturnType<typeof useAuthStore>;
-type RolesState = "idle" | "loading" | "gated" | "error" | "ready";
+type DirectoryState = "idle" | "loading" | "ready" | "error";
 
 export interface UseOrgMemberGuardsOptions {
     auth: AuthStore;
-    rolesState: Ref<RolesState>;
-    instanceBindings: Ref<ApiBindingRow[]>;
 }
 
 /**
@@ -22,24 +20,15 @@ export interface UseOrgMemberGuardsOptions {
 export function useOrgMemberGuards(options: UseOrgMemberGuardsOptions) {
     const { t } = useI18n();
     const superAdminDirectory = ref<Set<string>>(new Set());
-    const superAdminDirectoryState = ref<"idle" | "loading" | "ready" | "error">("idle");
+    const superAdminDirectoryState = ref<DirectoryState>("idle");
 
-    const superAdminIds = computed(() => {
-        if (options.rolesState.value === "ready") {
-            return new Set(
-                options.instanceBindings.value
-                    .filter((row) => row.roleName === "SUPER_ADMIN")
-                    .map((row) => row.subjectId),
-            );
-        }
-        return superAdminDirectory.value;
-    });
-    const superAdminKnown = computed(
-        () => options.rolesState.value === "ready" || superAdminDirectoryState.value === "ready",
-    );
+    const superAdminKnown = computed(() => superAdminDirectoryState.value === "ready");
 
     async function loadSuperAdminDirectory(): Promise<void> {
-        if (options.rolesState.value === "ready" || superAdminDirectoryState.value === "loading") {
+        if (
+            superAdminDirectoryState.value === "ready" ||
+            superAdminDirectoryState.value === "loading"
+        ) {
             return;
         }
         superAdminDirectoryState.value = "loading";
@@ -70,7 +59,7 @@ export function useOrgMemberGuards(options: UseOrgMemberGuardsOptions) {
     }
 
     function isSuperAdmin(member: ApiOrgUnitMember): boolean {
-        return superAdminIds.value.has(member.memberId) || isSelfSuperAdmin(member);
+        return superAdminDirectory.value.has(member.memberId) || isSelfSuperAdmin(member);
     }
 
     /**
@@ -118,24 +107,9 @@ export function useOrgMemberGuards(options: UseOrgMemberGuardsOptions) {
         return "";
     }
 
-    function roleReason(member: ApiOrgUnitMember): string {
-        const permission = permissionGuardReason();
-        if (permission) return permission;
-        if (!options.auth.canManageRoles) return t("orgMembers.guardManageRoles");
-        if (isSelf(member)) return t("orgMembers.guardSelf");
-        if (member.memberKind !== "human") return t("orgMembers.batchAgentRole");
-        return "";
-    }
-
     function detailBlockedReason(member: ApiOrgUnitMember): string {
-        const reasons: string[] = [];
-        if (member.memberKind === "human") {
-            const role = roleReason(member);
-            if (role) reasons.push(role);
-        }
         const remove = removeReason(member);
-        if (remove) reasons.push(remove);
-        return [...new Set(reasons)].join(" · ");
+        return remove;
     }
 
     const batchMoveBlockedReason = computed(() => {
@@ -143,24 +117,13 @@ export function useOrgMemberGuards(options: UseOrgMemberGuardsOptions) {
         if (permission) return permission;
         return canManageMembers.value ? "" : t("orgMembers.guardManageMembers");
     });
-    const batchRoleBlockedReason = computed(() => {
-        const permission = permissionGuardReason();
-        if (permission) return permission;
-        if (!options.auth.canManageRoles) return t("orgMembers.guardManageRoles");
-        if (options.rolesState.value === "error") return t("orgMembers.roleUnread");
-        if (options.rolesState.value !== "ready") return t("orgMembers.roleLoading");
-        return "";
-    });
-
-    watch(options.rolesState, (state) => {
-        if (state === "gated" || state === "error") void loadSuperAdminDirectory();
+    watch(superAdminDirectoryState, (state) => {
+        if (state === "idle") void loadSuperAdminDirectory();
     });
 
     onMounted(() => {
         void options.auth.ensureSelfPermissions();
-        if (!options.auth.canManageRoles && options.rolesState.value !== "ready") {
-            void loadSuperAdminDirectory();
-        }
+        void loadSuperAdminDirectory();
     });
 
     return {
@@ -169,9 +132,7 @@ export function useOrgMemberGuards(options: UseOrgMemberGuardsOptions) {
         isSystemPreset,
         moveReason,
         removeReason,
-        roleReason,
         detailBlockedReason,
         batchMoveBlockedReason,
-        batchRoleBlockedReason,
     };
 }

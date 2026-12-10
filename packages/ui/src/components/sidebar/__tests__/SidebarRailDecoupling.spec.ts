@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { createI18n } from "vue-i18n";
-import { ref } from "vue";
+import { defineComponent, h, ref } from "vue";
 import type { Router } from "vue-router";
 import Sidebar from "../Sidebar.vue";
+import GlobalRail from "../GlobalRail.vue";
 import {
     GLOBAL_RAIL_OPEN_WIDTH_DEFAULT,
     useGlobalRailState,
@@ -142,5 +143,54 @@ describe("Sidebar 工作台展开与全局 rail 解耦（task-1681）", () => {
         navOpen.value = false;
         expect(storedNavOpen.value).toBe(false);
         expect(rail.value.open).toBe(false);
+    });
+
+    it("选中工作台且会话面板收起时，全局 rail 仍可独立收起和展开", async () => {
+        const navOpen = ref(false);
+        const host = defineComponent({
+            setup() {
+                return () =>
+                    h("div", [
+                        h(GlobalRail),
+                        h(Sidebar, {
+                            open: navOpen.value,
+                            width: 280,
+                            isMobile: false,
+                            "onUpdate:open": (value: boolean) => {
+                                navOpen.value = value;
+                            },
+                        }),
+                    ]);
+            },
+        });
+        const wrapper = mount(host, {
+            global: {
+                plugins: [i18n],
+                stubs: { Teleport: { template: "<div><slot /></div>" } },
+            },
+        });
+        await flushPromises();
+
+        expect(
+            wrapper.get('[data-testid="global-rail-module-workbench"]').attributes("data-active"),
+        ).toBe("true");
+        expect(wrapper.find('[data-testid="sidebar-collapsed-strip"]').exists()).toBe(true);
+        const globalToggle = wrapper.get('[data-testid="global-rail-toggle"]');
+
+        await globalToggle.trigger("click");
+        await flushPromises();
+        expect(useGlobalRailState().value.open).toBe(true);
+        expect(navOpen.value).toBe(false);
+
+        await wrapper.get('[data-testid="sidebar-expand"]').trigger("click");
+        await flushPromises();
+        expect(navOpen.value).toBe(true);
+        expect(useGlobalRailState().value.open).toBe(true);
+
+        await wrapper.get('[data-testid="global-rail-toggle"]').trigger("click");
+        await flushPromises();
+        expect(useGlobalRailState().value.open).toBe(false);
+        expect(navOpen.value).toBe(true);
+        wrapper.unmount();
     });
 });

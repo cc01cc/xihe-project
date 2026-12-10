@@ -24,14 +24,11 @@ const props = defineProps<{
     open: boolean;
     /** 成员直接挂载单元的名字；task-1474 写操作护栏，false 隐藏按钮，原因常驻显示。 */
     unitName: string;
-    canChangeRole?: boolean;
     canRemove?: boolean;
     blockedReason?: string;
 }>();
 const emit = defineEmits<{
     "update:open": [boolean];
-    /** task-136：动作交给页面写窗口，本抽屉不发请求。 */
-    "change-role": [member: ApiOrgUnitMember];
     remove: [member: ApiOrgUnitMember];
     /** 子区块（如 Agent clone）写成功；宿主列表需重新读面。 */
     changed: [];
@@ -123,21 +120,6 @@ const kindLabel = computed(() =>
                 >
                     <h3 class="text-sm font-semibold">{{ t("orgMembers.detailActionsTitle") }}</h3>
                     <div class="flex flex-wrap items-center gap-2">
-                        <Button
-                            v-if="
-                                member?.memberKind === 'human' &&
-                                member.orgUnitId &&
-                                canChangeRole !== false
-                            "
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            data-testid="org-member-detail-change-role"
-                            :disabled="!member"
-                            @click="member && emit('change-role', member)"
-                        >
-                            {{ t("orgMembers.detailActionChangeRole") }}
-                        </Button>
                         <Button
                             v-if="member?.orgUnitId && canRemove !== false"
                             type="button"

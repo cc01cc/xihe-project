@@ -81,10 +81,8 @@ function changePage(delta: number) {
     void load(next);
 }
 
-function sourceOf(entry: AuditInstanceEntry): string | null {
-    return entry.entryType === "config_audit"
-        ? t("settings.auditInstanceSourceConfig")
-        : entry.detail || t("settings.auditInstanceNoDetail");
+function detailOf(entry: AuditInstanceEntry): string {
+    return entry.detail || t("settings.auditInstanceNoDetail");
 }
 
 function formatTime(value?: string | null): string {
@@ -259,12 +257,31 @@ onMounted(() => {
                         <dt class="text-xs text-muted-foreground">{{ t("settings.auditKind") }}</dt>
                         <dd class="mt-1">{{ auditEntryTypeLabel(t, selectedEntry) }}</dd>
                     </div>
+                    <div>
+                        <dt class="text-xs text-muted-foreground">
+                            {{ t("settings.auditSource") }}
+                        </dt>
+                        <dd class="mt-1 break-all font-mono text-xs">
+                            {{ selectedEntry.source }}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-muted-foreground">
+                            {{ t("settings.auditRequestId") }}
+                        </dt>
+                        <dd class="mt-1 break-all font-mono text-xs">
+                            {{
+                                selectedEntry.requestId ||
+                                t("settings.auditRequestIdUnavailable")
+                            }}
+                        </dd>
+                    </div>
                     <div class="sm:col-span-2">
                         <dt class="text-xs text-muted-foreground">
                             {{ t("settings.auditItems") }}
                         </dt>
                         <dd class="mt-1 break-all font-mono text-xs">
-                            {{ sourceOf(selectedEntry) }}
+                            {{ detailOf(selectedEntry) }}
                         </dd>
                     </div>
                     <div v-if="selectedEntry.entryType === 'config_audit'" class="sm:col-span-2">

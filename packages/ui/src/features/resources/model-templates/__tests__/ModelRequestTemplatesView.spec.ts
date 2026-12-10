@@ -199,7 +199,34 @@ describe("ModelRequestTemplatesView", () => {
         expect(wrapper.get('[data-testid="model-template-diff"]').attributes("data-base")).toBe(
             "builtin",
         );
-        expect(wrapper.find('[data-testid="model-template-raw-json"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="model-template-body"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="model-template-body-copy"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="model-template-raw-json"]').exists()).toBe(false);
+        const helpPanel = wrapper.get('[data-testid="model-template-help"]');
+        const helpPanelElement = helpPanel.element as HTMLDetailsElement;
+        expect(helpPanelElement.open).toBe(false);
+        await helpPanel.get("summary").trigger("click");
+        expect(helpPanelElement.open).toBe(true);
+        const tokenPrefix = String.fromCharCode(36) + "{xh.";
+        for (const variable of [
+            "model",
+            "user_input",
+            "conversation_history",
+            "skill_catalog",
+            "agent_instructions",
+            "agent_memory",
+        ]) {
+            expect(helpPanel.text()).toContain(tokenPrefix + variable + "}");
+        }
+        for (const sample of ['"test-model"', '"hi"', "HIST", "SKILLS", "SYS", "MEMORY"]) {
+            expect(helpPanel.text()).toContain(sample);
+        }
+        expect(
+            wrapper
+                .get('[data-testid="model-template-diff"]')
+                .element.closest("details")
+                ?.getAttribute("open"),
+        ).toBeNull();
         expect(wrapper.find('[data-testid="probe-stub"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="model-template-copy"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="model-template-edit"]').exists()).toBe(true);

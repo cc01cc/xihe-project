@@ -750,6 +750,7 @@
                 "overviewEnvironmentUnknownMode",
                 "overviewExecutionModeLine",
                 "overviewMembersHeading",
+                "overviewGuardCount",
                 "overviewMembersHidden",
                 "overviewSessionsHeading",
                 "overviewRecentSessions",

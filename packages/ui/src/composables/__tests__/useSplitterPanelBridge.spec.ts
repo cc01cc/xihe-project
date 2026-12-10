@@ -24,6 +24,33 @@ function makePanel(): Panel {
     };
 }
 
+describe("useSplitterPanelBridge — live panel geometry gate", () => {
+    it("does not call reka while the current instance reports layout unavailable", () => {
+        const host = mountHost({ width: 240, identityWidths: true });
+        host.panel.isLayoutReady = vi.fn<() => boolean>(() => false);
+        expect(host.bridge.resizeToWidth(300)).toBe(false);
+        expect(host.bridge.collapse()).toBe(false);
+        expect(host.bridge.expand()).toBe(false);
+        expect(host.panel.resize).not.toHaveBeenCalled();
+        expect(host.panel.collapse).not.toHaveBeenCalled();
+        expect(host.panel.expand).not.toHaveBeenCalled();
+        expect(host.bridge.dropped.value).toBe(0);
+        expect(host.bridge.pendingCount.value).toBe(3);
+    });
+
+    it("replays queued intents once the current instance becomes driveable", () => {
+        const host = mountHost({ width: 240, identityWidths: true });
+        host.panel.isLayoutReady = vi.fn<() => boolean>(() => false);
+        host.bridge.resizeToWidth(300);
+        host.bridge.collapse();
+        host.panel.isLayoutReady = vi.fn<() => boolean>(() => true);
+        host.bridge.onResize(20);
+        expect(host.panel.resize).toHaveBeenCalledWith(300);
+        expect(host.panel.collapse).toHaveBeenCalledTimes(1);
+        expect(host.bridge.pendingCount.value).toBe(0);
+    });
+});
+
 function mountHost(opts: {
     width?: number;
     viewport?: number;

@@ -140,7 +140,8 @@ test("@host PLAN-0337 Workspace approval mode is set in Settings and survives a 
         page.waitForRequest(
             (req) =>
                 req.method() === "PUT" &&
-                req.url().includes("/api/v1/config/workspace/approval-policy"),
+                new URL(req.url()).pathname ===
+                    `/api/v1/workspaces/${auth.workspaceId}/config/approval-policy`,
         ),
         (async () => {
             await modeSelect.selectOption("auto");

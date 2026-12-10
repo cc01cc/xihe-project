@@ -911,20 +911,6 @@ describe("api.decideChatApproval", () => {
         expect(result.rule?.resource).toBe("src/**");
     });
 
-    it("keeps the legacy boolean body available for compatibility", async () => {
-        fetchSpy.mockResolvedValueOnce({
-            ok: true,
-            json: () =>
-                Promise.resolve({ status: "accepted", requestId: APPROVAL_ID_2, approved: false }),
-        } as Response);
-
-        await api.decideChatApproval(APPROVAL_ID_2, false);
-
-        expect(fetchSpy).toHaveBeenCalledWith(
-            `/api/v1/chat/approvals/${APPROVAL_ID_2}/decision`,
-            expect.objectContaining({ body: JSON.stringify({ approved: false }) }),
-        );
-    });
 });
 
 describe("api.getPendingApprovals", () => {
@@ -2227,6 +2213,49 @@ describe("workspace header (PLAN-0559)", () => {
         writeActiveRouteWorkspaceId("ws-a");
         sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: "ws-b" }));
         expect(apiAuthHeaders()["X-Workspace-Id"]).toBe("ws-a");
+    });
+
+    it("lists workspaces after login without inheriting a stale tab workspace while explicit reads keep the header", async () => {
+        const staleWorkspaceId = "71a824cc-ef00-4158-8751-4788a9ff8616";
+        const freshWorkspaceId = "41c2e6fd-0a19-4559-a3bc-1907ee2bb263";
+        sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: staleWorkspaceId }));
+        fetchSpy
+            .mockResolvedValueOnce({
+                ok: true,
+                status: 200,
+                json: () =>
+                    Promise.resolve({
+                        accessToken: "fresh-token",
+                        user: { id: "user-1", email: "admin@xihe.local" },
+                    }),
+            } as Response)
+            .mockResolvedValueOnce({
+                ok: true,
+                status: 200,
+                json: () =>
+                    Promise.resolve([
+                        { id: freshWorkspaceId, name: "Default workspace" },
+                    ]),
+            } as Response)
+            .mockResolvedValueOnce({
+                ok: true,
+                status: 200,
+                json: () =>
+                    Promise.resolve({ id: freshWorkspaceId, name: "Default workspace" }),
+            } as Response);
+
+        await api.login("admin@xihe.local", TEST_PASSWORD);
+        const workspaces = await api.listWorkspaces();
+        await api.getWorkspace(freshWorkspaceId);
+
+        const workspaceListInit = fetchSpy.mock.calls[1]?.[1] as RequestInit;
+        const workspaceReadInit = fetchSpy.mock.calls[2]?.[1] as RequestInit;
+        expect(fetchSpy.mock.calls[1]?.[0]).toBe("/api/v1/workspaces");
+        expect(workspaces.map(({ id }) => id)).toEqual([freshWorkspaceId]);
+        expect((workspaceListInit.headers as Record<string, string>)["X-Workspace-Id"]).toBeUndefined();
+        expect((workspaceReadInit.headers as Record<string, string>)["X-Workspace-Id"]).toBe(
+            freshWorkspaceId,
+        );
     });
 
     it("sends the tab workspace on refresh and keeps the tab key", async () => {

@@ -1068,6 +1068,60 @@ describe("CalendarView", () => {
         ).toBe("full_details");
     });
 
+    it("renders each Agent calendar by its full subject name", async () => {
+        const longAgentName = "DecisionGuard 的日历用于查看完整审批与运行窗口";
+        mockedRequest.mockImplementation((async (path: string) => {
+            if (path.startsWith("/calendar/events?")) return { events: [] };
+            if (path.includes("/calendar/availability?")) return { blocks: [] };
+            if (path === "/calendar/calendars")
+                return calendarsResponse(
+                    calendar({
+                        id: "cal-agent-lead",
+                        name: "Lead 的日历",
+                        ownerPrincipalKind: "agent",
+                        ownerPrincipalId: "agent-lead",
+                        accessGroup: "agent",
+                        writeEvents: false,
+                        defaultCalendar: false,
+                    }),
+                    calendar({
+                        id: "cal-agent-worker",
+                        name: "WorkerA 的日历",
+                        ownerPrincipalKind: "agent",
+                        ownerPrincipalId: "agent-worker",
+                        accessGroup: "agent",
+                        writeEvents: false,
+                        defaultCalendar: false,
+                    }),
+                    calendar({
+                        id: "cal-agent-long",
+                        name: longAgentName,
+                        ownerPrincipalKind: "agent",
+                        ownerPrincipalId: "agent-long",
+                        accessGroup: "agent",
+                        writeEvents: false,
+                        defaultCalendar: false,
+                    }),
+                );
+            return event();
+        }) as never);
+
+        const view = await mountView();
+        const agents = view.get('[data-testid="calendar-subscription-group-agent"]');
+
+        expect(agents.text()).toContain("Lead 的日历");
+        expect(agents.text()).toContain("WorkerA 的日历");
+        expect(agents.text()).toContain(longAgentName);
+        expect(agents.findAll("[data-calendar-id]")).toHaveLength(3);
+        expect(agents.text()).not.toContain("agent calendar");
+        expect(
+            agents
+                .get('[data-testid="calendar-source-cal-agent-long"]')
+                .find("span.flex-1")
+                .classes(),
+        ).not.toContain("truncate");
+    });
+
     it("renders all four effective visibility labels in both locales", async () => {
         mockedRequest.mockImplementation((async (path: string) => {
             if (path.startsWith("/calendar/events?")) return { events: [] };

@@ -647,13 +647,6 @@ test.describe.serial("@host headed walkthrough — real user scenarios S1–S8",
         });
     });
 
-    // ── S7：已并入 S6（同一浏览器上下文内验证刷新；单独 test 会换 context，断言对象就错了）
-    test("S7@host 刷新后会话与消息仍在，不需要重新登录（已并入 S6 同上下文）", async () => {
-        test.skip(
-            true,
-            "S7 已并入 S6：刷新必须在同一浏览器上下文内验证；Playwright 每个 test 默认新 context，单跑 S7 只能验证'新浏览器需要登录'。",
-        );
-    });
     // ── S8：冻结能力的用户可见性（UI + API 两侧）────────────────────────────
     test("S8@host 冻结能力对用户透明：UI 无可选 managed_import，API 返回 409", async ({
         page,

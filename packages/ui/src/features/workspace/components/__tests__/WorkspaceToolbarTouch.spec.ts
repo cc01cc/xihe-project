@@ -59,6 +59,15 @@ async function mountToolbar() {
 }
 
 describe("WorkspaceToolbar 触控（task-57 / D-206）", () => {
+    it("移动端溢出菜单的审计入口触发审计并关闭菜单", async () => {
+        const wrapper = await mountToolbar();
+        await wrapper.get('[data-testid="workspace-toolbar-more-mobile"]').trigger("click");
+        await wrapper.get('[data-testid="workspace-toolbar-more-audit"]').trigger("click");
+        expect(wrapper.emitted("toggleAudit")).toHaveLength(1);
+        expect(wrapper.find('[data-testid="workspace-toolbar-more-menu"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
+
     it("菜单入口都带 min-h-12（4px 栅格 = 48px，D-206 口径的同一 token）", async () => {
         const wrapper = await mountToolbar();
         await wrapper.get('[data-testid="workspace-toolbar-more-mobile"]').trigger("click");

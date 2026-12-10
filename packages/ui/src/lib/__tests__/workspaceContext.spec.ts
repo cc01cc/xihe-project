@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
     clearTabWorkspace,
-    migrateLegacyWorkspace,
     readActiveRouteWorkspaceId,
     readActiveWorkspaceId,
     readTabWorkspace,
@@ -32,19 +31,11 @@ describe("workspaceContext", () => {
         expect(readTabWorkspace()).toMatchObject({ id: "ws-2", name: "One" });
     });
 
-    it("migrates the legacy localStorage value once and removes it", () => {
+    it("does not read or migrate a legacy localStorage value", () => {
         localStorage.setItem("xihe-workspace", JSON.stringify({ id: "legacy", name: "L" }));
-        migrateLegacyWorkspace();
-        expect(readTabWorkspaceId()).toBe("legacy");
-        expect(localStorage.getItem("xihe-workspace")).toBeNull();
-    });
-
-    it("does not overwrite an existing tab workspace during migration", () => {
-        writeTabWorkspace({ id: "tab", name: "T" });
-        localStorage.setItem("xihe-workspace", JSON.stringify({ id: "legacy" }));
-        migrateLegacyWorkspace();
-        expect(readTabWorkspaceId()).toBe("tab");
-        expect(localStorage.getItem("xihe-workspace")).toBeNull();
+        expect(readTabWorkspaceId()).toBeNull();
+        expect(sessionStorage.getItem("xihe-workspace")).toBeNull();
+        expect(localStorage.getItem("xihe-workspace")).toContain("legacy");
     });
 
     it("clears the tab key", () => {

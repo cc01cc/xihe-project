@@ -15,10 +15,8 @@ import { DataTable } from "../../../components/ui/table";
 import {
     api,
     ApiError,
-    type ApiBindingRow,
     type ApiOrgUnitMember,
     type ApiOrgUnitNode,
-    type ApiPreset,
 } from "../../../composables/api";
 import {
     classifyOrgTreeError,
@@ -39,7 +37,6 @@ import OrgMemberFilterBar from "./OrgMemberFilterBar.vue";
 import OrgMemberMoveDialog from "./OrgMemberMoveDialog.vue";
 import OrgMemberReasonHint from "./OrgMemberReasonHint.vue";
 import OrgMemberRemoveDialog from "./OrgMemberRemoveDialog.vue";
-import OrgMemberRoleCell from "./OrgMemberRoleCell.vue";
 import OrgUnitMemberAttachRow from "./OrgUnitMemberAttachRow.vue";
 import OrgUnitMemberCreateRow from "./OrgUnitMemberCreateRow.vue";
 
@@ -133,20 +130,6 @@ const movingMember = ref<ApiOrgUnitMember | null>(null);
 const movingBusy = ref(false);
 const movingProblem = ref("");
 
-const instanceBindings = ref<ApiBindingRow[]>([]);
-const presets = ref<ApiPreset[]>([]);
-const rolesState = ref<"idle" | "loading" | "gated" | "error" | "ready">("idle");
-const roleEditMemberId = ref<string | null>(null);
-const roleBusyId = ref<string | null>(null);
-const roleProblemByMember = ref<Record<string, string>>({});
-
-const rolePresetOptions = computed(() =>
-    presets.value.map((preset) => ({
-        id: preset.id,
-        name: preset.displayName || preset.name,
-    })),
-);
-
 function problemText(cause: unknown): string {
     if (cause instanceof ApiError) {
         const detail = cause.problem.detail ?? cause.message;
@@ -155,63 +138,15 @@ function problemText(cause: unknown): string {
     return String(cause);
 }
 
-async function loadRoles(): Promise<void> {
-    if (!props.unit) {
-        rolesState.value = "idle";
-        return;
-    }
-    rolesState.value = "loading";
-    try {
-        await auth.ensureSelfPermissions();
-        if (!auth.canManageRoles) {
-            instanceBindings.value = [];
-            presets.value = [];
-            rolesState.value = "gated";
-            return;
-        }
-        const [set, catalog] = await Promise.all([api.getBindings("instance"), api.listPresets()]);
-        instanceBindings.value = set.bindings;
-        presets.value = catalog;
-        rolesState.value = "ready";
-    } catch {
-        instanceBindings.value = [];
-        presets.value = [];
-        rolesState.value = "error";
-    }
-}
-
-watch(
-    () => [props.unit?.id, props.refreshToken],
-    () => void loadRoles(),
-    { immediate: true },
-);
-
 watch(
     () => props.unit?.id,
     () => {
         createOpen.value = false;
         attachOpen.value = false;
         removingMember.value = null;
-        roleEditMemberId.value = null;
         detailOpen.value = false;
     },
 );
-
-watch(detailOpen, (open) => {
-    if (!open) void loadRoles();
-});
-
-function rolesFor(member: ApiOrgUnitMember): Array<{ id: string; name: string }> {
-    return instanceBindings.value
-        .filter((row) => row.subjectId === member.memberId)
-        .map((row) => ({
-            id: row.roleId,
-            name:
-                row.roleName ||
-                presets.value.find((preset) => preset.id === row.roleId)?.displayName ||
-                row.roleId,
-        }));
-}
 
 const {
     isSelf,
@@ -219,24 +154,18 @@ const {
     isSystemPreset,
     moveReason,
     removeReason,
-    roleReason,
     detailBlockedReason,
     batchMoveBlockedReason,
-    batchRoleBlockedReason,
-} = useOrgMemberGuards({ auth, rolesState, instanceBindings });
+} = useOrgMemberGuards({ auth });
 
 const {
     search,
     kindFilter,
     unitFilter,
-    roleFilter,
     sortDir,
     columns,
     kindOptions,
     unitOptions,
-    roleOptions,
-    roleFilterDisabled,
-    roleFilterReason,
     filteredMembers,
     toggleNameSort,
     selectedKeys,
@@ -249,23 +178,16 @@ const {
     clearBatchResults,
     moveSelected,
     removeSelected,
-    changeRoleSelected,
     unitChoices,
     unitChoicesState,
     loadUnitChoices,
 } = useOrgMemberTable({
     members,
     unit: computed(() => props.unit),
-    rolesFor,
-    rolePresets: rolePresetOptions,
-    rolesState,
-    instanceBindings,
     onReload: load,
-    onRolesReload: loadRoles,
     guard: (member) => ({
         move: moveReason(member),
         remove: removeReason(member),
-        role: roleReason(member),
     }),
     selectable: (member) => !isSelf(member),
 });
@@ -314,7 +236,6 @@ async function confirmMoveMember(unitId: string): Promise<void> {
         });
         movingMember.value = null;
         await load();
-        await loadRoles();
     } catch (cause) {
         movingProblem.value = problemText(cause);
     } finally {
@@ -322,54 +243,12 @@ async function confirmMoveMember(unitId: string): Promise<void> {
     }
 }
 
-function onRoleOpenChange(member: ApiOrgUnitMember, value: boolean): void {
-    if (value) roleEditMemberId.value = member.memberId;
-    else if (roleEditMemberId.value === member.memberId) roleEditMemberId.value = null;
-}
-
-async function onRoleSave(member: ApiOrgUnitMember, roleIds: string[]): Promise<void> {
-    if (!auth.canManageRoles) return;
-    roleBusyId.value = member.memberId;
-    const nextProblems = { ...roleProblemByMember.value };
-    delete nextProblems[member.memberId];
-    roleProblemByMember.value = nextProblems;
-    try {
-        const subjectType =
-            instanceBindings.value.find((row) => row.subjectId === member.memberId)?.subjectType ??
-            (member.memberKind === "human" ? "user" : "agent_principal");
-        const kept = instanceBindings.value
-            .filter((row) => row.subjectId !== member.memberId)
-            .map((row) => ({
-                subjectType: row.subjectType,
-                subjectId: row.subjectId,
-                roleId: row.roleId,
-            }));
-        const mine = roleIds.map((roleId) => ({
-            subjectType,
-            subjectId: member.memberId,
-            roleId,
-        }));
-        await api.replaceBindings("instance", null, [...kept, ...mine]);
-        await loadRoles();
-        roleEditMemberId.value = null;
-    } catch (cause) {
-        roleProblemByMember.value = {
-            ...roleProblemByMember.value,
-            [member.memberId]: problemText(cause),
-        };
-    } finally {
-        roleBusyId.value = null;
-    }
-}
-
 function onMemberCreated(): void {
     void load();
-    void loadRoles();
 }
 
 function onMemberAttached(): void {
     void load();
-    void loadRoles();
 }
 
 function beginRemove(member: ApiOrgUnitMember): void {
@@ -386,7 +265,6 @@ async function confirmRemove(): Promise<void> {
         await api.removeOrgUnitMember(member.orgUnitId, member.memberId, member.memberKind);
         removingMember.value = null;
         await load();
-        await loadRoles();
     } catch (cause) {
         removeProblem.value = problemText(cause);
     } finally {
@@ -401,12 +279,6 @@ function openDetail(member: OrgMemberRow) {
 }
 
 defineExpose({ openDetail });
-
-function onDetailChangeRole(member: ApiOrgUnitMember): void {
-    if (member.memberKind !== "human") return;
-    detailOpen.value = false;
-    roleEditMemberId.value = member.memberId;
-}
 
 function onDetailRemove(member: ApiOrgUnitMember): void {
     detailOpen.value = false;
@@ -518,16 +390,11 @@ const errorDesc = computed(() =>
                             :search="search"
                             :kind="kindFilter"
                             :unit="unitFilter"
-                            :role="roleFilter"
                             :kind-options="kindOptions"
                             :unit-options="unitOptions"
-                            :role-options="roleOptions"
-                            :role-disabled="roleFilterDisabled"
-                            :role-reason="roleFilterReason"
                             @update:search="search = $event"
                             @update:kind="kindFilter = $event"
                             @update:unit="unitFilter = $event"
-                            @update:role="roleFilter = $event"
                         />
                     </template>
                     <template #toolbar>
@@ -537,13 +404,10 @@ const errorDesc = computed(() =>
                             :results="batchResults"
                             :unit-choices="unitChoices"
                             :unit-choices-state="unitChoicesState"
-                            :role-options="rolePresetOptions"
                             :move-blocked-reason="batchMoveBlockedReason"
                             :remove-blocked-reason="batchMoveBlockedReason"
-                            :role-blocked-reason="batchRoleBlockedReason"
                             @move="moveSelected"
                             @remove="removeSelected"
-                            @change-role="changeRoleSelected"
                             @load-units="loadUnitChoices(true)"
                             @clear-results="clearBatchResults"
                         />
@@ -600,19 +464,17 @@ const errorDesc = computed(() =>
                             {{ memberUnitLabel(row) }}
                         </span>
                     </template>
-                    <template #cell-role="{ row }">
-                        <OrgMemberRoleCell
-                            :member="row"
-                            :roles="rolesFor(row)"
-                            :presets="rolePresetOptions"
-                            :state="rolesState"
-                            :busy="roleBusyId === row.memberId"
-                            :problem="roleProblemByMember[row.memberId]"
-                            :open="roleEditMemberId === row.memberId"
-                            :blocked-reason="roleReason(row) || undefined"
-                            @save="onRoleSave(row, $event)"
-                            @update:open="onRoleOpenChange(row, $event)"
-                        />
+                    <template #cell-workspaceScope="{ row }">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            class="px-0 text-xs"
+                            :data-testid="'org-member-workspace-scope-' + row.memberId"
+                            @click="openDetail(row)"
+                        >
+                            {{ t("orgMembers.workspaceScopeOpen") }}
+                        </Button>
                     </template>
                     <template #cell-actions="{ row }">
                         <div class="flex items-center justify-end gap-1 whitespace-nowrap">
@@ -733,11 +595,9 @@ const errorDesc = computed(() =>
             :member="detailMember"
             :open="detailOpen"
             :unit-name="detailUnitName"
-            :can-change-role="detailMember ? !roleReason(detailMember) : true"
             :can-remove="detailMember ? !removeReason(detailMember) : true"
             :blocked-reason="detailMember ? detailBlockedReason(detailMember) : ''"
             @update:open="detailOpen = $event"
-            @change-role="onDetailChangeRole"
             @remove="onDetailRemove"
             @changed="load()"
         />

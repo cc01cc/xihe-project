@@ -8,7 +8,6 @@ export interface TabWorkspace {
 }
 
 const STORAGE_KEY = "xihe-workspace";
-const LEGACY_KEY = "xihe-workspace";
 
 /**
  * `task-188` / `D-1565`：**失效信号**（不是值的镜像）。
@@ -121,28 +120,4 @@ export function clearTabWorkspace(): void {
     // 清上下文不是清显示缓存：已提交路由若仍是指向 A，也不得让后续请求继续带 A。
     activeRouteWorkspaceId = null;
     bumpTabWorkspaceRevision();
-}
-
-/**
- * PLAN-0559: the old build stored the selected workspace in localStorage, which
- * every tab shares. Seed the per-tab value once, then remove the legacy key so a
- * second tab can never be dragged back to the first tab's workspace.
- */
-export function migrateLegacyWorkspace(): void {
-    const store = storage();
-    if (!store) return;
-    try {
-        const legacyRaw = localStorage.getItem(LEGACY_KEY);
-        if (!legacyRaw) return;
-        if (!store.getItem(STORAGE_KEY)) {
-            const legacy = JSON.parse(legacyRaw) as Partial<TabWorkspace> | null;
-            if (legacy?.id) {
-                store.setItem(STORAGE_KEY, JSON.stringify({ id: legacy.id, name: legacy.name }));
-                bumpTabWorkspaceRevision();
-            }
-        }
-        localStorage.removeItem(LEGACY_KEY);
-    } catch {
-        localStorage.removeItem(LEGACY_KEY);
-    }
 }

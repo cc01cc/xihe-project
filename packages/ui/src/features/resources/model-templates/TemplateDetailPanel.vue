@@ -161,6 +161,8 @@ function referenceCountFor(version: number): number {
             <JsonSourceView :value="selectedRow.bodySource" test-id="model-template-body" />
         </section>
 
+        <TemplateSchemaHelp />
+
         <section
             v-if="componentsJson"
             data-testid="model-template-components"
@@ -177,7 +179,7 @@ function referenceCountFor(version: number): number {
             <JsonSourceView :value="componentsJson" test-id="model-template-components-json" />
         </section>
 
-        <details class="rounded-md border px-3 py-2 text-xs" open>
+        <details class="rounded-md border px-3 py-2 text-xs">
             <summary
                 class="flex cursor-pointer items-center gap-1.5 select-none text-sm font-medium"
             >
@@ -219,8 +221,6 @@ function referenceCountFor(version: number): number {
                 </div>
             </div>
         </details>
-
-        <TemplateSchemaHelp />
 
         <dl class="grid gap-2 rounded-md border bg-muted/20 p-3 text-xs sm:grid-cols-4">
             <div>
@@ -332,21 +332,6 @@ function referenceCountFor(version: number): number {
                 {{ t("resources.modelTemplates.effectiveBody") }}
             </p>
         </section>
-
-        <details data-testid="model-template-raw-json" class="rounded-md border px-3 py-2 text-xs">
-            <summary class="cursor-pointer select-none font-medium">
-                <BookOpen class="mr-1 inline size-3.5" aria-hidden="true" />
-                {{ t("resources.modelTemplates.rawJson") }}
-            </summary>
-            <p class="mt-1 text-muted-foreground">
-                {{ t("resources.modelTemplates.rawJsonHint") }}
-            </p>
-            <JsonSourceView
-                class="mt-2"
-                :value="selectedRow.bodySource"
-                test-id="model-template-raw-json-source"
-            />
-        </details>
 
         <div data-testid="model-template-probe">
             <ContextTemplatesPanelProbeBar

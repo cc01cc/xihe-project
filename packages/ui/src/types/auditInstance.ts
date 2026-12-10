@@ -16,6 +16,8 @@ export interface AuditInstanceEntry {
     domain?: string | null;
     configKey?: string | null;
     detail?: string | null;
+    source: "audit_logs" | "config_audit";
+    requestId: string | null;
 }
 
 export interface AuditInstanceListResponse {

@@ -183,7 +183,7 @@ async function expectWorkspaceModelDomainNotWritable(
     domain: string,
 ): Promise<void> {
     const response = await request.put(
-        `${CP_URL}/api/v1/config/workspace/${domain}?workspaceId=${ctx.workspaceId}`,
+        `${CP_URL}/api/v1/workspaces/${ctx.workspaceId}/config/${domain}`,
         {
             headers: ctx.headers,
             data: {

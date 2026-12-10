@@ -8,7 +8,7 @@ import { formatFileSize } from "../../lib/fileSize";
 import { validateField } from "../../lib/formValidation";
 import { humanizeTechnicalToken } from "../../lib/settingsDisplayLabels";
 import type { InstanceCredential } from "../../services/instanceResources";
-import type { useInstanceMcpRuntime } from "./useInstanceMcpRuntime";
+import type { NodeProxyMode, useInstanceMcpRuntime } from "./useInstanceMcpRuntime";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardContent } from "../ui/card";
@@ -59,6 +59,7 @@ const {
     nodeRuntimeCanInstall,
     nodeRuntimeProgress,
     nodeRuntimeVariant,
+    nodeRuntimeActionFailure,
     nodeProxySourceLabel,
     nodeProxyEndpoint,
     loadNodeRuntime,
@@ -141,6 +142,41 @@ function proxyModeLabel(mode: (typeof NODE_PROXY_MODES)[number]): string {
     if (mode === "direct") return t("settings.downloadProxy.modeDirect");
     return t("settings.downloadProxy.modeCustom");
 }
+
+function proxyModeHint(mode: (typeof NODE_PROXY_MODES)[number]): string {
+    if (mode === "system") return t("settings.downloadProxy.modeSystemHint");
+    if (mode === "direct") return t("settings.downloadProxy.modeDirectHint");
+    return t("settings.downloadProxy.modeCustomHint");
+}
+
+const nodeProxyScopeSummary = computed(() => {
+    const view = nodeProxy.value;
+    if (!view) return "";
+    if (nodeProxyPersistedMode.value === "system") {
+        return view.environment && view.environment !== "none"
+            ? t("settings.downloadProxy.systemResolved", { environment: view.environment })
+            : t("settings.downloadProxy.systemUnconfigured");
+    }
+    if (nodeProxyPersistedMode.value === "direct") return t("settings.downloadProxy.directBypass");
+    if (view.host) {
+        return t("settings.downloadProxy.customResolved", {
+            endpoint: nodeProxyEndpoint(view),
+            credential: view.credentialId
+                ? credentialLabel(view.credentialId)
+                : t("settings.downloadProxy.credentialNone"),
+        });
+    }
+    return t("settings.downloadProxy.customUnset");
+});
+const nodeProxyPersistedMode = computed<NodeProxyMode>(() => {
+    const selection = nodeProxy.value?.instanceDefaultSelection ?? nodeProxy.value?.selection;
+    if (selection === "direct") return "direct";
+    if (typeof selection === "string" && selection.startsWith("proxy:")) return "custom";
+    return "system";
+});
+const nodeProxyModeChanged = computed(
+    () => nodeProxy.value !== null && nodeProxyMode.value !== nodeProxyPersistedMode.value,
+);
 </script>
 
 <template>
@@ -148,11 +184,32 @@ function proxyModeLabel(mode: (typeof NODE_PROXY_MODES)[number]): string {
         v-if="nodeRuntimeCause"
         data-testid="instance-node-runtime-load-error"
         class="flex items-center justify-between gap-2 rounded-md border border-destructive/30 bg-background px-3 py-2 text-xs text-destructive"
+        role="alert"
     >
-        <span>{{ t("settings.instanceResources.actionFailed") }}</span>
+        <span class="min-w-0 break-words">{{ nodeRuntimeActionFailure.copy }}</span>
         <Button variant="ghost" size="sm" @click="loadNodeRuntime()">
             {{ t("settings.errorSurface.retry") }}
         </Button>
+        <Collapsible
+            v-if="nodeRuntimeActionFailure.code || nodeRuntimeActionFailure.technicalDetail"
+            class="w-full"
+        >
+            <CollapsibleTrigger as-child>
+                <button
+                    type="button"
+                    class="text-xs text-muted-foreground underline underline-offset-2"
+                    data-testid="instance-node-runtime-action-error-detail-toggle"
+                >
+                    {{ t("errors.technicalDetail") }}
+                </button>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+                <pre
+                    class="mt-1 max-h-32 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
+                    data-testid="instance-node-runtime-action-error-detail"
+                >{{ [nodeRuntimeActionFailure.code, nodeRuntimeActionFailure.technicalDetail].filter(Boolean).join(": ") }}</pre>
+            </CollapsibleContent>
+        </Collapsible>
     </p>
 
     <Card data-testid="instance-node-runtime">
@@ -333,6 +390,44 @@ function proxyModeLabel(mode: (typeof NODE_PROXY_MODES)[number]): string {
                         {{ t("settings.errorSurface.retry") }}
                     </Button>
                 </p>
+                <div
+                    v-if="nodeProxy"
+                    data-testid="instance-node-download-proxy-effective"
+                    class="mt-3 rounded-md bg-muted/40 px-3 py-2 text-xs"
+                >
+                    <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                        <span class="text-muted-foreground">
+                            {{ t("settings.downloadProxy.effective") }}
+                        </span>
+                        <span
+                            class="font-medium"
+                            data-testid="instance-node-download-proxy-effective-mode"
+                        >
+                            {{ proxyModeLabel(nodeProxyPersistedMode) }}
+                        </span>
+                        <span class="text-muted-foreground">·</span>
+                        <span data-testid="instance-node-download-proxy-effective-source">
+                            {{ nodeProxySourceLabel(nodeProxy.source) }}
+                        </span>
+                        <span
+                            v-if="nodeProxyModeChanged"
+                            data-testid="instance-node-download-proxy-unsaved"
+                            class="rounded bg-background px-1.5 py-0.5 ring-1 ring-border ring-inset text-muted-foreground"
+                        >
+                            {{
+                                t("settings.downloadProxy.unsavedSelection", {
+                                    mode: proxyModeLabel(nodeProxyMode),
+                                })
+                            }}
+                        </span>
+                    </div>
+                    <p
+                        class="mt-1 text-muted-foreground"
+                        data-testid="instance-node-download-proxy-effective-summary"
+                    >
+                        {{ nodeProxyScopeSummary }}
+                    </p>
+                </div>
                 <fieldset
                     v-if="nodeProxy"
                     class="mt-3 grid gap-2 sm:grid-cols-3"
@@ -361,7 +456,12 @@ function proxyModeLabel(mode: (typeof NODE_PROXY_MODES)[number]): string {
                             :data-testid="`instance-node-download-proxy-mode-${mode}`"
                             @change="selectNodeProxyMode(mode)"
                         />
-                        <span class="font-medium">{{ proxyModeLabel(mode) }}</span>
+                        <span class="min-w-0">
+                            <span class="block font-medium">{{ proxyModeLabel(mode) }}</span>
+                            <span class="mt-0.5 block text-muted-foreground">
+                                {{ proxyModeHint(mode) }}
+                            </span>
+                        </span>
                     </label>
                 </fieldset>
                 <dl v-if="nodeProxy" class="mt-2 grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-xs">
@@ -499,14 +599,16 @@ function proxyModeLabel(mode: (typeof NODE_PROXY_MODES)[number]): string {
                         />
                     </label>
                     <div class="sm:col-span-2">
-                        <Button
-                            type="submit"
-                            size="sm"
-                            data-testid="instance-node-download-proxy-save"
-                            :disabled="nodeProxySubmitting || !nodeProxyEntryValid"
-                        >
-                            {{ t("settings.downloadProxy.entrySubmit") }}
-                        </Button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <Button
+                                type="submit"
+                                size="sm"
+                                data-testid="instance-node-download-proxy-save"
+                                :disabled="nodeProxySubmitting || !nodeProxyEntryValid"
+                            >
+                                {{ t("settings.downloadProxy.entrySubmit") }}
+                            </Button>
+                        </div>
                     </div>
                 </form>
             </section>

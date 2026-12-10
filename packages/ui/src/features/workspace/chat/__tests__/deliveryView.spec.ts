@@ -83,6 +83,14 @@ describe("mentionParticipantIds (PLAN-0659 T1.3)", () => {
 describe("resolveDelivery (PLAN-0659 T1.3)", () => {
     const base = { role: "user" as const, unknownNameLabel: "未知用户", roster: ROSTER };
 
+    it("resolves a wire mention followed by a separator without an unresolved marker", () => {
+        const worker = { ...ALPHA, participantId: "part-worker", displayName: "WorkerA" };
+        const content = "@WorkerA 复验";
+        expect(mentionParticipantIds(content, [worker])).toEqual(["part-worker"]);
+        expect(resolveDelivery({ ...base, roster: [worker], content, delivery: { unresolved: [] } }))
+            .toEqual({ to: [], mentions: ["WorkerA"], cc: [], unresolved: [] });
+    });
+
     it("renders the three states with display names, deduping @ out of the cc list", () => {
         const resolved = resolveDelivery({
             ...base,

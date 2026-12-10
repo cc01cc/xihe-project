@@ -408,7 +408,7 @@ test("@host credential manager — UI registration, role block, binding, lease u
 
     // --- T4.1 ④ 租约 use：manual ask → 审批 → 交付 ---
     const policyResponse = await request.put(
-        `${CP_URL}/api/v1/config/workspace/approval-policy?workspaceId=${wsId}`,
+        `${CP_URL}/api/v1/workspaces/${wsId}/config/approval-policy`,
         {
             headers: authHeaders,
             data: { mode: "manual", askActionClasses: JSON.stringify(["credential_use"]) },

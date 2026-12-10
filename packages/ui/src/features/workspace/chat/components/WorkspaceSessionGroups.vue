@@ -36,9 +36,9 @@ import type { Session } from "../../../../types";
 import { useAuthStore } from "../../../../stores/auth";
 import { useSessionStore } from "../../../../stores/session";
 import { sessionDisplayTitle } from "../../lib/sessionTitle";
+import { SEEDED_DEFAULT_WORKSPACE_NAME, workspaceDisplayName } from "../../../../lib/workspaceName";
 import { useUserLayoutState } from "../../../../composables/useUserLayout";
 import { writeTabWorkspace } from "../../../../lib/workspaceContext";
-import { workspaceDisplayName } from "../../../../lib/workspaceName";
 import { workspaceSessionPath, workspacePath, workspaceSettingsPath } from "../../../../lib/routes";
 import { logger } from "../../../../lib/logger";
 import { causeErrorToastText } from "../../../../lib/errorMessages";
@@ -79,6 +79,7 @@ const emit = defineEmits<{
 const workspaces = ref<ApiWorkspace[]>([]);
 const listLoading = ref(true);
 const listError = ref<string | null>(null);
+const listWarning = ref<string | null>(null);
 /** 已展开的分组（workspace id）。首屏只展开「当前/最近」那一组。 */
 const expanded = ref<string[]>([]);
 const loadingGroups = ref<Record<string, boolean>>({});
@@ -110,6 +111,21 @@ const orderedWorkspaces = computed<ApiWorkspace[]>(() => {
 });
 
 const isCurrentGroup = (workspaceId: string): boolean => workspaceId === currentWorkspaceId.value;
+
+function isSeededDefaultWorkspace(workspace: ApiWorkspace): boolean {
+    return workspace.name === SEEDED_DEFAULT_WORKSPACE_NAME;
+}
+
+function workspaceDirectoryHint(workspace: ApiWorkspace): string {
+    if (
+        workspace.workspaceRole === "OWNER" &&
+        typeof workspace.hostPath === "string" &&
+        workspace.hostPath.trim()
+    ) {
+        return t("sidebar.defaultWorkspaceDirectory", { path: workspace.hostPath });
+    }
+    return t("sidebar.defaultWorkspaceDirectoryRecommended");
+}
 
 const isExpanded = (workspaceId: string): boolean => expanded.value.includes(workspaceId);
 
@@ -254,10 +270,21 @@ const renderedSessionCount = computed(() => {
 async function loadWorkspaces(): Promise<void> {
     listLoading.value = true;
     listError.value = null;
+    listWarning.value = null;
     try {
         workspaces.value = await api.listWorkspaces();
     } catch (cause) {
-        listError.value = causeErrorToastText(t, cause, t("sidebar.groupsFailed"));
+        const error = causeErrorToastText(t, cause, t("sidebar.groupsFailed"));
+        const currentWorkspace = auth.workspace;
+        if (currentWorkspace) {
+            workspaces.value = [
+                ...workspaces.value.filter((workspace) => workspace.id !== currentWorkspace.id),
+                currentWorkspace,
+            ];
+            listWarning.value = error;
+        } else {
+            listError.value = error;
+        }
         logger.error("Load workspaces for the sidebar groups failed", cause);
     } finally {
         listLoading.value = false;
@@ -492,6 +519,22 @@ defineExpose({
         </div>
 
         <template v-else>
+            <div
+                v-if="listWarning"
+                data-testid="sidebar-groups-warning"
+                class="mx-1 mb-2 flex items-start justify-between gap-2 rounded-md border border-amber-500/40 px-2 py-1.5 text-xs text-muted-foreground"
+                role="status"
+            >
+                <span class="min-w-0">{{ listWarning }}</span>
+                <button
+                    type="button"
+                    data-testid="sidebar-groups-warning-retry"
+                    class="shrink-0 underline underline-offset-2"
+                    @click="loadWorkspaces"
+                >
+                    {{ t("common.retry") }}
+                </button>
+            </div>
             <!-- task-373 / `D-1236`：独立会话**在最上** —— `D-1754` ③（用户 2026-11-17 裁定「上提」，
                  该条明写作废 `D-1221` ①「位置：列表末尾」）。为 0 隐藏；读失败仍渲染 + 重试。 -->
             <section v-if="showStandalone" data-testid="sidebar-standalone-group" class="mb-1">
@@ -658,6 +701,13 @@ defineExpose({
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
+                <p
+                    v-if="isSeededDefaultWorkspace(workspace)"
+                    :data-testid="`sidebar-workspace-directory-${workspace.id}`"
+                    class="break-all px-7 pb-1 text-[10px] leading-snug text-muted-foreground"
+                >
+                    {{ workspaceDirectoryHint(workspace) }}
+                </p>
 
                 <div
                     v-if="showSessions && isExpanded(workspace.id)"

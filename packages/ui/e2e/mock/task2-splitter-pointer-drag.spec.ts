@@ -18,8 +18,7 @@
  *     —— task-2 修的那个失效机制（函数 ref 每 patch 回调 ⇒ 每帧 bootstrap ⇒ 把 reka 刚应用的
  *     增量撤回去）在这条路径上**依然存在**；
  *   · ⇒ 通用判据（拖拽每点生效 + 每点恰 1 次 layout 写入 + release 落盘 + 键盘步长不是 reka 的
- *     百分比默认值）**改断对象后仍可判**，因此它**迁移保留**；只有「树作为 splitter panel」的
- *     专属判据走墓碑（文件末 test.describe.skip）。
+ *     百分比默认值）**改断对象后仍可判**，因此它**迁移保留**。
  *   · 原 ④ 判的就是 nav 手柄，随迁移并入新 ①/② —— 同一条契约不在两处量。
  *
  * ── 判据对象迁移对照 ────────────────────────────────────────────────────────────────
@@ -27,7 +26,7 @@
  * 原 ② reload 后宽度保持                      → 新 ② CP user-layouts/global.navWidth 落盘 + reload 保持
  * 原 ③ 键盘 240→201（方向不反）                → 新 ③ ArrowRight×3 = +48；End = clamp 到 NAV_WIDTH_MAX
  * 原 ④ 外层 nav 手柄有效                       → 并入新 ①/②（同一对象）
- * 原 ⑤⑥⑦⑧ 树作为 splitter panel 的专属判据     → 墓碑（逐条理由见文件末）
+ * 原 ⑤⑥⑦⑧ 树作为 splitter panel 的专属判据     → 退役；其 dock 宽语义由 task497 / bl576 覆盖
  *
  * 跑法：$env:XIHE_UI_PORT='12788'; pnpm exec playwright test --config e2e/playwright.config.ts
  * e2e/mock/task2-splitter-pointer-drag.spec.ts
@@ -395,47 +394,3 @@ test("③ 键盘路径走产品步长（不是 reka 的百分比默认值）：A
     ).toBeLessThanOrEqual(2);
 });
 
-/**
- * ── 墓碑：树作为「splitter panel」的四条判据已退场（**前提退场**，不是判据被推翻）──────
- *
- * 共同前提：文件树曾是中栏容器里的一道 reka SplitterPanel（百分比布局 + tree-resizer 手柄 +
- * data-state/collapse 语义）。D-1777 / D-1778 之后树是**右栏的 files dock 面板**，宽度语义 =
- * 右栏 dock 宽（px，DOCK_WIDTH_* 夹取）。⇒ 下列四条断的**机制**不存在了：
- *   · 判据本身没写错；写在它成立的时代是真的（task-2 修好时它们全绿）；
- *   · 但「对象没了」⇒ 保留它们只会变成永久红，且红点落点会伪装成回归。
- * 接手（不给承接口就是「忘掉」，不是「退场」）：
- *   · ⑤（bootstrap 落盘宽 ⇒ 挂载即该宽）→ task497-layout-widths.spec.ts 迁移后断 dockWidth；
- *   · ⑦（组宽变化后仍是存储 px，% 缩水即红）→ bl576-workbench-panel-widths.spec.ts 迁移后的
- *     dock 宽判据（右栏宽是 px 常量/持久值，不再有 % 换算这条轴）；
- *   · ⑧（release 取整通道）→ WorkspaceDock 手写手柄的 clampDockWidth，判据在
- *     task497-layout-widths.spec.ts 迁移后的键盘 End + 落盘一致；
- *   · ⑥（窄视口首帧折叠 40px rail）→ 折叠本体仍在（treeRailVisible），但「reka 侧
- *     data-state=collapsed + 手柄消失」这半条判据的对象随 splitter 一起没了；右栏收起/窄屏
- *     sheet 的新判据属 task-65 后续卡（用户裁定的「可关闭/可折叠两态」面），不在本文件复活。
- */
-test.describe.skip("已退场：树作为 splitter panel 的判据（D-1777 / D-1778）", () => {
-    test.skip("⑤ 首帧 bootstrap：落盘 treeWidth 280 ⇒ 挂载即 280【前提退场】", () => {
-        // 旧判据：种 {treeCollapsed:false, treeWidth:280} 到 browser-local workspace 布局，
-        // 挂载后 rail 宽 ≈ 280（不得退回默认 240）。
-        // 退场依据：treeWidth 键仍在（布局 writer 保留），但**不再是树的渲染来源** —— 树宽 =
-        // 右栏 dock 宽。⇒「挂载即存储宽」这条读法要换成 dock 宽，归 task497 迁移。
-    });
-
-    test.skip("⑥ task-551 语义：窄视口首帧即折叠成 40px rail【前提退场】", () => {
-        // 旧判据：1180 视口首帧 rail = 40±2，且 reka 侧 data-state="collapsed"、tree-resizer 数为 0。
-        // 退场依据：40px 折叠 rail 本体仍在（treeRailVisible），但「reka 的 collapsed 态 + 手柄消失」
-        // 这半条判据的对象没了（树不再是 splitter panel）⇒ 剩下的折叠语义由 task-65 后续卡重写。
-    });
-
-    test.skip("⑦ 组宽变化后仍是存储 px（新通道非装饰）【前提退场】", () => {
-        // 旧判据：视口 1920→1600，树仍 ≈240（% 布局会缩到 ~194）。
-        // 退场依据：这条判据的判别力来自「splitter 是百分比布局 + 显式 store→面板通道」这对机制；
-        // 右栏宽是 px 常量/持久值，**没有 % 换算这条轴** ⇒ 判据失去被测机制。归 bl576 迁移。
-    });
-
-    test.skip("⑧ release 取整：落盘整数 + 面板同步到该整数【前提退场】", () => {
-        // 旧判据：拖到 238.6 ⇒ clampTreeWidth 取整 239 ⇒ 面板跟到 239（旧形态停在 238.6）。
-        // 退场依据：取整通道 clampTreeWidth 随「树列」退场；右栏宽的取整在 clampDockWidth
-        // （手写 dock 手柄），判据归 task497 迁移的键盘 End + 落盘一致。
-    });
-});
