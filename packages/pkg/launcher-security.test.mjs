@@ -394,10 +394,13 @@ test('the security log gate runs on the cp phase, not only on failure', () => {
   );
 });
 
-test('T3.1a: three directional tokens replace the one shared service.token', () => {
+test('T3.1a: three directional tokens plus the operator token replace the shared service.token', () => {
   const required = /REQUIRED_SECRET_KEYS\s*=\s*List\.of\(([\s\S]*?)\);/.exec(source);
   assert.ok(required, 'REQUIRED_SECRET_KEYS was not found');
-  for (const key of ['runtime.inbound.token', 'runtime.service.token', 'agent.service.token']) {
+  for (const key of [
+    'runtime.inbound.token', 'runtime.service.token', 'agent.service.token',
+    'credential.operator.token',
+  ]) {
     assert.ok(required[1].includes(`"${key}"`), `${key} is missing from REQUIRED_SECRET_KEYS`);
   }
   assert.ok(
@@ -409,7 +412,7 @@ test('T3.1a: three directional tokens replace the one shared service.token', () 
     'the launcher still reads the retired service.token through requireSecret()',
   );
   for (const envKey of ['XIHE_CP_API_TOKEN', 'XIHE_AGENT_API_TOKEN',
-    'XIHE_RUNTIME_INBOUND_TOKEN', 'XIHE_RUNTIME_SERVICE_TOKEN']) {
+    'XIHE_RUNTIME_INBOUND_TOKEN', 'XIHE_RUNTIME_SERVICE_TOKEN', 'XIHE_OPERATOR_TOKEN']) {
     assert.ok(
       !source.includes(`common.put("${envKey}"`),
       `${envKey} must not be on the env shared by all services`,
@@ -419,6 +422,7 @@ test('T3.1a: three directional tokens replace the one shared service.token', () 
     ['XIHE_RUNTIME_INBOUND_TOKEN', 'runtimeInboundToken'],
     ['XIHE_RUNTIME_SERVICE_TOKEN', 'runtimeServiceToken'],
     ['XIHE_AGENT_API_TOKEN', 'agentServiceToken'],
+    ['XIHE_OPERATOR_TOKEN', 'operatorToken'],
   ]) {
     assert.ok(
       source.includes(`cpEnv.put("${envKey}", ${variable})`),
@@ -434,6 +438,10 @@ test('T3.1a: three directional tokens replace the one shared service.token', () 
     'Agent must not receive a Runtime token',
   );
   assert.ok(
+    !source.includes('agentEnv.put("XIHE_OPERATOR_TOKEN"'),
+    'Agent must not receive the credential-rotation operator token',
+  );
+  assert.ok(
     source.includes('runtimeEnv.put("XIHE_RUNTIME_INBOUND_TOKEN", runtimeInboundToken)')
       && source.includes('runtimeEnv.put("XIHE_RUNTIME_SERVICE_TOKEN", runtimeServiceToken)'),
     'Runtime is missing one of its directional tokens',
@@ -442,23 +450,31 @@ test('T3.1a: three directional tokens replace the one shared service.token', () 
     !source.includes('runtimeEnv.put("XIHE_AGENT_API_TOKEN"'),
     'Runtime must not receive the Agent token',
   );
+  assert.ok(
+    !source.includes('runtimeEnv.put("XIHE_OPERATOR_TOKEN"'),
+    'Runtime must not receive the credential-rotation operator token',
+  );
+  assert.ok(
+    !/List\.of\([^;]*operatorToken/.test(source),
+    'the operator token must travel in the child env, never in a spawn argv list',
+  );
 });
 
-test('T3.1a: an existing secrets file gains only the missing directional keys', () => {
-  assert.ok(source.includes('ensureDirectionalSecrets('), 'the supplement path is gone');
+test('T3.1a: an existing secrets file gains only the missing stack secrets', () => {
+  assert.ok(source.includes('ensureStackSecrets('), 'the supplement path is gone');
   assert.ok(source.includes('persistSecretsUpdate('), 'the supplement is never written back');
-  assert.ok(source.includes('newDistinctDirectionalSecret('), 'generated directional tokens are not checked for duplicates');
-  assert.ok(source.includes('requireDistinctDirectionalSecrets('), 'the distinctness gate is gone');
+  assert.ok(source.includes('newDistinctStackSecret('), 'generated secrets are not checked for duplicates');
+  assert.ok(source.includes('requireDistinctStackSecrets('), 'the distinctness gate is gone');
   assert.ok(
     source.includes('StandardCopyOption.REPLACE_EXISTING'),
     'the supplement write cannot replace the existing secrets file',
   );
 
   const loadAt = source.indexOf('private Properties loadOrCreateSecrets');
-  const loadBody = source.slice(loadAt, source.indexOf('private boolean ensureDirectionalSecrets'));
+  const loadBody = source.slice(loadAt, source.indexOf('private boolean ensureStackSecrets'));
   assert.ok(loadBody.length > 0, 'loadOrCreateSecrets() not found — this gate would be vacuous');
   const rehardenAt = loadBody.indexOf('rehardenExistingSecrets(file, dir)');
-  const supplementAt = loadBody.indexOf('ensureDirectionalSecrets(props)');
+  const supplementAt = loadBody.indexOf('ensureStackSecrets(props)');
   const updateAt = loadBody.indexOf('persistSecretsUpdate(props, file)');
   assert.ok(
     rehardenAt > 0 && supplementAt > rehardenAt && updateAt > supplementAt,

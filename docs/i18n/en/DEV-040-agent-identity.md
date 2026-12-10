@@ -6,7 +6,7 @@ lang: en
 sidebar_group: "Developer Guide"
 status: active
 created: 2026-11-27
-updated: 2026-11-27
+updated: 2026-12-11
 description: XH agent identity as implemented: principal model, credential chain (per-run chat face, instance-level runtime face), disable and enable, audit by principal, B1-B7 gaps.
 tags:
   - agent
@@ -101,14 +101,16 @@ git -C A03-xihe grep -n "RUN_CONTEXT_MISMATCH\|RUN_TOKEN_MISSING" -- packages
 
 ### 3.2 Runtime face: still an instance-level credential (not isolated)
 
-`packages/runtime/src/main.rs:1278`, `:1826`, `:4296` read `XIHE_CP_API_TOKEN`, defaulting to
-`dev-token-not-secure`. This chain has **no** per-run binding and no run-level revocation; it is the
+`packages/runtime/src/runtime_auth.rs` reads only two directional credentials:
+`XIHE_RUNTIME_INBOUND_TOKEN` (CP→Runtime) and `XIHE_RUNTIME_SERVICE_TOKEN` (Runtime→CP).
+The retired `XIHE_CP_API_TOKEN` is no longer read.
+This chain has **no** per-run binding and no run-level revocation; it is the
 remainder of B1 in section 8 and must not be described as "isolated".
 
 How to verify:
 
 ```text
-git -C A03-xihe grep -n "XIHE_CP_API_TOKEN" -- packages/runtime/src/main.rs
+git -C A03-xihe grep -n "XIHE_RUNTIME_INBOUND_TOKEN\|XIHE_RUNTIME_SERVICE_TOKEN" -- packages/runtime/src/runtime_auth.rs
 ```
 
 ### 3.3 Remaining egress: provider keys still come from environment variables

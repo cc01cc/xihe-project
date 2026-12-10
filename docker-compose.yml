@@ -63,6 +63,7 @@ services:
       XIHE_RUNTIME_INBOUND_TOKEN: "${XIHE_RUNTIME_INBOUND_TOKEN:?must be set}"
       XIHE_RUNTIME_SERVICE_TOKEN: "${XIHE_RUNTIME_SERVICE_TOKEN:?must be set}"
       XIHE_AGENT_API_TOKEN: "${XIHE_AGENT_API_TOKEN:?must be set}"
+      XIHE_OPERATOR_TOKEN: "${XIHE_OPERATOR_TOKEN:?must be set}"
       SPRING_PROFILES_ACTIVE: "dev"
     volumes:
       - ./logs/cp:/logs

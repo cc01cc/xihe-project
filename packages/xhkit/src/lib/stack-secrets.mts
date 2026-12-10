@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { STACK_SERVICE_TOKEN_KEYS } from './service-env.mts';
+import { STACK_SECRET_KEYS } from './service-env.mts';
 
 const SECRETS_FILE_NAME = 'secrets.env';
 const PUBLIC_DEV_TOKEN = 'dev-token-not-secure';
@@ -66,9 +66,9 @@ function serializeSecretFile(props) {
   return `${[...props.entries()].map(([key, value]) => `${key}=${value}`).join('\n')}\n`;
 }
 
-function validateServiceSecrets(values, source) {
+function validateStackSecrets(values, source) {
   const seen = new Map();
-  for (const key of STACK_SERVICE_TOKEN_KEYS) {
+  for (const key of STACK_SECRET_KEYS) {
     const value = String(values[key] ?? '').trim();
     if (!value) {
       throw new Error(`${source}: ${key} must be a non-empty secret`);
@@ -90,7 +90,7 @@ function validateServiceSecrets(values, source) {
 function envOverrideValues(env) {
   const values = {};
   let provided = 0;
-  for (const key of STACK_SERVICE_TOKEN_KEYS) {
+  for (const key of STACK_SECRET_KEYS) {
     const raw = env?.[key];
     if (typeof raw === 'string' && raw.trim() !== '') {
       values[key] = raw.trim();
@@ -100,7 +100,7 @@ function envOverrideValues(env) {
   if (provided === 0) return null;
   // Partial overrides are ambiguous: the caller asked for a different secret but
   // did not supply the whole bundle, so fall back to the file instead of mixing.
-  return provided === STACK_SERVICE_TOKEN_KEYS.length ? values : null;
+  return provided === STACK_SECRET_KEYS.length ? values : null;
 }
 
 function writeSecretFileAtomic(file, props) {
@@ -134,13 +134,14 @@ function writeSecretFileAtomic(file, props) {
 }
 
 /**
- * Load one stack's three directional service tokens.
+ * Load one stack's directional service tokens plus the credential-rotation
+ * operator token.
  *
  * Precedence:
- * 1. all three keys in `env` (an explicit operator override, persisted so the
+ * 1. all four keys in `env` (an explicit operator override, persisted so the
  *    next restart sees the same bundle);
  * 2. the existing `secrets.env`, supplementing only missing keys;
- * 3. generate all three.
+ * 3. generate all four.
  *
  * Existing values are never overwritten by the supplement path. A file with
  * duplicate or public dev values is a refusal, not a repair.
@@ -154,8 +155,8 @@ export function loadOrCreateStackSecrets({ projectRoot, stackId, env = process.e
   let changed = false;
 
   if (override) {
-    validateServiceSecrets(override, 'environment');
-    for (const key of STACK_SERVICE_TOKEN_KEYS) {
+    validateStackSecrets(override, 'environment');
+    for (const key of STACK_SECRET_KEYS) {
       values[key] = override[key];
       sources[key] = 'env';
       if (props.get(key) !== override[key]) {
@@ -164,7 +165,7 @@ export function loadOrCreateStackSecrets({ projectRoot, stackId, env = process.e
       }
     }
   } else {
-    for (const key of STACK_SERVICE_TOKEN_KEYS) {
+    for (const key of STACK_SECRET_KEYS) {
       const existing = props.get(key);
       if (existing) {
         values[key] = existing;
@@ -176,7 +177,7 @@ export function loadOrCreateStackSecrets({ projectRoot, stackId, env = process.e
         changed = true;
       }
     }
-    validateServiceSecrets(values, file);
+    validateStackSecrets(values, file);
   }
 
   if (changed) writeSecretFileAtomic(file, props);
@@ -191,7 +192,7 @@ export function loadOrCreateStackSecrets({ projectRoot, stackId, env = process.e
 /** Metadata only: key name, length and source. Never the value. */
 export function describeStackSecrets(bundle) {
   const described = {};
-  for (const key of STACK_SERVICE_TOKEN_KEYS) {
+  for (const key of STACK_SECRET_KEYS) {
     described[key] = Object.freeze({
       length: bundle.values[key].length,
       source: bundle.sources[key],
@@ -204,7 +205,7 @@ export function describeStackSecrets(bundle) {
 export function stackSecretEnvForTarget(target, bundle) {
   const env = {};
   if (target === 'cp') {
-    for (const key of STACK_SERVICE_TOKEN_KEYS) env[key] = bundle.values[key];
+    for (const key of STACK_SECRET_KEYS) env[key] = bundle.values[key];
   } else if (target === 'agent') {
     env.XIHE_AGENT_API_TOKEN = bundle.values.XIHE_AGENT_API_TOKEN;
   } else if (target === 'runtime') {
@@ -217,12 +218,12 @@ export function stackSecretEnvForTarget(target, bundle) {
 }
 
 /**
- * All three tokens, used only for `docker compose` interpolation while the
+ * All stack secrets, used only for `docker compose` interpolation while the
  * compose file still requires the keys to be present. The services themselves
  * receive only the per-target subset above.
  */
 export function stackSecretEnvAll(bundle) {
   return Object.freeze(Object.fromEntries(
-    STACK_SERVICE_TOKEN_KEYS.map((key) => [key, bundle.values[key]]),
+    STACK_SECRET_KEYS.map((key) => [key, bundle.values[key]]),
   ));
 }

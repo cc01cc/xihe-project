@@ -19,13 +19,15 @@ delete process.env.XIHE_CP_API_TOKEN
 process.env.XIHE_RUNTIME_INBOUND_TOKEN ??= `e2e-inbound-${randomBytes(24).toString('hex')}`
 process.env.XIHE_RUNTIME_SERVICE_TOKEN ??= `e2e-runtime-service-${randomBytes(24).toString('hex')}`
 process.env.XIHE_AGENT_API_TOKEN ??= `e2e-agent-${randomBytes(24).toString('hex')}`
+process.env.XIHE_OPERATOR_TOKEN ??= `e2e-operator-${randomBytes(24).toString('hex')}`
 const stackTokens = [
   process.env.XIHE_RUNTIME_INBOUND_TOKEN,
   process.env.XIHE_RUNTIME_SERVICE_TOKEN,
   process.env.XIHE_AGENT_API_TOKEN,
+  process.env.XIHE_OPERATOR_TOKEN,
 ]
 if (new Set(stackTokens).size !== stackTokens.length) {
-  throw new Error('compose E2E requires three distinct directional service tokens')
+  throw new Error('compose E2E requires four distinct stack secrets')
 }
 process.env.XIHE_E2E_EXTERNAL_SERVER = 'true'
 const e2eProfile = process.env.XIHE_E2E_PROFILE ?? 'compose'

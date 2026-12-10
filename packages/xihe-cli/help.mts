@@ -285,7 +285,8 @@ const FULL_ONLY_LINES = Object.freeze([
   'mutating methods need --yes; request bodies come from stdin or --body-file (never argv).',
   '',
   'Secrets are read from environment variables or a no-echo TTY prompt; never pass secret values as arguments.',
-  'credential rotate authenticates with XIHE_CP_API_TOKEN (CP service Bearer) and never prints credential values.',
+  'credential rotate authenticates with XIHE_OPERATOR_TOKEN (preferred) or an administrator JWT '
+    + '(XIHE_TOKEN / `xihe auth login`); it never reads the retired XIHE_CP_API_TOKEN and never prints credential values.',
   'credential create/replace/reveal read secrets only from --*-env <NAME> or a no-echo TTY prompt; reveal prints plaintext only on explicit request (stdout or --out file).',
   'verify writes a principal/session/chat run into the target stack and calls the model provider; use an isolated stack and workspace.',
   'Real E2E uses XIHE_E2E_REAL_XIAOMI_KEY and does not test Provider Connection leases.',

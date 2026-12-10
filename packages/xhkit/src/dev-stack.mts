@@ -116,7 +116,7 @@ import {
 } from './lib/dev-admin-password.mts';
 import { assertEnvValues, makeChildEnv } from './lib/env-values.mts';
 import { resolveStackInstanceId } from './lib/stack-instance-id.mts';
-import { STACK_SERVICE_TOKEN_KEYS, withoutStackTokenEnv } from './lib/service-env.mts';
+import { STACK_SECRET_KEYS, withoutStackTokenEnv } from './lib/service-env.mts';
 import {
   describeStackSecrets,
   loadOrCreateStackSecrets,
@@ -570,7 +570,7 @@ const stackBuildCommit = buildCommitForBoot({ cpBuild: stackCpBuildAtStart });
 let stackSecretBundle = null;
 
 /**
- * Materialise this stack's three directional tokens. `stop`/`status`/`gc`
+ * Materialise this stack's directional tokens and operator token. `stop`/`status`/`gc`
  * remain read-only; only `start` creates the file (and `stack-run`, which the
  * start path invokes, reuses it).
  */
@@ -587,7 +587,7 @@ function ensureStackSecrets() {
 
 function describeStackSecretBundle(bundle) {
   const described = describeStackSecrets(bundle);
-  const parts = STACK_SERVICE_TOKEN_KEYS.map(
+  const parts = STACK_SECRET_KEYS.map(
     (key) => `${key}=${described[key].source}/${described[key].length}`,
   );
   return `file=${relative(projectRoot, bundle.file).replace(/\\/g, '/')} ${parts.join(' ')}`;

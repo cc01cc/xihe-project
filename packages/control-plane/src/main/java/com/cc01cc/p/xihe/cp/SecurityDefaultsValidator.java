@@ -116,11 +116,16 @@ public final class SecurityDefaultsValidator {
         return value == null || value.isBlank();
     }
 
-    /** The three directional credentials are mandatory and distinct in every environment. */
+    /**
+     * The three directional credentials are mandatory and distinct in every environment.
+     * The credential-rotation operator token is optional (admin JWT is the fallback), but
+     * when present it must be real and distinct from every service token.
+     */
     static List<String> credentialViolations(Function<String, String> lookup) {
         String inbound = trimmed(lookup.apply("XIHE_RUNTIME_INBOUND_TOKEN"));
         String service = trimmed(lookup.apply("XIHE_RUNTIME_SERVICE_TOKEN"));
         String agent = trimmed(lookup.apply("XIHE_AGENT_API_TOKEN"));
+        String operator = trimmed(lookup.apply("XIHE_OPERATOR_TOKEN"));
         List<String> violations = new ArrayList<>();
         for (String[] entry : List.of(
                 new String[] {"XIHE_RUNTIME_INBOUND_TOKEN", inbound},
@@ -139,6 +144,13 @@ public final class SecurityDefaultsValidator {
                 || !service.isEmpty() && service.equals(agent)) {
             violations.add("XIHE_RUNTIME_INBOUND_TOKEN, XIHE_RUNTIME_SERVICE_TOKEN and "
                     + "XIHE_AGENT_API_TOKEN: must not share one secret");
+        }
+        if (DEV_TOKEN.equals(operator)) {
+            violations.add("XIHE_OPERATOR_TOKEN: public dev token is forbidden in every environment");
+        }
+        if (!operator.isEmpty()
+                && (operator.equals(inbound) || operator.equals(service) || operator.equals(agent))) {
+            violations.add("XIHE_OPERATOR_TOKEN: must not share a secret with a service token");
         }
         return violations;
     }

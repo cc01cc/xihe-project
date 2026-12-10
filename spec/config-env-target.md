@@ -2,7 +2,9 @@
 
 > 契约状态：`proposed`；实现状态：`partial`；Profile：`configuration`；Owner：CP ConfigService；来源：PLAN-0307（T3.1/T3.4/T3.5）、PLAN-0389、PLAN-0526、PLAN-0574；更新：2026-10-29。
 > 消费者：CP / Agent / Runtime 各模块的 env 链 loader 与启动校验；`DEV-003-config-management.md`。
-> 说明：本文件补齐历史上被多处引用（`§1.2/§1.5` 与 `§6`）但缺失的目标态规范；优先级模型另见 [`configuration/env-effective.md`](configuration/env-effective.md)，本文件只定义 **env 映射与危险默认清单**。
+> 说明：本文件补齐历史上被多处引用（`§1.2/§1.5` 与 `§6`）但缺失的目标态规范；
+> 优先级模型另见 [`configuration/env-effective.md`](configuration/env-effective.md)，
+> 本文件只定义 **env 映射与危险默认清单**。
 
 ## 1 env 链与模块 loader
 
@@ -14,7 +16,14 @@
 ### 1.2 加载顺序（loader 语义）
 
 - 后加载覆盖先加载：文件链按 1.1 顺序覆盖，进程 env 覆盖所有文件。
-- **CLI `--set` 的实际机制（PLAN-0574 M4 起生效）**：bootstrap 面的 `--set` 由 **launcher（`scripts/stack-run.mjs`）** 在白名单校验后直接注入目标子进程 env，优先级为 `CLI --set > 进程已有 env（OS env / mise / 派生默认） > 文件链 > 代码默认`；三模块内置 loader 不解析 CLI argv（launcher 不转发 argv），覆盖以「子进程自身的环境变量」生效。首批白名单仅 `XIHE_CP_PORT` / `XIHE_AGENT_PORT` / `XIHE_RUNTIME_PORT`（十进制 1..65535），且只注入实际消费该键的目标；未知键、敏感键与不合法值在 launcher 侧拒绝，错误不回显输入值。**业务生效链的 `CLI --set`（per-call 之上的业务域覆盖）仍为 deferred**：无消费方语义，先定 spec 再实现（`configuration/env-effective.md`）。
+- **CLI `--set` 的实际机制（PLAN-0574 M4 起生效）**：bootstrap 面的 `--set` 由
+  **launcher（`scripts/stack-run.mjs`）** 在白名单校验后直接注入目标子进程 env，
+  优先级为 `CLI --set > 进程已有 env（OS env / mise / 派生默认） > 文件链 > 代码默认`；
+  三模块内置 loader 不解析 CLI argv（launcher 不转发 argv），覆盖以「子进程自身的环境变量」生效。
+  首批白名单仅 `XIHE_CP_PORT` / `XIHE_AGENT_PORT` / `XIHE_RUNTIME_PORT`（十进制 1..65535），
+  且只注入实际消费该键的目标；未知键、敏感键与不合法值在 launcher 侧拒绝，错误不回显输入值。
+  **业务生效链的 `CLI --set`（per-call 之上的业务域覆盖）仍为 deferred**：
+  无消费方语义，先定 spec 再实现（`configuration/env-effective.md`）。
 - 已存在的进程 env 键视为**已锁定**：不得被文件链覆盖。
 - loader 为**模块内置、按设计复制**（CP / Agent / Runtime 各一份），保证模块可独立启动；三份实现的键集合与覆盖语义必须一致。
 
@@ -50,7 +59,9 @@
 ## 5 验证映射
 
 - 启动校验的键集合与行为以 `§6` 为准；CP / Agent / Runtime 各自的校验器（`SecurityDefaultsValidator`、`security_defaults.py`、`security_defaults.rs`）实现本清单。
-- 变更 `§6` 时，三模块实现 + `DEV-003` + 本文件须同批更新；**例外**：数据库口令类键（`XIHE_CP_DATASOURCE_PASSWORD*`）是 CP 专属——Agent / Runtime 不连数据库，`security_defaults.py` / `security_defaults.rs` 无对应实现，只改 `SecurityDefaultsValidator` 与本文件。
+- 变更 `§6` 时，三模块实现 + `DEV-003` + 本文件须同批更新；
+  **例外**：数据库口令类键（`XIHE_CP_DATASOURCE_PASSWORD*`）是 CP 专属——Agent / Runtime 不连数据库，
+  `security_defaults.py` / `security_defaults.rs` 无对应实现，只改 `SecurityDefaultsValidator` 与本文件。
 
 ## 6 危险默认键清单（prod fail-fast）
 
@@ -59,7 +70,8 @@
 | 键 | 危险默认/缺失条件 | 修复 |
 |---|---|---|
 | `XIHE_CP_JWT_SECRET` | 使用出厂默认值 | 设置强随机密钥 |
-| `XIHE_CP_API_TOKEN` / `XIHE_AGENT_API_TOKEN` | 使用 dev token `dev-token-not-secure` | 设置强服务 token |
+| `XIHE_RUNTIME_INBOUND_TOKEN` / `XIHE_RUNTIME_SERVICE_TOKEN` / `XIHE_AGENT_API_TOKEN` | 缺失、使用 dev token `dev-token-not-secure` 或三者同值 | 设置三把不同的强服务 token |
+| `XIHE_OPERATOR_TOKEN` | 使用 dev token `dev-token-not-secure`，或与任一服务 token 同值 | 设置独立的 operator token（可选；缺省走管理员 JWT） |
 | `XIHE_CP_OAUTH_ENCRYPTION_KEY` | 未配置 | 提供 base64 AES-256 key |
 | `XIHE_CP_OAUTH_ALLOW_DEV_KEY` | 为 `true` | 置 `false` |
 | `XIHE_CP_PROVIDER_CREDENTIALS_KEY` | 未配置 | 提供 base64 AES-256 key |
@@ -67,8 +79,8 @@
 | `XIHE_CP_CREDENTIALS_KEY` / `XIHE_CP_CREDENTIALS_KEY_RING` | 两者皆未配置 | 提供 key 或 key ring |
 | `XIHE_CP_CREDENTIALS_FINGERPRINT_KEY` | 未配置 | 提供独立 base64 32-byte HMAC key（不得复用加密 key/环，PLAN-0576） |
 | `XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY` | 为 `true` | 置 `false` |
-| `XIHE_CP_DATASOURCE_PASSWORD` | 未配置（空）且未开下一行的 dev 豁免开关 | 提供 CP 连接数据库的口令；打包启动器（`Launcher.java:1076`）每次生成并注入 |
-| `XIHE_CP_DATASOURCE_PASSWORD_ALLOW_BLANK` | 为 `true` 时豁免上一行的空白口令检查（**仅非 `prod` 生效**；`XIHE_ENV=prod` 下该开关被忽略） | dev 栈 PG 免密（`POSTGRES_HOST_AUTH_METHOD: trust`）时置 `true`（`.env.dev` 已内置）；prod 不得依赖它 |
+| `XIHE_CP_DATASOURCE_PASSWORD` | 未配置（空）且未开下一行的 dev 豁免开关 | 提供 CP 连接数据库的口令；启动器每次生成并注入 |
+| `XIHE_CP_DATASOURCE_PASSWORD_ALLOW_BLANK` | 为 `true` 时豁免上一行的空白口令检查（**仅非 `prod` 生效**） | dev 栈 PG 免密时置 `true`；prod 不得依赖它 |
 
 ## 决策
 

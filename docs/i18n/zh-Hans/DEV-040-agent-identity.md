@@ -6,7 +6,7 @@ lang: zh-Hans
 sidebar_group: "开发指南"
 status: active
 created: 2026-11-27
-updated: 2026-11-27
+updated: 2026-12-11
 description: 按当前实现说明 XH 的 Agent 身份面：主体模型、凭据链（chat 面 per-run、runtime 面实例级）、停用与启用、按主体审计视图，以及 B1–B7 缺口清单。
 tags:
   - agent
@@ -95,13 +95,15 @@ git -C A03-xihe grep -n "RUN_CONTEXT_MISMATCH\|RUN_TOKEN_MISSING" -- packages
 
 ### 3.2 Runtime 面：仍是实例级凭据（未隔离）
 
-`packages/runtime/src/main.rs:1278`、`:1826`、`:4296` 读 `XIHE_CP_API_TOKEN`，缺省值 `dev-token-not-secure`。
+`packages/runtime/src/runtime_auth.rs` 只读两把方向性凭据：
+`XIHE_RUNTIME_INBOUND_TOKEN`（CP→Runtime）与 `XIHE_RUNTIME_SERVICE_TOKEN`（Runtime→CP）。
+旧 `XIHE_CP_API_TOKEN` 已退役，不再被读取。
 这条链**没有** per-run 绑定，也没有 run 级吊销；属于 §8 的 B1 剩余面，不得写成「已隔离」。
 
 怎么验：
 
 ```text
-git -C A03-xihe grep -n "XIHE_CP_API_TOKEN" -- packages/runtime/src/main.rs
+git -C A03-xihe grep -n "XIHE_RUNTIME_INBOUND_TOKEN\|XIHE_RUNTIME_SERVICE_TOKEN" -- packages/runtime/src/runtime_auth.rs
 ```
 
 ### 3.3 其余出网面：仍按 provider 环境变量取 key

@@ -6,7 +6,7 @@ sidebar_group: "开发指南"
 sidebar_order: 3
 status: active
 created: 2026-05-28
-updated: 2026-12-10
+updated: 2026-12-11
 doc_type: architecture
 ---
 
@@ -91,7 +91,9 @@ workspace id 只从 path 取，`X-Workspace-Id` 不参与该路由的行选择�
 | `XIHE_STACK_ID` | 栈身份 |
 | `XIHE_PG_PORT` / `XIHE_PG_DATABASE` | PostgreSQL |
 | `XIHE_CP_DATASOURCE_*` | CP 数据源 |
-| `XIHE_AGENT_API_TOKEN` / `XIHE_CP_API_TOKEN` | 服务间认证 |
+| `XIHE_RUNTIME_INBOUND_TOKEN` / `XIHE_RUNTIME_SERVICE_TOKEN` | CP↔Runtime 服务认证 |
+| `XIHE_AGENT_API_TOKEN` | CP↔Agent 服务认证 |
+| `XIHE_OPERATOR_TOKEN` | credential rotation |
 | `XIHE_SEED_ADMIN` / `XIHE_DEV_ADMIN_PASSWORD` | 首跑建号 |
 | `XIHE_SPRINGDOC_ENABLED` | 调试面 |
 | `XIHE_CHECKPOINT_STORAGE` | git / dual / self |

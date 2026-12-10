@@ -117,7 +117,7 @@ test('credential rotate migrates batches until the retire check reaches zero', a
   };
   const out = [];
   const result = await runCommand(['credential', 'rotate'], {
-    env: { XIHE_CP_PORT: '12631', XIHE_CP_API_TOKEN: 'service-token' },
+    env: { XIHE_CP_PORT: '12631', XIHE_OPERATOR_TOKEN: 'operator-token' },
     fetchImpl,
     stdout: { write: (chunk) => { out.push(String(chunk)); } },
   });
@@ -128,11 +128,12 @@ test('credential rotate migrates batches until the retire check reaches zero', a
   const runCalls = requests.filter((item) => item.pathname.endsWith('/rotation/runs'));
   assert.equal(statusCalls.length, 2);
   assert.equal(runCalls.length, 1);
-  assert.equal(runCalls[0].headers.Authorization, 'Bearer service-token');
+  assert.equal(runCalls[0].headers.Authorization, 'Bearer operator-token');
   assert.deepEqual(JSON.parse(runCalls[0].body), { batchSize: 50 });
   assert.ok(out.join('').includes('Batch 1'));
   assert.ok(out.join('').includes('migrated=3'));
-  assert.equal(JSON.stringify(result).includes('service-token'), false);
+  assert.equal(JSON.stringify(result).includes('operator-token'), false);
+  assert.equal(out.join('').includes('operator-token'), false);
 });
 
 
@@ -153,7 +154,7 @@ test('credential rotate refuses to run when the ring misses a pending version', 
     return new Response('{}', { status: 200 });
   };
   const result = await runCommand(['credential', 'rotate'], {
-    env: { XIHE_CP_PORT: '12631', XIHE_CP_API_TOKEN: 'service-token' },
+    env: { XIHE_CP_PORT: '12631', XIHE_OPERATOR_TOKEN: 'operator-token' },
     fetchImpl,
   });
   assert.equal(result.error.code, 'KEY_RING_INCOMPLETE');
@@ -161,13 +162,75 @@ test('credential rotate refuses to run when the ring misses a pending version', 
   assert.equal(runCalls, 0);
 });
 
+test('credential rotate accepts an administrator JWT from XIHE_TOKEN', async () => {
+  const requests = [];
+  const fetchImpl = async (url, options) => {
+    requests.push({ pathname: new URL(url).pathname, headers: options?.headers });
+    return new Response(JSON.stringify({
+      currentVersion: 'v1',
+      ringVersions: ['v1'],
+      countsByVersion: { v1: 0 },
+      pendingByVersion: {},
+      pendingTotal: 0,
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+  const result = await runCommand(['credential', 'rotate'], {
+    env: { XIHE_CP_PORT: '12631', XIHE_TOKEN: 'admin-jwt-token' },
+    fetchImpl,
+  });
+  assert.equal(result.exitCode, 0);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].headers.Authorization, 'Bearer admin-jwt-token');
+  assert.equal(JSON.stringify(result).includes('admin-jwt-token'), false);
+});
 
-test('credential rotate requires the CP service token before any request', async () => {
+
+test('credential rotate requires an operator token or admin JWT before any request', async () => {
   let called = 0;
   const fetchImpl = async () => { called += 1; return new Response('{}', { status: 200 }); };
-  const result = await runCommand(['credential', 'rotate'], { env: { XIHE_CP_PORT: '12631' }, fetchImpl });
-  assert.equal(result.error.code, 'MISSING_SERVICE_TOKEN');
+  const result = await runCommand(['credential', 'rotate'], {
+    env: { XIHE_CP_PORT: '12631', XIHE_CLI_TOKEN_CACHE: 'off' },
+    fetchImpl,
+  });
+  assert.equal(result.error.code, 'MISSING_ROTATION_CREDENTIAL');
   assert.equal(called, 0);
+  assert.match(result.error.message, /XIHE_OPERATOR_TOKEN/);
+  assert.match(result.error.message, /administrator/);
+});
+
+test('credential rotate refuses the retired XIHE_CP_API_TOKEN instead of falling back to it', async () => {
+  let called = 0;
+  const fetchImpl = async () => { called += 1; return new Response('{}', { status: 200 }); };
+  const result = await runCommand(['credential', 'rotate'], {
+    env: {
+      XIHE_CP_PORT: '12631',
+      XIHE_CP_API_TOKEN: 'retired-service-token',
+      XIHE_CLI_TOKEN_CACHE: 'off',
+    },
+    fetchImpl,
+  });
+  assert.equal(result.error.code, 'MISSING_ROTATION_CREDENTIAL');
+  assert.equal(called, 0);
+  assert.equal(JSON.stringify(result).includes('retired-service-token'), false);
+});
+
+test('credential rotate surfaces a wrong-scope 403 without retrying as a service token', async () => {
+  const requests = [];
+  const fetchImpl = async (url, options) => {
+    requests.push({ pathname: new URL(url).pathname, headers: options?.headers });
+    return new Response(JSON.stringify({ code: 'FORBIDDEN', detail: 'Access denied' }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/problem+json' },
+    });
+  };
+  const result = await runCommand(['credential', 'rotate'], {
+    env: { XIHE_CP_PORT: '12631', XIHE_OPERATOR_TOKEN: 'operator-token' },
+    fetchImpl,
+  });
+  assert.equal(result.error.code, 'ACCESS_DENIED');
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].headers.Authorization, 'Bearer operator-token');
+  assert.equal(JSON.stringify(result).includes('operator-token'), false);
 });
 
 
@@ -188,7 +251,7 @@ test('credential rotate --dry-run reports pending rows without running batches',
     return new Response('{}', { status: 200 });
   };
   const result = await runCommand(['credential', 'rotate', '--dry-run'], {
-    env: { XIHE_CP_PORT: '12631', XIHE_CP_API_TOKEN: 'service-token' },
+    env: { XIHE_CP_PORT: '12631', XIHE_OPERATOR_TOKEN: 'operator-token' },
     fetchImpl,
   });
   assert.equal(result.exitCode, 0);
@@ -222,7 +285,7 @@ test('credential rotate aborts when a batch makes no progress', async () => {
     }), { status: 200, headers: { 'Content-Type': 'application/json' } });
   };
   const result = await runCommand(['credential', 'rotate'], {
-    env: { XIHE_CP_PORT: '12631', XIHE_CP_API_TOKEN: 'service-token' },
+    env: { XIHE_CP_PORT: '12631', XIHE_OPERATOR_TOKEN: 'operator-token' },
     fetchImpl,
     stdout: { write: () => {} },
   });

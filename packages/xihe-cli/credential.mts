@@ -1,7 +1,8 @@
 import { CliError, confirmAction, getApiBase, requestJson, requireOption } from './provider.mts';
 import { writeExportFile } from './config-export.mts';
+import { TOKEN_ENV, tokenEntryFor } from './token-store.mts';
 
-const SERVICE_TOKEN_ENV = 'XIHE_CP_API_TOKEN';
+const OPERATOR_TOKEN_ENV = 'XIHE_OPERATOR_TOKEN';
 const DEFAULT_BATCH_SIZE = 50;
 const DEFAULT_MAX_BATCHES = 200;
 const MAX_BATCH_SIZE = 500;
@@ -15,15 +16,27 @@ const CREDENTIAL_VIEW_FIELDS = [
   'status', 'fingerprint', 'revision', 'referenceCount', 'createdAt', 'replacedAt',
 ];
 
-export function readServiceToken(env) {
-  const token = (env[SERVICE_TOKEN_ENV] ?? '').trim();
-  if (!token) {
-    throw new CliError(
-      'MISSING_SERVICE_TOKEN',
-      `Set ${SERVICE_TOKEN_ENV} to the CP service token before rotating credentials.`,
-    );
-  }
-  return token;
+/**
+ * Credential rotation accepts exactly two identities: the stack-scoped
+ * operator token, or an administrator JWT (`XIHE_TOKEN` or the CLI auth
+ * cache). The retired shared `XIHE_CP_API_TOKEN` is never read here: CP's
+ * rotation surface rejects service tokens by design.
+ */
+export function readRotationToken(env, { apiBase = getApiBase(env) }: any = {}) {
+  const operatorToken = (env[OPERATOR_TOKEN_ENV] ?? '').trim();
+  if (operatorToken) return operatorToken;
+
+  const adminToken = (env[TOKEN_ENV] ?? '').trim();
+  if (adminToken) return adminToken;
+
+  const cached: any = tokenEntryFor(env, apiBase);
+  if (cached.kind === 'hit') return cached.token;
+
+  throw new CliError(
+    'MISSING_ROTATION_CREDENTIAL',
+    `Set ${OPERATOR_TOKEN_ENV} to this stack's operator token, or authenticate as an instance `
+      + `administrator (${TOKEN_ENV} or \`xihe auth login\`) before rotating credentials.`,
+  );
 }
 
 function parsePositiveInt(value, flag, fallback) {
@@ -42,7 +55,7 @@ function parsePositiveInt(value, flag, fallback) {
  */
 export async function rotateCredentials({ env, fetchImpl = fetch, options = {}, stdout = process.stdout }: any) {
   const apiBase = getApiBase(env);
-  const token = readServiceToken(env);
+  const token = readRotationToken(env, { apiBase });
   const batchSize = parsePositiveInt(options['--batch-size'], '--batch-size', DEFAULT_BATCH_SIZE);
   const maxBatches = parsePositiveInt(options['--max-batches'], '--max-batches', DEFAULT_MAX_BATCHES);
   const dryRun = options['--dry-run'] === true;

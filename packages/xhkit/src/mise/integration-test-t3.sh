@@ -15,10 +15,19 @@ T3_TOTAL_START=$(date +%s)
 
 CP_PORT="${XIHE_CP_PORT:-12631}"
 AGENT_PORT="${XIHE_AGENT_PORT:-12632}"
-SERVICE_TOKEN="${XIHE_CP_API_TOKEN:-dev-token-not-secure}"
 export XIHE_CP_PORT="${CP_PORT}"
 export XIHE_AGENT_PORT="${AGENT_PORT}"
-export XIHE_CP_API_TOKEN="${SERVICE_TOKEN}"
+
+# T3.1a / task-2288: Compose requires four distinct stack secrets. Generate
+# ephemeral values for a standalone run; an explicit operator-provided value
+# still wins. The retired XIHE_CP_API_TOKEN is never exported.
+stack_secret() {
+  node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))"
+}
+export XIHE_RUNTIME_INBOUND_TOKEN="${XIHE_RUNTIME_INBOUND_TOKEN:-$(stack_secret)}"
+export XIHE_RUNTIME_SERVICE_TOKEN="${XIHE_RUNTIME_SERVICE_TOKEN:-$(stack_secret)}"
+export XIHE_AGENT_API_TOKEN="${XIHE_AGENT_API_TOKEN:-$(stack_secret)}"
+export XIHE_OPERATOR_TOKEN="${XIHE_OPERATOR_TOKEN:-$(stack_secret)}"
 
 cleanup() {
   local rc=$?

@@ -595,6 +595,12 @@ let pgProjectName = `xihe-e2e-host-${e2eRunId.replace(/[^a-z0-9]/gi, '')}`
 let runtimeInboundToken = randomPassword(24)
 let runtimeServiceToken = randomPasswordDifferent(24, runtimeInboundToken)
 let agentApiToken = randomPasswordDifferent(24, runtimeInboundToken, runtimeServiceToken)
+let operatorToken = randomPasswordDifferent(
+  24,
+  runtimeInboundToken,
+  runtimeServiceToken,
+  agentApiToken,
+)
 const nativeNoProxy = [
   process.env.NO_PROXY,
   process.env.no_proxy,
@@ -1125,17 +1131,17 @@ function randomPasswordDifferent(length, ...existing) {
 }
 
 /**
- * A persistent stack created before T3.1a stores one shared `serviceToken`.
- * That value cannot be split into three keys without inventing values, so the
- * old state is an explicit refusal instead of a silent reuse.
+ * A persistent stack created before T3.1a stores one shared `serviceToken`,
+ * and one created before the operator credential lacks that key. Neither can
+ * be repaired without inventing values, so old state is an explicit refusal.
  */
 function restorePersistentStackTokens(state) {
-  const keys = ['runtimeInboundToken', 'runtimeServiceToken', 'agentApiToken']
+  const keys = ['runtimeInboundToken', 'runtimeServiceToken', 'agentApiToken', 'operatorToken']
   const legacy = Object.hasOwn(state, 'serviceToken')
   const missing = keys.filter((key) => typeof state[key] !== 'string' || state[key].trim() === '')
   if (legacy && missing.length > 0) {
     throw new Error(
-      'E2E_STATE_TOO_OLD: persistent stack state predates the three directional tokens; '
+      'E2E_STATE_TOO_OLD: persistent stack state predates the stack secret bundle; '
         + 'run `--teardown` and create a new persistent stack',
     )
   }
@@ -1156,6 +1162,7 @@ function restorePersistentStackTokens(state) {
     runtimeInboundToken: values[0],
     runtimeServiceToken: values[1],
     agentApiToken: values[2],
+    operatorToken: values[3],
   }
 }
 
@@ -1567,6 +1574,7 @@ async function dockerCompose(args, options = {}) {
       XIHE_RUNTIME_INBOUND_TOKEN: runtimeInboundToken,
       XIHE_RUNTIME_SERVICE_TOKEN: runtimeServiceToken,
       XIHE_AGENT_API_TOKEN: agentApiToken,
+      XIHE_OPERATOR_TOKEN: operatorToken,
     },
   })
 }
@@ -1664,6 +1672,7 @@ async function launchNativeService({ name, cmd, args, cwd, extraEnv, healthUrl }
     serviceEnv.XIHE_RUNTIME_INBOUND_TOKEN = runtimeInboundToken
     serviceEnv.XIHE_RUNTIME_SERVICE_TOKEN = runtimeServiceToken
     serviceEnv.XIHE_AGENT_API_TOKEN = agentApiToken
+    serviceEnv.XIHE_OPERATOR_TOKEN = operatorToken
   } else if (name === 'agent') {
     serviceEnv.XIHE_AGENT_API_TOKEN = agentApiToken
   } else if (name === 'runtime') {
@@ -3995,6 +4004,7 @@ async function main() {
         runtimeInboundToken = restoredTokens.runtimeInboundToken
         runtimeServiceToken = restoredTokens.runtimeServiceToken
         agentApiToken = restoredTokens.agentApiToken
+        operatorToken = restoredTokens.operatorToken
         // D4: reuse-mode logins (configureFakeLlm, UI fixtures) must present the
         // stack's admin password, not this process's fresh random one.
         if (state.adminPassword) e2eAdminPassword = state.adminPassword
@@ -4366,11 +4376,12 @@ async function main() {
       ports: { ui: uiPort, cp: cpPort, agent: agentPort, runtime: runtimePort, pg: pgPort, fakeOAuth: fakeOAuthPort, fakeMcp: fakeMcpPort, fakeLlm: fakeLlmPort },
       pgProjectName,
       pids,
-      // The three directional tokens are otherwise unknowable to the operator;
+      // The directional tokens and the operator credential are otherwise unknowable to the operator;
       // checkpoint-budget.mjs and other reuse tools read them from here.
       runtimeInboundToken,
       runtimeServiceToken,
       agentApiToken,
+      operatorToken,
       // D4: reuse-mode runs must authenticate against the stack that is already
       // up; the dev admin password is regenerated per process otherwise.
       adminPassword: e2eAdminPassword,

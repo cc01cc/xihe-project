@@ -21,6 +21,7 @@ function envJsonAt(root, extraEnv = {}) {
     "XIHE_RUNTIME_INBOUND_TOKEN",
     "XIHE_RUNTIME_SERVICE_TOKEN",
     "XIHE_AGENT_API_TOKEN",
+    "XIHE_OPERATOR_TOKEN",
   ]) {
     if (!Object.hasOwn(extraEnv, key)) delete env[key];
   }
@@ -118,6 +119,7 @@ test("stack-run env-json exposes secret key names, lengths and sources but never
     "XIHE_RUNTIME_INBOUND_TOKEN",
     "XIHE_RUNTIME_SERVICE_TOKEN",
     "XIHE_AGENT_API_TOKEN",
+    "XIHE_OPERATOR_TOKEN",
   ];
   assert.deepEqual(Object.keys(parsed.secrets).sort(), [...keys].sort());
   for (const key of keys) {

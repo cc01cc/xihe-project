@@ -11,11 +11,23 @@ export const STACK_SERVICE_TOKEN_KEYS = Object.freeze([
   'XIHE_AGENT_API_TOKEN',
 ]);
 
+/**
+ * The credential-rotation operator credential. It is generated per stack and
+ * injected only into CP; Agent/Runtime/UI never need it.
+ */
+export const STACK_OPERATOR_TOKEN_KEY = 'XIHE_OPERATOR_TOKEN';
+
+/** Every secret a stack materialises in `.xihe-stacks/<n>/secrets.env`. */
+export const STACK_SECRET_KEYS = Object.freeze([
+  ...STACK_SERVICE_TOKEN_KEYS,
+  STACK_OPERATOR_TOKEN_KEY,
+]);
+
 /** The retired single token. It is recognised only so no entry can pass it through. */
 export const LEGACY_STACK_SERVICE_TOKEN_KEY = 'XIHE_CP_API_TOKEN';
 
 export const ALL_STACK_SERVICE_TOKEN_KEYS = Object.freeze([
-  ...STACK_SERVICE_TOKEN_KEYS,
+  ...STACK_SECRET_KEYS,
   LEGACY_STACK_SERVICE_TOKEN_KEY,
 ]);
 

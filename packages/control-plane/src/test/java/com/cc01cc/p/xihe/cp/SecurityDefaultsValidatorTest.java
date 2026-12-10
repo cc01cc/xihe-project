@@ -20,6 +20,7 @@ class SecurityDefaultsValidatorTest {
         "XIHE_RUNTIME_INBOUND_TOKEN",
         "XIHE_RUNTIME_SERVICE_TOKEN",
         "XIHE_AGENT_API_TOKEN",
+        "XIHE_OPERATOR_TOKEN",
         "XIHE_CP_OAUTH_ALLOW_DEV_KEY",
         "XIHE_CP_PROVIDER_CREDENTIALS_ALLOW_DEV_KEY",
         "XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY",
@@ -277,6 +278,31 @@ class SecurityDefaultsValidatorTest {
         env.put("XIHE_AGENT_API_TOKEN", "agent-secret");
         assertTrue(SecurityDefaultsValidator.collectViolations(env::get).stream()
                 .anyMatch(item -> item.contains("must not share one secret")));
+    }
+
+    @Test
+    void operatorTokenIsOptionalButMustBeRealAndDistinct() {
+        Map<String, String> env = new HashMap<>(CASE_D_ENV);
+        env.put("XIHE_RUNTIME_INBOUND_TOKEN", "inbound-service-token");
+        env.put("XIHE_RUNTIME_SERVICE_TOKEN", "runtime-service-token");
+        env.put("XIHE_AGENT_API_TOKEN", "agent-service-token");
+        assertFalse(SecurityDefaultsValidator.collectViolations(env::get).stream()
+                .anyMatch(item -> item.startsWith("XIHE_OPERATOR_TOKEN")),
+                "an absent operator token falls back to administrator JWT");
+
+        env.put("XIHE_OPERATOR_TOKEN", "dev-token-not-secure");
+        assertTrue(SecurityDefaultsValidator.collectViolations(env::get).stream()
+                .anyMatch(item -> item.startsWith("XIHE_OPERATOR_TOKEN")
+                        && item.contains("public dev token")));
+
+        env.put("XIHE_OPERATOR_TOKEN", "agent-service-token");
+        assertTrue(SecurityDefaultsValidator.collectViolations(env::get).stream()
+                .anyMatch(item -> item.startsWith("XIHE_OPERATOR_TOKEN")
+                        && item.contains("must not share a secret")));
+
+        env.put("XIHE_OPERATOR_TOKEN", "rotation-operator-token");
+        assertFalse(SecurityDefaultsValidator.collectViolations(env::get).stream()
+                .anyMatch(item -> item.startsWith("XIHE_OPERATOR_TOKEN")));
     }
 
     private static void setSecureDirectionalCredentials() {

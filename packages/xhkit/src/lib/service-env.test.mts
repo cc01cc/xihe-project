@@ -14,6 +14,7 @@ test('agent and runtime inherit no provider keys, database connection or service
     XIHE_RUNTIME_INBOUND_TOKEN: 'inbound-token',
     XIHE_RUNTIME_SERVICE_TOKEN: 'runtime-service-token',
     XIHE_AGENT_API_TOKEN: 'agent-token',
+    XIHE_OPERATOR_TOKEN: 'operator-token',
   });
   assert.deepEqual(env, {});
 });
@@ -27,25 +28,28 @@ test('filtered environment reaches a real child without provider secrets or serv
     XIHE_RUNTIME_INBOUND_TOKEN: 'inbound-token',
     XIHE_RUNTIME_SERVICE_TOKEN: 'runtime-service-token',
     XIHE_AGENT_API_TOKEN: 'agent-token',
+    XIHE_OPERATOR_TOKEN: 'operator-token',
   });
   const child = spawnSync(process.execPath, ['-e',
     'process.stdout.write(JSON.stringify([Boolean(process.env.XIHE_DEEPSEEK_API_KEY),'
       + 'Boolean(process.env.XIHE_PG_DSN),Boolean(process.env.XIHE_CP_API_TOKEN),'
       + 'Boolean(process.env.XIHE_RUNTIME_INBOUND_TOKEN),'
       + 'Boolean(process.env.XIHE_RUNTIME_SERVICE_TOKEN),'
-      + 'Boolean(process.env.XIHE_AGENT_API_TOKEN)]))'],
+      + 'Boolean(process.env.XIHE_AGENT_API_TOKEN),'
+      + 'Boolean(process.env.XIHE_OPERATOR_TOKEN)]))'],
   { env, encoding: 'utf8', windowsHide: true });
   assert.equal(child.status, 0);
-  assert.deepEqual(JSON.parse(child.stdout), [false, false, false, false, false, false]);
+  assert.deepEqual(JSON.parse(child.stdout), [false, false, false, false, false, false, false]);
 });
 
-test('the token-family stripper removes all four keys but keeps unrelated values', () => {
+test('the token-family stripper removes all five keys but keeps unrelated values', () => {
   assert.deepEqual(withoutStackTokenEnv({
     PATH: 'x',
     XIHE_CP_API_TOKEN: 'legacy',
     XIHE_RUNTIME_INBOUND_TOKEN: 'inbound',
     XIHE_RUNTIME_SERVICE_TOKEN: 'runtime-service',
     XIHE_AGENT_API_TOKEN: 'agent',
+    XIHE_OPERATOR_TOKEN: 'operator',
     XIHE_FAKE_MCP_ACCESS_TOKEN: 'fixture',
   }), {
     PATH: 'x',

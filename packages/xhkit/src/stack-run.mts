@@ -19,7 +19,7 @@ import net from "node:net";
 import { dirname, join, relative, resolve } from "node:path";
 import { resolveHostRoot } from "./host-root.mts";
 import {
-  STACK_SERVICE_TOKEN_KEYS,
+  STACK_SECRET_KEYS,
   isRestrictedServiceEnvKey,
   withoutStackTokenEnv,
 } from "./lib/service-env.mts";
@@ -604,7 +604,7 @@ if (target === "agent" || target === "runtime") {
   for (const key of Object.keys(env)) {
     // The generic filter exists for provider keys and database credentials.
     // The target-specific directional token was added by envForTarget above.
-    if (isRestrictedServiceEnvKey(key) && !STACK_SERVICE_TOKEN_KEYS.includes(key.toUpperCase())) {
+    if (isRestrictedServiceEnvKey(key) && !STACK_SECRET_KEYS.includes(key.toUpperCase())) {
       delete env[key];
     }
   }

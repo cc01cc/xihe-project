@@ -204,8 +204,13 @@ test('A(3)+A(1): a clean run passes, attests 5/5 keys, and writes the secrets fi
     'the attestation line must state the env, the key count and the dev-key switches');
   assert.match(launcherLog, /security: acl launcher\.properties\.tmp entries=/,
     'the tmp file must be hardened BEFORE the atomic move (BL-204 A②)');
-  assert.match(launcherLog, /secrets: wrote .*\(12 keys, atomic move, owner-only ACL\)/,
+  assert.match(launcherLog, /secrets: wrote .*\(13 keys, atomic move, owner-only ACL\)/,
     'the write must report the atomic move and the owner-only ACL');
+  for (const line of readFileSync(box.secretsFile, 'utf8').split(/\r?\n/)) {
+    if (!line || line.startsWith('#')) continue;
+    const value = line.slice(line.indexOf('=') + 1).trim();
+    if (value) assert.equal(launcherLog.includes(value), false, 'a secret value leaked into launcher.log');
+  }
 });
 
 test('task-1825: two instances get isolated manifests, secrets, logs, ports and runtime state', () => {
@@ -263,6 +268,17 @@ test('task-1825: two instances get isolated manifests, secrets, logs, ports and 
     readFileSync(join(alphaRoot, 'secrets', 'launcher.properties'), 'utf8'),
     readFileSync(join(betaRoot, 'secrets', 'launcher.properties'), 'utf8'),
     'each instance must generate its own secrets',
+  );
+  const operatorOf = (file) => {
+    const text = readFileSync(file, 'utf8');
+    const match = /^credential\.operator\.token=(.+)$/m.exec(text);
+    assert.ok(match, 'credential.operator.token is missing from launcher.properties');
+    return match[1].trim();
+  };
+  assert.notEqual(
+    operatorOf(join(alphaRoot, 'secrets', 'launcher.properties')),
+    operatorOf(join(betaRoot, 'secrets', 'launcher.properties')),
+    'each instance must generate its own operator token',
   );
   assert.ok(existsSync(join(alphaRoot, 'logs', 'launcher.log')));
   assert.ok(existsSync(join(betaRoot, 'logs', 'launcher.log')));

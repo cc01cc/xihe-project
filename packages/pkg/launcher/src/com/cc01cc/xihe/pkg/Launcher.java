@@ -210,11 +210,15 @@ public final class Launcher {
             "pg.bootstrap.password", "pg.migrator.password", "pg.cp.password", "pg.backup.password",
             "jwt.secret", "credentials.key", "credentials.fingerprint.key",
             "oauth.encryption.key", "runtime.inbound.token", "runtime.service.token",
-            "agent.service.token", "admin.password");
+            "agent.service.token", "credential.operator.token", "admin.password");
 
-    /** T3.1a: the three directional tokens an older install must gain on first start. */
-    private static final List<String> DIRECTIONAL_SECRET_KEYS = List.of(
-            "runtime.inbound.token", "runtime.service.token", "agent.service.token");
+    /** Credential-rotation operator credential; CP-only, distinct from every service token. */
+    private static final String OPERATOR_SECRET_KEY = "credential.operator.token";
+
+    /** Every generated stack secret; all values must be distinct. */
+    private static final List<String> STACK_SECRET_KEYS = List.of(
+            "runtime.inbound.token", "runtime.service.token", "agent.service.token",
+            OPERATOR_SECRET_KEY);
 
     /** The five CP envs the prod validator requires, each paired with its launcher property. */
     private static final Map<String, String> SECURITY_ENV_SOURCES = new LinkedHashMap<>();
@@ -3251,9 +3255,10 @@ public final class Launcher {
             // would say nothing about the file this start is about to hand to the child.
             rehardenExistingSecrets(file, dir);
             // T3.1a: an install upgraded from the single-token layout has no directional
-            // keys. Generate only the missing three, write back atomically, and leave the
+            // keys; an install from before task-2288 lacks the operator credential.
+            // Generate only the missing keys, write back atomically, and leave the
             // retired service.token alone (it is never mapped into the new keys).
-            if (ensureDirectionalSecrets(props)) {
+            if (ensureStackSecrets(props)) {
                 persistSecretsUpdate(props, file);
             }
             return props;
@@ -3267,7 +3272,7 @@ public final class Launcher {
         props.setProperty("credentials.key", randomBase64(random, 32));
         props.setProperty("credentials.fingerprint.key", randomBase64(random, 32));
         props.setProperty("oauth.encryption.key", randomBase64(random, 32));
-        setDistinctDirectionalSecrets(props, random);
+        setDistinctStackSecrets(props, random);
         // The CP seeds `admin@xihe.local` as the instance owner and assigns SUPER_ADMIN to it
         // (DataSeeder, enabled by XIHE_SEED_ADMIN=true in cpEnv — D-1818/task-205). Without this env the password would be a random
         // value that exists only as a hash — i.e. the instance owner could never log in and nobody
@@ -3291,7 +3296,7 @@ public final class Launcher {
             // this branch then reads it first. Same rule as the existing-file branch: a file whose
             // owner-only DACL was never re-proven is not read.
             rehardenExistingSecrets(file, dir);
-            if (ensureDirectionalSecrets(existing)) {
+            if (ensureStackSecrets(existing)) {
                 persistSecretsUpdate(existing, file);
             }
             return existing;
@@ -3302,39 +3307,40 @@ public final class Launcher {
     }
 
     /**
-     * T3.1a upgrade path: an existing install has no directional tokens. Generate only the
-     * missing three; the retired {@code service.token} is never copied into them.
+     * T3.1a upgrade path: an existing install may lack directional tokens, and every
+     * install created before the operator credential needs that key too. Generate only
+     * the missing keys; the retired {@code service.token} is never copied into them.
      */
-    private boolean ensureDirectionalSecrets(Properties props) {
+    private boolean ensureStackSecrets(Properties props) {
         SecureRandom random = new SecureRandom();
         boolean changed = false;
-        for (String key : DIRECTIONAL_SECRET_KEYS) {
-            String value = props.getProperty(key); // launcher-secret-read-ok: directional supplement check
+        for (String key : STACK_SECRET_KEYS) {
+            String value = props.getProperty(key); // launcher-secret-read-ok: stack secret supplement check
             if (value == null || value.isBlank()) {
-                props.setProperty(key, newDistinctDirectionalSecret(props, random));
+                props.setProperty(key, newDistinctStackSecret(props, random));
                 changed = true;
             }
         }
-        requireDistinctDirectionalSecrets(props);
+        requireDistinctStackSecrets(props);
         return changed;
     }
 
-    private void setDistinctDirectionalSecrets(Properties props, SecureRandom random) {
-        for (String key : DIRECTIONAL_SECRET_KEYS) {
-            props.setProperty(key, newDistinctDirectionalSecret(props, random));
+    private void setDistinctStackSecrets(Properties props, SecureRandom random) {
+        for (String key : STACK_SECRET_KEYS) {
+            props.setProperty(key, newDistinctStackSecret(props, random));
         }
     }
 
-    private String newDistinctDirectionalSecret(Properties props, SecureRandom random) {
+    private String newDistinctStackSecret(Properties props, SecureRandom random) {
         String candidate;
         do {
             candidate = randomToken(random, 40);
-        } while (isDirectionalSecretInUse(props, candidate));
+        } while (isStackSecretInUse(props, candidate));
         return candidate;
     }
 
-    private boolean isDirectionalSecretInUse(Properties props, String candidate) {
-        for (String key : DIRECTIONAL_SECRET_KEYS) {
+    private boolean isStackSecretInUse(Properties props, String candidate) {
+        for (String key : STACK_SECRET_KEYS) {
             String value = props.getProperty(key); // launcher-secret-read-ok: duplicate check
             if (candidate.equals(value)) {
                 return true;
@@ -3343,17 +3349,17 @@ public final class Launcher {
         return false;
     }
 
-    private void requireDistinctDirectionalSecrets(Properties props) {
+    private void requireDistinctStackSecrets(Properties props) {
         Set<String> seen = new HashSet<>();
-        for (String key : DIRECTIONAL_SECRET_KEYS) {
+        for (String key : STACK_SECRET_KEYS) {
             String value = props.getProperty(key); // launcher-secret-read-ok: distinctness check
             if (value == null || value.isBlank()) {
                 continue;
             }
             if (!seen.add(value)) {
                 throw new LauncherException(
-                        CODE_SECRETS_MISSING + ": directional service tokens must be distinct",
-                        "secrets\\launcher.properties 里 runtime/agent 三把 token 重复；"
+                        CODE_SECRETS_MISSING + ": stack secrets must be distinct",
+                        "secrets\\launcher.properties 里 runtime/agent/operator token 重复；"
                                 + "从备份恢复该文件，不要手工复制同一把钥匙",
                         true);
             }
@@ -4155,6 +4161,7 @@ public final class Launcher {
         String runtimeInboundToken = requireSecret(secrets, "runtime.inbound.token");
         String runtimeServiceToken = requireSecret(secrets, "runtime.service.token");
         String agentServiceToken = requireSecret(secrets, "agent.service.token");
+        String operatorToken = requireSecret(secrets, OPERATOR_SECRET_KEY);
         String cpUrl = "http://127.0.0.1:" + cpPort;
 
         Map<String, String> common = new LinkedHashMap<>();
@@ -4206,6 +4213,7 @@ public final class Launcher {
         cpEnv.put("XIHE_RUNTIME_INBOUND_TOKEN", runtimeInboundToken);
         cpEnv.put("XIHE_RUNTIME_SERVICE_TOKEN", runtimeServiceToken);
         cpEnv.put("XIHE_AGENT_API_TOKEN", agentServiceToken);
+        cpEnv.put("XIHE_OPERATOR_TOKEN", operatorToken);
         cpEnv.put("SERVER_ADDRESS", "127.0.0.1");
         cpEnv.put("XIHE_LAUNCHER_JAR", appDir.resolve(LAUNCHER_JAR_NAME).toString());
         cpEnv.put("XIHE_INSTALL_DIR", installDir.toString());
