@@ -706,11 +706,8 @@ public class ConfigController {
                 throw new CpApiException(HttpStatus.BAD_REQUEST, "UNKNOWN_CONFIG_KEY",
                         "Agent-template keys retired from agent-config cannot be mixed with other keys");
             } else if ("context-templates".equals(domain)) {
-                UUID actorId = currentUserId();
-                if (actorId == null) {
-                    return ProblemDetailsHandler.missingPrincipal("User context is required");
-                }
-                contextTemplateService.putLayer(layer, body, actorId.toString(), userId, workspaceId);
+                throw new CpApiException(HttpStatus.GONE, "CONTEXT_TEMPLATE_CONFIG_RETIRED",
+                        "Context components live on the API request template; there is no separate context-template write face");
             } else {
                 configService.putLayer(layer, domain, body, changedBy, userId, workspaceId, atomSource);
             }

@@ -138,29 +138,28 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void put_contextTemplatesDomain_acceptsWorkspaceDefaultWholeUnit() {
-        // task-1862: ContextTemplateService already resolves workspace-default between
-        // workspace and user. The declaration table now exposes that same layer, so the
-        // dedicated service can store and read the whole unit instead of being rejected by
-        // the generic layer gate.
+    void put_contextTemplatesDomain_isRetired() {
+        // task-2236: context components live on the API request template. The generic config
+        // write face must not keep a second, independent context-template write path.
         ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/workspace-default/context-templates"), HttpMethod.PUT,
             new HttpEntity<>(Map.of(), authHeaders(adminToken())), Map.class);
 
-        assertEquals(HttpStatus.OK, resp.getStatusCode());
+        assertEquals(HttpStatus.GONE, resp.getStatusCode());
+        assertEquals("CONTEXT_TEMPLATE_CONFIG_RETIRED", resp.getBody().get("code"));
     }
 
     @Test
-    void put_contextTemplatesDomain_returnsTemplateValidationAfterLayerGatePasses() {
-        // task-1862 reverses the old task-183 rejection: once the layer is declared, an
-        // invalid template body must reach the dedicated validator rather than being masked
-        // by DOMAIN_NOT_WORKSPACE_WRITABLE.
+    void put_contextTemplatesDomain_isRetiredBeforeBodyValidation() {
+        // task-2236: the generic config face no longer forwards this domain at all. A body
+        // that would once have reached the template validator now answers the retirement code,
+        // so no second context-template write path can survive behind the generic route.
         ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/workspace-default/context-templates"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("anything", "x"), authHeaders(adminToken())), Map.class);
 
-        assertEquals(HttpStatus.BAD_REQUEST, resp.getStatusCode());
-        assertEquals("INVALID_CONTEXT_TEMPLATE", resp.getBody().get("code"));
+        assertEquals(HttpStatus.GONE, resp.getStatusCode());
+        assertEquals("CONTEXT_TEMPLATE_CONFIG_RETIRED", resp.getBody().get("code"));
     }
 
     @Test

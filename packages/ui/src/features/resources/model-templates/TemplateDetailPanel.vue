@@ -177,7 +177,7 @@ function referenceCountFor(version: number): number {
             <JsonSourceView :value="componentsJson" test-id="model-template-components-json" />
         </section>
 
-        <details class="rounded-md border px-3 py-2 text-xs">
+        <details class="rounded-md border px-3 py-2 text-xs" open>
             <summary
                 class="flex cursor-pointer items-center gap-1.5 select-none text-sm font-medium"
             >

@@ -163,7 +163,9 @@ describe("task-2210 SessionAgentGrantPanel", () => {
         expect(summary.text()).toContain("This session");
         expect(summary.text()).toContain("2 available items to 1");
         const toolMode = wrapper.get('[data-testid="session-agent-grant-tool-mode"]');
-        expect(toolMode.text()).toContain("Tool face: workspace built-ins + granted external tools");
+        expect(toolMode.text()).toContain(
+            "Tool face: workspace built-ins + granted external tools",
+        );
         expect(toolMode.text()).toContain(
             "Derived from the Session workspace; not directly configurable",
         );

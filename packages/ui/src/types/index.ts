@@ -884,7 +884,12 @@ export interface SafePolicySummaryView {
  * The user tier never carries `userId` / `idempotencyKey` / `requestId` /
  * `runtimeJobId` / raw arguments; those exist only on the internal service surface.
  */
-export type AuditEntryType = "chat_run" | "workspace_job" | "mcp_invocation" | "approval";
+export type AuditEntryType =
+    | "chat_run"
+    | "workspace_job"
+    | "mcp_invocation"
+    | "approval"
+    | "tool_bridge";
 
 export interface AuditEntry {
     /** Four-domain type tag of the entry. */
@@ -909,6 +914,8 @@ export interface AuditEntry {
      */
     toolName?: string | null;
     searchQuery?: string | null;
+    /** task-2235: bridge rows carry a hash, not the raw query or schema. */
+    searchQueryHash?: string | null;
     schemaFingerprint?: string | null;
     approvalRequestId?: string | null;
     terminalOutcome?: string | null;

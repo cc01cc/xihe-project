@@ -578,15 +578,15 @@ async function save(publish: boolean) {
                     label-id="api-json-label"
                     :disabled="readonly || selectedBuiltin"
                 />
-                <details
+                <section
                     v-if="!readonly && !selectedBuiltin"
                     data-testid="api-request-components"
-                    class="rounded-md border px-3 py-2 text-xs"
+                    class="space-y-2 rounded-md border px-3 py-2 text-xs"
                 >
-                    <summary class="cursor-pointer select-none font-medium">
+                    <h4 class="font-medium">
                         {{ t("resources.modelTemplates.editorComponents") }}
-                    </summary>
-                    <p class="mt-1 text-muted-foreground">
+                    </h4>
+                    <p class="text-muted-foreground">
                         {{ t("resources.modelTemplates.editorComponentsHint") }}
                     </p>
                     <textarea
@@ -604,7 +604,7 @@ async function save(publish: boolean) {
                     >
                         {{ componentsError }}
                     </p>
-                </details>
+                </section>
                 <ul
                     v-if="diagnostics.length"
                     role="alert"
