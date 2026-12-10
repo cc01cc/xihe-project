@@ -118,7 +118,7 @@ Read-only stage reports drift. Old jars without a manifest use content criteria.
 discipline.
 
 Baselines may only shrink; delete entries when they turn green. New build-identity
-artifacts must be listed by the producing path. Evidence: DEV-002 §5,
+artifacts must be listed by the producing path. Evidence: DEV-045,
 DEV-020 §3.6.1, PLAN-0328.
 
 ## 9. In-Process Ledger and No-Scheduler Boundary

@@ -7,7 +7,7 @@ sidebar_group: "Developer Guide"
 status: active
 created: 2026-11-27
 updated: 2026-12-11
-description: XH agent identity as implemented: principal model, credential chain (per-run chat face, instance-level runtime face), disable and enable, audit by principal, B1-B7 gaps.
+description: XH agent identity as implemented: principal model, three directional service credentials plus a run-bound lease, disable and enable, audit by principal, B1-B7 gaps.
 tags:
   - agent
   - identity
@@ -29,7 +29,8 @@ token plus workspace isolation would be enough; the implementation is not on tha
 
 Criterion (all three must hold for this goal):
 
-- The credential carries run / session / workspace / principal binding, not just "came from inside".
+- The credential carries run / session / workspace binding; the principal is resolved from the run row,
+  rather than the credential merely proving "came from inside".
 - A declaration that contradicts the credential is **refused**, not overridden. Error code `RUN_CONTEXT_MISMATCH`.
 - A missing credential is **fail-closed**; there is no fallback to the instance-level token.
 
@@ -58,10 +59,10 @@ Principals live in `agent_principals`. Status is one column, `disabled_at`; ther
 
 `AgentPrincipalService` has four responsibilities, each locatable:
 
-- Create and bind: `service/AgentPrincipalService.java` (the write entry for `agent_principals`).
-- Disable: `:1685 disablePrincipal`, `:1702 disableInstancePrincipal`.
-- Enable: `:1708 enablePrincipal`, `:1714 enableInstancePrincipal` (delivered by task-1237).
-- Query views: `AGENT_PRINCIPAL_DISABLED` in the same file (`AgentPrincipalService.java:942`; `:990` and `:2413` are in that file too).
+- Create and bind: `principal/service/AgentPrincipalService.java` (the write entry for `agent_principals`).
+- Disable: `disablePrincipal` / `disableInstancePrincipal` in the same file.
+- Enable: `enablePrincipal` / `enableInstancePrincipal` in the same file (delivered by task-1237).
+- Query views: the `AGENT_PRINCIPAL_DISABLED` branches in the same file; search by symbol rather than line.
 
 How to verify:
 
@@ -74,49 +75,55 @@ The first command should hit only the column definitions in `V42` and `V92`; a `
 second state source, and both this page and the implementation would be wrong.
 
 **A disabled principal answers 409, not 403**: `AGENT_PRINCIPAL_DISABLED` is a state conflict
-(`:990`, `:2413`) that changes once the state changes; 403 reads as "insufficient permission" and
-misleads operators.
+that changes once the state changes; 403 reads as "insufficient permission" and misleads operators.
 
-## 3. Credential chain: per-run on the chat face, instance-level on the runtime face
+## 3. Credential chain: three directional service credentials plus a per-Run lease
 
-This section changed the most this round; read it as current state.
+### 3.1 Service entry points: three directional credentials
 
-### 3.1 Chat face: one credential per run, the credential is the identity
+- CP→Runtime uses `XIHE_RUNTIME_INBOUND_TOKEN`; Runtime→CP uses `XIHE_RUNTIME_SERVICE_TOKEN`;
+  CP↔Agent uses `XIHE_AGENT_API_TOKEN`. Each process reads only its own direction and never falls
+  back to another service token.
+- Each stack also generates `XIHE_OPERATOR_TOKEN`, injected only into CP and accepted only on the
+  credential-rotation surface. Service credentials cannot rotate keys.
+- The retired `XIHE_CP_API_TOKEN` is no longer read by CP, Agent or Runtime.
+- Startup rejects missing, blank, public-dev, or duplicate values within one stack.
 
-- Issue: `chat/ChatController.java:2048` calls `agentRunTokens.issue(...)` with run / session / workspace / principal.
-- Dispatch: the same file `:2075` sends it as the `X-Run-Token` header; a retry of the same dispatch reuses the token (`:2046-2047`).
-- Storage and revocation: `V190__agent_run_tokens.sql`; revoked in the same transaction as the run's terminal transition.
-- Verification: `config/InternalTokenFilter.java:60` recognises a run token, `:68` binds `AgentRunTokenAuthentication`.
-- TTL ceiling: `auth/AgentRunTokenService.java:50` is 168 hours; the comment at `:30` says revocation is the real control and expiry is only a backstop.
-- Downstream use: `api/chat.py:314-321` reads and fails closed; `:678`, `:782`, `:893` pass it as `service_token` to the checkpoint / guidance clients.
-- Identity source: `mcp/McpProxyController.java:3479-3482`; the credential context must cover the declared workspace / session, otherwise `403 RUN_CONTEXT_MISMATCH`.
-- `X-User-Id` is only a cross-check and is never the identity source: `McpProxyController.java:3470-3471`, `:3502`, `:3508`.
+### 3.2 Chat/Run face: a run-bound lease is the identity
+
+- Issuing still goes through `auth/AgentRunTokenService` (the class name remains), but the credential is
+  now an `xhlease.v1` lease signed by `RunLeaseCodec`; the database stores only its SHA-256 digest and
+  revocation id, never the plaintext.
+- Claims carry run / session / workspace, audience `xihe-run-bound`, an operation mask, `iat` / `exp`
+  and `jti`.
+- Dispatch keeps the `X-Run-Token` alias; when the Agent calls CP/Runtime run-scoped endpoints it uses
+  `x-xh-run-lease` instead. CP's `InternalTokenFilter` reads the lease only from that header and rejects
+  a lease-shaped Bearer value.
+- CP checks signature, audience, expiry, revocation, run terminal state, disabled Agent, and the
+  positive `RunLeaseEndpointPolicy` list; an unmatched path fails closed.
+- Runtime checks the lease in `run_lease.rs`: HMAC with the inbound token, audience, run/workspace
+  binding, operation mask, clock skew and its local revocation copy.
+- Revocation is written in the run terminal transaction and copied to Runtime after commit by
+  `RunLeaseRevocationNotifier`; Runtime persists the revocation id so a restart still rejects old leases.
+- TTL defaults to 24 hours and is capped at 168 hours. Revocation is the control; expiry is only a backstop.
+- The lease context is the identity source. `X-User-Id` is only a cross-check; a contradiction returns
+  `403 RUN_CONTEXT_MISMATCH`.
 
 How to verify:
 
 ```text
-git -C A03-xihe grep -n "X-Run-Token" -- packages/control-plane/src/main/java packages/agent/src
-git -C A03-xihe grep -n "RUN_CONTEXT_MISMATCH\|RUN_TOKEN_MISSING" -- packages
+git -C A03-xihe grep -n "x-xh-run-lease\|X-Run-Token" -- packages/control-plane/src/main/java packages/agent/src
+git -C A03-xihe grep -n "RUN_LEASE_MISSING\|RUN_LEASE_REVOKED\|RUN_LEASE_SCOPE_DENIED" -- packages
 ```
 
-### 3.2 Runtime face: still an instance-level credential (not isolated)
+### 3.3 Runtime non-Run face and remaining egress
 
-`packages/runtime/src/runtime_auth.rs` reads only two directional credentials:
-`XIHE_RUNTIME_INBOUND_TOKEN` (CP→Runtime) and `XIHE_RUNTIME_SERVICE_TOKEN` (Runtime→CP).
-The retired `XIHE_CP_API_TOKEN` is no longer read.
-This chain has **no** per-run binding and no run-level revocation; it is the
-remainder of B1 in section 8 and must not be described as "isolated".
-
-How to verify:
-
-```text
-git -C A03-xihe grep -n "XIHE_RUNTIME_INBOUND_TOKEN\|XIHE_RUNTIME_SERVICE_TOKEN" -- packages/runtime/src/runtime_auth.rs
-```
-
-### 3.3 Remaining egress: provider keys still come from environment variables
-
-`llm/base.py:166` defines `env_api_key`, used at `:379` and `:423`. task-1203 owns its removal and is
-**not complete**.
+- Runtime's inbound/service pair still covers non-Run infrastructure surfaces; run-scoped requests additionally
+  require the lease.
+- Runtime currently shares the inbound HMAC key with CP, so a compromised Runtime can forge a lease.
+  This is the remaining B1 hardening item and must not be described as "Runtime cannot forge".
+- Provider keys still come from provider environment variables. `llm/base.py` defines `env_api_key`;
+  task-1203 owns its removal and is **not complete**.
 
 How to verify:
 
@@ -124,14 +131,14 @@ How to verify:
 git -C A03-xihe grep -n "env_api_key" -- packages/agent/src/xihe_agent/llm/base.py
 ```
 
-## 4. Lifecycle: disable and enable both exist; rotation and revocation do not
+## 4. Lifecycle: disable and enable exist; a Run lease is revoked with its terminal state
 
 | Action | Current state | Location |
 | --- | --- | --- |
-| Disable | implemented, idempotent, writes `disabled_at` and audits | `AgentPrincipalService.java:1685`, `:1733`, `:1738` |
-| Enable | implemented, audits `agent_principal_enabled` | `:1708`, `:1752` |
-| Authority | both paths check the atom | `:1857 requireDisableAuthority` |
-| Credential rotation | **none**: a run credential is revoked with the run; no "reissue for the same principal" path | `V190` has only issue / revoke |
+| Disable | implemented, idempotent, writes `disabled_at` and audits | `AgentPrincipalService.disablePrincipal` |
+| Enable | implemented, audits `agent_principal_enabled` | `AgentPrincipalService.enablePrincipal` |
+| Authority | both paths check the atom | `requireDisableAuthority` |
+| Credential rotation | run lease revoked with the run; service/operator credentials rotate per stack | `agent_run_tokens` keeps digest + revocation id |
 | Principal deletion | no physical delete; disabling is the terminal state | `V42:8` has only `disabled_at` |
 
 How to verify:
@@ -179,7 +186,8 @@ This is a read-only view: it does not write the audit table and does not take pa
 
 ## 6. Relation to DEV-037: reference only, no restatement
 
-This page does not repeat intersection-grant, the 42 capability atoms, or temporary-token details; it links to them:
+This page does not repeat intersection-grant, capability-atom counting (authoritative in
+`PermissionAtomCatalog`), or temporary-token details; it links to them:
 
 - Intersection-grant and the atom catalog: `DEV-037-authorization-model.md` sections 3 and 5.
 - Session-level temporary capability tokens: `DEV-037-authorization-model.md` section 11 (TTL, revocation via `revoked_at`, evaluation as a SQL predicate).
@@ -212,7 +220,7 @@ B1 and B2 are architecture trade-offs; this page lists options and costs only.
 
 | ID | Current state | Options and costs |
 | --- | --- | --- |
-| B1 | chat face per-run; runtime face still instance-level | three options, see "B1 options in full" below |
+| B1 | three-way split + run lease; Runtime HMAC key and non-Run entries remain | see "B1 options in full" |
 | B2 | disable and enable exist; no rotation, no principal delete | add a rotation entry point; or treat disabling as the only terminal state |
 | B3 | no credential rotation mechanism | depends on B1; only long-lived credentials need rotation |
 | B4 | no external identity federation | add OIDC / SAML / SCIM or build a user pool |
@@ -222,22 +230,10 @@ B1 and B2 are architecture trade-offs; this page lists options and costs only.
 
 ### B1 options in full
 
-- per-run short-lived credential (current path, extend it to the runtime face)
-- per-agent long-lived credential (attributable, but costly to rotate)
-- keep a shared token with workspace isolation (cheapest, weakest)
-
-One adjacent known distortion:
-
-- `check-api-types-drift` always returns `exit 2` because the generated artifact is missing
-  (`E_NO_ARTIFACT`). That is not "no drift".
-
-How to verify:
-
-```text
-cd A03-xihe && node packages/xhkit/src/gates/check-api-types-drift.mts
-```
-
-The first output line is `judged impossible (exit 2): E_NO_ARTIFACT`.
+- per-run short-lived lease with asymmetric signing (hardening of the current path; Runtime holds only the
+  public key and cannot forge)
+- per-agent long-lived credential (attributable, but costly to rotate; cannot replace run binding)
+- keep a shared token with workspace isolation (cheapest, weakest; retired by this round's three-way split)
 
 ## 9. Where to read next
 

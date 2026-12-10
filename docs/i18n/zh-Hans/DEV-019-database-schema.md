@@ -149,7 +149,7 @@ V3 为 `chat_run_child_joins` 增加子 Run 终态摘要、错误码与截断标
 迁移数、最大版本与逐文件哈希以 `spec/persistence/persistence-manifest.json` 和
 `node spec/persistence/verify.mjs` 输出为准。
 
-schema 变更允许直接清 dev 库重建，见 DEV-002 §8.3；不写回填脚本。逐版本说明不重复抄在正文；需要时看迁移 SQL 与证据目录。
+schema 变更允许直接清 dev 库重建，见 DEV-046 §3.3；不写回填脚本。逐版本说明不重复抄在正文；需要时看迁移 SQL 与证据目录。
 
 ## 5. 本地查看与排障
 

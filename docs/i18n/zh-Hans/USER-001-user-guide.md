@@ -6,7 +6,7 @@ sidebar_group: "用户指南"
 status: active
 sidebar_order: 1
 created: 2026-05-28
-updated: 2026-10-25
+updated: 2026-12-11
 ---
 
 # 用户指南 — xihe Agent 平台
@@ -52,7 +52,10 @@ mise run dev
 
 登录时「邮箱/用户名」输入框二选一：填注册邮箱或用户名均可（PLAN-0565）。
 
-**空白实例首跑（本地模式免密 onboarding → 建第一个工作区 → 首条回复）不在本节**：那是一条独立路径（首账号即实例级 `SUPER_ADMIN`、无需自授权），步骤与「看到什么算成功」见 [DEV-033](DEV-033-first-run-gold-path.md)。本节适用于已有账号的常规注册/登录。
+**空白实例首跑（确认种子管理员 → DeepSeek key → 欢迎会话 → 首条回复）不在本节**：
+那是一条独立路径（首账号即实例级 `SUPER_ADMIN`、无需自授权），
+步骤与「看到什么算成功」见 [DEV-033](DEV-033-first-run-gold-path.md)。
+本节适用于已有账号的常规注册/登录。
 
 ### 1.5. 测试
 
@@ -70,6 +73,15 @@ mise run validate:full  # validate + test:runtime + test:integration（不含 E2
 3. Agent 通过 SSE 流式回复：`token` 增量逐步追加到助手气泡（支持 `text`/`reasoning` 分区），工具调用以卡片形式展示，可折叠查看详情。
 4. 首条回复结束后 SSE 保持连接，**无需刷新**即可继续发送下一条消息（第二条也会立即得到 `token` 增量）。`done` 仅结束当前轮次，不关闭会话 SSE。
 5. 若网络抖动导致连接中断，UI 会自动以指数退避（250ms 起，上限 5s）重连并恢复连接状态。
+
+**TO / CC 与默认收件人**
+
+- 省略 TO（不改动收件人 chips）时，CP 使用会话默认 TO 集；首装默认是 `Lead`，所以直接发送会创建 Agent Run。
+- 显式清空 TO（`toParticipantIds: []`）时只落消息，返回 `status=message_only`、`runId=null`；
+  它不会删除或改写会话默认 TO。
+- 每个 AGENT TO 目标各起一个 Run；CC 与 HUMAN TO 只通知，不产生 Agent 回复。
+- 成功创建 Agent Run 的发送会把本轮有效 TO 写成下一次默认；message-only 不更新默认。
+- 工作区默认模板在设置 → Agent 配置 → Default participants；只影响之后新建的会话，不改已有会话。
 
 发送失败时，输入内容会保留在输入框中。未创建 run 的失败不会进入历史消息，也不会留下空助手气泡；确定性失败可直接重试。若提示 provider 可能已经执行但连接中断，状态会显示为 `ambiguous`，系统不会自动重试，确认可能的重复调用/计费后才使用新的重试轮次。
 

@@ -6,7 +6,7 @@ sidebar_group: "Developer Guide"
 status: active
 sidebar_order: 17
 created: 2026-09-03
-updated: 2026-11-06
+updated: 2026-12-11
 ---
 
 # DEV-017: Session Architecture
@@ -39,7 +39,7 @@ A Session is one coherent user work context, independent of views:
 | Fork context seed (PLAN-0409/0410) | The `session.forked` child root event carries the seed messages before the selected branch/terminal anchor plus an optional SUM; the child EventStore sequence is a child-local cursor and parent source fields are lineage only, never child authorization; Workspace L1 refreshes before the child Run |
 | Derived collaboration notices (PLAN-0408) | Child terminal notices written into the parent Inbox are the durable source; a parent ChatRun may claim them in its create transaction; the UI restores from the derived-state API and treats SSE only as a refresh hint; deleting a parent never cascades to children |
 | Delegation projection (UI, PLAN-0655/0659) | The session tree and delegation DAG consume only existing projections: `kind=SPAWN` + `spawnedFromSessionId` from the `sessions` list (the list projection must pass `kind`/`spawnedFromSessionId`/`spawnedAt` through `normalizeSession`; `d880d705` fixed a regression that dropped them), the parent session's derived state (child node status), and the root session's delegation usage (budget/depth). No new persistence surface and no wire change; node caps/truncation/orphans/cycles are made explicit in the UI (DEV-010 §4.2) |
-| Message delivery semantics (UI, PLAN-0659) | `Message.delivery` is a **local view of composer send state** (TO/CC have no durable carrier — **BL-239**): it is lost after a session reload, and `@` is rebuilt from the body + roster; never persisted to localStorage, never on the wire |
+| Message delivery semantics (UI, PLAN-0659 / V120) | `messages.delivery` is the durable TO/CC carrier (`{"to":[...],"cc":[...]}` of participant ids); messages written before V120 and internal wake prompts may have no delivery record. Delivery badges survive reload. `@` is still rebuilt from the body + roster; the client never persists delivery to localStorage |
 | Message | Belongs to a Session, indexed by `sessionId` in `useChatStore`; its lifecycle (created/streaming/done) goes through the chat store |
 | Attachment | Session-scoped; persisted in the backend's Session-specific space (stored by fileId under `{base}/{sessionId}/`), while `Message.attachments` stores metadata; workspaces treat attachments as read-only (the files themselves are writable through the workspace store, see DEV-010 §5) |
 | File | Physical files belong to Runtime; a Session keeps references via `fileContext` (workspaceFiles/activeFilePath) |
@@ -181,7 +181,7 @@ Identity always comes from `data-*` (`participantId` / `runId` / `depth`) — **
 | A single-principal thread does **not** render `process-row-actor` | 1/1 | ✅ (**but see 6.5: tautologically true, not positive evidence**) |
 | A single-run session has **no** `run-header` | 1/1 | ✅ |
 | `message-delivery-to` = `Send→<display name>` | 1/1 | ✅ (R2-6, real composer send) |
-| `message-delivery-mention` / `-cc` (R1) | 0 | ⏸ unreachable: R1 sends via API and TO/CC have no durable carrier (BL-239) |
+| `message-delivery-mention` / `-cc` (R1) | 0 | ⏸ API sends without `delivery` stay badge-less; assert with an explicit TO/CC send |
 | Mixed-principal `process-row-actor` **positive case** | 0/1 | ⏸ **does not hold**: `SessionMessage` lacks `participantId` (BL-197 ①) ⇒ tracked as `fixme` |
 | `delegation-node` / `delegation-edge` | — | N/A (this matrix does not trigger delegation) |
 
@@ -191,7 +191,7 @@ Identity always comes from `data-*` (`participantId` / `runId` / `depth`) — **
 |---|---|---|
 | BL-237 | Session read surfaces are owner-only (`SessionService.requireCurrent`), so invited human participants cannot read | R1-a2 / R1-e / R8-3 `fixme` |
 | BL-238 | wake is authorized as the owner → human participants are always `refused`, and the inner transaction is rollback-only | R1-b `fixme` (BL-214 `mention_count=0` is its symptom, not a separate defect) |
-| BL-239 | TO/CC are a composer-local send-state view with no durable carrier ⇒ delivery badges disappear after refresh | Delivery-badge assertions run only right after sending; R8-2 verifies in reverse that they do not revive after refresh |
+| BL-239 (retired by V120) | TO/CC now persist in `messages.delivery`; only pre-V120/internal messages lack a record | Assert delivery after reload on current messages; keep old-row absence as a separate boundary |
 | BL-197 ① | `SessionMessage` has no `participantId` ⇒ historical threads cannot derive actor attribution | R9-4 positive case is a `fixme`; removing `.fixme` once the field lands is the acceptance |
 
 ### 6.5 Judgement discipline: when a negative case passes, ask "is it tautologically true?"

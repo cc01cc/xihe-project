@@ -6,7 +6,7 @@ lang: en
 sidebar_group: "Developer Guide"
 status: active
 created: 2026-11-27
-updated: 2026-12-01
+updated: 2026-12-11
 description: How XH orchestrates agents at the principal level today: the unit is the ChatRun, not a graph node; objects, edges, awaiting_child boundaries, authorization, idempotency and scope.
 tags:
   - agent
@@ -73,33 +73,35 @@ tags:
   lands in the inbox inside the same transaction
   (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunTerminalService.java:571-576`).
 
-### 3.2 `awaiting_child` is implemented
+### 3.2 `awaiting_child` and multi-child joins are implemented
 
-- `[source]` V191 adds the parent-side mirror columns `awaiting_child_run_id` and
-  `awaiting_child_tool_call_id`, plus a partial index on the first
-  (`packages/control-plane/src/main/resources/db/migration/V191__spawn_join_awaiting_child.sql:10-18`).
-- `[source]` The spawn transaction sets the parent to `awaiting_child` and records the child run id and
-  tool call id in that same transaction
-  (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/spawn/SpawnSubmissionCoordinator.java:356-361`).
-- `[source]` On `ChatRunTerminalizedEvent`, `RunWakeupService` finds the parent through the mirror,
-  rechecks the state, clears both columns and moves the parent back to `queued`
-  (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/run/RunWakeupService.java:72-86`).
-- `[source]` Requeuing the parent republishes the existing terminal event for queue drain and wake fan-out
-  (`RunWakeupService.java:134-151`).
-- `[source]` On process restart, `ChatRunRecoveryService` scans `awaiting_child` first:
-  a terminal child wakes the parent immediately; a running child keeps it suspended
-  (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunRecoveryService.java:188-211`).
-- `[source]` This is single-child waiting: the parent has one scalar pair, not a multi-child set.
+- `[source]` The durable projection is `chat_run_child_joins`: one row per parent/child run and toolCallId.
+  V191's `awaiting_child_run_id` / `awaiting_child_tool_call_id` remain only as single-child compatibility columns.
+- `[source]` The spawn transaction writes the join row and sets the parent to `awaiting_child`
+  (`SpawnSubmissionCoordinator` + `SpawnChildJoinProjection.register`).
+- `[source]` V3 adds `child_summary`, `child_error_code`, `child_terminal_state` and
+  `child_summary_truncated`; the child terminal transaction writes the summary in the same transaction.
+- `[source]` When the last child becomes terminal, `claimLastChildWake` CASes the parent from
+  `awaiting_child` back to `queued` and clears the compatibility columns; a live child keeps it suspended.
+- `[source]` `RunWakeupService` reads `childResultsForParent` and validates the seven fields, at most 32
+  results, and a 4000-code-point summary. A malformed set keeps the parent `awaiting_child` rather than
+  inventing a result.
+- `[source]` `SpawnJoinDispatch` resumes the same `parentRunId` from its latest safe checkpoint with
+  `childResults` as the side channel; it never creates a second parent run.
+- `[source]` On restart, `ChatRunDispatchRecoveryService` rebuilds queued spawn joins; `CP_RESTARTED`
+  cannot bury a queued parent.
+- `[source]` `SessionRunSummary.parentRunId` exposes nested runs to readers.
 
-### 3.3 Consequences (facts only, no priority ruling)
+### 3.3 Join result and remaining boundaries
 
-- The child terminal notice still writes into the parent Session inbox with only
-  `sessionId` / `runId` / `state` (`ChatRunTerminalService.java:571-576`).
-- That payload has no result body; reading a child summary still requires the parent to read the
-  child run again.
-- Lifecycle waiting is durable; a unified result-body injection surface is still absent.
-- `WakeFanOutService` still keeps generic `terminalAwaiters` in memory; that is distinct from the
-  durable `awaiting_child` parent mirror (`WakeFanOutService.java:51`).
+- `[source]` The seven `childResults` fields are `toolCallId`, `childSessionId`, `childRunId`, `state`,
+  `summary`, `errorCode` and `truncated`; `state` accepts only the five terminal values.
+- `[source]` The child terminal notice still writes into the parent Session inbox as a collaboration hint;
+  the authoritative result is the join row and `childResults`, so the parent no longer has to re-read the child.
+- `[source]` `WakeFanOutService` still keeps generic `terminalAwaiters` in memory; that is distinct from
+  the durable join.
+- `[doc]` Remaining boundaries are runtime de-duplication of "one run, one child" and multi-agent inside
+  one graph; see appendix A2/A3.
 
 ## 4. Where the authorization decision lives
 
@@ -217,8 +219,9 @@ tags:
 
 ## 8. What this document does not cover
 
-- **Cross-run join**: `awaiting_child`, durable waiting and wake-up are implemented; child-result body
-  injection is still not implemented (3.2, appendix A1).
+- **Cross-run join**: durable multi-child waiting, result summaries and same-parent continuation are
+  implemented; more than 32 results or a summary beyond 4000 code points is rejected or truncated by
+  contract (3.2, 3.3).
 - **Multi-agent inside one graph**: blocked by the two source constraints in section 7 (appendix A3).
 - **Explicit Deny**: this document only describes the allow side of intersection grants; denial
   semantics are owned by DEV-037.
@@ -238,7 +241,8 @@ tags:
 
 ## Appendix A: Gap list (no priority ruling)
 
-- **A1** Remaining join work: unified child-result body injection; multi-child waiting.
+- **A1** Remaining join work: closed by `chat_run_child_joins` + `childResults`; only summary
+  truncation and the 32-result cap remain as operational readings.
 - **A2** Runtime spawn de-duplication: promote "one child per run" from an evaluation assertion to a
   runtime constraint.
 - **A3** Multi-agent inside one graph: settle multi-node checkpoint semantics first, then wiring.

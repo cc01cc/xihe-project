@@ -233,18 +233,18 @@ running** — start your own slot.
 ```pwsh
 cd A03-xihe
 $env:XIHE_STACK_ID = 'stack-2'                              # stack-1 may be someone's verify window
-node scripts/dev-stack.mjs start --stack 2 --with-pg --timeout 900
-node scripts/dev-stack.mjs status --stack 2 --json          # expect ok=true, verdict=fresh, runningCommit==HEAD
+node packages/xhkit/src/dev-stack.mts start --stack 2 --with-pg --timeout 900
+node packages/xhkit/src/dev-stack.mts status --stack 2 --json   # expect ok=true, verdict=fresh, runningCommit==HEAD
 # ... handshake against CP http://localhost:12641 (below) ...
-node scripts/dev-stack.mjs stop --stack 2 --with-pg         # zero-residual teardown; volumes are kept
-node scripts/dev-stack.mjs status --all --json              # expect no stack-2 listeners left
+node packages/xhkit/src/dev-stack.mts stop --stack 2 --with-pg  # zero-residual teardown; volumes are kept
+node packages/xhkit/src/dev-stack.mts status --all --json       # expect no stack-2 listeners left
 ```
 
-**Source side** (must be 23; names are the `async fn` after each `#[tool(...)]`):
+**Source side** (names are the `async fn` after each `#[tool(...)]`):
 
 ```pwsh
 cd A03-xihe/packages/runtime
-(Select-String -Path src/main.rs -Pattern '#\[tool\(' | Measure-Object).Count          # expect 23
+(Select-String -Path src/main.rs -Pattern '#\[tool\(' | Measure-Object).Count          # current count; do not hardcode it
 Select-String -Path src/main.rs -Pattern '#\[tool\(|^\s*async fn \w+\(' | ForEach-Object { $_.Line.Trim() }
 ```
 

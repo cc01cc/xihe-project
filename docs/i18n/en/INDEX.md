@@ -18,6 +18,10 @@ General-purpose multi-agent collaboration platform.
 - [DEV-002: Developer Guide](DEV-002-developer-guide.md)
 - [DEV-004: Logging](DEV-004-logging.md)
 - [DEV-028: Project Overview](DEV-028-project-overview.md)
+- [DEV-043: Runtime Modes and Parallel Stacks](DEV-043-runtime-modes.md)
+- [DEV-044: Full-stack Debugging](DEV-044-fullstack-debugging.md)
+- [DEV-045: Test Entry Points](DEV-045-test-entry-points.md)
+- [DEV-046: Build Cache, Versioning, and Worktree](DEV-046-build-version-and-worktree.md)
 
 ### Modules
 

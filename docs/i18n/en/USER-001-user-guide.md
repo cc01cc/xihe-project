@@ -5,7 +5,7 @@ lang: en
 sidebar_group: "User Guide"
 status: active
 created: 2026-05-28
-updated: 2026-10-25
+updated: 2026-12-11
 ---
 
 # User Guide — xihe Agent Platform
@@ -67,6 +67,17 @@ mise run validate:full  # validate + test:runtime + test:integration (no E2E)
 3. Agent replies via SSE streaming: `token` increments are appended to the assistant bubble incrementally (separate `text`/`reasoning` parts), tool calls appear as collapsible cards.
 4. After the first reply finishes, the SSE stays open — you can send the next message **without refreshing** and still get incremental `token`s. `done` ends the turn only, not the session SSE.
 5. If the connection drops due to network jitter, the UI automatically reconnects with 250ms→5s backoff and shows “recovering”; after reconnect it reloads the canonical content.
+
+**TO/CC and default recipients**
+
+- When TO is omitted (the recipient chips were not touched), CP applies the Session default TO set; in a fresh
+  install that is `Lead`, so sending directly creates an Agent Run.
+- An explicitly cleared TO (`toParticipantIds: []`) stores the message only and returns
+  `status=message_only`, `runId=null`; it never deletes or rewrites the Session default TO.
+- Every AGENT TO target gets its own Run. CC and HUMAN TO targets are notified only and do not produce an Agent reply.
+- A successful Agent send writes this turn's effective TO as the next default; a message-only send does not update it.
+- The workspace template is under Settings → Agent config → Default participants. It affects only sessions created
+  afterwards, not existing sessions.
 
 When sending fails, the input remains in the composer. A failure before a run is created is not added to history and leaves no empty assistant bubble; deterministic failures can be retried. If the provider may already have executed when the connection drops, the run is marked `ambiguous`; the system does not retry automatically, and a confirmed retry uses a new run.
 

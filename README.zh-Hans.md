@@ -22,7 +22,7 @@ mise run dev          # 起日常 host 开发栈
 
 Docker 里**只有 PostgreSQL**；Control Plane、Agent、Runtime、UI 由 mise 作为原生进程启动。
 UI 默认端口 `12630`（stack-1），并行多栈见
-[DEV-002 §3.5](docs/i18n/zh-Hans/DEV-002-developer-guide.md)「多栈并行」。
+[DEV-043 §4](docs/i18n/zh-Hans/DEV-043-runtime-modes.md)「多栈并行」。
 全容器 Compose 入口已退役（2026-10-07 冻结），日常只走 `mise run dev`。
 
 启动后按需执行，`mise run dev` 不会自动做这几件事：
@@ -39,10 +39,41 @@ mise run reset-admin                # 本地重置开发管理员密码（输出
 **安装包源码在 `packages/pkg`**：`build-installer.mjs --stage-only` 生成可运行安装 stage，
 `makensis` 可用时 `build-installer.mjs` 生成 NSIS 安装器；`launcher.mjs` 是开发/冒烟用 supervisor。
 产物落 `.tmp/pkg/`（gitignored）。构建前置与已验证的首启边界见
-[DEV-002 §3.6 / Mode E](docs/i18n/zh-Hans/DEV-002-developer-guide.md)。
+[DEV-043 §5 / 打包产物](docs/i18n/zh-Hans/DEV-043-runtime-modes.md)。
 
 需要 CLI 命令、单仓运行或端口/多栈细节时，见
 [DEV-002 开发者指南](docs/i18n/zh-Hans/DEV-002-developer-guide.md)。
+
+### 当前 HEAD 的核心路径
+
+- **首跑**：用户只做两个动作，确认种子管理员（可改密）并提交 DeepSeek key。
+  改写响应直接返回登录态，`READY` 后进入默认工作区的欢迎会话。
+  不再手动跳 `/login`，也没有“进入工作区”的第二次点击；资源、推荐 MCP 与托管 Node runtime 收在按需引导抽屉。
+- **TO/CC 与默认收件人**：省略 `toParticipantIds` 时使用会话默认 TO 集，显式空数组是 message-only。
+  每个 AGENT TO 目标各起一个 Run；CC 与 HUMAN TO 只通知，不产生 Agent 回复。
+  成功创建 Agent Run 的发送会把本轮有效 TO 写成下一次默认；message-only 不改写默认值。
+  工作区模板是 `agent-config.defaultParticipants`，编辑后只影响之后新建的会话。
+- **B1 三向凭据**：CP→Runtime 用 `XIHE_RUNTIME_INBOUND_TOKEN`，Runtime→CP 用
+  `XIHE_RUNTIME_SERVICE_TOKEN`，CP↔Agent 用 `XIHE_AGENT_API_TOKEN`。
+  每栈另生成只用于凭据轮换的 `XIHE_OPERATOR_TOKEN`。
+  一把钥匙只走一个方向；共享的 `XIHE_CP_API_TOKEN` 已退役，不得重新引入。
+- **Run Lease**：每个 Run 都有一枚签名的 run-bound 租约（`x-xh-run-lease`），携带
+  run/session/workspace、audience、操作位与过期时间。CP 校验存活与吊销，Runtime 本地校验签名与 scope。
+  Runtime 当前持有同一把 HMAC key，因此被攻陷的 Runtime 仍可伪造租约；非对称签名是 B1 的剩余加固项。
+- **父子 Run**：`spawn_agent` 创建子 Session/Run，并把父 Run 置为 `awaiting_child`。
+  所有子 Run 进入终态后，CP 唤醒同一个父 Run，并带上七字段 `childResults`：
+  `toolCallId`、`childSessionId`、`childRunId`、`state`、`summary`、`errorCode`、`truncated`。
+  一次汇合最多 32 个子结果；单个摘要上限 4000 个 Unicode code point。
+- **单机多 Stack**：`stack-1` 到 `stack-8` 各有独立端口、PostgreSQL 库 `xihe_<n>`、栈凭据；
+  stack 2 及以上落在 `.xihe-stacks/<n>/{workspaces,logs,state}`。按需起栈，不常驻双栈。
+
+细节契约见 [DEV-033](docs/i18n/zh-Hans/DEV-033-first-run-gold-path.md)（首跑）、
+[DEV-017](docs/i18n/zh-Hans/DEV-017-session-architecture.md) 与
+[USER-001](docs/i18n/zh-Hans/USER-001-user-guide.md)（TO/CC）、
+[DEV-024](docs/i18n/zh-Hans/DEV-024-authentication-matrix.md) 与
+[DEV-040](docs/i18n/zh-Hans/DEV-040-agent-identity.md)（凭据与 Run Lease）、
+[DEV-039](docs/i18n/zh-Hans/DEV-039-principal-orchestration.md)（父子 Run）与
+[DEV-043 §4](docs/i18n/zh-Hans/DEV-043-runtime-modes.md)（多栈操作）。
 
 ## 2. 架构
 
@@ -143,7 +174,7 @@ Go 与 MoonBit 的 Control Plane 实现是仍在推进中的部分研究轨，�
 
 ## 5. 测试
 
-实施期先跑受影响子集（L0；完整口径见 DEV-002 §5）：
+实施期先跑受影响子集（L0；完整口径见 [DEV-045](docs/i18n/zh-Hans/DEV-045-test-entry-points.md)）：
 
 ```bash
 mise run test:ui:changed      # 按 git diff 选跑相关 UI 单测
@@ -164,7 +195,7 @@ mise run test:e2e:host        # Host E2E：不要求停 dev 栈；每轮自举�
 测试策略见 DEV-020/021/022。
 
 本仓 cargo 任务经 `scripts/cargo-run.mjs` 调用：配了 `XH_CARGO_TARGET_ROOT` 时构建落该根，不占 H 盘；
-未经 wrapper 的裸 `cargo` 与 IDE 仍按 `.cargo/config.toml`（见 DEV-002 §6）。
+未经 wrapper 的裸 `cargo` 与 IDE 仍按 `.cargo/config.toml`（见 DEV-046 §1）。
 
 ## 6. 文档
 

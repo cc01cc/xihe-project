@@ -19,6 +19,10 @@ sidebar_order: 0
 - [DEV-002: 开发者指南](DEV-002-developer-guide.md)
 - [DEV-003: 配置管理](DEV-003-config-management.md)
 - [DEV-004: 日志](DEV-004-logging.md)
+- [DEV-043: 运行方式与多栈](DEV-043-runtime-modes.md)
+- [DEV-044: 全栈调试](DEV-044-fullstack-debugging.md)
+- [DEV-045: 测试入口](DEV-045-test-entry-points.md)
+- [DEV-046: 构建缓存、版本与 worktree](DEV-046-build-version-and-worktree.md)
 
 ### 模块
 

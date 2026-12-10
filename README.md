@@ -26,7 +26,7 @@ no template copy is needed. Put personal credentials only in the gitignored `.en
 Docker runs **only PostgreSQL**.
 The Control Plane, Agent, Runtime, and UI run as native processes started by mise.
 The UI uses port `12630` by default (stack-1); for parallel stacks, see
-[DEV-002 §3.5](docs/i18n/en/DEV-002-developer-guide.md) "Parallel Stacks".
+[DEV-043 §4](docs/i18n/en/DEV-043-runtime-modes.md) "Parallel stacks".
 The full-Docker Compose entrypoint is retired (frozen 2026-10-07); daily work uses
 `mise run dev` only.
 
@@ -47,10 +47,44 @@ The first-run path (fresh instance to first reply) is in
 assembles the installable stage, `build-installer.mjs` builds the NSIS installer when
 `makensis` is available, and `launcher.mjs` is the dev/smoke supervisor. Artifacts land
 under `.tmp/pkg/` (gitignored). Build prerequisites and the verified first-run
-boundaries are in [DEV-002 §3.6 / Mode E](docs/i18n/en/DEV-002-developer-guide.md).
+boundaries are in [DEV-043 §5 / packaged product](docs/i18n/en/DEV-043-runtime-modes.md).
 
 For CLI commands, single-repository operation, or port and multi-stack details, see
 [DEV-002 Developer Guide](docs/i18n/en/DEV-002-developer-guide.md).
+
+### Core paths at the current HEAD
+
+- **First run** — The user performs two actions: confirm the seeded administrator (the password may be changed),
+  then submit the DeepSeek key. The account rewrite returns a signed-in session, and `READY` lands directly in the
+  default workspace's welcome session. There is no manual `/login` round trip and no "enter workspace" click.
+  Resources, recommended MCP and the managed Node runtime stay in an optional guide drawer.
+- **TO/CC and default recipients** — An omitted `toParticipantIds` uses the Session's default TO set; an explicit
+  empty array is a message-only send. Each AGENT TO target gets its own Run, while CC and HUMAN TO targets are
+  notify-only. A successful Agent send writes this turn's effective TO as the next default; a message-only send
+  never changes the stored default. The workspace template is `agent-config.defaultParticipants`; editing it
+  affects only sessions created afterwards.
+- **B1 directional credentials** — CP→Runtime uses `XIHE_RUNTIME_INBOUND_TOKEN`, Runtime→CP uses
+  `XIHE_RUNTIME_SERVICE_TOKEN`, and CP↔Agent uses `XIHE_AGENT_API_TOKEN`. Each stack also generates an
+  `XIHE_OPERATOR_TOKEN` that works only on credential rotation. One key has one direction; the shared
+  `XIHE_CP_API_TOKEN` is retired and must not be reintroduced.
+- **Run Lease** — Every Run receives a signed, run-bound lease (`x-xh-run-lease`) carrying run/session/workspace,
+  audience, operation mask and expiry. CP checks liveness and revocation; Runtime verifies signature and scope
+  locally. Runtime currently shares the HMAC key, so a compromised Runtime can still forge a lease; asymmetric
+  signing is the remaining B1 hardening item.
+- **Parent-child Runs** — `spawn_agent` creates a child Session/Run and parks the parent in `awaiting_child`.
+  Once every child is terminal, CP wakes the same parent Run with a `childResults` array of seven fields:
+  `toolCallId`, `childSessionId`, `childRunId`, `state`, `summary`, `errorCode`, `truncated`.
+  A join carries at most 32 children; a summary is capped at 4000 Unicode code points.
+- **Single-machine multi-stack** — `stack-1` through `stack-8` each get distinct ports, PostgreSQL database
+  `xihe_<n>`, stack secrets, and (stack 2 and above) `.xihe-stacks/<n>/{workspaces,logs,state}` roots.
+  Start stacks on demand instead of keeping two resident stacks.
+
+Detailed contracts: [DEV-033](docs/i18n/en/DEV-033-first-run-gold-path.md) for first run,
+[DEV-017](docs/i18n/en/DEV-017-session-architecture.md) and [USER-001](docs/i18n/en/USER-001-user-guide.md)
+for TO/CC, [DEV-024](docs/i18n/en/DEV-024-authentication-matrix.md) and
+[DEV-040](docs/i18n/en/DEV-040-agent-identity.md) for credentials and Run Lease,
+[DEV-039](docs/i18n/en/DEV-039-principal-orchestration.md) for parent-child Runs, and
+[DEV-043 §4](docs/i18n/en/DEV-043-runtime-modes.md) for multi-stack operation.
 
 ## 2. Architecture
 
@@ -163,7 +197,7 @@ repeated here.
 ## 5. Testing
 
 During implementation, start with the affected subset (L0; the full definition is in
-DEV-002 §5):
+[DEV-045](docs/i18n/en/DEV-045-test-entry-points.md)):
 
 ```bash
 mise run test:ui:changed      # run related UI unit tests from git diff
@@ -186,7 +220,7 @@ Test strategy: DEV-020/021/022.
 
 Cargo tasks in this repository run through `scripts/cargo-run.mjs`.
 When `XH_CARGO_TARGET_ROOT` is set, builds land under that root instead of the H: volume.
-Bare `cargo` and the IDE still follow `.cargo/config.toml`; see DEV-002 §6.
+Bare `cargo` and the IDE still follow `.cargo/config.toml`; see DEV-046 §1.
 
 ## 6. Documentation
 

@@ -6,7 +6,7 @@ sidebar_group: "开发指南"
 sidebar_order: 17
 status: active
 created: 2026-09-03
-updated: 2026-11-30
+updated: 2026-12-11
 doc_type: architecture
 ---
 
@@ -32,6 +32,15 @@ Session 不是一个孤立的聊天记录，而是一组相关对象：
 派生 Session 由 `kind=spawn/fork` 与父 Session/Run 标识；root 的四个父字段全为 NULL。
 
 context template 三元组必须全空或全非空；未绑定模板是显式状态，不是“看起来像没配”。
+
+### 1.1 投递与默认收件人
+
+- `messages.delivery` 是 TO/CC 的持久载体，形如 `{"to":[...],"cc":[...]}`，存 participant id；
+  V120 之前的消息与内部 wake prompt 可以没有该记录。
+- 省略 `toParticipantIds` 时，CP 使用会话默认 TO 集；显式空数组是 message-only，不创建 Run。
+- 每个 AGENT TO 目标各起一个 Run；CC 与 HUMAN TO 只通知，不产生 Agent 回复。
+- 成功创建 Agent Run 的发送会把本轮有效 TO 写成下一次默认；message-only 不改写默认值。
+- 工作区模板是 `agent-config.defaultParticipants`；它只影响之后新建的会话，不改已有会话。
 
 ## 2. 状态归属
 

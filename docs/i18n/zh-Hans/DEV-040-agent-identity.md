@@ -27,7 +27,7 @@ doc_type: runbook
 
 判据（三条同时成立才算这个目标）：
 
-- 凭据携带 run / session / workspace / principal 绑定，而不是只证明「来自内部」。
+- 凭据携带 run / session / workspace 绑定，principal 由 run 行反查，而不是只证明「来自内部」。
 - 声明与凭据不符时**拒绝**，不是覆盖。错误码 `RUN_CONTEXT_MISMATCH`。
 - 凭据缺失时 **fail-closed**，不回退到实例级 token。
 
@@ -55,10 +55,10 @@ git -C A03-xihe grep -n "RUN_TOKEN_MISSING" -- packages/agent/src
 
 `AgentPrincipalService` 的职责分四段，逐段可定位：
 
-- 创建与绑定：`service/AgentPrincipalService.java`（`agent_principals` 写入入口）。
-- 停用：`:1685 disablePrincipal`、`:1702 disableInstancePrincipal`。
-- 启用：`:1708 enablePrincipal`、`:1714 enableInstancePrincipal`（task-1237 交付）。
-- 查询视图：同文件 `AGENT_PRINCIPAL_DISABLED`（`AgentPrincipalService.java:942`、为免歧义另两处 `:990`、`:2413` 同属该文件）。
+- 创建与绑定：`principal/service/AgentPrincipalService.java`（`agent_principals` 写入入口）。
+- 停用：同文件的 `disablePrincipal` / `disableInstancePrincipal`。
+- 启用：同文件的 `enablePrincipal` / `enableInstancePrincipal`（task-1237 交付）。
+- 查询视图：同文件的 `AGENT_PRINCIPAL_DISABLED` 分支；具体行号会漂移，按符号检索。
 
 怎么验：
 
@@ -69,46 +69,50 @@ git -C A03-xihe grep -n "public boolean enablePrincipal\|public boolean disableP
 
 第一条应只命中 `V42` 与 `V92` 的列定义；若命中某个 `status` 列，说明有多状态源，文档与实现都不成立。
 
-**禁用态是 409，不是 403**：`AGENT_PRINCIPAL_DISABLED` 是状态冲突（`:990`、`:2413`），改状态即可解除；403 会读成「权限不足」而误导运维。
+**禁用态是 409，不是 403**：`AGENT_PRINCIPAL_DISABLED` 是状态冲突，改状态即可解除；
+403 会读成「权限不足」而误导运维。
 
-## 3. 凭据链：chat 面是 per-run 凭据，runtime 面仍是实例级
+## 3. 凭据链：三把方向性服务凭据 + 每 Run 租约
 
-这一节是本轮变化最大的一处，务必按现状读。
+### 3.1 服务入口：三把方向性凭据
 
-### 3.1 Chat 面：每 run 一枚凭据，凭据即身份
+- CP→Runtime 用 `XIHE_RUNTIME_INBOUND_TOKEN`；Runtime→CP 用 `XIHE_RUNTIME_SERVICE_TOKEN`；
+  CP↔Agent 用 `XIHE_AGENT_API_TOKEN`。每个进程只读取自己方向的键，禁止回退到别的服务 token。
+- 每栈另生成 `XIHE_OPERATOR_TOKEN`，只注入 CP，只对 credential rotation 面生效；
+  服务凭据不能执行密钥轮换。
+- 旧 `XIHE_CP_API_TOKEN` 已退役，不再被 CP、Agent 或 Runtime 读取。
+- 启动时校验缺省、空值、公开 dev 值、同栈重复值；任一违反即 fail-fast。
 
-- 签发：`chat/ChatController.java:2048` 调 `agentRunTokens.issue(...)`，入参含 run / session / workspace / principal。
-- 下发：同文件 `:2075` 以 `X-Run-Token` 头下发；同一 dispatch 的重试复用同一枚 token（`:2046-2047` 注释）。
-- 存储与吊销：`V190__agent_run_tokens.sql`；随 run 终态在同一事务内吊销。
-- 校验：`config/InternalTokenFilter.java:60` 识别 run token，`:68` 绑定 `AgentRunTokenAuthentication`。
-- ttl 上限：`auth/AgentRunTokenService.java:50` 为 168 小时；注释 `:30` 明确「吊销才是真控制，过期只是兜底」。
-- 下游使用：`api/chat.py:314-321` 读取并 fail-closed；`:678`、`:782`、`:893` 把该 token 作为 `service_token` 传给 checkpoint / guidance 客户端。
-- 身份来源：`mcp/McpProxyController.java:3479-3482`，凭据上下文覆盖声明的 workspace / session，否则 `403 RUN_CONTEXT_MISMATCH`。
-- `X-User-Id` 只做交叉校验，从不作为身份来源：`McpProxyController.java:3470-3471`、`:3502`、`:3508`。
+### 3.2 Chat/Run 面：run-bound Lease，凭据即身份
+
+- 签发仍是 `auth/AgentRunTokenService`（类名保留），但内容已换成 `RunLeaseCodec` 签名的
+  `xhlease.v1` 租约；DB 只存 SHA-256 摘要与吊销 id，不存明文。
+- 载荷包含 run / session / workspace、audience `xihe-run-bound`、operation mask、`iat` / `exp` 与 `jti`。
+- 下发：CP dispatch 保留 `X-Run-Token` 别名；Agent 再访问 CP/Runtime 的 run-scoped 接口时改用
+  `x-xh-run-lease`。CP 的 `InternalTokenFilter` 只从该头读取租约，Bearer 中形似租约的值会被拒绝。
+- CP 校验：签名、audience、过期、吊销、run 终态、Agent disabled，以及
+  `RunLeaseEndpointPolicy` 的正列表；未命中的路径直接 fail-closed。
+- Runtime 校验：`run_lease.rs` 用 inbound token 做 HMAC，验 audience、run/workspace 绑定、
+  operation mask、时钟偏移与本地吊销副本。
+- 吊销：run 终态在同一事务内写吊销；提交后由 `RunLeaseRevocationNotifier` 把吊销 id 复制到 Runtime，
+  Runtime 持久化，重启后仍拒绝旧租约。
+- TTL 默认 24 小时，上限 168 小时；吊销才是主控制，过期只是兜底。
+- 身份来源仍是租约上下文；`X-User-Id` 只做交叉校验，不是身份来源。声明与租约矛盾时
+  `403 RUN_CONTEXT_MISMATCH`。
 
 怎么验：
 
 ```text
-git -C A03-xihe grep -n "X-Run-Token" -- packages/control-plane/src/main/java packages/agent/src
-git -C A03-xihe grep -n "RUN_CONTEXT_MISMATCH\|RUN_TOKEN_MISSING" -- packages
+git -C A03-xihe grep -n "x-xh-run-lease\|X-Run-Token" -- packages/control-plane/src/main/java packages/agent/src
+git -C A03-xihe grep -n "RUN_LEASE_MISSING\|RUN_LEASE_REVOKED\|RUN_LEASE_SCOPE_DENIED" -- packages
 ```
 
-### 3.2 Runtime 面：仍是实例级凭据（未隔离）
+### 3.3 Runtime 非 Run 面与剩余出网面
 
-`packages/runtime/src/runtime_auth.rs` 只读两把方向性凭据：
-`XIHE_RUNTIME_INBOUND_TOKEN`（CP→Runtime）与 `XIHE_RUNTIME_SERVICE_TOKEN`（Runtime→CP）。
-旧 `XIHE_CP_API_TOKEN` 已退役，不再被读取。
-这条链**没有** per-run 绑定，也没有 run 级吊销；属于 §8 的 B1 剩余面，不得写成「已隔离」。
-
-怎么验：
-
-```text
-git -C A03-xihe grep -n "XIHE_RUNTIME_INBOUND_TOKEN\|XIHE_RUNTIME_SERVICE_TOKEN" -- packages/runtime/src/runtime_auth.rs
-```
-
-### 3.3 其余出网面：仍按 provider 环境变量取 key
-
-`llm/base.py:166` 定义 `env_api_key`，`:379`、`:423` 使用。task-1203 负责移除，**未完成**。
+- Runtime 的 inbound/service 两把凭据仍覆盖非 Run 基础设施面；run-scoped 请求在此基础上还要过租约。
+- Runtime 当前与 CP 共享 inbound HMAC key，因此被攻陷的 Runtime 可以伪造租约；
+  这是 §8 B1 的剩余加固项，不得写成「Runtime 已完全不可伪造」。
+- provider key 仍按 provider 环境变量取用；`llm/base.py` 的 `env_api_key` 移除由 task-1203 负责，**未完成**。
 
 怎么验：
 
@@ -116,14 +120,14 @@ git -C A03-xihe grep -n "XIHE_RUNTIME_INBOUND_TOKEN\|XIHE_RUNTIME_SERVICE_TOKEN"
 git -C A03-xihe grep -n "env_api_key" -- packages/agent/src/xihe_agent/llm/base.py
 ```
 
-## 4. 生命周期：停用与启用都已实现；缺的是凭据轮转与吊销
+## 4. 生命周期：停用与启用已实现；Run 租约随终态吊销
 
 | 动作 | 现状 | 定位 |
 | --- | --- | --- |
-| 停用 | 已实现，幂等，写 `disabled_at` 并审计 | `AgentPrincipalService.java:1685`、`:1733`、`:1738` |
-| 启用 | 已实现，审计 `agent_principal_enabled` | `:1708`、`:1752` |
-| 授权 | 停用与启用都走原子校验 | `:1857 requireDisableAuthority` |
-| 凭据轮转 | **无**：run 凭据随 run 终态吊销，无「同主体换凭据」路径 | `V190` 只有 issue / revoke |
+| 停用 | 已实现，幂等，写 `disabled_at` 并审计 | `AgentPrincipalService.disablePrincipal` |
+| 启用 | 已实现，审计 `agent_principal_enabled` | `AgentPrincipalService.enablePrincipal` |
+| 授权 | 停用与启用都走原子校验 | `requireDisableAuthority` |
+| 凭据轮转 | run 租约随 run 终态吊销，不跨 run 复用；服务/operator 凭据按栈生成并可轮换 | `agent_run_tokens` 只保留摘要与吊销 id |
 | 主体删除 | 无物理删除；停用即终态 | `V42:8` 只有 `disabled_at` |
 
 怎么验：
@@ -170,7 +174,7 @@ git -C A03-xihe grep -n "PrincipalAuditRow\|PrincipalAuditSummary" -- packages/c
 
 ## 6. 与 DEV-037 的关系：只引用，不复述
 
-本文不重复交集授权、42 个能力原子与临时令牌的细节，一律链过去：
+本文不重复交集授权、能力原子（数量以 `PermissionAtomCatalog` 为准）与临时令牌的细节，一律链过去：
 
 - 交集授权与原子目录：`DEV-037-authorization-model.md` §3、§5。
 - 会话级临时能力令牌：`DEV-037-authorization-model.md` §11（TTL、撤销写 `revoked_at`、判定读 SQL 谓词）。
@@ -202,7 +206,7 @@ B1 与 B2 属架构取舍，这里只给选项与代价。
 
 | 编号 | 现状 | 选项与代价 |
 | --- | --- | --- |
-| B1 | chat 面 per-run 已落地；runtime 面仍实例级 | 三项选项见下「B1 选项全量」 |
+| B1 | 三把方向性服务凭据已拆；Run 面已有 run-bound 租约。剩余：Runtime 共享 HMAC key 可伪造租约，非 Run Runtime 入口仍是实例级 | 三项选项见下「B1 选项全量」 |
 | B2 | 停用/启用已实现；无轮转、无主体删除 | 加轮转入口；或把停用当唯一终态 |
 | B3 | 无凭据轮转机制 | 依赖 B1 选型；长期凭据才需要轮转 |
 | B4 | 无外部身份联邦 | 接 OIDC / SAML / SCIM 或自建用户池 |
@@ -212,21 +216,9 @@ B1 与 B2 属架构取舍，这里只给选项与代价。
 
 ### B1 选项全量
 
-- 每 run 短期凭据（现路线，续做 runtime 面）
-- 每 agent 长期凭据（可归因，但轮转成本高）
-- 保持共享 token + 工作区隔离（最省，最弱）
-
-另有一条与本文件相邻的已知失真：
-
-- `check-api-types-drift` 因生成物缺失恒 `exit 2`（`E_NO_ARTIFACT`），不是「无漂移」。
-
-怎么验：
-
-```text
-cd A03-xihe && node packages/xhkit/src/gates/check-api-types-drift.mts
-```
-
-输出首行即 `判不了（exit 2）: E_NO_ARTIFACT`。
+- 每 run 短期租约 + 非对称签名（现路线的加固项；Runtime 只持公钥，不能伪造）
+- 每 agent 长期凭据（可归因，但轮转成本高；不能替代 run 绑定）
+- 保持共享 token + 工作区隔离（最省，最弱；已被本轮三向拆分淘汰）
 
 ## 9. 读者下一步
 

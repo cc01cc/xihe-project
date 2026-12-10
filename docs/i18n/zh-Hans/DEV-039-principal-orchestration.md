@@ -6,7 +6,7 @@ lang: zh-Hans
 sidebar_group: "开发指南"
 status: active
 created: 2026-11-27
-updated: 2026-12-01
+updated: 2026-12-11
 description: 以当前实现说明 XH 的主体级 Agent 编排：编排单位是 ChatRun 而非图节点；含三类对象与两条边、awaiting_child 汇合边界、授权层、幂等与取消恢复、LangGraph 分工与不覆盖范围。
 tags:
   - agent
@@ -67,31 +67,32 @@ doc_type: reference
 - `[源码]` 终态写入集中在 `ChatRunTerminalService`：子 run 的终态通知在同一事务内落 inbox
   （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunTerminalService.java:571-576`）。
 
-### 3.2 `awaiting_child` 已实现
+### 3.2 `awaiting_child` 与多子汇合已实现
 
-- `[源码]` V191 给 `chat_runs` 增加父侧镜像列 `awaiting_child_run_id` 与
-  `awaiting_child_tool_call_id`，并为前者建部分索引
-  （`packages/control-plane/src/main/resources/db/migration/V191__spawn_join_awaiting_child.sql:10-18`）。
-- `[源码]` spawn 创建子 run 的同一事务把父 run 置为 `awaiting_child`，并写入子 run id 与 tool call id
-  （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/spawn/SpawnSubmissionCoordinator.java:356-361`）。
-- `[源码]` `ChatRunTerminalizedEvent` 到达后，`RunWakeupService` 以父侧列反查父 run，
-  复核状态后清空镜像列并回到 `queued`
-  （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/run/RunWakeupService.java:72-86`）。
-- `[源码]` 父 run 回到 `queued` 时复用既有终态事件通知 queue drain 与 wake fan-out
-  （`RunWakeupService.java:134-151`）。
-- `[源码]` 进程重启时 `ChatRunRecoveryService` 先扫描 `awaiting_child`：
-  子 run 已终态则立即唤醒，仍在运行则保持等待
-  （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunRecoveryService.java:188-211`）。
-- `[源码]` 当前是单子等待：父侧只有一对 scalar 列，不支持一行等待多个子 run。
+- `[源码]` durable 投影是 `chat_run_child_joins`：每对父/子 run 与 toolCallId 一行；
+  V191 的 `awaiting_child_run_id` / `awaiting_child_tool_call_id` 只保留为单子兼容列。
+- `[源码]` spawn 创建子 run 的同一事务写 join 行并把父 run 置为 `awaiting_child`
+  （`SpawnSubmissionCoordinator` + `SpawnChildJoinProjection.register`）。
+- `[源码]` V3 给 join 行增加 `child_summary`、`child_error_code`、`child_terminal_state` 与
+  `child_summary_truncated`；子 run 终态在同一事务内写摘要。
+- `[源码]` 最后一个子 run 终态后，`claimLastChildWake` 以 CAS 把父 run 从 `awaiting_child`
+  改回 `queued`，清空兼容列；仍有 live child 时父 run 保持等待。
+- `[源码]` `RunWakeupService` 读取 `childResultsForParent`，校验七字段、最多 32 条、
+  summary 最多 4000 个 code point；格式不合法时保持 `awaiting_child`，不伪造结果。
+- `[源码]` `SpawnJoinDispatch` 用同一个 `parentRunId` 和最近安全 checkpoint 续跑，
+  `childResults` 作为旁路输入；不会新建一个父 run。
+- `[源码]` 进程重启时 `ChatRunDispatchRecoveryService` 重建 queued spawn join；
+  `CP_RESTARTED` 不会埋葬已排队的父 run。
+- `[源码]` `SessionRunSummary.parentRunId` 把嵌套 run 暴露给读面。
 
-### 3.3 缺口后果（事实描述，不做优先级裁决）
+### 3.3 汇合结果与剩余边界
 
-- 子 run 终态通知仍写入父 Session 的 inbox，payload 只有 `sessionId` / `runId` / `state`
-  （`ChatRunTerminalService.java:571-576`）。
-- 该 payload 不含子 run 的结论正文；父侧要拿摘要仍需自行再读子 run。
-- 生命周期等待已经持久化；结论正文的统一注入面仍不存在。
-- `WakeFanOutService` 的通用 `terminalAwaiters` 仍是进程内等待，不与 `awaiting_child` 的父侧镜像混用
-  （`WakeFanOutService.java:51`）。
+- `[源码]` `childResults` 的七字段是 `toolCallId`、`childSessionId`、`childRunId`、`state`、
+  `summary`、`errorCode`、`truncated`；`state` 只接受五个终态。
+- `[源码]` 子 run 终态通知仍写父 Session 的 inbox，作为协作提示；权威结论走 join 行与
+  `childResults`，父侧不再需要自行再读子 run。
+- `[源码]` `WakeFanOutService` 的通用 `terminalAwaiters` 仍是进程内等待，不与 durable join 混用。
+- `[文档]` 剩余边界是「一 run 一子」的运行时去重和单个图内多 Agent；见附录 A2/A3。
 
 ## 4. 授权判据在哪一层
 
@@ -200,7 +201,8 @@ doc_type: reference
 
 ## 8. 不覆盖什么
 
-- **跨 run 汇合**：`awaiting_child` 状态、持久等待与唤醒已实现；子结论正文注入仍未实现（3.2、附录 A1）。
+- **跨 run 汇合**：多子持久等待、结论摘要与同一父 run 续跑已实现；超过 32 个子结果或超过
+  4000 code point 的摘要按契约截断/拒绝（3.2、3.3）。
 - **图内多 agent**：受第 7 节两条源码约束，当前不可达（附录 A3）。
 - **显式 Deny**：本面只描述 allow 侧的交集授权；拒绝语义以 DEV-037 为准。
 - **形式化证明**：本文给实现事实与机械可查的读数，不给形式化模型或证明。
@@ -216,7 +218,8 @@ doc_type: reference
 
 ## 附录 A：缺口清单（不裁决优先级）
 
-- **A1** 汇合剩余项：子结论正文统一注入；父侧多子等待未实现。
+- **A1** 汇合剩余项：已由 `chat_run_child_joins` + `childResults` 关闭；后续只跟踪摘要
+  截断与 32 条上限的运维读数。
 - **A2** spawn 运行时去重：把「一 run 一子」从评估断言升级为运行时约束。
 - **A3** 图内多 agent：先定多节点图 checkpoint 语义，再谈接线。
 - **A4** 文档总纲（本文）。
