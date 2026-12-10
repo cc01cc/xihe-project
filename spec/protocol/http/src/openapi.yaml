@@ -150,6 +150,8 @@ paths:
     $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces
   /api/v1/workspaces/{workspaceId}:
     $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}
+  /api/v1/workspaces/{workspaceId}/audit-logs:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1audit-logs
   /api/v1/workspaces/{workspaceId}/nested-repos:
     $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1nested-repos
   /api/v1/workspaces/{workspaceId}/roots:

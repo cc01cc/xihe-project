@@ -1323,6 +1323,93 @@ AuditInstanceListResponse:
       type: integer
       minimum: 0
       description: 0 when the filtered set is empty
+WorkspaceAuditEntry:
+  type: object
+  required:
+    - id
+    - action
+    - resourceType
+    - resourceId
+    - actorUserId
+    - auditScope
+    - requestId
+    - createdAt
+    - detail
+  description: "task-2275 workspace governance-log row from `audit_logs`. It is a distinct DTO from the four-domain
+    AuditEntry (action/resource/actor, not type/status/summary). `detail` is sanitized and bounded server-side;
+    `requestId` is deliberately exposed for governance correlation."
+  properties:
+    id:
+      type: string
+      format: uuid
+    action:
+      type: string
+      description: Original audit_logs.action.
+    resourceType:
+      type:
+        - string
+        - "null"
+      description: Original resource_type.
+    resourceId:
+      type:
+        - string
+        - "null"
+      description: Original resource_id.
+    actorUserId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Original user_id; nullable by design.
+    auditScope:
+      type: string
+      enum:
+        - workspace
+        - unattributed
+      description: Persisted scope; instance rows never appear in this response.
+    requestId:
+      type:
+        - string
+        - "null"
+      maxLength: 128
+      description: Persisted request correlation id when the write path had a valid request context.
+    createdAt:
+      type: string
+      format: date-time
+      readOnly: true
+    detail:
+      type:
+        - string
+        - "null"
+      description: Sanitized and bounded audit detail; null when blank.
+WorkspaceAuditListResponse:
+  type: object
+  required:
+    - entries
+    - page
+    - size
+    - totalElements
+    - totalPages
+  description: One page of the workspace governance log; newest first (created_at DESC, id DESC).
+  properties:
+    entries:
+      type: array
+      items:
+        $ref: "#/WorkspaceAuditEntry"
+    page:
+      type: integer
+      minimum: 0
+    size:
+      type: integer
+      minimum: 1
+      maximum: 100
+    totalElements:
+      type: integer
+      format: int64
+    totalPages:
+      type: integer
+      minimum: 0
+      description: 0 when the filtered set is empty
 AuditEntryDetailResponse:
   type: object
   required:

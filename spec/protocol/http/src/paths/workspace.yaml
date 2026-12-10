@@ -3091,3 +3091,80 @@
         $ref: ../components/common.yaml#/responses/Problem
       "403":
         $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/audit-logs:
+  get:
+    tags:
+      - workspace
+    operationId: listWorkspaceAuditLogs
+    summary: List workspace governance-log rows
+    security:
+      - bearerAuth: []
+    description: "task-2275: read-only workspace governance log over `audit_logs`. A row belongs here when
+      `workspace_id` equals the path workspace and the persisted `audit_scope` is `workspace` or historical
+      `unattributed`; `instance` rows are excluded even if they carry a workspace id. Access is the same active
+      workspace-membership gate as the other workspace read routes; missing, deleted and foreign workspaces all
+      answer the same 404 WORKSPACE_NOT_FOUND. `action` and `actorId` are exact filters (`actorId` maps to
+      `audit_logs.user_id`). `from` is inclusive and `to` is exclusive; malformed instants or `from >= to` are 400
+      INVALID_REQUEST. Results are always ordered `created_at DESC, id DESC`; `size` is clamped to 1..100. The response
+      is a whitelist: `detail` is redacted and bounded, and `requestId` is deliberately exposed for governance
+      correlation."
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: action
+        schema:
+          type: string
+          description: Exact audit action filter.
+      - in: query
+        name: actorId
+        schema:
+          type: string
+          format: uuid
+          description: Exact actor filter; maps to audit_logs.user_id.
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date-time
+          description: Inclusive lower bound on created_at.
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date-time
+          description: Exclusive upper bound on created_at.
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - in: query
+        name: size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+    responses:
+      "200":
+        description: Paginated workspace governance log
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/WorkspaceAuditListResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: WORKSPACE_NOT_FOUND (foreign, deleted or missing workspaceId)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails

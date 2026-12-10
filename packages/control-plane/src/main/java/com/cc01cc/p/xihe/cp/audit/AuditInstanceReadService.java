@@ -18,7 +18,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 /**
  * task-2182: read model for the instance operation record.
@@ -49,20 +48,6 @@ public class AuditInstanceReadService {
      * not special-case entry_type.
      */
     private static final String FROM = " FROM v_instance_audit_entries";
-
-    private static final int MAX_DETAIL_CHARS = 400;
-
-    /**
-     * Read-side-only credential scrub for older/externally written detail rows. The write-path
-     * {@link AuditLogger#sanitize} already redacts bearer tokens and its sensitive assignments;
-     * the instance operation record additionally treats a bare {@code credential} or {@code key} assignment
-     * as secret material because a hand-written row can contain it.
-     */
-    private static final Pattern CREDENTIAL_OR_KEY_ASSIGNMENT = Pattern.compile(
-            "(?i)(?<![A-Za-z0-9_])(\\\"?)(credential|credentials|token|key|private[_-]?key"
-                    + "|signing[_-]?key|encryption[_-]?key)(\\\"?)(\\s*[:=]\\s*)"
-                    + "(\\\"(?:\\\\.|[^\\\"])*\\\"|'(?:\\\\.|[^'])*'|\\{[^{}]*\\}"
-                    + "|\\[[^\\[\\]]*\\]|[^\\s,;}]+)");
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -150,30 +135,9 @@ public class AuditInstanceReadService {
             entry.put("configKey", row.configKey());
             entry.put("detail", null);
         } else {
-            entry.put("detail", redactDetail(row.details()));
+            entry.put("detail", AuditRedaction.redactDetail(row.details()));
         }
         return entry;
-    }
-
-    /**
-     * Redact the free-text detail before it leaves CP. The stored row was already sanitized by
-     * {@link AuditLogger#sanitize} on the normal write path, but the record may also carry older or
-     * externally produced text, so the read side re-applies the same credential/bearer/assignment
-     * patterns and then caps the length. A null/blank detail stays absent rather than "null" text.
-     */
-    static String redactDetail(String detail) {
-        if (detail == null || detail.isBlank()) {
-            return null;
-        }
-        String redacted = AuditLogger.sanitize(detail);
-        if (redacted == null || redacted.isBlank()) {
-            return null;
-        }
-        redacted = CREDENTIAL_OR_KEY_ASSIGNMENT.matcher(redacted)
-                .replaceAll("$1$2$3$4***redacted***");
-        return redacted.length() > MAX_DETAIL_CHARS
-                ? redacted.substring(0, MAX_DETAIL_CHARS) + "..."
-                : redacted;
     }
 
     private static AuditInstanceRow mapRow(ResultSet rs, int rowNum) throws SQLException {
