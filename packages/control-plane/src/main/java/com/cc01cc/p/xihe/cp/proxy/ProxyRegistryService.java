@@ -99,7 +99,7 @@ public class ProxyRegistryService {
         applyCommon(entry, request);
         entry.setHealthStatus(ProxyRegistryEntry.HEALTH_UNKNOWN);
         registry.save(entry);
-        audit.recordDurableChange(actorId, null, "proxy_registry_create",
+        audit.recordInstanceDurableChange(actorId, "proxy_registry_create",
                 "proxy_registry", entry.getId().toString(),
                 "key=" + key + " exit=" + entry.getExitKind());
         return ProxyView.of(entry);
@@ -119,7 +119,7 @@ public class ProxyRegistryService {
         applyCommon(entry, request);
         entry.setRevision(entry.getRevision() + 1);
         registry.save(entry);
-        audit.recordDurableChange(actorId, null, "proxy_registry_update",
+        audit.recordInstanceDurableChange(actorId, "proxy_registry_update",
                 "proxy_registry", entry.getId().toString(),
                 "key=" + key + " revision=" + entry.getRevision());
         return ProxyView.of(entry);
@@ -135,7 +135,7 @@ public class ProxyRegistryService {
             throw ProxyProblem.inUse(key);
         }
         registry.delete(entry);
-        audit.recordDurableChange(actorId, null, "proxy_registry_delete",
+        audit.recordInstanceDurableChange(actorId, "proxy_registry_delete",
                 "proxy_registry", entry.getId().toString(), "key=" + key);
     }
 
@@ -189,7 +189,7 @@ public class ProxyRegistryService {
         entry.setHealthCheckedAt(Instant.now());
         entry.setRevision(entry.getRevision() + 1);
         registry.save(entry);
-        audit.recordDurableChange(actorId, null, "proxy_registry_health",
+        audit.recordInstanceDurableChange(actorId, "proxy_registry_health",
                 "proxy_registry", entry.getId().toString(),
                 "key=" + key + " status=" + healthStatus);
         return ProxyView.of(entry);

@@ -2,10 +2,12 @@ package com.cc01cc.p.xihe.cp.audit;
 
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.entity.AuditLog;
+import com.cc01cc.p.xihe.cp.logging.RequestIdFilter;
 import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
 import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -244,6 +246,8 @@ public class AuditLogger {
             AuditLog entry = new AuditLog(action, "auth");
             entry.setUserId(userId);
             entry.setDetails(detail);
+            entry.setAuditScope("instance");
+            entry.setRequestId(safeRequestIdOrNull(requestId));
             auditLogRepository.save(entry);
         } catch (RuntimeException e) {
             // Auth audit must never turn a login attempt into an outage.
@@ -289,6 +293,20 @@ public class AuditLogger {
     /** Persists an Agent action with a separately derived user-data owner. */
     public UUID recordDurableChange(String actorUserId, String workspaceId, String action,
             String resourceType, String resourceId, String detail, UUID onBehalfOfUserId) {
+        return recordDurableChange(actorUserId, workspaceId, action, resourceType, resourceId,
+                detail, onBehalfOfUserId, workspaceId == null ? "unattributed" : "workspace");
+    }
+
+    /** Persists an explicitly instance-scoped state change. */
+    public UUID recordInstanceDurableChange(String actorUserId, String action,
+            String resourceType, String resourceId, String detail) {
+        return recordDurableChange(actorUserId, null, action, resourceType, resourceId,
+                detail, null, "instance");
+    }
+
+    private UUID recordDurableChange(String actorUserId, String workspaceId, String action,
+            String resourceType, String resourceId, String detail, UUID onBehalfOfUserId,
+            String auditScope) {
         if (auditLogRepository == null) {
             throw new IllegalStateException("Durable audit repository is not configured");
         }
@@ -297,6 +315,8 @@ public class AuditLogger {
         entry.setUserId(actorUserId);
         entry.setOnBehalfOfUserId(onBehalfOfUserId == null ? null : onBehalfOfUserId.toString());
         entry.setWorkspaceId(workspaceId);
+        entry.setAuditScope(auditScope);
+        entry.setRequestId(safeRequestIdOrNull(MDC.get(RequestIdFilter.MDC_KEY)));
         entry.setResourceId(resourceId);
         entry.setDetails(safeDetail);
         auditLogRepository.save(entry);
@@ -323,6 +343,10 @@ public class AuditLogger {
             logRecord.run();
         }
         return entry.getId();
+    }
+
+    private static String safeRequestIdOrNull(String requestId) {
+        return requestId != null && REQUEST_ID.matcher(requestId).matches() ? requestId : null;
     }
 
     public record AuditRecord(

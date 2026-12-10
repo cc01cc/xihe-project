@@ -103,13 +103,13 @@ public class InstanceIdentityService {
                     "instance identity backfill left " + residual + " sentinel provider connections");
         }
         if (created) {
-            audit.recordDurableChange(null, null, "instance_identity_init", RESOURCE_TYPE,
+            audit.recordInstanceDurableChange(null, "instance_identity_init", RESOURCE_TYPE,
                     row.getInstanceId().toString(),
                     "source=" + seed.source() + " backfilled=" + backfilled);
             logger.info("[IDENTITY] event=instance_identity_init source={} backfilled={}",
                     seed.source(), backfilled);
         } else if (backfilled > 0) {
-            audit.recordDurableChange(null, null, "instance_identity_backfill", RESOURCE_TYPE,
+            audit.recordInstanceDurableChange(null, "instance_identity_backfill", RESOURCE_TYPE,
                     row.getInstanceId().toString(), "backfilled=" + backfilled);
             logger.info("[IDENTITY] event=instance_identity_backfill backfilled={}", backfilled);
         }

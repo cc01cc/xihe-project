@@ -8,6 +8,7 @@ import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
 import com.cc01cc.p.xihe.cp.policy.AccessScope;
 import com.cc01cc.p.xihe.cp.policy.AuthzContext;
 import com.cc01cc.p.xihe.cp.policy.SystemGrantPresetCatalog;
@@ -35,6 +36,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -105,7 +107,7 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
     void adminReadsBothSourcesAndNeverTheWorkspaceRows() {
         AuthResponse admin = registerAdmin();
         UUID instanceAuditId = seedAuditLog("instance_owner_assigned", "instance_owner", null, null,
-                "actor=system");
+                "actor=system", "instance", "task2248-request-" + mark());
         UUID workspaceAuditId = seedWorkspaceAuditLog();
         UUID configAuditId = seedConfigAudit("model-config", "provider-key", "instance",
                 "secret-before", "secret-after");
@@ -114,6 +116,10 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
         List<JsonNode> entries = entries(body);
         assertTrue(entries.stream().anyMatch(row -> instanceAuditId.toString()
                 .equals(row.path("id").asText())), "instance audit_logs row must surface");
+        JsonNode instanceEntry = entries.stream().filter(row -> instanceAuditId.toString()
+                .equals(row.path("id").asText())).findFirst().orElseThrow();
+        assertEquals("audit_logs", instanceEntry.path("source").asText());
+        assertEquals("task2248-request-" + mark(), instanceEntry.path("requestId").asText());
         assertTrue(entries.stream().anyMatch(row -> "config_audit".equals(row.path("entryType").asText())
                 && configAuditId.toString().equals(row.path("id").asText())),
                 "config_audit instance row must surface");
@@ -125,6 +131,34 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
         assertEquals("config", entries.stream()
                 .filter(row -> "config_audit".equals(row.path("entryType").asText()))
                 .findFirst().orElseThrow().path("resourceType").asText());
+        JsonNode configEntry = entries.stream().filter(row -> configAuditId.toString()
+                .equals(row.path("id").asText())).findFirst().orElseThrow();
+        assertEquals("config_audit", configEntry.path("source").asText());
+        assertTrue(configEntry.path("requestId").isNull());
+    }
+
+    @Test
+    void workspaceAndUnattributedRowsStayOutAfterWorkspaceForeignKeyIsCleared() {
+        AuthResponse admin = registerAdmin();
+        User owner = userRepository.findByEmail("task2182-admin-" + mark() + "@test.com")
+                .orElseThrow();
+        UUID workspaceId = workspaceFixture.ensureOwnedWorkspace(owner.getId()).getId();
+        UUID deletedWorkspaceAuditId = seedAuditLog("workspace_task_create_" + Unique.now(),
+                "workspace_task", workspaceId, null, "workspace-scoped row");
+        TestWorkspaceCleanup.deleteWorkspaceData(jdbc, workspaceId.toString());
+        TestWorkspaceCleanup.deleteWorkspace(jdbc, workspaceId);
+        assertNull(jdbc.queryForObject("SELECT workspace_id FROM audit_logs WHERE id = ?",
+                UUID.class, deletedWorkspaceAuditId),
+                "deleting the workspace must clear only the foreign key");
+        UUID unknownAuditId = seedUnattributedAuditLog();
+
+        List<JsonNode> entries = entries(list(admin.getAccessToken(), "?size=50"));
+        assertFalse(entries.stream().anyMatch(row -> deletedWorkspaceAuditId.toString()
+                .equals(row.path("id").asText())),
+                "a cleared workspace FK must not relabel the durable audit scope");
+        assertFalse(entries.stream().anyMatch(row -> unknownAuditId.toString()
+                .equals(row.path("id").asText())),
+                "unattributed history must never be projected as instance history");
     }
 
     @Test
@@ -237,14 +271,26 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
 
     private UUID seedAuditLog(String action, String resourceType, UUID workspaceId, Instant at,
                               String details) {
+        return seedAuditLog(action, resourceType, workspaceId, at, details,
+                workspaceId == null ? "instance" : "workspace", null);
+    }
+
+    private UUID seedAuditLog(String action, String resourceType, UUID workspaceId, Instant at,
+                              String details, String scope, String requestId) {
         UUID id = UUID.randomUUID();
         auditIds.add(id);
         jdbc.update("INSERT INTO audit_logs (id, user_id, workspace_id, action, resource_type,"
-                        + " resource_id, details, created_at)"
-                        + " VALUES (?, NULL, ?, ?, ?, ?, ?, ?)",
+                        + " resource_id, details, created_at, audit_scope, request_id)"
+                        + " VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)",
                 id, workspaceId, action, resourceType, action, details,
-                java.sql.Timestamp.from(at == null ? Instant.now() : at));
+                java.sql.Timestamp.from(at == null ? Instant.now() : at), scope, requestId);
         return id;
+    }
+
+    private UUID seedUnattributedAuditLog() {
+        return seedAuditLog("task2248_unknown_" + UUID.randomUUID().toString().substring(0, 12),
+                "audit", null, null,
+                "historical scope cannot be determined", "unattributed", null);
     }
 
     private UUID seedWorkspaceAuditLog() {

@@ -110,7 +110,7 @@ public class UserLifecycleService {
         revokeSessions(target);
         User saved = users.save(target);
         int bindingsRemoved = bindings.deleteBySubject(AuthzContext.SUBJECT_USER, saved.getId());
-        audit.recordDurableChange(actorUserId, null, "user_soft_deleted", RESOURCE_TYPE,
+        audit.recordInstanceDurableChange(actorUserId, "user_soft_deleted", RESOURCE_TYPE,
                 saved.getId().toString(),
                 "from=ACTIVE to=DISABLED bindings_removed=" + bindingsRemoved);
         logger.info("[LIFECYCLE] service=cp event=user_soft_deleted target={} bindingsRemoved={}",
@@ -142,7 +142,7 @@ public class UserLifecycleService {
             target.setStatus(UserStatus.DISABLED);
             revokeSessions(target);
             User saved = users.save(target);
-            audit.recordDurableChange(actorUserId, null, "user_status_changed", RESOURCE_TYPE,
+            audit.recordInstanceDurableChange(actorUserId, "user_status_changed", RESOURCE_TYPE,
                     saved.getId().toString(), "from=ACTIVE to=DISABLED");
             logger.info("[LIFECYCLE] service=cp event=user_status_changed target={} from=ACTIVE"
                     + " to=DISABLED", saved.getId());
@@ -150,7 +150,7 @@ public class UserLifecycleService {
         }
         target.setStatus(UserStatus.ACTIVE);
         User saved = users.save(target);
-        audit.recordDurableChange(actorUserId, null, "user_status_changed", RESOURCE_TYPE,
+        audit.recordInstanceDurableChange(actorUserId, "user_status_changed", RESOURCE_TYPE,
                 saved.getId().toString(), "from=DISABLED to=ACTIVE");
         logger.info("[LIFECYCLE] service=cp event=user_status_changed target={} from=DISABLED"
                 + " to=ACTIVE", saved.getId());

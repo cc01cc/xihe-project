@@ -521,8 +521,19 @@ public class AgentTemplateService {
         applied.forEach(appliedNode::add);
         ArrayNode preservedNode = detail.putArray("preservedFields");
         preserved.forEach(preservedNode::add);
-        audit.recordDurableChange(actorId.toString(), null, "agent_template_synced",
-                "agent_principal", principalId.toString(), detail.toString());
+        if (AgentTemplate.SCOPE_INSTANCE.equals(template.getScope())
+                || AgentTemplate.SCOPE_WORKSPACE_DEFAULT.equals(template.getScope())) {
+            audit.recordInstanceDurableChange(actorId.toString(), "agent_template_synced",
+                    "agent_principal", principalId.toString(), detail.toString());
+        } else if (AgentTemplate.SCOPE_WORKSPACE.equals(template.getScope())
+                && template.getScopeId() != null) {
+            audit.recordDurableChange(actorId.toString(), template.getScopeId().toString(),
+                    "agent_template_synced", "agent_principal", principalId.toString(),
+                    detail.toString());
+        } else {
+            audit.recordDurableChange(actorId.toString(), null, "agent_template_synced",
+                    "agent_principal", principalId.toString(), detail.toString());
+        }
     }
 
     private AgentTemplatePreset loadPreset(AgentTemplate template) {

@@ -1015,7 +1015,7 @@ public class FirstRunContentSeeder {
         GrantPresetBinding saved = presetBindings.saveAndFlush(row);
         grantMaterializer.materializeSubject(GrantPrincipalPathResolver.AGENT_PRINCIPAL, lead.getId(),
                 admin.getId(), null);
-        audit.recordDurableChange(admin.getId().toString(), null, AUDIT_EXEC_SEED,
+        audit.recordInstanceDurableChange(admin.getId().toString(), AUDIT_EXEC_SEED,
                 AUDIT_RESOURCE_ROLE_BINDING, saved.getId().toString(),
                 "{\"roleId\":\"" + WS_RUNNER_ID + "\",\"bindingId\":\"" + saved.getId()
                         + "\",\"principalId\":\"" + lead.getId() + "\",\"result\":\"bound\",\"source\":\"first-run-seed\"}");

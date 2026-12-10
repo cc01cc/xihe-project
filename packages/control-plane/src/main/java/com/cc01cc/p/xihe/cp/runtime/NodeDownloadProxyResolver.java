@@ -214,7 +214,7 @@ public class NodeDownloadProxyResolver {
                 ? ProxySelection.SYSTEM : defaultSelection.trim();
         policies.writeInstancePolicy(actorId, ProxyExitKind.NODE_DOWNLOAD,
                 new ProxyPolicyService.InstancePolicyWrite(selection, approvedProxyKeys, allowDirect));
-        audit.recordDurableChange(actorId, null, "node_download_proxy_write",
+        audit.recordInstanceDurableChange(actorId, "node_download_proxy_write",
                 "proxy_instance_policy", ProxyExitKind.NODE_DOWNLOAD.wireName(),
                 "default=" + selection + " approved=" + approvedProxyKeys
                         + " allowDirect=" + allowDirect);

@@ -147,7 +147,7 @@ public class PluginDataRetentionService {
         }
         log.info("plugin data purge removed kv={} records={} batches={} cutoff={}",
                 report.kvRows(), report.recordsRows(), report.batches(), cutoff);
-        auditLogger.recordDurableChange(null, null, ACTION_PURGE, "plugin_binding", null,
+        auditLogger.recordInstanceDurableChange(null, ACTION_PURGE, "plugin_binding", null,
                 "kv=" + report.kvRows() + " records=" + report.recordsRows()
                         + " graceHours=" + graceHours + " cutoff=" + cutoff);
         return report;

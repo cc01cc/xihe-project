@@ -116,7 +116,7 @@ public class OrgUnitMemberService {
         detail.put("toOrgUnitId", unit.id().toString());
         var affectedNode = detail.putArray("affectedWorkspaceIds");
         affected.forEach(id -> affectedNode.add(id.toString()));
-        audit.recordDurableChange(access.currentActorId(), null, AUDIT_EVENT, "org_unit_member",
+        audit.recordInstanceDurableChange(access.currentActorId(), AUDIT_EVENT, "org_unit_member",
                 memberId.toString(), detail.toString());
 
         return new OrgUnitWireView.MemberMoved(memberId, fromUnitId, unit.id(), affected, AUDIT_EVENT);
@@ -187,7 +187,7 @@ public class OrgUnitMemberService {
         detail.put("orgUnitId", unit.id().toString());
         detail.put("subjectAction", "deactivated");
         detail.put("alreadyDeactivated", alreadyDeactivated);
-        audit.recordDurableChange(access.currentActorId(), null, REMOVED_AUDIT_EVENT,
+        audit.recordInstanceDurableChange(access.currentActorId(), REMOVED_AUDIT_EVENT,
                 "org_unit_member", memberId.toString(), detail.toString());
     }
 

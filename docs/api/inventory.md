@@ -625,6 +625,7 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
 | `/api/v1/sessions/{sessionId}/messages[/{messageId}]` | `GET /messages?branchId=`, `DELETE /messages/{messageId}` | user Bearer + Session… | UI branch/path and… | — |
 | `GET /api/v1/audit/entries` | — | user Bearer | UI audit view（0466 起唯一读面） | — |
 | `GET /api/v1/audit/entries/{type}/{id}` | — | user Bearer | UI audit 详情 + PLAN-0453 历史读取候选输入 | — |
+| `GET /api/v1/audit/instance` | — | `cap:instance:admin` | 实例操作审计；仅 `scope=instance` | task-2248 |
 | Session automation read face（会话面） | `GET /api/v1/sessions/{sessionId}/scheduled-tasks`, `GET /api/v1/sessions/{sessionId}/team-tasks` | user Bearer… | UI 会话详情… | — |
 | `/api/v1/sessions/{sessionId}/attachments[/{fileId}]` | `/api/v1/...` | user Bearer | UI | — |
 | `/context/{sessionId}/sources` | `GET /api/v1/context/{sessionId}/sources` | user Bearer | UI `ContextSourcesU1` U1 元信息（无正文… | — |
@@ -856,7 +857,7 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
   - 调用方：UI Run 取消按钮；CLI `xihe chat cancel <runId>`（PLAN-0643 T3.2）
 
 - `/api/v1/chat/approvals/{requestId}/decision`
-  - 说明：unchanged under
+  - 说明：仅接受结构化 `{decision}`；`approved` 布尔旧请求返回 `400 INVALID_REQUEST`
   - 权限：user Bearer + authoritative request/session/run/workspace ownership
   - 调用方：UI approval modal — CP persists/locks decision then forwards Agent service Bearer; same decision is idempotent
 
@@ -1076,6 +1077,9 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
 - `GET /api/v1/api-input-types`, `POST /api/v1/api-input-types/{apiTypeId}/versions/{version}/validate`
   - 来源：API Type registry/validator
   - 调用方：Immutable Type registry and non-persistent bodySource validation
+  - 校验：按 API Type 的 `operation` 分派。
+  - `chat` 沿用请求形状与变量位置规则；`embedding` 要求严格 JSON 对象。
+  - 未知 operation 返回 `valid=false` 与 `API_TYPE_OPERATION_UNSUPPORTED`。
 
 - `GET /api/v1/config/api-request-templates`, `PUT /api/v1/config/{layer}/api-request-templates`, `GET /api/v1/config/{domain}`, `PUT /api/v1/config/{instance|user}/{domain}`, `/config/**`
   - 来源：API request templates

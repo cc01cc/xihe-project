@@ -129,7 +129,7 @@ class ApprovalAgentIntegrationTest extends AbstractWireMockTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         return noErrorClient().exchange(
                 url("/api/v1/chat/approvals/" + requestId + "/decision"),
-                HttpMethod.POST, new HttpEntity<>(Map.of("approved", approved), headers), Map.class);
+                HttpMethod.POST, new HttpEntity<>(Map.of("decision", approved ? "once" : "reject"), headers), Map.class);
     }
 
     private com.cc01cc.p.xihe.cp.support.TestRestClient noErrorClient() {
@@ -256,7 +256,7 @@ class ApprovalAgentIntegrationTest extends AbstractWireMockTest {
     void malformedRequestIdReturns400ProblemDetails() {
         ResponseEntity<Map> response = noErrorClient().exchange(
                 url("/api/v1/chat/approvals/not-a-uuid/decision"),
-                HttpMethod.POST, entityWithAuth(Map.of("approved", true), token), Map.class);
+                HttpMethod.POST, entityWithAuth(Map.of("decision", "once"), token), Map.class);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertEquals("INVALID_REQUEST", response.getBody().get("code"));

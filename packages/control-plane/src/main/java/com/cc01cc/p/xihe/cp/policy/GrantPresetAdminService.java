@@ -209,7 +209,7 @@ public class GrantPresetAdminService {
             permissions.save(new GrantPresetAtom(saved.getId(), atom.actionClass(),
                     atom.resourcePattern()));
         }
-        audit.recordDurableChange(actorId(), null, "access_role_created", RESOURCE_TYPE,
+        audit.recordInstanceDurableChange(actorId(), "access_role_created", RESOURCE_TYPE,
                 saved.getId().toString(), "name=" + name + " atoms=" + describe(atoms));
         logger.info("[POLICY] event=access_role_created role={} name={} atoms={}", saved.getId(), name,
                 atoms.size());
@@ -244,7 +244,7 @@ public class GrantPresetAdminService {
             String displayName = requireDisplayName(request.displayName(), role.getName());
             role.setDisplayName(displayName);
             GrantPreset saved = roles.save(role);
-            audit.recordDurableChange(actorId(), null, "access_role_updated", RESOURCE_TYPE,
+            audit.recordInstanceDurableChange(actorId(), "access_role_updated", RESOURCE_TYPE,
                     saved.getId().toString(), "name=" + saved.getName() + " displayName-only");
             return toView(saved, currentAtoms, bindings.countByRoleId(saved.getId()));
         }
@@ -321,7 +321,7 @@ public class GrantPresetAdminService {
         // 「重新对齐」 button's own call). The audit/measure line keeps counting HOLDERS, which is
         // now purely descriptive (how many subjects imported this template), not a side effect.
         long holders = bindings.countByRoleId(saved.getId());
-        audit.recordDurableChange(actorId(), null, "access_role_updated", RESOURCE_TYPE,
+        audit.recordInstanceDurableChange(actorId(), "access_role_updated", RESOURCE_TYPE,
                 saved.getId().toString(), "name=" + saved.getName() + " atoms="
                         + describe(effectiveAtoms) + " holders=" + holders);
         logger.info("[POLICY] event=access_role_updated role={} atoms={} holders={} reconciled=false",
@@ -348,7 +348,7 @@ public class GrantPresetAdminService {
         }
         permissions.deleteByIdRoleId(role.getId());
         roles.delete(role);
-        audit.recordDurableChange(actorId(), null, "access_role_deleted", RESOURCE_TYPE,
+        audit.recordInstanceDurableChange(actorId(), "access_role_deleted", RESOURCE_TYPE,
                 roleId.toString(), "name=" + role.getName());
         logger.info("[POLICY] event=access_role_deleted role={} name={}", roleId, role.getName());
     }

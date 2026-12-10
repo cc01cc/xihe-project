@@ -3,13 +3,16 @@ package com.cc01cc.p.xihe.cp.audit;
 import com.cc01cc.p.xihe.cp.entity.AuditLog;
 import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
 import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
+import com.cc01cc.p.xihe.cp.logging.RequestIdFilter;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.slf4j.MDC;
 
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -100,10 +103,43 @@ class AuditLoggerTest {
         assertEquals("actor-id", row.getUserId());
         assertEquals("workspace-id", row.getWorkspaceId());
         assertEquals("grant_changed", row.getAction());
+        assertEquals("workspace", row.getAuditScope());
+        assertNull(row.getRequestId());
         assertEquals("grant", row.getResourceType());
         assertEquals("grant-id", row.getResourceId());
         assertFalse(row.getDetails().contains("secret-value"));
         assertTrue(row.getDetails().contains("***redacted***"));
+    }
+
+    @Test
+    void recordDurableChange_marksNullWorkspaceAsUnattributedAndPersistsValidatedRequestId() {
+        AuditLogRepository repository = mock(AuditLogRepository.class);
+        AuditLogger durableLogger = new AuditLogger(false, repository);
+        MDC.put(RequestIdFilter.MDC_KEY, "request-123");
+        try {
+            durableLogger.recordDurableChange("actor-id", null, "instance_unclassified",
+                    "audit", null, "result=ok");
+        } finally {
+            MDC.remove(RequestIdFilter.MDC_KEY);
+        }
+
+        ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(repository).save(captor.capture());
+        assertEquals("unattributed", captor.getValue().getAuditScope());
+        assertEquals("request-123", captor.getValue().getRequestId());
+    }
+
+    @Test
+    void recordInstanceDurableChange_explicitlyTagsInstanceAndLeavesMissingRequestIdNull() {
+        AuditLogRepository repository = mock(AuditLogRepository.class);
+        AuditLogger durableLogger = new AuditLogger(false, repository);
+        durableLogger.recordInstanceDurableChange("actor-id", "instance_changed",
+                "instance", "id-1", "result=ok");
+
+        ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(repository).save(captor.capture());
+        assertEquals("instance", captor.getValue().getAuditScope());
+        assertNull(captor.getValue().getRequestId());
     }
 
     @Test

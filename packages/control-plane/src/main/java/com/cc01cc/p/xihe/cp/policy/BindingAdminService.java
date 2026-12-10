@@ -236,10 +236,17 @@ public class BindingAdminService {
             }
         }
         String scopeIdValue = scope.isInstance() ? null : scope.id().toString();
-        audit.recordDurableChange(actorId(), scopeIdValue, "grant_preset_bindings_replaced", RESOURCE_TYPE,
-                scope.isInstance() ? "instance" : scope.id().toString(),
-                "scope=" + scope.type() + " added=" + toInsert.size() + " removed=" + toDelete.size()
-                        + " subjects=" + orderedAffected.size());
+        if (scope.isInstance()) {
+            audit.recordInstanceDurableChange(actorId(), "grant_preset_bindings_replaced",
+                    RESOURCE_TYPE, "instance",
+                    "scope=" + scope.type() + " added=" + toInsert.size() + " removed="
+                            + toDelete.size() + " subjects=" + orderedAffected.size());
+        } else {
+            audit.recordDurableChange(actorId(), scopeIdValue, "grant_preset_bindings_replaced",
+                    RESOURCE_TYPE, scope.id().toString(),
+                    "scope=" + scope.type() + " added=" + toInsert.size() + " removed="
+                            + toDelete.size() + " subjects=" + orderedAffected.size());
+        }
         logger.info("[POLICY] event=grant_preset_bindings_replaced scope={} scopeId={} added={} removed={}"
                         + " subjects={}", scope.type(), scope.id(), toInsert.size(), toDelete.size(),
                 orderedAffected.size());

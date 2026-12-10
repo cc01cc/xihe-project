@@ -204,7 +204,7 @@ public class OrgUnitWriteService {
         detail.put("depth", unit.depth());
         var presetNode = detail.putArray("presetBindingIds");
         presetIds.forEach(id -> presetNode.add(id.toString()));
-        audit.recordDurableChange(access.currentActorId(), null, DELETE_AUDIT_EVENT, "org_unit",
+        audit.recordInstanceDurableChange(access.currentActorId(), DELETE_AUDIT_EVENT, "org_unit",
                 unit.id().toString(), detail.toString());
     }
 

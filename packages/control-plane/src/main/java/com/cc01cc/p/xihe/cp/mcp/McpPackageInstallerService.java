@@ -141,7 +141,7 @@ public class McpPackageInstallerService {
                 McpPackage row = new McpPackage(manifest.id(), manifest.version(), prepared.digest(),
                         sourceKind, source, relativePath, json.valueToTree(manifest), size);
                 packages.save(row);
-                audit.recordDurableChange(actorUserId, null, "mcp_package_installed",
+                audit.recordInstanceDurableChange(actorUserId, "mcp_package_installed",
                         AUDIT_RESOURCE, manifest.id(),
                         "version=" + manifest.version() + " digest=" + prepared.digest()
                                 + " source=" + sourceKind + " bytes=" + size);
@@ -203,7 +203,7 @@ public class McpPackageInstallerService {
         } else {
             view = registry.create(actorUserId, upsert);
         }
-        audit.recordDurableChange(actorUserId, null, "mcp_package_bound",
+        audit.recordInstanceDurableChange(actorUserId, "mcp_package_bound",
                 AUDIT_RESOURCE, manifest.id(),
                 "server=" + name + " version=" + manifest.version());
         return view;
@@ -241,7 +241,7 @@ public class McpPackageInstallerService {
                             row.getCatalogId());
             registry.update(actorUserId, row.getName(), upsert);
         }
-        audit.recordDurableChange(actorUserId, null, "mcp_package_rolled_back",
+        audit.recordInstanceDurableChange(actorUserId, "mcp_package_rolled_back",
                 AUDIT_RESOURCE, packageId,
                 "from=" + current.getVersion() + " to=" + previous.getVersion()
                         + " servers=" + bound.size());
@@ -262,7 +262,7 @@ public class McpPackageInstallerService {
             McpPackageSourceService.deleteTree(installDirectory(row));
             packages.delete(row);
         }
-        audit.recordDurableChange(actorUserId, null, "mcp_package_uninstalled",
+        audit.recordInstanceDurableChange(actorUserId, "mcp_package_uninstalled",
                 AUDIT_RESOURCE, packageId, "versions=" + versions.size());
     }
 

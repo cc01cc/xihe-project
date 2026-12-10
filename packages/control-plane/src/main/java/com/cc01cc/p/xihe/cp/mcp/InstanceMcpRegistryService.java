@@ -97,7 +97,7 @@ public class InstanceMcpRegistryService {
         row.setName(name);
         apply(row, request, true);
         servers.save(row);
-        audit.recordDurableChange(actorUserId, null, "mcp_server_created",
+        audit.recordInstanceDurableChange(actorUserId, "mcp_server_created",
                 RESOURCE_TYPE, row.getId().toString(), auditDetail(row));
         return toView(row);
     }
@@ -114,7 +114,7 @@ public class InstanceMcpRegistryService {
         }
         apply(row, request, false);
         servers.save(row);
-        audit.recordDurableChange(actorUserId, null, "mcp_server_updated",
+        audit.recordInstanceDurableChange(actorUserId, "mcp_server_updated",
                 RESOURCE_TYPE, row.getId().toString(), auditDetail(row));
         return toView(row);
     }
@@ -124,7 +124,7 @@ public class InstanceMcpRegistryService {
         InstanceMcpServer row = require(pathKey);
         String detail = auditDetail(row);
         servers.delete(row);
-        audit.recordDurableChange(actorUserId, null, "mcp_server_deleted",
+        audit.recordInstanceDurableChange(actorUserId, "mcp_server_deleted",
                 RESOURCE_TYPE, row.getId().toString(), detail);
     }
 
@@ -241,10 +241,10 @@ public class InstanceMcpRegistryService {
     }
 
     private void applyRemote(InstanceMcpServer row, UpsertRequest request, boolean create) {
-        if (request.command() != null || request.args() != null || request.cwd() != null
-                || request.packageId() != null || request.packageVersion() != null
-                || request.packageDigest() != null) {
-            throw badRequest("command/args/cwd/package fields are only valid for transport=stdio");
+        if (!request.stdioOnlyFields().isEmpty()) {
+            throw badRequest("Fields " + String.join(", ", request.stdioOnlyFields())
+                    + " are only valid for transport=stdio; transport=" + row.getTransport()
+                    + " must use url.");
         }
         if (create || request.url() != null) {
             row.setEndpoint(validateEndpointValue(request.url(), row.getTransport()));

@@ -38,26 +38,21 @@ public class ApprovalController {
         }
     }
 
-    /**
-     * PLAN-0328 M1: accepts the new {@code decision} body and keeps the legacy {@code approved}
-     * boolean working (mapped to once / reject). Unknown shapes fail closed with 400.
-     */
+    /** Parses the single structured decision shape. Unknown fields and shapes fail closed. */
     static ApprovalDecision parseDecision(Map<String, Object> body) {
         if (body == null) {
             throw new com.cc01cc.p.xihe.cp.config.CpApiException(
-                    HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "decision or approved is required");
+                    HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "decision is required");
+        }
+        if (body.containsKey("approved")) {
+            throw invalid("approved is not supported; use decision");
         }
         Object rawDecision = body.get("decision");
-        Object rawApproved = body.get("approved");
-        ApprovalDecision.Kind kind;
-        if (rawDecision != null) {
-            kind = ApprovalDecision.Kind.fromWire(String.valueOf(rawDecision));
-        } else if (rawApproved instanceof Boolean approved) {
-            kind = approved ? ApprovalDecision.Kind.ONCE : ApprovalDecision.Kind.REJECT;
-        } else {
+        if (!(rawDecision instanceof String decisionValue)) {
             throw new com.cc01cc.p.xihe.cp.config.CpApiException(
-                    HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "decision or approved is required");
+                    HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "decision is required");
         }
+        ApprovalDecision.Kind kind = ApprovalDecision.Kind.fromWire(decisionValue);
         String actionClass = null;
         String resource = null;
         if (body.containsKey("rule")) {

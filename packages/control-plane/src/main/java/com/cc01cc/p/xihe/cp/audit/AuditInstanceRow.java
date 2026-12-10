@@ -15,6 +15,7 @@ import java.util.UUID;
  */
 public record AuditInstanceRow(
         String entryType,
+        String source,
         UUID entryId,
         String action,
         String resourceType,
@@ -24,6 +25,7 @@ public record AuditInstanceRow(
         UUID workspaceId,
         String details,
         Instant createdAt,
+        String requestId,
         String environment,
         String layer,
         String domain,

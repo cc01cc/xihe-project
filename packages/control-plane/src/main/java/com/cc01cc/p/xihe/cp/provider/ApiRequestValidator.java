@@ -44,10 +44,22 @@ public class ApiRequestValidator {
 
     public Result validate(String type, int version, String source) {
         List<Diagnostic> errors = new ArrayList<>();
-        if (!types.contains(type, version) || !"chat".equals(types.operation(type, version))) {
+        if (!types.contains(type, version)) {
             errors.add(new Diagnostic("API_TYPE_OPERATION_MISMATCH", "$", "A Chat API Type is required"));
             return new Result(false, List.copyOf(errors));
         }
+        String operation = types.operation(type, version);
+        return switch (operation) {
+            case "chat" -> validateChat(type, version, source);
+            case "embedding" -> validateEmbedding(source);
+            default -> new Result(false, List.of(new Diagnostic(
+                    "API_TYPE_OPERATION_UNSUPPORTED", "$",
+                    "Template validation does not support API operation: " + operation)));
+        };
+    }
+
+    private Result validateChat(String type, int version, String source) {
+        List<Diagnostic> errors = new ArrayList<>();
         // task-1078 requirement 7: the conversation container comes from the API Type declaration
         // (requestShape), never from a type-name guess. The old rule -- one hard-coded id pair
         // choosing between top-level "messages" and "input" -- accepted a shape the declaration did
@@ -93,6 +105,20 @@ public class ApiRequestValidator {
             errors.add(new Diagnostic("INVALID_JSON", "$", "Invalid JSON or duplicate object key"));
         }
         return new Result(errors.isEmpty(), List.copyOf(errors));
+    }
+
+    private Result validateEmbedding(String source) {
+        try {
+            JsonNode body = strict.readTree(source == null ? "" : source);
+            if (body == null || !body.isObject()) {
+                return new Result(false, List.of(new Diagnostic(
+                        "INVALID_REQUEST_SHAPE", "$", "Request body must be an object")));
+            }
+            return new Result(true, List.of());
+        } catch (tools.jackson.core.JacksonException e) {
+            return new Result(false, List.of(new Diagnostic(
+                    "INVALID_JSON", "$", "Invalid JSON or duplicate object key")));
+        }
     }
 
     private void walk(JsonNode root, JsonNode value, String path, String input, String shape,

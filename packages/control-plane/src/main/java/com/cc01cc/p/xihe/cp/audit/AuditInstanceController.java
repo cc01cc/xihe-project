@@ -27,8 +27,8 @@ import java.util.Map;
  *
  * <p>This is deliberately a separate route from {@code /api/v1/audit/entries}: the latter stays the
  * session/MCP four-domain view ({@code v_audit_entries}) with its owner-scoped behavior unchanged,
- * while this route reads only {@code audit_logs} without a workspace plus {@code config_audit} at
- * instance layer.</p>
+ * while this route reads only explicitly instance-scoped {@code audit_logs} plus
+ * {@code config_audit} at instance layer.</p>
  *
  * <p>Visibility is the capability atom {@code cap:instance:admin}, evaluated as an authority —
  * never a role-name branch and never {@code hasRole}. A caller without it is refused before any

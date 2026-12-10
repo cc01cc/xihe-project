@@ -215,7 +215,7 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
             }
             published = true;
             try {
-                audit.recordDurableChange(actorUserId, null, "runtime_installed",
+                audit.recordInstanceDurableChange(actorUserId, "runtime_installed",
                         AUDIT_RESOURCE, kind(),
                         "version=" + release.version() + " platform=" + release.platform()
                                 + " source=" + release.sourceKind()
@@ -275,7 +275,7 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
             }
             progress = null;
             try {
-                audit.recordDurableChange(actorUserId, null, "runtime_uninstalled",
+                audit.recordInstanceDurableChange(actorUserId, "runtime_uninstalled",
                         AUDIT_RESOURCE, kind(), "version=" + release.version());
             } catch (RuntimeException auditFailure) {
                 log.warn("Managed Node removed but audit write failed errorType={}",

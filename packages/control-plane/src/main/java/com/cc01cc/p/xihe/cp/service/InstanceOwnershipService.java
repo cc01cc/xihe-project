@@ -170,7 +170,7 @@ public class InstanceOwnershipService {
             owner.assignTo(target.getId(), actorId);
             owners.save(owner);
             String fromDetail = previousOwner == null ? "<none>" : previousOwner.toString();
-            audit.recordDurableChange(actorUserId, null, "instance_owner_emergency_transferred",
+            audit.recordInstanceDurableChange(actorUserId, "instance_owner_emergency_transferred",
                     RESOURCE_TYPE, target.getId().toString(),
                     "from=" + fromDetail + " to=" + target.getId() + " reason=" + reason.trim());
             logger.info("[LIFECYCLE] service=cp event=instance_owner_emergency_transferred"
@@ -179,7 +179,7 @@ public class InstanceOwnershipService {
             grantDefaultService.transferInstanceSuperAdmin(previousOwner, target.getId(), actorId);
             owner.assignTo(target.getId(), actorId);
             owners.save(owner);
-            audit.recordDurableChange(actorUserId, null, "instance_owner_transferred", RESOURCE_TYPE,
+            audit.recordInstanceDurableChange(actorUserId, "instance_owner_transferred", RESOURCE_TYPE,
                     target.getId().toString(),
                     "from=" + previousOwner + " to=" + target.getId());
             logger.info("[LIFECYCLE] service=cp event=instance_owner_transferred from={} to={}",
@@ -213,7 +213,7 @@ public class InstanceOwnershipService {
         }
         owner.assignTo(user.getId(), null);
         owners.save(owner);
-        audit.recordDurableChange(actorUserId, null, "instance_owner_assigned", RESOURCE_TYPE,
+        audit.recordInstanceDurableChange(actorUserId, "instance_owner_assigned", RESOURCE_TYPE,
                 user.getId().toString(), "reason=bootstrap");
         logger.info("[LIFECYCLE] service=cp event=instance_owner_assigned owner={} reason=bootstrap",
                 user.getId());

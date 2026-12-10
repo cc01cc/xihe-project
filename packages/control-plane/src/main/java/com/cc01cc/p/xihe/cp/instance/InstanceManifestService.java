@@ -73,7 +73,7 @@ public class InstanceManifestService {
             }
             throw error;
         }
-        audit.recordDurableChange(actorUserId, null, AUDIT_ACTION, RESOURCE_TYPE,
+        audit.recordInstanceDurableChange(actorUserId, AUDIT_ACTION, RESOURCE_TYPE,
                 before.instanceId().toString(),
                 "beforeSha256=" + before.sha256()
                         + " afterSha256=" + after.sha256()

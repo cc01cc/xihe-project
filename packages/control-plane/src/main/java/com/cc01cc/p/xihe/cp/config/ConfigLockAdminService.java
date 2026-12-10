@@ -132,7 +132,7 @@ public class ConfigLockAdminService {
     private void audit(String action, ConfigLockService.LockView lock, String actor, String reason) {
         // audit_logs.user_id is a UUID column: keep the raw actor in the detail
         // (''admin'' for the local/admin fallback) and only bind a real id.
-        auditLogger.recordDurableChange(actorId(actor), null, action, "config_lock",
+        auditLogger.recordInstanceDurableChange(actorId(actor), action, "config_lock",
                 lock.id().toString(),
                 "actor=" + actor + " domain=" + lock.domain() + " key=" + lock.key()
                         + " mode=" + lock.mode() + " reason=" + reason);

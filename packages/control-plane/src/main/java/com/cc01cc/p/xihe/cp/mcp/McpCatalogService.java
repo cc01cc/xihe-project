@@ -172,7 +172,7 @@ public class McpCatalogService {
                                 + ", registration cleanup=" + removed + ".", error);
             }
         }
-        audit.recordDurableChange(actorUserId, null, "mcp_catalog_entry_added",
+        audit.recordInstanceDurableChange(actorUserId, "mcp_catalog_entry_added",
                 "mcp_catalog", entry.id(),
                 "server=" + name + " transport=" + entry.transport()
                         + " enabled=" + enabled + " credentialRequired=" + credentialRequired);

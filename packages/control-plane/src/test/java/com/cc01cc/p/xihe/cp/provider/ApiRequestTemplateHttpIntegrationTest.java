@@ -204,6 +204,44 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void embeddingValidatorAcceptsCopyableObjectsAndRejectsInvalidBodies() throws Exception {
+        String bodySource = "{\"model\":\"${xh.model}\",\"input\":\"${xh.user_input}\"}";
+        var valid = send("POST", "/api/v1/api-input-types/openai-embeddings/versions/1/validate",
+                json.writeValueAsString(Map.of("bodySource", bodySource)));
+        assertEquals(200, valid.statusCode(), valid.body());
+        JsonNode result = json.readTree(valid.body());
+        assertTrue(result.path("valid").asBoolean(), valid.body());
+        assertEquals(0, result.path("diagnostics").size());
+
+        var malformed = send("POST", "/api/v1/api-input-types/openai-embeddings/versions/1/validate",
+                json.writeValueAsString(Map.of("bodySource", "{\"input\":")));
+        assertEquals(200, malformed.statusCode(), malformed.body());
+        assertEquals(false, json.readTree(malformed.body()).path("valid").asBoolean());
+        assertEquals("INVALID_JSON",
+                json.readTree(malformed.body()).path("diagnostics").get(0).path("code").asText());
+
+        var nonObject = send("POST", "/api/v1/api-input-types/openai-embeddings/versions/1/validate",
+                json.writeValueAsString(Map.of("bodySource", "[]")));
+        assertEquals(200, nonObject.statusCode(), nonObject.body());
+        assertEquals(false, json.readTree(nonObject.body()).path("valid").asBoolean());
+        assertEquals("INVALID_REQUEST_SHAPE",
+                json.readTree(nonObject.body()).path("diagnostics").get(0).path("code").asText());
+
+        var duplicateKey = send("POST", "/api/v1/api-input-types/openai-embeddings/versions/1/validate",
+                json.writeValueAsString(Map.of("bodySource", "{\"input\":\"one\",\"input\":\"two\"}")));
+        assertEquals(200, duplicateKey.statusCode(), duplicateKey.body());
+        assertEquals(false, json.readTree(duplicateKey.body()).path("valid").asBoolean());
+        assertEquals("INVALID_JSON",
+                json.readTree(duplicateKey.body()).path("diagnostics").get(0).path("code").asText());
+
+        var copy = json.createObjectNode().put("id", UUID.randomUUID().toString()).put("version", 1)
+                .put("name", "OpenAI embeddings copy").put("description", "copied built-in")
+                .put("apiTypeId", "openai-embeddings").put("apiTypeVersion", 1)
+                .put("bodySource", bodySource).put("status", "published");
+        assertEquals(200, putTemplate(copy).statusCode(), "a valid embedding copy should persist");
+    }
+
+    @Test
     void invalidIdentifiersAre400AndGenericDeleteCannotBypassPublicationGuard() throws Exception {
         var invalid = json.createObjectNode().put("id", "invalid-uuid").put("version", 1).put("name", "Invalid")
                 .put("apiTypeId", "openai-chat-completions").put("apiTypeVersion", 1).put("bodySource", "{}").put("status", "draft");

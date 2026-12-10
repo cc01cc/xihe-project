@@ -2453,7 +2453,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                     .orElseThrow();
             ResponseEntity<Map> decision = restClient.exchange(
                     baseUrl + "/api/v1/chat/approvals/" + approvalRequestId + "/decision",
-                    HttpMethod.POST, new HttpEntity<>(Map.of("approved", true), headers), Map.class);
+                    HttpMethod.POST, new HttpEntity<>(Map.of("decision", "once"), headers), Map.class);
             assertEquals(HttpStatus.OK, decision.getStatusCode());
 
             assertEquals("running",

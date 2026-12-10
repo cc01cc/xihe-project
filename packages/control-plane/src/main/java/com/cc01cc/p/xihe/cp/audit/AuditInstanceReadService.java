@@ -23,10 +23,9 @@ import java.util.regex.Pattern;
 /**
  * task-2182: read model for the instance audit ledger.
  *
- * <p>It reads exactly {@code audit_logs} (rows whose {@code workspace_id} is NULL) and
- * {@code config_audit} (rows at {@code layer='instance'}), never the four-domain
- * {@code v_audit_entries} view. Keeping the workspace predicate in SQL means the instance surface
- * cannot accidentally show a workspace row even when a caller sends no filter.</p>
+ * <p>It reads exactly {@code audit_logs} rows explicitly marked with instance scope and
+ * {@code config_audit} rows at {@code layer='instance'}, never the four-domain
+ * {@code v_audit_entries} view. Workspace foreign-key deletion cannot change an audit row's scope.</p>
  *
  * <p>Authorization is the controller's {@code cap:instance:admin} gate, not a SQL predicate: an
  * instance ledger belongs to the instance, not to an owner row. The service is read-only and does
@@ -40,9 +39,9 @@ import java.util.regex.Pattern;
 @Service
 public class AuditInstanceReadService {
 
-    private static final String COLUMNS = "entry_type, entry_id, action, resource_type, resource_id, "
+    private static final String COLUMNS = "entry_type, source, entry_id, action, resource_type, resource_id, "
             + "actor_user_id, on_behalf_of_user_id, workspace_id, details, created_at, environment, "
-            + "layer, domain, config_key";
+            + "request_id, layer, domain, config_key";
 
     /**
      * The ledger is one relation over both sources; the exact filters stay on the view columns.
@@ -136,12 +135,14 @@ public class AuditInstanceReadService {
     static Map<String, Object> toWireEntry(AuditInstanceRow row) {
         Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("entryType", row.entryType());
+        entry.put("source", row.source());
         entry.put("id", row.entryId().toString());
         entry.put("action", row.action());
         entry.put("resourceType", row.resourceType());
         entry.put("resourceId", row.resourceId());
         entry.put("actorUserId", row.actorUserId() == null ? null : row.actorUserId().toString());
         entry.put("createdAt", row.createdAt());
+        entry.put("requestId", row.requestId());
         if ("config_audit".equals(row.entryType())) {
             entry.put("environment", row.environment());
             entry.put("layer", row.layer());
@@ -178,6 +179,7 @@ public class AuditInstanceReadService {
     private static AuditInstanceRow mapRow(ResultSet rs, int rowNum) throws SQLException {
         return new AuditInstanceRow(
                 rs.getString("entry_type"),
+                rs.getString("source"),
                 rs.getObject("entry_id", UUID.class),
                 rs.getString("action"),
                 rs.getString("resource_type"),
@@ -187,6 +189,7 @@ public class AuditInstanceReadService {
                 rs.getObject("workspace_id", UUID.class),
                 rs.getString("details"),
                 instant(rs, "created_at"),
+                rs.getString("request_id"),
                 rs.getString("environment"),
                 rs.getString("layer"),
                 rs.getString("domain"),

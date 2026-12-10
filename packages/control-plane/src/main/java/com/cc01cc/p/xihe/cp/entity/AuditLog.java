@@ -32,6 +32,12 @@ public class AuditLog {
     @Convert(converter = UuidStringConverter.class)
     private String workspaceId;
 
+    @Column(name = "audit_scope", nullable = false, length = 16)
+    private String auditScope = "unattributed";
+
+    @Column(name = "request_id", length = 128)
+    private String requestId;
+
     @Column(nullable = false, length = 100)
     private String action;
 
@@ -72,6 +78,12 @@ public class AuditLog {
 
     public String getWorkspaceId() { return workspaceId; }
     public void setWorkspaceId(String workspaceId) { this.workspaceId = workspaceId; }
+
+    public String getAuditScope() { return auditScope; }
+    public void setAuditScope(String auditScope) { this.auditScope = auditScope; }
+
+    public String getRequestId() { return requestId; }
+    public void setRequestId(String requestId) { this.requestId = requestId; }
 
     public String getAction() { return action; }
     public void setAction(String action) { this.action = action; }

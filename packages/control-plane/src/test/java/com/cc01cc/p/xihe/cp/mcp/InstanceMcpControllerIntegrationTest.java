@@ -110,6 +110,20 @@ class InstanceMcpControllerIntegrationTest extends AbstractReusableIntegrationTe
             assertEquals(HttpStatus.BAD_REQUEST, refused.getStatusCode());
             assertEquals("MCP_ENDPOINT_NOT_ALLOWED", problemCode(refused));
 
+            Map<String, Object> remoteWithStdioFields = new LinkedHashMap<>();
+            remoteWithStdioFields.put("name", "remote-with-stdio-fields");
+            remoteWithStdioFields.put("transport", "http");
+            remoteWithStdioFields.put("url", endpoint);
+            remoteWithStdioFields.put("command", "npx");
+            remoteWithStdioFields.put("args", List.of("server.js"));
+            ResponseEntity<String> invalidTransportFields =
+                    exchange(adminToken, HttpMethod.POST, REGISTRY, remoteWithStdioFields);
+            assertEquals(HttpStatus.BAD_REQUEST, invalidTransportFields.getStatusCode());
+            JsonNode invalidTransportProblem = parse(invalidTransportFields.getBody());
+            assertEquals("INVALID_REQUEST", invalidTransportProblem.path("code").asText());
+            assertTrue(invalidTransportProblem.path("detail").asText().contains("command, args"));
+            assertTrue(invalidTransportProblem.path("detail").asText().contains("transport=http"));
+
             Map<String, Object> unknownCredential = new LinkedHashMap<>();
             unknownCredential.put("name", "bad-credential");
             unknownCredential.put("transport", "http");

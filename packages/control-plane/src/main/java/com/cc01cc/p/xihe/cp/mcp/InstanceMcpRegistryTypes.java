@@ -49,5 +49,32 @@ public final class InstanceMcpRegistryTypes {
             String packageVersion,
             String packageDigest,
             String catalogId) {
+
+        /**
+         * task-2245: a remote transport must not carry stdio-only keys at all. Returning the
+         * offending names lets the client point at the field instead of a generic sentence.
+         */
+        public List<String> stdioOnlyFields() {
+            List<String> found = new java.util.ArrayList<>();
+            if (command != null) {
+                found.add("command");
+            }
+            if (args != null) {
+                found.add("args");
+            }
+            if (cwd != null) {
+                found.add("cwd");
+            }
+            if (packageId != null) {
+                found.add("packageId");
+            }
+            if (packageVersion != null) {
+                found.add("packageVersion");
+            }
+            if (packageDigest != null) {
+                found.add("packageDigest");
+            }
+            return List.copyOf(found);
+        }
     }
 }

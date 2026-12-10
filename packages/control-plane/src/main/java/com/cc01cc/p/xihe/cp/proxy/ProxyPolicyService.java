@@ -119,7 +119,7 @@ public class ProxyPolicyService {
         row.setAllowDirect(allowDirect);
         row.setRevision(row.getRevision() + 1);
         instancePolicies.save(row);
-        audit.recordDurableChange(actorId, null, "proxy_instance_policy_write",
+        audit.recordInstanceDurableChange(actorId, "proxy_instance_policy_write",
                 "proxy_instance_policy", exitKind.wireName(),
                 "default=" + row.getDefaultSelection() + " approved=" + approved
                         + " allowDirect=" + allowDirect + " revision=" + row.getRevision());

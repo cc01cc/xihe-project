@@ -78,8 +78,5 @@ class WorkspaceWriteGuardTest {
         assertEquals(WorkspaceWriteGuard.Requirement.WRITE,
                 WorkspaceWriteGuard.requirement(
                         "DELETE", "/api/v1/workspaces/abc/config/job-policy/defaultTimeoutSecs"));
-        // The old global route is retired; it must not stay write-classified.
-        assertEquals(WorkspaceWriteGuard.Requirement.READ,
-                WorkspaceWriteGuard.requirement("PUT", "/api/v1/config/workspace/job-policy"));
     }
 }

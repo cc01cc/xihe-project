@@ -109,7 +109,13 @@ public final class MentionParser {
                 index = end;
             } else {
                 mentions.add(new Mention(match.participantId(), match.displayName()));
+                // The UI wire format is `@displayName ` (trailing space). Consume that
+                // separator: otherwise the next scan starts on the space, tokenEnd() returns
+                // the empty span at `from`, and the parser reports a phantom unresolved "@".
                 index = tokenStart + match.displayName().length();
+                if (index < content.length() && isTokenBoundary(content.charAt(index))) {
+                    index += 1;
+                }
             }
         }
         return new ParseResult(all, List.copyOf(mentions), List.copyOf(unresolved));

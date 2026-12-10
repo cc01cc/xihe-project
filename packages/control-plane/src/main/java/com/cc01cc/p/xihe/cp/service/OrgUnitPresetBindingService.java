@@ -118,7 +118,7 @@ public class OrgUnitPresetBindingService {
         List.copyOf(requested).stream().map(UUID::toString).forEach(rolesNode::add);
         var affectedNode = detail.putArray("affectedWorkspaceIds");
         affected.stream().map(UUID::toString).forEach(affectedNode::add);
-        audit.recordDurableChange(access.currentActorId(), null, AUDIT_EVENT, "org_unit_role_binding",
+        audit.recordInstanceDurableChange(access.currentActorId(), AUDIT_EVENT, "org_unit_role_binding",
                 unit.id().toString(), detail.toString());
 
         return new OrgUnitWireView.PresetBindings(bindings.findRoleIds(unit.id()));

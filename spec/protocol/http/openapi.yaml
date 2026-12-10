@@ -4286,11 +4286,20 @@ paths:
       tags: [config]
       operationId: validateApiRequestTemplate
       summary: Validate an API request template
+      description: >-
+        Validation dispatches by the immutable API Type operation. Chat applies the declared
+        request-shape and variable-position rules; embedding requires a strict JSON object.
+        Unsupported operations return valid=false with API_TYPE_OPERATION_UNSUPPORTED.
+        Validation does not persist the bodySource.
       security: [{ bearerAuth: [] }]
       parameters: [{ in: path, name: apiTypeId, required: true, schema: { type: string } }, { in: path, name: version, required: true, schema: { type: integer, minimum: 1 } }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [bodySource], properties: { bodySource: { type: string } } } } } }
       responses:
-        '200': { description: Non-persistent validation; invalid source returns valid=false, content: { application/json: { schema: { $ref: '#/components/schemas/ApiRequestTemplateValidation' } } } }
+        '200':
+          description: Operation-specific non-persistent validation; invalid or unsupported input returns valid=false.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiRequestTemplateValidation' }
         '400': { $ref: '#/components/responses/Problem' }
   /api/v1/api-request-templates/{layer}:
     post:
@@ -7516,12 +7525,14 @@ paths:
       summary: List instance-level audit records
       security: [{ bearerAuth: [] }]
       description: >-
-        task-2182: the instance audit ledger, read-only. Unlike `/api/v1/audit/entries`
+        task-2248: the instance audit ledger, read-only. Unlike `/api/v1/audit/entries`
         (the session/MCP four-domain view), this route reads `audit_logs` rows without a
-        workspace plus `config_audit` rows at layer=instance; workspace and user audit
-        rows are excluded. Visibility is the capability atom `cap:instance:admin`
-        (checked as an authority, never a role name); a caller without it gets the
-        same 403 whether the filtered set is empty or not. `action` and `resourceType`
+        workspace plus `config_audit` rows at layer=instance; audit rows are included only
+        when their persisted `audit_scope` is `instance`. Workspace and unattributed audit
+        rows are excluded even after a workspace is deleted. Visibility is the capability
+        atom `cap:instance:admin` (checked as an authority, never a role name); a caller
+        without it gets the same 403 whether the filtered set is empty or not. `action`
+        and `resourceType`
         are exact filters; config changes are projected as action `config_updated`,
         resourceType `config`. `from` is inclusive and `to` exclusive; malformed
         instants or `from >= to` are 400 INVALID_REQUEST. The response is a
@@ -13981,30 +13992,22 @@ components:
         lastProgressElapsedMs: { type: [integer, 'null'], minimum: 0 }
     ChatApprovalDecisionRequest:
       type: object
+      required: [decision]
       additionalProperties: false
       description: |
         PLAN-0328 M1 approval decision. `decision` selects the grant tier (`once` | `session` |
-        `saved`) or a rejection (`reject` | `reject_always`); the legacy `approved` boolean is
-        still accepted and maps to once/reject. When both fields are supplied, `decision` takes
-        precedence. `feedback` is reject-only; `layer`/`rule` apply to rule-granting decisions.
+        `saved`) or a rejection (`reject` | `reject_always`). `feedback` is reject-only;
+        `layer`/`rule` apply to rule-granting decisions.
       properties:
         decision: { type: string, minLength: 1, enum: [once, session, saved, reject, reject_always] }
-        approved: { type: boolean, description: Legacy boolean decision (maps to once/reject) }
         feedback: { type: string, minLength: 1, maxLength: 512, description: Rejection feedback carried to the model }
         layer: { type: string, minLength: 1, enum: [workspace, user], description: Target layer for saved/reject_always; default workspace }
         rule: { $ref: '#/components/schemas/ChatApprovalRuleSpec' }
-      anyOf:
-        - required: [decision]
-        - required: [approved]
       allOf:
         - if:
             required: [feedback]
           then:
-            anyOf:
-              - required: [decision]
-                properties: { decision: { enum: [reject, reject_always] } }
-              - required: [approved]
-                properties: { approved: { const: false } }
+            properties: { decision: { enum: [reject, reject_always] } }
         - if:
             required: [layer]
           then:
@@ -17101,20 +17104,22 @@ components:
         totalPages: { type: integer, minimum: 0, description: '0 when the filtered set is empty' }
     AuditInstanceEntry:
       type: object
-      required: [entryType, id, action, resourceType, actorUserId, createdAt]
+      required: [entryType, source, id, action, resourceType, actorUserId, createdAt, requestId]
       description: >-
-        task-2182 instance ledger row: either an `audit_logs` row without a workspace
+        task-2248 instance ledger row: either an explicitly instance-scoped `audit_logs` row
         (`entryType: audit_log`) or a `config_audit` row at layer=instance
         (`entryType: config_audit`). `detail` is already redacted and bounded on the
         server; config before/after values are never present.
       properties:
         entryType: { type: string, enum: [audit_log, config_audit] }
+        source: { type: string, enum: [audit_logs, config_audit], description: 'Persisted source relation; never inferred from entryType.' }
         id: { type: string, format: uuid }
         action: { type: string, description: 'Original audit_logs.action; config rows use config_updated.' }
         resourceType: { type: string, description: 'Original resource_type; config rows use config.' }
         resourceId: { type: [string, 'null'], description: 'Original resource_id; config rows carry the config row id.' }
         actorUserId: { type: [string, 'null'], format: uuid, description: 'Original user_id; nullable by design (audit_logs.user_id is nullable).' }
         createdAt: { type: [string, 'null'], format: date-time, readOnly: true }
+        requestId: { type: [string, 'null'], maxLength: 128, description: 'Persisted request correlation ID when the write path had a validated request context; otherwise null.' }
         environment: { type: [string, 'null'], description: 'config_audit only.' }
         layer: { type: [string, 'null'], description: 'config_audit only; instance rows are layer=instance.' }
         domain: { type: [string, 'null'], description: 'config_audit only.' }

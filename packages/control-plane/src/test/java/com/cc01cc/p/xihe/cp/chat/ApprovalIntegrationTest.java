@@ -208,7 +208,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         return restClient.exchange(
                 baseUrl + "/api/v1/chat/approvals/" + reqId + "/decision",
-                HttpMethod.POST, new HttpEntity<>(Map.of("approved", approved), headers), Map.class);
+                HttpMethod.POST, new HttpEntity<>(Map.of("decision", approved ? "once" : "reject"), headers), Map.class);
     }
 
     private TestRestClient noErrorClient() {
@@ -445,7 +445,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return new HttpEntity<>(Map.of("approved", approved), headers);
+        return new HttpEntity<>(Map.of("decision", approved ? "once" : "reject"), headers);
     }
 
     @Test
@@ -465,7 +465,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat/approvals/" + requestId + "/decision",
-                HttpMethod.POST, new HttpEntity<>(Map.of("approved", true), headers), Map.class);
+                HttpMethod.POST, new HttpEntity<>(Map.of("decision", "once"), headers), Map.class);
 
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
         assertEquals("pending", approvalRepository.findById(UUID.fromString(requestId)).orElseThrow().getState());

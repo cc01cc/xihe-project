@@ -227,7 +227,7 @@ public class UserAdminService {
         target.setPasswordHash(passwordEncoder.encode(temporaryPassword));
         revokeSessions(target);
         User saved = users.save(target);
-        audit.recordDurableChange(actorUserId, null, "user_password_reset", RESOURCE_TYPE,
+        audit.recordInstanceDurableChange(actorUserId, "user_password_reset", RESOURCE_TYPE,
                 saved.getId().toString(), "reason=admin_reset");
         logger.info("[LIFECYCLE] service=cp event=user_password_reset target={}", saved.getId());
         return temporaryPassword;
@@ -265,7 +265,7 @@ public class UserAdminService {
         User saved = users.save(user);
         grantDefaultService.ensureUserDefault(saved);
         calendarIdentity.ensurePrincipalDefault("human", saved.getId());
-        audit.recordDurableChange(actorUserId, null, "user_created", RESOURCE_TYPE,
+        audit.recordInstanceDurableChange(actorUserId, "user_created", RESOURCE_TYPE,
                 saved.getId().toString(),
                 "email=" + AuthLog.maskEmail(saved.getEmail()) + " tier=USER source=admin");
         logger.info("[LIFECYCLE] service=cp event=user_created target={} tier=USER source=admin",
@@ -333,8 +333,8 @@ public class UserAdminService {
     private void deny(String actorUserId, User target, String reason, HttpStatus status,
                       String code, String detail) {
         String targetId = target.getId().toString();
-        auditTransaction.executeWithoutResult(txStatus -> audit.recordDurableChange(
-                actorUserId, null, "user_admin_action_denied", RESOURCE_TYPE, targetId,
+        auditTransaction.executeWithoutResult(txStatus -> audit.recordInstanceDurableChange(
+                actorUserId, "user_admin_action_denied", RESOURCE_TYPE, targetId,
                 "reason=" + reason));
         logger.warn("[LIFECYCLE] service=cp event=user_admin_action_denied target={} reason={}",
                 targetId, reason);

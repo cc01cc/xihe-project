@@ -263,6 +263,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         String workspaceId = workspaceIdFor(token);
         HttpHeaders headers = authHeaders(token);
         headers.set("X-Workspace-Id", workspaceId);
+        // Retired route: 404 is a regression guard, not a supported configuration entry point.
         ResponseEntity<Map> resp = restClient.exchange(
                 url("/api/v1/config/workspace/job-policy?workspaceId=" + workspaceId),
                 HttpMethod.PUT,

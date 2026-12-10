@@ -19,6 +19,34 @@ class ApprovalControllerTest {
     }
 
     @Test
+    void legacyApprovedBodyIsRejected() {
+        CpApiException error = assertInvalid(Map.of("approved", true));
+
+        assertEquals("approved is not supported; use decision", error.getMessage());
+    }
+
+    @Test
+    void approvedFieldIsRejectedAlongsideStructuredDecision() {
+        CpApiException error = assertInvalid(Map.of("decision", "once", "approved", true));
+
+        assertEquals("approved is not supported; use decision", error.getMessage());
+    }
+
+    @Test
+    void missingDecisionIsRejected() {
+        CpApiException error = assertInvalid(Map.of());
+
+        assertEquals("decision is required", error.getMessage());
+    }
+
+    @Test
+    void nonStringDecisionIsRejected() {
+        CpApiException error = assertInvalid(Map.of("decision", true));
+
+        assertEquals("decision is required", error.getMessage());
+    }
+
+    @Test
     void nonStringRuleActionClassIsRejected() {
         Map<String, Object> rule = new LinkedHashMap<>();
         rule.put("actionClass", 42);

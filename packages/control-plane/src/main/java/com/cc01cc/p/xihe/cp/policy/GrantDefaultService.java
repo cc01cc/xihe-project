@@ -257,7 +257,7 @@ public class GrantDefaultService {
         bindingRepository.deleteAll(tierBindings);
         bindingRepository.save(new GrantPresetBinding(superAdmin.getId(), SUBJECT_USER,
                 lockedUser.getId(), AccessScope.INSTANCE, null, lockedUser.getId()));
-        auditLogger.recordDurableChange(lockedUser.getId().toString(), null,
+        auditLogger.recordInstanceDurableChange(lockedUser.getId().toString(),
                 auditAction, "user", lockedUser.getId().toString(), auditDetail);
         logger.info("[POLICY] event=super_admin_binding_seeded userId={}", lockedUser.getId());
         materializer.materializeSubject(SUBJECT_USER, lockedUser.getId(), lockedUser.getId(), null);
@@ -376,12 +376,12 @@ public class GrantDefaultService {
         }
         String fromDetail = fromUserId == null ? "<none>" : fromUserId.toString();
         if (fromUserId == null) {
-            auditLogger.recordDurableChange(actorUserId == null ? null : actorUserId.toString(), null,
+            auditLogger.recordInstanceDurableChange(actorUserId == null ? null : actorUserId.toString(),
                     "authorization_instance_super_admin_assigned", "user", toUserId.toString(),
                     "role=" + SystemGrantPresetCatalog.SUPER_ADMIN + " scope=instance from=<none> to="
                             + toUserId);
         } else {
-            auditLogger.recordDurableChange(actorUserId == null ? null : actorUserId.toString(), null,
+            auditLogger.recordInstanceDurableChange(actorUserId == null ? null : actorUserId.toString(),
                     "authorization_instance_super_admin_transferred", "user", toUserId.toString(),
                     "role=" + SystemGrantPresetCatalog.SUPER_ADMIN + " scope=instance from=" + fromUserId
                             + " to=" + toUserId);

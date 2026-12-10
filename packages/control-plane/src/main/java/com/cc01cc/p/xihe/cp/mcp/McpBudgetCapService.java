@@ -217,7 +217,7 @@ public class McpBudgetCapService {
                 .addValue("server", server).addValue("period", period)
                 .addValue("calls", request.maxCalls()).addValue("bytes", request.maxBytes())
                 .addValue("depth", depth).addValue("fanout", fanout));
-        audit.recordDurableChange(TenantContext.getUserId(), null,
+        audit.recordInstanceDurableChange(TenantContext.getUserId(),
                 "mcp_budget_cap_updated", "mcp_budget_cap", scope.toString(),
                 "scopeKind=instance;serverName=" + AuditLogger.escapeField(server)
                         + ";period=" + period + ";depthLimit=" + depth

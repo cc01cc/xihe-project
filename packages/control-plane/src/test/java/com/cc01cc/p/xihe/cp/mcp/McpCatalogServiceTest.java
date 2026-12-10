@@ -159,7 +159,23 @@ class McpCatalogServiceTest {
         for (UpsertRequest request : captured.getAllValues()) {
             assertNull(request.command());
             assertNull(request.args());
+            assertNull(request.cwd());
+            assertNull(request.packageId());
+            assertNull(request.packageVersion());
+            assertNull(request.packageDigest());
+            assertTrue(request.stdioOnlyFields().isEmpty());
         }
+    }
+
+    @Test
+    void remoteUpsertNamesEveryForbiddenStdioField() {
+        UpsertRequest request = new UpsertRequest(
+                "remote-with-stdio-fields", "http", "https://example.invalid/mcp",
+                "npx", List.of("server.js"), ".", true, null, null, null,
+                "pkg", "1.0", "0".repeat(64), null);
+
+        assertEquals(List.of("command", "args", "cwd", "packageId", "packageVersion",
+                "packageDigest"), request.stdioOnlyFields());
     }
 
     @Test

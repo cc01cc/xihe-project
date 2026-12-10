@@ -66,6 +66,16 @@ class MentionParserTest {
     }
 
     @Test
+    void wireFormatTrailingSpaceDoesNotBecomeAPhantomUnresolvedToken() {
+        MentionParser.ParseResult result = MentionParser.parse("@Ann 请回复", ROSTER);
+        assertEquals(1, result.mentions().size());
+        assertEquals(ANN, result.mentions().getFirst().participantId());
+        assertEquals(List.of(), result.unresolvedTokens(),
+                "the UI inserts '@displayName '; the separator is part of the wire token, "
+                        + "and must not surface as '未识别：@'");
+    }
+
+    @Test
     void disabledParticipantsAreInvisible() {
         MentionParser.ParseResult result = MentionParser.parse("@Ghost 在吗", ROSTER);
         assertTrue(result.mentions().isEmpty(), "a disabled member cannot be woken (D23-26)");
