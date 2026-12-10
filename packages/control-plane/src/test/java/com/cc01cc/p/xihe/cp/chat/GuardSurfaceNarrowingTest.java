@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.service.ContextGuardAdvisor;
-import com.cc01cc.p.xihe.cp.service.SkillGuardAdvisor;
-import com.cc01cc.p.xihe.cp.service.ToolGuardAdvisor;
+import com.cc01cc.p.xihe.cp.policy.service.ContextGuardAdvisor;
+import com.cc01cc.p.xihe.cp.policy.service.SkillGuardAdvisor;
+import com.cc01cc.p.xihe.cp.policy.service.ToolGuardAdvisor;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;

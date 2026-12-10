@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.repository.ChatRunProviderRequestRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunProviderRequestRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;

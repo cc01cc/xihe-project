@@ -1,11 +1,11 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.repository.RunTraceSourceRepository;
-import com.cc01cc.p.xihe.cp.repository.RunTraceSourceRepository.RunMetadata;
-import com.cc01cc.p.xihe.cp.repository.RunTraceSourceRepository.RunIdentity;
-import com.cc01cc.p.xihe.cp.repository.RunTraceSourceRepository.SourceRecord;
-import com.cc01cc.p.xihe.cp.service.SessionService;
+import com.cc01cc.p.xihe.cp.chat.repository.RunTraceSourceRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.RunTraceSourceRepository.RunMetadata;
+import com.cc01cc.p.xihe.cp.chat.repository.RunTraceSourceRepository.RunIdentity;
+import com.cc01cc.p.xihe.cp.chat.repository.RunTraceSourceRepository.SourceRecord;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

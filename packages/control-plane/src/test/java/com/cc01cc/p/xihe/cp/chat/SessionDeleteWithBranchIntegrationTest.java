@@ -5,19 +5,19 @@ import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Message;
-import com.cc01cc.p.xihe.cp.entity.MessageRole;
-import com.cc01cc.p.xihe.cp.entity.SessionBranch;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.MessageRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionBranchRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.service.BranchPathService;
-import com.cc01cc.p.xihe.cp.service.SessionService;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Message;
+import com.cc01cc.p.xihe.cp.chat.entity.MessageRole;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionBranch;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.MessageRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionBranchRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -50,7 +50,7 @@ class SessionDeleteWithBranchIntegrationTest extends AbstractReusableIntegration
 
     @Autowired private UserRepository userRepository;
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository providerConnectionRepository;
+    private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository providerConnectionRepository;
     @Autowired private WorkspaceRepository workspaceRepository;
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private ChatRunRepository chatRunRepository;
@@ -82,7 +82,7 @@ class SessionDeleteWithBranchIntegrationTest extends AbstractReusableIntegration
     @Test
     void deleteSessionWithChildBranchRemovesBranchAnchoredRowsWithoutFkViolation() {
         String sessionId = UUID.randomUUID().toString();
-        com.cc01cc.p.xihe.cp.entity.ProviderConnection chatConnection = ChatBindingTestSupport.ensureChatConnection(
+        com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection chatConnection = ChatBindingTestSupport.ensureChatConnection(
                 providerConnectionRepository, "USER", userId, "del-branch-" + UUID.randomUUID().toString().substring(0, 8), "openai");
         sessionService.createWithId(sessionId, userId, workspaceId,
                 "Delete with child branch", "openai", "gpt-test", chatConnection.getId().toString());

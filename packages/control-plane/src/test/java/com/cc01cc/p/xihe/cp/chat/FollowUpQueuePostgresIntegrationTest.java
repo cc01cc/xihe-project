@@ -6,26 +6,26 @@ import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.SessionFollowUpItem;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionFollowUpItem;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentTestData;
 import com.cc01cc.p.xihe.cp.files.FileBindingService;
 import com.cc01cc.p.xihe.cp.files.FileStorageService;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.MessageRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionFollowUpItemRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.MessageRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionFollowUpItemRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
 import tools.jackson.databind.ObjectMapper;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.MethodOrderer;
@@ -84,13 +84,13 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
     private SessionRepository sessionRepository;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository sessionParticipantRepository;
+    private com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository sessionParticipantRepository;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository providerConnectionRepository;
+    private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository providerConnectionRepository;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService apiRequestTemplates;
+    private com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
 
     @Autowired
     private ChatRunRepository chatRunRepository;
@@ -184,12 +184,12 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
 
             assertEquals(5, accepted);
             assertEquals(1, full);
-            List<com.cc01cc.p.xihe.cp.entity.SessionFollowUpItem> rows = followUpItemRepository
+            List<com.cc01cc.p.xihe.cp.chat.entity.SessionFollowUpItem> rows = followUpItemRepository
                     .findBySessionIdAndStatusInOrderByQueueSequenceAsc(
                             fixture.sessionId(), SessionFollowUpItemRepository.OUTSTANDING_STATUSES);
             assertEquals(5, rows.size());
             assertEquals(List.of(1L, 2L, 3L, 4L, 5L), rows.stream()
-                    .map(com.cc01cc.p.xihe.cp.entity.SessionFollowUpItem::getQueueSequence).toList());
+                    .map(com.cc01cc.p.xihe.cp.chat.entity.SessionFollowUpItem::getQueueSequence).toList());
         } finally {
             start.countDown();
             executor.shutdownNow();
@@ -889,7 +889,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         UUID childTwoId = UUID.randomUUID();
         var second = queueService.admitHead(fixture.sessionId(), context -> {
             FollowUpQueueService.ChildAdmission admission = childAdmission(fixture, childTwoId, context);
-            com.cc01cc.p.xihe.cp.entity.Message childMessage =
+            com.cc01cc.p.xihe.cp.chat.entity.Message childMessage =
                     messageRepository.findById(admission.messageId()).orElseThrow();
             childMessage.setAttachments("not-a-json-array-of-attachment-refs");
             messageRepository.saveAndFlush(childMessage);
@@ -979,7 +979,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
             queueService.settleTerminal(fixture.sessionId(), parentRunId, "cancelled");
         });
 
-        List<com.cc01cc.p.xihe.cp.entity.SessionFollowUpItem> paused = followUpItemRepository
+        List<com.cc01cc.p.xihe.cp.chat.entity.SessionFollowUpItem> paused = followUpItemRepository
                 .findBySessionIdAndStatusInOrderByQueueSequenceAsc(
                         fixture.sessionId(), SessionFollowUpItemRepository.OUTSTANDING_STATUSES);
         assertEquals(2, paused.size());
@@ -993,7 +993,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                     throw new RollbackProbe();
                 })));
 
-        List<com.cc01cc.p.xihe.cp.entity.SessionFollowUpItem> afterRollback = followUpItemRepository
+        List<com.cc01cc.p.xihe.cp.chat.entity.SessionFollowUpItem> afterRollback = followUpItemRepository
                 .findBySessionIdAndStatusInOrderByQueueSequenceAsc(
                         fixture.sessionId(), SessionFollowUpItemRepository.OUTSTANDING_STATUSES);
         assertEquals(2, afterRollback.size());

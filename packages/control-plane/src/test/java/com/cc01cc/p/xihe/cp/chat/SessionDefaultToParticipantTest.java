@@ -3,14 +3,14 @@ package com.cc01cc.p.xihe.cp.chat;
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
-import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
-import com.cc01cc.p.xihe.cp.service.BranchPathService;
-import com.cc01cc.p.xihe.cp.service.SessionService;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository;
+import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,7 +52,7 @@ class SessionDefaultToParticipantTest extends AbstractIntegrationTest {
     private String ownerId;
     private String workspaceId;
     private String principalId;
-    private com.cc01cc.p.xihe.cp.entity.ProviderConnection binding;
+    private com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection binding;
     private String bindingFields;
 
     @BeforeEach
@@ -163,7 +163,7 @@ class SessionDefaultToParticipantTest extends AbstractIntegrationTest {
 
     @Test
     void aRunRecordsItsDefaultToResponderAndAHumanResponderIsNotStamped() {
-        com.cc01cc.p.xihe.cp.entity.ProviderConnection connection =
+        com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection connection =
                 ChatBindingTestSupport.ensureChatConnection(providerConnections,
                         "USER", ownerId, "r1-" + UUID.randomUUID().toString().substring(0, 8));
         var session = sessionService.createAgentSession(ownerId, workspaceId, "R1 session",

@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ChatApproval;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
 import com.cc01cc.p.xihe.cp.policy.HookAdvisor;
 import com.cc01cc.p.xihe.cp.policy.HookInvocation;
 import com.cc01cc.p.xihe.cp.policy.HookVerdict;

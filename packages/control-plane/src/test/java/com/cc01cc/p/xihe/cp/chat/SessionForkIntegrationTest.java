@@ -8,37 +8,37 @@ import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.context.service.EventStoreService;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Message;
-import com.cc01cc.p.xihe.cp.entity.MessageRole;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.SessionBranch;
-import com.cc01cc.p.xihe.cp.entity.SessionForkRequest;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Message;
+import com.cc01cc.p.xihe.cp.chat.entity.MessageRole;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionBranch;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionForkRequest;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentService;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentTestData;
 import com.cc01cc.p.xihe.cp.files.FileBindingService;
 import com.cc01cc.p.xihe.cp.files.FileStorageService;
 import com.cc01cc.p.xihe.cp.files.dto.AttachmentInfo;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.MessageRepository;
-import com.cc01cc.p.xihe.cp.repository.McpInvocationRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionBranchRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionForkRequestRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.service.BranchPathService;
-import com.cc01cc.p.xihe.cp.service.SessionService;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.MessageRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpInvocationRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionBranchRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionForkRequestRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterAll;
@@ -113,7 +113,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
     @Autowired private SessionParticipantRepository sessionParticipantRepository;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository providerConnectionRepository;
+    private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository providerConnectionRepository;
     @Autowired private SessionService sessionService;
     @Autowired private ChatRunRepository chatRunRepository;
     @Autowired private MessageRepository messageRepository;
@@ -665,7 +665,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void forkWithoutAgentPrincipalIsRejected() throws Exception {
-        com.cc01cc.p.xihe.cp.entity.ProviderConnection openaiConnection = ChatBindingTestSupport.ensureChatConnection(
+        com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection openaiConnection = ChatBindingTestSupport.ensureChatConnection(
                 providerConnectionRepository, "USER", userId, "fork-no-principal-" + UUID.randomUUID().toString().substring(0, 8), "openai");
         Session principalless = sessionService.createWithId(UUID.randomUUID().toString(), userId, workspaceId,
                 "Principal-less fork source", "openai", "gpt-test", openaiConnection.getId().toString());
@@ -910,7 +910,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
     }
 
     private Source createSource(byte[] bytes, boolean corruptFileSize) throws Exception {
-        com.cc01cc.p.xihe.cp.entity.ProviderConnection chatConnection = ChatBindingTestSupport.ensureChatConnection(
+        com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection chatConnection = ChatBindingTestSupport.ensureChatConnection(
                 providerConnectionRepository, "USER", userId, "fork-" + UUID.randomUUID().toString().substring(0, 8), "openai");
         Session source = sessionService.createAgentSession(
                 userId, workspaceId, "Fork source", "openai", "gpt-test", chatConnection.getId().toString(), principalId.toString());
@@ -1091,7 +1091,7 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
 
     private static List<UUID> sessionIds(GrantPrincipalPathResolver.AgentPath path) {
         return path.sessionPath().stream()
-                .map(com.cc01cc.p.xihe.cp.service.SessionReadService.SessionPathView::id)
+                .map(com.cc01cc.p.xihe.cp.chat.service.SessionReadService.SessionPathView::id)
                 .toList();
     }
 

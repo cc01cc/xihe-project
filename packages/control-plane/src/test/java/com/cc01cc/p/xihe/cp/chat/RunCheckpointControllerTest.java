@@ -6,20 +6,20 @@ import com.cc01cc.p.xihe.cp.AbstractH2Test;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.RunCheckpoint;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.checkpoint.entity.RunCheckpoint;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRoot;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.RunCheckpointRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.checkpoint.repository.RunCheckpointRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRootRepository;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -79,7 +79,7 @@ class RunCheckpointControllerTest extends AbstractH2Test {
     private RunCheckpointRepository checkpointRepository;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.AuditLogRepository auditLogRepository;
+    private com.cc01cc.p.xihe.cp.audit.repository.AuditLogRepository auditLogRepository;
     @Autowired
     private WorkspaceRootRepository workspaceRootRepository;
     @Autowired
@@ -396,7 +396,7 @@ class RunCheckpointControllerTest extends AbstractH2Test {
         assertEquals("vendor/lib", ((Map<?, ?>) affected.get(0)).get("repoPath"));
         assertTrue(String.valueOf(response.getBody().get("descendantsAffected")).contains("[]"),
                 "a single-root revert has no cross-root descendants");
-        List<com.cc01cc.p.xihe.cp.entity.AuditLog> auditRows = auditLogRepository
+        List<com.cc01cc.p.xihe.cp.audit.entity.AuditLog> auditRows = auditLogRepository
                 .findByWorkspaceIdOrderByCreatedAtDesc(workspaceId).stream()
                 .filter(row -> "nested_repo_force_revert".equals(row.getAction()))
                 .toList();

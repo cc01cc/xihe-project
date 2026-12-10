@@ -1,12 +1,12 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
-import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -46,16 +46,16 @@ class RunConfigFreezeSessionPermissionTest {
         when(paths.resolveAgent(userId, workspaceId, sessionId.toString())).thenReturn(
                 new GrantPrincipalPathResolver.AgentPath(narrowed.getPrincipalId(), List.of()));
 
-        com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService roots =
-                mock(com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService.class);
-        AtomicReference<com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService.Subject>
+        com.cc01cc.p.xihe.cp.workspace.service.WorkspacePermissionRootsService roots =
+                mock(com.cc01cc.p.xihe.cp.workspace.service.WorkspacePermissionRootsService.class);
+        AtomicReference<com.cc01cc.p.xihe.cp.workspace.service.WorkspacePermissionRootsService.Subject>
                 captured = new AtomicReference<>();
         when(roots.freeze(org.mockito.ArgumentMatchers.eq(workspaceId),
                 org.mockito.ArgumentMatchers.eq(session.getIsolationMode()),
                 org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> {
                     captured.set(invocation.getArgument(2));
                     return
-                new com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService.FrozenRoots(
+                new com.cc01cc.p.xihe.cp.workspace.service.WorkspacePermissionRootsService.FrozenRoots(
                         "workspace", "windows-mxc", java.util.List.of(), false, null);
                 });
         when(roots.snapshot(org.mockito.ArgumentMatchers.any()))
