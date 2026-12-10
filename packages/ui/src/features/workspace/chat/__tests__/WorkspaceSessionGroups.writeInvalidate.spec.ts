@@ -82,6 +82,55 @@ afterEach(() => {
 });
 
 describe("写后失效（task-937 / R74）", () => {
+    it("仅返回默认工作区且没有会话时，显示工作区分组与空态", async () => {
+        vi.mocked(api.listWorkspaces).mockResolvedValue([
+            workspaceRow(WS_ID, "Default workspace"),
+        ] as never);
+        vi.mocked(api.getSessions).mockResolvedValue({ sessions: [], workspace: null } as never);
+        const wrapper = await mountGroups();
+        expect(wrapper.find(`[data-testid="sidebar-workspace-group-${WS_ID}"]`).exists()).toBe(
+            true,
+        );
+        expect(wrapper.find('[data-testid="sidebar-empty-no-session"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sidebar-empty-no-workspace"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
+    it("初始读取期间新建工作区时，旧响应之后重新读取并显示两个空工作区", async () => {
+        let finishFirst!: (value: Awaited<ReturnType<typeof api.listWorkspaces>>) => void;
+        vi.mocked(api.listWorkspaces)
+            .mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        finishFirst = resolve;
+                    }),
+            )
+            .mockResolvedValueOnce([
+                workspaceRow(WS_ID, "Default workspace"),
+                workspaceRow(NEW_WS_ID, "New workspace"),
+            ] as never);
+        vi.mocked(api.getSessions).mockResolvedValue({ sessions: [], workspace: null } as never);
+        const wrapper = mount(WorkspaceSessionGroups, {
+            global: { plugins: [i18n, testRouter()] },
+        });
+        useAuthStore().$patch({ workspace: workspaceRow(NEW_WS_ID, "New workspace") });
+        await flushPromises();
+        finishFirst([workspaceRow(WS_ID, "Default workspace")] as never);
+        await flushPromises();
+        expect(vi.mocked(api.listWorkspaces)).toHaveBeenCalledTimes(2);
+        expect(wrapper.find(`[data-testid="sidebar-workspace-group-${WS_ID}"]`).exists()).toBe(
+            true,
+        );
+        expect(
+            wrapper.get(`[data-testid="sidebar-workspace-group-${NEW_WS_ID}"]`).text(),
+        ).toContain("New workspace");
+        expect(
+            wrapper
+                .get(`[data-testid="sidebar-workspace-group-body-${NEW_WS_ID}"]`)
+                .find('[data-testid="sidebar-empty-no-session"]')
+                .exists(),
+        ).toBe(true);
+        wrapper.unmount();
+    });
     it("发送后标题更新：写动作推进失效信号 ⇒ 侧栏同动作重读派生标题", async () => {
         const wrapper = await mountGroups();
         expect(wrapper.text()).toContain("未命名会话");

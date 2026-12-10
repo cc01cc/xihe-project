@@ -80,6 +80,7 @@ const workspaces = ref<ApiWorkspace[]>([]);
 const listLoading = ref(true);
 const listError = ref<string | null>(null);
 const listWarning = ref<string | null>(null);
+let refreshAfterLoad = false;
 /** 已展开的分组（workspace id）。首屏只展开「当前/最近」那一组。 */
 const expanded = ref<string[]>([]);
 const loadingGroups = ref<Record<string, boolean>>({});
@@ -288,6 +289,15 @@ async function loadWorkspaces(): Promise<void> {
         logger.error("Load workspaces for the sidebar groups failed", cause);
     } finally {
         listLoading.value = false;
+        if (refreshAfterLoad) {
+            refreshAfterLoad = false;
+            if (
+                currentWorkspaceId.value &&
+                !workspaces.value.some((item) => item.id === currentWorkspaceId.value)
+            ) {
+                void loadWorkspaces();
+            }
+        }
     }
 }
 
@@ -383,14 +393,16 @@ const workspaceLabel = (workspace: ApiWorkspace): string =>
 /** 判据⑤：选中的会话所在分组必须展开。切工作区（或从别处跳进来）时补一次展开。 */
 watch(
     currentWorkspaceId,
-    (workspaceId) => {
+    (workspaceId, previousWorkspaceId) => {
         if (!workspaceId) return;
         if (!isExpanded(workspaceId)) expanded.value = [...expanded.value, workspaceId];
         // task-937 / R74：新建工作区成功后 `auth.workspace` 先切成新 id、列表却还是旧的
         // （创建动作只写了表单 store）。这里把「当前工作区不在列表里」当作写后失效信号，
         // 同动作内重读列表 —— 侧栏不再需要整页刷新才出现新工作区。
-        if (!listLoading.value && !workspaces.value.some((item) => item.id === workspaceId)) {
-            void loadWorkspaces();
+        if (!workspaces.value.some((item) => item.id === workspaceId)) {
+            if (listLoading.value) {
+                if (previousWorkspaceId !== undefined) refreshAfterLoad = true;
+            } else void loadWorkspaces();
         }
         if (showSessions) void ensureGroup(workspaceId);
     },
