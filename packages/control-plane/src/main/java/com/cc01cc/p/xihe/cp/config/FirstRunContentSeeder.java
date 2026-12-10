@@ -1063,10 +1063,14 @@ public class FirstRunContentSeeder {
             return;
         }
         List<String> ids = new ArrayList<>();
+        String leadId = null;
         for (String name : defaultRosterNames()) {
             for (AgentPrincipal subject : agentPrincipals.findByCreatedByUserId(admin.getId().toString())) {
                 if (name.equals(subject.getName())) {
                     ids.add(subject.getId().toString());
+                    if (LEAD_NAME.equals(name)) {
+                        leadId = subject.getId().toString();
+                    }
                     break;
                 }
             }
@@ -1082,7 +1086,11 @@ public class FirstRunContentSeeder {
             }
             String role = guardName(ids.get(i), admin) ? "GUARD" : "MEMBER";
             value.append("{\"principalKind\":\"AGENT\",\"role\":\"").append(role)
-                    .append("\",\"principalId\":\"").append(ids.get(i)).append("\"}");
+                    .append("\",\"principalId\":\"").append(ids.get(i)).append('"');
+            if (ids.get(i).equals(leadId) && !"GUARD".equals(role)) {
+                value.append(",\"deliveryDefaults\":[\"to\"]");
+            }
+            value.append('}');
         }
         value.append(']');
         configService.putLayer("instance", DEFAULT_SET_DOMAIN,

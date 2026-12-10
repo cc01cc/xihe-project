@@ -419,6 +419,7 @@ public class SessionParticipantService {
                 .orElse(null);
         if (existing != null) {
             if (SessionParticipant.KIND_AGENT.equals(existing.getPrincipalKind())
+                    && !SessionParticipant.ROLE_GUARD.equals(existing.getRole())
                     && existing.getDisabledAt() == null && !existing.hasDefaultTo()) {
                 existing.setDeliveryDefaults(SessionParticipantDeliveryDefaults.withTo(
                         existing.getDeliveryDefaults(), true));

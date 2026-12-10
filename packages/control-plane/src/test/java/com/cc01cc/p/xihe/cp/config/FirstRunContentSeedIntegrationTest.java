@@ -326,9 +326,9 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         assertTrue(seededDefaultSet.indexOf(byName.get("Lead").getId().toString())
                         < seededDefaultSet.indexOf(byName.get("WorkerA").getId().toString()),
                 "Lead is listed first, matching the order seedSubjects creates them in");
-        assertFalse(seededDefaultSet.contains("deliveryDefaults"),
-                "task-2200: default membership must not imply a default TO; guards stay out of TO"
-                        + " until a trigger/config entry adds it: " + seededDefaultSet);
+        assertTrue(seededDefaultSet.contains("\"principalId\":\"" + byName.get("Lead").getId()
+                        + "\",\"deliveryDefaults\":[\"to\"]"),
+                "Lead is the initial default TO: " + seededDefaultSet);
         assertEquals(7, jdbc.queryForObject(
                 "SELECT jsonb_array_length(config_value::jsonb) FROM config"
                         + " WHERE layer = 'instance' AND domain = 'agent-config'"

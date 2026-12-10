@@ -8,7 +8,6 @@ import com.cc01cc.p.xihe.cp.entity.Session;
 import com.cc01cc.p.xihe.cp.entity.SessionForkRequest;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
-import com.cc01cc.p.xihe.cp.chat.SessionAgentDefaults;
 import com.cc01cc.p.xihe.cp.chat.SessionProviderDefaults;
 import com.cc01cc.p.xihe.cp.chat.WorkspaceSessionDefaultRoster;
 import com.cc01cc.p.xihe.cp.context.service.ContextService;
@@ -61,10 +60,6 @@ public class SessionService {
 
     @org.springframework.beans.factory.annotation.Autowired
     private SessionProviderDefaults sessionProviderDefaults;
-
-    /** task-106 (field injection like {@link #sessionProviderDefaults}): default agent for new sessions. */
-    @org.springframework.beans.factory.annotation.Autowired
-    private SessionAgentDefaults sessionAgentDefaults;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private WorkingRootService workingRoots;
@@ -288,14 +283,8 @@ public class SessionService {
         if (workspaceId != null) {
             requireWorkspace(userId, workspaceId);
         }
-        // task-106 (user ruling 2026-11-20 00:28, option A): a missing agent no longer fails outright.
-        // Resolution order = the workspace default binding, then agent-config.defaultAgentPrincipalId
-        // (workspace > workspace-default > user > instance). Every candidate is re-validated, so a stale
-        // default is skipped; when nothing usable is left the 400 keeps its INVALID_REQUEST code and only
-        // the text became actionable (no new error code, no CLI mock churn).
-        if (agentPrincipalId == null || agentPrincipalId.isBlank()) {
-            agentPrincipalId = sessionAgentDefaults.resolveOrNull(userId, workspaceId);
-        }
+        // An omitted target is legal. Default TO values come from the roster snapshot below,
+        // not the legacy single-agent default.
         // D-686 (workspaceless) / task-1373: there is no per-Session cap column any more, so nothing is
         // stored here — but the active-binding gate the old `resolveCapFor` carried (D-49, fail-closed)
         // must stay, otherwise creating a Session with an agent principal whose binding was revoked
@@ -373,9 +362,6 @@ public class SessionService {
         // DEV-017 §3: freeze the merged configuration before the row is written.
         session.setConfigSnapshot(sessionConfigSnapshotService.compute(userId, workspaceId));
         Session saved = sessionRepository.save(session);
-        // task-2197: an explicitly named Agent (or the configured default Agent) becomes the first
-        // default TO target. It is an ordinary member row with the `to` delivery flag — no role.
-        sessionParticipantService.ensureDefaultToParticipant(saved.getId(), agentPrincipalId);
         // D-1438 (task-48): an independent session has no workspace membership to derive people
         // from, so its default roster comes from the config chain (workspace-default > user >
         // instance). Rows are snapshotted here and are the single source of truth afterwards; a
@@ -388,6 +374,8 @@ public class SessionService {
             // independent after creation; workspace membership changes never rewrite this session.
             workspaceSessionDefaultRoster.seed(saved, userId);
         }
+        // Preserve an explicitly selected target after seeding, so its existing roster role wins.
+        sessionParticipantService.ensureDefaultToParticipant(saved.getId(), agentPrincipalId);
         return saved;
     }
 

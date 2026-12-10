@@ -174,9 +174,13 @@ public class WorkspaceSessionDefaultRoster {
         if (!SessionParticipant.ROLE_MEMBER.equals(role) && !SessionParticipant.ROLE_GUARD.equals(role)) {
             throw new IllegalArgumentException("unknown role: " + role);
         }
+        if (SessionParticipant.ROLE_GUARD.equals(role) && defaults != null) {
+            defaults = defaults.stream().filter(value -> !"to".equals(value)).toList();
+        }
         String wake = entry.path("wakePolicy").asText(SessionParticipant.WAKE_MENTION);
-        String respond = entry.path("respondPolicy").asText(
-                SessionParticipant.defaultRespondPolicy(role));
+        String respond = SessionParticipant.ROLE_GUARD.equals(role)
+                ? SessionParticipant.RESPOND_MUTED
+                : entry.path("respondPolicy").asText(SessionParticipant.defaultRespondPolicy(role));
         SessionParticipant row = new SessionParticipant(sessionId, kind, principalId, role, orderIndex,
                 wake, respond);
         row.setDeliveryDefaults(SessionParticipantDeliveryDefaults.normalize(defaults));
