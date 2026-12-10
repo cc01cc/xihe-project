@@ -16,6 +16,7 @@ import {
     type HostPathPrincipal,
 } from "../lib/hostPathDisclosure";
 import WorkspaceConfigPanel from "../components/WorkspaceConfigPanel.vue";
+import WorkspaceGovernanceLogPanel from "../components/WorkspaceGovernanceLogPanel.vue";
 import WorkspaceMcpPanel from "../components/WorkspaceMcpPanel.vue";
 import WorkspaceSkillsPanel from "../../../components/resources/WorkspaceSkillsPanel.vue";
 import Input from "../../../components/ui/input/Input.vue";
@@ -62,7 +63,7 @@ import WorkspaceSettingsTabs from "../components/mobile/WorkspaceSettingsTabs.vu
 // 回落到一个能解释「东西搬到哪了」的页面比 404 更有用（404 只能让人以为页面坏了）。
 // task-236（M4-3）：「成员」已提升为一级页 /workspace/:id/members —— 本页只剩
 // 配置 / 常规两个 tab；旧 ?tab=members 深链**重定向**到新页（见下方 watch），不回落不 404。
-type SettingsTab = "config" | "mcp" | "skills" | "general";
+type SettingsTab = "config" | "mcp" | "skills" | "audit" | "general";
 
 const route = useRoute(),
     router = useRouter(),
@@ -134,7 +135,7 @@ const isSeededDefaultWorkspace = computed(() => {
 
 /** `?tab=` 的唯一解析口径（读与写都走它，避免两处各写一份白名单）。 */
 function tabFromQuery(q: unknown): SettingsTab {
-    if (q === "config" || q === "mcp" || q === "skills") return q;
+    if (q === "config" || q === "mcp" || q === "skills" || q === "audit") return q;
     return "general";
 }
 const activeTab = ref<SettingsTab>(tabFromQuery(route.query.tab));
@@ -176,6 +177,8 @@ const tabs = computed<{ key: SettingsTab; label: string }[]>(() => {
         // 技能面板本身没有写面 —— 两处都不是「藏起来」而是「看得见但改不了」。
         { key: "mcp", label: t("workspace.settingsTabMcp") },
         { key: "skills", label: t("workspace.settingsTabSkills") },
+        // task-2286: workspace governance log, read through the task-2275 workspace audit API.
+        { key: "audit", label: t("settings.workspaceAuditTitle") },
         { key: "general", label: t("workspace.settingsTabGeneral") },
     ];
     return base;
@@ -468,6 +471,10 @@ onMounted(async () => {
 
                     <div v-if="activeTab === 'skills'" data-testid="ws-settings-skills">
                         <WorkspaceSkillsPanel :workspace-id="workspaceId" />
+                    </div>
+
+                    <div v-if="activeTab === 'audit'" data-testid="ws-settings-audit">
+                        <WorkspaceGovernanceLogPanel :workspace-id="workspaceId" />
                     </div>
 
                     <div v-if="activeTab === 'general'" data-testid="ws-settings-general">

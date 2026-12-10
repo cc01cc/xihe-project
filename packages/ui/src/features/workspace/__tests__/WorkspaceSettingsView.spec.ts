@@ -76,6 +76,13 @@ vi.mock("../../../components/resources/WorkspaceSkillsPanel.vue", () => ({
         template: "<div data-testid='stub-skills-panel' :data-ws='workspaceId' />",
     },
 }));
+vi.mock("../components/WorkspaceGovernanceLogPanel.vue", () => ({
+    default: {
+        name: "WorkspaceGovernanceLogPanel",
+        props: ["workspaceId"],
+        template: "<div data-testid='stub-governance-log-panel' :data-ws='workspaceId' />",
+    },
+}));
 
 vi.mock("vue-sonner", () => ({
     toast: {
@@ -201,8 +208,9 @@ describe("WorkspaceSettingsView (PLAN-0560)", () => {
         // credentials / knowledge 仍在资源区（用户没点它们），members 仍是一级页。
         expect(wrapper.find('[data-testid="ws-settings-tab-mcp"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="ws-settings-tab-skills"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="ws-settings-tab-audit"]').exists()).toBe(true);
         // 正面守卫计数：加/撤页签都必须来这里改，否则红（删掉这几行只能证明"这一刻没写"）。
-        expect(wrapper.findAll('[data-testid^="ws-settings-tab-"]')).toHaveLength(4);
+        expect(wrapper.findAll('[data-testid^="ws-settings-tab-"]')).toHaveLength(5);
         for (const removed of ["credentials", "knowledge", "members"]) {
             expect(wrapper.find(`[data-testid="ws-settings-tab-${removed}"]`).exists()).toBe(false);
             expect(wrapper.find(`[data-testid="ws-settings-${removed}"]`).exists()).toBe(false);
@@ -242,7 +250,7 @@ describe("WorkspaceSettingsView (PLAN-0560)", () => {
     });
 
     // ---- task-81 P1-2：页签组的可访问结构与选中语义 ----
-    it("四个页签由 vendor `role=tablist` 承载，组名在 tablist 上，当前项只有一个", async () => {
+    it("五个页签由 vendor `role=tablist` 承载，组名在 tablist 上，当前项只有一个", async () => {
         // 改前实测（同一 URL）：四个 tab 的 `role` / `aria-selected` / `aria-current` /
         // `tabindex` **全为 null**，祖先四层无 nav/tablist/aria-label ⇒ 屏幕阅读器读到
         // 四个无状态按钮，不知道当前在哪个 tab；选中态只由 `border-b-2` 的颜色表达。
@@ -256,7 +264,7 @@ describe("WorkspaceSettingsView (PLAN-0560)", () => {
             "组名必须在 tablist 自身（放 Tabs 根上会挂到无 role 的外层 div ⇒ 念不到组名）",
         ).toBe("工作区设置页签");
         const tabs = wrapper.findAll('[role="tab"]');
-        expect(tabs.length, "四个页签都是 role=tab").toBe(4);
+        expect(tabs.length, "五个页签都是 role=tab").toBe(5);
         const selected = wrapper.findAll('[role="tab"][aria-selected="true"]');
         expect(selected.length, "当前项只能有一个（不能一个都没有、也不能多个）").toBe(1);
         for (const tab of tabs)
@@ -296,7 +304,7 @@ describe("WorkspaceSettingsView (PLAN-0560)", () => {
 
         expect(wrapper.find('[data-testid="ws-settings-general"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="ws-settings-resource-moved"]').exists()).toBe(false);
-        expect(wrapper.findAll('[data-testid^="ws-settings-tab-"]')).toHaveLength(4);
+        expect(wrapper.findAll('[data-testid^="ws-settings-tab-"]')).toHaveLength(5);
         wrapper.unmount();
     });
 
@@ -811,6 +819,17 @@ describe("WorkspaceSettingsView — 搬回来的 mcp / skills 页签（D-1432）
         expect(panel.attributes("data-ws")).toBe(WORKSPACE_ID);
         // 结构性说明：这个面板没有 readonly/disabled 面（写面未接线），门是 vacuous 而不是"已处理"。
         expect(panel.attributes("data-readonly")).toBeUndefined();
+        wrapper.unmount();
+    });
+
+    it("?tab=audit ⇒ 挂载工作区治理日志面板（task-2286）", async () => {
+        routeState.query = { tab: "audit" };
+        const wrapper = await mountView();
+
+        expect(wrapper.find('[data-testid="ws-settings-audit"]').exists()).toBe(true);
+        const panel = wrapper.find('[data-testid="stub-governance-log-panel"]');
+        expect(panel.exists()).toBe(true);
+        expect(panel.attributes("data-ws")).toBe(WORKSPACE_ID);
         wrapper.unmount();
     });
 
