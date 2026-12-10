@@ -694,28 +694,72 @@ export async function addressParticipant(
     ).toBeVisible({ timeout: LONG_TIMEOUT_MS });
 }
 
+/** Names an existing default TO chip so the test can prove it belongs to the expected Agent. */
+export async function expectSingleToChip(
+    page: Page,
+    participantId: string,
+    displayName: string,
+): Promise<void> {
+    await expect(page.getByTestId("to-targets-chip")).toHaveCount(1, {
+        timeout: LONG_TIMEOUT_MS,
+    });
+    const chip = page.locator(
+        `[data-testid="to-targets-chip"][data-participant-id="${participantId}"]`,
+    );
+    await expect(chip).toBeVisible({ timeout: LONG_TIMEOUT_MS });
+    await expect(chip).toContainText(displayName);
+}
+
+/**
+ * task-2197: an untouched composer omits `toParticipantIds` so CP applies the stored default TO.
+ * Removing every chip is the explicit clear (`[]`), which keeps its D-1273 message-only meaning.
+ */
+export async function clearToTargets(page: Page): Promise<void> {
+    const remove = page.getByTestId("to-targets-chip-remove");
+    for (let attempt = 0; attempt < 20 && (await remove.count()) > 0; attempt += 1) {
+        await remove.first().click();
+    }
+    await expect(page.getByTestId("to-targets-chip")).toHaveCount(0, {
+        timeout: LONG_TIMEOUT_MS,
+    });
+}
+
 export async function sendChatMessage(
     page: Page,
     text: string,
     ledger: GoldPathLedger,
     step = "chat",
-): Promise<{ response: Response; body: ChatMessageWire }> {
+): Promise<{
+    response: Response;
+    body: ChatMessageWire;
+    requestBody: Record<string, unknown>;
+}> {
     const input = page.getByTestId("chat-input");
     await expect(input).toBeVisible({ timeout: LONG_TIMEOUT_MS });
     await input.fill(text);
     const send = page.getByTestId("chat-send-button");
     await expect(send).toBeEnabled({ timeout: LONG_TIMEOUT_MS });
 
+    const chatRequest = page.waitForRequest(
+        (request) =>
+            request.method() === "POST" && new URL(request.url()).pathname === "/api/v1/chat",
+    );
     const chatResponse = page.waitForResponse(
         (response) =>
             response.request().method() === "POST" &&
             new URL(response.url()).pathname === "/api/v1/chat",
     );
     await send.click();
-    const response = await chatResponse;
+    const [request, response] = await Promise.all([chatRequest, chatResponse]);
     await ledger.record(step, response);
     const body = (await response.json()) as ChatMessageWire;
-    return { response, body };
+    let requestBody: Record<string, unknown> = {};
+    try {
+        requestBody = (request.postDataJSON() as Record<string, unknown> | null) ?? {};
+    } catch {
+        requestBody = {};
+    }
+    return { response, body, requestBody };
 }
 
 export async function expectUserMessageText(page: Page, text: string): Promise<void> {

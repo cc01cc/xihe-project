@@ -19,9 +19,9 @@ e2e/real/cross-module-auth-guard.spec.ts	@host Cross-Module — Auth Guard › u
 e2e/real/cross-module-auth-guard.spec.ts	@host Cross-Module — Auth Guard › standalone chat route is guarded: unauthenticated access lands on login
 e2e/real/cross-module-workspace.spec.ts	Cross-Module — Workspace › @host workspace overview renders after login
 e2e/real/cross-module-workspace.spec.ts	Cross-Module — Workspace › @host workspace overview shows the empty-session state
-e2e/real/first-install-l2.spec.ts	task-1692 first-install L2 — real PG seed and message-only @host › onboarding seeds the two connections, default workspace, three Agents, Lead default, and message-only
+e2e/real/first-install-l2.spec.ts	task-1692 first-install L2 — real PG seed and message-only @host › onboarding seeds the two connections, default workspace, three Agents, Lead default, and a default-TO Run
 e2e/real/full-ui-acceptance.spec.ts	@host PLAN-269 full UI acceptance: real core flows › real session rename and delete are visible in the sidebar
-e2e/real/goldpath-first-install.spec.ts	@host @first-install-ui task-1691 first install — blank stack to first Lead reply › discloses the admin credential, verifies DeepSeek, lands in one workspace, and splits ordinary from Lead-addressed chat
+e2e/real/goldpath-first-install.spec.ts	@host @first-install-ui task-1691 first install — blank stack to first Lead reply › discloses the admin credential, verifies DeepSeek, lands in one workspace, and separates default Lead, explicit Lead, and message-only sends
 e2e/real/goldpath-first-reply.spec.ts	@host task-1662 gold path — login to first assistant reply › logs in through the form and gets the first assistant reply without token injection
 e2e/real/goldpath-provider-connect.spec.ts	@host task-1662 gold path — provider connection verify READY › creates and verifies an OpenAI-compatible provider connection through the UI
 e2e/real/k1-batch2-agent-to.spec.ts	@host task-735 K1 batch2 agent-initiated TO › model calls dispatch_agent_task and the target agent answers

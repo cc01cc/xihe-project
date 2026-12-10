@@ -6,9 +6,11 @@ import { LONG_TIMEOUT_MS, REAL_PROVIDER_POLL_MS } from "../timeouts";
 import {
     addressParticipant,
     captureOnboardingScreenshot,
+    clearToTargets,
     completeFirstRunProviderWizard,
     createDefaultAgentSessionThroughUi,
     exercisePlaywrightMcp,
+    expectSingleToChip,
     expectUserMessageText,
     FIRST_RUN_SEED_GROUPS,
     FirstInstallTrace,
@@ -61,6 +63,20 @@ interface ProviderConnectionRow {
     hasKey?: boolean;
 }
 
+interface SessionParticipantRow {
+    participantId?: string;
+    principalId?: string;
+    principalKind?: string;
+    displayName?: string;
+    deliveryDefaults?: string[] | null;
+    disabledAt?: string | null;
+}
+
+interface SessionRunRow {
+    runId?: string;
+    status?: string;
+}
+
 async function getJson<T>(
     request: APIRequestContext,
     trace: FirstInstallTrace,
@@ -79,6 +95,24 @@ async function getJson<T>(
     return JSON.parse(text) as T;
 }
 
+async function readSessionRuns(
+    request: APIRequestContext,
+    trace: FirstInstallTrace,
+    account: GoldPathAccount,
+    workspaceId: string,
+    sessionId: string,
+): Promise<SessionRunRow[]> {
+    const body = await getJson<{ runs?: SessionRunRow[] } | SessionRunRow[]>(
+        request,
+        trace,
+        "session-runs",
+        `/api/v1/chat/sessions/${sessionId}/runs?page=0&size=50`,
+        account,
+        workspaceId,
+    );
+    return Array.isArray(body) ? body : (body.runs ?? []);
+}
+
 test.describe.configure({ mode: "serial", retries: 0 });
 
 const FIRST_INSTALL_UI_ENABLED = process.env.XIHE_E2E_FIRST_INSTALL_UI === "1";
@@ -92,9 +126,9 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
         "set XIHE_E2E_FIRST_INSTALL_UI=1 against an empty packaged stack with XIHE_E2E_DEEPSEEK_KEY",
     );
 
-    test.setTimeout(REAL_PROVIDER_POLL_MS.terminalRun * (INSTALL_PLAYWRIGHT ? 3 : 2));
+    test.setTimeout(REAL_PROVIDER_POLL_MS.terminalRun * (INSTALL_PLAYWRIGHT ? 4 : 3));
 
-    test("discloses the admin credential, verifies DeepSeek, lands in one workspace, and splits ordinary from Lead-addressed chat", async ({
+    test("discloses the admin credential, verifies DeepSeek, lands in one workspace, and separates default Lead, explicit Lead, and message-only sends", async ({
         page,
         request,
     }) => {
@@ -395,34 +429,82 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
             );
             expect(session.agentPrincipalId).toBe(leadId);
             expect(session.workspaceId).toBe(workspaceId);
-            // The composer must have an event stream before the first send; `message_only`
-            // disconnects and reconnects it, and the next send waits for that reconnection itself.
+
+            const roster = await getJson<{ participants?: SessionParticipantRow[] }>(
+                request,
+                trace,
+                "session-participants",
+                `/api/v1/sessions/${sessionId}/participants`,
+                account,
+                workspaceId,
+            );
+            const defaultTo = (roster.participants ?? []).filter(
+                (participant) =>
+                    participant.principalKind === "AGENT" &&
+                    !participant.disabledAt &&
+                    (participant.deliveryDefaults ?? []).includes("to"),
+            );
+            expect(defaultTo, "the seeded default Agent must be the one default TO").toHaveLength(
+                1,
+            );
+            expect(defaultTo[0]?.principalId, "default TO must resolve to Lead").toBe(leadId);
+            const defaultToParticipantId = defaultTo[0]?.participantId ?? "";
+            expect(defaultToParticipantId).toMatch(/^[0-9a-f-]{36}$/i);
+            await expectSingleToChip(page, defaultToParticipantId, "Lead");
+
+            // The composer must have an event stream before the first send; a 202 Run submission
+            // does not start without it.
             await waitForSseConnected(trace);
 
-            trace.enter(9, "ordinary message without To/CC");
+            trace.enter(9, "message without explicit TO uses the default Lead");
             const ordinaryText = `task-1691 ordinary ${nonce}`;
             const ordinary = await sendChatMessage(page, ordinaryText, ledger, "ordinary-message");
             expect(ordinary.response.status(), ledger.describe("ordinary-message")).toBe(202);
-            expect(ordinary.body.status).toBe("message_only");
+            expect(
+                ordinary.requestBody,
+                "an untouched composer must omit toParticipantIds so CP applies the default TO",
+            ).not.toHaveProperty("toParticipantIds");
+            expect(ordinary.body.status).not.toBe("message_only");
             expect(ordinary.body.messageId).toMatch(/^[0-9a-f-]{36}$/i);
-            expect(ordinary.body.runId).toBeNull();
+            expect(ordinary.body.runId, "the default TO must create a Lead Run").toMatch(
+                /^[0-9a-f-]{36}$/i,
+            );
+            expect(ordinary.body.agentPrincipalId, "default TO Run belongs to Lead").toBe(leadId);
             await expectUserMessageText(page, ordinaryText);
             await expect(page.getByTestId("provider-binding-guide-body")).toHaveCount(0);
-            await expect(page.getByTestId("chat-stop-button")).toHaveCount(0);
+            await waitForRunSucceeded(
+                request,
+                account,
+                workspaceId,
+                ordinary.body.runId!,
+                REAL_PROVIDER_POLL_MS.terminalRun,
+            );
+            const ordinaryReply = await expectAssistantReply(page, REAL_PROVIDER_POLL_MS.sseWindow);
+            expect(ordinaryReply, "default Lead reply must not be blank").toMatch(/\S/);
+            const runsAfterDefault = await readSessionRuns(
+                request,
+                trace,
+                account,
+                workspaceId,
+                sessionId,
+            );
+            expect(runsAfterDefault, "the default TO turn creates exactly one Run").toHaveLength(1);
 
-            trace.enter(10, "message addressed to Lead");
-            await addressParticipant(page, leadId, "Lead");
+            trace.enter(10, "message explicitly addressed to Lead");
+            await clearToTargets(page);
+            await addressParticipant(page, defaultToParticipantId, "Lead");
+            await expectSingleToChip(page, defaultToParticipantId, "Lead");
             const leadText = `task-1691 To Lead ${nonce}: reply with one short confirmation.`;
             const targeted = await sendChatMessage(page, leadText, ledger, "lead-message");
+            expect(targeted.requestBody.toParticipantIds).toEqual([defaultToParticipantId]);
             expect([200, 202], ledger.describe("lead-message")).toContain(
                 targeted.response.status(),
             );
             expect(targeted.body.runId, "To Lead must create an Agent Run").toMatch(
                 /^[0-9a-f-]{36}$/i,
             );
+            expect(targeted.body.agentPrincipalId, "explicit Lead TO belongs to Lead").toBe(leadId);
             await expectUserMessageText(page, leadText);
-
-            trace.enter(11, "Lead assistant reply");
             await waitForRunSucceeded(
                 request,
                 account,
@@ -433,6 +515,16 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
             const reply = await expectAssistantReply(page, REAL_PROVIDER_POLL_MS.sseWindow);
             expect(reply, "Lead reply must not be blank").toMatch(/\S/);
             await expect(page.getByTestId("message-error")).toHaveCount(0);
+            const runsAfterTargeted = await readSessionRuns(
+                request,
+                trace,
+                account,
+                workspaceId,
+                sessionId,
+            );
+            expect(runsAfterTargeted, "the explicit Lead turn creates a second Run").toHaveLength(
+                2,
+            );
             const replyShot = await page.screenshot({ fullPage: true });
             const shotDir = process.env.XIHE_E2E_FIRST_INSTALL_SHOTS?.trim();
             if (shotDir) {
@@ -446,6 +538,54 @@ test.describe("@host @first-install-ui task-1691 first install — blank stack t
                 body: replyShot,
                 contentType: "image/png",
             });
+
+            trace.enter(11, "explicit empty TO stays message-only");
+            await clearToTargets(page);
+            const messageOnlyText = `task-1691 message only ${nonce}`;
+            const messageOnly = await sendChatMessage(
+                page,
+                messageOnlyText,
+                ledger,
+                "message-only",
+            );
+            expect(messageOnly.requestBody.toParticipantIds).toEqual([]);
+            expect(messageOnly.response.status(), ledger.describe("message-only")).toBe(202);
+            expect(messageOnly.body.status).toBe("message_only");
+            expect(messageOnly.body.runId).toBeNull();
+            expect(messageOnly.body.agentPrincipalId).toBeNull();
+            await expectUserMessageText(page, messageOnlyText);
+            await expect(page.getByTestId("chat-stop-button")).toHaveCount(0);
+            const runsAfterMessageOnly = await readSessionRuns(
+                request,
+                trace,
+                account,
+                workspaceId,
+                sessionId,
+            );
+            expect(
+                runsAfterMessageOnly,
+                "an explicit empty TO must not create an additional Run",
+            ).toHaveLength(2);
+            const rosterAfterMessageOnly = await getJson<{
+                participants?: SessionParticipantRow[];
+            }>(
+                request,
+                trace,
+                "session-participants-after-message-only",
+                `/api/v1/sessions/${sessionId}/participants`,
+                account,
+                workspaceId,
+            );
+            const storedDefaultTo = (rosterAfterMessageOnly.participants ?? []).filter(
+                (participant) =>
+                    participant.principalKind === "AGENT" &&
+                    !participant.disabledAt &&
+                    (participant.deliveryDefaults ?? []).includes("to"),
+            );
+            expect(
+                storedDefaultTo.map((participant) => participant.principalId),
+                "message-only must not erase the stored default TO",
+            ).toEqual([leadId]);
 
             if (INSTALL_PLAYWRIGHT) {
                 trace.enter(12, "Playwright MCP tools/list and tools/call");

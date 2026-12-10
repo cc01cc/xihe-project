@@ -17,8 +17,10 @@
  *   - `agent-config.defaultAgentPrincipalId` points at Lead;
  *   - the DeepSeek catalog declares `defaultModel=deepseek-flash` and the seed log says
  *     `pendingModelIntent=false` (D-1917's no-model branch is not the first-install path);
- *   - a session created with the default Agent still stores a message without To/CC as
- *     `202 message_only`, creates no Run, and leaves exactly one USER message;
+ *   - a session created with the default Agent stores Lead as its default TO; a message without
+ *     an explicit TO therefore creates exactly one Lead Run instead of `message_only`;
+ *   - an explicit `toParticipantIds: []` still stores a `message_only` turn with no additional
+ *     Run, and does not erase the stored default TO;
  *   - a second registration stays USER and adds no connection or workspace.
  */
 import { execFileSync } from "node:child_process";
@@ -29,6 +31,7 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 
 import { CP_URL } from "./helpers/journey";
 import { generateE2EPassword } from "./helpers/password";
+import { openSessionSse } from "./helpers/sse";
 import { LONG_TIMEOUT_MS } from "../timeouts";
 
 const ENABLED = process.env.XIHE_E2E_FIRST_INSTALL === "1";
@@ -38,6 +41,8 @@ const RUN_ID = process.env.XIHE_E2E_RUN_ID ?? "";
 const PG_CONTAINER = process.env.XIHE_E2E_PG_CONTAINER ?? "";
 const PG_DATABASE = process.env.XIHE_E2E_PG_DATABASE ?? "";
 const PG_USER = process.env.XIHE_E2E_PG_USER ?? "xihe";
+const UUID_RE = /^[0-9a-f-]{36}$/i;
+const TERMINAL_RUN_STATUSES = new Set(["succeeded", "failed", "partial", "ambiguous", "cancelled"]);
 const HOST_ROOT =
     process.env.XIHE_WORKSPACE_HOST_ROOT ??
     path.resolve(process.cwd(), "../../.tmp/e2e-host", RUN_ID || "unknown-run");
@@ -50,6 +55,13 @@ const BUDGET = {
     seed: Number(process.env.XIHE_FIRST_INSTALL_WAIT_MS ?? 60000),
     short: Number(process.env.XIHE_FIRST_INSTALL_SHORT_MS ?? 15000),
 };
+
+let closeSse: (() => void) | null = null;
+
+test.afterAll(() => {
+    closeSse?.();
+    closeSse = null;
+});
 
 type Status = "PASS" | "FAIL";
 
@@ -85,6 +97,7 @@ interface ChatBody {
     sessionId?: string;
     messageId?: string;
     runId?: string | null;
+    agentPrincipalId?: string | null;
 }
 
 interface CatalogProvider {
@@ -179,14 +192,14 @@ async function register(request: APIRequestContext, tag: string): Promise<Regist
 
 test.describe.configure({ mode: "serial", retries: 0, timeout: BUDGET.test });
 
-test.describe("task-1692 first-install L2 — real PG seed and message-only @host", () => {
+test.describe("task-1692 first-install L2 — real PG seed, default TO, and message-only @host", () => {
     test.skip(!ENABLED, "set XIHE_E2E_FIRST_INSTALL=1");
     test.skip(SEED_ADMIN !== "false", "requires XIHE_SEED_ADMIN=false on the runner");
     test.skip(PROFILE !== "host", "first-install L2 is a @host lane");
     test.skip(!RUN_ID, "requires the isolated host stack (XIHE_E2E_RUN_ID)");
     test.skip(!PG_CONTAINER || !PG_DATABASE, "requires XIHE_E2E_PG_CONTAINER/DATABASE");
 
-    test("onboarding seeds the two connections, default workspace, three Agents, Lead default, and message-only", async ({
+    test("onboarding seeds the two connections, default workspace, three Agents, Lead default, and a default-TO Run", async ({
         request,
     }) => {
         const began = Date.now();
@@ -403,7 +416,7 @@ test.describe("task-1692 first-install L2 — real PG seed and message-only @hos
         const sessionId = sessionBody?.id ?? sessionBody?.sessionId ?? "";
         record(
             "session created with the default Agent",
-            "HTTP 201, workspace matches, PRIMARY Agent=Lead",
+            "HTTP 201, workspace matches, bound Agent=Lead",
             `HTTP ${sessionResponse.status()} ${sessionText.slice(0, 300)}`,
             sessionResponse.status() === 201 &&
                 sessionId !== "" &&
@@ -437,12 +450,30 @@ test.describe("task-1692 first-install L2 — real PG seed and message-only @hos
             branchesResponse.ok() && branchId !== "" ? "PASS" : "FAIL",
         );
 
+        const defaultToRows = psql(
+            "SELECT principal_id FROM session_participants WHERE session_id = '" +
+                sessionId +
+                "' AND principal_kind = 'AGENT' AND delivery_defaults @> ARRAY['to']::text[]",
+        );
+        record(
+            "session stores Lead as its default TO",
+            "one AGENT row with delivery_defaults containing to; principal_id=Lead",
+            JSON.stringify(defaultToRows),
+            defaultToRows.length === 1 && defaultToRows[0][0] === leadId ? "PASS" : "FAIL",
+        );
+
+        // A Run submission has an active-SSE gate; message-only sends do not. Keep one
+        // subscription alive for the default-TO run and dispose it after the file finishes.
+        closeSse = await openSessionSse(sessionId, first.accessToken, {
+            "X-Workspace-Id": workspaceId,
+        });
+
         const chatResponse = await request.post(`${CP_URL}/api/v1/chat`, {
             headers: authHeaders(first.accessToken, workspaceId),
             data: {
                 sessionId,
                 branchId,
-                content: "first-install-l2 message without To or CC",
+                content: "first-install-l2 message without an explicit TO",
             },
             timeout: LONG_TIMEOUT_MS,
         });
@@ -454,33 +485,148 @@ test.describe("task-1692 first-install L2 — real PG seed and message-only @hos
                 return null;
             }
         })();
+        const runId = typeof chatBody?.runId === "string" ? chatBody.runId : "";
         record(
-            "message without To/CC is message-only",
-            "HTTP 202, status=message_only, runId=null, messageId present",
+            "message without explicit TO starts the default Lead Run",
+            "HTTP 202, runId=<uuid>, agentPrincipalId=Lead, status!=message_only, messageId present",
             `HTTP ${chatResponse.status()} ${chatText.slice(0, 300)}`,
             chatResponse.status() === 202 &&
-                chatBody?.status === "message_only" &&
-                chatBody?.runId === null &&
+                UUID_RE.test(runId) &&
+                chatBody?.agentPrincipalId === leadId &&
+                chatBody?.status !== "message_only" &&
                 typeof chatBody?.messageId === "string" &&
                 chatBody.messageId.length > 0
                 ? "PASS"
                 : "FAIL",
         );
 
-        const runs = Number(
+        const runRow = runId
+            ? (psql(
+                  "SELECT agent_principal_id, status FROM chat_runs WHERE id = '" + runId + "'",
+              )[0] ?? [])
+            : [];
+        const runsAfterDefault = Number(
             scalar("SELECT count(*) FROM chat_runs WHERE session_id = '" + sessionId + "'"),
         );
-        const messages = Number(
-            scalar("SELECT count(*) FROM messages WHERE session_id = '" + sessionId + "'"),
+        const userAfterDefault = Number(
+            scalar(
+                "SELECT count(*) FROM messages WHERE session_id = '" +
+                    sessionId +
+                    "' AND role = 'USER'",
+            ),
         );
-        const roles = psql(
-            "SELECT role FROM messages WHERE session_id = '" + sessionId + "' ORDER BY created_at",
-        ).map((row) => row[0]);
+        const assistantAfterDefault = Number(
+            scalar(
+                "SELECT count(*) FROM messages WHERE session_id = '" +
+                    sessionId +
+                    "' AND role = 'ASSISTANT'",
+            ),
+        );
         record(
-            "message-only leaves one message and zero Runs",
-            "chat_runs=0, messages=1, role=USER",
-            JSON.stringify({ runs, messages, roles }),
-            runs === 0 && messages === 1 && roles.length === 1 && roles[0] === "USER"
+            "default TO creates exactly one durable Run",
+            "chat_runs=1; USER=1; ASSISTANT=0|1; the wire Run already names Lead",
+            JSON.stringify({
+                runRow,
+                runsAfterDefault,
+                userAfterDefault,
+                assistantAfterDefault,
+            }),
+            runsAfterDefault === 1 &&
+                userAfterDefault === 1 &&
+                (assistantAfterDefault === 0 || assistantAfterDefault === 1)
+                ? "PASS"
+                : "FAIL",
+        );
+
+        const settled = runId
+            ? await pollUntil(
+                  () => scalar("SELECT status FROM chat_runs WHERE id = '" + runId + "'"),
+                  (status) => TERMINAL_RUN_STATUSES.has(status),
+                  BUDGET.seed,
+              )
+            : { ok: false, value: "", waitedMs: 0 };
+        const settledRow = runId
+            ? (psql(
+                  "SELECT agent_principal_id, status FROM chat_runs WHERE id = '" + runId + "'",
+              )[0] ?? [])
+            : [];
+        record(
+            "default Lead Run settles",
+            "terminal status; when succeeded, run.agent_principal_id=Lead",
+            JSON.stringify({ settled, settledRow }),
+            settled.ok && (settled.value !== "succeeded" || settledRow[0] === leadId)
+                ? "PASS"
+                : "FAIL",
+        );
+
+        const messageOnlyResponse = await request.post(`${CP_URL}/api/v1/chat`, {
+            headers: authHeaders(first.accessToken, workspaceId),
+            data: {
+                sessionId,
+                branchId,
+                content: "first-install-l2 explicit empty TO",
+                toParticipantIds: [],
+            },
+            timeout: LONG_TIMEOUT_MS,
+        });
+        const messageOnlyText = await messageOnlyResponse.text();
+        const messageOnlyBody = (() => {
+            try {
+                return JSON.parse(messageOnlyText) as ChatBody;
+            } catch {
+                return null;
+            }
+        })();
+        record(
+            "explicit empty TO stays message-only",
+            "HTTP 202, status=message_only, runId=null, agentPrincipalId=null, messageId present",
+            `HTTP ${messageOnlyResponse.status()} ${messageOnlyText.slice(0, 300)}`,
+            messageOnlyResponse.status() === 202 &&
+                messageOnlyBody?.status === "message_only" &&
+                messageOnlyBody?.runId === null &&
+                messageOnlyBody?.agentPrincipalId === null &&
+                typeof messageOnlyBody?.messageId === "string" &&
+                messageOnlyBody.messageId.length > 0
+                ? "PASS"
+                : "FAIL",
+        );
+
+        const runsAfterMessageOnly = Number(
+            scalar("SELECT count(*) FROM chat_runs WHERE session_id = '" + sessionId + "'"),
+        );
+        const userAfterMessageOnly = Number(
+            scalar(
+                "SELECT count(*) FROM messages WHERE session_id = '" +
+                    sessionId +
+                    "' AND role = 'USER'",
+            ),
+        );
+        const assistantAfterMessageOnly = Number(
+            scalar(
+                "SELECT count(*) FROM messages WHERE session_id = '" +
+                    sessionId +
+                    "' AND role = 'ASSISTANT'",
+            ),
+        );
+        const defaultToAfterMessageOnly = psql(
+            "SELECT principal_id FROM session_participants WHERE session_id = '" +
+                sessionId +
+                "' AND principal_kind = 'AGENT' AND delivery_defaults @> ARRAY['to']::text[]",
+        );
+        record(
+            "explicit empty TO adds one USER message and no Run",
+            "chat_runs unchanged; USER=2; ASSISTANT unchanged; stored default TO still Lead",
+            JSON.stringify({
+                runsAfterMessageOnly,
+                userAfterMessageOnly,
+                assistantAfterMessageOnly,
+                defaultToAfterMessageOnly,
+            }),
+            runsAfterMessageOnly === runsAfterDefault &&
+                userAfterMessageOnly === 2 &&
+                assistantAfterMessageOnly === assistantAfterDefault &&
+                defaultToAfterMessageOnly.length === 1 &&
+                defaultToAfterMessageOnly[0][0] === leadId
                 ? "PASS"
                 : "FAIL",
         );
@@ -562,13 +708,23 @@ test.describe("task-1692 first-install L2 — real PG seed and message-only @hos
                             pendingWarn,
                         },
                     },
-                    messageOnly: {
+                    defaultToRun: {
                         sessionId,
                         branchId,
                         response: chatBody,
-                        runs,
-                        messages,
-                        roles,
+                        runRow,
+                        settledRow,
+                        terminalStatus: settled.value,
+                        runs: runsAfterDefault,
+                        userMessages: userAfterDefault,
+                        assistantMessages: assistantAfterDefault,
+                    },
+                    messageOnly: {
+                        response: messageOnlyBody,
+                        runs: runsAfterMessageOnly,
+                        userMessages: userAfterMessageOnly,
+                        assistantMessages: assistantAfterMessageOnly,
+                        storedDefaultTo: defaultToAfterMessageOnly,
                     },
                     checks,
                 },
