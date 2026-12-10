@@ -2,9 +2,9 @@ package com.cc01cc.p.xihe.cp.config;
 
 import tools.jackson.databind.ObjectMapper;
 import com.cc01cc.p.xihe.cp.auth.NameFormat;
-import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
 import com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;

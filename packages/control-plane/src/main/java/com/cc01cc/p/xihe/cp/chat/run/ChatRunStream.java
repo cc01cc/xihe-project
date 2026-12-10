@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ChatRunTransportAttempt;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRunTransportAttempt;
 import tools.jackson.databind.JsonNode;
 import java.io.BufferedReader;
 import java.io.InputStream;

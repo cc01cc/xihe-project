@@ -2,13 +2,13 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.Message;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionFollowUpItemRepository;
-import com.cc01cc.p.xihe.cp.service.BranchPathService;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
-import com.cc01cc.p.xihe.cp.service.SessionService;
+import com.cc01cc.p.xihe.cp.chat.entity.Message;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionFollowUpItemRepository;
+import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -55,7 +55,7 @@ public class SessionWakeupService {
     private final SessionParticipantService sessionParticipantService;
     /** task-2206: the Session grant, not the trigger caller, decides the Run's tool face. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.service.SessionGrantService>
+    private org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.chat.service.SessionGrantService>
             sessionGrantService;
 
     public SessionWakeupService(SessionService sessionService,

@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant;
+import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -88,7 +88,7 @@ class ChatRunSupport {
                                                           String sessionId) {
         try {
             List<MentionParser.RosterEntry> entries = new ArrayList<>();
-            for (com.cc01cc.p.xihe.cp.service.SessionParticipantService.ParticipantView view
+            for (com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService.ParticipantView view
                     : c.sessionParticipantService.list(userId, workspaceId, sessionId).participants()) {
                 if (isSelfPrincipal(view.principalId(), userId)) {
                     // Observable, not silent: the cc path can only report "not_in_roster" for this id,

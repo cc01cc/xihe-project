@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;

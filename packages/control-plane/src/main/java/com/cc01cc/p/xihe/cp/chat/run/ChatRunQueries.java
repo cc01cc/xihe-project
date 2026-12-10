@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.chat;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -214,8 +214,8 @@ class ChatRunQueries {
         boolean retryAdmission = false;
         try {
             c.followUpQueueService.admitHead(event.sessionId(), admission -> {
-                com.cc01cc.p.xihe.cp.entity.Session session = admission.session();
-                com.cc01cc.p.xihe.cp.entity.SessionFollowUpItem item = admission.item();
+                com.cc01cc.p.xihe.cp.chat.entity.Session session = admission.session();
+                com.cc01cc.p.xihe.cp.chat.entity.SessionFollowUpItem item = admission.item();
                 Map<String, Integer> timeouts = c.objectMapper.convertValue(item.getToolTimeouts(),
                         new tools.jackson.core.type.TypeReference<
                                 java.util.LinkedHashMap<String, Integer>>() {});

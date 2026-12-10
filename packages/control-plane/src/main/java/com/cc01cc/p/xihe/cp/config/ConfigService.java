@@ -8,9 +8,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import jakarta.persistence.EntityManager;
-import com.cc01cc.p.xihe.cp.entity.ConfigAuditEntity;
-import com.cc01cc.p.xihe.cp.entity.ConfigEntity;
-import com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository;
+import com.cc01cc.p.xihe.cp.config.entity.ConfigAuditEntity;
+import com.cc01cc.p.xihe.cp.config.entity.ConfigEntity;
+import com.cc01cc.p.xihe.cp.config.repository.ConfigJpaRepository;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 
 import java.util.ArrayList;
@@ -33,7 +33,7 @@ import java.util.UUID;
 public class ConfigService {
 
     @Autowired
-    private org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService> apiRequestTemplates;
+    private org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService> apiRequestTemplates;
 
     /** Public policy aliases; the tables and decisions live in {@link ConfigPolicy}. */
     public static final String MODEL_CONFIG_DOMAIN = ConfigPolicy.MODEL_CONFIG_DOMAIN;

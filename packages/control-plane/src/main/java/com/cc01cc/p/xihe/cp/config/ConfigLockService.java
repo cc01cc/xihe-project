@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.cc01cc.p.xihe.cp.entity.ConfigLockEntity;
-import com.cc01cc.p.xihe.cp.repository.ConfigLockRepository;
+import com.cc01cc.p.xihe.cp.config.entity.ConfigLockEntity;
+import com.cc01cc.p.xihe.cp.config.repository.ConfigLockRepository;
 import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

@@ -9,10 +9,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import com.cc01cc.p.xihe.cp.policy.GrantDefaultService;
 import com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.repository.OrgUnitMemberRepository;
-import com.cc01cc.p.xihe.cp.repository.OrgUnitReadRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.policy.repository.OrgUnitMemberRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.OrgUnitReadRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 
 import java.security.SecureRandom;
 import java.util.Base64;
@@ -65,7 +65,7 @@ public class DataSeeder implements CommandLineRunner {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final GrantDefaultService grantDefaultService;
-    private final com.cc01cc.p.xihe.cp.service.InstanceOwnershipService instanceOwnershipService;
+    private final com.cc01cc.p.xihe.cp.auth.service.InstanceOwnershipService instanceOwnershipService;
     private final com.cc01cc.p.xihe.cp.policy.SystemGrantPresetCatalog systemGrantPresetCatalog;
     private final OrgUnitReadRepository orgUnits;
     private final OrgUnitMemberRepository orgUnitMembers;
@@ -96,7 +96,7 @@ public class DataSeeder implements CommandLineRunner {
 
     public DataSeeder(UserRepository userRepository, PasswordEncoder passwordEncoder,
                       GrantDefaultService grantDefaultService,
-                      com.cc01cc.p.xihe.cp.service.InstanceOwnershipService instanceOwnershipService,
+                      com.cc01cc.p.xihe.cp.auth.service.InstanceOwnershipService instanceOwnershipService,
                       com.cc01cc.p.xihe.cp.policy.SystemGrantPresetCatalog systemGrantPresetCatalog,
                       OrgUnitReadRepository orgUnits, OrgUnitMemberRepository orgUnitMembers,
                       FirstRunContentSeeder contentSeeder, CalendarIdentitySupport calendars,

@@ -237,7 +237,7 @@ class ChatRunDiagnostics {
     }
 
     boolean shouldRefreshRootAgentsMd(
-            com.cc01cc.p.xihe.cp.service.ContextTemplateSourceService.RunContext run) {
+            com.cc01cc.p.xihe.cp.context.service.ContextTemplateSourceService.RunContext run) {
         tools.jackson.databind.JsonNode snapshot = run.contextTemplateSnapshot();
         tools.jackson.databind.JsonNode components = snapshot == null
                 ? null : snapshot.path("template").path("components");

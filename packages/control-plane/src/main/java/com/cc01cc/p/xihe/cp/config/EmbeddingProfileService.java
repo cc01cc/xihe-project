@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.cc01cc.p.xihe.cp.entity.ConfigEntity;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
-import com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository;
+import com.cc01cc.p.xihe.cp.config.entity.ConfigEntity;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository;
+import com.cc01cc.p.xihe.cp.config.repository.ConfigJpaRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
@@ -37,7 +37,7 @@ public class EmbeddingProfileService {
     private final ProviderConnectionRepository connections;
     private final EnvOverlayRegistry envOverlay;
     private final ObjectMapper json;
-    private final com.cc01cc.p.xihe.cp.service.InstanceIdentityService instanceIdentity;
+    private final com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService instanceIdentity;
 
     /** Validated, complete single-layer profile as stored under one config key. */
     public record LayerProfile(String providerId, String connectionKey, String model) {
@@ -185,7 +185,7 @@ public class EmbeddingProfileService {
                                    ProviderConnectionRepository connections,
                                    EnvOverlayRegistry envOverlay,
                                    ObjectMapper json,
-                                   com.cc01cc.p.xihe.cp.service.InstanceIdentityService instanceIdentity) {
+                                   com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService instanceIdentity) {
         this.configs = configs;
         this.connections = connections;
         this.envOverlay = envOverlay;

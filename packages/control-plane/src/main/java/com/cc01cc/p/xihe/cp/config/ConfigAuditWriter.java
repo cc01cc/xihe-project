@@ -8,9 +8,9 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.List;
 
-import com.cc01cc.p.xihe.cp.entity.ConfigAuditEntity;
-import com.cc01cc.p.xihe.cp.entity.ConfigEntity;
-import com.cc01cc.p.xihe.cp.repository.ConfigAuditRepository;
+import com.cc01cc.p.xihe.cp.config.entity.ConfigAuditEntity;
+import com.cc01cc.p.xihe.cp.config.entity.ConfigEntity;
+import com.cc01cc.p.xihe.cp.config.repository.ConfigAuditRepository;
 
 /**
  * Config audit read/write cluster formerly embedded in {@link ConfigService}.

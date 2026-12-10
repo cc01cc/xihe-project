@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.context.service.EventStoreService;
-import com.cc01cc.p.xihe.cp.service.WakeDispatchService;
+import com.cc01cc.p.xihe.cp.chat.service.WakeDispatchService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,7 +78,7 @@ public class WakeFanOutService {
     private com.cc01cc.p.xihe.cp.event.UserChannelPort userChannel;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository participantRepository;
+    private com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository participantRepository;
 
     /** Legacy test seam (WakeFanOutServiceTest builds with dispatch + config only). */
     public WakeFanOutService(WakeDispatchService wakeDispatchService, ConfigService configService) {

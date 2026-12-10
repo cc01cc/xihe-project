@@ -33,8 +33,8 @@ import java.util.UUID;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyCatalogService;
-import com.cc01cc.p.xihe.cp.service.ContextTemplateService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.context.service.ContextTemplateService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 
 /**
  * PLAN-0307: config management surface (UI) + effective endpoint (execution
@@ -45,7 +45,7 @@ import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 public class ConfigController {
 
     @org.springframework.beans.factory.annotation.Autowired
-    private com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService apiRequestTemplates;
+    private com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
 
     private static final Logger log = LoggerFactory.getLogger(ConfigController.class);
 

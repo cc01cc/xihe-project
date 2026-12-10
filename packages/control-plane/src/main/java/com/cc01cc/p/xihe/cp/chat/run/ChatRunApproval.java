@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ChatApproval;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -65,7 +65,7 @@ class ChatRunApproval {
         Object rawPrompt = payload == null ? null : payload.get("question");
         Instant expiresAt = c.diagnostics.optionalInstant(payload == null ? null : payload.get("expiresAt"));
         UUID askedByParticipant = c.diagnostics.optionalUuid(payload == null ? null : payload.get("askedByParticipantId"));
-        com.cc01cc.p.xihe.cp.entity.UserQuestion stored;
+        com.cc01cc.p.xihe.cp.auth.entity.UserQuestion stored;
         try {
             stored = c.userQuestionService.recordPending(sessionId, runId, userId, workspaceId,
                     rawPrompt == null ? null : String.valueOf(rawPrompt), expiresAt, askedByParticipant);

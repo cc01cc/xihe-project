@@ -1,12 +1,12 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Message;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Message;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.files.dto.AttachmentInfo;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
 import com.cc01cc.p.xihe.cp.status.HealthMonitor;
 import java.util.List;
 import java.util.Map;
@@ -379,7 +379,7 @@ final class ChatRunSubmission {
         // binding and answers API_TYPE_REBIND_REQUIRED from the frozen fingerprint, so reading the
         // live columns here would be a second, weaker decision path.
         boundAtSubmissionAdmission =
-                com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService.isModelBindingComplete(session);
+                com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService.isModelBindingComplete(session);
         if (boundAtSubmissionAdmission) {
             frozenProvider = session.getModelProvider();
             frozenModel = session.getModelName();

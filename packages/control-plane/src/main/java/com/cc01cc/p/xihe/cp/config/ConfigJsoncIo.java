@@ -23,7 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import com.cc01cc.p.xihe.cp.entity.ConfigEntity;
+import com.cc01cc.p.xihe.cp.config.entity.ConfigEntity;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 
 /**

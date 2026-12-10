@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.chat;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.context.summary.SummaryProvider;
 import com.cc01cc.p.xihe.cp.event.EventKeys;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpRequest;

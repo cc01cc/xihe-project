@@ -5,13 +5,13 @@ import com.cc01cc.p.xihe.cp.chat.ChatSubmissionService.SpawnResult;
 import com.cc01cc.p.xihe.cp.chat.ChatSubmissionService.Submission;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Message;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.service.BranchPathService;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Message;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -44,7 +44,7 @@ public class DelegationSubmissionCoordinator {
     private final AuditLogger auditLogger;
     private final SessionParticipantService sessionParticipantService;
     private final BranchPathService branchPathService;
-    private final com.cc01cc.p.xihe.cp.service.AgentPrincipalService agentPrincipalService;
+    private final com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService agentPrincipalService;
     private final SpawnSubmissionCoordinator spawnCoordinator;
     private final TransactionTemplate transactionTemplate;
     /** task-1889 / INV-7: refusal audit survives the rolled-back business transaction. */
@@ -66,7 +66,7 @@ public class DelegationSubmissionCoordinator {
                                            AuditLogger auditLogger,
                                            SessionParticipantService sessionParticipantService,
                                            BranchPathService branchPathService,
-                                           com.cc01cc.p.xihe.cp.service.AgentPrincipalService agentPrincipalService,
+                                           com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService agentPrincipalService,
                                            SpawnSubmissionCoordinator spawnCoordinator,
                                            PlatformTransactionManager transactionManager) {
         this.chatRunRepository = chatRunRepository;

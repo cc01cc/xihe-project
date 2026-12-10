@@ -278,7 +278,7 @@ public class ConfigValidator {
         for (JsonNode entry : parsed) {
             String kind = entry.path("principalKind").asText("");
             String principalId = entry.path("principalId").asText("");
-            if (com.cc01cc.p.xihe.cp.entity.SessionParticipant.KIND_HUMAN.equals(kind)
+            if (com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant.KIND_HUMAN.equals(kind)
                     && defaultsToTo(entry)) {
                 throw new IllegalArgumentException(
                         "a HUMAN defaultParticipant cannot default to 'to' (a HUMAN target is a "

@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.cc01cc.p.xihe.cp.entity.ConfigLayerBoundsEntity;
-import com.cc01cc.p.xihe.cp.repository.ConfigLayerBoundsRepository;
+import com.cc01cc.p.xihe.cp.config.entity.ConfigLayerBoundsEntity;
+import com.cc01cc.p.xihe.cp.config.repository.ConfigLayerBoundsRepository;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;

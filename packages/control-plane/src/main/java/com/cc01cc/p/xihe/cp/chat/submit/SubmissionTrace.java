@@ -2,20 +2,20 @@ package com.cc01cc.p.xihe.cp.chat.submit;
 
 import com.cc01cc.p.xihe.cp.chat.SessionTitleDeriver;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Message;
-import com.cc01cc.p.xihe.cp.entity.MessageRole;
-import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Message;
+import com.cc01cc.p.xihe.cp.chat.entity.MessageRole;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentService;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.MessageRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionFollowUpItemRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.service.BranchPathService;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
-import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.MessageRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionFollowUpItemRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.principal.service.AgentAvailabilityGuard;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -55,7 +55,7 @@ public class SubmissionTrace {
     private final ChatAttachmentService chatAttachmentService;
     private final SessionTitleDeriver sessionTitleDeriver;
     /** PLAN-0414 T1.4: a template/revision conflict is a refusal and must precede the Message write. */
-    private final com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService apiRequestTemplates;
+    private final com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
     private final SubmissionAdmission admission;
     private final SessionParticipantService sessionParticipantService;
     private final AgentPrincipalRepository agentPrincipalRepository;
@@ -68,7 +68,7 @@ public class SubmissionTrace {
                            BranchPathService branchPathService,
                            ChatAttachmentService chatAttachmentService,
                            SessionTitleDeriver sessionTitleDeriver,
-                           com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService apiRequestTemplates,
+                           com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates,
                            SubmissionAdmission admission,
                            SessionParticipantService sessionParticipantService,
                            AgentPrincipalRepository agentPrincipalRepository,
