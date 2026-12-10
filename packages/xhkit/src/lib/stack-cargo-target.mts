@@ -120,3 +120,33 @@ export function cargoTargetForStack({ stackId, projectRoot, env = {}, exists = e
   if (isDefault) return undefined;
   return join(cargoTargetBase(projectRoot, exists, env), stackId);
 }
+
+/**
+ * A launcher's effective cargo target for a non-default stack.
+ *
+ * A User-level `CARGO_TARGET_DIR` is commonly the same directory as
+ * `XH_CARGO_TARGET_ROOT` (e.g. `G:\zeocargo`). That is a base, not a
+ * lane-specific override: two stacks launched with it both write
+ * `<base>\debug\xihe-runtime.exe`, and Windows fails the second build with
+ * `os error 5` while the first stack is running that executable (BL-221
+ * relocated to a custom base). In that exact case derive `<base>\stack-N`.
+ *
+ * Explicit subdirectory overrides still win; this function never rewrites a
+ * value that is already stack-specific.
+ */
+export function cargoTargetForStackLaunch({ stackId, projectRoot, env = {}, exists = existsSync } = {}) {
+  const ambient = typeof env.CARGO_TARGET_DIR === 'string' ? env.CARGO_TARGET_DIR.trim() : '';
+  const derived = cargoTargetForStack({
+    stackId,
+    projectRoot,
+    env: { ...env, CARGO_TARGET_DIR: '' },
+    exists,
+  });
+  if (ambient === '') return { target: derived, override: null };
+  if (!derived || resolve(ambient) === resolve(derived)) return { target: ambient, override: null };
+  const root = cargoTargetRootForProject(projectRoot, { env, exists });
+  if (root !== null && resolve(ambient) === resolve(root)) {
+    return { target: derived, override: { ambient, target: derived } };
+  }
+  return { target: ambient, override: null };
+}

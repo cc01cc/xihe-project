@@ -56,7 +56,11 @@ import net from 'node:net';
 import { hostname } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CARGO_TARGET_ROOT_ENV, cargoTargetForStack } from './lib/stack-cargo-target.mts';
+import {
+  CARGO_TARGET_ROOT_ENV,
+  cargoTargetForStack,
+  cargoTargetForStackLaunch,
+} from './lib/stack-cargo-target.mts';
 import { ensureEnvFromUser } from './lib/user-env.mts';
 import { shortSha } from './lib/cp-build-info.mts';
 import {
@@ -1508,6 +1512,20 @@ async function start() {
       console.warn(
         `[dev-stack] --fresh-review: ambient CARGO_TARGET_DIR=${ambientCargo} is shared;`
           + ` using per-stack ${perStackCargo} so this stack cannot overwrite another stack's runtime exe`,
+      );
+    }
+  } else if (derived.index !== 1) {
+    const launch = cargoTargetForStackLaunch({
+      stackId: derived.stackId,
+      projectRoot,
+      env: process.env,
+    });
+    if (launch.override) {
+      childEnv = Object.freeze({ ...childEnv, CARGO_TARGET_DIR: launch.override.target });
+      assertEnvValues(childEnv, 'childEnv+perStackCargoTarget');
+      console.warn(
+        `[dev-stack] ambient CARGO_TARGET_DIR=${launch.override.ambient} is the shared cargo root;`
+          + ` using per-stack ${launch.override.target} so this stack cannot overwrite another stack's runtime exe`,
       );
     }
   }

@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 
-import { CARGO_TARGET_ROOT_ENV, cargoTargetBase, cargoTargetForStack, cargoTargetRoot, isLinkedWorktree } from './stack-cargo-target.mts';
+import {
+  CARGO_TARGET_ROOT_ENV,
+  cargoTargetBase,
+  cargoTargetForStack,
+  cargoTargetForStackLaunch,
+  cargoTargetRoot,
+  isLinkedWorktree,
+} from './stack-cargo-target.mts';
 import { DEFAULT_STACK_ID } from './stack-ports.mts';
 
 // PLAN-0656 R1: the default stack must keep the ambient config target, every other
@@ -93,6 +100,32 @@ test('CARGO_TARGET_DIR still outranks the configured root, on every stack', () =
   const env = { ...rootEnv(), CARGO_TARGET_DIR: explicit };
   assert.equal(cargoTargetForStack({ stackId: DEFAULT_STACK_ID, projectRoot, env, exists: rootExists() }), explicit);
   assert.equal(cargoTargetForStack({ stackId: 'stack-2', projectRoot, env, exists: rootExists() }), explicit);
+});
+
+test('a shared-root CARGO_TARGET_DIR is derived per stack at launch', () => {
+  const projectRoot = resolve('A03-xihe');
+  const env = { ...rootEnv(), CARGO_TARGET_DIR: ROOT };
+  const launch = cargoTargetForStackLaunch({
+    stackId: 'stack-3',
+    projectRoot,
+    env,
+    exists: rootExists(),
+  });
+  assert.equal(launch.target, join(ROOT, 'stack-3'));
+  assert.deepEqual(launch.override, { ambient: ROOT, target: join(ROOT, 'stack-3') });
+});
+
+test('an explicit stack-specific CARGO_TARGET_DIR is never rewritten at launch', () => {
+  const projectRoot = resolve('A03-xihe');
+  const explicit = join(ROOT, 'stack-8');
+  const launch = cargoTargetForStackLaunch({
+    stackId: 'stack-3',
+    projectRoot,
+    env: { ...rootEnv(), CARGO_TARGET_DIR: explicit },
+    exists: rootExists(),
+  });
+  assert.equal(launch.target, explicit);
+  assert.equal(launch.override, null);
 });
 
 test('a set root that does not exist throws (no silent fallback to the old volume)', () => {
