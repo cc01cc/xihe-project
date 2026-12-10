@@ -332,6 +332,29 @@ class MCPClientManager:
                 [t.spec.name for t in self._tools],
             )
 
+    async def discover_for_run(self, headers: dict[str, str], workspace_id: str | None = None) -> list[BaseAgentTool]:
+        """Discover the catalog with this Run's identity, without caching it on the shard.
+
+        A workspace shard is shared by many Sessions; its unscoped discovery cannot be the
+        Run's effective tool set. This call sends `X-Session-Id` / `X-Chat-Run-Id` so CP applies
+        the frozen grant before returning schemas, and returns a fresh, Run-local table.
+        """
+        if workspace_id:
+            self.workspace_id = workspace_id
+        if not self.workspace_id:
+            raise ValueError("XIHE_WORKSPACE_ID is required for MCP discovery")
+        merged = self.request_headers(headers)
+        discovery = self.new_client(merged, timeout=DISCOVERY_READ_TIMEOUT_S)
+        async with discovery:
+            raw_tools = await discovery.list_tools()
+            logger.info(
+                "[LIFECYCLE] service=agent event=mcp_run_catalog runHeaders={} tools={}",
+                ",".join(sorted(merged)),
+                [getattr(tool, "name", None) for tool in raw_tools],
+            )
+            lc_tools = [await as_langchain_tool(tool, discovery) for tool in raw_tools]
+        return [MCPAgentTool(tool, self) for tool in lc_tools]
+
     async def reinitialize(self) -> None:
         async with self._lock:
             self._initialized = False

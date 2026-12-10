@@ -164,7 +164,7 @@ def test_event_sourced_context_and_tool_history_builder_mask_legacy_preview() ->
     from xihe_agent.context.builder import _render
 
     component = run.template_snapshot["template"]["components"][0]
-    _component_result, history = _render(component, run, [], token_counter=None)
+    _component_result, history = _render(component, run, token_counter=None)
     assert CANARY not in json.dumps([message.content for message in history])
     assert UNSAFE_DURABLE_TOOL_RESULT_PLACEHOLDER in json.dumps([message.content for message in history])
 

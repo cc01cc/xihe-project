@@ -8,6 +8,15 @@ import {
     type ToolLayer,
     type ToolParameterProperty,
 } from "../../services/toolDescriptors";
+import {
+    localizedToolDescription,
+    localizedToolName,
+    toolLoadPolicy,
+    toolNamespace,
+    toolRisk,
+    type ToolLoadPolicy,
+    type ToolRiskLevel,
+} from "../../services/toolCatalog";
 
 /**
  * Presentation helpers shared by the descriptor list/detail and the per-parameter form.
@@ -99,14 +108,18 @@ export function useToolDescriptorPresentation() {
 
     function toolDisplayName(descriptor: ToolDescriptorView): string {
         const key = toolNameKeys[descriptor.id];
-        return key
-            ? t(key)
-            : t("resources.toolDescriptors.toolFallbackName", { id: descriptor.id });
+        if (key) return t(key);
+        const localized = localizedToolName(descriptor);
+        return localized === descriptor.id
+            ? t("resources.toolDescriptors.toolFallbackName", { id: descriptor.id })
+            : localized;
     }
 
     function toolDescription(descriptor: ToolDescriptorView): string {
         const key = toolDescriptionKeys[descriptor.id];
         if (key) return t(key);
+        const localized = localizedToolDescription(descriptor);
+        if (localized) return localized;
         if (descriptor.source === "MCP") {
             return t("resources.toolDescriptors.mcpToolDescription");
         }
@@ -126,6 +139,18 @@ export function useToolDescriptorPresentation() {
     function capabilityLabel(atom: string): string {
         const key = capabilityKeys[atom];
         return key ? t(key) : atom;
+    }
+
+    function namespaceLabel(descriptor: ToolDescriptorView): string {
+        return toolNamespace(descriptor);
+    }
+
+    function loadPolicy(descriptor: ToolDescriptorView): ToolLoadPolicy {
+        return toolLoadPolicy(descriptor);
+    }
+
+    function riskLevel(descriptor: ToolDescriptorView): ToolRiskLevel | "unknown" {
+        return toolRisk({ risk: descriptor.risk });
     }
 
     function sourceLabel(value: string): string {
@@ -172,6 +197,9 @@ export function useToolDescriptorPresentation() {
         toolDisplayName,
         toolDescription,
         capabilityLabel,
+        namespaceLabel,
+        loadPolicy,
+        riskLevel,
         sourceLabel,
         boundLabel,
         hardBound,

@@ -34,7 +34,7 @@ class _LengthCounter:
 
 def test_parser_preserves_interleaved_document_and_component_order():
     run = _run("before{{component:" + IID + "}}after", [_component("text", {"text": "inside"})])
-    built = build_context(run, [], "current")
+    built = build_context(run, "current")
     assert [m.content for m in built.messages] == ["before", "inside", "after", "current"]
     assert [m.role for m in built.messages] == ["system", "system", "system", "human"]
 
@@ -46,7 +46,7 @@ def test_platform_and_agent_prompts_follow_system_prompt_marker_order():
     ]
     document = "first {{component:" + IID + "}} middle {{component:a85e6e63-7621-4722-904b-58b1e76923ec}} last"
     run = _run(document, components)
-    built = build_context(run, [], "question")
+    built = build_context(run, "question")
     assert [message.content for message in built.messages] == [
         "first ", "platform instructions", "safe instructions", " middle ",
         "safe instructions", " last", "question",
@@ -55,7 +55,7 @@ def test_platform_and_agent_prompts_follow_system_prompt_marker_order():
 
 def test_template_without_system_prompt_marker_has_no_hidden_instructions():
     run = _run("template text", [_component("text", {"text": "component"})])
-    built = build_context(run, [], "question")
+    built = build_context(run, "question")
     assert [message.content for message in built.messages] == ["template text", "question"]
     assert all("platform instructions" not in message.content for message in built.messages)
 
@@ -63,7 +63,7 @@ def test_template_without_system_prompt_marker_has_no_hidden_instructions():
 def test_parser_normalizes_marker_and_instance_uuid_case():
     upper = IID.upper()
     run = _run("{{component:" + upper + "}}", [_component("text", {"text": "canonical"})])
-    assert build_context(run, [], "").messages[0].content == "canonical"
+    assert build_context(run, "").messages[0].content == "canonical"
 
 
 def test_component_instance_id_must_be_canonical_and_unique():
@@ -80,7 +80,7 @@ def test_component_instance_id_must_be_canonical_and_unique():
 def test_parser_rejects_invalid_or_unknown_marker(marker):
     run = _run("x{{component:" + marker + "}}y", [_component("text", {"text": "not dropped"})])
     with pytest.raises(ContextBuildError):
-        build_context(run, [], "prompt")
+        build_context(run, "prompt")
 
 
 def test_context_snapshot_identity_rejects_authority_fields():
@@ -94,7 +94,7 @@ def test_root_agents_status_and_utf8_truncation_are_explicit():
     run = _run("{{component:" + IID + "}}", [_component("root_agents_md", {
         "enabled": True, "refreshPolicy": "per_chat_run", "maxBytes": 4, "missingPolicy": "empty_with_status",
     })], epoch=ContextEpoch("e", "", [], l1_status="ok", l1_rendered="甲乙"))
-    result = build_context(run, [], "").components[0]
+    result = build_context(run, "").components[0]
     assert result.content == "甲"
     assert result.status == "truncated" and result.truncated
 
@@ -106,9 +106,9 @@ def test_root_agents_missing_policy_is_enforced(policy):
     })], epoch=ContextEpoch("e", "", [], l1_status="missing"))
     if policy == "fail_run":
         with pytest.raises(ContextBuildError, match="missingPolicy=fail_run"):
-            build_context(run, [], "")
+            build_context(run, "")
     else:
-        result = build_context(run, [], "").components[0]
+        result = build_context(run, "").components[0]
         assert result.status == "missing"
         assert result.diagnostics == ("root_agents_md_missing",)
 
@@ -119,7 +119,7 @@ def test_root_agents_unavailable_and_failed_are_fail_closed(source_status):
         "enabled": True, "refreshPolicy": "per_chat_run", "maxBytes": 100, "missingPolicy": "empty_with_status",
     })], epoch=ContextEpoch("e", "", [], l1_status=source_status, l1_rendered="stale rules"))
     with pytest.raises(ContextBuildError):
-        build_context(run, [], "")
+        build_context(run, "")
 
 
 def test_history_and_tool_call_pairs_are_injected_but_not_replayed():
@@ -132,7 +132,7 @@ def test_history_and_tool_call_pairs_are_injected_but_not_replayed():
         "selection": "all_within_budget", "maxTokens": 1000, "resultMode": "preview",
         "includeFailedCalls": True, "parameterPolicy": "approved_redaction",
     })], messages=history)
-    built = build_context(run, [], "new prompt")
+    built = build_context(run, "new prompt")
     assert [m.content for m in built.messages] == ["", "bounded result", "new prompt"]
     assert built.messages[0].tool_calls[0].call_id == "call-1"
     assert built.messages[1].status == "failed" and built.messages[1].truncated
@@ -145,7 +145,7 @@ def test_missing_tree_source_fails_closed_instead_of_becoming_empty():
         "root": "session_workspace", "maxDepth": 2, "includeFiles": True, "maxEntries": 20,
     })])
     with pytest.raises(ContextBuildError, match="source status is unknown"):
-        build_context(run, [], "")
+        build_context(run, "")
 
 
 def test_tree_string_paths_and_approval_required_fail_closed():
@@ -158,7 +158,7 @@ def test_tree_string_paths_and_approval_required_fail_closed():
         "root": "session_workspace", "maxDepth": 2, "includeFiles": True, "maxEntries": 10,
     })], sources={IID: source})
     with pytest.raises(ContextBuildError, match="approval_required"):
-        build_context(run, [], "")
+        build_context(run, "")
 
 
 def test_tree_filters_unsafe_string_paths():
@@ -170,7 +170,7 @@ def test_tree_filters_unsafe_string_paths():
     run = _run("{{component:" + IID + "}}", [_component("workspace_tree", {
         "root": "session_workspace", "maxDepth": 2, "includeFiles": True, "maxEntries": 10,
     })], sources={IID: source})
-    built = build_context(run, [], "")
+    built = build_context(run, "")
     assert built.components[0].status == "ready"
     assert built.components[0].items == ("src/main.py",)
     assert built.messages[0].content == "Workspace paths: src/main.py"
@@ -181,7 +181,7 @@ def test_tree_rejects_non_session_workspace_root():
         "root": "workspace", "maxDepth": 2, "fileNames": ["AGENTS.md"], "maxEntries": 10,
     })])
     with pytest.raises(ContextBuildError, match="session_workspace"):
-        build_context(run, [], "")
+        build_context(run, "")
 
 
 @pytest.mark.parametrize("status", ["failed", "unavailable", "unknown"])
@@ -191,7 +191,7 @@ def test_tree_non_ready_resolver_states_fail_closed(status):
         "root": "session_workspace", "maxDepth": 2, "includeFiles": True, "maxEntries": 10,
     })], sources={IID: source})
     with pytest.raises(ContextBuildError):
-        build_context(run, [], "")
+        build_context(run, "")
 
 
 def test_ready_tree_without_entries_is_legally_empty():
@@ -199,7 +199,7 @@ def test_ready_tree_without_entries_is_legally_empty():
     run = _run("{{component:" + IID + "}}", [_component("workspace_tree", {
         "root": "session_workspace", "maxDepth": 2, "includeFiles": True, "maxEntries": 10,
     })], sources={IID: source})
-    result = build_context(run, [], "").components[0]
+    result = build_context(run, "").components[0]
     assert result.status == "empty" and result.items == ()
 
 
@@ -232,7 +232,7 @@ def test_history_budget_keeps_newest_complete_turns_only():
     run = _run("{{component:" + IID + "}}", [_component("conversation_history", {
         "selection": "all_within_budget", "maxTokens": 8, "includeCompaction": False,
     })], messages=history)
-    built = build_context(run, [], "", token_counter=_LengthCounter())
+    built = build_context(run, "", token_counter=_LengthCounter())
     assert [message.content for message in built.messages] == ["new", "reply"]
     assert built.components[0].truncated
     assert built.components[0].estimated_tokens == 8
@@ -249,7 +249,7 @@ def test_tool_history_budget_keeps_complete_call_result_pair():
         "selection": "all_within_budget", "maxTokens": 1000, "resultMode": "preview",
         "includeFailedCalls": True, "parameterPolicy": "approved_redaction",
     })], messages=history)
-    built = build_context(run, [], "", token_counter=_LengthCounter())
+    built = build_context(run, "", token_counter=_LengthCounter())
     assert [message.tool_call_id for message in built.messages if message.role == "tool"] == ["call-1", "call-2"]
 
 
@@ -260,7 +260,7 @@ def test_tool_history_max_calls_counts_calls_and_pairs_multi_call_message():
         "selection": "recent", "maxCalls": 1, "maxTokens": 1000, "resultMode": "preview",
         "includeFailedCalls": True, "parameterPolicy": "approved_redaction",
     })], messages=history)
-    built = build_context(run, [], "")
+    built = build_context(run, "")
     assert len(built.messages[0].tool_calls) == 1
     assert built.messages[0].tool_calls[0].call_id == "two"
     assert [message.tool_call_id for message in built.messages if message.role == "tool"] == ["two"]
@@ -272,7 +272,7 @@ def test_tool_history_requires_approved_redaction_policy():
         "includeFailedCalls": True, "parameterPolicy": "none",
     })])
     with pytest.raises(ContextBuildError):
-        build_context(run, [], "")
+        build_context(run, "")
 
 
 def test_tool_history_available_artifact_replaces_preview_and_keeps_statuses_separate():
@@ -287,7 +287,7 @@ def test_tool_history_available_artifact_replaces_preview_and_keeps_statuses_sep
         "selection": "recent", "maxTokens": 1000, "resultMode": "reference_when_available",
         "includeFailedCalls": True, "parameterPolicy": "approved_redaction",
     })], messages=history)
-    built = build_context(run, [], "")
+    built = build_context(run, "")
     assert built.components[0].items == ({
         "toolCallId": "c", "artifactRef": "opaque-ref", "artifactStatus": "available",
         "status": "failed", "truncated": True, "sizeBytes": 900,
@@ -312,7 +312,7 @@ def test_tool_history_non_available_artifact_falls_back_to_preview_with_diagnost
         "selection": "recent", "maxTokens": 1000, "resultMode": "reference_when_available",
         "includeFailedCalls": True, "parameterPolicy": "approved_redaction",
     })], messages=history)
-    built = build_context(run, [], "")
+    built = build_context(run, "")
     assert built.messages[1].content == "bounded preview"
     assert "opaque-ref" not in built.messages[1].content
     assert built.components[0].diagnostics == (f"artifact_{artifact_status}_preview_fallback",)
@@ -329,7 +329,7 @@ def test_tool_history_missing_artifact_status_falls_back_without_claiming_readab
         "selection": "recent", "maxTokens": 1000, "resultMode": "reference_when_available",
         "includeFailedCalls": True, "parameterPolicy": "approved_redaction",
     })], messages=history)
-    result = build_context(run, [], "")
+    result = build_context(run, "")
     assert result.messages[1].content == "bounded preview"
     assert result.components[0].diagnostics == ("artifact_unknown_preview_fallback",)
 
@@ -342,36 +342,6 @@ def test_tool_result_parser_keeps_artifact_status_separate():
     assert result.content == "bounded" and result.truncated
 
 
-def test_tool_definitions_honor_token_budget_and_report_actual_estimate():
-    class Tool:
-        def __init__(self, name):
-            self.spec = type("Spec", (), {"name": name, "description": "d", "input_schema": {}})()
-
-    run = _run("{{component:" + IID + "}}", [_component("tool_definitions", {
-        "selection": "all_authorized", "includeDescriptions": True, "includeSchemas": True,
-        "maxTools": 5, "maxTokens": 70,
-    })])
-    built = build_context(run, [Tool("one"), Tool("two")], "", token_counter=_LengthCounter())
-    assert len(built.components[0].items) == 1
-    assert built.components[0].truncated
-    assert built.components[0].estimated_tokens == _LengthCounter().estimate_messages(
-        [{"role": "system", "content": built.messages[0].content}]
-    )
-
-
-def test_tool_definitions_budget_empty_is_truncated_not_empty():
-    class Tool:
-        spec = type("Spec", (), {"name": "tool", "description": "desc", "input_schema": {}})()
-
-    run = _run("{{component:" + IID + "}}", [_component("tool_definitions", {
-        "selection": "all_authorized", "includeDescriptions": True, "includeSchemas": True,
-        "maxTools": 5, "maxTokens": 1,
-    })])
-    result = build_context(run, [Tool()], "", token_counter=_LengthCounter()).components[0]
-    assert result.status == "truncated" and result.truncated
-    assert "tool_definitions_budget_truncated" in result.diagnostics
-
-
 @pytest.mark.parametrize("status", ["missing", "unavailable", "failed"])
 def test_runtime_environment_preserves_non_ready_source_status(status):
     epoch = ContextEpoch("e", "", [], env_status=status, env_platform="must-not-leak")
@@ -380,9 +350,9 @@ def test_runtime_environment_preserves_non_ready_source_status(status):
     })], epoch=epoch)
     if status in {"failed", "unavailable"}:
         with pytest.raises(ContextBuildError, match=status):
-            build_context(run, [], "")
+            build_context(run, "")
     else:
-        built = build_context(run, [], "")
+        built = build_context(run, "")
         assert built.components[0].status == status
         assert not built.messages
 
@@ -393,7 +363,7 @@ def test_runtime_environment_unknown_fails_closed():
         "fields": ["platform"], "maxTokens": 100, "sourceStatus": "fresh",
     })], epoch=epoch)
     with pytest.raises(ContextBuildError, match="status is unknown"):
-        build_context(run, [], "")
+        build_context(run, "")
 
 
 def test_runtime_not_repository_is_ready_and_retains_source_status():
@@ -401,7 +371,7 @@ def test_runtime_not_repository_is_ready_and_retains_source_status():
     run = _run("{{component:" + IID + "}}", [_component("runtime_environment", {
         "fields": ["git"], "maxTokens": 100, "sourceStatus": "fresh",
     })], epoch=epoch)
-    result = build_context(run, [], "").components[0]
+    result = build_context(run, "").components[0]
     assert result.status == "ready"
     assert result.source["status"] == "not_repository"
 
@@ -410,7 +380,7 @@ def test_system_prompt_uses_only_safe_instructions_text():
     run = _run("{{component:" + IID + "}}", [_component("system_prompt", {
         "source": "agent", "includeAgentPrompt": True,
     })])
-    result = build_context(run, [], "").messages[0]
+    result = build_context(run, "").messages[0]
     assert result.content == "safe instructions"
 
 
@@ -418,7 +388,7 @@ def test_system_prompt_system_source_is_a_reference_not_a_duplicate():
     run = _run("{{component:" + IID + "}}", [_component("system_prompt", {
         "source": "system", "includeAgentPrompt": True,
     })])
-    result = build_context(run, [], "").components[0]
+    result = build_context(run, "").components[0]
     assert result.status == "ready"
     assert result.content == "platform instructions\nsafe instructions"
 
@@ -427,7 +397,7 @@ def test_system_source_without_agent_prompt_emits_only_platform_prompt():
     run = _run("{{component:" + IID + "}}", [_component("system_prompt", {
         "source": "system", "includeAgentPrompt": False,
     })])
-    built = build_context(run, [], "")
+    built = build_context(run, "")
     assert [message.content for message in built.messages] == ["platform instructions"]
 
 
@@ -435,7 +405,7 @@ def test_agent_source_without_agent_prompt_emits_nothing():
     run = _run("{{component:" + IID + "}}", [_component("system_prompt", {
         "source": "agent", "includeAgentPrompt": False,
     })])
-    result = build_context(run, [], "").components[0]
+    result = build_context(run, "").components[0]
     assert result.status == "empty" and result.content is None
 
 
@@ -444,7 +414,7 @@ def test_agent_system_prompt_without_safe_text_is_missing():
         "source": "agent", "includeAgentPrompt": True,
     })])
     run = ChatRunContext.from_request({"contextTemplateSnapshot": run.template_snapshot}, AgentContext("s"))
-    assert build_context(run, [], "").components[0].status == "missing"
+    assert build_context(run, "").components[0].status == "missing"
 
 
 def test_system_source_without_platform_text_is_missing_not_silent():
@@ -452,7 +422,7 @@ def test_system_source_without_platform_text_is_missing_not_silent():
         "source": "system", "includeAgentPrompt": False,
     })])
     run = ChatRunContext.from_request({"contextTemplateSnapshot": run.template_snapshot}, AgentContext("s"))
-    result = build_context(run, [], "").components[0]
+    result = build_context(run, "").components[0]
     assert result.status == "missing"
     assert result.diagnostics == ("platform_instructions_missing",)
 
@@ -463,14 +433,13 @@ def test_system_source_without_platform_text_is_missing_not_silent():
         ("text", {"text": "plain"}, None, {}, "ready"),
         ("system_prompt", {"source": "system", "includeAgentPrompt": False}, None, {}, "ready"),
         ("conversation_history", {"selection": "all_within_budget", "maxTokens": 50, "includeCompaction": True}, None, {}, "empty"),
-        ("tool_definitions", {"selection": "all_authorized", "includeDescriptions": True, "includeSchemas": True, "maxTools": 3, "maxTokens": 200}, None, {}, "empty"),
         ("workspace_tree", {"root": "session_workspace", "maxDepth": 2, "includeFiles": True, "maxEntries": 10}, None, {IID: {"status": "ready", "source": "runtime_workspace", "items": ["src"], "truncated": False, "diagnostics": []}}, "ready"),
         ("runtime_environment", {"fields": ["platform", "git"], "maxTokens": 120, "sourceStatus": "fresh"}, ContextEpoch("e", "", [], env_status="ok", env_platform="linux"), {}, "ready"),
     ],
 )
 def test_first_batch_component_resolution(kind, config, epoch, sources, expected_status):
     run = _run("{{component:" + IID + "}}", [_component(kind, config)], epoch=epoch, sources=sources)
-    result = build_context(run, [], "").components[0]
+    result = build_context(run, "").components[0]
     assert result.type == kind
     assert result.status == expected_status
 
@@ -512,7 +481,7 @@ def test_runtime_environment_renders_every_root_and_marks_the_working_root():
         "sourceStatus": "fresh",
     })], epoch=epoch)
 
-    result = build_context(run, [], "").components[0]
+    result = build_context(run, "").components[0]
     assert result.status == "ready"
     assert result.source["rootId"] == "root-a"
     assert result.items[0]["git"]["branch"] == "main"

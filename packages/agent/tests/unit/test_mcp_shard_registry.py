@@ -54,6 +54,10 @@ class FakeManager:
     async def reinitialize(self) -> None:
         self.reinitialize_calls += 1
 
+    async def discover_for_run(self, headers: dict[str, str], workspace_id: str | None = None) -> list[Any]:
+        self.run_discoveries = getattr(self, "run_discoveries", []) + [headers]
+        return list(self.tools)
+
 
 def build_registry(
     managers: dict[str, FakeManager],

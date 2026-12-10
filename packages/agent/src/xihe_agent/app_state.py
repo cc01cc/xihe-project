@@ -334,12 +334,27 @@ async def _get_mcp_tools(workspace_id: str | None) -> list[Any]:
     return shard.manager.tools
 
 
-async def _get_tools_for_mode(tool_mode: str, workspace_id: str | None) -> list[Any]:
+async def _get_tools_for_mode(
+    tool_mode: str,
+    workspace_id: str | None,
+    run_headers: dict[str, str] | None = None,
+) -> list[Any]:
     """Keep the pure chat path free of MCP discovery and tool construction."""
     if tool_mode == "none":
         return []
     if tool_mode == "workspace" and not workspace_id:
         raise RuntimeError("workspaceId is required for workspace tool mode")
+    if run_headers:
+        # task-2227: discovery under this Run's grant, not the shard's unscoped catalog.
+        try:
+            return await mcp_shard_registry.discover_for_run(workspace_id, run_headers)
+        except Exception as e:
+            logger.warning(
+                "[LIFECYCLE] service=agent event=mcp_run_discovery_failed workspaceId={} error={}",
+                workspace_id,
+                e,
+            )
+            raise RuntimeError("MCP workspace initialization failed") from e
     return await _get_mcp_tools(workspace_id)
 
 

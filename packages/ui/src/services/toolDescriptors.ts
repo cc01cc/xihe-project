@@ -59,6 +59,17 @@ export interface ToolDescriptorView {
     id: string;
     displayName: string;
     description: string;
+    /**
+     * task-2229: optional catalog metadata mirrored from CP `_meta["xihe/catalog"]`. Names match
+     * the CP keys exactly (`loading` / `risk`, bilingual maps); absent fields are never inferred
+     * as "low" or "eager".
+     */
+    namespace?: string;
+    loading?: string;
+    alwaysLoad?: boolean;
+    risk?: string;
+    displayNameI18n?: { en?: string; zh?: string };
+    descriptionI18n?: { en?: string; zh?: string };
     source: "RUNTIME" | "MCP";
     parameterSchema: ToolParameterSchema;
     instanceDefaults: Record<string, unknown>;

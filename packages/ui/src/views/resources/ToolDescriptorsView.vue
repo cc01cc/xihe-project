@@ -7,7 +7,7 @@ import { toast } from "vue-sonner";
 
 import { presentCauseError } from "../../lib/errorMessages";
 import { useAuthStore } from "../../stores/auth";
-import { Badge } from "../../components/ui/badge";
+import { Badge, StatusBadge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
 import SettingsErrorSurface from "../../components/settings/SettingsErrorSurface.vue";
@@ -15,6 +15,7 @@ import MotionStateIcon from "../../components/MotionStateIcon.vue";
 import ToolDescriptorHeader from "./ToolDescriptorHeader.vue";
 import ToolDescriptorParameterRow from "./ToolDescriptorParameterRow.vue";
 import { useToolDescriptorPresentation } from "./toolDescriptorPresentation";
+import { groupToolsByNamespace } from "../../services/toolCatalog";
 import {
     listSessionToolDescriptors,
     listToolDescriptors,
@@ -110,8 +111,45 @@ const selectedParameters = computed(() =>
     selected.value ? parameterProperties(selected.value) : [],
 );
 
-const { parameterName, toolDisplayName, toolDescription, capabilityLabel } =
-    useToolDescriptorPresentation();
+const {
+    parameterName,
+    toolDisplayName,
+    toolDescription,
+    capabilityLabel,
+    namespaceLabel,
+    loadPolicy,
+    riskLevel,
+} = useToolDescriptorPresentation();
+
+const namespaceGroups = computed(() => groupToolsByNamespace(descriptors.value));
+
+const LOAD_POLICY_LABEL_KEYS = {
+    eager: "resources.toolDescriptors.loadEager",
+    deferred: "resources.toolDescriptors.loadDeferred",
+    alwaysLoad: "resources.toolDescriptors.loadAlwaysLoad",
+} as const;
+
+const RISK_LABEL_KEYS = {
+    low: "resources.toolDescriptors.riskLow",
+    medium: "resources.toolDescriptors.riskMedium",
+    high: "resources.toolDescriptors.riskHigh",
+    critical: "resources.toolDescriptors.riskCritical",
+    unknown: "resources.toolDescriptors.riskUnknown",
+} as const;
+
+const LOAD_POLICY_TONES = {
+    eager: "neutral",
+    deferred: "info",
+    alwaysLoad: "accent",
+} as const;
+
+const RISK_TONES = {
+    low: "neutral",
+    medium: "warning",
+    high: "danger",
+    critical: "danger",
+    unknown: "neutral",
+} as const;
 
 function resetDrafts(descriptor: ToolDescriptorView | null): void {
     if (!descriptor) {
@@ -273,35 +311,66 @@ onMounted(() => {
                     >
                         {{ t("resources.toolDescriptors.empty") }}
                     </div>
-                    <div v-else class="space-y-1">
-                        <button
-                            v-for="descriptor in descriptors"
-                            :key="descriptor.id"
-                            type="button"
-                            :data-testid="`tool-descriptor-row-${descriptor.id}`"
-                            :title="toolDescription(descriptor)"
-                            :aria-current="selectedId === descriptor.id ? 'true' : undefined"
-                            aria-controls="tool-descriptor-detail"
-                            class="flex w-full items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors hover:bg-muted"
-                            :class="selectedId === descriptor.id ? 'bg-muted' : ''"
-                            @click="selectDescriptor(descriptor)"
+                    <div v-else class="space-y-3">
+                        <section
+                            v-for="group in namespaceGroups"
+                            :key="group.namespace"
+                            :data-testid="`tool-descriptor-group-${group.namespace}`"
+                            class="space-y-1"
                         >
-                            <span class="min-w-0">
-                                <span class="block truncate font-medium">{{
-                                    toolDisplayName(descriptor)
+                            <header
+                                class="flex items-center justify-between gap-2 px-2 text-[11px] text-muted-foreground"
+                            >
+                                <span class="truncate font-medium">{{ group.namespace }}</span>
+                                <span class="shrink-0">{{
+                                    t("resources.toolDescriptors.groupCount", {
+                                        count: group.tools.length,
+                                    })
                                 }}</span>
-                                <code class="block truncate text-[10px] text-muted-foreground">
-                                    {{ descriptor.id }}
-                                </code>
-                                <span class="block truncate text-muted-foreground">
-                                    {{ toolDescription(descriptor) }}
+                            </header>
+                            <button
+                                v-for="descriptor in group.tools"
+                                :key="descriptor.id"
+                                type="button"
+                                :data-testid="`tool-descriptor-row-${descriptor.id}`"
+                                :title="toolDescription(descriptor)"
+                                :aria-current="selectedId === descriptor.id ? 'true' : undefined"
+                                aria-controls="tool-descriptor-detail"
+                                class="flex w-full items-start justify-between gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors hover:bg-muted"
+                                :class="selectedId === descriptor.id ? 'bg-muted' : ''"
+                                @click="selectDescriptor(descriptor)"
+                            >
+                                <span class="min-w-0">
+                                    <span class="block truncate font-medium">{{
+                                        toolDisplayName(descriptor)
+                                    }}</span>
+                                    <code class="block truncate text-[10px] text-muted-foreground">
+                                        {{ descriptor.id }}
+                                    </code>
+                                    <span class="line-clamp-2 text-muted-foreground">
+                                        {{ toolDescription(descriptor) }}
+                                    </span>
+                                    <span class="mt-1 flex flex-wrap items-center gap-1">
+                                        <StatusBadge
+                                            :tone="LOAD_POLICY_TONES[loadPolicy(descriptor)]"
+                                            :label="
+                                                t(LOAD_POLICY_LABEL_KEYS[loadPolicy(descriptor)])
+                                            "
+                                            :data-testid="`tool-descriptor-load-${descriptor.id}`"
+                                        />
+                                        <StatusBadge
+                                            :tone="RISK_TONES[riskLevel(descriptor)]"
+                                            :label="t(RISK_LABEL_KEYS[riskLevel(descriptor)])"
+                                            :data-testid="`tool-descriptor-risk-${descriptor.id}`"
+                                        />
+                                    </span>
                                 </span>
-                            </span>
-                            <span class="flex shrink-0 items-center gap-1">
-                                <Badge variant="secondary">{{ descriptor.source }}</Badge>
-                                <ChevronRight class="size-3.5" aria-hidden="true" />
-                            </span>
-                        </button>
+                                <span class="flex shrink-0 items-center gap-1">
+                                    <Badge variant="secondary">{{ descriptor.source }}</Badge>
+                                    <ChevronRight class="size-3.5" aria-hidden="true" />
+                                </span>
+                            </button>
+                        </section>
                     </div>
                 </CardContent>
             </Card>
@@ -330,6 +399,24 @@ onMounted(() => {
                                 levels: selected.configurableLevels.join(", "),
                             })
                         }}</span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1">
+                        <StatusBadge
+                            tone="neutral"
+                            :label="namespaceLabel(selected)"
+                            :data-testid="'tool-descriptor-detail-namespace'"
+                        />
+                        <StatusBadge
+                            :tone="LOAD_POLICY_TONES[loadPolicy(selected)]"
+                            :label="t(LOAD_POLICY_LABEL_KEYS[loadPolicy(selected)])"
+                            :data-testid="'tool-descriptor-detail-load'"
+                        />
+                        <StatusBadge
+                            :tone="RISK_TONES[riskLevel(selected)]"
+                            :label="t(RISK_LABEL_KEYS[riskLevel(selected)])"
+                            :data-testid="'tool-descriptor-detail-risk'"
+                        />
                     </div>
 
                     <div

@@ -1,0 +1,3 @@
+# Standalone spike root: do not join the workspace at one/.
+packages: []
+onlyBuiltDependencies: []

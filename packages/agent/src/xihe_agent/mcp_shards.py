@@ -241,6 +241,16 @@ class ShardedMcpRegistry:
             )
             return self._shards[workspace_id]
 
+    async def discover_for_run(self, workspace_id: str, headers: dict[str, str]) -> list[Any]:
+        """Discover tools under this Run's grant headers without replacing the shared shard.
+
+        The shard still owns the connection for `tools/call`; this Run gets its own tool table so
+        a grant read at admission cannot be widened by a neighbouring Session's discovery.
+        """
+        shard = await self.get_or_create(workspace_id)
+        self.touch(workspace_id)
+        return await shard.manager.discover_for_run(headers, workspace_id=workspace_id)
+
     async def reinitialize(self, workspace_id: str | None = None) -> list[str]:
         """Re-discover one shard (given) or every shard (spec §3.5)."""
         if workspace_id:

@@ -1,7 +1,6 @@
 """Component rendering split out of `builder.py`."""
 
 import contextlib
-import json
 import re
 import uuid
 from dataclasses import replace
@@ -45,7 +44,6 @@ def _config(
 def _render(  # noqa: C901, PLR0915
     component: dict[str, Any],
     run: ChatRunContext,
-    tools: list[Any],
     token_counter: Any,
 ) -> tuple[ComponentResult, list[TextMessage]]:
     kind, iid = component["type"], component["instanceId"]
@@ -259,30 +257,6 @@ def _render(  # noqa: C901, PLR0915
             diagnostics = tuple(artifact_diagnostics)
         messages.extend(history)
         status = "truncated" if cut else "ready" if history else "empty"
-    elif kind == "tool_definitions":
-        cfg = _config(component, ("selection", "includeDescriptions", "includeSchemas", "maxTools", "maxTokens"), {"selection": {"all_authorized"}})
-        authorized = [{"name": t.spec.name, "description": t.spec.description if cfg["includeDescriptions"] else "", "schema": t.spec.input_schema if cfg["includeSchemas"] else {}} for t in tools]
-        had_tools = bool(authorized)
-        if isinstance(cfg["maxTools"], int) and len(authorized) > cfg["maxTools"]:
-            authorized = authorized[: max(0, cfg["maxTools"])]
-            status = "truncated"
-            cut = True
-            diagnostics = ("tool_definitions_max_tools_reached",)
-        budget = max(0, cfg["maxTokens"])
-        while authorized:
-            content = "Authorized tools: " + json.dumps(authorized, ensure_ascii=False)
-            if _tokens([TextMessage("system", content)], token_counter) <= budget:
-                break
-            authorized.pop()
-            status = "truncated"
-            cut = True
-            diagnostics = (*diagnostics, "tool_definitions_budget_truncated")
-        items = tuple(authorized)
-        content = "Authorized tools: " + json.dumps(authorized, ensure_ascii=False) if authorized else ""
-        if content:
-            messages.append(TextMessage("system", content))
-        if not authorized:
-            status = "truncated" if had_tools else "empty"
     elif kind in {"workspace_tree", "agents_md_tree"}:
         required = ("root", "maxDepth", "maxEntries") if kind == "workspace_tree" else ("root", "maxDepth", "fileNames", "maxEntries")
         cfg = _config(component, required)

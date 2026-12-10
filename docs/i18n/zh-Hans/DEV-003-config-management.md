@@ -6,7 +6,7 @@ sidebar_group: "开发指南"
 sidebar_order: 3
 status: active
 created: 2026-05-28
-updated: 2026-12-09
+updated: 2026-12-10
 doc_type: architecture
 ---
 
@@ -60,6 +60,7 @@ Session 面是运行时子集，不是所有声明键：
 - `context-templates.*`、`job-policy.*`、`mcp.*` 不进入会话编辑器。
 - `agent-config.defaultParticipants` / `defaultAgentPrincipalId` 是创建期事实，不属于会话运行配置。
 - `model-config.templates` / `connectionDefaultTemplates` / `providerModelBindings` 由模板解析链承接，不属于会话运行参数。
+- `context-templates` 的 `tool_definitions` 组件已删除（task-2231）：它没有 producer、没有生产渲染调用，写回 schema 会被 400 拒绝。
 
 ### 1.2 工作区配置走工作区作用域路由
 

@@ -40,6 +40,29 @@ sequenceDiagram
 
 `tools/list` 的合并、tool→server 映射和 sticky alias 由 CP 拥有；`tools/call` 按 system/stdio/remote 三路路由。映射失效、server unavailable、unknown tool、MCP error 和 policy deny 必须显式返回，不得静默使用另一 Workspace 或默认 backend。
 
+### 2.1 目录元数据与稳定桥（task-2227）
+
+每个 `tools/list` 条目 MUST 携带 `_meta.xihe/catalog`，字段固定：
+
+| 字段 | 取值 | 说明 |
+|---|---|---|
+| `namespace` | `core` / `cp` / `mcp:<serverId>` | 目录分组；不是第二套工具 id |
+| `loading` | `eager` / `deferred` | Agent 首轮 schema 的唯一判据 |
+| `alwaysLoad` | boolean | 命中的媒体命名空间或白名单工具跳过 deferred |
+| `risk` | `low` / `medium` / `high` / `critical` | 按 tool face 推导 |
+| `displayName` | `{en, zh}` | 展示名；调用名仍是 `name` |
+| `description` | `{en, zh}` | 展示描述；`tool_search` 返回英文原文与 schema |
+
+Agent MUST 把这一个 `tools/list` 当作唯一目录。开启稳定桥时：
+
+- `tools[]` 只声明 `eager` 工具加 `tool_search`、`tool_call`；`deferred` schema MUST NOT 进首轮声明。
+- `tool_search(query, limit<=20)` 只检索本 Run 冻结的有效集合，schema 与 `schemaFingerprint` 作为工具输出返回，不改 `tools[]`。
+- `tool_call(name, arguments, schemaFingerprint)` 只接受本 Run 已搜索到的 `deferred` 工具；指纹不符 MUST 拒绝并要求重搜。
+- `tool_call` MUST 复用普通 CP `tools/call` 链路（policy、approval、audit、lineage），不得旁路。
+- `toolMode=none` 时两者都不注入；关闭开关回退全量工具表。
+
+当前开关是单点环境变量 `XIHE_TOOL_SEARCH_ENABLED`（默认开）。
+
 完整 JSON-RPC schema、协议版本和错误字段以 MCP wire implementation、OpenAPI/inventory 和 Runtime tests 为准。
 
 ## 3. 工具面与门禁（G8 只读工具）

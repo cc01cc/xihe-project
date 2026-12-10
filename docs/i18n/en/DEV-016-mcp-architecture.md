@@ -94,6 +94,16 @@ Agent → CP /mcp
   CP → Agent: Return merged tool list
 ```
 
+**Catalog metadata and stable bridge (task-2227).** Each `tools/list` entry carries
+`_meta.xihe/catalog`: `namespace` (`core` / `cp` / `mcp:<serverId>`), `loading` (`eager` / `deferred`),
+`alwaysLoad`, `risk`, and bilingual `displayName` / `description`. There is no second tool table.
+With the bridge on, the provider's first `tools[]` contains only eager tools plus `tool_search` and
+`tool_call`; deferred schemas are returned as `tool_search` output and invoked through `tool_call`
+after re-checking a per-Run schema fingerprint. Both bridge entries reuse ordinary CP `tools/call`
+(policy, approval, audit, lineage) and are absent when `toolMode=none`. The single kill switch is
+`XIHE_TOOL_SEARCH_ENABLED` (default on; false falls back to the full table). Contract:
+[`spec/protocol/mcp.md`](../../../spec/protocol/mcp.md) §2.1.
+
 ### 3.2. Tool Invocation (tools/call)
 
 ```

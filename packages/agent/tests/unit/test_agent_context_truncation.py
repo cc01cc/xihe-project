@@ -66,7 +66,7 @@ def _history(count: int) -> list[TextMessage]:
 
 
 def test_builder_component_carries_the_inbound_truncation() -> None:
-    built = build_context(_run(_history(DEFAULT_MAX_MESSAGES + 500)), [], "current")
+    built = build_context(_run(_history(DEFAULT_MAX_MESSAGES + 500)), "current")
     component = built.components[0]
     assert component.truncation is not None
     assert component.truncation["droppedMessages"] == 500
@@ -79,7 +79,7 @@ def test_builder_component_carries_the_inbound_truncation() -> None:
 
 
 def test_builder_component_has_no_truncation_when_under_the_cap() -> None:
-    built = build_context(_run(_history(3)), [], "current")
+    built = build_context(_run(_history(3)), "current")
     assert built.components[0].truncation is None
 
 

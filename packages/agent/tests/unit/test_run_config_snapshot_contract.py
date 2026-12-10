@@ -89,7 +89,7 @@ async def _ready() -> None:
 
 
 def test_supervisor_gate_uses_run_snapshot_not_process_global(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def _tools(tool_mode: str, workspace_id: str | None) -> list[Any]:
+    async def _tools(tool_mode: str, workspace_id: str | None, run_headers: dict[str, str] | None = None) -> list[Any]:
         return []
 
     monkeypatch.setattr(chat_api, "_get_tools_for_mode", _tools)

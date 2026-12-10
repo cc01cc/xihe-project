@@ -67,7 +67,10 @@ LLM 编排、工具调用、RAG 上下文消费 — Python Agent 服务。基于
 - **Streaming and logs**：流式 token 不得因 end-event fallback 重复；日志必须脱敏 `Authorization`，不得记录 token 内容。
 - **Approval/grant**：CP gate 后仅可对同一 request id 等待并重试一次；grant 必须绑定同一工具及 canonical arguments SHA-256；
   错配、过期、复用、重复 gate 或传输失败均 fail-closed。不可用截断 preview 授权。
-- **Workspace binding**：`toolMode=none` 不初始化 MCP；workspace 模式必须按请求 Workspace 加载，发现结果不得跨 Workspace 复用。
+- **Workspace binding**：`toolMode=none` 不初始化 MCP；workspace 按请求加载，发现结果不得跨 Workspace 复用。
+- **工具目录与稳定桥**：`tools/list` 唯一目录；`_meta.xihe/catalog` 定 `eager`/`deferred`。
+  首轮只含 eager 与 `tool_search`/`tool_call`；deferred 先搜再经 `tool_call` 走 CP 审批。
+  `XIHE_TOOL_SEARCH_ENABLED` 默认开。
 - **Tool visibility and tests**：`apply_patch` 是 Gateway-public mutation，必须走正常 approval；legacy snapshot 工具已移除。 Agent 变更至少运行下列测试，并按影响范围补跑 `uv run ruff check src/`
   与 `uv run mypy src/`：
 

@@ -85,6 +85,7 @@ from xihe_agent.llm.base import LLMConfig, parse_model_params
 from xihe_agent.llm.error_classification import LLM_PROVIDER_UNREACHABLE
 from xihe_agent.llm.vision_render import fetch_image_data_urls, normalize_image_refs
 from xihe_agent.run_overrides import _retired_run_override_fields
+from xihe_agent.tool_catalog import assemble_declared_tools
 
 router = APIRouter()
 router.include_router(observability.router)
@@ -466,7 +467,13 @@ async def chat(request: Request):
         try:
             rag_observation: dict[str, Any] = {"phase": "rag", "state": rag_state}
             yield render_sse(event_key.STATUS.key, correlated_data(rag_observation))
-            mcp_tools = await _get_tools_for_mode(tool_mode, workspace_id)
+            # task-2227: a workspace Run discovers under its own frozen grant headers; the
+            # shared shard's unscoped list must never widen one Session with another's tools.
+            run_headers = {
+                "X-Session-Id": session_id,
+                "X-Chat-Run-Id": run_id,
+            }
+            mcp_tools = await _get_tools_for_mode(tool_mode, workspace_id, run_headers)
             # PLAN-0590 (decision #4): supervisor support is a run-scoped decision,
             # read from the frozen snapshot instead of an import-time global.
             if config_snapshot.get_bool("agent-config", "useSupervisor") and tool_mode == "workspace":
@@ -504,8 +511,10 @@ async def chat(request: Request):
                 # expose a local tool face that reads provider credentials or
                 # performs provider egress outside CP policy/budget/audit.
                 all_tools = [] if tool_mode == "none" else [approval_tool, user_question_tool]
+                # task-2227: with the stable bridge on, only eager CP tools are declared; deferred
+                # ones remain in the same catalogue and are reached through tool_search/tool_call.
                 if mcp_tools:
-                    all_tools = list(mcp_tools) + all_tools
+                    all_tools = assemble_declared_tools(mcp_tools, context) + all_tools
                 # task-82 (D-1884): CP-owned conditional faces are granted at this assembly
                 # point, because this list (and the ToolSpec rows derived from it) is what the
                 # outbound provider request is built from. Granting them inside the runner made

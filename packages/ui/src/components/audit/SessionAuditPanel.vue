@@ -6,6 +6,7 @@ import { useAuditStore } from "../../stores/audit";
 import { formatDateTime } from "../../lib/dateFormat";
 import type { AuditEntry } from "@/types";
 import AuditTracePanel from "./AuditTracePanel.vue";
+import ToolChainPanel from "./ToolChainPanel.vue";
 import { onSessionSignals } from "../../features/workspace/chat/sessionEvents";
 import {
     SESSION_AUDIT_TYPES,
@@ -235,6 +236,9 @@ function time(value?: string | null): string {
                     />
                 </li>
             </ul>
+            <div class="mt-4 border-t pt-4">
+                <ToolChainPanel :entries="entries" :loading="auditStore.loading" />
+            </div>
         </template>
     </section>
 </template>

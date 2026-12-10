@@ -170,6 +170,10 @@ describe("task-2210 SessionAgentGrantPanel", () => {
         expect(wrapper.get('[data-testid="session-agent-grant-file-root-note"]').text()).toContain(
             "Exactly one root",
         );
+        expect(wrapper.get('[data-testid="session-agent-grant-layers"]').text()).toContain(
+            "This session's final grant",
+        );
+        expect(summary.text()).toContain("2 MCP servers enabled by the workspace");
         expect(
             wrapper.find('[data-testid="session-agent-grant-mode-fileRoot-inherit"]').exists(),
         ).toBe(false);
@@ -223,18 +227,20 @@ describe("task-2210 SessionAgentGrantPanel", () => {
                 expect(table.element.parentElement?.className).toContain("overflow-x-auto");
 
                 const headers = table.findAll("thead th");
-                expect(headers).toHaveLength(4);
+                expect(headers).toHaveLength(5);
                 expect(headers.map((header) => header.attributes("style"))).toEqual([
-                    "width: 20%;",
-                    "width: 28%;",
-                    "width: 22%;",
-                    "width: 30%;",
+                    "width: 16%;",
+                    "width: 24%;",
+                    "width: 16%;",
+                    "width: 18%;",
+                    "width: 26%;",
                 ]);
                 const headerText = headers.map((header) => header.text());
                 expect(headerText).toEqual([
                     "Resource",
                     "Effective",
                     "Source layer",
+                    "Upper boundary",
                     "Narrowed by",
                 ]);
                 wrapper.unmount();

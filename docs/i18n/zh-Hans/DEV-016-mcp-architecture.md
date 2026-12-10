@@ -46,6 +46,15 @@ flowchart LR
 6. pre-dispatch 过三道闸：上下文、授权、策略。
 7. 通过后派发，结果走统一信封。
 
+目录元数据与稳定桥（task-2227）：每个 `tools/list` 条目携带 `_meta.xihe/catalog`，
+字段为 `namespace`（`core` / `cp` / `mcp:<serverId>`）、`loading`（`eager` / `deferred`）、
+`alwaysLoad`、`risk` 与中英 `displayName` / `description`。不另建工具表。
+开启稳定桥时，首轮 `tools[]` 只含 eager 工具与 `tool_search`、`tool_call`；
+deferred 的 schema 只作为 `tool_search` 输出返回，调用前必须核对本 Run 的 schema 指纹。
+两者复用普通 CP `tools/call`（策略、审批、审计、lineage）；`toolMode=none` 时都不注入。
+单点开关是 `XIHE_TOOL_SEARCH_ENABLED`（默认开；false 回退全量表）。
+接口正文见 [`spec/protocol/mcp.md`](../../../spec/protocol/mcp.md) §2.1。
+
 ## 3. 工具命名
 
 系统工具使用原名，例如 `read_file`。stdio 或 remote 工具发生冲突时，加 `serverId__tool` 前缀。

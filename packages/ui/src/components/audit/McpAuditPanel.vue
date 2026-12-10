@@ -6,6 +6,7 @@ import { useAuditStore } from "../../stores/audit";
 import { formatDateTime } from "../../lib/dateFormat";
 import type { AuditEntry } from "@/types";
 import AuditTracePanel from "./AuditTracePanel.vue";
+import ToolChainPanel from "./ToolChainPanel.vue";
 import { auditEntryTitle, auditLoadState, type AuditLoadState } from "./auditPresentation";
 
 /**
@@ -214,5 +215,8 @@ function time(value?: string | null): string {
                 />
             </li>
         </ul>
+        <div v-if="state === 'ready' || state === 'empty'" class="border-t pt-3">
+            <ToolChainPanel :entries="rows" :loading="loading" />
+        </div>
     </section>
 </template>

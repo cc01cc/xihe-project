@@ -275,4 +275,42 @@ describe("ToolDescriptorsView", () => {
         expect(service.listToolDescriptors).toHaveBeenCalled();
         expect(service.listWorkspaceToolDescriptors).not.toHaveBeenCalled();
     });
+
+    it("task-2229 groups by namespace and shows load/risk badges", async () => {
+        const service = await import("../../../services/toolDescriptors");
+        const mcpDescriptor: ToolDescriptorView = {
+            ...descriptor,
+            id: "github__create_issue",
+            displayName: "github__create_issue",
+            description: "Create an issue",
+            source: "MCP",
+            capabilityAtom: "action:write",
+            loading: "deferred",
+            risk: "high",
+        };
+        vi.mocked(service.listToolDescriptors).mockResolvedValue([
+            descriptor,
+            mcpDescriptor,
+            { ...descriptor, id: "github__search_issues", displayName: "github__search_issues" },
+        ]);
+
+        const wrapper = await mountView();
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="tool-descriptor-group-builtin"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="tool-descriptor-group-github"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="tool-descriptor-group-github"]').text()).toContain("2");
+        expect(
+            wrapper.get('[data-testid="tool-descriptor-load-github__create_issue"]').text(),
+        ).toBe(i18n.global.t("resources.toolDescriptors.loadDeferred"));
+        expect(
+            wrapper.get('[data-testid="tool-descriptor-risk-github__create_issue"]').text(),
+        ).toBe(i18n.global.t("resources.toolDescriptors.riskHigh"));
+        expect(wrapper.get('[data-testid="tool-descriptor-load-execute_command"]').text()).toBe(
+            i18n.global.t("resources.toolDescriptors.loadEager"),
+        );
+        expect(wrapper.get('[data-testid="tool-descriptor-risk-execute_command"]').text()).toBe(
+            i18n.global.t("resources.toolDescriptors.riskUnknown"),
+        );
+    });
 });

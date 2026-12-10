@@ -903,6 +903,13 @@ export interface AuditEntry {
     scope?: string | null;
     cancelReason?: string | null;
     toolCallId?: string | null;
+    /**
+     * task-2229: optional catalog metadata for the tool-search chain. CP emits these only when
+     * the call was made through `tool_search` / `tool_call`; the UI must treat them as optional.
+     */
+    toolName?: string | null;
+    searchQuery?: string | null;
+    schemaFingerprint?: string | null;
     approvalRequestId?: string | null;
     terminalOutcome?: string | null;
     createdAt?: string | null;

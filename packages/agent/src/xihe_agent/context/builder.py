@@ -21,7 +21,7 @@ from xihe_agent.interfaces.message import TextMessage
 _MARKER = re.compile(r"\{\{component:([^{}]+)\}\}")
 
 
-def build_context(run: ChatRunContext, tools: list[Any], current_prompt: str, token_counter: Any = None) -> BuildContext:
+def build_context(run: ChatRunContext, current_prompt: str, token_counter: Any = None) -> BuildContext:
     template = run.template_snapshot["template"]
     document = template.get("document")
     components = {str(uuid.UUID(item["instanceId"])).lower(): item for item in template["components"]}
@@ -55,7 +55,7 @@ def build_context(run: ChatRunContext, tools: list[Any], current_prompt: str, to
             if value:
                 messages.append(TextMessage("system", value))
             continue
-        result, resolved = _render(components[value], run, tools, token_counter)
+        result, resolved = _render(components[value], run, token_counter)
         results.append(result)
         messages.extend(resolved)
     if current_prompt:

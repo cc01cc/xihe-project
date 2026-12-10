@@ -15036,7 +15036,7 @@ components:
       required: [instanceId, type, enabled, config]
       properties:
         instanceId: { type: string, format: uuid }
-        type: { type: string, enum: [text, system_prompt, root_agents_md, conversation_history, tool_history, tool_definitions, workspace_tree, agents_md_tree, runtime_environment, agent_memory, skill_catalog] }
+        type: { type: string, enum: [text, system_prompt, root_agents_md, conversation_history, tool_history, workspace_tree, agents_md_tree, runtime_environment, agent_memory, skill_catalog] }
         enabled: { type: boolean }
         config: { type: object, additionalProperties: true, description: 'Type-specific shape validated by config-schemas/context-templates.json at write time.' }
     ContextTemplateRevision:

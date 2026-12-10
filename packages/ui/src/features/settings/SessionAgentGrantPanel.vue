@@ -6,6 +6,12 @@ import { toast } from "vue-sonner";
 import { request, workspaceHeaders } from "@/composables/api";
 import { presentCauseError } from "@/lib/errorMessages";
 import { shortId } from "@/lib/shortId";
+import {
+    parseCatalogMetadata,
+    toolLoadPolicy,
+    toolNamespace,
+    toolRisk,
+} from "@/services/toolCatalog";
 import { useAuthStore } from "@/stores/auth";
 import type { components } from "@/types/generated/openapi";
 import { Alert } from "@/components/ui/alert";
@@ -40,16 +46,22 @@ interface GrantSummaryRow {
     effective: string;
     source: string;
     narrowed: string;
+    /** task-2229: the upper-layer boundary this field was checked against. */
+    boundary: string;
 }
 
 interface McpToolRow {
     name: string;
     description: string;
+    namespace?: string;
+    loading?: string;
+    alwaysLoad?: boolean;
+    risk?: string;
 }
 
 interface McpToolsEnvelope {
     result?: {
-        tools?: Array<{ name?: unknown; description?: unknown }>;
+        tools?: Array<McpToolRow & { name?: unknown; description?: unknown }>;
     };
     error?: { message?: unknown };
 }
@@ -92,22 +104,27 @@ const summaryColumns = computed<readonly TableColumn<GrantSummaryRow>[]>(() => [
     {
         key: "label",
         label: t("sessionSettings.grantColumnResource"),
-        width: "20%",
+        width: "16%",
     },
     {
         key: "effective",
         label: t("sessionSettings.grantColumnEffective"),
-        width: "28%",
+        width: "24%",
     },
     {
         key: "source",
         label: t("sessionSettings.grantColumnSource"),
-        width: "22%",
+        width: "16%",
+    },
+    {
+        key: "boundary",
+        label: t("sessionSettings.grantColumnBoundary"),
+        width: "18%",
     },
     {
         key: "narrowed",
         label: t("sessionSettings.grantColumnNarrowed"),
-        width: "30%",
+        width: "26%",
     },
 ]);
 
@@ -213,7 +230,20 @@ function optionLabel(field: GrantField, id: string): string {
 
 function optionDetail(field: GrantField, id: string): string {
     if (field === "toolNames") {
-        return toolCatalog.value.find((tool) => tool.name === id)?.description ?? "";
+        const tool = toolCatalog.value.find((item) => item.name === id);
+        if (!tool) return "";
+        const namespace = toolNamespace({ id: tool.name, namespace: tool.namespace });
+        const policy = toolLoadPolicy(tool);
+        const loadLabel = t(
+            policy === "deferred"
+                ? "sessionSettings.grantToolLoadDeferred"
+                : policy === "alwaysLoad"
+                  ? "sessionSettings.grantToolLoadAlways"
+                  : "sessionSettings.grantToolLoadEager",
+        );
+        const risk = t(`sessionSettings.grantToolRisk_${toolRisk(tool)}`);
+        const detail = tool.description ? `${tool.description} · ` : "";
+        return `${detail}${namespace} · ${loadLabel} · ${risk}`;
     }
     return id;
 }
@@ -268,6 +298,27 @@ function narrowedText(field: GrantField): string {
     return t("sessionSettings.grantInheritedFromPool", { count: effective });
 }
 
+/**
+ * task-2229: name the boundary the session selection was validated against. `available` is the
+ * already-intersected pool CP exposes (workspace pool ∩ Agent template baseline for Skills),
+ * so the UI never recomputes the intersection itself.
+ */
+function boundaryText(field: GrantField): string {
+    if (!view.value) return "";
+    const pool = poolFor(field).length;
+    if (field === "skillIds") {
+        return t("sessionSettings.grantBoundarySkills", { count: pool });
+    }
+    if (field === "credentialIds") {
+        return t("sessionSettings.grantBoundaryCredentials", { count: pool });
+    }
+    if (field === "toolNames") {
+        const servers = view.value.mcpServers.length;
+        return t("sessionSettings.grantBoundaryTools", { count: pool, servers });
+    }
+    return t("sessionSettings.grantBoundaryMcp", { count: pool });
+}
+
 function fileRootLabel(): string {
     const rootId = view.value?.fileRoot.rootId ?? "";
     if (!rootId) return t("sessionSettings.grantNone");
@@ -283,6 +334,7 @@ const summaryRows = computed<GrantSummaryRow[]>(() => {
             label: t(FIELD_LABEL_KEYS[field]),
             effective: effectiveText(field),
             source: sourceLabel(sourceFor(field)),
+            boundary: boundaryText(field),
             narrowed: narrowedText(field),
         })),
         {
@@ -290,6 +342,7 @@ const summaryRows = computed<GrantSummaryRow[]>(() => {
             label: t("sessionSettings.grantFileRoot"),
             effective: fileRootLabel(),
             source: sourceLabel(view.value.fileRoot.source),
+            boundary: t("sessionSettings.grantBoundaryFileRoot"),
             narrowed: t("sessionSettings.grantFileRootSingleRoot"),
         },
     ];
@@ -449,11 +502,15 @@ async function loadToolCatalog(sessionId: string, generation: number): Promise<v
         toolCatalog.value = Array.isArray(rows)
             ? rows.flatMap((entry) => {
                   if (typeof entry?.name !== "string" || !entry.name) return [];
+                  const meta = parseCatalogMetadata(entry);
                   return [
                       {
                           name: entry.name,
                           description:
-                              typeof entry.description === "string" ? entry.description : "",
+                              meta.descriptionI18n?.zh?.trim() ||
+                              meta.descriptionI18n?.en?.trim() ||
+                              (typeof entry.description === "string" ? entry.description : ""),
+                          ...meta,
                       },
                   ];
               })
@@ -554,6 +611,22 @@ watch(
                     {{ t("sessionSettings.grantAgentScope") }}
                 </p>
                 <p class="text-muted-foreground">{{ t("sessionSettings.grantDescription") }}</p>
+                <ol
+                    class="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground"
+                    data-testid="session-agent-grant-layers"
+                >
+                    <li>{{ t("sessionSettings.grantLayerInstance") }}</li>
+                    <li aria-hidden="true">›</li>
+                    <li>{{ t("sessionSettings.grantLayerWorkspace") }}</li>
+                    <li aria-hidden="true">›</li>
+                    <li>{{ t("sessionSettings.grantLayerAgent") }}</li>
+                    <li aria-hidden="true">›</li>
+                    <li class="font-medium text-foreground">
+                        {{ t("sessionSettings.grantLayerSession") }}
+                    </li>
+                    <li aria-hidden="true">›</li>
+                    <li>{{ t("sessionSettings.grantLayerRun") }}</li>
+                </ol>
             </div>
             <div
                 v-if="view"
@@ -640,6 +713,9 @@ watch(
                         tone="neutral"
                         class="h-auto min-h-5 max-w-full py-0.5 text-left whitespace-normal break-words"
                     />
+                </template>
+                <template #cell-boundary="{ row }">
+                    <span class="text-muted-foreground">{{ row.boundary }}</span>
                 </template>
                 <template #cell-narrowed="{ row }">
                     <span class="text-muted-foreground">{{ row.narrowed }}</span>

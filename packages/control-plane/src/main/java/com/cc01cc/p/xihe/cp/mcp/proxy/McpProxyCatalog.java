@@ -26,7 +26,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
@@ -164,39 +163,22 @@ public class McpProxyCatalog {
                     audit.record(sessionId, "tools/list", "session_grant_unreadable", "deny-all");
                 }
             }
-
-            Map<String, Object> result = new LinkedHashMap<>();
-            result.put("tools", allTools);
-            // PLAN-0654 T2.1 (BL-新2): partial remote failures ride along as diagnostics so a
-            // silently-shrunk tool face becomes observable. Additive; `tools` is unchanged.
-            List<Map<String, Object>> diagnostics = new ArrayList<>(refresh.remoteDiagnostics());
-            if (face != null && face.reading().truncated()) {
-                diagnostics.add(face.reading().diagnostic());
-            }
-            if (!diagnostics.isEmpty()) {
-                result.put("diagnostics", diagnostics);
-            }
-            if (face != null) {
-                audit.record(sessionId, "tools/list", "tool_budget",
-                        "count=" + face.reading().count() + " tokens=" + face.reading().tokens()
-                                + " dropped=" + face.reading().dropped());
-            }
-            // 2026-07-28（modern）结果必填字段：客户端按协商版本做严格校验。
-            result.put("resultType", "complete");
-            result.put("cacheScope", "private");
-            result.put("ttlMs", 0);
-            Map<String, Object> response = new LinkedHashMap<>();
-            response.put("jsonrpc", "2.0");
-            response.put("result", result);
-            response.put("id", transport.readJsonRpcId(body));
-            String mergedJson = objectMapper.writeValueAsString(response);
-            return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(mergedJson);
+            // Enrich after the grant filter so each entry is labelled with the server it survived.
+            allTools = ToolCatalogMetadata.enrichAll(allTools, toolTimeoutService.mappingFor(wsId));
+            ToolCatalogMetadata.Reading catalog = ToolCatalogMetadata.measure(allTools, objectMapper);
+            return catalogResponse(body, allTools, refresh, face, sessionId, catalog);
         } catch (Exception e) {
             logger.error("tools/list merge failed: {}", e.getMessage(), e);
             return support.problem(HttpStatus.BAD_GATEWAY, "MCP_TOOLS_UNAVAILABLE", "MCP tools unavailable");
         }
+    }
+
+    private ResponseEntity<String> catalogResponse(
+            String body, List<Map<String, Object>> allTools, MappingRefresh refresh,
+            com.cc01cc.p.xihe.cp.mcp.SessionToolFaceFilter.Applied face,
+            String sessionId, ToolCatalogMetadata.Reading catalog) throws Exception {
+        return ToolCatalogResponse.build(body, allTools, refresh, face, sessionId, catalog,
+                audit, objectMapper, transport.readJsonRpcId(body));
     }
 
     public MappingRefresh refreshToolMapping(
