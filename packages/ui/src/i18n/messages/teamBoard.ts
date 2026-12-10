@@ -15,7 +15,7 @@ export const messages = {
             descriptionLabel: "描述",
             noDescription: "（无描述）",
             blockedByLabel: "依赖",
-            scopeWarningsLabel: "写面提示",
+            scopeWarningsLabel: "操作提示",
             createdAtLabel: "创建于 {time}",
             updatedAtLabel: "更新于 {time}",
             emptyTitle: "本队暂无任务",

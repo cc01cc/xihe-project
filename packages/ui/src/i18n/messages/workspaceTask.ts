@@ -35,7 +35,7 @@ export const messages = {
             retired: "已退役",
             retireExecution: "退役执行关联",
             emptyTitle: "暂无工作区任务",
-            emptyDescription: "创建一个任务，或从会话执行切片关联任务。",
+            emptyDescription: "创建一个任务，或从会话运行记录关联任务。",
         },
     },
     en: {
@@ -75,7 +75,7 @@ export const messages = {
             retired: "Retired",
             retireExecution: "Retire execution link",
             emptyTitle: "No workspace tasks",
-            emptyDescription: "Create a task or link one from a session execution slice.",
+            emptyDescription: "Create a task or link one from a session execution snapshot.",
         },
     },
 };

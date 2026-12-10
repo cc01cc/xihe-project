@@ -87,7 +87,7 @@ export const shardMessages = {
         nestedRepoType_symlink: "符号链接",
         treeLoadFailed: "文件树加载失败，可重试或先继续使用会话。",
         treeLoadFailedRuntime:
-            "工作区运行时未就绪（Runtime 不可达），请确认服务已启动后重试；若持续失败请联系管理员",
+            "工作区执行服务未就绪（执行服务不可达），请确认服务已启动后重试；若持续失败请联系管理员",
         treeLoadFailedTool: "工具不存在或未启用，请刷新工作区后重试",
         // task-59（D-1708 缺陷 B）：**文件级**故障的专属文案。
         // 与上面 treeLoadFailed* 分开成组：树级 = 整棵树拉不起来；文件级 = 某个文件/目录
@@ -108,7 +108,7 @@ export const shardMessages = {
         // 与 `lib/errorMessages.ts` 的 RUNTIME_UNAVAILABLE 文案**逐字一致**：同一个故障
         // 不该因为落在哪个显示位而换说法（用户会以为是两件事）。
         fileOpReasonRuntime:
-            "工作区运行时未就绪（Runtime 不可达），请确认服务已启动后重试；若持续失败请联系管理员",
+            "工作区执行服务未就绪（执行服务不可达），请确认服务已启动后重试；若持续失败请联系管理员",
         fileOpReasonTool: "所需的文件工具不存在或未启用。",
         fileOpReasonInvalidName: "名称不合规：不能为空，也不能包含路径分隔符。",
         fileOpReasonUnavailable: "这个功能暂时不可用：后端接口尚未部署。",
@@ -150,7 +150,7 @@ export const shardMessages = {
         participantRoleOwner: "所有者",
         participantRolePrimary: "主智能体",
         participantRoleMember: "成员",
-        participantRoleGuard: "守卫",
+        participantRoleGuard: "审核角色",
         // 用户裁定（2026-11-03）：面向用户的守卫角色徽标显示「内置」，不出现 guard 字样。
         // 新增专用 key，避免改到仍按"守卫"显示的其它入口。
         participantRoleGuardBuiltin: "内置",
@@ -252,7 +252,7 @@ export const shardMessages = {
         treeLoadFailed:
             "The file tree failed to load. Retry, or continue in the session meanwhile.",
         treeLoadFailedRuntime:
-            "The workspace runtime is unreachable. Start the service and retry; contact an admin if it keeps failing.",
+            "The workspace service is unreachable. Start the service and retry; contact an admin if it keeps failing.",
         treeLoadFailedTool: "The tool is missing or disabled. Refresh the workspace and retry.",
         // task-59 (D-1708 defect B): file-level copy, kept apart from the tree-level
         // treeLoadFailed* group above. The title names the object; the reason is its own line.
@@ -270,7 +270,7 @@ export const shardMessages = {
             "That file or folder does not exist; it may have been moved or deleted.",
         fileOpReasonPermission: "Your account is not allowed to access it.",
         fileOpReasonRuntime:
-            "The workspace runtime is not ready (Runtime unreachable). Confirm the service is running, then retry; contact an administrator if it keeps failing.",
+            "The workspace execution service is not ready. Confirm the service is running, then retry; contact an administrator if it keeps failing.",
         fileOpReasonTool: "The file tool this needs is missing or disabled.",
         fileOpReasonInvalidName: "Invalid name: it cannot be empty or contain path separators.",
         fileOpReasonUnavailable: "Unavailable: the backend endpoint is not deployed yet.",
@@ -313,7 +313,7 @@ export const shardMessages = {
         participantRoleOwner: "Owner",
         participantRolePrimary: "Primary agent",
         participantRoleMember: "Member",
-        participantRoleGuard: "Guard",
+        participantRoleGuard: "Reviewer",
         participantRoleGuardBuiltin: "Built-in",
         participantWakeLabel: "Wake",
         participantWakeAllMessages: "Every message",

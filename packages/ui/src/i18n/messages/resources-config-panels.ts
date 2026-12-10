@@ -14,7 +14,7 @@ export const shardMessages = {
             partialConnections: "连接列表读取失败，引用只显示连接 id。",
             partialSessions: "会话列表读取失败，会话固定引用未统计。",
             partialGeneric: "有一部分内容暂时无法加载，结果可能不完整。",
-            searchPlaceholder: "搜索名称、说明或 API 类型",
+            searchPlaceholder: "搜索名称、说明或连接类型",
             filterAll: "全部",
             filterBuiltin: "内置",
             filterCustom: "自定义",
@@ -58,7 +58,7 @@ export const shardMessages = {
             diffTitle: "版本差异",
             diffPrevious: "与上一修订对比",
             diffBuiltin: "与平台内置对比",
-            diffNoBase: "没有可对比的基线：这是首个修订，且同一 API 类型没有内置模板。",
+            diffNoBase: "没有可对比的基线：这是首个修订，且同一连接类型没有内置模板。",
             diffSame: "两个修订的正文相同。",
             diffViewModeLabel: "差异视图",
             diffUnified: "统一",
@@ -77,7 +77,7 @@ export const shardMessages = {
             editorLoading: "正在读取模板…",
             editorLoadFailed: "模板读取失败，暂时无法编辑。",
             editorUntitled: "未命名请求模板",
-            editorDefaultUnavailable: "此 API Type 的内置模板不可用",
+            editorDefaultUnavailable: "此连接类型的内置模板不可用",
             editorNameRequired: "请输入模板名称",
             editorValidationFailed: "模板校验请求失败",
             editorFallbackEmpty: "尚未选中模板：新建一个，或从左侧选择已有版本",
@@ -93,20 +93,20 @@ export const shardMessages = {
             editorRawHelpShort: "保存草稿保留原文；发布前校验并生成新版本。",
             editorAbout: "关于模板",
             editorRawHelp:
-                "保存草稿保留原文；发布时校验 API Type。编辑已发布版本会生成新版本。模板只能改请求体（bodySource 与变量绑定），响应与流式形状由 apiType 固定，不能通过模板修改。",
+                "保存草稿保留原文；发布时校验连接类型。编辑已发布版本会生成新版本。模板只能改请求体（请求体模板与变量绑定），响应与流式形状由连接类型固定，不能通过模板修改。",
             editorBuiltinReadonly: "内置模板只读。需要修改时，请复制为我的模板。",
             editorBuiltinSection: "内置模板（只读）",
             editorCopyToMine: "复制为我的模板",
             editorCopyName: "{name} 副本",
             editorCopyDescription: "基于内置模板复制，可自由修改。",
             editorCopied: "已复制为草稿，编辑后保存即可。",
-            newTemplateTemplateType: "新建模板使用的 API 类型",
+            newTemplateTemplateType: "新建模板使用的连接类型",
             builtinSuffix: "（内置）",
             editorDirty: "有未保存的修改，保存后再关闭。",
             editorDiscardConfirm: "仍有未保存修改；再次关闭将丢弃这些修改。",
             copyTitle: "以此模板创建我的副本",
             copyDescription: "正文默认沿用来源模板；只有需要改请求结构时才展开高级编辑。",
-            copyTypeLabel: "API 类型（确认或切换）",
+            copyTypeLabel: "连接类型（确认或切换）",
             copyTypeHint:
                 "默认继承来源类型；切换后会重建为目标类型的默认正文，发布前仍会校验请求体。",
             copySuffix: "副本",
@@ -115,7 +115,7 @@ export const shardMessages = {
             copyNameRequired: "请填写名称。",
             copyDescriptionLabel: "说明（可选）",
             copyAdvanced: "高级：编辑原始 JSON",
-            copyAdvancedHint: "严格 JSON；变量槽位沿用现有规则，发布前会自动校验。",
+            copyAdvancedHint: "严格 JSON；变量占位沿用现有规则，发布前会自动校验。",
             copyBodyRequired: "正文不能为空。",
             copySaveDraft: "保存草稿",
             copySavePublish: "保存并发布",
@@ -162,18 +162,18 @@ export const shardMessages = {
                         description: "可选的一句话说明，帮助区分同类型模板。",
                     },
                     apiTypeId: {
-                        label: "API 类型",
+                        label: "连接类型",
                         description:
-                            "决定出站请求的 wire 形状（chat、embedding 等）；类型与连接必须匹配。",
+                            "决定出站请求的请求格式（chat、embedding 等）；类型与连接必须匹配。",
                     },
                     apiTypeVersion: {
-                        label: "API 类型版本",
-                        description: "所选 API 类型的定义版本；与 apiTypeId 一起定位请求形状。",
+                        label: "连接类型版本",
+                        description: "所选连接类型的定义版本；与 apiTypeId 一起定位请求形状。",
                     },
                     bodySource: {
                         label: "请求正文",
                         description:
-                            "严格 JSON 请求体；用 xh.* 变量槽位引用上下文值，模型字段只能使用只读 model 槽。",
+                            "严格 JSON 请求体；用 xh.* 变量占位引用上下文值，模型字段只能使用只读 model 字段。",
                     },
                     status: {
                         label: "状态",
@@ -192,12 +192,12 @@ export const shardMessages = {
                     },
                     skill_catalog: {
                         description:
-                            "模型可见的技能目录块；没有技能时渲染为空块，不会静默删除槽位。",
+                            "模型可见的技能目录块；没有技能时渲染为空块，不会静默删除变量占位。",
                         position: "任意字符串字段（tools 数组除外）。",
                     },
                     agent_memory: {
                         description:
-                            "模型可见的智能体记忆块；没有记忆时渲染为空块，不会静默删除槽位。",
+                            "模型可见的智能体记忆块；没有记忆时渲染为空块，不会静默删除变量占位。",
                         position: "任意字符串字段（tools 数组除外）。",
                     },
                     model: {
@@ -222,7 +222,7 @@ export const shardMessages = {
             probeHint:
                 "用所选连接的凭据真实发送一次当前请求体，回显原始状态、响应前 200 字节与耗时。同一条连接 10 秒内只能试发一次。",
             probeConnection: "连接",
-            probeNoConnections: "该 API Type 还没有可用连接，先去 Provider 里新建一条。",
+            probeNoConnections: "该连接类型还没有可用连接，先去模型服务里新建一条。",
             probeModel: "模型",
             probeRun: "试发",
             probeRunning: "发送中…",
@@ -285,7 +285,7 @@ export const shardMessages = {
                 },
                 start_background_process: {
                     name: "启动后台进程",
-                    description: "启动长时间运行的后台命令并返回 jobId。",
+                    description: "启动长时间运行的后台命令并返回任务 ID。",
                 },
                 web_fetch: {
                     name: "抓取网页",
@@ -312,15 +312,15 @@ export const shardMessages = {
                     name: "读取命令输出",
                     description: "按 artifact id 读取保留的后台输出。",
                 },
-                terminal_start: { name: "启动终端", description: "交互式 MXC PTY 终端工具。" },
-                terminal_write: { name: "终端写入", description: "交互式 MXC PTY 终端工具。" },
-                terminal_read: { name: "终端读取", description: "交互式 MXC PTY 终端工具。" },
+                terminal_start: { name: "启动终端", description: "交互式受控沙箱 PTY 终端工具。" },
+                terminal_write: { name: "终端写入", description: "交互式受控沙箱 PTY 终端工具。" },
+                terminal_read: { name: "终端读取", description: "交互式受控沙箱 PTY 终端工具。" },
                 terminal_resize: {
                     name: "调整终端大小",
-                    description: "交互式 MXC PTY 终端工具。",
+                    description: "交互式受控沙箱 PTY 终端工具。",
                 },
-                terminal_close: { name: "关闭终端", description: "交互式 MXC PTY 终端工具。" },
-                terminal_wait: { name: "等待终端", description: "交互式 MXC PTY 终端工具。" },
+                terminal_close: { name: "关闭终端", description: "交互式受控沙箱 PTY 终端工具。" },
+                terminal_wait: { name: "等待终端", description: "交互式受控沙箱 PTY 终端工具。" },
             },
             parameters: {
                 timeout: {
@@ -375,7 +375,7 @@ export const shardMessages = {
                 "The connection list could not be read; references show connection ids only.",
             partialSessions: "The Session list could not be read; Session pins are not counted.",
             partialGeneric: "One read surface did not load; the result may be incomplete.",
-            searchPlaceholder: "Search name, description or API type",
+            searchPlaceholder: "Search name, description or connection type",
             filterAll: "All",
             filterBuiltin: "Built-in",
             filterCustom: "Custom",
@@ -421,7 +421,7 @@ export const shardMessages = {
             diffPrevious: "Compare with previous revision",
             diffBuiltin: "Compare with platform built-in",
             diffNoBase:
-                "No comparison baseline: this is the first revision and no built-in template exists for the same API type.",
+                "No comparison baseline: this is the first revision and no built-in template exists for the same connection type.",
             diffSame: "The two revisions have the same body.",
             diffViewModeLabel: "Diff view",
             diffUnified: "Unified",
@@ -441,7 +441,7 @@ export const shardMessages = {
             editorLoading: "Loading templates…",
             editorLoadFailed: "Templates could not be loaded, so editing is unavailable.",
             editorUntitled: "Untitled request template",
-            editorDefaultUnavailable: "Built-in template is unavailable for this API Type",
+            editorDefaultUnavailable: "Built-in template is unavailable for this connection type",
             editorNameRequired: "Enter a template name",
             editorValidationFailed: "Template validation request failed",
             editorFallbackEmpty:
@@ -460,7 +460,7 @@ export const shardMessages = {
                 "Drafts preserve the source; publishing validates and creates a new version.",
             editorAbout: "About templates",
             editorRawHelp:
-                "Drafts preserve the source. Publishing validates the API Type. Editing a published version creates a new version. Templates can only change the request body (bodySource and variable bindings); the response and streaming shapes are fixed by the apiType and cannot be changed by a template.",
+                "Drafts preserve the source. Publishing validates the connection type. Editing a published version creates a new version. Templates can only change the request body (request body template and variable bindings); the response and streaming shapes are fixed by the connection type and cannot be changed by a template.",
             editorBuiltinReadonly:
                 "Built-in templates are read-only. Copy one to make an editable template.",
             editorBuiltinSection: "Built-in templates (read-only)",
@@ -468,14 +468,14 @@ export const shardMessages = {
             editorCopyName: "Copy of {name}",
             editorCopyDescription: "Copied from a built-in template; edit it freely.",
             editorCopied: "Copied as a draft; edit and save it.",
-            newTemplateTemplateType: "API type for the new template",
+            newTemplateTemplateType: "connection type for the new template",
             builtinSuffix: " · Built-in",
             editorDirty: "You have unsaved changes. Save before closing.",
             editorDiscardConfirm: "Unsaved changes remain; closing again will discard them.",
             copyTitle: "Create my copy from this template",
             copyDescription:
                 "The body starts from the source template; expand advanced editing only when the request shape must change.",
-            copyTypeLabel: "API type (confirm or change)",
+            copyTypeLabel: "connection type (confirm or change)",
             copyTypeHint:
                 "The source type is inherited by default; changing it rebuilds the target type's default body, and publishing still validates the request body.",
             copySuffix: "copy",
@@ -537,14 +537,14 @@ export const shardMessages = {
                             "Optional one-line explanation to distinguish templates of the same type.",
                     },
                     apiTypeId: {
-                        label: "API type",
+                        label: "Connection type",
                         description:
-                            "Determines the outgoing wire shape (chat, embedding, ...); the connection must match this type.",
+                            "Determines the outgoing request format (chat, embedding,...); the connection must match this type.",
                     },
                     apiTypeVersion: {
-                        label: "API type version",
+                        label: "connection type version",
                         description:
-                            "Definition version of the selected API type; together with apiTypeId it locates the request shape.",
+                            "Definition version of the selected connection type; together with apiTypeId it locates the request shape.",
                     },
                     bodySource: {
                         label: "Request body",
@@ -578,7 +578,7 @@ export const shardMessages = {
                     },
                     model: {
                         description:
-                            "Read-only model slot; the runtime supplies the actual model name.",
+                            "Read-only model slot; the server supplies the actual model name.",
                         position: "Only as the exact token at $.model.",
                     },
                     conversation_history: {
@@ -603,7 +603,7 @@ export const shardMessages = {
                 "Sends the current request body once with the selected connection's credential, then shows the raw status, the first 200 response bytes and the elapsed time. One probe per connection every 10 seconds.",
             probeConnection: "Connection",
             probeNoConnections:
-                "No connection is available for this API Type yet. Create one in Providers first.",
+                "No connection is available for this connection type yet. Create one under Model connections first.",
             probeModel: "Model",
             probeRun: "Test send",
             probeRunning: "Sending…",
@@ -641,7 +641,7 @@ export const shardMessages = {
             save: "Save",
             saving: "Saving…",
             readOnly: "This layer is read-only for your account.",
-            noParameters: "This tool has no configurable runtime parameters.",
+            noParameters: "This tool has no configurable tool parameters.",
             selectHint: "Select a tool on the left to inspect parameters and source layers.",
             effective: "Effective",
             value: "Actual value",
@@ -655,7 +655,7 @@ export const shardMessages = {
             sourceWorkspaceDefault: "Workspace default",
             sourceSessionValue: "Session actual",
             toolFallbackName: "Tool {id}",
-            runtimeToolDescription: "Built-in runtime tool.",
+            runtimeToolDescription: "Built-in built-in tool.",
             mcpToolDescription: "Tool discovered from a bound MCP server.",
             tools: {
                 read_file: {
@@ -677,7 +677,7 @@ export const shardMessages = {
                 web_fetch: {
                     name: "Fetch web page",
                     description:
-                        "Fetch a URL and return text, html or markdown; the runtime only allows public HTTPS and does not follow redirects.",
+                        "Fetch a URL and return text, html or markdown; the service only allows public HTTPS and does not follow redirects.",
                 },
                 browser_navigate: {
                     name: "Browser navigate",
@@ -701,27 +701,27 @@ export const shardMessages = {
                 },
                 terminal_start: {
                     name: "Start terminal",
-                    description: "Interactive MXC PTY terminal tool.",
+                    description: "Interactive controlled sandbox PTY terminal tool.",
                 },
                 terminal_write: {
                     name: "Write to terminal",
-                    description: "Interactive MXC PTY terminal tool.",
+                    description: "Interactive controlled sandbox PTY terminal tool.",
                 },
                 terminal_read: {
                     name: "Read terminal",
-                    description: "Interactive MXC PTY terminal tool.",
+                    description: "Interactive controlled sandbox PTY terminal tool.",
                 },
                 terminal_resize: {
                     name: "Resize terminal",
-                    description: "Interactive MXC PTY terminal tool.",
+                    description: "Interactive controlled sandbox PTY terminal tool.",
                 },
                 terminal_close: {
                     name: "Close terminal",
-                    description: "Interactive MXC PTY terminal tool.",
+                    description: "Interactive controlled sandbox PTY terminal tool.",
                 },
                 terminal_wait: {
                     name: "Wait for terminal",
-                    description: "Interactive MXC PTY terminal tool.",
+                    description: "Interactive controlled sandbox PTY terminal tool.",
                 },
             },
             parameters: {

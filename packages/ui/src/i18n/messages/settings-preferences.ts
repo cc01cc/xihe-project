@@ -37,7 +37,7 @@ export const shardMessages = {
         logSummary: "日志级别：{level}",
         fieldLevelAgent: "智能体日志级别",
         fieldLevelCp: "CP 日志级别",
-        fieldLevelRuntime: "Runtime 日志级别",
+        fieldLevelRuntime: "执行服务日志级别",
         fieldLevelUi: "UI 日志级别",
         fieldCentralTelemetryEnabled: "中央遥测上报",
         fieldInstructions: "系统提示词",
@@ -68,9 +68,9 @@ export const shardMessages = {
         fieldTheme: "主题",
         // task-137（D-914 中文适配）：rag 3 键曾留英文（TODO(i18n) 未落位），补译；
         // fieldMinScore 原本就有中文（"最低分"），不动。
-        fieldChunkSize: "切片长度",
+        fieldChunkSize: "分段长度",
         fieldTopK: "检索条数",
-        fieldChunkOverlap: "切片重叠",
+        fieldChunkOverlap: "分段重叠",
         fieldMinScore: "最低分",
         fieldWorkersDir: "工作进程目录（Workers）",
         // task-285：标签改名不是 cosmetic。`models` 是**按模型的覆盖表**（LlmSummaryProvider
@@ -213,7 +213,7 @@ export const shardMessages = {
         logSummary: "Log level: {level}",
         fieldLevelAgent: "Agent Log Level",
         fieldLevelCp: "CP Log Level",
-        fieldLevelRuntime: "Runtime Log Level",
+        fieldLevelRuntime: "Execution log level",
         fieldLevelUi: "UI Log Level",
         fieldCentralTelemetryEnabled: "Central Telemetry Reporting",
         fieldInstructions: "System Prompt",
@@ -244,7 +244,7 @@ export const shardMessages = {
         fieldUseRegistry: "Use Registry",
         fieldUseSupervisor: "Use Supervisor",
         fieldProviderRequestFingerprint:
-            "Record provider request fingerprint (layered hashes for run-to-run diff)",
+            "Record model service request fingerprint (layered hashes for run-to-run diff)",
         fieldTheme: "Theme",
         fieldChunkSize: "Chunk Size",
         fieldTopK: "Top K",
@@ -270,7 +270,7 @@ export const shardMessages = {
         ctxSummaryProviderLlm: "Model summary",
         ctxSummaryProviderRule: "Rule summary",
         envLockedHint:
-            "This key is overridden by an environment variable: the runtime uses the env value and it cannot be edited here",
+            "This key is overridden by an environment variable: the service uses the env value and it cannot be edited here",
         configOwnCredentialNote: "This model will use your own credentials",
         configSourceEnv: "Env lock",
         configSourceWorkspace: "Workspace layer",
@@ -327,7 +327,7 @@ export const shardMessages = {
             pruneWindowChars: "Prune window (chars)",
             recoveryBand: "Recovery band (ratio)",
             maxConsecutiveIneffective: "Max consecutive ineffective compactions",
-            summaryProvider: "Summary provider",
+            summaryProvider: "Summary model service",
             summaryModel: "Summary model",
             summaryTimeoutMs: "Summary timeout (ms)",
             tokenizerRef: "Tokenizer ref",
@@ -355,7 +355,7 @@ export const shardMessages = {
             summaryProvider:
                 "Whether summaries come from an LLM or rule concatenation; rule mode spends no tokens.",
             summaryModel:
-                "Model name used for LLM summaries; ignored when the provider is rule-based.",
+                "Model name used for LLM summaries; ignored when the model service is rule-based.",
             summaryTimeoutMs:
                 "Timeout in milliseconds for generating a summary; a timeout counts as summary failure.",
         },

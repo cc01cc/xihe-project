@@ -144,12 +144,12 @@ describe("设置区 eyebrow 走 i18n（task-22 P2-3）", () => {
 });
 
 /**
- * task-18 / D-1664：实体主名词标准化为 "Provider"（技术专名未译，如 API/MCP；跨 locale 一致）。
+ * task-2285：用户可见主路径把 Provider 统一为「模型服务 / LLM service」，不再暴露内部词。
  * 两层钉死，参照既有规则形态：① Run 形态禁词扫描——zh 树任何角落不许再出现「提供商」；
  * ② 层名形态关键键精确等值——钉主名词键，防漂成第三个名字。只钉主名词，不做全文件快照。
  */
-describe("Provider 主名词（task-18 / D-1664）：统一 Provider，不译「提供商」", () => {
-    it("zh 文案不出现「提供商」（技术专名未译，如 API/MCP）", () => {
+describe("Provider 用户词（task-2285）：统一为模型服务", () => {
+    it("zh 文案不出现「提供商」", () => {
         const offenders = leaves(i18n.global.getLocaleMessage("zh-Hans"))
             .filter((leaf) => leaf.value.includes("提供商"))
             .map((leaf) => `${leaf.path}: ${leaf.value}`);
@@ -157,10 +157,10 @@ describe("Provider 主名词（task-18 / D-1664）：统一 Provider，不译「
     });
 
     it("关键键钉死：domainLlmProvider / provider", () => {
-        expect(copyOf("zh-Hans", "settings.domainLlmProvider"), "zh 域标签").toBe("LLM Provider");
-        expect(copyOf("en", "settings.domainLlmProvider"), "en 域标签").toBe("LLM Provider");
-        expect(copyOf("zh-Hans", "settings.provider"), "zh 字段标签").toBe("Provider");
-        expect(copyOf("en", "settings.provider"), "en 字段标签").toBe("Provider");
+        expect(copyOf("zh-Hans", "settings.domainLlmProvider"), "zh 域标签").toBe("大模型服务");
+        expect(copyOf("en", "settings.domainLlmProvider"), "en 域标签").toBe("LLM service");
+        expect(copyOf("zh-Hans", "settings.provider"), "zh 字段标签").toBe("模型服务");
+        expect(copyOf("en", "settings.provider"), "en 字段标签").toBe("Model service");
     });
 });
 
@@ -227,7 +227,7 @@ function isBareEnglishIdentity(value: string): boolean {
  * 只留 ① 会漏掉这类改名后新增的键。</p>
  *
  * <p><b>为什么 ② 要排除「刻意保留英文的技术专名」**：zh 树里确有应当保留英文的键（如
- * `settings.provider: "Provider"` —— 与 `API key` / `MCP` 同一策略）。② 只点 human/agent，
+ * `settings.provider: "Model service"` —— 与 `API key` / `MCP` 同一策略）。② 只点 human/agent，
  * 正是把「身份类别必须中文」这一条
  * 与「技术专名保留英文」区分开；把全部英文词一禁，判据会先红在不是缺陷的地方。</p>
  */

@@ -111,12 +111,11 @@ export const shardMessages = {
                 rolesEmpty: "该主体没有授权绑定。",
                 cap: "生效上限",
                 capUnavailable: "暂时读不到权限上限：该主体未绑定此工作区。",
-                capNote:
-                    "上限来源：{binding}；principalGrantIds {count} 条；grant 来源：{sources}。",
-                capSourcesNone: "无可用的 grant 行",
+                capNote: "上限来源：{binding}；权限条目 {count} 条；权限来源：{sources}。",
+                capSourcesNone: "无可用的权限记录",
                 userBindings: "用户主体绑定",
                 userBindingsDenied:
-                    "当前身份没有 MANAGE_ROLES，无法列出 user 主体绑定；服务端原文：",
+                    "当前身份没有管理角色权限，无法列出 user 主体绑定；服务端原文：",
                 userBindingsEmpty: "当前身份没有任何 user 主体绑定。",
                 capSource: {
                     "binding-snapshot": "绑定快照",
@@ -181,9 +180,9 @@ export const shardMessages = {
                 "导入需要实例作用域的 {atom} 原子（与 CP 的 PUT/DELETE 门同源）。",
             instanceExportCapabilityNeeded:
                 "导出需要能力位 {capability}：CP 侧导出是「读内容 ∧ 看密文」的复合门，没有单一动作原子可表达。",
-            wsDefaultReadonlyTitle: "只读：缺少 MANAGE_WORKSPACE_DEFAULT_CONFIG 权限",
+            wsDefaultReadonlyTitle: "只读：缺少管理工作区默认配置权限",
             wsDefaultReadonlyDetail:
-                "该层只有持有 MANAGE_WORKSPACE_DEFAULT_CONFIG 能力的账号可写；你仍可查看当前默认值。需要修改时，请联系实例管理员或为你的账号显式授予该能力。",
+                "该层只有持有管理工作区默认配置权限能力的账号可写；你仍可查看当前默认值。需要修改时，请联系实例管理员或为你的账号显式授予该能力。",
             fourLayerOrderLabel: "生效顺序",
             fourLayerLowToHigh: "（高 → 低；环境变量与管理员锁定优先于以上各层）",
             fourLayerWorkspace: "工作区",
@@ -369,10 +368,10 @@ export const shardMessages = {
         authorizationOverview: {
             title: "Authorization overview",
             description:
-                "Inspect your own effective grants and ask whether an action is allowed; this page has no subject picker.",
+                "Inspect your own effective assigns and ask whether an action is allowed; this page has no subject picker.",
             scopeNote:
                 "This page only shows data sources your account can access; other sources cannot be shown yet.",
-            selfTitle: "My effective grants",
+            selfTitle: "My effective permissions",
             selfHint:
                 "Atoms grouped by source; the same atom appears once per layer, and atoms without sources are not counted under any source.",
             loading: "Loading…",
@@ -384,7 +383,7 @@ export const shardMessages = {
             source: {
                 role: "Authorization preset",
                 credential_binding: "Credential binding",
-                agent_default: "Principal default",
+                agent_default: "Agent default",
                 plugin_binding: "Plugin binding",
             },
             readface: {
@@ -397,7 +396,7 @@ export const shardMessages = {
                 tierC: "Not viewable",
                 role: "Authorization preset",
                 credential_binding: "Credential binding",
-                agent_default: "Principal default",
+                agent_default: "Agent default",
                 plugin_binding: "Plugin binding",
                 spawn: "Spawn",
                 template: "Template",
@@ -405,22 +404,22 @@ export const shardMessages = {
             subjects: {
                 title: "By subject",
                 workspaceHint:
-                    "Agent principals can only be viewed inside a workspace; authorization presets and permission caps come from that workspace.",
+                    "Agents can only be viewed inside a workspace; authorization presets and permission caps come from that workspace.",
                 pickWorkspace: "Pick a workspace",
                 agentsEmpty: "This workspace has no bound agents.",
                 snapshotAtoms: "{count} snapshot atoms",
                 roles: "Authorization bindings",
                 rolesUnavailable: "Authorization cannot be read right now.",
-                rolesEmpty: "This principal has no authorization binding.",
+                rolesEmpty: "This Agent has no authorization binding.",
                 cap: "Effective cap",
                 capUnavailable:
-                    "The permission cap can't be read right now: this principal is not bound to this workspace.",
+                    "The permission cap can't be read right now: this Agent is not bound to this workspace.",
                 capNote:
-                    "Cap source: {binding}; {count} principalGrantIds; grant sources: {sources}.",
-                capSourcesNone: "no grant rows",
+                    "Cap source: {binding}; {count} permission rows; permission sources: {sources}.",
+                capSourcesNone: "no permission rows",
                 userBindings: "User subject bindings",
                 userBindingsDenied:
-                    "Your identity has no MANAGE_ROLES, so user subject bindings cannot be listed; server text:",
+                    "Your identity has no role management permission, so user subject bindings cannot be listed; server text:",
                 userBindingsEmpty: "Your identity has no user subject bindings.",
                 capSource: {
                     "binding-snapshot": "binding snapshot",
@@ -444,8 +443,8 @@ export const shardMessages = {
                 denied: "Not allowed",
                 missingAtom: "Deepest missing atom",
                 evaluated: "Evaluated levels",
-                matched: "Matched grants",
-                noMatch: "No matching grants.",
+                matched: "Matched permissions",
+                noMatch: "No matching permissions.",
             },
         },
         ia: {
@@ -481,14 +480,14 @@ export const shardMessages = {
             // write miss ⇒ read-only. The machine code is printed so users can ask for it verbatim.
             instanceReadonlyTitle: "Read-only: missing {atom}",
             instanceReadonlyDetail:
-                "CP lets you read this layer, but writing needs the instance-scope {atom} atom ({label}). Controls are disabled; ask an instance admin to grant it to your account.",
+                "CP lets you read this layer, but writing needs the instance-scope {atom} atom ({label}). Controls are disabled; ask an instance admin to assign it to your account.",
             instanceWriteAtomNeeded:
                 "Importing needs the instance-scope {atom} atom (the same gate CP puts on PUT/DELETE).",
             instanceExportCapabilityNeeded:
                 "Exporting needs the {capability} capability: CP gates export on the compound read-content ∧ view-secret pair, which no single action atom expresses.",
-            wsDefaultReadonlyTitle: "Read-only: missing MANAGE_WORKSPACE_DEFAULT_CONFIG",
+            wsDefaultReadonlyTitle: "Read-only: missing workspace default configuration permission",
             wsDefaultReadonlyDetail:
-                "Only accounts holding the MANAGE_WORKSPACE_DEFAULT_CONFIG capability can write this layer; you can still read the current defaults. Ask an instance administrator to grant it.",
+                "Only accounts holding the workspace default configuration permission capability can write this layer; you can still read the current defaults. Ask an instance administrator to assign it.",
             fourLayerOrderLabel: "Precedence",
             fourLayerLowToHigh:
                 "(low → high; environment variables and administrator locks override all layers)",
@@ -527,9 +526,9 @@ export const shardMessages = {
                 "content is narrowed by ownership — an empty list does not mean you lack permission, and it does not mean data was lost; other people's entries are invisible by design and you will not see a 403 here.",
             atomDeniedTitle: "Insufficient permission",
             atomDeniedBody:
-                "Missing the “{atom}” permission ({code}). This is an authorization problem, not a missing feature: an administrator must grant that atom to your account (or role).",
+                "Missing the “{atom}” permission ({code}). This is an authorization problem, not a missing feature: an administrator must assign that atom to your account (or role).",
             atomDeniedNotGap:
-                "Note: this is not a “feature not available yet” case — the server already supports it; your account is simply not granted.",
+                "Note: this is not a “feature not available yet” case — the server already supports it; your account is simply not allowed.",
             // task-108 (2026-11-15): the `gapNoteAgent` key was deleted. Introduced by 3072eee0a (2026-11-10)
             // as the gap note for the instance-layer resource placeholder; its consumer was removed by
             // task-165 (b1e5d5eec) under "the real thing replaces the gap note", leaving 0 references (the only
@@ -550,7 +549,7 @@ export const shardMessages = {
             navToolFaces: "Tool classes",
             approvalTabPolicy: "Approval policy",
             navConfigLocks: "Config locks",
-            navPresets: "Grant presets & grants",
+            navPresets: "Permission presets & permissions",
             navAudit: "Audit log",
             // task-63：entry and page title share settings.authorizationOverview.title.
             domainLoadFailed: "Failed to load this configuration; retry.",
@@ -585,7 +584,7 @@ export const shardMessages = {
             // “{atom}” permission ({code}). This is an authorization problem, not a missing feature"),
             // plus "so nothing is loaded" and where to grant — one wording per semantic, not a third.
             forbiddenBody:
-                "Your account is missing the “{atom}” permission ({code}), so no configuration is loaded. This is an authorization problem, not a missing feature: use the personal layer, or ask an administrator to grant it to your account under Settings → Grant presets & bindings.",
+                "Your account is missing the “{atom}” permission ({code}), so no configuration is loaded. This is an authorization problem, not a missing feature: use the personal layer, or ask an administrator to assign it to your account under Settings → Permission presets & bindings.",
             backToUserLayer: "Go to the personal layer",
             notFoundTitle: "This page does not exist",
             notFoundBody:

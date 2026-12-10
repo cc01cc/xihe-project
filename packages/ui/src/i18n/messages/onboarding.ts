@@ -36,7 +36,7 @@ export const messages = {
                 "密钥只发送到本机控制平面的既有凭据通道，不写入浏览器存储或日志。",
             providerWizardSubmit: "校验并完成配置",
             providerWizardBusy: "正在校验并写入默认模型…",
-            providerWizardFailed: "凭据配置未完成。请检查密钥、网络或 Provider 地址后重试。",
+            providerWizardFailed: "凭据配置未完成。请检查密钥、网络或模型服务地址后重试。",
             diagnosticFallback:
                 "未提供可显示的错误码。请重试；如持续失败，请查看服务端日志或联系实例管理员。",
             providerWizardAgentBindingFailed:
@@ -160,7 +160,7 @@ export const messages = {
             providerWizardSubmit: "Verify and finish",
             providerWizardBusy: "Verifying and writing the default model…",
             providerWizardFailed:
-                "The credential setup did not finish. Check the key, network or Provider address, then retry.",
+                "The credential setup did not finish. Check the key, network or model service address, then retry.",
             diagnosticFallback:
                 "No readable error code was provided. Retry; if it keeps failing, check the server logs or contact an instance administrator.",
             providerWizardAgentBindingFailed:
@@ -176,20 +176,20 @@ export const messages = {
             providerWizardGuideOpen: "On-demand setup (optional)",
             providerWizardGuideTitle: "On-demand setup",
             providerWizardGuideIntro:
-                "Resources, recommended tools and the runtime do not affect your first sentence; configure them only when needed.",
+                "Resources, recommended tools and execution features do not affect your first sentence; configure them only when needed.",
             providerWizardGoSettings: "Go to settings instead",
             providerWizardMcpTitle: "Recommended tools (optional)",
             providerWizardMcpHint:
                 "Add recommended MCP servers now, or skip and continue later from Resources.",
             providerWizardMcpManage: "Manage MCP resources",
-            providerWizardMcpRuntimeChecking: "Checking the Node.js runtime…",
+            providerWizardMcpRuntimeChecking: "Checking the Node.js environment…",
             providerWizardMcpRuntimeLoadFailed:
-                "Unable to read the Node.js runtime status. Retry; if it keeps failing, check the network or contact an instance administrator.",
+                "Unable to read the Node.js environment status. Retry; if it keeps failing, check the network or contact an instance administrator.",
             providerWizardMcpRuntimeReady: "Node.js {version} is ready.",
             providerWizardMcpRuntimeInstalling: "Downloading and installing Node.js…",
-            providerWizardMcpRuntimeInstallTitle: "Install the Node.js runtime",
+            providerWizardMcpRuntimeInstallTitle: "Install the Node.js environment",
             providerWizardMcpRuntimeInstallBody:
-                "Playwright requires the XH-managed Node.js runtime. Installation writes only to the XH runtime directory and does not modify the system PATH or registry. Canceling performs no download or write.",
+                "Playwright requires the XH-managed Node.js environment. Installation writes only to the XH installation directory and does not modify the system PATH or registry. Canceling performs no download or write.",
             providerWizardMcpRuntimeVersion: "Version",
             providerWizardMcpRuntimeSize: "Download size",
             providerWizardMcpRuntimeCancel: "Cancel",

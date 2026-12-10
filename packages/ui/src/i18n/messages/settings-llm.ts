@@ -7,7 +7,7 @@ export const i18nRoot = "settings";
 
 export const shardMessages = {
     "zh-Hans": {
-        domainLlmProvider: "LLM Provider",
+        domainLlmProvider: "大模型服务",
         domainContextPolicy: "上下文策略",
         domainAgentRuntime: "智能体执行参数",
         domainAgentRuntimeHint: "并发、超时、循环检测等执行参数；不确定时保持默认即可。",
@@ -19,8 +19,7 @@ export const shardMessages = {
         apiTypeDashscopeMultimodalEmbedding: "DashScope 多模态向量",
         embeddingConnection: "嵌入连接",
         embeddingConnectionNone: "未选择（继承下一层）",
-        embeddingNoConnections:
-            "尚无可用的嵌入连接；请先在 Provider 设置中创建 type 为嵌入的连接。",
+        embeddingNoConnections: "尚无可用的嵌入连接；请先在模型服务设置中创建 type 为嵌入的连接。",
         embeddingModel: "模型",
         embeddingDimension: "维度",
         embeddingEffectiveScope: "生效层",
@@ -45,7 +44,7 @@ export const shardMessages = {
         invalidJson: "JSON 格式无效，请检查",
         saveFailed: "保存失败，请重试",
         resetFailed: "重置失败，请重试",
-        provider: "Provider",
+        provider: "模型服务",
         apiKey: "API Key",
         baseUrl: "Base URL",
         save: "保存",
@@ -65,7 +64,7 @@ export const shardMessages = {
         builtInToolsClassificationReadOnly: "只读：只有实例管理员可以修改分类与审批形状。",
     },
     en: {
-        domainLlmProvider: "LLM Provider",
+        domainLlmProvider: "LLM service",
         domainContextPolicy: "Context Policy",
         domainAgentRuntime: "Agent execution settings",
         domainAgentRuntimeHint:
@@ -79,12 +78,12 @@ export const shardMessages = {
         embeddingConnection: "Embedding connection",
         embeddingConnectionNone: "Not selected (inherit from next layer)",
         embeddingNoConnections:
-            "No usable embedding connection yet; create an embedding-type connection in provider settings first.",
+            "No usable embedding connection yet; create an embedding-type connection in model service settings first.",
         embeddingModel: "Model",
         embeddingDimension: "Dimension",
         embeddingEffectiveScope: "Effective layer",
         embeddingModelSource: "Model source",
-        embeddingModelSourcePinned: "Server-pinned contract",
+        embeddingModelSourcePinned: "Fixed by the server",
         embeddingSelectRequired: "Select an embedding connection first",
         embeddingSaved: "Embedding profile saved",
         embeddingSaveFailed: "Failed to save the embedding profile",
@@ -105,7 +104,7 @@ export const shardMessages = {
         invalidJson: "Invalid JSON format",
         saveFailed: "Failed to save, please retry",
         resetFailed: "Failed to reset, please retry",
-        provider: "Provider",
+        provider: "Model service",
         apiKey: "API Key",
         baseUrl: "Base URL",
         save: "Save",
@@ -121,7 +120,7 @@ export const shardMessages = {
         builtInToolsClassification: "Tool classification & approval shape",
         builtInToolsClassificationTitle: "Tool classification & approval shape",
         builtInToolsClassificationDescription:
-            "Maps tool names to action classes and shapes. Runtime parameter values live on the built-in tool detail page, not here.",
+            "Maps tool names to action classes and shapes. Execution service parameter values live on the built-in tool detail page, not here.",
         builtInToolsClassificationReadOnly:
             "Read-only: only an instance admin can change classifications and shapes.",
     },

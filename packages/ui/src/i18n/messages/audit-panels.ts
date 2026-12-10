@@ -90,9 +90,9 @@ export const shardMessages = {
         attempts: "Attempts",
         toolFallback: "Invocation",
         mcpResourceScope: "Resource",
-        mcpPrincipalScope: "Scope: current principal",
+        mcpPrincipalScope: "Scope: current user",
         mcpPrincipalMissing:
-            "The current API client does not pass the principal filter; showing the workspace scope first.",
+            "The current API client does not pass the Agent filter; showing the workspace scope first.",
         detailFailed: "Execution trace failed to load",
         toolChainTitle: "Tool search and call chain",
         toolChainSubtitle:

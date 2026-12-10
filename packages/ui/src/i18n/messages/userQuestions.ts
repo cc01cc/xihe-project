@@ -222,12 +222,12 @@ export const messages = {
             securityAccess: {
                 title: "Partition access notices",
                 description:
-                    "When a principal reads your private resources, the access metadata appears here. Resource content is never shown.",
+                    "When someone reads your private resources, the access metadata appears here. Resource content is never shown.",
                 loading: "Reading partition access notices…",
                 loadFailed: "Could not read partition access notices",
                 retry: "Retry",
                 emptyTitle: "No partition access notices",
-                emptyDescription: "No principal has accessed your private resources yet.",
+                emptyDescription: "No one has accessed your private resources yet.",
                 loadMore: "Load more",
                 loadingMore: "Loading more…",
                 unreadCount: "{count} unread",

@@ -27,7 +27,7 @@ export const messages = {
             confirmCancel: "取消",
             confirmAction: "确认",
             actionFailed: "操作失败，请重试",
-            actionForbidden: "当前账号没有 MANAGE_AGENT_PRINCIPALS，不能复制或另存为模板。",
+            actionForbidden: "当前账号没有管理智能体权限，不能复制或另存为模板。",
             templateSource: "来源模板",
             templateNone: "无模板（基线人设）",
             versionsTitle: "版本历史",
@@ -89,7 +89,7 @@ export const messages = {
             confirmAction: "Confirm",
             actionFailed: "Action failed; try again.",
             actionForbidden:
-                "This account lacks MANAGE_AGENT_PRINCIPALS and cannot clone or save as a template.",
+                "This account lacks Agent management permission and cannot clone or save as a template.",
             templateSource: "Source template",
             templateNone: "No template (baseline persona)",
             versionsTitle: "Version history",

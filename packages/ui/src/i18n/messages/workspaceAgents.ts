@@ -22,7 +22,7 @@ export const messages = {
             setDefaultFailed: "Could not set the default Agent",
             clearDefaultFailed: "Could not clear the default Agent",
             actionDisabled:
-                "Managing the default Agent requires Workspace Agent management permission; ask a workspace administrator to grant it, then retry",
+                "Managing the default Agent requires Workspace Agent management permission; ask a workspace administrator to assign it, then retry",
             frozenCapSummary: "Frozen {count} item(s)",
             frozenCapToggle: "Show all",
         },

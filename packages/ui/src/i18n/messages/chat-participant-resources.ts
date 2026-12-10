@@ -129,7 +129,7 @@ export const shardMessages = {
         principalMissingToast:
             "This session has no usable agent bound: bind one in Workspace settings → Agent management, then send again",
         principalDisabledToast:
-            "The Agent principal bound to this session is disabled: unbind it in Workspace settings → Agent management, then bind an available one",
+            "The Agent bound to this session is disabled: unbind it in Workspace settings → Agent management, then bind an available one",
         // task-102: CP answers 400 `PARTICIPANT_SELF_TARGET` when TO names your own row (`ChatController:743`).
         // The candidate list already drops your own HUMAN row; this copy is the fallback (direct API callers).
         participantSelfTargetToast:
@@ -147,13 +147,13 @@ export const shardMessages = {
         resourceKindModel: "Model",
         resourceKindFileWrite: "File write",
         resourceKindProcess: "Process",
-        resourceKindJob: "Job",
+        resourceKindJob: "Task",
         resourceKindMcp: "MCP call",
         resourceKindUnknown: "Resource",
         contextCompactionCircuitOpen: "Auto-compaction paused (no improvement seen)",
         contextCompactionCircuitClosed: "Auto-compaction resumed",
         approvalUnclassifiedNotice:
-            "Unclassified tool: it defaults to ask and cannot grant session or saved rules. Only a workspace OWNER / ADMIN can classify it.",
+            "Unclassified tool: it defaults to ask and cannot apply session or saved rules. Only a workspace OWNER / ADMIN can classify it.",
         approvalClassifyAndAllow: "Classify and allow",
         approvalClassifyTitle: "Classify the tool and allow this call",
         approvalClassifyDescription:

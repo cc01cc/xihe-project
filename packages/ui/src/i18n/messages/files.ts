@@ -202,7 +202,7 @@ export const messages = {
                     "Root {index}: rootId may only use letters, digits, dots, underscores and hyphens.",
                 issueRootIdDuplicate: "Root {index}: rootId duplicates an earlier entry.",
                 issuePath:
-                    "Root {index}: path must be absolute (drive letter or leading slash), must not contain .., and must not overlap another root.",
+                    "Root {index}: path must be absolute (drive letter or leading slash), must not contain `..`, and must not overlap another root.",
                 issueQuota: "Root {index}: quotaBytes must be an integer greater than zero.",
                 issueDefaultMissing: "storageRoots must include an enabled default root.",
                 issueDefaultDisabled: "The default root must stay enabled.",

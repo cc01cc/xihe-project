@@ -64,6 +64,7 @@ export const GATE_REGISTRY = Object.freeze([
     { id: "agents-md-budget", scanned: /scanned=(\d+) bytes=/ },
     { id: "i18n-hardcoded", scanned: /scanned=(\d+) hits=/ },
     { id: "i18n-key-invariant", scanned: /domains=(\d+) total=/, extra: /total=(\d+)/ },
+    { id: "no-internal-terms", scanned: /strings=(\d+) locales=/ },
     { id: "ui-locale", scanned: /scanned=(\d+) files/ },
     { id: "hardcoded-aria", scanned: /\((\d+) file\(s\) scanned\)/ },
     { id: "form-validation", scanned: /files=(\d+) controlled=/ },

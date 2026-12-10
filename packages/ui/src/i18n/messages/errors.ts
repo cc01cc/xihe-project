@@ -69,7 +69,7 @@ export const messages = {
             recoveryProviderAction: "Fix model connection",
             recoveryLlmAction: "Choose default model",
             recoveryAgentAction: "Bind an agent",
-            recoveryGrantAction: "Grant permission",
+            recoveryGrantAction: "Allow access",
             recoveryProviderAlternative:
                 "If no connection is available or you cannot edit it, ask an administrator to configure it; the original message is kept, so retry after it is fixed.",
             recoveryLlmAlternative:
@@ -77,9 +77,9 @@ export const messages = {
             recoveryAgentAlternative:
                 "If you cannot bind an agent, ask a workspace administrator; after it is bound, come back and choose Retry original message.",
             recoveryGrantAlternative:
-                "If you cannot grant permission, ask a workspace administrator; after granting it, choose Continue in a new session and the original prompt will be filled in.",
+                "If you cannot allow access, ask a workspace administrator; after allowing it, choose Continue in a new session and the original prompt will be filled in.",
             recoveryRetry: "Fixed, retry original message",
-            recoveryNewSession: "Granted, continue in a new session",
+            recoveryNewSession: "Allowed, continue in a new session",
             recoveryNewSessionUnavailable:
                 "Could not create a new session: confirm that a default agent is available.",
             recoveryUnavailable:

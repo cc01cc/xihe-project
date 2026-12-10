@@ -360,7 +360,7 @@ export const shardMessages = {
                     "Only you can see it. On submit the owner is determined server-side from the signed-in account.",
                 nameLabel: "Name",
                 nameHint:
-                    "Starts with a lowercase letter or digit; may contain . _ -; at most 64 characters. It also decides the directory name (derived as manual/<name>/SKILL.md).",
+                    "Starts with a lowercase letter or digit; may contain. _ -; at most 64 characters. It also decides the directory name (derived as manual/<name>/SKILL.md).",
                 descriptionLabel: "One-line description",
                 descriptionHint:
                     "Single line, no leading/trailing spaces, no control characters; the list shows this line.",
@@ -513,8 +513,8 @@ export const shardMessages = {
                 contentHash: "Content hash",
                 updatedAt: "Updated",
                 template: "Template",
-                principalId: "Principal ID",
-                modelProvider: "Model provider",
+                principalId: "Agent ID",
+                modelProvider: "Model service",
                 modelName: "Model name",
                 defaultModel: "Default model",
                 allowedModels: "Allowed models",
@@ -526,7 +526,7 @@ export const shardMessages = {
                 url: "URL",
                 enabled: "Enabled",
                 credentialId: "Credential ID",
-                state: "Runtime state",
+                state: "Execution state",
                 attempt: "Attempts",
                 lastError: "Last error",
                 since: "State since",

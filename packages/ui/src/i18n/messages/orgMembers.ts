@@ -24,8 +24,7 @@ export const messages = {
             notFoundTitle: "无法查看组织单元",
             notFoundDesc: "该组织单元不存在，或当前账号不是任何单元的成员。",
             atomDeniedTitle: "缺少读取权限",
-            atomDeniedDesc:
-                "当前身份缺少 READ_ORG_UNIT_MEMBERS 权限原子；这是授权问题，不是功能没提供。",
+            atomDeniedDesc: "当前身份缺少查看组织单元成员权限；这是授权问题，不是功能没提供。",
             membersTitle: "单元成员",
             includeDescendants: "含子单元成员",
             // task-1511：≤30 字；只解释「层级范围」，不重复页头与开关标签。
@@ -193,7 +192,7 @@ export const messages = {
             detailActionsTitle: "可执行动作",
             detailActionRemove: "移除成员",
             detailActionsBatchReason:
-                "这里的两个按钮与成员表行内的操作是同一套写面；移除会先要求确认。",
+                "这里的两个按钮与成员表行内的操作是同一组操作；移除会先要求确认。",
             detailActionsAdminReason:
                 "改授权预设与移除都需要相应管理权限；实例管理员覆盖全部工作区。",
             // task-136（J1/J2/J3）：写面接真实契约后的文案。服务端原文刻意不改写 ——
@@ -259,7 +258,7 @@ export const messages = {
             writeRolesEstablish: "以空集建立基线",
             writeRolesBaseline: "本地基线：{count} 个授权预设",
             writeRolesEmpty:
-                "授权预设目录里没有命中治理白名单的项（服务端只接受 MANAGE_ORG_UNITS / MANAGE_ORG_UNIT_MEMBERS / READ_ORG_UNIT_MEMBERS 三个原子）。这是环境限制，不等于没有权限。",
+                "授权预设目录里没有命中治理白名单的项（服务端只接受管理组织单元权限 / 管理组织单元成员权限 / 查看组织单元成员权限三个原子）。这是环境限制，不等于没有权限。",
             writeRolesAdd: "加上",
             writeRolesUnbind: "解绑",
             writeRolesNoCandidates: "没有可加的授权预设。",
@@ -313,7 +312,7 @@ export const messages = {
             notFoundDesc: "The unit does not exist, or this account is not a member of any unit.",
             atomDeniedTitle: "Missing read permission",
             atomDeniedDesc:
-                "This identity lacks the READ_ORG_UNIT_MEMBERS permission atom — a permission issue, not a missing feature.",
+                "This identity lacks the organization unit member viewing permission — a permission issue, not a missing feature.",
             membersTitle: "Unit members",
             includeDescendants: "Include sub-unit members",
             includeDescendantsTitle: "Include nested units.",
@@ -356,7 +355,7 @@ export const messages = {
             guardPermissionsUnread:
                 "Could not read permissions; write actions are temporarily unavailable. Try again later.",
             guardManageMembers:
-                "Missing MANAGE_ORG_UNIT_MEMBERS permission; members cannot be moved or removed.",
+                "Missing organization unit member management permission; members cannot be moved or removed.",
             guardSelf:
                 "You cannot modify your own account here; ask another administrator with permission to do it.",
             guardSuperUnknown:
@@ -387,7 +386,7 @@ export const messages = {
             superAdminBadge: "Instance super admin",
             kindCentralBadge: "Central group",
             kindCentralTitle:
-                "Central group: grants above it do not inherit down into the business groups.",
+                "Central group: permissions above it do not inherit down into the business groups.",
             kindTeamTitle: "Business unit: an ordinary organization unit.",
             selectUnit: "Select a unit on the left.",
             expand: "Expand sub-units",
@@ -473,7 +472,7 @@ export const messages = {
             detailWorkspacesPackBaseline: "Baseline pack",
             detailWorkspacesPackInherited: "Inherited pack",
             detailWorkspacesRoleBoundHint:
-                "Granted by a workspace permission pack; adjust it in that workspace.",
+                "Allowed by a workspace permission pack; adjust it in that workspace.",
             detailWorkspacesHumanUsernameMissing:
                 "Could not read this account's username, so it cannot be added from here.",
             detailPermSelf: "Own permissions",
@@ -561,7 +560,7 @@ export const messages = {
             writeRolesEstablish: "Establish empty baseline",
             writeRolesBaseline: "Local baseline: {count} preset(s)",
             writeRolesEmpty:
-                "No authorization preset in the catalog hits the governance whitelist (the server only accepts MANAGE_ORG_UNITS / MANAGE_ORG_UNIT_MEMBERS / READ_ORG_UNIT_MEMBERS). That is an environment limit, not a permission denial.",
+                "No authorization preset in the catalog hits the governance whitelist (the server only accepts organization unit management permission / organization unit member management permission / organization unit member viewing permission). That is an environment limit, not a permission denial.",
             writeRolesAdd: "Add",
             writeRolesUnbind: "Unbind",
             writeRolesNoCandidates: "No authorization preset left to add.",

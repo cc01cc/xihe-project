@@ -12,7 +12,7 @@ export const shardMessages = {
         // 工作区资源页只承载凭据；知识库仍是明确标注的后端缺口。保留 task-53
         // 已钉住的三层配置真值，不再声称所有资源都统一在资源区。
         settingsDesc:
-            "本工作区的常规信息与配置入口。配置按 实例 / 工作区默认 / 个人 分层；MCP 开关和技能在本页页签中维护，凭据在资源区（「资源」页），知识库暂不可用。实例层和个人层配置请前往全局「设置」。",
+            "本工作区的常规信息与配置入口。配置按实例 / 工作区默认 / 个人分层；MCP 开关和技能在本页页签中维护，凭据在资源区（「资源」页），知识库暂不可用。实例层和个人层配置请前往全局「设置」。",
         settingsTabGeneral: "常规",
         // task-236（M4-3）：成员页（/workspace/:id/members）的描述文案。
         membersPageDesc: "管理本工作区的成员：按用户名添加或移除。",
@@ -132,13 +132,13 @@ export const shardMessages = {
         settingsDeleteConfirmBtn: "确认删除",
         settingsDeleteFailed: "删除工作区失败",
         settingsDeleted: "工作区「{name}」已删除，物理目录保留在宿主机。",
-        settingsDeleteImpactRuntime: "Runtime Sandbox 容器将被停止并移除",
+        settingsDeleteImpactRuntime: "执行沙箱容器将被停止并移除",
         settingsDeleteImpactStorage: "工作区存储的物理目录保留在宿主机，可手动备份",
         settingsDeleteImpactSessions: "会话与消息随工作区一并失效",
         settingsBack: "返回工作区",
         toolbarMore: "更多",
         environmentEyebrow: "工作区",
-        environmentSubtitle: "查看当前执行配置、存储绑定和 Runtime 运行状态。",
+        environmentSubtitle: "查看当前执行配置、存储绑定和执行服务运行状态。",
         environmentWorkspaceRequired: "无法识别当前工作区，请从工作台重新进入该工作区。",
         environmentLoading: "正在加载环境...",
         environmentWorkspaceId: "工作区 ID",
@@ -154,16 +154,16 @@ export const shardMessages = {
         environmentStorageTitle: "存储",
         environmentExecutionTitle: "执行配置",
         mcpCapabilityTitle: "MCP 运行位置与隔离边界",
-        mcpCapabilityHostProcess: "stdio MCP 作为 Windows 宿主进程运行，不在 MXC 沙盒内。",
+        mcpCapabilityHostProcess: "stdio MCP 作为 Windows 宿主进程运行，不在受控沙箱内。",
         mcpCapabilityHostAdvisory:
             "host 执行不受限制：这里的路径范围只是提示，不是操作系统强制边界。",
-        mcpCapabilityMxcHostProcess: "stdio MCP 作为 Windows 宿主进程运行，不进入 MXC 沙盒。",
-        mcpCapabilityMxcBoundary: "MXC 只隔离 Runtime 的 Job / 命令执行面，不隔离 MCP 宿主进程。",
+        mcpCapabilityMxcHostProcess: "stdio MCP 作为 Windows 宿主进程运行，不进入受控沙箱。",
+        mcpCapabilityMxcBoundary: "受控沙箱只隔离执行服务的任务与命令执行，不隔离 MCP 宿主进程。",
         mcpCapabilityDockerFrozen: "Docker 执行后端已冻结：MCP 不可用。",
         mcpCapabilityDockerNoFallback: "不会静默回退到 host。",
         mcpCapabilityUnknown: "暂时无法读取 MCP 运行位置；可刷新后重试。",
         environmentRuntimeTitle: "运行时",
-        environmentJobsTitle: "工作区 Job",
+        environmentJobsTitle: "工作区任务",
         environmentFieldBackend: "后端",
         environmentFieldStorageMode: "存储方式",
         environmentFieldStorageRef: "引用",
@@ -185,28 +185,28 @@ export const shardMessages = {
         environmentBackendUnknown: "未知后端",
         // task-46：storageMode 是 enum（direct_attach|managed_import），未知值不得原文透传。
         environmentStorageModeUnknown: "未知存储方式",
-        environmentJobCapabilityUnknown: "Job 启动能力未知（Runtime 未上报）",
-        environmentJobCapabilityUnavailable: "Job 启动不可用：{reason}",
+        environmentJobCapabilityUnknown: "任务启动能力未知（执行服务未上报）",
+        environmentJobCapabilityUnavailable: "任务启动不可用：{reason}",
         environmentJobCapabilityReasonMissing: "后端未上报原因",
-        environmentJobCapabilitySandboxed: "可启动 Job · {backend}（沙盒隔离）",
+        environmentJobCapabilitySandboxed: "可启动任务 · {backend}（沙盒隔离）",
         environmentJobCapabilityUnrestricted:
-            "可启动 Job · {backend}（无隔离，可访问工作区外资源）",
-        environmentJobCapabilityUnknownIsolation: "可启动 Job · {backend}（隔离能力未知）",
+            "可启动任务 · {backend}（无隔离，可访问工作区外资源）",
+        environmentJobCapabilityUnknownIsolation: "可启动任务 · {backend}（隔离能力未知）",
         environmentJobCount: "{count} 条",
-        environmentJobsEmpty: "暂无 durable Job",
+        environmentJobsEmpty: "暂无持久任务",
         environmentRecovery: {
             ready: "工作区已就绪，无需操作。",
             materializing: "正在准备中（可能拉取沙盒镜像），请稍候并点击刷新查看进度。",
             paused: "已暂停（沙盒进程冻结保留）。下次使用会自动恢复，文件不会丢失。",
             stopped: "已停止（长时间空闲回收）。再次使用会自动重新准备，文件不会丢失。",
             destroying: "销毁中：沙盒正在清理。稍后可重新准备工作区。",
-            degraded: "部分降级：检查 Runtime 日志与 Docker 状态，文件不会丢失。",
+            degraded: "部分降级：检查执行服务日志与 Docker 状态，文件不会丢失。",
             blocked:
                 "已阻塞：确认 Docker Desktop 正在运行且 WSL2 集成已启用；检查宿主机目录可写；修复后点击刷新或重新准备。",
-            stale: "状态过期：Runtime 心跳中断，点击刷新重新获取；长时间 stale 请检查 Runtime 进程。",
+            stale: "状态过期：执行服务心跳中断，点击刷新重新获取；长时间 stale 请检查执行服务进程。",
             unbound: "尚未物化：点击下方「准备工作区」手动准备，或直接使用文件/对话功能自动准备。",
             pending: "等待中：点击下方「准备工作区」手动准备，或直接使用文件/对话功能自动准备。",
-            unknown: "未知状态：点击刷新重试；持续异常请检查 Runtime 与 Docker。",
+            unknown: "未知状态：点击刷新重试；持续异常请检查执行服务与 Docker。",
         },
         environmentState: "环境状态",
         // task-49：WorkspaceJob 三个枚举的展示文案（值域与 openapi.yaml 的 WorkspaceJob 一致）。
@@ -224,9 +224,9 @@ export const shardMessages = {
             scopeRunEnd: "回合结束",
             scopeSessionStop: "Session 停止",
             workspaceDestroy: "工作区销毁",
-            runtimeRestart: "Runtime 重启",
-            destroyOrphan: "销毁时清理孤儿",
-            jobMissing: "Job 记录缺失",
+            runtimeRestart: "执行服务重启",
+            destroyOrphan: "销毁时清理失联",
+            jobMissing: "任务记录缺失",
         },
         environmentJobCleanupStatus: {
             notStarted: "清理未开始",
@@ -269,7 +269,7 @@ export const shardMessages = {
         environmentDigestCopyFailed: "复制失败，请手动选取文本",
         environmentExecutionMode: {
             docker: "Docker 容器",
-            windowsMxc: "Windows MXC 沙箱",
+            windowsMxc: "Windows 受控沙箱",
             windowsHost: "Windows 宿主直跑",
         },
         environmentExecutionModeUnknown: "未知执行模式",
@@ -282,7 +282,7 @@ export const shardMessages = {
         environmentJobSource: {
             ui: "界面",
             agent: "智能体",
-            runtime: "运行时",
+            runtime: "执行服务",
             system: "系统",
             mcp: "MCP",
             scheduled: "自动化任务",
@@ -397,7 +397,7 @@ export const shardMessages = {
         memberPermissionDefaultNoBase:
             "This member currently has no permission atoms to configure.",
         memberPermissionDefaultNotUpperBound:
-            "The workspace default is only an initialization template, not a runtime ceiling. Runtime authorization still uses base ∩ sessionPermission.",
+            "The workspace default is only an initialization template, not an execution-service ceiling. Execution authorization still uses base ∩ sessionPermission.",
         memberPermissionDefaultSave: "Save default",
         memberPermissionDefaultSaved: "New-session permission default saved",
         memberPermissionDefaultCleared: "New-session permission default cleared",
@@ -427,7 +427,7 @@ export const shardMessages = {
         settingsDeleteFailed: "Failed to delete the workspace",
         settingsDeleted:
             "Workspace 「{name}」 deleted. The storage directory is preserved on the host.",
-        settingsDeleteImpactRuntime: "The Runtime Sandbox container will be stopped and removed",
+        settingsDeleteImpactRuntime: "The execution sandbox container will be stopped and removed",
         settingsDeleteImpactStorage:
             "The WorkspaceStorage directory is preserved on the host for manual backup",
         settingsDeleteImpactSessions: "Sessions and messages become invalid with the workspace",
@@ -435,7 +435,7 @@ export const shardMessages = {
         toolbarMore: "More",
         environmentEyebrow: "Workspace",
         environmentSubtitle:
-            "View the current execution config, storage binding and Runtime status.",
+            "View the current execution config, storage binding and execution status.",
         environmentWorkspaceRequired:
             "This workspace could not be identified. Re-enter it from the workbench.",
         environmentLoading: "Loading environment…",
@@ -453,18 +453,18 @@ export const shardMessages = {
         environmentExecutionTitle: "Execution config",
         mcpCapabilityTitle: "MCP location and isolation boundary",
         mcpCapabilityHostProcess:
-            "stdio MCP runs as a Windows host process, outside the MXC sandbox.",
+            "stdio MCP runs as a Windows host process, outside the controlled sandbox.",
         mcpCapabilityHostAdvisory:
             "Host execution is unrestricted: path scope shown here is advisory, not an OS-enforced boundary.",
         mcpCapabilityMxcHostProcess:
-            "stdio MCP runs as a Windows host process and does not enter the MXC sandbox.",
+            "stdio MCP runs as a Windows host process and does not enter the controlled sandbox.",
         mcpCapabilityMxcBoundary:
-            "MXC isolates Runtime job and command execution only; MCP host processes are not isolated.",
+            "The controlled sandbox isolates task and command execution only; MCP host processes are not isolated.",
         mcpCapabilityDockerFrozen: "The Docker execution backend is frozen: MCP is unavailable.",
         mcpCapabilityDockerNoFallback: "It does not silently fall back to host.",
         mcpCapabilityUnknown: "MCP location is unavailable right now; refresh and retry.",
-        environmentRuntimeTitle: "Runtime",
-        environmentJobsTitle: "Workspace jobs",
+        environmentRuntimeTitle: "Execution service",
+        environmentJobsTitle: "Workspace tasks",
         environmentFieldBackend: "Backend",
         environmentFieldStorageMode: "Storage mode",
         environmentFieldStorageRef: "Reference",
@@ -485,16 +485,17 @@ export const shardMessages = {
         environmentCapabilityReasonUnknown: "reason unknown",
         environmentBackendUnknown: "Unknown backend",
         environmentStorageModeUnknown: "Unknown storage mode",
-        environmentJobCapabilityUnknown: "Job start capability unknown (not reported by Runtime)",
-        environmentJobCapabilityUnavailable: "Job start unavailable: {reason}",
+        environmentJobCapabilityUnknown:
+            "Task start capability unknown (not reported by execution service)",
+        environmentJobCapabilityUnavailable: "Task start unavailable: {reason}",
         environmentJobCapabilityReasonMissing: "reason not reported by the backend",
-        environmentJobCapabilitySandboxed: "Jobs can start · {backend} (sandboxed)",
+        environmentJobCapabilitySandboxed: "Tasks can start · {backend} (sandboxed)",
         environmentJobCapabilityUnrestricted:
-            "Jobs can start · {backend} (no isolation; can reach resources outside the workspace)",
+            "Tasks can start · {backend} (no isolation; can reach resources outside the workspace)",
         environmentJobCapabilityUnknownIsolation:
-            "Jobs can start · {backend} (isolation capability unknown)",
-        environmentJobCount: "{count} jobs",
-        environmentJobsEmpty: "No durable jobs yet",
+            "Tasks can start · {backend} (isolation capability unknown)",
+        environmentJobCount: "{count} tasks",
+        environmentJobsEmpty: "No durable tasks yet",
         environmentRecovery: {
             ready: "Workspace is ready; no action needed.",
             materializing:
@@ -505,15 +506,16 @@ export const shardMessages = {
             destroying:
                 "Destroying: the sandbox is being cleaned up. You can prepare the workspace again shortly.",
             degraded:
-                "Partially degraded: check the Runtime logs and Docker status; files are not lost.",
+                "Partially degraded: check the execution service logs and Docker status; files are not lost.",
             blocked:
                 "Blocked: make sure Docker Desktop is running with WSL2 integration enabled, and that the host directory is writable; then refresh or prepare again.",
-            stale: "Stale: the Runtime heartbeat stopped. Refresh to re-read; if it stays stale, check the Runtime process.",
+            stale: "Stale: the execution service heartbeat stopped. Refresh to re-read; if it stays stale, check the service process.",
             unbound:
                 "Not materialized yet: use Prepare workspace below, or just start using files/chat and it prepares automatically.",
             pending:
                 "Pending: use Prepare workspace below, or just start using files/chat and it prepares automatically.",
-            unknown: "Unknown state: refresh to retry; if it persists, check Runtime and Docker.",
+            unknown:
+                "Unknown state: refresh to retry; if it persists, check execution service and Docker.",
         },
         environmentState: "Environment",
         // task-49: WorkspaceJob enum labels (value set mirrors `WorkspaceJob` in openapi.yaml).
@@ -531,9 +533,9 @@ export const shardMessages = {
             scopeRunEnd: "Turn ended",
             scopeSessionStop: "Session stopped",
             workspaceDestroy: "Workspace destroyed",
-            runtimeRestart: "Runtime restarted",
+            runtimeRestart: "Execution service restarted",
             destroyOrphan: "Orphan cleanup on destroy",
-            jobMissing: "Job record missing",
+            jobMissing: "Task record missing",
         },
         environmentJobCleanupStatus: {
             notStarted: "Cleanup not started",
@@ -566,14 +568,14 @@ export const shardMessages = {
             "The server has not returned this layer's execution config yet, so whether a spec is assigned is unknown. Use Refresh above to retry.",
         environmentCopyDigest: "Copy",
         environmentSpecDigestSummary:
-            "Used to compare against the runtime; expand to see the full fingerprint.",
+            "Used to compare against the execution service; expand to see the full fingerprint.",
         environmentSpecDigestShow: "Show full fingerprint",
         environmentSpecDigestHide: "Hide full fingerprint",
         environmentDigestCopied: "Digest copied",
         environmentDigestCopyFailed: "Copy failed — select the text manually",
         environmentExecutionMode: {
             docker: "Docker container",
-            windowsMxc: "Windows MXC sandbox",
+            windowsMxc: "Windows controlled sandbox",
             windowsHost: "Windows host process",
         },
         environmentExecutionModeUnknown: "Unknown execution mode",
@@ -586,7 +588,7 @@ export const shardMessages = {
         environmentJobSource: {
             ui: "UI",
             agent: "Agent",
-            runtime: "Runtime",
+            runtime: "Execution service",
             system: "System",
             mcp: "MCP",
             scheduled: "Scheduled",

@@ -73,9 +73,9 @@ export const shardMessages = {
         panelSessionConfig: "会话配置",
         panelAgents: "智能体",
         panelDelegation: "委派",
-        diffTabTimeline: "切片时间线",
+        diffTabTimeline: "快照时间线",
         diffTabPending: "待提交",
-        diffDifferenceNote: "两个列表可能不一致：切片变更与待提交状态来源不同，二者不会合并。",
+        diffDifferenceNote: "两个列表可能不一致：快照变更与待提交状态来源不同，二者不会合并。",
         diffRunChangedUnit: "个文件",
         diffPendingLoading: "正在读取待提交状态…",
         diffPendingLoadFailed: "待提交状态加载失败",
@@ -232,10 +232,10 @@ export const shardMessages = {
         panelSessionConfig: "Session config",
         panelAgents: "Agents",
         panelDelegation: "Delegation",
-        diffTabTimeline: "Slice timeline",
+        diffTabTimeline: "Snapshot timeline",
         diffTabPending: "Pending commit",
         diffDifferenceNote:
-            "The lists may differ because slice changes and pending status have different sources; they are never merged.",
+            "The lists may differ because snapshot changes and pending status have different sources; they are never merged.",
         diffRunChangedUnit: "file(s)",
         diffPendingLoading: "Reading git status…",
         diffPendingLoadFailed: "Failed to load the pending-commit status",
@@ -303,7 +303,7 @@ export const shardMessages = {
         dirDetailChildren: "Children",
         dirDetailCounts: "{total} in total ({dirs} directories, {files} files)",
         dirDetailScope:
-            "Counted over children visible in the file tree; hidden files and empty runtime-artifact directories are excluded.",
+            "Counted over children visible in the file tree; hidden files and empty temporary artifact directories are excluded.",
         dirDetailFreshnessAge:
             "From the file-tree snapshot read {seconds} seconds ago; it may be out of date.",
         dirDetailFreshnessUnknown:

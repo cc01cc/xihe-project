@@ -42,7 +42,7 @@ export const shardMessages = {
         approvalBasisDefault:
             "依据：「{layer}」是实际生效的配置层，动作类别 {actionClass}；未命中显式规则。",
         approvalBasisBuiltin:
-            "依据：没有任何已配置层提供策略，内置默认层按动作类别 {actionClass} 兜底。",
+            "依据：没有任何已配置层提供策略，内置默认层按动作类别 {actionClass} 处理。",
         approvalOriginCpGate: "策略门禁",
         approvalOriginAgentRelay: "模型请求",
         approvalLayerBuiltin: "内置层",

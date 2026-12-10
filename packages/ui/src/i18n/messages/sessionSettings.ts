@@ -14,7 +14,7 @@ export const messages = {
             memberDetailModelIntent: "模型意图：",
             memberDetailReadCursor: "已读游标：",
             memberDetailPolicyTitle: "会话内行为",
-            memberDeliveryTitle: "默认投递",
+            memberDeliveryTitle: "默认收件方式",
             memberDeliveryTo: "接收人",
             memberDeliveryCc: "抄送",
             memberDeliveryMentionOnly: "仅被 {'@'}",
@@ -27,16 +27,16 @@ export const messages = {
             isolationReadFailed: "读取隔离模式失败，请重试；持续失败请检查 CP 连接。",
             isolationSaveFailed: "保存隔离模式失败，请重试；持续失败请检查 CP 连接。",
             isolationSaved: "隔离模式已保存。",
-            isolationWorkspaceLabel: "弱隔离（workspace）",
+            isolationWorkspaceLabel: "弱隔离（工作区）",
             isolationScopedLabel: "强隔离（scoped）",
-            isolationScopedDisabled: "当前工作区不是 MXC 模式，强隔离不可用。",
-            isolationMxcPerCall: "两档都是 MXC per-call；切换不改变运行中的回合。",
+            isolationScopedDisabled: "当前工作区不是受控沙箱模式，强隔离不可用。",
+            isolationMxcPerCall: "两档都是受控沙箱 per-call；切换不改变运行中的回合。",
             isolationScopedMeaning: "强隔离是路径前缀 + 读写轴，不是 per-file ACL。",
             isolationHostTitle: "host = unrestricted（宿主执行，路径范围仅供参考）",
             isolationHostInvalidTitle: "不适用的保护",
             isolationHostFilePath: "文件路径范围：仅提示，不构成 OS 边界。",
             isolationHostCommandPath: "命令路径范围：不限制 program 白名单。",
-            isolationHostWorkspaceWrite: "workspace 外写保护：不提供。",
+            isolationHostWorkspaceWrite: "工作区外写保护：不提供。",
             isolationHostNetwork: "网络范围：不提供限制。",
             isolationHostValidTitle: "仍然生效的控制",
             isolationHostCapabilities: "CP 原子 / 授权 / 工作区能力判定。",
@@ -340,7 +340,7 @@ export const messages = {
             branchDetached: "Non-main branch",
             memberDetailTitle: "Member details",
             memberDetailOpen: "Details",
-            memberDetailKind: "Principal kind:",
+            memberDetailKind: "Agent kind:",
             memberDetailRole: "Session role:",
             memberDetailSource: "Source:",
             memberDetailModelIntent: "Model intent:",
@@ -375,14 +375,14 @@ export const messages = {
                 "Could not read the workspace default; reset is still available and reads it again.",
             memberPermissionResetWorkspaceDefault: "Reset to workspace default",
             memberPermissionResetSaved: "Reset to the workspace default",
-            workingRootTitle: "Working root",
+            workingRootTitle: "Working directory",
             workingRootSectionDescription:
-                "Each session has one effective working root; default, session override and turn snapshot are source states, not extra directories.",
+                "Each session has one effective working directory; default, session override and turn snapshot are source states, not extra directories.",
             workingRootDescription:
-                "The working root sets the next turn's single directory and root instructions. Changes affect later turns only.",
-            workingRootLoading: "Reading the working root…",
+                "The working directory sets the next turn's single directory and root instructions. Changes affect later turns only.",
+            workingRootLoading: "Reading the working directory…",
             workingRootReadFailed:
-                "Could not read the working root; retry, and check the CP connection if it persists.",
+                "Could not read the working directory; retry, and check the CP connection if it persists.",
             workingRootMissing: "Not set",
             workingRootAliasFallback: "Root {position}",
             workingRootDefaultLabel: "Workspace default",
@@ -390,20 +390,20 @@ export const messages = {
             workingRootInherited: "Inherit the Workspace default",
             workingRootEffectiveLabel: "Next turn uses",
             workingRootAffectsNextRun:
-                "Changes affect later turns only; an in-flight turn keeps the working root frozen at start.",
+                "Changes affect later turns only; an in-flight turn keeps the working directory frozen at start.",
             workingRootRunSnapshotLabel: "Frozen turn snapshot",
             workingRootRunSnapshotReadOnly: "Read-only",
             workingRootRunSnapshotSource: "Source: {source}",
             workingRootRunSnapshotResolvedAt: "Frozen at {at}",
             workingRootBlockedNoRoots:
-                "This workspace has no usable working root, so turns cannot start.",
+                "This workspace has no usable working directory, so turns cannot start.",
             workingRootBlockedNoDefault:
-                "This workspace has no default working root, so turns cannot start.",
+                "This workspace has no default working directory, so turns cannot start.",
             workingRootBlockedDefaultMissing:
-                "The default working root was deleted or is unavailable; rebind it first.",
-            workingRootBlockedTitle: "Working root unavailable",
+                "The default working directory was deleted or is unavailable; rebind it first.",
+            workingRootBlockedTitle: "Working directory unavailable",
             workingRootBlockedOwnerHint:
-                "Ask a workspace owner to rebind the default working root.",
+                "Ask a workspace owner to rebind the default working directory.",
             workingRootDefaultBadge: "Default",
             workingRootOverrideBadge: "Session override",
             workingRootRunSnapshotBadge: "Turn snapshot",
@@ -413,26 +413,26 @@ export const messages = {
             workingRootSetDefault: "Set as default",
             workingRootSetDefaultFor: "Set default: {name}",
             workingRootInherit: "Inherit the Workspace default",
-            workingRootSaved: "Session working root saved.",
-            workingRootSaveFailed: "Could not save the session working root; please retry.",
-            workingRootDefaultSaved: "Workspace default working root rebound.",
+            workingRootSaved: "Session working directory saved.",
+            workingRootSaveFailed: "Could not save the session working directory; please retry.",
+            workingRootDefaultSaved: "Workspace default working directory rebound.",
             workingRootDefaultSaveFailed:
-                "Could not rebind the workspace default working root; please retry.",
-            grantTitle: "Per-Agent grants",
+                "Could not rebind the workspace default working directory; please retry.",
+            grantTitle: "Per-Agent permissions",
             grantSectionDescription:
-                "The session is the final grant layer and may only narrow the instance, workspace and Agent boundaries. Changes affect later turns.",
+                "The session is the final permission layer and may only narrow the instance, workspace and Agent boundaries. Changes affect later turns.",
             grantAgentScope: "This session's default Agent",
             grantDescription:
-                "Inherit uses the upper-layer pool; No grant means an explicit empty set; Custom grants only the checked items. The next turn freezes the result.",
-            grantLoading: "Reading the session grant and available pools…",
+                "Inherit uses the upper-layer pool; No permission means an explicit empty set; Custom allows only the checked items. The next turn freezes the result.",
+            grantLoading: "Reading the session permissions and available pools…",
             grantLoadFailed:
-                "Could not read the session grant; retry, and check the CP connection if it persists.",
+                "Could not read the session permission; retry, and check the CP connection if it persists.",
             grantRetry: "Retry",
             grantNoSession: "No active session",
-            grantNoSessionDescription: "Open a session to view its per-Agent grants.",
+            grantNoSessionDescription: "Open a session to view its per-Agent permissions.",
             grantWorkspaceless:
-                "A workspace-less session has no workspace pool, so servers, tools, Skills and credentials cannot be granted. Only the empty inherited set is allowed.",
-            grantToolModeWorkspace: "Tool face: workspace built-ins + granted external tools",
+                "A workspace-less session has no workspace pool, so servers, tools, Skills and credentials cannot be allowed. Only the empty inherited set is allowed.",
+            grantToolModeWorkspace: "Tool face: workspace built-ins + allowed external tools",
             grantToolModeNoWorkspace:
                 "Tool face: no workspace; workspace file and command tools are disabled",
             grantToolModeDerived: "Derived from the Session workspace; not directly configurable",
@@ -447,27 +447,27 @@ export const messages = {
             grantSkills: "Skills",
             grantCredentials: "Credentials",
             grantFileRoot: "File root",
-            grantNone: "No grant",
+            grantNone: "No permission",
             grantSourceSession: "This session",
             grantSourceWorkspace: "Workspace pool",
             grantSourceBinding: "Agent binding",
-            grantSourcePermission: "Principal credential pool",
+            grantSourcePermission: "Agent credential pool",
             grantSourceWorkspaceDefault: "Workspace default",
             grantSourceUnknown: "Unknown source",
             grantModeInherit: "Inherit",
-            grantModeNone: "No grant",
+            grantModeNone: "No permission",
             grantModeCustom: "Custom",
             grantLayerInstance: "Instance hard bound",
             grantLayerWorkspace: "Workspace pool",
             grantLayerAgent: "Agent template baseline",
-            grantLayerSession: "This session's final grant",
+            grantLayerSession: "This session's final permission",
             grantLayerRun: "Frozen snapshot for this run",
             grantBoundaryMcp: "{count} MCP servers enabled by the workspace",
             grantBoundaryTools:
                 "{count} visible tools across {servers} servers, incl. the Agent template baseline",
             grantBoundarySkills:
                 "{count} Skills after intersection with the Agent binding and template baseline",
-            grantBoundaryCredentials: "{count} credentials in the principal × workspace pool",
+            grantBoundaryCredentials: "{count} credentials in the Agent × workspace pool",
             grantBoundaryFileRoot: "MVP single root: workspace default or a session override",
             grantToolsNarrowedBySession: "This session explicitly narrows to {count} tools.",
             grantToolsNotNarrowed:
@@ -479,12 +479,12 @@ export const messages = {
             grantSkillsFromBinding:
                 "Intersection of Agent bindings and the template baseline: {count}.",
             grantCredentialsFromPermission:
-                "Credentials usable by this principal and workspace: {count}.",
+                "Credentials usable by this Agent and workspace: {count}.",
             grantInheritedFromPool: "Inherits the upper-layer pool: {count}.",
             grantFileRootSingleRoot:
-                "MVP is single-root: choose it in Working root above; session grants do not add per-root permissions.",
+                "MVP is single-root: choose it in Working directory above; session permissions do not add per-root permissions.",
             grantFileRootNote:
-                "Effective file root: {root}. Exactly one root is allowed; change it in Working root. This panel only validates and displays the result.",
+                "Effective file root: {root}. Exactly one root is allowed; change it in Working directory. This panel only validates and displays the result.",
             grantOptionUnavailable:
                 "This item is outside the current Agent or workspace allowance.",
             grantNoOptions: "The available pool is empty.",
@@ -500,11 +500,11 @@ export const messages = {
             grantToolRisk_high: "High risk",
             grantToolRisk_critical: "Critical risk",
             grantToolRisk_unknown: "Risk not declared",
-            grantSave: "Save per-Agent grants",
+            grantSave: "Save per-Agent permissions",
             grantSaving: "Saving…",
-            grantSaved: "Per-Agent grants saved.",
-            grantSaveFailed: "Could not save the per-Agent grants; please retry.",
-            grantStale: "The grant changed in another request; re-read it before saving.",
+            grantSaved: "Per-Agent permissions saved.",
+            grantSaveFailed: "Could not save the per-Agent permissions; please retry.",
+            grantStale: "The permissions changed in another request; re-read before saving.",
             grantReload: "Re-read",
             grantDirtyCount: "Revision {revision}; {count} unsaved.",
             grantErrorToolOutOfBounds:
@@ -512,19 +512,19 @@ export const messages = {
             grantErrorSkillOutOfBounds:
                 "The selected Skill is outside this Agent's bound set, so the server rejected it.",
             grantErrorCredentialOutOfBounds:
-                "The selected credential is outside the principal and workspace pool, so the server rejected it.",
+                "The selected credential is outside the Agent and workspace pool, so the server rejected it.",
             grantErrorTemplateToolBound:
                 "The selected tool exceeds the Agent template's tool baseline, so the server rejected it.",
             grantErrorTemplateSkillBound:
                 "The selected Skill exceeds the Agent template's Skill baseline, so the server rejected it.",
             grantErrorModelNotAllowed:
-                "This Agent principal does not allow the current model, so the server rejected the turn.",
+                "This Agent does not allow the current model, so the server rejected the turn.",
             grantDiagnostic_grant_inherits_workspace:
-                "This grant inherits the workspace default pool.",
+                "This permission inherits the workspace default pool.",
             grantDiagnostic_mcp_servers_narrowed_to_empty:
-                "The workspace MCP pool is non-empty, but this session explicitly grants nothing.",
+                "The workspace MCP pool is non-empty, but this session explicitly allows nothing.",
             grantDiagnostic_skills_narrowed_to_empty:
-                "The Agent has bound Skills, but this session explicitly grants nothing.",
+                "The Agent has bound Skills, but this session explicitly allows nothing.",
             grantDiagnosticUnknown: "Diagnostic: {code}",
             modelLabel: "Model",
             modelInherited: "Inherited · no session override",
@@ -541,7 +541,7 @@ export const messages = {
             modelCleared: "Switched back to inherited",
             modelClearFailed: "Could not switch back to inherited; please retry",
             modelNoPermission:
-                "No permission to change the session model; ask a workspace administrator to grant session-configuration permission, or retry with an account that has it.",
+                "No permission to change the session model; ask a workspace administrator to allow session configuration changes, or retry with an account that has it.",
             modelPermissionUnknown: "Checking permission to change the session model…",
             modelPermissionUnreadable:
                 "The participant roster is unreadable, so the permission cannot be confirmed; this does not mean it is absent.",
@@ -554,11 +554,11 @@ export const messages = {
             modelSaved: "Model override saved",
             modelSaveFailed: "Could not save the model override; please retry",
             modelIncomplete:
-                "Pick provider, connection and model together, or leave all three empty.",
+                "Pick model service, connection and model together, or leave all three empty.",
             modelConnectionNotReady:
                 "The selected connection has no usable revision; pick the connection again.",
             modelWhitelistNotice:
-                "The selected model is outside the models this agent declares; it is not blocked yet because the runtime does not enforce that allow-list.",
+                "The selected model is outside the models this agent declares; it is not blocked yet because the execution service does not enforce that allow-list.",
             configSnapshotTitle: "Config snapshot sources",
             configSnapshotDescription:
                 "Read-only summary by default: session overrides come first and inherited values are folded by source layer. Raw keys stay in Advanced.",
@@ -601,13 +601,13 @@ export const messages = {
             configFieldDelegationCountCeiling: "Delegation count hard ceiling",
             configFieldDelegationDepthCeiling: "Delegation depth hard ceiling",
             configFieldBudgetAccounting: "Budget accounting",
-            configFieldLoopExemptTools: "Loop-guard exempt tools",
+            configFieldLoopExemptTools: "Loop review exempt tools",
             configFieldMaxConcurrentRuns: "Concurrent runs per session",
             configFieldAgentPresets: "Agent presets",
             configFieldAgentTemplates: "Agent templates",
             configFieldWakeChainDepth: "Wake-chain max depth",
             configFieldDefaultTemplate: "Default context template",
-            configFieldProviderModelDefaults: "Provider-model default templates",
+            configFieldProviderModelDefaults: "Model default templates",
             configFieldContextTemplates: "Context templates",
             configFieldUserDefaultTemplate: "User default template",
             configFieldEmbeddingProfile: "Embedding profile",
@@ -615,10 +615,10 @@ export const messages = {
             configFieldConnectionDefaultTemplates: "Connection default request templates",
             configFieldContextPolicy: "Context policy",
             configFieldImageProfile: "Image profile",
-            configFieldImageProvider: "Image provider",
+            configFieldImageProvider: "Image model service",
             configFieldModelParams: "Model parameters",
             configFieldDefaultModel: "Default model",
-            configFieldProviderModelBindings: "Provider-model bindings",
+            configFieldProviderModelBindings: "Model bindings",
             configFieldModelTemplates: "Request templates",
             configFieldPricingModels: "Model pricing",
             configFieldGlobalLayout: "Global layout",
@@ -684,9 +684,9 @@ export const messages = {
             isolationWorkspaceLabel: "Weak isolation (workspace)",
             isolationScopedLabel: "Strong isolation (scoped)",
             isolationScopedDisabled:
-                "The workspace is not in MXC mode; strong isolation is unavailable.",
+                "The workspace is not in controlled sandbox mode; strong isolation is unavailable.",
             isolationMxcPerCall:
-                "Both modes are MXC per-call; switching does not change an in-flight turn.",
+                "Both modes are per-call isolation; switching does not change an in-flight turn.",
             isolationScopedMeaning:
                 "Strong isolation is a path-prefix + read/write axis, not a per-file ACL.",
             isolationHostTitle: "host = unrestricted (host execution; path scope is advisory only)",

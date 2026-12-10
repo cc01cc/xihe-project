@@ -48,7 +48,7 @@ export const shardMessages = {
         disabled: "禁用",
         removeServer: "移除",
         knowledgeBase: "知识库",
-        knowledgeDeleteWarning: "删除后该文档的切片会一并移除，无法恢复。",
+        knowledgeDeleteWarning: "删除后该文档分段会一并移除，无法恢复。",
         export: "导出",
         import: "导入",
         exportSettings: "导出设置",

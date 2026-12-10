@@ -38,7 +38,7 @@ export const shardMessages = {
             errorTitle: "技能定义加载失败",
             retry: "重试",
             readOnlyNote:
-                "写面只有导入：新增与更新都走导入接口（批量、按名称幂等，同名重导是更新不是冲突）；技能绑定不在此页。",
+                "这里的操作只有导入：新增与更新都走导入接口（批量、按名称幂等，同名重导是更新不是冲突）；技能绑定不在此页。",
             import: {
                 entry: "导入技能",
                 entryHint: "粘贴或选择一批技能定义（JSON），按名称幂等导入",
@@ -230,7 +230,7 @@ export const shardMessages = {
                 skillsUnbindFailed: "解绑失败",
                 skillsNotFound: "技能或绑定不存在，或无权查看",
                 skillsExists: "该技能在这个层级已经绑过了",
-                skillsForbidden: "需要实例管理员授权（MANAGE_AGENT_PRINCIPALS）",
+                skillsForbidden: "需要实例管理员授权（管理智能体权限）",
                 nameInvalid: "名称格式不正确：只能用字母、汉字与数字，且不能以数字开头。",
             },
             mcp: {
@@ -427,7 +427,7 @@ export const shardMessages = {
                 entryHint:
                     "Paste or pick a batch of skill definitions (JSON); imports are idempotent by name",
                 disabledReason:
-                    "No import right, so the entry is disabled: writing the library needs the “Manage instance skill library” permission. Next step: ask an instance administrator to grant it on the roles page, then reload this page.",
+                    "No import right, so the entry is disabled: writing the library needs the “Manage instance skill library” permission. Next step: ask an instance administrator to assign it on the roles page, then reload this page.",
                 title: "Import skill definitions",
                 subtitle:
                     "Paste or pick one JSON batch (at most {max} items). This is the only way definitions are written; imports are idempotent by name.",
@@ -463,7 +463,7 @@ export const shardMessages = {
                     forbidden: {
                         title: "No import right",
                         body: "The server refused this import: the current account holds no write right on the instance skill library.",
-                        action: "Ask an instance administrator to grant the “Manage instance skill library” permission at instance scope; if you meant a workspace-private library, do it from the workspace settings.",
+                        action: "Ask an instance administrator to assign the “Manage instance skill library” permission at instance scope; if you meant a workspace-private library, do it from the workspace settings.",
                     },
                     batchTooLarge: {
                         title: "At most 64 items per batch",
@@ -504,7 +504,7 @@ export const shardMessages = {
                     attachmentInvalid:
                         "The attachment manifest is not valid (relative path, 64-hex sha256, kind of reference/script/asset)",
                     sourcePathInvalid:
-                        "sourcePath is not valid: it must be workspace-relative (no .., no drive prefix) and match the definition directory name",
+                        "sourcePath is not valid: it must be workspace-relative (no `..`, no drive prefix) and match the definition directory name",
                     trustedForbidden:
                         "Only an instance administrator may import trusted (verified) templates",
                     trustedNotAllowed:
@@ -543,7 +543,7 @@ export const shardMessages = {
             columnUpdated: "Updated",
             columnActions: "Actions",
             writeAtomMissing:
-                "This account is missing the “{atom}” permission, so this action is disabled. Ask an administrator to grant it if needed.",
+                "This account is missing the “{atom}” permission, so this action is disabled. Ask an administrator to assign it if needed.",
             writeGateLoading:
                 "Reading permissions; actions unlock once resolved (not yet decided, this does not mean the account lacks permission)",
             writeGateError: "Could not read permissions, so write access cannot be decided yet.",
@@ -594,12 +594,12 @@ export const shardMessages = {
                 fieldModel: "Default model (optional)",
                 modelHint:
                     "Leave empty to inherit the platform default model preference; picking one sets this agent's model intent.",
-                modelProviderLabel: "Provider",
+                modelProviderLabel: "Model service",
                 modelConnectionLabel: "Connection",
                 modelNameLabel: "Model",
                 modelRestrict: "Allow only this model",
                 modelIncomplete:
-                    "Pick provider, connection and model together, or leave all three empty.",
+                    "Pick model service, connection and model together, or leave all three empty.",
                 modelNoConnections:
                     "No usable chat connection. Leave it empty to inherit the platform default, or create one under Models & connections first.",
                 modelLoadFailed:
@@ -629,7 +629,7 @@ export const shardMessages = {
                 skillsNotFound: "The skill or binding does not exist, or is not visible to you",
                 skillsExists: "That skill is already bound at this tier",
                 skillsForbidden:
-                    "Instance administrator authority is required (MANAGE_AGENT_PRINCIPALS)",
+                    "Instance administrator authority is required (Agent management permission)",
                 nameInvalid:
                     "Invalid name: use letters, Chinese characters and digits only, and don't start with a digit.",
             },
@@ -674,11 +674,11 @@ export const shardMessages = {
                     errorProbeFailed:
                         "The Node.js post-install check failed. Retry; if it keeps failing, expand Technical details and report it to an instance administrator.",
                     errorUninstallFailed:
-                        "The Node.js runtime directory cannot be removed. Stop any process still using it, then retry.",
+                        "The Node.js environment directory cannot be removed. Stop any process still using it, then retry.",
                     errorCommandUnsupported:
-                        "The required Node.js command is not supported on this platform. Check the runtime environment and retry.",
+                        "The required Node.js command is not supported on this platform. Check the execution environment and retry.",
                     errorUnknown:
-                        "The Node.js runtime is unavailable. Retry; if it keeps failing, expand Technical details and report the error code to an instance administrator.",
+                        "The Node.js environment is unavailable. Retry; if it keeps failing, expand Technical details and report the error code to an instance administrator.",
                 },
                 // task-1493 live contract: GET also requires the instance-admin capability (the
                 // registry carries outbound endpoints and credential references). Non-admins do not

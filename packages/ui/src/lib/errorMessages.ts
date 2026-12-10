@@ -46,10 +46,10 @@ export function mappedErrorCopy(code: string | undefined | null): string | null 
     switch (key) {
         case "RUNTIME_ERROR":
         case "RUNTIME_UNAVAILABLE":
-            return "工作区运行时未就绪（Runtime 不可达），请确认服务已启动后重试；若持续失败请联系管理员";
+            return "工作区执行服务未就绪（执行服务不可达），请确认服务已启动后重试；若持续失败请联系管理员";
         case "MCP_STREAM_UNAVAILABLE":
         case "MCP_DISCONNECT_UNAVAILABLE":
-            return "沙盒未就绪，请启动 Docker 后重试（Runtime 不可达）";
+            return "沙盒未就绪，请启动 Docker 后重试（执行服务不可达）";
         case "UNKNOWN_TOOL":
             return "工具不存在或未启用，请刷新工作区后重试";
         case "AGENT_UNAVAILABLE":
@@ -75,7 +75,7 @@ export function mappedErrorCopy(code: string | undefined | null): string | null 
             return "实时连接未就绪，请刷新页面后重试";
         case "LLM_MISSING_CREDENTIALS":
         case "LLM_INVALID_CREDENTIALS":
-            return "模型凭据不可用，请在设置中检查 LLM Provider";
+            return "模型凭据不可用，请在设置中检查大模型服务";
         case "LLM_MODEL_UNAVAILABLE":
             return "所选模型当前不可用，请更换模型或稍后重试";
         case "LLM_TOOL_ROUTE_UNSUPPORTED":
@@ -100,13 +100,13 @@ export function mappedErrorCopy(code: string | undefined | null): string | null 
         case "PATH_OUT_OF_SCOPE":
             return "路径超出工作区范围，操作已拒绝";
         case "CAPABILITY_UNAVAILABLE":
-            return "执行能力当前不可用，请检查 Runtime 或后端状态";
+            return "执行能力当前不可用，请检查执行服务或后端状态";
         case "PROCESS_TIMEOUT":
             return "进程执行超时，任务已终止";
         case "PROCESS_CANCELLED":
             return "进程已取消";
         case "JOB_BACKEND_LAUNCH_PENDING":
-            return "当前执行后端尚未提供 Job 启动器，暂不可用";
+            return "当前执行后端尚未提供任务启动器，暂不可用";
         case "PROVIDER_REQUIRED":
             return "这条消息没有发出：当前智能体还没有可用的模型连接";
         case "PROVIDER_CONNECTION_AMBIGUOUS":
