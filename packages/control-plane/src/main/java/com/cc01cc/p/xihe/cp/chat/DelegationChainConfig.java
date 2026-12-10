@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 

@@ -1,14 +1,14 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ApprovalHistory;
-import com.cc01cc.p.xihe.cp.entity.ChatApproval;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.ChatRunHistory;
-import com.cc01cc.p.xihe.cp.entity.UserQuestion;
-import com.cc01cc.p.xihe.cp.repository.ChatApprovalRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.UserQuestionRepository;
-import com.cc01cc.p.xihe.cp.service.RunCheckpointService;
+import com.cc01cc.p.xihe.cp.chat.entity.ApprovalHistory;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRunHistory;
+import com.cc01cc.p.xihe.cp.auth.entity.UserQuestion;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatApprovalRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserQuestionRepository;
+import com.cc01cc.p.xihe.cp.checkpoint.service.RunCheckpointService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;

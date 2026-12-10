@@ -2,11 +2,11 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.ChatRunTransportAttempt;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunTransportAttemptRepository;
-import com.cc01cc.p.xihe.cp.service.ContextTemplateSourceService;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRunTransportAttempt;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunTransportAttemptRepository;
+import com.cc01cc.p.xihe.cp.context.service.ContextTemplateSourceService;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -34,14 +34,14 @@ public class ChatRunReadService {
     private final ChatRunRepository chatRunRepository;
     private final ChatRunTransportAttemptRepository transportAttempts;
     private final ApprovalService approvalService;
-    private final com.cc01cc.p.xihe.cp.repository.MessageRepository messages;
+    private final com.cc01cc.p.xihe.cp.chat.repository.MessageRepository messages;
     private final ConfigService configService;
     private final ObjectMapper objectMapper;
 
     public ChatRunReadService(ChatRunRepository chatRunRepository,
                               ChatRunTransportAttemptRepository transportAttempts,
                               ApprovalService approvalService,
-                              com.cc01cc.p.xihe.cp.repository.MessageRepository messages,
+                              com.cc01cc.p.xihe.cp.chat.repository.MessageRepository messages,
                               ConfigService configService,
                               ObjectMapper objectMapper) {
         this.chatRunRepository = chatRunRepository;
@@ -61,7 +61,7 @@ public class ChatRunReadService {
                 .map(ChatRun::getUserMessageId)
                 .filter(messageId -> messageId != null && !messageId.isBlank())
                 .flatMap(messageId -> messages.findById(UUID.fromString(messageId)))
-                .map(com.cc01cc.p.xihe.cp.entity.Message::getAttachments)
+                .map(com.cc01cc.p.xihe.cp.chat.entity.Message::getAttachments)
                 .filter(json -> json != null && !json.isBlank());
     }
 
@@ -137,7 +137,7 @@ public class ChatRunReadService {
      * "unavailable" rather than inventing a root.
      */
     private static Map<String, Object> workingRootView(ChatRun run) {
-        com.cc01cc.p.xihe.cp.entity.RunWorkingRootSnapshot workingRoot = run.getWorkingRoot();
+        com.cc01cc.p.xihe.cp.chat.entity.RunWorkingRootSnapshot workingRoot = run.getWorkingRoot();
         if (workingRoot == null || workingRoot.getRootId() == null) {
             return null;
         }

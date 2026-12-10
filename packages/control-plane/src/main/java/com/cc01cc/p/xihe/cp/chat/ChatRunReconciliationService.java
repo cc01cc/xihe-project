@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.status.RequestQueue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

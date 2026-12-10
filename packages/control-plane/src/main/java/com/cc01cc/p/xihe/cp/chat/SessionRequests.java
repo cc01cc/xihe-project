@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.service.ContextTemplateService;
+import com.cc01cc.p.xihe.cp.context.service.ContextTemplateService;
 import org.springframework.http.HttpStatus;
 
 /**

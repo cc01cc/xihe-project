@@ -1,13 +1,13 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Message;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Message;
 import com.cc01cc.p.xihe.cp.operation.JobStateService;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.MessageRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.mcp.McpInvocationService;
-import com.cc01cc.p.xihe.cp.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
 import com.cc01cc.p.xihe.cp.tool.ToolResultEntityRefs;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -494,7 +494,7 @@ public class MessageReadService {
         List<Map<String, Object>> summaries = new ArrayList<>();
         try {
             Map<String, String> toolNamesByCall = mcpInvocationService.toolNamesByCallForRun(runId);
-            for (com.cc01cc.p.xihe.cp.entity.WorkspaceJob row : jobStateService.listByRun(runId)) {
+            for (com.cc01cc.p.xihe.cp.operation.entity.WorkspaceJob row : jobStateService.listByRun(runId)) {
                 Map<String, Object> summary = new LinkedHashMap<>();
                 summary.put("jobId", row.getId().toString());
                 summary.put("workspaceId", row.getWorkspaceId().toString());

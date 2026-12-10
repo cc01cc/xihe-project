@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceJob;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.operation.entity.WorkspaceJob;
 import com.cc01cc.p.xihe.cp.mcp.LineageInvocationService;
 import com.cc01cc.p.xihe.cp.operation.JobStateService;
 import org.springframework.http.HttpStatus;

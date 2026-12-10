@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.cc01cc.p.xihe.cp.entity.ProviderCredentialLease;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderCredentialLease;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatchBindingPort;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatchException;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatchRequest;
@@ -15,7 +15,7 @@ import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
 import com.cc01cc.p.xihe.cp.proxy.ProxyExitKind;
 import com.cc01cc.p.xihe.cp.proxy.ProxyPolicyService;
 import com.cc01cc.p.xihe.cp.proxy.ProxySelection;
-import com.cc01cc.p.xihe.cp.repository.ProviderCredentialLeaseRepository;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderCredentialLeaseRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;

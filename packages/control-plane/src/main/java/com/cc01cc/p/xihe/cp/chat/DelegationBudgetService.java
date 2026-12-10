@@ -2,13 +2,13 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import com.cc01cc.p.xihe.cp.policy.DelegationPolicyValidator;
 import com.cc01cc.p.xihe.cp.policy.DelegationPolicyValidator.DelegationLimits;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
 import tools.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,7 +79,7 @@ public class DelegationBudgetService {
                                    ChatRunRepository chatRunRepository,
                                    AgentPrincipalService agentPrincipalService,
                                    ConfigService configService,
-                                   com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository
+                                   com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository
                                            participantRepository) {
         this.sessionRepository = sessionRepository;
         this.chatRunRepository = chatRunRepository;

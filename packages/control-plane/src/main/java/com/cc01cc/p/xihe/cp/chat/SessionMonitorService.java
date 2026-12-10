@@ -1,10 +1,10 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunTransportAttemptRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunTransportAttemptRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.status.HealthMonitor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;

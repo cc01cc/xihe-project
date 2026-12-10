@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,7 +39,7 @@ public class SessionExportStreamRenderer {
     public SessionExportService.ExportResult render(String sessionId, String workspaceId,
                                                      String rootBranchId,
                                                      BranchPathService.BranchVisibility visibility) {
-        try (Stream<com.cc01cc.p.xihe.cp.entity.Message> messages =
+        try (Stream<com.cc01cc.p.xihe.cp.chat.entity.Message> messages =
                      messageReadService.streamSessionMessages(sessionId)) {
             Iterator<Map<String, Object>> visible = messageReadService.visibleMessageIterator(
                     messages.iterator(), sessionId, workspaceId, rootBranchId, visibility, "export");

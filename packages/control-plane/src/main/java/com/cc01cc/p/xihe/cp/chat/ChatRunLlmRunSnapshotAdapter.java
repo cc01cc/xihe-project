@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.llm.LlmRunSnapshot;
 import com.cc01cc.p.xihe.cp.llm.LlmRunSnapshotPort;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;

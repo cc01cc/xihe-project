@@ -7,7 +7,7 @@ import com.cc01cc.p.xihe.cp.event.TriggerAssembledPayload;
 import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.cc01cc.p.xihe.cp.policy.ToolDescriptorModel;
 import com.cc01cc.p.xihe.cp.policy.ToolDescriptorService;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
 import com.cc01cc.p.xihe.cp.skill.SkillSnapshotView;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

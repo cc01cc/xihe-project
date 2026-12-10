@@ -1,18 +1,18 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Message;
-import com.cc01cc.p.xihe.cp.entity.MessageRole;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Message;
+import com.cc01cc.p.xihe.cp.chat.entity.MessageRole;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.context.service.EventStoreService;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.InboxRepository;
-import com.cc01cc.p.xihe.cp.repository.MessageRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionFollowUpItemRepository;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.InboxRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.MessageRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionFollowUpItemRepository;
+import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.JsonNode;
@@ -52,7 +52,7 @@ public class ChatSubmissionService {
     private final SessionFollowUpItemRepository followUpItemRepository;
     private final GrantPrincipalPathResolver principalPathResolver;
     private final ObjectMapper objectMapper;
-    private final com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipantService;
+    private final com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService sessionParticipantService;
     private final EventStoreService eventStoreService;
     // PLAN-0470 (decision #23): the attachment->Message link write is owned
     // by Files (ChatAttachmentService); this service holds no file persistence directly.
@@ -90,7 +90,7 @@ public class ChatSubmissionService {
                                  com.cc01cc.p.xihe.cp.files.ChatAttachmentService chatAttachmentService,
                                  ObjectProvider<WakeChainService> wakeChainService,
                                  ToolCallSnapshotService toolCallSnapshotService,
-                                 com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipantService,
+                                 com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService sessionParticipantService,
                                  com.cc01cc.p.xihe.cp.skill.SkillCatalogSnapshotService skillCatalogSnapshots,
                                  SessionRunConcurrencyGate runConcurrencyGate,
                                  com.cc01cc.p.xihe.cp.plugin.PluginRunCatalogSnapshotService pluginCatalogSnapshots,

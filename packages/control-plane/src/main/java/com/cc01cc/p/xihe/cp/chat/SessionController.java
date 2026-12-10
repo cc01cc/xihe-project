@@ -4,10 +4,10 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.context.service.ContextService;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.service.ContextTemplateService;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
-import com.cc01cc.p.xihe.cp.service.SessionService;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.context.service.ContextTemplateService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -42,7 +42,7 @@ public class SessionController {
 
     private final SessionService sessionService;
     private final SessionForkService sessionForkService;
-    private final com.cc01cc.p.xihe.cp.service.SessionDerivedStateService derivedStateService;
+    private final com.cc01cc.p.xihe.cp.chat.service.SessionDerivedStateService derivedStateService;
     private final ContextService contextService;
     private final ChatActiveRunRegistry activeRunRegistry;
     private final ChatRunCancellationService chatRunCancellationService;
@@ -53,7 +53,7 @@ public class SessionController {
 
     public SessionController(SessionService sessionService,
                              SessionForkService sessionForkService,
-                             com.cc01cc.p.xihe.cp.service.SessionDerivedStateService derivedStateService,
+                             com.cc01cc.p.xihe.cp.chat.service.SessionDerivedStateService derivedStateService,
                              ContextService contextService,
                              ChatActiveRunRegistry activeRunRegistry,
                              ChatRunCancellationService chatRunCancellationService,
@@ -407,7 +407,7 @@ public class SessionController {
             return null;
         }
         if (layer == null || id == null || version == null) {
-            throw com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService.invalid("A complete template triple is required");
+            throw com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService.invalid("A complete template triple is required");
         }
         return new ContextTemplateService.TemplateSelection(layer, id, version);
     }

@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.util.RunLeaseStatusPort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -82,7 +82,7 @@ public class ChatRunStatusReadService implements RunLeaseStatusPort {
         return ChatRunRepository.ACTIVE_LEASE_STATUSES.contains(status);
     }
 
-    private static ChatRunStatusView toView(com.cc01cc.p.xihe.cp.entity.ChatRun run) {
+    private static ChatRunStatusView toView(com.cc01cc.p.xihe.cp.chat.entity.ChatRun run) {
         return new ChatRunStatusView(
                 run.getId(),
                 run.getStatus(),

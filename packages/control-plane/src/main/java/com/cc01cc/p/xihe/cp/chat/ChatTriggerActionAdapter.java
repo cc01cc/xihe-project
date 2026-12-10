@@ -1,19 +1,19 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.cc01cc.p.xihe.cp.policy.GrantAuthorizationService;
 import com.cc01cc.p.xihe.cp.policy.PolicyRequest;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.policy.ToolShape;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
-import com.cc01cc.p.xihe.cp.service.SessionReadAccess;
-import com.cc01cc.p.xihe.cp.service.SessionReadService;
-import com.cc01cc.p.xihe.cp.service.WakeDispatchService;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository;
+import com.cc01cc.p.xihe.cp.chat.service.SessionReadAccess;
+import com.cc01cc.p.xihe.cp.chat.service.SessionReadService;
+import com.cc01cc.p.xihe.cp.chat.service.WakeDispatchService;
 import com.cc01cc.p.xihe.cp.trigger.TriggerActionPortResult;
 import com.cc01cc.p.xihe.cp.trigger.TriggerAgentActionPort;
 import org.springframework.stereotype.Component;
