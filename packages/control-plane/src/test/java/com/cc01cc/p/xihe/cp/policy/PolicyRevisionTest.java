@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.policy;
 
-import com.cc01cc.p.xihe.cp.repository.PolicyRevisionRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.PolicyRevisionRepository;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;

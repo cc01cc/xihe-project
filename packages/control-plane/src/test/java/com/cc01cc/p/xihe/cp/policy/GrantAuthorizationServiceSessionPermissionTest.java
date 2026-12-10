@@ -1,16 +1,16 @@
 package com.cc01cc.p.xihe.cp.policy;
 
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;

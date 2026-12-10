@@ -2,9 +2,9 @@ package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.service.WorkspaceMemberService;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceMemberService;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.http.HttpStatus;

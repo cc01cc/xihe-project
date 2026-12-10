@@ -8,11 +8,11 @@ import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.AuthService;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
-import com.cc01cc.p.xihe.cp.entity.AuditLog;
-import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.audit.entity.AuditLog;
+import com.cc01cc.p.xihe.cp.audit.repository.AuditLogRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,7 +53,7 @@ class LookupAskGateTest extends AbstractReusableIntegrationTest {
     private AuthService authService;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.service.WorkspaceService workspaceService;
+    private com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService workspaceService;
 
     @Autowired
     private PolicyEngine policyEngine;
@@ -163,7 +163,7 @@ class LookupAskGateTest extends AbstractReusableIntegrationTest {
         // PLAN-0470 #25: register orchestration moved to AuthController; the
         // fixture reproduces the entry sequence (registerUser -> default
         // Workspace -> issueTokens) directly.
-        com.cc01cc.p.xihe.cp.entity.User user = authService.registerUser(new RegisterRequest(
+        com.cc01cc.p.xihe.cp.auth.entity.User user = authService.registerUser(new RegisterRequest(
                 "lookup-ask-" + UUID.randomUUID() + "@test.com", "gate-test-password",
                 "Lookup ask gate"));
         AuthResponse registered = authService.issueTokens(user, workspaceFixture.createOwnedWorkspace("Fixture Workspace", user.getId().toString()).getId().toString());

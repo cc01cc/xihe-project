@@ -12,7 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.service.SessionService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;

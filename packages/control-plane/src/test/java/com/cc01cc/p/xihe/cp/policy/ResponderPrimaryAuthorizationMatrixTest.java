@@ -4,26 +4,26 @@ import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.auth.AuthService;
 import com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService;
 import com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyResponderResolver;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetAtomRepository;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
-import com.cc01cc.p.xihe.cp.repository.InstanceOwnerRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
-import com.cc01cc.p.xihe.cp.service.AgentTemplateService;
-import com.cc01cc.p.xihe.cp.service.ParticipantCapabilityService;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
-import com.cc01cc.p.xihe.cp.service.SessionReadService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetAtomRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetBindingRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.InstanceOwnerRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.principal.service.AgentTemplateService;
+import com.cc01cc.p.xihe.cp.chat.service.ParticipantCapabilityService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionReadService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -178,7 +178,7 @@ class ResponderPrimaryAuthorizationMatrixTest {
                 responderParticipant.toString())).thenReturn(null);
 
         GrantAuthorizationService authorization = new GrantAuthorizationService(
-                grants, mock(com.cc01cc.p.xihe.cp.repository.ChatRunRepository.class),
+                grants, mock(com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository.class),
                 principals, bindings, paths, new GrantIntersectionEvaluator(), workspaces,
                 mock(WorkspaceMembershipService.class), mock(SessionTemporaryGrantStore.class),
                 participants, mock(CapabilityProjectionService.class));
@@ -206,8 +206,8 @@ class ResponderPrimaryAuthorizationMatrixTest {
                     mock(GrantPresetAtomRepository.class), mock(PresetGrantMaterializer.class),
                     mock(RequesterAuthority.class), mock(GrantabilityGuard.class),
                     mock(InstanceOwnerRepository.class), mock(OrgUnitGrants.class),
-                    mock(com.cc01cc.p.xihe.cp.service.principal.AgentOwnerResolver.class),
-                    mock(com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard.class),
+                    mock(com.cc01cc.p.xihe.cp.principal.service.AgentOwnerResolver.class),
+                    mock(com.cc01cc.p.xihe.cp.principal.service.AgentAvailabilityGuard.class),
                     mock(com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport.class));
             this.caps = java.util.Map.of(RESPONDER, responderCap, PRIMARY, primaryCap);
         }

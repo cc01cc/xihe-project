@@ -1,15 +1,15 @@
 package com.cc01cc.p.xihe.cp.policy;
 
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.service.SessionReadService;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.chat.service.SessionReadService;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -90,11 +90,11 @@ class CrossPrincipalCapIntersectionTest {
                 .thenReturn(new GrantPrincipalPathResolver.AgentPath(LEAF, List.copyOf(path)));
 
         return new GrantAuthorizationService(grants,
-                mock(com.cc01cc.p.xihe.cp.repository.ChatRunRepository.class),
+                mock(com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository.class),
                 principals, bindings, resolver,
                 new GrantIntersectionEvaluator(), workspaces, mock(WorkspaceMembershipService.class),
                 mock(SessionTemporaryGrantStore.class),
-                mock(com.cc01cc.p.xihe.cp.service.SessionParticipantService.class),
+                mock(com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService.class),
                 mock(com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService.class));
     }
 
@@ -126,11 +126,11 @@ class CrossPrincipalCapIntersectionTest {
                 .thenThrow(new IllegalArgumentException("Session principal path is invalid"));
         AuthorizationGrantRepository grants = mock(AuthorizationGrantRepository.class);
         GrantAuthorizationService service = new GrantAuthorizationService(grants,
-                mock(com.cc01cc.p.xihe.cp.repository.ChatRunRepository.class),
+                mock(com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository.class),
                 mock(AgentPrincipalRepository.class), mock(WorkspaceAgentRepository.class), resolver,
                 new GrantIntersectionEvaluator(), mock(WorkspaceRepository.class),
                 mock(WorkspaceMembershipService.class), mock(SessionTemporaryGrantStore.class),
-                mock(com.cc01cc.p.xihe.cp.service.SessionParticipantService.class),
+                mock(com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService.class),
                 mock(com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService.class));
 
         assertFalse(service.allows(request(NETWORK)),

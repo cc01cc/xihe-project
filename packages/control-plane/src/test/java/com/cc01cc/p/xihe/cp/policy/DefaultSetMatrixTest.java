@@ -10,17 +10,17 @@ import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.AuthService;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
-import com.cc01cc.p.xihe.cp.entity.GrantPreset;
-import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;import com.cc01cc.p.xihe.cp.entity.AuditLog;
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
-import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPreset;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPresetBinding;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetBindingRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetRepository;import com.cc01cc.p.xihe.cp.audit.entity.AuditLog;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.audit.repository.AuditLogRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -196,7 +196,7 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
     private AuthzContext authzContext;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.service.WorkspaceService workspaceService;
+    private com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService workspaceService;
 
     @Autowired
     private GrantAuthorizationService grantAuthorizationService;
@@ -393,7 +393,7 @@ class DefaultSetMatrixTest extends AbstractReusableIntegrationTest {
 
     private void register() {
         // PLAN-0470 #25: reproduces the AuthController register orchestration.
-        com.cc01cc.p.xihe.cp.entity.User user = authService.registerUser(new RegisterRequest(
+        com.cc01cc.p.xihe.cp.auth.entity.User user = authService.registerUser(new RegisterRequest(
                 "default-matrix-" + UUID.randomUUID() + "@test.com", "matrix-test-password",
                 "Default matrix test"));
         AuthResponse registered = authService.issueTokens(user, workspaceFixture.createOwnedWorkspace("Fixture Workspace", user.getId().toString()).getId().toString());

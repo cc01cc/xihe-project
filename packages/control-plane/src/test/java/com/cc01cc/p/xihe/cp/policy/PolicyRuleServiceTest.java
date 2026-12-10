@@ -9,8 +9,8 @@ import static org.mockito.Mockito.when;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.PolicyRuleEntity;
-import com.cc01cc.p.xihe.cp.repository.PolicyRuleRepository;
+import com.cc01cc.p.xihe.cp.policy.entity.PolicyRuleEntity;
+import com.cc01cc.p.xihe.cp.policy.repository.PolicyRuleRepository;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;

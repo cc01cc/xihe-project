@@ -13,22 +13,22 @@ import com.cc01cc.p.xihe.cp.auth.AuthService;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.credentials.CredentialService;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
-import com.cc01cc.p.xihe.cp.entity.Credential;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
-import com.cc01cc.p.xihe.cp.service.SessionService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.audit.repository.AuditLogRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -63,7 +63,7 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
     @Autowired private CredentialService credentialService;
     @Autowired private AgentPrincipalService agentPrincipalService;
     @Autowired private SessionService sessionService;
-    @Autowired private com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository providerConnections;
+    @Autowired private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository providerConnections;
     @Autowired private AuthService authService;
     @Autowired private WorkspaceService workspaceService;
     @Autowired private AgentPrincipalRepository agentPrincipalRepository;
@@ -458,7 +458,7 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
 
     private boolean capContains(UUID workspaceUuid, UUID principalId, String resource) {
         return workspaceAgentRepository.findById(
-                        new com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId(principalId, workspaceUuid))
+                        new com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId(principalId, workspaceUuid))
                 .map(binding -> snapshotContains(binding.getPermissionsSnapshot(), resource))
                 .orElse(false);
     }

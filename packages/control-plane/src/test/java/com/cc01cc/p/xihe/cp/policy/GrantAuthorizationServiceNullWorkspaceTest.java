@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.policy;
 
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -32,7 +32,7 @@ class GrantAuthorizationServiceNullWorkspaceTest {
 
     private GrantAuthorizationService service(AuthorizationGrantRepository grants) {
         return new GrantAuthorizationService(grants,
-                mock(com.cc01cc.p.xihe.cp.repository.ChatRunRepository.class),
+                mock(com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository.class),
                 mock(AgentPrincipalRepository.class),
                 mock(WorkspaceAgentRepository.class),
                 mock(GrantPrincipalPathResolver.class),
@@ -40,7 +40,7 @@ class GrantAuthorizationServiceNullWorkspaceTest {
                 mock(WorkspaceRepository.class),
                 mock(com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService.class),
                 mock(SessionTemporaryGrantStore.class),
-                mock(com.cc01cc.p.xihe.cp.service.SessionParticipantService.class),
+                mock(com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService.class),
                 mock(com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService.class));
     }
 
@@ -88,7 +88,7 @@ class GrantAuthorizationServiceNullWorkspaceTest {
         when(workspaces.findByIdAndDeletedAtIsNull(any())).thenReturn(Optional.empty());
         WorkspaceMembershipService memberships = mock(WorkspaceMembershipService.class);
         GrantAuthorizationService service = new GrantAuthorizationService(grants,
-                mock(com.cc01cc.p.xihe.cp.repository.ChatRunRepository.class),
+                mock(com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository.class),
                 mock(AgentPrincipalRepository.class),
                 mock(WorkspaceAgentRepository.class),
                 mock(GrantPrincipalPathResolver.class),
@@ -96,7 +96,7 @@ class GrantAuthorizationServiceNullWorkspaceTest {
                 workspaces,
                 memberships,
                 mock(SessionTemporaryGrantStore.class),
-                mock(com.cc01cc.p.xihe.cp.service.SessionParticipantService.class),
+                mock(com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService.class),
                 mock(com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService.class));
 
         PolicyRequest workspaceScoped = new PolicyRequest("manage_session_participants",

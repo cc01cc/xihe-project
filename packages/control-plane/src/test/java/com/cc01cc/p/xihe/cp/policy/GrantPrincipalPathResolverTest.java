@@ -1,10 +1,10 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import com.cc01cc.p.xihe.cp.mcp.McpInvocationService;
-import com.cc01cc.p.xihe.cp.service.SessionReadService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionReadService;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -83,8 +83,8 @@ class GrantPrincipalPathResolverTest {
                 run.getWorkspaceId(), run.getCreatedAt(), run.getUpdatedAt());
         when(chatRunStatusReadService.findById(runId)).thenReturn(Optional.of(runView));
 
-        com.cc01cc.p.xihe.cp.entity.McpInvocation invocation =
-                new com.cc01cc.p.xihe.cp.entity.McpInvocation();
+        com.cc01cc.p.xihe.cp.mcp.entity.McpInvocation invocation =
+                new com.cc01cc.p.xihe.cp.mcp.entity.McpInvocation();
         invocation.setId(UUID.randomUUID());
         invocation.setRunId(runId.toString());
         invocation.setSessionId(sessionId.toString());
