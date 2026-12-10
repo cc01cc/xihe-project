@@ -4292,79 +4292,6 @@ paths:
       responses:
         '200': { description: Non-persistent validation; invalid source returns valid=false, content: { application/json: { schema: { $ref: '#/components/schemas/ApiRequestTemplateValidation' } } } }
         '400': { $ref: '#/components/responses/Problem' }
-  /api/v1/context-templates/{layer}:
-    post:
-      tags: [config]
-      operationId: createContextTemplate
-      summary: Create one custom context-template family at revision 1
-      description: >-
-        Appends one custom context-template revision to the selected layer and returns it.
-        The server assigns id and version=1; clients never supply either. The built-in
-        instance template is a code-owned projection and cannot be created through this route.
-        All append-only, component-manifest, document-marker and layer-default rules remain
-        enforced by ContextTemplateService.
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - { in: path, name: layer, required: true, schema: { type: string, enum: [instance, user, workspace-default, workspace] } }
-        - { in: query, name: workspaceId, required: false, schema: { type: string, format: uuid }, description: 'Required for layer=workspace when the request carries no workspace context; ignored for other layers.' }
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/ContextTemplateWriteRequest' } } }
-      responses:
-        '201': { description: Created immutable context-template revision, content: { application/json: { schema: { $ref: '#/components/schemas/ContextTemplateRevision' } } } }
-        '400': { description: 'INVALID_CONTEXT_TEMPLATE or INVALID_LAYER', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
-        '401': { $ref: '#/components/responses/Problem' }
-        '403': { description: 'FORBIDDEN — missing WRITE_INSTANCE_CONTENT, MANAGE_WORKSPACE_DEFAULT_CONFIG or WRITE_WORKSPACE_CONTENT', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
-        '404': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/Problem' }
-  /api/v1/context-templates/{layer}/{templateId}/revisions:
-    post:
-      tags: [config]
-      operationId: appendContextTemplateRevision
-      summary: Append the next immutable revision of one context-template family
-      description: >-
-        The server computes version=max(existing)+1. Existing revisions are immutable; a
-        missing family answers 404 CONTEXT_TEMPLATE_NOT_FOUND. The built-in instance template
-        cannot be appended to. Layer defaults and references are preserved.
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - { in: path, name: layer, required: true, schema: { type: string, enum: [instance, user, workspace-default, workspace] } }
-        - { in: path, name: templateId, required: true, schema: { type: string, format: uuid } }
-        - { in: query, name: workspaceId, required: false, schema: { type: string, format: uuid }, description: 'Required for layer=workspace when the request carries no workspace context; ignored for other layers.' }
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/ContextTemplateWriteRequest' } } }
-      responses:
-        '201': { description: Appended context-template revision, content: { application/json: { schema: { $ref: '#/components/schemas/ContextTemplateRevision' } } } }
-        '400': { description: 'INVALID_CONTEXT_TEMPLATE or INVALID_LAYER', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
-        '401': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { description: 'CONTEXT_TEMPLATE_NOT_FOUND', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
-        '409': { description: 'CONTEXT_TEMPLATE_REVISION_IMMUTABLE or an administrator/env-locked config key', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
-  /api/v1/context-templates/{layer}/bindings:
-    put:
-      tags: [config]
-      operationId: setContextTemplateBindings
-      summary: Set or clear context-template defaults for one layer
-      description: >-
-        Applies exactly the binding keys present in the body. defaultTemplate is instance-only;
-        userDefault and providerModelDefaults are user-only; workspace and workspace-default may
-        store templates but cannot define defaults. A null value clears that binding. The
-        ContextTemplateService validates every reference against the same layer.
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - { in: path, name: layer, required: true, schema: { type: string, enum: [instance, user] } }
-        - { in: query, name: workspaceId, required: false, schema: { type: string, format: uuid }, description: 'Required for layer=workspace when the request carries no workspace context; ignored for other layers.' }
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/ContextTemplateBindingsRequest' } } }
-      responses:
-        '200': { description: Binding keys applied, content: { application/json: { schema: { $ref: '#/components/schemas/ConfigWriteResult' } } } }
-        '400': { description: 'INVALID_CONTEXT_TEMPLATE or INVALID_LAYER', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
-        '401': { $ref: '#/components/responses/Problem' }
-        '403': { $ref: '#/components/responses/Problem' }
-        '404': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/Problem' }
   /api/v1/api-request-templates/{layer}:
     post:
       tags: [config]
@@ -7564,7 +7491,7 @@ paths:
       security: [{ bearerAuth: [] }]
       description: >-
         PLAN-0466 T1.2: paged read of the four-domain audit view `v_audit_entries`
-        (chat_run | workspace_job | mcp_invocation | approval), owner-scoped by the
+        (chat_run | workspace_job | mcp_invocation | approval | tool_bridge), owner-scoped by the
         bearer user. Optional scope = sessionId/workspaceId/type/status; workspaceId
         must be accessible (404 WORKSPACE_NOT_FOUND). User field tier only: no
         userId/idempotencyKey/requestId/runtimeJobId, no prompt content, no raw
@@ -7573,7 +7500,7 @@ paths:
       parameters:
         - { in: query, name: sessionId, schema: { type: string, format: uuid } }
         - { in: query, name: workspaceId, schema: { type: string, format: uuid } }
-        - { in: query, name: type, schema: { type: string, enum: [chat_run, workspace_job, mcp_invocation, approval] } }
+        - { in: query, name: type, schema: { type: string, enum: [chat_run, workspace_job, mcp_invocation, approval, tool_bridge] } }
         - { in: query, name: status, schema: { type: string, description: Native domain status/state vocabulary } }
         - { in: query, name: page, schema: { type: integer, minimum: 0, default: 0 } }
         - { in: query, name: size, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
@@ -7625,7 +7552,7 @@ paths:
         mcp_invocation, its attempts. Wrong-owner and unknown ids are the same 404
         (AUDIT_ENTRY_NOT_FOUND) so existence never leaks.
       parameters:
-        - { in: path, name: type, required: true, schema: { type: string, enum: [chat_run, workspace_job, mcp_invocation, approval] } }
+        - { in: path, name: type, required: true, schema: { type: string, enum: [chat_run, workspace_job, mcp_invocation, approval, tool_bridge] } }
         - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Audit entry detail (user tier), content: { application/json: { schema: { $ref: '#/components/schemas/AuditEntryDetailResponse' } } } }
@@ -7685,7 +7612,7 @@ paths:
         references. Prompt content, credentials and raw arguments stay excluded in
         this tier as well.
       parameters:
-        - { in: path, name: type, required: true, schema: { type: string, enum: [chat_run, workspace_job, mcp_invocation, approval] } }
+        - { in: path, name: type, required: true, schema: { type: string, enum: [chat_run, workspace_job, mcp_invocation, approval, tool_bridge] } }
         - { in: path, name: id, required: true, schema: { type: string, format: uuid } }
       responses:
         '200': { description: Audit entry detail (internal tier), content: { application/json: { schema: { $ref: '#/components/schemas/InternalAuditEntryDetailResponse' } } } }
@@ -13323,8 +13250,8 @@ components:
     AgentHandoffRequest: { type: object, additionalProperties: false, required: [content], description: 'No actor field by design: the calling run in the path is the actor. At least one of toParticipantIds / ccParticipantIds must be non-empty (422 HANDOFF_TARGETS_REQUIRED otherwise).', properties: { content: { type: string, minLength: 1, maxLength: 8000, description: 'The line announced as an assistant message under the calling run (same ceiling as run guidance).' }, toDisplayNames: { type: array, maxItems: 20, items: { type: string }, description: 'task-40 S3 batch 2: targets by DISPLAY NAME instead of id - the model reads names, not UUIDs. Exact match against the session roster displayName, case-insensitive, leading @ stripped; a name that matches nothing or matches twice is UNRESOLVED (never guessed) and is reported back in unresolvedNames plus a durable wake_dispatch row reason=mention_unresolved (the parser vocabulary, no new code).' }, ccDisplayNames: { type: array, maxItems: 20, items: { type: string }, description: 'Observer counterparts of toDisplayNames; same resolution and same refusal token.' }, toParticipantIds: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: 'Selected participants get the same treatment as a composer TO: an AGENT answers with its own run, a HUMAN is notified.' }, ccParticipantIds: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: 'Observers: the durable notify signal only, never a run of their own. Ids already in toParticipantIds are not notified twice.' } } }
     AgentHandoffRosterPeer: { type: object, additionalProperties: false, required: [participantId, displayName, principalKind, role, respondPolicy, disabled], properties: { participantId: { type: string, format: uuid }, displayName: { type: string, description: 'Exactly what MentionParser resolves against; pass it to the hand-off face as toDisplayNames.' }, principalKind: { type: string, enum: [HUMAN, AGENT] }, role: { type: string }, respondPolicy: { type: string }, disabled: { type: boolean, description: 'A disabled participant can be named but will not be woken; the dispatch gate refuses it durably.' } } }
     AgentHandoffRosterView: { type: object, additionalProperties: false, required: [runId, participants], properties: { runId: { type: string, format: uuid }, participants: { type: array, items: { $ref: '#/components/schemas/AgentHandoffRosterPeer' } } } }
-    AgentHandoffFailure: { type: object, additionalProperties: false, required: [participantId, reason], description: 'One target that did not get a run, with the reason the dispatch recorded.', properties: { participantId: { type: string, format: uuid }, reason: { type: string, description: 'Dispatch vocabulary: deferred / notify / skipped_muted / judged_no / refused / failed.' }, detail: { type: [string, 'null'], description: 'Machine-readable cause when the dispatcher had one (e.g. authorization:..., cross_session).' } } }
-    AgentHandoffView: { type: object, additionalProperties: false, required: [runId, roundId, messageId, to, cc], description: 'Conservation: to.runIds + failedTargets + deferredTargets + notifiedTargets + suppressedTargets == to.requested.', properties: { runId: { type: string, format: uuid, description: 'The calling run.' }, roundId: { type: string, description: 'wake:to:agent:{runId} - the audit round prefix.' }, messageId: { type: [string, 'null'], format: uuid, description: 'The announced assistant message, or null when nothing was acted on.' }, unresolvedNames: { type: array, items: { type: string }, description: 'task-40 S3 batch 2: display names that resolved to no single participant. Absent when empty. Each one also wrote a durable wake_dispatch row with reason=mention_unresolved, so a client that only reads the response and a reader that only reads the audit trail see the same facts.' }, to: { type: object, additionalProperties: false, required: [requested, runIds, failedTargets, deferredTargets, notifiedTargets, suppressedTargets], properties: { requested: { type: integer }, runIds: { type: array, items: { type: string, format: uuid } }, failedTargets: { type: array, items: { $ref: '#/components/schemas/AgentHandoffFailure' } }, deferredTargets: { type: array, items: { $ref: '#/components/schemas/AgentHandoffFailure' } }, notifiedTargets: { type: array, items: { $ref: '#/components/schemas/AgentHandoffFailure' } }, suppressedTargets: { type: array, items: { $ref: '#/components/schemas/AgentHandoffFailure' } } } }, cc: { type: object, additionalProperties: false, required: [notified, ignored], properties: { notified: { type: array, items: { type: string, format: uuid } }, ignored: { type: array, items: { type: string, format: uuid }, description: 'Not in the session roster, or disabled; each drop is logged with the existing wake_dispatch reason vocabulary.' } } } } }
+    AgentHandoffFailure: { type: object, additionalProperties: false, required: [participantId, reason], description: 'One target that did not get a run, with the reason the dispatch recorded.', properties: { participantId: { type: string, format: uuid }, reason: { type: string, description: 'Dispatch vocabulary: deferred / notify / skipped_muted / judged_no / refused / chain_refused / already_targeted / failed.' }, detail: { type: [string, 'null'], description: 'Machine-readable cause when the dispatcher had one (e.g. authorization:..., cross_session, duplicate, delivery.to).' } } }
+    AgentHandoffView: { type: object, additionalProperties: false, required: [runId, roundId, messageId, to, cc], description: 'Conservation: to.runIds + failedTargets + deferredTargets + notifiedTargets + suppressedTargets + alreadyTargeted == to.requested.', properties: { runId: { type: string, format: uuid, description: 'The calling run.' }, roundId: { type: string, description: 'wake:to:agent:{runId} - the audit round prefix.' }, messageId: { type: [string, 'null'], format: uuid, description: 'The announced assistant message, or null when nothing was acted on.' }, unresolvedNames: { type: array, items: { type: string }, description: 'task-40 S3 batch 2: display names that resolved to no single participant. Absent when empty. Each one also wrote a durable wake_dispatch row with reason=mention_unresolved, so a client that only reads the response and a reader that only reads the audit trail see the same facts.' }, to: { type: object, additionalProperties: false, required: [requested, runIds, failedTargets, deferredTargets, notifiedTargets, suppressedTargets, alreadyTargeted], properties: { requested: { type: integer }, runIds: { type: array, items: { type: string, format: uuid } }, failedTargets: { type: array, items: { $ref: '#/components/schemas/AgentHandoffFailure' } }, deferredTargets: { type: array, items: { $ref: '#/components/schemas/AgentHandoffFailure' } }, notifiedTargets: { type: array, items: { $ref: '#/components/schemas/AgentHandoffFailure' } }, suppressedTargets: { type: array, items: { $ref: '#/components/schemas/AgentHandoffFailure' } }, alreadyTargeted: { type: array, items: { $ref: '#/components/schemas/AgentHandoffFailure' }, description: 'task-2232: the platform already delivered this submission to these participants (durable messages.delivery.to on the calling run user message, or the parent already woke the same responder principal). This is a delivered fact, not a failure and not a mute. dispatched_runs may legitimately be 0 while the member still has a run. The Agent transport must answer already_targeted, never not_dispatched.' } } }, cc: { type: object, additionalProperties: false, required: [notified, ignored], properties: { notified: { type: array, items: { type: string, format: uuid } }, ignored: { type: array, items: { type: string, format: uuid }, description: 'Not in the session roster, or disabled; each drop is logged with the existing wake_dispatch reason vocabulary.' } } } } }
     InterSessionMessage:
       type: object
       additionalProperties: false
@@ -14505,7 +14432,7 @@ components:
           properties:
             rootId: { type: string, description: 'Empty when the Session has no explicit working root.' }
             source: { type: string, enum: [session, workspace_default] }
-        toolMode: { type: string, enum: [none, workspace], description: 'Derived, never accepted from the client: none when both MCP servers and Skills are empty.' }
+        toolMode: { type: string, enum: [none, workspace], description: 'Derived, never accepted from the client. workspace = the workspace Session''s built-in file/exec and CP-owned tool face, even when no external MCP server or Skill is granted; none = a workspace-less Session with no file/command face.' }
         diagnostics: { type: array, items: { type: string }, description: 'Non-fatal narrowing notices, e.g. grant_inherits_workspace or skills_narrowed_to_empty.' }
     SessionGrantUpdateRequest:
       type: object
@@ -14728,6 +14655,22 @@ components:
         displayName: { type: string, minLength: 1 }
         description: { type: string, minLength: 1 }
         source: { type: string, enum: [RUNTIME, MCP], description: 'RUNTIME = real Runtime handler; MCP = live MCP alias' }
+        namespace: { type: string, minLength: 1, description: 'task-2234: the CP catalog namespace, same value as `_meta["xihe/catalog"].namespace` on tools/list. Built-in Runtime tools are `core`; CP-owned tools are `cp`; MCP aliases keep their server namespace.' }
+        loading: { type: string, enum: [eager, deferred], description: 'task-2234: the CP catalog loading policy, mirrored from the tools/list catalog metadata.' }
+        alwaysLoad: { type: boolean, description: 'task-2234: true when this tool is exempt from deferred loading; eager but not alwaysLoad stays false.' }
+        risk: { type: string, enum: [low, medium, high, critical], description: 'task-2234: risk derived from the real ToolFaceRegistry action class; unknown faces fail high.' }
+        displayNameI18n:
+          type: object
+          additionalProperties: false
+          properties:
+            en: { type: string }
+            zh: { type: string }
+        descriptionI18n:
+          type: object
+          additionalProperties: false
+          properties:
+            en: { type: string }
+            zh: { type: string }
         parameterSchema:
           type: object
           description: JSON Schema of the configurable parameter object (not the tool call arguments).
@@ -15010,7 +14953,7 @@ components:
          transportHeaders: { $ref: '#/components/schemas/ProviderTransportHeaders' }
          capabilityOverride: { $ref: '#/components/schemas/ProviderCapabilityOverride' }
     ApiRequestTemplateRef: { type: object, additionalProperties: false, required: [layer, templateId, version], properties: { layer: { type: string, enum: [instance, user, workspace, workspace-default] }, templateId: { type: string, format: uuid }, version: { type: integer, minimum: 1 } } }
-    ApiRequestTemplate: { type: object, required: [id, version, name, apiTypeId, apiTypeVersion, bodySource, status], properties: { id: { type: string, format: uuid }, version: { type: integer, minimum: 1 }, name: { type: string }, description: { type: string }, apiTypeId: { type: string }, apiTypeVersion: { type: integer, minimum: 1 }, bodySource: { type: string, description: 'Strict JSON provider body. Only ${xh.*} slots declared in spec/fixtures/xh-variables.json are legal; substitution is single-pass and $${...} emits a literal. PLAN-0632 Gate G-0 slots: user_input, agent_instructions, skill_catalog, agent_memory, model ($.model only), rag_context (RAG data-role positions only), tools and conversation_history (structural splice only). An undeclared variable is rejected at publish and again at render time; it is never rendered as an empty string. Adding a slot requires changing both sides plus that fixture.' }, status: { type: string, enum: [draft, published] } } }
+    ApiRequestTemplate: { type: object, required: [id, version, name, apiTypeId, apiTypeVersion, bodySource, status], properties: { id: { type: string, format: uuid }, version: { type: integer, minimum: 1 }, name: { type: string }, description: { type: string }, apiTypeId: { type: string }, apiTypeVersion: { type: integer, minimum: 1 }, bodySource: { type: string, description: 'Strict JSON provider body. Only ${xh.*} slots declared in spec/fixtures/xh-variables.json are legal; substitution is single-pass and $${...} emits a literal. PLAN-0632 Gate G-0 slots: user_input, agent_instructions, skill_catalog, agent_memory, model ($.model only), rag_context (RAG data-role positions only), tools and conversation_history (structural splice only). An undeclared variable is rejected at publish and again at render time; it is never rendered as an empty string. Adding a slot requires changing both sides plus that fixture.' }, components: { type: array, description: 'Optional context-component manifest carried by the same immutable request-template revision.', items: { $ref: '#/components/schemas/ContextTemplateComponent' } }, status: { type: string, enum: [draft, published] } } }
     ApiRequestTemplateValidation: { type: object, required: [valid, diagnostics], properties: { valid: { type: boolean }, diagnostics: { type: array, items: { type: object, required: [code, path, message], properties: { code: { type: string }, path: { type: string }, message: { type: string } } } } } }
     ApiRequestTemplateWriteRequest:
       type: object
@@ -15023,6 +14966,7 @@ components:
         apiTypeVersion: { type: integer, minimum: 1 }
         bodySource: { type: string, description: 'Raw provider body. status=draft preserves invalid source; status=published must pass the API-Type validator declared in spec/fixtures/xh-variables.json.' }
         status: { type: string, enum: [draft, published] }
+        components: { type: array, description: 'Optional context-component manifest carried by the same immutable request-template revision. There is no separate context-template default axis.', items: { $ref: '#/components/schemas/ContextTemplateComponent' } }
     ApiRequestTemplateBindingWriteRequest:
       type: object
       additionalProperties: false
@@ -17064,14 +17008,15 @@ components:
         runtimeJobId, argumentsPreview or history payload text, and never carries
         prompt content or credentials.
       properties:
-        type: { type: string, enum: [chat_run, workspace_job, mcp_invocation, approval] }
+        type: { type: string, enum: [chat_run, workspace_job, mcp_invocation, approval, tool_bridge] }
         id: { type: string, format: uuid, description: 'Domain primary key: chat_runs.id / workspace_jobs.id / mcp_invocations.id / approval_requests.request_id' }
         sessionId: { type: [string, 'null'], format: uuid }
         workspaceId: { type: [string, 'null'], format: uuid }
         runId: { type: [string, 'null'], format: uuid }
         status: { type: string, description: 'Native domain status/state vocabulary (unknown values are displayed as recorded)' }
-        summary: { type: [string, 'null'], description: 'Non-sensitive list title: chat_run → model, mcp_invocation → tool name, approval → tool, workspace_job → null' }
-        source: { type: [string, 'null'], description: 'Native provenance column: chat_runs.origin / workspace_jobs.source / mcp_invocations.source / approval_requests.origin' }
+        summary: { type: [string, 'null'], description: 'Non-sensitive list title: chat_run → model, mcp_invocation → tool name, approval → tool, workspace_job → null, tool_bridge → tool_search / tool_call / tool_call_rejected' }
+        source: { type: [string, 'null'], description: 'Native provenance column: chat_runs.origin / workspace_jobs.source / mcp_invocations.source / approval_requests.origin / tool_bridge constant' }
+        searchQueryHash: { type: [string, 'null'], description: 'task-2235: tool_bridge search digest only; the raw query never leaves CP.' }
         errorCode: { type: [string, 'null'] }
         scope: { type: [string, 'null'], description: 'workspace_job scope (run/session/workspace)' }
         cancelReason: { type: [string, 'null'] }

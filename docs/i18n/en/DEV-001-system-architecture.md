@@ -402,4 +402,7 @@ Chat and workspace can collaborate in the same work surface, but Workspace is an
 - After the CP gate passes, CP persists a `ChatRun` and user `Message`, deduplicated by `(userId, sessionId, Idempotency-Key)`; the request hash includes the selected `branchId`, which is persisted on Run/Message; `Message.runId` links the durable terminal outcome.
 - `success`, `error`, `partial`, and `ambiguous` are distinct outcomes. A disconnect whose provider execution cannot be ruled out is `ambiguous`, with no automatic retry; a confirmed manual retry uses a new idempotency key.
 - The UI creates an assistant bubble only after the first token/reasoning/artifact; an empty failure leaves no ghost row and exposes both inline state and a toast.
-- CP derives `toolMode` from the Session's final grant: no workspace or an explicitly empty grant is `none`, otherwise `workspace`; the Run freezes it. Agent MCP clients never reuse tools across workspaces and fail fast when isolation is unavailable.
+- CP derives `toolMode` from the Session's workspace: a workspace-less Session is `none`, a
+  workspace Session is always `workspace`. An empty external MCP/Skill grant means zero external
+  tools; it never turns off the built-in file/command face. The Run freezes the value. Agent MCP
+  clients never reuse tools across workspaces and fail fast when isolation is unavailable.

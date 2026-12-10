@@ -258,4 +258,6 @@ chat 与 workspace 可以在同一工作界面协作，但 Workspace 是独立�
 - CP 在 gate 通过后持久化 `ChatRun` 与 user `Message`，以 `(userId, sessionId, Idempotency-Key)` 幂等；request hash 含所选 `branchId`，并由 Run/Message 固化；`Message.runId` 关联 durable terminal outcome。
 - `success`、`error`、`partial`、`ambiguous` 是不同终态。连接断开且无法证明 provider 未执行时为 `ambiguous`，禁止自动 retry；人工确认后使用新 idempotency key。
 - UI 仅在首个 token/reasoning/artifact 后创建 assistant bubble；空失败不会留下 ghost row，错误同时有 inline 状态和 Toast。
-- CP 按会话最终授予推导 `toolMode`：无工作区或显式空授予为 `none`，否则为 `workspace`；Run 冻结该值。Agent MCP client 不跨 workspace 复用，无法隔离时 fail-fast。
+- CP 按会话所在工作区推导 `toolMode`：无工作区会话为 `none`，工作区会话恒为 `workspace`；
+  外部 MCP/Skill 授予为空只表示零个外部工具，不关闭内置文件/命令工具面。Run 冻结该值。
+  Agent MCP client 不跨 workspace 复用，无法隔离时 fail-fast。

@@ -59,6 +59,15 @@ Agent MUST 把这一个 `tools/list` 当作唯一目录。开启稳定桥时：
 - `tool_search(query, limit<=20)` 只检索本 Run 冻结的有效集合，schema 与 `schemaFingerprint` 作为工具输出返回，不改 `tools[]`。
 - `tool_call(name, arguments, schemaFingerprint)` 只接受本 Run 已搜索到的 `deferred` 工具；指纹不符 MUST 拒绝并要求重搜。
 - `tool_call` MUST 复用普通 CP `tools/call` 链路（policy、approval、audit、lineage），不得旁路。
+- **搜索不是授权。** `tool_search` 只是本 Run 已授予目录上的检索视图；它不新增 grant，也不把
+  未授予的工具变成可调用。`tool_call` 的每次真实执行仍走原 `tools/call`，由 policy、approval、
+  audit、lineage 再次裁决。
+- **桥事件进会话审计，但不复制执行。** `tool_search`、`tool_call` 的请求与拒绝以
+  `tool_bridge_search` / `tool_bridge_call` / `tool_bridge_refuse` 写入 `audit_logs`，
+  再经 `v_audit_entries` 的 `tool_bridge` 行进入会话审计。审计只存 runId、sessionId、
+  检索摘要（哈希与长度）、命中/候选计数、工具名、namespace、risk、schema 指纹与拒绝原因；
+  **MUST NOT** 存检索原文、schema 正文、参数体或凭据。目标工具若真的执行，仍由原
+  `mcp_invocation` 行记录，桥事件**不得**再写一条“已执行”。
 - `toolMode=none` 时两者都不注入；关闭开关回退全量工具表。
 
 当前开关是单点环境变量 `XIHE_TOOL_SEARCH_ENABLED`（默认开）。

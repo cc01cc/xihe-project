@@ -5,11 +5,11 @@
 > 人工叙述版（含路由变更对照、调用方，以及 yaml 只能部分表达的错误语义 —— 按路由的 409/429 触发条件与不变式）仍在 [inventory.md](./inventory.md)，本文件**不替代**它。
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
-- 规模：**528** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 425 · 服务间 103
+- 规模：**525** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 422 · 服务间 103
 - security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
-- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（518 / 528 个操作带 tag）。
+- 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（515 / 525 个操作带 tag）。
 
-## public（391 operations · 公开 · 17 tags）
+## public（388 operations · 公开 · 17 tags）
 
 ### auth（19）
 
@@ -292,7 +292,7 @@
 | `GET /api/v1/user-events` | `userEvents` | `bearerAuth` | Subscribe to the user-level persistent SSE channel | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/events` | `workspaceEvents` | `bearerAuth` | Subscribe to workspace-scoped file and lifecycle SSE | 公开 |
 
-### config（43）
+### config（40）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -320,9 +320,6 @@
 | `GET /api/v1/config/{domain}` | `getConfig` | `bearerAuth` | Get config of one domain (merged effective, or one explicit layer) | 公开 |
 | `GET /api/v1/config/{domain}/meta` | `getConfigMeta` | `bearerAuth` | Read per-key config provenance for one layer (PLAN-0554) | 公开 |
 | `PUT /api/v1/config/{layer}/model-config` | `saveApiRequestTemplates` | `bearerAuth` | Save API request templates for one layer | 公开 |
-| `POST /api/v1/context-templates/{layer}` | `createContextTemplate` | `bearerAuth` | Create one custom context-template family at revision 1 | 公开 |
-| `PUT /api/v1/context-templates/{layer}/bindings` | `setContextTemplateBindings` | `bearerAuth` | Set or clear context-template defaults for one layer | 公开 |
-| `POST /api/v1/context-templates/{layer}/{templateId}/revisions` | `appendContextTemplateRevision` | `bearerAuth` | Append the next immutable revision of one context-template family | 公开 |
 | `GET /api/v1/context/{sessionId}/sources` | `getContextSources` | `bearerAuth` | Get context sources of one session | 公开 |
 | `GET /api/v1/instance/tools` | `listInstanceTools` | `bearerAuth` | List tool descriptors with instance defaults and hard bounds | 公开 |
 | `PUT /api/v1/instance/tools/{toolId}` | `putInstanceTool` | `bearerAuth` | Write instance defaults and hard bounds for one tool | 公开 |

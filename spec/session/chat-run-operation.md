@@ -157,7 +157,10 @@ ChatRun 当前可经过 `accepted`、`queued`、`running`、`streaming`、`await
 
 - 语义：处于自己 run 中的 agent 把会话**指派**给同会话的其他参与者，等价于人在 composer 上点 TO，但不需要人手。
 - 调用方 = 路径里的 `runId`：session / workspace / owner / 回复主体一律从 `chat_runs` 行派生，body **不带任何身份字段**，因此命名他人永远不会以他人名义说话（Q2 裁定：因此不需要新能力原子；speak-as 仍是会话 owner）。
-- 受众与投递语义与**人发起 TO 完全同构**：`toParticipantIds` 里的 AGENT 用自己的 run 接手、HUMAN 只收通知；`ccParticipantIds` 一律只收通知、**永不开 run**；已在 TO 里的 id 不会被 CC 二次通知。响应 `to` 落五桶 `runIds/failedTargets/deferredTargets/notifiedTargets/suppressedTargets`，守恒式沿用 `TargetedWake.accounted()` 的同一不变量。
+- 受众与投递语义与**人发起 TO 完全同构**：`toParticipantIds` 里的 AGENT 用自己的 run 接手、HUMAN 只收通知；`ccParticipantIds` 一律只收通知、**永不开 run**；已在 TO 里的 id 不会被 CC 二次通知。
+- 响应 `to` 落六桶 `runIds/failedTargets/deferredTargets/notifiedTargets/suppressedTargets/alreadyTargeted`，守恒式沿用 `TargetedWake.accounted()` 的同一不变量。
+- `alreadyTargeted` 是**只读事实**：本提交的 `messages.delivery.to` 已覆盖该成员，或父 run 已唤醒同一主体。
+- 它不是失败、不是免打扰；此时 `runIds=0` 是正常结果，Agent 只能说“平台已投递”，不得说“没启动”。
 - 必带 `Idempotency-Key`（1..128）。
 
 ### 发起方辨识：在审计面，不在 run 行（Q1 裁定，零迁移）

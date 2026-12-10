@@ -100,7 +100,8 @@ Agent → CP /mcp
 With the bridge on, the provider's first `tools[]` contains only eager tools plus `tool_search` and
 `tool_call`; deferred schemas are returned as `tool_search` output and invoked through `tool_call`
 after re-checking a per-Run schema fingerprint. Both bridge entries reuse ordinary CP `tools/call`
-(policy, approval, audit, lineage) and are absent when `toolMode=none`. The single kill switch is
+(policy, approval, audit, lineage) and are absent only when `toolMode=none`, i.e. a workspace-less
+Session. A workspace Session with no external MCP or Skill grant still keeps its built-in face. The single kill switch is
 `XIHE_TOOL_SEARCH_ENABLED` (default on; false falls back to the full table). Contract:
 [`spec/protocol/mcp.md`](../../../spec/protocol/mcp.md) §2.1.
 
@@ -210,7 +211,9 @@ The read face returns effective values, `sources`, `available`, `fileRoot`, and 
 Run admission freezes `chat_run_grants`; run-bound `tools/list`, `tools/call`, `skill_read`, and
 `acquire_credential` read only that freeze.
 A missing freeze returns `SESSION_GRANT_NOT_FROZEN`; there is no live-Session fallback for a run-bound call.
-`toolMode=none` means no MCP initialization and no Skill catalog; the catalog and `skill_read` are one layer.
+`toolMode=none` means a workspace-less Session: no MCP initialization and no Skill catalog. A
+workspace Session with an empty external grant is still `workspace` with zero external tools; the
+catalog and `skill_read` remain one layer.
 MVP has one `workingRoot` per Session (Session override or workspace default), not a per-root multi-select.
 
 ## 4. Key Technical Decisions

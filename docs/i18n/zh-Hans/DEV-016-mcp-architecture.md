@@ -51,7 +51,8 @@ flowchart LR
 `alwaysLoad`、`risk` 与中英 `displayName` / `description`。不另建工具表。
 开启稳定桥时，首轮 `tools[]` 只含 eager 工具与 `tool_search`、`tool_call`；
 deferred 的 schema 只作为 `tool_search` 输出返回，调用前必须核对本 Run 的 schema 指纹。
-两者复用普通 CP `tools/call`（策略、审批、审计、lineage）；`toolMode=none` 时都不注入。
+两者复用普通 CP `tools/call`（策略、审批、审计、lineage）；只有无工作区会话（`toolMode=none`）
+才不注入。工作区会话即使没有授予任何外部 MCP 或 Skill，仍保留内置工具面。
 单点开关是 `XIHE_TOOL_SEARCH_ENABLED`（默认开；false 回退全量表）。
 接口正文见 [`spec/protocol/mcp.md`](../../../spec/protocol/mcp.md) §2.1。
 
@@ -99,7 +100,8 @@ verdict 为空一律 fail-closed。UI-direct MCP 走独立路径。
 Run admission 冻结 `chat_run_grants`；绑定 Run 的 `tools/list`、`tools/call`、`skill_read`、
 `acquire_credential` 只读冻结值。
 缺少冻结时返回 `SESSION_GRANT_NOT_FROZEN`，不回读实时会话。
-`toolMode=none` 表示不初始化 MCP，也不注入 Skill 目录；目录与 `skill_read` 必须同层。
+`toolMode=none` 只表示无工作区会话，不初始化 MCP，也不注入 Skill 目录；目录与 `skill_read`
+仍必须同层。工作区会话的空授予是 `workspace` 面里的零个外部工具，不是 `none`。
 MVP 的文件根只有 `sessions.working_root_id` 覆盖或工作区默认根，不提供 per-root 多选。
 
 ## 7. stdio 与配置同步

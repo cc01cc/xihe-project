@@ -890,7 +890,8 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
   - 边界：凭据必须可用（403 `CREDENTIAL_GRANT_OUT_OF_BOUNDS`）。
   - 边界：Agent 模板 `allowedTools` / `allowedSkills` 是硬上限（403 `AGENT_TEMPLATE_*_BOUND_EXCEEDED`）。
   - 运行：admission 冻结到 `chat_run_grants`；`tools/list` / `tools/call` / `skill_read` / `acquire_credential` 只读冻结结果。
-  - `toolMode` 由授予结果推导（无 workspace 或显式空授予 ⇒ `none`），不再采信请求体。
+  - `toolMode` 由会话所在 workspace 推导（无 workspace ⇒ `none`；有 workspace 恒为
+    `workspace`，外部授予可为空），不再采信请求体。
   - 权限：读 = 会话可读者；写 = `SessionConfigWriteGuard`（owner 或 `MANAGE_SESSION_CONFIG`）。
   - 文件根：MVP 只有一个 `workingRoot`（`sessions.working_root_id` 覆盖 → 工作区默认根），不提供 per-root 多选。
 
@@ -1235,7 +1236,12 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
 - 来源：内部 TO 面（**new**, agent 发起的 TO, 该任务 §3 / 该裁定） <!-- task-40 D-1884 D-1885 -->
   - 权限：服务 Bearer，**调用者 = 路径里的 run**（session/workspace/owner/回复主体全部从 `chat_runs` 行派生，body 不带身份字段，所以机器永远只能以自己的名义说话，Q2 因此不需新能力原子）
   - 备注：必须带 `Idempotency-Key`（1..128）+ `{content (≤8000), toParticipantIds[], ccParticipantIds[]}`，两个受众数组至少一个非空。**受众语义与人发起 TO 完全一致**：TO 里的 AGENT 用自己的 run 接手
-    、HUMAN 只收通知，CC 一律只收通知（永远不开 run）；响应落 `to`（五桶 `runIds/failedTargets/deferredTargets/notifiedTargets/suppressedTargets`，守恒式同 `TargetedWake.accounted()`）+
+    、HUMAN 只收通知，CC 一律只收通知（永远不开 run）；+
+    响应落 `to` 六桶：`runIds/failedTargets/deferredTargets/notifiedTargets/suppressedTargets/alreadyTargeted`。+
+    守恒式同 `TargetedWake.accounted()`。+
+    `alreadyTargeted` 是本提交投递的只读事实。+
+    来源是 `messages.delivery.to` 已覆盖该成员，或父 run 已唤醒同一主体。+
+    它不是失败、不是免打扰；`runIds=0` 时模型只能说“平台已投递”，不得说“没启动”。+
     `cc.notified/ignored`。**发起方辨识在审计面，不在 run 行（Q1，零迁移）**：被开的 run 是 `trigger_source="chain"`，人发起的仍是 `user`；「人发起 vs agent 发起靠审计面区分、不靠 run 行」，origin 侧
     wake run 一律 `scheduled` 那条限制用 `wake_dispatch` 审计行的 `triggerSource="to"` 补齐 —— 三件套 `parentRunId != null` + 审计 label `to` + 轮次前缀 `wake:to:agent:`。**告知落成消息（Q3）**：成功
     时 content 作为一条 ASSISTANT `messages` 落在**调用方 run**名下（走唯一 assistant 写入点 + `AssistantWriteKind.AGENT_HANDOFF`，**不移动** `chat_runs.assistant_message_id`、**不二次开链**）；一个受

@@ -396,7 +396,7 @@ verify(postRequestedFor(urlEqualTo("/internal/v1/agent/chat"))
 
 CP `/api/v1/chat` must pass the readiness / SSE / per-session-run-cap gate (`maxConcurrentRunsPerSession`, default 2; cap reached → `409 CHAT_IN_PROGRESS`, `PLAN-0645`) **before** it creates the `ChatRun` and the user `Message`; a repeated `Idempotency-Key` must not start the Agent again, and the same key with a different payload must return `IDEMPOTENCY_KEY_CONFLICT`.
 
-The CP integration contract includes durable `ChatRun` state, `(userId, sessionId, Idempotency-Key)` deduplication, request-hash conflicts, and conditional terminal transitions. A stream that ends without a terminal `done` is `ambiguous`; it is never auto-retried. Normal Chat uses `toolMode=none` and must not call MCP discovery, while Workspace actions explicitly use `toolMode=workspace`.
+The CP integration contract includes durable `ChatRun` state, `(userId, sessionId, Idempotency-Key)` deduplication, request-hash conflicts, and conditional terminal transitions. A stream that ends without a terminal `done` is `ambiguous`; it is never auto-retried. A workspace-less Session uses `toolMode=none` and must not call MCP discovery; any workspace Session uses `toolMode=workspace`, even when its external MCP/Skill grant is empty.
 
 The Host fake-LLM matrix adds missing-credential, provider-401, multi-token success, provider-disconnect, model capability filtering, and canonical provider/model binding scenarios. Direct fixture requests are supplementary only; the browser tests assert the UI request and visible result.
 
