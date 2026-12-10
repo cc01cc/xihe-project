@@ -6,6 +6,7 @@ import { useAgentStore } from "../../../../stores/agent";
 import { useAuthStore } from "../../../../stores/auth";
 import { useSessionStore } from "../../../../stores/session";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
+import { participantDisplayName } from "../../components/participantInitials";
 import { useChatStore } from "../stores/chat.ts";
 import MessageList from "./MessageList.vue";
 import InputArea from "./InputArea.vue";
@@ -81,6 +82,22 @@ const hasDefaultTo = computed(() =>
         ? participantsStore.hasDefaultToAgent
         : true,
 );
+
+/**
+ * A failed send names the Agent the user sent to, not just the connection it tried to use.
+ * The failed message carries the durable participant id in `delivery.to`; resolve that id
+ * against the same roster as the composer instead of guessing from the session default.
+ */
+const failedSendAgentName = computed(() => {
+    const participantId = failedSendNotice.value?.delivery?.to?.[0];
+    if (!participantId) return null;
+    const row = participantsStore.participants?.find(
+        (item) => item.participantId === participantId,
+    );
+    return row
+        ? participantDisplayName(row.displayName, t("workspace.participantUnknownName"))
+        : null;
+});
 
 const { suggestions } = useChatPanelPrompts({
     sessionId: () => props.sessionId,
@@ -345,6 +362,7 @@ useChatPanelLifecycle({
             v-if="failedSendNotice && failedSendPresentation"
             :notice="failedSendNotice!"
             :presentation="failedSendPresentation!"
+            :agent-name="failedSendAgentName"
             :target="failedSendTarget"
             @retry="retryFailedSend"
         />

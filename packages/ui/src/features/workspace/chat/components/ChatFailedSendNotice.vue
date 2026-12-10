@@ -11,6 +11,7 @@ import type { Message } from "../../../../types";
 defineProps<{
     notice: Message;
     presentation: ErrorPresentation;
+    agentName: string | null;
     target: { connection: string; model: string } | null;
 }>();
 
@@ -26,6 +27,12 @@ const { t } = useI18n();
         class="mx-4 mt-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
     >
         <div class="flex flex-wrap items-center gap-2">
+            <span
+                v-if="agentName"
+                data-testid="chat-failed-send-agent"
+                class="font-medium"
+                >{{ t("chat.delivery.failureTarget", { name: agentName }) }}</span
+            >
             <span class="font-medium">{{ presentation.copy }}</span>
             <span class="text-muted-foreground">
                 {{ t("errors.errorCodeLabel") }}

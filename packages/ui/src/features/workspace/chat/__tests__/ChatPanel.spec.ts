@@ -1891,6 +1891,17 @@ describe("task-1025 · 失败发送指名连接与模型（F18 前半）", () =>
         wrapper.unmount();
     });
 
+    it("失败消息点名本轮目标 Agent，而不只显示连接与模型", async () => {
+        const wrapper = await mountWithFailedSend({
+            delivery: { to: ["p-other"] },
+        });
+
+        expect(wrapper.get('[data-testid="chat-failed-send-agent"]').text()).toBe(
+            i18n.global.t("chat.delivery.failureTarget", { name: "Agent Other" }),
+        );
+        wrapper.unmount();
+    });
+
     it("连接与模型都取不到时整行不渲染（不写「未知」）", async () => {
         const wrapper = mountPanel();
         await flushPromises();
