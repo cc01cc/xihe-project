@@ -119,12 +119,12 @@ const summaryColumns = computed<readonly TableColumn<GrantSummaryRow>[]>(() => [
     {
         key: "boundary",
         label: t("sessionSettings.grantColumnBoundary"),
-        width: "18%",
+        width: "22%",
     },
     {
         key: "narrowed",
         label: t("sessionSettings.grantColumnNarrowed"),
-        width: "26%",
+        width: "22%",
     },
 ]);
 

@@ -232,8 +232,8 @@ describe("task-2210 SessionAgentGrantPanel", () => {
                     "width: 16%;",
                     "width: 24%;",
                     "width: 16%;",
-                    "width: 18%;",
-                    "width: 26%;",
+                    "width: 22%;",
+                    "width: 22%;",
                 ]);
                 const headerText = headers.map((header) => header.text());
                 expect(headerText).toEqual([
