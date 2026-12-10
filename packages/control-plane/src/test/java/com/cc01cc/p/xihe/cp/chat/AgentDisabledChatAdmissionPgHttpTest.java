@@ -444,7 +444,7 @@ class AgentDisabledChatAdmissionPgHttpTest extends AbstractIntegrationTest {
                 new HttpEntity<>(agentRunTokenHeaders(token.token())), String.class);
         assertEquals(HttpStatus.UNAUTHORIZED, internal.getStatusCode(),
                 "enable clears admission only; the old run token stays dead");
-        assertTrue(internal.getBody() != null && internal.getBody().contains("\"code\":\"RUN_TOKEN_"),
+        assertTrue(internal.getBody() != null && internal.getBody().contains("\"code\":\"RUN_LEASE_"),
                 String.valueOf(internal.getBody()));
 
         ResponseEntity<Map> readmitted = postChat(Map.of(
@@ -659,7 +659,7 @@ class AgentDisabledChatAdmissionPgHttpTest extends AbstractIntegrationTest {
 
     private HttpHeaders agentRunTokenHeaders(String agentRunToken) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(agentRunToken);
+        headers.set("x-xh-run-lease", agentRunToken);
         return headers;
     }
 

@@ -209,18 +209,18 @@ class InterSessionMessageIntegrationTest extends AbstractIntegrationTest {
                 UUID.fromString(fixture.workspaceId()), null,
                 AgentRunTokenService.ISSUER_DISPATCH);
 
-        ResponseEntity<String> own = exchange(token.token(), HttpMethod.GET,
+        ResponseEntity<String> own = exchangeRunLease(token.token(), HttpMethod.GET,
                 "/internal/v1/chat/runs/" + fixture.sourceRun().getId()
                         + "/inter-session-messages", null);
         assertEquals(200, own.getStatusCode().value(), own.getBody());
         assertTrue(own.getBody().contains("\"runId\":\"" + fixture.sourceRun().getId() + "\""),
                 own.getBody());
 
-        ResponseEntity<String> other = exchange(token.token(), HttpMethod.GET,
+        ResponseEntity<String> other = exchangeRunLease(token.token(), HttpMethod.GET,
                 "/internal/v1/chat/runs/" + fixture.targetRun().getId()
                         + "/inter-session-messages", null);
         assertEquals(403, other.getStatusCode().value(), other.getBody());
-        assertTrue(other.getBody().contains("\"code\":\"RUN_CONTEXT_MISMATCH\""), other.getBody());
+        assertTrue(other.getBody().contains("\"code\":\"RUN_LEASE_SCOPE_DENIED\""), other.getBody());
         assertEquals(0, auditCount("inter_session_message_read",
                 fixture.target().getId().toString()),
                 "a rejected run scope must not reach the service or write an audit row");
@@ -255,6 +255,16 @@ class InterSessionMessageIntegrationTest extends AbstractIntegrationTest {
                                             String body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
+        if (body != null) {
+            headers.setContentType(MediaType.APPLICATION_JSON);
+        }
+        return restClient.exchange(url(path), method, new HttpEntity<>(body, headers), String.class);
+    }
+
+    private ResponseEntity<String> exchangeRunLease(String token, HttpMethod method, String path,
+                                                    String body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("x-xh-run-lease", token);
         if (body != null) {
             headers.setContentType(MediaType.APPLICATION_JSON);
         }

@@ -101,7 +101,7 @@ class AgentLifecyclePgHttpSseTest extends AbstractIntegrationTest {
                 HttpMethod.GET, token.token(), null);
         assertEquals(HttpStatus.UNAUTHORIZED, internal.getStatusCode(),
                 "the revoked Agent run token is refused by the real internal filter");
-        assertTrue(internal.getBody() != null && internal.getBody().contains("\"code\":\"RUN_TOKEN_"),
+        assertTrue(internal.getBody() != null && internal.getBody().contains("\"code\":\"RUN_LEASE_"),
                 String.valueOf(internal.getBody()));
 
         ChatRun cancelled = runs.findById(run.getId()).orElseThrow();
@@ -141,10 +141,10 @@ class AgentLifecyclePgHttpSseTest extends AbstractIntegrationTest {
         assertNull(principals.findById(agentId).orElseThrow().getDisabledAt());
         ResponseEntity<String> internal = restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/events/latest"), HttpMethod.GET,
-                new HttpEntity<>(headers(token.token())), String.class);
+                new HttpEntity<>(runLeaseHeaders(token.token())), String.class);
         assertEquals(HttpStatus.UNAUTHORIZED, internal.getStatusCode(),
                 "enable does not revive the old run token");
-        assertTrue(internal.getBody() != null && internal.getBody().contains("\"code\":\"RUN_TOKEN_"),
+        assertTrue(internal.getBody() != null && internal.getBody().contains("\"code\":\"RUN_LEASE_"),
                 String.valueOf(internal.getBody()));
 
         UUID newSessionId = createSessionThroughHttp("enable-new-session");
@@ -239,7 +239,16 @@ class AgentLifecyclePgHttpSseTest extends AbstractIntegrationTest {
     }
 
     private ResponseEntity<String> exchange(String path, HttpMethod method, String token, Object body) {
-        return restClient.exchange(url(path), method, new HttpEntity<>(body, headers(token)), String.class);
+        return restClient.exchange(url(path), method,
+                new HttpEntity<>(body, runLeaseHeaders(token)), String.class);
+    }
+
+    private HttpHeaders runLeaseHeaders(String token) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("x-xh-run-lease", token);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("X-Workspace-Id", workspaceId.toString());
+        return headers;
     }
 
     private HttpHeaders headers(String token) {
