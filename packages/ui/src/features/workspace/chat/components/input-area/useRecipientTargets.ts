@@ -27,13 +27,18 @@ export function useRecipientTargets(deps: {
     const roster = (): SessionParticipantView[] => deps.participants() ?? [];
 
     const toTargetIds = ref<string[]>([]);
+    /**
+     * A GUARD is a fixed system asset, not a selectable Agent: its model intent is immutable and
+     * its judge path is not a sender-side setting. Offering it as TO creates a chip that can only
+     * fail admission (GUARD_MODEL_INTENT_IMMUTABLE); it stays in the roster for attribution.
+     */
+    const isSelectableTarget = (item: SessionParticipantView): boolean =>
+        item.role !== "GUARD" &&
+        !item.disabledAt &&
+        Boolean(item.displayName) &&
+        !isOwnHumanRow(item, deps.currentUserId.value);
     const toTargetCandidates = computed(() =>
-        roster().filter(
-            (item) =>
-                !item.disabledAt &&
-                Boolean(item.displayName) &&
-                !isOwnHumanRow(item, deps.currentUserId.value),
-        ),
+        roster().filter(isSelectableTarget),
     );
     const showToTargets = computed(() => toTargetCandidates.value.length > 0);
     const activeToTargetIds = computed(() =>

@@ -109,4 +109,21 @@ describe("useRecipientTargets default TO", () => {
         expect(targets.toTargetIds.value).toEqual([]);
         expect(targets.toTargetsPayload.value).toBeUndefined();
     });
+
+    it("never offers a GUARD as a TO target", async () => {
+        const { participants, targets } = harness();
+        participants.value = [
+            participant("agent-a", "principal-a", "AGENT", "Alice", ["to"]),
+            {
+                ...participant("guard-1", "principal-g", "AGENT", "DecisionGuard", ["to"]),
+                role: "GUARD",
+            },
+        ];
+        await nextTick();
+
+        expect(targets.toTargetCandidates.value.map((item) => item.participantId)).toEqual([
+            "agent-a",
+        ]);
+        expect(targets.toTargetIds.value).toEqual(["agent-a"]);
+    });
 });
