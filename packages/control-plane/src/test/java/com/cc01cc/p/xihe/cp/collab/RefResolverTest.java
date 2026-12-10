@@ -122,9 +122,9 @@ class RefResolverTest {
         noClasses().that().haveFullyQualifiedName(
                         "com.cc01cc.p.xihe.cp.collab.RefResolver")
                 .should().dependOnClassesThat().haveFullyQualifiedName(
-                        "com.cc01cc.p.xihe.cp.service.DecisionService")
+                        "com.cc01cc.p.xihe.cp.workspace.service.DecisionService")
                 .orShould().dependOnClassesThat().haveFullyQualifiedName(
-                        "com.cc01cc.p.xihe.cp.entity.CollabDecision")
+                        "com.cc01cc.p.xihe.cp.workspace.entity.CollabDecision")
                 .check(production);
     }
 

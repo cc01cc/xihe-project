@@ -1,16 +1,16 @@
 package com.cc01cc.p.xihe.cp.config;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
-import com.cc01cc.p.xihe.cp.service.WorkspacelessDefaultRoster;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspacelessDefaultRoster;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -130,7 +130,7 @@ class DefaultAgentMaterializationIntegrationTest extends AbstractIntegrationTest
                 principalIds(workspaceAgents.findByIdWorkspaceId(workspace.getId())),
                 "a SYSTEM_PRESET guard must land in the default workspace roster");
         assertEquals(WorkspaceAgent.CAP_SOURCE_BASELINE, workspaceAgents
-                        .findById(new com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId(
+                        .findById(new com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId(
                                 guard.getId().toString(), workspace.getId().toString()))
                         .orElseThrow()
                         .getCapSource(),

@@ -5,7 +5,7 @@ import com.cc01cc.p.xihe.cp.context.entity.ContextProjection;
 import com.cc01cc.p.xihe.cp.context.repository.ContextProjectionRepository;
 import com.cc01cc.p.xihe.cp.context.service.ContextProjectionService;
 import com.cc01cc.p.xihe.cp.context.service.EventStoreService;
-import com.cc01cc.p.xihe.cp.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 

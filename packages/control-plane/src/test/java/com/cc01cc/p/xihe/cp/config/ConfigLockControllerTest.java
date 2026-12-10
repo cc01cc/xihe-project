@@ -2,8 +2,8 @@ package com.cc01cc.p.xihe.cp.config;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-import com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository;
-import com.cc01cc.p.xihe.cp.repository.ConfigLockRepository;
+import com.cc01cc.p.xihe.cp.config.repository.ConfigJpaRepository;
+import com.cc01cc.p.xihe.cp.config.repository.ConfigLockRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

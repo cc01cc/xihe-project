@@ -37,7 +37,7 @@ class D9MembershipIntegrationTest extends AbstractReusableIntegrationTest {
 
     @org.springframework.beans.factory.annotation.Autowired
     private WorkspaceFixture workspaceFixture;
-    @Autowired private com.cc01cc.p.xihe.cp.service.WorkspaceService workspaceService;
+    @Autowired private com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService workspaceService;
 
     private static final String INTERNAL_TOKEN = "dev-token-not-secure";
     private static final String USER_PASSWORD = "d9-membership-pass-1";

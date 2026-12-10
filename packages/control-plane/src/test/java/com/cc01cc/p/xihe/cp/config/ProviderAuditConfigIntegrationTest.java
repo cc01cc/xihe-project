@@ -1,10 +1,10 @@
 package com.cc01cc.p.xihe.cp.config;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
-import com.cc01cc.p.xihe.cp.entity.ConfigAuditEntity;
+import com.cc01cc.p.xihe.cp.config.entity.ConfigAuditEntity;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-import com.cc01cc.p.xihe.cp.repository.ConfigAuditRepository;
+import com.cc01cc.p.xihe.cp.config.repository.ConfigAuditRepository;
 import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

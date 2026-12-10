@@ -7,14 +7,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
-import com.cc01cc.p.xihe.cp.entity.ConfigAuditEntity;
-import com.cc01cc.p.xihe.cp.entity.ConfigEntity;
-import com.cc01cc.p.xihe.cp.entity.Credential;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.cc01cc.p.xihe.cp.repository.ConfigAuditRepository;
-import com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository;
-import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
+import com.cc01cc.p.xihe.cp.config.entity.ConfigAuditEntity;
+import com.cc01cc.p.xihe.cp.config.entity.ConfigEntity;
+import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.config.repository.ConfigAuditRepository;
+import com.cc01cc.p.xihe.cp.config.repository.ConfigJpaRepository;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialRepository;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository;
 
 import java.util.List;
 import java.util.Map;
@@ -44,7 +44,7 @@ class ConfigServiceTest {
     private ConfigJsoncIo configJsoncIo;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.service.InstanceIdentityService instanceIdentity;
+    private com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService instanceIdentity;
 
     @Autowired
     private ConfigJpaRepository repo;

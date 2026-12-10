@@ -1,10 +1,10 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.cc01cc.p.xihe.cp.entity.AuditLog;
-import com.cc01cc.p.xihe.cp.entity.ConfigEntity;
-import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
-import com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository;
-import com.cc01cc.p.xihe.cp.repository.ConfigLockRepository;
+import com.cc01cc.p.xihe.cp.audit.entity.AuditLog;
+import com.cc01cc.p.xihe.cp.config.entity.ConfigEntity;
+import com.cc01cc.p.xihe.cp.audit.repository.AuditLogRepository;
+import com.cc01cc.p.xihe.cp.config.repository.ConfigJpaRepository;
+import com.cc01cc.p.xihe.cp.config.repository.ConfigLockRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

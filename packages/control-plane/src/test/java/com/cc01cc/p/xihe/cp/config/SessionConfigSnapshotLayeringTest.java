@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.cc01cc.p.xihe.cp.entity.SessionConfigOverrideEntity;
-import com.cc01cc.p.xihe.cp.repository.SessionConfigOverrideRepository;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionConfigOverrideEntity;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionConfigOverrideRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;

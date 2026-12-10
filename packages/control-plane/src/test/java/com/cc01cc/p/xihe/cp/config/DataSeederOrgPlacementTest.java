@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.repository.OrgUnitMemberRepository;
-import com.cc01cc.p.xihe.cp.repository.OrgUnitReadRepository;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.policy.repository.OrgUnitMemberRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.OrgUnitReadRepository;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
