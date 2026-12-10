@@ -39,6 +39,7 @@ def build_react_graph(
     name: str | None = None,
     system_prompt: str | None = None,
     checkpointer: Any | None = None,
+    middleware: list[Any] | None = None,
 ) -> Any:
     """Create a ReAct agent graph; failure returns ``None`` (frozen).
 
@@ -54,6 +55,8 @@ def build_react_graph(
         kwargs["system_prompt"] = system_prompt
     if checkpointer is not None:
         kwargs["checkpointer"] = checkpointer
+    if middleware:
+        kwargs["middleware"] = middleware
     try:
         return create_react_agent(
             model,

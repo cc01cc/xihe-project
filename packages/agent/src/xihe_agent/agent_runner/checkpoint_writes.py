@@ -102,7 +102,12 @@ def _encode_writes(
         try:
             projected_value = (
                 value
-                if isinstance(channel, str) and channel in SAFE_REACT_CONTROL_CHANNELS and channel != "__start__"
+                if (
+                    isinstance(channel, str)
+                    and channel in SAFE_REACT_CONTROL_CHANNELS
+                    and channel != "__start__"
+                )
+                or channel == "__interrupt__"
                 else saver._value_for_storage(value)
             )
         except CheckpointUnsafeStateError:

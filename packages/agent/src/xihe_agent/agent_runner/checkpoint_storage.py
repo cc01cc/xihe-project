@@ -13,6 +13,7 @@ from typing import Any, cast
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.checkpoint.base import Checkpoint
+from langgraph.types import Interrupt
 
 from xihe_agent.agent_runner import checkpoint_saver as _owner
 from xihe_agent.agent_runner.checkpoint_types import (
@@ -24,6 +25,7 @@ from xihe_agent.agent_runner.checkpoint_types import (
     CheckpointUnsafeStateError,
     _BuiltinList,
 )
+from xihe_agent.agent_runner.spawn_join import MAX_CHILD_RESULTS, SPAWN_BARRIER_REASON
 from xihe_agent.interfaces.tool import (
     ACQUIRE_CREDENTIAL_TOOL_NAME,
     CHECKPOINT_SAFE_OUTPUT_PREFIX,
@@ -40,6 +42,33 @@ def _owner_class() -> Any:
     only after this module is imported). Static helper calls below resolve
     through it exactly as the original ``_owner_class()._x(...)`` did."""
     return _owner.CpAgentCheckpointSaver
+
+
+def _is_safe_interrupt_write(value: Any) -> bool:
+    """Only the spawn-join barrier may store an interrupt payload.
+
+    LangGraph materializes ``interrupt()`` as an ``__interrupt__`` pending write. The value
+    is internal, but it still crosses the CP checkpoint boundary, so its shape is pinned:
+    a bounded list of Interrupts carrying the barrier reason and bounded tool call ids.
+    """
+
+    if not isinstance(value, (list, tuple)) or not value:
+        return False
+    for item in value:
+        if not isinstance(item, Interrupt):
+            return False
+        payload = item.value
+        if not isinstance(payload, dict) or payload.get("reason") != SPAWN_BARRIER_REASON:
+            return False
+        tool_call_ids = payload.get("toolCallIds")
+        if (
+            not isinstance(tool_call_ids, list)
+            or not tool_call_ids
+            or len(tool_call_ids) > MAX_CHILD_RESULTS
+            or any(not isinstance(call_id, str) or not call_id or len(call_id) > 64 for call_id in tool_call_ids)
+        ):
+            return False
+    return True
 
 
 class CheckpointStorageProjection(CheckpointSaverAttrs):
@@ -91,6 +120,12 @@ class CheckpointStorageProjection(CheckpointSaverAttrs):
                 and (value is None or value == "__start__")
             ):
                 projected_channels[channel] = value
+            elif channel == "__pregel_tasks" and isinstance(value, list):
+                # PLAN-0510 A+ framework scheduling channel: never stored; LangGraph
+                # recomputes the next tasks from graph state on resume. `put_writes`
+                # already applies the same skip; the checkpoint copy must not turn that
+                # framework value into an unsafe write.
+                continue
             else:
                 raise CheckpointUnsafeStateError("LangGraph checkpoint contains an unsupported channel value")
 
@@ -111,6 +146,8 @@ class CheckpointStorageProjection(CheckpointSaverAttrs):
         if not isinstance(pending_sends, list) or pending_sends:
             raise CheckpointStoreError("LangGraph pending sends are not checkpoint-safe")
         updated_channels = checkpoint.get("updated_channels")
+        if isinstance(updated_channels, list):
+            updated_channels = [channel for channel in updated_channels if channel != "__pregel_tasks"]
         if updated_channels is not None and (
             not isinstance(updated_channels, list)
             or any(not self._is_safe_checkpoint_channel(channel) for channel in updated_channels)
@@ -208,6 +245,10 @@ class CheckpointStorageProjection(CheckpointSaverAttrs):
     def _require_checkpoint_safe_write_channel(channel: Any, value: Any) -> None:
         if isinstance(channel, str) and channel == "messages":
             return
+        if isinstance(channel, str) and channel == "__interrupt__":
+            if not _is_safe_interrupt_write(value):
+                raise CheckpointUnsafeStateError("Interrupt write has no checkpoint-safe projection")
+            return
         if (
             isinstance(channel, str)
             and channel in SAFE_REACT_CONTROL_CHANNELS
@@ -227,6 +268,9 @@ class CheckpointStorageProjection(CheckpointSaverAttrs):
             raise CheckpointStoreError("LangGraph checkpoint versions are invalid")
         result: dict[str, Any] = {}
         for channel, version_value in value.items():
+            if channel == "__pregel_tasks":
+                # Framework scheduling channel: not stored, so its version is not either.
+                continue
             if not _owner_class()._is_safe_checkpoint_channel(channel):
                 raise CheckpointStoreError("LangGraph checkpoint contains an unsupported channel")
             if (

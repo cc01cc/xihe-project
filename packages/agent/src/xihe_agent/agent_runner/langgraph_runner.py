@@ -11,6 +11,7 @@ from langchain_core.messages import (
     AnyMessage,
 )
 from langchain_core.tools import BaseTool
+from langgraph.types import Command
 from loguru import logger
 
 from xihe_agent import event_keys as event_key
@@ -38,6 +39,14 @@ from xihe_agent.agent_runner.langgraph_support import (
     _render_env_block,  # noqa: F401  re-export
     prune_history_tool_results,
     to_langchain_messages,
+)
+from xihe_agent.agent_runner.spawn_join import (
+    SPAWN_BARRIER_NODE_NAME,
+    SPAWN_TOOL_NAME,
+    SpawnJoinBarrier,
+    SpawnJoinError,
+    plan_child_result_messages,
+    validate_child_results,
 )
 from xihe_agent.agent_runner.tool_adapter import (
     EVENT_STORE_FAILURES_KEY,
@@ -122,6 +131,7 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
             )
         continuation = config.continuation
         continuation_mode: str | None = None
+        child_results: list[dict[str, Any]] | None = None
         if continuation is not None:
             if not isinstance(continuation, dict):
                 raise RuntimeError("continuation metadata is invalid")
@@ -150,6 +160,11 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
                 raise RuntimeError("resume_pending cannot append a user prompt")
             if continuation_mode == "append_user_turn" and not config.admitted_prompt:
                 raise RuntimeError("append_user_turn requires one admitted user prompt")
+            if continuation_mode == "resume_pending" and continuation is not None and "childResults" in continuation:
+                try:
+                    child_results = validate_child_results(continuation.get("childResults"))
+                except SpawnJoinError as exc:
+                    raise RuntimeError("continuation childResults are invalid") from exc
         prompt_events = (
             [TextMessage(role="human", content=config.admitted_prompt)]
             if config.admitted_prompt is not None
@@ -188,6 +203,13 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
         # attach_conditional_faces deduplicates by spec name, so the two call sites cannot
         # double-list a face and the graph table can never again be wider than the request.
         run_tool_faces: list[BaseAgentTool] = attach_conditional_faces(context, config.tools)
+        # task-2274: a spawn-capable run installs the before-model barrier so a successful
+        # spawn pauses the parent after tools. Without a checkpoint saver there is nothing
+        # to resume, so the run keeps its pre-2274 shape instead of stranding itself.
+        spawn_barrier = (
+            config.checkpoint_saver is not None
+            and any(face.spec.name == SPAWN_TOOL_NAME for face in run_tool_faces)
+        )
         # PLAN-0508: provider transport telemetry arrives on the caller-owned
         # queue (the model's collector sink is bound at construction); the loop
         # below fans it into the same ordered event stream. ``transport_task`` is
@@ -262,14 +284,20 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
         # PLAN-0492 T1.2: the chat runner builds its graph through
         # `graph_builder` (the single owner of `create_react_agent`); no
         # name/system_prompt is passed so graph behavior stays identical.
-        agent = build_react_graph(model, tools, checkpointer=config.checkpoint_saver)
+        agent = build_react_graph(
+            model,
+            tools,
+            checkpointer=config.checkpoint_saver,
+            middleware=[SpawnJoinBarrier(config.checkpoint_saver)] if spawn_barrier else None,
+        )
 
-        inputs: InputAgentState | None = {"messages": langchain_messages}
+        inputs: InputAgentState | Command | None = {"messages": langchain_messages}
         if continuation_mode == "resume_pending":
             inputs = None
         seen_tool_ids: set[str] = set()
         cancel_event = config.cancel_event
         cancelled = False
+        suspended = False
         failed = False
         assistant_parts: list[str] = []
 
@@ -300,128 +328,208 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
                 raise RuntimeError("continuation checkpoint thread does not match the CP lineage")
             stream_config["configurable"]["checkpoint_id"] = continuation.get("checkpointId")
 
+        if continuation_mode == "resume_pending":
+            if continuation is None:
+                raise RuntimeError("continuation metadata is unavailable")
+            if agent is None:
+                raise RuntimeError("failed to build the LangGraph agent graph")
+            snapshot_config = {
+                "configurable": {
+                    "thread_id": stream_config["configurable"]["thread_id"],
+                    "checkpoint_ns": "",
+                    "checkpoint_id": continuation.get("checkpointId"),
+                }
+            }
+            snapshot = await agent.aget_state(snapshot_config)
+            if snapshot is None:
+                raise RuntimeError("continuation checkpoint is unavailable")
+            next_nodes = tuple(snapshot.next or ())
+            try:
+                if child_results is not None:
+                    # G0-2b: only the barrier checkpoint (after tools, before the next model
+                    # call) is a legal resume point. Anything else would re-run tools or
+                    # append a stray result after an assistant turn.
+                    if next_nodes != (SPAWN_BARRIER_NODE_NAME,):
+                        raise RuntimeError("spawn join requires a post-tools checkpoint")
+                    # Validate before the graph runs: a malformed set must surface as a
+                    # request-level failure, not an error frame mid-stream.
+                    plan_child_result_messages(list((snapshot.values or {}).get("messages") or []), child_results)
+                    inputs = Command(resume={"childResults": child_results})
+                elif next_nodes == (SPAWN_BARRIER_NODE_NAME,):
+                    raise RuntimeError("spawn join continuation requires childResults")
+            except SpawnJoinError as exc:
+                raise RuntimeError("spawn join childResults do not match the checkpoint") from exc
+
+        # One pass: the spawn barrier pauses inside the graph (before the next model call);
+        # there is no runner-side re-entry to a static breakpoint.
+        pass_inputs: Any = inputs
+        pass_config = stream_config
         try:
             if agent is None:
                 raise RuntimeError("failed to build the LangGraph agent graph")
-            raw_stream = agent.astream_events(inputs, version="v2", config=stream_config).__aiter__()
-            # ensure_future accepts the Awaitable returned by __anext__ (typeshed
-            # types it as Awaitable, not Coroutine; asyncio still schedules it).
-            raw_task: asyncio.Future[Any] = asyncio.ensure_future(raw_stream.__anext__())
-            human_wait_task = asyncio.create_task(human_wait_events.get())
-            transport_task = asyncio.create_task(transport_events.get()) if transport_events is not None else None
-            cancel_wait_task: asyncio.Task[bool] | None = (
-                asyncio.create_task(cancel_event.wait()) if cancel_event is not None else None
-            )
-            try:
-                while True:
-                    wait_set: set[asyncio.Future[Any]] = {raw_task, human_wait_task}
-                    if transport_task is not None:
-                        wait_set.add(transport_task)
+            while True:
+                done_event: AgentEvent | None = None
+                raw_stream = agent.astream_events(pass_inputs, version="v2", config=pass_config).__aiter__()
+                # ensure_future accepts the Awaitable returned by __anext__ (typeshed
+                # types it as Awaitable, not Coroutine; asyncio still schedules it).
+                raw_task: asyncio.Future[Any] = asyncio.ensure_future(raw_stream.__anext__())
+                human_wait_task = asyncio.create_task(human_wait_events.get())
+                transport_task = (
+                    asyncio.create_task(transport_events.get()) if transport_events is not None else None
+                )
+                cancel_wait_task: asyncio.Task[bool] | None = (
+                    asyncio.create_task(cancel_event.wait()) if cancel_event is not None else None
+                )
+                try:
+                    while True:
+                        wait_set: set[asyncio.Future[Any]] = {raw_task, human_wait_task}
+                        if transport_task is not None:
+                            wait_set.add(transport_task)
+                        if cancel_wait_task is not None:
+                            wait_set.add(cancel_wait_task)
+                        completed, _ = await asyncio.wait(
+                            wait_set,
+                            return_when=asyncio.FIRST_COMPLETED,
+                        )
+                        # PLAN-290 M0.3: cancel wins over in-flight tokens/tools so a
+                        # hung MCP tool or stream cannot keep the run alive.
+                        if cancel_wait_task is not None and cancel_wait_task in completed:
+                            cancelled = True
+                            logger.info("LangGraph stream cancelled via cancel_event")
+                            break
+                        if human_wait_task in completed:
+                            # PLAN-0492 T1.3: the elapsed clock pauses while we wait
+                            # for a human (the canonical approval_request / session_question_asked
+                            # events arrive through this queue, not the raw stream).
+                            pause_started_at = datetime.now(UTC)
+                            # PLAN-0493 T2.1: a human wait is an intervention boundary —
+                            # consecutive counters reset (window history is kept), so an
+                            # authorized/approved silent retry never counts as a repeat (V3).
+                            human_wait_event = human_wait_task.result()
+                            window = context.metadata.get(LOOP_WINDOW_KEY)
+                            if isinstance(window, LoopObservationWindow):
+                                window.mark_boundary(human_wait_event.type)
+                            yield human_wait_event
+                            human_wait_task = asyncio.create_task(human_wait_events.get())
+                        if transport_task is not None and transport_task in completed:
+                            # PLAN-0508: fan the telemetry in as it happens; drain the
+                            # burst (progress + terminal summary arrive back-to-back)
+                            # so the attempt terminal stays ahead of the raw events
+                            # that follow the model step (usage/done).
+                            yield transport_task.result()
+                            if transport_events is not None:
+                                while not transport_events.empty():
+                                    yield transport_events.get_nowait()
+                                transport_task = asyncio.create_task(transport_events.get())
+                        if raw_task in completed:
+                            try:
+                                raw_event = raw_task.result()
+                            except StopAsyncIteration:
+                                break
+                            for event in self._translate_raw_event(raw_event, seen_tool_ids, usage):
+                                if event.type == "token" and event.data.get("hint") != "reasoning":
+                                    content = event.data.get("content")
+                                    if isinstance(content, str):
+                                        assistant_parts.append(content)
+                                # PLAN-0492 T1.3: count, then check the budget.
+                                # Approval/human waits pause the elapsed clock
+                                # (waiting for a person is not "running away").
+                                now = datetime.now(UTC)
+                                if pause_started_at is not None:
+                                    # A raw event arrived → the human wait is over.
+                                    paused_seconds += (now - pause_started_at).total_seconds()
+                                    pause_started_at = None
+                                if event.type == "llm_usage":
+                                    # 1 turn = 1 LLM call (PLAN-0492 decision #15). The
+                                    # counter advances when the call's usage lands — not
+                                    # on the turn's first token — so a max_turns check
+                                    # never fires mid-turn and maxTokens sees the
+                                    # finalized total instead of a pre-usage zero.
+                                    llm_calls += 1
+                                    budget_dimension = _exceeded_budget_dimension(
+                                        budget,
+                                        llm_calls=llm_calls,
+                                        total_tokens=_budget_charge(usage),
+                                        elapsed_seconds=(now - budget_started_at).total_seconds() - paused_seconds,
+                                    )
+                                elif event.type == "done":
+                                    # The elapsed dimension can trip at the run's
+                                    # natural end (no usage event needed).
+                                    budget_dimension = _exceeded_budget_dimension(
+                                        budget,
+                                        llm_calls=llm_calls,
+                                        total_tokens=_budget_charge(usage),
+                                        elapsed_seconds=(now - budget_started_at).total_seconds() - paused_seconds,
+                                    )
+                                terminal_event = _attach_terminal_truncation(
+                                    event, config.agent_context_truncation
+                                )
+                                if spawn_barrier and event.type == "done":
+                                    # A static breakpoint still closes the root chain. Hold the
+                                    # terminal event until the checkpoint says whether this was a
+                                    # real end, a loop continuation, or a spawn suspension.
+                                    done_event = terminal_event
+                                    continue
+                                yield terminal_event
+                            if budget_dimension:
+                                logger.info(
+                                    "Run budget exhausted: dimension={} llmCalls={} budgetConsumed={} realTokens={} accounting={}",
+                                    budget_dimension,
+                                    llm_calls,
+                                    usage.budget_consumed,
+                                    usage.total_tokens,
+                                    usage.budget_accounting,
+                                )
+                                break
+                            if context.metadata.get(NO_PROGRESS_SIGNAL_KEY):
+                                # PLAN-0493 T2.1: tier-2 escalation from the
+                                # observation window — stop the stream; the finally
+                                # below converges RUN_NO_PROGRESS via the 0492
+                                # {stop, interrupt} error-event pipe (no new state).
+                                break
+                            raw_task = asyncio.ensure_future(raw_stream.__anext__())
+                finally:
+                    for task in (raw_task, human_wait_task, cancel_wait_task, transport_task):
+                        if task is not None and not task.done():
+                            task.cancel()
+                    join_tasks = [task for task in (raw_task, human_wait_task, transport_task) if task is not None]
+                    await asyncio.gather(*join_tasks, return_exceptions=True)
                     if cancel_wait_task is not None:
-                        wait_set.add(cancel_wait_task)
-                    completed, _ = await asyncio.wait(
-                        wait_set,
-                        return_when=asyncio.FIRST_COMPLETED,
+                        await asyncio.gather(cancel_wait_task, return_exceptions=True)
+                    aclose = getattr(raw_stream, "aclose", None)
+                    if aclose is not None:
+                        await aclose()
+
+                if (
+                    not spawn_barrier
+                    or cancelled
+                    or failed
+                    or budget_dimension
+                    or context.metadata.get(NO_PROGRESS_SIGNAL_KEY)
+                ):
+                    if done_event is not None:
+                        yield done_event
+                    break
+                latest_config = {
+                    "configurable": {
+                        "thread_id": stream_config["configurable"]["thread_id"],
+                        "checkpoint_ns": "",
+                    }
+                }
+                snapshot = await agent.aget_state(latest_config)
+                next_nodes = tuple(snapshot.next or ()) if snapshot is not None else ()
+                if next_nodes == (SPAWN_BARRIER_NODE_NAME,):
+                    suspended = True
+                    logger.info(
+                        "LangGraph run suspended after spawn_agent: runId={}",
+                        context.metadata.get("runId"),
                     )
-                    # PLAN-290 M0.3: cancel wins over in-flight tokens/tools so a
-                    # hung MCP tool or stream cannot keep the run alive.
-                    if cancel_wait_task is not None and cancel_wait_task in completed:
-                        cancelled = True
-                        logger.info("LangGraph stream cancelled via cancel_event")
-                        break
-                    if human_wait_task in completed:
-                        # PLAN-0492 T1.3: the elapsed clock pauses while we wait
-                        # for a human (the canonical approval_request / session_question_asked
-                        # events arrive through this queue, not the raw stream).
-                        pause_started_at = datetime.now(UTC)
-                        # PLAN-0493 T2.1: a human wait is an intervention boundary —
-                        # consecutive counters reset (window history is kept), so an
-                        # authorized/approved silent retry never counts as a repeat (V3).
-                        human_wait_event = human_wait_task.result()
-                        window = context.metadata.get(LOOP_WINDOW_KEY)
-                        if isinstance(window, LoopObservationWindow):
-                            window.mark_boundary(human_wait_event.type)
-                        yield human_wait_event
-                        human_wait_task = asyncio.create_task(human_wait_events.get())
-                    if transport_task is not None and transport_task in completed:
-                        # PLAN-0508: fan the telemetry in as it happens; drain the
-                        # burst (progress + terminal summary arrive back-to-back)
-                        # so the attempt terminal stays ahead of the raw events
-                        # that follow the model step (usage/done).
-                        yield transport_task.result()
-                        if transport_events is not None:
-                            while not transport_events.empty():
-                                yield transport_events.get_nowait()
-                            transport_task = asyncio.create_task(transport_events.get())
-                    if raw_task in completed:
-                        try:
-                            raw_event = raw_task.result()
-                        except StopAsyncIteration:
-                            break
-                        for event in self._translate_raw_event(raw_event, seen_tool_ids, usage):
-                            if event.type == "token" and event.data.get("hint") != "reasoning":
-                                content = event.data.get("content")
-                                if isinstance(content, str):
-                                    assistant_parts.append(content)
-                            # PLAN-0492 T1.3: count, then check the budget.
-                            # Approval/human waits pause the elapsed clock
-                            # (waiting for a person is not "running away").
-                            now = datetime.now(UTC)
-                            if pause_started_at is not None:
-                                # A raw event arrived → the human wait is over.
-                                paused_seconds += (now - pause_started_at).total_seconds()
-                                pause_started_at = None
-                            if event.type == "llm_usage":
-                                # 1 turn = 1 LLM call (PLAN-0492 decision #15). The
-                                # counter advances when the call's usage lands — not
-                                # on the turn's first token — so a max_turns check
-                                # never fires mid-turn and maxTokens sees the
-                                # finalized total instead of a pre-usage zero.
-                                llm_calls += 1
-                                budget_dimension = _exceeded_budget_dimension(
-                                    budget,
-                                    llm_calls=llm_calls,
-                                    total_tokens=_budget_charge(usage),
-                                    elapsed_seconds=(now - budget_started_at).total_seconds() - paused_seconds,
-                                )
-                            elif event.type == "done":
-                                # The elapsed dimension can trip at the run's
-                                # natural end (no usage event needed).
-                                budget_dimension = _exceeded_budget_dimension(
-                                    budget,
-                                    llm_calls=llm_calls,
-                                    total_tokens=_budget_charge(usage),
-                                    elapsed_seconds=(now - budget_started_at).total_seconds() - paused_seconds,
-                                )
-                            yield _attach_terminal_truncation(event, config.agent_context_truncation)
-                        if budget_dimension:
-                            logger.info(
-                                "Run budget exhausted: dimension={} llmCalls={} budgetConsumed={} realTokens={} accounting={}",
-                                budget_dimension,
-                                llm_calls,
-                                usage.budget_consumed,
-                                usage.total_tokens,
-                                usage.budget_accounting,
-                            )
-                            break
-                        if context.metadata.get(NO_PROGRESS_SIGNAL_KEY):
-                            # PLAN-0493 T2.1: tier-2 escalation from the
-                            # observation window — stop the stream; the finally
-                            # below converges RUN_NO_PROGRESS via the 0492
-                            # {stop, interrupt} error-event pipe (no new state).
-                            break
-                        raw_task = asyncio.ensure_future(raw_stream.__anext__())
-            finally:
-                for task in (raw_task, human_wait_task, cancel_wait_task, transport_task):
-                    if task is not None and not task.done():
-                        task.cancel()
-                join_tasks = [task for task in (raw_task, human_wait_task, transport_task) if task is not None]
-                await asyncio.gather(*join_tasks, return_exceptions=True)
-                if cancel_wait_task is not None:
-                    await asyncio.gather(cancel_wait_task, return_exceptions=True)
-                aclose = getattr(raw_stream, "aclose", None)
-                if aclose is not None:
-                    await aclose()
+                    break
+                if next_nodes:
+                    raise RuntimeError("LangGraph run stopped at an unsupported checkpoint")
+                if done_event is not None:
+                    yield done_event
+                break
         except ApprovalTerminalError as e:
             failed = True
             # Approval gate terminations (rejected/expired) are structured
@@ -497,6 +605,7 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
             no_progress_signal = str(context.metadata.pop(NO_PROGRESS_SIGNAL_KEY, "") or "")
             if (
                 not cancelled
+                and not suspended
                 and not failed
                 and not budget_dimension
                 and not no_progress_signal

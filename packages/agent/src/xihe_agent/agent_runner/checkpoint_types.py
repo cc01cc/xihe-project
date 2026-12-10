@@ -112,6 +112,8 @@ SAFE_REACT_CONTROL_CHANNELS = {
     "__start__",
     "branch:to:model",
     "branch:to:tools",
+    # task-2274: dynamic spawn-join barrier (before the next model call).
+    "branch:to:spawn_barrier.before_model",
     "branch:to:__end__",
 }
 # The LangGraph saver API includes a method named ``list``; inside
@@ -122,7 +124,16 @@ SAFE_REACT_CONTROL_CHANNELS = {
 _BuiltinList = list
 
 
-SAFE_REACT_NODE_NAMES = {"__input__", "__start__", "__end__", "__interrupt__", "model", "tools"}
+SAFE_REACT_NODE_NAMES = {
+    "__input__",
+    "__start__",
+    "__end__",
+    "__interrupt__",
+    "model",
+    "tools",
+    # task-2274: the middleware node that pauses a parent after spawn_agent.
+    "spawn_barrier.before_model",
+}
 # PLAN-0510（2026-10-16 用户裁定 A+）：LangGraph 内部任务调度通道承载 `Send`（"下一步派哪些
 # 任务"），与设计里已刻意置空的 `pending_sends` 同类——不写入 checkpoint（恢复时由框架按图
 # 状态重算），但每次跳过都要留痕，便于核查"确实只跳过了框架调度信息"。

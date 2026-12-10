@@ -25,6 +25,23 @@ from xihe_agent.interfaces.tool import (
 )
 
 
+def _pending_tool_messages(pending_writes: Sequence[Any]) -> list[ToolMessage]:
+    """Tool messages carried as pending writes; the spawn barrier interrupt is not one."""
+
+    candidates: list[ToolMessage] = []
+    for write in pending_writes:
+        if not isinstance(write, tuple) or len(write) != 3:
+            raise CheckpointStoreError("Continuation checkpoint pending writes are invalid")
+        if write[1] == "__interrupt__":
+            # task-2274: the spawn-join barrier's interrupt is not a tool result.
+            continue
+        if write[1] != "messages":
+            raise CheckpointStoreError("Continuation checkpoint pending writes are invalid")
+        if isinstance(write[2], ToolMessage):
+            candidates.append(write[2])
+    return candidates
+
+
 class CheckpointReadPaths(CheckpointSaverAttrs):
     """Extracted from the saver class (task-1335) — moved verbatim.
 
@@ -113,11 +130,7 @@ class CheckpointReadPaths(CheckpointSaverAttrs):
                     tool_calls[call_id] = call_name
 
         candidates = [message for message in messages if isinstance(message, ToolMessage)]
-        for write in pending_writes:
-            if not isinstance(write, tuple) or len(write) != 3 or write[1] != "messages":
-                raise CheckpointStoreError("Continuation checkpoint pending writes are invalid")
-            if isinstance(write[2], ToolMessage):
-                candidates.append(write[2])
+        candidates.extend(_pending_tool_messages(pending_writes))
 
         for message in candidates:
             call_id = self._safe_originating_tool_call_id(message.tool_call_id)

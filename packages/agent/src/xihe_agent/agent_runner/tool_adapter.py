@@ -22,6 +22,12 @@ from xihe_agent.agent_runner.checkpoint_resume_failpoint import pause_if_armed
 from xihe_agent.agent_runner.credential_handoff import (
     RunScopedCredentialHandoff,
 )
+from xihe_agent.agent_runner.spawn_join import (
+    SPAWN_AGENT_CHECKPOINT_SAFE_SCHEMA,
+    SPAWN_TOOL_CALL_ID_KEY,
+    SPAWN_TOOL_NAME,
+    is_spawn_ack,
+)
 from xihe_agent.agent_runner.tool_adapter_support import (
     _JSON_SCHEMA_TYPES,  # noqa: F401
     EVENT_STORE_FAILURES_KEY,  # noqa: F401
@@ -145,6 +151,14 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
         tool_spec = self._tool.spec
         credential_tool = tool_spec.name == ACQUIRE_CREDENTIAL_TOOL_NAME
         safe_schema = tool_spec.checkpoint_safe_schema
+        # task-2274: a successful spawn acknowledgement must survive the CP checkpoint
+        # projection, otherwise a run that spawns has no resumable post-tools checkpoint.
+        # Refused/failed spawn calls keep the ordinary error path and their text.
+        spawn_join_schema = (
+            safe_schema is None
+            and tool_spec.name == SPAWN_TOOL_NAME
+            and tool_spec.requires_originating_tool_call_id
+        )
         needs_originating_id = safe_schema is not None or tool_spec.requires_originating_tool_call_id
         originating_tool_call_id = kwargs.pop("tool_call_id", None) if needs_originating_id else None
         if needs_originating_id and (
@@ -273,6 +287,8 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
             refusal_code = normalize_tool_refusal_code(
                 result.get("refusal_code") if isinstance(result, dict) else None
             )
+            if spawn_join_schema and not tool_error and refusal_code is None and is_spawn_ack(content):
+                safe_schema = SPAWN_AGENT_CHECKPOINT_SAFE_SCHEMA
 
             parsed = extract_command_result(content)
             if credential_tool or safe_schema is not None:
@@ -291,7 +307,16 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
             safe_output_content = None
             if safe_schema is not None and diagnostics is None and not pre_message:
                 try:
-                    safe_output = safe_schema.project_output(strict_json_loads(content))
+                    safe_source = content
+                    if safe_schema is SPAWN_AGENT_CHECKPOINT_SAFE_SCHEMA:
+                        # The CP ack carries the child ids but not the MCP invocation key.
+                        # Pin it inside the checkpointed document so a later child result
+                        # can locate this exact ToolMessage.
+                        ack = strict_json_loads(content)
+                        if isinstance(ack, dict):
+                            ack = {**ack, SPAWN_TOOL_CALL_ID_KEY: call_id}
+                            safe_source = json.dumps(ack, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+                    safe_output = safe_schema.project_output(strict_json_loads(safe_source))
                     safe_output_content = json.dumps(
                         safe_output,
                         ensure_ascii=False,
@@ -420,7 +445,10 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                             CHECKPOINT_SAFE_OUTPUT_SCHEMA_KEY: safe_schema.version,
                             **(
                                 {TOOL_RESULT_ENTITY_REFS_KEY: entity_refs}
-                                if entity_refs
+                                # The spawn ack carries CP's entityRefs inside its projected
+                                # JSON body; the checkpoint projection permits exactly one
+                                # metadata key, so they are not duplicated here.
+                                if entity_refs and safe_schema is not SPAWN_AGENT_CHECKPOINT_SAFE_SCHEMA
                                 else {}
                             ),
                         },

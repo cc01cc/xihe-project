@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+from xihe_agent.agent_runner.spawn_join import SpawnJoinError, validate_child_results
 from xihe_agent.context.skill_catalog import render_from_component_sources
 
 #: task-2207: a workspace-less Session (`toolMode=none`) has no MCP client, so `skill_read`
@@ -55,11 +56,17 @@ _CONTINUATION_FIELDS = frozenset(
     }
 )
 
+#: task-2274: the spawn-join side channel. Optional so an existing CP that never spawns
+#: joins stays byte-compatible; only `resume_pending` may carry it.
+_CONTINUATION_OPTIONAL_FIELDS = frozenset({"childResults"})
+
 
 def _validate_continuation(value: Any, *, run_id: str, content: str) -> dict[str, Any] | None:
     if value is None:
         return None
-    if not isinstance(content, str) or not isinstance(value, dict) or set(value) != _CONTINUATION_FIELDS:
+    if not isinstance(content, str) or not isinstance(value, dict):
+        raise ValueError("continuation envelope is invalid")
+    if not _CONTINUATION_FIELDS.issubset(value) or set(value) - _CONTINUATION_FIELDS - _CONTINUATION_OPTIONAL_FIELDS:
         raise ValueError("continuation envelope is invalid")
     mode = value.get("mode")
     if mode not in {"resume_pending", "append_user_turn"}:
@@ -101,12 +108,21 @@ def _validate_continuation(value: Any, *, run_id: str, content: str) -> dict[str
         raise ValueError("resume_pending cannot include a user turn")
     if mode == "append_user_turn" and not content.strip():
         raise ValueError("append_user_turn requires one user turn")
+    child_results: list[dict[str, Any]] | None = None
+    if "childResults" in value:
+        if mode != "resume_pending":
+            raise ValueError("childResults require resume_pending")
+        try:
+            child_results = validate_child_results(value.get("childResults"))
+        except SpawnJoinError as exc:
+            raise ValueError("continuation childResults are invalid") from exc
     return {
         **value,
         **normalized,
         "checkpointId": checkpoint_id,
         "eventSequence": event_sequence,
         "completedToolCallIds": list(completed),
+        **({"childResults": child_results} if child_results is not None else {}),
     }
 
 

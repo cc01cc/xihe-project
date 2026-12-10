@@ -9,6 +9,7 @@ from loguru import logger
 
 from xihe_agent import event_keys as event_key
 from xihe_agent.adapters.sse_adapter import render_sse
+from xihe_agent.agent_runner.spawn_join import SPAWN_AGENT_CHECKPOINT_SAFE_SCHEMA, SPAWN_TOOL_NAME
 
 
 def _correlated_data(request_id: str, run_id: str, event_data: dict[str, Any]) -> dict[str, Any]:
@@ -80,6 +81,9 @@ async def _attach_checkpoint_saver(
         "workspace_id": workspace_id,
         "event_sequence_provider": lambda: context.latest_sequence,
         "tool_specs": tool_specs,
+        # task-2274: the spawn acknowledgement carries the CP invocation key and must be
+        # storable, otherwise a spawning parent has no resumable checkpoint.
+        "checkpoint_safe_schemas": {SPAWN_TOOL_NAME: SPAWN_AGENT_CHECKPOINT_SAFE_SCHEMA},
     }
     if continuation is None:
         return await chat_mod.CpAgentCheckpointSaver.create(source_run_id=run_id, **saver_args)

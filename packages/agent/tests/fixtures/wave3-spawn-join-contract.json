@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "owner": "task-2274 (Agent side); CP join schema/wakeup/dispatch is task-2279",
+  "continuationChildResults": [
+    {
+      "toolCallId": "aaaaaaaa-1111-4111-8111-111111111111",
+      "childSessionId": "bbbbbbbb-2222-4222-8222-222222222222",
+      "childRunId": "cccccccc-3333-4333-8333-333333333333",
+      "state": "succeeded",
+      "summary": "Child read the three requested files and returned their headers.",
+      "errorCode": null,
+      "truncated": false
+    },
+    {
+      "toolCallId": "dddddddd-4444-4444-8444-444444444444",
+      "childSessionId": "eeeeeeee-5555-4555-8555-555555555555",
+      "childRunId": "ffffffff-6666-4666-8666-666666666666",
+      "state": "failed",
+      "summary": "",
+      "errorCode": "RUN_BUDGET_EXHAUSTED",
+      "truncated": true
+    }
+  ],
+  "expectedReplacement": {
+    "toolCallId": "aaaaaaaa-1111-4111-8111-111111111111",
+    "childSessionId": "bbbbbbbb-2222-4222-8222-222222222222",
+    "childRunId": "cccccccc-3333-4333-8333-333333333333",
+    "state": "succeeded",
+    "summary": "Child read the three requested files and returned their headers.",
+    "errorCode": null,
+    "truncated": false
+  },
+  "notes": [
+    "toolCallId is the CP MCP invocation key (LangChain tool callback run id), not the provider tool_call_id.",
+    "The Agent replaces the original ToolMessage content by message id; it never appends a second result.",
+    "summary may be null on the wire; the Agent normalizes it to an empty string.",
+    "errorCode is omitted from the checkpoint-safe JSON when null; state is one of succeeded/failed/partial/ambiguous/cancelled."
+  ]
+}
