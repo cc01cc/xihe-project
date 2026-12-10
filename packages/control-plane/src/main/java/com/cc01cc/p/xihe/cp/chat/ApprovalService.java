@@ -2,17 +2,17 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ApprovalHistory;
-import com.cc01cc.p.xihe.cp.entity.ChatApproval;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
+import com.cc01cc.p.xihe.cp.chat.entity.ApprovalHistory;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.node.ObjectNode;
-import com.cc01cc.p.xihe.cp.repository.ChatApprovalRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatApprovalRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.policy.LayeredPolicyResolver;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
 import com.cc01cc.p.xihe.cp.policy.PolicyRevision;
@@ -101,7 +101,7 @@ public class ApprovalService {
     /** task-161 / D-1786 面 B：决定执行前的恢复槽申请；拿不到则整单决定入队。 */
     private final ChatRunDispatchQueueService dispatchQueueService;
     /** task-161：排水重放时把 parked（queued）run 换回 running 需要换发 lease。 */
-    private final com.cc01cc.p.xihe.cp.service.InstanceIdentityService identity;
+    private final com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService identity;
     /** task-2185: the relay runs off the user request thread. */
     private final Executor respondExecutor;
     private final boolean ownsRespondExecutor;
@@ -137,7 +137,7 @@ public class ApprovalService {
                            TriggerEventPublisher triggerEvents,
                            SseEmitterManager sseManager,
                            ChatRunDispatchQueueService dispatchQueueService,
-                           com.cc01cc.p.xihe.cp.service.InstanceIdentityService identity) {
+                           com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService identity) {
         this(approvalRepository, chatRunRepository, agentClient, objectMapper, historyWriter,
                 grantWriter, audit, policySummary, pendingStore, sessionPolicyState,
                 sessionApprovalMode, policyRevision, workspaceRepository, answererChain,
@@ -163,7 +163,7 @@ public class ApprovalService {
                     TriggerEventPublisher triggerEvents,
                     SseEmitterManager sseManager,
                     ChatRunDispatchQueueService dispatchQueueService,
-                    com.cc01cc.p.xihe.cp.service.InstanceIdentityService identity,
+                    com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService identity,
                     Executor respondExecutor) {
         this(approvalRepository, chatRunRepository, agentClient, objectMapper, historyWriter,
                 grantWriter, audit, policySummary, pendingStore, sessionPolicyState,
@@ -188,7 +188,7 @@ public class ApprovalService {
                             TriggerEventPublisher triggerEvents,
                             SseEmitterManager sseManager,
                             ChatRunDispatchQueueService dispatchQueueService,
-                            com.cc01cc.p.xihe.cp.service.InstanceIdentityService identity,
+                            com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService identity,
                             Executor respondExecutor,
                             boolean ownsRespondExecutor) {
         this.approvalRepository = approvalRepository;
@@ -1203,7 +1203,7 @@ public class ApprovalService {
                     ? json
                     : json.substring(0, PreviewLimits.APPROVAL_HISTORY_PREVIEW_CHARS);
         } catch (Exception e) {
-            logger.warn("[LIFECYCLE] service=cp event=approval_ledger_preview_serialization_failed exceptionType={}",
+            logger.warn("[LIFECYCLE] service=cp event=approval_preview_serialization_failed exceptionType={}",
                     e.getClass().getSimpleName());
             return "null";
         }

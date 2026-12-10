@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.agent;
 
 import com.cc01cc.p.xihe.cp.chat.PrincipalSessionReadService;
-import com.cc01cc.p.xihe.cp.service.AgentSpawnSessionReadService;
+import com.cc01cc.p.xihe.cp.principal.service.AgentSpawnSessionReadService;
 
 import java.time.Instant;
 import java.util.List;

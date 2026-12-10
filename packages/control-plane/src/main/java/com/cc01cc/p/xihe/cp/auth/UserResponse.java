@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.auth;
 
-import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
 
 import java.time.Instant;
 

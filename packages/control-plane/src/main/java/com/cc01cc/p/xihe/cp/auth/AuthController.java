@@ -20,8 +20,8 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.DataSeeder;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 
 import java.util.LinkedHashMap;
 import java.util.Map;

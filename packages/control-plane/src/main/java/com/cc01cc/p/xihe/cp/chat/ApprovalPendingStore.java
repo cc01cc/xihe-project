@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ChatApproval;
-import com.cc01cc.p.xihe.cp.repository.ChatApprovalRepository;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatApprovalRepository;
 import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.Map;

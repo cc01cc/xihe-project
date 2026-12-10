@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
-import com.cc01cc.p.xihe.cp.entity.ChatRunGuidance;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRunGuidance;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

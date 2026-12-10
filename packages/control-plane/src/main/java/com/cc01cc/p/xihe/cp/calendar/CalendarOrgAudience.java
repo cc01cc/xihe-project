@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.calendar;
 
-import com.cc01cc.p.xihe.cp.repository.OrgUnitReadRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.OrgUnitReadRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;

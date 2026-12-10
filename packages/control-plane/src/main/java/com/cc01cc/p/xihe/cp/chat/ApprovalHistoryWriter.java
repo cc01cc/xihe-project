@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ApprovalHistory;
-import com.cc01cc.p.xihe.cp.repository.ApprovalHistoryRepository;
+import com.cc01cc.p.xihe.cp.chat.entity.ApprovalHistory;
+import com.cc01cc.p.xihe.cp.chat.repository.ApprovalHistoryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

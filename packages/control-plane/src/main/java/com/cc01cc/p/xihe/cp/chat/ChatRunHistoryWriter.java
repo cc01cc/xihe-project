@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ChatRunHistory;
-import com.cc01cc.p.xihe.cp.repository.ChatRunHistoryRepository;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRunHistory;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunHistoryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

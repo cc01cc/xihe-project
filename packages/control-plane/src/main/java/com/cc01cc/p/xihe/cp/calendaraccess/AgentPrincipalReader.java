@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.calendaraccess;
 
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;

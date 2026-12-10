@@ -2,8 +2,8 @@ package com.cc01cc.p.xihe.cp.agent;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
-import com.cc01cc.p.xihe.cp.entity.AgentMemory;
-import com.cc01cc.p.xihe.cp.service.AgentMemoryService;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentMemory;
+import com.cc01cc.p.xihe.cp.principal.service.AgentMemoryService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 

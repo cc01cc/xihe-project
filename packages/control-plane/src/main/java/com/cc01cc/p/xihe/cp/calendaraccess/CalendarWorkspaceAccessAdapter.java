@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.calendaraccess;
 
 import com.cc01cc.p.xihe.cp.calendar.CalendarWorkspaceAccess;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;

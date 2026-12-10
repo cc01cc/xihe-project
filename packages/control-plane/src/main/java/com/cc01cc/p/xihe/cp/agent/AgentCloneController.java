@@ -5,7 +5,7 @@ import com.cc01cc.p.xihe.cp.agent.model.AgentSaveAsTemplateRequest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.service.AgentCloneService;
+import com.cc01cc.p.xihe.cp.principal.service.AgentCloneService;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

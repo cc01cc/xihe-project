@@ -2,8 +2,8 @@ package com.cc01cc.p.xihe.cp.agent;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalBindingAuthority;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalSkillBindingService;
+import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalBindingAuthority;
+import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalSkillBindingService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;

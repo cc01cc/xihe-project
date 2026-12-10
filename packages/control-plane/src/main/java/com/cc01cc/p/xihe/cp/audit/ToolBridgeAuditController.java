@@ -1,12 +1,8 @@
 package com.cc01cc.p.xihe.cp.audit;
 
-import com.cc01cc.p.xihe.cp.auth.AgentRunTokenAuthentication;
-import com.cc01cc.p.xihe.cp.auth.RunTokenContext;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.PolicyChecked;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -48,9 +44,9 @@ public class ToolBridgeAuditController {
     private static final String ACTION_REFUSE = "tool_bridge_refuse";
 
     private final AuditLogger audit;
-    private final ChatRunRepository chatRuns;
+    private final ToolBridgeRunLookup chatRuns;
 
-    public ToolBridgeAuditController(AuditLogger audit, ChatRunRepository chatRuns) {
+    public ToolBridgeAuditController(AuditLogger audit, ToolBridgeRunLookup chatRuns) {
         this.audit = audit;
         this.chatRuns = chatRuns;
     }
@@ -63,7 +59,7 @@ public class ToolBridgeAuditController {
             @RequestHeader(value = "X-Session-Id", required = false) String declaredSessionId,
             @RequestBody(required = false) ToolBridgeEvent body) {
         try {
-            RunTokenContext context = AgentRunTokenAuthentication.contextOf(authentication)
+            ToolBridgeRunLookup.RunContext context = chatRuns.extractRunContext(authentication)
                     .orElse(null);
             String runIdText = context != null ? context.runId().toString()
                     : (declaredRunId == null ? "" : declaredRunId.trim());
@@ -86,29 +82,29 @@ public class ToolBridgeAuditController {
                         "result must be ok or rejected");
             }
             UUID runId = UUID.fromString(runIdText);
-            ChatRun run = chatRuns.findById(runId)
+            ToolBridgeRunLookup.RunAttribution run = chatRuns.findRunAttribution(runId)
                     .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                             "RUN_NOT_FOUND", "Chat run not found"));
-            if (run.getSessionId() == null || run.getSessionId().isBlank()) {
+            if (run.sessionId() == null || run.sessionId().isBlank()) {
                 throw new CpApiException(HttpStatus.CONFLICT, "RUN_CONTEXT_MISMATCH",
                         "Chat run has no session to attribute");
             }
             if (declaredSessionId != null && !declaredSessionId.isBlank()
-                    && !declaredSessionId.trim().equals(run.getSessionId())) {
+                    && !declaredSessionId.trim().equals(run.sessionId())) {
                 throw new CpApiException(HttpStatus.FORBIDDEN, "RUN_CONTEXT_MISMATCH",
                         "Declared session does not belong to this run");
             }
             if (context != null && (!context.runId().equals(runId)
                     || (context.sessionId() != null
-                    && !context.sessionId().toString().equals(run.getSessionId())))) {
+                    && !context.sessionId().toString().equals(run.sessionId())))) {
                 throw new CpApiException(HttpStatus.FORBIDDEN, "RUN_CONTEXT_MISMATCH",
                         "Run token does not cover this run");
             }
             String action = event.equals("tool_search") ? ACTION_SEARCH
                     : (result.equals("rejected") ? ACTION_REFUSE : ACTION_CALL);
             String detail = detail(run, runId, body, result);
-            UUID auditId = audit.recordDurableChange(run.getUserId(), run.getWorkspaceId(),
-                    action, RESOURCE_TYPE, run.getSessionId(), detail);
+            UUID auditId = audit.recordDurableChange(run.userId(), run.workspaceId(),
+                    action, RESOURCE_TYPE, run.sessionId(), detail);
             Map<String, Object> response = new LinkedHashMap<>();
             response.put("status", "recorded");
             response.put("id", auditId.toString());
@@ -123,7 +119,7 @@ public class ToolBridgeAuditController {
         }
     }
 
-    static String detail(ChatRun run, UUID runId, ToolBridgeEvent body,
+    static String detail(ToolBridgeRunLookup.RunAttribution run, UUID runId, ToolBridgeEvent body,
                          String result) {
         String queryHash = safe(body.queryHash(), 64, "queryHash");
         String fingerprint = safe(body.schemaFingerprint(), 64, "schemaFingerprint");
@@ -133,8 +129,8 @@ public class ToolBridgeAuditController {
         String reason = safe(body.reason(), 128, "reason");
         StringBuilder detail = new StringBuilder();
         append(detail, "runId", runId.toString());
-        append(detail, "sessionId", run.getSessionId());
-        append(detail, "workspaceId", run.getWorkspaceId());
+        append(detail, "sessionId", run.sessionId());
+        append(detail, "workspaceId", run.workspaceId());
         append(detail, "event", normalizeEvent(body.event()));
         append(detail, "result", result);
         if (body.queryLength() != null) {

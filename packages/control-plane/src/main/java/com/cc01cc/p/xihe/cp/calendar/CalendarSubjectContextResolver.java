@@ -47,7 +47,7 @@ public class CalendarSubjectContextResolver {
                 SELECT data_partition FROM agent_principals WHERE id = ?
                 """, (rs, rowNum) -> rs.getString("data_partition"), agentPrincipalId)
                 .stream()
-                .anyMatch(com.cc01cc.p.xihe.cp.entity.AgentPrincipal.DATA_PARTITION_ACTING_USER
+                .anyMatch(com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal.DATA_PARTITION_ACTING_USER
                         ::equals);
     }
 

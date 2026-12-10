@@ -2,8 +2,8 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
-import com.cc01cc.p.xihe.cp.service.SessionService;
+import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
 import com.cc01cc.p.xihe.cp.event.UserChannelPort;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentService;
 import com.cc01cc.p.xihe.cp.provider.ApiRequestValidator;
@@ -54,9 +54,9 @@ public class ChatController {
     final FollowUpQueueService followUpQueueService;
     final SessionService sessionService;
     final AgentPrincipalService agentPrincipalService;
-    final com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipantService;
+    final com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService sessionParticipantService;
     final WakeFanOutService wakeFanOutService;
-    final com.cc01cc.p.xihe.cp.service.ParticipantCapabilityService participantCapabilityService;
+    final com.cc01cc.p.xihe.cp.chat.service.ParticipantCapabilityService participantCapabilityService;
     final ConcurrentHashMap<String, String> runParticipants = new ConcurrentHashMap<>();
     final ChatAttachmentService chatAttachmentService;
     final HealthMonitor healthMonitor;
@@ -71,7 +71,7 @@ public class ChatController {
      * build this controller without Spring; production always has the grant service.
      */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
-    org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.service.SessionGrantService>
+    org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.chat.service.SessionGrantService>
             sessionGrantService;
     final com.cc01cc.p.xihe.cp.mcp.McpRelayToolRecorder mcpRelayToolRecorder;
     final com.cc01cc.p.xihe.cp.mcp.McpToolTimeoutService mcpToolTimeoutService;
@@ -88,7 +88,7 @@ public class ChatController {
     final ContextFingerprintRecorder contextFingerprintRecorder;
     final ProviderRequestFingerprintRecorder providerRequestFingerprintRecorder;
     final com.cc01cc.p.xihe.cp.usage.UsageCostMapper usageCostMapper;
-    final com.cc01cc.p.xihe.cp.service.ContextTemplateSourceService contextTemplateSourceService;
+    final com.cc01cc.p.xihe.cp.context.service.ContextTemplateSourceService contextTemplateSourceService;
     final ApplicationEventPublisher eventPublisher;
     final ChatActiveRunRegistry activeRunRegistry;
     final com.cc01cc.p.xihe.cp.policy.ResourceGovernor governor;
@@ -125,9 +125,9 @@ public class ChatController {
             com.cc01cc.p.xihe.cp.context.service.ContextService contextService,
             ChatSubmissionService chatSubmissionService, FollowUpQueueService followUpQueueService,
             SessionService sessionService, AgentPrincipalService agentPrincipalService,
-            com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipantService,
+            com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService sessionParticipantService,
             WakeFanOutService wakeFanOutService,
-            com.cc01cc.p.xihe.cp.service.ParticipantCapabilityService participantCapabilityService,
+            com.cc01cc.p.xihe.cp.chat.service.ParticipantCapabilityService participantCapabilityService,
             ChatAttachmentService chatAttachmentService, ChatActiveRunRegistry activeRunRegistry,
             HealthMonitor healthMonitor, RequestQueue requestQueue,
             ChatProviderLeasePort credentialLeases,
@@ -142,7 +142,7 @@ public class ChatController {
             ChatRunLifecycleService chatRunLifecycleService, MessageReadService messageReadService,
             com.cc01cc.p.xihe.cp.context.service.ContextSourceRefreshService contextSourceRefreshService,
             com.cc01cc.p.xihe.cp.usage.UsageCostMapper usageCostMapper,
-            com.cc01cc.p.xihe.cp.service.ContextTemplateSourceService contextTemplateSourceService,
+            com.cc01cc.p.xihe.cp.context.service.ContextTemplateSourceService contextTemplateSourceService,
             ApplicationEventPublisher eventPublisher,
             com.cc01cc.p.xihe.cp.policy.ResourceGovernor governor,
             com.cc01cc.p.xihe.cp.context.service.MentionPathResolver mentionPathResolver,
@@ -408,7 +408,7 @@ public class ChatController {
         lifecycle.countRunRejected(runId, errorCode);
     }
 
-    tools.jackson.databind.JsonNode leaseCapFor(com.cc01cc.p.xihe.cp.service.SessionParticipantService.Responder responder, String workspaceId, String sessionId) {
+    tools.jackson.databind.JsonNode leaseCapFor(com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService.Responder responder, String workspaceId, String sessionId) {
         return lifecycle.leaseCapFor(responder, workspaceId, sessionId);
     }
 

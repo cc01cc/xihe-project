@@ -1,12 +1,12 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.context.service.EventStoreService;
-import com.cc01cc.p.xihe.cp.entity.ChatRunProviderRequest;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRunProviderRequest;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatchRecorder;
 import com.cc01cc.p.xihe.cp.llm.LlmDispatchResolver.LeaseIdentity;
 import com.cc01cc.p.xihe.cp.llm.LlmRunSnapshot;
 import com.cc01cc.p.xihe.cp.llm.LlmUsage;
-import com.cc01cc.p.xihe.cp.repository.ChatRunProviderRequestRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunProviderRequestRepository;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;

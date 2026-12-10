@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.agent;
 
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
 import com.cc01cc.p.xihe.cp.util.JacksonNodeExit;
 import tools.jackson.databind.ObjectMapper;
 
