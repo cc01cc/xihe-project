@@ -78,6 +78,26 @@ describe("chat bubble typography（PLAN-0631 T3.3 WFont）", () => {
         wrapper.unmount();
     });
 
+    it("正文不再被 70ch 二次收窄，宽度交给外层消息容器", () => {
+        expect(main).not.toMatch(/max-inline-size:\s*70ch/);
+        const scope = declarationBlock(main, ".xihe-chat-markdown");
+        expect(scope).toContain("inline-size: 100%");
+        expect(scope).toContain("min-inline-size: 0");
+    });
+
+    it("归一化标题标记后的空格，同时保留围栏代码中的原文", () => {
+        const wrapper = mount(TextPart, {
+            props: {
+                content: "##无空格标题\n\n```md\n##代码中的标题\n```",
+                isStreaming: false,
+            },
+        });
+
+        expect(wrapper.get("h2").text()).toBe("无空格标题");
+        expect(wrapper.text()).toContain("##代码中的标题");
+        wrapper.unmount();
+    });
+
     it("气泡正文 token 锚在 14px（--text-sm），行高/密度交回 Tailwind 默认，字阶 token 全站只定义一次", () => {
         const roots = declarationBlocks(main, ":root").join("\n");
         expect(roots.length, "main.css 至少要有一处顶层 :root").toBeGreaterThan(0);

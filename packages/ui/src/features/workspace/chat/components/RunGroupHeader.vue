@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * PLAN-0659 T1.1：session 线程里的 **run 头**（单行）。
+ * PLAN-0659 T1.1：session 线程里的 **run 头**（主行 + 失败原因摘要）。
  *
  * 一条 run 头 + 其下缩进的该 run 内容（缩进由 `MessageList` 的容器负责）。失败/取消的 run
- * 由 `MessageList` 默认折叠到"只剩这行"，用户不必重看失败过程。
+ * 由 `MessageList` 默认折叠过程正文，但失败原因仍留在 header；技术码收进 details。
  *
  * 刻意保持中性：只有 failed/cancelled 才染红（注意力预算：danger 只染危险元素）；其余状态
  * 用 muted 文字。`runShortCode` 仅展示，身份一律用 `data-run-id` 全文（见 `runView.ts`）。
@@ -26,6 +26,10 @@ const props = defineProps<{
     terminalAt?: string | null;
     principalName?: string;
     collapsed: boolean;
+    /** 可读失败原因；技术码与原始详情只在下方 details 中。 */
+    failureReason?: string | null;
+    failureCode?: string | null;
+    failureDetail?: string | null;
 }>();
 
 defineEmits<{ toggle: []; openAudit: [] }>();
@@ -72,65 +76,89 @@ const statusMotion = computed<StatusMotion | null>(() => {
 
 <template>
     <div
-        class="mt-2 flex items-center gap-1.5 px-1 text-xs text-muted-foreground"
+        class="mt-2 px-1 text-xs text-muted-foreground"
         data-testid="run-header"
         :data-run-id="runId"
         :data-run-status="status ?? undefined"
         :data-run-tier="tier ?? undefined"
         :data-failed="failed ? 'true' : undefined"
     >
-        <button
-            type="button"
-            class="flex min-w-0 flex-1 items-center gap-1.5 text-left transition-colors hover:text-foreground"
-            :aria-expanded="!collapsed"
-            :aria-label="t('chat.runHeader.toggle', { run: shortCode })"
-            data-testid="run-header-toggle"
-            @click="$emit('toggle')"
-        >
-            <ChevronRight
-                class="size-3 shrink-0 transition-transform"
-                :class="collapsed ? '' : 'rotate-90'"
-                aria-hidden="true"
-            />
-            <span class="shrink-0 font-mono" data-testid="run-header-run-id"
-                >run-{{ shortCode }}</span
+        <div class="flex items-center gap-1.5">
+            <button
+                type="button"
+                class="flex min-w-0 flex-1 items-center gap-1.5 text-left transition-colors hover:text-foreground"
+                :aria-expanded="!collapsed"
+                :aria-label="t('chat.runHeader.toggle', { run: shortCode })"
+                data-testid="run-header-toggle"
+                @click="$emit('toggle')"
             >
-            <MotionStateIcon
-                v-if="statusMotion"
-                :state="statusMotion.state"
-                :icon="statusMotion.icon"
-                :class="['shrink-0', statusMotion.class]"
-                data-testid="run-header-motion"
-            />
-            <span
-                v-if="principalName"
-                class="min-w-0 truncate text-foreground/80"
-                data-testid="run-header-principal"
-                >{{ principalName }}</span
-            >
-            <span class="ml-auto flex shrink-0 items-center gap-2">
-                <span v-if="duration" class="tabular-nums" data-testid="run-header-duration">{{
-                    duration
-                }}</span>
-                <span
-                    v-if="statusLabel"
-                    class="shrink-0"
-                    :class="failed ? 'text-destructive' : ''"
-                    data-testid="run-header-status"
+                <ChevronRight
+                    class="size-3 shrink-0 transition-transform"
+                    :class="collapsed ? '' : 'rotate-90'"
+                    aria-hidden="true"
+                />
+                <span class="shrink-0 font-mono" data-testid="run-header-run-id"
+                    >run-{{ shortCode }}</span
                 >
-                    <StatusTransition :state="props.status ?? 'unknown'" :label="statusLabel" />
+                <MotionStateIcon
+                    v-if="statusMotion"
+                    :state="statusMotion.state"
+                    :icon="statusMotion.icon"
+                    :class="['shrink-0', statusMotion.class]"
+                    data-testid="run-header-motion"
+                />
+                <span
+                    v-if="principalName"
+                    class="min-w-0 truncate text-foreground/80"
+                    data-testid="run-header-principal"
+                    >{{ principalName }}</span
+                >
+                <span class="ml-auto flex shrink-0 items-center gap-2">
+                    <span v-if="duration" class="tabular-nums" data-testid="run-header-duration">{{
+                        duration
+                    }}</span>
+                    <span
+                        v-if="statusLabel"
+                        class="shrink-0"
+                        :class="failed ? 'text-destructive' : ''"
+                        data-testid="run-header-status"
+                    >
+                        <StatusTransition :state="props.status ?? 'unknown'" :label="statusLabel" />
+                    </span>
                 </span>
-            </span>
-        </button>
-        <button
-            type="button"
-            class="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-            :aria-label="t('auditPanels.sessionTitle')"
-            :title="t('auditPanels.sessionTitle')"
-            data-testid="run-header-audit"
-            @click="$emit('openAudit')"
+            </button>
+            <button
+                type="button"
+                class="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                :aria-label="t('auditPanels.sessionTitle')"
+                :title="t('auditPanels.sessionTitle')"
+                data-testid="run-header-audit"
+                @click="$emit('openAudit')"
+            >
+                <ClipboardList class="size-3.5" aria-hidden="true" />
+            </button>
+        </div>
+        <details
+            v-if="failureReason"
+            class="ml-4 mt-1 rounded border border-destructive/20 bg-destructive/5 px-2 py-1"
+            data-testid="run-header-failure"
         >
-            <ClipboardList class="size-3.5" aria-hidden="true" />
-        </button>
+            <summary
+                class="cursor-pointer text-destructive marker:text-muted-foreground"
+                data-testid="run-header-failure-summary"
+            >
+                {{ failureReason }}
+            </summary>
+            <div
+                v-if="failureCode || failureDetail"
+                class="mt-1 space-y-1 border-t border-destructive/15 pt-1 text-muted-foreground"
+                data-testid="run-header-failure-details"
+            >
+                <p v-if="failureCode" class="font-mono">{{ failureCode }}</p>
+                <p v-if="failureDetail" class="whitespace-pre-wrap break-words">
+                    {{ failureDetail }}
+                </p>
+            </div>
+        </details>
     </div>
 </template>

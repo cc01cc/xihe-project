@@ -48,6 +48,15 @@ describe("ReasoningPart", () => {
         expect(wrapper.text()).toContain("line two");
     });
 
+    it("renders the expanded body as Markdown and normalizes heading spacing", async () => {
+        const wrapper = mountPart("##推理标题\n\n**重点**");
+        await wrapper.get('[data-testid="process-row-toggle"]').trigger("click");
+
+        expect(wrapper.get(".xihe-chat-markdown").exists()).toBe(true);
+        expect(wrapper.get("h2").text()).toBe("推理标题");
+        expect(wrapper.get("strong").text()).toBe("重点");
+    });
+
     it("renders empty content without crashing", () => {
         const wrapper = mountPart("");
         expect(wrapper.find('[data-testid="process-reasoning"]').exists()).toBe(true);

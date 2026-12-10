@@ -26,7 +26,10 @@ const i18n = createI18n({
                 // BL-406：折叠 run 的摘要行也要渲染终态芯片，文案走同一 resolver。
                 followUpStatusCancelled: "已取消",
                 derivedStateOutcome: { partial: "部分完成" },
+                streamErrorGeneric: "本次运行未能完成，请重试",
             },
+            errors: { technicalDetail: "技术详情" },
+            auditPanels: { sessionTitle: "审计" },
         },
     },
 });
@@ -115,6 +118,44 @@ describe("MessageList run grouping (PLAN-0659 T1.1)", () => {
         expect(wrapper.findAll('[data-testid="run-group-body"]')).toHaveLength(4);
     });
 
+    it("renders one header for a non-contiguous run without reordering messages", () => {
+        const wrapper = mountList(
+            [
+                message("a-first", RUN_A, "user"),
+                message("b-only", RUN_B, "assistant"),
+                message("a-second", RUN_A, "assistant"),
+            ],
+            [runSummary(RUN_A, "succeeded", "success"), runSummary(RUN_B, "succeeded", "success")],
+        );
+
+        const headers = wrapper.findAll('[data-testid="run-header"]');
+        expect(headers.map((header) => header.attributes("data-run-id"))).toEqual([RUN_A, RUN_B]);
+        expect(wrapper.findAll('[data-testid="stub-message"]').map((node) => node.text())).toEqual([
+            "a-first",
+            "b-only",
+            "a-second",
+        ]);
+    });
+
+    it("collapses every occurrence of a non-contiguous failed run under its single header", () => {
+        const failed = (id: string) => ({
+            ...message(id, RUN_A, "assistant"),
+            error: "provider failed",
+            errorCode: "AGENT_STREAM_FAILED",
+            terminalOutcome: "error" as const,
+        });
+        const wrapper = mountList(
+            [failed("a-first"), message("b-only", RUN_B, "assistant"), failed("a-second")],
+            [runSummary(RUN_A, "failed", "error"), runSummary(RUN_B, "succeeded", "success")],
+        );
+
+        expect(wrapper.findAll('[data-testid="run-header"]')).toHaveLength(2);
+        expect(wrapper.findAll('[data-testid="stub-message"]').map((node) => node.text())).toEqual([
+            "b-only",
+        ]);
+        expect(wrapper.findAll('[data-testid="run-header-failure"]')).toHaveLength(1);
+    });
+
     it("collapses failed runs to a single header line by default, expands on click", async () => {
         const wrapper = mountList(
             [
@@ -140,6 +181,29 @@ describe("MessageList run grouping (PLAN-0659 T1.1)", () => {
         expect(
             wrapper.findAll('[data-testid="stub-message"]').map((node) => node.text()),
         ).toContain("b-assistant");
+    });
+
+    it("shows a readable failure reason before the technical code", () => {
+        const failed = {
+            ...message("a-assistant", RUN_A, "assistant"),
+            error: "provider failed",
+            errorCode: "AGENT_STREAM_FAILED",
+            terminalOutcome: "error" as const,
+        };
+        const wrapper = mountList(
+            [message("a-user", RUN_A, "user"), failed, message("b-only", RUN_B, "assistant")],
+            [runSummary(RUN_A, "failed", "error"), runSummary(RUN_B, "succeeded", "success")],
+        );
+
+        const summary = wrapper.get('[data-testid="run-header-failure-summary"]');
+        expect(summary.text()).toContain("对话流中断，请重试");
+        expect(summary.text()).not.toContain("AGENT_STREAM_FAILED");
+        expect(
+            wrapper.get('[data-testid="run-header-failure"]').attributes("open"),
+        ).toBeUndefined();
+        const details = wrapper.get('[data-testid="run-header-failure-details"]');
+        expect(details.text()).toContain("AGENT_STREAM_FAILED");
+        expect(details.text()).toContain("provider failed");
     });
 
     it("keeps the failed run prompt visible when the history projection detaches it", () => {

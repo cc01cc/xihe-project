@@ -24,6 +24,7 @@ const i18n = createI18n({
                 runState: { awaitingApproval: "等待审批", queued: "排队中" },
             },
             auditPanels: { sessionTitle: "审计" },
+            errors: { technicalDetail: "技术详情" },
         },
     },
 });
@@ -67,6 +68,26 @@ describe("RunGroupHeader", () => {
         expect(wrapper.get('[data-testid="run-header-status"]').classes().join(" ")).toContain(
             "text-destructive",
         );
+    });
+
+    it("shows the readable failure reason first and keeps the code in technical details", () => {
+        const wrapper = mountHeader({
+            status: "failed",
+            terminalOutcome: "error",
+            collapsed: true,
+            failureReason: "对话流中断，请重试",
+            failureCode: "AGENT_STREAM_FAILED",
+            failureDetail: "provider failed",
+        });
+
+        const failure = wrapper.get('[data-testid="run-header-failure"]');
+        expect(failure.attributes("open")).toBeUndefined();
+        const summary = wrapper.get('[data-testid="run-header-failure-summary"]');
+        expect(summary.text()).toContain("对话流中断，请重试");
+        expect(summary.text()).not.toContain("AGENT_STREAM_FAILED");
+        const details = wrapper.get('[data-testid="run-header-failure-details"]');
+        expect(details.text()).toContain("AGENT_STREAM_FAILED");
+        expect(details.text()).toContain("provider failed");
     });
 
     it("reflects collapsed state and emits toggle", async () => {

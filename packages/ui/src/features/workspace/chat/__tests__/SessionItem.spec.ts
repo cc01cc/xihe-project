@@ -109,11 +109,11 @@ describe("SessionItem", () => {
 });
 
 /**
- * task-89 ③：行内次级动作**不能只靠 hover**（原实现只有 @contextmenu，hover 与触摸都没有入口）。
- * ⋯ 常驻渲染、opacity-70（可见）、h-7 w-7 命中区；菜单至少提供 重命名 / 删除 /（有工作区时）打开工作区设置。
+ * task-89 ③ / WUI-039：行内次级动作静息隐藏，hover/focus 显示；键盘可聚焦，
+ * 触摸设备用媒体查询兜底；右键菜单仍是等价入口。h-7 w-7 命中区不变。
  */
-describe("SessionItem 行内 ⋯（task-89 ③）", () => {
-    it("常驻渲染可见 ⋯，菜单提供重命名/删除/工作区设置", async () => {
+describe("SessionItem 行内 ⋯（task-89 ③ / WUI-039）", () => {
+    it("静息隐藏 ⋯，hover/focus/触屏显示，菜单提供重命名/删除/工作区设置", async () => {
         const session = {
             id: "s1",
             title: "More",
@@ -129,9 +129,13 @@ describe("SessionItem 行内 ⋯（task-89 ③）", () => {
         const more = wrapper.get('[data-testid="session-item-more"]');
         expect(more.classes()).toContain("h-7");
         expect(more.classes()).toContain("w-7");
-        expect(more.classes()).toContain("opacity-70");
-        expect(more.classes()).not.toContain("opacity-0");
+        expect(more.classes()).toContain("opacity-0");
+        expect(more.classes()).toContain("group-hover:opacity-100");
+        expect(more.classes()).toContain("group-focus-within:opacity-100");
+        expect(more.classes()).toContain("focus-visible:opacity-100");
+        expect(more.classes()).toContain("[@media(hover:none)]:opacity-100");
         expect(more.attributes("aria-label")).toBe("sidebar.moreActions");
+        expect(more.attributes("type")).toBe("button");
 
         await more.trigger("click");
         await flushPromises();

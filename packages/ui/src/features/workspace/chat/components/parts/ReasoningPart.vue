@@ -5,6 +5,7 @@
  */
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
+import MarkdownRender from "markstream-vue";
 import ProcessRow, { type ProcessRowActor } from "../ProcessRow.vue";
 import type { MotionState } from "../../../../../components/MotionStateIcon.vue";
 
@@ -45,6 +46,42 @@ const motionState = computed<MotionState>(() =>
 );
 
 const expandable = computed(() => !cancelled.value);
+
+/**
+ * 推理正文与消息正文共用 Markdown 口径：标题标记后补空格，围栏代码保持原样。
+ * 只处理 1–6 级标题与行首 0–3 空格；4 空格缩进按代码块处理。
+ */
+function normalizeMarkdownHeadings(source: string): string {
+    if (!/^ {0,3}#{1,6}(?!#)\S/m.test(source)) return source;
+
+    let fence: { marker: string; size: number } | null = null;
+    return source
+        .split("\n")
+        .map((line) => {
+            const fenceMatch = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
+            if (fence) {
+                const marker = fenceMatch?.[1] ?? "";
+                if (
+                    marker &&
+                    marker[0] === fence.marker &&
+                    marker.length >= fence.size &&
+                    !(fenceMatch?.[2] ?? "").trim()
+                ) {
+                    fence = null;
+                }
+                return line;
+            }
+            if (fenceMatch) {
+                const marker = fenceMatch[1] ?? "";
+                fence = { marker: marker[0] ?? "", size: marker.length };
+                return line;
+            }
+            return line.replace(/^( {0,3})(#{1,6})(?!#)(?=\S)/, "$1$2 ");
+        })
+        .join("\n");
+}
+
+const normalizedContent = computed(() => normalizeMarkdownHeadings(props.content));
 </script>
 
 <template>
@@ -57,8 +94,14 @@ const expandable = computed(() => !cancelled.value);
         testid="process-reasoning"
         :actor="actor"
     >
-        <div v-if="expandable" class="whitespace-pre-wrap leading-relaxed text-muted-foreground">
-            {{ content }}
+        <div v-if="expandable" class="leading-relaxed text-muted-foreground">
+            <MarkdownRender
+                class="xihe-chat-markdown"
+                mode="chat"
+                :content="normalizedContent"
+                :final="true"
+                custom-id="xihe-reasoning"
+            />
         </div>
     </ProcessRow>
 </template>

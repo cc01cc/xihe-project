@@ -203,15 +203,15 @@ function handleRenameKeydown(e: KeyboardEvent) {
             </p>
         </div>
         <!--
-            task-89 ③：次级动作的**常驻可见**入口（⋯）。此前只有 @contextmenu —— 触摸设备没有右键，
-            键盘更是没有；这里同时给 focus-visible 同等的可见性与 32px 级命中区（h-7 w-7）。
+            task-89 ③：次级动作入口（⋯）静息隐藏，hover/focus 时显示；触摸设备没有 hover，
+            由媒体查询保留常显。键盘仍可 Tab 到原生 button，聚焦即显；右键菜单继续作为等价入口。
         -->
         <DropdownMenu v-if="canOpenActions">
             <DropdownMenuTrigger as-child>
                 <button
                     type="button"
                     data-testid="session-item-more"
-                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-colors group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:none)]:opacity-100"
                     :aria-label="t('sidebar.moreActions')"
                     :title="t('sidebar.moreActions')"
                     @click.stop

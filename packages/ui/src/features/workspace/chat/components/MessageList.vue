@@ -14,6 +14,7 @@ import type { Message, SessionRunSummary } from "../../../../types";
 import type { SessionParticipantView } from "../../../../types/participant";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 import { formatDate } from "../../../../lib/dateFormat";
+import { presentError } from "../../../../lib/errorMessages";
 import { useChatStore } from "../stores/chat.ts";
 import MessageItem from "./MessageItem.vue";
 import ContextTruncationNotice from "./ContextTruncationNotice.vue";
@@ -219,12 +220,26 @@ const entries = computed<Entry[]>(() => {
 });
 
 /**
- * 相邻同 runId 的消息归入一段。run 容器是终态、checkpoint、恢复/重试的唯一 owner；
- * 消息行不再各自重复渲染同一 run 的状态。
+ * 同一 runId 的消息归入一个逻辑组，即使它们被其它 run 的消息隔开。显示时只在首次出现处
+ * 渲染一个 header，消息行仍按原始时间顺序排列，不把后出现的同 run 消息搬到前面。
+ * run 容器是终态、checkpoint、恢复/重试的唯一 owner。
  */
 const runsById = computed(() => {
     const map = new Map<string, SessionRunSummary>();
     for (const run of props.runs ?? []) map.set(run.runId, run);
+    return map;
+});
+
+const runMessagesById = computed(() => {
+    const map = new Map<string, Message[]>();
+    for (const entry of entries.value) {
+        if (entry.type !== "message") continue;
+        const runId = entry.msg.runId;
+        if (!runId) continue;
+        const group = map.get(runId);
+        if (group) group.push(entry.msg);
+        else map.set(runId, [entry.msg]);
+    }
     return map;
 });
 
@@ -292,6 +307,49 @@ function principalNameOf(groupMessages: Message[]): string | undefined {
     return responder?.displayName ?? undefined;
 }
 
+interface RunFailureView {
+    reason: string;
+    code: string | null;
+    detail: string | null;
+}
+
+/**
+ * 折叠的失败 run 也需要一句可读原因。错误码只作为技术详情，不与原因拼成首屏标题；
+ * 没有原因数据时返回 null，不渲染空占位。
+ */
+const failureByRunId = computed(() => {
+    const failures = new Map<string, RunFailureView>();
+    for (const [runId, groupMessages] of runMessagesById.value) {
+        const status = runStatusOf(runId, groupMessages);
+        const outcome = runOutcomeOf(runId, groupMessages);
+        if (status !== "failed" && outcome !== "error") continue;
+
+        let errorMessage: Message | undefined;
+        for (let index = groupMessages.length - 1; index >= 0; index -= 1) {
+            const candidate = groupMessages[index];
+            if (candidate?.error || candidate?.errorCode) {
+                errorMessage = candidate;
+                break;
+            }
+        }
+        const code = errorMessage?.errorCode ?? runsById.value.get(runId)?.errorCode ?? null;
+        const detail = errorMessage?.error ?? null;
+        if (!code && !detail) continue;
+
+        const presentation = presentError(t, {
+            code,
+            detail,
+            fallback: t("chat.streamErrorGeneric"),
+        });
+        failures.set(runId, {
+            reason: presentation.copy,
+            code: presentation.code,
+            detail: presentation.technicalDetail,
+        });
+    }
+    return failures;
+});
+
 /**
  * PLAN-0659 T1.2：线程是否混主体（≥2 个不同产出者）。只有混主体线程才给过程行挂 actor
  * 徽标 —— 单主体线程里每行重复同一身份是噪音（与「单 run 不分组」同一反证口径）。
@@ -299,70 +357,67 @@ function principalNameOf(groupMessages: Message[]): string | undefined {
 const multiActor = computed(() => hasMultipleActors(props.messages));
 
 const rows = computed<Row[]>(() => {
-    // 分段（相邻同 runId 归一组；日期分隔符跟随当前组）。运行状态、checkpoint 和
-    // 重试入口只由该段的 run 头承载，消息行不再各渲染一份。
-    const groups: Array<{ runId?: string; entries: Entry[] }> = [];
+    const groupsById = runMessagesById.value;
+    const collapseTerminal = groupsById.size > 1;
+    const result: Row[] = [];
+    const emittedHeaders = new Set<string>();
+    let currentDate = "";
+    let displayedDate = "";
+
+    const showCurrentDate = () => {
+        if (!currentDate || currentDate === displayedDate) return;
+        result.push({
+            type: "date",
+            date: currentDate,
+            id: `date-${currentDate}`,
+            key: `date-${currentDate}-${result.length}`,
+        });
+        displayedDate = currentDate;
+    };
+
     for (const entry of entries.value) {
         if (entry.type === "date") {
-            const last = groups[groups.length - 1];
-            if (last) last.entries.push(entry);
-            else groups.push({ runId: undefined, entries: [entry] });
+            currentDate = entry.date;
             continue;
         }
-        const runId = entry.msg.runId;
-        const last = groups[groups.length - 1];
-        if (last && last.runId === runId) last.entries.push(entry);
-        else groups.push({ runId, entries: [entry] });
-    }
 
-    const collapseTerminal = new Set(groups.map((group) => group.runId).filter(Boolean)).size > 1;
-    const result: Row[] = [];
-    for (const group of groups) {
-        const groupMessages = group.entries
-            .filter((entry): entry is { type: "message"; msg: Message } => entry.type === "message")
-            .map((entry) => entry.msg);
-        const retryOwnerId = retryMessageId(groupMessages);
-        if (group.runId) {
-            const runId = group.runId;
-            const summary = runsById.value.get(runId);
-            const status = runStatusOf(runId, groupMessages) ?? null;
-            const terminalOutcome = runOutcomeOf(runId, groupMessages) ?? null;
-            const header: RunHeaderModel = {
-                runId,
-                status,
-                terminalOutcome,
-                createdAt: summary?.createdAt ?? null,
-                terminalAt: summary?.terminalAt ?? null,
-                principalName: principalNameOf(groupMessages),
-                collapsed: isCollapsed(runId, groupMessages, collapseTerminal),
-                collapseTerminal,
-            };
-            result.push({
-                type: "header",
-                header,
-                groupMessages,
-                key: `header-${runId}-${groupMessages[0]?.id ?? "empty"}`,
-            });
-            if (header.collapsed) continue;
-        }
-        for (const entry of group.entries) {
-            if (entry.type === "date") {
+        const runId = entry.msg.runId;
+        const groupMessages = runId ? groupsById.get(runId) : undefined;
+        let collapsed = false;
+        if (runId && groupMessages) {
+            collapsed = isCollapsed(runId, groupMessages, collapseTerminal);
+            if (!emittedHeaders.has(runId)) {
+                showCurrentDate();
+                const summary = runsById.value.get(runId);
+                const header: RunHeaderModel = {
+                    runId,
+                    status: runStatusOf(runId, groupMessages) ?? null,
+                    terminalOutcome: runOutcomeOf(runId, groupMessages) ?? null,
+                    createdAt: summary?.createdAt ?? null,
+                    terminalAt: summary?.terminalAt ?? null,
+                    principalName: principalNameOf(groupMessages),
+                    collapsed,
+                    collapseTerminal,
+                };
                 result.push({
-                    type: "date",
-                    date: entry.date,
-                    id: `date-${entry.date}`,
-                    key: `date-${entry.date}-${result.length}`,
+                    type: "header",
+                    header,
+                    groupMessages,
+                    key: `header-${runId}-${groupMessages[0]?.id ?? "empty"}`,
                 });
-            } else {
-                result.push({
-                    type: "message",
-                    msg: entry.msg,
-                    indented: Boolean(group.runId),
-                    retryOwnerId,
-                    key: entry.msg.id,
-                });
+                emittedHeaders.add(runId);
             }
         }
+        if (collapsed) continue;
+
+        showCurrentDate();
+        result.push({
+            type: "message",
+            msg: entry.msg,
+            indented: Boolean(runId),
+            retryOwnerId: groupMessages ? retryMessageId(groupMessages) : undefined,
+            key: entry.msg.id,
+        });
     }
     // task-1 / D-1846：anchor 与消息共用同一条时间线（不是末尾追加、不是独立区块）。
     return mergeAnchors(result, props.anchors ?? [], Boolean(searchQuery.value));
@@ -696,6 +751,9 @@ watch(
                                     :terminal-at="row.header.terminalAt"
                                     :principal-name="row.header.principalName"
                                     :collapsed="row.header.collapsed"
+                                    :failure-reason="failureByRunId.get(row.header.runId)?.reason"
+                                    :failure-code="failureByRunId.get(row.header.runId)?.code"
+                                    :failure-detail="failureByRunId.get(row.header.runId)?.detail"
                                     @toggle="
                                         toggleRun(
                                             row.header.runId,

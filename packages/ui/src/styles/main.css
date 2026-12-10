@@ -75,7 +75,6 @@
 
 .xihe-chat-markdown {
     inline-size: 100%;
-    max-inline-size: 70ch;
     min-inline-size: 0;
     overflow-wrap: anywhere;
 }
