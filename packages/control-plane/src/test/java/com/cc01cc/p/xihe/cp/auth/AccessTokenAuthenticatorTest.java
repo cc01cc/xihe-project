@@ -10,8 +10,8 @@ import static org.mockito.Mockito.when;
 
 import com.cc01cc.p.xihe.cp.config.AccessTokenAuthenticator;
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;

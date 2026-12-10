@@ -2,9 +2,9 @@ package com.cc01cc.p.xihe.cp.auth;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
-import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
 import com.cc01cc.p.xihe.cp.policy.GrantDefaultService;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -204,9 +204,9 @@ class AuthServiceUsernameTest {
     private static AuthService service(UserRepository repository, PasswordEncoder encoder) {
         return new AuthService(repository, encoder, mock(JwtTokenProvider.class),
                 mock(GrantDefaultService.class),
-                mock(com.cc01cc.p.xihe.cp.service.InstanceOwnershipService.class),
+                mock(com.cc01cc.p.xihe.cp.auth.service.InstanceOwnershipService.class),
                 mock(CapabilityProjectionService.class),
-                mock(com.cc01cc.p.xihe.cp.service.MultiuserUsageService.class),
+                mock(com.cc01cc.p.xihe.cp.auth.service.MultiuserUsageService.class),
                 mock(com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport.class));
     }
 }

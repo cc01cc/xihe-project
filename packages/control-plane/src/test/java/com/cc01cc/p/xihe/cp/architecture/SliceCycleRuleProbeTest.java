@@ -5,7 +5,7 @@ import com.cc01cc.p.xihe.architectureprobe.CpArchitectureProbeFixtures.ChainB;
 import com.cc01cc.p.xihe.architectureprobe.CpArchitectureProbeFixtures.CycleA;
 import com.cc01cc.p.xihe.architectureprobe.CpArchitectureProbeFixtures.CycleB;
 import com.cc01cc.p.xihe.cp.architecture.CpArchitectureRules.SliceCycleBaselineEntry;
-import com.cc01cc.p.xihe.cp.service.ContextTemplateSourceService;
+import com.cc01cc.p.xihe.cp.context.service.ContextTemplateSourceService;
 import com.cc01cc.p.xihe.cp.skill.SkillCatalogSourceService;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;

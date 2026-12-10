@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.workspace;
 
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.service.WorkspaceBackendPolicy;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceBackendPolicy;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import org.springframework.stereotype.Service;
 
 @Service

@@ -7,7 +7,7 @@ import com.cc01cc.p.xihe.cp.audit.CheckpointRevertAudit;
 import com.cc01cc.p.xihe.cp.chat.UserQuestionService;
 import com.cc01cc.p.xihe.cp.config.EnvOverlayRegistry;
 import com.cc01cc.p.xihe.cp.config.FirstRunAccountService;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;

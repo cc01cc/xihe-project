@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
 import com.cc01cc.p.xihe.cp.support.TestRestClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestInfo;

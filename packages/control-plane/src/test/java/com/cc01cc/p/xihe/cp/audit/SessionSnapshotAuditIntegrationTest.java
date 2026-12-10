@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.audit;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
-import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;

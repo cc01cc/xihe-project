@@ -1,10 +1,10 @@
 package com.cc01cc.p.xihe.cp.auth;
 
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
-import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
 import com.cc01cc.p.xihe.cp.policy.GrantDefaultService;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.service.InstanceOwnershipService;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.auth.service.InstanceOwnershipService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -114,7 +114,7 @@ class AuthServiceEmailNullableTest {
                 mock(GrantDefaultService.class),
                 mock(InstanceOwnershipService.class),
                 mock(CapabilityProjectionService.class),
-                mock(com.cc01cc.p.xihe.cp.service.MultiuserUsageService.class),
+                mock(com.cc01cc.p.xihe.cp.auth.service.MultiuserUsageService.class),
                 mock(com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport.class));
     }
 }

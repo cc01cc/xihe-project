@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.audit;
 
-import com.cc01cc.p.xihe.cp.entity.AuditLog;
-import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
+import com.cc01cc.p.xihe.cp.audit.entity.AuditLog;
+import com.cc01cc.p.xihe.cp.audit.repository.AuditLogRepository;
 import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 import com.cc01cc.p.xihe.cp.logging.RequestIdFilter;
 import org.junit.jupiter.api.Test;

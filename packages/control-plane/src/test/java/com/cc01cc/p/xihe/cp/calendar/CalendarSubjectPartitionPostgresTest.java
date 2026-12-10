@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.calendar;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import org.flywaydb.core.Flyway;
-import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,13 +30,12 @@ class CalendarSubjectPartitionPostgresTest {
     static void migrateThenSeed() {
         TestDatabaseProvider.DatabaseRef database =
                 TestDatabaseProvider.emptyDatabase("calendar1920");
-        migrate(database, "276");
+        migrate(database);
         jdbc = new JdbcTemplate(new DriverManagerDataSource(
                 database.jdbcUrl(), database.username(), database.password()));
         human = insertHuman("calendar1920-human");
         agent = insertAgent(human, "calendar1920-agent");
         calendar = insertCalendar(agent);
-        migrate(database, null);
     }
 
     @Test
@@ -84,14 +82,12 @@ class CalendarSubjectPartitionPostgresTest {
                 UUID.randomUUID(), calendar, human, subject, agent, "duplicate-key"));
     }
 
-    private static void migrate(TestDatabaseProvider.DatabaseRef database, String target) {
-        var configuration = Flyway.configure()
+    private static void migrate(TestDatabaseProvider.DatabaseRef database) {
+        Flyway.configure()
                 .dataSource(database.jdbcUrl(), database.username(), database.password())
-                .locations("classpath:db/migration");
-        if (target != null) {
-            configuration.target(MigrationVersion.fromVersion(target));
-        }
-        configuration.load().migrate();
+                .locations("classpath:db/migration")
+                .load()
+                .migrate();
     }
 
     private static UUID insertHuman(String label) {

@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
 import com.cc01cc.p.xihe.cp.support.ReusableContextSupport;
 import com.cc01cc.p.xihe.cp.support.ReusableTestContextConfiguration;
 import org.junit.jupiter.api.AfterAll;
@@ -83,8 +83,8 @@ public abstract class AbstractReusableIntegrationTest {
 
     @Autowired
     void reRegisterRootBranchBinder(
-            com.cc01cc.p.xihe.cp.service.BranchPathService branchPathService) {
-        com.cc01cc.p.xihe.cp.entity.RootBranchBinder.register(branchPathService::ensureRootBranchId);
+            com.cc01cc.p.xihe.cp.chat.service.BranchPathService branchPathService) {
+        com.cc01cc.p.xihe.cp.chat.entity.RootBranchBinder.register(branchPathService::ensureRootBranchId);
     }
 
     protected String baseUrl;

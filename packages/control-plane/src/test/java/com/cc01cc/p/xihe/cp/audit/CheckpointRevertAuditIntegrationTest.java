@@ -2,12 +2,12 @@ package com.cc01cc.p.xihe.cp.audit;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.RunCheckpoint;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
+import com.cc01cc.p.xihe.cp.checkpoint.entity.RunCheckpoint;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-import com.cc01cc.p.xihe.cp.repository.RunCheckpointRepository;
+import com.cc01cc.p.xihe.cp.checkpoint.repository.RunCheckpointRepository;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeCheckpointClient;
-import com.cc01cc.p.xihe.cp.service.RunCheckpointService;
+import com.cc01cc.p.xihe.cp.checkpoint.service.RunCheckpointService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

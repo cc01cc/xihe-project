@@ -2,8 +2,6 @@ package com.cc01cc.p.xihe.cp.audit;
 
 import com.cc01cc.p.xihe.cp.auth.AgentRunTokenAuthentication;
 import com.cc01cc.p.xihe.cp.auth.RunTokenContext;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
@@ -34,16 +32,11 @@ import static org.mockito.Mockito.when;
 class ToolBridgeAuditControllerTest {
 
     private final AuditLogger audit = mock(AuditLogger.class);
-    private final ChatRunRepository chatRuns = mock(ChatRunRepository.class);
+    private final ToolBridgeRunLookup chatRuns = mock(ToolBridgeRunLookup.class);
     private final ToolBridgeAuditController controller = new ToolBridgeAuditController(audit, chatRuns);
 
-    private static ChatRun run(UUID runId, UUID sessionId, UUID workspaceId, UUID userId) {
-        ChatRun row = new ChatRun();
-        row.setId(runId);
-        row.setSessionId(sessionId.toString());
-        row.setWorkspaceId(workspaceId.toString());
-        row.setUserId(userId.toString());
-        return row;
+    private static ToolBridgeRunLookup.RunAttribution run(UUID sessionId, UUID workspaceId, UUID userId) {
+        return new ToolBridgeRunLookup.RunAttribution(sessionId.toString(), userId.toString(), workspaceId.toString());
     }
 
     @Test
@@ -52,8 +45,8 @@ class ToolBridgeAuditControllerTest {
         UUID sessionId = UUID.randomUUID();
         UUID workspaceId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
-        when(chatRuns.findById(runId)).thenReturn(Optional.of(
-                run(runId, sessionId, workspaceId, userId)));
+        when(chatRuns.findRunAttribution(runId)).thenReturn(Optional.of(
+                run(sessionId, workspaceId, userId)));
         when(audit.recordDurableChange(org.mockito.ArgumentMatchers.eq(userId.toString()),
                 org.mockito.ArgumentMatchers.eq(workspaceId.toString()),
                 org.mockito.ArgumentMatchers.eq("tool_bridge_search"),
@@ -64,6 +57,8 @@ class ToolBridgeAuditControllerTest {
 
         AgentRunTokenAuthentication auth = AgentRunTokenAuthentication.of(
                 new RunTokenContext(UUID.randomUUID(), runId, sessionId, workspaceId, null));
+        when(chatRuns.extractRunContext(auth)).thenReturn(
+                Optional.of(new ToolBridgeRunLookup.RunContext(runId, sessionId)));
         ResponseEntity<?> response = controller.record(auth, null, null,
                 new ToolBridgeAuditController.ToolBridgeEvent(
                         "tool_search", "ok", null, null, null, null,
@@ -83,8 +78,8 @@ class ToolBridgeAuditControllerTest {
         UUID sessionId = UUID.randomUUID();
         UUID workspaceId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
-        when(chatRuns.findById(runId)).thenReturn(Optional.of(
-                run(runId, sessionId, workspaceId, userId)));
+        when(chatRuns.findRunAttribution(runId)).thenReturn(Optional.of(
+                run(sessionId, workspaceId, userId)));
 
         ResponseEntity<?> response = controller.record(
                 new TestingAuthenticationToken("internal-service", null, "cap:internal_service"),
@@ -103,8 +98,8 @@ class ToolBridgeAuditControllerTest {
         UUID sessionId = UUID.randomUUID();
         UUID workspaceId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
-        when(chatRuns.findById(runId)).thenReturn(Optional.of(
-                run(runId, sessionId, workspaceId, userId)));
+        when(chatRuns.findRunAttribution(runId)).thenReturn(Optional.of(
+                run(sessionId, workspaceId, userId)));
         UUID auditId = UUID.randomUUID();
         when(audit.recordDurableChange(org.mockito.ArgumentMatchers.eq(userId.toString()),
                 org.mockito.ArgumentMatchers.eq(workspaceId.toString()),

@@ -44,7 +44,7 @@ class CpArchitectureTest {
                 .importPackages("com.cc01cc.p.xihe.cp");
         assertTrue(production.contain("com.cc01cc.p.xihe.cp.context.ContextController"));
         assertTrue(production.contain("com.cc01cc.p.xihe.cp.chat.ChatRunTerminalService"));
-        assertTrue(production.contain("com.cc01cc.p.xihe.cp.repository.SessionRepository"));
+        assertTrue(production.contain("com.cc01cc.p.xihe.cp.chat.repository.SessionRepository"));
         assertFalse(production.contain(CpArchitectureTest.class));
 
         List<Map<String, Object>> rules = new ArrayList<>();

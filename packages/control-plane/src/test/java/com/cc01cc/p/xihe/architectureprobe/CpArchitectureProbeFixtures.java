@@ -10,7 +10,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.lang.annotation.ElementType;
-import com.cc01cc.p.xihe.cp.entity.MessageRole;
+import com.cc01cc.p.xihe.cp.chat.entity.MessageRole;
 
 // Outside CpApplication's component/entity scan so negative probes cannot become runtime beans.
 public final class CpArchitectureProbeFixtures {

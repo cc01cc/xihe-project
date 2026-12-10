@@ -5,11 +5,11 @@ import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
-import com.cc01cc.p.xihe.cp.entity.AuditLog;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.audit.entity.AuditLog;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentService;
 import com.cc01cc.p.xihe.cp.files.dto.BatchUploadResult;
 import com.cc01cc.p.xihe.cp.policy.GrantAuthorizationService;
@@ -22,13 +22,13 @@ import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
 import com.cc01cc.p.xihe.cp.policy.PolicyRequest;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.policy.ToolShape;
-import com.cc01cc.p.xihe.cp.service.ImportService;
-import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.MessageRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.config.service.ImportService;
+import com.cc01cc.p.xihe.cp.audit.repository.AuditLogRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.MessageRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -145,7 +145,7 @@ class GrantDefaultBootstrapIntegrationTest extends AbstractIntegrationTest {
     private AuthService authService;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.service.WorkspaceService workspaceService;
+    private com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService workspaceService;
 
     @Autowired
     private GrantDefaultService grantDefaultService;
@@ -154,7 +154,7 @@ class GrantDefaultBootstrapIntegrationTest extends AbstractIntegrationTest {
     private ImportService importService;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.service.SessionService sessionService;
+    private com.cc01cc.p.xihe.cp.chat.service.SessionService sessionService;
 
     @Autowired
     private UserRepository userRepository;

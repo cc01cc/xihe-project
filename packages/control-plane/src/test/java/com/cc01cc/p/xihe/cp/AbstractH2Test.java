@@ -45,7 +45,7 @@ public abstract class AbstractH2Test {
     protected int port;
 
     @org.springframework.beans.factory.annotation.Autowired
-    protected com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipantService;
+    protected com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService sessionParticipantService;
 
     protected void bindPrimaryParticipant(String sessionId, String agentPrincipalId) {
         sessionParticipantService.ensureDefaultToParticipant(

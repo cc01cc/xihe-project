@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.workspace;
 import com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.service.WorkspaceMemberService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceMemberService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;

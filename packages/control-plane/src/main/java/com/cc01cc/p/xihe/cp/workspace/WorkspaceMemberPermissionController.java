@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.workspace;
 
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.service.WorkspaceMemberPermissionService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceMemberPermissionService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;

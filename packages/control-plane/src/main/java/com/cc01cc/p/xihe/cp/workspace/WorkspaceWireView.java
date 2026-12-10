@@ -1,12 +1,12 @@
 package com.cc01cc.p.xihe.cp.workspace;
 
 import com.cc01cc.p.xihe.cp.config.WorkspaceWriteGuard;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRoot;
 import com.cc01cc.p.xihe.cp.policy.AtomNames;
 import com.cc01cc.p.xihe.cp.policy.PathKey;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
-import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvPolicy;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceEnvPolicy;
 
 import java.util.LinkedHashMap;
 import java.util.List;

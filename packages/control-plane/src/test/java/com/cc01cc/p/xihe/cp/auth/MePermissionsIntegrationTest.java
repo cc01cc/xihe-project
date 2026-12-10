@@ -37,7 +37,7 @@ class MePermissionsIntegrationTest extends AbstractReusableIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
     @Autowired
-    private com.cc01cc.p.xihe.cp.service.WorkspaceService workspaceService;
+    private com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService workspaceService;
 
     @Test
     void authMeExposesCapabilitiesAndNoRoleString() throws Exception {

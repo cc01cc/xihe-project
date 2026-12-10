@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.agent;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.chat.PrincipalSessionReadService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.service.principal.HumanSubjectSummaryService;
+import com.cc01cc.p.xihe.cp.principal.service.HumanSubjectSummaryService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -62,7 +62,7 @@ class HumanSubjectSummaryServiceTest {
                         Map.of("bucket", "pending", "total", 4L),
                         Map.of("bucket", "in_progress", "total", 2L),
                         Map.of("bucket", "completed", "total", 5L)));
-        when(jdbc.queryForList(contains("FROM decision_ledger"), any(MapSqlParameterSource.class)))
+        when(jdbc.queryForList(contains("FROM decision_records"), any(MapSqlParameterSource.class)))
                 .thenReturn(List.of(
                         Map.of("bucket", "allow", "total", 2L),
                         Map.of("bucket", "deny", "total", 1L),

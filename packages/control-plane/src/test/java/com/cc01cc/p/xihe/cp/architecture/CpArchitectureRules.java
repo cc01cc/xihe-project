@@ -210,6 +210,33 @@ final class CpArchitectureRules {
                             + " one that can stay free)");
 
     /**
+     * task-1875 (4-layer capability matrix): Foundation slice {@code audit} must never depend on
+     * higher-layer {@code auth} or {@code chat} slices (broken via {@code ToolBridgeRunLookup} port).
+     */
+    static final DescribedPredicate<JavaClass> AUDIT_UPPER_FORBIDDEN =
+            ownedBySlice("auth").or(ownedBySlice("chat"));
+
+    static final ArchRule AUDIT_SLICE_MUST_NOT_DEPEND_ON_AUTH_OR_CHAT =
+            noClasses().that(ownedBySlice("audit"))
+                    .should().dependOnClassesThat(AUDIT_UPPER_FORBIDDEN)
+                    .as("Foundation slice audit must not depend on auth or chat");
+
+    /**
+     * task-1875 (4-layer capability matrix): {@code event} and {@code llm} slices stay below
+     * {@code chat} and {@code workspace} orchestration slices.
+     */
+    static final DescribedPredicate<JavaClass> EVENT_OR_LLM =
+            ownedBySlice("event").or(ownedBySlice("llm"));
+
+    static final DescribedPredicate<JavaClass> CHAT_OR_WORKSPACE =
+            ownedBySlice("chat").or(ownedBySlice("workspace"));
+
+    static final ArchRule FOUNDATION_EVENT_AND_LLM_STAY_BELOW_ORCHESTRATION =
+            noClasses().that(EVENT_OR_LLM)
+                    .should().dependOnClassesThat(CHAT_OR_WORKSPACE)
+                    .as("Lower-layer event and llm slices must not depend on chat or workspace");
+
+    /**
      * task-132: the review deadline every whitelisted slice edge carries. Shared on purpose: the whole
      * baseline is one decision with one date, so a per-entry date could only ever be copy-pasted, and a
      * copy-pasted deadline is decoration rather than accountability.
@@ -539,6 +566,8 @@ final class CpArchitectureRules {
         targets.put(CP_SLICE_GRAPH_HAS_NO_CYCLES_OUTSIDE_BASELINE, CP_SLICE_OWNED_CLASSES);
         // task-132: the direct ban, attributed by owner, not by package prefix.
         targets.put(SKILL_SLICE_MUST_NOT_DEPEND_ON_CONTEXT_SLICE, ownedBySlice("skill"));
+        targets.put(AUDIT_SLICE_MUST_NOT_DEPEND_ON_AUTH_OR_CHAT, ownedBySlice("audit"));
+        targets.put(FOUNDATION_EVENT_AND_LLM_STAY_BELOW_ORCHESTRATION, EVENT_OR_LLM);
         return Collections.unmodifiableMap(targets);
     }
 
@@ -566,6 +595,8 @@ final class CpArchitectureRules {
         targets.put(TECHNICAL_FACILITY_STAYS_LOWER, CP_BUSINESS_PACKAGES);
         targets.put(REPOSITORY_STAYS_BELOW_SERVICES, APPLICATIONS);
         targets.put(SKILL_SLICE_MUST_NOT_DEPEND_ON_CONTEXT_SLICE, ownedBySlice("context"));
+        targets.put(AUDIT_SLICE_MUST_NOT_DEPEND_ON_AUTH_OR_CHAT, AUDIT_UPPER_FORBIDDEN);
+        targets.put(FOUNDATION_EVENT_AND_LLM_STAY_BELOW_ORCHESTRATION, CHAT_OR_WORKSPACE);
         return Collections.unmodifiableMap(targets);
     }
 
@@ -601,7 +632,9 @@ final class CpArchitectureRules {
             TECHNICAL_FACILITY_STAYS_LOWER, REPOSITORY_STAYS_BELOW_SERVICES,
             SPRING_BEAN_WITH_MULTIPLE_CONSTRUCTORS_NEEDS_EXPLICIT_AUTOWIRED,
             CP_SLICE_GRAPH_HAS_NO_CYCLES_OUTSIDE_BASELINE,
-            SKILL_SLICE_MUST_NOT_DEPEND_ON_CONTEXT_SLICE);
+            SKILL_SLICE_MUST_NOT_DEPEND_ON_CONTEXT_SLICE,
+            AUDIT_SLICE_MUST_NOT_DEPEND_ON_AUTH_OR_CHAT,
+            FOUNDATION_EVENT_AND_LLM_STAY_BELOW_ORCHESTRATION);
 
     private CpArchitectureRules() { }
 }

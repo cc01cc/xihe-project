@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.calendar;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import org.flywaydb.core.Flyway;
-import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,7 +13,6 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * task-1856: calendars become first-class and every occurrence has a calendar id.
@@ -36,42 +34,12 @@ class CalendarSubjectMigrationPostgresTest {
     private static UUID privateEvent;
 
     @BeforeAll
-    static void seedLegacyRowsThenMigrate() {
+    static void migrateBaseline() {
         TestDatabaseProvider.DatabaseRef database =
                 TestDatabaseProvider.emptyDatabase("calendar1856");
-        migrate(database, "251");
+        migrate(database, null);
         jdbc = new JdbcTemplate(new DriverManagerDataSource(
                 database.jdbcUrl(), database.username(), database.password()));
-
-        activeHuman = insertHuman("calendar1856-human");
-        activeAgent = insertAgent(activeHuman, "calendar1856-agent", null);
-        disabledAgent = insertAgent(activeHuman, "calendar1856-disabled-agent", Instant.now());
-
-        humanEvent = insertLegacyEvent(activeHuman, "human", null,
-                "legacy-human:" + activeHuman);
-        agentEvent = insertLegacyEvent(activeHuman, "agent", activeAgent,
-                "legacy-agent:" + activeAgent);
-        disabledAgentEvent = insertLegacyEvent(activeHuman, "agent", disabledAgent,
-                "legacy-disabled-agent:" + disabledAgent);
-        privateEvent = insertLegacyEvent(activeHuman, "human", null,
-                "legacy-private:" + activeHuman, "private");
-
-        migrate(database, null);
-    }
-
-    @Test
-    void backfillCreatesDefaultCalendarsAndKeepsAgentOccurrenceWithItsAgent() {
-        UUID humanCalendar = defaultCalendar(CalendarSubject.OWNER_HUMAN, activeHuman);
-        UUID agentCalendar = defaultCalendar(CalendarSubject.OWNER_AGENT, activeAgent);
-
-        assertEquals(humanCalendar, calendarId(humanEvent));
-        assertEquals(agentCalendar, calendarId(agentEvent));
-        assertEquals(1, countDefaultCalendars(CalendarSubject.OWNER_HUMAN, activeHuman));
-        assertEquals(1, countDefaultCalendars(CalendarSubject.OWNER_AGENT, activeAgent));
-        assertEquals(1, countDefaultCalendars(CalendarSubject.OWNER_AGENT, disabledAgent),
-                "a disabled Agent with historical occurrences still needs a calendar identity");
-        assertEquals(defaultCalendar(CalendarSubject.OWNER_AGENT, disabledAgent),
-                calendarId(disabledAgentEvent));
     }
 
     @Test
@@ -118,32 +86,20 @@ class CalendarSubjectMigrationPostgresTest {
     }
 
     @Test
-    void privateLegacyEventBecomesBusyOnlyOverrideAndTheColumnIsGone() {
+    void legacyVisibilityColumnIsRetired() {
         Integer columnCount = jdbc.queryForObject(
                 "SELECT count(*) FROM information_schema.columns"
                         + " WHERE table_name = 'calendar_events' AND column_name = 'visibility'",
                 Integer.class);
-        assertEquals(0, columnCount, "V270 must drop calendar_events.visibility");
-
-        assertEquals(0, jdbc.queryForObject(
-                "SELECT count(*) FROM calendar_events WHERE visibility_override IS NULL"
-                        + " AND id = ?", Integer.class, privateEvent));
-        String override = jdbc.queryForObject(
-                "SELECT visibility_override::text FROM calendar_events WHERE id = ?",
-                String.class, privateEvent);
-        assertNotNull(override);
-        assertTrue(override.contains("\"busy_only\""), override);
-        assertTrue(override.contains("\"title\"") && override.contains("false"), override);
+        assertEquals(0, columnCount, "baseline schema must not carry calendar_events.visibility");
     }
 
     private static void migrate(TestDatabaseProvider.DatabaseRef database, String target) {
-        var configuration = Flyway.configure()
+        Flyway.configure()
                 .dataSource(database.jdbcUrl(), database.username(), database.password())
-                .locations("classpath:db/migration");
-        if (target != null) {
-            configuration.target(MigrationVersion.fromVersion(target));
-        }
-        configuration.load().migrate();
+                .locations("classpath:db/migration")
+                .load()
+                .migrate();
     }
 
     private static UUID insertHuman(String label) {
