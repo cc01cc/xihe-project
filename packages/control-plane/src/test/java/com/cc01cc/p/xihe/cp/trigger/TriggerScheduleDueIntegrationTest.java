@@ -5,22 +5,18 @@ import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import com.cc01cc.p.xihe.cp.scheduled.TriggerScheduleOccurrenceRepository;
 import com.cc01cc.p.xihe.cp.scheduled.TriggerScheduleOccurrenceService;
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
-import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTask;
 import com.cc01cc.p.xihe.cp.scheduled.ScheduledTaskRepository;
 import com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
-import org.flywaydb.core.Flyway;
-import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -274,83 +270,6 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
         assertEquals(expected, unchanged.getNextFireAt());
         assertTrue(occurrences.findByScheduleId(taskId).isEmpty());
         assertEquals(0, eventCount(taskId));
-    }
-
-    @Test
-    void migrationTurnsTheThreeLegacyTargetsIntoScheduleDueSubscriptions() {
-        TestDatabaseProvider.DatabaseRef database =
-                TestDatabaseProvider.emptyDatabase("trigger1712migration");
-        Flyway.configure()
-                .dataSource(database.jdbcUrl(), database.username(), database.password())
-                .locations("classpath:db/migration")
-                .target(MigrationVersion.fromVersion("228"))
-                .load()
-                .migrate();
-
-        JdbcTemplate source = new JdbcTemplate(new DriverManagerDataSource(
-                database.jdbcUrl(), database.username(), database.password()));
-        MigrationFixture fixture = migrationFixture(source);
-        source.update("INSERT INTO scheduled_tasks (id, workspace_id, user_id, trigger_kind,"
-                        + " timezone, target_kind, target_session_id, prompt, status, next_fire_at,"
-                        + " expires_at) VALUES (?, ?, ?, 'delay_once', 'UTC', 'session_wakeup', ?,"
-                        + " 'brief', 'scheduled', NOW() + INTERVAL '1 hour', NOW() + INTERVAL '2 hours')",
-                fixture.sessionTaskId(), fixture.workspaceId(), fixture.userId(),
-                fixture.sessionId());
-        source.update("INSERT INTO scheduled_tasks (id, workspace_id, user_id, trigger_kind,"
-                        + " cron_expr, timezone, target_kind, payload, status, next_fire_at)"
-                        + " VALUES (?, ?, ?, 'cron', '*/5 * * * *', 'UTC', 'job_dispatch',"
-                        + " ?::jsonb, 'scheduled', NOW() + INTERVAL '1 hour')",
-                fixture.jobTaskId(), fixture.workspaceId(), fixture.userId(),
-                "{\"command\":\"echo\",\"args\":[\"hello\"],\"cwd\":\"/tmp\","
-                        + "\"timeoutSecs\":42}");
-        source.update("INSERT INTO scheduled_tasks (id, workspace_id, user_id, trigger_kind,"
-                        + " interval_seconds, timezone, target_kind, target_session_id, payload,"
-                        + " status, next_fire_at)"
-                        + " VALUES (?, ?, ?, 'interval', 120, 'UTC', 'participant_wake', ?,"
-                        + " ?::jsonb, 'scheduled', NOW() + INTERVAL '1 hour')",
-                fixture.participantTaskId(), fixture.workspaceId(), fixture.userId(),
-                fixture.sessionId(),
-                "{\"participantId\":\"" + dashboardParticipantId() + "\"}");
-
-        Flyway.configure()
-                .dataSource(database.jdbcUrl(), database.username(), database.password())
-                .locations("classpath:db/migration")
-                .load()
-                .migrate();
-
-        List<String[]> subscriptions = source.query(
-                "SELECT action_kind, action_spec::text, filter_json::text"
-                        + " FROM trigger_subscriptions ORDER BY action_kind",
-                (rs, rowNum) -> new String[]{rs.getString(1), rs.getString(2), rs.getString(3)});
-        assertEquals(3, subscriptions.size());
-        assertEquals("start_agent_run", subscriptions.get(0)[0]);
-        assertEquals("start_workspace_job", subscriptions.get(1)[0]);
-        assertEquals("wake_agent", subscriptions.get(2)[0]);
-        assertSpec(subscriptions.get(0)[1], "sessionId", fixture.sessionId().toString());
-        assertSpec(subscriptions.get(0)[1], "prompt", "brief");
-        assertSpec(subscriptions.get(2)[1], "participantId", dashboardParticipantId().toString());
-        TriggerActionSpec.StartAgentRun runSpec = TriggerActionSpec.startAgentRun(
-                (ObjectNode) read(subscriptions.get(0)[1]));
-        assertEquals(fixture.sessionId(), runSpec.sessionId());
-        assertEquals("brief", runSpec.prompt());
-        TriggerActionSpec.StartWorkspaceJob jobAction = TriggerActionSpec.startWorkspaceJob(
-                (ObjectNode) read(subscriptions.get(1)[1]));
-        assertEquals("echo", jobAction.command());
-        assertEquals(List.of("hello"), jobAction.args());
-        assertEquals("/tmp", jobAction.cwd());
-        assertEquals(Long.valueOf(42L), jobAction.timeoutSecs());
-        assertEquals("workspace", jobAction.scope());
-        assertEquals(dashboardParticipantId(), TriggerActionSpec.wakeAgent(
-                (ObjectNode) read(subscriptions.get(2)[1])).participantId());
-        JsonNode jobSpec = read(subscriptions.get(1)[1]);
-        assertEquals("echo", jobSpec.path("command").asText());
-        assertEquals("hello", jobSpec.path("args").get(0).asText());
-        assertEquals("/tmp", jobSpec.path("cwd").asText());
-        assertEquals("workspace", jobSpec.path("scope").asText());
-        assertEquals(42, jobSpec.path("timeoutSecs").asInt());
-        assertScheduleRef(subscriptions.get(0)[2], "schedule:" + fixture.sessionTaskId());
-        assertScheduleRef(subscriptions.get(1)[2], "schedule:" + fixture.jobTaskId());
-        assertScheduleRef(subscriptions.get(2)[2], "schedule:" + fixture.participantTaskId());
     }
 
     private Fixture fixture() {

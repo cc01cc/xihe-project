@@ -48,20 +48,8 @@ class TriggerGuardCatalogTest {
         Flyway.configure()
                 .dataSource(database.jdbcUrl(), database.username(), database.password())
                 .locations("classpath:db/migration")
-                .target("267")
                 .load()
                 .migrate();
-        try (java.sql.Connection connection = java.sql.DriverManager.getConnection(
-                database.jdbcUrl(), database.username(), database.password());
-             java.sql.Statement statement = connection.createStatement()) {
-            statement.execute(new String(java.nio.file.Files.readAllBytes(
-                    java.nio.file.Path.of(
-                            "H:/zeogit/one/A03-xihe/packages/control-plane/src/main/resources/"
-                                    + "db/migration/V272__task1911_trigger_guard_catalog.sql")),
-                    java.nio.charset.StandardCharsets.UTF_8));
-        } catch (java.io.IOException | java.sql.SQLException failure) {
-            throw new IllegalStateException("V272 could not be applied", failure);
-        }
         jdbc = new JdbcTemplate(new DriverManagerDataSource(
                 database.jdbcUrl(), database.username(), database.password()));
         jdbc.update("INSERT INTO workspaces (id, name) VALUES (?, 'task-1911')",
@@ -83,7 +71,7 @@ class TriggerGuardCatalogTest {
         jdbc.update("INSERT INTO session_participants ("
                         + "id, session_id, principal_kind, principal_id, role, order_index,"
                         + " wake_policy, respond_policy)"
-                        + " VALUES (?, ?, 'AGENT', ?, 'PRIMARY', 10, 'ALL_MESSAGES', 'ALWAYS')",
+                        + " VALUES (?, ?, 'AGENT', ?, 'MEMBER', 10, 'ALL_MESSAGES', 'ALWAYS')",
                 PARTICIPANT, SESSION, AGENT);
     }
 

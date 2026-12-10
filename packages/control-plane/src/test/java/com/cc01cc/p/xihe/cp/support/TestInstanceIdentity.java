@@ -3,8 +3,8 @@ package com.cc01cc.p.xihe.cp.support;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
-import com.cc01cc.p.xihe.cp.service.InstanceIdentityFormat;
-import com.cc01cc.p.xihe.cp.service.InstanceIdentityService;
+import com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityFormat;
+import com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService;
 import java.util.UUID;
 
 /**

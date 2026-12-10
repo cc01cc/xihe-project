@@ -3,20 +3,20 @@ package com.cc01cc.p.xihe.cp.workingroot;
 import com.cc01cc.p.xihe.cp.chat.RunConfigFreeze;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.crossmodule.AbstractWireMockPgTest;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRoot;
 import com.cc01cc.p.xihe.cp.policy.PathKey;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
-import com.cc01cc.p.xihe.cp.service.SessionService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
-import com.cc01cc.p.xihe.cp.service.workspace.WorkingRootService;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRootRepository;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkingRootService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -380,7 +380,7 @@ class WorkingRootFoundationIntegrationTest extends AbstractWireMockPgTest {
         return copy;
     }
 
-    private com.cc01cc.p.xihe.cp.repository.ChatRunRepository chatRunRepository() {
+    private com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository chatRunRepository() {
         return chatRunRepository;
     }
 

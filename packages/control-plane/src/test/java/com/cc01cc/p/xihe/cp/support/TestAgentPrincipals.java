@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.support;
 
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
 
 import java.util.Objects;
 import java.util.UUID;

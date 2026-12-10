@@ -1,14 +1,14 @@
 package com.cc01cc.p.xihe.cp.workspace;
 
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
 import com.cc01cc.p.xihe.cp.policy.PolicyRequest;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
-import com.cc01cc.p.xihe.cp.service.WorkspaceBackendPolicy;
-import com.cc01cc.p.xihe.cp.service.WorkspaceNestedReposService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
-import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvPolicy;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceBackendPolicy;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceNestedReposService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceEnvPolicy;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.mockito.ArgumentCaptor;

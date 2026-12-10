@@ -46,20 +46,8 @@ class DecisionGuardPostgresTest {
         Flyway.configure()
                 .dataSource(database.jdbcUrl(), database.username(), database.password())
                 .locations("classpath:db/migration")
-                .target("273")
                 .load()
                 .migrate();
-        try (java.sql.Connection connection = java.sql.DriverManager.getConnection(
-                database.jdbcUrl(), database.username(), database.password());
-             java.sql.Statement statement = connection.createStatement()) {
-            statement.execute(new String(java.nio.file.Files.readAllBytes(
-                    java.nio.file.Path.of(
-                            "H:/zeogit/one/A03-xihe/packages/control-plane/src/main/resources/"
-                                    + "db/migration/V274__task1913_decision_guard.sql")),
-                    java.nio.charset.StandardCharsets.UTF_8));
-        } catch (java.io.IOException | java.sql.SQLException failure) {
-            throw new IllegalStateException("V274 could not be applied", failure);
-        }
         jdbc = new JdbcTemplate(new DriverManagerDataSource(
                 database.jdbcUrl(), database.username(), database.password()));
         jdbc.update("INSERT INTO workspaces (id, name) VALUES (?, 'task-1913')", WORKSPACE);
@@ -79,11 +67,11 @@ class DecisionGuardPostgresTest {
         assertEquals(2, jdbc.queryForObject("""
                 SELECT count(*) FROM information_schema.tables
                 WHERE table_schema = 'public'
-                  AND table_name IN ('decision_guard_profiles', 'decision_ledger')
+                  AND table_name IN ('decision_guard_profiles', 'decision_records')
                 """, Integer.class));
         assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
                 jdbc.update("""
-                        INSERT INTO decision_ledger (
+                        INSERT INTO decision_records (
                             principal_id, on_behalf_of_user_id, subject_kind, subject_id,
                             outcome, confidence, reversible, basis_refs, reason
                         ) VALUES (?, ?, 'approval', 'x', 'approve', 0.9, TRUE, '[]'::jsonb, 'r')
@@ -154,14 +142,14 @@ class DecisionGuardPostgresTest {
 
     @Test
     void decisionRecordAppendsEveryOutcomeWithItsBasisAndRejectsOverLongValues() {
-        DecisionLedgerStore ledger = new DecisionLedgerStore(jdbc);
+        DecisionRecordStore store = new DecisionRecordStore(jdbc);
         UUID principal = UUID.randomUUID();
         UUID represented = UUID.randomUUID();
         seedUser(represented);
 
         DecisionGuardRecord.Decision allow = DecisionGuardRecord.Decision.allow(
                 represented.toString(), 0.9, List.of("grant:user", "policy:v1"), "ok");
-        DecisionLedgerStore.LedgerRow row = ledger.append(principal, represented,
+        DecisionRecordStore.DecisionRecordRow row = store.append(principal, represented,
                 DecisionGuardRecord.SubjectKind.APPROVAL, "req-1", allow);
         assertEquals("allow", row.outcome());
         assertEquals(represented, row.onBehalfOfUserId());
@@ -169,12 +157,12 @@ class DecisionGuardPostgresTest {
         assertEquals(true, row.reversible());
         assertEquals(0.9, row.confidenceValue());
 
-        ledger.append(principal, represented, DecisionGuardRecord.SubjectKind.APPROVAL, "req-1",
+        store.append(principal, represented, DecisionGuardRecord.SubjectKind.APPROVAL, "req-1",
                 DecisionGuardRecord.Decision.defer(represented.toString(), 0.2, List.of(), "no"));
-        assertEquals(2, ledger.forSubject(DecisionGuardRecord.SubjectKind.APPROVAL, "req-1").size());
+        assertEquals(2, store.forSubject(DecisionGuardRecord.SubjectKind.APPROVAL, "req-1").size());
         assertThrows(org.springframework.dao.DataIntegrityViolationException.class, () ->
                 jdbc.update("""
-                        INSERT INTO decision_ledger (
+                        INSERT INTO decision_records (
                             principal_id, on_behalf_of_user_id, subject_kind, subject_id,
                             outcome, confidence, reversible, basis_refs, reason
                         ) VALUES (?, ?, 'approval', ?, 'allow', 1.5, TRUE, '[]'::jsonb, 'r')
@@ -219,7 +207,7 @@ class DecisionGuardPostgresTest {
                 "req-3", caller, caller, guard));
         assertEquals("decision:decided:approval:req-3", outcome.resultRef());
         assertEquals(1, calls.get());
-        List<DecisionLedgerStore.LedgerRow> rows = new DecisionLedgerStore(jdbc)
+        List<DecisionRecordStore.DecisionRecordRow> rows = new DecisionRecordStore(jdbc)
                 .forSubject(DecisionGuardRecord.SubjectKind.APPROVAL, "req-3");
         assertEquals(1, rows.size());
         assertEquals("allow", rows.getFirst().outcome());
@@ -247,7 +235,7 @@ class DecisionGuardPostgresTest {
                 "req-4", caller, caller, guard));
         assertEquals("decision:ask", outcome.resultRef());
         assertEquals(1, calls.get());
-        List<DecisionLedgerStore.LedgerRow> rows = new DecisionLedgerStore(jdbc)
+        List<DecisionRecordStore.DecisionRecordRow> rows = new DecisionRecordStore(jdbc)
                 .forSubject(DecisionGuardRecord.SubjectKind.APPROVAL, "req-4");
         assertEquals(1, rows.size());
         assertEquals("defer", rows.getFirst().outcome());
@@ -287,7 +275,7 @@ class DecisionGuardPostgresTest {
                 TriggerTypes.EventType.APPROVAL_REQUESTED, caller, "approve", "write",
                 "req-6", OTHER_USER, OTHER_USER, guard));
         assertEquals(0, calls.get(), "cross-user must never reach the domain command");
-        assertEquals("defer", new DecisionLedgerStore(jdbc)
+        assertEquals("defer", new DecisionRecordStore(jdbc)
                 .forSubject(DecisionGuardRecord.SubjectKind.APPROVAL, "req-6")
                 .getFirst().outcome());
 
@@ -296,7 +284,7 @@ class DecisionGuardPostgresTest {
                 TriggerTypes.EventType.APPROVAL_REQUESTED, caller, "approve", "exec",
                 "req-7", caller, caller, guard));
         assertEquals(0, calls.get(), "out-of-scope must never reach the domain command");
-        assertTrue(new DecisionLedgerStore(jdbc)
+        assertTrue(new DecisionRecordStore(jdbc)
                 .forSubject(DecisionGuardRecord.SubjectKind.APPROVAL, "req-7")
                 .getFirst().reason().contains("out_of_scope"));
     }
@@ -320,13 +308,13 @@ class DecisionGuardPostgresTest {
                 TriggerTypes.EventType.APPROVAL_REQUESTED, USER, "approve", "write",
                 "req-8", USER, USER, GUARD)).resultRef());
         assertEquals(0, calls.get(), "an exception must never apply a decision");
-        assertEquals("defer", new DecisionLedgerStore(jdbc)
+        assertEquals("defer", new DecisionRecordStore(jdbc)
                 .forSubject(DecisionGuardRecord.SubjectKind.APPROVAL, "req-8")
                 .getFirst().outcome());
     }
 
     private static GuardDecisionExecutor executor(DecisionGuardPort guard) {
-        return new GuardDecisionExecutor(new DecisionLedgerStore(jdbc), guard);
+        return new GuardDecisionExecutor(new DecisionRecordStore(jdbc), guard);
     }
 
     private static void seedUser(UUID id) {

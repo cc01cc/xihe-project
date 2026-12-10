@@ -102,7 +102,7 @@ class GuardDecisionFullChainTest extends AbstractIntegrationTest {
                                                   role, order_index, wake_policy, respond_policy)
                 VALUES (?, ?, 'AGENT', ?, 'MEMBER', 10, 'ALL_MESSAGES', 'ALWAYS')
                 """, UUID.randomUUID(), sessionId, guardId);
-        jdbc.execute("TRUNCATE decision_ledger, trigger_deliveries, trigger_subscriptions, "
+        jdbc.execute("TRUNCATE decision_records, trigger_deliveries, trigger_subscriptions, "
                 + "trigger_events CASCADE");
         jdbc.update("DELETE FROM decision_guard_profiles");
     }
@@ -133,7 +133,7 @@ class GuardDecisionFullChainTest extends AbstractIntegrationTest {
         org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5))
                 .untilAsserted(() -> assertNotNull(
                         relayed.get(), "the real bridge reached ApprovalService.decide"));
-        List<DecisionLedgerStore.LedgerRow> rows = new DecisionLedgerStore(jdbc).forSubject(
+        List<DecisionRecordStore.DecisionRecordRow> rows = new DecisionRecordStore(jdbc).forSubject(
                 DecisionGuardRecord.SubjectKind.APPROVAL, requestId.toString());
         assertEquals(1, rows.size());
         assertEquals("allow", rows.getFirst().outcome());
@@ -167,7 +167,7 @@ class GuardDecisionFullChainTest extends AbstractIntegrationTest {
         assertEquals("pending", jdbc.queryForObject(
                 "SELECT state FROM approval_requests WHERE request_id = ?", String.class, requestId));
         assertEquals(null, relayed.get(), "no grant must never reach the domain command");
-        List<DecisionLedgerStore.LedgerRow> rows = new DecisionLedgerStore(jdbc).forSubject(
+        List<DecisionRecordStore.DecisionRecordRow> rows = new DecisionRecordStore(jdbc).forSubject(
                 DecisionGuardRecord.SubjectKind.APPROVAL, requestId.toString());
         assertEquals(1, rows.size());
         assertEquals("defer", rows.getFirst().outcome());

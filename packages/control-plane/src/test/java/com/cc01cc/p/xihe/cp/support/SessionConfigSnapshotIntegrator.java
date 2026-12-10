@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.support;
 
-import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import org.hibernate.boot.Metadata;
 import org.hibernate.boot.spi.BootstrapContext;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
@@ -41,7 +41,7 @@ import org.hibernate.service.spi.SessionFactoryServiceRegistry;
 final class SessionConfigSnapshotIntegrator implements Integrator {
 
     /** Entity names this integrator owns; other entities' inserts pass through untouched. */
-    private static final String SESSIONS_ENTITY = "com.cc01cc.p.xihe.cp.entity.Session";
+    private static final String SESSIONS_ENTITY = "com.cc01cc.p.xihe.cp.chat.entity.Session";
 
     @Override
     public void integrate(Metadata metadata, BootstrapContext bootstrapContext,
