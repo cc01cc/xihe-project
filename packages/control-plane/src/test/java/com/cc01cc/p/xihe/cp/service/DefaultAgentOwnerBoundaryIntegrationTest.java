@@ -33,9 +33,9 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 
 /**
- * task-1015 / task-1658: default materialization reads creator visibility; it does not inherit a
- * second ownership axis. A workspace creator materializes only the organization members they
- * created, while an explicit bind by a workspace manager can bind any active member.
+ * task-1015 / task-1658: default materialization is a system write by the workspace owner. The
+ * configured default set is materialized in full; the principal's creator is not an extra gate.
+ * An explicit bind by a workspace manager can bind any active member.
  */
 class DefaultAgentOwnerBoundaryIntegrationTest extends AbstractIntegrationTest {
 
@@ -90,7 +90,7 @@ class DefaultAgentOwnerBoundaryIntegrationTest extends AbstractIntegrationTest {
     Path workspaceRoot;
 
     @Test
-    void workspaceDefaultMaterializesOnlyPrincipalsCreatedByItsCreator() {
+    void workspaceDefaultMaterializesEveryConfiguredPrincipalForTheWorkspaceOwner() {
         User creator = newUser("task1015-creator");
         User foreign = newUser("task1015-foreign");
 
@@ -112,23 +112,25 @@ class DefaultAgentOwnerBoundaryIntegrationTest extends AbstractIntegrationTest {
         assertNotNull(workspace.getId(), "a skipped default must never block workspace creation");
 
         List<WorkspaceAgent> bindings = workspaceAgents.findByIdWorkspaceId(workspace.getId());
-        assertEquals(2, bindings.size(), "the creator's two rows land; the foreign-created one is skipped");
-        assertEquals(sortedIds(visible.getId(), secondVisible.getId()), principalIds(bindings));
+        assertEquals(3, bindings.size(),
+                "the owner materializes the whole configured default set, regardless of creator");
+        assertEquals(sortedIds(visible.getId(), secondVisible.getId(), invisible.getId()),
+                principalIds(bindings));
         for (WorkspaceAgent binding : bindings) {
             assertEquals(WorkspaceAgent.CAP_SOURCE_BASELINE, binding.getCapSource(),
                     "the default path keeps inheriting the role baseline");
         }
-        assertEquals(0, jdbc.queryForObject(
+        assertEquals(1, jdbc.queryForObject(
                 "SELECT count(*) FROM workspace_agents WHERE workspace_id = ?::uuid AND principal_id = ?::uuid",
                 Integer.class, workspace.getId().toString(), invisible.getId().toString()),
-                "a principal the creator cannot see must not become reachable through creation");
+                "materialization is a system write, not the principal creator's personal bind");
 
-        assertEquals(2, jdbc.queryForObject(
+        assertEquals(3, jdbc.queryForObject(
                 "SELECT count(*) FROM audit_logs WHERE workspace_id = ?::uuid"
                         + " AND action = 'workspace_agent_bound'"
                         + " AND details LIKE '%\"source\":\"default-materialize\"%'",
                 Integer.class, workspace.getId().toString()),
-                "both rows must be audited as system materialization, not as a human bind");
+                "every row must be audited as system materialization, not as a human bind");
     }
 
     @Test

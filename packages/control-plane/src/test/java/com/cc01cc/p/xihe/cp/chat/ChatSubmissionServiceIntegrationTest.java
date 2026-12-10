@@ -392,6 +392,9 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
 
             String sessionId = persistedSession.getId().toString();
             String deferredRunId = UUID.randomUUID().toString();
+            String responderParticipantId = sessionParticipantService
+                    .participantIdForPrincipal(persistedSession.getId(), principal.getId())
+                    .map(UUID::toString).orElse(null);
             TransactionTemplate transaction = new TransactionTemplate(transactionManager);
             transaction.executeWithoutResult(status -> {
                 String branchId = branchPathService.ensureRootBranchId(sessionId);
@@ -399,7 +402,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
                         user.getId().toString(), workspace.getId().toString(), branchId,
                         "idem-" + deferredRunId, "request-hash", "provider", "model", "none", null, null,
                         "lease-owner", UUID.randomUUID().toString(), "deferred wake prompt", "[]",
-                        java.util.List.of(),
+                        java.util.List.of(), responderParticipantId,
                         com.cc01cc.p.xihe.cp.entity.Message.VISIBILITY_INTERNAL);
                 assertTrue(deferred.isEmpty(),
                         "a full cap must answer as a value (empty), not as a thrown exception");
@@ -1334,7 +1337,10 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
                 followUp.user().getId().toString(), followUp.workspace().getId().toString(),
                 branchPathService.ensureRootBranchId(followUp.session().getId().toString()),
                 "follow-up-" + followUpRunId, "hash-follow-up", "provider", "model", "none", null, null,
-                "lease", UUID.randomUUID().toString(), "queued prompt", "[]", List.of());
+                "lease", UUID.randomUUID().toString(), "queued prompt", "[]", List.of(),
+                sessionParticipantService.participantIdForPrincipal(
+                        followUp.session().getId(), followUp.principal().getId())
+                        .orElseThrow().toString());
         assertEquals(followUp.principal().getId(),
                 chatRunRepository.findById(UUID.fromString(followUpRunId)).orElseThrow().getAgentPrincipalId(),
                 "follow-up children are stamped at admission (BL-280)");
@@ -1346,7 +1352,10 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
                 scheduled.user().getId().toString(), scheduled.workspace().getId().toString(),
                 branchPathService.ensureRootBranchId(scheduled.session().getId().toString()),
                 "scheduled-" + scheduledRunId, "hash-scheduled", "provider", "model", "none", null,
-                null, null, UUID.randomUUID().toString(), "wake prompt", "[]", List.of());
+                null, null, UUID.randomUUID().toString(), "wake prompt", "[]", List.of(),
+                sessionParticipantService.participantIdForPrincipal(
+                        scheduled.session().getId(), scheduled.principal().getId())
+                        .orElseThrow().toString());
         assertEquals(scheduled.principal().getId(),
                 chatRunRepository.findById(UUID.fromString(scheduledRunId)).orElseThrow().getAgentPrincipalId(),
                 "scheduled wake carriers are stamped at admission (BL-280)");

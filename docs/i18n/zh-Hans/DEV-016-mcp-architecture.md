@@ -81,11 +81,17 @@ Session → ChatRun → `mcp_invocations(source=agent)`，匹配 owner、workspa
 
 verdict 为空一律 fail-closed。UI-direct MCP 走独立路径。
 
-## 6. 会话权限快照
+## 6. 会话授予与 Run 冻结
 
-`sessions.agent_permissions_snapshot` 在建会话时冻结。之后修改 workspace agent cap 只影响新会话；既有会话继续按旧快照授权。
-
-诊断时第一步应比对“这个会话”的快照，而不是当前 cap。否则会把历史会话的正确行为误判成权限 bug。
+五层模型：实例注册表 / 硬边界 → 工作区可用池 / 默认 → Agent 模板 / 主体基线 → 会话授予 → Run 冻结。
+会话授予的唯一写路径是 `GET|PUT /api/v1/sessions/{sessionId}/grant`，落 `session_grants`。
+读面返回生效值、`sources`、`available`、`fileRoot` 与推导出的 `toolMode`。
+`NULL` 表示继承上层，`[]` 表示显式不给；越界选择返回 `*_GRANT_OUT_OF_BOUNDS`，不静默截断。
+Run admission 冻结 `chat_run_grants`；绑定 Run 的 `tools/list`、`tools/call`、`skill_read`、
+`acquire_credential` 只读冻结值。
+缺少冻结时返回 `SESSION_GRANT_NOT_FROZEN`，不回读实时会话。
+`toolMode=none` 表示不初始化 MCP，也不注入 Skill 目录；目录与 `skill_read` 必须同层。
+MVP 的文件根只有 `sessions.working_root_id` 覆盖或工作区默认根，不提供 per-root 多选。
 
 ## 7. stdio 与配置同步
 

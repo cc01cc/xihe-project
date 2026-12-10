@@ -76,9 +76,10 @@ const auth = useAuthStore();
 const LEGACY_RAIL_OPEN_KEY = "xihe-global-rail-open";
 
 /**
- * task-1513：状态引用由 `globalRailState` 的模块级单例提供 —— 全局条折叠后，
- * 工作台左面板要从**同一份** `open` 派生收起，不能两边各读一份 localStorage。
- * 折叠态宽度仍由 vendor 的 `--sidebar-width-icon`（3.5rem = 56px）决定。
+ * task-1513：状态引用由 `globalRailState` 的模块级单例提供，避免同一文档内出现
+ * 两份 `useStorage`。task-2198 后全局条与工作台导航已解耦：这里只写全局条自身，
+ * 不再派生工作台 `navOpen`。折叠态宽度仍由 vendor 的 `--sidebar-width-icon`
+ *（3.5rem = 56px）决定。
  */
 const railState = useGlobalRailState();
 

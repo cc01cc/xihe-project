@@ -240,6 +240,43 @@ export const shardMessages = {
                 subtitle: "实例注册，工作区默认继承。",
                 subtitleHint:
                     "实例注册表是 MCP 的唯一注册点：所有工作区默认继承；后续工作区只维护关闭清单。条目可引用一条实例凭据。",
+                nodeRuntime: {
+                    stateNotInstalled: "未安装",
+                    stateDownloading: "下载中",
+                    stateVerifying: "校验中",
+                    stateInstalling: "安装中",
+                    stateInstalled: "已安装",
+                    stateInvalid: "安装无效",
+                    stateFailed: "安装失败",
+                    stateUnknown: "未知状态（{value}）",
+                    sourceOfficial: "官方源",
+                    sourceMirror: "镜像源",
+                    sourceUnknown: "未知来源（{value}）",
+                    labelDownloadSize: "下载大小",
+                    labelRuntimeVersion: "Node.js 版本",
+                    labelPathIsolation: "PATH 隔离",
+                    labelInstallDir: "安装目录",
+                    labelExecutable: "Node.js 可执行文件",
+                    labelSource: "下载来源",
+                    labelInstalledBytes: "已安装大小",
+                    pathIsolated: "已隔离",
+                    pathNotIsolated: "未隔离",
+                    errorMissing:
+                        "Node.js 尚未安装。请点击本卡片右上角的「添加 Node.js」，安装完成后再启用依赖 Node.js 的 MCP 服务。",
+                    errorInstallBusy: "另一个 Node.js 安装任务正在进行。请等待当前任务结束后重试。",
+                    errorDownloadFailed: "Node.js 安装包下载失败。请检查网络或下载代理设置后重试。",
+                    errorChecksumMismatch:
+                        "Node.js 安装包校验失败。请重试；持续失败时请联系实例管理员清理安装缓存。",
+                    errorArchiveInvalid: "Node.js 安装包内容无效，请重新下载后再试。",
+                    errorProbeFailed:
+                        "Node.js 安装后自检失败。请重试；持续失败时请展开「技术详情」并报给实例管理员。",
+                    errorUninstallFailed:
+                        "Node.js 运行时目录无法删除。请先停止仍在使用它的进程，然后重试。",
+                    errorCommandUnsupported:
+                        "当前平台不支持所需的 Node.js 命令。请检查运行环境后重试。",
+                    errorUnknown:
+                        "Node.js 运行时不可用。请重试；若持续失败，请展开「技术详情」并将错误码报给实例管理员。",
+                },
                 // task-1493 真栈口径：GET 也要求实例管理员能力（注册表含出口地址与凭据引用）。
                 // 非管理员不取数、不渲染管理面；这里只解释原因，不显示 403 原文。
                 adminOnlyTitle: "仅实例管理员可见。",
@@ -603,6 +640,46 @@ export const shardMessages = {
                 subtitle: "Registered per instance; inherited by workspaces.",
                 subtitleHint:
                     "The instance registry is the only place MCP servers are registered: every workspace inherits them by default, and workspaces later keep only a close-list. An entry may reference one instance credential.",
+                nodeRuntime: {
+                    stateNotInstalled: "Not installed",
+                    stateDownloading: "Downloading",
+                    stateVerifying: "Verifying",
+                    stateInstalling: "Installing",
+                    stateInstalled: "Installed",
+                    stateInvalid: "Invalid install",
+                    stateFailed: "Install failed",
+                    stateUnknown: "Unknown state ({value})",
+                    sourceOfficial: "Official",
+                    sourceMirror: "Mirror",
+                    sourceUnknown: "Unknown source ({value})",
+                    labelDownloadSize: "Download size",
+                    labelRuntimeVersion: "Node.js version",
+                    labelPathIsolation: "PATH isolation",
+                    labelInstallDir: "Install directory",
+                    labelExecutable: "Node.js executable",
+                    labelSource: "Download source",
+                    labelInstalledBytes: "Installed size",
+                    pathIsolated: "Isolated",
+                    pathNotIsolated: "Not isolated",
+                    errorMissing:
+                        "Node.js is not installed. Use Add Node.js in this card, then enable MCP servers that depend on Node.js.",
+                    errorInstallBusy:
+                        "Another Node.js installation is running. Wait for it to finish and retry.",
+                    errorDownloadFailed:
+                        "The Node.js archive could not be downloaded. Check the network or download proxy and retry.",
+                    errorChecksumMismatch:
+                        "The Node.js archive failed verification. Retry; if it keeps failing, ask an instance administrator to clear the install cache.",
+                    errorArchiveInvalid:
+                        "The Node.js archive is invalid. Download it again and retry.",
+                    errorProbeFailed:
+                        "The Node.js post-install check failed. Retry; if it keeps failing, expand Technical details and report it to an instance administrator.",
+                    errorUninstallFailed:
+                        "The Node.js runtime directory cannot be removed. Stop any process still using it, then retry.",
+                    errorCommandUnsupported:
+                        "The required Node.js command is not supported on this platform. Check the runtime environment and retry.",
+                    errorUnknown:
+                        "The Node.js runtime is unavailable. Retry; if it keeps failing, expand Technical details and report the error code to an instance administrator.",
+                },
                 // task-1493 live contract: GET also requires the instance-admin capability (the
                 // registry carries outbound endpoints and credential references). Non-admins do not
                 // fetch and do not see the management surface; this only explains why.

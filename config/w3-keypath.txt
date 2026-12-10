@@ -39,9 +39,9 @@ e2e/real/session-matrix-refresh.spec.ts	@host PLAN-0658 R8 刷新恢复（BL-228
 e2e/real/session-matrix-to.spec.ts	@host PLAN-0658 R2 TO（发送）wire 面 › R2-1 selfOwned / speakAs：自有 agent 可发送，他人人类行不可
 e2e/real/session-matrix-to.spec.ts	@host PLAN-0658 R2 TO（发送）wire 面 › R2-2 默认发送：run 归属 PRIMARY agent
 e2e/real/session-matrix-to.spec.ts	@host PLAN-0658 R2 TO（发送）wire 面 › R2-3 显式 as=工作区 agent：run 归属该 agent
-e2e/real/session-matrix-to.spec.ts	@host PLAN-0658 R2 TO（发送）wire 面 › R2-4 越权 as：owner 不能以他人人类参与者身份发言
-e2e/real/session-matrix-to.spec.ts	@host PLAN-0658 R2 TO（发送）wire 面 › R2-6 API 发送→：目标 agent 在可选 responder 内，as= 它发送后 run 归属该 agent
-e2e/real/session-matrix-to.spec.ts	@host PLAN-0658 R2 TO（发送）wire 面 › R2-5 停用主体：名册 disabledAt 非空且 as 它被拒
+e2e/real/session-matrix-to.spec.ts	@host PLAN-0658 R2 TO（发送）wire 面 › R2-4 显式 TO 他人人类参与者：只投递通知，不构成代发
+e2e/real/session-matrix-to.spec.ts	@host PLAN-0658 R2 TO（发送）wire 面 › R2-6 API 发送→：目标 agent 在可选 responder 内，显式 TO 后 run 归属该 agent
+e2e/real/session-matrix-to.spec.ts	@host PLAN-0658 R2 TO（发送）wire 面 › R2-5 停用主体：名册 disabledAt 非空且 TO 它被拒
 e2e/real/settings-ia-redirects.spec.ts	@host PLAN-0752 V2 两条旧设置路径重定向到实例层默认域
 e2e/real/settings-ia-redirects.spec.ts	@host PLAN-0752 V3 用户层矩阵外组合 404 且不发工作区层配置请求
 e2e/real/settings-ia.spec.ts	@host PLAN-0752 V10 settings pages render without the workspace sidebar

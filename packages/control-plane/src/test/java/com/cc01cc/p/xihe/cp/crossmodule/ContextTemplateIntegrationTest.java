@@ -639,10 +639,11 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
 
     @Test
     void sessionCreationPinsBuiltinDefaultAndExplicitRebindIsVisible() {
-        ChatBindingTestSupport.ensureChatConnection(
+        ProviderConnection connection = ChatBindingTestSupport.ensureChatConnection(
                 providerConnectionRepository, "USER", userId, "ctx-rebind");
         Map<String, Object> created = createSession(
-                "Binding test", "custom-openai-compatible", "bind-model");
+                "Binding test", "custom-openai-compatible", "bind-model",
+                connection.getId().toString());
         String builtinTemplateId = apiRequestTemplates
                 .builtinRef(CHAT_TYPE_ID, CHAT_TYPE_VERSION).path("templateId").asText();
         assertEquals("instance", created.get("contextTemplateLayer"));
@@ -897,11 +898,19 @@ class ContextTemplateIntegrationTest extends AbstractWireMockPgTest {
     }
 
     private Map<String, Object> createSession(String title, String provider, String model) {
+        return createSession(title, provider, model, null);
+    }
+
+    private Map<String, Object> createSession(String title, String provider, String model,
+                                              String connectionId) {
         Map<String, Object> body = new HashMap<>();
         body.put("title", title);
         body.put("agentPrincipalId", principalId);
         body.put("modelProvider", provider);
         body.put("modelName", model);
+        if (connectionId != null) {
+            body.put("providerConnectionId", connectionId);
+        }
         // PLAN-0608 C′: ownership is stated explicitly via the path form; the
         // legacy header-less route now answers 409 when the caller belongs to
         // more than one workspace (this fixture creates a second one).

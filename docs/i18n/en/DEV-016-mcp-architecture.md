@@ -189,6 +189,20 @@ late_confirmed`.
 - **Late termination**: `POST /internal/v1/mcp/invocations/{invocationId}/late-termination`; the Runtime must supply the MCP invocation ID, and there is no compatibility fallback
 route.
 
+### 3.6 Session grant layer (task-2207)
+
+Five layers narrow in order: instance registry/hard bounds, workspace pool/defaults,
+Agent template/principal baseline, Session grant, and Run freeze.
+The only write path is `GET|PUT /api/v1/sessions/{sessionId}/grant`, stored in `session_grants`.
+The read face returns effective values, `sources`, `available`, `fileRoot`, and the derived `toolMode`.
+`NULL` inherits the layer above; `[]` explicitly grants nothing; out-of-bounds selections return
+`*_GRANT_OUT_OF_BOUNDS`, never a silent truncation.
+Run admission freezes `chat_run_grants`; run-bound `tools/list`, `tools/call`, `skill_read`, and
+`acquire_credential` read only that freeze.
+A missing freeze returns `SESSION_GRANT_NOT_FROZEN`; there is no live-Session fallback for a run-bound call.
+`toolMode=none` means no MCP initialization and no Skill catalog; the catalog and `skill_read` are one layer.
+MVP has one `workingRoot` per Session (Session override or workspace default), not a per-root multi-select.
+
 ## 4. Key Technical Decisions
 
 | Decision | Choice | Reason |

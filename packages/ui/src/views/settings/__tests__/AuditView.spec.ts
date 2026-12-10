@@ -196,6 +196,77 @@ describe("AuditView instance ledger (task-2182)", () => {
         expect(row.text()).not.toContain("foo_bar");
     });
 
+    it("localizes authorization, agent, role and config-key audit values", async () => {
+        mocks.listAuditInstance.mockResolvedValue(
+            page({
+                entries: [
+                    {
+                        ...ENTRIES[0]!,
+                        id: "audit-preset",
+                        action: "authorization_preset_grant_materialized",
+                        resourceType: "grant",
+                    },
+                    {
+                        ...ENTRIES[0]!,
+                        id: "audit-role-bind",
+                        action: "agent_principal_role_bind",
+                        resourceType: "role_binding",
+                    },
+                    {
+                        ...ENTRIES[0]!,
+                        id: "audit-principal",
+                        action: "agent_principal_created",
+                        resourceType: "agent_principal",
+                    },
+                    {
+                        ...ENTRIES[0]!,
+                        id: "audit-template-grants",
+                        action: "agent_template_default_grants_materialized",
+                        resourceType: "agent_principal",
+                    },
+                    {
+                        ...ENTRIES[0]!,
+                        id: "audit-guard",
+                        action: "role_grant_guard_bypassed",
+                        resourceType: "role_grant",
+                    },
+                    {
+                        ...ENTRIES[1]!,
+                        id: "config-default-agent",
+                        domain: "agent-config",
+                        configKey: "defaultAgentPrincipalId",
+                    },
+                    {
+                        ...ENTRIES[1]!,
+                        id: "config-default-participants",
+                        domain: "agent-config",
+                        configKey: "defaultParticipants",
+                    },
+                    {
+                        ...ENTRIES[1]!,
+                        id: "config-profile",
+                        domain: "model-config",
+                        configKey: "profile",
+                    },
+                ],
+            }),
+        );
+        const wrapper = await mountView();
+        const text = wrapper.text();
+
+        expect(text).toContain("生成授权预设授予");
+        expect(text).toContain("绑定智能体主体角色");
+        expect(text).toContain("创建智能体主体");
+        expect(text).toContain("生成智能体模板默认授权");
+        expect(text).toContain("已放行角色授予校验");
+        expect(text).toContain("默认智能体主体");
+        expect(text).toContain("默认参与者");
+        expect(text).toContain("模型档案");
+        expect(text).not.toMatch(
+            /authorization_preset_grant_materialized|agent_principal_role_bind|agent_principal_created|agent_template_default_grants_materialized|role_grant_guard_bypassed|defaultAgentPrincipalId|defaultParticipants/,
+        );
+    });
+
     it("passes the instance filters through to the instance API", async () => {
         mocks.listAuditInstance.mockResolvedValue(page({ entries: [ENTRIES[1]!] }));
         const wrapper = await mountView();

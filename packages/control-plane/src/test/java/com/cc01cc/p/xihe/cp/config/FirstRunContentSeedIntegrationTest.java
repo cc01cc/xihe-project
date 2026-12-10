@@ -22,6 +22,7 @@ import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
 import com.cc01cc.p.xihe.cp.service.AgentTemplateService;
 import com.cc01cc.p.xihe.cp.service.InstanceIdentityService;
 import com.cc01cc.p.xihe.cp.service.InstanceOwnershipService;
+import com.cc01cc.p.xihe.cp.service.SessionService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -122,6 +123,8 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
     private AuditLogger audit;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private SessionService sessions;
 
     /** The workspace root the seed must create; a plain absolute path, never the operator's data dir. */
     @TempDir
@@ -340,6 +343,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         assertEquals(byName.get("Lead").getId().toString(),
                 configService.instanceValue("agent-config", "defaultAgentPrincipalId"),
                 "the seeded default Agent points at Lead, independently of defaultParticipants");
+        assertFreshSessionGuardDefaults(adminId, workspace, seededDefaultSet);
         dumpReadings("after-first-start");
 
         // Second start: every write is keyed, so the reading must be identical row-for-row.
@@ -413,6 +417,76 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
      * root (so {@code MODE_TRUE} re-runs every group). The repair must restore only the missing
      * memberships and leave every create-keyed row exactly as it was.
      */
+    private void assertFreshSessionGuardDefaults(String adminId, Workspace workspace,
+                                                 String configuredRoster) {
+        Map<String, AgentPrincipal> principals = agentPrincipals.findByCreatedByUserId(adminId).stream()
+                .collect(Collectors.toMap(AgentPrincipal::getName, principal -> principal));
+        TenantContext.setUserId(adminId);
+        TenantContext.setWorkspaceId(workspace.getId().toString());
+        try {
+            var first = sessions.createAgentSession(adminId, workspace.getId().toString(),
+                    "guard defaults", null, null, null, null, null, null);
+            Map<String, String> firstPolicies = participantPolicies(first.getId());
+            assertEquals("MUTED", firstPolicies.get("DecisionGuard"));
+            assertEquals("MUTED", firstPolicies.get("ContextGuard"));
+            assertEquals("MUTED", firstPolicies.get("ToolGuard"));
+            assertEquals("MUTED", firstPolicies.get("SkillGuard"));
+            assertEquals("ALWAYS", firstPolicies.get("Lead"),
+                    "the default TO participant keeps the R3 respond-always contract");
+            assertEquals("WHEN_MENTIONED", firstPolicies.get("WorkerA"));
+            assertEquals("WHEN_MENTIONED", firstPolicies.get("WorkerB"));
+
+            StringBuilder explicit = new StringBuilder("[");
+            boolean firstEntry = true;
+            for (String name : List.of("Lead", "WorkerA", "WorkerB", "DecisionGuard",
+                    "ContextGuard", "ToolGuard", "SkillGuard")) {
+                if (!firstEntry) {
+                    explicit.append(',');
+                }
+                firstEntry = false;
+                explicit.append("{\"principalKind\":\"AGENT\",\"principalId\":\"")
+                        .append(principals.get(name).getId()).append("\",\"role\":\"")
+                        .append(name.endsWith("Guard") ? "GUARD" : "MEMBER").append('"');
+                if ("DecisionGuard".equals(name)) {
+                    explicit.append(",\"respondPolicy\":\"WHEN_MENTIONED\"");
+                }
+                explicit.append('}');
+            }
+            explicit.append(']');
+            assertNotNull(configuredRoster, "the seeded roster must exist before it is overridden");
+            configService.putLayer("instance", "agent-config",
+                    Map.of("defaultParticipants", explicit.toString()), "admin", null, null);
+
+            var second = sessions.createAgentSession(adminId, workspace.getId().toString(),
+                    "guard explicit", null, null, null, null, null, null);
+            Map<String, String> secondPolicies = participantPolicies(second.getId());
+            assertEquals("WHEN_MENTIONED", secondPolicies.get("DecisionGuard"),
+                    "an explicit respondPolicy overrides the GUARD default");
+            assertEquals("MUTED", secondPolicies.get("ContextGuard"));
+            assertEquals("MUTED", secondPolicies.get("ToolGuard"));
+            assertEquals("MUTED", secondPolicies.get("SkillGuard"));
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    private Map<String, String> participantPolicies(UUID sessionId) {
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT p.name, sp.role, sp.respond_policy FROM session_participants sp"
+                        + " JOIN agent_principals p ON p.id = sp.principal_id"
+                        + " WHERE sp.session_id = ? AND sp.principal_kind = 'AGENT'",
+                sessionId);
+        Map<String, String> policies = new java.util.LinkedHashMap<>();
+        for (Map<String, Object> row : rows) {
+            policies.put(String.valueOf(row.get("name")),
+                    String.valueOf(row.get("respond_policy")));
+        }
+        for (String guard : List.of("DecisionGuard", "ContextGuard", "ToolGuard", "SkillGuard")) {
+            assertTrue(policies.containsKey(guard), "missing guard participant " + guard);
+        }
+        return policies;
+    }
+
     private void assertPlacementRecovery(User admin, Map<String, AgentPrincipal> byName,
                                          int roleBindingsAfterFirst) {
         jdbc.update("DELETE FROM org_unit_members WHERE member_kind = ?",

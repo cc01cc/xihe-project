@@ -12,7 +12,7 @@ export function useChatPanelPrompts(deps: {
     hasAgentRecipient: Ref<boolean>;
     openMembersPanel: () => void;
     hasDefaultTo: Ref<boolean>;
-    toolMode: () => "none" | "workspace";
+    workspaceScoped: () => boolean;
     t: (key: string) => string;
 }) {
     const zeroAgentFocusHandled = new Set<string>();
@@ -34,7 +34,7 @@ export function useChatPanelPrompts(deps: {
     );
 
     const suggestions = computed(() =>
-        deps.toolMode() === "workspace"
+        deps.workspaceScoped()
             ? [
                   deps.t("chat.suggest.listFiles"),
                   deps.t("chat.suggest.openReadme"),

@@ -199,7 +199,7 @@ public class ChatSubmissionService {
                     attachmentsJson, attachmentIds, responderParticipantId, false,
                     Message.VISIBILITY_USER, deliveryJson,
                     null, null);
-            return narrowToResponder(submission, sessionId, responderParticipantId, humanOnlyDelivery);
+            return clearHumanOnlyAgentStamp(submission, responderParticipantId, humanOnlyDelivery);
         }
         // task-931 (D-1934 / R65): three independent transactions, in a fixed order.
         //
@@ -248,7 +248,7 @@ public class ChatSubmissionService {
                         attachmentsJson, attachmentIds, responderParticipantId, false,
                         Message.VISIBILITY_USER, deliveryJson,
                         preflight.branchId(), userMessage);
-                return narrowToResponder(submission, sessionId, responderParticipantId, humanOnlyDelivery);
+                return clearHumanOnlyAgentStamp(submission, responderParticipantId, humanOnlyDelivery);
             });
         } catch (RuntimeException failure) {
             trace.recordFailedSubmission(runId, sessionId, userId, workspaceId, preflight.branchId(),
@@ -264,24 +264,15 @@ public class ChatSubmissionService {
      * the same "never invent a responder" rule the V92 backfill follows.
      *
      * <p>`chat_runs.agent_principal_id` carries a FK to agent_principals (V92), so only an AGENT
-     * responder can be recorded here. Persist has already stamped the admission responder (the
-     * session_participants default-TO member row — BL-280); the main submission narrows that stamp to the
-     * actual responder, and a HUMAN responder <b>clears</b> it — the human id can never be stored,
-     * and leaving the agent stamp would misname who answered (the PLAN-0669 participant
-     * attribution carries the human).</p>
+     * responder can be recorded here. Persist stamps the admission responder resolved from the same
+     * participant id the Run freezes with; this method only clears that stamp for a human-only
+     * audience. It must not re-resolve or replace the principal after freeze.</p>
      */
-    private Submission narrowToResponder(Submission submission, String sessionId,
-                                         String responderParticipantId, boolean humanOnlyDelivery) {
+    private Submission clearHumanOnlyAgentStamp(Submission submission, String responderParticipantId,
+                                                boolean humanOnlyDelivery) {
         if (humanOnlyDelivery && (responderParticipantId == null || responderParticipantId.isBlank())) {
             submission.run().setAgentPrincipalId(null);
             return submission;
-        }
-        SessionParticipantService.Responder responder = sessionParticipantService.responderFor(
-                UUID.fromString(sessionId), responderParticipantId);
-        if (responder != null) {
-            submission.run().setAgentPrincipalId(
-                    SessionParticipant.KIND_AGENT.equals(responder.principalKind())
-                            ? responder.principalId() : null);
         }
         return submission;
     }
@@ -397,11 +388,12 @@ public class ChatSubmissionService {
                                     String branchId, String idempotencyKey, String requestHash, String provider,
                                     String model, String toolMode, String providerConnectionId,
                                     Long connectionRevision, String leaseOwner, String requestId,
-                                    String content, String attachmentsJson, List<String> attachmentIds) {
+                                    String content, String attachmentsJson, List<String> attachmentIds,
+                                    String responderParticipantId) {
         return persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId, workspaceId,
                 branchId, idempotencyKey, requestHash, provider, model, toolMode, providerConnectionId,
                 connectionRevision, leaseOwner, requestId, content, attachmentsJson, attachmentIds,
-                null, true, Message.VISIBILITY_USER, null,
+                responderParticipantId, true, Message.VISIBILITY_USER, null,
                 null, null);
     }
 
@@ -417,10 +409,11 @@ public class ChatSubmissionService {
                                       String branchId, String idempotencyKey, String requestHash, String provider,
                                       String model, String toolMode, String providerConnectionId,
                                       Long connectionRevision, String leaseOwner, String requestId,
-                                      String content, String attachmentsJson, List<String> attachmentIds) {
+                                      String content, String attachmentsJson, List<String> attachmentIds,
+                                      String responderParticipantId) {
         return createScheduled(runId, sessionId, userId, workspaceId, branchId, idempotencyKey, requestHash,
                 provider, model, toolMode, providerConnectionId, connectionRevision, leaseOwner, requestId,
-                content, attachmentsJson, attachmentIds, Message.VISIBILITY_USER);
+                content, attachmentsJson, attachmentIds, responderParticipantId, Message.VISIBILITY_USER);
     }
 
     /**
@@ -434,10 +427,11 @@ public class ChatSubmissionService {
                                       String model, String toolMode, String providerConnectionId,
                                       Long connectionRevision, String leaseOwner, String requestId,
                                       String content, String attachmentsJson, List<String> attachmentIds,
-                                      String messageVisibility) {
+                                      String responderParticipantId, String messageVisibility) {
         return createScheduled(runId, sessionId, userId, workspaceId, branchId, idempotencyKey,
                 requestHash, provider, model, toolMode, providerConnectionId, connectionRevision,
-                leaseOwner, requestId, content, attachmentsJson, attachmentIds, messageVisibility,
+                leaseOwner, requestId, content, attachmentsJson, attachmentIds,
+                responderParticipantId, messageVisibility,
                 null);
     }
 
@@ -448,11 +442,12 @@ public class ChatSubmissionService {
                                       String model, String toolMode, String providerConnectionId,
                                       Long connectionRevision, String leaseOwner, String requestId,
                                       String content, String attachmentsJson, List<String> attachmentIds,
-                                      String messageVisibility, ObjectNode triggerContext) {
+                                      String responderParticipantId, String messageVisibility,
+                                      ObjectNode triggerContext) {
         Submission submission = persistPublic(ChatRun.ORIGIN_SCHEDULED, runId, sessionId, userId, workspaceId,
                 branchId, idempotencyKey, requestHash, provider, model, toolMode, providerConnectionId,
                 connectionRevision, leaseOwner, requestId, content, attachmentsJson, attachmentIds,
-                null, false, messageVisibility, null,
+                responderParticipantId, false, messageVisibility, null,
                 null, null);
         if (triggerContext != null) {
             submission.run().setTriggerContext(triggerContext);
@@ -487,10 +482,11 @@ public class ChatSubmissionService {
                                                    String providerConnectionId, Long connectionRevision,
                                                    String leaseOwner, String requestId, String content,
                                                    String attachmentsJson, List<String> attachmentIds,
-                                                   String messageVisibility) {
+                                                   String responderParticipantId, String messageVisibility) {
         return tryCreateScheduled(runId, sessionId, userId, workspaceId, branchId, idempotencyKey,
                 requestHash, provider, model, toolMode, providerConnectionId, connectionRevision,
-                leaseOwner, requestId, content, attachmentsJson, attachmentIds, messageVisibility,
+                leaseOwner, requestId, content, attachmentsJson, attachmentIds,
+                responderParticipantId, messageVisibility,
                 null);
     }
 
@@ -503,6 +499,7 @@ public class ChatSubmissionService {
                                                    String providerConnectionId, Long connectionRevision,
                                                    String leaseOwner, String requestId, String content,
                                                    String attachmentsJson, List<String> attachmentIds,
+                                                   String responderParticipantId,
                                                    String messageVisibility,
                                                    ObjectNode triggerContext) {
         try {
@@ -511,7 +508,7 @@ public class ChatSubmissionService {
             return Optional.of(createScheduled(runId, sessionId, userId, workspaceId, branchId,
                     idempotencyKey, requestHash, provider, model, toolMode, providerConnectionId,
                     connectionRevision, leaseOwner, requestId, content, attachmentsJson, attachmentIds,
-                    messageVisibility, triggerContext));
+                    responderParticipantId, messageVisibility, triggerContext));
         } catch (CpApiException refused) {
             if (!"CHAT_IN_PROGRESS".equals(refused.getCode())) {
                 throw refused;

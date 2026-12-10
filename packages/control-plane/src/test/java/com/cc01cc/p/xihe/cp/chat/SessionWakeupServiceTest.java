@@ -49,6 +49,10 @@ class SessionWakeupServiceTest {
     private static final String WORKSPACE_ID = "cccccccc-cccc-cccc-cccc-cccccccccccc";
     private static final String BRANCH_ID = "dddddddd-dddd-dddd-dddd-dddddddddddd";
     private static final String RUN_ID = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
+    private static final java.util.UUID PRINCIPAL_ID =
+            java.util.UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff");
+    private static final java.util.UUID PARTICIPANT_ID =
+            java.util.UUID.fromString("11111111-1111-1111-1111-111111111111");
 
     private SessionService sessionService;
     private ChatRunRepository chatRunRepository;
@@ -76,6 +80,11 @@ class SessionWakeupServiceTest {
                 chatSubmissionService, eventPublisher, new ObjectMapper(), sessionParticipantService);
         when(followUpItemRepository.countBySessionIdAndStatusIn(anyString(), anyCollection()))
                 .thenReturn(0L);
+        when(sessionParticipantService.responderPrincipalIdFor(
+                java.util.UUID.fromString(SESSION_ID), null)).thenReturn(PRINCIPAL_ID);
+        when(sessionParticipantService.participantIdForPrincipal(
+                java.util.UUID.fromString(SESSION_ID), PRINCIPAL_ID))
+                .thenReturn(java.util.Optional.of(PARTICIPANT_ID));
     }
 
     @AfterEach
@@ -109,7 +118,8 @@ class SessionWakeupServiceTest {
         when(branchPathService.ensureRootBranchId(SESSION_ID)).thenReturn(BRANCH_ID);
         when(chatSubmissionService.tryCreateScheduled(anyString(), anyString(), anyString(), anyString(),
                 anyString(), anyString(), anyString(), any(), any(), eq("none"), any(), any(),
-                any(), anyString(), eq("hi"), eq("[]"), eq(List.of()), eq(com.cc01cc.p.xihe.cp.entity.Message.VISIBILITY_INTERNAL)))
+                any(), anyString(), eq("hi"), eq("[]"), eq(List.of()), eq(PARTICIPANT_ID.toString()),
+                eq(com.cc01cc.p.xihe.cp.entity.Message.VISIBILITY_INTERNAL)))
                 .thenAnswer(invocation -> {
                     String runId = invocation.getArgument(0);
                     ChatRun scheduledRun = new ChatRun(runId, SESSION_ID, USER_ID, WORKSPACE_ID,
@@ -126,7 +136,8 @@ class SessionWakeupServiceTest {
         ArgumentCaptor<String> runIdCaptor = ArgumentCaptor.forClass(String.class);
         verify(chatSubmissionService).tryCreateScheduled(runIdCaptor.capture(), eq(SESSION_ID), eq(USER_ID),
                 eq(WORKSPACE_ID), eq(BRANCH_ID), eq("sched-wakeup-1"), anyString(), any(), any(),
-                eq("none"), any(), any(), isNull(), anyString(), eq("hi"), eq("[]"), eq(List.of()), eq(com.cc01cc.p.xihe.cp.entity.Message.VISIBILITY_INTERNAL));
+                eq("none"), any(), any(), isNull(), anyString(), eq("hi"), eq("[]"), eq(List.of()),
+                eq(PARTICIPANT_ID.toString()), eq(com.cc01cc.p.xihe.cp.entity.Message.VISIBILITY_INTERNAL));
         assertEquals(runIdCaptor.getValue(), result.runId().toString(),
                 "started runId must be the persisted scheduled carrier");
         verify(eventPublisher).publishEvent(new ScheduledRunDispatchRequestedEvent(SESSION_ID,
@@ -145,7 +156,7 @@ class SessionWakeupServiceTest {
         when(branchPathService.ensureRootBranchId(SESSION_ID)).thenReturn(BRANCH_ID);
         when(chatSubmissionService.tryCreateScheduled(anyString(), anyString(), anyString(), anyString(),
                 anyString(), anyString(), anyString(), any(), any(), any(), any(), any(), any(),
-                anyString(), anyString(), anyString(), any(), any()))
+                anyString(), anyString(), anyString(), any(), any(), any()))
                 .thenReturn(java.util.Optional.empty());
 
         SessionWakeupService.WakeupResult result =
@@ -166,7 +177,7 @@ class SessionWakeupServiceTest {
         when(branchPathService.ensureRootBranchId(SESSION_ID)).thenReturn(BRANCH_ID);
         when(chatSubmissionService.tryCreateScheduled(anyString(), anyString(), anyString(), anyString(),
                 anyString(), anyString(), anyString(), any(), any(), any(), any(), any(), any(),
-                anyString(), anyString(), anyString(), any(), any()))
+                anyString(), anyString(), anyString(), any(), any(), any()))
                 .thenThrow(new IllegalStateException("database is down"));
 
         IllegalStateException failure = assertThrows(IllegalStateException.class,
@@ -187,7 +198,8 @@ class SessionWakeupServiceTest {
         when(branchPathService.ensureRootBranchId(SESSION_ID)).thenReturn(BRANCH_ID);
         when(chatSubmissionService.tryCreateScheduled(anyString(), anyString(), anyString(), anyString(),
                 anyString(), anyString(), anyString(), any(), any(), eq("none"), any(), any(),
-                any(), anyString(), eq("wake up"), eq("[]"), eq(List.of()), eq(com.cc01cc.p.xihe.cp.entity.Message.VISIBILITY_INTERNAL)))
+                any(), anyString(), eq("wake up"), eq("[]"), eq(List.of()),
+                eq(PARTICIPANT_ID.toString()), eq(com.cc01cc.p.xihe.cp.entity.Message.VISIBILITY_INTERNAL)))
                 .thenAnswer(invocation -> {
                     String runId = invocation.getArgument(0);
                     ChatRun scheduledRun = new ChatRun(runId, SESSION_ID, USER_ID, WORKSPACE_ID,

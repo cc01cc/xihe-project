@@ -4,6 +4,8 @@ import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.entity.ConfigAuditEntity;
 import com.cc01cc.p.xihe.cp.repository.ConfigAuditRepository;
+import jakarta.annotation.Resource;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -27,8 +29,19 @@ class ProviderEgressRuntimeIntegrationTest extends AbstractIntegrationTest {
     private ConfigService configService;
     @Autowired
     private ConfigAuditRepository auditRepository;
-    @Autowired
+    @Resource(name = "outboundUrlPolicy")
     private OutboundUrlPolicy policy;
+
+    /** Each test starts from the V292 seed, not from the previous test's write. */
+    @BeforeEach
+    void resetInstanceEgress() {
+        for (String key : List.of(ProviderEgressConfigReader.KEY_ALLOWED_HOSTS,
+                ProviderEgressConfigReader.KEY_ALLOW_LOOPBACK,
+                ProviderEgressConfigReader.KEY_ALLOW_PRIVATE)) {
+            configService.deleteKey("instance", ProviderEgressConfigReader.DOMAIN, key,
+                    "test-reset", null, null);
+        }
+    }
 
     @Test
     void seededDbOriginsWorkWithoutAnyEgressEnv() {

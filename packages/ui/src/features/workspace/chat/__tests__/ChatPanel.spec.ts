@@ -1097,15 +1097,15 @@ describe("ChatPanel Follow-up queue", () => {
         wrapper.findComponent(InputArea).vm.$emit("queue", "run the next check", []);
         await flushPromises();
 
-        expect(api.enqueueFollowUpDetailed).toHaveBeenCalledWith(
-            SESSION_ID,
-            expect.objectContaining({
-                content: "run the next check",
-                branchId: ROOT_BRANCH_ID,
-                toolMode: "none",
-            }),
-            expect.any(String),
-        );
+        const [sessionArg, body, idempotencyKey] =
+            vi.mocked(api.enqueueFollowUpDetailed).mock.calls.at(-1) ?? [];
+        expect(sessionArg).toBe(SESSION_ID);
+        expect(body).toMatchObject({
+            content: "run the next check",
+            branchId: ROOT_BRANCH_ID,
+        });
+        expect(body).not.toHaveProperty("toolMode");
+        expect(idempotencyKey).toEqual(expect.any(String));
         expect(wrapper.find('[data-testid="follow-up-queue"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="follow-up-queue-item"]').text()).toContain(
             "run the next check",

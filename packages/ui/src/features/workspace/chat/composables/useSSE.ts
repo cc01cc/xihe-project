@@ -716,7 +716,6 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
         attachments,
         model,
         provider,
-        toolMode,
         idempotencyKey,
         sessionId: overrideSid,
         asParticipantId,
@@ -755,7 +754,6 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
             if (provider) {
                 body.provider = provider;
             }
-            body.toolMode = toolMode ?? "none";
             if (attachments && attachments.length > 0) {
                 body.attachments = attachments;
             }

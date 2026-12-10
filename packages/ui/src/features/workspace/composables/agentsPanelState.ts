@@ -9,7 +9,6 @@ import type {
     WorkspaceAgentMemory,
     WorkspaceAgentPermission,
 } from "../../../composables/api";
-import type { AgentSkillCandidate } from "../components/agentSkillCandidates";
 import type { MyMemoryExport, MyMemoryRow } from "../components/agentMemoryPartitions";
 
 /**
@@ -87,9 +86,7 @@ export function createAgentsPanelState() {
         rbacState: ref<"idle" | "loading" | "ready" | "failed">("idle"),
         rbacError: ref(""),
         roleCandidates: ref<ApiPreset[]>([]),
-        skillCandidates: ref<AgentSkillCandidate[]>([]),
         selectedRoleId: ref(""),
-        selectedSkillId: ref(""),
         rbacBusy: ref(false),
         rbacActionError: ref(""),
 

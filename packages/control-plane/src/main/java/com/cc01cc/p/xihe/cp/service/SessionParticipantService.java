@@ -277,7 +277,9 @@ public class SessionParticipantService {
         capabilities.put(CAP_MANAGE, canManage(actorId, workspaceId, session));
         capabilities.put(CAP_MENTION, true);
         // D23-27 single truth: the block is true exactly when some row is selfOwned.
-        capabilities.put(CAP_SPEAK_AS, views.stream().anyMatch(ParticipantView::selfOwned));
+        capabilities.put(CAP_SPEAK_AS,
+                (actorId != null && actorId.equals(session.getUserId()))
+                        || views.stream().anyMatch(ParticipantView::selfOwned));
         return new ListView(views, capabilities);
     }
 
@@ -367,8 +369,7 @@ public class SessionParticipantService {
         tools.jackson.databind.JsonNode wakeConfig =
                 requireValidWakeConfig(wake, request.wakeConfig());
         String respond = request.respondPolicy() == null || request.respondPolicy().isBlank()
-                ? (SessionParticipant.ROLE_GUARD.equals(role)
-                        ? SessionParticipant.RESPOND_MUTED : SessionParticipant.RESPOND_WHEN_MENTIONED)
+                ? SessionParticipant.defaultRespondPolicy(role)
                 : requireRespond(request.respondPolicy());
         int orderIndex = participantRepository.maxOrderIndex(session.getId()) + 10;
 

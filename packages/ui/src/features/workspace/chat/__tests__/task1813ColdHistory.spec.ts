@@ -120,7 +120,7 @@ async function mountDirectRoute() {
         updatedAt: "2026-12-03T10:00:00.000Z",
     } as never);
     return mount(ChatPanel, {
-        props: { sessionId: SESSION_ID, toolMode: "workspace" },
+        props: { sessionId: SESSION_ID },
         global: {
             plugins: [i18n, router],
             stubs: {

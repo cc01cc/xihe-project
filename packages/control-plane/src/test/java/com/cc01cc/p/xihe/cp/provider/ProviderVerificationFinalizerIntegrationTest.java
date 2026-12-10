@@ -94,10 +94,10 @@ class ProviderVerificationFinalizerIntegrationTest extends AbstractIntegrationTe
         Reply created = send(fixture, "POST", "/api/v1/sessions",
                 "{\"agentPrincipalId\":\"" + leadId + "\",\"title\":\"ready session\"}");
         assertEquals(201, created.status(), String.valueOf(created.body()));
-        assertEquals("deepseek", created.body().path("modelProvider").asText());
-        assertEquals("deepseek-flash", created.body().path("modelName").asText());
-        assertEquals(connection.getId().toString(),
-                created.body().path("providerConnectionId").asText());
+        assertEquals("", created.body().path("modelProvider").asText(),
+                "task-2197 keeps the verified Agent intent on the target, not as a Session binding");
+        assertEquals("", created.body().path("providerConnectionId").asText(),
+                "a connection-less Agent default must not create a fake Session binding");
 
         TenantContext.setUserId(fixture.ownerId());
         TenantContext.setWorkspaceId(fixture.workspaceId());
@@ -173,7 +173,7 @@ class ProviderVerificationFinalizerIntegrationTest extends AbstractIntegrationTe
     }
 
     @Test
-    void twoReadyProviderConnectionsAreNotGuessedAndSessionStillFailsClosed() throws Exception {
+    void twoReadyProviderConnectionsWithoutIntentFailClosedAsProviderRequired() throws Exception {
         Fixture fixture = fixture("finalizer-ambiguous");
         String leadId = createLead(fixture);
         ProviderConnection first = readyChatFixture(
@@ -195,9 +195,15 @@ class ProviderVerificationFinalizerIntegrationTest extends AbstractIntegrationTe
 
         Reply created = send(fixture, "POST", "/api/v1/sessions",
                 "{\"agentPrincipalId\":\"" + leadId + "\",\"title\":\"must fail\"}");
-        assertEquals(400, created.status(), String.valueOf(created.body()));
-        assertEquals("PROVIDER_REQUIRED", created.body().path("code").asText(),
-                "the Session gate remains fail-closed: " + created.body());
+        assertEquals(201, created.status(),
+                "task-2197 keeps Session creation independent of a model binding: " + created.body());
+        assertEquals("", created.body().path("modelProvider").asText());
+        Reply bound = send(fixture, "POST",
+                "/api/v1/sessions/" + created.body().path("id").asText() + "/bind-defaults", null);
+        assertEquals(400, bound.status(), String.valueOf(bound.body()));
+        assertEquals("PROVIDER_REQUIRED", bound.body().path("code").asText(),
+                "without an Agent or profile provider intent, ready connections must not be guessed: "
+                        + bound.body());
     }
 
     @Test
@@ -234,9 +240,13 @@ class ProviderVerificationFinalizerIntegrationTest extends AbstractIntegrationTe
 
         Reply created = send(fixture, "POST", "/api/v1/sessions",
                 "{\"agentPrincipalId\":\"" + leadId + "\",\"title\":\"must fail\"}");
-        assertEquals(400, created.status(), String.valueOf(created.body()));
-        assertEquals("PROVIDER_REQUIRED", created.body().path("code").asText(),
-                "a non-chat connection must not open a Session: " + created.body());
+        assertEquals(201, created.status(),
+                "Session creation itself does not require a chat connection: " + created.body());
+        Reply bound = send(fixture, "POST",
+                "/api/v1/sessions/" + created.body().path("id").asText() + "/bind-defaults", null);
+        assertEquals(400, bound.status(), String.valueOf(bound.body()));
+        assertEquals("PROVIDER_REQUIRED", bound.body().path("code").asText(),
+                "a non-chat connection must not become the default: " + bound.body());
     }
 
     @Test

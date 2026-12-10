@@ -306,7 +306,8 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
         child.setContextTemplateSnapshot(parent.getContextTemplateSnapshot());
         child.setSkillsSnapshot(SkillCatalogSnapshotService.inherited(parent.getSkillsSnapshot()));
         chatRuns.saveAndFlush(child);
-        sessionGrants.freezeForRun(child.getId().toString(), child.getSessionId());
+        sessionGrants.freezeForRun(child.getId().toString(), child.getSessionId(),
+                parent.getAgentPrincipalId());
 
         assertEquals(SkillCatalogSnapshotService.SNAPSHOT_SOURCE_INHERITED,
                 child.getSkillsSnapshot().path("snapshotSource").asText());

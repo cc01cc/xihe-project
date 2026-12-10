@@ -140,7 +140,7 @@ public class SessionGrantService {
                     "The Session grant changed; reload and retry");
         }
         Selection next = selection == null ? new Selection(null, null, null, null) : selection;
-        Resolution resolution = resolve(session, next, current + 1, false);
+        Resolution resolution = resolve(session, next, current + 1, false, null);
         validator.validate(session, next, resolution.mcpServers());
         if (row == null) {
             row = new SessionGrantRow();
@@ -173,16 +173,21 @@ public class SessionGrantService {
         Session session = sessionService.requireCurrent(sessionId, userId, workspaceId);
         SessionGrantRow row = grants.findById(session.getId()).orElse(null);
         Selection stored = stored(row);
-        Resolution resolution = resolve(session, stored, row == null ? 0L : row.getRevision(), false);
+        Resolution resolution = resolve(session, stored, row == null ? 0L : row.getRevision(),
+                false, null);
         validator.validate(session, stored, resolution.mcpServers());
         validator.requireModelAllowed(principalId, provider, model);
         return new FrozenGrant(sessionId, resolution.revision(),
                 frozenDocument(session, resolution));
     }
 
-    /** Persists the admission result. Idempotent: a re-dispatch keeps the first frozen document. */
+    /**
+     * Persists the admission result for the Run's actual target Agent. SkillIds stored on the
+     * Session are intersected with that Agent's bindings, so a second target can never inherit the
+     * default TO's capabilities. Idempotent: a re-dispatch keeps the first frozen document.
+     */
     @Transactional
-    public FrozenGrant freezeForRun(String runId, String sessionId) {
+    public FrozenGrant freezeForRun(String runId, String sessionId, UUID principalId) {
         UUID run = SessionGrantJson.requireUuid(runId, "runId");
         ChatRunGrantRow existing = runGrants.findById(run).orElse(null);
         if (existing != null) {
@@ -192,7 +197,8 @@ public class SessionGrantService {
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND",
                         "Session not found"));
         SessionGrantRow row = grants.findById(session.getId()).orElse(null);
-        Resolution resolution = resolve(session, stored(row), row == null ? 0L : row.getRevision(), false);
+        Resolution resolution = resolve(session, stored(row), row == null ? 0L : row.getRevision(),
+                principalId != null, principalId);
         JsonNode document = frozenDocument(session, resolution);
         ChatRunGrantRow frozen = new ChatRunGrantRow();
         frozen.setRunId(run);
@@ -241,7 +247,7 @@ public class SessionGrantService {
             return Optional.empty();
         }
         return Optional.of(limitsOf(frozenDocument(live,
-                resolve(live, stored(row), row.getRevision(), true))));
+                resolve(live, stored(row), row.getRevision(), true, null))));
     }
 
     /** The Skills the Run may see, or empty when no grant narrows them. */
@@ -294,13 +300,24 @@ public class SessionGrantService {
      */
     @Transactional(readOnly = true)
     public ToolModeResolution effectiveToolMode(String sessionId, String userId, String workspaceId) {
+        return effectiveToolMode(sessionId, userId, workspaceId, null);
+    }
+
+    /**
+     * The same derivation, bounded by the Run's target Agent rather than the Session's default TO.
+     * A target with no bindings must not inherit the default Agent's Skill set through the grant.
+     */
+    @Transactional(readOnly = true)
+    public ToolModeResolution effectiveToolMode(String sessionId, String userId, String workspaceId,
+                                                UUID principalId) {
         if (workspaceId == null || workspaceId.isBlank()) {
             return new ToolModeResolution(TOOL_MODE_NONE, "no_workspace",
                     "A workspace-less Session has no tool face");
         }
         Session session = sessionService.requireCurrent(sessionId, userId, workspaceId);
         SessionGrantRow row = grants.findById(session.getId()).orElse(null);
-        Resolution resolution = resolve(session, stored(row), row == null ? 0L : row.getRevision(), true);
+        Resolution resolution = resolve(session, stored(row), row == null ? 0L : row.getRevision(),
+                true, principalId);
         if (!resolution.mcpServers().isEmpty() || !resolution.skillIds().isEmpty()) {
             return new ToolModeResolution(TOOL_MODE_WORKSPACE,
                     row == null ? SOURCE_WORKSPACE : SOURCE_SESSION,
@@ -331,10 +348,12 @@ public class SessionGrantService {
                 SessionGrantJson.uuids(row.getCredentialIds()));
     }
 
-    private Resolution resolve(Session session, Selection stored, long revision, boolean narrow) {
+    private Resolution resolve(Session session, Selection stored, long revision, boolean narrow,
+                               UUID principalOverride) {
         UUID workspaceId = SessionGrantJson.uuidOrNull(session.getWorkspaceId());
         UUID userId = SessionGrantJson.uuidOrNull(session.getUserId());
-        UUID principalId = pools.sessionPrincipal(session);
+        UUID principalId = principalOverride == null ? pools.sessionPrincipal(session) : principalOverride;
+        boolean narrowToPrincipal = principalOverride != null;
 
         List<String> pool = pools.workspacePool(workspaceId);
         List<UUID> bound = pools.skillsAfterTemplateBaseline(
@@ -343,20 +362,27 @@ public class SessionGrantService {
 
         List<String> mcpServers = stored.mcpServers() == null
                 ? new ArrayList<>(pool) : new ArrayList<>(stored.mcpServers());
-        if (narrow && baseline.serverRestricted()) {
+        if ((narrow || narrowToPrincipal) && baseline.serverRestricted()) {
             mcpServers.removeIf(name -> !baseline.servers().contains(name));
         }
-        if (narrow && !mcpServers.isEmpty()) {
+        if ((narrow || narrowToPrincipal) && !mcpServers.isEmpty()) {
             Set<String> poolSet = Set.copyOf(pool);
             mcpServers.removeIf(name -> !poolSet.contains(name));
         }
         List<String> toolNames = stored.toolNames() == null ? null
                 : new ArrayList<>(stored.toolNames());
-        if (narrow && toolNames != null && baseline.toolRestricted()) {
+        if ((narrow || narrowToPrincipal) && toolNames != null && baseline.toolRestricted()) {
             toolNames.removeIf(name -> !baseline.tools().contains(name));
         }
-        List<UUID> skillIds = stored.skillIds() == null ? new ArrayList<>(bound)
-                : new ArrayList<>(stored.skillIds());
+        List<UUID> skillIds;
+        if (stored.skillIds() == null) {
+            skillIds = new ArrayList<>(bound);
+        } else if (narrowToPrincipal) {
+            Set<UUID> boundSet = Set.copyOf(bound);
+            skillIds = stored.skillIds().stream().filter(boundSet::contains).toList();
+        } else {
+            skillIds = new ArrayList<>(stored.skillIds());
+        }
         List<UUID> credentialIds = stored.credentialIds() == null ? null
                 : new ArrayList<>(stored.credentialIds());
         return new Resolution(revision, List.copyOf(mcpServers),
@@ -419,7 +445,8 @@ public class SessionGrantService {
     private GrantView view(Session session) {
         SessionGrantRow row = grants.findById(session.getId()).orElse(null);
         Selection stored = stored(row);
-        Resolution resolution = resolve(session, stored, row == null ? 0L : row.getRevision(), true);
+        Resolution resolution = resolve(session, stored, row == null ? 0L : row.getRevision(),
+                true, null);
         UUID workspaceId = SessionGrantJson.uuidOrNull(session.getWorkspaceId());
         UUID userId = SessionGrantJson.uuidOrNull(session.getUserId());
         UUID principalId = pools.sessionPrincipal(session);

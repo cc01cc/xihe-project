@@ -59,9 +59,20 @@ ChatRun links to Messages via `runId`; server-returned `runStatus`, `terminalOut
 
 ### 1.1 Agent principal binding (PLAN-0374)
 
-- Session identity is carried by the `session_participants` PRIMARY row; V133 (PLAN-0689 A7) dropped `sessions.agent_principal_id`, while `agent_permissions_snapshot` remains the instance cap frozen at PRIMARY binding time (D-54). Interactive `POST /api/v1/sessions` must explicitly carry `agentPrincipalId` and writes both the PRIMARY row and the snapshot; Chat admission only accepts Sessions that already have a PRIMARY — there is no lazy create and no principal-null placeholder first binding.
+- Session identity is the `session_participants` roster; V133 dropped `sessions.agent_principal_id`.
+  `sessions.agent_permissions_snapshot` was removed by V193, so there is no per-Session frozen cap column.
+  Stored participant roles are `MEMBER`/`GUARD`; `OWNER` is derived from `sessions.user_id`, not a participant row (V295/task-2197).
+  Interactive `POST /api/v1/sessions` may name `agentPrincipalId` or resolve the configured default; when present it is written as an ordinary member
+  carrying `delivery_defaults=['to']`. Chat admission does not create a principal on first send.
+- Authorization is a five-layer chain: workspace pool, Agent template/principal baseline, `session_grants`,
+  then `chat_run_grants`. Run-bound tool, Skill and credential reads use the frozen Run grant (task-2207).
 - `sessions.context_template_layer/id/version` (V48, PLAN-0414) is the Session-level pinned binding of the context template: resolved or explicitly selected at creation, and `PATCH /api/v1/sessions/{sessionId}/context-template` only affects subsequent Runs; model/Agent field updates must not disturb that binding; at admission the whole revision is copied into `chat_runs.context_template_snapshot` (in-flight runs are unchanged). Configuration domains and resolution precedence are in [DEV-014 §8f (zh)](../zh-Hans/DEV-014-control-plane-architecture.md).
-- Chat requests MUST NOT carry a per-run `agentPrincipalId` (the wire field is gone); the responder is resolved from explicit TO > `@` > PRIMARY and stamped into `chat_runs.agent_principal_id`. A principal-null Session without a PRIMARY (attachment placeholder / imported history) fails the first Chat closed with 403 **`AGENT_PRINCIPAL_MISSING`** (PLAN-0750 / G8 task-155: dedicated code, not a bare `FORBIDDEN` — the UI branches to "bind one in Workspace settings" guidance; see DEV-014 §8c); the old "row CAS first binding, 403 when missing, 409 on a different principal" path was removed with A1/A7.
+- Chat requests MUST NOT carry a per-run `agentPrincipalId` (the wire field is gone); recipients come from `toParticipantIds` or, when absent,
+  the Session default TO set. Every selected AGENT target gets its own run and the run records its own responder in `chat_runs.agent_principal_id`;
+  HUMAN targets are notified only. When neither an explicit TO target nor a default TO resolves, there is no Agent responder — and no role fallback. When a run requires an
+  active Agent principal and none resolves, admission fails closed with 403 **`AGENT_PRINCIPAL_MISSING`** (PLAN-0750 / G8 task-155: dedicated code,
+  not a bare `FORBIDDEN` — the UI branches to "bind one in Workspace settings" guidance; see DEV-014 §8c); the old "row CAS first binding, 403 when
+  missing, 409 on a different principal" path was removed with A1/A7.
 - `user_id` only expresses owner/visibility and never participates in Agent authorization; when the binding is missing/revoked, Agent actions fail closed while historical Sessions remain. Contract: [`spec/agent/principal-workspace-binding.md`](../../../spec/agent/principal-workspace-binding.md); wire is per OpenAPI.
 
 ### 1.2 Session branches (PLAN-0410 / V43)

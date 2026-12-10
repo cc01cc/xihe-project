@@ -634,8 +634,9 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
 - `GET /api/v1/workspaces/{workspaceId}/agents/{principalId}/spawn-sessions?depth=all|direct&includeArchived=false&limit=100`
 - 来源：Workspace Agent 委派子会话（**new**, 该任务） <!-- task-134 D-1785 -->
   - 说明：按 **workspace 维度**（不走调用者可见集）枚举该 principal 名下的 SPAWN 子会话，返回冻结信封 `{workspaceId,principalId,depth,includeArchived,counts:{all,direct},sessions:[…],truncated,limit}`
-    ；行 = `{id,parentSessionId,depth,direct,readable,title,archived,runStatus,active,spawnedAt}`。归属 = 子会话 PRIMARY（`kind=AGENT, role=PRIMARY`）= 该 principal（
-    `ChatSubmissionService.java:582-614`）；孙辈同落同一 principal ⇒ 默认 `depth=all` 是**整棵后代锥拍平**，`depth=1` 才是直接子会话，`counts` 恒带两者且**永不按分页截断**（同一 cohort、同一次遍历，见
+    ；行 = `{id,parentSessionId,depth,direct,readable,title,archived,runStatus,active,spawnedAt}`。归属 = 子会话 default TO 集合的首个 enabled AGENT principal
+    （`SpawnChildSessionFactory` 复用校验）；孙辈同落同一 principal ⇒ 默认 `depth=all` 是**整棵后代锥拍平**，
+    `depth=1` 才是直接子会话，`counts` 恒带两者且**永不按分页截断**（同一 cohort、同一次遍历，见
     `DelegateSpawnSessionsResponse.counts`）。archived 默认不计（`includeArchived=true` 才含，行带 `archived`）。**两条独立不变量**：计数面不看可读性（否则多成员工作区静默偏低）；内容面 `title` 仅在调
     用者可读该会话时返回（PLAN-0668 D1b：manager 无内容读），不可读行 `title:null, readable:false` 但仍计数。`runStatus/active` = 该子会话最新非终态 Run（服务端按
     `ChatRunRepository.NON_TERMINAL_STATUSES` 计算）。门 = members 列表同门：**(OWNER ∨ EDITOR) 或实例 `MANAGE_WORKSPACE_MEMBERS`**，VIEWER/非成员 403 `WORKSPACE_FORBIDDEN`；未知/未绑定 principal ⇒
@@ -761,7 +762,8 @@ operator and principal grants（**该裁定：双侧按目标 workspace 作用�
   - 说明：Requires `sessionId`, explicit `branchId`, and `content`; selected branch is part of the idempotency request hash and persists on the Run/user Message before enqueue; requires active SSE and
     run-level active Agent principal + Workspace binding, up to `maxConcurrentRunsPerSession` (default 2) concurrent runs per session (PLAN-0645 M0/M1; cap full ⇒ `409 CHAT_IN_PROGRESS`; rollback =
     set the key back to `1`, restoring frozen single-flight), `202` + `origin=user_submission` + `runId`; admission conflicts are owned by `chat_runs` unique indexes as `409 CHAT_IN_PROGRESS`/
-`IDEMPOTENCY_KEY_CONFLICT`; 无 PRIMARY 的会话不接受 per-run `agentPrincipalId`（多余字段被忽略，见该缺陷；400 vs 忽略待 V2 实测确认，不在此断言）；session-not-found does not lazy-create a
+`IDEMPOTENCY_KEY_CONFLICT`; Chat request no longer defines per-run `agentPrincipalId`（wire field removed；stray field 忽略）；回应者只从 `toParticipantIds` 或会话 default TO 集合解析，不按角色回落；
+    session-not-found does not lazy-create a
     <!-- BL-444 -->
     Session. **PLAN-0630 M5b (D30-14)** accepts optional `cc: string[]` (participantId UUIDs) = 旁听名单: non-UUID entries → `400 INVALID_REQUEST`; non-participant/disabled ids ignored fail-closed;
     each resolved observer gets a `wake_dispatch` outcome=`notify` event on the same wake round (it is the only source of the derived `readCursor.mentionCount`; there is no `mention_count` column —
@@ -900,8 +902,8 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
 谓词，无定时任务、无缓存 ⇒ 撤销/过期下一次判定即生效）。read = owner 或 invited HUMAN participant（该缺陷口径，否则 404 `SESSION_NOT_FOUND`）；DELETE = 任一可读者，打 `revoked_at` 不删行，
     absent/ <!-- BL-299 -->
     已撤销/过期/他会话 id 全返 404 `TEMPORARY_GRANT_NOT_FOUND`（不做存在性预言）；409 `WORKSPACE_CONTEXT_REQUIRED`
-  - 权限：写：会话创建者（`sessions.user_id`）∧ 工作区持有 `session:permission:configure` ∧ 子集门（`fs:` 按根内前缀、能力原子拒绝，越界 403 `PRIVILEGE_ESCALATION`）；主体恒为该会话 PRIMARY agent
-    principal，跨会话不继承；随 `sessions` 级联清理
+  - 权限：写：会话创建者（`sessions.user_id`）∧ 工作区持有 `session:permission:configure` ∧ 子集门（`fs:` 按根内前缀、能力原子拒绝，越界 403 `PRIVILEGE_ESCALATION`）；
+    主体恒为该会话 default TO 集合的首个 AGENT principal，跨会话不继承；随 `sessions` 级联清理
 - 调用方：UI：暂无消费者（该任务只落 CP 面 + 契约），审计 `session.temporary_grant.granted|revoked` <!-- task-124 -->
   - 备注：DSD-1500 R4 / DSD-1509；DEV-037 §11
 
@@ -1693,7 +1695,7 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
   instance-only — a user/workspace value would be writable but never read.
 - **Wake edge (PLAN-0630 M2 T1.7, V105)**: `chat_runs.parent_run_id` UUID NULL — the durable wake edge ("which run's output woke this run"), the only new column of PLAN-0630. No FK (same ruling as the
   V37/V52 carriers: no cascade through this edge), partial index `idx_chat_runs_parent_run`, and `ck_chat_runs_parent_run_not_self` fences the self-reference; longer cycles are path-scoped in CP and
-  keyed on the session participant PRIMARY principal (PLAN-0689 A7 removed `sessions.agent_principal_id`; same principal twice on the path ⇒ refuse), not in the DB. Historical rows keep NULL = root
+  keyed on the session's default-TO principal (PLAN-0689 A7 removed `sessions.agent_principal_id`; same principal twice on the path ⇒ refuse), not in the DB. Historical rows keep NULL = root
   (no backfill). Spawn runs do NOT write this column — their parent edge is already `waiting_on_run_id`, and writing one fact into two columns would be a second source of truth. Walk semantics
   (PLAN-0630 M2/M3): chain depth is **never persisted** — each derivation walks the edge in place (≤ 10 hops, D30-03/D30-05); a missing ancestor row (session physically deleted) refuses the derivation
   fail-closed with `ancestor_missing` instead of treating the orphan as a new root (D30-08).
@@ -1715,11 +1717,12 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
 - **Route surface**: no new HTTP route; the existing `POST /api/v1/chat`, session SSE and `GET /chat/runs/{id}` carry the behavior. `openapi.yaml` `errorCode` stays a free-form string (no schema
   change required, same ruling as PLAN-0492).
 
-## Session Participants (PLAN-0623 M1a — implemented: CRUD + capabilities + soft disable + `asParticipantId`)
+## Session Participants (PLAN-0623 M1a — implemented: CRUD + capabilities + soft disable; chat targets use `toParticipantIds`)
 
 - **Data model (V92)**: `session_participants` (R2 polymorphic `(principal_kind, principal_id)` with **no FK** on the polymorphic side — `role_bindings(subject_type, subject_id)` precedent),
-  `UNIQUE(session_id, principal_kind, principal_id)`, `UNIQUE(session_id, order_index)` (R4: 10/20/30…, deletes leave gaps), partial `UNIQUE(session_id) WHERE role='PRIMARY'` (D23-13), enum CHECKs (
-  `role` PRIMARY/MEMBER/GUARD — never OWNER; `wake_policy` ALL_MESSAGES/MENTION; `respond_policy` ALWAYS/WHEN_MENTIONED/JUDGE/MUTED with JUDGE reserved for 0624).
+  `UNIQUE(session_id, principal_kind, principal_id)`, `UNIQUE(session_id, order_index)` (R4: 10/20/30…, deletes leave gaps), enum CHECKs (
+  current `role` is `MEMBER`/`GUARD` only — `OWNER` is derived from `sessions.user_id`, never stored; the legacy single-value role and its partial unique index
+  were removed by V295/task-2197; `wake_policy` ALL_MESSAGES/MENTION; `respond_policy` ALWAYS/WHEN_MENTIONED/JUDGE/MUTED with JUDGE reserved for 0624).
 - **No `cap_snapshot` column** (Lead ruling 2026-11-02): the cap stays live-only via `resolveCapFor(principalId, workspaceId)`; a participant-level snapshot would be a second source of truth.
   `SessionParticipantsMigrationTest` asserts the column is absent.
 - **`session_participant_cursors`** (R7): `(participant_id, last_read_event_seq, updated_at)` — `mention_count` is **not** a column (V112 dropped it; unread is derived, see M5-A below) — FK CASCADE
@@ -1729,17 +1732,20 @@ binding，列保持 `{}`，不伪造 empty capture），其 listing 按 D28-40 �
 - **`agent_principals.context_policy` JSONB NULL** (D23-20): assembly policy (compaction thresholds / retained-recent window / summary emphasis) belongs to the agent subject. PLAN-0630 M1 adds a
   second instance of the same D23-20 judgement: `agent_principals.delegation_policy` JSONB NULL (V100) carries the delegation budget `{maxCount, maxDepth}` — a subject column, not a config key, with
   the two `agent-runtime` ceiling keys as the instance-level rails. It is a **column, not a `context-policy` config-domain key**, so the instance/user/workspace layering is untouched.
-- **Backfill semantics**: sessions that had a non-null `sessions.agent_principal_id` (the column was later dropped by V133, PLAN-0689 A7) got exactly one PRIMARY participant (`order_index=10`, R3
+- **Historical backfill semantics (V92)**: sessions that had a non-null `sessions.agent_principal_id`
+  (the column was later dropped by V133, PLAN-0689 A7) got exactly one participant row (`order_index=10`, R3
   defaults `ALL_MESSAGES`/`ALWAYS`) plus a cursor starting at `MAX(context_events.sequence)` (history counts as read); principal-null sessions stay empty.
+  V295 converted that legacy row to `MEMBER` and kept `delivery_defaults=['to']`; it is now removable/transferable like any other member.
 - **Routes (implemented M1a)**: `GET` returns `{participants:[…], capabilities:{view,manage,mention}}` (`manage` = Session owner || `MANAGE_WORKSPACE_AGENTS`; no new catalog atom, no V93);
   `POST/PATCH` return `SessionParticipantView` (AGENT-only `displayName`/`defaultModelProvider`/`defaultModelName`/`source`, HUMAN keeps them null; `displayName` = AGENT 的 `agent_principals.name` /
 HUMAN 的账号 `username`（PLAN-0684/该裁定：V82 起 NOT NULL 的唯一显示源，`name` 与 email 不再参与投影，缺失时 null 而非 UUID）、每行 `selfOwned`（能否代发，与 `capabilities.speakAs`
     同一判定）、 <!-- D-183 -->
   `readCursor` is `null` until a cursor row exists); `DELETE` is a **soft disable (D23-26)** — `disabled_at` set, row + `order_index` + cursor kept, GET still returns it, second DELETE is an
-  idempotent 204. `POST /api/v1/chat` accepts `asParticipantId` (**D23-08**): the caller must own the conversation and may speak only as themselves (HUMAN) or as an AGENT they own; otherwise **403
-  `PARTICIPANT_CAP_DENIED`** (adding a member never grants speaking rights) with `SessionParticipantView` / `SessionParticipantListResponse` / `SessionParticipantCreateRequest` /
-  `SessionParticipantUpdateRequest`. Error codes reserved for M1: `PARTICIPANT_ALREADY_EXISTS`, `PARTICIPANT_PRIMARY_EXISTS`, `PARTICIPANT_PRIMARY_IMMUTABLE`, `PARTICIPANT_ORDER_CONFLICT`.
-- **Deferred on purpose**: `chat_runs.context_snapshot_seq` (no consumer yet, M1b), writing `chat_runs.agent_principal_id` from `asParticipantId` (M1b).
+  idempotent 204. `POST /api/v1/chat` no longer accepts `asParticipantId` (task-1864): sends address recipients with `toParticipantIds`; an absent field means the Session default TO set,
+  an explicit `[]` is message-only, each selected AGENT gets its own run, and HUMAN targets are notify-only. The participant-view SSE query still uses `asParticipantId`.
+  Shapes remain `SessionParticipantView` / `SessionParticipantListResponse` / `SessionParticipantCreateRequest` / `SessionParticipantUpdateRequest`.
+  Error codes: `PARTICIPANT_ALREADY_EXISTS`, `PARTICIPANT_ORDER_CONFLICT`.
+- **Deferred on purpose**: `chat_runs.context_snapshot_seq` (no consumer yet, M1b).
 - **Cursor routes and derived unread (PLAN-0660 M5-A)**: `PATCH /api/v1/sessions/{sessionId}/participants/{participantId}/cursor` with body `{lastReadEventSeq}` — **advance-only** (`max(现值, 请求值)`
   ), **clamped** to the Session's current max `context_events.sequence`, and **self-only** (HUMAN row whose `principal_id` is the caller; otherwise **403 `CURSOR_SELF_ONLY`**; unknown
   session/participant → 404 `SESSION_NOT_FOUND` / `PARTICIPANT_NOT_FOUND`). Response = the `CursorView` shape (`lastReadEventSeq` / `mentionCount` / `updatedAt`). `V112` **dropped**

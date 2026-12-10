@@ -232,7 +232,6 @@ public class SessionWakeupService {
                 derivedToolMode, origin, asResponderPrincipalId);
         if (result.started() && asResponderPrincipalId != null) {
             chatRunRepository.findById(result.runId()).ifPresent(run -> {
-                run.setAgentPrincipalId(asResponderPrincipalId);
                 if (triggerSource != null && !triggerSource.isBlank()) {
                     run.setTriggerSource(triggerSource);
                 }
@@ -256,13 +255,6 @@ public class SessionWakeupService {
                                            String workspaceId, String prompt, String idempotencyKey,
                                            String derivedToolMode, TriggerRecords.Origin origin,
                                            UUID responderPrincipalId) {
-        // task-2206: the Session grant is the final grant layer. `derivedToolMode` stays only as
-        // the test-only fallback when the grant service is absent (unit contexts).
-        var grants = sessionGrantService == null ? null : sessionGrantService.getIfAvailable();
-        String toolMode = grants == null
-                ? (derivedToolMode == null ? SCHEDULED_TOOL_MODE : derivedToolMode)
-                : grants.effectiveToolMode(
-                        sessionId, userId, session.getWorkspaceId()).mode();
         String branchId = branchPathService.ensureRootBranchId(sessionId);
         // task-2197: a TO target resolves its own connection (Agent default → Session/profile),
         // independently of the other targets. A scheduled wake with no target keeps the existing
@@ -287,9 +279,22 @@ public class SessionWakeupService {
             connectionRevision = resolution.connectionRevision();
         } else {
             scheduledPrincipal = sessionParticipantService.responderPrincipalIdFor(
-                    session.getId(), null);
+                    UUID.fromString(sessionId), null);
         }
         String principalId = scheduledPrincipal == null ? null : scheduledPrincipal.toString();
+        String responderParticipantId = scheduledPrincipal == null ? null
+                : sessionParticipantService.participantIdForPrincipal(
+                        UUID.fromString(sessionId), scheduledPrincipal)
+                .map(UUID::toString)
+                .orElseThrow(() -> new CpApiException(HttpStatus.CONFLICT, "PARTICIPANT_NOT_FOUND",
+                        "The scheduled Run target is not a participant of its Session"));
+        // task-2206: the Session grant is the final grant layer. `derivedToolMode` stays only as
+        // the test-only fallback when the grant service is absent (unit contexts).
+        var grants = sessionGrantService == null ? null : sessionGrantService.getIfAvailable();
+        String toolMode = grants == null
+                ? (derivedToolMode == null ? SCHEDULED_TOOL_MODE : derivedToolMode)
+                : grants.effectiveToolMode(
+                        sessionId, userId, session.getWorkspaceId(), scheduledPrincipal).mode();
         String runId = UUID.randomUUID().toString();
         String requestHash = ChatRequestHash.calculate(objectMapper, prompt, provider, model,
                 toolMode, List.of(), Map.of(), principalId, branchId);
@@ -301,12 +306,14 @@ public class SessionWakeupService {
                         requestHash, provider, model, toolMode,
                         connectionId, connectionRevision, null,
                         UUID.randomUUID().toString(), prompt, "[]", List.of(),
+                        responderParticipantId,
                         Message.VISIBILITY_INTERNAL)
                 : chatSubmissionService.tryCreateScheduled(
                         runId, sessionId, userId, workspaceId, branchId, idempotencyKey,
                         requestHash, provider, model, toolMode,
                         connectionId, connectionRevision, null,
                         UUID.randomUUID().toString(), prompt, "[]", List.of(),
+                        responderParticipantId,
                         Message.VISIBILITY_INTERNAL, origin.toJson());
         if (created.isEmpty()) {
             // Deferred by the admission gate: the caller falls through to the follow-up queue and

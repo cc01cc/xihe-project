@@ -1507,6 +1507,7 @@ describe("useSSE · task-450 TO 载荷的省略与显式空集", () => {
         const body = await sendWith([]);
         expect(Object.prototype.hasOwnProperty.call(body, "toParticipantIds")).toBe(true);
         expect(body.toParticipantIds).toEqual([]);
+        expect(Object.hasOwn(body, "toolMode")).toBe(false);
     });
 
     it("未提供 ⇒ 请求体不含该键（旧单响应者路径）", async () => {

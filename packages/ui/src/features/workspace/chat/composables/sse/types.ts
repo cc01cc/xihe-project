@@ -73,6 +73,5 @@ export interface SendMessageOptions {
     /** PLAN-0665 M1：TO 目标集合（AGENT participantId）；每个目标各自起 run。 */
     toParticipantIds?: string[];
     provider?: string;
-    toolMode?: "none" | "workspace";
     idempotencyKey?: string;
 }

@@ -7,6 +7,7 @@ import com.cc01cc.p.xihe.cp.proxy.ProxyPolicyService;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.service.SessionGrantContinuationService;
 import com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -28,6 +29,8 @@ class RunConfigFreezeProxyTest {
     void continuationCopiesTheParentFreezeInsteadOfReResolvingTheConnection() {
         ChatRunRepository runs = mock(ChatRunRepository.class);
         ProxyPolicyService proxyPolicies = mock(ProxyPolicyService.class);
+        SessionGrantContinuationService continuationGrants =
+                mock(SessionGrantContinuationService.class);
         RunConfigFreeze freeze = new RunConfigFreeze(
                 mock(WorkspaceAgentRepository.class),
                 mock(SessionParticipantRepository.class),
@@ -36,6 +39,7 @@ class RunConfigFreezeProxyTest {
                 new ObjectMapper());
         ReflectionTestUtils.setField(freeze, "chatRuns", runs);
         ReflectionTestUtils.setField(freeze, "proxyPolicies", proxyPolicies);
+        ReflectionTestUtils.setField(freeze, "sessionGrants", continuationGrants);
 
         UUID parentRunId = UUID.randomUUID();
         UUID childRunId = UUID.randomUUID();
@@ -58,6 +62,8 @@ class RunConfigFreezeProxyTest {
 
         verify(proxyPolicies).inheritRunFreeze(userId, childRunId, parentRunId,
                 UUID.fromString(workspaceId), ProxyExitKind.PROVIDER_CONNECTION);
+        verify(continuationGrants).inheritForRun(
+                childRunId.toString(), parentRunId.toString());
         verify(proxyPolicies, never()).freezeProviderConnectionRun(
                 userId, childRunId, UUID.fromString(workspaceId),
                 UUID.fromString(sessionId), null);

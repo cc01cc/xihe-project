@@ -21,6 +21,7 @@ import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.service.SessionReadService;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.service.SessionGrantContinuationService;
 import com.cc01cc.p.xihe.cp.service.WorkspacePermissionRootsService;
 import com.cc01cc.p.xihe.cp.service.workspace.WorkingRootService;
 import tools.jackson.databind.JsonNode;
@@ -77,6 +78,8 @@ public class RunConfigFreeze {
     private ChatRunRepository chatRuns;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private WorkingRootService workingRoots;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SessionGrantContinuationService sessionGrants;
 
     public RunConfigFreeze(WorkspaceAgentRepository workspaceAgents,
                            SessionParticipantRepository sessionParticipants,
@@ -151,6 +154,15 @@ public class RunConfigFreeze {
         } catch (IllegalArgumentException invalid) {
             throw new IllegalStateException("continuation Run id is invalid", invalid);
         }
+        UUID sourceRunId;
+        try {
+            sourceRunId = UUID.fromString(event.sourceRunId());
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalStateException("continuation source Run id is invalid", invalid);
+        }
+        if (sessionGrants != null) {
+            sessionGrants.inheritForRun(event.continuationRunId(), event.sourceRunId());
+        }
         if (proxyPolicies == null
                 || proxyPolicies.frozenRun(runId, ProxyExitKind.PROVIDER_CONNECTION).isPresent()) {
             return;
@@ -160,12 +172,6 @@ public class RunConfigFreeze {
                         "continuation Run is missing before proxy freeze"));
         if (child.getProviderConnectionId() == null || child.getProviderConnectionId().isBlank()) {
             return;
-        }
-        UUID sourceRunId;
-        try {
-            sourceRunId = UUID.fromString(event.sourceRunId());
-        } catch (IllegalArgumentException invalid) {
-            throw new IllegalStateException("continuation source Run id is invalid", invalid);
         }
         proxyPolicies.inheritRunFreeze(child.getUserId(), runId, sourceRunId,
                 uuidOrNull(child.getWorkspaceId()), ProxyExitKind.PROVIDER_CONNECTION);

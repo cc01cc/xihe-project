@@ -10,7 +10,7 @@ import { api, ApiError } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
 import { clearTabWorkspace, writeTabWorkspace } from "../../../lib/workspaceContext";
 import { workspacePath } from "../../../lib/routes";
-import { workspaceDisplayName } from "../../../lib/workspaceName";
+import { workspaceDisplayDescription, workspaceDisplayName } from "../../../lib/workspaceName";
 import {
     discloseHostPath as discloseHostPathFor,
     type HostPathPrincipal,
@@ -73,6 +73,12 @@ const route = useRoute(),
 const workspaceId = computed(() => String(route.params.workspaceId ?? "").trim());
 const workspaceDisplayLabel = computed(() =>
     workspaceDisplayName(auth.workspace?.id, auth.workspace?.name, t("workspace.defaultName")),
+);
+const workspaceDisplayDescriptionText = computed(() =>
+    workspaceDisplayDescription(
+        auth.workspace?.description,
+        t("workspace.overviewSeededDefaultDescription"),
+    ),
 );
 /**
  * task-1505 的真栈权限门：`mcp-settings` 只认 `workspace:admin`（WS_OWNER 含它），
@@ -620,7 +626,7 @@ onMounted(async () => {
                                         t("workspace.settingsDescription")
                                     }}</span>
                                     <span class="min-w-0 break-words">{{
-                                        auth.workspace?.description || "—"
+                                        workspaceDisplayDescriptionText || "—"
                                     }}</span>
                                 </div>
                                 <div class="flex justify-between gap-3">

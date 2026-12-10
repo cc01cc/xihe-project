@@ -18,16 +18,10 @@ import { parseLlmProfileValue } from "../../../../services/llmProviderProfile";
 import { api } from "../../../../composables/api";
 import type { ChatRunResponse, ChatRunUsage } from "../../../../types";
 
-const props = withDefaults(
-    defineProps<{
-        sessionId: string;
-        active: boolean;
-        toolMode?: "none" | "workspace";
-    }>(),
-    {
-        toolMode: "none",
-    },
-);
+const props = defineProps<{
+    sessionId: string;
+    active: boolean;
+}>();
 const emit = defineEmits<{
     derivedStateRefresh: [];
 }>();
@@ -335,7 +329,6 @@ async function handleSend(
     options: {
         branchId: string;
         attachments?: string[];
-        toolMode?: "none" | "workspace";
         /**
          * D23-27："代发" —— 以该参与者身份发言（`speakAs` 能力 + 契约字段 `asParticipantId`）。
          * task-55（D-1882③）：composer 入口已移除 ⇒ 本 UI 路径恒不传；字段与 useSSE 的
@@ -400,7 +393,6 @@ async function handleSend(
         branchId: options.branchId,
         model,
         provider: provider ?? undefined,
-        toolMode: options?.toolMode ?? props.toolMode,
         idempotencyKey: crypto.randomUUID(),
         sessionId,
         attachments: options?.attachments,

@@ -336,7 +336,6 @@ defineExpose({ toggle, openMembers });
                     <ChatPanel
                         v-if="open && !props.hideChatPanel"
                         :session-id="sessionId"
-                        tool-mode="workspace"
                         :is-mobile="true"
                         :auto-focus-members="false"
                         @open-members-panel="membersOpen = true"

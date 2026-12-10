@@ -41,7 +41,9 @@ ChatRun 是 Chat 生命周期的唯一执行根。工具调用、Workspace Job �
 - `spawn_agent` 参数闭集：`prompt` / `agentPrincipalId` / `targetSessionId` / `contextMode` / `contextRefs` / `snapshotId`；未知键一律 `400 SPAWN_ARGUMENTS_INVALID`，规范化参数整体进入 approval hash。
 - `contextMode` 默认值：新建 child 为 `fresh`，带 `targetSessionId` 为 `continue`；`continue` 缺 target 直接拒绝，不静默降级。
 - `fresh` / `refs` / `snapshot` 永远新建 child，携带 `targetSessionId` 直接 `400 SPAWN_ARGUMENTS_INVALID`；`fork` 可选 target，缺省从父会话分叉。
-- `targetSessionId` 必须指向同一 root tree、同一 workspace、同一 owner、且 PRIMARY agent 与本次 spawn 目标一致的既有 `kind=spawn` 子会话；任一不符 fail closed（`SPAWN_TARGET_*`），不创建新 session。
+- `targetSessionId` 必须指向同一 root tree、同一 workspace、同一 owner、
+  且首个 default TO Agent principal 与本次 spawn 目标一致的既有 `kind=spawn` 子会话；
+  任一不符 fail closed（`SPAWN_TARGET_*`），不创建新 session。
 - fan-out 上限只看树级 `delegation_policy.maxCount`；“一 Run 一 child”硬限制已移除。
 - parent 侧 `awaiting_child_*` 仍是兼容锚点（V191）；多 child join 的完整集合由 V260
   `chat_run_child_joins` 投影承载。只有所有 child 都进入终态并完成投影后，parent 才回到

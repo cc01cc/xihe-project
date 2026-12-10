@@ -685,7 +685,6 @@ watch(isMobileViewport, (mobile) => {
                             v-if="sessionId"
                             ref="chatPanelRef"
                             :session-id="sessionId"
-                            tool-mode="workspace"
                             :is-mobile="isMobileViewport"
                             :auto-focus-members="!isMobileViewport"
                             @open-context-panel="handleOpenContextPanel"

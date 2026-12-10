@@ -132,12 +132,12 @@ Go 与 MoonBit 的 Control Plane 实现是仍在推进中的部分研究轨，�
 
 | 能力域 | 状态 | 现在可用 | 主要边界 | 详见 |
 |---|---|---|---|---|
-| 会话与多主体协作 | 有限制 | 多会话管理、消息归因、参与者与 `@` 提及、Judge、子会话委派 | 委派不跨工作区/实例 | DEV-017、DEV-039 |
-| 权限、审批与审计 | 可用 | JWT 多用户认证、Agent principal 身份与归属、默认 deny、allow/ask/deny、checkpoint 与 revert | 创建、绑定、使用三段独立授权 | DEV-024、DEV-037、DEV-040 |
-| 模型出口、工具与流式 | 有限制 | CP 代发、请求模板、MCP 反代、SSE；宿主后端无长驻 stdio MCP | 模板只改请求体；MCP 不收 `mcp-session-id` | DEV-013 §2.3、DEV-016 |
-| 上下文与 Agent 能力 | 有限制 | memory / skills 模型槽位、Skills 绑定与资源页、嵌套 AGENTS.md JIT | memory 无向量检索、被动写入默认关闭；skills candidate 不注入 | DEV-013、DEV-017 |
+| 会话与多主体协作 | 有限制 | 多会话管理、消息归因、参与者与 `@` 提及、Judge、子会话委派、按 Agent 会话授予 | 委派不跨工作区/实例 | DEV-017、DEV-039 |
+| 权限、审批与审计 | 可用 | JWT 多用户认证、Agent principal 身份与归属、默认 deny、allow/ask/deny、会话授予、checkpoint 与 revert | 创建、绑定、使用三段独立授权 | DEV-024、DEV-037、DEV-040 |
+| 模型出口、工具与流式 | 有限制 | CP 代发、请求模板、MCP / 工具 / Skill / 凭据的会话授予、MCP 反代、SSE | 每会话单一 `workingRoot`，不按根多选 | DEV-013 §2.3、DEV-016 |
+| 上下文与 Agent 能力 | 有限制 | 每 Run 冻结 Skill 目录并与 `skill_read` 同层、memory 槽位、嵌套 AGENTS.md JIT | memory 无向量检索；`toolMode=none` 同时抑制目录与 `skill_read` | DEV-013、DEV-017 |
 | 工作区执行 | 有限制 | `direct_attach` + `windows-mxc` 或 `windows-host` | Docker 后端完全冻结；`windows-host` 只做路径守卫，不是进程沙盒 | DEV-018、DEV-031 |
-| 文件、知识与多模态 | 有限制 | 图片上传、PDF 预览与文本提取、语音 I/O、RAG、Markdown + KaTeX | 未集成 Mermaid 与 OCR；RAG 需 embedding profile | USER-001、DEV-010、DEV-018 |
+| 文件、知识与多模态 | 有限制 | 图片上传、PDF 预览与文本提取、语音 I/O、RAG、Markdown + KaTeX | 未集成 Mermaid 与 OCR；单一 `workingRoot`；RAG 需 embedding profile | USER-001、DEV-010、DEV-018 |
 | UI 与本地化 | 可用 | 三主题、zh-Hans / en 双语、工作区多标签 dock | 布局仅存 localStorage，无服务端持久化 | DEV-010、DEV-011 |
 | 开发、测试与分发 | 进行中 | `mise run dev`、`xihe` CLI、`validate` 与 `validate:full` | 从 `packages/pkg` 构建安装包；NSIS 壳未验证 | DEV-002、DEV-033 |
 

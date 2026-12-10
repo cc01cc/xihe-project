@@ -814,7 +814,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
                 "restricted-parent-" + parentRunId, "restricted-parent-hash", "provider", "model", "workspace", "running");
         restrictedParentRun.setAgentPrincipalId(restricted.getId());
         chatRunRepository.saveAndFlush(restrictedParentRun);
-        sessionGrants.freezeForRun(parentRunId, parentSession.getId().toString());
+        sessionGrants.freezeForRun(parentRunId, parentSession.getId().toString(), restricted.getId());
         fixtureRunIds.add(parentRunId);
         bindPrimaryParticipant(parentSession.getId().toString(), restricted.getId().toString());
         String toolCallId = UUID.randomUUID().toString();
@@ -844,7 +844,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
                 "cross-workspace-parent-" + parentRunId, "cross-workspace-parent-hash",
                 "provider", "model", "workspace", "running");
         chatRunRepository.saveAndFlush(crossWorkspaceRun);
-        sessionGrants.freezeForRun(parentRunId, parentSession.getId().toString());
+        sessionGrants.freezeForRun(parentRunId, parentSession.getId().toString(), null);
         String toolCallId = UUID.randomUUID().toString();
         UUID invocationId = seedInvocation(parentSession.getId().toString(), parentRunId,
                 otherWorkspaceId, userId, toolCallId, "read_file", "{\"path\":\"other.md\"}", "agent");
@@ -995,7 +995,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
                 "parent-" + parentRunId, "parent-hash", "provider", "model", "workspace", "running");
         parentRun.setAgentPrincipalId(principalId);
         chatRunRepository.saveAndFlush(parentRun);
-        sessionGrants.freezeForRun(parentRunId, parentSession.getId().toString());
+        sessionGrants.freezeForRun(parentRunId, parentSession.getId().toString(), principalId);
         fixtureRunIds.add(parentRunId);
         bindPrimaryParticipant(parentSession.getId().toString(), principalId.toString());
         String toolCallId = UUID.randomUUID().toString();

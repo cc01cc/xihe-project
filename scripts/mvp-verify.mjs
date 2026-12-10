@@ -9,7 +9,8 @@
  *
  * 行集只来自 milestones：MVP、M0–M4 gate、W1–W5 验收维度；A1–A5 与 `W4'`
  * 已退役，不再出现在输出里。证据目录按 `evidence/YYYY-MM-DD-*` 动态发现，
- * 不写死任何单日目录。
+ * 不写死任何单日目录。W3/W4 接受统一验收根（如 `accept-current-head`）：
+ * 发现按产物而非目录名，避免统一根不含 w3/w4 主题词时继续读旧证据。
  *
  * 判据：
  * - W1：journey-result.json 的 failure=null 且 checks 全 pass；
@@ -520,19 +521,31 @@ function gateEvidenceCheck(gate, rootDir) {
 }
 
 function dimensionEvidencePaths(base, id) {
+  const readManifest = (dir, name) => {
+    const file = join(dir, name);
+    if (!existsSync(file)) return null;
+    try {
+      return JSON.parse(readFileSync(file, "utf8"));
+    } catch {
+      return null;
+    }
+  };
+  const isW4Manifest = (dir) => {
+    const manifest = readManifest(dir, W4_MANIFEST);
+    if (!manifest) return false;
+    const isW5Shape = Array.isArray(manifest.reviewedFaces) && manifest.w4Evidence;
+    return !isW5Shape && Boolean(manifest.realRun || manifest.screenshots);
+  };
+  const isW5Manifest = (dir) => {
+    const manifest = readManifest(dir, W4_MANIFEST);
+    return Boolean(manifest && Array.isArray(manifest.reviewedFaces) && manifest.w4Evidence);
+  };
   const artifactByDimension = {
     W1: (dir) => existsSync(join(dir, "journey-result.json")),
     W2: (dir) => existsSync(join(dir, "faces.json")),
-    W5: (dir) => {
-      const file = join(dir, "human-review.json");
-      if (!existsSync(file)) return false;
-      try {
-        const manifest = JSON.parse(readFileSync(file, "utf8"));
-        return Array.isArray(manifest.reviewedFaces) && manifest.w4Evidence;
-      } catch {
-        return false;
-      }
-    },
+    W3: (dir) => Boolean(findLatestRun(dir)),
+    W4: isW4Manifest,
+    W5: isW5Manifest,
   };
   const evidenceDir = join(base, "evidence");
   for (const name of listDatedEvidence(base)) {

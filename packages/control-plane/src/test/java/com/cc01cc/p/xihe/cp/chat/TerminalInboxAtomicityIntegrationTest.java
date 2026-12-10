@@ -740,6 +740,8 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         ChatSubmissionService.SpawnAuthorization authorization = new ChatSubmissionService.SpawnAuthorization(
                 spawnAuthorizationBody("child instruction"), null, null);
         int sessionsBefore = totalSessionRows();
+        int spawnRunsBefore = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM chat_runs WHERE origin = 'spawn'", Integer.class);
 
         assertTrue(terminalService.terminalize(
                 request(parent, "succeeded", "success", null, ChatRunTerminalService.TerminalSource.STREAM))
@@ -770,7 +772,7 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
             executor.shutdownNow();
         }
 
-        assertEquals(0, jdbcTemplate.queryForObject(
+        assertEquals(spawnRunsBefore, jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM chat_runs WHERE origin = 'spawn'", Integer.class),
                 "a rejected spawn must leave zero child ChatRun rows");
         assertEquals(sessionsBefore, totalSessionRows(),
@@ -886,6 +888,7 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         RunFixture child = createRun(childSession);
         String assistantMessageId = UUID.randomUUID().toString();
         ChatRun updatedChild = chatRunRepository.findById(child.run().getId()).orElseThrow();
+        updatedChild.setOrigin(ChatRun.ORIGIN_SPAWN);
         updatedChild.setAssistantMessageId(assistantMessageId);
         // PLAN-0464 T2.1: the waiting link lives on the child run row.
         updatedChild.setWaitingOnRunId(parent.run().getId().toString());

@@ -165,7 +165,8 @@ public class WorkspacelessDefaultRoster {
             throw new IllegalArgumentException("unknown role: " + role);
         }
         String wake = entry.path("wakePolicy").asText(SessionParticipant.WAKE_MENTION);
-        String respond = entry.path("respondPolicy").asText(SessionParticipant.RESPOND_WHEN_MENTIONED);
+        String respond = entry.path("respondPolicy").asText(
+                SessionParticipant.defaultRespondPolicy(role));
         SessionParticipant row = new SessionParticipant(sessionId, kind, principalId, role, orderIndex,
                 wake, respond);
         row.setDeliveryDefaults(SessionParticipantDeliveryDefaults.normalize(defaults));

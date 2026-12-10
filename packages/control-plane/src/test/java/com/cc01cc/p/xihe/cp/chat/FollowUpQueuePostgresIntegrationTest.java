@@ -255,7 +255,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                     "test-provider", "test-model", item.getToolMode(),
                     session.getProviderConnectionId(), session.getConnectionRevision(),
                     "follow-up-test-lease", UUID.randomUUID().toString(), item.getContent(), "[]",
-                    context.attachments().fileIds());
+                    context.attachments().fileIds(), null);
             childMessageId.set(created.userMessage().getId());
 
             assertTrue(chatRunRepository.findById(UUID.fromString(childRunId)).isPresent());
@@ -1081,7 +1081,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                 "test-provider", "test-model", item.getToolMode(),
                 session.getProviderConnectionId(), session.getConnectionRevision(),
                 "follow-up-test-lease", UUID.randomUUID().toString(), item.getContent(), "[]",
-                context.attachments().fileIds());
+                context.attachments().fileIds(), null);
         return new FollowUpQueueService.ChildAdmission(
                 created.run().getId(), created.userMessage().getId());
     }

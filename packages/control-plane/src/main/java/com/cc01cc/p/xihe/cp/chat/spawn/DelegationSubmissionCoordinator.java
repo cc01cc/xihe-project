@@ -233,6 +233,12 @@ public class DelegationSubmissionCoordinator {
                         parentSession.getId(), parentSession.getKind(), parentRun.getBudgetConsumed()),
                 childSession.getConfigSnapshot());
         sessionParticipantService.ensureDefaultToParticipant(childSession.getId(), agentPrincipalId);
+        String childResponderParticipantId = sessionParticipantService
+                .participantIdForPrincipal(childSession.getId(), UUID.fromString(agentPrincipalId))
+                .map(UUID::toString)
+                .orElseThrow(() -> new CpApiException(org.springframework.http.HttpStatus.CONFLICT,
+                        "PARTICIPANT_NOT_FOUND",
+                        "The delegated Run target is not a participant of its Session"));
 
         String requestId = UUID.randomUUID().toString();
         String childRunId = UUID.randomUUID().toString();
@@ -241,7 +247,8 @@ public class DelegationSubmissionCoordinator {
                 parentRun.getUserId(), parentRun.getWorkspaceId(), childBranchId, idempotencyKey,
                 requestHash, parentRun.getProvider(), parentRun.getModel(), parentRun.getToolMode(),
                 parentRun.getProviderConnectionId(), parentRun.getConnectionRevision(), null, requestId,
-                task, "[]", List.of(), null, false, Message.VISIBILITY_USER, null,
+                task, "[]", List.of(), childResponderParticipantId, false,
+                Message.VISIBILITY_USER, null,
                 null, null);
         ChatRun childRun = created.run();
         childRun.setWaitingOnRunId(parentRun.getId().toString());

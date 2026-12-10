@@ -129,7 +129,8 @@ Each layer owns one question: **atoms decide "what may be done", resources decid
 
 The UI uses three words and keeps member relations separate from authorization bundles:
 
-- **Member role**: `OWNER` / `PRIMARY` / `AGENT` / `HUMAN`, answering "who".
+- **Member role**: workspace member `OWNER` / `EDITOR` / `VIEWER`; stored session-participant role `MEMBER` / `GUARD`
+  (`OWNER` is derived from `sessions.user_id`); participant kind `HUMAN` / `AGENT`. Answers "who".
 - **Grant preset**: the grant preset bound to a subject, answering "what may it do".
 - **Permission atom**: `(actionClass, resource)`, the smallest grantable unit.
 

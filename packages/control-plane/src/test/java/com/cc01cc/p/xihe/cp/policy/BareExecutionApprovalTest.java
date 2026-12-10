@@ -127,6 +127,9 @@ class BareExecutionApprovalTest extends AbstractReusableIntegrationTest {
     @Autowired
     private McpInvocationService mcpInvocationService;
 
+    @Autowired
+    private com.cc01cc.p.xihe.cp.service.SessionGrantService sessionGrantService;
+
     private String userId;
     private String workspaceId;
     private String sessionId;
@@ -334,6 +337,7 @@ class BareExecutionApprovalTest extends AbstractReusableIntegrationTest {
                 "workspace", "running");
         run.setAgentPrincipalId(principalId);
         chatRunRepository.save(run);
+        sessionGrantService.freezeForRun(runId, sessionId, principalId);
         createAgentToolCall(writeBody("bare.md"));
 
         Workspace workspace = workspaceRepository.findById(UUID.fromString(workspaceId)).orElseThrow();

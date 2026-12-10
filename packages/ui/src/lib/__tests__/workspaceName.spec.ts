@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { shortId } from "../shortId";
-import { SEEDED_DEFAULT_WORKSPACE_NAME, workspaceDisplayName } from "../workspaceName";
+import {
+    SEEDED_DEFAULT_WORKSPACE_DESCRIPTION,
+    SEEDED_DEFAULT_WORKSPACE_NAME,
+    workspaceDisplayDescription,
+    workspaceDisplayName,
+} from "../workspaceName";
 
 const WORKSPACE_ID = "55555555-5555-4555-8555-555555555555";
 
@@ -35,5 +40,18 @@ describe("workspaceDisplayName（task-1753）", () => {
     it("没有 id 时返回空串，不伪造上下文", () => {
         expect(workspaceDisplayName(null, null)).toBe("");
         expect(workspaceDisplayName(undefined, "")).toBe("");
+    });
+});
+
+describe("workspaceDisplayDescription（task-2217）", () => {
+    it("localizes the seeded default description without changing other text", () => {
+        expect(
+            workspaceDisplayDescription(SEEDED_DEFAULT_WORKSPACE_DESCRIPTION, "本地化描述"),
+        ).toBe("本地化描述");
+        expect(workspaceDisplayDescription(SEEDED_DEFAULT_WORKSPACE_DESCRIPTION)).toBe(
+            SEEDED_DEFAULT_WORKSPACE_DESCRIPTION,
+        );
+        expect(workspaceDisplayDescription("  研发空间  ", "本地化描述")).toBe("研发空间");
+        expect(workspaceDisplayDescription(null, "本地化描述")).toBe("");
     });
 });

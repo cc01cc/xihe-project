@@ -130,7 +130,8 @@ doc_type: standard
 
 界面只使用三层词，不把成员关系与授权包混写：
 
-- **成员角色**：`OWNER` / `PRIMARY` / `AGENT` / `HUMAN`，回答“是谁”。
+- **成员角色**：工作区成员 `OWNER` / `EDITOR` / `VIEWER`；会话参与者存储角色 `MEMBER` / `GUARD`
+  （`OWNER` 从 `sessions.user_id` 派生）；参与者类型 `HUMAN` / `AGENT`。回答“是谁”。
 - **授权预设**：主体绑定的 grant preset，回答“能做什么”。
 - **权限原子**：`(actionClass, resource)`，最小可授予项。
 

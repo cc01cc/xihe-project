@@ -6,11 +6,13 @@ import Loader2 from "@/components/MotionStateIcon.vue";
 
 import { formatFileSize } from "../../lib/fileSize";
 import { validateField } from "../../lib/formValidation";
+import { humanizeTechnicalToken } from "../../lib/settingsDisplayLabels";
 import type { InstanceCredential } from "../../services/instanceResources";
 import type { useInstanceMcpRuntime } from "./useInstanceMcpRuntime";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardContent } from "../ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible";
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -69,6 +71,64 @@ const {
 } = props.runtime;
 const credentialOptions = computed(() => props.credentials);
 const NODE_PROXY_MODES = ["system", "custom", "direct"] as const;
+const NODE_RUNTIME_STATE_KEYS: Record<string, string> = {
+    not_installed: "stateNotInstalled",
+    downloading: "stateDownloading",
+    verifying: "stateVerifying",
+    installing: "stateInstalling",
+    installed: "stateInstalled",
+    invalid: "stateInvalid",
+    failed: "stateFailed",
+};
+const NODE_RUNTIME_SOURCE_KEYS: Record<string, string> = {
+    official: "sourceOfficial",
+    mirror: "sourceMirror",
+};
+const NODE_RUNTIME_ERROR_KEYS: Record<string, string> = {
+    NODE_RUNTIME_MISSING: "errorMissing",
+    NODE_RUNTIME_INSTALL_BUSY: "errorInstallBusy",
+    NODE_RUNTIME_DOWNLOAD_FAILED: "errorDownloadFailed",
+    NODE_RUNTIME_CHECKSUM_MISMATCH: "errorChecksumMismatch",
+    NODE_RUNTIME_ARCHIVE_INVALID: "errorArchiveInvalid",
+    NODE_RUNTIME_PROBE_FAILED: "errorProbeFailed",
+    NODE_RUNTIME_UNINSTALL_FAILED: "errorUninstallFailed",
+    NODE_RUNTIME_COMMAND_UNSUPPORTED: "errorCommandUnsupported",
+};
+const nodeRuntimeCopy = (key: string, params?: Record<string, unknown>) =>
+    t(`settings.instanceResources.mcp.nodeRuntime.${key}`, params ?? {});
+
+const nodeRuntimeStateLabel = computed(() => {
+    const raw = nodeRuntimeState.value;
+    const key = NODE_RUNTIME_STATE_KEYS[raw];
+    return key
+        ? nodeRuntimeCopy(key)
+        : nodeRuntimeCopy("stateUnknown", { value: humanizeTechnicalToken(raw) });
+});
+const nodeRuntimeSourceLabel = computed(() => {
+    const raw = nodeRuntime.value?.sourceKind ?? "";
+    if (!raw) return "—";
+    const key = NODE_RUNTIME_SOURCE_KEYS[raw.toLowerCase()];
+    return key
+        ? nodeRuntimeCopy(key)
+        : nodeRuntimeCopy("sourceUnknown", { value: humanizeTechnicalToken(raw) });
+});
+const nodeRuntimePathLabel = computed(() => {
+    if (nodeRuntime.value?.pathIsolated === true) return nodeRuntimeCopy("pathIsolated");
+    if (nodeRuntime.value?.pathIsolated === false) return nodeRuntimeCopy("pathNotIsolated");
+    return "—";
+});
+const nodeRuntimeErrorCopy = computed(() => {
+    const code = nodeRuntime.value?.errorCode;
+    if (!code) return "";
+    const key = NODE_RUNTIME_ERROR_KEYS[code];
+    return key ? nodeRuntimeCopy(key) : nodeRuntimeCopy("errorUnknown", { code });
+});
+const nodeRuntimeTechnicalDetail = computed(() => {
+    const code = nodeRuntime.value?.errorCode;
+    if (!code) return "";
+    const detail = nodeRuntime.value?.errorDetail?.trim();
+    return detail ? `${code}: ${detail}` : code;
+});
 
 function credentialLabel(credentialId: string | null): string {
     if (!credentialId) return t("settings.instanceResources.mcp.credentialUnbound");
@@ -107,7 +167,7 @@ function proxyModeLabel(mode: (typeof NODE_PROXY_MODES)[number]): string {
                             class="font-mono font-normal"
                             data-testid="instance-node-runtime-state"
                         >
-                            {{ nodeRuntimeState }}
+                            {{ nodeRuntimeStateLabel }}
                         </Badge>
                         <Loader2
                             v-if="nodeRuntimeBusy || nodeRuntimeSubmitting"
@@ -180,38 +240,65 @@ function proxyModeLabel(mode: (typeof NODE_PROXY_MODES)[number]): string {
                 class="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-1 text-xs"
                 data-testid="instance-node-runtime-readings"
             >
-                <dt class="text-muted-foreground">{{ t("settings.importSize") }}</dt>
+                <dt class="text-muted-foreground">
+                    {{ nodeRuntimeCopy("labelDownloadSize") }}
+                </dt>
                 <dd>{{ formatFileSize(nodeRuntime?.downloadBytes ?? 0) }}</dd>
-                <dt class="text-muted-foreground">{{ t("settings.mcpCatalog.runtime") }}</dt>
+                <dt class="text-muted-foreground">
+                    {{ nodeRuntimeCopy("labelRuntimeVersion") }}
+                </dt>
                 <dd class="break-all font-mono">
                     {{ nodeRuntime?.probedVersion ?? nodeRuntime?.version ?? "—" }}
                 </dd>
-                <dt class="text-muted-foreground">PATH</dt>
-                <dd>
-                    <code>{{ nodeRuntime?.pathIsolated ?? "—" }}</code>
-                </dd>
-                <dt class="text-muted-foreground">installDir</dt>
+                <dt class="text-muted-foreground">
+                    {{ nodeRuntimeCopy("labelPathIsolation") }}
+                </dt>
+                <dd>{{ nodeRuntimePathLabel }}</dd>
+                <dt class="text-muted-foreground">
+                    {{ nodeRuntimeCopy("labelInstallDir") }}
+                </dt>
                 <dd class="break-all font-mono">{{ nodeRuntime?.installDir ?? "—" }}</dd>
-                <dt class="text-muted-foreground">NODE_EXE</dt>
+                <dt class="text-muted-foreground">
+                    {{ nodeRuntimeCopy("labelExecutable") }}
+                </dt>
                 <dd class="break-all font-mono">{{ nodeRuntime?.executablePath ?? "—" }}</dd>
-                <dt class="text-muted-foreground">source</dt>
+                <dt class="text-muted-foreground">{{ nodeRuntimeCopy("labelSource") }}</dt>
                 <dd class="break-all font-mono">
-                    {{ nodeRuntime?.sourceKind ?? "—" }}
+                    {{ nodeRuntimeSourceLabel }}
                     ·
                     {{ nodeRuntime?.source ?? "—" }}
                 </dd>
-                <dt class="text-muted-foreground">installedBytes</dt>
+                <dt class="text-muted-foreground">
+                    {{ nodeRuntimeCopy("labelInstalledBytes") }}
+                </dt>
                 <dd>{{ formatFileSize(nodeRuntime?.installedBytes ?? 0) }}</dd>
             </dl>
 
-            <p
+            <div
                 v-if="nodeRuntime?.errorCode"
                 data-testid="instance-node-runtime-error"
                 class="rounded-md border border-destructive/30 bg-background px-3 py-2 text-xs text-destructive"
+                role="alert"
             >
-                <code>{{ nodeRuntime.errorCode }}</code>
-                <span v-if="nodeRuntime.errorDetail"> · {{ nodeRuntime.errorDetail }}</span>
-            </p>
+                <p>{{ nodeRuntimeErrorCopy }}</p>
+                <Collapsible v-if="nodeRuntimeTechnicalDetail">
+                    <CollapsibleTrigger as-child>
+                        <button
+                            type="button"
+                            class="mt-1 text-xs text-muted-foreground underline underline-offset-2"
+                            data-testid="instance-node-runtime-error-detail-toggle"
+                        >
+                            {{ t("errors.technicalDetail") }}
+                        </button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent>
+                        <pre
+                            class="mt-1 max-h-32 overflow-auto rounded border bg-muted/40 p-2 font-mono text-[11px] whitespace-pre-wrap break-all text-muted-foreground"
+                            data-testid="instance-node-runtime-error-detail-body"
+                            >{{ nodeRuntimeTechnicalDetail }}</pre>
+                    </CollapsibleContent>
+                </Collapsible>
+            </div>
 
             <section
                 data-testid="instance-node-download-proxy"

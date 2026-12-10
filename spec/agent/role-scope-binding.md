@@ -34,7 +34,7 @@ CP 是授权决定和 durable 身份的权威。Chat admission 时 CP 从请求�
 | effective run configuration | CP | 只消费授权后下发的配置值，不反推 role/scope |
 | tool call identity | Agent/CP | 通过 `runId`/`toolCallId` 关联；CP 重新判权 |
 
-此映射不是要求 CP→Agent 携带 principal/role/scope 等 authority-bearing 字段。公开 Chat 不接受客户端 `agentPrincipalId`（wire 字段已由 PLAN-0689 删除）；CP admission 按显式 TO > `@` > `session_participants` PRIMARY 解析本 run 回应者并落 `chat_runs.agent_principal_id`。Agent 内部请求必须通过 Run/ToolCall 关联由 CP 反查身份。
+此映射不是要求 CP→Agent 携带 principal/role/scope 等 authority-bearing 字段。公开 Chat 不接受客户端 `agentPrincipalId`（wire 字段已由 PLAN-0689 删除）；CP admission 按显式 `toParticipantIds`（或正文 `@`）与会话 default TO 集合解析本 run 回应者并落 `chat_runs.agent_principal_id`；没有默认 TO 时不按角色回落。Agent 内部请求必须通过 Run/ToolCall 关联由 CP 反查身份。
 
 ## 规范条款
 
@@ -95,10 +95,12 @@ flowchart LR
    同一 `(roleId, subject)` 重复绑定 ⇒ 409 `ROLE_BINDING_EXISTS`；不可见角色/技能/主体 ⇒ **404**（not-区分，不泄露存在性）。
 5. **即时生效**：绑定/解绑 MUST 在**同一事务内**重物化该主体的 grants（复用 `RoleGrantMaterializer.materializeSubject` 路径），
    使该 agent **新会话**的能力判定立即按新绑定生效；不得依赖缓存过期或后台任务。
-   **cap 是硬上限**：agent 的工作区 cap（`WorkspaceAgent.permissionsSnapshot`，
-   会话创建时写入 `agent_permissions_snapshot`）是授权交集的一环——绑定角色若含**超出该 cap** 的原子，
-   该原子实际不会被允许。因此绑定入口 MUST **fail-closed**：含超限原子 ⇒ **409 `ROLE_BINDING_EXCEEDS_CAP`**，
-   `detail` 只列超限原子名；**不得**先返回 201 再静默无效。"即时生效"仅指 cap 内的原子；
+    **cap 是硬上限**：agent 的工作区 cap（`WorkspaceAgent.permissionsSnapshot`）是授权交集的一环；
+    会话级天花板由该会话 default TO 主体及每个祖先 hop 的当前 workspace binding cap 派生（V193 已删
+    `sessions.agent_permissions_snapshot`），成员级 `sessionPermission` 只能再收窄。
+    绑定角色若含**超出该 cap** 的原子，该原子实际不会被允许。因此绑定入口 MUST **fail-closed**：
+    含超限原子 ⇒ **409 `ROLE_BINDING_EXCEEDS_CAP`**，`detail` 只列超限原子名；**不得**先返回 201 再静默无效。
+    "即时生效"仅指 cap 内的原子；
    让 cap 随绑定扩展是产品语义变更（B 类），不在本面内做。
 6. **技能绑定（v1）**：复用 `skill_bindings`（`subject_type='agent_principal'`，嵌套端点写入
    `scope_type='instance'`、`scope_id=null`，即"该 agent 全局可用"）；技能定义不可见 ⇒ 404，重复 ⇒ 409。

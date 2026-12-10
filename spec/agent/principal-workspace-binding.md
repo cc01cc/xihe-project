@@ -1,17 +1,17 @@
 # Agent principal 与 Workspace 绑定
 
 > 契约状态：`active`  
-> amendment 承接：PLAN-0680（2026-11-07 登记并落章：技能绑定写入面双轴——workspace 轴仅授本工作区原子、服务端定档；新章见下方「技能绑定双轴」，既有正文条款未改）；PLAN-0689（2026-11-07：删除 Session 级主体列（`sessions.agent_principal_id`，V133/A7）；`agent_permissions_snapshot` 保留为 PRIMARY 绑定时 cap；Session 身份绑定 = `session_participants` PRIMARY，Chat 不再接受 per-run `agentPrincipalId`）  
+> amendment 承接：PLAN-0680（2026-11-07 登记并落章：技能绑定写入面双轴——workspace 轴仅授本工作区原子、服务端定档；新章见下方「技能绑定双轴」，既有正文条款未改）；PLAN-0689（2026-11-07：删除 Session 级主体列（`sessions.agent_principal_id`，V133/A7）；Session 身份改由 `session_participants` 名册承载，Chat 不再接受 per-run `agentPrincipalId`）；task-2197（2026-12-10：删除单值主参与者角色与会话 cap 副本（V295/V193）；默认 TO 为 0..N 集合）  
 > 实现状态：`partial`（PLAN-0374 principal/Workspace binding、T3.1b/T3.3、V5/V6/V7 已验收；**scope 三档 `PERSONAL`/`WORKSPACE`/`INSTANCE` 与三段授权由 PLAN-0622 承接，尚未实现**；fork/branch producer 归 PLAN-0409/0410，Agent 铸造/多层审批后置）
 > Profile：`security`  
 > Owner：PLAN-0374（canonical binding；spawn caller amendment per PLAN-0407 #53）；scope 三档与三段授权 amendment per PLAN-0622；技能绑定双轴 amendment per PLAN-0680  
 > 消费者：CP 授权/Session/Chat admission、Workspace Agent 管理 API、UI Agent 管理与 Session 选择、PLAN-0407/0409/0410、PLAN-0622/0623  
 > 来源：PLAN-0374（2026-09-23 G2 已冻结入 PLAN-0407 承接，执行中；本地稿 `plans/PLAN-0374-XH-agent-workspace-scope/spec/agent/principal-workspace-binding.md`）  
-> 更新日期：2026-11-07
+> 更新日期：2026-12-10
 
 ## 范围
 
-Agent 独立主体（`agent_principals`）、Workspace 绑定 cap（`workspace_agents`）、Session 身份绑定（`session_participants` PRIMARY；PLAN-0689 A7/V133 已删 `sessions.agent_principal_id`，`agent_permissions_snapshot` 保留为 PRIMARY 绑定时刻冻结的 cap），以及创建/绑定/撤销 API 与 UI 的授权、审计和失败语义。
+Agent 独立主体（`agent_principals`）、Workspace 绑定 cap（`workspace_agents`）、Session 参与者名册（`session_participants`；存储角色仅 `MEMBER`/`GUARD`，`OWNER` 由 `sessions.user_id` 派生），以及创建/绑定/撤销 API 与 UI 的授权、审计和失败语义。会话级授权天花板由 default TO 主体与祖先 hop 的当前 workspace binding cap 派生，不再有 per-session cap 副本。
 
 ## 非目标
 
@@ -27,7 +27,7 @@ Agent 独立主体（`agent_principals`）、Workspace 绑定 cap（`workspace_a
 |---|---|---|
 | `agent_principals` | `id, name, origin, template_id?, template_snapshot?, created_by_user_id, agent_owner_user_id, accepts_delegation, disabled_at` | 主体稳定；创建来源不等于 Owner；新建冻结配置 |
 | `agent_templates`（独立表） | `preset_id` 引用同 scope 的 `agent_template_presets`；`scope` 取 `instance / workspace-default / user / workspace` | 一个模板可建多个 principal；修改不回溯既有 snapshot；不存 provider secret |
-| `sessions` | `agent_permissions_snapshot JSONB NULL` | 会话身份由 `session_participants` PRIMARY 承载；`agent_principal_id` 已由 V133 删除。snapshot 是 PRIMARY 绑定时刻冻结的 instance cap；Agent ChatRun 的 Session 必须有 PRIMARY 与 cap；`user_id` 仅 owner/visibility，不授权 Agent；每 Session 一个 Workspace |
+| `sessions` | `user_id` | 会话身份与目标由 `session_participants` 表达；`sessions.agent_principal_id` 与 `sessions.agent_permissions_snapshot` 已分别由 V133/V193 删除。`user_id` 仅 owner/visibility，不授权 Agent；每 Session 一个 Workspace |
 | `workspace_agents` | PK `(principal_id, workspace_id)`，`permissions_snapshot JSONB NOT NULL`，双 FK RESTRICT | 该 Workspace 的 binding cap；principal grants 子集 |
 
 principal grants、Workspace binding cap、Session instance cap 是三个独立约束面；不引入 `users.type` Agent 身份或 polymorphic membership。
@@ -128,7 +128,7 @@ task-1912/1913 承接；独立 `agent_templates` 表与 UI 选择器由 task-191
 
 - `PERSONAL` / `WORKSPACE` / `INSTANCE` 三档标注的是「这是谁的主体、默认给谁用」（列在 `agent_principals.scope`，属**归属/可见性**标注）；
 - **它不授予任何 permission 原子**。主体的有效范围来自**绑定的位置**：`workspace_agents` 行（在哪用）× 该主体的 grants ∩ binding cap（允许什么）；
-- 因此禁止把 `principal.scope` 读作 authorization scope（也不是 OAuth/provider scope）；「INSTANCE 档可全实例用」只描述**可被发现/可绑**，不描述「权限更大」——INSTANCE 主体的动作仍受其自身 grants 与 Session cap 收口。
+- 因此禁止把 `principal.scope` 读作 authorization scope（也不是 OAuth/provider scope）；「INSTANCE 档可全实例用」只描述**可被发现/可绑**，不描述「权限更大」——INSTANCE 主体的动作仍受其自身 grants 与会话 default TO 主体的当前 workspace binding cap 收口。
 
 | scope | 谁创建 | 可见 / 可用 | 绑定要求 | 禁用权 |
 |---|---|---|---|---|
@@ -152,7 +152,7 @@ task-1912/1913 承接；独立 `agent_templates` 表与 UI 选择器由 task-191
 
 1. 三个创建 action 与绑定 action **默认 deny、彼此独立**，不得别名合并，也不得由 `CREATE_ACCOUNT`/模板写权限隐式覆盖（沿用本 SPEC 条款 #4）。
 2. `PERSONAL` 绑定必须 owner 本人执行（`owner_user_id ==` 绑定操作者），否则拒绝——防止 A 把 B 的私有主体带进 Workspace。
-3. `INSTANCE` 档无需绑定，但**使用仍受 cap 与 Session cap 收口**；「无需绑定」不等于「不受限」。
+3. `INSTANCE` 档无需绑定，但**使用仍受 cap 与会话 default TO 主体的当前 workspace binding cap 收口**；「无需绑定」不等于「不受限」。
 4. 授权判定仍唯一由 `GrantAuthorizationService` 内核承担；本 SPEC 不建第二裁决点。
 
 ## 技能绑定双轴（PLAN-0680 增补，实现状态 `partial`）
@@ -211,13 +211,13 @@ task-1912/1913 承接；独立 `agent_templates` 表与 UI 选择器由 task-191
 
 ## 规范条款与不变式
 
-1. Agent action 判定 = principal grants ∩ 当前 Workspace binding cap ∩ Session cap ∩ spawn ancestor 链上每个 Session cap；fork 不沿 spawn ancestor 链（fork 是授权 root）。任一环缺失/撤销/非法路径 fail-closed。
+1. Agent action 判定 = principal grants ∩ 当前 Workspace binding cap ∩ 会话 default TO 主体与每个 spawn ancestor hop 的当前 Workspace binding cap ∩ 成员 `sessionPermission`（只能收窄）；fork 不沿 spawn ancestor 链（fork 是授权 root）。任一环缺失/撤销/非法路径 fail-closed。
 2. `user_id` 不参与 Agent grants；user-only 路径与 Agent 路径互不替代，WorkspaceUser 成员关系与 WorkspaceAgent binding 独立生效。
 3. cap 写入 subset 判据：actionClass 一致；ceiling resource `*` 可覆盖具体 resource，其余 resource pattern 必须全等；不推断一般 glob 包含。写入同时受操作者当前 grants 与 principal grants 限定。
 4. `CREATE_ACCOUNT`、`CREATE_TEMPLATE`、`MANAGE_WORKSPACE_AGENTS` 是三个独立授权 action，默认 deny，不得别名合并或由模板 config 写权限替代。人类 USER 的 `CREATE_ACCOUNT`/`MANAGE_WORKSPACE_AGENTS` 授予只经 PLAN-0585 管理员最小写面（`GET/PATCH /api/v1/principal-grants/{username}`）：仅 instance ADMIN 可调用，允许 self-grant（响应不含 `self` 字段，仅审计记 `self=true`），写只落该 USER 的 `source='direct'` 行（`uq_grants_direct_subject`），**不改 `source='default'` 默认集**；`CREATE_TEMPLATE` 不在该写面（仍无授予路径）。
 5. CP internal spawn service route（`POST /internal/v1/agents/spawn`）仅认 service Bearer；请求严格 `{parentRunId, toolCallId}`，principal/owner/workspace/tool 由 durable parent run + 匹配的 MCP invocation（`source='agent'`、`run_id=parentRunId`、`tool_call_id`）派生；忽略/拒绝任何注入字段（400/401/403/404/409）。该 route 不是 Agent 的 tool caller。
 6. Agent 生产 spawn caller 必须是 CP logical MCP endpoint 发布的 CP-owned `spawn_agent` tool；`LCToolAdapter` 以 LangChain callback `run_manager.run_id` 贯通 EventStore、Agent SSE 和 MCP `X-Tool-Call-Id` header。provider ToolMessage ID 仅是 LangGraph 内部关联，不作为 CP MCP invocation key。CP 在 grant/approval gate 后本地派发，禁止 Agent 直调 internal spawn route。
-7. `POST /api/v1/sessions` 必须显式 `agentPrincipalId` 并校验 binding；创建时在同一事务写入 `session_participants` PRIMARY 行（PLAN-0689 起会话不再有主体列）。Chat admission 只接受已有 PRIMARY 的 Session，**无 lazy-create、无 principal-null 占位首绑**；Chat 请求 MUST NOT 携带 per-run `agentPrincipalId`（wire 字段已删），回应者由显式 TO > `@` > PRIMARY 解析并落 `chat_runs.agent_principal_id`。PRIMARY 行不可移除/更换（409）。
+7. `POST /api/v1/sessions` 可显式携带 `agentPrincipalId`，也可省略后按 agent-config 默认链解析；给定或解析到的主体 MUST 通过 active binding 校验，并写成一条普通 `MEMBER` 行 + `delivery_defaults=['to']`（task-2197 起没有单值主角色）。Chat admission **无 lazy-create、无 principal-null 占位首绑**；Chat 请求 MUST NOT 携带 per-run `agentPrincipalId`（wire 字段已删），目标由 `toParticipantIds` 或 default TO 集合表达；run 解析不到 active Agent principal 时 fail closed（`AGENT_PRINCIPAL_MISSING`），不按角色回落。参与者行可按策略编辑/停用，MUST NOT 维护一条不可移除的单一角色行。
 8. 每项变更写 `audit_logs`（`agent_principal_created`、`workspace_agent_bound`/`workspace_agent_cap_updated`/`workspace_agent_unbound`，以及授权写面的 `principal_grant_added`/`principal_grant_removed`），含 actor、authorizationAction、object 与 permission diff；授权行审计以 `resource_id=<目标 userId>` 定位、`workspace_id` 对实例级 `CREATE_ACCOUNT` 为 null、对 `MANAGE_WORKSPACE_AGENTS` 为目标 Workspace；snapshot/API/audit 不含 systemPrompt 原文、provider secret 或 token。
 9. 人类创建账户与创建模板是分离授权/审计的两种操作；可创建权限不得超出操作者当前权限子集。V1 仅 human 执行；Agent 自助与多层审批后置，不得由模板 CRUD、spawn 或 config 写权限旁路。
 
@@ -266,10 +266,12 @@ UI → `POST /api/v1/agent-principals`、`GET/PUT/DELETE /api/v1/workspaces/{id}
 
 ### session-cap-snapshot
 
-- 裁定：`agent_permissions_snapshot` 是 PRIMARY 绑定时刻冻结的 instance cap。
-- 边界：Agent ChatRun 的 Session 必须有 PRIMARY 与 cap；`user_id` 只表达 owner/visibility，不授权 Agent。
+> 历史锚点名保留；现行实现已无 per-session cap 副本（V193）。
+
+- 裁定：会话级授权天花板由 default TO 主体与祖先 hop 的当前 workspace binding cap 派生。
+- 边界：Session 名册表达身份与目标；`user_id` 只表达 owner/visibility，不授权 Agent。
 - 反例：运行期按主体当前 grants 重算会话 cap，或让 snapshot 随 grants 漂移。
-- 被否掉的替代方案：把 snapshot 当活配置——绑定后的权限变更会静默改写已有会话的授权面。
+- 被否掉的替代方案：恢复 per-session cap 副本——它会让授权输入出现第二个事实源。
 
 ### user-partition-owner-access
 

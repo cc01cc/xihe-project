@@ -170,6 +170,7 @@ export const shardMessages = {
         // task-1564 / D-1963：工作区根页只读「概览」。三处明细页（环境/成员/工作台）保持各自权威，
         // 概览只做摘要与指针；名称/描述只读展示，编辑入口跳「设置」。
         overviewNoDescription: "这个工作区还没有描述。",
+        overviewSeededDefaultDescription: "首次启动时自动创建，让第一个会话有可运行的工作区。",
         overviewEditEntry: "编辑名称与描述",
         overviewSeeDetail: "查看明细",
         overviewEnvironmentUnavailable: "读不到环境状态",
@@ -532,6 +533,8 @@ export const shardMessages = {
         mxcRetry: "Retry",
         mxcSourceNotConfigured: "This instance has no MXC download source configured",
         overviewNoDescription: "This workspace has no description yet.",
+        overviewSeededDefaultDescription:
+            "Seeded on first start so the first session has somewhere to run.",
         overviewEditEntry: "Edit name and description",
         overviewSeeDetail: "View details",
         overviewEnvironmentUnavailable: "Environment status unavailable",

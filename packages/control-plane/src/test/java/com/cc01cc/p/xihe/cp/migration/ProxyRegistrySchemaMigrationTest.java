@@ -72,7 +72,7 @@ class ProxyRegistrySchemaMigrationTest {
         assertEquals(3, count("SELECT count(*) FROM proxy_instance_policy"));
         assertEquals(1, count("""
                 SELECT count(*) FROM proxy_instance_policy
-                WHERE exit_kind = 'provider_connection' AND default_selection = 'direct'
+                WHERE exit_kind = 'provider_connection' AND default_selection = 'system'
                   AND allow_direct AND approved_proxy_keys = '{}'::text[]
                 """));
         assertEquals(1, count("""

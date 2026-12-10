@@ -5,15 +5,14 @@ import {
     ApiError,
     api,
     type AgentRoleBinding,
-    type AgentSkillBinding,
     type WorkspaceAgentBinding,
 } from "../../../composables/api";
 import { withErrorCode } from "../../../lib/errorMessages";
-import { selectSkillCandidates } from "../components/agentSkillCandidates";
 import type { AgentsPanelState } from "./agentsPanelState";
 
 /**
- * PLAN-0667 M3：角色 / 技能区块（task-1098 tranche2 外移）。
+ * PLAN-0667 M3：角色区块（task-1098 tranche2 外移）。
+ * 技能绑定只读展示在成员卡；唯一写入入口是组织成员详情。
  */
 export function useAgentsPanelRbac(opts: {
     workspaceId: () => string;
@@ -28,9 +27,7 @@ export function useAgentsPanelRbac(opts: {
         rbacState,
         rbacError,
         roleCandidates,
-        skillCandidates,
         selectedRoleId,
-        selectedSkillId,
         rbacBusy,
         rbacActionError,
     } = opts.state;
@@ -46,16 +43,9 @@ export function useAgentsPanelRbac(opts: {
         return role ? role.displayName || role.name : t("workspace.agentRoleSelectPlaceholder");
     }
 
-    function skillChoiceLabel(): string {
-        const skill = skillCandidates.value.find(
-            (candidate) => candidate.skillId === selectedSkillId.value,
-        );
-        return skill ? skill.name : t("workspace.agentSkillSelectPlaceholder");
-    }
-
     /**
-     * 展开/收起角色与技能区块（同一主体共用一个展开态）。展开时并行加载绑定列表与候选清单；
-     * 候选加载失败不阻塞列表展示（只是绑定入口禁用）。
+     * 展开/收起角色与技能只读区块（同一主体共用一个展开态）。技能绑定只读，
+     * 因此这里只加载角色候选；技能写入在组织成员详情。
      */
     function toggleRbac(agent: WorkspaceAgentBinding) {
         if (rbacPrincipalId.value === agent.principalId) {
@@ -80,32 +70,17 @@ export function useAgentsPanelRbac(opts: {
             agentRoles.value = roles;
             agentSkills.value = skills;
             rbacState.value = "ready";
-            const [presetsCatalog, instanceSkillsCatalog, workspaceSkillsCatalog] =
-                await Promise.allSettled([
-                    api.listPresets(opts.workspaceId()),
-                    api.getSkills(),
-                    api.getWorkspaceSkills(opts.workspaceId()),
-                ]);
+            const presetsCatalog = await api
+                .listPresets(opts.workspaceId())
+                .catch((cause: unknown) => {
+                    logger.warn("Workspace agent role catalog failed", cause);
+                    return [];
+                });
             if (generation !== rbacGeneration) return;
             // task-471（436 切片 A）：只留原子可授予智能体主体的授权预设（过滤在消费侧做）。
-            roleCandidates.value =
-                presetsCatalog.status === "fulfilled"
-                    ? presetsCatalog.value.filter(
-                          (role) => !role.atoms.some((atom) => atom.agentPrincipalForbidden),
-                      )
-                    : [];
-            const definitions = [
-                ...(instanceSkillsCatalog.status === "fulfilled"
-                    ? instanceSkillsCatalog.value
-                    : []),
-                ...(workspaceSkillsCatalog.status === "fulfilled"
-                    ? workspaceSkillsCatalog.value
-                    : []),
-            ];
-            skillCandidates.value = selectSkillCandidates(definitions, {
-                scopeType: "workspace",
-                scopeId: opts.workspaceId(),
-            });
+            roleCandidates.value = presetsCatalog.filter(
+                (role) => !role.atoms.some((atom) => atom.agentPrincipalForbidden),
+            );
         } catch (cause) {
             if (generation !== rbacGeneration) return;
             rbacError.value = rbacErrorMessage(cause);
@@ -171,45 +146,13 @@ export function useAgentsPanelRbac(opts: {
         }
     }
 
-    async function bindSelectedSkill(agent: WorkspaceAgentBinding) {
-        if (!selectedSkillId.value || rbacBusy.value) return;
-        rbacBusy.value = true;
-        rbacActionError.value = "";
-        try {
-            await api.bindAgentSkill(opts.workspaceId(), agent.principalId, selectedSkillId.value);
-            selectedSkillId.value = "";
-            await loadRbac(agent.principalId);
-        } catch (cause) {
-            rbacActionError.value = rbacErrorMessage(cause);
-        } finally {
-            rbacBusy.value = false;
-        }
-    }
-
-    async function unbindSkill(agent: WorkspaceAgentBinding, binding: AgentSkillBinding) {
-        if (rbacBusy.value) return;
-        rbacBusy.value = true;
-        rbacActionError.value = "";
-        try {
-            await api.unbindAgentSkill(opts.workspaceId(), agent.principalId, binding.bindingId);
-            await loadRbac(agent.principalId);
-        } catch (cause) {
-            rbacActionError.value = rbacErrorMessage(cause);
-        } finally {
-            rbacBusy.value = false;
-        }
-    }
-
     return {
         canBindRbac,
         roleChoiceLabel,
-        skillChoiceLabel,
         toggleRbac,
         loadRbac,
         rbacErrorMessage,
         bindSelectedRole,
         unbindRole,
-        bindSelectedSkill,
-        unbindSkill,
     };
 }

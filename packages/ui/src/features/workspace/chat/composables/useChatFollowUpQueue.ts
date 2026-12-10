@@ -18,7 +18,6 @@ import type { AttachmentFile, Message } from "../../../../types";
  */
 export function useChatFollowUpQueue(opts: {
     sessionId: () => string;
-    toolMode: () => "none" | "workspace";
     isStreaming: () => boolean;
     selectedBranchId: Ref<string | null>;
     guardProviderBinding: (sessionId: string) => Promise<boolean>;
@@ -178,7 +177,6 @@ export function useChatFollowUpQueue(opts: {
             content,
             draftRevision ?? 0,
             fileIds,
-            opts.toolMode(),
             wireProvider ?? null,
             wireModel ?? null,
         ]);
@@ -201,7 +199,6 @@ export function useChatFollowUpQueue(opts: {
                     content,
                     ...(fileIds.length > 0 ? { attachments: fileIds } : {}),
                     branchId,
-                    toolMode: opts.toolMode(),
                     ...(wireProvider ? { provider: wireProvider } : {}),
                     ...(wireModel ? { model: wireModel } : {}),
                 },

@@ -107,7 +107,10 @@ public class OutboundHttpExecutor {
             throw new IOException("HTTPS target has no pinned addresses");
         }
         ProxyRoute route;
-        if (selection.system()) {
+        if (target.loopback()) {
+            // A loopback probe is explicitly local: never route it through a host proxy.
+            route = ProxyRoute.directValue();
+        } else if (selection.system()) {
             SystemProxyResolver.Resolved resolved = systemProxies.resolve(target.uri());
             route = resolved.proxied()
                     ? new ProxyRoute("system", resolved.host(), resolved.port(),

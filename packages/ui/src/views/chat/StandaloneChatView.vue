@@ -6,9 +6,9 @@
  * 所以这里没有工作区 chrome（页签栏 / 文件树 / dock 都属于工作区），也没有收件人 / 参与者轨 /
  * 工具结果那套更宽的会话 UI —— 那些还没讨论，不在本页提前建。</p>
  *
- * <p><b>为什么复用 `ChatPanel`：</b>它的 props 只有 `sessionId`（+ 可选 toolMode / isMobile），
- * 本来就工作区无关。`toolMode` 保持默认 `none`：无工作区 ⇒ 无文件上下文，文件/工具操作归
- * 工作区绑定会话。</p>
+ * <p><b>为什么复用 `ChatPanel`：</b>它的 props 只有 `sessionId`（+ 可选 isMobile），
+ * 本来就工作区无关。会话可用的工具面由 CP 按 Session grant 推导并冻结到 Run，UI 不提交
+ * `toolMode`。</p>
  *
  * <p><b>为什么进页面就清工作区上下文：</b>CP 的会话读门按 workspace **相等**过滤
  * （`SessionReadAccess#resolve`），带着 tab 工作区头读 `workspace_id IS NULL` 的会话必然 404；

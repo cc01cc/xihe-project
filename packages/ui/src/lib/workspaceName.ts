@@ -9,6 +9,14 @@ import { shortId } from "./shortId";
 export const SEEDED_DEFAULT_WORKSPACE_NAME = "Default workspace";
 
 /**
+ * 首装种子工作区的默认描述（CP `FirstRunContentSeeder`）。
+ *
+ * UI 只在**展示**时把它映射成本地化文案，不回写数据库，也不改 CP 种子。
+ */
+export const SEEDED_DEFAULT_WORKSPACE_DESCRIPTION =
+    "Seeded on first start so the first session has somewhere to run.";
+
+/**
  * 当前工作区的显示名（task-1753）：有名字用名字，缺名回退**短 id**。
  *
  * <p>面包屑与工作区分组头共用这一份投影；不印泛称「工作区」或 `Workspace`，
@@ -27,4 +35,20 @@ export function workspaceDisplayName(
     if (named === SEEDED_DEFAULT_WORKSPACE_NAME && defaultLabel) return defaultLabel;
     if (named) return named;
     return shortId(id);
+}
+
+/**
+ * 当前工作区描述的显示值。
+ *
+ * <p>首装种子描述需要本地化展示：调用方传 `defaultLabel`（通常是
+ * `t("workspace.overviewSeededDefaultDescription")`）时，种子英文原值显示为本地化文案；
+ * 用户改过的描述原样展示。</p>
+ */
+export function workspaceDisplayDescription(
+    description: string | null | undefined,
+    seededLabel?: string,
+): string {
+    const text = (description ?? "").trim();
+    if (text === SEEDED_DEFAULT_WORKSPACE_DESCRIPTION && seededLabel) return seededLabel;
+    return text;
 }

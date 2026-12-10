@@ -83,7 +83,9 @@ env 事实每 run 刷新；`unavailable` 保留 last-known-good 但翻状态。
 
 Agent 不信任请求自带的主体。主体链从 durable session、run、invocation 派生；缺环或成环都 fail-closed。
 
-`spawn_agent` 的逻辑工具在 CP，Agent 不直调 internal spawn route。会话权限快照在建会话时冻结；之后改 workspace cap 只影响新会话。
+`spawn_agent` 的逻辑工具在 CP，Agent 不直调 internal spawn route。
+会话身份由 `session_participants` 承载；工具 / Skill / 凭据由 `session_grants` 按 Agent 授予。
+Run admission 冻结到 `chat_run_grants`，越界返回专用 403；运行时不再读建会话时的旧 cap。
 
 ### 4.3 审批与拒绝
 

@@ -14,6 +14,7 @@ import {
     workspaceEnvironmentPath,
     workspaceSettingsPath,
 } from "../../../lib/routes";
+import { workspaceDisplayDescription } from "../../../lib/workspaceName";
 import { useEnvironmentLabels } from "../composables/useEnvironmentLabels";
 import { useWorkspaceNav } from "../composables/useWorkspaceNav";
 import { statusMetaFor } from "../lib/environmentLabels";
@@ -57,7 +58,12 @@ const identity = computed(() => {
     if (current && current.id === workspaceId.value) return current;
     return null;
 });
-const workspaceDescription = computed(() => identity.value?.description?.trim() || "");
+const workspaceDescription = computed(() =>
+    workspaceDisplayDescription(
+        identity.value?.description,
+        t("workspace.overviewSeededDefaultDescription"),
+    ),
+);
 
 const environment = ref<WorkspaceEnvironment | null>(null),
     environmentFailed = ref(false),

@@ -6,6 +6,7 @@ import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.entity.User;
 import com.cc01cc.p.xihe.cp.entity.Workspace;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
@@ -20,10 +21,12 @@ import com.cc01cc.p.xihe.cp.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
+import com.cc01cc.p.xihe.cp.service.BranchPathService;
 import com.cc01cc.p.xihe.cp.service.SessionGrantService;
 import com.cc01cc.p.xihe.cp.skill.Skill;
 import com.cc01cc.p.xihe.cp.skill.SkillBinding;
 import com.cc01cc.p.xihe.cp.skill.SkillBindingRepository;
+import com.cc01cc.p.xihe.cp.skill.SkillCatalogSnapshotService;
 import com.cc01cc.p.xihe.cp.skill.SkillCatalogSourceService;
 import com.cc01cc.p.xihe.cp.skill.SkillRepository;
 import com.cc01cc.p.xihe.cp.skill.SkillTokenEstimator;
@@ -37,6 +40,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,44 +49,16 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0628 M2a-③ / D28-43: the frozen listing is scoped to the <b>Session's bound Agent
- * principal</b>, so the {@code spawn} and {@code wakeupAs} paths now see a different capability set
- * than they used to.
+ * task-2223: a Run's frozen capability set, permission snapshot and principal stamp all belong to
+ * the Agent that will answer it. A default-TO identity is never a substitute for an explicitly
+ * targeted wake/spawn/continuation.
  *
- * <p><b>This is an intentional behaviour change from M2a, not a regression.</b> Before the snapshot,
- * the listing was resolved live at render time from {@code chat_runs.agent_principal_id} — the
- * <i>responder</i> attribution column, which is stamped <i>after</i> admission
- * ({@code ChatSubmissionService#create} for a user submission, {@code SessionWakeupService#wakeupAs}
- * for a wake). The snapshot is captured inside admission, where the only principal in scope is the
- * Session binding, so it is scoped the same way the run's {@code instructions} are resolved at
- * dispatch ({@code ChatController}: {@code agentPrincipalService.resolveSystemInstructionsForRun(
- * boundSession.getAgentPrincipalId())}) — i.e. to the identity that actually executes the Run.
- *
- * <p>What each path looked like before, and what these two tests pin:
- *
- * <ul>
- *   <li><b>spawn</b> — the child Run's responder is never stamped (spawn persists through
- *       {@code persist} directly), so the pre-M2a live resolve ran with a {@code null} principal and
- *       could only ever see the USER/workspace tiers. The child Session, however, is created with the
- *       parent Session's principal, so the new snapshot carries the AGENT tier. Wider, and correctly
- *       so: the listing now matches the principal that owns the child Session.</li>
- *   <li><b>wakeupAs</b> — the run is attributed to a participant that may be a <i>different</i>
- *       principal than the Session binding, so the listing's subject literally changed: the model
- *       used to be shown the responder's skills while the run executed as the Session's Agent.</li>
- * </ul>
- *
- * <p>Neither case is an escalation: the AGENT-tier entries are the bound principal's own bindings
- * (the same identity that owns the Session, its instructions and its permission snapshot), no
- * cross-principal binding becomes visible, and the dispatch-time render reads this same document.
- * The capability <i>does</i> change, and that is why each test also re-resolves the pre-M2a source
- * (live, with the run's responder) and asserts the difference — so the change is measured, not
- * assumed.
- *
- * <p><b>The contrast is three-state verified.</b> Passing {@code null} as the capture principal in
- * {@code ChatSubmissionService#freezeSkillsListing} (i.e. reproducing the pre-M2a live subject)
- * turns both tests red exactly where the change lives: the spawn child's frozen listing becomes
- * {@code [user-wide-skill]} (AGENT tier gone) and the wake-up Run's becomes empty (both its skills
- * were agent-scoped). Restoring the Session principal makes them green again.
+ * <p>The regression these tests pin is concrete: {@code createScheduled} used to persist with no
+ * responder, so admission froze the Session's default TO (Lead). {@code wakeupAs} then rewrote
+ * {@code chat_runs.agent_principal_id} to WorkerA after the fact, leaving the row stamped as
+ * WorkerA while its {@code skills_snapshot}, permission root and run grant still described Lead.
+ * The target participant id is now passed into admission before persistence, so every frozen fact
+ * and the stamp resolve from one target.</p>
  */
 class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
 
@@ -139,18 +115,18 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
     @Autowired
     private SkillCatalogSourceService skillCatalog;
 
+    @Autowired
+    private BranchPathService branchPathService;
+
     @BeforeEach
     void clearSeededLibraries() {
         bindings.deleteAll();
         skills.deleteAll();
     }
 
-    /**
-     * spawn 子 run：快照按<b>子 Session 的 principal</b>（继承父 Session）冻结，而 run 的 responder
-     * 仍为 {@code null}。对照：M2a 之前的 live 解析拿的是 responder（null）⇒ 看不到 AGENT 档。
-     */
+    /** A spawned child freezes and stamps the same target principal its child Session answers as. */
     @Test
-    void aSpawnChildRunFreezesItsListingUnderTheSpawnedSessionsPrincipal() {
+    void aSpawnChildRunFreezesItsListingUnderTheTargetAgent() {
         Fixture fixture = fixture("spawn-principal");
         bind(fixture, insertSkill(fixture, "session-agent-skill", "agent scoped"),
                 SkillBinding.SUBJECT_AGENT_PRINCIPAL, fixture.sessionPrincipal().getId(),
@@ -162,10 +138,8 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
         ChatSubmissionService.SpawnResult child = spawnDirect(parent.runId(), parent.toolCallId());
 
         ChatRun childRun = chatRuns.findById(UUID.fromString(child.runId())).orElseThrow();
-        // BL-280: spawn carriers are now stamped at admission with the Session-bound principal (the
-        // agent that executes the child Run), so the dispatch-side context sources (memory /
-        // skill_catalog) can resolve it. The **skill capture identity** is still the Session binding,
-        // never a responder — that part of D28-39 is unchanged.
+        // The child Session's default-TO target is the one identity admission uses for the stamp,
+        // skills listing and permission snapshot.
         assertEquals(fixture.sessionPrincipal().getId(), childRun.getAgentPrincipalId(),
                 "spawn runs carry the Session-bound principal for dispatch context (BL-280)");
         assertEquals(fixture.sessionPrincipal().getId(),
@@ -176,8 +150,8 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
         assertTrue(frozen.contains("session-agent-skill"), frozen.toString());
         assertTrue(frozen.contains("user-wide-skill"), frozen.toString());
 
-        // The contrast, measured rather than assumed: the pre-M2a source (live resolution with the
-        // Run's responder = null) could not see the AGENT tier at all.
+        // A null principal can only see the USER tier; the target stamp is what makes the AGENT
+        // binding visible.
         List<String> legacyLive = liveNames(
                 SkillCatalogSourceService.Request.of(null, fixture.user().getId(),
                         fixture.workspace().getId()));
@@ -188,12 +162,9 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
                 "the USER tier was visible before and still is: " + legacyLive);
     }
 
-    /**
-     * wakeupAs：run 的 responder 在准入之后被写成参与者 Q，而快照仍按 Session principal P 冻结。
-     * 对照：live 解析若用 responder（Q），清单里是 Q 的 skill —— 主体真的变了。
-     */
+    /** task-2223: a targeted wake freezes and stamps the target Agent, never the default TO. */
     @Test
-    void aWakeupAsRunFreezesTheSessionPrincipalListingNotTheResponder() {
+    void aWakeupAsRunFreezesTheTargetAgentsListing() {
         Fixture fixture = fixture("wakeup-principal");
         bind(fixture, insertSkill(fixture, "session-agent-skill", "agent scoped"),
                 SkillBinding.SUBJECT_AGENT_PRINCIPAL, fixture.sessionPrincipal().getId(),
@@ -212,20 +183,63 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
 
         ChatRun run = chatRuns.findById(result.runId()).orElseThrow();
         assertEquals(fixture.responderPrincipal().getId(), run.getAgentPrincipalId(),
-                "wakeupAs stamps the responder after admission (SessionWakeupService#wakeupAs)");
+                "the target is stamped by admission, not rewritten after freeze");
 
         List<String> frozen = snapshotNames(run);
-        assertTrue(frozen.contains("session-agent-skill"), frozen.toString());
-        assertFalse(frozen.contains("responder-skill"),
-                "the frozen listing belongs to the Session principal, not to the responder: " + frozen);
+        assertEquals(List.of("responder-skill"), frozen,
+                "the frozen listing must describe the run's target Agent");
+    }
 
-        // The contrast: the pre-M2a descriptor (live resolution keyed by the Run's responder) would
-        // have produced the opposite listing for this very Run.
-        List<String> legacyLive = liveNames(
-                SkillCatalogSourceService.Request.of(run.getAgentPrincipalId(),
-                        fixture.user().getId(), fixture.workspace().getId()));
-        assertTrue(legacyLive.contains("responder-skill"), legacyLive.toString());
-        assertFalse(legacyLive.contains("session-agent-skill"), legacyLive.toString());
+    /**
+     * The real P0 shape: one message targets Lead and WorkerA. Each Run must freeze its own target's
+     * capability set and carry the matching principal stamp.
+     */
+    @Test
+    void multipleTargetsFreezeEachTargetsOwnSkillAndStamp() {
+        Fixture fixture = fixture("multi-target");
+        UUID leadSkill = insertSkill(fixture, "lead-skill", "lead scoped");
+        UUID workerSkill = insertSkill(fixture, "worker-skill", "worker scoped");
+        bind(fixture, leadSkill,
+                SkillBinding.SUBJECT_AGENT_PRINCIPAL, fixture.sessionPrincipal().getId(),
+                SkillBinding.SCOPE_INSTANCE);
+        bind(fixture, workerSkill,
+                SkillBinding.SUBJECT_AGENT_PRINCIPAL, fixture.responderPrincipal().getId(),
+                SkillBinding.SCOPE_INSTANCE);
+
+        ChatRun leadRun = chatRuns.findById(UUID.fromString(submitAs(
+                fixture, fixture.sessionParticipantId(), "message for Lead"))).orElseThrow();
+        assertEquals(fixture.sessionPrincipal().getId(), leadRun.getAgentPrincipalId());
+        assertEquals(List.of("lead-skill"), snapshotNames(leadRun));
+
+        ChatRun workerRun = wakeAs(fixture);
+        assertEquals(fixture.responderPrincipal().getId(), workerRun.getAgentPrincipalId());
+        assertEquals(List.of("worker-skill"), snapshotNames(workerRun),
+                "WorkerA must not inherit Lead's skills from admission");
+        assertEquals(Set.of(leadSkill), sessionGrants.allowedSkillIds(
+                leadRun.getId().toString(), fixture.session().getId().toString()).orElseThrow());
+        assertEquals(Set.of(workerSkill), sessionGrants.allowedSkillIds(
+                workerRun.getId().toString(), fixture.session().getId().toString()).orElseThrow());
+    }
+
+    /** No WorkerA binding means no captured listing, never the default TO's listing. */
+    @Test
+    void aWorkerWithoutBindingsDoesNotInheritLeadSkills() {
+        Fixture fixture = fixture("worker-empty");
+        bind(fixture, insertSkill(fixture, "lead-skill", "lead scoped"),
+                SkillBinding.SUBJECT_AGENT_PRINCIPAL, fixture.sessionPrincipal().getId(),
+                SkillBinding.SCOPE_INSTANCE);
+
+        ChatRun leadRun = chatRuns.findById(UUID.fromString(submitAs(
+                fixture, fixture.sessionParticipantId(), "message for Lead"))).orElseThrow();
+        assertEquals(List.of("lead-skill"), snapshotNames(leadRun));
+
+        ChatRun workerRun = wakeAs(fixture);
+        assertEquals(fixture.responderPrincipal().getId(), workerRun.getAgentPrincipalId());
+        assertTrue(SkillCatalogSnapshotService.isAbsent(workerRun.getSkillsSnapshot()),
+                "no WorkerA binding must stay 'not captured', not Lead's listing: "
+                        + workerRun.getSkillsSnapshot());
+        assertEquals(Set.of(), sessionGrants.allowedSkillIds(
+                workerRun.getId().toString(), fixture.session().getId().toString()).orElseThrow());
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -233,7 +247,8 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
     // ---------------------------------------------------------------------------------------------
 
     private record Fixture(User user, Workspace workspace, Session session,
-                           AgentPrincipal sessionPrincipal, AgentPrincipal responderPrincipal) {
+                           AgentPrincipal sessionPrincipal, AgentPrincipal responderPrincipal,
+                           UUID sessionParticipantId, UUID responderParticipantId) {
     }
 
     private record ParentFixture(String runId, String toolCallId) {
@@ -249,6 +264,8 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
         AgentPrincipal sessionPrincipal = savePrincipal(user, prefix + " session principal");
         AgentPrincipal responderPrincipal = savePrincipal(user, prefix + " responder principal");
         members.saveAndFlush(new WorkspaceAgent(sessionPrincipal.getId().toString(),
+                workspace.getId().toString(), objectMapper.createArrayNode()));
+        members.saveAndFlush(new WorkspaceAgent(responderPrincipal.getId().toString(),
                 workspace.getId().toString(), objectMapper.createArrayNode()));
 
         Session session = new Session(workspace.getId().toString(), user.getId().toString(),
@@ -269,7 +286,15 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
         session.setContextTemplateVersion(1);
         Session persisted = sessions.saveAndFlush(session);
         bindPrimaryParticipant(persisted.getId().toString(), sessionPrincipal.getId().toString());
-        return new Fixture(user, workspace, persisted, sessionPrincipal, responderPrincipal);
+        UUID sessionParticipantId = sessionParticipantService.participantIdForPrincipal(
+                persisted.getId(), sessionPrincipal.getId()).orElseThrow();
+        SessionParticipant responder = new SessionParticipant(
+                persisted.getId(), SessionParticipant.KIND_AGENT, responderPrincipal.getId(),
+                SessionParticipant.ROLE_MEMBER, 20,
+                SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS);
+        responder = participants.saveAndFlush(responder);
+        return new Fixture(user, workspace, persisted, sessionPrincipal, responderPrincipal,
+                sessionParticipantId, responder.getId());
     }
 
     private ParentFixture parentRun(Fixture fixture) {
@@ -279,7 +304,8 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
                 "spawn-principal-hash", "provider", "model", "workspace", "running");
         parent.setAgentPrincipalId(fixture.sessionPrincipal().getId());
         chatRuns.saveAndFlush(parent);
-        sessionGrants.freezeForRun(parent.getId().toString(), parent.getSessionId());
+        sessionGrants.freezeForRun(parent.getId().toString(), parent.getSessionId(),
+                parent.getAgentPrincipalId());
         String toolCallId = UUID.randomUUID().toString();
         SpawnTestSupport.seedAgentInvocation(invocations, fixture.session().getId().toString(),
                 parent.getId().toString(), fixture.workspace().getId().toString(),
@@ -293,6 +319,28 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
                 submissionService.prepareSpawnInvocation(parentRunId, toolCallId);
         return submissionService.createSpawnFromParent(parentRunId, toolCallId,
                 new ChatSubmissionService.SpawnAuthorization(invocation.authorizationBody(), null, null));
+    }
+
+    private String submitAs(Fixture fixture, UUID responderParticipantId, String content) {
+        String sessionId = fixture.session().getId().toString();
+        String runId = UUID.randomUUID().toString();
+        submissionService.create(runId, sessionId, fixture.user().getId().toString(),
+                fixture.workspace().getId().toString(),
+                branchPathService.ensureRootBranchId(sessionId),
+                "idem-" + runId, "request-hash", "provider", "model", "none",
+                null, null, "lease-owner", UUID.randomUUID().toString(), content, "[]", List.of(),
+                responderParticipantId.toString());
+        return runId;
+    }
+
+    private ChatRun wakeAs(Fixture fixture) {
+        SessionWakeupService.WakeupResult result = wakeupService.wakeupAs(
+                fixture.session().getId().toString(), fixture.user().getId().toString(),
+                fixture.workspace().getId().toString(), "wake the second target",
+                "wakeup-principal-" + UUID.randomUUID(), fixture.responderPrincipal().getId(),
+                "mention", null);
+        assertTrue(result.started(), "the Session admits the targeted wake");
+        return chatRuns.findById(result.runId()).orElseThrow();
     }
 
     private void publishUserTemplate(User user, String templateId) {

@@ -332,11 +332,9 @@ public class SpawnSubmissionCoordinator {
                     : childSessionFactory.resolveReuseTarget(arguments.targetSessionId(), parentSession,
                             parentRun, childAgentPrincipalId, arguments);
         }
-
         String requestId = UUID.randomUUID().toString();
         String childRunId = UUID.randomUUID().toString();
         String childBranchId = branchPathService.ensureRootBranchId(childSession.getId().toString());
-        // Reuse runs on the target Session's own binding; a fresh child inherited the parent's copy.
         String runProvider = childSession.getModelProvider() != null
                 ? childSession.getModelProvider() : parentRun.getProvider();
         String runModel = childSession.getModelName() != null
@@ -350,7 +348,9 @@ public class SpawnSubmissionCoordinator {
                 requestHash,
                 runProvider, runModel, parentRun.getToolMode(),
                 runConnectionId, runConnectionRevision, null, requestId,
-                content, "[]", List.of(), null, false, Message.VISIBILITY_USER, null,
+                content, "[]", List.of(), childSessionFactory.responderParticipantId(
+                        childSession.getId(), childAgentPrincipalId), false,
+                Message.VISIBILITY_USER, null,
                 null, null);
         // PLAN-0464 T2.1: the waiting link lives on the child run row itself.
         ChatRun childRun = created.run();

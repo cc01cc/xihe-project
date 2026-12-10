@@ -169,6 +169,62 @@ describe("InstanceMcpPanel catalog runtime wiring", () => {
         wrapper.unmount();
     });
 
+    it("本地化运行时状态、来源、PATH 与错误，技术码只进折叠详情", async () => {
+        const previousLocale = i18n.global.locale.value;
+        i18n.global.locale.value = "zh-Hans";
+        const wrapper = mount(InstanceMcpPanel, {
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        const text = wrapper.text();
+        expect(wrapper.get('[data-testid="instance-node-runtime-state"]').text()).toBe("未安装");
+        expect(text).toContain("官方源");
+        expect(text).toContain("PATH 隔离");
+        expect(text).toContain("已隔离");
+        expect(text).toContain("安装目录");
+        expect(text).toContain("下载来源");
+        expect(text).toContain("Node.js 尚未安装");
+        expect(text).not.toContain("not_installed");
+        expect(text).not.toContain("PATH true");
+        expect(text).not.toContain("source official");
+        expect(text).not.toContain("NODE_RUNTIME_MISSING");
+        expect(text).not.toContain("Node is not installed");
+        expect(
+            wrapper.find('[data-testid="instance-node-runtime-error-detail-body"]').exists(),
+        ).toBe(false);
+
+        await wrapper
+            .get('[data-testid="instance-node-runtime-error-detail-toggle"]')
+            .trigger("click");
+        await flushPromises();
+        const detail = wrapper.get('[data-testid="instance-node-runtime-error-detail-body"]');
+        expect(detail.text()).toContain("NODE_RUNTIME_MISSING");
+        expect(detail.text()).toContain("Node is not installed");
+        wrapper.unmount();
+        i18n.global.locale.value = previousLocale;
+    });
+
+    it("英文语言下仍显示英文状态与标签", async () => {
+        const previousLocale = i18n.global.locale.value;
+        i18n.global.locale.value = "en";
+        const wrapper = mount(InstanceMcpPanel, {
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        const text = wrapper.text();
+        expect(wrapper.get('[data-testid="instance-node-runtime-state"]').text()).toBe(
+            "Not installed",
+        );
+        expect(text).toContain("Official");
+        expect(text).toContain("PATH isolation");
+        expect(text).toContain("Node.js is not installed");
+        expect(text).not.toContain("未安装");
+        wrapper.unmount();
+        i18n.global.locale.value = previousLocale;
+    });
+
     it("显示运行时下载代理的生效来源，测试结果不含凭据值", async () => {
         const wrapper = mount(InstanceMcpPanel, {
             global: { plugins: [i18n] },

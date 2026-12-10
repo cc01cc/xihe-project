@@ -209,7 +209,7 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
                 "provider", "model", "workspace", "running");
         run.setAgentPrincipalId(principalId);
         chatRunRepository.saveAndFlush(run);
-        sessionGrants.freezeForRun(runId, sessionId);
+        sessionGrants.freezeForRun(runId, sessionId, principalId);
     }
 
     @AfterEach

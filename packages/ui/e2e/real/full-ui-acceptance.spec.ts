@@ -74,9 +74,8 @@ async function installAuth(page: Page, auth: Auth) {
                 "xihe-workspace",
                 JSON.stringify({ id: workspaceId, name: "Default Workspace" }),
             );
-            // task-1681：全局 rail 首启是折叠态，`useRailAwareNavOpen` 会把工作台会话栏一起
-            // 压掉（`sidebar-panel` 不渲染）。会话动作要在全局 rail 展开的前提下断言，否则
-            // 「展开」按钮只打开全局条、会话行永远不出现。键与产品同源（`{ open, width }`）。
+            // 全局 rail 的展开态只影响自身宽度；工作台会话栏由独立存储控制。
+            // 这里固定 rail 展开，避免首屏截图随产品默认折叠态抖动。
             localStorage.setItem("xihe-global-rail", JSON.stringify({ open: true, width: 192 }));
         },
         { token: auth.accessToken, workspaceId: auth.workspaceId },

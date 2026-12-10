@@ -268,6 +268,47 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
                 "the configured human is seeded; a stale principal is skipped");
     }
 
+    @Test
+    void workspaceLessGuardUsesTheSharedMutedDefaultAndHonorsAnExplicitPolicy() {
+        JsonNode guard = send(workspaceId, "POST", "/api/v1/agent-principals",
+                """
+                {"name":"WslessGuard"}""").body();
+        String guardId = guard.path("principalId").asText();
+        String configured = """
+                [{"principalKind":"AGENT","principalId":"%s","role":"GUARD"}]"""
+                .formatted(guardId);
+        configService.putLayer("user", "agent-config",
+                Map.of("defaultParticipants", configured), "test", UUID.fromString(userId), null);
+
+        String defaultSession = createWorkspaceless();
+        JsonNode defaultGuard = participantForPrincipal(defaultSession, guardId);
+        assertEquals("GUARD", defaultGuard.path("role").asText());
+        assertEquals("MUTED", defaultGuard.path("respondPolicy").asText(),
+                "a GUARD without an explicit respondPolicy must use the shared MUTED default");
+
+        String explicit = """
+                [{"principalKind":"AGENT","principalId":"%s","role":"GUARD",
+                  "respondPolicy":"WHEN_MENTIONED"}]"""
+                .formatted(guardId);
+        configService.putLayer("user", "agent-config",
+                Map.of("defaultParticipants", explicit), "test", UUID.fromString(userId), null);
+
+        String explicitSession = createWorkspaceless();
+        assertEquals("WHEN_MENTIONED",
+                participantForPrincipal(explicitSession, guardId).path("respondPolicy").asText(),
+                "an explicit GUARD policy still overrides the default");
+    }
+
+    private JsonNode participantForPrincipal(String sessionId, String principalId) {
+        for (JsonNode participant : send(null, "GET",
+                "/api/v1/sessions/" + sessionId + "/participants", null).body().path("participants")) {
+            if (principalId.equals(participant.path("principalId").asText())) {
+                return participant;
+            }
+        }
+        throw new AssertionError("participant not found for principal " + principalId);
+    }
+
     private String defaultToParticipantId(String sessionId) {
         JsonNode participants = send(null, "GET",
                 "/api/v1/sessions/" + sessionId + "/participants", null).body().path("participants");

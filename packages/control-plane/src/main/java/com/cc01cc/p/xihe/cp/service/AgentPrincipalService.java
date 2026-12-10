@@ -217,7 +217,7 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
     public JsonNode resolveCapFor(UUID principalId, UUID workspaceId) { return this.cap.resolveCapFor(principalId, workspaceId); }
     @Transactional(readOnly = true, noRollbackFor = CpApiException.class)
     public JsonNode resolveCapFor(String principalIdValue, String workspaceIdValue) { return this.cap.resolveCapFor(principalIdValue, workspaceIdValue); }
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, noRollbackFor = CpApiException.class)
     public DefaultModel defaultModel(UUID principalId, UUID workspaceId) { return this.cap.defaultModel(principalId, workspaceId); }
     @Transactional(readOnly = true)
     public JsonNode resolveSessionCap(String principalIdValue, String workspaceIdValue) { return this.cap.resolveSessionCap(principalIdValue, workspaceIdValue); }

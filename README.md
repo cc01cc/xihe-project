@@ -152,12 +152,12 @@ repeated here.
 
 | Capability domain | Status | Available now | Main boundary | Details |
 |---|---|---|---|---|
-| Sessions and multi-principal collaboration | Limited | Sessions, attribution, mentions, Judge, delegation | No delegation across workspaces or instances | DEV-017, DEV-039 |
-| Authorization, approvals, and audit | Available | JWT auth, principals, policies, checkpoints | Create, bind, and use are separately authorized | DEV-024, DEV-037, DEV-040 |
-| Model egress, tools, and streaming | Limited | CP dispatch, templates, MCP proxy, SSE | No long-lived stdio MCP on host backends; MCP rejects `mcp-session-id` | DEV-013 §2.3, DEV-016 |
-| Context and Agent capabilities | Limited | Memory/skills slots, nested AGENTS.md JIT | No memory vector search; skills candidates are not injected | DEV-013, DEV-017 |
+| Sessions and multi-principal collaboration | Limited | Sessions, attribution, mentions, Judge, delegation, per-Agent Session grants | No delegation across workspaces or instances | DEV-017, DEV-039 |
+| Authorization, approvals, and audit | Available | JWT auth, principals, policies, Session grants, checkpoints | Create, bind, and use are separately authorized | DEV-024, DEV-037, DEV-040 |
+| Model egress, tools, and streaming | Limited | CP dispatch, templates, Session-scoped MCP/tool/skill/credential grants, MCP proxy, SSE | Single `workingRoot` per Session; no per-root selection | DEV-013 §2.3, DEV-016 |
+| Context and Agent capabilities | Limited | Per-run Skill catalog snapshot paired with `skill_read`, memory slots, nested AGENTS.md JIT | No memory vector search; `toolMode=none` suppresses both catalog and `skill_read` | DEV-013, DEV-017 |
 | Workspace execution | Limited | `direct_attach` with `windows-mxc` or `windows-host` | Docker backend fully frozen; `windows-host` is a path guard, not a process sandbox | DEV-018, DEV-031 |
-| Files, knowledge, and multimodal input | Limited | Images, PDF, voice, RAG, KaTeX | Mermaid/OCR absent; RAG needs an embedding profile | USER-001, DEV-010, DEV-018 |
+| Files, knowledge, and multimodal input | Limited | Images, PDF, voice, RAG, KaTeX | Mermaid/OCR absent; one `workingRoot`; RAG needs an embedding profile | USER-001, DEV-010, DEV-018 |
 | UI and localization | Available | Themes, zh-Hans/en, multi-tab dock | Layout only in localStorage | DEV-010, DEV-011 |
 | Development, testing, and distribution | In progress | `mise run dev`, `xihe` CLI, `validate` | Packaging from `packages/pkg`; NSIS shell unverified | DEV-002, DEV-033 |
 

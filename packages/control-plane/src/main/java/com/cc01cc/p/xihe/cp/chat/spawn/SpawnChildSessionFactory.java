@@ -153,6 +153,15 @@ public class SpawnChildSessionFactory {
         return target;
     }
 
+    /** The roster row admission must freeze with for a targeted spawn/delegation. */
+    public String responderParticipantId(UUID sessionId, String agentPrincipalId) {
+        return sessionParticipantService
+                .participantIdForPrincipal(sessionId, UUID.fromString(agentPrincipalId))
+                .map(UUID::toString)
+                .orElseThrow(() -> new CpApiException(HttpStatus.CONFLICT, "PARTICIPANT_NOT_FOUND",
+                        "The spawned Run target is not a participant of its Session"));
+    }
+
     private void refused(ChatRun parentRun, SpawnAgents.SpawnArguments arguments, String reason) {
         spawnAuditWriter.refused(parentRun, arguments, reason);
     }

@@ -6,6 +6,7 @@ import { i18n } from "../../../../i18n";
 import { useAuthStore } from "../../../../stores/auth";
 import { useSessionStore } from "../../../../stores/session";
 import type { Session } from "../../../../types";
+import { SEEDED_DEFAULT_WORKSPACE_DESCRIPTION } from "../../../../lib/workspaceName";
 import WorkspaceOverviewView from "../WorkspaceOverviewView.vue";
 
 vi.mock("../../../../composables/api", async (importOriginal) => {
@@ -97,6 +98,25 @@ describe("WorkspaceOverviewView navigation", () => {
         expect(
             headings.filter((text) => text === i18n.global.t("workspace.overviewRecentSessions")),
         ).toHaveLength(1);
+        wrapper.unmount();
+    });
+
+    it("localizes the seeded default workspace description", async () => {
+        useAuthStore().workspace = {
+            id: routeState.params.workspaceId,
+            name: "Default workspace",
+            description: SEEDED_DEFAULT_WORKSPACE_DESCRIPTION,
+        } as never;
+        const wrapper = mount(WorkspaceOverviewView, {
+            global: { plugins: [i18n] },
+        });
+        await flushPromises();
+
+        const description = wrapper.get('[data-testid="workspace-overview-description"]');
+        expect(description.text()).toBe(
+            i18n.global.t("workspace.overviewSeededDefaultDescription"),
+        );
+        expect(description.text()).not.toContain("Seeded on first start");
         wrapper.unmount();
     });
 

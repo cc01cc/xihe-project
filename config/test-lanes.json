@@ -1,0 +1,79 @@
+{
+  "schema": "xh-test-lanes/1",
+  "artifactRoot": ".local/test-lanes",
+  "notes": [
+    "P0 runs the smallest user-visible contract set; nightly runs the full layer in shards.",
+    "Budgets are wall-clock seconds for the whole invocation, not per-test timeouts.",
+    "A suite above 600s warns and prints a resume command; above 1200s fails.",
+    "host p0 currently selects the 27 specs in the keypath; exact 47-case grep is a pending e2e-host fix."
+  ],
+  "layers": {
+    "ui-unit": {
+      "cwd": "packages/ui",
+      "p0": [
+        "src/views/auth/__tests__/LoginView.spec.ts",
+        "src/views/auth/__tests__/RegisterView.spec.ts",
+        "src/views/auth/__tests__/OnboardingView.spec.ts",
+        "src/views/auth/__tests__/FirstRunAccount.spec.ts",
+        "src/views/chat/__tests__/StandaloneChatView.spec.ts",
+        "src/components/__tests__/Sidebar.spec.ts",
+        "src/components/__tests__/GlobalRail.spec.ts",
+        "src/components/__tests__/WorkspacePicker.spec.ts",
+        "src/stores/__tests__/authStore.spec.ts",
+        "src/stores/__tests__/sessionStore.spec.ts",
+        "src/stores/__tests__/settingsStore.spec.ts",
+        "src/features/workspace/components/__tests__/WorkspaceWorkbench.spec.ts"
+      ],
+      "nightly": {
+        "shards": 4
+      },
+      "budget": {
+        "warnSeconds": 600,
+        "failSeconds": 1200
+      }
+    },
+    "cp": {
+      "cwd": ".",
+      "p0": [
+        "AuthIntegrationTest",
+        "AuthRegisterLimitIntegrationTest",
+        "AccessTokenAuthenticatorTest",
+        "BlankStartAuthenticationIntegrationTest",
+        "ChatIntegrationTest",
+        "ChatMessageOnlyFlowTest",
+        "ChatAdmissionGovernorHttpTest",
+        "ApprovalIntegrationTest",
+        "ApprovalPolicySummaryTest",
+        "WorkspaceJobStartIntegrationTest",
+        "WorkspaceJobStartServiceTest",
+        "RunTraceControllerIntegrationTest",
+        "AgentChatIntegrationTest",
+        "AgentPrincipalWorkspaceAuthorityMatrixTest"
+      ],
+      "nightly": {
+        "shards": 4
+      },
+      "budget": {
+        "warnSeconds": 600,
+        "failSeconds": 1200
+      }
+    },
+    "host": {
+      "cwd": ".",
+      "p0Args": [
+        "--keypath=config/w3-keypath.txt"
+      ],
+      "nightly": {
+        "shards": 4,
+        "args": [
+          "--batch=real-full",
+          "--llm-mode=mock"
+        ]
+      },
+      "budget": {
+        "warnSeconds": 600,
+        "failSeconds": 1200
+      }
+    }
+  }
+}

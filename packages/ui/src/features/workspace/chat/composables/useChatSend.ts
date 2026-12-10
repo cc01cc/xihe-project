@@ -33,7 +33,6 @@ interface SendTargetResult {
  */
 export function useChatSend(opts: {
     sessionId: () => string;
-    toolMode: () => "none" | "workspace";
     isStreaming: () => boolean;
     selectedBranchId: Ref<string | null>;
     messages: Ref<Message[]>;
@@ -220,7 +219,6 @@ export function useChatSend(opts: {
         const result = await stream.value?.sendMessage?.(content, {
             branchId,
             attachments: fileIds,
-            toolMode: opts.toolMode(),
             asParticipantId,
             cc,
             toParticipantIds,

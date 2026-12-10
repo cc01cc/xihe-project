@@ -75,7 +75,6 @@ function mountHarness(
         setup() {
             api = useChatSend({
                 sessionId: () => SESSION_ID,
-                toolMode: () => "none",
                 isStreaming: () => false,
                 selectedBranchId: ref(BRANCH_ID),
                 messages,
@@ -115,7 +114,6 @@ function mountReceiptHarness(
         setup() {
             sendApi = useChatSend({
                 sessionId: () => SESSION_ID,
-                toolMode: () => "none",
                 isStreaming: () => false,
                 selectedBranchId: ref(BRANCH_ID),
                 messages: ref([

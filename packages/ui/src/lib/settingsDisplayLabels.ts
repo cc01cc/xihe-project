@@ -2,7 +2,7 @@ import type { ConfigDomain } from "../stores/config";
 import type { AuditInstanceEntry } from "../types/auditInstance";
 import { DOMAIN_LABEL_KEY } from "./settingsIa";
 
-type Translate = (key: string) => string;
+type Translate = (key: string, named?: Record<string, unknown>) => string;
 
 const RESOURCE_LABEL_KEY: Record<string, string> = {
     agent: "settings.auditResourceAgent",
@@ -24,19 +24,33 @@ const RESOURCE_LABEL_KEY: Record<string, string> = {
     rag: "settings.auditResourceRag",
     role: "settings.auditResourceRole",
     role_binding: "settings.auditResourceRoleBinding",
+    role_grant: "settings.auditResourceRoleGrant",
     run_checkpoint: "settings.auditResourceRunCheckpoint",
     scratchpad_notebook: "settings.auditResourceScratchpad",
     session: "settings.auditResourceSession",
     skill_binding: "settings.auditResourceSkillBinding",
     user: "settings.auditResourceUser",
     user_data: "settings.auditResourceUserData",
+    grant: "settings.auditResourceGrant",
     workspace: "settings.auditResourceWorkspace",
     workspace_mcp_settings: "settings.auditResourceWorkspaceMcp",
 };
 
 const ACTION_LABEL_KEY: Record<string, string> = {
     agent_owner_data_access: "settings.auditActionAgentOwnerDataAccess",
+    agent_principal_created: "settings.auditActionAgentPrincipalCreated",
+    agent_principal_role_bind: "settings.auditActionAgentPrincipalRoleBind",
+    agent_principal_role_unbind: "settings.auditActionAgentPrincipalRoleUnbind",
     agent_spawn_refused: "settings.auditActionAgentSpawnRefused",
+    agent_template_archived: "settings.auditActionAgentTemplateArchived",
+    agent_template_created: "settings.auditActionAgentTemplateCreated",
+    agent_template_default_grants_materialized:
+        "settings.auditActionAgentTemplateDefaultGrantsMaterialized",
+    agent_template_saved_from_principal: "settings.auditActionAgentTemplateSavedFromPrincipal",
+    agent_template_synced: "settings.auditActionAgentTemplateSynced",
+    agent_template_versioned: "settings.auditActionAgentTemplateVersioned",
+    authorization_preset_grant_materialized:
+        "settings.auditActionAuthorizationPresetGrantMaterialized",
     config_lock_cleared: "settings.auditActionConfigLockCleared",
     config_lock_set: "settings.auditActionConfigLockSet",
     config_lock_updated: "settings.auditActionConfigLockUpdated",
@@ -51,9 +65,18 @@ const ACTION_LABEL_KEY: Record<string, string> = {
     mcp_server_created: "settings.auditActionMcpServerCreated",
     mcp_server_deleted: "settings.auditActionMcpServerDeleted",
     mcp_server_updated: "settings.auditActionMcpServerUpdated",
+    role_grant_guard_allowed: "settings.auditActionRoleGrantGuardAllowed",
+    role_grant_guard_bypassed: "settings.auditActionRoleGrantGuardBypassed",
+    role_grant_guard_denied: "settings.auditActionRoleGrantGuardDenied",
     "run_checkpoint.reverted": "settings.auditActionCheckpointReverted",
+    runtime_installed: "settings.auditActionRuntimeInstalled",
+    runtime_uninstalled: "settings.auditActionRuntimeUninstalled",
     "session.config.updated": "settings.auditActionSessionConfigUpdated",
     "session.permissions_snapshot.frozen": "settings.auditActionPermissionsSnapshotFrozen",
+    workspace_agent_default_cleared: "settings.auditActionWorkspaceAgentDefaultCleared",
+    workspace_agent_default_set: "settings.auditActionWorkspaceAgentDefaultSet",
+    workspace_membership_bound: "settings.auditActionWorkspaceMembershipBound",
+    workspace_membership_unbound: "settings.auditActionWorkspaceMembershipUnbound",
     workspace_member_added: "settings.auditActionWorkspaceMemberAdded",
     workspace_member_removed: "settings.auditActionWorkspaceMemberRemoved",
     workspace_member_role_changed: "settings.auditActionWorkspaceMemberRoleChanged",
@@ -68,6 +91,8 @@ const CONFIG_KEY_LABEL_KEY: Record<string, string> = {
     chunkOverlap: "settings.fieldChunkOverlap",
     chunkSize: "settings.fieldChunkSize",
     defaultTimeoutSecs: "settings.fieldDefaultTimeoutSecs",
+    defaultAgentPrincipalId: "settings.configKeyDefaultAgentPrincipalId",
+    defaultParticipants: "settings.configKeyDefaultParticipants",
     instructions: "settings.fieldInstructions",
     language: "settings.language",
     levelAgent: "settings.fieldLevelAgent",
@@ -91,6 +116,7 @@ const CONFIG_KEY_LABEL_KEY: Record<string, string> = {
     minScore: "settings.fieldMinScore",
     mode: "settings.fieldApprovalMode",
     providerRequestFingerprintEnabled: "settings.fieldProviderRequestFingerprint",
+    profile: "settings.configKeyModelProfile",
     runMaxElapsedSeconds: "settings.fieldRunMaxElapsedSeconds",
     runMaxElapsedSecondsCeiling: "settings.fieldRunMaxElapsedSecondsCeiling",
     runMaxTokens: "settings.fieldRunMaxTokens",
@@ -128,13 +154,17 @@ export function humanizeTechnicalToken(value: string | null | undefined): string
 export function auditResourceLabel(t: Translate, resourceType: string | null | undefined): string {
     const raw = String(resourceType ?? "").trim();
     const key = RESOURCE_LABEL_KEY[raw.toLowerCase()];
-    return key ? t(key) : humanizeTechnicalToken(raw);
+    if (key) return t(key);
+    const token = humanizeTechnicalToken(raw);
+    return token ? t("settings.auditUnknownResource", { value: token }) : "";
 }
 
 export function auditActionLabel(t: Translate, action: string | null | undefined): string {
     const raw = String(action ?? "").trim();
     const key = ACTION_LABEL_KEY[raw.toLowerCase()];
-    return key ? t(key) : humanizeTechnicalToken(raw);
+    if (key) return t(key);
+    const token = humanizeTechnicalToken(raw);
+    return token ? t("settings.auditUnknownAction", { value: token }) : "";
 }
 
 export function configKeyLabel(t: Translate, key: string | null | undefined): string {
@@ -143,7 +173,9 @@ export function configKeyLabel(t: Translate, key: string | null | undefined): st
     const parts = raw.split(".");
     const leaf = parts[parts.length - 1] ?? raw;
     const labelKey = CONFIG_KEY_LABEL_KEY[raw] ?? CONFIG_KEY_LABEL_KEY[leaf];
-    return labelKey ? t(labelKey) : humanizeTechnicalToken(raw);
+    if (labelKey) return t(labelKey);
+    const token = humanizeTechnicalToken(raw);
+    return token ? t("settings.auditUnknownConfigKey", { value: token }) : "";
 }
 
 export function configDomainLabel(t: Translate, domain: string | null | undefined): string {

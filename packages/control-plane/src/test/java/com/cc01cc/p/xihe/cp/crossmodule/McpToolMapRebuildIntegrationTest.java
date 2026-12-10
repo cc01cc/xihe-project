@@ -45,12 +45,13 @@ import org.springframework.test.context.DynamicPropertySource;
  * ——再加上 WireMock 对 stdio 目录扇出次数的精确计数，即可唯一确定「名字经重建解析成功」。
  * 路由到 200 的完整链路由 CP 单测（`McpProxyTest` Z3/Z4）与 host E2E（M2）承担。
  */
-class McpToolMapRebuildIntegrationTest extends AbstractWireMockTest {
+class McpToolMapRebuildIntegrationTest extends AbstractWireMockPgTest {
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.cc01cc.p.xihe.cp.integration.WorkspaceFixture workspaceFixture;
 
     private static final String STDIO_SERVER = "e2e-stdio";
+    private static final String STDIO_TOOL = STDIO_SERVER + "__e2e_echo";
 
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
@@ -174,7 +175,7 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockTest {
         awaitMappingClearedByTtl();
 
         ResponseEntity<String> call = restClient.postForEntity(url("/api/v1/mcp"),
-                agentEntity(toolsCall("e2e_echo")), String.class);
+                agentEntity(toolsCall(STDIO_TOOL)), String.class);
 
         // 2026-11-04 裁定（92aa7ebd「上下文闸拒绝改走工具结果信封」）：载体从 problem+403 变为
         // JSON-RPC result（200 + isError + structuredContent.code=TOOL_CONTEXT_MISMATCH）；

@@ -6,7 +6,7 @@
 > Owner：CP Session owner  
 > 消费者：UI、Agent、Context、Operation、Workspace  
 > 来源：PLAN-0387、PLAN-0348、PLAN-0660、PLAN-0689、PLAN-0665、DEV-017  
-> 更新日期：2026-11-19
+> 更新日期：2026-12-10
 
 ## 领域边界
 
@@ -57,6 +57,13 @@ D-1999/D-2000。
 6. **失败不静默**：每次投递 MUST 以 `started`/`deferred`/`dropped`/`notify`/`refused`/`skipped_*` 之一收口并留可查留痕；不得因事务回滚而只剩日志行。
 7. **不扩契约**：本节点不新增事件名、计数维度或 API 路由；新增语义 MUST 复用既有 `wake_dispatch` 信封的 `outcome` / `reason` 字段。
 
+### 会话身份与默认 TO（task-2197）
+
+1. 会话成员身份只由 `session_participants` 表达；`sessions.user_id` 是 owner/visibility，不是参与者行。
+2. 存储角色只有 `MEMBER` / `GUARD`；`OWNER` 是读侧从 `sessions.user_id` 派生的概念，不是可写 participant role。
+3. 默认 TO 是 0..N 的 `delivery_defaults` 标记集合，不是单一「主参与者」；缺省发送使用该集合，空集是合法状态。
+4. 未显式指定 `toParticipantIds`、需要单一回答者时取 default TO 集合中首个 enabled AGENT；两者都为空就没有 Agent 回答者，MUST NOT 按角色回落。
+
 ### 显式 TO 多目标（fan-out，PLAN-0665）
 
 > 来源：PLAN-0665 M1。语义 = 「这条消息由**被点名的这些主体**各自回应」（TO 从单值扩到集合）。
@@ -65,10 +72,10 @@ D-1999/D-2000。
    （判据见上文「投递语义」第 1–3 条：参与者 + 未 disabled + 属于本 Session，**不是** speak-as）；
    HUMAN 目标 MUST 以 `202 + notifiedTargets[]`（`reason="notify"`）收口、MUST NOT 产生 run。
 2. **第一个目标承载提交**：集合首个目标 MUST 拥有本次 `user_submission` run（`runId` = `runIds[0]`）；
-   其余目标 MUST 作为派生 run 派发，其 wake 审计 `triggerSource="to"`；MUST NOT 为未选中主体
-   虚构 PRIMARY run。「集合首个目标」MUST 读作**请求序中第一个 AGENT 目标**（HUMAN 目标只通知、
+   其余目标 MUST 作为派生 run 派发，其 wake 审计 `triggerSource="to"`；MUST NOT 为未选中主体虚构 run。
+   「集合首个目标」MUST 读作**请求序中第一个 AGENT 目标**（HUMAN 目标只通知、
    不承载提交 run）；集合内只有 HUMAN 目标时无人作答，run MUST 以 `terminalOutcome=suppressed_no_responder`
-   终结并在 202 回报 `notifiedTargets[]`，MUST NOT 回落 PRIMARY 代答。
+   终结并在 202 回报 `notifiedTargets[]`，MUST NOT 回落默认 TO 或其他角色代答。
 3. **origin 不得当分组依据**：派生 run 的 `origin` MUST 取**该 run 载体的既有分类**（2026-11-05 真栈实测：
    wake 载体为 `scheduled`；用户提交为 `user_submission`），`parent_run_id` MUST 保持 NULL（委派链语义不得复用）。
    MUST NOT 新增 origin 枚举或列；读侧 MUST 按 `runId` / 消息的 durable `delivery` / `trigger_source` 归组，
@@ -89,7 +96,7 @@ D-1999/D-2000。
    且唤醒 MUST 以**返回值**（`deferred`）结束而非抛异常 —— 准入拒绝若以异常穿过 REQUIRED 事务边界，
    会把调用方共享事务标成 rollback-only，导致 deferred 入队与 `wake_dispatch` 审计一起回滚
    （`UnexpectedRollbackException`）。审计 MUST 保留 `outcome=deferred`，INFO 级 `event=to_target_deferred` 留痕。
-6. **幂等身份含集合**：排序后的 TO 集合与 `asParticipantId` MUST 进入 `Idempotency-Key` 的
+6. **幂等身份含集合**：排序后的 TO 集合 MUST 进入 `Idempotency-Key` 的
    request hash（同内容不同收件人 MUST NOT 判为重复）；`cc` 仍不入哈希（notify-only）。
 
 ### 点名解析：代码段内的 `@` 不是投递意图
@@ -116,9 +123,9 @@ D-1999/D-2000。
    **会话参与者 id**（`session_participants.id`），MUST NOT 存名字（重命名不得留下陈旧文案）。
 2. **写入方唯一**：assistant 消息 MUST 在单一写入点（`ChatSubmissionService.persistAssistantResponse`）
    按 `chat_runs.agent_principal_id` → 参与者行（`participantIdForPrincipal`）落值；run 无主体或映射不到
-   ⇒ MUST 保持 NULL（MUST NOT 回落会话级字段，MUST NOT 猜 PRIMARY —— 错误归属比没有归属更糟）。
+   ⇒ MUST 保持 NULL（MUST NOT 回落会话级字段，MUST NOT 用默认 TO 猜回答者 —— 错误归属比没有归属更糟）。
    （PLAN-0689：`sessions.agent_principal_id` 已删，原「会话级主体」回落链移除。）
-3. **用户消息 v1 不归属**：composer 的 `asParticipantId` 是**目标身份**（默认 PRIMARY 是 AGENT），
+3. **用户消息 v1 不归属**：composer 的 `toParticipantIds` 是**目标集合**（字段缺省时取会话 default TO 集合，可能为空），
    MUST NOT 当作作者写入；human 作者归属需拆 author/target 或加 wire 字段（不在本契约范围）。
 4. **老数据语义**：V121 之前的消息 MUST 保持 NULL、**不回填**；读面 MUST 省略该字段（而非发 null），
    UI MUST 在字段缺失或花名册无该行时**不渲染**徽标（MUST NOT 显示"未知"、MUST NOT 上屏裸 UUID）。
@@ -132,7 +139,7 @@ D-1999/D-2000。
 1. **树 = 团队作用域**：以 root session 为根、`spawned_from_session_id` 为边；不新增 `team_id`，
    树身份由 `DelegationChainWalker` 的 root 统一计算。
 2. **子会话可复用**：`spawn_agent` 带 `targetSessionId` 时在既有 `kind=spawn` 子会话里新建一条 run，
-   不复制 session；目标必须同树、同 workspace、同 owner、同 PRIMARY agent，任一不符 fail closed。
+   不复制 session；目标必须同树、同 workspace、同 owner、且首个 default TO Agent principal 与本次 spawn 目标一致，任一不符 fail closed。
 3. **contextMode 五态**：`continue`（复用目标上下文）/ `fresh`（新 child、不继承）/ `fork`（复制目标
    可见历史）/ `refs`（只注入显式 refs）/ `snapshot`（持久快照，契约未闭合前 fail closed）；
    新建默认 `fresh`，复用默认 `continue`。
@@ -306,6 +313,6 @@ anchor 是**呈现层投影**，MUST 由既有读面合成；MUST NOT 新增 SSE
 ### multi-target-to-is-per-recipient
 
 - 裁定：显式 TO 从单值扩到集合，集合内每个被点名主体各自回应；首个 AGENT 目标承载 `user_submission` run。
-- 边界：HUMAN 目标只通知、不承载 run；集合内只有 HUMAN 时以 `suppressed_no_responder` 终结，不回落 PRIMARY 代答。
-- 反例：为未选中主体虚构 PRIMARY run，或按 `origin` 推断「同一消息」。
+- 边界：HUMAN 目标只通知、不承载 run；集合内只有 HUMAN 时以 `suppressed_no_responder` 终结，不回落默认 TO 或其他角色代答。
+- 反例：为未选中主体虚构 run，或按 `origin` 推断「同一消息」。
 - 被否掉的替代方案：一条消息只允许单一目标——无法表达「同时找多个主体」。

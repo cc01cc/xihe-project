@@ -157,12 +157,13 @@ A session is **multi-principal** (human participants + multiple Agent principals
   **only the catch-up loop as consumer while a session is active** (each tick writes summaries; terminal-point fetches happen only when no catch-up loop is running) — two consumers of the
   same event would drift call-count semantics (this backlog item lesson). <!-- BL-228 -->
 - **Actor badge (T1.2)**: `chat/actorView.ts#actorOf` derives only from **server-side attribution** (`Message.participantId` → session participant roster row); no attribution ⇒ render
-  nothing, never guess PRIMARY. `hasMultipleActors` (≥2 distinct producers) decides whether **process rows** (thinking/tool cards in `ProcessRow`) carry a badge: initial-letter dot + name,
+  nothing, never infer a responder from the default TO set or a role. `hasMultipleActors` (≥2 distinct producers) decides whether
+  **process rows** (thinking/tool cards in `ProcessRow`) carry a badge: initial-letter dot + name,
   with `data-actor-principal-id`/`data-actor-kind` as DOM assertion surfaces. **Color-neutral** (no per-principal colors — D31-10): legibility comes from initial + name + kind.
 - **Delivery semantics (T1.3)**: `chat/deliveryView.ts` emits the three-state message header `Send→(A) · @mentioned(highlighted chip) · CC→(B,C)`. TO/CC come from composer send parameters
-  (`asParticipantId` / `cc`) and are turned by `ChatPanel` into a **local send-state view** on `Message.delivery` (not persisted to localStorage, not on the wire); `@` is rebuilt from the
-  body + roster (longest name first, full tokens only). The three states are de-duplicated (@ never enters the CC list); only `role=user` does @ rebuilding. **Limitation (this backlog item,
-  P3)**: delivery semantics have no durable carrier ⇒ TO/CC is lost after a session reload, while `@` survives. <!-- BL-239 -->
+  (`toParticipantIds` / `cc`) and persist on `Message.delivery` (PLAN-0665 D3/V120); `@` is rebuilt from the
+  body + roster (longest name first, full tokens only). The three states are de-duplicated (@ never enters the CC list); only `role=user` does @ rebuilding.
+  **History**: pre-V120 messages have no durable delivery, so only `@` is rebuilt; current messages keep TO/CC after reload. <!-- BL-239 -->
 - **Delegation DAG (T1.4)**: `chat/delegationGraph.ts` projects sessions into a parent→child graph (`kind=SPAWN` + `spawnedFromSessionId`, same source as the 0655 session tree); node status
   comes from the parent session's derived state and budgets from the root session's delegation usage. `DelegationDagPanel` lives in the right dock (tab `delegation`, toolbar entry) and
   draws edges with SVG (no graph library); **truncated/orphan/cycle dirty data is made explicit** (a `truncated` hint, orphans are not force-attached, cycles are rooted at the current

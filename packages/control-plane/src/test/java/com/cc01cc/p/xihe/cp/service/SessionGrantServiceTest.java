@@ -44,6 +44,8 @@ class SessionGrantServiceTest {
 
     private final SessionGrantService service = new SessionGrantService(grants, runGrants, sessions,
             sessionService, writeGuard, pools, validator, audit, JSON);
+    private final SessionGrantContinuationService continuation =
+            new SessionGrantContinuationService(runGrants);
 
     @Test
     void noWorkspaceDerivesNone() {
@@ -135,7 +137,7 @@ class SessionGrantServiceTest {
 
         UUID run = UUID.randomUUID();
         SessionGrantService.FrozenGrant frozen =
-                service.freezeForRun(run.toString(), session.getId().toString());
+                service.freezeForRun(run.toString(), session.getId().toString(), null);
         assertEquals(0L, frozen.revision());
         JsonNode document = frozen.document();
         assertEquals("github", document.path("mcpServers").get(0).asText());
@@ -146,6 +148,33 @@ class SessionGrantServiceTest {
         verify(runGrants).save(captor.capture());
         assertEquals(run, captor.getValue().getRunId());
         assertEquals(session.getId(), captor.getValue().getSessionId());
+    }
+
+    @Test
+    void continuationInheritsTheSourceGrantVerbatim() {
+        UUID childRun = UUID.randomUUID();
+        UUID sourceRun = UUID.randomUUID();
+        UUID session = UUID.randomUUID();
+        ChatRunGrantRow parent = new ChatRunGrantRow();
+        parent.setRunId(sourceRun);
+        parent.setSessionId(session);
+        parent.setRevision(7);
+        parent.setGrantDocument(JSON.readTree("""
+                {"mcpServers":["github"],"toolNames":["read"],"skillIds":[],"credentialIds":[]}
+                """));
+        when(runGrants.findById(childRun)).thenReturn(Optional.empty());
+        when(runGrants.findById(sourceRun)).thenReturn(Optional.of(parent));
+
+        SessionGrantService.FrozenGrant inherited =
+                continuation.inheritForRun(childRun.toString(), sourceRun.toString());
+
+        assertEquals(session.toString(), inherited.sessionId());
+        assertEquals(7, inherited.revision());
+        assertEquals(parent.getGrantDocument(), inherited.document());
+        ArgumentCaptor<ChatRunGrantRow> captor = ArgumentCaptor.forClass(ChatRunGrantRow.class);
+        verify(runGrants).save(captor.capture());
+        assertEquals(childRun, captor.getValue().getRunId());
+        assertEquals(parent.getGrantDocument(), captor.getValue().getGrantDocument());
     }
 
     @Test

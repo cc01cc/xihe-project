@@ -81,8 +81,16 @@ public final class ProviderEgressConfigReader {
         try {
             // The seeded value lives in config_keys.default, not as an explicit row, so read the
             // resolved instance view (which applies the declared default) rather than the raw
-            // row map. An explicitly blank row still resolves to "" and stays fail-closed.
-            return service.resolveDomain(DOMAIN, null, null);
+            // row map. The generic config rule treats a blank row as "cleared" and re-applies the
+            // declared default; this domain is the exception: an explicit blank allowlist is an
+            // operator decision to close egress and must stay blank (fail-closed).
+            Map<String, String> resolved = new java.util.LinkedHashMap<>(
+                    service.resolveDomain(DOMAIN, null, null));
+            Map<String, String> raw = service.layerEntries("instance", DOMAIN, null, null);
+            if (raw.containsKey(KEY_ALLOWED_HOSTS)) {
+                resolved.put(KEY_ALLOWED_HOSTS, raw.get(KEY_ALLOWED_HOSTS));
+            }
+            return resolved;
         } catch (RuntimeException unavailable) {
             log.warn("[EGRESS] provider egress config read failed; failing closed: {}",
                     unavailable.getMessage());

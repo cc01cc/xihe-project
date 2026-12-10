@@ -226,6 +226,9 @@ class ChatRunQueries {
                 UUID followUpPrincipal =
                         c.sessionParticipantService.responderPrincipalIdFor(session.getId(), null);
                 String principalId = followUpPrincipal == null ? null : followUpPrincipal.toString();
+                String responderParticipantId = followUpPrincipal == null ? null
+                        : c.sessionParticipantService.participantIdForPrincipal(
+                                session.getId(), followUpPrincipal).map(UUID::toString).orElse(null);
                 String branchId = item.getBranchId().toString();
                 String requestHash = ChatRequestHash.calculate(c.objectMapper, item.getContent(), provider, model,
                         item.getToolMode(), admission.attachments().fileIds(), timeouts, principalId, branchId);
@@ -250,7 +253,7 @@ class ChatRunQueries {
                         item.getIdempotencyKey(), requestHash, provider, model, item.getToolMode(),
                         session.getProviderConnectionId(), session.getConnectionRevision(), c.lifecycle.instanceId(),
                         UUID.randomUUID().toString(), item.getContent(), attachmentsJson,
-                        admission.attachments().fileIds());
+                        admission.attachments().fileIds(), responderParticipantId);
                 return new FollowUpQueueService.ChildAdmission(
                         created.run().getId(), created.userMessage().getId());
             });

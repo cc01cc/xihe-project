@@ -4,6 +4,7 @@ import { routeLocationKey } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useAgentStore } from "../../../../stores/agent";
 import { useAuthStore } from "../../../../stores/auth";
+import { useSessionStore } from "../../../../stores/session";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 import { useChatStore } from "../stores/chat.ts";
 import MessageList from "./MessageList.vue";
@@ -40,12 +41,10 @@ import { useChatPanelPrompts } from "./useChatPanelPrompts";
 const props = withDefaults(
     defineProps<{
         sessionId: string;
-        toolMode?: "none" | "workspace";
         isMobile?: boolean;
         autoFocusMembers?: boolean;
     }>(),
     {
-        toolMode: "none",
         isMobile: false,
         autoFocusMembers: true,
     },
@@ -62,6 +61,12 @@ const chatStore = useChatStore();
 const agentStore = useAgentStore();
 const authStore = useAuthStore();
 const participantsStore = useSessionParticipantsStore();
+const sessionStore = useSessionStore();
+
+/** Empty-state prompts follow the session's workspace context, never a client tool flag. */
+const workspaceScoped = computed(() =>
+    Boolean(sessionStore.sessions.find((session) => session.id === props.sessionId)?.workspaceId),
+);
 
 /** task-1528：欢迎语与接收人提示共用「是否有可用 Agent」；名册未加载时保留欢迎语。 */
 const hasAgentRecipient = computed(() =>
@@ -85,7 +90,7 @@ const { suggestions } = useChatPanelPrompts({
     hasAgentRecipient,
     openMembersPanel: () => emit("open-members-panel"),
     hasDefaultTo,
-    toolMode: () => props.toolMode,
+    workspaceScoped: () => workspaceScoped.value,
     t,
 });
 
@@ -130,7 +135,6 @@ derivedApi = useChatDerivedState({
 
 const followUpApi = useChatFollowUpQueue({
     sessionId: () => props.sessionId,
-    toolMode: () => props.toolMode,
     isStreaming: () => isStreaming.value,
     selectedBranchId,
     guardProviderBinding: providerBinding.guardProviderBinding,
@@ -155,7 +159,6 @@ const steerApi = useChatSteer({
 
 sendApi = useChatSend({
     sessionId: () => props.sessionId,
-    toolMode: () => props.toolMode,
     isStreaming: () => isStreaming.value,
     selectedBranchId,
     messages: messagesApi.messages,
@@ -494,7 +497,6 @@ useChatPanelLifecycle({
         />
         <SSEStream
             :session-id="sessionId"
-            :tool-mode="toolMode"
             :active="true"
             ref="streamComponent"
             @derived-state-refresh="handleDerivedStateRefresh"

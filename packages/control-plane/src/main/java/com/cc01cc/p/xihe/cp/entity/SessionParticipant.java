@@ -44,6 +44,11 @@ public class SessionParticipant {
     public static final String RESPOND_JUDGE = "JUDGE";
     public static final String RESPOND_MUTED = "MUTED";
 
+    /** The single default-respond rule for a participant role. */
+    public static String defaultRespondPolicy(String role) {
+        return ROLE_GUARD.equals(role) ? RESPOND_MUTED : RESPOND_WHEN_MENTIONED;
+    }
+
     /** PLAN-0690 T2.1 wire token: this participant is part of the Session's default TO set. */
     public static final String DELIVERY_TO = "to";
 

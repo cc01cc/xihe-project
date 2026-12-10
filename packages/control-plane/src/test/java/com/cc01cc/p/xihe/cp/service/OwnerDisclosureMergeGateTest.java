@@ -273,7 +273,7 @@ class OwnerDisclosureMergeGateTest extends AbstractReusableIntegrationTest {
     void ownerReadRoutesUseTheSingleDisclosureMergePoint() throws IOException {
         assertMethodContains("agent/AgentPrincipalMemoryController.java", "read",
                 "ownerContentDisclosure.readOrMask");
-        assertMethodContains("scratchpad/ScratchpadController.java", "readOne",
+        assertMethodContains("scratchpad/ScratchpadController.java", "read",
                 "ownerContentDisclosure.readOrMask");
         assertMethodContains("calendar/CalendarController.java", "readOne",
                 "ownerRead.readOne");

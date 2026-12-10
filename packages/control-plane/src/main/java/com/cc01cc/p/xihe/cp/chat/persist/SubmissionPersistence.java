@@ -148,7 +148,8 @@ public class SubmissionPersistence {
         SessionGrantService grants = sessionGrants.getIfAvailable();
         if (grants != null) {
             String effectiveWorkspaceId = session.getWorkspaceId();
-            toolMode = grants.effectiveToolMode(sessionId, userId, effectiveWorkspaceId).mode();
+            toolMode = grants.effectiveToolMode(
+                    sessionId, userId, effectiveWorkspaceId, admissionPrincipalId).mode();
             grants.requireAdmissible(sessionId, userId, effectiveWorkspaceId,
                     admissionPrincipalId == null ? null : admissionPrincipalId.toString(),
                     provider, model);
@@ -229,7 +230,7 @@ public class SubmissionPersistence {
         }
         SessionGrantService frozenGrants = sessionGrants.getIfAvailable();
         if (frozenGrants != null) {
-            frozenGrants.freezeForRun(runId, sessionId);
+            frozenGrants.freezeForRun(runId, sessionId, admissionPrincipalId);
         }
         // D-2019: the freeze row has a FK to chat_runs, so it lands immediately after the Run
         // insert in the same transaction. ProviderConnection null means the Run has no provider
