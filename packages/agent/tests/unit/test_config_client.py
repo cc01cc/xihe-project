@@ -137,6 +137,30 @@ def _mock_response(status_code=200, json_data=None):
 
 class TestConfigClientSync:
     @patch("httpx.AsyncClient")
+    async def test_sync_uses_the_agent_service_token_and_no_run_lease(self, mock_httpx):
+        mock_client = AsyncMock()
+        mock_httpx.return_value.__aenter__.return_value = mock_client
+        seen_headers: list[dict[str, str]] = []
+
+        async def mock_get(url, **kwargs):
+            seen_headers.append(dict(kwargs.get("headers") or {}))
+            if url.endswith("/effective/model-config"):
+                return _mock_response(200, _effective({"temperature": "0.5"}))
+            return _mock_response(404)
+
+        mock_client.get = mock_get
+
+        c = ConfigClient("http://cp:8080", "agent-service-token", workspace_id="ws-42")
+        await c.sync()
+
+        assert seen_headers
+        assert all(
+            headers.get("Authorization") == "Bearer agent-service-token"
+            for headers in seen_headers
+        )
+        assert all("x-xh-run-lease" not in headers for headers in seen_headers)
+
+    @patch("httpx.AsyncClient")
     async def test_sync_populates_effective_cache(self, mock_httpx):
         mock_client = AsyncMock()
         mock_httpx.return_value.__aenter__.return_value = mock_client

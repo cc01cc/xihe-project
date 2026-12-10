@@ -45,6 +45,10 @@ public final class CapabilityAuthorities {
     public static final String CAP_RUNTIME_INFRA = PermissionAtomCatalog.AUTHORITY_PREFIX
             + "runtime_infra";
 
+    /** Agent connection-scoped configuration capability; synthetic and non-grantable. */
+    public static final String CAP_AGENT_SERVICE = PermissionAtomCatalog.AUTHORITY_PREFIX
+            + "agent_service";
+
     /** Credential-rotation operator capability; synthetic and non-grantable. */
     public static final String CAP_CREDENTIAL_OPERATOR = PermissionAtomCatalog.AUTHORITY_PREFIX
             + "credential_operator";

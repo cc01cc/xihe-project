@@ -13,6 +13,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.cc01cc.p.xihe.cp.auth.AgentRunTokenAuthentication;
 import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
+import com.cc01cc.p.xihe.cp.auth.AgentServiceAuthentication;
 import com.cc01cc.p.xihe.cp.auth.RuntimeInfraAuthentication;
 import com.cc01cc.p.xihe.cp.auth.RunLeaseCodec;
 import java.io.IOException;
@@ -26,18 +27,24 @@ public class InternalTokenFilter extends OncePerRequestFilter {
     private static final String RUN_LEASE_HEADER = "x-xh-run-lease";
 
     private final String expectedToken;
+    private final String expectedAgentToken;
     private final AgentRunTokenService runTokens;
     private final RuntimeInfraEndpointMatcher endpointMatcher;
+    private final AgentServiceEndpointMatcher agentEndpointMatcher;
     private final RunLeaseEndpointPolicy runLeasePolicy;
 
     public InternalTokenFilter(
             @Value("${cp.runtime-service-token:}") String expectedToken,
+            @Value("${cp.agent-api-token:}") String expectedAgentToken,
             AgentRunTokenService runTokens,
             RuntimeInfraEndpointMatcher endpointMatcher,
+            AgentServiceEndpointMatcher agentEndpointMatcher,
             RunLeaseEndpointPolicy runLeasePolicy) {
         this.expectedToken = expectedToken;
+        this.expectedAgentToken = expectedAgentToken;
         this.runTokens = runTokens;
         this.endpointMatcher = endpointMatcher;
+        this.agentEndpointMatcher = agentEndpointMatcher;
         this.runLeasePolicy = runLeasePolicy;
     }
 
@@ -68,6 +75,14 @@ public class InternalTokenFilter extends OncePerRequestFilter {
             }
             SecurityContextHolder.getContext().setAuthentication(RuntimeInfraAuthentication.of());
             log.debug("Runtime infrastructure authenticated: {} {}",
+                    request.getMethod(), request.getRequestURI());
+        } else if (bearerToken != null && tokenMatchesAgentService(bearerToken)) {
+            if (!agentEndpointMatcher.matches(request.getMethod(), request.getRequestURI())) {
+                writeAgentScopeDenied(response);
+                return;
+            }
+            SecurityContextHolder.getContext().setAuthentication(AgentServiceAuthentication.of());
+            log.debug("Agent service authenticated: {} {}",
                     request.getMethod(), request.getRequestURI());
         } else if (bearerToken != null && RunLeaseCodec.looksLikeLease(bearerToken)) {
             // The Lease has one inbound channel. A Lease-shaped bearer here is the old
@@ -190,6 +205,12 @@ public class InternalTokenFilter extends OncePerRequestFilter {
                 && constantTimeEquals(token, expectedToken);
     }
 
+    private boolean tokenMatchesAgentService(String token) {
+        return !token.isBlank()
+                && !expectedAgentToken.isBlank()
+                && constantTimeEquals(token, expectedAgentToken);
+    }
+
     private static void writeRuntimeScopeDenied(HttpServletResponse response) throws IOException {
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         response.setContentType("application/problem+json");
@@ -197,6 +218,15 @@ public class InternalTokenFilter extends OncePerRequestFilter {
         response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Forbidden\","
                 + "\"status\":403,\"code\":\"RUNTIME_SCOPE_DENIED\","
                 + "\"detail\":\"Runtime infrastructure credential is not valid for this endpoint\"}");
+    }
+
+    private static void writeAgentScopeDenied(HttpServletResponse response) throws IOException {
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setContentType("application/problem+json");
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Forbidden\","
+                + "\"status\":403,\"code\":\"AGENT_SERVICE_SCOPE_DENIED\","
+                + "\"detail\":\"Agent service credential is not valid for this endpoint\"}");
     }
 
     private static boolean constantTimeEquals(String presented, String expected) {

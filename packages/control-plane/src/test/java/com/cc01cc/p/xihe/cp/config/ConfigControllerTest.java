@@ -354,7 +354,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
             url("/internal/v1/config/system/infrastructure"), HttpMethod.GET,
             new HttpEntity<>(internalApiHeaders()), Map.class);
 
-        assertEquals(HttpStatus.NOT_FOUND, resp.getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, resp.getStatusCode());
     }
 
     @Test
@@ -640,7 +640,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     private HttpHeaders internalApiHeaders() {
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth("dev-token-not-secure");
+        headers.setBearerAuth("test-agent-api-token");
         return headers;
     }
 

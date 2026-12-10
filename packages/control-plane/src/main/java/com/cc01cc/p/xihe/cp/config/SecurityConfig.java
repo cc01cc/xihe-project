@@ -201,6 +201,10 @@ public class SecurityConfig {
                     .hasAuthority(CapabilityAuthorities.CAP_RUNTIME_INFRA)
                 .requestMatchers(RuntimeInfraEndpointMatcher.E2E_GUIDANCE_BARRIER)
                     .hasAuthority(CapabilityAuthorities.CAP_RUNTIME_INFRA)
+                // task-2287 / stack-6 P0: startup config has no run yet. The Agent
+                // service credential is accepted only for this exact read-only endpoint.
+                .requestMatchers(HttpMethod.GET, AgentServiceEndpointMatcher.CONFIG_EFFECTIVE)
+                    .hasAuthority(CapabilityAuthorities.CAP_AGENT_SERVICE)
                 // task-2281: a run Lease reaches only the run-scoped business surface.
                 // There is deliberately no "/internal/v1/**" grant: infrastructure paths are
                 // enumerated above with cap:runtime_infra, and anything else under /internal/v1
@@ -246,6 +250,8 @@ public class SecurityConfig {
                 auth, CapabilityAuthorities.CAP_INTERNAL_SERVICE)
                 || CapabilityAuthorities.hasCapability(
                         auth, CapabilityAuthorities.CAP_CREDENTIAL_OPERATOR)
+                || CapabilityAuthorities.hasCapability(
+                        auth, CapabilityAuthorities.CAP_AGENT_SERVICE)
                 || CapabilityAuthorities.hasCapability(
                         auth, CapabilityAuthorities.CAP_RUNTIME_INFRA);
         return new AuthorizationDecision(

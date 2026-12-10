@@ -39,7 +39,7 @@ class D9MembershipIntegrationTest extends AbstractReusableIntegrationTest {
     private WorkspaceFixture workspaceFixture;
     @Autowired private com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService workspaceService;
 
-    private static final String INTERNAL_TOKEN = "dev-token-not-secure";
+    private static final String INTERNAL_TOKEN = "test-agent-api-token";
     private static final String USER_PASSWORD = "d9-membership-pass-1";
 
     @Autowired

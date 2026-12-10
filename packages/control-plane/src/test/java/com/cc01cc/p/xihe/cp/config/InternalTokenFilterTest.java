@@ -30,7 +30,8 @@ class InternalTokenFilterTest {
 
     private final AgentRunTokenService runTokens = mock(AgentRunTokenService.class);
     private final InternalTokenFilter filter = new InternalTokenFilter(
-            "test-runtime-service-token", runTokens, new RuntimeInfraEndpointMatcher(),
+            "test-runtime-service-token", "test-agent-api-token", runTokens,
+            new RuntimeInfraEndpointMatcher(), new AgentServiceEndpointMatcher(),
             new RunLeaseEndpointPolicy());
 
     @AfterEach
@@ -81,18 +82,65 @@ class InternalTokenFilterTest {
     }
 
     @Test
-    void staticAgentTokenNoLongerAuthenticatesTheInternalSurface() throws Exception {
+    void agentServiceTokenReachesOnlyEffectiveConfig() throws Exception {
         var request = mock(HttpServletRequest.class);
         var response = mock(HttpServletResponse.class);
         var chain = mock(FilterChain.class);
         when(request.getHeader("Authorization")).thenReturn("Bearer test-agent-api-token");
-        when(request.getMethod()).thenReturn("POST");
-        when(request.getRequestURI()).thenReturn("/internal/v1/runtime/heartbeat");
+        when(request.getMethod()).thenReturn("GET");
+        when(request.getRequestURI()).thenReturn(
+                "/internal/v1/config/effective/model-config");
+
+        filter.doFilterInternal(request, response, chain);
+
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        assertNotNull(auth);
+        assertEquals("agent-service", auth.getPrincipal());
+        assertTrue(auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("cap:agent_service")));
+        assertTrue(auth.getAuthorities().stream()
+                .noneMatch(a -> a.getAuthority().equals("cap:runtime_infra")));
+        assertTrue(auth.getAuthorities().stream()
+                .noneMatch(a -> a.getAuthority().equals("cap:internal_service")));
+        verify(chain).doFilter(request, response);
+    }
+
+    @Test
+    void agentServiceTokenOutsideItsWhitelistIsForbidden() throws Exception {
+        var request = mock(HttpServletRequest.class);
+        var response = mock(HttpServletResponse.class);
+        var chain = mock(FilterChain.class);
+        var body = new StringWriter();
+        when(request.getHeader("Authorization")).thenReturn("Bearer test-agent-api-token");
+        when(request.getMethod()).thenReturn("GET");
+        when(request.getRequestURI()).thenReturn("/internal/v1/credentials/rotation/status");
+        when(response.getWriter()).thenReturn(new PrintWriter(body));
 
         filter.doFilterInternal(request, response, chain);
 
         assertNull(SecurityContextHolder.getContext().getAuthentication());
-        verify(chain).doFilter(request, response);
+        verify(response).setStatus(403);
+        assertTrue(body.toString().contains("AGENT_SERVICE_SCOPE_DENIED"));
+        verify(chain, never()).doFilter(request, response);
+    }
+
+    @Test
+    void staticAgentTokenNoLongerAuthenticatesTheInternalSurface() throws Exception {
+        var request = mock(HttpServletRequest.class);
+        var response = mock(HttpServletResponse.class);
+        var chain = mock(FilterChain.class);
+        var body = new StringWriter();
+        when(request.getHeader("Authorization")).thenReturn("Bearer test-agent-api-token");
+        when(request.getMethod()).thenReturn("POST");
+        when(request.getRequestURI()).thenReturn("/internal/v1/runtime/heartbeat");
+        when(response.getWriter()).thenReturn(new PrintWriter(body));
+
+        filter.doFilterInternal(request, response, chain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(response).setStatus(403);
+        assertTrue(body.toString().contains("AGENT_SERVICE_SCOPE_DENIED"));
+        verify(chain, never()).doFilter(request, response);
     }
 
     @Test

@@ -181,6 +181,38 @@ class RunLeaseNegativeMatrixTest extends AbstractH2Test {
     }
 
     @Test
+    void llmDispatchBodyCannotNameAnotherRun() {
+        seedRun();
+
+        ResponseEntity<Map> response = callWithLease("POST", "/internal/v1/llm/dispatch", lease,
+                Map.of(
+                        "runId", UUID.randomUUID().toString(),
+                        "apiTypeId", "openai",
+                        "apiTypeVersion", 1,
+                        "connectionRevision", 1,
+                        "bodyBase64", ""));
+
+        assertEquals(HttpStatus.FORBIDDEN.value(), response.getStatusCode().value());
+    }
+
+    @Test
+    void providerLeaseBodyCannotNameAnotherRun() {
+        seedRun();
+
+        ResponseEntity<Map> response = callWithLease("POST",
+                "/internal/v1/provider-leases/redeem", lease,
+                Map.of(
+                        "lease", "provider-credential-lease",
+                        "runId", UUID.randomUUID().toString(),
+                        "providerConnectionId", "conn",
+                        "providerId", "openai",
+                        "model", "gpt-test",
+                        "connectionRevision", 1));
+
+        assertEquals(HttpStatus.FORBIDDEN.value(), response.getStatusCode().value());
+    }
+
+    @Test
     void serviceTokenReachesOnlyItsWhitelistAndNeverRotation() {
         assertEquals(HttpStatus.OK.value(),
                 call("POST", "/internal/v1/runtime/heartbeat", SERVICE_TOKEN,
