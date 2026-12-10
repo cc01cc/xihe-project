@@ -11,6 +11,8 @@ use std::time::Duration;
 
 use thiserror::Error;
 
+use crate::security_defaults::is_reserved_service_secret_key;
+
 /// 握手（`initialize`）预算。
 pub const DEFAULT_STARTUP_TIMEOUT: Duration = Duration::from_secs(10);
 /// 单次请求预算。
@@ -182,6 +184,11 @@ impl PluginRunnerSpec {
                 max: MAX_MAX_FRAME_BYTES,
             });
         }
+        for key in self.env.keys() {
+            if is_reserved_service_secret_key(key) {
+                return Err(SpecError::ReservedServiceSecret(key.clone()));
+            }
+        }
         Ok(())
     }
 }
@@ -203,6 +210,8 @@ pub enum SpecError {
         min: usize,
         max: usize,
     },
+    #[error("plugin env key is a reserved service credential: {0}")]
+    ReservedServiceSecret(String),
 }
 
 /// 子进程环境：`env_clear()` 之后只保留 [`INHERITED_ENV_KEYS`] 里父进程已有的键，
@@ -313,10 +322,10 @@ mod tests {
     #[test]
     fn parent_environment_is_an_allowlist_and_spec_env_is_injected() {
         let spec = PluginRunnerSpec::new("official.fixture", "fixture")
-            .with_env("XIHE_PLUGIN_TEST_TOKEN", "injected");
+            .with_env("XIHE_PLUGIN_TEST_VALUE", "injected");
         let env = runner_env(&spec);
         assert_eq!(
-            env.get("XIHE_PLUGIN_TEST_TOKEN").map(String::as_str),
+            env.get("XIHE_PLUGIN_TEST_VALUE").map(String::as_str),
             Some("injected")
         );
         // PATH 在父进程里必然存在，且在白名单里 ⇒ 必须透传（否则子进程找不着依赖）。
@@ -331,7 +340,7 @@ mod tests {
             .filter(|key| {
                 let upper = key.to_ascii_uppercase();
                 // `spec.env` 显式注入的键不算泄露（父进程碰巧也有同名键时不能误判）。
-                upper != "XIHE_PLUGIN_TEST_TOKEN" && !INHERITED_ENV_KEYS.contains(&upper.as_str())
+                upper != "XIHE_PLUGIN_TEST_VALUE" && !INHERITED_ENV_KEYS.contains(&upper.as_str())
             })
             .collect();
         assert!(
@@ -343,6 +352,22 @@ mod tests {
                 !env.keys()
                     .any(|candidate| candidate.eq_ignore_ascii_case(&key)),
                 "{key} must not be inherited by the plugin process"
+            );
+        }
+    }
+
+    #[test]
+    fn reserved_service_credentials_cannot_be_injected() {
+        for key in [
+            "XIHE_RUNTIME_INBOUND_TOKEN",
+            "XIHE_OPERATOR_TOKEN",
+            "XIHE_TEST_SECRET",
+        ] {
+            let spec = PluginRunnerSpec::new("official.fixture", "fixture")
+                .with_env(key, "must-not-cross");
+            assert_eq!(
+                spec.validate(),
+                Err(SpecError::ReservedServiceSecret(key.to_string()))
             );
         }
     }

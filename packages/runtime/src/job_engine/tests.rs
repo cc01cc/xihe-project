@@ -280,6 +280,102 @@ mod windows_processes {
     }
 
     #[test]
+    #[allow(unsafe_code)]
+    fn mxc_sdk_child_does_not_inherit_reserved_service_credentials() {
+        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = ENV_LOCK.lock().expect("env lock");
+        struct Restore(Vec<(&'static str, Option<std::ffi::OsString>)>);
+        impl Drop for Restore {
+            #[allow(unsafe_code)]
+            fn drop(&mut self) {
+                for (key, value) in self.0.drain(..) {
+                    unsafe {
+                        match value {
+                            Some(value) => std::env::set_var(key, value),
+                            None => std::env::remove_var(key),
+                        }
+                    }
+                }
+            }
+        }
+        let sentinels = ["XIHE_RUNTIME_INBOUND_TOKEN", "XIHE_OPERATOR_TOKEN"];
+        let _restore = Restore(
+            sentinels
+                .iter()
+                .map(|key| (*key, std::env::var_os(key)))
+                .collect(),
+        );
+        for key in sentinels {
+            unsafe { std::env::set_var(key, "mxc-test-sentinel-not-a-secret") };
+        }
+
+        let root = temp_root("mxc-sdk-env");
+        let engine = JobEngine::new("boot-sdk-env", root.clone());
+        let policy_dir = root.join("policy");
+        std::fs::create_dir_all(&policy_dir).expect("policy dir");
+        let policy = crate::process_guard::build_mxc_policy_checked(
+            &crate::process_guard::MxcPolicyRequest {
+                program: "cmd.exe".to_string(),
+                args: vec!["/C".to_string(), "set".to_string()],
+                cwd: std::env::temp_dir(),
+                env: BTreeMap::new(),
+                timeout_ms: 10_000,
+                read_only_roots: vec![std::env::temp_dir()],
+                read_write_roots: Vec::new(),
+            },
+        )
+        .expect("mxc policy");
+        let policy_path = policy_dir.join("policy.json");
+        std::fs::write(
+            &policy_path,
+            serde_json::to_vec(&policy).expect("policy bytes"),
+        )
+        .expect("write policy");
+        let plan = LaunchPlan {
+            backend_kind: "windows-mxc".to_string(),
+            backend_revision: "test".to_string(),
+            program: "wxc-exec.exe".to_string(),
+            args: vec![policy_path.to_string_lossy().into_owned()],
+            cwd: Some(std::env::temp_dir()),
+            env: BTreeMap::new(),
+            timeout_ms: 10_000,
+            shell: false,
+            grants: FilesystemPolicy {
+                read_only_roots: Vec::new(),
+                read_write_roots: vec![std::env::temp_dir()],
+            },
+            policy_artifact: Some(policy_path),
+            mxc_sdk: Some(crate::job_engine::MxcSdkPlan {
+                containment: crate::job_engine::MxcContainment::ProcessContainer,
+            }),
+        };
+        engine.start("mxc-sdk-env", plan).expect("start sdk job");
+        let snapshot = wait_terminal(&engine, "mxc-sdk-env");
+        assert_eq!(snapshot.status, JobStatus::Succeeded, "{snapshot:?}");
+        let output = engine
+            .read_output("mxc-sdk-env", "stdout", Some(0), Some(64 * 1024))
+            .expect("read sdk env output")
+            .data;
+        let dumped_keys = output
+            .lines()
+            .filter_map(|line| line.split_once('=').map(|(key, _)| key))
+            .collect::<Vec<_>>();
+        assert!(
+            dumped_keys
+                .iter()
+                .any(|key| key.eq_ignore_ascii_case("PATH")),
+            "MXC child lost PATH: {output:?}"
+        );
+        assert!(
+            !dumped_keys
+                .iter()
+                .any(|key| crate::security_defaults::is_reserved_service_secret_key(key)),
+            "a reserved XIHE service credential reached the MXC child: {output:?}"
+        );
+        let _ = engine.cleanup("mxc-sdk-env");
+    }
+
+    #[test]
     fn mxc_sdk_job_cancel_kills_the_live_process() {
         let root = temp_root("mxc-sdk-cancel");
         let engine = JobEngine::new("boot-sdk-cancel", root.clone());
@@ -585,7 +681,7 @@ mod windows_processes {
         let job_id = uuid::Uuid::new_v4().to_string();
         let mut plan = plan_for(&["/C", "exit 0"], 0);
         plan.env
-            .insert("XIHE_ENGINE_TEST_SECRET".to_string(), "leak".to_string());
+            .insert("XIHE_ENGINE_TEST_VALUE".to_string(), "leak".to_string());
         let error = engine.start(&job_id, plan).expect_err("must fail closed");
         assert_eq!(error.code(), "POLICY_DENIED");
         assert!(error.reason().contains("env key not allowed"));
@@ -593,11 +689,38 @@ mod windows_processes {
     }
 
     #[test]
+    #[allow(unsafe_code)]
     fn host_job_child_never_sees_parent_only_environment() {
-        // Real spawn: the child writes its own environment to a file; a
-        // parent-only key must be absent while PATH (allowlisted) survives.
-        // lib.rs forbids unsafe_code, so the test cannot set a sentinel key;
-        // it uses a key the parent already has and the allowlist excludes.
+        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _guard = ENV_LOCK.lock().expect("env lock");
+        struct Restore(Vec<(&'static str, Option<std::ffi::OsString>)>);
+        impl Drop for Restore {
+            #[allow(unsafe_code)]
+            fn drop(&mut self) {
+                for (key, value) in self.0.drain(..) {
+                    unsafe {
+                        match value {
+                            Some(value) => std::env::set_var(key, value),
+                            None => std::env::remove_var(key),
+                        }
+                    }
+                }
+            }
+        }
+        let sentinels = ["XIHE_RUNTIME_INBOUND_TOKEN", "XIHE_OPERATOR_TOKEN"];
+        let _restore = Restore(
+            sentinels
+                .iter()
+                .map(|key| (*key, std::env::var_os(key)))
+                .collect(),
+        );
+        for key in sentinels {
+            unsafe { std::env::set_var(key, "runtime-test-sentinel-not-a-secret") };
+        }
+
+        // Real spawn: the child writes its own environment to a file; reserved
+        // service credentials and parent-only keys must be absent while PATH
+        // (allowlisted) survives.
         let parent_only = ["USERPROFILE", "APPDATA", "LOCALAPPDATA", "CARGO_HOME"]
             .into_iter()
             .find(|key| {
@@ -623,13 +746,108 @@ mod windows_processes {
             !dump
                 .to_ascii_uppercase()
                 .contains(&format!("{parent_only}=")),
-            "parent-only env {parent_only} leaked into the child:\n{dump}"
+            "parent-only env {parent_only} leaked into the child"
+        );
+        let dumped_keys = dump
+            .lines()
+            .filter_map(|line| line.split_once('=').map(|(key, _)| key))
+            .collect::<Vec<_>>();
+        assert!(
+            !dumped_keys
+                .iter()
+                .any(|key| crate::security_defaults::is_reserved_service_secret_key(key)),
+            "a reserved XIHE service credential reached the child"
         );
         assert!(
             dump.to_ascii_uppercase().contains("PATH="),
             "PATH must survive"
         );
         engine.cleanup(&job_id).expect("cleanup");
+    }
+
+    #[test]
+    fn reserved_service_credentials_are_rejected_even_when_policy_allows_them() {
+        let root = temp_root("reserved-env");
+        std::fs::create_dir_all(&root).expect("root");
+        let artifact = crate::job_policy::write_artifact(
+            &crate::job_policy::HostJobPolicy {
+                read_write_roots: vec![std::env::temp_dir()],
+                env_allowlist: ["XIHE_RUNTIME_INBOUND_TOKEN".to_string()]
+                    .into_iter()
+                    .collect(),
+                ..Default::default()
+            },
+            &root,
+        )
+        .expect("artifact");
+        let engine = JobEngine::new("boot-test", temp_root("reserved-env-jobs"));
+        let job_id = uuid::Uuid::new_v4().to_string();
+        let mut plan = plan_for(&["/C", "exit 0"], 0);
+        plan.policy_artifact = Some(artifact);
+        plan.env.insert(
+            "XIHE_RUNTIME_INBOUND_TOKEN".to_string(),
+            "must-not-cross".to_string(),
+        );
+        let error = engine.start(&job_id, plan).expect_err("must fail closed");
+        assert_eq!(error.code(), "POLICY_DENIED");
+        assert!(
+            error.reason().contains("internal service credential"),
+            "unexpected denial: {}",
+            error.reason()
+        );
+        assert_eq!(engine.active_count(), 0);
+    }
+
+    #[test]
+    fn mxc_policy_without_env_gets_a_replacement_allowlist() {
+        let policy = serde_json::json!({
+            "version": "0.8.0-alpha",
+            "process": {"commandLine": "cmd /C exit 0", "cwd": "C:\\ws", "timeout": 1000}
+        });
+        let hardened = super::harden_mxc_policy_env(&policy.to_string()).expect("hardened");
+        let parsed: serde_json::Value = serde_json::from_str(&hardened).expect("json");
+        let entries = parsed["process"]["env"]
+            .as_array()
+            .expect("replacement env must always be present");
+        let keys = entries
+            .iter()
+            .filter_map(|entry| entry.as_str())
+            .filter_map(|entry| entry.split_once('=').map(|(key, _)| key))
+            .collect::<Vec<_>>();
+        #[cfg(windows)]
+        {
+            assert!(keys.iter().any(|key| key.eq_ignore_ascii_case("PATH")));
+            assert!(
+                keys.iter()
+                    .any(|key| key.eq_ignore_ascii_case("SystemRoot"))
+            );
+        }
+        assert!(
+            !keys
+                .iter()
+                .any(|key| crate::security_defaults::is_reserved_service_secret_key(key))
+        );
+    }
+
+    #[test]
+    fn mxc_policy_with_reserved_env_is_denied() {
+        let policy = serde_json::json!({
+            "version": "0.8.0-alpha",
+            "process": {
+                "commandLine": "cmd /C exit 0",
+                "cwd": "C:\\ws",
+                "timeout": 1000,
+                "env": ["PATH=C:\\Windows", "XIHE_OPERATOR_TOKEN=must-not-cross"]
+            }
+        });
+        let error = super::harden_mxc_policy_env(&policy.to_string())
+            .expect_err("reserved MXC policy env must fail closed");
+        assert_eq!(error.code(), "POLICY_DENIED");
+        assert!(
+            error.reason().contains("internal service credential"),
+            "unexpected denial: {}",
+            error.reason()
+        );
     }
 
     #[test]

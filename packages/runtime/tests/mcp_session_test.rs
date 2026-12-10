@@ -79,6 +79,8 @@ process.stdin.on('data', (chunk) => {
         cwdIsDirectory: fs.statSync(process.cwd()).isDirectory(),
         cargoManifestDirPresent: process.env.CARGO_MANIFEST_DIR != undefined,
         userProfilePresent: process.env.USERPROFILE != undefined,
+        reservedServiceKeys: Object.keys(process.env).filter((key) =>
+          /^XIHE_.*_(TOKEN|SECRET)$/i.test(key)),
       }
     }) + '\n');
   }
@@ -140,7 +142,35 @@ async fn call(
 }
 
 #[tokio::test]
+#[allow(unsafe_code)]
 async fn windows_mxc_stdio_child_is_a_host_child_with_os_pipes_and_filtered_env() {
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = ENV_LOCK.lock().expect("env lock");
+    struct Restore(Vec<(&'static str, Option<std::ffi::OsString>)>);
+    impl Drop for Restore {
+        #[allow(unsafe_code)]
+        fn drop(&mut self) {
+            for (key, value) in self.0.drain(..) {
+                unsafe {
+                    match value {
+                        Some(value) => std::env::set_var(key, value),
+                        None => std::env::remove_var(key),
+                    }
+                }
+            }
+        }
+    }
+    let sentinels = ["XIHE_RUNTIME_SERVICE_TOKEN", "XIHE_OPERATOR_TOKEN"];
+    let _restore = Restore(
+        sentinels
+            .iter()
+            .map(|key| (*key, std::env::var_os(key)))
+            .collect(),
+    );
+    for key in sentinels {
+        unsafe { std::env::set_var(key, "mcp-test-sentinel-not-a-secret") };
+    }
+
     let manager = McpSessionManager::new().expect("session manager");
     let spec = host_probe_spec("host-probe-mxc");
     let workspace = tempfile::tempdir().expect("workspace");
@@ -188,6 +218,11 @@ async fn windows_mxc_stdio_child_is_a_host_child_with_os_pipes_and_filtered_env(
     assert_eq!(
         result["userProfilePresent"], true,
         "OS discovery keys must survive"
+    );
+    assert_eq!(
+        result["reservedServiceKeys"],
+        json!([]),
+        "stdio MCP child must not inherit XIHE_*_TOKEN / XIHE_*_SECRET"
     );
     let host_user = result["osUser"].as_str().expect("host user");
     assert!(

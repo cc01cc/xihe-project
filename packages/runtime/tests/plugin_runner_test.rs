@@ -17,7 +17,7 @@ use xihe_runtime::plugin::{
 };
 
 /// 同一桩 fixture 里要注入的测试用环境变量名（不在继承白名单里，靠 `spec.env` 显式注入）。
-const TEST_TOKEN_KEY: &str = "XIHE_PLUGIN_TEST_TOKEN";
+const TEST_VALUE_KEY: &str = "XIHE_PLUGIN_TEST_VALUE";
 
 fn fixture_program() -> String {
     env!("CARGO_BIN_EXE_xihe-plugin-fixture").to_string()
@@ -146,8 +146,36 @@ async fn runner_answers_requests_and_survives_a_method_error() {
 }
 
 #[tokio::test]
+#[allow(unsafe_code)]
 async fn parent_environment_is_not_inherited_but_spec_env_is() {
-    let mut runner = PluginRunner::start(spec("0.1.0").with_env(TEST_TOKEN_KEY, "injected-token"))
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = ENV_LOCK.lock().expect("env lock");
+    struct Restore(Vec<(&'static str, Option<std::ffi::OsString>)>);
+    impl Drop for Restore {
+        #[allow(unsafe_code)]
+        fn drop(&mut self) {
+            for (key, value) in self.0.drain(..) {
+                unsafe {
+                    match value {
+                        Some(value) => std::env::set_var(key, value),
+                        None => std::env::remove_var(key),
+                    }
+                }
+            }
+        }
+    }
+    let sentinels = ["XIHE_RUNTIME_INBOUND_TOKEN", "XIHE_OPERATOR_TOKEN"];
+    let _restore = Restore(
+        sentinels
+            .iter()
+            .map(|key| (*key, std::env::var_os(key)))
+            .collect(),
+    );
+    for key in sentinels {
+        unsafe { std::env::set_var(key, "plugin-test-sentinel-not-a-secret") };
+    }
+
+    let mut runner = PluginRunner::start(spec("0.1.0").with_env(TEST_VALUE_KEY, "injected-value"))
         .await
         .expect("fixture runner should start");
 
@@ -155,12 +183,6 @@ async fn parent_environment_is_not_inherited_but_spec_env_is() {
         .request("_fixture/env", json!({}))
         .await
         .expect("_fixture/env should answer");
-    assert_eq!(
-        result.get("token").and_then(Value::as_str),
-        Some("injected-token"),
-        "spec.env 必须注入到子进程"
-    );
-
     let names: Vec<String> = result
         .get("envNames")
         .and_then(Value::as_array)
@@ -169,6 +191,10 @@ async fn parent_environment_is_not_inherited_but_spec_env_is() {
         .filter_map(|value| value.as_str().map(str::to_string))
         .collect();
     assert!(
+        names.iter().any(|name| name == TEST_VALUE_KEY),
+        "spec.env 必须注入到子进程：{names:?}"
+    );
+    assert!(
         names.iter().any(|name| name.eq_ignore_ascii_case("PATH")),
         "PATH 属于继承白名单，必须透传：{names:?}"
     );
@@ -176,13 +202,19 @@ async fn parent_environment_is_not_inherited_but_spec_env_is() {
         .iter()
         .map(|key| (*key).to_string())
         .collect();
-    allowed.push(TEST_TOKEN_KEY.to_string());
+    allowed.push(TEST_VALUE_KEY.to_string());
     for name in &names {
         assert!(
             allowed.iter().any(|candidate| candidate == name),
             "{name} 不在白名单里，却出现在了插件进程中"
         );
     }
+    assert!(
+        !names
+            .iter()
+            .any(|name| xihe_runtime::security_defaults::is_reserved_service_secret_key(name)),
+        "plugin child inherited a reserved XIHE_*_TOKEN / XIHE_*_SECRET"
+    );
 
     runner.stop().await.expect("graceful stop");
 }

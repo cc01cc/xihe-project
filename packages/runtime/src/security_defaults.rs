@@ -14,6 +14,18 @@ use std::sync::LazyLock;
 
 const PROD_ENV_NAME: &str = "prod";
 
+/// Internal service/operator credentials are never data-plane child env.
+///
+/// The match is intentionally narrow: `XIHE_*_TOKEN` / `XIHE_*_SECRET`.
+/// Provider credentials with a product-specific name (for example
+/// `OPENAI_API_KEY`) remain governed by the existing env allowlists and
+/// secretRefs contract.
+#[must_use]
+pub fn is_reserved_service_secret_key(key: &str) -> bool {
+    let upper = key.to_ascii_uppercase();
+    upper.starts_with("XIHE_") && (upper.ends_with("_TOKEN") || upper.ends_with("_SECRET"))
+}
+
 static INSECURE_JWT_SECRETS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
     HashSet::from([
         "xihe-cp-jwt-secret-key-change-in-production",
@@ -243,5 +255,24 @@ mod tests {
             ("XIHE_CP_CREDENTIALS_KEY", "base64-key"),
         ]);
         assert!(collect_violations(&lookup).is_empty());
+    }
+
+    #[test]
+    fn reserved_service_secret_key_match_is_narrow_and_case_insensitive() {
+        for key in [
+            "XIHE_RUNTIME_INBOUND_TOKEN",
+            "xihe_operator_token",
+            "XIHE_TEST_SECRET",
+        ] {
+            assert!(is_reserved_service_secret_key(key), "{key}");
+        }
+        for key in [
+            "OPENAI_API_KEY",
+            "XIHE_TELEMETRY_TOKEN_COUNT",
+            "PATH",
+            "XIHE_PLUGIN_VALUE",
+        ] {
+            assert!(!is_reserved_service_secret_key(key), "{key}");
+        }
     }
 }
