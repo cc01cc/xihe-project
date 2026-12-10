@@ -48,6 +48,12 @@ describe("auditPresentation — 三类状态必须可区分", () => {
             entry("mcp_invocation", "m1"),
             entry("approval", "a1"),
         ]);
-        expect(counts).toEqual({ chat_run: 2, workspace_job: 0, mcp_invocation: 1, approval: 1 });
+        expect(counts).toEqual({
+            chat_run: 2,
+            workspace_job: 0,
+            mcp_invocation: 1,
+            approval: 1,
+            tool_bridge: 0,
+        });
     });
 });

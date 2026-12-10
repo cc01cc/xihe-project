@@ -33,6 +33,7 @@ import java.util.UUID;
  * @param idempotencyKey    caller idempotency key (internal tier)
  * @param requestId     mcp correlation requestId (internal tier)
  * @param runtimeJobId  Runtime job handle (internal tier)
+ * @param details       raw bridge detail (tool_bridge rows only; API redacts before the wire)
  */
 public record AuditEntryRow(
         String type,
@@ -55,4 +56,5 @@ public record AuditEntryRow(
         UUID approvalRequestId,
         String idempotencyKey,
         UUID requestId,
-        String runtimeJobId) {}
+        String runtimeJobId,
+        String details) {}

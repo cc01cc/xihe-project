@@ -42,16 +42,16 @@ import java.util.UUID;
 public class AuditReadService {
 
     static final Set<String> TYPES = Set.of(
-            "chat_run", "workspace_job", "mcp_invocation", "approval");
+            "chat_run", "workspace_job", "mcp_invocation", "approval", "tool_bridge");
 
-    static final String TYPE_HINT = "chat_run|workspace_job|mcp_invocation|approval";
+    static final String TYPE_HINT = "chat_run|workspace_job|mcp_invocation|approval|tool_bridge";
 
     private static final Logger logger = LoggerFactory.getLogger(AuditReadService.class);
 
     private static final String COLUMNS = "type, entry_id, user_id, session_id, workspace_id, "
             + "run_id, status, summary, source, error_code, created_at, started_at, finished_at, "
             + "terminal_outcome, scope, cancel_reason, tool_call_id, approval_request_id, "
-            + "idempotency_key, request_id, runtime_job_id";
+            + "idempotency_key, request_id, runtime_job_id, details";
 
     private final JdbcTemplate jdbcTemplate;
     private final AuditHistoryReader history;
@@ -368,6 +368,10 @@ public class AuditReadService {
                 timeline.addAll(history.approvalTimeline(id));
                 history.attachApproval(entry, id);
             }
+            case "tool_bridge" -> {
+                // task-2235: a bridge event has no MCP attempt/dispatch history. The row
+                // itself is the fact; the UI joins it to later calls by run/session.
+            }
             default -> throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "type must be one of " + TYPE_HINT);
         }
@@ -412,7 +416,8 @@ public class AuditReadService {
                 rs.getObject("approval_request_id", UUID.class),
                 rs.getString("idempotency_key"),
                 rs.getObject("request_id", UUID.class),
-                rs.getString("runtime_job_id"));
+                rs.getString("runtime_job_id"),
+                rs.getString("details"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

@@ -117,6 +117,13 @@ function time(value: string | null): string {
                             <span v-if="step.name" class="min-w-0 break-all font-medium">
                                 {{ step.name }}
                             </span>
+                            <span
+                                v-if="step.provenance === 'derived'"
+                                class="text-[11px] text-muted-foreground"
+                                :title="t('auditPanels.toolChainDerivedHint')"
+                            >
+                                {{ t("auditPanels.toolChainDerived") }}
+                            </span>
                             <span class="ml-auto shrink-0 text-xs text-muted-foreground">
                                 {{ time(step.createdAt) }}
                             </span>
@@ -124,7 +131,12 @@ function time(value: string | null): string {
                         <p v-if="step.kind === 'search'" class="text-xs text-muted-foreground">
                             {{
                                 step.query
-                                    ? t("auditPanels.toolChainSearchQuery", { query: step.query })
+                                    ? t(
+                                          step.provenance === "structured"
+                                              ? "auditPanels.toolChainSearchQueryHash"
+                                              : "auditPanels.toolChainSearchQuery",
+                                          { query: step.query },
+                                      )
                                     : t("auditPanels.toolChainSearchNoQuery")
                             }}
                         </p>

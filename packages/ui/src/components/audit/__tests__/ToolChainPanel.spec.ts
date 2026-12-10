@@ -66,4 +66,25 @@ describe("ToolChainPanel (task-2229)", () => {
         expect(loading.find('[data-testid="tool-chain-loading"]').exists()).toBe(true);
         expect(loading.find('[data-testid="tool-chain-empty"]').exists()).toBe(false);
     });
+
+    it("shows a structured bridge search as a digest and marks legacy rows", () => {
+        const wrapper = mountPanel([
+            entry({
+                id: "bridge-1",
+                type: "tool_bridge",
+                summary: "tool_search",
+                decisionKind: "ok",
+                searchQueryHash: "digest-abc",
+                createdAt: "2026-12-10T10:00:00Z",
+            }),
+            entry({
+                id: "legacy-1",
+                summary: "github__create_issue",
+                createdAt: "2026-12-10T10:00:01Z",
+            }),
+        ]);
+
+        expect(wrapper.text()).toContain("检索词摘要：digest-abc");
+        expect(wrapper.text()).toContain("由调用记录推断");
+    });
 });

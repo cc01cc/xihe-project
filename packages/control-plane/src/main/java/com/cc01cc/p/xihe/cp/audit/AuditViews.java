@@ -43,7 +43,34 @@ public final class AuditViews {
         view.put("createdAt", instant(row.createdAt()));
         view.put("startedAt", instant(row.startedAt()));
         view.put("finishedAt", instant(row.finishedAt()));
+        if ("tool_bridge".equals(row.type())) {
+            Map<String, String> bridge = parseBridgeDetail(row.details());
+            view.put("toolName", bridge.get("toolName"));
+            view.put("decisionKind", bridge.get("result"));
+            view.put("errorCode", bridge.get("reason"));
+            view.put("schemaFingerprint", bridge.get("schemaFingerprint"));
+            view.put("searchQueryHash", bridge.get("queryHash"));
+        }
         return view;
+    }
+
+    /**
+     * task-2235: the tool_bridge row stores bounded key=value tokens. The wire gets the
+     * whitelisted subset only; the raw detail never leaves CP.
+     */
+    static Map<String, String> parseBridgeDetail(String detail) {
+        Map<String, String> values = new LinkedHashMap<>();
+        if (detail == null || detail.isBlank()) {
+            return values;
+        }
+        for (String part : detail.split(";")) {
+            int at = part.indexOf('=');
+            if (at <= 0) {
+                continue;
+            }
+            values.put(part.substring(0, at), part.substring(at + 1));
+        }
+        return values;
     }
 
     /** Internal tier: user tier + the ported toInternalTrace identity/correlation keys. */

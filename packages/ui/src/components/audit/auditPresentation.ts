@@ -46,6 +46,7 @@ export function countByType(entries: readonly AuditEntry[]): Record<AuditEntryTy
         workspace_job: 0,
         mcp_invocation: 0,
         approval: 0,
+        tool_bridge: 0,
     };
     for (const entry of entries) counts[entry.type] += 1;
     return counts;
@@ -61,6 +62,8 @@ export function auditTypeLabelKey(type: AuditEntryType): string {
             return "auditPanels.typeApproval";
         case "workspace_job":
             return "settings.auditTypeWorkspaceJob";
+        case "tool_bridge":
+            return "auditPanels.typeToolBridge";
     }
 }
 

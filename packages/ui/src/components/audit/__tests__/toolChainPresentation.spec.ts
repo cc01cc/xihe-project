@@ -83,4 +83,51 @@ describe("toolChainPresentation", () => {
             unknown: 0,
         });
     });
+
+    it("prefers structured tool_bridge rows and marks legacy rows as derived", () => {
+        const steps = buildToolChain([
+            entry({
+                id: "bridge-search",
+                type: "tool_bridge",
+                summary: "tool_search",
+                decisionKind: "ok",
+                searchQueryHash: "digest-1",
+                createdAt: "2026-12-10T10:00:00Z",
+            }),
+            entry({
+                id: "bridge-call",
+                type: "tool_bridge",
+                summary: "tool_call",
+                decisionKind: "ok",
+                schemaFingerprint: "fp-1",
+                createdAt: "2026-12-10T10:00:01Z",
+            }),
+            entry({
+                id: "legacy-call",
+                summary: "github__create_issue",
+                createdAt: "2026-12-10T10:00:02Z",
+            }),
+        ]);
+
+        expect(steps.map((step) => step.kind)).toEqual(["search", "call", "call"]);
+        expect(steps.map((step) => step.provenance)).toEqual([
+            "structured",
+            "structured",
+            "derived",
+        ]);
+        expect(steps[0].query).toBe("digest-1");
+    });
+
+    it("classifies a structured refusal as reject, never as a successful call", () => {
+        expect(
+            classifyToolChainEntry(
+                entry({
+                    type: "tool_bridge",
+                    summary: "tool_call",
+                    decisionKind: "rejected",
+                    errorCode: "schema changed; search again",
+                }),
+            ),
+        ).toBe("reject");
+    });
 });

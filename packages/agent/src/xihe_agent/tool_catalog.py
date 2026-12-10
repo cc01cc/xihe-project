@@ -30,6 +30,7 @@ from loguru import logger
 from xihe_agent.interfaces.context import AgentContext
 from xihe_agent.interfaces.tool import BaseAgentTool, ToolSpec
 from xihe_agent.interfaces.tool_entity_refs import TOOL_RESULT_ENTITY_REFS_KEY
+from xihe_agent.adapters import tool_bridge_audit
 
 #: The one kill switch. Any value other than "0"/"false"/"off" keeps the bridge enabled.
 TOOL_SEARCH_ENABLED_ENV = "XIHE_TOOL_SEARCH_ENABLED"
@@ -293,6 +294,15 @@ class ToolSearchBridge(BaseAgentTool):
         context.runtime_state[SEARCH_RESULT_STATE] = {
             name: by_name[name].fingerprint for name in included_names
         }
+        await tool_bridge_audit.report(
+            context,
+            event=SEARCH_TOOL_NAME,
+            result="ok",
+            query_hash=tool_bridge_audit.query_digest(clean),
+            query_length=len(clean),
+            match_count=len(included_names),
+            candidate_count=len(self.catalog),
+        )
         logger.info(
             "[LIFECYCLE] service=agent event=tool_search runId={} queryLength={} matches={} candidates={} elapsedMs={}",
             context.metadata.get("runId"), len(clean), len(matches), len(self.catalog),
@@ -340,23 +350,34 @@ class ToolCallBridge(BaseAgentTool):
         arguments = input.get("arguments")
         fingerprint = input.get("schemaFingerprint")
         if not isinstance(name, str) or not name:
-            return _bridge_error("name must be a non-empty string")
+            return await self._refused(context, None, None, "name must be a non-empty string")
         target = next((entry for entry in self.catalog if entry.name == name), None)
-        error = self._refusal(name, arguments, target)
-        if error is not None:
-            return error
-        if target is None:  # narrowed for the type checker; _refusal already rejected this
-            return _bridge_error(f"unknown tool: {name}")
+        reason = self._refusal(name, arguments, target)
+        if reason is not None:
+            return await self._refused(context, name, target, reason)
         searched = context.runtime_state.get(SEARCH_RESULT_STATE)
         expected = searched.get(name) if isinstance(searched, dict) else None
         if not isinstance(expected, str):
-            return _bridge_error(f"tool {name} was not returned by a search in this Run; search first")
+            return await self._refused(
+                context, name, target,
+                f"tool {name} was not returned by a search in this Run; search first",
+            )
         if not isinstance(fingerprint, str) or fingerprint != expected:
-            return _bridge_error(
+            return await self._refused(
+                context, name, target,
                 f"tool schema changed for {name}; call tool_search again before tool_call"
             )
-        if not isinstance(arguments, dict):
-            return _bridge_error("arguments must be an object")
+        if target is None:  # narrowed for the type checker; _refusal already rejected this
+            return await self._refused(context, name, None, f"unknown tool: {name}")
+        await tool_bridge_audit.report(
+            context,
+            event=CALL_TOOL_NAME,
+            result="ok",
+            tool_name=name,
+            namespace=target.namespace,
+            risk=target.risk,
+            schema_fingerprint=target.fingerprint,
+        )
         logger.info(
             "[LIFECYCLE] service=agent event=tool_call runId={} name={} namespace={} risk={} schemaFingerprint={}",
             context.metadata.get("runId"), name, target.namespace, target.risk, target.fingerprint,
@@ -370,25 +391,38 @@ class ToolCallBridge(BaseAgentTool):
                     bridged[key] = result[key]
         return bridged
 
+    async def _refused(self, context: AgentContext, name: str, target: CatalogEntry | None,
+                       reason: str) -> dict[str, Any]:
+        await tool_bridge_audit.report(
+            context,
+            event=CALL_TOOL_NAME,
+            result="rejected",
+            tool_name=name if isinstance(name, str) else None,
+            namespace=target.namespace if target is not None else None,
+            risk=target.risk if target is not None else None,
+            schema_fingerprint=target.fingerprint if target is not None else None,
+            reason=reason,
+        )
+        return _bridge_error(reason)
+
     def _refusal(
         self,
         name: Any,
         arguments: Any,
         target: CatalogEntry | None,
-    ) -> dict[str, Any] | None:
+    ) -> str | None:
         if not isinstance(name, str) or not name:
-            return _bridge_error("name must be a non-empty string")
+            return "name must be a non-empty string"
         if target is None or name not in self._frozen_names:
-            return _bridge_error(f"unknown tool: {name}")
+            return f"unknown tool: {name}"
         current = _fingerprint(target.name, target.namespace, target.input_schema)
         if current != self._frozen_fingerprints[name]:
-            return _bridge_error(f"tool {name} is outside the Run's frozen catalog; search again")
+            return f"tool {name} is outside the Run's frozen catalog; search again"
         if not target.deferred:
-            return _bridge_error(
-                f"tool {name} is eager and is already in the declared tools list; call it directly"
-            )
+            return (f"tool {name} is eager and is already in the declared tools list; "
+                    "call it directly")
         if not isinstance(arguments, dict):
-            return _bridge_error("arguments must be an object")
+            return "arguments must be an object"
         return None
 
 
@@ -408,7 +442,8 @@ def assemble_declared_tools(tools: Iterable[Any], context: AgentContext, *, enab
     if enabled is None:
         enabled = tool_search_enabled()
     if not enabled or not original:
-        # `toolMode=none` reaches this seam with an empty table: injecting bridge entries here
+        # A workspace-less Session (`toolMode=none`) reaches this seam with an empty table:
+        # injecting bridge entries here
         # would give a none-mode Run a search capability over an empty catalogue.
         return original
     catalog = build_catalog(original)

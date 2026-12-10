@@ -24,6 +24,8 @@ export interface ToolChainStep {
     /** Optional rejection reason from status / error code / decision. */
     reason: string;
     createdAt: string | null;
+    /** `structured` = CP tool_bridge row; `derived` = legacy mcp_invocation inference. */
+    provenance: "structured" | "derived";
 }
 
 const SEARCH_NAMES = new Set(["tool_search", "search_tools", "toolsearch"]);
@@ -82,6 +84,12 @@ function isRejected(entry: AuditEntry): boolean {
  */
 export function classifyToolChainEntry(entry: AuditEntry): ToolChainStepKind {
     if (isRejected(entry)) return "reject";
+    if (entry.type === "tool_bridge") {
+        const name = baseName(normalizedName(entry));
+        if (entry.decisionKind === "ok" && name === "tool_search") return "search";
+        if (entry.decisionKind === "ok" && name === "tool_call") return "call";
+        return "reject";
+    }
     const name = baseName(normalizedName(entry));
     if (SEARCH_NAMES.has(name)) return "search";
     if (LOAD_NAMES.has(name)) return "load";
@@ -92,20 +100,27 @@ export function classifyToolChainEntry(entry: AuditEntry): ToolChainStepKind {
 /** Build the ordered chain. Rows without a timestamp sort last but keep a stable id order. */
 export function buildToolChain(entries: readonly AuditEntry[]): ToolChainStep[] {
     return entries
-        .filter((entry) => entry.type === "mcp_invocation")
-        .map((entry) => {
+        .filter((entry) => entry.type === "mcp_invocation" || entry.type === "tool_bridge")
+        .map((entry): ToolChainStep => {
             const name = normalizedName(entry);
+            const kind = classifyToolChainEntry(entry);
             return {
                 id: entry.id,
-                kind: classifyToolChainEntry(entry),
+                kind,
                 name,
-                query: typeof entry.searchQuery === "string" ? entry.searchQuery.trim() : "",
+                query:
+                    entry.type === "tool_bridge"
+                        ? entry.searchQueryHash?.trim() || ""
+                        : typeof entry.searchQuery === "string"
+                          ? entry.searchQuery.trim()
+                          : "",
                 fingerprint:
                     typeof entry.schemaFingerprint === "string"
                         ? entry.schemaFingerprint.trim()
                         : "",
-                reason: classifyToolChainEntry(entry) === "reject" ? rejectionReason(entry) : "",
+                reason: kind === "reject" ? rejectionReason(entry) : "",
                 createdAt: entry.createdAt ?? null,
+                provenance: entry.type === "tool_bridge" ? "structured" : "derived",
             };
         })
         .sort((left, right) => {
