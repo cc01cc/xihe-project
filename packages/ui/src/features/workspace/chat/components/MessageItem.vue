@@ -368,7 +368,18 @@ const noProgressReason = computed(() =>
 const streamErrorCopy = computed(() => {
     const code = props.message.errorCode?.trim() ?? "";
     const copy = mappedErrorCopy(code) ?? t("chat.streamErrorGeneric");
-    return code ? `${code}: ${copy}` : copy;
+    return code ? `${copy}（${code}）` : copy;
+});
+
+/**
+ * A target-scoped admission failure belongs to the Agent this round was sent to, not to
+ * the Session. The durable delivery row already names that target; the failure headline
+ * keeps it visible so a multi-target round cannot be read as a Session-wide failure.
+ */
+const failureTargetPrefix = computed(() => {
+    if (props.message.role !== "assistant" || !props.message.errorCode) return null;
+    const target = props.delivery?.to?.[0];
+    return target ? t("chat.delivery.failureTarget", { name: target }) : null;
 });
 
 // PLAN-0750 / G8 (task-155): a submission refused because the Session has no active Agent
@@ -715,7 +726,14 @@ onUnmounted(() => {
                     </div>
                 </template>
                 <template v-else>
-                    <span :title="message.error">{{ streamErrorCopy }}</span>
+                    <span :title="message.error" data-testid="message-stream-error">
+                        <span
+                            v-if="failureTargetPrefix"
+                            class="mr-1 font-medium"
+                            data-testid="message-stream-error-target"
+                            >{{ failureTargetPrefix }}</span
+                        >{{ streamErrorCopy }}</span
+                    >
                 </template>
                 <button
                     v-if="canRetry"

@@ -199,6 +199,46 @@ describe("MessageItem budget exhaustion (PLAN-0492)", () => {
         wrapper.unmount();
     });
 
+    it("puts the localized copy before the stable code for a mapped target failure", () => {
+        const wrapper = mountBudgetMessage(null, "PROVIDER_REQUIRED");
+
+        const error = wrapper.get('[data-testid="message-error"]');
+        expect(error.text()).toContain("智能体配置存在问题");
+        expect(error.text()).toContain("（PROVIDER_REQUIRED）");
+        expect(error.text().indexOf("智能体配置存在问题")).toBeLessThan(
+            error.text().indexOf("PROVIDER_REQUIRED"),
+        );
+        wrapper.unmount();
+    });
+
+    it("names the target when a multi-target round fails on that Agent", () => {
+        const wrapper = mount(MessageItem, {
+            props: {
+                message: {
+                    id: "message-worker-a-failure",
+                    sessionId: "session-1",
+                    role: "assistant",
+                    content: "",
+                    timestamp: "2026-10-12T00:00:00Z",
+                    runId: "run-worker-a",
+                    runStatus: "failed",
+                    terminalOutcome: "error",
+                    errorCode: "PROVIDER_REQUIRED",
+                    error: "TO target 'WorkerA' (id) has no usable chat connection",
+                },
+                delivery: { to: ["WorkerA"], mentions: [], cc: [], unresolved: [] },
+            },
+            global: { plugins: [i18n, createPinia()] },
+        });
+
+        const prefix = wrapper.get('[data-testid="message-stream-error-target"]');
+        expect(prefix.text()).toBe(i18n.global.t("chat.delivery.failureTarget", { name: "WorkerA" }));
+        expect(wrapper.get('[data-testid="message-stream-error"]').text()).toContain(
+            i18n.global.t("chat.delivery.failureTarget", { name: "WorkerA" }),
+        );
+        wrapper.unmount();
+    });
+
     it("does not repeat the run error on the user message", () => {
         const wrapper = mount(MessageItem, {
             props: {
