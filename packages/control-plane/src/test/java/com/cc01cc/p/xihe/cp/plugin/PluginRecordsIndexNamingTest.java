@@ -86,9 +86,9 @@ class PluginRecordsIndexNamingTest {
         String indexName = "by_email";
         String created = PluginIndexNaming.physicalName(bindingId, collection, indexName);
 
-        UUID recomputedFromLedgerRow = bindingId;
+        UUID recomputedFromRecord = bindingId;
         assertEquals(created,
-                PluginIndexNaming.physicalName(recomputedFromLedgerRow, collection, indexName),
+                PluginIndexNaming.physicalName(recomputedFromRecord, collection, indexName),
                 "cleanup recomputes the name from the index record, so the inputs must be exactly the"
                         + " index-record key columns");
     }

@@ -64,14 +64,11 @@ class PluginKvSchemaMigrationTest {
     @Test
     void v141AppliedOnTopOfThePluginChain() throws SQLException {
         assertEquals(1, scalarInt(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '141' AND success"));
+                "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success"));
         assertTrue(scalarString(
-                "SELECT description FROM flyway_schema_history WHERE version = '141'")
-                .toLowerCase().contains("plan0691"),
-                "V141 must be the PLAN-0691 KV migration");
-        assertEquals(1, scalarInt(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '137' AND success"),
-                "V137 (plugin atoms) stays in force; V141 is purely additive");
+                "SELECT description FROM flyway_schema_history WHERE version = '1'")
+                .toLowerCase().contains("baseline"),
+                "V1 must be the baseline schema migration");
     }
 
     // ------------------------------------------------------------------ shape: columns

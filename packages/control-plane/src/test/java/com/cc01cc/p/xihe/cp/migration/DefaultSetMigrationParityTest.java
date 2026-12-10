@@ -63,32 +63,22 @@ class DefaultSetMigrationParityTest {
             }
         }
 
-        assertTrue(Files.exists(migrationDirectory.resolve("V261__agent_owner_and_clone_preset_parity.sql")),
-                "the owner and clone parity migration must follow the applied V260");
-        assertFalse(Files.exists(migrationDirectory.resolve("V257__agent_owner_and_clone_preset_parity.sql")),
-                "the out-of-order V257 migration must not remain in the directory");
+        assertTrue(Files.exists(migrationDirectory.resolve("V1__baseline_schema.sql")),
+                "baseline schema migration must exist");
+        assertTrue(Files.exists(migrationDirectory.resolve("V2__baseline_seed.sql")),
+                "baseline seed migration must exist");
 
-        // V187 is shipped history: the delegator and the super-admin mirror carry clone, and the
-        // ordinary agent presets do not. The correction for databases that materialized the
-        // historical all-agent projection must be a forward migration, never an edit of V187.
-        String v187 = Files.readString(migrationDirectory.resolve("V187__task935_clone_atom.sql"));
-        assertTrue(v187.contains("('00000000-0000-4000-8000-000000000007', 'action:clone', '*')"),
-                "V187 seeds clone for AGENT_DELEGATOR");
-        assertTrue(v187.contains("('00000000-0000-4000-8000-000000000001', 'action:clone', '*')"),
-                "V187 seeds clone for the SUPER_ADMIN mirror");
-        assertFalse(v187.contains("('00000000-0000-4000-8000-000000000008', 'action:clone', '*')"),
-                "V187 must not seed clone for AGENT_USER");
-        assertFalse(v187.contains("('00000000-0000-4000-8000-000000000009', 'action:clone', '*')"),
-                "V187 must not seed clone for AGENT_READER");
-        assertFalse(v187.contains("('00000000-0000-4000-8000-000000000010', 'action:clone', '*')"),
-                "V187 must not seed clone for AGENT_WORKER");
-
-        String v261 = Files.readString(
-                migrationDirectory.resolve("V261__agent_owner_and_clone_preset_parity.sql"));
-        assertTrue(v261.contains("DELETE FROM grants g"),
-                "V261 must revoke already-materialized ordinary-agent clone rows");
-        assertTrue(v261.contains("origin_preset_id IS NULL"),
-                "the revoke must also cover historical rows without provenance");
+        String v2Seed = Files.readString(migrationDirectory.resolve("V2__baseline_seed.sql"));
+        assertTrue(v2Seed.contains("('00000000-0000-4000-8000-000000000007', 'action:clone', '*')"),
+                "baseline seed provides clone for AGENT_DELEGATOR");
+        assertTrue(v2Seed.contains("('00000000-0000-4000-8000-000000000001', 'action:clone', '*')"),
+                "baseline seed provides clone for the SUPER_ADMIN mirror");
+        assertFalse(v2Seed.contains("('00000000-0000-4000-8000-000000000008', 'action:clone', '*')"),
+                "baseline seed must not provide clone for AGENT_USER");
+        assertFalse(v2Seed.contains("('00000000-0000-4000-8000-000000000009', 'action:clone', '*')"),
+                "baseline seed must not provide clone for AGENT_READER");
+        assertFalse(v2Seed.contains("('00000000-0000-4000-8000-000000000010', 'action:clone', '*')"),
+                "baseline seed must not provide clone for AGENT_WORKER");
     }
 
     /** PLAN-eff/task-13 M1（A1）：空库由 JVM 单例容器下发；本类自行 Flyway 到 head。 */
@@ -295,10 +285,10 @@ class DefaultSetMigrationParityTest {
         }
 
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '125' AND success")) {
+                "SELECT count(*) FROM flyway_schema_history WHERE version IN ('1', '2') AND success")) {
             try (ResultSet result = statement.executeQuery()) {
                 assertTrue(result.next());
-                assertEquals(1, result.getInt(1), "V125 must be applied successfully on a fresh database");
+                assertEquals(2, result.getInt(1), "V1 and V2 baseline migrations must be applied successfully");
             }
         }
     }

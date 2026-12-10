@@ -9,27 +9,27 @@ import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.AuthService;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
-import com.cc01cc.p.xihe.cp.entity.ChatApproval;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent;
 
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController;
 import com.cc01cc.p.xihe.cp.mcp.McpInvocationService;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatApprovalRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.audit.repository.AuditLogRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatApprovalRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -80,7 +80,7 @@ class BareExecutionApprovalTest extends AbstractReusableIntegrationTest {
     private AuthService authService;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.service.WorkspaceService workspaceService;
+    private com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService workspaceService;
 
     @Autowired
     private PolicyEngine policyEngine;
@@ -128,7 +128,7 @@ class BareExecutionApprovalTest extends AbstractReusableIntegrationTest {
     private McpInvocationService mcpInvocationService;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.service.SessionGrantService sessionGrantService;
+    private com.cc01cc.p.xihe.cp.chat.service.SessionGrantService sessionGrantService;
 
     private String userId;
     private String workspaceId;
@@ -293,7 +293,7 @@ class BareExecutionApprovalTest extends AbstractReusableIntegrationTest {
     /** Registration default + stable principal/binding/Session caps + bare workspace + manual mode. */
     private void bareWorkspaceFixture() {
         // PLAN-0470 #25: reproduces the AuthController register orchestration.
-        com.cc01cc.p.xihe.cp.entity.User user = authService.registerUser(new RegisterRequest(
+        com.cc01cc.p.xihe.cp.auth.entity.User user = authService.registerUser(new RegisterRequest(
                 "bare-execution-" + UUID.randomUUID() + "@test.com", "grant-test-password",
                 "Bare execution test"));
         AuthResponse registered = authService.issueTokens(user, workspaceFixture.createOwnedWorkspace("Fixture Workspace", user.getId().toString()).getId().toString());

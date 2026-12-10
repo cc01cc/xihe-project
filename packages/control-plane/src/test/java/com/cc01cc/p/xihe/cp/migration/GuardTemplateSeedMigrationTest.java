@@ -6,27 +6,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.sql.Connection;
-import java.sql.Statement;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1924 directed lane: V276 seeds four unique system guard templates without a principal,
- * without a binding and without an enabled subscription. The migration runs twice on a real
- * PostgreSQL database, so "no duplicate on re-run" is a database fact, not a Java assertion.
+ * task-1924 directed lane: verifies the four unique system guard templates in the baseline seed.
  */
 class GuardTemplateSeedMigrationTest {
 
-    private static final String MIGRATION =
-            "/db/migration/V276__task1924_guard_template_presets.sql";
     private static final List<String> TEMPLATE_IDS = List.of(
             "00000000-0000-4000-8000-0000000000c1",
             "00000000-0000-4000-8000-0000000000c2",
@@ -45,18 +36,6 @@ class GuardTemplateSeedMigrationTest {
         TestDatabaseProvider.DatabaseRef database =
                 TestDatabaseProvider.emptyDatabase("task1924_seed");
         flyway(database, null).migrate();
-        String sql;
-        try (InputStream stream = GuardTemplateSeedMigrationTest.class.getResourceAsStream(MIGRATION)) {
-            assertNotNull(stream, "migration resource on the classpath: " + MIGRATION);
-            sql = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-        }
-        try (Connection connection = java.sql.DriverManager.getConnection(
-                database.jdbcUrl(), database.username(), database.password());
-             Statement statement = connection.createStatement()) {
-            statement.execute(sql);
-            // Second execution proves the seed is idempotent inside one database.
-            statement.execute(sql);
-        }
         jdbc = new JdbcTemplate(new DriverManagerDataSource(
                 database.jdbcUrl(), database.username(), database.password()));
     }
@@ -124,25 +103,17 @@ class GuardTemplateSeedMigrationTest {
 
     private static Map<String, Object> template(String id) {
         return jdbc.queryForMap("""
-                SELECT t ->> 'name' AS name, t ->> 'category' AS category,
-                       t ->> 'template_kind' AS template_kind, t -> 'enabled' AS enabled,
-                       t -> 'default_grants' AS default_grants,
-                       t -> 'trigger_subscriptions' AS trigger_subscriptions
-                FROM config c
-                CROSS JOIN LATERAL jsonb_array_elements(c.config_value::jsonb) AS t
-                WHERE c.layer = 'instance' AND c.domain = 'agent-config'
-                  AND c.config_key = 'templates' AND t ->> 'id' = ?
+                SELECT name, category, template_kind, enabled, default_grants, trigger_subscriptions
+                FROM agent_templates
+                WHERE id::text = ?
                 """, id);
     }
 
     private static int count(String key, List<String> ids) {
-        Integer value = jdbc.queryForObject("""
-                SELECT COUNT(*)
-                FROM config c
-                CROSS JOIN LATERAL jsonb_array_elements(c.config_value::jsonb) AS t
-                WHERE c.layer = 'instance' AND c.domain = 'agent-config'
-                  AND c.config_key = ? AND t ->> 'id' = ANY(?)
-                """, Integer.class, key, ids.toArray(new String[0]));
+        String sql = "presets".equals(key)
+                ? "SELECT COUNT(*) FROM agent_template_presets WHERE preset_id::text = ANY(?)"
+                : "SELECT COUNT(*) FROM agent_templates WHERE id::text = ANY(?)";
+        Integer value = jdbc.queryForObject(sql, Integer.class, new Object[] { ids.toArray(new String[0]) });
         return value == null ? 0 : value;
     }
 
@@ -151,14 +122,16 @@ class GuardTemplateSeedMigrationTest {
      * asserted in SQL where the jsonb type (not the printed string) decides equality.
      */
     private static boolean jsonbContains(String id, String field, String expected) {
+        String column = switch (field) {
+            case "default_grants", "trigger_subscriptions" -> field;
+            default -> throw new IllegalArgumentException("Unsupported jsonb field: " + field);
+        };
         Boolean hit = jdbc.queryForObject("""
                 SELECT COUNT(*) > 0
-                FROM config c
-                CROSS JOIN LATERAL jsonb_array_elements(c.config_value::jsonb) AS t
-                WHERE c.layer = 'instance' AND c.domain = 'agent-config'
-                  AND c.config_key = 'templates' AND t ->> 'id' = ?
-                  AND t -> ? @> ?::jsonb
-                """, Boolean.class, id, field, expected);
+                FROM agent_templates
+                WHERE id::text = ?
+                  AND %s @> ?::jsonb
+                """.formatted(column), Boolean.class, id, expected);
         return Boolean.TRUE.equals(hit);
     }
 

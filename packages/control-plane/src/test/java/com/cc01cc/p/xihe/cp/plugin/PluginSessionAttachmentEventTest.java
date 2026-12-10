@@ -2,15 +2,15 @@ package com.cc01cc.p.xihe.cp.plugin;
 
 import com.cc01cc.p.xihe.cp.AbstractH2Test;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
-import com.cc01cc.p.xihe.cp.entity.GrantPreset;
-import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPreset;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPresetBinding;
 import com.cc01cc.p.xihe.cp.event.WorkspaceEventManager;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.policy.AuthzContext;
 import com.cc01cc.p.xihe.cp.policy.PresetGrantMaterializer;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetBindingRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
@@ -358,7 +358,7 @@ class PluginSessionAttachmentEventTest extends AbstractH2Test {
     }
 
     private UUID seedSession(String workspaceId) {
-        var session = new com.cc01cc.p.xihe.cp.entity.Session(workspaceId,
+        var session = new com.cc01cc.p.xihe.cp.chat.entity.Session(workspaceId,
                 UUID.randomUUID().toString(), "attach fixture");
         session.setId(UUID.randomUUID());
         sessions.save(session);

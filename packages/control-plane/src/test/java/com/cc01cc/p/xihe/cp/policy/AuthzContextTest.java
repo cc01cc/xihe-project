@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.policy;
 
-import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
-import com.cc01cc.p.xihe.cp.entity.GrantPresetAtom;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetAtomRepository;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPresetBinding;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPresetAtom;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetBindingRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetAtomRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

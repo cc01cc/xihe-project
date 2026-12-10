@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.migration;
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.chat.ChatRunCancellationService;
 import com.cc01cc.p.xihe.cp.chat.ChatRunTerminalService;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;

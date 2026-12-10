@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.policy;
 
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import tools.jackson.databind.ObjectMapper;
 import org.flywaydb.core.Flyway;

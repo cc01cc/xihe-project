@@ -2,24 +2,24 @@ package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.GrantPreset;
-import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPreset;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPresetBinding;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetAtomRepository;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
-import com.cc01cc.p.xihe.cp.service.AgentTemplateService;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetBindingRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetAtomRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.principal.service.AgentTemplateService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -287,7 +287,7 @@ class AgentExecLandingIntegrationTest extends AbstractReusableIntegrationTest {
         GrantPreset role = accessRoleRepository.saveAndFlush(
                 new GrantPreset(UUID.randomUUID(), uniqueName, uniqueName, "test-only", false));
         for (String atom : atoms) {
-            permissionRepository.saveAndFlush(new com.cc01cc.p.xihe.cp.entity.GrantPresetAtom(
+            permissionRepository.saveAndFlush(new com.cc01cc.p.xihe.cp.policy.entity.GrantPresetAtom(
                     role.getId(), atom, PermissionAtomCatalog.atom(atom).canonicalResource()));
         }
         return role.getId();

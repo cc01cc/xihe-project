@@ -42,8 +42,8 @@ class CredentialMigrationIntegrationTest {
     @Test
     void v63_credentials_table_columns_constraints_and_indexes_applied() throws SQLException {
         assertEquals(1, scalarInt(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '63' AND success = true"),
-                "V63 must be recorded as applied");
+                "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success = true"),
+                "V1 baseline must be recorded as applied");
         assertEquals("uuid", scalarString(
                 "SELECT data_type FROM information_schema.columns WHERE table_schema = 'public' "
                         + "AND table_name = 'credentials' AND column_name = 'owner_id'"));
@@ -105,8 +105,8 @@ class CredentialMigrationIntegrationTest {
     @Test
     void v66CredentialLeasesTableApplied() throws SQLException {
         assertEquals(1, scalarInt(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '66' AND success = true"),
-                "V66 must be recorded as applied");
+                "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success = true"),
+                "V1 baseline must be recorded as applied");
         for (String column : new String[] {"lease_hash", "credential_id", "principal_id",
                 "session_id", "run_id", "workspace_id", "expected_revision", "expires_at"}) {
             assertEquals("NO", scalarString(
@@ -228,8 +228,8 @@ class CredentialMigrationIntegrationTest {
     @Test
     void aad_v2_and_fingerprint_versions_have_expected_defaults() throws SQLException {
         assertEquals(1, scalarInt(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '84' AND success = true"),
-                "V84 must be recorded as applied");
+                "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success = true"),
+                "V1 baseline must be recorded as applied");
         assertEquals("smallint", scalarString(
                 "SELECT data_type FROM information_schema.columns WHERE table_schema = 'public' "
                         + "AND table_name = 'credentials' AND column_name = 'aad_version'"));

@@ -60,8 +60,8 @@ class ScheduledTaskMigrationIntegrationTest {
     @Test
     void v58_scheduled_tasks_table_constraints_and_indexes_applied() throws SQLException {
         assertEquals(1, scalarInt(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '58' AND success = true"),
-                "V58 must be recorded as applied");
+                "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success = true"),
+                "V1 baseline must be recorded as applied");
         assertEquals("jsonb", scalarString(
                 "SELECT data_type FROM information_schema.columns WHERE table_schema = 'public' "
                         + "AND table_name = 'scheduled_tasks' AND column_name = 'payload'"));
@@ -188,8 +188,8 @@ class ScheduledTaskMigrationIntegrationTest {
     @Test
     void v60_creator_principal_column_fk_and_partial_index_applied() throws SQLException {
         assertEquals(1, scalarInt(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '60' AND success = true"),
-                "V60 must be recorded as applied");
+                "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success = true"),
+                "V1 baseline must be recorded as applied");
         assertEquals("uuid", scalarString(
                 "SELECT data_type FROM information_schema.columns WHERE table_schema = 'public' "
                         + "AND table_name = 'scheduled_tasks' AND column_name = 'agent_principal_id'"));
@@ -251,8 +251,8 @@ class ScheduledTaskMigrationIntegrationTest {
     @Test
     void v171_next_fire_at_is_nullable_and_accepts_a_null_row() throws SQLException {
         assertEquals(1, scalarInt(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '171' AND success = true"),
-                "V171 must be recorded as applied");
+                "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success = true"),
+                "V1 baseline must be recorded as applied");
         assertEquals("YES", scalarString(
                 "SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'public' "
                         + "AND table_name = 'scheduled_tasks' AND column_name = 'next_fire_at'"),

@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.oauth;
 
-import com.cc01cc.p.xihe.cp.entity.McpServer;
+import com.cc01cc.p.xihe.cp.mcp.entity.McpServer;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyCatalogService;
-import com.cc01cc.p.xihe.cp.repository.OAuthCredentialRepository;
+import com.cc01cc.p.xihe.cp.oauth.repository.OAuthCredentialRepository;
 import com.cc01cc.p.xihe.cp.crypto.EnvelopeEncryptionService;
 import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
 import tools.jackson.databind.ObjectMapper;

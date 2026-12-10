@@ -59,11 +59,11 @@ class PluginSchemaMigrationTest {
     @Test
     void v135AppliedOnTopOfTheDebindingChain() throws SQLException {
         assertEquals(1, scalarInt(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '135' AND success"));
+                "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success"));
         assertTrue(scalarString(
-                "SELECT description FROM flyway_schema_history WHERE version = '135'")
-                .toLowerCase().contains("plan0691"),
-                "V135 must be the PLAN-0691 plugins migration");
+                "SELECT description FROM flyway_schema_history WHERE version = '1'")
+                .toLowerCase().contains("baseline"),
+                "V1 must be the baseline schema migration");
 
         // V133 (PLAN-0689) precedes it in the same chain: the registry addition must not depend on
         // the dropped session column, and must not resurrect it.

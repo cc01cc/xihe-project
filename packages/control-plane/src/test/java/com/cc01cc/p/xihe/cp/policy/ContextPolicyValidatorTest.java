@@ -128,7 +128,7 @@ class ContextPolicyValidatorTest {
         assertEquals("derivedRunToolMode", ContextPolicyValidator.DERIVED_RUN_TOOL_MODE_KEY);
         assertEquals(Set.of("none", "workspace"), ContextPolicyValidator.DERIVED_RUN_TOOL_MODES);
         assertEquals(ContextPolicyValidator.DERIVED_RUN_TOOL_MODE_KEY,
-                com.cc01cc.p.xihe.cp.service.DerivedRunToolSurfaceResolver.CONTEXT_POLICY_KEY,
+                com.cc01cc.p.xihe.cp.chat.service.DerivedRunToolSurfaceResolver.CONTEXT_POLICY_KEY,
                 "the resolver key must be the gate key, not a second literal");
     }
 

@@ -8,20 +8,20 @@ import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import org.junit.jupiter.api.AfterEach;
@@ -273,8 +273,8 @@ class BoundaryRecalcTest extends AbstractReusableIntegrationTest {
 
         Session session = new Session(workspaceId.toString(), userId, "unit session");
         session.setId(UUID.fromString(sessionId));
-        com.cc01cc.p.xihe.cp.service.SessionReadService.SessionPathView sessionPathView =
-                new com.cc01cc.p.xihe.cp.service.SessionReadService.SessionPathView(
+        com.cc01cc.p.xihe.cp.chat.service.SessionReadService.SessionPathView sessionPathView =
+                new com.cc01cc.p.xihe.cp.chat.service.SessionReadService.SessionPathView(
                         session.getId(), session.getUserId(), session.getWorkspaceId(),
                         principalId.toString(), session.getSpawnedFromSessionId(),
                         session.getSpawnedFromRunId(), session.getSpawnedAt(), session.getKind());
@@ -282,10 +282,10 @@ class BoundaryRecalcTest extends AbstractReusableIntegrationTest {
                 .thenReturn(new GrantPrincipalPathResolver.AgentPath(principalId, List.of(sessionPathView)));
 
         GrantAuthorizationService service = new GrantAuthorizationService(grantRepository,
-                mock(com.cc01cc.p.xihe.cp.repository.ChatRunRepository.class),
+                mock(com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository.class),
                 principalRepository, bindingRepository, resolver, new GrantIntersectionEvaluator(),
                 workspaceRepository, memberships, mock(SessionTemporaryGrantStore.class),
-                mock(com.cc01cc.p.xihe.cp.service.SessionParticipantService.class),
+                mock(com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService.class),
                 mock(com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService.class));
         PolicyRequest request = new PolicyRequest("spawn_agent", List.of("SPAWN_AGENT"), List.of("*"),
                 ToolShape.STRUCTURED, userId, workspaceId.toString(), sessionId, null, null);

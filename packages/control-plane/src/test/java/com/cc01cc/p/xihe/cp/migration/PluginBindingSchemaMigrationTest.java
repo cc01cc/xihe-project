@@ -64,14 +64,11 @@ class PluginBindingSchemaMigrationTest {
     @Test
     void v136AppliedOnTopOfTheRegistry() throws SQLException {
         assertEquals(1, scalarInt(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '136' AND success"));
+                "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success"));
         assertTrue(scalarString(
-                "SELECT description FROM flyway_schema_history WHERE version = '136'")
-                .toLowerCase().contains("plan0691"),
-                "V136 must be the PLAN-0691 binding migration");
-        assertEquals(1, scalarInt(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '135' AND success"),
-                "V135 stays in force: V136 references plugins(id, digest)");
+                "SELECT description FROM flyway_schema_history WHERE version = '1'")
+                .toLowerCase().contains("baseline"),
+                "V1 must be the baseline schema migration");
     }
 
     // ------------------------------------------------------------------ shape: columns
