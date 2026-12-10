@@ -102,7 +102,7 @@ def test_search_result_carries_schema_and_fingerprint(context):
     assert row["schemaFingerprint"] == context.runtime_state[catalog.SEARCH_RESULT_STATE]["vendor_lookup"]
 
 
-def test_tool_call_refuses_an_unssearched_tool(context):
+def test_tool_call_refuses_an_unsearched_tool(context):
     declared = catalog.assemble_declared_tools(_catalog_tools(), context)
     call = next(tool for tool in declared if tool.spec.name == catalog.CALL_TOOL_NAME)
 
@@ -151,6 +151,45 @@ def test_tool_call_invokes_the_original_tool_path(context):
     ))
     assert result["content"] == "vendor-ok"
     assert calls == [{"q": "44"}]
+
+
+def test_tool_call_keeps_cp_refusal_and_approval_semantics(context):
+    """The bridge must surface the original call result, not invent a local bypass.
+
+    A CP policy denial arrives as the ordinary failed MCP tool result; an approval gate raises
+    the same ``ApprovalTerminalError`` the MCP tool raises. Both must still be the thing the
+    model and the runner see after the bridge.
+    """
+    from xihe_agent.adapters.approval_tool import ApprovalTerminalError
+
+    async def denied(arguments, ctx):
+        return {"content": "Tool error: policy denied (403)", "is_error": True, "refusal_code": "deny"}
+
+    tools = _catalog_tools()
+    tools[1] = _tool("vendor_lookup", {"type": "object"}, _entry("mcp:vendor", "deferred"), denied)
+    declared = catalog.assemble_declared_tools(tools, context)
+    search = next(tool for tool in declared if tool.spec.name == catalog.SEARCH_TOOL_NAME)
+    call = next(tool for tool in declared if tool.spec.name == catalog.CALL_TOOL_NAME)
+    asyncio.run(search.execute({"query": "vendor"}, context))
+    fingerprint = context.runtime_state[catalog.SEARCH_RESULT_STATE]["vendor_lookup"]
+
+    result = asyncio.run(call.execute(
+        {"name": "vendor_lookup", "arguments": {}, "schemaFingerprint": fingerprint}, context
+    ))
+    assert result["is_error"] is True
+    assert result["refusal_code"] == "deny"
+    assert result["content"] == "Tool error: policy denied (403)"
+
+    async def gated(arguments, ctx):
+        raise ApprovalTerminalError("APPROVAL_REQUIRED")
+
+    tools[1] = _tool("vendor_lookup", {"type": "object"}, _entry("mcp:vendor", "deferred"), gated)
+    declared = catalog.assemble_declared_tools(tools, context)
+    call = next(tool for tool in declared if tool.spec.name == catalog.CALL_TOOL_NAME)
+    with pytest.raises(ApprovalTerminalError):
+        asyncio.run(call.execute(
+            {"name": "vendor_lookup", "arguments": {}, "schemaFingerprint": fingerprint}, context
+        ))
 
 
 def test_tool_call_refuses_an_eager_tool(context):
