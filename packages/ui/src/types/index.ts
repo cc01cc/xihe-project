@@ -511,6 +511,10 @@ export interface ToolCall {
     /** task-988: UTF-8 byte size of the full tool result before truncation. */
     resultBytes?: number;
     error?: string;
+    /** Stable tool-failure code when the relay/tool_result supplies one. */
+    errorCode?: string;
+    /** Whether retrying the owning run is safe; absent means unknown. */
+    retryable?: boolean;
     startedAt?: string;
     completedAt?: string;
     diagnostics?: DiagnosticsBundle;
@@ -532,6 +536,12 @@ export interface ToolCall {
      * durable snapshot.
      */
     refusalCode?: string;
+    /**
+     * Presentation-only pending disambiguation. The wire `pending` status is
+     * intentionally unchanged; this field is populated only when the event
+     * carries an explicit queue/approval signal.
+     */
+    pendingState?: "queued" | "awaiting_approval" | "unknown";
 }
 
 export type ApprovalPolicyEffect = "allow" | "ask" | "deny";

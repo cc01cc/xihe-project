@@ -14,7 +14,7 @@ import ToolApprovalActions from "./ToolApprovalActions.vue";
 import ToolCallVisual from "./toolCallVisual.vue";
 import ToolCardError from "./ToolCardError.vue";
 import ToolRawOutput from "./ToolRawOutput.vue";
-import { useLinePreview } from "./toolCardPreview";
+import ToolOutputBlock from "./ToolOutputBlock.vue";
 
 export interface ReadCardView {
     mode: "full" | "range";
@@ -31,9 +31,18 @@ const props = defineProps<{
     toolCall: ToolCall;
     actor?: ProcessRowActor;
     view: ReadCardView;
+    step?: number;
+    totalSteps?: number;
+    parallel?: boolean;
+    runId?: string;
+    canRetry?: boolean;
 }>();
 
-const emit = defineEmits<{ approve: [id: string]; reject: [id: string] }>();
+const emit = defineEmits<{
+    approve: [id: string];
+    reject: [id: string];
+    retry: [id: string];
+}>();
 const { t } = useI18n();
 
 const rangeLabel = computed(() => {
@@ -60,10 +69,6 @@ const summary = computed(() => {
     return rangeLabel.value ? `${path} · ${rangeLabel.value}` : path;
 });
 
-const { preview: contentPreview, truncated: contentTruncated } = useLinePreview(
-    computed(() => props.view.content),
-);
-
 const previewLineCount = computed(() => {
     const content = props.view.content;
     return content ? content.split("\n").length : 0;
@@ -75,7 +80,18 @@ const rawResult = computed(() =>
 </script>
 
 <template>
-    <ToolCallVisual card="read" :tool-call="toolCall" :summary="summary" :actor="actor">
+    <ToolCallVisual
+        card="read"
+        :tool-call="toolCall"
+        :summary="summary"
+        :actor="actor"
+        :step="step"
+        :total-steps="totalSteps"
+        :parallel="parallel"
+        :run-id="runId"
+        :can-retry="canRetry"
+        @retry="emit('retry', $event)"
+    >
         <div class="space-y-2">
             <ToolCardError v-if="toolCall.error" :error="toolCall.error" testid="read-error" />
 
@@ -100,13 +116,14 @@ const rawResult = computed(() =>
             </div>
 
             <div v-else-if="view.hasResult && view.content" class="font-mono text-muted-foreground">
-                <pre
-                    class="max-h-80 overflow-auto rounded bg-muted/30 p-2 whitespace-pre-wrap break-all"
-                    data-testid="read-content"
-                    >{{ contentPreview }}</pre>
-                <p v-if="contentTruncated" class="mt-1">
-                    {{ t("chat.toolCard.truncated") }} · {{ t("chat.toolCard.previewOnly") }}
-                </p>
+                <ToolOutputBlock
+                    :text="view.content"
+                    testid="read-content"
+                    :max-lines="200"
+                    :empty-label="t('chat.toolCard.noOutput')"
+                    pre-class="max-h-80 overflow-auto"
+                    :truncated-hint="t('chat.toolCard.previewOnly')"
+                />
             </div>
 
             <div v-else-if="!toolCall.error" class="text-muted-foreground">

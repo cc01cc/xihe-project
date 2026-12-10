@@ -134,6 +134,14 @@ function mountSidebar(
 }
 
 describe("SettingsSidebar", () => {
+    it("shows Ctrl K on non-macOS platforms (WUI-057)", () => {
+        const wrapper = mountSidebar("instance", "rag");
+        expect(wrapper.get('[data-testid="settings-commandk-trigger"]').find("kbd").text()).toBe(
+            "Ctrl K",
+        );
+        wrapper.unmount();
+    });
+
     it("shows both layers for an instance admin with 9 + 5 entries", async () => {
         state.capability = true;
         state.canManageRoles = true;

@@ -4,7 +4,7 @@ import { toast } from "vue-sonner";
 import { useChatStore } from "../stores/chat.ts";
 import { useConfigStore } from "../../../../stores/config";
 import { useSessionStore } from "../../../../stores/session";
-import { ApiError, api, type ApiSessionMessage } from "../../../../composables/api";
+import { api, type ApiSessionMessage } from "../../../../composables/api";
 import { parseRawToParts } from "./useStreamParser.ts";
 import { mergeHistoryReasoning, mergeHistoryToolCalls } from "../components/jobSummaryToolCalls.ts";
 import { logger } from "../../../../lib/logger";
@@ -98,6 +98,52 @@ export function useChatMessages(opts: {
     const configStore = useConfigStore();
 
     const messages = computed(() => chatStore.getMessages(opts.sessionId()));
+    /**
+     * 会话切换时，历史消息尚未落地不能先渲染“新会话”空态。
+     * 这里记录的是真实请求/分支解析生命周期，不用定时器伪造 loading。
+     */
+    const historyReadyBySession = ref<Record<string, boolean>>({});
+    const historyLoadingBySession = ref<Record<string, number>>({});
+    const historyErrorBySession = ref<Record<string, string>>({});
+
+    function beginHistoryLoad(sessionId: string): void {
+        historyLoadingBySession.value = {
+            ...historyLoadingBySession.value,
+            [sessionId]: (historyLoadingBySession.value[sessionId] ?? 0) + 1,
+        };
+        const errors = { ...historyErrorBySession.value };
+        delete errors[sessionId];
+        historyErrorBySession.value = errors;
+    }
+
+    function endHistoryLoad(sessionId: string): void {
+        const remaining = (historyLoadingBySession.value[sessionId] ?? 1) - 1;
+        const next = { ...historyLoadingBySession.value };
+        if (remaining > 0) next[sessionId] = remaining;
+        else delete next[sessionId];
+        historyLoadingBySession.value = next;
+    }
+
+    function markHistoryReady(sessionId: string): void {
+        historyReadyBySession.value = {
+            ...historyReadyBySession.value,
+            [sessionId]: true,
+        };
+    }
+
+    const historyPhase = computed<"loading" | "empty" | "error" | "ready">(() => {
+        const sessionId = opts.sessionId();
+        if (messages.value.length > 0) return "ready";
+        if (historyErrorBySession.value[sessionId]) return "error";
+        if (
+            (historyLoadingBySession.value[sessionId] ?? 0) > 0 ||
+            !historyReadyBySession.value[sessionId]
+        ) {
+            return "loading";
+        }
+        return "ready";
+    });
+    const historyError = computed(() => historyErrorBySession.value[opts.sessionId()] ?? null);
 
     /**
      * task-931 / D-1934 / R65: a failed send is durable now, so the transcript can still answer
@@ -313,13 +359,18 @@ export function useChatMessages(opts: {
     ) {
         const requestId = ++messageLoadRequestId;
         beginMessageLoad(sessionId);
+        beginHistoryLoad(sessionId);
         let loadKey: string | null = null;
         try {
             // task-158 / task-1813：解析分支会把 selectedBranchId 写回 store，而该写入触发的
             // `watch(selectedBranchId)` 可能早于本函数恢复执行。整个历史请求都标记为在途，
             // 让分支 watcher 让路；这同时覆盖「分支已解析但 messages 尚未发出」的窄窗。
             const branchId = await resolveSelectedBranchForHistory(sessionId);
-            if (opts.sessionId() !== sessionId || requestId !== messageLoadRequestId || !branchId) {
+            if (opts.sessionId() !== sessionId || requestId !== messageLoadRequestId) {
+                return;
+            }
+            if (!branchId) {
+                markHistoryReady(sessionId);
                 return;
             }
             loadKey = `${sessionId}:${branchId}`;
@@ -340,7 +391,10 @@ export function useChatMessages(opts: {
                 ? rawPage
                 : (rawPage.messages ?? rawPage.items ?? []);
             const pageMeta = Array.isArray(rawPage) ? null : rawPage;
-            if (!Array.isArray(rawMessages)) return;
+            if (!Array.isArray(rawMessages)) {
+                markHistoryReady(sessionId);
+                return;
+            }
             if (!olderExhausted.value) {
                 if (!olderCursor.value) olderCursor.value = pageMeta?.nextCursor ?? null;
                 if (pageMeta?.truncated && pageMeta?.nextCursor) hasOlderMessages.value = true;
@@ -357,6 +411,7 @@ export function useChatMessages(opts: {
             }
             chatStore.loadMessages(sessionId, loadedMessages);
             currentMessageHistoryKey = `${sessionId}:${branchId}`;
+            markHistoryReady(sessionId);
             // PLAN-0760：首屏是唯一真正的「超限」来源 —— 立即内联裁剪到 N（最近段）。
             const dropped = chatStore.trimMessages(sessionId, MAX_LOADED_MESSAGES);
             if (dropped > 0) foldedMessageCount.value += dropped;
@@ -365,16 +420,22 @@ export function useChatMessages(opts: {
                 void opts.loadWaitingOnProjection(sessionId, derived.activeChildren);
             }
         } catch (cause) {
-            if (cause instanceof ApiError && cause.problem.code === "MESSAGE_NOT_FOUND") return;
+            if (opts.sessionId() !== sessionId || requestId !== messageLoadRequestId) return;
             logger.error("Failed to load session messages", cause);
             // task-755：本地化文案 + 稳定错误码；英文 detail 只留在上面的 logger.error。
-            toast.error(causeErrorToastText(t, cause, t("chat.loadMessagesFailed")));
+            const message = causeErrorToastText(t, cause, t("chat.loadMessagesFailed"));
+            historyErrorBySession.value = {
+                ...historyErrorBySession.value,
+                [sessionId]: message,
+            };
+            toast.error(message);
         } finally {
             // 只清自己那一次的键：更晚的加载已经改写键时不能误清，否则又放行一次重复请求。
             if (loadKey !== null && inFlightMessageLoadKey === loadKey) {
                 inFlightMessageLoadKey = null;
             }
             endMessageLoad(sessionId);
+            endHistoryLoad(sessionId);
         }
     }
 
@@ -451,6 +512,8 @@ export function useChatMessages(opts: {
     return {
         messages,
         renderedMessages,
+        historyPhase,
+        historyError,
         failedSendNotice,
         failedSendPresentation,
         failedSendTarget,

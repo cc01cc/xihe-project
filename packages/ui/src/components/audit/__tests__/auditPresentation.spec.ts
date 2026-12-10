@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../../composables/api";
-import { auditLoadState, isAuditDenied, countByType } from "../auditPresentation";
+import { auditLoadState, isAuditDenied, isAuditFailure, countByType } from "../auditPresentation";
 import type { AuditEntry } from "../../../types";
 
 function entry(type: AuditEntry["type"], id: string): AuditEntry {
@@ -55,5 +55,19 @@ describe("auditPresentation — 三类状态必须可区分", () => {
             approval: 1,
             tool_bridge: 0,
         });
+    });
+
+    it("isAuditFailure 把错误码与失败/中止状态都算失败", () => {
+        expect(isAuditFailure(entry("chat_run", "r1"))).toBe(false);
+        expect(isAuditFailure({ type: "chat_run", id: "r2", status: "failed" })).toBe(true);
+        expect(isAuditFailure({ type: "chat_run", id: "r3", status: "cancelled" })).toBe(true);
+        expect(
+            isAuditFailure({
+                type: "mcp_invocation",
+                id: "m1",
+                status: "succeeded",
+                errorCode: "TOOL_TIMEOUT",
+            }),
+        ).toBe(true);
     });
 });

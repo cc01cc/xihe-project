@@ -41,6 +41,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
     "update:modelValue": [ids: string[]];
+    "open-change": [open: boolean];
 }>();
 
 const { t } = useI18n();
@@ -49,6 +50,7 @@ const query = ref("");
 const open = ref(false);
 const activeIndex = ref(0);
 const unknownHint = ref(false);
+const fieldRef = ref<HTMLElement | null>(null);
 
 const listId = computed(() => `${props.testid}-listbox`);
 const optionId = (participantId: string) => `${props.testid}-option-${participantId}`;
@@ -93,6 +95,14 @@ watch(query, (value) => {
     unknownHint.value = false;
     open.value = value.trim().length > 0;
 });
+
+watch(
+    open,
+    (value) => {
+        emit("open-change", value);
+    },
+    { flush: "sync" },
+);
 
 function commit(participantId: string): void {
     if (!participantId) return;
@@ -161,16 +171,26 @@ function onKeydown(event: KeyboardEvent): void {
     }
     if (event.key === "ArrowDown") {
         event.preventDefault();
-        open.value = true;
-        if (filtered.value.length > 0) {
+        if (filtered.value.length === 0) {
+            open.value = true;
+            activeIndex.value = 0;
+        } else if (!open.value) {
+            open.value = true;
+            activeIndex.value = 0;
+        } else {
             activeIndex.value = (activeIndex.value + 1) % filtered.value.length;
         }
         return;
     }
     if (event.key === "ArrowUp") {
         event.preventDefault();
-        open.value = true;
-        if (filtered.value.length > 0) {
+        if (filtered.value.length === 0) {
+            open.value = true;
+            activeIndex.value = 0;
+        } else if (!open.value) {
+            open.value = true;
+            activeIndex.value = filtered.value.length - 1;
+        } else {
             activeIndex.value =
                 (activeIndex.value - 1 + filtered.value.length) % filtered.value.length;
         }
@@ -196,6 +216,7 @@ function onKeydown(event: KeyboardEvent): void {
         } else if (query.value) {
             event.preventDefault();
             query.value = "";
+            unknownHint.value = false;
         }
         return;
     }
@@ -204,17 +225,24 @@ function onKeydown(event: KeyboardEvent): void {
         if (last) remove(last);
     }
 }
+
+function onInputBlur(event: FocusEvent): void {
+    const next = event.relatedTarget as Node | null;
+    if (next && fieldRef.value?.contains(next)) return;
+    open.value = false;
+}
 </script>
 
 <template>
     <!--
         task-38 C5（DEV-011 §13.2）：辅助字段 = **二级 · 仅淡下边框** —— 无侧/上边框、无圆角框，
         与一级全包的主输入区拉开权重（依据是信息层级，不是「看起来更轻」）。
-        task-38 C4（§13.3）：焦点指示由**这一层**画（has-[input:focus-visible] ⇒ 只有内层输入真的拿到
-        键盘焦点时才亮），内层不再自绘环 ⇒ 同一时刻只有一套焦点视觉。
+        C2/P2：焦点环由 composer 的单一 surface 画；字段只保留普通下边线，内层输入压住 UA outline，
+        避免字段、输入框、composer 各画一套。
     -->
     <div
-        class="flex min-h-7 flex-wrap items-center gap-1.5 border-b border-border/60 px-2 py-1 transition-[box-shadow,border-color] has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring/50"
+        ref="fieldRef"
+        class="flex min-h-7 flex-wrap items-center gap-1.5 border-b border-border px-2 py-1"
         :data-testid="testid"
     >
         <span class="shrink-0 text-xs text-muted-foreground">{{ label }}</span>
@@ -267,8 +295,8 @@ function onKeydown(event: KeyboardEvent): void {
         </span>
         <div class="relative min-w-[7rem] flex-1">
             <!--
-                task-38 C4（DEV-011 §13.3）：内层**不再自绘**焦点环（原 ring-1 / ring-ring/60 已删），
-                只保留 outline-none 压掉 UA 与全局规则 ⇒ 一套焦点视觉由外层行容器承担。
+                C2/P2：内层不画焦点环，`focus-visible:outline-none` 明确压住全局 outline；
+                唯一焦点视觉由 composer surface 承担。
             -->
             <input
                 v-model="query"
@@ -281,22 +309,22 @@ function onKeydown(event: KeyboardEvent): void {
                 :aria-label="label"
                 :aria-describedby="fieldHintTestid"
                 :placeholder="placeholder"
-                class="w-full min-w-0 rounded-sm bg-transparent py-0.5 text-xs outline-none placeholder:text-muted-foreground"
+                class="w-full min-w-0 rounded-sm bg-transparent py-0.5 text-xs outline-none placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
                 :data-testid="`${testid}-input`"
                 @keydown="onKeydown"
                 @focus="open = query.trim().length > 0"
+                @blur="onInputBlur"
             />
             <!--
-                2026-11-04 用户裁定（composer 打磨）：候选列表是 **elevation overlay** —— 绝对定位
-                盖在输入区上方（z-30 + 独立 popover 背景 + 阴影），不占文档流，因此不会把下方
-                「抄送」行挤走；`relative` 定位锚在字段容器上。
+                C2：候选面锚定字段宽。sm+ 向字段上方展开，避免盖住下方 composer 正文；
+                窄屏改为字段下方内联展开，靠文档流把正文推开，不叠在输入上。
                 候选行美化（DEV-011 §10）：紧凑行高；hover 只加浅底；键盘高亮 = 左侧 2px 指示条 +
                 浅底（与 hover 可区分）；role 收成右侧小 chip。
             -->
             <div
                 v-if="open && filtered.length > 0"
                 :id="listId"
-                class="absolute left-0 top-full z-30 mt-1 max-h-56 w-72 overflow-y-auto rounded-lg border bg-popover py-1 shadow-lg"
+                class="mt-1 max-h-56 w-full overflow-y-auto rounded-lg border bg-popover py-1 shadow-lg max-sm:static sm:absolute sm:bottom-full sm:left-0 sm:z-30 sm:mb-1 sm:mt-0"
                 role="listbox"
                 :aria-label="label"
                 :data-testid="`${testid}-menu`"
@@ -327,7 +355,7 @@ function onKeydown(event: KeyboardEvent): void {
             <!-- 空态：打字后没有匹配候选时也要有反馈（不是"什么都没发生"）。 -->
             <div
                 v-else-if="open"
-                class="absolute left-0 top-full z-30 mt-1 w-72 rounded-lg border bg-popover px-2.5 py-2 text-xs text-muted-foreground shadow-lg"
+                class="mt-1 w-full rounded-lg border bg-popover px-2.5 py-2 text-xs text-muted-foreground shadow-lg max-sm:static sm:absolute sm:bottom-full sm:left-0 sm:z-30 sm:mb-1 sm:mt-0"
                 role="status"
                 :data-testid="`${testid}-empty`"
             >

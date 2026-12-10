@@ -20,6 +20,7 @@ import { useWorkbenchDeepLinks } from "./workbench/useWorkbenchDeepLinks";
 import { WORKBENCH_SCOPE_KEY } from "./workbench/workbenchScope";
 import { workbenchScopeKey } from "../lib/workTabs";
 import { consumeNotesPanelRequest } from "../../scratchpad/lib/panelPreference";
+import { requestedAuditRun } from "../../../components/audit/auditNavigation";
 
 const props = defineProps<{
     workspaceId: string;
@@ -228,6 +229,18 @@ function openPreferredNotesForSession(): void {
 }
 
 onMounted(openPreferredNotesForSession);
+
+watch(
+    requestedAuditRun,
+    (request) => {
+        if (!request) return;
+        if (request.sessionId && props.sessionId && request.sessionId !== props.sessionId) {
+            return;
+        }
+        openDockTab("audit");
+    },
+    { immediate: true },
+);
 
 watch(
     () => props.sessionId,

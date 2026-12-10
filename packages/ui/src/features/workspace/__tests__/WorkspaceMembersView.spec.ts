@@ -362,6 +362,43 @@ describe("合并的成员列表（task-1410 N1）", () => {
         ).toBe("principal-123");
         wrapper.unmount();
     });
+
+    it("按 origin 把系统预设主体显示为系统守卫，与概览口径一致（WUI-056）", async () => {
+        const wrapper = await mountPage({
+            agents: [
+                {
+                    principalId: "guard-context",
+                    name: "ContextGuard",
+                    origin: "SYSTEM_PRESET",
+                    templateId: "guard-template",
+                    templateName: "System guard",
+                    createdAt: "2026-01-02T03:04:05Z",
+                    permissionsSnapshot: [],
+                    bound: true,
+                    disabled: false,
+                },
+                {
+                    principalId: "agent-worker",
+                    name: "Worker",
+                    origin: "USER",
+                    templateId: null,
+                    templateName: "Worker template",
+                    createdAt: "2026-01-02T03:04:05Z",
+                    permissionsSnapshot: [],
+                    bound: true,
+                    disabled: false,
+                },
+            ],
+        });
+
+        const guardKind = wrapper.get('[data-testid="workspace-members-kind-agent:guard-context"]');
+        const agentKind = wrapper.get('[data-testid="workspace-members-kind-agent:agent-worker"]');
+        expect(guardKind.attributes("data-kind")).toBe("guard");
+        expect(guardKind.text()).toBe(i18n.global.t("workspace.overviewGuardCount"));
+        expect(agentKind.attributes("data-kind")).toBe("agent");
+        expect(agentKind.text()).toBe(i18n.global.t("orgMembers.kindAgent"));
+        wrapper.unmount();
+    });
 });
 
 describe("成员列表读面与移除（迁移自旧 WorkspaceMembersPanel.spec）", () => {

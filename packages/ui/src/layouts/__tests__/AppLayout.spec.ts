@@ -228,6 +228,19 @@ describe("AppLayout navigation IA (PLAN-0582 S1/S2 → PLAN-0753 T3 splitter)", 
         // group 测量到几何后由 reka 用 0–100 百分比接管（dev-3 裁定 ③）；首帧值见下一条用例。
     });
 
+    it("gives both shell panels a percentage size so the nav cannot claim the row", async () => {
+        const wrapper = await mountLayout(createTestRouter());
+        const panels = wrapper.findAll("[data-panel]");
+        const navSize = Number(panels[0].attributes("data-panel-size"));
+        const mainSize = Number(panels[1].attributes("data-panel-size"));
+
+        expect(Number.isFinite(navSize)).toBe(true);
+        expect(Number.isFinite(mainSize)).toBe(true);
+        expect(navSize + mainSize).toBeCloseTo(100, 0);
+        expect(mainSize).toBeGreaterThan(navSize);
+        expect(mainSize).toBeGreaterThan(50);
+    });
+
     it("exposes the stored width as px aria range values on the first frame (fallthrough)", async () => {
         const router = createTestRouter();
         await router.push("/workbench/workspace-1/session/current");

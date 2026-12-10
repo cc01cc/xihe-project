@@ -421,33 +421,27 @@ describe("composer 打磨（2026-11-04 用户裁定）", () => {
         expect(wrapper.find('[data-testid="cc-input"]').exists()).toBe(true);
     });
 
-    it("焦点环只落在真实 input：composer 容器不再套满框 ring", async () => {
+    it("TO/CC 与正文共用 composer surface，字段和输入框不再各画一套焦点环", async () => {
         storeState.participants = roster();
         const wrapper = mountInputArea();
         await flushPromises();
 
         const textarea = wrapper.get('[data-testid="chat-input"]');
-        // task-38 C4（bc81fff811，2026-11-19）**有意**把焦点视觉收成一套：环只由外层容器对
-        // textarea 焦点的 `has-[textarea:focus-visible]:ring-2 + ring-ring/50` 承担 —— 真机上用户
-        // 看到的「光标旁第二个矩形框」正是 textarea 自绘的那套 ring。所以这条断言跟改：钉
-        // **来源与唯一性**（谁画环、画几套），不再钉某个 class 的旧形态。
-        const composerBox = textarea.element.parentElement;
-        const boxClass = composerBox?.className ?? "";
-        expect(boxClass, "焦点视觉必须由容器承担（has- 变体，不是 focus-within 满框）").toContain(
-            "has-[textarea:focus-visible]:ring-2",
-        );
-        expect(boxClass).toContain("has-[textarea:focus-visible]:ring-ring/50");
-        expect(boxClass).not.toContain("focus-within:ring");
+        const surface = wrapper.get('[data-testid="composer-surface"]');
+        const surfaceClass = surface.element.className;
+        expect(surfaceClass).toContain("has-[:is(input,textarea):focus-visible]:ring-2");
+        expect(surfaceClass).toContain("has-[:is(input,textarea):focus-visible]:ring-ring/50");
+        expect(surfaceClass).not.toContain("ring-1");
         // 反向钉：textarea 自己不得再挂一套 focus-visible ring（C4 删掉的那套不许回流）。
         const own = textarea.classes().join(" ");
         expect(own, "textarea 不再自绘第二套焦点环").not.toContain("focus-visible:ring-3");
         expect(own).not.toContain("focus-visible:ring-1");
-        // 唯一性：这一对元素里只有一处声明焦点环（容器那处）。
-        const ringSources = [
-            own.includes("focus-visible:ring"),
-            boxClass.includes("has-[textarea:focus-visible]:ring"),
-        ].filter(Boolean).length;
-        expect(ringSources, "一次焦点只许一套环声明").toBe(1);
+        const editorWrapClass = textarea.element.parentElement?.className ?? "";
+        expect(editorWrapClass).not.toContain("ring-");
+        const fieldClass = wrapper.get('[data-testid="to-targets-bar"]').classes().join(" ");
+        expect(fieldClass).not.toContain("ring-2");
+        expect(surface.find('[data-testid="to-targets-bar"]').exists()).toBe(true);
+        expect(surface.find('[data-testid="chat-input"]').exists()).toBe(true);
     });
 });
 

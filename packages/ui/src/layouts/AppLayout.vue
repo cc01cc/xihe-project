@@ -8,6 +8,11 @@ import { SplitterGroup, SplitterPanel, SplitterResizeHandle } from "reka-ui";
 import Sidebar from "../components/sidebar/Sidebar.vue";
 import SashGrip from "../components/shared/SashGrip.vue";
 import { Button } from "../components/ui/button";
+import {
+    GLOBAL_RAIL_OPEN_WIDTH_MAX,
+    GLOBAL_RAIL_OPEN_WIDTH_MIN,
+    useGlobalRailState,
+} from "../components/sidebar/globalRailState";
 import AppMobileSidebar from "./AppMobileSidebar.vue";
 import AppShellNotices from "./AppShellNotices.vue";
 import WorkspaceTabBar from "../features/workspace/components/WorkspaceTabBar.vue";
@@ -127,10 +132,64 @@ const { width: viewportWidth } = useWindowSize();
 
 /** Render-only collapse state: the stored `navOpen` is never rewritten by a yield. */
 const navPanelCollapsed = computed(() => !navOpen.value || navYielded.value);
-/** px`defaultSize` for the panel; reka only reads it while initialising the layout. */
-const navPanelDefaultSize = computed(() =>
-    navPanelCollapsed.value ? RAIL_WIDTH : RAIL_WIDTH + effectiveNavWidth.value,
-);
+/**
+ * Outer-shell splitter 一律用百分比交给 reka，持久化仍是像素。
+ *
+ * px 组只要首次注册时量不到 group width，reka 的 layout 就会永久停在 `[]`；
+ * layout 为空时 `defaultSize` 会被直接当成 `flex-grow`。导航面板因此曾以
+ * 336:1 吃掉整行，资源页主栏只剩约 5px。百分比组不依赖首次测量，layout
+ * 首轮必然初始化；像素宽只在 `useSplitterPanelBridge` 的 `sizeUnit` 换算里出现。
+ *
+ * 组宽首帧前按“视口减全局 rail”估算；ResizeObserver 量到真值后，再把导航面板
+ * 校正回用户存储宽度（display-only，不写回 store）。
+ */
+const SHELL_SPLITTER_FALLBACK_WIDTH = 1536;
+const splitterGroupRef = ref<{ $el?: HTMLElement } | null>(null);
+const splitterWidth = ref(0);
+let splitterObserver: ResizeObserver | null = null;
+const globalRailState = useGlobalRailState();
+
+function estimatedShellSplitterWidth(): number {
+    const railWidth = globalRailState.value.open
+        ? Math.min(
+              GLOBAL_RAIL_OPEN_WIDTH_MAX,
+              Math.max(GLOBAL_RAIL_OPEN_WIDTH_MIN, globalRailState.value.width),
+          )
+        : RAIL_WIDTH;
+    const layoutViewportWidth =
+        typeof document !== "undefined" && document.documentElement.clientWidth > 0
+            ? document.documentElement.clientWidth
+            : viewportWidth.value;
+    const fromViewport = layoutViewportWidth - railWidth;
+    return fromViewport > 0 ? fromViewport : SHELL_SPLITTER_FALLBACK_WIDTH;
+}
+
+function shellSplitterWidth(): number {
+    return splitterWidth.value > 0 ? splitterWidth.value : estimatedShellSplitterWidth();
+}
+
+function panelPercentOf(px: number): number {
+    return Math.min(100, Math.max(0, (px / shellSplitterWidth()) * 100));
+}
+
+function panelPxOf(percent: number): number {
+    return (percent / 100) * shellSplitterWidth();
+}
+
+/** 约束百分比使用与 RO 解耦的估算宽，避免一两个像素的测量差触发二次约束求值。 */
+function constraintPercentOf(px: number): number {
+    return Math.min(100, Math.max(0, (px / estimatedShellSplitterWidth()) * 100));
+}
+
+/**
+ * 默认尺寸恒按展开态计算。折叠由 `collapse()` 写入 `collapsedSize`；若 defaultSize
+ * 也跟着 collapsed 翻转，reka 会在两个 panel 的 props 更新间隙读到“新导航 + 旧主栏”。
+ */
+const navPanelDefaultPercent = computed(() => panelPercentOf(RAIL_WIDTH + effectiveNavWidth.value));
+const navPanelMinPercent = computed(() => constraintPercentOf(NAV_PANEL_MIN_SIZE));
+const navPanelMaxPercent = computed(() => constraintPercentOf(NAV_PANEL_MAX_SIZE));
+const navPanelCollapsedPercent = computed(() => constraintPercentOf(RAIL_WIDTH));
+const mainPanelDefaultPercent = computed(() => Math.max(0, 100 - navPanelDefaultPercent.value));
 const navHandleVisible = computed(() => !isMobile.value && !navPanelCollapsed.value);
 /**
  * 移动抽屉已移出 SplitterGroup（见模板）：它会 Teleport 到 body，不能再依赖
@@ -170,10 +229,25 @@ const navBridge = useSplitterPanelBridge({
     displayResize: clampNavWidthForViewport,
     viewportWidth,
     bubble: navBubble,
+    sizeUnit: { toPx: panelPxOf, fromPx: panelPercentOf },
     handleId: NAV_RESIZE_HANDLE_ID,
     isCollapsed: () => navPanelCollapsed.value,
 });
 const { resizing: navResizing } = navBridge;
+
+/**
+ * 百分比默认值先用视口估算；组真正量到宽度后，把导航面板校正回
+ * `effectiveNavWidth`。这条只走 display resize，与 viewport clamp 同语义，
+ * 不触发 store 提交；主栏随百分比布局自动拿走剩余宽度。
+ */
+watch(
+    [splitterWidth, navBridge.layoutReady],
+    ([width, ready]) => {
+        if (width <= 0 || !ready || navPanelCollapsed.value) return;
+        navBridge.resizeToWidth(effectiveNavWidth.value);
+    },
+    { flush: "post" },
+);
 
 function setNavPanel(el: unknown): void {
     navPanelEl.value = (el as SplitterPanelExposed | null) ?? null;
@@ -389,6 +463,14 @@ function retryWorkspaceChannel(): void {
 }
 
 onMounted(() => {
+    const splitterElement = splitterGroupRef.value?.$el;
+    if (splitterElement && typeof ResizeObserver === "function") {
+        splitterObserver = new ResizeObserver((entries) => {
+            const width = entries[0]?.contentRect.width ?? 0;
+            if (width > 0) splitterWidth.value = width;
+        });
+        splitterObserver.observe(splitterElement);
+    }
     if (mobileMediaQuery) {
         if (typeof mobileMediaQuery.addEventListener === "function") {
             mobileMediaQuery.addEventListener("change", updateViewport);
@@ -408,6 +490,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+    splitterObserver?.disconnect();
+    splitterObserver = null;
     // PLAN-0660 T5.6：成对卸载 —— leader 释放后 follower 可接管，dispose 会 abort 在途 fetch
     // 并清掉退避定时器，不留重连循环。
     userChannel.dispose();
@@ -443,6 +527,7 @@ onUnmounted(() => {
             `position: fixed` 浮层 ⇒ 不参与 split、也不产生挤压。
         -->
         <SplitterGroup
+            ref="splitterGroupRef"
             direction="horizontal"
             class="flex h-full min-h-0 w-full"
             @keydown.capture="navBridge.onKeydownCapture"
@@ -452,12 +537,12 @@ onUnmounted(() => {
                 v-if="!isMobile"
                 :ref="setNavPanel"
                 as-child
-                size-unit="px"
+                size-unit="%"
                 :collapsible="navPanelCollapsed"
-                :default-size="navPanelDefaultSize"
-                :min-size="NAV_PANEL_MIN_SIZE"
-                :max-size="NAV_PANEL_MAX_SIZE"
-                :collapsed-size="RAIL_WIDTH"
+                :default-size="navPanelDefaultPercent"
+                :min-size="navPanelMinPercent"
+                :max-size="navPanelMaxPercent"
+                :collapsed-size="navPanelCollapsedPercent"
                 :data-state="navPanelCollapsed ? 'collapsed' : 'expanded'"
                 @resize="navBridge.onResize"
             >
@@ -496,7 +581,12 @@ onUnmounted(() => {
             >
                 <SashGrip testid="sidebar-resizer-grip" />
             </SplitterResizeHandle>
-            <SplitterPanel key="main-panel" class="flex min-h-0 min-w-0 transition-none">
+            <SplitterPanel
+                key="main-panel"
+                size-unit="%"
+                :default-size="mainPanelDefaultPercent"
+                class="flex min-h-0 min-w-0 transition-none"
+            >
                 <main
                     id="main-content"
                     tabindex="-1"

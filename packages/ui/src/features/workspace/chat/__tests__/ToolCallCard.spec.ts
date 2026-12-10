@@ -4,9 +4,10 @@ import { createI18n } from "vue-i18n";
 import ToolCallCard from "../components/ToolCallCard.vue";
 import type * as apiModule from "../../../../composables/api";
 
-const { getJobOutput, cancelJob } = vi.hoisted(() => ({
+const { getJobOutput, cancelJob, getRunTrace } = vi.hoisted(() => ({
     getJobOutput: vi.fn<typeof apiModule.api.getJobOutput>(),
     cancelJob: vi.fn<typeof apiModule.api.cancelJob>(),
+    getRunTrace: vi.fn<typeof apiModule.api.getRunTrace>(),
 }));
 vi.mock("../../../../composables/api", async (importOriginal) => {
     const actual = await importOriginal<typeof apiModule>();
@@ -16,6 +17,7 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
             ...actual.api,
             getJobOutput,
             cancelJob,
+            getRunTrace,
         },
     };
 });
@@ -52,6 +54,9 @@ const i18n = createI18n({
                 toolDiagnosticsSummary: "{total} total, {shown} shown",
                 toolDiagnosticsMore: "{count} more",
                 toolRawOutput: "Raw output",
+                copy: "Copy",
+                copied: "Copied",
+                toolCard: { truncated: "Output truncated" },
                 jobOutputTitle: "Background job output",
                 jobOutputLoad: "View output",
                 jobOutputReload: "Reload",
@@ -81,6 +86,18 @@ const i18n = createI18n({
                     orphaned: "Orphaned",
                 },
             },
+            common: {
+                shortIdCopyAria: "Copy short ID",
+                shortIdCopyFullAria: "Copy full UUID",
+                retry: "Retry",
+            },
+            auditPanels: {
+                openTrace: "Show execution trace",
+                traceTitle: "Execution trace",
+                traceLoading: "Loading execution trace…",
+                traceEmpty: "This record has no execution trace events.",
+                detailFailed: "Execution trace failed to load",
+            },
         },
     },
 });
@@ -95,6 +112,11 @@ i18n.global.mergeLocaleMessage("en", {
 
 function mountCard(props: any) {
     return mount(ToolCallCard, { props, global: { plugins: [i18n] } });
+}
+
+async function expandCard(wrapper: ReturnType<typeof mountCard>): Promise<void> {
+    const toggle = wrapper.find('[data-testid="tool-card-toggle"]');
+    if (toggle.attributes("aria-expanded") === "false") await toggle.trigger("click");
 }
 
 function makeToolCall(overrides = {}) {
@@ -175,9 +197,6 @@ describe("ToolCallCard", () => {
 
     it("emits approve when approve button clicked", async () => {
         const wrapper = mountCard({ toolCall: makeToolCall({ status: "pending" }) });
-        // Click header to expand
-        await wrapper.find("button").trigger("click");
-        // Click approve button inside expanded view
         await wrapper
             .findAll("button")
             .filter((b) => b.text() === "Approve")[0]
@@ -187,7 +206,6 @@ describe("ToolCallCard", () => {
 
     it("emits reject when reject button clicked", async () => {
         const wrapper = mountCard({ toolCall: makeToolCall({ status: "pending" }) });
-        await wrapper.find("button").trigger("click");
         await wrapper
             .findAll("button")
             .filter((b) => b.text() === "Reject")[0]
@@ -199,8 +217,53 @@ describe("ToolCallCard", () => {
         const wrapper = mountCard({
             toolCall: makeToolCall({ status: "failed", error: "Connection refused" }),
         });
-        await wrapper.find("button").trigger("click");
         expect(wrapper.text()).toContain("Connection refused");
+    });
+
+    it("renders the failure cause, code, retry and audit entrances on one visible line", async () => {
+        const wrapper = mountCard({
+            toolCall: makeToolCall({
+                status: "failed",
+                error: "Upstream tool timed out after 30s",
+                errorCode: "TOOL_TIMEOUT",
+            }),
+            runId: "run-1",
+            canRetry: true,
+        });
+
+        const line = wrapper.get('[data-testid="tool-failure-line"]');
+        expect(line.text()).toContain("Upstream tool timed out after 30s");
+        expect(wrapper.get('[data-testid="tool-failure-code"]').text()).toBe("TOOL_TIMEOUT");
+        expect(wrapper.find('[data-testid="tool-failure-retry"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="tool-failure-audit"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="tool-audit"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="tool-failure-retry"]').trigger("click");
+        expect(wrapper.emitted("retry")?.[0]).toEqual(["tc-1"]);
+
+        getRunTrace.mockResolvedValueOnce({
+            events: [
+                {
+                    eventId: "context_event:tool-failed",
+                    occurredAt: "2026-12-10T01:00:00.000Z",
+                    source: "context_event",
+                    kind: "agent.tool",
+                    status: "failed",
+                    durationMs: 30_000,
+                    toolName: "read_file",
+                    providerId: null,
+                    modelId: null,
+                    errorCode: "TOOL_TIMEOUT",
+                    usage: null,
+                    references: { toolCallId: "tc-1" },
+                },
+            ],
+            nextCursor: null,
+        } as never);
+        await wrapper.get('[data-testid="tool-failure-audit"]').trigger("click");
+        await flushPromises();
+        expect(getRunTrace).toHaveBeenCalledWith("run-1", { limit: 100 });
+        expect(wrapper.get('[data-testid="tool-audit-event"]').text()).toContain("TOOL_TIMEOUT");
     });
 
     it("truncates result longer than 2000 chars", async () => {
@@ -352,7 +415,7 @@ describe("ToolCallCard job output (PLAN-0344)", () => {
             });
 
         const wrapper = mountCard({ toolCall: jobToolCall() });
-        await wrapper.find('[data-testid="tool-card-toggle"]').trigger("click");
+        await expandCard(wrapper);
 
         expect(wrapper.find('[data-testid="job-output-panel"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="job-status"]').text()).toBe("Running");
@@ -401,7 +464,7 @@ describe("ToolCallCard job output (PLAN-0344)", () => {
                 },
             }),
         });
-        await wrapper.find('[data-testid="tool-card-toggle"]').trigger("click");
+        await expandCard(wrapper);
         await wrapper.find('[data-testid="job-output-load"]').trigger("click");
         await flushPromises();
 
@@ -410,7 +473,7 @@ describe("ToolCallCard job output (PLAN-0344)", () => {
 
     it("hides the panel for non-job tools without a summary", async () => {
         const wrapper = mountCard({ toolCall: makeToolCall({ status: "completed" }) });
-        await wrapper.find('[data-testid="tool-card-toggle"]').trigger("click");
+        await expandCard(wrapper);
         expect(wrapper.find('[data-testid="job-output-panel"]').exists()).toBe(false);
     });
 });
@@ -438,7 +501,7 @@ describe("ToolCallCard job cancel (PLAN-0366 T2.2)", () => {
 
     async function expandJobCard(props: any) {
         const wrapper = mountCard(props);
-        await wrapper.find('[data-testid="tool-card-toggle"]').trigger("click");
+        await expandCard(wrapper);
         return wrapper;
     }
 
@@ -577,7 +640,7 @@ describe("ToolCallCard refusal presentation (PLAN-0649 M3)", () => {
 
     it("renders one refusal line plus the reason code when expanded", async () => {
         const wrapper = mountCard({ toolCall: refusedCall() });
-        await wrapper.get('[data-testid="tool-card-toggle"]').trigger("click");
+        await expandCard(wrapper);
 
         const block = wrapper.get('[data-testid="tool-refusal"]');
         expect(block.text()).toContain("This call was refused and never ran");
@@ -592,7 +655,7 @@ describe("ToolCallCard refusal presentation (PLAN-0649 M3)", () => {
         const wrapper = mountCard({
             toolCall: refusedCall({ refusalCode: "SOME_FUTURE_CODE" }),
         });
-        await wrapper.get('[data-testid="tool-card-toggle"]').trigger("click");
+        await expandCard(wrapper);
 
         const block = wrapper.get('[data-testid="tool-refusal"]');
         expect(block.text()).toContain("The tool call was refused");
@@ -606,7 +669,7 @@ describe("ToolCallCard refusal presentation (PLAN-0649 M3)", () => {
         const wrapper = mountCard({
             toolCall: refusedCall({ refusalCode: "TOOL_GRANT_DENIED" }),
         });
-        await wrapper.get('[data-testid="tool-card-toggle"]').trigger("click");
+        await expandCard(wrapper);
 
         const block = wrapper.get('[data-testid="tool-refusal"]');
         expect(block.text()).toContain("not granted the capability");
@@ -638,7 +701,7 @@ describe("ToolCallCard refusal presentation (PLAN-0649 M3)", () => {
         const wrapper = mountCard({
             toolCall: makeToolCall({ status: "completed", result: UNSAFE_PLACEHOLDER }),
         });
-        await wrapper.get('[data-testid="tool-card-toggle"]').trigger("click");
+        await expandCard(wrapper);
 
         expect(wrapper.find('[data-testid="tool-refusal"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="tool-card-toggle"]').text()).toContain("Completed");

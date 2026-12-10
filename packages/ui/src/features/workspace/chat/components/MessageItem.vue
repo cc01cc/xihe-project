@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import type { AttachmentFile, Message } from "../../../../types";
+import type { AttachmentFile, Message, MessagePart } from "../../../../types";
 import type { SessionParticipantRole, SessionParticipantView } from "../../../../types/participant";
 import { participantDisplayName, participantInitials } from "../../components/participantInitials";
 import { formatTime } from "../../../../lib/dateFormat";
 import { formatFileSize } from "../../../../lib/fileSize";
 import { mappedErrorCopy } from "../../../../lib/errorMessages";
 import TextPart from "./parts/TextPart.vue";
-import ReasoningPart from "./parts/ReasoningPart.vue";
 import ArtifactPart from "./parts/ArtifactPart.vue";
 import CitationPart from "./parts/CitationPart.vue";
-import ToolCallHost from "./ToolCallHost.vue";
+import MessageProcessTimeline from "./MessageProcessTimeline.vue";
 import ShortIdText from "../../../../components/ShortIdText.vue";
 import VoiceOutput from "../../../../components/multimodal/VoiceOutput.vue";
 import {
@@ -245,8 +244,18 @@ const markerLabel = computed(() =>
  * message had no content yet and rendered an **empty bubble** above the tool card.
  * The live status line already covers the "nothing yet" window.
  */
+const reasoningParts = computed(
+    () =>
+        props.message.parts?.filter(
+            (part): part is Extract<MessagePart, { type: "reasoning" }> =>
+                part.type === "reasoning",
+        ) ?? [],
+);
+const answerParts = computed(
+    () => props.message.parts?.filter((part) => part.type !== "reasoning") ?? [],
+);
 const hasBubbleContent = computed(
-    () => Boolean(props.message.content) || Boolean(props.message.parts?.length),
+    () => Boolean(props.message.content) || answerParts.value.length > 0,
 );
 
 function isImage(type: string) {
@@ -300,6 +309,12 @@ const canRetry = computed(() => {
     if (props.message.terminalOutcome === "ambiguous") return false;
     return Boolean(props.message.error && props.message.retryable);
 });
+const canRetryProcess = computed(
+    () =>
+        props.showRetry &&
+        props.message.terminalOutcome !== "ambiguous" &&
+        Boolean(props.message.retryable),
+);
 /**
  * B2-01: an ambiguous run may already have applied external work, so a direct retry is
  * deliberately unsafe. The same error box must say that out loud and offer recovery
@@ -586,21 +601,26 @@ onUnmounted(() => {
                 </Attachment>
             </AttachmentGroup>
 
+            <MessageProcessTimeline
+                :reasoning-parts="reasoningParts"
+                :tool-calls="message.toolCalls"
+                :actor="actorForRows"
+                :session-id="message.sessionId"
+                :run-id="message.runId"
+                :can-retry="canRetryProcess"
+                @approve="emit('approve', $event)"
+                @reject="emit('reject', $event)"
+                @retry="emit('retry', message.id)"
+            />
+
             <Bubble v-if="hasBubbleContent" :variant="bubbleVariant">
                 <BubbleContent>
                     <template v-if="message.parts && message.parts.length > 0">
-                        <template v-for="(part, idx) in message.parts" :key="idx">
+                        <template v-for="(part, idx) in answerParts" :key="idx">
                             <TextPart
                                 v-if="part.type === 'text'"
                                 :content="part.content"
-                                :is-streaming="isStreaming && idx === message.parts.length - 1"
-                            />
-                            <ReasoningPart
-                                v-if="part.type === 'reasoning'"
-                                :content="part.content"
-                                :actor="actorForRows"
-                                :run-status="message.runStatus"
-                                :terminal-outcome="message.terminalOutcome"
+                                :is-streaming="isStreaming && idx === answerParts.length - 1"
                             />
                             <ArtifactPart v-if="part.type === 'artifact'" :part="part" />
                             <CitationPart v-if="part.type === 'citation'" :index="part.index" />
@@ -795,18 +815,6 @@ onUnmounted(() => {
                         <ShortIdText :uuid="message.runId" />
                     </p>
                 </div>
-            </div>
-
-            <div v-if="message.toolCalls?.length" class="mt-1.5 w-full space-y-1">
-                <ToolCallHost
-                    v-for="tc in message.toolCalls"
-                    :key="tc.id"
-                    :tool-call="tc"
-                    :actor="actorForRows"
-                    :session-id="message.sessionId"
-                    @approve="emit('approve', $event)"
-                    @reject="emit('reject', $event)"
-                />
             </div>
 
             <div

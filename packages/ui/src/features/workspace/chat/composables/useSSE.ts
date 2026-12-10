@@ -70,6 +70,43 @@ function getChatStoreOrNull() {
     return pinia ? useChatStore(pinia) : null;
 }
 
+function normalizeToolError(value: unknown): {
+    error?: string;
+    errorCode?: string;
+    retryable?: boolean;
+} {
+    if (typeof value === "string") {
+        const error = value.trim();
+        return error ? { error } : {};
+    }
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+    const record = value as Record<string, unknown>;
+    const message = [record.message, record.detail, record.error].find(
+        (candidate): candidate is string =>
+            typeof candidate === "string" && candidate.trim() !== "",
+    );
+    const code = [record.errorCode, record.code, record.reasonCode].find(
+        (candidate): candidate is string =>
+            typeof candidate === "string" && candidate.trim() !== "",
+    );
+    return {
+        ...(message ? { error: message.trim() } : {}),
+        ...(code ? { errorCode: code.trim() } : {}),
+        ...(typeof record.retryable === "boolean" ? { retryable: record.retryable } : {}),
+    };
+}
+
+function toolErrorFromResult(result: string): ReturnType<typeof normalizeToolError> {
+    try {
+        const parsed: unknown = JSON.parse(result);
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+        const record = parsed as Record<string, unknown>;
+        return normalizeToolError(record.error ?? record);
+    } catch {
+        return {};
+    }
+}
+
 export function useSSE(sessionId: MaybeRefOrGetter<string>) {
     const agentStore = getAgentStoreOrNull(),
         isConnected = ref(false),
@@ -322,6 +359,19 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                                     ? data.result
                                     : JSON.stringify(data.result),
                             status = toolResultStatus(data.result, data.status),
+                            rawFailure = normalizeToolError(data.error),
+                            failure =
+                                rawFailure.error || rawFailure.errorCode
+                                    ? rawFailure
+                                    : status === "failed"
+                                      ? toolErrorFromResult(result)
+                                      : {},
+                            topLevelErrorCode =
+                                typeof data.errorCode === "string"
+                                    ? data.errorCode.trim()
+                                    : typeof data.code === "string"
+                                      ? data.code.trim()
+                                      : "",
                             // PLAN-0649 M3: a refusal is carried as a bare enum token
                             // (spec §1); re-validate here so a malformed value can
                             // never render as "the reason".
@@ -351,6 +401,16 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                                 ...(entityRefs.length ? { entityRefs } : {}),
                                 ...(typeof data.tool === "string" ? { name: data.tool } : {}),
                                 ...(typeof data.run_id === "string" ? { runId: data.run_id } : {}),
+                                ...failure,
+                                ...(topLevelErrorCode ? { errorCode: topLevelErrorCode } : {}),
+                                ...(typeof data.retryable === "boolean"
+                                    ? { retryable: data.retryable }
+                                    : {}),
+                                ...(data.pendingState === "queued" ||
+                                data.pendingState === "awaiting_approval" ||
+                                data.pendingState === "unknown"
+                                    ? { pendingState: data.pendingState }
+                                    : {}),
                             };
                         agentStore?.updateToolCall(id, { result, status });
                         getChatStoreOrNull()?.upsertToolCall(

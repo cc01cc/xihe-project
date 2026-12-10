@@ -14,6 +14,7 @@ import ProcessRow from "./ProcessRow.vue";
 import ToolApprovalActions from "./ToolApprovalActions.vue";
 import ToolCardError from "./ToolCardError.vue";
 import ToolRawOutput from "./ToolRawOutput.vue";
+import ToolFailureLine from "./ToolFailureLine.vue";
 import { toolStatusMotion, toolStatusTone, useToolElapsed } from "./toolCallStatus";
 
 export type BrowserViewKind = "navigate" | "snapshot" | "click" | "screenshot";
@@ -35,9 +36,18 @@ const props = defineProps<{
     toolCall: ToolCall;
     actor?: ProcessRowActor;
     view: BrowserCardView;
+    step?: number;
+    totalSteps?: number;
+    parallel?: boolean;
+    runId?: string;
+    canRetry?: boolean;
 }>();
 
-const emit = defineEmits<{ approve: [id: string]; reject: [id: string] }>();
+const emit = defineEmits<{
+    approve: [id: string];
+    reject: [id: string];
+    retry: [id: string];
+}>();
 const { t } = useI18n();
 
 const statusMotion = computed(() => toolStatusMotion(props.toolCall.status));
@@ -68,11 +78,29 @@ const rawResult = computed(() =>
         :status="statusLabel"
         :failed="toolCall.status === 'failed'"
         :actor="actor"
+        :step="step"
+        :total-steps="totalSteps"
+        :parallel="parallel"
+        :auto-expand="
+            toolCall.status === 'failed' || toolCall.status === 'pending' || Boolean(toolCall.error)
+        "
         expandable
         testid="tool-card"
         toggle-testid="tool-card-toggle"
         data-tool-card="browser"
     >
+        <template #extra>
+            <ToolFailureLine
+                v-if="toolCall.status === 'failed' || toolCall.error"
+                :error="toolCall.error"
+                :error-code="toolCall.errorCode"
+                :run-id="runId"
+                :tool-call-id="toolCall.id"
+                :tool-name="toolCall.name"
+                :can-retry="canRetry"
+                @retry="emit('retry', $event)"
+            />
+        </template>
         <div class="space-y-2">
             <ToolCardError v-if="toolCall.error" :error="toolCall.error" testid="browser-error" />
 

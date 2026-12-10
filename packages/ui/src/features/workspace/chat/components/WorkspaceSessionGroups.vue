@@ -24,6 +24,7 @@ import { useRouter } from "vue-router";
 import {
     ChevronRight,
     FolderOpen,
+    Info,
     MessageSquare,
     MoreHorizontal,
     Plus,
@@ -39,7 +40,12 @@ import { sessionDisplayTitle } from "../../lib/sessionTitle";
 import { SEEDED_DEFAULT_WORKSPACE_NAME, workspaceDisplayName } from "../../../../lib/workspaceName";
 import { useUserLayoutState } from "../../../../composables/useUserLayout";
 import { writeTabWorkspace } from "../../../../lib/workspaceContext";
-import { workspaceSessionPath, workspacePath, workspaceSettingsPath } from "../../../../lib/routes";
+import {
+    workspaceEnvironmentPath,
+    workspaceSessionPath,
+    workspacePath,
+    workspaceSettingsPath,
+} from "../../../../lib/routes";
 import { logger } from "../../../../lib/logger";
 import { causeErrorToastText } from "../../../../lib/errorMessages";
 import {
@@ -117,15 +123,13 @@ function isSeededDefaultWorkspace(workspace: ApiWorkspace): boolean {
     return workspace.name === SEEDED_DEFAULT_WORKSPACE_NAME;
 }
 
-function workspaceDirectoryHint(workspace: ApiWorkspace): string {
-    if (
-        workspace.workspaceRole === "OWNER" &&
-        typeof workspace.hostPath === "string" &&
-        workspace.hostPath.trim()
-    ) {
-        return t("sidebar.defaultWorkspaceDirectory", { path: workspace.hostPath });
+function workspaceSessionSummary(workspace: ApiWorkspace): string {
+    if (loadingGroups.value[workspace.id] && groupSessions(workspace.id).length === 0) {
+        return t("sidebar.groupSessionsLoading");
     }
-    return t("sidebar.defaultWorkspaceDirectoryRecommended");
+    return t("agentBindings.principalSessionsCountAll", {
+        count: groupSessions(workspace.id).length,
+    });
 }
 
 const isExpanded = (workspaceId: string): boolean => expanded.value.includes(workspaceId);
@@ -373,6 +377,11 @@ function switchTabContext(workspace: ApiWorkspace): void {
 function openWorkspaceSettings(workspace: ApiWorkspace): void {
     switchTabContext(workspace);
     void router.push(workspaceSettingsPath(workspace.id));
+}
+
+function openWorkspaceEnvironment(workspace: ApiWorkspace): void {
+    switchTabContext(workspace);
+    void router.push(workspaceEnvironmentPath(workspace.id));
 }
 
 function openWorkspaceMembers(workspace: ApiWorkspace): void {
@@ -713,13 +722,22 @@ defineExpose({
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
-                <p
+                <button
                     v-if="isSeededDefaultWorkspace(workspace)"
-                    :data-testid="`sidebar-workspace-directory-${workspace.id}`"
-                    class="break-all px-7 pb-1 text-[10px] leading-snug text-muted-foreground"
+                    type="button"
+                    :data-testid="`sidebar-workspace-summary-${workspace.id}`"
+                    class="mt-0.5 flex w-full min-w-0 items-center gap-1 px-7 pb-1 text-left text-[10px] leading-snug text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    @click="openWorkspaceEnvironment(workspace)"
                 >
-                    {{ workspaceDirectoryHint(workspace) }}
-                </p>
+                    <span class="truncate">{{ workspaceSessionSummary(workspace) }}</span>
+                    <span aria-hidden="true">·</span>
+                    <span class="shrink-0">{{ t("workspaceNav.environment") }}</span>
+                    <Info
+                        class="size-3 shrink-0"
+                        aria-hidden="true"
+                        :data-testid="`sidebar-workspace-info-${workspace.id}`"
+                    />
+                </button>
 
                 <div
                     v-if="showSessions && isExpanded(workspace.id)"

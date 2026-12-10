@@ -233,6 +233,50 @@ describe("ChatPanel empty-state recipient truth (task-1796)", () => {
     });
 });
 
+describe("ChatPanel session history state (WUI-055)", () => {
+    it("shows a loading state instead of the new-session empty state while history is in flight", async () => {
+        let releaseHistory!: (messages: never[]) => void;
+        vi.mocked(api.getMessages).mockImplementationOnce(
+            () => new Promise((resolve) => (releaseHistory = resolve)),
+        );
+
+        const wrapper = mountPanel();
+        await nextTick();
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="chat-history-loading"]').exists()).toBe(true);
+        expect(wrapper.findComponent(ChatEmptyState).exists()).toBe(false);
+
+        releaseHistory([]);
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="chat-history-loading"]').exists()).toBe(false);
+        expect(wrapper.findComponent(ChatEmptyState).exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it("shows an error with retry when history fails, never the empty state", async () => {
+        vi.mocked(api.getMessages).mockRejectedValueOnce(new Error("history unavailable"));
+
+        const wrapper = mountPanel();
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="chat-history-error"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="chat-history-error"]').text()).toContain(
+            i18n.global.t("chat.loadMessagesFailed"),
+        );
+        expect(wrapper.findComponent(ChatEmptyState).exists()).toBe(false);
+
+        vi.mocked(api.getMessages).mockResolvedValueOnce([]);
+        await wrapper.get('[data-testid="chat-history-retry"]').trigger("click");
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="chat-history-error"]').exists()).toBe(false);
+        expect(wrapper.findComponent(ChatEmptyState).exists()).toBe(true);
+        wrapper.unmount();
+    });
+});
+
 describe("ChatPanel first-send queue semantics (B1-04)", () => {
     it("does not offer the follow-up queue before the first send creates a live run", async () => {
         const wrapper = mountPanel();

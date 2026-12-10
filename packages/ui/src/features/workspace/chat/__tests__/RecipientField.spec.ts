@@ -95,6 +95,36 @@ describe("RecipientField — typeahead 选择", () => {
         await input.trigger("keydown", { key: "Escape" });
         expect(wrapper.find('[data-testid="cc-menu"]').exists()).toBe(false);
     });
+
+    it("opens on the first candidate and keeps ↑/↓ movement predictable", async () => {
+        const wrapper = mountField();
+        const input = wrapper.get('[data-testid="cc-input"]');
+
+        await input.trigger("keydown", { key: "ArrowDown" });
+        expect(wrapper.get('[data-testid="cc-option"]').attributes("data-participant-id")).toBe(
+            "id-lin",
+        );
+        expect(wrapper.get('[data-testid="cc-option"]').attributes("aria-selected")).toBe("true");
+
+        await input.trigger("keydown", { key: "ArrowDown" });
+        expect(wrapper.findAll('[data-testid="cc-option"]')[1]?.attributes("aria-selected")).toBe(
+            "true",
+        );
+        await input.trigger("keydown", { key: "Enter" });
+        expect(wrapper.emitted("update:modelValue")?.at(-1)).toEqual([["id-zhou"]]);
+    });
+
+    it("ArrowUp from a closed field starts on the last candidate", async () => {
+        const wrapper = mountField();
+        const input = wrapper.get('[data-testid="cc-input"]');
+
+        await input.trigger("keydown", { key: "ArrowUp" });
+        expect(wrapper.findAll('[data-testid="cc-option"]')[1]?.attributes("aria-selected")).toBe(
+            "true",
+        );
+        await input.trigger("keydown", { key: "Enter" });
+        expect(wrapper.emitted("update:modelValue")?.at(-1)).toEqual([["id-zhou"]]);
+    });
 });
 
 describe("RecipientField — chips 上限与移除", () => {
@@ -165,6 +195,8 @@ describe("RecipientField — 浮层与候选行（2026-11-04 composer 打磨）"
         expect(input.attributes("placeholder")).toBe("添加成员…");
         expect(input.classes()).not.toContain("pt-3");
         expect(bar.classes()).toContain("min-h-7");
+        expect(bar.classes()).toContain("border-border");
+        expect(bar.classes().join(" ")).not.toContain("ring-2");
 
         const description = wrapper.get('[data-testid="cc-field-hint"]');
         expect(description.text()).toContain("仅通知所选参与者");
@@ -182,14 +214,18 @@ describe("RecipientField — 浮层与候选行（2026-11-04 composer 打磨）"
         expect(remove.classes()).toContain("px-0.5");
     });
 
-    it("候选列表是绝对定位 overlay：不占文档流，锚在字段容器的 relative 上", async () => {
+    it("候选列表锚定字段宽；桌面向上浮出不盖正文，窄屏在字段下方内联展开", async () => {
         const wrapper = mountField();
         await wrapper.get('[data-testid="cc-input"]').setValue("林");
 
         const menu = wrapper.get('[data-testid="cc-menu"]');
         const menuClasses = menu.classes().join(" ");
-        expect(menuClasses).toContain("absolute");
-        expect(menuClasses).toContain("z-30");
+        expect(menuClasses).toContain("w-full");
+        expect(menuClasses).not.toContain("w-72");
+        expect(menuClasses).toContain("sm:absolute");
+        expect(menuClasses).toContain("sm:bottom-full");
+        expect(menuClasses).toContain("sm:z-30");
+        expect(menuClasses).toContain("max-sm:static");
         // 菜单挂在字段内的相对定位容器里（overlay），不是两行之间的流内兄弟。
         expect(menu.element.parentElement?.className ?? "").toContain("relative");
         expect(menu.element.parentElement?.className ?? "").not.toContain("flex-wrap");

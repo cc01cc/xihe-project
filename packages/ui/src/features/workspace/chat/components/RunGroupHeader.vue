@@ -9,7 +9,7 @@
  * 用 muted 文字。`runShortCode` 仅展示，身份一律用 `data-run-id` 全文（见 `runView.ts`）。
  */
 import { computed } from "vue";
-import { ChevronRight, CircleAlert } from "@lucide/vue";
+import { ChevronRight, CircleAlert, ClipboardList } from "@lucide/vue";
 import type { Component } from "vue";
 import MotionStateIcon, { type MotionState } from "../../../../components/MotionStateIcon.vue";
 import StatusTransition from "../../../../components/StatusTransition.vue";
@@ -28,7 +28,7 @@ const props = defineProps<{
     collapsed: boolean;
 }>();
 
-defineEmits<{ toggle: [] }>();
+defineEmits<{ toggle: []; openAudit: [] }>();
 
 const { t } = useI18n();
 
@@ -121,6 +121,16 @@ const statusMotion = computed<StatusMotion | null>(() => {
                     <StatusTransition :state="props.status ?? 'unknown'" :label="statusLabel" />
                 </span>
             </span>
+        </button>
+        <button
+            type="button"
+            class="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+            :aria-label="t('auditPanels.sessionTitle')"
+            :title="t('auditPanels.sessionTitle')"
+            data-testid="run-header-audit"
+            @click="$emit('openAudit')"
+        >
+            <ClipboardList class="size-3.5" aria-hidden="true" />
         </button>
     </div>
 </template>

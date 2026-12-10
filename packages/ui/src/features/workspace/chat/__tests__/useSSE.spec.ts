@@ -754,6 +754,67 @@ describe("tool events → live message toolCalls (PLAN-0342 T1.5)", () => {
         expect(chatStore.isStreaming(SESSION_ID)).toBe(false);
     });
 
+    it("merges tool failure cause, code, retryability and pending disambiguation", async () => {
+        const transport = createTransportController(),
+            { connect } = useSSE(SESSION_ID);
+        connect();
+        await flushPromises();
+        const chatStore = useChatStore();
+
+        await transport.simulateMessage(
+            "tool_call",
+            JSON.stringify({
+                type: "tool_call",
+                tool: "execute_command",
+                arguments: { command: "pnpm test" },
+                run_id: "lc-tool-failure",
+                runId: RUN_ID,
+                toolCallId: "tc-failure",
+            }),
+        );
+        await transport.simulateMessage(
+            "tool_result",
+            JSON.stringify({
+                type: "tool_result",
+                tool: "execute_command",
+                status: "failed",
+                run_id: "lc-tool-failure",
+                runId: RUN_ID,
+                toolCallId: "tc-failure",
+                result: "command failed",
+                error: {
+                    code: "TOOL_TIMEOUT",
+                    message: "Upstream tool timed out after 30s",
+                    retryable: true,
+                },
+            }),
+        );
+
+        const call = chatStore.getMessages(SESSION_ID)[0].toolCalls?.[0];
+        expect(call).toMatchObject({
+            status: "failed",
+            error: "Upstream tool timed out after 30s",
+            errorCode: "TOOL_TIMEOUT",
+            retryable: true,
+        });
+
+        await transport.simulateMessage(
+            "tool_result",
+            JSON.stringify({
+                type: "tool_result",
+                tool: "execute_command",
+                status: "pending",
+                run_id: "lc-tool-failure",
+                runId: RUN_ID,
+                toolCallId: "tc-failure",
+                pendingState: "awaiting_approval",
+            }),
+        );
+        expect(chatStore.getMessages(SESSION_ID)[0].toolCalls?.[0]?.pendingState).toBe(
+            "awaiting_approval",
+        );
+    });
+
     it("carries normalized entity refs from tool_result into the live card", async () => {
         const transport = createTransportController(),
             { connect } = useSSE(SESSION_ID);

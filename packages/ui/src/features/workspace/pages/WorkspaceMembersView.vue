@@ -124,7 +124,7 @@ type WorkspaceAgentsPanelReactive =
     import("../composables/useWorkspaceAgentsPanel").WorkspaceAgentsPanelReactive;
 
 /* ------------------------------------------------------------------ 合并行模型 */
-type MemberRowKind = "human" | "agent";
+type MemberRowKind = "human" | "agent" | "guard";
 
 interface MemberRow {
     key: string;
@@ -163,7 +163,7 @@ const rows = computed<MemberRow[]>(() => [
     })),
     ...agentRows.value.map<MemberRow>((agent) => ({
         key: "agent:" + agent.principalId,
-        kind: "agent",
+        kind: agent.origin === "SYSTEM_PRESET" ? "guard" : "agent",
         name: agent.name,
         secondary: agent.templateName ?? t("workspace.defaultAgentTemplate"),
         grantSource: agentGrantSourceLabel(agent),
@@ -175,6 +175,11 @@ const rows = computed<MemberRow[]>(() => [
         agent,
     })),
 ]);
+
+function memberKindLabel(row: MemberRow): string {
+    if (row.kind === "guard") return t("workspace.overviewGuardCount");
+    return row.kind === "human" ? t("orgMembers.kindHuman") : t("orgMembers.kindAgent");
+}
 
 const columns = computed<TableColumn<MemberRow>[]>(() => [
     {
@@ -538,12 +543,9 @@ function openPermissionDefaults(row: MemberRow): void {
                         <span
                             class="rounded bg-muted px-1.5 py-0.5 text-xs text-foreground"
                             :data-testid="`workspace-members-kind-${row.key}`"
+                            :data-kind="row.kind"
                         >
-                            {{
-                                row.kind === "human"
-                                    ? t("orgMembers.kindHuman")
-                                    : t("orgMembers.kindAgent")
-                            }}
+                            {{ memberKindLabel(row) }}
                         </span>
                     </template>
 

@@ -522,8 +522,10 @@ describe("WorkspaceSettingsView 权限一致性 (PLAN-0560 T3.6)", () => {
         expect(wrapper.find('[data-testid="ws-settings-edit"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="ws-settings-delete"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="ws-settings-save"]').exists()).toBe(false);
-        // 头部动作组仍可用（新建对话/环境状态/返回工作区均为只读导航动作）。
-        expect(wrapper.find('[data-testid="ws-settings-new-chat"]').exists()).toBe(true);
+        // 设置页头只留返回工作区这一个导航动作，不再用“新建会话”抢本页任务。
+        expect(wrapper.find('[data-testid="ws-settings-back"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="ws-settings-new-chat"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="ws-settings-environment"]').exists()).toBe(false);
         wrapper.unmount();
     });
 });
@@ -557,8 +559,8 @@ describe("WorkspaceSettingsView 错误回退 (PLAN-0560 T4.1)", () => {
 });
 
 /**
- * task-1132 / A-03：A 段走查看到「新建会话 / 环境状态 / 返回工作区」这条深色工具行
- * 紧贴在页签上方、像压在页签上的浮层（截图 05-workspace-settings.png）。
+ * task-1132 / A-03 + WUI-060：设置页头只保留「返回工作区」，不再把新建会话
+ * 作为本页的主操作。
  *
  * <p>jsdom 不求值 Tailwind、也没有真实排版，所以这里钉的是**结构性判据**：
  * ① 动作组在 sticky 页头内、标题同一行（不再占用内容区第一行）；
@@ -572,7 +574,12 @@ describe("WorkspaceSettingsView 工具行不再压页签 (task-1132 A-03)", () =
         const actions = wrapper.get('[data-testid="ws-settings-actions"]');
         expect(actions.element.closest('[data-testid="workspace-settings-header"]')).toBeTruthy();
         expect(actions.classes().join(" ")).not.toMatch(/\b(absolute|fixed)\b/);
-        expect(actions.findAll("button").length).toBe(3);
+        expect(actions.findAll("button")).toHaveLength(1);
+        expect(actions.get('[data-testid="ws-settings-back"]').text()).toBe(
+            i18n.global.t("workspace.settingsBack"),
+        );
+        expect(actions.find('[data-testid="ws-settings-new-chat"]').exists()).toBe(false);
+        expect(actions.find('[data-testid="ws-settings-environment"]').exists()).toBe(false);
 
         const content = wrapper.get('[data-testid="ws-settings-content"]');
         // 同一父容器下的兄弟关系（页头 + 内容区），且动作组不在内容区里。

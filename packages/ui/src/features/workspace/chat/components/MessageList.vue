@@ -25,6 +25,7 @@ import type { DerivedRunAnchor } from "../derivedAnchors";
 import type { AgentContextTruncation } from "../composables/useSSE";
 import { hasMultipleActors } from "../actorView";
 import { resolveDelivery, type ResolvedDelivery } from "../deliveryView";
+import { requestAuditRun } from "../../../../components/audit/auditNavigation";
 import { DEFAULT_VIRTUAL_MIN_ROWS } from "../composables/virtualWindow";
 import { useVirtualMessageWindow } from "../composables/useVirtualMessageWindow";
 import {
@@ -700,6 +701,12 @@ watch(
                                             row.header.runId,
                                             row.groupMessages,
                                             row.header.collapseTerminal,
+                                        )
+                                    "
+                                    @open-audit="
+                                        requestAuditRun(
+                                            row.header.runId,
+                                            row.groupMessages[0]?.sessionId,
                                         )
                                     "
                                 />

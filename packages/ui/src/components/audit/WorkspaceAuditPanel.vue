@@ -6,10 +6,16 @@ import { useAuditStore } from "../../stores/audit";
 import { formatDateTime } from "../../lib/dateFormat";
 import type { AuditEntry } from "@/types";
 import AuditTracePanel from "./AuditTracePanel.vue";
+import { useChatStore } from "../../features/workspace/chat/stores/chat";
+import { useSessionParticipantsStore } from "../../features/workspace/stores/sessionParticipants";
+import { runStateLabelKey } from "../../features/workspace/chat/runStateView";
+import { runShortCode } from "../../features/workspace/chat/runView";
+import { buildAuditRunContexts, type AuditRunContext } from "./auditRunContext";
 import {
     auditEntryTitle,
     auditLoadState,
     auditTypeLabelKey,
+    isAuditFailure,
     type AuditLoadState,
 } from "./auditPresentation";
 
@@ -24,6 +30,8 @@ const props = defineProps<{ workspaceId: string }>();
 
 const { t } = useI18n();
 const auditStore = useAuditStore();
+const chatStore = useChatStore();
+const participantsStore = useSessionParticipantsStore();
 const details = ref<HTMLDetailsElement | null>(null);
 const rows = ref<AuditEntry[]>([]);
 const failure = ref<unknown>(null);
@@ -39,6 +47,73 @@ const state = computed<AuditLoadState>(() =>
         entryCount: rows.value.length,
     }),
 );
+
+const runContexts = computed(() => {
+    const contexts = new Map<string, AuditRunContext>();
+    for (const entry of rows.value) {
+        if (!entry.runId || !entry.sessionId) continue;
+        for (const [runId, context] of buildAuditRunContexts(
+            chatStore.getMessages(entry.sessionId),
+            participantsStore.participants ?? [],
+        )) {
+            if (runId === entry.runId) contexts.set(runId, context);
+        }
+    }
+    return contexts;
+});
+
+function contextOf(entry: AuditEntry): AuditRunContext | undefined {
+    return entry.runId ? runContexts.value.get(entry.runId) : undefined;
+}
+
+function runLabel(runId?: string | null): string {
+    const code = runShortCode(runId);
+    return code ? `run-${code}` : "";
+}
+
+function actionLabel(entry: AuditEntry): string {
+    return t(auditTypeLabelKey(entry.type));
+}
+
+function statusLabel(entry: AuditEntry): string {
+    if (entry.type === "chat_run") {
+        const key = runStateLabelKey(entry.status);
+        if (key) return t(key);
+    }
+    return entry.status;
+}
+
+function joinNames(names: readonly string[]): string {
+    return names.join(t("chat.delivery.listSeparator"));
+}
+
+function actorOf(entry: AuditEntry): string {
+    return contextOf(entry)?.actorName ?? t("auditPanels.traceEmpty");
+}
+
+function toLabelOf(entry: AuditEntry): string {
+    const context = contextOf(entry);
+    return t("chat.delivery.to", {
+        name: context?.to.length ? joinNames(context.to) : t("auditPanels.traceEmpty"),
+    });
+}
+
+function ccLabelOf(entry: AuditEntry): string {
+    const context = contextOf(entry);
+    return t("chat.delivery.cc", { names: joinNames(context?.cc ?? []) });
+}
+
+function jumpToRun(runId?: string | null): void {
+    if (!runId) return;
+    Array.from(document.querySelectorAll<HTMLElement>("[data-run-block], [data-run-id]"))
+        .find((element) => element.dataset.runBlock === runId || element.dataset.runId === runId)
+        ?.scrollIntoView?.({ block: "center" });
+}
+
+function activateEntry(entry: AuditEntry): void {
+    jumpToRun(entry.runId);
+    void toggleTrace(entry);
+}
 
 async function load(): Promise<void> {
     if (!props.workspaceId || loading.value) return;
@@ -164,37 +239,118 @@ watch(
                 {{ t("auditPanels.empty") }}
             </p>
             <ul v-else class="divide-y divide-border rounded-md border">
-                <li v-for="entry in rows" :key="`${entry.type}-${entry.id}`">
-                    <button
-                        type="button"
-                        class="flex w-full items-start gap-3 px-3 py-2 text-left hover:bg-muted/50"
-                        :aria-expanded="traceOpen && selectedEntryId === entry.id"
-                        :data-testid="`workspace-audit-entry-${entry.type}-${entry.id}`"
-                        @click="toggleTrace(entry)"
-                    >
-                        <ChevronDown
-                            v-if="traceOpen && selectedEntryId === entry.id"
-                            class="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                        <ChevronRight
-                            v-else
-                            class="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                        <span class="min-w-0 flex-1">
-                            <span class="block truncate text-sm font-medium">
-                                {{ auditEntryTitle(entry, t(auditTypeLabelKey(entry.type))) }}
+                <li
+                    v-for="entry in rows"
+                    :key="`${entry.type}-${entry.id}`"
+                    :data-audit-run-id="entry.runId ?? undefined"
+                >
+                    <div class="px-3 py-2 hover:bg-muted/50">
+                        <button
+                            type="button"
+                            class="flex w-full items-start gap-3 text-left"
+                            :aria-expanded="traceOpen && selectedEntryId === entry.id"
+                            :data-testid="`workspace-audit-entry-${entry.type}-${entry.id}`"
+                            @click="activateEntry(entry)"
+                        >
+                            <ChevronDown
+                                v-if="traceOpen && selectedEntryId === entry.id"
+                                class="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <ChevronRight
+                                v-else
+                                class="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <span class="min-w-0 flex-1">
+                                <span class="flex min-w-0 items-baseline gap-2">
+                                    <span
+                                        v-if="entry.runId"
+                                        class="shrink-0 font-mono text-xs text-muted-foreground"
+                                        data-testid="workspace-audit-run-code"
+                                    >
+                                        {{ runLabel(entry.runId) }}
+                                    </span>
+                                    <span class="truncate text-sm font-medium">
+                                        {{ auditEntryTitle(entry, actionLabel(entry)) }}
+                                    </span>
+                                </span>
+                                <span
+                                    class="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"
+                                >
+                                    <span data-testid="workspace-audit-actor">
+                                        {{ t("common.entityPeek.participantsLabel") }}:
+                                        {{ actorOf(entry) }}
+                                    </span>
+                                    <span data-testid="workspace-audit-to">
+                                        {{ toLabelOf(entry) }}
+                                    </span>
+                                    <span
+                                        v-if="contextOf(entry)?.cc.length"
+                                        data-testid="workspace-audit-cc"
+                                    >
+                                        {{ ccLabelOf(entry) }}
+                                    </span>
+                                    <span>{{ actionLabel(entry) }}</span>
+                                    <span
+                                        :class="
+                                            isAuditFailure(entry) ? 'text-destructive' : undefined
+                                        "
+                                    >
+                                        {{ statusLabel(entry) }}
+                                    </span>
+                                    <span>{{ time(entry.createdAt) }}</span>
+                                </span>
                             </span>
-                            <span
-                                class="mt-0.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"
+                        </button>
+                        <div
+                            v-if="isAuditFailure(entry)"
+                            class="ml-6 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-destructive"
+                            data-testid="workspace-audit-failure"
+                        >
+                            <span>
+                                {{ t("errors.errorCodeLabel") }}:
+                                {{ entry.errorCode ?? t("settings.auditNotAvailable") }}
+                            </span>
+                            <span class="text-muted-foreground">
+                                {{ entry.summary ?? t("settings.auditNotAvailable") }}
+                            </span>
+                            <button
+                                type="button"
+                                class="rounded border px-2 py-0.5 text-xs text-foreground hover:bg-accent"
+                                data-testid="workspace-audit-trace-retry"
+                                @click="toggleTrace(entry)"
                             >
-                                <span>{{ t(auditTypeLabelKey(entry.type)) }}</span>
-                                <span>{{ entry.status }}</span>
-                                <span>{{ time(entry.createdAt) }}</span>
-                            </span>
-                        </span>
-                    </button>
+                                {{ t("auditPanels.retry") }}
+                            </button>
+                        </div>
+                        <div
+                            v-if="entry.runId || isAuditFailure(entry)"
+                            class="ml-6 mt-1 flex flex-wrap items-center gap-2 text-xs"
+                        >
+                            <button
+                                type="button"
+                                class="rounded border px-2 py-0.5 hover:bg-accent"
+                                data-testid="workspace-audit-toggle-trace"
+                                @click="toggleTrace(entry)"
+                            >
+                                {{
+                                    traceOpen && selectedEntryId === entry.id
+                                        ? t("auditPanels.hideTrace")
+                                        : t("auditPanels.openTrace")
+                                }}
+                            </button>
+                            <button
+                                v-if="entry.runId"
+                                type="button"
+                                class="rounded border px-2 py-0.5 hover:bg-accent"
+                                data-testid="workspace-audit-jump-run"
+                                @click="jumpToRun(entry.runId)"
+                            >
+                                {{ t("chat.backToChat") }}
+                            </button>
+                        </div>
+                    </div>
                     <AuditTracePanel
                         v-if="traceOpen && selectedEntryId === entry.id"
                         class="border-t px-3 py-3"

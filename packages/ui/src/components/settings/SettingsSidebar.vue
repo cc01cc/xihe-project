@@ -97,7 +97,7 @@ import {
 const { t } = useI18n();
 const route = useRoute();
 const auth = useAuthStore();
-
+const commandShortcut = /^(Mac|iP)/i.test(navigator.platform) ? "⌘K" : "Ctrl K";
 /**
  * task-1451：搜索设置项入口从页头移到左栏顶部（桌面与移动抽屉共用）。
  * `triggerTestId` 让两处实例各带唯一 testid（抽屉实例传 `-mobile` 后缀），
@@ -391,7 +391,7 @@ const layerHeaderClass =
                     <kbd
                         class="shrink-0 rounded border px-1 font-mono text-xs text-foreground/60"
                         aria-hidden="true"
-                        >⌘K</kbd
+                        >{{ commandShortcut }}</kbd
                     >
                 </Button>
                 <!-- 实例层：当前层默认展开 -->

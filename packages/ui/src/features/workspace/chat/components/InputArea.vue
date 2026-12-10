@@ -225,7 +225,8 @@ watch(settledChatWorkspaceId, (workspaceId) => {
 });
 
 const input = ref(""),
-    isComposing = ref(false);
+    isComposing = ref(false),
+    recipientMenuOpen = ref(false);
 
 /**
  * A message with no TO/CC/mention is a valid plain conversation message. Explain the
@@ -687,7 +688,7 @@ defineExpose({
             常驻占位块，每 1px 都直接从消息视口里扣，而列间距只承担「两栏不要粘成一块」这一件事。 -->
         <div
             class="mx-auto max-h-[min(18rem,50vh)] w-full max-w-(--chat-column-max) space-y-0.5 overscroll-contain px-4"
-            :class="menuOpen ? 'overflow-visible' : 'overflow-y-auto'"
+            :class="menuOpen || recipientMenuOpen ? 'overflow-visible' : 'overflow-y-auto'"
             data-testid="chat-composer-controls"
         >
             <!-- task-55：代发身份入口已移除；task-547：独立会话没有发送/抄送栏，需给出原因。 -->
@@ -698,165 +699,162 @@ defineExpose({
             >
                 {{ t("chat.input.workspaceLessNoTargets") }}
             </p>
-            <!-- task-9：发送/抄送合并为一行；TO 多选在左，抄送入口在右。 -->
-            <!-- task-1584：发送/抄送合并行搬到 input-area/RecipientRow.vue（模板与 testid 原样搬迁）。 -->
-            <RecipientRow
-                :no-agent-recipient="noAgentRecipient"
-                :show-to-targets="showToTargets"
-                :to-target-ids="toTargetIds"
-                :to-target-candidates="toTargetCandidates"
-                :show-cc-section="showCcSection"
-                :cc-bar-visible="ccBarVisible"
-                :cc-ids="ccIds"
-                :cc-candidates="ccCandidates"
-                @to-change="onToTargetsFieldChange"
-                @cc-change="onCcFieldChange"
-                @expand-cc="expandCc"
-                @collapse-cc="collapseCc"
-            />
-            <!-- task-1476：移除行内重复空态 + 「添加成员」入口；加人改走右侧参与者面板。 -->
-            <!--
-                task-50（用户裁定 P-6）：「发送」= @ 重要通知，「抄送」= 普通通知。
-                说明文案必须**贴着各自的栏**，不然用户只看到两个词、不知道差别在哪。
-                形态照抄同区 composer-send-hint（px-2 text-xs text-muted-foreground），不另造样式。
-
-                testid 用 composer- 前缀：`RecipientField` 自己会渲染 `${testid}-hint`
-                （键盘提示），叫 `cc-hint` 会与它**撞名** —— 实测撞名时断言拿到的是
-                「↑↓ 选择 · Enter 确认…」那一段，错的不是产品是选择器。
-            -->
-            <!--
-                task-38 C2（DEV-011 §13.4）：「发送 = @ 重要通知」这条说明收进「发送」栏标签后的
-                tooltip。task-50 的判据不变 —— 说明必须**贴着各自的栏**（tooltip 锚在栏标签上，
-                比原来另起一行更贴），文案仍是同一个 i18n 键（toHint），不硬编码、不自造浮层。
-            -->
-            <!-- task-1584：接收人提示搬到 input-area/RecipientHints.vue。 -->
-            <RecipientHints
-                :show-no-recipient-hint="showNoRecipientHint"
-                :unsat-recipients="unsatRecipients"
-                @dismiss-unsat="unsatRecipients = []"
-            />
-            <!-- task-38 C2（DEV-011 §13.4）：抄送说明同样收进 cc 栏标签后的 tooltip。 -->
-            <p
-                v-if="showQueueNotice"
-                class="px-2 text-xs text-muted-foreground"
-                role="status"
-                data-testid="follow-up-composer-notice"
-            >
-                {{
-                    props.queueNotice === "full" || queueFull
-                        ? t("chat.followUpFullNotice")
-                        : props.queueNotice === "paused" || queuePaused
-                          ? t("chat.followUpPausedNotice")
-                          : props.queueNotice === "queued"
-                            ? t("chat.followUpQueuedNotice")
-                            : t("chat.followUpComposerNotice")
-                }}
-            </p>
-            <!-- task-1584：附件预览条搬到 input-area/AttachmentPreviewStrip.vue。 -->
-            <AttachmentPreviewStrip
-                :attachments="attachments"
-                :attachment-errors="attachmentErrors"
-                :object-url="attachmentObjectUrl"
-                @retry="handleSend"
-                @remove="removeAttachment"
-            />
-
-            <!-- task-1584：help panel + 统一 listbox 搬到 input-area/TriggerMenu.vue。 -->
-            <TriggerMenu
-                :menu-id="TRIGGER_MENU_ID"
-                :menu-open="menuOpen"
-                :menu-groups="menuGroups"
-                :trigger-kind="triggerKind"
-                :trigger-index="triggerIndex"
-                :show-help-panel="showHelpPanel"
-                :slash-commands="slashCommands"
-                @pick="pickItem"
-            >
-                <DelegationDialog
-                    v-model:open="delegationOpen"
-                    :session-id="sessionId"
-                    :principals="delegationPrincipals"
-                    :budget="delegationBudget"
-                    :submitting="delegationSubmitting"
-                    :approval-pending="pendingApprovalRequestId !== null"
-                    @submit="handleDelegationSubmit"
-                />
-            </TriggerMenu>
-
-            <!-- 焦点环：容器只画 ring（borderWidth=0），textarea 不自绘；has-[textarea:focus-visible]。 -->
             <div
-                class="rounded-xl border-0 bg-muted/30 px-3 py-1.5 ring-1 ring-border transition-[box-shadow,border-color] has-[textarea:focus-visible]:ring-2 has-[textarea:focus-visible]:ring-ring/50"
+                class="composer-surface relative rounded-xl border border-border bg-muted/30 transition-[box-shadow,border-color] has-[:is(input,textarea):focus-visible]:ring-2 has-[:is(input,textarea):focus-visible]:ring-ring/50"
+                data-testid="composer-surface"
             >
-                <textarea
-                    ref="textareaRef"
-                    v-model="input"
-                    data-testid="chat-input"
-                    :aria-label="queueMode ? t('chat.followUpPlaceholder') : t('chat.placeholder')"
-                    :aria-describedby="noAgentRecipient ? 'composer-no-agent' : undefined"
-                    class="block w-full min-h-[40px] max-h-[240px] rounded-none bg-transparent px-1 py-0.5 text-sm leading-relaxed field-sizing-content resize-none placeholder:text-xs placeholder:text-muted-foreground/70 focus:outline-none focus-visible:outline-none"
-                    :placeholder="queueMode ? t('chat.followUpPlaceholder') : t('chat.placeholder')"
-                    rows="1"
-                    :style="{ fieldSizing: 'content' }"
-                    :aria-expanded="menuOpen"
-                    :aria-controls="menuOpen ? TRIGGER_MENU_ID : undefined"
-                    :aria-activedescendant="menuOpen && activeItemId ? activeItemId : undefined"
-                    :aria-autocomplete="menuOpen ? 'list' : undefined"
-                    @compositionstart="isComposing = true"
-                    @compositionend="isComposing = false"
-                    @keydown="handleKeydown"
-                    @input="handleInput"
+                <RecipientRow
+                    class="px-3 pt-2 pb-1"
+                    :no-agent-recipient="noAgentRecipient"
+                    :show-to-targets="showToTargets"
+                    :to-target-ids="toTargetIds"
+                    :to-target-candidates="toTargetCandidates"
+                    :show-cc-section="showCcSection"
+                    :cc-bar-visible="ccBarVisible"
+                    :cc-ids="ccIds"
+                    :cc-candidates="ccCandidates"
+                    @to-change="onToTargetsFieldChange"
+                    @cc-change="onCcFieldChange"
+                    @expand-cc="expandCc"
+                    @collapse-cc="collapseCc"
+                    @menu-open-change="recipientMenuOpen = $event"
                 />
-                <div class="flex min-w-0 items-center gap-2">
-                    <InputToolbar :actions="toolbarActions" />
-                    <TooltipProvider>
-                        <Tooltip>
-                            <TooltipTrigger as-child>
-                                <button
-                                    type="button"
-                                    data-testid="composer-keyboard-help-trigger"
-                                    :aria-label="t('chat.keyboardHelp')"
-                                    class="hidden size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:inline-flex"
-                                >
-                                    <Info class="size-3" aria-hidden="true" />
-                                </button>
-                            </TooltipTrigger>
-                            <TooltipContent side="top">{{ t("chat.keyboardHelp") }}</TooltipContent>
-                        </Tooltip>
-                    </TooltipProvider>
-                    <MotionStateIcon
-                        v-if="isUploading"
-                        data-testid="attachment-uploading-indicator"
-                        state="running"
-                        size="size-4"
-                        class="shrink-0 text-muted-foreground"
+                <!--
+                task-50 / task-38 C2：「发送」= @ 重要通知，「抄送」= 普通通知；两条说明锚在各自栏标签的
+                tooltip 上，不另起说明行。testid 用 composer- 前缀，避开 RecipientField 的 `${testid}-hint`。
+            -->
+                <!-- task-1584：接收人提示搬到 input-area/RecipientHints.vue。 -->
+                <RecipientHints
+                    :show-no-recipient-hint="showNoRecipientHint"
+                    :unsat-recipients="unsatRecipients"
+                    @dismiss-unsat="unsatRecipients = []"
+                />
+                <!-- task-38 C2（DEV-011 §13.4）：抄送说明同样收进 cc 栏标签后的 tooltip。 -->
+                <p
+                    v-if="showQueueNotice"
+                    class="px-2 text-xs text-muted-foreground"
+                    role="status"
+                    data-testid="follow-up-composer-notice"
+                >
+                    {{
+                        props.queueNotice === "full" || queueFull
+                            ? t("chat.followUpFullNotice")
+                            : props.queueNotice === "paused" || queuePaused
+                              ? t("chat.followUpPausedNotice")
+                              : props.queueNotice === "queued"
+                                ? t("chat.followUpQueuedNotice")
+                                : t("chat.followUpComposerNotice")
+                    }}
+                </p>
+                <!-- task-1584：附件预览条搬到 input-area/AttachmentPreviewStrip.vue。 -->
+                <AttachmentPreviewStrip
+                    :attachments="attachments"
+                    :attachment-errors="attachmentErrors"
+                    :object-url="attachmentObjectUrl"
+                    @retry="handleSend"
+                    @remove="removeAttachment"
+                />
+
+                <!-- task-1584：help panel + 统一 listbox 搬到 input-area/TriggerMenu.vue。 -->
+                <TriggerMenu
+                    :menu-id="TRIGGER_MENU_ID"
+                    :menu-open="menuOpen"
+                    :menu-groups="menuGroups"
+                    :trigger-kind="triggerKind"
+                    :trigger-index="triggerIndex"
+                    :show-help-panel="showHelpPanel"
+                    :slash-commands="slashCommands"
+                    @pick="pickItem"
+                >
+                    <DelegationDialog
+                        v-model:open="delegationOpen"
+                        :session-id="sessionId"
+                        :principals="delegationPrincipals"
+                        :budget="delegationBudget"
+                        :submitting="delegationSubmitting"
+                        :approval-pending="pendingApprovalRequestId !== null"
+                        @submit="handleDelegationSubmit"
                     />
-                    <button
-                        v-if="queueMode"
-                        type="button"
-                        data-testid="chat-queue-button"
-                        :aria-label="t('chat.followUpEnqueue')"
+                </TriggerMenu>
+
+                <!-- 正文区不再单独包边框；它与 TO/CC 共用外层 composer-surface 的唯一焦点环。 -->
+                <div class="px-3 pt-0.5 pb-1.5">
+                    <textarea
+                        ref="textareaRef"
+                        v-model="input"
+                        data-testid="chat-input"
+                        :aria-label="
+                            queueMode ? t('chat.followUpPlaceholder') : t('chat.placeholder')
+                        "
                         :aria-describedby="noAgentRecipient ? 'composer-no-agent' : undefined"
-                        :title="noAgentRecipient ? t('chat.input.noAgentSendHint') : undefined"
-                        :disabled="
-                            sendDisabled || isUploading || queueSubmitting || queueActionBusy
+                        class="block w-full min-h-[40px] max-h-[240px] rounded-none bg-transparent px-1 py-0.5 text-sm leading-relaxed field-sizing-content resize-none placeholder:text-xs placeholder:text-muted-foreground/70 focus:outline-none focus-visible:outline-none"
+                        :placeholder="
+                            queueMode ? t('chat.followUpPlaceholder') : t('chat.placeholder')
                         "
-                        class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                        :class="
-                            queuePaused
-                                ? 'border border-border bg-background text-foreground hover:bg-accent'
-                                : 'bg-primary text-primary-foreground hover:opacity-90'
-                        "
-                        @click="handleSend"
-                    >
-                        <MotionStateIcon v-if="queueSubmitting" state="running" />
-                        <Send v-else class="size-3.5" />
-                        <span>{{
-                            queueSubmitting
-                                ? t("chat.followUpEnqueuing")
-                                : t("chat.followUpEnqueue")
-                        }}</span>
-                    </button>
-                    <!--
+                        rows="1"
+                        :style="{ fieldSizing: 'content' }"
+                        :aria-expanded="menuOpen"
+                        :aria-controls="menuOpen ? TRIGGER_MENU_ID : undefined"
+                        :aria-activedescendant="menuOpen && activeItemId ? activeItemId : undefined"
+                        :aria-autocomplete="menuOpen ? 'list' : undefined"
+                        @compositionstart="isComposing = true"
+                        @compositionend="isComposing = false"
+                        @keydown="handleKeydown"
+                        @input="handleInput"
+                    />
+                    <div class="flex min-w-0 items-center gap-2">
+                        <InputToolbar :actions="toolbarActions" />
+                        <TooltipProvider>
+                            <Tooltip>
+                                <TooltipTrigger as-child>
+                                    <button
+                                        type="button"
+                                        data-testid="composer-keyboard-help-trigger"
+                                        :aria-label="t('chat.keyboardHelp')"
+                                        class="hidden size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:inline-flex"
+                                    >
+                                        <Info class="size-3" aria-hidden="true" />
+                                    </button>
+                                </TooltipTrigger>
+                                <TooltipContent side="top">{{
+                                    t("chat.keyboardHelp")
+                                }}</TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
+                        <MotionStateIcon
+                            v-if="isUploading"
+                            data-testid="attachment-uploading-indicator"
+                            state="running"
+                            size="size-4"
+                            class="shrink-0 text-muted-foreground"
+                        />
+                        <button
+                            v-if="queueMode"
+                            type="button"
+                            data-testid="chat-queue-button"
+                            :aria-label="t('chat.followUpEnqueue')"
+                            :aria-describedby="noAgentRecipient ? 'composer-no-agent' : undefined"
+                            :title="noAgentRecipient ? t('chat.input.noAgentSendHint') : undefined"
+                            :disabled="
+                                sendDisabled || isUploading || queueSubmitting || queueActionBusy
+                            "
+                            class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                            :class="
+                                queuePaused
+                                    ? 'border border-border bg-background text-foreground hover:bg-accent'
+                                    : 'bg-primary text-primary-foreground hover:opacity-90'
+                            "
+                            @click="handleSend"
+                        >
+                            <MotionStateIcon v-if="queueSubmitting" state="running" />
+                            <Send v-else class="size-3.5" />
+                            <span>{{
+                                queueSubmitting
+                                    ? t("chat.followUpEnqueuing")
+                                    : t("chat.followUpEnqueue")
+                            }}</span>
+                        </button>
+                        <!--
                         task-135 第 3 层（task-9 挪位；task-133 改渲染判据）：元信息行
                         （轮·步·tok/s ｜ token 用量 ｜ 缓存命中）。
                         原来它独占一行（20 + 6 列间距 = 26px）；task-9 收进工具条这一行**右端** ——
@@ -871,17 +869,18 @@ defineExpose({
                         判据是「连续三次 token 变化 composer 高度差 0」。注意 ComposerMeta.spec.ts
                         钉着 min-h-4 / flex / flex-wrap / leading-4 / tabular-nums 五条 class，别顺手删。
                     -->
-                    <div
-                        v-if="hasComposerMeta"
-                        class="ml-auto flex min-h-4 min-w-0 flex-wrap items-center justify-end gap-x-3 px-1 text-[11px] leading-4 tabular-nums text-muted-foreground/80"
-                        data-testid="composer-meta"
-                    >
-                        <span
-                            v-for="item in composerMetaItems"
-                            :key="item.key"
-                            :data-testid="item.testid"
-                            >{{ item.text }}</span
+                        <div
+                            v-if="hasComposerMeta"
+                            class="ml-auto flex min-h-4 min-w-0 flex-wrap items-center justify-end gap-x-3 px-1 text-[11px] leading-4 tabular-nums text-muted-foreground/80"
+                            data-testid="composer-meta"
                         >
+                            <span
+                                v-for="item in composerMetaItems"
+                                :key="item.key"
+                                :data-testid="item.testid"
+                                >{{ item.text }}</span
+                            >
+                        </div>
                     </div>
                 </div>
             </div>

@@ -12,6 +12,8 @@ import { ChevronDown } from "@lucide/vue";
 import ProcessRow from "./ProcessRow.vue";
 import type { ProcessRowActor } from "./ProcessRow.vue";
 import ToolApprovalActions from "./ToolApprovalActions.vue";
+import ToolFailureLine from "./ToolFailureLine.vue";
+import ToolOutputBlock from "./ToolOutputBlock.vue";
 import { toolStatusMotion, toolStatusTone, useToolElapsed } from "./toolCallStatus";
 import ShortIdText from "../../../../components/ShortIdText.vue";
 import EntityPeekTrigger from "../../../../components/EntityPeekTrigger.vue";
@@ -29,11 +31,17 @@ const props = defineProps<{
     actor?: ProcessRowActor;
     /** Parent session context; used only to address a run entity. */
     sessionId?: string;
+    runId?: string;
+    step?: number;
+    totalSteps?: number;
+    parallel?: boolean;
+    canRetry?: boolean;
 }>();
 
 const emit = defineEmits<{
     approve: [id: string];
     reject: [id: string];
+    retry: [id: string];
 }>();
 
 const { t } = useI18n();
@@ -100,7 +108,15 @@ const refusalHint = computed(() => {
     return key ? t(key) : t("chat.toolRefusedHint");
 });
 const statusLabel = computed(() => {
-    if (!refusalCode.value) return t(`chat.toolStatus.${props.toolCall.status}`);
+    if (!refusalCode.value) {
+        if (props.toolCall.status === "pending" && props.toolCall.pendingState) {
+            if (props.toolCall.pendingState === "awaiting_approval") {
+                return t("chat.runState.awaitingApproval");
+            }
+            if (props.toolCall.pendingState === "queued") return t("chat.runState.queued");
+        }
+        return t(`chat.toolStatus.${props.toolCall.status}`);
+    }
     // task-54 / D-1708: "no permission" and "waiting for your approval" are two different
     // conclusions and must not both read as a bare "refused". A pending approval never
     // carries a refusalCode (it surfaces as the approval modal), so this badge is the
@@ -117,7 +133,6 @@ const statusMotion = computed(() =>
 const statusTone = computed(() =>
     refusalCode.value ? toolStatusTone("failed") : toolStatusTone(props.toolCall.status),
 );
-
 // PLAN-0344：durable job 卡片——档案（jobSummary）给状态与 jobId，
 // 输出按字节游标从 CP 续看端点分页拉取（真源仍是容器文件）。
 const JOB_TOOL_NAMES = [
@@ -128,6 +143,22 @@ const JOB_TOOL_NAMES = [
 const isJobCard = computed(
     () => JOB_TOOL_NAMES.includes(props.toolCall.name) || !!props.toolCall.jobSummary,
 );
+const mustExpand = computed(
+    () =>
+        Boolean(refusalCode.value) ||
+        props.toolCall.status === "failed" ||
+        props.toolCall.status === "pending" ||
+        Boolean(props.toolCall.error) ||
+        Boolean(props.toolCall.waitingOn) ||
+        isJobCard.value,
+);
+watch(
+    mustExpand,
+    (present) => {
+        if (present) expanded.value = true;
+    },
+    { immediate: true },
+);
 const jobSummary = computed(() => props.toolCall.jobSummary),
     jobOutput = ref(""),
     jobNextOffset = ref(0);
@@ -136,6 +167,13 @@ const jobSizeBytes = ref(0),
     jobLoaded = ref(false),
     jobLoading = ref(false);
 const jobError = ref<string | null>(null);
+const resultText = computed(() =>
+    typeof props.toolCall.result === "string"
+        ? props.toolCall.result
+        : props.toolCall.result
+          ? JSON.stringify(props.toolCall.result, null, 2)
+          : "",
+);
 const jobHasMore = computed(() => jobLoaded.value && jobNextOffset.value < jobSizeBytes.value);
 
 // PLAN-0366 T2.2：单 job 取消（**Workspace access**——按控制器实际行为，
@@ -245,12 +283,25 @@ async function loadJobOutput(reset: boolean) {
         :status="statusLabel"
         :failed="Boolean(refusalCode) || toolCall.status === 'failed'"
         :actor="actor"
+        :step="step"
+        :total-steps="totalSteps"
+        :parallel="parallel"
         expandable
         testid="tool-card"
         toggle-testid="tool-card-toggle"
         v-model:expanded="expanded"
     >
         <template #extra>
+            <ToolFailureLine
+                v-if="toolCall.status === 'failed' || toolCall.error"
+                :error="toolCall.error"
+                :error-code="toolCall.errorCode"
+                :run-id="runId"
+                :tool-call-id="toolCall.id"
+                :tool-name="toolCall.name"
+                :can-retry="canRetry"
+                @retry="emit('retry', $event)"
+            />
             <div
                 v-if="entityRefs.length"
                 class="flex min-w-0 flex-wrap items-center gap-1 border-t border-border/60 px-2 py-1"
@@ -510,24 +561,13 @@ async function loadJobOutput(reset: boolean) {
                 </div>
                 <div v-if="toolCall.result" class="font-mono">
                     <div class="mb-1 font-medium text-foreground">Result</div>
-                    <pre
-                        data-testid="raw-result"
-                        class="rounded bg-muted/30 p-2 whitespace-pre-wrap break-all"
-                        >{{
-                            typeof toolCall.result === "string"
-                                ? toolCall.result.substring(0, 2000)
-                                : JSON.stringify(toolCall.result, null, 2)
-                        }}</pre>
-                    <p
-                        v-if="resultLength > 2000 || toolCall.resultTruncated"
-                        class="mt-1 text-muted-foreground"
-                        data-testid="tool-result-truncated"
-                    >
-                        {{ t("chat.toolCard.truncated") }}
-                        <template v-if="toolCall.resultTruncated && toolCall.resultBytes">
-                            ({{ toolCall.resultBytes }} bytes)
-                        </template>
-                    </p>
+                    <ToolOutputBlock
+                        :text="resultText"
+                        testid="raw-result"
+                        :wire-truncated="Boolean(toolCall.resultTruncated || resultLength > 2000)"
+                        :wire-bytes="toolCall.resultBytes"
+                        truncated-testid="tool-result-truncated"
+                    />
                 </div>
                 <div v-if="toolCall.error" class="font-mono">
                     <div class="mb-1 font-medium text-destructive">Error</div>

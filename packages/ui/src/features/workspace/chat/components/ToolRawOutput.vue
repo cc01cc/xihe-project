@@ -6,10 +6,10 @@
  * only the raw strings. The generic ToolCallCard keeps its diagnostics-coupled
  * raw block because its visibility rule is different.
  */
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { ChevronDown } from "@lucide/vue";
 import { useI18n } from "vue-i18n";
-import { useCharPreview } from "./toolCardPreview";
+import ToolOutputBlock from "./ToolOutputBlock.vue";
 
 const props = defineProps<{
     argumentsText: string;
@@ -17,10 +17,9 @@ const props = defineProps<{
     showResult: boolean;
 }>();
 
-const rawExpanded = ref(false);
+const rawExpanded = defineModel<boolean>("expanded", { default: false });
 const { t } = useI18n();
 const rawResultText = computed(() => props.resultText ?? "");
-const { preview: rawResultPreview, truncated: rawResultTruncated } = useCharPreview(rawResultText);
 </script>
 
 <template>
@@ -42,20 +41,11 @@ const { preview: rawResultPreview, truncated: rawResultTruncated } = useCharPrev
         <div v-if="rawExpanded" class="mt-1.5 space-y-2 font-mono text-muted-foreground">
             <div>
                 <div class="mb-1 font-medium text-foreground">Arguments</div>
-                <pre
-                    class="rounded bg-muted/30 p-2 whitespace-pre-wrap break-all"
-                    data-testid="raw-arguments"
-                    >{{ argumentsText }}</pre>
+                <ToolOutputBlock :text="argumentsText" testid="raw-arguments" />
             </div>
             <div v-if="showResult">
                 <div class="mb-1 font-medium text-foreground">Result</div>
-                <pre
-                    class="rounded bg-muted/30 p-2 whitespace-pre-wrap break-all"
-                    data-testid="raw-result"
-                    >{{ rawResultPreview }}</pre>
-                <p v-if="rawResultTruncated" class="mt-1 text-muted-foreground">
-                    {{ t("chat.toolCard.truncated") }}
-                </p>
+                <ToolOutputBlock :text="rawResultText" testid="raw-result" />
             </div>
         </div>
     </div>

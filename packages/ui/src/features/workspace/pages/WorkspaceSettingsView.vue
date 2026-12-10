@@ -198,20 +198,6 @@ function switchTab(tab: SettingsTab) {
     void router.push({ query: tab === "general" ? rest : { ...rest, tab } });
 }
 
-// T3.7 头部动作组：新建对话复用 ?newChat=1 语义（Sidebar.startNewChat 同口径）。
-function newChat() {
-    if (!workspaceId.value) return;
-    void router.push({ path: workspacePath(workspaceId.value), query: { newChat: "1" } });
-}
-
-function goEnvironment() {
-    if (!workspaceId.value) return;
-    void router.push({
-        name: "workspace-environment",
-        params: { workspaceId: workspaceId.value },
-    });
-}
-
 function goBackToWorkspace() {
     if (!workspaceId.value) return;
     void router.push(workspacePath(workspaceId.value));
@@ -398,17 +384,6 @@ onMounted(async () => {
                     页签在内容区独立成行，任何视口下都不会覆盖页签命中区。
                 -->
                 <div class="flex flex-wrap items-center gap-2" data-testid="ws-settings-actions">
-                    <Button size="sm" data-testid="ws-settings-new-chat" @click="newChat">
-                        {{ t("sidebar.newChat") }}
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        data-testid="ws-settings-environment"
-                        @click="goEnvironment"
-                    >
-                        {{ t("workspace.settingsGoEnvironment") }}
-                    </Button>
                     <Button
                         variant="ghost"
                         size="sm"

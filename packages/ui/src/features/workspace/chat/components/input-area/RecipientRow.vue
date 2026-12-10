@@ -25,6 +25,7 @@ const emit = defineEmits<{
     "cc-change": [ids: string[]];
     "expand-cc": [];
     "collapse-cc": [];
+    "menu-open-change": [open: boolean];
 }>();
 
 const { t } = useI18n();
@@ -58,6 +59,7 @@ const { t } = useI18n();
             :hint="t('chat.input.toHint')"
             hint-testid="composer-send-hint"
             @update:model-value="emit('to-change', $event)"
+            @open-change="emit('menu-open-change', $event)"
         />
         <!-- task-1410 N5：无候选不静默消失；与抄送同形（组件只画这一种禁用态）。 -->
         <ComposerRecipientEmpty
@@ -98,6 +100,7 @@ const { t } = useI18n();
                     :hint="t('chat.input.ccHint')"
                     hint-testid="composer-cc-hint"
                     @update:model-value="emit('cc-change', $event)"
+                    @open-change="emit('menu-open-change', $event)"
                 />
                 <button
                     v-if="ccIds.length === 0"

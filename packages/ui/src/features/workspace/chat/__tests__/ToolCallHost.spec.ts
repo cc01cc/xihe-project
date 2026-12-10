@@ -46,6 +46,16 @@ const i18n = createI18n({
                 toolRawOutput: "Raw output",
                 approve: "Approve",
                 reject: "Reject",
+                copy: "Copy",
+                copied: "Copied",
+                jobOutputMore: "Load more",
+                jobOutputTitle: "Background job output",
+                jobOutputLoad: "View output",
+                jobCancelHint: "Only this job is terminated; the chat continues",
+                jobCancelButton: "Cancel this job",
+                jobStatus: { running: "Running" },
+                toolRefusalDelegationLimit:
+                    "The delegation budget is exhausted, so no child task was spawned",
                 toolCard: {
                     exitCode: "Exit code",
                     stdout: "stdout",
@@ -65,6 +75,11 @@ const i18n = createI18n({
                     failure: "Failure",
                 },
             },
+            common: {
+                shortIdCopyAria: "Copy short ID",
+                shortIdCopyFullAria: "Copy full UUID",
+            },
+            workspace: { diffLoadFailed: "Diff could not be loaded" },
         },
     },
 });
@@ -87,7 +102,8 @@ function mountHost(toolCall: Record<string, unknown>) {
 }
 
 async function expand(wrapper: ReturnType<typeof mountHost>): Promise<void> {
-    await wrapper.find('[data-testid="tool-card-toggle"]').trigger("click");
+    const toggle = wrapper.find('[data-testid="tool-card-toggle"]');
+    if (toggle.attributes("aria-expanded") === "false") await toggle.trigger("click");
 }
 
 function routedTo(wrapper: ReturnType<typeof mountHost>, component: unknown): boolean {
@@ -221,7 +237,7 @@ describe("ToolCallHost dedicated card mapping", () => {
         expect(wrapper.find('[data-testid="tool-reject"]').exists()).toBe(true);
     });
 
-    it("routes apply_patch and classifies only + lines with a muted background", async () => {
+    it("routes apply_patch and keeps the prefix-classified diff fallback", async () => {
         const wrapper = mountHost(
             makeToolCall({
                 name: "apply_patch",
@@ -245,11 +261,6 @@ describe("ToolCallHost dedicated card mapping", () => {
             .findAll('[data-testid="patch-diff"] > div')
             .map((line) => line.classes());
         expect(lines.some((classes) => classes.includes("bg-muted/20"))).toBe(true);
-        expect(
-            wrapper
-                .findAll('[data-testid="patch-diff"] > div')
-                .some((line) => line.classes().some((name) => name.includes("green"))),
-        ).toBe(false);
     });
 
     it("renders patch changed count and diff note", async () => {

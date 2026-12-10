@@ -54,6 +54,14 @@ const props = withDefaults(
         toggleTestid?: string;
         /** PLAN-0659 T1.2：产出主体徽标（首字母 + 名字）。缺省 = 不标注（单主体线程）。 */
         actor?: ProcessRowActor;
+        /** Run-local step number. The row keeps a fixed column so #9/#10 do not shift the rest. */
+        step?: number;
+        /** Total steps in this run; presentation-only. */
+        totalSteps?: number;
+        /** True when this row belongs to an overlapping batch. */
+        parallel?: boolean;
+        /** Failed, pending and waiting rows are never hidden behind a chevron by default. */
+        autoExpand?: boolean;
     }>(),
     {
         // Vue 会把「缺省的 Boolean prop」cast 成 false，所以这里必须显式默认 true。
@@ -65,6 +73,7 @@ const props = withDefaults(
 
 const expanded = defineModel<boolean>("expanded", { default: false });
 const slots = useSlots();
+if (props.autoExpand) expanded.value = true;
 
 const canExpand = computed(() => props.expandable && Boolean(slots.default));
 
@@ -76,10 +85,14 @@ function toggle(): void {
 <template>
     <div
         class="my-1 overflow-hidden rounded-md border border-border/60 bg-muted/20"
+        :class="{ 'process-row-failed': failed }"
         :data-testid="testid"
         :data-process-kind="kind"
         :data-failed="failed ? 'true' : undefined"
         :data-has-actor="actor ? 'true' : undefined"
+        :data-step="step"
+        :data-total-steps="totalSteps"
+        :data-parallel="parallel ? 'true' : undefined"
     >
         <button
             type="button"
@@ -89,6 +102,12 @@ function toggle(): void {
             :data-testid="toggleTestid"
             @click="toggle"
         >
+            <span
+                v-if="step"
+                class="w-7 shrink-0 text-right font-mono text-[11px] tabular-nums text-muted-foreground"
+                data-testid="process-row-step"
+                >#{{ step }}</span
+            >
             <MotionStateIcon
                 v-if="motionState"
                 :state="motionState"
@@ -146,11 +165,16 @@ function toggle(): void {
             </span>
             <span
                 v-if="meta"
-                class="shrink-0 tabular-nums text-xs text-foreground/60"
+                class="w-12 shrink-0 text-right tabular-nums text-xs text-foreground/60"
                 data-testid="process-row-meta"
                 >{{ meta }}</span
             >
-            <span v-if="status" class="shrink-0 text-xs" :class="tone">
+            <span
+                v-if="status"
+                class="w-16 shrink-0 text-right text-xs"
+                :class="tone"
+                data-testid="process-row-status"
+            >
                 <StatusTransition :state="motionState ?? status" :label="status" :live="false" />
             </span>
             <ChevronDown
@@ -168,3 +192,9 @@ function toggle(): void {
         </div>
     </div>
 </template>
+
+<style scoped>
+.process-row-failed {
+    box-shadow: inset 2px 0 0 var(--destructive);
+}
+</style>

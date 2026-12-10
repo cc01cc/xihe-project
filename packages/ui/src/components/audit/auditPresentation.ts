@@ -72,3 +72,22 @@ export function auditEntryTitle(entry: AuditEntry, fallback: string): string {
     const summary = entry.summary?.trim();
     return summary && summary.length > 0 ? summary : fallback;
 }
+
+/** 失败/中止类状态：这些行即使没有 errorCode 也要露出原因与下钻入口。 */
+const FAILURE_STATUSES = new Set([
+    "failed",
+    "error",
+    "cancelled",
+    "canceled",
+    "denied",
+    "rejected",
+    "expired",
+    "timeout",
+    "dispatch_failed",
+    "ambiguous",
+]);
+
+export function isAuditFailure(entry: AuditEntry): boolean {
+    if (entry.errorCode?.trim()) return true;
+    return FAILURE_STATUSES.has((entry.status ?? "").trim().toLowerCase());
+}

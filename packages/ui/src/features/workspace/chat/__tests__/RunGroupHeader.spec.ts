@@ -23,6 +23,7 @@ const i18n = createI18n({
                 },
                 runState: { awaitingApproval: "等待审批", queued: "排队中" },
             },
+            auditPanels: { sessionTitle: "审计" },
         },
     },
 });
@@ -115,5 +116,14 @@ describe("RunGroupHeader", () => {
         expect(motion.classes().join(" ")).toContain("text-amber-600");
         expect(motion.classes().join(" ")).toContain("circle-alert");
         expect(wrapper.get('[data-testid="run-header-status"]').text()).toBe("等待审批");
+    });
+
+    it("exposes a labelled audit entry that emits openAudit", async () => {
+        const wrapper = mountHeader();
+        const audit = wrapper.get('[data-testid="run-header-audit"]');
+
+        expect(audit.attributes("aria-label")).toBe("审计");
+        await audit.trigger("click");
+        expect(wrapper.emitted("openAudit")).toHaveLength(1);
     });
 });

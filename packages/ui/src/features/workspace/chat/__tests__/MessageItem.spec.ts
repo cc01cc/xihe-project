@@ -232,7 +232,9 @@ describe("MessageItem budget exhaustion (PLAN-0492)", () => {
         });
 
         const prefix = wrapper.get('[data-testid="message-stream-error-target"]');
-        expect(prefix.text()).toBe(i18n.global.t("chat.delivery.failureTarget", { name: "WorkerA" }));
+        expect(prefix.text()).toBe(
+            i18n.global.t("chat.delivery.failureTarget", { name: "WorkerA" }),
+        );
         expect(wrapper.get('[data-testid="message-stream-error"]').text()).toContain(
             i18n.global.t("chat.delivery.failureTarget", { name: "WorkerA" }),
         );
@@ -1137,6 +1139,57 @@ describe("MessageItem Agent principal binding refusal (PLAN-0750 / G8 task-155)"
         expect(wrapper.find('[data-testid="message-principal-missing-hint"]').exists()).toBe(false);
         expect(error.text()).toContain("FORBIDDEN");
         expect(error.text()).not.toContain(i18n.global.t("chat.principalMissing"));
+        wrapper.unmount();
+    });
+});
+
+describe("MessageItem tool process timeline", () => {
+    it("renders ordered process rows before the final answer with step identity", () => {
+        const wrapper = mount(MessageItem, {
+            props: {
+                message: {
+                    id: "message-process",
+                    sessionId: "session-1",
+                    role: "assistant",
+                    content: "final answer",
+                    timestamp: "2026-12-10T01:00:10.000Z",
+                    parts: [
+                        { type: "reasoning", content: "inspect the workspace first" },
+                        { type: "text", content: "final answer" },
+                    ],
+                    toolCalls: [
+                        {
+                            id: "tc-1",
+                            name: "custom_read_a",
+                            arguments: "{}",
+                            status: "completed",
+                            startedAt: "2026-12-10T01:00:00.000Z",
+                            completedAt: "2026-12-10T01:00:03.000Z",
+                        },
+                        {
+                            id: "tc-2",
+                            name: "custom_read_b",
+                            arguments: "{}",
+                            status: "running",
+                            startedAt: "2026-12-10T01:00:01.000Z",
+                        },
+                    ],
+                },
+            },
+            global: { plugins: [i18n, createPinia()] },
+        });
+
+        const timeline = wrapper.get('[data-testid="message-process-timeline"]');
+        const bubble = wrapper.get('[data-slot="bubble"]');
+        expect(
+            timeline.element.compareDocumentPosition(bubble.element) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        expect(timeline.text()).toContain("inspect the workspace first");
+        expect(
+            wrapper.findAll('[data-testid="process-row-step"]').map((step) => step.text()),
+        ).toEqual(["#1", "#2"]);
+        expect(wrapper.get('[data-testid="tool-step-group-header"]').text()).toContain("×2");
         wrapper.unmount();
     });
 });

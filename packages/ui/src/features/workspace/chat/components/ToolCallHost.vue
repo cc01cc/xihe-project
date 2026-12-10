@@ -29,8 +29,17 @@ const props = defineProps<{
     actor?: ProcessRowActor;
     /** Parent session context is required to address a run entity. */
     sessionId?: string;
+    runId?: string;
+    step?: number;
+    totalSteps?: number;
+    parallel?: boolean;
+    canRetry?: boolean;
 }>();
-const emit = defineEmits<{ approve: [id: string]; reject: [id: string] }>();
+const emit = defineEmits<{
+    approve: [id: string];
+    reject: [id: string];
+    retry: [id: string];
+}>();
 
 const JOB_TOOL_NAMES = [
     "start_background_process",
@@ -375,39 +384,69 @@ const EMPTY_READ_VIEW: ReadCardView = {
         :tool-call="toolCall"
         :actor="actor"
         :view="commandView ?? EMPTY_COMMAND_VIEW"
+        :step="step"
+        :total-steps="totalSteps"
+        :parallel="parallel"
+        :run-id="runId"
+        :can-retry="canRetry"
         @approve="emit('approve', $event)"
         @reject="emit('reject', $event)"
+        @retry="emit('retry', $event)"
     />
     <PatchToolCard
         v-else-if="route === 'patch'"
         :tool-call="toolCall"
         :actor="actor"
         :view="patchView ?? EMPTY_PATCH_VIEW"
+        :step="step"
+        :total-steps="totalSteps"
+        :parallel="parallel"
+        :run-id="runId"
+        :can-retry="canRetry"
         @approve="emit('approve', $event)"
         @reject="emit('reject', $event)"
+        @retry="emit('retry', $event)"
     />
     <ReadToolCard
         v-else-if="route === 'read'"
         :tool-call="toolCall"
         :actor="actor"
         :view="readView ?? EMPTY_READ_VIEW"
+        :step="step"
+        :total-steps="totalSteps"
+        :parallel="parallel"
+        :run-id="runId"
+        :can-retry="canRetry"
         @approve="emit('approve', $event)"
         @reject="emit('reject', $event)"
+        @retry="emit('retry', $event)"
     />
     <BrowserToolCard
         v-else-if="route === 'browser' && browserView"
         :tool-call="toolCall"
         :actor="actor"
         :view="browserView"
+        :step="step"
+        :total-steps="totalSteps"
+        :parallel="parallel"
+        :run-id="runId"
+        :can-retry="canRetry"
         @approve="emit('approve', $event)"
         @reject="emit('reject', $event)"
+        @retry="emit('retry', $event)"
     />
     <ToolCallCard
         v-else
         :tool-call="toolCall"
         :actor="actor"
         :session-id="sessionId"
+        :run-id="runId"
+        :step="step"
+        :total-steps="totalSteps"
+        :parallel="parallel"
+        :can-retry="canRetry"
         @approve="emit('approve', $event)"
         @reject="emit('reject', $event)"
+        @retry="emit('retry', $event)"
     />
 </template>

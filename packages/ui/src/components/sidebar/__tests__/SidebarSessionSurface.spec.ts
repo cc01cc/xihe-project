@@ -105,6 +105,19 @@ function stubTwoWorkspaces() {
     ] as never);
 }
 
+function sessionRow(id: string, title: string) {
+    return {
+        id,
+        title,
+        workspaceId: "ws-test",
+        createdAt: "2026-12-10T00:00:00Z",
+        updatedAt: "2026-12-10T00:00:00Z",
+        kind: null,
+        spawnedFromSessionId: null,
+        agentPrincipalId: null,
+    };
+}
+
 describe("Sidebar 会话栏常驻工作台入口、概览与会话页（task-2225）", () => {
     it.each([
         ["workspace overview", "workbench-workspace"],
@@ -168,20 +181,27 @@ describe("Sidebar 会话栏常驻工作台入口、概览与会话页（task-222
         wrapper.unmount();
     });
 
-    it("shows the seeded default workspace, its directory, and newly created workspaces", async () => {
+    it("summarizes seeded default sessions without making the host path resident", async () => {
         stubTwoWorkspaces();
+        vi.mocked(api.getSessions).mockResolvedValue({
+            sessions: [sessionRow("s-1", "First"), sessionRow("s-2", "Second")],
+            workspace: null,
+        } as never);
         const wrapper = await mountSidebar("workbench-session");
 
         expect(wrapper.find('[data-testid="sidebar-workspace-group-ws-test"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="sidebar-workspace-group-ws-next"]').exists()).toBe(true);
-        expect(wrapper.get('[data-testid="sidebar-workspace-directory-ws-test"]').text()).toContain(
-            String.raw`C:\Users\tester\.xihe\workspaces\default`,
-        );
+        const summary = wrapper.get('[data-testid="sidebar-workspace-summary-ws-test"]');
+        expect(summary.text()).toContain("共 2 个参与的会话");
+        expect(summary.text()).toContain(i18n.global.t("workspaceNav.environment"));
+        expect(wrapper.text()).not.toContain(String.raw`C:\Users\tester\.xihe\workspaces\default`);
+        await summary.trigger("click");
+        expect(pushSpy).toHaveBeenCalledWith("/workbench/ws-test/environment");
         expect(wrapper.text()).not.toContain("Default workspace");
         wrapper.unmount();
     });
 
-    it("keeps the current default workspace visible with a recommended directory after list failure", async () => {
+    it("keeps the current default workspace summary available after list failure", async () => {
         useAuthStore().$patch({
             workspace: {
                 id: "ws-test",
@@ -197,9 +217,10 @@ describe("Sidebar 会话栏常驻工作台入口、概览与会话页（task-222
 
         expect(wrapper.find('[data-testid="sidebar-groups-warning"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="sidebar-workspace-group-ws-test"]').exists()).toBe(true);
-        expect(wrapper.get('[data-testid="sidebar-workspace-directory-ws-test"]').text()).toContain(
-            String.raw`%USERPROFILE%\.xihe\workspaces\default`,
-        );
+        const summary = wrapper.get('[data-testid="sidebar-workspace-summary-ws-test"]');
+        expect(summary.text()).toContain("共 0 个参与的会话");
+        expect(summary.text()).toContain(i18n.global.t("workspaceNav.environment"));
+        expect(wrapper.text()).not.toContain("%USERPROFILE%");
         expect(wrapper.find('[data-testid="sidebar-groups-warning-retry"]').exists()).toBe(true);
         wrapper.unmount();
     });

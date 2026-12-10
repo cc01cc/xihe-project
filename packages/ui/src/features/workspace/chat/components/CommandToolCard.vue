@@ -14,7 +14,7 @@ import ToolApprovalActions from "./ToolApprovalActions.vue";
 import ToolCallVisual from "./toolCallVisual.vue";
 import ToolCardError from "./ToolCardError.vue";
 import ToolRawOutput from "./ToolRawOutput.vue";
-import { useCharPreview } from "./toolCardPreview";
+import ToolOutputBlock from "./ToolOutputBlock.vue";
 
 export interface CommandResultView {
     stdout: string;
@@ -36,9 +36,18 @@ const props = defineProps<{
     toolCall: ToolCall;
     actor?: ProcessRowActor;
     view: CommandCardView;
+    step?: number;
+    totalSteps?: number;
+    parallel?: boolean;
+    runId?: string;
+    canRetry?: boolean;
 }>();
 
-const emit = defineEmits<{ approve: [id: string]; reject: [id: string] }>();
+const emit = defineEmits<{
+    approve: [id: string];
+    reject: [id: string];
+    retry: [id: string];
+}>();
 const { t } = useI18n();
 
 const summary = computed(() => {
@@ -48,21 +57,24 @@ const summary = computed(() => {
 
 const stdout = computed(() => props.view.result?.stdout ?? "");
 const stderr = computed(() => props.view.result?.stderr ?? "");
-const { preview: stdoutPreview, truncated: stdoutTextTruncated } = useCharPreview(stdout);
-const { preview: stderrPreview, truncated: stderrTextTruncated } = useCharPreview(stderr);
-const stdoutTruncated = computed(
-    () => Boolean(props.view.result?.stdout_truncated) || stdoutTextTruncated.value,
-);
-const stderrTruncated = computed(
-    () => Boolean(props.view.result?.stderr_truncated) || stderrTextTruncated.value,
-);
 const rawResult = computed(() =>
     typeof props.toolCall.result === "string" ? props.toolCall.result : null,
 );
 </script>
 
 <template>
-    <ToolCallVisual card="command" :tool-call="toolCall" :summary="summary" :actor="actor">
+    <ToolCallVisual
+        card="command"
+        :tool-call="toolCall"
+        :summary="summary"
+        :actor="actor"
+        :step="step"
+        :total-steps="totalSteps"
+        :parallel="parallel"
+        :run-id="runId"
+        :can-retry="canRetry"
+        @retry="emit('retry', $event)"
+    >
         <div class="space-y-2">
             <ToolCardError v-if="toolCall.error" :error="toolCall.error" testid="command-error" />
 
@@ -101,26 +113,23 @@ const rawResult = computed(() =>
                     <div class="mb-1 font-medium text-foreground">
                         {{ t("chat.toolCard.stdout") }}
                     </div>
-                    <pre
-                        class="rounded bg-muted/30 p-2 whitespace-pre-wrap break-all"
-                        data-testid="command-stdout"
-                        >{{ stdoutPreview || t("chat.toolCard.noOutput") }}</pre>
-                    <p v-if="stdoutTruncated" class="mt-1 text-muted-foreground">
-                        {{ t("chat.toolCard.truncated") }}
-                    </p>
+                    <ToolOutputBlock
+                        :text="stdout"
+                        testid="command-stdout"
+                        :empty-label="t('chat.toolCard.noOutput')"
+                        :wire-truncated="Boolean(view.result.stdout_truncated)"
+                    />
                 </div>
 
                 <div v-if="stderr" class="font-mono text-muted-foreground">
                     <div class="mb-1 font-medium text-foreground">
                         {{ t("chat.toolCard.stderr") }}
                     </div>
-                    <pre
-                        class="rounded bg-muted/30 p-2 whitespace-pre-wrap break-all"
-                        data-testid="command-stderr"
-                        >{{ stderrPreview }}</pre>
-                    <p v-if="stderrTruncated" class="mt-1 text-muted-foreground">
-                        {{ t("chat.toolCard.truncated") }}
-                    </p>
+                    <ToolOutputBlock
+                        :text="stderr"
+                        testid="command-stderr"
+                        :wire-truncated="Boolean(view.result.stderr_truncated)"
+                    />
                 </div>
             </div>
 

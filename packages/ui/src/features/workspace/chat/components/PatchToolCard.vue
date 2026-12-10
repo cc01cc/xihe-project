@@ -36,9 +36,18 @@ const props = defineProps<{
     toolCall: ToolCall;
     actor?: ProcessRowActor;
     view: PatchCardView;
+    step?: number;
+    totalSteps?: number;
+    parallel?: boolean;
+    runId?: string;
+    canRetry?: boolean;
 }>();
 
-const emit = defineEmits<{ approve: [id: string]; reject: [id: string] }>();
+const emit = defineEmits<{
+    approve: [id: string];
+    reject: [id: string];
+    retry: [id: string];
+}>();
 const { t } = useI18n();
 
 const summary = computed(() => {
@@ -67,7 +76,19 @@ function diffLineClass(line: string): string {
 </script>
 
 <template>
-    <ToolCallVisual card="patch" :tool-call="toolCall" :summary="summary" :actor="actor">
+    <ToolCallVisual
+        card="patch"
+        :tool-call="toolCall"
+        :summary="summary"
+        :actor="actor"
+        :step="step"
+        :total-steps="totalSteps"
+        :parallel="parallel"
+        :run-id="runId"
+        :can-retry="canRetry"
+        :initially-expanded="Boolean(view.result?.diff)"
+        @retry="emit('retry', $event)"
+    >
         <div class="space-y-2">
             <ToolCardError v-if="toolCall.error" :error="toolCall.error" testid="patch-error" />
 

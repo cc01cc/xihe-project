@@ -23,6 +23,7 @@ import ChatRunStateMarkers from "./ChatRunStateMarkers.vue";
 import ChatSteerBanner from "./ChatSteerBanner.vue";
 import ChatDispatchQueueNotice from "./ChatDispatchQueueNotice.vue";
 import ChatEmptyState from "./ChatEmptyState.vue";
+import ChatHistoryState from "./ChatHistoryState.vue";
 import { useSessionBranches } from "../composables/useSessionBranches";
 import { revealPromptsForCollapsedRuns, useChatMessages } from "../composables/useChatMessages";
 import { useChatDerivedState } from "../composables/useChatDerivedState";
@@ -199,6 +200,8 @@ defineExpose({ insertMention });
 const {
     messages,
     renderedMessages,
+    historyPhase,
+    historyError,
     failedSendNotice,
     failedSendPresentation,
     failedSendTarget,
@@ -210,6 +213,9 @@ const {
     loadSessionMessages,
     loadOlderMessages,
 } = messagesApi;
+function retryHistory(): void {
+    void loadSessionMessages(props.sessionId);
+}
 const {
     derivedState,
     derivedStateLoading,
@@ -392,6 +398,12 @@ useChatPanelLifecycle({
             @revert="openRevertPreview"
             @open-session="onFollowUpNavigate"
             @recover-recipients="recoverRecipients"
+        />
+        <ChatHistoryState
+            v-else-if="historyPhase === 'error' || historyPhase === 'loading'"
+            :phase="historyPhase"
+            :error="historyError"
+            @retry="retryHistory"
         />
         <ChatEmptyState
             v-else

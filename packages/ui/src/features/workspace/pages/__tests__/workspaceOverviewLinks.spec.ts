@@ -92,6 +92,7 @@ describe("WorkspaceOverviewView navigation", () => {
 
         expect(wrapper.findAll("h1")).toHaveLength(1);
         expect(wrapper.get('[data-testid="workspace-overview-title"]').element.tagName).toBe("H1");
+        expect(wrapper.text()).not.toContain(i18n.global.t("workspaceNav.breadcrumbLabel"));
         const headings = wrapper.findAll("h2").map((heading) => heading.text());
         expect(headings).toContain(i18n.global.t("workspace.overviewSessionsHeading"));
         expect(headings).toContain(i18n.global.t("workspace.overviewRecentSessions"));

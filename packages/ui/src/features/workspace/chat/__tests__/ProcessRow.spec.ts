@@ -151,4 +151,27 @@ describe("ProcessRow", () => {
             "motion-state-thinking",
         );
     });
+
+    it("keeps step and status columns fixed and marks failures with an inset rail", () => {
+        const wrapper = mount(ProcessRow, {
+            props: {
+                kind: "tool",
+                label: "read_file",
+                step: 10,
+                totalSteps: 12,
+                parallel: true,
+                status: "失败",
+                failed: true,
+            },
+        });
+
+        expect(wrapper.get('[data-testid="process-row-step"]').text()).toBe("#10");
+        expect(wrapper.get('[data-testid="process-row-step"]').classes()).toContain("w-7");
+        expect(wrapper.get('[data-testid="process-row-status"]').classes()).toContain("w-16");
+        expect(wrapper.get('[data-testid="process-row"]').attributes("data-step")).toBe("10");
+        expect(wrapper.get('[data-testid="process-row"]').attributes("data-parallel")).toBe("true");
+        expect(wrapper.get('[data-testid="process-row"]').classes()).toContain(
+            "process-row-failed",
+        );
+    });
 });

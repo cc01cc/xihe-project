@@ -201,12 +201,9 @@ const settingsPath = computed(() => workspaceSettingsPath(workspaceId.value));
     >
         <div class="mx-auto w-full max-w-6xl" data-testid="workspace-overview-content">
             <header class="border-b pb-5">
-                <p class="text-xs font-medium tracking-widest text-muted-foreground">
-                    {{ t("workspaceNav.breadcrumbLabel") }}
-                </p>
                 <h1
                     data-testid="workspace-overview-title"
-                    class="mt-2 text-2xl leading-tight font-semibold tracking-tight"
+                    class="text-2xl leading-tight font-semibold tracking-tight"
                 >
                     {{ workspaceName }}
                 </h1>
