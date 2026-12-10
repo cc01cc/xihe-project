@@ -278,10 +278,6 @@ pub(crate) fn build_app_router(app_state: &Arc<AppState>) -> Router {
             post(delete_workspace_handler),
         )
         .route(
-            "/internal/v1/runtime/workspaces/{ws_id}/mcp/spawn",
-            post(mcp_spawn_retired_handler),
-        )
-        .route(
             "/internal/v1/runtime/workspaces/{ws_id}/mcp/servers",
             get(mcp_servers_handler),
         )

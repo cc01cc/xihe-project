@@ -15,7 +15,7 @@ export const shardMessages = {
             "本工作区的常规信息与配置入口。配置按 实例 / 工作区默认 / 个人 分层；MCP 开关和技能在本页页签中维护，凭据在资源区（「资源」页），知识库暂不可用。实例层和个人层配置请前往全局「设置」。",
         settingsTabGeneral: "常规",
         // task-236（M4-3）：成员页（/workspace/:id/members）的描述文案。
-        membersPageDesc: "管理本工作区的成员：按用户名添加、调整授权预设或移除。",
+        membersPageDesc: "管理本工作区的成员：按用户名添加或移除。",
         // task-44（a11y P0）：工作区资源页（/workspace/:id/resources）的 h1 —— 该页此前没有
         // 任何 heading，读屏「按标题导航」时整页不可达。文案与另三页同族（成员 / 设置 / 环境），
         // 并与页签组名（workspaceNav.resources =「资源」）区分开，避免 h1 与 tablist 同名。
@@ -67,8 +67,6 @@ export const shardMessages = {
         membersEmptyAction: "添加第一个成员",
         membersReadOnlyHint: "仅工作区所有者可以管理成员。",
         membersRoleOwner: "所有者",
-        membersRoleEditor: "可编辑授权",
-        membersRoleViewer: "只读授权",
         membersAddTitle: "添加成员",
         membersAddUsernamePlaceholder: "对方注册时使用的用户名",
         membersAddSearchPlaceholder: "输入用户名搜索",
@@ -310,8 +308,7 @@ export const shardMessages = {
         settingsDesc:
             "General information and configuration for this workspace. Configuration spans the instance, workspace-default, and personal layers. Manage MCP switches and skills in this page's tabs, credentials in Resources, and instance or personal settings in global Settings. Knowledge bases are not available yet.",
         settingsTabGeneral: "General",
-        membersPageDesc:
-            "Manage this workspace's members: add by username, change authorization presets, or remove.",
+        membersPageDesc: "Manage this workspace's members: add by username or remove.",
         // task-44 (a11y P0): h1 for the workspace resources page — the page had no heading at
         // all, so heading-based navigation could not reach it. Kept distinct from the tablist
         // group name (workspaceNav.resources = "Resources") so h1 and tablist are not twins.
@@ -361,8 +358,6 @@ export const shardMessages = {
         membersEmptyAction: "Add the first member",
         membersReadOnlyHint: "Only the workspace owner can manage members.",
         membersRoleOwner: "Owner",
-        membersRoleEditor: "Editable authorization",
-        membersRoleViewer: "Read-only authorization",
         membersAddTitle: "Add member",
         membersAddUsernamePlaceholder: "The username the other account registered with",
         membersAddSearchPlaceholder: "Search by username",

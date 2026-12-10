@@ -832,8 +832,6 @@
                 "membersEmptyAction",
                 "membersReadOnlyHint",
                 "membersRoleOwner",
-                "membersRoleEditor",
-                "membersRoleViewer",
                 "membersAddTitle",
                 "membersAddUsernamePlaceholder",
                 "membersAddSearchPlaceholder",

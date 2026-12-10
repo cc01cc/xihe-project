@@ -64,7 +64,7 @@ public class WorkspaceMemberController {
     public ResponseEntity<MemberView> add(@PathVariable String workspaceId,
             @Valid @RequestBody AddMemberRequest request) {
         MemberView view = memberService.addMember(workspaceId, request.username(),
-                request.role(), TenantContext.getUserId());
+                request.role() == null ? "EDITOR" : request.role(), TenantContext.getUserId());
         return ResponseEntity.status(201).body(view);
     }
 
@@ -97,7 +97,7 @@ public class WorkspaceMemberController {
         return ResponseEntity.noContent().build();
     }
 
-    public record AddMemberRequest(@NotBlank String username, @NotBlank String role) {
+    public record AddMemberRequest(@NotBlank String username, String role) {
     }
 
     public record UpdateMemberRoleRequest(@NotBlank String role) {

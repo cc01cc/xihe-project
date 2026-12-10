@@ -7,7 +7,6 @@ import { i18n } from "../../../i18n";
 import WorkspaceMembersPanel from "../components/WorkspaceMembersPanel.vue";
 import { expectModalDialog } from "../../../test-utils/modalDialog";
 import { useAuthStore } from "../../../stores/auth";
-import { setSelectValue } from "../../../test-utils/select";
 
 /**
  * PLAN-0773 M4-3（task-236）`/workspace/:id/members` 的机器判据：
@@ -650,6 +649,10 @@ describe("成员空态的可执行下一步（task-1953）", () => {
         expect(empty.text()).toContain("还没有成员");
 
         const input = wrapper.get('[data-testid="ws-members-add-input"]');
+        Object.defineProperty(input.element, "scrollIntoView", {
+            value: vi.fn<() => void>(),
+            configurable: true,
+        });
         expect((input.element as HTMLInputElement).disabled).toBe(false);
         expect(actions[0].attributes("type")).toBe("button");
         await actions[0].trigger("click");
@@ -805,9 +808,8 @@ describe("WorkspaceMembersView 390px 移动卡片（P1-1）", () => {
 
         const addGrid = wrapper.get('[data-testid="ws-members-add"]').find(String.raw`div.grid`);
         expect(addGrid.classes()).toContain("min-w-0");
-        expect(addGrid.classes()).toContain("sm:grid-cols-[minmax(0,1fr)_auto_auto]");
         expect(addGrid.classes()).toContain("grid-cols-[minmax(0,1fr)_auto]");
-        expect(wrapper.get('[data-testid="ws-members-add-role"]').classes()).toContain("sm:w-auto");
+        expect(wrapper.find('[data-testid="ws-members-add-role"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="ws-members-add-btn"]').classes()).toContain("sm:w-auto");
         // 空输入态：按钮仍是 disabled（保留输入缺失语义），但原因可见，位置在首屏之前。
         expect(

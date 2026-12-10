@@ -477,29 +477,6 @@ pub(crate) async fn mcp_session_stop_handler(
     Ok(AxumJson(serde_json::json!({"status": "ok"})))
 }
 
-/// PLAN-0347 T1.3：`/mcp/spawn` 已退役（会话由配置轮询 + 调用惰性管理）。
-pub(crate) fn mcp_spawn_retired(ws_id: &str) -> (StatusCode, AxumJson<serde_json::Value>) {
-    (
-        StatusCode::GONE,
-        AxumJson(serde_json::json!({
-            "type": "https://xihe.dev/problems/mcp-session-endpoint-retired",
-            "title": "Endpoint retired",
-            "status": 410,
-            "code": "MCP_SESSION_ENDPOINT_RETIRED",
-            "detail": format!(
-                "stdio MCP sessions for {ws_id} are managed lazily; call /mcp/stdio/{{server_id}} or inspect /mcp/servers"
-            ),
-            "requestId": uuid::Uuid::new_v4().to_string(),
-        })),
-    )
-}
-
-pub(crate) async fn mcp_spawn_retired_handler(
-    Path(ws_id): Path<String>,
-) -> (StatusCode, AxumJson<serde_json::Value>) {
-    mcp_spawn_retired(&ws_id)
-}
-
 /// 惰性补齐 spec：缓存未命中时单次拉取 CP 配置（≤30s 轮询窗口内首次调用不再失败）。
 pub(crate) async fn stdio_spec_for(
     app: &Arc<AppState>,

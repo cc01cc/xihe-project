@@ -3,20 +3,13 @@ import { computed, ref, useId, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
-import { api, type ApiWorkspaceMember, type MemberAssignableRole } from "../../../composables/api";
+import { api, type ApiWorkspaceMember } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
 import { withErrorCode } from "../../../lib/errorMessages";
 import { usernameError } from "../../../lib/principalName";
 import { Button } from "../../../components/ui/button";
 import WorkspaceMemberCandidateCombobox from "./WorkspaceMemberCandidateCombobox.vue";
 import { memberErrorCode, memberMessage, usernameMessage } from "./workspaceMemberErrors";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "../../../components/ui/select";
 
 /**
  * task-1561：本组件只负责加人表单；列表/改角色/移除确认在 WorkspaceMembersView。
@@ -57,12 +50,9 @@ function addInputElement(): HTMLInputElement | null {
 defineExpose({ focusAddInput, addInputElement });
 
 const addUsername = ref(""),
-    addRole = ref<MemberAssignableRole>("EDITOR"),
     adding = ref(false),
     addError = ref("");
 
-// task-793：角色 combobox 的名称来自可见表单标题。
-const addRoleLabelId = `ws-members-add-role-label-${useId()}`;
 // task-1026 F25：用户名输入需要稳定 label，不能只靠 placeholder。
 const addUsernameLabelId = `ws-members-add-username-label-${useId()}`;
 
@@ -87,11 +77,10 @@ async function handleAdd() {
     try {
         const created = await api.addWorkspaceMember(props.workspaceId, {
             username,
-            role: addRole.value,
+            role: "EDITOR",
         });
         toast.success(t("workspace.membersAdded"));
         addUsername.value = "";
-        addRole.value = "EDITOR";
         emit("added", created);
     } catch (cause) {
         logger.warn("Failed to add workspace member", cause);
@@ -116,27 +105,13 @@ async function handleAdd() {
             :class="{ hidden: props.readonly === true }"
             data-testid="ws-members-add"
         >
-            <!--
-                task-1942 P1-01：390px 下成员页把加人表单提到成员表之前；输入框与提交按钮
-                必须同时落进 844 首屏。修前表单 210px 高且被整张表推到 y=1279.5，首屏只能
-                看到表尾。这里把同一张表单压成移动两行（输入+添加、角色），桌面仍恢复原
-                p-4 / space-y-3 与三段横排，空输入提示紧贴输入，不额外制造第二份控件。
-            -->
-            <div :id="addRoleLabelId" class="text-sm font-medium">
+            <div class="text-sm font-medium">
                 {{ t("workspace.membersAddTitle") }}
             </div>
-            <!--
-                task-1942 P1-01：390 空输入态要让「添加」按钮与必填原因同屏。修前表单标题、
-                输入、角色、按钮与提示的顺序使按钮落在首屏之外；移动端把按钮紧跟输入、
-                角色移到第二行（桌面仍恢复三段横排）。这是同一份表单的响应式排布，不是第二个表单。
-            -->
             <label :id="addUsernameLabelId" class="sr-only">
                 {{ t("workspace.membersAddUsernameLabel") }}
             </label>
-            <div
-                ref="addRowContainer"
-                class="grid min-w-0 gap-2 grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_auto_auto]"
-            >
+            <div ref="addRowContainer" class="grid min-w-0 gap-2 grid-cols-[minmax(0,1fr)_auto]">
                 <WorkspaceMemberCandidateCombobox
                     v-model="addUsername"
                     :workspace-id="props.workspaceId"
@@ -144,31 +119,9 @@ async function handleAdd() {
                     :labelled-by="addUsernameLabelId"
                     class="min-w-0"
                 />
-                <div
-                    class="col-span-2 col-start-1 row-start-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:row-start-1"
-                    data-testid="ws-members-add-role-slot"
-                >
-                    <Select v-model="addRole" :disabled="!addFormInteractive">
-                        <SelectTrigger
-                            class="w-full text-sm border rounded px-2 py-1 bg-background disabled:opacity-50 sm:w-auto"
-                            data-testid="ws-members-add-role"
-                            :aria-labelledby="addRoleLabelId"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="EDITOR">{{
-                                t("workspace.membersRoleEditor")
-                            }}</SelectItem>
-                            <SelectItem value="VIEWER">{{
-                                t("workspace.membersRoleViewer")
-                            }}</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </div>
                 <Button
                     :disabled="!addFormInteractive || adding || !addUsername || !!addUsernameError"
-                    class="col-start-2 row-start-1 w-full sm:col-start-3 sm:row-start-1 sm:w-auto"
+                    class="col-start-2 row-start-1 w-full sm:w-auto"
                     data-testid="ws-members-add-btn"
                     @click="() => void handleAdd()"
                 >

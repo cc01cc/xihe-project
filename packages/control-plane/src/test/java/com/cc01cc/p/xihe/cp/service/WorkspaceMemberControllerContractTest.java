@@ -105,7 +105,7 @@ class WorkspaceMemberControllerContractTest extends AbstractIntegrationTest {
 
         // Add an existing account by username (ruling #7).
         ResponseEntity<Map> added = request(HttpMethod.POST, path,
-                Map.of("username", targetUsername, "role", "EDITOR"), ownerToken, true, Map.class);
+                Map.of("username", targetUsername), ownerToken, true, Map.class);
         assertEquals(HttpStatusCode.valueOf(201), added.getStatusCode(),
                 String.valueOf(added.getBody()));
         assertEquals(targetUsername, added.getBody().get("username"));

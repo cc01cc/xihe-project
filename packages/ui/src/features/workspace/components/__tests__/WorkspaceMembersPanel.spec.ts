@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
-import { setSelectValue } from "../../../../test-utils/select";
 import { i18n } from "../../../../i18n";
 
 const WORKSPACE_ID = "66666666-6666-4666-8666-666666666666";
@@ -56,40 +55,21 @@ afterEach(() => {
 });
 
 describe("WorkspaceMembersPanel", () => {
-    it("adds a member by username with the selected role and emits added", async () => {
+    it("adds a member with the default and no role selector", async () => {
         const wrapper = await mountPanel();
         await wrapper.find('[data-testid="ws-members-add-input"]').setValue("newmember");
-        await setSelectValue(wrapper, '[data-testid="ws-members-add-role"]', "VIEWER");
+        expect(wrapper.find('[data-testid="ws-members-add-role"]').exists()).toBe(false);
         await wrapper.find('[data-testid="ws-members-add-btn"]').trigger("click");
         await flushPromises();
 
         expect(apiMock.addWorkspaceMember).toHaveBeenCalledWith(WORKSPACE_ID, {
             username: "newmember",
-            role: "VIEWER",
+            role: "EDITOR",
         });
         expect(wrapper.emitted("added")).toHaveLength(1);
         expect(
             (wrapper.get('[data-testid="ws-members-add-input"]').element as HTMLInputElement).value,
         ).toBe("");
-    });
-
-    it("add-role combobox 有稳定可访问名称，且不随选中值漂移", async () => {
-        // task-793：AX 首行曾为 `- combobox: 可编辑`（值当名字）；名字必须来自可见标题。
-        // jsdom 没有 testing-library，这里按 aria-labelledby 解析出等价的可访问名称。
-        const wrapper = await mountPanel();
-        const trigger = wrapper.get('[data-testid="ws-members-add-role"]');
-        expect(trigger.attributes("role")).toBe("combobox");
-
-        const labelId = trigger.attributes("aria-labelledby");
-        expect(labelId, "combobox 必须有 aria-labelledby").toBeTruthy();
-        const label = wrapper.get(`#${labelId}`);
-        expect(label.text()).toBe(i18n.global.t("workspace.membersAddTitle"));
-        expect(label.text()).not.toBe("可编辑");
-        expect(label.text()).not.toBe("只读");
-
-        const before = label.text();
-        await setSelectValue(wrapper, '[data-testid="ws-members-add-role"]', "VIEWER");
-        expect(wrapper.get(`#${labelId}`).text()).toBe(before);
     });
 
     it("blocks a username outside the shared name rule before any request (v29)", async () => {
@@ -199,14 +179,12 @@ describe("WorkspaceMembersPanel", () => {
 
 // task-1026 F25：用户名输入此前只有 placeholder ⇒ AX 树里是「无名输入框」。
 describe("WorkspaceMembersPanel add-member accessible name (task-1026 F25)", () => {
-    it("用户名输入有独立可访问名称，且不与角色下拉共用 label", async () => {
+    it("用户名输入有独立可访问名称", async () => {
         const wrapper = await mountPanel();
         const input = wrapper.get('[data-testid="ws-members-add-input"]');
-        const role = wrapper.get('[data-testid="ws-members-add-role"]');
 
         const inputLabelId = input.attributes("aria-labelledby");
         expect(inputLabelId, "用户名输入必须有 aria-labelledby").toBeTruthy();
-        expect(inputLabelId).not.toBe(role.attributes("aria-labelledby"));
 
         const label = wrapper.get(`#${inputLabelId}`);
         expect(label.text().trim().length).toBeGreaterThan(0);
@@ -232,23 +210,16 @@ describe("WorkspaceMembersPanel add-member accessible name (task-1026 F25)", () 
         wrapper.unmount();
     });
 
-    it("390px 加人表单两行排布，桌面端恢复三段横排", async () => {
+    it("加人表单保持输入与提交按钮同行", async () => {
         const wrapper = await mountPanel();
         const form = wrapper.get('[data-testid="ws-members-add"]');
         const grid = form.find(String.raw`div.grid`);
 
         expect(grid.classes()).toContain("min-w-0");
         expect(grid.classes()).toContain("grid-cols-[minmax(0,1fr)_auto]");
-        expect(grid.classes()).toContain("sm:grid-cols-[minmax(0,1fr)_auto_auto]");
         expect(wrapper.get('[data-testid="ws-members-add-btn"]').classes()).toContain(
             "col-start-2",
         );
-        // 列/行定位必须落在 grid 的直接子项上；trigger 在它里面、不是 grid item。
-        expect(wrapper.get('[data-testid="ws-members-add-role-slot"]').classes()).toContain(
-            "row-start-2",
-        );
-        expect(wrapper.get('[data-testid="ws-members-add-role"]').classes()).toContain("w-full");
-        expect(wrapper.get('[data-testid="ws-members-add-role"]').classes()).toContain("sm:w-auto");
         expect(wrapper.get('[data-testid="ws-members-add-btn"]').classes()).toContain("w-full");
         expect(wrapper.get('[data-testid="ws-members-add-btn"]').classes()).toContain("sm:w-auto");
         wrapper.unmount();

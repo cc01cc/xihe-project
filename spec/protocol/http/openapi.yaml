@@ -1113,7 +1113,7 @@ paths:
         content: { application/json: { schema: { $ref: '#/components/schemas/MemberAddRequest' } } }
       responses:
         '201': { description: Member added, content: { application/json: { schema: { $ref: '#/components/schemas/MemberView' } } } }
-        '400': { description: 'INVALID_REQUEST (missing/illegal role; role is limited to EDITOR|VIEWER)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+        '400': { description: 'INVALID_REQUEST (illegal role; role is limited to EDITOR|VIEWER)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { description: 'WORKSPACE_FORBIDDEN (non-OWNER) / WORKSPACE_READ_ONLY (VIEWER with X-Workspace-Id)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '404': { description: 'WORKSPACE_NOT_FOUND / USER_NOT_FOUND (username not registered; UI copy「该用户不存在，请对方先注册」)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
@@ -6854,20 +6854,6 @@ paths:
     post: { tags: [service-runtime], operationId: runtimeHeartbeat, security: [{ bearerAuth: [] }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RuntimeHeartbeatRequest' } } } }, responses: { '200': { description: Accepted }, '400': { $ref: '#/components/responses/Problem' }, '401': { $ref: '#/components/responses/Problem' } } }
   /internal/v1/runtime/workspaces/delete:
     post: { tags: [service-runtime], operationId: deleteRuntimeWorkspace, security: [{ bearerAuth: [] }], responses: { '200': { description: Deleted } } }
-  /internal/v1/runtime/workspaces/{workspaceId}/mcp/spawn:
-    post:
-      tags: [service-runtime]
-      operationId: spawnMcpSessionRetired
-      deprecated: true
-      x-deprecation:
-        owner: task-1864
-        removeBy: MVP release
-        replacement: /internal/v1/runtime/workspaces/{workspaceId}/mcp/servers and /internal/v1/runtime/workspaces/{workspaceId}/mcp/stdio/{serverId}
-        reason: The 410 tombstone has no clients; stdio MCP sessions are config-polled and created lazily.
-      description: 'PLAN-0347 T1.3: retired (410). Stdio MCP sessions are managed by the 30s config poll and created lazily on first call.'
-      security: [{ bearerAuth: [] }]
-      parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }]
-      responses: { '410': { description: 'MCP_SESSION_ENDPOINT_RETIRED' } }
   /internal/v1/runtime/workspaces/{workspaceId}/mcp/servers:
     get: { tags: [service-runtime], operationId: listMcpSessions, description: 'PLAN-0347 T1.3: stdio session snapshots per (workspace, server) — state/attempt/lastError/since/epoch (host registry only).', security: [{ bearerAuth: [] }], parameters: [{ in: path, name: workspaceId, required: true, schema: { type: string } }], responses: { '200': { description: 'Session snapshots', content: { application/json: { schema: { type: object, properties: { servers: { type: array, items: { type: object } }, count: { type: integer } } } } } }, '401': { $ref: '#/components/responses/Problem' } } }
   /internal/v1/runtime/workspaces/{workspaceId}/mcp/servers/{serverId}:
@@ -12300,7 +12286,7 @@ components:
     FirstRunProviderBindingResponse: { type: object, additionalProperties: false, required: [updated, providerId], properties: { updated: { type: integer, minimum: 0, description: 'Number of seeded Agent subjects whose missing model intent was filled. Zero means every seed subject was already bound.' }, providerId: { type: string, description: 'Echo of the request providerId; CP uses its trimmed value for the catalog lookup.' } } }
     LoginRequest: { type: object, required: [identifier, password], properties: { identifier: { type: string, description: 'PLAN-0565 ruling #7: email (contains @) or username; renamed from the former email field.' }, password: { type: string } } }
     MemberView: { type: object, required: [userId, username, email, role, createdAt], properties: { userId: { type: string, format: uuid }, username: { type: string }, email: { type: [string, 'null'], description: 'Optional account email (task-1413); null for a member who registered without one. The field is always present, its value may be null.' }, name: { type: [string, 'null'] }, role: { type: string, enum: [OWNER, EDITOR, VIEWER], description: 'Canonical role; legacy ADMIN/MEMBER rows project as EDITOR (PLAN-0559).' }, createdAt: { type: string, format: date-time, description: 'Membership creation time (the joined-at value).' } } }
-    MemberAddRequest: { type: object, required: [username, role], properties: { username: { type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$', description: 'Unique account username (PLAN-0565 ruling #7). 2026-11-03 name-format ruling: letters / Chinese characters (U+4E00-U+9FFF) / digits only, must not start with a digit, no spaces or symbols; any other shape is rejected with 400 INVALID_NAME_FORMAT (not the generic INVALID_REQUEST).' }, role: { type: string, enum: [EDITOR, VIEWER] } } }
+    MemberAddRequest: { type: object, required: [username], properties: { username: { type: string, minLength: 1, maxLength: 64, pattern: '^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$', description: 'Unique account username (PLAN-0565 ruling #7). 2026-11-03 name-format ruling: letters / Chinese characters (U+4E00-U+9FFF) / digits only, must not start with a digit, no spaces or symbols; any other shape is rejected with 400 INVALID_NAME_FORMAT (not the generic INVALID_REQUEST).' }, role: { type: string, enum: [EDITOR, VIEWER], default: EDITOR, description: 'Defaults to EDITOR when omitted.' } } }
     MemberPresetUpdateRequest: { type: object, required: [role], properties: { role: { type: string, enum: [EDITOR, VIEWER] } } }
     MemberCandidateView: { type: object, additionalProperties: false, required: [userId, username], properties: { userId: { type: string, format: uuid }, username: { type: string }, email: { type: [string, 'null'], description: 'Optional account email (task-1413).' }, name: { type: [string, 'null'] } } }
     MemberSubjectSummaryView:
