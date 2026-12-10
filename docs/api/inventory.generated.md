@@ -6,7 +6,7 @@
 
 - 契约：`spec/protocol/http/openapi.yaml`（OpenAPI 3.1.0）
 - 规模：**525** operations ／ **3** 个分组 ／ **20** 个 tag；面分布 公开 422 · 服务间 103
-- security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 12 个操作。
+- security 列：`bearerAuth` = 声明了 bearer 方案；`public` = 显式 `security: []`；`—` = 未声明（全局 security 为空，实际语义也按公开处理）。未声明共 0 个操作。
 - 分组口径：两级 —— 顶层 `x-tagGroups`（public 17 tags / internal 3 tags）÷ `operation.tags[0]`（515 / 525 个操作带 tag）。
 
 ## public（388 operations · 公开 · 17 tags）
@@ -87,7 +87,7 @@
 | `GET /api/v1/announcements/{announcementId}` | `getAnnouncement` | `bearerAuth` | Read one visible announcement | 公开 |
 | `POST /api/v1/announcements/{announcementId}/read` | `markAnnouncementRead` | `bearerAuth` | Mark one visible announcement read | 公开 |
 | `GET /api/v1/members/{userId}/subject-summary` | `readMemberSubjectSummary` | `bearerAuth` | Read one human member's workspace-scoped subject summary | 公开 |
-| `GET /api/v1/sessions/{sessionId}/workspace-tasks` | `` | — | List tasks whose active execution links include this session | 公开 |
+| `GET /api/v1/sessions/{sessionId}/workspace-tasks` | `` | `bearerAuth` | List tasks whose active execution links include this session | 公开 |
 | `POST /api/v1/webhooks/{endpointId}` | `receiveWebhook` | `public` | Receive an authenticated external webhook fact | 公开 |
 | `GET /api/v1/workspace-imports/{importId}` | `getWorkspaceImport` | `bearerAuth` | Get one workspace import by id | 公开 |
 | `POST /api/v1/workspace-imports/{importId}/cancel` | `cancelWorkspaceImport` | `bearerAuth` | Cancel a running workspace import | 公开 |
@@ -147,13 +147,13 @@
 | `PATCH /api/v1/workspaces/{workspaceId}/roots/{rootId}` | `updateWorkspaceRoot` | `bearerAuth` | Update root alias or position (PLAN-0639 D39-3) | 公开 |
 | `DELETE /api/v1/workspaces/{workspaceId}/roots/{rootId}` | `deleteWorkspaceRoot` | `bearerAuth` | Soft-delete a root (PLAN-0639 D39-3) | 公开 |
 | `POST /api/v1/workspaces/{workspaceId}/runtime/release` | `releaseWorkspaceRuntime` | `bearerAuth` | Release workspace execution resources (any accessible member) | 公开 |
-| `GET /api/v1/workspaces/{workspaceId}/tasks` | `` | — | List workspace-level collaboration tasks | 公开 |
-| `POST /api/v1/workspaces/{workspaceId}/tasks` | `` | — | Create a workspace-level collaboration task | 公开 |
-| `GET /api/v1/workspaces/{workspaceId}/tasks/{taskId}` | `` | — | Read one workspace task with execution links | 公开 |
-| `PATCH /api/v1/workspaces/{workspaceId}/tasks/{taskId}` | `` | — | Update, start, or complete a workspace task | 公开 |
-| `DELETE /api/v1/workspaces/{workspaceId}/tasks/{taskId}` | `` | — | Soft-delete a workspace task | 公开 |
-| `POST /api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions` | `` | — | Attach a session/run/agent execution link to a task | 公开 |
-| `DELETE /api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions/{linkId}` | `` | — | Retire one execution link without deleting the task | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/tasks` | `` | `bearerAuth` | List workspace-level collaboration tasks | 公开 |
+| `POST /api/v1/workspaces/{workspaceId}/tasks` | `` | `bearerAuth` | Create a workspace-level collaboration task | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/tasks/{taskId}` | `` | `bearerAuth` | Read one workspace task with execution links | 公开 |
+| `PATCH /api/v1/workspaces/{workspaceId}/tasks/{taskId}` | `` | `bearerAuth` | Update, start, or complete a workspace task | 公开 |
+| `DELETE /api/v1/workspaces/{workspaceId}/tasks/{taskId}` | `` | `bearerAuth` | Soft-delete a workspace task | 公开 |
+| `POST /api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions` | `` | `bearerAuth` | Attach a session/run/agent execution link to a task | 公开 |
+| `DELETE /api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions/{linkId}` | `` | `bearerAuth` | Retire one execution link without deleting the task | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/tools` | `listWorkspaceTools` | `bearerAuth` | List tool descriptors with workspace defaults and narrower bounds | 公开 |
 | `PUT /api/v1/workspaces/{workspaceId}/tools/{toolId}` | `putWorkspaceTool` | `bearerAuth` | Write a workspace default and/or narrower bounds for one tool | 公开 |
 
@@ -396,9 +396,9 @@
 | `PATCH /api/v1/instance/mcp/{name}` | `updateInstanceMcpServer` | `bearerAuth` | Update one instance MCP server (instance admin only) | 公开 |
 | `DELETE /api/v1/instance/mcp/{name}` | `deleteInstanceMcpServer` | `bearerAuth` | Remove one instance MCP server from the registry (instance admin only) | 公开 |
 | `POST /api/v1/instance/mcp/{name}/probe` | `probeInstanceMcpServer` | `bearerAuth` | Probe one instance MCP server's connectivity (instance admin only) | 公开 |
-| `GET /api/v1/mcp` | `mcpStream` | `bearerAuth` | Open the MCP event stream | 公开 |
+| `GET /api/v1/mcp` | `mcpStream` | `bearerAuth` | Stateless MCP endpoint rejects stream requests (405) | 公开 |
 | `POST /api/v1/mcp` | `mcpPost` | `bearerAuth` | MCP JSON-RPC endpoint (tools/list, tools/call, discovery) | 公开 |
-| `DELETE /api/v1/mcp` | `mcpDisconnect` | `bearerAuth` | Disconnect the MCP stream | 公开 |
+| `DELETE /api/v1/mcp` | `mcpDisconnect` | `bearerAuth` | Stateless MCP endpoint rejects disconnect requests (405) | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/mcp-effective` | `getWorkspaceMcpEffective` | `bearerAuth` | Read the effective MCP servers of one workspace (any member) | 公开 |
 | `GET /api/v1/workspaces/{workspaceId}/mcp-settings` | `getWorkspaceMcpSettings` | `bearerAuth` | Read one workspace's MCP close-list (workspace owner/admin only) | 公开 |
 | `PUT /api/v1/workspaces/{workspaceId}/mcp-settings` | `putWorkspaceMcpSettings` | `bearerAuth` | Replace one workspace's MCP close-list (workspace owner/admin only) | 公开 |
@@ -486,7 +486,7 @@
 
 ## internal（103 operations · 服务间 · 3 tags）
 
-### service-agent（24）
+### service-agent（25）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -509,13 +509,14 @@
 | `POST /internal/v1/agent/registry/workers/{workerId}/enable` | `enableWorker` | `bearerAuth` | — | 服务间 |
 | `POST /internal/v1/agent/runs/{runId}/cancel` | `agentCancelRun` | `bearerAuth` | Ask the Agent to cancel one live run | 服务间 |
 | `POST /internal/v1/agent/summarize` | `agentSummarize` | `bearerAuth` | — | 服务间 |
+| `POST /internal/v1/agent/tool-audit` | `recordToolBridgeAudit` | `bearerAuth` | Record a bounded Agent tool-bridge search or invocation audit event | 服务间 |
 | `GET /internal/v1/agent/tools` | `agentTools` | `bearerAuth` | — | 服务间 |
 | `POST /internal/v1/agent/user-question/respond` | `agentUserQuestionRespond` | `bearerAuth` | Deliver the user's answer to the Agent's blocked ask_user wait | 服务间 |
 | `POST /internal/v1/agents/spawn` | `spawnAgentSession` | `bearerAuth` | Create an Agent spawn child Session from a durable parent run | 服务间 |
 | `GET /internal/v1/harness/runs/{runId}/history/search` | `searchHarnessHistoryForRun` | `bearerAuth` | Run-scoped Agent search over imported harness history | 服务间 |
 | `GET /internal/v1/harness/runs/{runId}/history/sessions/{sessionId}` | `readHarnessHistorySessionForRun` | `bearerAuth` | Run-scoped Agent read of one imported harness session | 服务间 |
 
-### service-runtime（38）
+### service-runtime（37）
 
 | METHOD path | operationId | security | summary | 面 |
 | --- | --- | --- | --- | --- |
@@ -553,7 +554,6 @@
 | `POST /internal/v1/runtime/workspaces/{workspaceId}/mcp` | `runtimeMcp` | `bearerAuth` | — | 服务间 |
 | `GET /internal/v1/runtime/workspaces/{workspaceId}/mcp/servers` | `listMcpSessions` | `bearerAuth` | — | 服务间 |
 | `DELETE /internal/v1/runtime/workspaces/{workspaceId}/mcp/servers/{serverId}` | `stopMcpSession` | `bearerAuth` | — | 服务间 |
-| `POST /internal/v1/runtime/workspaces/{workspaceId}/mcp/spawn` | `spawnMcpSessionRetired` | `bearerAuth` | — | 服务间 |
 | `POST /internal/v1/runtime/workspaces/{workspaceId}/mcp/stdio/{serverId}` | `stdioMcp` | `bearerAuth` | — | 服务间 |
 | `POST /internal/v1/runtime/workspaces/{workspaceId}/release` | `releaseRuntimeWorkspace` | `bearerAuth` | — | 服务间 |
 | `GET /internal/v1/runtime/workspaces/{workspaceId}/status` | `getRuntimeWorkspaceStatus` | `bearerAuth` | — | 服务间 |
@@ -615,11 +615,11 @@
 | `PATCH /api/v1/calendar/calendars/{calendarId}` | `updateCalendar` | `bearerAuth` | Update a calendar's name, timezone or default visibility | 公开 |
 | `GET /api/v1/calendar/calendars/{calendarId}/break-glass` | `breakGlassCalendar` | `bearerAuth` | Read one calendar under an explicit break-glass reason | 公开 |
 | `GET /api/v1/calendar/calendars/{calendarId}/events` | `listCalendarEvents` | `bearerAuth` | List occurrences visible in one calendar | 公开 |
-| `GET /api/v1/calendar/events` | `` | — | List the caller's schedule or actual calendar occurrences | 公开 |
-| `POST /api/v1/calendar/events` | `` | — | Create a human schedule occurrence or record an actual occurrence | 公开 |
+| `GET /api/v1/calendar/events` | `` | `bearerAuth` | List the caller's schedule or actual calendar occurrences | 公开 |
+| `POST /api/v1/calendar/events` | `` | `bearerAuth` | Create a human schedule occurrence or record an actual occurrence | 公开 |
 | `GET /api/v1/calendar/events/{eventId}` | `readCalendarEvent` | `bearerAuth` | Read one occurrence under the subject-disclosure gate | 公开 |
-| `PATCH /api/v1/calendar/events/{eventId}` | `` | — | Accept, decline, reschedule, or cancel an owned schedule occurrence | 公开 |
-| `GET /api/v1/workspaces/{workspaceId}/calendar/availability` | `` | — | Read the masked team-busy projection for a workspace | 公开 |
+| `PATCH /api/v1/calendar/events/{eventId}` | `` | `bearerAuth` | Accept, decline, reschedule, or cancel an owned schedule occurrence | 公开 |
+| `GET /api/v1/workspaces/{workspaceId}/calendar/availability` | `` | `bearerAuth` | Read the masked team-busy projection for a workspace | 公开 |
 
 ### harness（6）
 

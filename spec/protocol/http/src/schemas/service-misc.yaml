@@ -1,0 +1,838 @@
+ContextEventReadView:
+  type: object
+  additionalProperties: false
+  required:
+    - aggregate_id
+    - sequence
+    - type
+    - payload
+    - created_at
+    - correlation_id
+    - causation_id
+  properties:
+    aggregate_id:
+      type: string
+      description: Session identifier; not the persisted event primary key
+    sequence:
+      type: integer
+      format: int64
+    type:
+      type: string
+    payload:
+      type: object
+      additionalProperties: true
+      description: assistant.responded payload.message may use NativeAssistantHistoryMessage. Its Type/nativeRecords triple is
+        atomic and replaces that Run ai/tool projection using correlation_id; it excludes admitted user input.
+    created_at:
+      type: string
+      format: date-time
+    correlation_id:
+      type:
+        - string
+        - "null"
+    causation_id:
+      type:
+        - string
+        - "null"
+GuidancePendingView:
+  type: object
+  additionalProperties: false
+  required:
+    - runId
+    - items
+  properties:
+    runId:
+      type: string
+      format: uuid
+    items:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - id
+          - sequence
+          - sourceKind
+          - content
+        properties:
+          id:
+            type: string
+            format: uuid
+          sequence:
+            type: integer
+            format: int64
+          sourceKind:
+            type: string
+            const: user
+          content:
+            type: string
+GuidanceConsumeRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    consumedBy:
+      type: string
+      description: Consumer identity for audit (e.g. agent-runner).
+GuidanceConsumeResult:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - status
+    - consumedAt
+    - firstConsumption
+  properties:
+    id:
+      type: string
+      format: uuid
+    status:
+      type: string
+      const: consumed
+    consumedAt:
+      type: string
+      format: date-time
+    firstConsumption:
+      type: boolean
+AgentHandoffRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - content
+  description: "No actor field by design: the calling run in the path is the actor. At least one of toParticipantIds /
+    ccParticipantIds must be non-empty (422 HANDOFF_TARGETS_REQUIRED otherwise)."
+  properties:
+    content:
+      type: string
+      minLength: 1
+      maxLength: 8000
+      description: The line announced as an assistant message under the calling run (same ceiling as run guidance).
+    toDisplayNames:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+      description: "task-40 S3 batch 2: targets by DISPLAY NAME instead of id - the model reads names, not UUIDs. Exact match
+        against the session roster displayName, case-insensitive, leading @ stripped; a name that matches nothing or
+        matches twice is UNRESOLVED (never guessed) and is reported back in unresolvedNames plus a durable wake_dispatch
+        row reason=mention_unresolved (the parser vocabulary, no new code)."
+    ccDisplayNames:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+      description: Observer counterparts of toDisplayNames; same resolution and same refusal token.
+    toParticipantIds:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+        format: uuid
+      description: "Selected participants get the same treatment as a composer TO: an AGENT answers with its own run, a HUMAN
+        is notified."
+    ccParticipantIds:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+        format: uuid
+      description: "Observers: the durable notify signal only, never a run of their own. Ids already in toParticipantIds are
+        not notified twice."
+AgentHandoffRosterPeer:
+  type: object
+  additionalProperties: false
+  required:
+    - participantId
+    - displayName
+    - principalKind
+    - role
+    - respondPolicy
+    - disabled
+  properties:
+    participantId:
+      type: string
+      format: uuid
+    displayName:
+      type: string
+      description: Exactly what MentionParser resolves against; pass it to the hand-off face as toDisplayNames.
+    principalKind:
+      type: string
+      enum:
+        - HUMAN
+        - AGENT
+    role:
+      type: string
+    respondPolicy:
+      type: string
+    disabled:
+      type: boolean
+      description: A disabled participant can be named but will not be woken; the dispatch gate refuses it durably.
+AgentHandoffRosterView:
+  type: object
+  additionalProperties: false
+  required:
+    - runId
+    - participants
+  properties:
+    runId:
+      type: string
+      format: uuid
+    participants:
+      type: array
+      items:
+        $ref: "#/AgentHandoffRosterPeer"
+AgentHandoffFailure:
+  type: object
+  additionalProperties: false
+  required:
+    - participantId
+    - reason
+  description: One target that did not get a run, with the reason the dispatch recorded.
+  properties:
+    participantId:
+      type: string
+      format: uuid
+    reason:
+      type: string
+      description: "Dispatch vocabulary: deferred / notify / skipped_muted / judged_no / refused / chain_refused /
+        already_targeted / failed."
+    detail:
+      type:
+        - string
+        - "null"
+      description: Machine-readable cause when the dispatcher had one (e.g. authorization:..., cross_session, duplicate,
+        delivery.to).
+AgentHandoffView:
+  type: object
+  additionalProperties: false
+  required:
+    - runId
+    - roundId
+    - messageId
+    - to
+    - cc
+  description: "Conservation: to.runIds + failedTargets + deferredTargets + notifiedTargets + suppressedTargets +
+    alreadyTargeted == to.requested."
+  properties:
+    runId:
+      type: string
+      format: uuid
+      description: The calling run.
+    roundId:
+      type: string
+      description: wake:to:agent:{runId} - the audit round prefix.
+    messageId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: The announced assistant message, or null when nothing was acted on.
+    unresolvedNames:
+      type: array
+      items:
+        type: string
+      description: "task-40 S3 batch 2: display names that resolved to no single participant. Absent when empty. Each one also
+        wrote a durable wake_dispatch row with reason=mention_unresolved, so a client that only reads the response and a
+        reader that only reads the audit trail see the same facts."
+    to:
+      type: object
+      additionalProperties: false
+      required:
+        - requested
+        - runIds
+        - failedTargets
+        - deferredTargets
+        - notifiedTargets
+        - suppressedTargets
+        - alreadyTargeted
+      properties:
+        requested:
+          type: integer
+        runIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        failedTargets:
+          type: array
+          items:
+            $ref: "#/AgentHandoffFailure"
+        deferredTargets:
+          type: array
+          items:
+            $ref: "#/AgentHandoffFailure"
+        notifiedTargets:
+          type: array
+          items:
+            $ref: "#/AgentHandoffFailure"
+        suppressedTargets:
+          type: array
+          items:
+            $ref: "#/AgentHandoffFailure"
+        alreadyTargeted:
+          type: array
+          items:
+            $ref: "#/AgentHandoffFailure"
+          description: "task-2232: the platform already delivered this submission to these participants (durable
+            messages.delivery.to on the calling run user message, or the parent already woke the same responder
+            principal). This is a delivered fact, not a failure and not a mute. dispatched_runs may legitimately be 0
+            while the member still has a run. The Agent transport must answer already_targeted, never not_dispatched."
+    cc:
+      type: object
+      additionalProperties: false
+      required:
+        - notified
+        - ignored
+      properties:
+        notified:
+          type: array
+          items:
+            type: string
+            format: uuid
+        ignored:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: Not in the session roster, or disabled; each drop is logged with the existing wake_dispatch reason
+            vocabulary.
+InterSessionMessage:
+  type: object
+  additionalProperties: false
+  required:
+    - messageId
+    - rootSessionId
+    - fromSessionId
+    - toSessionId
+    - body
+    - contextEligible
+    - createdAt
+  properties:
+    messageId:
+      type: string
+      format: uuid
+    rootSessionId:
+      type: string
+      format: uuid
+    fromSessionId:
+      type: string
+      format: uuid
+    fromRunId:
+      type: string
+      format: uuid
+      description: Present when the sender was a Run.
+    toSessionId:
+      type: string
+      format: uuid
+    body:
+      type: string
+      maxLength: 8000
+      description: Untrusted text; render as plain text, never as executable content.
+    contextEligible:
+      type: boolean
+      const: false
+      description: The message is never auto-injected; explicit pull records the injection pair.
+    createdAt:
+      type: string
+      format: date-time
+    injectedAt:
+      type: string
+      format: date-time
+    injectedRunId:
+      type: string
+      format: uuid
+InterSessionMessageList:
+  type: object
+  additionalProperties: false
+  required:
+    - runId
+    - items
+  properties:
+    runId:
+      type: string
+      format: uuid
+    items:
+      type: array
+      items:
+        $ref: "#/InterSessionMessage"
+InterSessionMessageSendRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - targetSessionId
+    - body
+  description: No actor field by design; the calling run in the path supplies sender provenance.
+  properties:
+    targetSessionId:
+      type: string
+      format: uuid
+    body:
+      type: string
+      minLength: 1
+      maxLength: 8000
+InterSessionMessageInjectionResult:
+  type: object
+  additionalProperties: false
+  required:
+    - runId
+    - messageId
+    - injected
+  properties:
+    runId:
+      type: string
+      format: uuid
+    messageId:
+      type: string
+      format: uuid
+    injected:
+      type: boolean
+      description: True only for the first successful explicit pull.
+ChatRunWaitingQuestionView:
+  type: object
+  required:
+    - runId
+    - items
+  properties:
+    runId:
+      type: string
+      format: uuid
+    items:
+      type: array
+      maxItems: 1
+      items:
+        type: object
+        required:
+          - questionId
+          - state
+        properties:
+          questionId:
+            type: string
+            format: uuid
+          state:
+            type: string
+            enum:
+              - pending
+              - answered
+          answer:
+            type:
+              - string
+              - "null"
+            description: present only once the addressee has answered (durable, inside the CP-to-Agent trust domain)
+          expiresAt:
+            type:
+              - string
+              - "null"
+            format: date-time
+        additionalProperties: false
+  additionalProperties: false
+ChatRunWaitingApprovalView:
+  type: object
+  required:
+    - runId
+    - items
+  properties:
+    runId:
+      type: string
+      format: uuid
+    items:
+      type: array
+      maxItems: 1
+      items:
+        type: object
+        required:
+          - requestId
+          - state
+        properties:
+          requestId:
+            type: string
+            format: uuid
+          state:
+            type: string
+            enum:
+              - pending
+              - approved
+              - rejected
+              - expired
+            description: |
+              pending = still waiting (unexpired pending row, or a dispatching/dispatch_unknown row
+              folded in — the wire union has no dispatch states); approved/rejected = the durable
+              decision (reading it never mutates the row — no consume on this mouth); expired =
+              the pending row lapsed (either settled by this read or earlier).
+          feedback:
+            type: string
+            description: |
+              Reserved by the consumer shape but NEVER emitted: CP does not durably persist decision
+              feedback (respond path is fire-and-forget). Key omitted, not null-filled.
+          expiresAt:
+            type: string
+            format: date-time
+            description: |
+              Present only while the deadline is a live fact — the pending and expired states.
+              Omitted for approved/rejected (moot once decided).
+        additionalProperties: false
+  additionalProperties: false
+Tier1ChainStatus:
+  type: object
+  additionalProperties: false
+  description: |
+    PLAN-0407 T3.1 Tier-1 response — exactly the spec §5 field set; content fields are
+    never present.
+  required:
+    - sessionId
+    - runId
+    - state
+    - at
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    runId:
+      type: string
+      format: uuid
+    state:
+      type: string
+      description: ChatRun status of the target's latest run
+    at:
+      type: string
+      format: date-time
+      description: Timestamp of that run state
+Tier2Access:
+  type: object
+  additionalProperties: false
+  description: PLAN-0407 T3.1 Tier-2 decision (denial is an RFC 9457 403, not a body flag).
+  required:
+    - allowed
+  properties:
+    allowed:
+      type: boolean
+      enum:
+        - true
+ProviderCredentialLeaseRedeemRequest:
+  type: object
+  required:
+    - lease
+    - runId
+    - providerConnectionId
+    - providerId
+    - model
+    - connectionRevision
+  properties:
+    lease:
+      type: string
+      writeOnly: true
+    runId:
+      type: string
+    providerConnectionId:
+      type: string
+      format: uuid
+    providerId:
+      type: string
+    model:
+      type: string
+    connectionRevision:
+      type: integer
+      minimum: 1
+ProviderCredentialLeaseGrant:
+  type: object
+  required:
+    - provider
+    - routeProvider
+    - model
+    - baseUrl
+  properties:
+    provider:
+      type: string
+    routeProvider:
+      type: string
+    model:
+      type: string
+    baseUrl:
+      type:
+        - string
+        - "null"
+      format: uri
+    apiKey:
+      type:
+        - string
+        - "null"
+      writeOnly: true
+      description: Internal service response only; never log or forward to a browser.
+    connectionRevision:
+      type: integer
+      minimum: 1
+    modelDiscovery:
+      type: string
+      enum:
+        - auto
+        - remote-models
+        - curated
+        - manual
+    manualModels:
+      type: array
+      items:
+        type: string
+    connectionKey:
+      type: string
+    apiTypeId:
+      type: string
+    apiTypeVersion:
+      type: integer
+      minimum: 1
+    operation:
+      type: string
+      enum:
+        - chat
+        - embedding
+    toolsSupported:
+      type: boolean
+      description: "PLAN-0591/task-1833: effective per-connection tool capability after the catalog decision and any
+        evidence-bearing connection override; absent means unsupported (Agent fails closed)."
+    visionSupported:
+      type: boolean
+      description: "PLAN-0605/task-1833: effective per-connection vision capability after the catalog decision and any
+        evidence-bearing connection override; absent means unsupported."
+    transportHeaders:
+      $ref: ./common.yaml#/ProviderTransportHeaders
+CredentialRotationStatus:
+  type: object
+  required:
+    - currentVersion
+    - ringVersions
+    - countsByVersion
+    - pendingByVersion
+    - pendingTotal
+  properties:
+    currentVersion:
+      type: string
+    ringVersions:
+      type: array
+      items:
+        type: string
+    countsByVersion:
+      type: object
+      additionalProperties:
+        type: integer
+        format: int64
+    pendingByVersion:
+      type: object
+      additionalProperties:
+        type: integer
+        format: int64
+    pendingTotal:
+      type: integer
+      format: int64
+CredentialRotationBatchRequest:
+  type: object
+  properties:
+    batchSize:
+      type: integer
+      minimum: 1
+      maximum: 500
+CredentialRotationBatchResult:
+  type: object
+  required:
+    - scanned
+    - migrated
+    - conflicts
+    - failures
+    - remaining
+    - targetVersion
+  properties:
+    scanned:
+      type: integer
+    migrated:
+      type: integer
+    conflicts:
+      type: integer
+    failures:
+      type: integer
+    remaining:
+      type: integer
+      format: int64
+    targetVersion:
+      type: string
+OAuthTokenRequest:
+  type: object
+  required:
+    - userId
+    - workspaceId
+    - serverId
+    - scope
+  properties:
+    userId:
+      type: string
+    workspaceId:
+      type: string
+    serverId:
+      type: string
+    scope:
+      type: string
+InternalAuditEntry:
+  description: "PLAN-0466 internal tier: the user tier plus identity/correlation references
+    (userId/idempotencyKey/requestId/runtimeJobId). Prompt content, credentials and raw arguments stay excluded in this
+    tier as well."
+  allOf:
+    - $ref: ./common.yaml#/AuditEntry
+    - type: object
+      required:
+        - userId
+      properties:
+        userId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        idempotencyKey:
+          type:
+            - string
+            - "null"
+        requestId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        runtimeJobId:
+          type:
+            - string
+            - "null"
+InternalAuditAttempt:
+  description: "Internal attempt projection: the user tier plus the transport/result references."
+  allOf:
+    - $ref: ./common.yaml#/AuditAttempt
+    - type: object
+      properties:
+        httpStatus:
+          type:
+            - integer
+            - "null"
+          readOnly: true
+        resultRef:
+          type:
+            - string
+            - "null"
+          readOnly: true
+          description: Internal trace view only.
+InternalAuditEntryDetailResponse:
+  type: object
+  required:
+    - entry
+    - timeline
+    - attempts
+  description: "Service-Bearer detail: internal field tier (userId/idempotencyKey/requestId/runtimeJobId, attempt
+    httpStatus/resultRef)."
+  properties:
+    entry:
+      $ref: "#/InternalAuditEntry"
+    timeline:
+      type: array
+      items:
+        $ref: ./common.yaml#/AuditTimelineEvent
+    attempts:
+      type: array
+      items:
+        $ref: "#/InternalAuditAttempt"
+PluginKvItem:
+  type: object
+  description: One KV entry. `value` is the stored JSON document returned verbatim; `expiresAt` is null when the key was
+    written without a TTL, and an expired row is already reported as 404.
+  required:
+    - key
+    - value
+    - version
+  properties:
+    key:
+      type: string
+    value:
+      description: Any JSON value; stored verbatim and returned unchanged
+    version:
+      type: integer
+      minimum: 1
+      description: CAS version; send it as `If-Match` on the next write or delete
+    expiresAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+PluginKvPage:
+  type: object
+  required:
+    - items
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/PluginKvItem"
+    nextCursor:
+      type:
+        - string
+        - "null"
+      description: Opaque cursor for the next page; null on the last page
+PluginKvPutRequest:
+  type: object
+  description: "API-2 body. The precondition may arrive as the `If-Match` header or as `ifMatch` here — when both are
+    present they must agree, and `If-Match: *` cannot be combined with `ifMatch`."
+  required:
+    - value
+  properties:
+    value:
+      description: Any JSON value; required, stored verbatim, at most 262144 UTF-8 bytes
+    ttlSeconds:
+      type:
+        - integer
+        - "null"
+      minimum: 1
+      maximum: 7776000
+      description: Expiry in seconds; absent or null means no expiry, 0 or negative is a request error
+    ifMatch:
+      type:
+        - integer
+        - "null"
+      minimum: 1
+      description: Expected stored version (alternative to the If-Match header)
+PluginRecordItem:
+  type: object
+  description: One records document. `doc` is the stored JSON object; `version` increments on every upsert (API-10) and is
+    informational only, because the records surface has no conditional writes.
+  required:
+    - id
+    - doc
+    - version
+    - updatedAt
+  properties:
+    id:
+      type: string
+      description: Record id; minted by CP on create, echoed on upsert
+    doc:
+      type: object
+      additionalProperties: true
+      description: The stored document, returned verbatim
+    version:
+      type: integer
+      minimum: 1
+    updatedAt:
+      type: string
+      format: date-time
+PluginRecordPage:
+  type: object
+  required:
+    - items
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/PluginRecordItem"
+    nextCursor:
+      type:
+        - string
+        - "null"
+      description: Opaque cursor for the next page; null on the last page
+PluginRecordWriteRequest:
+  type: object
+  description: "API-5 body: the wrapper gives the document a name on the wire. `doc` must be a JSON object — an array or a
+    scalar is 400 INVALID_REQUEST."
+  required:
+    - doc
+  properties:
+    doc:
+      type: object
+      additionalProperties: true
+      description: The record document; stored verbatim as jsonb, at most 1048576 bytes

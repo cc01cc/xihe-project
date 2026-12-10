@@ -635,31 +635,35 @@ function readShardFile(filePath) {
 function checkShardFiles(manifest, messagesDir = MESSAGES_DIR) {
     const findings = [];
     const leaves = Object.fromEntries(LOCALES.map((locale) => [locale, 0]));
+    const groupsByFile = new Map();
     for (const group of manifest.groups) {
-        const filePath = path.join(messagesDir, `${group.file}.ts`);
+        if (!groupsByFile.has(group.file)) groupsByFile.set(group.file, []);
+        groupsByFile.get(group.file).push(group);
+    }
+    for (const [file, groups] of groupsByFile.entries()) {
+        const filePath = path.join(messagesDir, `${file}.ts`);
         if (!fs.existsSync(filePath)) {
-            findings.push(`E_MISSING_SHARD ${group.file}.ts`);
+            findings.push(`E_MISSING_SHARD ${file}.ts`);
             continue;
         }
         const actual = readShardFile(filePath);
         if (actual.root !== manifest.root) {
             findings.push(
-                `E_SHARD_ROOT ${group.file}.ts i18nRoot=${String(actual.root)} != ${manifest.root}`,
+                `E_SHARD_ROOT ${file}.ts i18nRoot=${String(actual.root)} != ${manifest.root}`,
             );
         }
+        const expectedKeys = groups.flatMap((g) => g.keys);
         for (const locale of LOCALES) {
             const keys = actual.perLocale[locale]?.keys ?? [];
-            if ([...keys].sort().join("\u0000") !== [...group.keys].sort().join("\u0000")) {
+            if ([...keys].sort().join("\u0000") !== [...expectedKeys].sort().join("\u0000")) {
                 findings.push(
-                    `E_SHARD_KEYS ${group.file}.ts ${locale} 键集合与清单不一致（实际 ${keys.length} / 清单 ${group.keys.length}）`,
+                    `E_SHARD_KEYS ${file}.ts ${locale} 键集合与清单不一致（实际 ${keys.length} / 清单 ${expectedKeys.length}）`,
                 );
             }
             leaves[locale] += actual.perLocale[locale]?.leaves ?? 0;
         }
         if (actual.lines > SHARD_MAX_LINES) {
-            findings.push(
-                `E_SHARD_TOO_LONG ${group.file}.ts ${actual.lines} 行 > ${SHARD_MAX_LINES}`,
-            );
+            findings.push(`E_SHARD_TOO_LONG ${file}.ts ${actual.lines} 行 > ${SHARD_MAX_LINES}`);
         }
     }
     for (const locale of Object.keys(leaves)) {
@@ -670,7 +674,7 @@ function checkShardFiles(manifest, messagesDir = MESSAGES_DIR) {
         }
     }
     const legacy = path.join(messagesDir, `${manifest.domain}.ts`);
-    if (fs.existsSync(legacy)) {
+    if (fs.existsSync(legacy) && !groupsByFile.has(manifest.domain)) {
         findings.push(`W_SOURCE_STILL_PRESENT ${manifest.domain}.ts 仍存在（分片落地后应删除）`);
     }
     return { findings, leaves };
@@ -688,8 +692,14 @@ export function syncShardManifest(domain, messagesDir = MESSAGES_DIR) {
     const raw = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
     readShardManifest(domain, messagesDir);
     const assigned = new Set(raw.groups.flatMap((group) => group.keys));
+    const fileKeysRegistered = new Map();
+    for (const group of raw.groups) {
+        if (!fileKeysRegistered.has(group.file)) fileKeysRegistered.set(group.file, new Set());
+        for (const k of group.keys) fileKeysRegistered.get(group.file).add(k);
+    }
     const appended = [];
     const leavesByLocale = Object.fromEntries(LOCALES.map((locale) => [locale, 0]));
+    const countedFiles = new Set();
     for (const group of raw.groups) {
         const filePath = path.join(messagesDir, `${group.file}.ts`);
         if (!fs.existsSync(filePath)) {
@@ -704,12 +714,14 @@ export function syncShardManifest(domain, messagesDir = MESSAGES_DIR) {
                     "（这可能是真丢键，先人工确认再回填）",
             );
         }
+        const siblingKeys = fileKeysRegistered.get(group.file);
         for (const key of fileKeys) {
-            if (group.keys.includes(key)) continue;
+            if (siblingKeys.has(key)) continue;
             if (assigned.has(key)) {
                 throw new Error(`E_KEY_ALREADY_ASSIGNED ${key} 已在别的分片组里（清单形状坏了）`);
             }
             group.keys.push(key);
+            siblingKeys.add(key);
             assigned.add(key);
             appended.push({ file: group.file, key });
         }
@@ -725,8 +737,11 @@ export function syncShardManifest(domain, messagesDir = MESSAGES_DIR) {
                 `E_SHARD_LEAF_UNBALANCED ${group.file}.ts zh=${zhLeaves} en=${enLeaves}`,
             );
         }
-        leavesByLocale[ZH] += zhLeaves;
-        leavesByLocale[EN] += enLeaves;
+        if (!countedFiles.has(group.file)) {
+            countedFiles.add(group.file);
+            leavesByLocale[ZH] += zhLeaves;
+            leavesByLocale[EN] += enLeaves;
+        }
     }
     if (leavesByLocale[ZH] !== leavesByLocale[EN]) {
         throw new Error(

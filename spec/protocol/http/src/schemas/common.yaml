@@ -1,0 +1,2074 @@
+UsageLimits:
+  type: object
+  additionalProperties: false
+  required:
+    - maxUsers
+    - maxWorkspacesPerUser
+    - maxActiveSessionsPerUser
+    - maxBlobBytesPerUser
+    - maxHarnessImportBytesPerUser
+  description: MULTIUSER-001 multiuser-policy values; 0 means unlimited.
+  properties:
+    maxUsers:
+      type: integer
+      format: int64
+      minimum: 0
+    maxWorkspacesPerUser:
+      type: integer
+      format: int64
+      minimum: 0
+    maxActiveSessionsPerUser:
+      type: integer
+      format: int64
+      minimum: 0
+    maxBlobBytesPerUser:
+      type: integer
+      format: int64
+      minimum: 0
+    maxHarnessImportBytesPerUser:
+      type: integer
+      format: int64
+      minimum: 0
+UserCapabilities:
+  type: object
+  description: "PLAN-0610 W3-2b: binding-backed capability projection that replaces the retired role string (decision #22)."
+  properties:
+    isInstanceAdmin:
+      type: boolean
+    isInstanceSuper:
+      type: boolean
+    workspaceAdminOf:
+      type: array
+      items:
+        type: string
+        format: uuid
+NativeAssistantHistoryMessage:
+  type: object
+  required:
+    - role
+    - content
+    - apiTypeId
+    - apiTypeVersion
+    - nativeRecords
+  description: Optional native carrier variant of assistant.responded.message. Preserve exact signatures/reasoning; bound
+    tool arguments/results using existing policy. Serialized Type/nativeRecords carrier must fit resolved
+    pruneWindowChars or fail before publication. Replay/fork preserve it; prune/compaction remove it atomically with
+    replaced Run history. No credentials or rendered request body.
+  properties:
+    role:
+      type: string
+      enum:
+        - ai
+    content:
+      type: string
+    apiTypeId:
+      type: string
+      enum:
+        - openai-chat-completions
+        - anthropic-messages
+        - openai-responses
+    apiTypeVersion:
+      type: integer
+      minimum: 1
+    nativeRecords:
+      type: array
+      items:
+        type: object
+        additionalProperties: true
+ResourceExhaustedProblem:
+  type: object
+  allOf:
+    - $ref: "#/ProblemDetails"
+    - type: object
+      required:
+        - code
+        - retryAfterSeconds
+      properties:
+        code:
+          type: string
+          enum:
+            - RESOURCE_EXHAUSTED
+        retryAfterSeconds:
+          type: integer
+          minimum: 1
+          description: Mirrors the Retry-After header.
+        resourceKind:
+          type: string
+          enum:
+            - CONNECTION
+            - MODEL
+            - FILE_WRITE
+            - PROCESS
+            - JOB
+            - MCP
+          description: "PLAN-0622: which resource class refused admission."
+        scope:
+          type: string
+          description: Resource key scope (for example connection:<uuid> or workspace:<uuid>/server:<id>).
+CheckpointChangedFile:
+  type: object
+  additionalProperties: false
+  required:
+    - status
+    - path
+  properties:
+    status:
+      type: string
+      enum:
+        - M
+        - A
+        - D
+    path:
+      type: string
+CheckpointRevertPreviewRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - sliceRef
+  properties:
+    sliceRef:
+      type: string
+CheckpointRevertRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - sliceRef
+    - acknowledgeTypeChanges
+  properties:
+    sliceRef:
+      type: string
+    acknowledgeTypeChanges:
+      type: array
+      items:
+        type: string
+      description: Type-change paths confirmed from the preview
+    force:
+      type: boolean
+      default: false
+      description: "PLAN-0641 M3: overwrite undeclared nested repositories that carry uncommitted changes. Without it those
+        repos answer 409 NESTED_REPO_DIRTY. A forced revert that actually covers dirty repos writes one
+        `nested_repo_force_revert` audit row."
+    acknowledgeNestedRepos:
+      type: array
+      items:
+        type: string
+      description: "PLAN-0641 M3: every head-drifted repo root listed by the preview `nestedRepoAffected[]`
+        (workspace-relative POSIX paths). A missing entry answers 409 NESTED_REPO_UNCONFIRMED (ruling (a): the
+        acknowledgement is explicit, never assumed)."
+CheckpointRevertPreviewEntry:
+  type: object
+  additionalProperties: false
+  required:
+    - path
+    - action
+    - state
+  properties:
+    path:
+      type: string
+    action:
+      type: string
+      enum:
+        - restore
+        - delete
+    state:
+      type: string
+      enum:
+        - execute
+        - noop
+        - type_conflict
+    reason:
+      type:
+        - string
+        - "null"
+CheckpointRevertPreviewResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - sliceRef
+    - counts
+    - entries
+    - truncated
+    - opaqueNestedRepos
+    - nestedRepoAffected
+    - descendantsAffected
+  properties:
+    sliceRef:
+      type: string
+    counts:
+      type: object
+      required:
+        - restore
+        - delete
+        - typeConflict
+      properties:
+        restore:
+          type: integer
+        delete:
+          type: integer
+        typeConflict:
+          type: integer
+    entries:
+      type: array
+      items:
+        $ref: "#/CheckpointRevertPreviewEntry"
+    truncated:
+      type: boolean
+    opaqueNestedRepos:
+      type: array
+      items:
+        type: string
+    nestedRepoAffected:
+      type: array
+      items:
+        $ref: "#/CheckpointNestedRepoAffected"
+      description: "PLAN-0641 M3 (T4.3): undeclared nested repositories this plan touches, with the two gates each one
+        triggers. Informational on the preview face; the execute face enforces them."
+    descendantsAffected:
+      type: array
+      items:
+        $ref: "#/CheckpointDescendantImpact"
+      description: Spawn-descendant sessions whose work after the target slice overlaps the rollback paths; informational
+        only, never blocks the restore
+CheckpointNestedRepoAffected:
+  type: object
+  additionalProperties: false
+  required:
+    - repoPath
+    - kind
+    - dirty
+    - headMoved
+  properties:
+    repoPath:
+      type: string
+      description: Workspace-relative POSIX path of the undeclared nested repository root.
+    kind:
+      type: string
+      enum:
+        - nested
+        - gitdir
+        - submodule
+        - bare
+        - symlink
+      description: PLAN-0641 T2.2 five-kind classification of the affected repo.
+    dirty:
+      type: boolean
+      description: "Uncommitted changes in the repo: execute-revert answers 409 NESTED_REPO_DIRTY unless force=true."
+    headMoved:
+      type: boolean
+      description: "Clean repo whose restored content would differ from its current HEAD tree: the repo root must be listed in
+        acknowledgeNestedRepos, otherwise execute-revert answers 409 NESTED_REPO_UNCONFIRMED."
+CheckpointDescendantImpact:
+  type: object
+  additionalProperties: false
+  required:
+    - sessionId
+    - overlappingPaths
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    overlappingPaths:
+      type: array
+      items:
+        type: string
+CheckpointRevertEntry:
+  type: object
+  additionalProperties: false
+  required:
+    - path
+    - outcome
+  properties:
+    path:
+      type: string
+    outcome:
+      type: string
+      enum:
+        - restored
+        - deleted
+        - failed
+        - suspect
+    reason:
+      type:
+        - string
+        - "null"
+CheckpointRevertResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - sliceRef
+    - counts
+    - entries
+    - durationMs
+    - suspects
+    - nestedRepoAffected
+    - descendantsAffected
+  properties:
+    sliceRef:
+      type: string
+    counts:
+      type: object
+      required:
+        - restored
+        - deleted
+        - failed
+      properties:
+        restored:
+          type: integer
+        deleted:
+          type: integer
+        failed:
+          type: integer
+    entries:
+      type: array
+      items:
+        $ref: "#/CheckpointRevertEntry"
+    durationMs:
+      type: integer
+      minimum: 0
+    suspects:
+      type: array
+      items:
+        type: string
+    nestedRepoAffected:
+      type: array
+      items:
+        $ref: "#/CheckpointNestedRepoAffected"
+      description: "PLAN-0641 M3 (T4.3): undeclared nested repositories this revert covered, echoed so the client can see
+        which gates were explicitly overridden."
+    descendantsAffected:
+      type: array
+      items:
+        $ref: "#/CheckpointDescendantImpact"
+      description: Spawn-descendant sessions whose work after the target slice overlaps the rollback paths; informational
+        only, never blocks the restore
+CheckpointCleanupResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - removed
+  properties:
+    removed:
+      type: boolean
+SessionPermissionAtom:
+  type: object
+  additionalProperties: false
+  required:
+    - actionClass
+    - resource
+  properties:
+    actionClass:
+      type: string
+      description: Canonical action atom, e.g. action:read
+    resource:
+      type: string
+      description: Canonical resource; '*' is the wildcard
+PolicyMode:
+  type: string
+  enum:
+    - manual
+    - auto
+ToolDescriptorView:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - displayName
+    - description
+    - source
+    - parameterSchema
+    - instanceDefaults
+    - hardBounds
+    - configurableLevels
+    - capabilityAtom
+    - enabled
+    - revision
+    - layers
+    - effectiveValues
+  properties:
+    id:
+      type: string
+      minLength: 1
+      description: Tool instance id / built-in tool id
+    displayName:
+      type: string
+      minLength: 1
+    description:
+      type: string
+      minLength: 1
+    source:
+      type: string
+      enum:
+        - RUNTIME
+        - MCP
+      description: RUNTIME = real Runtime handler; MCP = live MCP alias
+    namespace:
+      type: string
+      minLength: 1
+      description: 'task-2234: the CP catalog namespace, same value as `_meta["xihe/catalog"].namespace` on tools/list.
+        Built-in Runtime tools are `core`; CP-owned tools are `cp`; MCP aliases keep their server namespace.'
+    loading:
+      type: string
+      enum:
+        - eager
+        - deferred
+      description: "task-2234: the CP catalog loading policy, mirrored from the tools/list catalog metadata."
+    alwaysLoad:
+      type: boolean
+      description: "task-2234: true when this tool is exempt from deferred loading; eager but not alwaysLoad stays false."
+    risk:
+      type: string
+      enum:
+        - low
+        - medium
+        - high
+        - critical
+      description: "task-2234: risk derived from the real ToolFaceRegistry action class; unknown faces fail high."
+    displayNameI18n:
+      type: object
+      additionalProperties: false
+      properties:
+        en:
+          type: string
+        zh:
+          type: string
+    descriptionI18n:
+      type: object
+      additionalProperties: false
+      properties:
+        en:
+          type: string
+        zh:
+          type: string
+    parameterSchema:
+      type: object
+      description: JSON Schema of the configurable parameter object (not the tool call arguments).
+    instanceDefaults:
+      type: object
+      additionalProperties: true
+      description: Instance-default values from the descriptor, before any layer override.
+    hardBounds:
+      type: object
+      additionalProperties:
+        $ref: "#/ToolBound"
+    configurableLevels:
+      type: array
+      items:
+        type: string
+        enum:
+          - instance
+          - workspace
+          - session
+    capabilityAtom:
+      type: string
+      minLength: 1
+    enabled:
+      type: boolean
+    revision:
+      type: integer
+      minimum: 1
+    layers:
+      type: array
+      items:
+        $ref: "#/ToolLayerState"
+    effectiveValues:
+      type: object
+      additionalProperties:
+        $ref: "#/ToolEffectiveValue"
+ToolBound:
+  type: object
+  additionalProperties: false
+  properties:
+    min:
+      type:
+        - integer
+        - "null"
+    max:
+      type:
+        - integer
+        - "null"
+    allowed:
+      type: array
+      items:
+        type: string
+    workspaceConfigurable:
+      type: boolean
+    sessionConfigurable:
+      type: boolean
+    unit:
+      type:
+        - string
+        - "null"
+ToolLayerState:
+  type: object
+  additionalProperties: false
+  required:
+    - layer
+    - values
+    - bounds
+    - revision
+  properties:
+    layer:
+      type: string
+      enum:
+        - instance
+        - workspace
+        - session
+    values:
+      type: object
+      additionalProperties: true
+    bounds:
+      type: object
+      additionalProperties:
+        $ref: "#/ToolBound"
+    revision:
+      type: integer
+      minimum: 0
+ToolEffectiveValue:
+  type: object
+  additionalProperties: false
+  required:
+    - toolId
+    - parameter
+    - value
+    - sourceLayer
+    - valueSource
+  properties:
+    toolId:
+      type: string
+    parameter:
+      type: string
+    value: {}
+    sourceLayer:
+      type: string
+      enum:
+        - instance
+        - workspace
+        - session
+    valueSource:
+      type: string
+      enum:
+        - instanceValue
+        - instanceDefault
+        - workspaceDefault
+        - sessionValue
+ToolDescriptorWriteRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    values:
+      type: object
+      additionalProperties: true
+      description: Concrete parameter values; unknown parameters are rejected.
+    bounds:
+      type: object
+      additionalProperties:
+        $ref: "#/ToolBound"
+      description: Instance/workspace narrower bounds; session writes must omit it.
+ApprovalPolicySummary:
+  type: object
+  additionalProperties: false
+  description: Safe, display-only policy metadata. Raw tool arguments are never included.
+  required:
+    - effect
+    - sourceLayer
+    - matchedRule
+    - reason
+    - mode
+    - actionClass
+    - shape
+  properties:
+    effect:
+      type: string
+      enum:
+        - allow
+        - ask
+        - deny
+    sourceLayer:
+      type: string
+      enum:
+        - builtin
+        - instance
+        - user
+        - workspace-default
+        - workspace
+        - session
+        - per_call
+    matchedRule:
+      type:
+        - string
+        - "null"
+      minLength: 1
+    reason:
+      type: string
+      minLength: 1
+    mode:
+      type:
+        - string
+        - "null"
+      enum:
+        - manual
+        - auto
+    actionClass:
+      type: string
+      minLength: 1
+    shape:
+      type: string
+      enum:
+        - structured
+        - interpreter
+        - opaque
+    modeAtGrant:
+      oneOf:
+        - $ref: "#/PolicyMode"
+        - type: "null"
+      description: Effective session mode captured by the atomic decision claim; legacy rows may omit it or return null.
+ApiTypePair:
+  type: object
+  required:
+    - apiTypeId
+    - version
+  properties:
+    apiTypeId:
+      type: string
+    version:
+      type: integer
+      minimum: 1
+    defaultBaseUrl:
+      type:
+        - string
+        - "null"
+      format: uri
+      description: Supported pair override; omitted uses provider default.
+    modelDiscovery:
+      type: string
+      enum:
+        - auto
+        - remote-models
+        - curated
+        - manual
+      description: Supported pair override; omitted uses provider default.
+ProviderTransportHeaders:
+  type: object
+  additionalProperties:
+    type: string
+  description: "task-1833: static, non-sensitive connection-level provider transport headers. Authorization, proxy
+    authorization, cookies, API-key headers and hop-by-hop headers are reserved and rejected. Header names/values reject
+    control characters; values never contain provider credentials."
+ApiRequestTemplateRef:
+  type: object
+  additionalProperties: false
+  required:
+    - layer
+    - templateId
+    - version
+  properties:
+    layer:
+      type: string
+      enum:
+        - instance
+        - user
+        - workspace
+        - workspace-default
+    templateId:
+      type: string
+      format: uuid
+    version:
+      type: integer
+      minimum: 1
+ApiRequestTemplate:
+  type: object
+  required:
+    - id
+    - version
+    - name
+    - apiTypeId
+    - apiTypeVersion
+    - bodySource
+    - status
+  properties:
+    id:
+      type: string
+      format: uuid
+    version:
+      type: integer
+      minimum: 1
+    name:
+      type: string
+    description:
+      type: string
+    apiTypeId:
+      type: string
+    apiTypeVersion:
+      type: integer
+      minimum: 1
+    bodySource:
+      type: string
+      description: "Strict JSON provider body. Only ${xh.*} slots declared in spec/fixtures/xh-variables.json are legal;
+        substitution is single-pass and $${...} emits a literal. PLAN-0632 Gate G-0 slots: user_input,
+        agent_instructions, skill_catalog, agent_memory, model ($.model only), rag_context (RAG data-role positions
+        only), tools and conversation_history (structural splice only). An undeclared variable is rejected at publish
+        and again at render time; it is never rendered as an empty string. Adding a slot requires changing both sides
+        plus that fixture."
+    components:
+      type: array
+      description: Optional context-component manifest carried by the same immutable request-template revision.
+      items:
+        $ref: "#/ContextTemplateComponent"
+    status:
+      type: string
+      enum:
+        - draft
+        - published
+ContextTemplateComponent:
+  type: object
+  additionalProperties: false
+  required:
+    - instanceId
+    - type
+    - enabled
+    - config
+  properties:
+    instanceId:
+      type: string
+      format: uuid
+    type:
+      type: string
+      enum:
+        - text
+        - system_prompt
+        - root_agents_md
+        - conversation_history
+        - tool_history
+        - workspace_tree
+        - agents_md_tree
+        - runtime_environment
+        - agent_memory
+        - skill_catalog
+    enabled:
+      type: boolean
+    config:
+      type: object
+      additionalProperties: true
+      description: Type-specific shape validated by config-schemas/context-templates.json at write time.
+ContextTemplateRevision:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - version
+    - name
+    - description
+    - document
+    - components
+  properties:
+    id:
+      type: string
+      format: uuid
+    version:
+      type: integer
+      minimum: 1
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+    description:
+      type: string
+      maxLength: 1000
+    document:
+      type: string
+      maxLength: 262144
+    components:
+      type: array
+      items:
+        $ref: "#/ContextTemplateComponent"
+ContextTemplateWriteRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - name
+    - document
+    - components
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+    description:
+      type:
+        - string
+        - "null"
+      maxLength: 1000
+    document:
+      type: string
+      maxLength: 262144
+      description: Component markers use {{component:<instanceId>}} and must resolve inside this revision.
+    components:
+      type: array
+      items:
+        $ref: "#/ContextTemplateComponent"
+ContextTemplateRef:
+  type: object
+  additionalProperties: false
+  required:
+    - layer
+    - templateId
+    - version
+  properties:
+    layer:
+      type: string
+      enum:
+        - instance
+        - user
+        - workspace
+    templateId:
+      type: string
+      format: uuid
+    version:
+      type: integer
+      minimum: 1
+ContextTemplateProviderModelDefault:
+  type: object
+  additionalProperties: false
+  required:
+    - provider
+    - model
+    - templateId
+    - version
+  properties:
+    provider:
+      type: string
+      minLength: 1
+      maxLength: 80
+    model:
+      type: string
+      minLength: 1
+      maxLength: 120
+    templateId:
+      type: string
+      format: uuid
+    version:
+      type: integer
+      minimum: 1
+ContextTemplateBindingsRequest:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    defaultTemplate:
+      anyOf:
+        - $ref: "#/ContextTemplateRef"
+        - type: "null"
+      description: Instance layer only; null clears.
+    userDefault:
+      anyOf:
+        - $ref: "#/ContextTemplateRef"
+        - type: "null"
+      description: User layer only; null clears.
+    providerModelDefaults:
+      anyOf:
+        - type: array
+          items:
+            $ref: "#/ContextTemplateProviderModelDefault"
+        - type: "null"
+      description: User layer only; null clears the whole array.
+ProviderModel:
+  type: object
+  required:
+    - name
+    - capabilities
+  properties:
+    name:
+      type: string
+    source:
+      type:
+        - string
+        - "null"
+      enum:
+        - remote
+        - litellm
+        - curated
+        - manual
+        - null
+    verifiedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    capabilities:
+      $ref: "#/ProviderModelCapabilities"
+    inputModalities:
+      type: array
+      items:
+        type: string
+      description: "PLAN-0523 additive: e.g. [text, image]; absent when unknown"
+    outputModalities:
+      type: array
+      items:
+        type: string
+      description: "PLAN-0523 additive: e.g. [text] or [image]; absent when unknown"
+    contextWindowTokens:
+      type: integer
+      minimum: 1
+      description: "PLAN-0523 additive: max input tokens from the litellm cost map; absent when unknown"
+    maxOutputTokens:
+      type: integer
+      minimum: 1
+      description: "PLAN-0523 additive: max output tokens; absent when unknown"
+    pricing:
+      $ref: "#/ProviderModelPricing"
+ProviderModelPricing:
+  type: object
+  required:
+    - currency
+    - unit
+    - input
+    - output
+  description: "PLAN-0523 additive: per-1M-token pricing from the litellm cost map; absent when unknown"
+  properties:
+    currency:
+      type: string
+      example: USD
+    unit:
+      type: string
+      example: 1M tokens
+    input:
+      type: number
+    output:
+      type: number
+ProviderModelCapabilities:
+  type: object
+  required:
+    - chat
+    - vision
+    - tools
+  properties:
+    chat:
+      type: boolean
+    vision:
+      type: boolean
+    tools:
+      type: boolean
+    audio:
+      type:
+        - boolean
+        - "null"
+    video:
+      type:
+        - boolean
+        - "null"
+    pdf:
+      type:
+        - boolean
+        - "null"
+    image:
+      type: boolean
+      description: "PLAN-0523 additive: image-generation capability (litellm mode=image_generation or conservative name fallback)"
+StatusResponse:
+  type: object
+  required:
+    - status
+  properties:
+    status:
+      type: string
+  additionalProperties: true
+BackendCapabilitySnapshot:
+  type: object
+  required:
+    - contractVersion
+    - backendKind
+    - backendRevision
+    - maturity
+    - executionMode
+    - available
+  properties:
+    contractVersion:
+      type: string
+      enum:
+        - v1
+    backendKind:
+      type: string
+    backendRevision:
+      type: string
+    maturity:
+      type: string
+      enum:
+        - stable
+        - experimental
+    executionMode:
+      type: string
+    available:
+      type: boolean
+    reason:
+      type: string
+    diagnostics:
+      type: object
+      additionalProperties: true
+ProblemDetails:
+  type: object
+  required:
+    - type
+    - title
+    - status
+    - code
+    - requestId
+  properties:
+    type:
+      type: string
+    title:
+      type: string
+    status:
+      type: integer
+    code:
+      type: string
+    detail:
+      type: string
+    requestId:
+      type: string
+    runId:
+      type: string
+    provider:
+      type: string
+    model:
+      type: string
+    retryable:
+      type: boolean
+    dependency:
+      type: string
+      description: "PLAN-0557: unavailable dependency (runtime|agent) on MCP/models proxy failures."
+    reason:
+      type: string
+      description: "PLAN-0557: frozen dependency failure reason (unreachable|timeout|auth_failed|upstream_error)."
+    outcome:
+      type: string
+      enum:
+        - success
+        - error
+        - partial
+        - ambiguous
+    branch:
+      type: string
+      description: "task-142: which rejection branch produced this problem, as an upper-snake constant name. Published by
+        faces that carry several distinct failures under one status/code (the CP checkpoint face enumerates its values
+        per operation). Absent when the face has nothing to disambiguate."
+HarnessHistorySession:
+  type: object
+  additionalProperties: false
+  description: |
+    task-1840: one imported session. Format/detection fields are nullable because a
+    fallback metadata row may predate the V255 format projection; `metadataOnly` and
+    `unverified` are the server's fail-closed interpretation of that row.
+  required:
+    - sessionId
+    - sourceKind
+    - sourceId
+    - sourceLabel
+    - sourceSessionId
+    - title
+    - cwdLabel
+    - startedAt
+    - endedAt
+    - visibility
+    - ownerPrincipalId
+    - lastImportedAt
+    - formatFamily
+    - formatVersion
+    - adapterVersion
+    - normalizedSchemaVersion
+    - completeness
+    - projectionDomain
+    - detectionConfidence
+    - detectionEvidence
+    - metadataOnly
+    - unverified
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    sourceKind:
+      type:
+        - string
+        - "null"
+    sourceId:
+      type:
+        - string
+        - "null"
+    sourceLabel:
+      type:
+        - string
+        - "null"
+    sourceSessionId:
+      type:
+        - string
+        - "null"
+    title:
+      type:
+        - string
+        - "null"
+    cwdLabel:
+      type:
+        - string
+        - "null"
+    startedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    endedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    visibility:
+      type:
+        - string
+        - "null"
+      enum:
+        - private
+        - workspace_shared
+        - null
+    ownerPrincipalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    lastImportedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    formatFamily:
+      type:
+        - string
+        - "null"
+    formatVersion:
+      type:
+        - integer
+        - "null"
+    adapterVersion:
+      type:
+        - string
+        - "null"
+    normalizedSchemaVersion:
+      type:
+        - string
+        - "null"
+    completeness:
+      type:
+        - string
+        - "null"
+      enum:
+        - full
+        - partial
+        - metadata_only
+        - unknown
+        - null
+    projectionDomain:
+      type:
+        - string
+        - "null"
+    detectionConfidence:
+      type:
+        - string
+        - "null"
+    detectionEvidence:
+      type:
+        - string
+        - "null"
+    metadataOnly:
+      type: boolean
+    unverified:
+      type: boolean
+HarnessHistoryAttachment:
+  type: object
+  additionalProperties: false
+  required:
+    - linkId
+    - fileId
+    - status
+    - sourceKind
+    - sourceRef
+    - originalName
+    - mimeType
+    - sizeBytes
+    - href
+  properties:
+    linkId:
+      type: string
+      format: uuid
+    fileId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    status:
+      type: string
+      description: Lower-cased AttachmentStatus wire value.
+    sourceKind:
+      type: string
+      description: Lower-cased attachment source kind.
+    sourceRef:
+      type: string
+    originalName:
+      type:
+        - string
+        - "null"
+    mimeType:
+      type:
+        - string
+        - "null"
+    sizeBytes:
+      type: integer
+      format: int64
+      minimum: 0
+    href:
+      type:
+        - string
+        - "null"
+      description: CP file download href; null until the attachment is materialized.
+HarnessHistoryEvent:
+  type: object
+  additionalProperties: false
+  required:
+    - eventId
+    - sequence
+    - role
+    - eventType
+    - toolName
+    - occurredAt
+    - contentText
+    - contentHash
+    - rawFileId
+    - chunkCount
+    - attachments
+  properties:
+    eventId:
+      type: string
+      format: uuid
+    sequence:
+      type: integer
+      format: int64
+      minimum: 0
+    role:
+      type:
+        - string
+        - "null"
+    eventType:
+      type:
+        - string
+        - "null"
+    toolName:
+      type:
+        - string
+        - "null"
+    occurredAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    contentText:
+      type: string
+    contentHash:
+      type: string
+    rawFileId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    chunkCount:
+      type: integer
+      minimum: 0
+    attachments:
+      type: array
+      items:
+        $ref: "#/HarnessHistoryAttachment"
+HarnessHistoryDshEdge:
+  type: object
+  additionalProperties: false
+  required:
+    - parentSessionId
+    - childSessionId
+    - relationType
+    - depth
+    - sourceSeq
+  properties:
+    parentSessionId:
+      type: string
+    childSessionId:
+      type: string
+    relationType:
+      type: string
+    depth:
+      type: integer
+      minimum: 0
+    sourceSeq:
+      type: integer
+      format: int64
+      minimum: 0
+HarnessHistoryDshTask:
+  type: object
+  additionalProperties: false
+  required:
+    - teamId
+    - taskId
+    - revision
+    - subject
+    - description
+    - status
+    - ownerId
+    - ownerName
+    - blockedBy
+    - writeScopes
+    - sourceSeqFirst
+    - sourceSeqLast
+    - deleted
+  properties:
+    teamId:
+      type: string
+    taskId:
+      type: string
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    subject:
+      type: string
+    description:
+      type: string
+    status:
+      type: string
+    ownerId:
+      type:
+        - string
+        - "null"
+    ownerName:
+      type:
+        - string
+        - "null"
+    blockedBy:
+      type: string
+      description: JSONB rendered as text by the read projection.
+    writeScopes:
+      type: string
+      description: JSONB rendered as text by the read projection.
+    sourceSeqFirst:
+      type: integer
+      format: int64
+      minimum: 0
+    sourceSeqLast:
+      type: integer
+      format: int64
+      minimum: 0
+    deleted:
+      type: boolean
+HarnessHistoryDshTodo:
+  type: object
+  additionalProperties: false
+  required:
+    - snapshotSeq
+    - position
+    - content
+    - status
+  properties:
+    snapshotSeq:
+      type: integer
+      format: int64
+      minimum: 0
+    position:
+      type: integer
+      minimum: 0
+    content:
+      type: string
+    status:
+      type: string
+HarnessHistoryDshSubagent:
+  type: object
+  additionalProperties: false
+  required:
+    - childSessionId
+    - kind
+    - label
+    - mode
+    - edgeMatched
+    - sourceSeq
+  properties:
+    childSessionId:
+      type:
+        - string
+        - "null"
+    kind:
+      type: string
+      enum:
+        - catalog
+        - descriptor
+    label:
+      type:
+        - string
+        - "null"
+    mode:
+      type:
+        - string
+        - "null"
+    edgeMatched:
+      type: boolean
+    sourceSeq:
+      type: integer
+      format: int64
+      minimum: 0
+HarnessHistoryDshEventRef:
+  type: object
+  additionalProperties: false
+  required:
+    - sourceSeq
+    - eventType
+    - toolName
+    - occurredAt
+    - summary
+    - dataJson
+    - payloadTruncated
+  properties:
+    sourceSeq:
+      type: integer
+      format: int64
+      minimum: 0
+    eventType:
+      type: string
+    toolName:
+      type:
+        - string
+        - "null"
+    occurredAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    summary:
+      type: string
+    dataJson:
+      type: string
+    payloadTruncated:
+      type: boolean
+HarnessHistoryDshApprovalPair:
+  type: object
+  additionalProperties: false
+  required:
+    - approvalId
+    - asked
+    - decided
+    - paired
+  properties:
+    approvalId:
+      type:
+        - string
+        - "null"
+    asked:
+      anyOf:
+        - $ref: "#/HarnessHistoryDshEventRef"
+        - type: "null"
+    decided:
+      anyOf:
+        - $ref: "#/HarnessHistoryDshEventRef"
+        - type: "null"
+    paired:
+      type: boolean
+HarnessHistoryDshJobPair:
+  type: object
+  additionalProperties: false
+  required:
+    - jobId
+    - registered
+    - settled
+    - paired
+  properties:
+    jobId:
+      type:
+        - string
+        - "null"
+    registered:
+      anyOf:
+        - $ref: "#/HarnessHistoryDshEventRef"
+        - type: "null"
+    settled:
+      anyOf:
+        - $ref: "#/HarnessHistoryDshEventRef"
+        - type: "null"
+    paired:
+      type: boolean
+HarnessHistoryDshDiffRef:
+  type: object
+  additionalProperties: false
+  required:
+    - ref
+    - sourceSeq
+    - eventType
+    - toolName
+    - occurredAt
+    - summary
+    - payloadTruncated
+  properties:
+    ref:
+      type: string
+    sourceSeq:
+      type: integer
+      format: int64
+      minimum: 0
+    eventType:
+      type: string
+    toolName:
+      type:
+        - string
+        - "null"
+    occurredAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    summary:
+      type: string
+    payloadTruncated:
+      type: boolean
+HarnessHistoryDshDetail:
+  type: object
+  additionalProperties: false
+  description: |
+    task-1840: the normalized DSH v4 projection carried by the single-session detail
+    when `sourceKind=dsh` and `includeDsh=true`. This is imported history, not a live
+    Runtime object.
+  required:
+    - sourceSessionId
+    - parentSessionId
+    - origin
+    - delegationDepth
+    - formatVersion
+    - adapterVersion
+    - normalizedSchemaVersion
+    - title
+    - cwdLabel
+    - startedAt
+    - endedAt
+    - agentPreset
+    - completeness
+    - edges
+    - tasks
+    - todos
+    - subagents
+    - approvals
+    - jobs
+    - diffs
+  properties:
+    sourceSessionId:
+      type: string
+    parentSessionId:
+      type:
+        - string
+        - "null"
+    origin:
+      type:
+        - string
+        - "null"
+    delegationDepth:
+      type: integer
+      minimum: 0
+    formatVersion:
+      type: integer
+      minimum: 1
+    adapterVersion:
+      type: string
+    normalizedSchemaVersion:
+      type: string
+    title:
+      type:
+        - string
+        - "null"
+    cwdLabel:
+      type:
+        - string
+        - "null"
+    startedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    endedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    agentPreset:
+      type:
+        - string
+        - "null"
+    completeness:
+      type: string
+      enum:
+        - full
+        - partial
+        - metadata_only
+    edges:
+      type: array
+      items:
+        $ref: "#/HarnessHistoryDshEdge"
+    tasks:
+      type: array
+      items:
+        $ref: "#/HarnessHistoryDshTask"
+    todos:
+      type: array
+      items:
+        $ref: "#/HarnessHistoryDshTodo"
+    subagents:
+      type: array
+      items:
+        $ref: "#/HarnessHistoryDshSubagent"
+    approvals:
+      type: array
+      items:
+        $ref: "#/HarnessHistoryDshApprovalPair"
+    jobs:
+      type: array
+      items:
+        $ref: "#/HarnessHistoryDshJobPair"
+    diffs:
+      type: array
+      items:
+        $ref: "#/HarnessHistoryDshDiffRef"
+HarnessHistorySessionDetail:
+  type: object
+  additionalProperties: false
+  required:
+    - session
+    - events
+    - dsh
+    - dshUnavailableReason
+  properties:
+    session:
+      $ref: "#/HarnessHistorySession"
+    events:
+      type: array
+      items:
+        $ref: "#/HarnessHistoryEvent"
+    dsh:
+      anyOf:
+        - $ref: "#/HarnessHistoryDshDetail"
+        - type: "null"
+    dshUnavailableReason:
+      type:
+        - string
+        - "null"
+      enum:
+        - DSH_PROJECTION_MISSING
+        - null
+HarnessHistorySearchHit:
+  type: object
+  additionalProperties: false
+  required:
+    - sessionId
+    - sourceKind
+    - formatFamily
+    - formatVersion
+    - adapterVersion
+    - completeness
+    - metadataOnly
+    - unverified
+    - title
+    - cwdLabel
+    - sourceSessionId
+    - startedAt
+    - endedAt
+    - eventBodyMatched
+    - matchedEventCount
+    - contextEligible
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    sourceKind:
+      type:
+        - string
+        - "null"
+    formatFamily:
+      type:
+        - string
+        - "null"
+    formatVersion:
+      type:
+        - integer
+        - "null"
+    adapterVersion:
+      type:
+        - string
+        - "null"
+    completeness:
+      type:
+        - string
+        - "null"
+    metadataOnly:
+      type: boolean
+    unverified:
+      type: boolean
+    title:
+      type:
+        - string
+        - "null"
+    cwdLabel:
+      type:
+        - string
+        - "null"
+    sourceSessionId:
+      type:
+        - string
+        - "null"
+    startedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    endedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    eventBodyMatched:
+      type: boolean
+    matchedEventCount:
+      type: integer
+      minimum: 0
+    contextEligible:
+      type: boolean
+      enum:
+        - false
+      description: "Always false: search never returns a model-injectable body."
+HarnessHistorySearchResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - contextEligible
+    - isInjected
+    - hits
+  properties:
+    contextEligible:
+      type: boolean
+      enum:
+        - false
+    isInjected:
+      type: boolean
+      enum:
+        - false
+    hits:
+      type: array
+      items:
+        $ref: "#/HarnessHistorySearchHit"
+SafePolicySummary:
+  type: object
+  additionalProperties: false
+  description: "Safe verdict snapshot attached to the MCP invocation: why the call was allowed or blocked. Raw tool
+    arguments, MCP request bodies and free-form exception text are never included; legacy V19-absent rows omit the whole
+    `policy` object. `reused` is the T1.7 reuse annotation: true when the dispatch reused an exact session grant, null
+    when reuse is not applicable (legacy V19 snapshots parse as null)."
+  required:
+    - effect
+    - sourceLayer
+    - matchedRule
+    - reason
+    - mode
+    - allowedBy
+    - actionClass
+    - shape
+    - reused
+  properties:
+    effect:
+      type: string
+      enum:
+        - allow
+        - ask
+        - deny
+    sourceLayer:
+      type: string
+      enum:
+        - builtin
+        - instance
+        - user
+        - workspace-default
+        - workspace
+        - session
+        - per_call
+    matchedRule:
+      type:
+        - string
+        - "null"
+      minLength: 1
+    reason:
+      type: string
+      minLength: 1
+    mode:
+      type:
+        - string
+        - "null"
+      enum:
+        - manual
+        - auto
+    allowedBy:
+      type:
+        - string
+        - "null"
+      description: Lower-cased automatic-allow marker (e.g. `auto@session`) when the allow came from a mode rather than a rule.
+    actionClass:
+      type: string
+      minLength: 1
+    shape:
+      type: string
+      enum:
+        - structured
+        - interpreter
+        - opaque
+    reused:
+      type:
+        - boolean
+        - "null"
+      description: T1.7 reuse annotation — `true` only for an exact session-fingerprint dispatch; `null` when reuse is not
+        applicable; never fabricated.
+AuditEntry:
+  type: object
+  required:
+    - type
+    - id
+    - status
+    - createdAt
+  description: PLAN-0466 T1.1/T2.2 user-tier audit entry — one row of the `v_audit_entries` view. The user projection
+    never includes userId, idempotencyKey, requestId, runtimeJobId, argumentsPreview or history payload text, and never
+    carries prompt content or credentials.
+  properties:
+    type:
+      type: string
+      enum:
+        - chat_run
+        - workspace_job
+        - mcp_invocation
+        - approval
+        - tool_bridge
+    id:
+      type: string
+      format: uuid
+      description: "Domain primary key: chat_runs.id / workspace_jobs.id / mcp_invocations.id / approval_requests.request_id"
+    sessionId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    workspaceId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    runId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    status:
+      type: string
+      description: Native domain status/state vocabulary (unknown values are displayed as recorded)
+    summary:
+      type:
+        - string
+        - "null"
+      description: "Non-sensitive list title: chat_run → model, mcp_invocation → tool name, approval → tool, workspace_job →
+        null, tool_bridge → tool_search / tool_call / tool_call_rejected"
+    source:
+      type:
+        - string
+        - "null"
+      description: "Native provenance column: chat_runs.origin / workspace_jobs.source / mcp_invocations.source /
+        approval_requests.origin / tool_bridge constant"
+    searchQueryHash:
+      type:
+        - string
+        - "null"
+      description: "task-2235: tool_bridge search digest only; the raw query never leaves CP."
+    errorCode:
+      type:
+        - string
+        - "null"
+    scope:
+      type:
+        - string
+        - "null"
+      description: workspace_job scope (run/session/workspace)
+    cancelReason:
+      type:
+        - string
+        - "null"
+    toolCallId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    approvalRequestId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    terminalOutcome:
+      type:
+        - string
+        - "null"
+      description: chat_run terminal outcome; null for other types
+    createdAt:
+      type: string
+      format: date-time
+      readOnly: true
+    startedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      readOnly: true
+    finishedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      readOnly: true
+    policy:
+      $ref: "#/SafePolicySummary"
+      description: Safe verdict snapshot on mcp_invocation/approval details; omitted when the stored snapshot is unreadable
+        (never guessed).
+    approved:
+      type:
+        - boolean
+        - "null"
+      description: Approval detail only.
+    decisionKind:
+      type:
+        - string
+        - "null"
+      description: Approval detail only.
+AuditTimelineEvent:
+  type: object
+  required:
+    - sequence
+    - eventType
+    - createdAt
+  description: Uniform projection of one row of the four append-only history tables (chat_run_history /
+    workspace_job_history / mcp_dispatch_history / approval_history). Columns a source table does not have are omitted —
+    workspace_job_history has no actor_type, approval_history carries approved/decisionKind instead — and the free-form
+    `payload` TEXT column is never projected.
+  properties:
+    sequence:
+      type: integer
+      format: int64
+      readOnly: true
+    eventType:
+      type: string
+      description: Native event vocabulary (terminal/cancel/recovery/restore,
+        start/running/settle/cancel/orphaned/interrupted, invocation.*/attempt.*,
+        requested/dispatching/decided/expired/dispatch_unknown)
+    fromStatus:
+      type:
+        - string
+        - "null"
+    toStatus:
+      type:
+        - string
+        - "null"
+    actorType:
+      type:
+        - string
+        - "null"
+    terminalOutcome:
+      type:
+        - string
+        - "null"
+      description: chat_run_history only
+    cancelReason:
+      type:
+        - string
+        - "null"
+      description: workspace_job_history only
+    errorCode:
+      type:
+        - string
+        - "null"
+    attemptId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: mcp_dispatch_history only
+    approved:
+      type:
+        - boolean
+        - "null"
+      description: approval_history only
+    decisionKind:
+      type:
+        - string
+        - "null"
+      description: approval_history only
+    createdAt:
+      type: string
+      format: date-time
+      readOnly: true
+AuditAttempt:
+  type: object
+  required:
+    - id
+    - stage
+    - status
+  description: Owner-facing attempt projection of an mcp_invocation detail; no httpStatus, no resultRef.
+  properties:
+    id:
+      type: string
+      format: uuid
+      readOnly: true
+    invocationId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      readOnly: true
+    stage:
+      type: string
+      readOnly: true
+    retryNo:
+      type:
+        - integer
+        - "null"
+      readOnly: true
+    module:
+      type:
+        - string
+        - "null"
+      readOnly: true
+    status:
+      type: string
+      enum:
+        - started
+        - succeeded
+        - failed
+        - timed_out
+        - cancelled
+        - unknown
+        - late_confirmed
+      readOnly: true
+    errorCode:
+      type:
+        - string
+        - "null"
+      readOnly: true
+    durationMs:
+      type:
+        - integer
+        - "null"
+      readOnly: true
+    startedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      readOnly: true
+    finishedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      readOnly: true

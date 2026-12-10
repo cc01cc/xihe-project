@@ -1,0 +1,654 @@
+CalendarViewKind:
+  type: string
+  enum:
+    - schedule
+    - actual
+CalendarAvailability:
+  type: string
+  enum:
+    - free
+    - busy
+    - tentative
+CalendarDisturbance:
+  type: string
+  enum:
+    - silent
+    - async
+    - urgent
+    - live
+CalendarAgentQuestionPolicy:
+  type: string
+  enum:
+    - allowed
+    - async_only
+    - blocked
+CalendarVisibility:
+  type: string
+  enum:
+    - private
+    - workspace
+CalendarParticipant:
+  type: object
+  required:
+    - type
+    - id
+  properties:
+    type:
+      type: string
+      enum:
+        - human
+        - agent
+    id:
+      type: string
+    label:
+      type:
+        - string
+        - "null"
+CalendarRef:
+  type: object
+  required:
+    - type
+    - id
+  properties:
+    type:
+      type: string
+    id:
+      type: string
+CalendarTimeVisibility:
+  type: string
+  enum:
+    - none
+    - busy_only
+    - time_title
+    - full_details
+  description: |
+    The time axis of calendar visibility. `none` hides the block entirely; `busy_only`
+    exposes only the busy/free interval; `time_title` adds the title; `full_details` allows
+    the detail-field flags to decide field by field.
+CalendarAudience:
+  type: string
+  enum:
+    - owner
+    - explicit
+    - workspace
+    - org_subtree
+    - org_ancestors
+    - instance_admin
+CalendarVisibilityDetails:
+  type: object
+  additionalProperties: false
+  description: Field-level detail visibility; a false field is projected as null/empty.
+  properties:
+    title:
+      type: boolean
+    description:
+      type: boolean
+    participants:
+      type: boolean
+    refs:
+      type: boolean
+    conclusion:
+      type: boolean
+CalendarVisibilityManagement:
+  type: object
+  additionalProperties: false
+  properties:
+    readDetails:
+      type: boolean
+    writeEvents:
+      type: boolean
+    manage:
+      type: boolean
+    cancel:
+      type: boolean
+CalendarVisibilitySettings:
+  type: object
+  additionalProperties: false
+  description: |
+    The resolved three-axis visibility of one calendar or occurrence: time visibility,
+    detail-field visibility, and management rights. `audiences` names the groups the
+    calendar is shared with; `explicitPrincipals` names individual principals.
+  required:
+    - timeVisibility
+    - details
+    - management
+    - audiences
+    - explicitPrincipals
+  properties:
+    timeVisibility:
+      $ref: "#/CalendarTimeVisibility"
+    details:
+      $ref: "#/CalendarVisibilityDetails"
+    management:
+      $ref: "#/CalendarVisibilityManagement"
+    audiences:
+      type: array
+      items:
+        $ref: "#/CalendarAudience"
+    explicitPrincipals:
+      type: array
+      items:
+        type: string
+        format: uuid
+CalendarVisibilityOverride:
+  type: object
+  additionalProperties: false
+  description: |
+    Event-level override. Every field is optional; null inherits the calendar default and an
+    explicitly empty `audiences` removes all sharing. The resolved value may only narrow the
+    calendar default. Management rights have no event-level override.
+  properties:
+    timeVisibility:
+      $ref: "#/CalendarTimeVisibility"
+    details:
+      $ref: "#/CalendarVisibilityDetails"
+    audiences:
+      type: array
+      items:
+        $ref: "#/CalendarAudience"
+CalendarView:
+  type: object
+  additionalProperties: false
+  description: |
+    task-1856: one identity-bearing calendar. The owner principal is a human or an Agent;
+    `workspaceId` is a sharing/filter scope only, never the owner. `accessGroup` is the
+    caller's relationship (`mine` / `agent` / `member`) and drives the left-side grouping.
+  required:
+    - id
+    - ownerPrincipalKind
+    - ownerPrincipalId
+    - workspaceId
+    - name
+    - timezone
+    - visibilityDefault
+    - effectiveVisibility
+    - accessGroup
+    - detailsVisible
+    - writeEvents
+    - manageCalendar
+    - cancelEvents
+    - defaultCalendar
+    - status
+    - createdAt
+    - updatedAt
+  properties:
+    id:
+      type: string
+      format: uuid
+    ownerPrincipalKind:
+      type: string
+      enum:
+        - human
+        - agent
+    ownerPrincipalId:
+      type: string
+      format: uuid
+    workspaceId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Sharing/filter scope only; the owner is always a principal.
+    name:
+      type: string
+    timezone:
+      type: string
+    visibilityDefault:
+      $ref: "#/CalendarVisibilitySettings"
+    effectiveVisibility:
+      $ref: "#/CalendarVisibilitySettings"
+    accessGroup:
+      type: string
+      enum:
+        - mine
+        - agent
+        - member
+    detailsVisible:
+      type: boolean
+    writeEvents:
+      type: boolean
+    manageCalendar:
+      type: boolean
+    cancelEvents:
+      type: boolean
+    defaultCalendar:
+      type: boolean
+    status:
+      type: string
+      enum:
+        - active
+        - archived
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+CalendarCreateRequest:
+  type: object
+  required:
+    - view
+    - title
+    - startsAt
+    - endsAt
+    - availability
+    - disturbance
+    - agentQuestionPolicy
+    - visibility
+  properties:
+    workspaceId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    calendarId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: |
+        task-1856: write the occurrence to this identity-bearing calendar. Omitted means the
+        caller's default calendar. A human may only write to the caller's human calendar; an
+        Agent may only write to its own Agent calendar.
+    view:
+      $ref: "#/CalendarViewKind"
+    title:
+      type: string
+      maxLength: 200
+    description:
+      type:
+        - string
+        - "null"
+      maxLength: 20000
+    startsAt:
+      type: string
+      format: date-time
+    endsAt:
+      type: string
+      format: date-time
+    timezone:
+      type: string
+      maxLength: 64
+    availability:
+      $ref: "#/CalendarAvailability"
+    disturbance:
+      $ref: "#/CalendarDisturbance"
+    agentQuestionPolicy:
+      $ref: "#/CalendarAgentQuestionPolicy"
+    visibility:
+      $ref: "#/CalendarVisibility"
+    visibilityOverride:
+      oneOf:
+        - $ref: "#/CalendarVisibilityOverride"
+        - type: "null"
+      description: |
+        Event-level visibility. Null fields inherit the calendar default; the resolved
+        value may only narrow that default, never widen it.
+    occurrenceKey:
+      type:
+        - string
+        - "null"
+      maxLength: 200
+    scheduledTaskId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    linkedRunId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    participants:
+      type: array
+      maxItems: 50
+      items:
+        $ref: "#/CalendarParticipant"
+    refs:
+      type: array
+      maxItems: 100
+      items:
+        $ref: "#/CalendarRef"
+    conclusion:
+      type:
+        - string
+        - "null"
+      maxLength: 20000
+    preparationEnabled:
+      type: boolean
+CalendarPatchRequest:
+  type: object
+  required:
+    - action
+    - expectedRevision
+  properties:
+    action:
+      type: string
+      enum:
+        - accept
+        - decline
+        - cancel
+        - reschedule
+    expectedRevision:
+      type: integer
+      format: int64
+    startsAt:
+      type: string
+      format: date-time
+    endsAt:
+      type: string
+      format: date-time
+    timezone:
+      type: string
+CalendarVisibilityRequest:
+  type: object
+  additionalProperties: false
+  description: |
+    task-1856: a calendar-visibility write body. Omitted or null fields are normalized
+    server-side; `details` and `management` are explicit booleans rather than a single
+    all-or-nothing flag. An explicit empty `audiences` removes all sharing.
+  properties:
+    timeVisibility:
+      oneOf:
+        - $ref: "#/CalendarTimeVisibility"
+        - type: "null"
+    details:
+      oneOf:
+        - $ref: "#/CalendarVisibilityDetails"
+        - type: "null"
+    management:
+      oneOf:
+        - $ref: "#/CalendarVisibilityManagement"
+        - type: "null"
+    audiences:
+      type:
+        - array
+        - "null"
+      items:
+        $ref: "#/CalendarAudience"
+    explicitPrincipals:
+      type:
+        - array
+        - "null"
+      items:
+        type: string
+        format: uuid
+CalendarSubjectCreateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - ownerPrincipalKind
+    - ownerPrincipalId
+    - name
+    - visibility
+  description: |
+    task-1856: create one identity-bearing calendar. A human may only create its own
+    calendar; only the Agent owner may create an Agent calendar. The first calendar
+    for a principal becomes its default.
+  properties:
+    ownerPrincipalKind:
+      type: string
+      enum:
+        - human
+        - agent
+    ownerPrincipalId:
+      type: string
+      format: uuid
+    workspaceId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Optional sharing/filter scope; must be readable by the caller.
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+    timezone:
+      type:
+        - string
+        - "null"
+      maxLength: 64
+      default: UTC
+      description: IANA zone; blank or null means UTC.
+    visibility:
+      $ref: "#/CalendarVisibilityRequest"
+CalendarSubjectPatchRequest:
+  type: object
+  additionalProperties: false
+  description: |
+    task-1856: only a calendar manager may update these fields. Omitted or null
+    fields keep their current value, so an empty object is a no-op accepted by the
+    server. Owner identity is immutable.
+  properties:
+    name:
+      type:
+        - string
+        - "null"
+      minLength: 1
+      maxLength: 200
+    timezone:
+      type:
+        - string
+        - "null"
+      maxLength: 64
+    visibility:
+      oneOf:
+        - $ref: "#/CalendarVisibilityRequest"
+        - type: "null"
+CalendarEventView:
+  type: object
+  required:
+    - id
+    - ownerUserId
+    - view
+    - status
+    - title
+    - startsAt
+    - endsAt
+    - timezone
+    - availability
+    - disturbance
+    - agentQuestionPolicy
+    - visibility
+    - occurrenceKey
+    - participants
+    - refs
+    - preparationEnabled
+    - revision
+    - calendarId
+    - masked
+    - effectiveVisibility
+  properties:
+    id:
+      type: string
+      format: uuid
+    workspaceId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    calendarId:
+      type: string
+      format: uuid
+      description: task-1856 identity-bearing calendar this occurrence belongs to.
+    ownerUserId:
+      type: string
+      format: uuid
+    creatorType:
+      type: string
+      enum:
+        - human
+        - agent
+    createdByUserId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    createdByAgentPrincipalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    view:
+      $ref: "#/CalendarViewKind"
+    status:
+      type: string
+      enum:
+        - proposed
+        - accepted
+        - declined
+        - cancelled
+        - confirmed
+    title:
+      type: string
+    description:
+      type:
+        - string
+        - "null"
+    startsAt:
+      type: string
+      format: date-time
+    endsAt:
+      type: string
+      format: date-time
+    timezone:
+      type: string
+    availability:
+      $ref: "#/CalendarAvailability"
+    disturbance:
+      $ref: "#/CalendarDisturbance"
+    agentQuestionPolicy:
+      $ref: "#/CalendarAgentQuestionPolicy"
+    visibility:
+      $ref: "#/CalendarVisibility"
+    occurrenceKey:
+      type: string
+    participants:
+      type: array
+      items:
+        $ref: "#/CalendarParticipant"
+    refs:
+      type: array
+      items:
+        $ref: "#/CalendarRef"
+    scheduledTaskId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    linkedRunId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    conclusion:
+      type:
+        - string
+        - "null"
+    actualSource:
+      type:
+        - string
+        - "null"
+      enum:
+        - human_confirmed
+        - agent_reported
+        - linked_run
+        - system_observed
+        - null
+      description: |
+        Provenance of an actual occurrence, never its admission rule. All four values are
+        readable in the actual view. A `linkedRunId` always yields `linked_run`, regardless
+        of who authored the row. `human_confirmed` means the owner authored an unlinked
+        record and is the only source with `confirmedByUserId`/`confirmedAt`;
+        `agent_reported` means an Agent observed an unlinked record; `linked_run` is
+        materialized from a Run; `system_observed` is recorded by a CP-owned system path.
+        None of the non-human sources claims human presence.
+    confirmedByUserId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    confirmedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    preparationEnabled:
+      type: boolean
+    revision:
+      type: integer
+      format: int64
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    masked:
+      type: boolean
+      description: |
+        True when the effective visibility exposes only the time block. In that case title,
+        description, participants, refs, conclusion, scheduledTaskId and linkedRunId are
+        null/empty, and `maskedReason` explains why.
+    maskedReason:
+      type:
+        - string
+        - "null"
+      enum:
+        - visibility_masked
+        - subject_partition_masked
+        - owner_metadata_only
+        - owner_content_with_consent
+        - break_glass_only
+        - owner_content_forbidden
+        - null
+      description: |
+        Null unless `masked`. `visibility_masked` is the ordinary calendar visibility
+        projection; the other values are the task-2001 subject partition/disclosure
+        reasons and are stable tokens a client may branch on.
+    effectiveVisibility:
+      $ref: "#/CalendarVisibilitySettings"
+CalendarBusyView:
+  type: object
+  required:
+    - workspaceId
+    - from
+    - to
+    - blocks
+  properties:
+    workspaceId:
+      type: string
+      format: uuid
+    from:
+      type: string
+      format: date-time
+    to:
+      type: string
+      format: date-time
+    blocks:
+      type: array
+      items:
+        type: object
+        required:
+          - ownerUserId
+          - startsAt
+          - endsAt
+          - availability
+          - masked
+        properties:
+          ownerUserId:
+            type: string
+            format: uuid
+          startsAt:
+            type: string
+            format: date-time
+          endsAt:
+            type: string
+            format: date-time
+          availability:
+            $ref: "#/CalendarAvailability"
+          masked:
+            type: boolean
+            enum:
+              - true

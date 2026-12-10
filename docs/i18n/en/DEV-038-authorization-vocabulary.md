@@ -28,7 +28,7 @@ tags:
 | Action atom | 44 | Unit of judgement (`actionClass × resource`) | Yes, intersected per level | `policy/PermissionAtomCatalog.java` |
 | Capability atom | 3 | Entry gate (management-plane admission) | Yes, but outside the intersection | `policy/PermissionAtomCatalog.java`, `policy/AuthzContext.java` |
 | Grant preset | 11 (8 base + 3 execution presets) | Materialization package (writes atoms into grants) | **No** | `policy/SystemGrantPresetCatalog.java` |
-| Resource family | 6 registered namespaces (plus the bare form, see §5) | Second axis (the prefix-matched target) | Yes, for prefix coverage | `policy/ResourceIdentity.java`, `policy/ToolFaceRegistry.java` |
+| Resource family | 7 registered namespaces (plus the bare form, see §5) | Second axis (the prefix-matched target) | Yes, for prefix coverage | `policy/ResourceIdentity.java`, `policy/ToolFaceRegistry.java` |
 
 In one sentence: **evaluation reads action atoms, capability atoms (entry gate) and resources; grant presets are materialized into grants rows only at write time.**
 
@@ -89,7 +89,7 @@ The first 8 are the base built-in presets; the last 3 were added by DSD-1500 to 
 
 ## 5. Resource families
 
-**What it is**: resources are the second axis of judgement, canonically a prefix-matchable "namespace + value" string. There are 6 registered namespaces plus the bare form, seven rows in total:
+**What it is**: resources are the second axis of judgement, canonically a prefix-matchable "namespace + value" string. There are 7 registered namespaces plus the bare form, eight rows in total:
 
 | Resource family | Shape | May enter grants | How evaluation uses it |
 |---|---|---|---|
@@ -99,6 +99,7 @@ The first 8 are the base built-in presets; the last 3 were added by DSD-1500 to 
 | Skill | `skill:<uuid>` / `skill:*` | Yes | Skill faces match by prefix |
 | MCP server | `mcp:<canonicalServerId>` / `mcp:*` | Yes | A gateway call is evaluated together with the object resource; `*` does not cover `mcp:` |
 | Agent unit | `agent-unit:<ltree path>` (`/` segments) | **No** (`EVALUATION_ONLY`) | The spawn judgement appends the caller's own unit subtree; the `tree` matcher covers descendants |
+| Agent principal | `agent:<principalId>` | **No** (`EVALUATION_ONLY`) | D-2002 principal governance boundary (ownership lives on `agent_principals`) |
 | Bare shape | bare path / URL / `*` | `*` only | Handed to the layered matcher |
 
 **Where to read**: `policy/ResourceNamespaces.java` is the single registry of namespaces, matchers and canonicalizers (created by task-830, extended with `mcp:` by task-870); `policy/ResourceIdentity.java` parses `fs:` / `phys:`; `PermissionAtomCatalog.actionResource` supplies the default `*` and the credential-class `credential:*`. Registration and matcher rules are in [DEV-037](DEV-037-authorization-model.md) §5.1; the `mcp:` channel-gate semantics are in §5.5.

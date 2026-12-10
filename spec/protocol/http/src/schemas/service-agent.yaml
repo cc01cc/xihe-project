@@ -1,0 +1,1049 @@
+AgentCheckpointOwnerRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - sessionId
+    - userId
+    - workspaceId
+  description: "BL-320 批 1: owner scope of one checkpoint thread. CP validates the triple before every read/write — a
+    checkpoint is never addressable across owners (an unrelated thread answers 404, never a 403 oracle)."
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    userId:
+      type: string
+      format: uuid
+    workspaceId:
+      type: string
+      format: uuid
+AgentCheckpointLineageRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - sessionId
+    - userId
+    - workspaceId
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    userId:
+      type: string
+      format: uuid
+    workspaceId:
+      type: string
+      format: uuid
+    sourceRunId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Run that produced the graph; recorded on the lineage and used to narrow the owner scope.
+    probeId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Probe identity when the lineage belongs to a probe run.
+    producerVersion:
+      type:
+        - string
+        - "null"
+      description: Producer checkpoint-format version (diagnostic only).
+AgentCheckpointLineageView:
+  type: object
+  additionalProperties: false
+  required:
+    - lineageId
+    - threadId
+    - sessionId
+    - schemaVersion
+    - createdAt
+  properties:
+    lineageId:
+      type: string
+      format: uuid
+    threadId:
+      type: string
+      format: uuid
+    sessionId:
+      type: string
+      format: uuid
+    sourceRunId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    probeId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    branchId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    userId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    workspaceId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    schemaVersion:
+      type: integer
+    createdAt:
+      type: string
+      format: date-time
+    producerVersion:
+      type:
+        - string
+        - "null"
+AgentCheckpointPutRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - sessionId
+    - userId
+    - workspaceId
+    - checkpointNs
+    - checkpointId
+    - payloadType
+    - payloadBase64
+  description: One serialized checkpoint. `payloadBase64` is opaque to CP (it stores bytes, it never parses graph state);
+    re-putting the same checkpointId overwrites rather than duplicating.
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    userId:
+      type: string
+      format: uuid
+    workspaceId:
+      type: string
+      format: uuid
+    checkpointNs:
+      type: string
+      description: LangGraph checkpoint namespace (empty string is valid).
+    checkpointId:
+      type: string
+      format: uuid
+    parentCheckpointId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Parent link; validated against the same thread.
+    payloadType:
+      type: string
+    payloadBase64:
+      type: string
+      contentEncoding: base64
+    metadata:
+      type:
+        - object
+        - "null"
+      additionalProperties: true
+      description: Caller metadata (step/source/…); stored as JSONB, never interpreted by CP.
+AgentCheckpointWriteValue:
+  type: object
+  additionalProperties: false
+  required:
+    - channel
+    - payloadType
+    - payloadBase64
+  properties:
+    channel:
+      type: string
+    payloadType:
+      type: string
+    payloadBase64:
+      type: string
+      contentEncoding: base64
+    writeIndex:
+      type:
+        - integer
+        - "null"
+AgentCheckpointWritesView:
+  type: object
+  additionalProperties: false
+  required:
+    - taskId
+    - channel
+    - payloadType
+    - payloadBase64
+    - writeIndex
+  properties:
+    taskId:
+      type: string
+    channel:
+      type: string
+    payloadType:
+      type: string
+    payloadBase64:
+      type: string
+      contentEncoding: base64
+    writeIndex:
+      type: integer
+AgentCheckpointPutWritesRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - sessionId
+    - userId
+    - workspaceId
+    - checkpointNs
+    - checkpointId
+    - taskId
+    - writes
+  description: "Pending writes of the checkpoint's next tasks. Idempotent per (checkpointId, taskPath, channel): a re-post
+    replaces the same write instead of appending."
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    userId:
+      type: string
+      format: uuid
+    workspaceId:
+      type: string
+      format: uuid
+    checkpointNs:
+      type: string
+    checkpointId:
+      type: string
+      format: uuid
+    taskId:
+      type: string
+    taskPath:
+      type:
+        - string
+        - "null"
+    writes:
+      type: array
+      items:
+        $ref: "#/AgentCheckpointWriteValue"
+AgentCheckpointView:
+  type: object
+  additionalProperties: false
+  required:
+    - threadId
+    - checkpointNs
+    - checkpointId
+    - payloadType
+    - payloadBase64
+    - sessionId
+    - schemaVersion
+    - createdAt
+  description: "BL-320 批 1: one stored checkpoint plus its still-pending writes. `payloadBase64` is the opaque graph
+    state; `pendingWrites` are the un-consumed writes attached to it."
+  properties:
+    threadId:
+      type: string
+      format: uuid
+    checkpointNs:
+      type: string
+    checkpointId:
+      type: string
+      format: uuid
+    parentCheckpointId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    payloadType:
+      type: string
+    payloadBase64:
+      type: string
+      contentEncoding: base64
+    lineageId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    sourceRunId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    sessionId:
+      type: string
+      format: uuid
+    branchId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    userId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    workspaceId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    schemaVersion:
+      type: integer
+    createdAt:
+      type: string
+      format: date-time
+    producerVersion:
+      type:
+        - string
+        - "null"
+    metadata:
+      type:
+        - object
+        - "null"
+      additionalProperties: true
+    pendingWrites:
+      type: array
+      items:
+        $ref: "#/AgentCheckpointWritesView"
+AgentSpawnRequest:
+  type: object
+  required:
+    - parentRunId
+    - toolCallId
+  additionalProperties: false
+  properties:
+    parentRunId:
+      type: string
+      format: uuid
+    toolCallId:
+      type: string
+      format: uuid
+      description: Canonical MCP tool-call correlation ID for the spawn invocation.
+AgentSpawnResponse:
+  type: object
+  required:
+    - sessionId
+    - runId
+    - principalId
+    - workspaceId
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    runId:
+      type: string
+      format: uuid
+    principalId:
+      type: string
+      format: uuid
+      description: Stable AgentPrincipal resolved from the durable parent Session; never taken from the request
+    workspaceId:
+      type: string
+      format: uuid
+AgentJudgeDecideRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - modelName
+    - prompt
+  properties:
+    modelProvider:
+      type:
+        - string
+        - "null"
+      description: Provider override; null means the lease carries the provider.
+    modelName:
+      type: string
+      minLength: 1
+    prompt:
+      type: string
+      minLength: 1
+      description: "CP-assembled judge prompt: CP owns the template and the Q1 input window, the Agent never builds it."
+    judgeCredentialLease:
+      type:
+        - string
+        - "null"
+      description: "One-use lease minted by CP for this hop (the provider credential itself never travels in the body).
+        Required in practice: absent/empty answers 409 PROVIDER_CREDENTIAL_LEASE_INVALID."
+AgentJudgeDecideResponse:
+  type: object
+  required:
+    - status
+    - verdictText
+    - promptTokens
+    - completionTokens
+    - latencyMs
+  properties:
+    status:
+      type: string
+      enum:
+        - ok
+    verdictText:
+      type: string
+      description: Raw judge completion text; CP parses the verdict from it (a blank text is treated as FAILED by the caller).
+    promptTokens:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+    completionTokens:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+    latencyMs:
+      type: integer
+      minimum: 0
+    requestId:
+      type:
+        - string
+        - "null"
+      description: Echo of the X-Request-Id header.
+AgentRunCancelRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    reason:
+      type: string
+      description: Free-form cancel reason; the Agent defaults to user_requested when absent.
+    workspaceId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Workspace the run belongs to; logged on the LIFECYCLE correlation line.
+AgentRunCancelResponse:
+  type: object
+  required:
+    - status
+    - runId
+  properties:
+    status:
+      type: string
+      enum:
+        - accepted
+        - unknown
+        - failed
+    runId:
+      type: string
+    code:
+      type: string
+      description: Set only when status=failed (CANCEL_FAILED).
+AgentApprovalDecisionRequest:
+  type: object
+  required:
+    - requestId
+    - approved
+  additionalProperties: false
+  properties:
+    requestId:
+      type: string
+      format: uuid
+    approved:
+      type: boolean
+    decision:
+      type: string
+      minLength: 1
+      enum:
+        - once
+        - session
+        - saved
+        - reject
+        - reject_always
+        - propagated_allow
+        - propagated_reject
+    feedback:
+      type: string
+      minLength: 1
+      maxLength: 512
+AgentApprovalDecisionResponse:
+  type: object
+  additionalProperties: false
+  description: Raw Agent response to an approval decision. CP-only decision metadata is not returned by Agent.
+  required:
+    - status
+    - requestId
+    - approved
+  properties:
+    status:
+      type: string
+      enum:
+        - accepted
+        - already_decided
+    requestId:
+      type: string
+      format: uuid
+    approved:
+      type: boolean
+AgentApprovalStatus:
+  type: object
+  additionalProperties: false
+  description: Raw Agent coordinator status. This internal response does not include the CP policy summary, CP approval
+    state, replay marker, or modeAtGrant.
+  required:
+    - status
+    - requestId
+  properties:
+    status:
+      type: string
+      enum:
+        - pending
+        - approved
+        - rejected
+        - expired
+    requestId:
+      type: string
+      format: uuid
+    runId:
+      type: string
+      format: uuid
+    sessionId:
+      type: string
+      format: uuid
+    workspaceId:
+      type: string
+      format: uuid
+    tool:
+      type: string
+    action:
+      type: string
+    details:
+      type: string
+    argumentsHash:
+      type:
+        - string
+        - "null"
+    expiresAt:
+      type: string
+      format: date-time
+    approved:
+      type:
+        - boolean
+        - "null"
+UserQuestionRespondRequest:
+  type: object
+  required:
+    - questionId
+    - sessionId
+    - runId
+    - answer
+  description: "PLAN-0660 T5.12: CP → Agent delivery of one human answer to the blocked ask_user wait. Internal only
+    (service Bearer); the browser never calls this route. A non-2xx or transport failure is fail-closed on the CP side:
+    the durable question stays pending and no answer is recorded."
+  properties:
+    questionId:
+      type: string
+      format: uuid
+      description: The durable question id (user_questions.id); the Agent matches its wait on it.
+    sessionId:
+      type: string
+      format: uuid
+    runId:
+      type: string
+      format: uuid
+      description: The root run that asked; the Agent rejects a wait it does not own.
+    answer:
+      type: string
+      description: "The human answer. Untrusted text: CP keeps it out of logs, audit detail and problem detail."
+AgentChatRequest:
+  type: object
+  required:
+    - runId
+    - sessionId
+    - content
+    - stream
+    - provider
+    - model
+    - providerConnectionId
+    - connectionRevision
+    - credentialLease
+    - contextTemplateSnapshot
+  properties:
+    runId:
+      type: string
+      format: uuid
+    sessionId:
+      type: string
+    content:
+      type: string
+    parentRunId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: "PLAN-0660 T5.16 (LD-16=A), additive and OPTIONAL: present only when CP dispatches a **spawned** run,
+        carrying the parent run id (same value as `chat_runs.parent_run_id`). A root run omits the key entirely, so a
+        pre-T5.16 reader stays compatible. The Agent uses it as the root-run gate: `ask_user` refuses a child run at the
+        door with `code=SUBAGENT_QUESTION_REFUSED` before publishing anything."
+    pathMentions:
+      type: array
+      description: |
+        PLAN-0635 M2: additive and OPTIONAL — absent when the user message `@`-mentions no
+        workspace path. CP resolves `@文件/目录` tokens (participant-first: a token the session
+        roster already resolves is never a path; path rules reuse PLAN-0627's normalizer, and
+        reads reuse the ordinary read_file/list_directory policy) and hands the Agent the
+        targets. The Agent owns token counting and the run-scoped injection ledger; CP only
+        bounds each read at 64 KiB and flags `truncated` so the model is told the body is
+        partial. `kind=directory` carries bounded top-level entry names, not a file body.
+      items:
+        type: object
+        required:
+          - path
+          - kind
+        properties:
+          path:
+            type: string
+            description: Workspace-relative normalized path.
+          kind:
+            type: string
+            enum:
+              - file
+              - directory
+          content:
+            type: string
+            description: Bounded body (file) or newline-joined entry names (directory).
+          truncated:
+            type: boolean
+            description: CP cut the read at 64 KiB or the listing at its entry cap.
+    instructions:
+      type: string
+      minLength: 1
+      description: CP-authorized nonempty Agent baseline only. Missing/blank/non-string values fail before lease redemption or
+        Chat provider dispatch with BASELINE_UNAUTHORIZED; no process-level fallback. AgentPrincipal IDs and permission
+        snapshots are forbidden on this wire.
+    contextTemplateSnapshot:
+      $ref: "#/ContextTemplateSnapshot"
+    rag_context:
+      type: string
+      description: CP-retrieved, already-rendered RAG context for API-native templates using ${xh.rag_context}. The Agent
+        never queries vectors, provider models, or an embedding credential; CP owns retrieval and provider dispatch.
+    componentSources:
+      type: object
+      additionalProperties:
+        $ref: "#/ContextComponentSource"
+    stream:
+      type: boolean
+      default: true
+    provider:
+      type: string
+    model:
+      type: string
+    toolMode:
+      type: string
+      enum:
+        - none
+        - workspace
+      default: none
+    credentialLease:
+      type: string
+      writeOnly: true
+    providerConnectionId:
+      type: string
+      format: uuid
+    connectionRevision:
+      type: integer
+      minimum: 1
+    userOverrides:
+      type: object
+      additionalProperties:
+        type: object
+        additionalProperties:
+          type: string
+      description: "PLAN-0307 T2.7: run-scoped user-layer entries resolved by CP for Agent-consumed domains (model-config,
+        agent-profile). Env-locked keys are omitted; Agent merges pulled effective -> user -> workspace without side
+        effects. Layer concepts never cross this boundary."
+    workspaceOverrides:
+      type: object
+      additionalProperties:
+        type: object
+        additionalProperties:
+          type: string
+      description: "PLAN-0307 T2.7: run-scoped workspace-layer entries resolved by CP (same contract as userOverrides;
+        workspace wins over user)."
+    toolWaits:
+      type: object
+      additionalProperties:
+        type: integer
+        minimum: 1
+      description: "PLAN-0308 M1 (spec S2.1): CP-computed final Agent wait per tool (budget + 4s margin). The Agent only
+        consumes it; it never computes."
+    toolWaitOrigins:
+      type: object
+      additionalProperties:
+        type: string
+        enum:
+          - per-call
+          - config
+      description: "PLAN-0308 M1: value nature per tool. `per-call` makes the Agent use the delivered wait even when its own
+        XIHE_MCP_TOOL_TIMEOUT_S env is set (decision #27)."
+    systemToolWait:
+      type: number
+      description: "PLAN-0308 M1: the single Agent wait covering all system tools (from the agent-config.systemToolTimeoutS
+        config key); delivered without the per-tool map so cold caches still get a value."
+    toolTimeouts:
+      type: object
+      additionalProperties:
+        type: integer
+        minimum: 1
+        maximum: 30
+      description: "PLAN-0308 T1.9: raw per-call values (already validated by CP). The Agent attaches them per tool call as
+        the inbound header X-Xihe-Tool-Timeout-Per-Call; CP validates again and forwards with valueOrigin=per-call."
+    budgetCoverage:
+      type: string
+      enum:
+        - full
+        - partial
+      description: "PLAN-0308 M1 (decision #23): `partial` when the CP tool→server cache was cold at payload time, so some
+        tools have no per-tool wait entry."
+    attachments:
+      type: array
+      items:
+        type: object
+        additionalProperties: true
+    continuation:
+      $ref: "#/AgentChatContinuation"
+AgentChatContinuation:
+  type: object
+  additionalProperties: false
+  description: CP-authenticated internal continuation descriptor. It is derived from locked ChatRun/checkpoint/lineage
+    records and is never accepted from or returned to a public caller. completedToolCallIds contains only bounded opaque
+    originating IDs; Agent must match each against a checkpoint-safe ToolMessage before graph execution, and must fail
+    closed on any mismatch.
+  required:
+    - mode
+    - sourceRunId
+    - continuationRunId
+    - lineageId
+    - threadId
+    - checkpointId
+    - eventSequence
+    - branchId
+    - completedToolCallIds
+  properties:
+    mode:
+      type: string
+      enum:
+        - resume_pending
+        - append_user_turn
+    sourceRunId:
+      type: string
+      format: uuid
+    continuationRunId:
+      type: string
+      format: uuid
+    lineageId:
+      type: string
+      format: uuid
+    threadId:
+      type: string
+      format: uuid
+    checkpointId:
+      type: string
+      minLength: 1
+      maxLength: 128
+    eventSequence:
+      type: integer
+      minimum: 0
+    branchId:
+      type: string
+      format: uuid
+    completedToolCallIds:
+      type: array
+      maxItems: 8192
+      items:
+        type: string
+        minLength: 1
+        maxLength: 128
+ContextTemplateSnapshot:
+  type: object
+  description: Exact admission snapshot; the historical carrier field name is retained, but legacy Markdown snapshots are
+    audit-only.
+  required:
+    - layer
+    - templateId
+    - version
+    - source
+    - template
+    - providerConnectionId
+    - connectionRevision
+    - apiTypeId
+    - apiTypeVersion
+    - connectionKey
+    - connectionScope
+  properties:
+    layer:
+      type: string
+      enum:
+        - instance
+        - user
+        - workspace
+        - workspace-default
+    templateId:
+      type: string
+      format: uuid
+    version:
+      type: integer
+      minimum: 1
+    source:
+      type: string
+    template:
+      $ref: ./common.yaml#/ApiRequestTemplate
+    providerConnectionId:
+      type: string
+      format: uuid
+    connectionRevision:
+      type: integer
+      minimum: 1
+    apiTypeId:
+      type: string
+    apiTypeVersion:
+      type: integer
+      minimum: 1
+    connectionKey:
+      type: string
+    connectionScope:
+      type: string
+      enum:
+        - USER
+        - WORKSPACE
+        - INSTANCE
+        - SYSTEM
+  additionalProperties: false
+ContextComponentSource:
+  type: object
+  required:
+    - status
+    - source
+    - truncated
+    - diagnostics
+  description: "One per-run component source document, keyed by template instanceId. Two shapes share this schema,
+    discriminated by `source`: the listing variant (runtime_workspace / agents_md_tree / skill_bindings) carries
+    `items`; the memory variant (agent_memory, PLAN-0629 M1-4/M1-5) carries `entries` plus the bounds CP applied. The
+    Agent renders `${xh.skill_catalog}` from the first and `${xh.agent_memory}` from the second."
+  properties:
+    status:
+      type: string
+      enum:
+        - ready
+        - empty
+        - missing
+        - unavailable
+        - unknown
+        - truncated
+        - failed
+        - approval_required
+    source:
+      type: string
+      description: "Source-kind identifier: runtime_workspace | agents_md_tree | skill_bindings | agent_memory."
+    items:
+      type: array
+      items:
+        type: string
+      description: "Listing variant only: workspace-relative paths (tree) or already-rendered listing lines (skills); no file
+        contents."
+    entries:
+      type: array
+      description: "Memory variant only (source=agent_memory): the active rows CP selected for exactly this (principal,
+        workspace) pair, already ordered pinned -> profile -> freshest. `candidate` and soft-deleted rows never appear."
+      items:
+        $ref: "#/AgentMemoryComponentEntry"
+    maxEntries:
+      type: integer
+      minimum: 1
+      description: "Memory variant: entry cap CP applied to this document."
+    maxTokens:
+      type: integer
+      minimum: 1
+      description: "Memory variant: token cap CP applied, using the shared chars/2 estimate."
+    usedTokens:
+      type: integer
+      minimum: 0
+      description: "Memory variant: tokens CP counted for the returned entries."
+    truncated:
+      type: boolean
+    diagnostics:
+      type: array
+      items:
+        type: string
+  additionalProperties: false
+AgentMemoryComponentEntry:
+  type: object
+  required:
+    - type
+    - pinned
+    - updatedAt
+    - content
+    - tokens
+  description: One memory row inside a component source document (PLAN-0629). Selection/ordering is CP-owned; the Agent
+    only renders and charges it.
+  properties:
+    type:
+      type: string
+      enum:
+        - profile
+        - fact
+    pinned:
+      type: boolean
+    updatedAt:
+      type: string
+      description: ISO-8601 instant as stored by CP.
+    content:
+      type: string
+      description: Normalized stored text (<= 8000 chars by DB CHECK); rendering/truncation is the Agent renderer's job.
+    tokens:
+      type: integer
+      minimum: 0
+      description: CP estimate (chars/2) so both sides charge the same number.
+  additionalProperties: false
+AgentSummarizeRequest:
+  type: object
+  required:
+    - credentialLease
+    - text
+  description: "PLAN-0354 spec §8: CP → Agent summary hop. CP issues a short (2 min TTL) provider credential lease and
+    strips [Constraints] from priorSummary (I3); the Agent redeems the lease and clamps output tokens to
+    min(config.maxTokens, 2048). maxOutputTokens is not a request field."
+  properties:
+    sessionId:
+      type: string
+    runId:
+      type: string
+      description: Empty for manual compaction (CP passes runId=null).
+    provider:
+      type: string
+    model:
+      type: string
+    credentialLease:
+      type: string
+      writeOnly: true
+    providerConnectionId:
+      type: string
+      format: uuid
+    connectionRevision:
+      type: integer
+      minimum: 1
+    text:
+      type: string
+      description: "role: content lines bounded by CP (per-message 4000 chars, pruneWindowChars budget; oldest dropped with an
+        explicit omitted marker)."
+    priorSummary:
+      type: string
+      description: Previous sectioned summary with [Constraints] stripped by CP.
+    workspaceId:
+      type: string
+      format: uuid
+      description: "PLAN-0590: run workspace identity; the Agent uses it (with userId) to resolve the request-scoped config
+        snapshot. Optional — absent identity degrades to code defaults."
+    userId:
+      type: string
+      format: uuid
+      description: "PLAN-0590: run user identity for the request-scoped config snapshot. Optional."
+AgentSummarizeResponse:
+  type: object
+  required:
+    - summary
+    - usage
+  properties:
+    summary:
+      type: string
+      description: Six sectioned summary ([Goal]/[Work State]/[Next Move]/[Files&Artifacts]/[Errors]/[Recent]); never carries
+        [Constraints] (CP appends the code-extracted section).
+    usage:
+      type: object
+      additionalProperties: true
+      description: "0343-named usage: inputTokens/outputTokens/totalTokens/estimatedInputTokens/source
+        (real|estimated|fallback)/model (provider/model). Chat additionally carries cacheReadInputTokens and
+        providerUnknownFields (PLAN-0416: estimatedInputTokens is the serialized native request body of the dispatched
+        steps; a provider counter that was never returned is omitted and listed in providerUnknownFields instead of
+        being reported as 0)."
+HarnessHistoryInternalReadResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - contextEligible
+    - isInjected
+    - detail
+  properties:
+    contextEligible:
+      type: boolean
+      enum:
+        - true
+    isInjected:
+      type: boolean
+      enum:
+        - true
+    detail:
+      $ref: ./common.yaml#/HarnessHistorySessionDetail
+ToolBridgeEvent:
+  type: object
+  additionalProperties: false
+  required:
+    - event
+    - result
+  properties:
+    event:
+      type: string
+      enum:
+        - tool_search
+        - tool_call
+    result:
+      type: string
+      enum:
+        - ok
+        - rejected
+    toolName:
+      type:
+        - string
+        - "null"
+      maxLength: 128
+    namespace:
+      type:
+        - string
+        - "null"
+      maxLength: 64
+    risk:
+      type:
+        - string
+        - "null"
+      maxLength: 16
+    schemaFingerprint:
+      type:
+        - string
+        - "null"
+      maxLength: 64
+    queryHash:
+      type:
+        - string
+        - "null"
+      maxLength: 64
+    queryLength:
+      type:
+        - integer
+        - "null"
+    matchCount:
+      type:
+        - integer
+        - "null"
+    candidateCount:
+      type:
+        - integer
+        - "null"
+    reason:
+      type:
+        - string
+        - "null"
+      maxLength: 128
+ToolBridgeAuditResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - status
+    - id
+  properties:
+    status:
+      type: string
+    id:
+      type: string
+      format: uuid

@@ -1,0 +1,1445 @@
+McpBudgetCapInput:
+  type: object
+  additionalProperties: false
+  required:
+    - scopeKind
+    - serverName
+  properties:
+    scopeKind:
+      type: string
+      enum:
+        - instance
+        - workspace
+        - session
+        - run
+    scopeId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Omit for instance; required for workspace/session/run.
+    serverName:
+      type: string
+      minLength: 1
+      maxLength: 255
+    maxCalls:
+      type:
+        - integer
+        - "null"
+      format: int64
+      minimum: 0
+    maxTokens:
+      type:
+        - integer
+        - "null"
+      format: int64
+      minimum: 0
+      description: "Always refused: MCP calls expose no token usage. Use maxCalls or maxBytes."
+    maxBytes:
+      type:
+        - integer
+        - "null"
+      format: int64
+      minimum: 0
+    softPct:
+      type: integer
+      minimum: 0
+      maximum: 100
+      default: 80
+    period:
+      type:
+        - string
+        - "null"
+      enum:
+        - day
+        - month
+        - null
+      description: Instance scope only; defaults to month.
+    depthLimit:
+      type:
+        - integer
+        - "null"
+      minimum: 1
+      description: Instance scope only; defaults to the resolver limit.
+    runFanoutLimit:
+      type:
+        - integer
+        - "null"
+      minimum: 1
+      description: Instance scope only; defaults to the resolver limit.
+McpBudgetCapView:
+  allOf:
+    - $ref: "#/McpBudgetCapInput"
+    - type: object
+      required:
+        - matchedLiveServer
+        - softPct
+        - period
+        - depthLimit
+        - runFanoutLimit
+      properties:
+        matchedLiveServer:
+          type: boolean
+        period:
+          type:
+            - string
+            - "null"
+        depthLimit:
+          type:
+            - integer
+            - "null"
+        runFanoutLimit:
+          type:
+            - integer
+            - "null"
+McpBudgetSnapshotMetric:
+  type: object
+  additionalProperties: false
+  required:
+    - used
+    - configured
+    - effective
+    - remaining
+    - sourceLayer
+  properties:
+    used:
+      type: integer
+      format: int64
+      minimum: 0
+    configured:
+      type:
+        - integer
+        - "null"
+      format: int64
+      minimum: 0
+    effective:
+      type:
+        - integer
+        - "null"
+      format: int64
+      minimum: 0
+    remaining:
+      type:
+        - integer
+        - "null"
+      format: int64
+      description: effective - used; null when no effective cap exists.
+    sourceLayer:
+      type:
+        - string
+        - "null"
+      description: The layer that produced the effective value.
+McpBudgetSnapshotLayer:
+  type: object
+  additionalProperties: false
+  required:
+    - kind
+    - scopeId
+    - serverName
+    - calls
+    - bytes
+    - softPct
+    - softThresholdTriggered
+    - period
+    - windowStart
+    - depthLimit
+    - runFanoutLimit
+  properties:
+    kind:
+      type: string
+      enum:
+        - instance
+        - workspace
+        - session
+        - run
+    scopeId:
+      type: string
+    serverName:
+      type: string
+    calls:
+      $ref: "#/McpBudgetSnapshotMetric"
+    bytes:
+      $ref: "#/McpBudgetSnapshotMetric"
+    softPct:
+      type: integer
+      minimum: 0
+      maximum: 100
+    softThresholdTriggered:
+      type: boolean
+    period:
+      type: string
+      enum:
+        - day
+        - month
+    windowStart:
+      type: string
+      format: date-time
+    depthLimit:
+      type: integer
+      minimum: 1
+    runFanoutLimit:
+      type: integer
+      minimum: 1
+McpBudgetSnapshot:
+  type: object
+  additionalProperties: false
+  required:
+    - serverName
+    - period
+    - windowStart
+    - depthLimit
+    - runFanoutLimit
+    - layers
+  properties:
+    serverName:
+      type: string
+    period:
+      type: string
+      enum:
+        - day
+        - month
+    windowStart:
+      type: string
+      format: date-time
+    depthLimit:
+      type: integer
+      minimum: 1
+    runFanoutLimit:
+      type: integer
+      minimum: 1
+    layers:
+      type: array
+      items:
+        $ref: "#/McpBudgetSnapshotLayer"
+McpBudgetCapExceededProblem:
+  type: object
+  description: 429 MCP_BUDGET_CAP_EXCEEDED (task-1524, DEV-018 §5.1). The refusal names the layer that is at its cap;
+    used/cap/remaining refer to the metric that overflowed, while usage carries all three dimensions for the same node.
+    The rejected call is still written to mcp_budget_entries with outcome=rejected and cap_level set.
+  allOf:
+    - $ref: ./common.yaml#/ProblemDetails
+    - type: object
+      required:
+        - code
+        - serverName
+        - level
+        - scopeId
+        - metric
+        - used
+        - cap
+        - remaining
+        - windowStart
+      properties:
+        code:
+          type: string
+          enum:
+            - MCP_BUDGET_CAP_EXCEEDED
+        serverName:
+          type: string
+        level:
+          type: string
+          enum:
+            - instance
+            - workspace
+            - session
+            - run
+        scopeId:
+          type: string
+          description: "instance: the server name; workspace/session/run: the scope UUID."
+        metric:
+          type: string
+          enum:
+            - calls
+            - tokens
+            - bytes
+        used:
+          type: integer
+          format: int64
+        cap:
+          type: integer
+          format: int64
+        remaining:
+          type: integer
+          format: int64
+          description: cap - used; negative when a cap was lowered under existing usage.
+        windowStart:
+          type: string
+          format: date-time
+        estimate:
+          type: object
+          properties:
+            calls:
+              type: integer
+              format: int64
+            tokens:
+              type: integer
+              format: int64
+            bytes:
+              type: integer
+              format: int64
+        usage:
+          type: object
+          properties:
+            calls:
+              $ref: "#/McpBudgetMetricUsage"
+            tokens:
+              $ref: "#/McpBudgetMetricUsage"
+            bytes:
+              $ref: "#/McpBudgetMetricUsage"
+McpBudgetMetricUsage:
+  type: object
+  required:
+    - used
+  properties:
+    used:
+      type: integer
+      format: int64
+    cap:
+      type:
+        - integer
+        - "null"
+      format: int64
+      description: Null when this dimension is unbounded at this layer.
+    remaining:
+      type:
+        - integer
+        - "null"
+      format: int64
+InstanceMcpServerList:
+  type: object
+  required:
+    - servers
+    - count
+  properties:
+    servers:
+      type: array
+      items:
+        $ref: "#/InstanceMcpServer"
+    count:
+      type: integer
+InstanceMcpProbeResult:
+  type: object
+  required:
+    - name
+    - result
+    - checkedAt
+  properties:
+    name:
+      type: string
+    result:
+      type: string
+      enum:
+        - ready
+        - credential_required
+        - unreachable
+    status:
+      type:
+        - integer
+        - "null"
+      description: Upstream HTTP status when a response was received.
+    detail:
+      type:
+        - string
+        - "null"
+      description: Short reason for a non-ready result; never carries response content or secrets.
+    checkedAt:
+      type: string
+      format: date-time
+WorkspaceMcpSettings:
+  type: object
+  description: |
+    task-1504: one workspace's close-list over the default-on instance MCP registry.
+    Only "turned off" names are stored, so an empty list means every instance server is
+    effective for this workspace.
+  required:
+    - disabled
+    - count
+  properties:
+    disabled:
+      type: array
+      items:
+        type: string
+      description: Registry names currently turned off for this workspace, in name order.
+    count:
+      type: integer
+WorkspaceMcpSettingsUpdate:
+  type: object
+  additionalProperties: false
+  required:
+    - disabled
+  properties:
+    disabled:
+      type: array
+      items:
+        type: string
+        maxLength: 255
+      description: Full replacement list; an empty array re-enables every instance server.
+WorkspaceMcpEffectiveServer:
+  type: object
+  description: |
+    task-1504: member-visible MCP projection. Intentionally no credentialId,
+    credentialScope, raw endpoint/url or toolAllowlist. `enabled` is always true here
+    because the list is exactly "instance enabled AND not closed by the workspace".
+    `label` falls back to the registry name (the MVP registry has no provider column).
+  required:
+    - name
+    - transport
+    - label
+    - enabled
+  properties:
+    name:
+      type: string
+      maxLength: 255
+    transport:
+      type: string
+      enum:
+        - http
+        - sse
+        - stdio
+    label:
+      type: string
+      description: Display label; registry name fallback in the MVP.
+    enabled:
+      type: boolean
+      description: Always true in the effective projection.
+WorkspaceMcpEffectiveList:
+  type: object
+  required:
+    - servers
+    - count
+  properties:
+    servers:
+      type: array
+      items:
+        $ref: "#/WorkspaceMcpEffectiveServer"
+    count:
+      type: integer
+McpServerStatusList:
+  type: object
+  description: PLAN-0366 stdio MCP session status list. Field names are the CP public camelCase mapping of the Runtime
+    SessionSnapshot wire (server_id/last_error/since_ms); `state` keeps the Runtime lowercase literals, and `sinceMs` is
+    Unix milliseconds. `executionMode` and `hostLane` are the additive task-1793 capability declaration. On
+    `windows-host` / `windows-mxc` the stdio MCP process is a Windows host child and does not enter the MXC sandbox;
+    `windows-host` path scope is advisory only. Docker stays frozen (`docker-frozen`, available false).
+  required:
+    - servers
+    - count
+  properties:
+    servers:
+      type: array
+      items:
+        type: object
+        required:
+          - serverId
+          - state
+          - attempt
+          - lastError
+          - sinceMs
+          - epoch
+        properties:
+          serverId:
+            type: string
+          state:
+            type: string
+            enum:
+              - starting
+              - ready
+              - restarting
+              - failed
+              - stopped
+          attempt:
+            type: integer
+          lastError:
+            type:
+              - string
+              - "null"
+          sinceMs:
+            type: integer
+            description: Unix milliseconds when the current state was entered
+          epoch:
+            type: integer
+            description: Session generation counter
+    count:
+      type: integer
+    executionMode:
+      type: string
+      enum:
+        - docker
+        - windows-mxc
+        - windows-host
+      description: Workspace execution mode that owns this MCP session registry.
+    hostLane:
+      type: object
+      description: Read-only process-location declaration for the stdio MCP lane. `hostProcess=true` means the MCP server is a
+        Windows host child; `entersMxcSandbox` must stay false even on `windows-mxc`. `pathScopeAdvisoryOnly` is true
+        only for the unrestricted `windows-host` mode. Docker and unknown lanes report `available=false` with a reason.
+      required:
+        - lane
+        - processHost
+        - hostProcess
+        - entersMxcSandbox
+        - pathScopeAdvisoryOnly
+        - available
+      properties:
+        lane:
+          type: string
+          enum:
+            - host
+            - mxc
+            - docker-frozen
+            - unsupported
+        processHost:
+          type: string
+          example: windows-host
+        hostProcess:
+          type: boolean
+        entersMxcSandbox:
+          type: boolean
+        pathScopeAdvisoryOnly:
+          type: boolean
+        available:
+          type: boolean
+        reason:
+          type:
+            - string
+            - "null"
+McpApprovalRequiredError:
+  type: object
+  additionalProperties: false
+  description: JSON-RPC 2.0 error frame returned with HTTP 409 by the MCP gate when no valid approval grant or session
+    fingerprint exists (PLAN-0328 T1.7/T1.9). The safe extension travels as `error.data` because MCP transports discard
+    non-JSON-RPC response bodies. The durable pending approval referenced by `approvalRequestId` is created or reused
+    (same session + tool + canonical arguments hash) before this response is emitted.
+  required:
+    - jsonrpc
+    - id
+    - error
+  properties:
+    jsonrpc:
+      type: string
+      enum:
+        - "2.0"
+    id:
+      type:
+        - integer
+        - string
+        - "null"
+      description: Echoes the JSON-RPC request id; null when the request carried none.
+    error:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - message
+        - data
+      properties:
+        code:
+          type: integer
+          enum:
+            - -32003
+        message:
+          type: string
+          enum:
+            - APPROVAL_REQUIRED
+        data:
+          $ref: "#/McpApprovalRequiredData"
+McpApprovalRequiredData:
+  type: object
+  additionalProperties: false
+  description: Safe approval extension (never contains tool arguments).
+  required:
+    - status
+    - code
+    - approvalRequestId
+    - tool
+    - expiresAt
+    - retryHeader
+  properties:
+    status:
+      type: integer
+      enum:
+        - 409
+    code:
+      type: string
+      enum:
+        - APPROVAL_REQUIRED
+    approvalRequestId:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Durable ChatApproval request id; the Agent keys its waiter on it and retries with the grant header.
+    tool:
+      type: string
+      minLength: 1
+    expiresAt:
+      type: string
+      format: date-time
+    retryHeader:
+      type: string
+      enum:
+        - X-Xihe-Approval-Request-Id
+    statusUrl:
+      type:
+        - string
+        - "null"
+      description: Run recovery route (`/api/v1/chat/runs/{runId}`) for the originating run; present only when the call
+        carried a run context. Informational for the Agent (user auth required).
+    policy:
+      $ref: ./common.yaml#/ApprovalPolicySummary
+InstanceMcpServer:
+  type: object
+  description: |
+    task-1493 / task-1676: one row of the instance MCP registry (`mcp_instance_servers`).
+    `url` is the remote endpoint; stdio rows use `command` + `args` and never a single
+    shell line. `cwd` is the installer-resolved working directory (metadata; Runtime
+    currently receives absolute command/args). The row references an existing credential
+    (`credentialId`) instead of carrying secret material. `packageId`/`packageVersion`
+    identify the installed package version when the row was created by the installer.
+  required:
+    - id
+    - name
+    - transport
+    - enabled
+    - credentialScope
+    - createdAt
+    - updatedAt
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: Immutable row id; the registry name stays the primary address.
+    name:
+      type: string
+      maxLength: 255
+      description: Unique registry name; names starting with `__` are reserved for CP-owned tools.
+    transport:
+      type: string
+      enum:
+        - http
+        - sse
+        - stdio
+      description: "`sse` is the legacy HTTP+SSE MCP transport; `stdio` uses the structured command/args fields."
+    url:
+      type:
+        - string
+        - "null"
+      maxLength: 512
+      description: Remote endpoint (http/sse); null for stdio.
+    command:
+      type:
+        - string
+        - "null"
+      maxLength: 512
+      description: stdio program; no shell interpretation.
+    args:
+      type:
+        - array
+        - "null"
+      items:
+        type: string
+      description: stdio argv in execution order.
+    cwd:
+      type:
+        - string
+        - "null"
+      maxLength: 1024
+      description: Installer-resolved working directory; metadata in v1.
+    enabled:
+      type: boolean
+    toolAllowlist:
+      type:
+        - array
+        - "null"
+      items:
+        type: string
+      description: null = every tool; an explicit list restricts the exposed tools.
+    credentialId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Reference to an existing instance-owned credential; never the secret itself.
+    credentialScope:
+      type: string
+      enum:
+        - instance
+        - workspace
+        - user
+      description: MVP writes `instance`; the column already admits workspace/user for the future layered resolution.
+    packageId:
+      type:
+        - string
+        - "null"
+      maxLength: 128
+      description: Installed package id when created by the installer.
+    packageVersion:
+      type:
+        - string
+        - "null"
+      maxLength: 64
+    packageDigest:
+      type:
+        - string
+        - "null"
+      description: SHA-256 of the installed package version.
+    catalogId:
+      type:
+        - string
+        - "null"
+      maxLength: 128
+      description: Catalog entry that created this row, when applicable.
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+InstanceMcpServerUpsert:
+  type: object
+  additionalProperties: false
+  description: |
+    task-1493 / task-1676 create/update body. `name` is required on create and immutable on
+    update; every other key is optional and, on update, absent keeps the stored value.
+    transport=stdio requires `command` and accepts `args`/`cwd`; a non-blank `url` is refused
+    with 400 STDIO_COMMAND_LINE_UNSUPPORTED. An `env` key is refused with 400
+    STDIO_ENV_UNSUPPORTED because v1 Runtime does not inject stdio env. transport=http/sse requires `url` and refuses
+    command/args/cwd. A blank `credentialId` clears the binding; an empty `toolAllowlist`
+    clears the allowlist. `package*` fields are installer-owned but accepted here so the
+    installer and one-click catalog share the same write face.
+  properties:
+    name:
+      type: string
+      maxLength: 255
+    transport:
+      type: string
+      enum:
+        - http
+        - sse
+        - stdio
+      default: http
+    url:
+      type: string
+      maxLength: 512
+    command:
+      type: string
+      maxLength: 512
+    args:
+      type: array
+      maxItems: 128
+      items:
+        type: string
+        maxLength: 1024
+    cwd:
+      type: string
+      maxLength: 1024
+    enabled:
+      type: boolean
+      default: true
+    toolAllowlist:
+      type: array
+      items:
+        type: string
+    credentialId:
+      type: string
+      format: uuid
+    credentialScope:
+      type: string
+      enum:
+        - instance
+      description: MVP accepts `instance` only.
+    packageId:
+      type: string
+      maxLength: 128
+    packageVersion:
+      type: string
+      maxLength: 64
+    packageDigest:
+      type: string
+      pattern: ^[0-9a-f]{64}$
+    catalogId:
+      type: string
+      maxLength: 128
+InstanceMcpPackageManifest:
+  type: object
+  required:
+    - id
+    - version
+    - transport
+    - server
+  properties:
+    id:
+      type: string
+      pattern: ^[a-z0-9][a-z0-9._-]{1,127}$
+    name:
+      type: string
+    version:
+      type: string
+      maxLength: 64
+    description:
+      type: string
+    transport:
+      type: string
+      enum:
+        - stdio
+    server:
+      type: object
+      required:
+        - command
+      properties:
+        command:
+          type: string
+          maxLength: 512
+          description: Program; no shell interpretation.
+        args:
+          type: array
+          maxItems: 128
+          items:
+            type: string
+            maxLength: 1024
+        cwd:
+          type: string
+          maxLength: 1024
+          description: Relative to the package directory; must not escape it.
+    runtime:
+      type:
+        - object
+        - "null"
+      properties:
+        kind:
+          type: string
+        minVersion:
+          type: string
+    toolAllowlist:
+      type: array
+      items:
+        type: string
+    homepage:
+      type: string
+    license:
+      type: string
+InstanceMcpPackageView:
+  type: object
+  required:
+    - id
+    - name
+    - version
+    - digest
+    - sourceKind
+    - installPath
+    - sizeBytes
+    - current
+    - manifest
+    - installedAt
+  properties:
+    id:
+      type: string
+    name:
+      type: string
+    version:
+      type: string
+    digest:
+      type: string
+    sourceKind:
+      type: string
+      enum:
+        - url
+        - directory
+    sourceRef:
+      type: string
+    installPath:
+      type: string
+      description: Relative to cp.mcp.package-root.
+    sizeBytes:
+      type: integer
+      format: int64
+    current:
+      type: boolean
+    currentVersion:
+      type: string
+    manifest:
+      $ref: "#/InstanceMcpPackageManifest"
+    installedAt:
+      type: string
+      format: date-time
+InstanceMcpPackageList:
+  type: object
+  required:
+    - packages
+    - count
+    - totalBytes
+  properties:
+    packages:
+      type: array
+      items:
+        $ref: "#/InstanceMcpPackageView"
+    count:
+      type: integer
+    totalBytes:
+      type: integer
+      format: int64
+InstanceMcpPackageInstallRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - sourceType
+    - source
+  properties:
+    sourceType:
+      type: string
+      enum:
+        - url
+        - directory
+    source:
+      type: string
+      maxLength: 1024
+    sha256:
+      type: string
+      pattern: ^[0-9a-fA-F]{64}$
+      description: Required for url; optional for directory (if supplied it is verified).
+    expectedId:
+      type: string
+      maxLength: 128
+InstanceMcpInstallRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - sourceType
+    - source
+  properties:
+    sourceType:
+      type: string
+      enum:
+        - url
+        - directory
+    source:
+      type: string
+      maxLength: 1024
+    sha256:
+      type: string
+      pattern: ^[0-9a-fA-F]{64}$
+    expectedId:
+      type: string
+      maxLength: 128
+    name:
+      type: string
+      maxLength: 255
+      description: Registry name; defaults to the package id.
+InstanceMcpBindRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    name:
+      type: string
+      maxLength: 255
+InstanceMcpInstallResult:
+  type: object
+  required:
+    - packageView
+    - server
+  properties:
+    packageView:
+      $ref: "#/InstanceMcpPackageView"
+    server:
+      $ref: "#/InstanceMcpServer"
+InstanceMcpCatalogEntry:
+  type: object
+  required:
+    - id
+    - name
+    - category
+    - description
+    - transport
+    - risk
+    - sideEffect
+    - defaultEnabled
+    - availability
+  properties:
+    id:
+      type: string
+    name:
+      type: string
+    category:
+      type: string
+    description:
+      type: string
+    transport:
+      type: string
+      enum:
+        - http
+        - sse
+        - stdio
+    url:
+      type:
+        - string
+        - "null"
+    command:
+      type:
+        - string
+        - "null"
+    args:
+      type:
+        - array
+        - "null"
+      items:
+        type: string
+    runtime:
+      type:
+        - object
+        - "null"
+      properties:
+        kind:
+          type: string
+        minVersion:
+          type: string
+    credential:
+      type:
+        - object
+        - "null"
+      properties:
+        required:
+          type: boolean
+        kind:
+          type: string
+        fields:
+          type: array
+          items:
+            type: string
+    risk:
+      type: string
+      enum:
+        - low
+        - medium
+        - high
+    sideEffect:
+      type: string
+      enum:
+        - read
+        - write
+        - browser
+        - database
+    defaultEnabled:
+      type: boolean
+    toolAllowlist:
+      type:
+        - array
+        - "null"
+      items:
+        type: string
+    homepage:
+      type:
+        - string
+        - "null"
+    license:
+      type:
+        - string
+        - "null"
+    versionLabel:
+      type:
+        - string
+        - "null"
+    availability:
+      type: string
+      enum:
+        - ready
+        - runtime_required
+        - oauth_required
+        - phase2
+    notes:
+      type:
+        - string
+        - "null"
+InstanceMcpCatalogView:
+  type: object
+  required:
+    - version
+    - updatedAt
+    - entries
+    - count
+  properties:
+    version:
+      type: integer
+    updatedAt:
+      type: string
+    entries:
+      type: array
+      items:
+        $ref: "#/InstanceMcpCatalogEntry"
+    count:
+      type: integer
+InstanceMcpCatalogAddRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    name:
+      type: string
+      maxLength: 255
+    enabled:
+      type: boolean
+InstanceMcpNodeRuntimeStatus:
+  type: object
+  required:
+    - kind
+    - version
+    - platform
+    - state
+    - installDir
+    - sourceKind
+    - source
+    - downloadBytes
+    - downloadedBytes
+    - installedBytes
+    - pathIsolated
+    - resumable
+    - partialBytes
+    - lastAttemptAt
+    - checkedAt
+  properties:
+    kind:
+      type: string
+      enum:
+        - node
+    version:
+      type: string
+      description: Pinned plain version without the leading v.
+    platform:
+      type: string
+      enum:
+        - win-x64
+        - win-arm64
+    state:
+      type: string
+      enum:
+        - not_installed
+        - downloading
+        - verifying
+        - installing
+        - installed
+        - invalid
+        - failed
+    installDir:
+      type: string
+      description: XH-managed absolute runtime directory.
+    executablePath:
+      type:
+        - string
+        - "null"
+      description: Managed node.exe; null when the file is absent.
+    sourceKind:
+      type: string
+      enum:
+        - official
+        - mirror
+        - local
+    source:
+      type: string
+      description: Pinned archive URL or local archive path.
+    downloadBytes:
+      type: integer
+      format: int64
+    downloadedBytes:
+      type: integer
+      format: int64
+    installedBytes:
+      type: integer
+      format: int64
+    probedVersion:
+      type:
+        - string
+        - "null"
+      description: Output of the managed node --version probe.
+    pathIsolated:
+      type: boolean
+      description: True means child env starts from the XH-managed runtime without inheriting a system Node directory.
+    errorCode:
+      type:
+        - string
+        - "null"
+    errorDetail:
+      type:
+        - string
+        - "null"
+    resumable:
+      type: boolean
+      description: True when a retained partial archive can be resumed with a Range request.
+    partialBytes:
+      type: integer
+      format: int64
+      description: Bytes already retained for an interrupted download; 0 when none.
+    lastAttemptAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      description: Last persisted download attempt; null when no partial exists.
+    checkedAt:
+      type: string
+      format: date-time
+InstanceMcpNodeRuntimeInstallRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - confirm
+  properties:
+    confirm:
+      type: boolean
+      description: Must be true; the status face exposes version and downloadBytes for the confirmation step.
+InstanceMcpNodeDownloadProxyView:
+  type: object
+  additionalProperties: false
+  description: |
+    task-1990: effective managed-Node download proxy plus the instance boundary.
+    The response deliberately carries a `credentialId` reference,
+    never a credential username, password or decrypted value.
+  required:
+    - source
+    - selection
+    - proxyKey
+    - protocol
+    - host
+    - port
+    - credentialId
+    - noProxy
+    - environment
+    - direct
+    - instanceDefaultSelection
+    - approvedProxyKeys
+    - allowDirect
+    - revision
+    - configError
+  properties:
+    source:
+      type: string
+      enum:
+        - instance
+        - environment
+        - direct
+    selection:
+      type:
+        - string
+        - "null"
+      description: "Persisted spelling: `direct` or `proxy:<key>`."
+    proxyKey:
+      type:
+        - string
+        - "null"
+      maxLength: 64
+    protocol:
+      type:
+        - string
+        - "null"
+      enum:
+        - http
+        - https
+        - connect
+        - socks5
+        - null
+    host:
+      type:
+        - string
+        - "null"
+    port:
+      type:
+        - integer
+        - "null"
+      minimum: 1
+      maximum: 65535
+    credentialId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    noProxy:
+      type: array
+      items:
+        type: string
+    environment:
+      type:
+        - string
+        - "null"
+    direct:
+      type: boolean
+    instanceDefaultSelection:
+      type:
+        - string
+        - "null"
+    approvedProxyKeys:
+      type: array
+      items:
+        type: string
+    allowDirect:
+      type:
+        - boolean
+        - "null"
+    revision:
+      type: integer
+      format: int64
+    configError:
+      type:
+        - string
+        - "null"
+      description: Present when the stored policy points at a broken entry; the page stays readable.
+InstanceMcpNodeDownloadProxyWriteRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    defaultSelection:
+      type:
+        - string
+        - "null"
+      description: "`direct` or `proxy:<key>`; blank or null means direct."
+    approvedProxyKeys:
+      type:
+        - array
+        - "null"
+      items:
+        type: string
+      description: Omitted inherits the existing approved set; an explicit list replaces it.
+    allowDirect:
+      type:
+        - boolean
+        - "null"
+      description: Omitted inherits the existing boundary flag.
+InstanceMcpNodeDownloadProxyEntryRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - proxyKey
+    - protocol
+    - host
+    - port
+  description: |
+    task-1990: one product form that upserts the `node_download` registry entry and
+    selects it as the instance default in the same transaction.
+  properties:
+    proxyKey:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: ^[A-Za-z0-9][A-Za-z0-9._-]*$
+      description: Must not end with `.` or `-` (the registry validates the same shape).
+    label:
+      type:
+        - string
+        - "null"
+      maxLength: 255
+      description: Defaults to `proxyKey` when blank.
+    protocol:
+      type: string
+      enum:
+        - http
+      description: Managed Node downloads currently support only `http`.
+    host:
+      type: string
+      minLength: 1
+      maxLength: 255
+      description: Bare hostname or IP literal; no scheme, path or userinfo.
+    port:
+      type: integer
+      minimum: 1
+      maximum: 65535
+    credentialId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Reference to an active credential; the secret is never accepted here.
+    noProxy:
+      type:
+        - array
+        - "null"
+      items:
+        type: string
+InstanceMcpNodeDownloadProxyTestRequest:
+  type: object
+  additionalProperties: false
+  description: |
+    A test candidate used for this request only. Omit the body to test the currently
+    resolved decision. A candidate requires `host`; omitted `port` defaults to 80 and
+    omitted `protocol` defaults to `http`. Only `http` is testable in this version.
+  properties:
+    host:
+      type:
+        - string
+        - "null"
+    port:
+      type:
+        - integer
+        - "null"
+      minimum: 1
+      maximum: 65535
+    protocol:
+      type:
+        - string
+        - "null"
+      enum:
+        - http
+        - null
+    credentialId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    noProxy:
+      type:
+        - array
+        - "null"
+      items:
+        type: string
+InstanceMcpNodeDownloadProxyTestResult:
+  type: object
+  additionalProperties: false
+  required:
+    - source
+    - proxyKey
+    - endpoint
+    - result
+    - httpStatus
+    - elapsedMs
+    - errorCode
+  properties:
+    source:
+      type: string
+      description: "`candidate`, the persisted source, or `direct`."
+    proxyKey:
+      type:
+        - string
+        - "null"
+    endpoint:
+      type:
+        - string
+        - "null"
+    result:
+      type: string
+      enum:
+        - direct
+        - reachable
+    httpStatus:
+      type:
+        - integer
+        - "null"
+    elapsedMs:
+      type: integer
+      format: int64
+    errorCode:
+      type:
+        - string
+        - "null"
+      description: "`NODE_PROXY_TEST_FAILED` is returned as a 502 problem, not a 200 result."
+InstanceMcpCatalogAddResult:
+  type: object
+  required:
+    - server
+    - credentialRequired
+    - availability
+  properties:
+    server:
+      $ref: "#/InstanceMcpServer"
+    credentialRequired:
+      type: boolean
+    availability:
+      type: string
+      enum:
+        - ready
+        - runtime_required
+        - oauth_required
+        - phase2

@@ -23,7 +23,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const CONTRACT = 'spec/protocol/http/openapi.yaml'
-const DEFAULT_CONTRACT_FILE = new URL('../../../../spec/protocol/http/openapi.yaml', import.meta.url)
+const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
+const DEFAULT_CONTRACT_FILE = path.join(REPO_ROOT, CONTRACT)
+const SRC_CONTRACT_FILE = path.join(REPO_ROOT, 'spec/protocol/http/src/openapi.yaml')
 // Test seam: tests point at a temporary copy; production always uses spec/protocol/http/openapi.yaml.
 const CONTRACT_FILE = process.env.XH_OPENAPI_CONTRACT
   ? path.resolve(process.env.XH_OPENAPI_CONTRACT)
@@ -31,7 +33,9 @@ const CONTRACT_FILE = process.env.XH_OPENAPI_CONTRACT
 
 // BL-451: reuse the repo's existing mature YAML parser (oxfmt / oxc) instead of adding a
 // dependency or hand-writing a parser. oxfmt parses YAML and reports source line:column.
-const OXFMT_BIN = new URL('../../../../packages/ui/node_modules/oxfmt/bin/oxfmt', import.meta.url)
+const OXFMT_BIN = path.join(REPO_ROOT, 'packages/ui/node_modules/oxfmt/bin/oxfmt')
+const REDOCLY_BIN = path.join(REPO_ROOT, 'packages/ui/node_modules/@redocly/cli/bin/cli.js')
+const REDOCLY_CONFIG = path.join(REPO_ROOT, '.redocly.yaml')
 const FIX_COMMAND = '`xhkit gate run check:openapi`'
 
 /** A gate failure a reader can act on: what broke, where the first break is, and how to fix it. */
@@ -75,7 +79,7 @@ function checkYamlSyntax(buffer) {
   const file = path.join(dir, 'openapi.yaml')
   try {
     fs.writeFileSync(file, buffer)
-    const result = spawnSync(process.execPath, [fileURLToPath(OXFMT_BIN), '--write', file], {
+    const result = spawnSync(process.execPath, [OXFMT_BIN, '--write', file], {
       encoding: 'utf8',
       timeout: 30_000,
       windowsHide: true,
@@ -251,11 +255,17 @@ function checkCheckpointRevert(text) {
   }
 }
 
+function hasRequiredField(block, field) {
+  if (new RegExp(`required:\\s*\\[[^\\]]*\\b${field}\\b`).test(block)) return true
+  const matches = [...block.matchAll(/^\s*required:\s*\r?\n((?:\s+-\s+[^\r\n]+\r?\n)+)/gm)]
+  return matches.some((m) => new RegExp(`^\\s+-\\s+['"]?${field}['"]?\\s*$`, 'm').test(m[1]))
+}
+
 // PLAN-0668 M2: the session read projection is a cross-layer contract. Lineage must be declared on
 // `Session` (detail view) and required on `SessionSummary` (list view); `archived` stays required on
 // `Session`. Assertions are schema-scoped so a same-named field elsewhere cannot satisfy them.
 function checkSessionReadProjection(text) {
-  const sessionBlock = sliceBetween(text, '\n    Session: {', '\n    SessionForkResponse:')
+  const sessionBlock = sliceBetween(text, '\n    Session:', '\n    SessionForkResponse:')
   for (const field of ['kind:', 'spawnedFromSessionId:', 'spawnedFromRunId:', 'spawnedAt:']) {
     if (!sessionBlock.includes(field)) {
       fail(
@@ -265,16 +275,16 @@ function checkSessionReadProjection(text) {
       )
     }
   }
-  if (!/required: \[[^\]]*\barchived\b/.test(sessionBlock)) {
+  if (!hasRequiredField(sessionBlock, 'archived')) {
     fail(
       'session-archived',
       'Session.required must include archived',
       'archived 是 detail view 的必填字段；改成可选会让客户端把"未归档"读成"未知"',
     )
   }
-  const sessionSummaryBlock = sliceBetween(text, '\n    SessionSummary:', '\n    Session: {')
+  const sessionSummaryBlock = sliceBetween(text, '\n    SessionSummary:', '\n    Session:')
   for (const field of ['kind', 'spawnedFromSessionId', 'spawnedAt']) {
-    if (!new RegExp(`required: \\[[^\\]]*\\b${field}\\b`).test(sessionSummaryBlock)) {
+    if (!hasRequiredField(sessionSummaryBlock, field)) {
       fail(
         'session-summary-required',
         `SessionSummary.required must include ${field}`,
@@ -299,6 +309,68 @@ function reportFailure(error, paths) {
   )
 }
 
+function runRedocly(args) {
+  return spawnSync(process.execPath, [REDOCLY_BIN, ...args], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+    timeout: 30_000,
+    windowsHide: true,
+  })
+}
+
+function checkModularContract(bundledText) {
+  if (!fs.existsSync(SRC_CONTRACT_FILE)) return
+  const lint = runRedocly([
+    'lint',
+    'spec/protocol/http/src/openapi.yaml',
+    '--config',
+    REDOCLY_CONFIG,
+    '--max-problems',
+    '10',
+  ])
+  if (lint.status !== 0) {
+    const out = `${lint.stdout ?? ''}${lint.stderr ?? ''}`.trim()
+    fail(
+      'redocly-lint',
+      `Redocly lint reported errors on spec/protocol/http/src/openapi.yaml:\n${out.slice(0, 1200)}`,
+      '修复 modular OpenAPI 源文件的 Redocly error 后重跑 `node packages/xhkit/src/gates/validate-openapi.mts --bundle`',
+    )
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xh-redocly-bundle-'))
+  try {
+    const tmpBundle = path.join(dir, 'openapi.yaml')
+    const bundle = runRedocly(['bundle', 'spec/protocol/http/src/openapi.yaml', '-o', tmpBundle])
+    if (bundle.status !== 0) {
+      fail('redocly-bundle', `Redocly bundle failed: ${(bundle.stderr ?? '').trim()}`, FIX_COMMAND)
+    }
+    const fresh = fs.readFileSync(tmpBundle, 'utf8').replace(/\r\n/g, '\n')
+    const committed = bundledText.replace(/\r\n/g, '\n')
+    if (fresh !== committed) {
+      fail(
+        'openapi-bundle-drift',
+        'spec/protocol/http/openapi.yaml differs from redocly bundle of spec/protocol/http/src/openapi.yaml',
+        '不要手改产物 openapi.yaml；改 spec/protocol/http/src/ 后运行 `node packages/xhkit/src/gates/validate-openapi.mts --bundle`',
+      )
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+if (process.argv.includes('--bundle')) {
+  if (!fs.existsSync(SRC_CONTRACT_FILE)) {
+    console.error('✗ modular OpenAPI source not found: spec/protocol/http/src/openapi.yaml')
+    process.exit(1)
+  }
+  const res = runRedocly(['bundle', 'spec/protocol/http/src/openapi.yaml', '-o', DEFAULT_CONTRACT_FILE])
+  if (res.status !== 0) {
+    console.error(res.stderr || res.stdout)
+    process.exit(res.status ?? 1)
+  }
+  console.log('✓ Bundled spec/protocol/http/src/openapi.yaml → spec/protocol/http/openapi.yaml')
+  process.exit(0)
+}
+
 let buffer
 try {
   buffer = fs.readFileSync(CONTRACT_FILE)
@@ -313,6 +385,21 @@ try {
   checkYamlSyntax(buffer)
   const text = buffer.toString('utf8')
   for (const check of CHECKS) check(text)
+  if (!process.env.XH_OPENAPI_CONTRACT) {
+    checkModularContract(text)
+    const sseCheck = spawnSync(
+      process.execPath,
+      [path.join(REPO_ROOT, 'packages/xhkit/src/gates/check-sse-schema.mts')],
+      { cwd: REPO_ROOT, encoding: 'utf8', timeout: 15_000, windowsHide: true },
+    )
+    if (sseCheck.status !== 0) {
+      fail(
+        'sse-schema-drift',
+        `SSE schema parity failed:\n${(sseCheck.stderr || sseCheck.stdout || '').trim()}`,
+        '运行 `node packages/xhkit/src/gates/check-sse-schema.mts --generate` 同步 TS/Python 生成物',
+      )
+    }
+  }
 } catch (error) {
   if (error instanceof ContractError) {
     reportFailure(error, paths)
@@ -325,5 +412,5 @@ try {
 
 console.log(
   `✓ OpenAPI contract passed — paths: ${paths.length} | structural: header, unique paths, path params,`
-    + ` problem+json | frozen slices: ${FROZEN_SLICES.join(', ')}`,
+    + ` problem+json | frozen slices: ${FROZEN_SLICES.join(', ')}${!process.env.XH_OPENAPI_CONTRACT && fs.existsSync(SRC_CONTRACT_FILE) ? ' | redocly: lint+bundle parity' : ''}`,
 )

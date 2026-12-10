@@ -9,7 +9,9 @@
 
 ## 1. Chat Session SSE
 
-入口：`GET /api/v1/events?sessionId=`。完整 event payload 以 OpenAPI/代码类型为准，本文冻结生命周期和 ownership：
+入口：`GET /api/v1/events?sessionId=`。Session SSE payload 单一真源为 [event-stream.schema.json](event-stream.schema.json)。
+生成产物见 `sseEvents.d.ts` 与 `sse_events.py`，Java 端校验见 `SseEventSchemaContractTest`。
+本文冻结生命周期和 ownership：
 
 - 一个 `sessionId` **MUST** 只有一个 active emitter；新连接替换旧连接并递增 generation。
 - `POST /api/v1/chat` **MUST** 先通过 SSE subscription 与每会话 run 上限 gate（`maxConcurrentRunsPerSession`，默认 2；cap 满 → 409 `CHAT_IN_PROGRESS`，PLAN-0645），再持久化消息/run。

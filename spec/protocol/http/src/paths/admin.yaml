@@ -1,0 +1,1878 @@
+/api/v1/audit/entries:
+  get:
+    tags:
+      - admin
+    operationId: listAuditEntries
+    summary: List audit entries
+    security:
+      - bearerAuth: []
+    description: "PLAN-0466 T1.2: paged read of the four-domain audit view `v_audit_entries` (chat_run | workspace_job |
+      mcp_invocation | approval | tool_bridge), owner-scoped by the bearer user. Optional scope =
+      sessionId/workspaceId/type/status; workspaceId must be accessible (404 WORKSPACE_NOT_FOUND). User field tier only:
+      no userId/idempotencyKey/requestId/runtimeJobId, no prompt content, no raw arguments. Unknown `status` values
+      return an empty set; unknown `type` values are 400 INVALID_REQUEST."
+    parameters:
+      - in: query
+        name: sessionId
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: workspaceId
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: type
+        schema:
+          type: string
+          enum:
+            - chat_run
+            - workspace_job
+            - mcp_invocation
+            - approval
+            - tool_bridge
+      - in: query
+        name: status
+        schema:
+          type: string
+          description: Native domain status/state vocabulary
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - in: query
+        name: size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+    responses:
+      "200":
+        description: Paginated audit entries (user tier)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/AuditEntryListResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: WORKSPACE_NOT_FOUND (foreign or missing workspaceId)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/audit/instance:
+  get:
+    tags:
+      - admin
+    operationId: listAuditInstance
+    summary: List instance-level audit records
+    security:
+      - bearerAuth: []
+    description: "task-2248: the instance audit ledger, read-only. Unlike `/api/v1/audit/entries` (the session/MCP
+      four-domain view), this route reads `audit_logs` rows without a workspace plus `config_audit` rows at
+      layer=instance; audit rows are included only when their persisted `audit_scope` is `instance`. Workspace and
+      unattributed audit rows are excluded even after a workspace is deleted. Visibility is the capability atom
+      `cap:instance:admin` (checked as an authority, never a role name); a caller without it gets the same 403 whether
+      the filtered set is empty or not. `action` and `resourceType` are exact filters; config changes are projected as
+      action `config_updated`, resourceType `config`. `from` is inclusive and `to` exclusive; malformed instants or
+      `from >= to` are 400 INVALID_REQUEST. The response is a whitelist: `audit_logs.details` is redacted and bounded,
+      and `config_audit` before/after values are never returned (only environment/layer/domain/key)."
+    parameters:
+      - in: query
+        name: action
+        schema:
+          type: string
+          description: Exact action filter; config_audit rows use config_updated.
+      - in: query
+        name: resourceType
+        schema:
+          type: string
+          description: Exact resource type filter; config_audit rows use config.
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - in: query
+        name: size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+    responses:
+      "200":
+        description: Paginated instance audit ledger
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/AuditInstanceListResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN (no cap:instance:admin)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/audit/entries/{type}/{id}:
+  get:
+    tags:
+      - admin
+    operationId: getAuditEntryDetail
+    summary: Get one audit entry by type and id
+    security:
+      - bearerAuth: []
+    description: "PLAN-0466 T1.2: one entry projected from `v_audit_entries` plus that domain's append-only history timeline
+      (chat_run_history | workspace_job_history | mcp_dispatch_history | approval_history) and, for mcp_invocation, its
+      attempts. Wrong-owner and unknown ids are the same 404 (AUDIT_ENTRY_NOT_FOUND) so existence never leaks."
+    parameters:
+      - in: path
+        name: type
+        required: true
+        schema:
+          type: string
+          enum:
+            - chat_run
+            - workspace_job
+            - mcp_invocation
+            - approval
+            - tool_bridge
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Audit entry detail (user tier)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/AuditEntryDetailResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: AUDIT_ENTRY_NOT_FOUND (unknown or foreign id)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/audit/entries/principals:
+  get:
+    tags:
+      - admin
+    operationId: listAuditPrincipals
+    summary: List per-Agent-principal audit aggregates
+    security:
+      - bearerAuth: []
+    description: "task-1238: read-only aggregates over the caller's own runs and tool calls, grouped by Agent principal.
+      `from` is inclusive and `to` is exclusive. A present pair with `from >= to` is 400 INVALID_REQUEST; `limit` is
+      clamped to 1..200. The projection never includes a user id, prompt, tool argument or per-run detail. The route
+      requires the `action:read` atom, not a role name."
+    parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          default: 50
+        description: Clamped to 1..200.
+    responses:
+      "200":
+        description: Per-principal aggregates and the effective window
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/AuditPrincipalSummaryResponse
+      "400":
+        description: INVALID_REQUEST (malformed instant, or from is not before to)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/audit/entries/principals/{principalId}:
+  get:
+    tags:
+      - admin
+    operationId: getAuditPrincipalSummary
+    summary: Get one Agent principal's audit aggregate
+    security:
+      - bearerAuth: []
+    description: "task-1238: the single-principal form of the aggregate list. Only activity that the caller can attribute
+      through the caller-owned run scope is counted. A principal with no attributable activity in the window answers 403
+      PRINCIPAL_NOT_VISIBLE; the refusal is indistinguishable from an unknown principal and is written to the audit
+      sink. `from` is inclusive and `to` is exclusive; `from >= to` is 400 INVALID_REQUEST."
+    parameters:
+      - in: path
+        name: principalId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: to
+        schema:
+          type: string
+          format: date-time
+    responses:
+      "200":
+        description: The principal aggregate and the effective window
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/AuditPrincipalSummaryResponse
+      "400":
+        description: INVALID_REQUEST (malformed UUID or instant, or from is not before to)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN (missing action:read) or PRINCIPAL_NOT_VISIBLE (no activity attributable to the caller; same
+          answer for an unknown principal)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/identity:
+  get:
+    tags:
+      - admin
+    operationId: getInstanceIdentity
+    summary: Read the deployment instance identity (PLAN-0767 M1)
+    description: 'D-932 contract-first (PLAN-0767 M1): the deployment identity card, gated by the READ_INSTANCE_CONTENT
+      action atom (an authenticated caller without it gets 403 FORBIDDEN; a missing/invalid credential gets 401 from the
+      JWT filter — no new error code). Response is exactly {instanceId, createdAt, schemaVersion}. instanceId is the
+      immutable UUID anchor of instance-layer resources (the database row is the authority; XIHE_DEPLOYMENT_ID only
+      seeds the first boot and a mismatch fails startup, it never rewrites the identity). createdAt is the first-boot
+      instant. schemaVersion is nullable and stays null during M1 (the read DTO does not produce it until M2): consumers
+      must treat null as "not reported yet", not as an error. Module versions are NOT repeated here — GET
+      /api/v1/version already serves them and the UI identity card combines both responses. The response deliberately
+      carries no ownerPrincipalId (ownership is its own surface, GET/PUT /api/v1/instance/owner, and transfers are
+      audited) and no boot-time env override state (an internal deployment detail that a READ_INSTANCE_CONTENT holder
+      must not learn).'
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Instance identity view
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/InstanceIdentityView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/instance/manifest:
+  get:
+    tags:
+      - admin
+    operationId: readInstanceManifest
+    summary: Read the launcher-owned instance manifest
+    description: |
+      task-2031: a typed projection of the launcher's `instance.json`, not a second
+      schema owner. Reading requires `READ_INSTANCE_CONTENT`; the response carries
+      the manifest revision and SHA-256 as an `ETag` so a later patch can use CAS.
+      `instanceId`, `dataRoot`, `versions` and `ports` are immutable here.
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Instance manifest
+        headers:
+          ETag:
+            schema:
+              type: string
+            description: Quoted manifest SHA-256, for example `"<64 hex>"`.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/InstanceManifestView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "503":
+        description: INSTANCE_MANIFEST_UNAVAILABLE
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "504":
+        description: INSTANCE_MANIFEST_TIMEOUT
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  patch:
+    tags:
+      - admin
+    operationId: patchInstanceManifest
+    summary: Apply one typed, audited instance-manifest patch
+    description: |
+      task-2031: only the whitelisted mutable fields are accepted. A write must carry
+      an expectation through `If-Match` or `expectedRevision` / `expectedSha256`;
+      `If-Match` wins when both are present. The launcher remains the schema and
+      atomic-writer authority; the CP only translates the patch and records hashes,
+      field names and the actor in the audit row. A stale revision or hash is 409
+      `INSTANCE_MANIFEST_CONFLICT`, never a partially applied write.
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          type: string
+        description: Quoted or bare manifest SHA-256; overrides the body expectation.
+      - name: reason
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Optional audit reason; recorded escape-field-safe, never as a manifest value.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/admin.yaml#/InstanceManifestPatch
+    responses:
+      "200":
+        description: Manifest after the applied patch
+        headers:
+          ETag:
+            schema:
+              type: string
+            description: Quoted new manifest SHA-256.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/InstanceManifestView
+      "400":
+        description: INVALID_REQUEST
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: INSTANCE_MANIFEST_CONFLICT
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "503":
+        description: INSTANCE_MANIFEST_UNAVAILABLE
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "504":
+        description: INSTANCE_MANIFEST_TIMEOUT
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/user-usage:
+  get:
+    tags:
+      - admin
+    operationId: getInstanceUserUsage
+    summary: Read the instance multiuser usage overview (MULTIUSER-001)
+    description: Instance administrators only (cap:instance:admin). Counts are read from the authoritative users table
+      (deleted_at IS NULL and status ACTIVE); limits come from the multiuser-policy config domain. 0 means unlimited for
+      every limit. No second usage ledger exists.
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Active-user count plus configured limits
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/InstanceUsageView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN - cap:instance:admin missing
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/users:
+  get:
+    tags:
+      - admin
+    operationId: listUsers
+    summary: Admin user list (PLAN-0581)
+    description: "ADMIN only. Filters are all optional: q (case-insensitive substring over email/username/name), status
+      (ACTIVE|DISABLED), includeDeleted (default false). Ordered by createdAt DESC, size clamped to 100 (default 20).
+      Response {items,total,page,size}; items are the admin view
+      {id,email,username,name,role,status,deletedAt,createdAt} and never carry password_hash, token_version or
+      session_version."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: status
+        required: false
+        schema:
+          type: string
+          enum:
+            - ACTIVE
+            - DISABLED
+      - in: query
+        name: includeDeleted
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+    responses:
+      "200":
+        description: Paged admin view
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/UserAdminPage
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    tags:
+      - admin
+    operationId: createUser
+    summary: Admin account creation (PLAN-0581)
+    description: "ADMIN only; the only account source when XIHE_AUTH_REGISTRATION_POLICY=closed. Body {email, username?,
+      password?, name?}. When password is omitted the server generates a strong one and returns it once as
+      temporaryPassword (never logged, never audited). 409 EMAIL_TAKEN / USERNAME_TAKEN, 400 USERNAME_INVALID (v29 name
+      rule: letters any case / Chinese characters / digits, must not start with a digit, no spaces or symbols, 1-32
+      chars). Audited as user_created."
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/admin.yaml#/UserCreateRequest
+    responses:
+      "201":
+        description: Created view + optional temporaryPassword
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/UserCreatedResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/users/{userId}:
+  get:
+    tags:
+      - admin
+    operationId: getUser
+    summary: Admin user detail (PLAN-0581)
+    description: ADMIN only. Same admin view as the list rows; 404 USER_NOT_FOUND for an unknown id. deletedAt is non-null
+      only on a soft-deleted row.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Admin view
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/UserAdminView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+  delete:
+    tags:
+      - admin
+    operationId: softDeleteUser
+    summary: Soft-delete an account (PLAN-0581)
+    description: "ADMIN only. Sets deletedAt + status=DISABLED and revokes BOTH token channels (users.token_version and
+      users.session_version) in one transaction; 204. Irreversible in v1. Guards, in this order: 409
+      SELF_OPERATION_FORBIDDEN, 409 INSTANCE_OWNER_PROTECTED, 409 LAST_ADMIN. Audited as user_soft_deleted."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "204":
+        description: Soft-deleted
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/users/{userId}/status:
+  patch:
+    tags:
+      - admin
+    operationId: changeUserStatus
+    summary: Enable or disable an account (PLAN-0581)
+    description: "ADMIN only. Body {status: ACTIVE|DISABLED} (400 INVALID_STATUS otherwise). A soft-deleted target answers
+      409 USER_DELETED for ANY status write — including a write that would otherwise be a no-op, because the deletion
+      guard runs before the no-change check (v1 deletion is irreversible; the ck_users_deleted_status CHECK stays as the
+      safety net rather than as the error contract). ACTIVE->DISABLED revokes both channels in the same transaction, so
+      the next request with an old access token answers 401 AUTHORIZATION_REQUIRED and an old refresh token answers 401
+      at /auth/refresh; DISABLED->ACTIVE does not revive old credentials (the user logs in again). A request that does
+      not change the status of a live account is a 200 no-op (no epoch bump, no audit). Guards: 409
+      SELF_OPERATION_FORBIDDEN, 409 INSTANCE_OWNER_PROTECTED, 409 LAST_ADMIN (PLAN-0610 W4a: the usable-administrator
+      count is the ACTIVE holders of an instance ADMIN/SUPER_ADMIN role binding — the users.role column is not read);
+      lock wait over cp.lock-timeout-ms = 503 OPERATION_LOCK_TIMEOUT (retryable). Audited as user_status_changed;
+      refusals as user_admin_action_denied."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/admin.yaml#/UserStatusRequest
+    responses:
+      "200":
+        description: Updated admin view
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/UserAdminView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/users/{userId}/password-reset:
+  post:
+    tags:
+      - admin
+    operationId: resetUserPassword
+    summary: Admin password reset (PLAN-0581)
+    description: "ADMIN only. Generates a one-time password, stores only its hash, revokes BOTH channels in the same
+      transaction and returns {temporaryPassword} exactly once; the plaintext never reaches audit_logs, logs or events.
+      A soft-deleted target answers 409 USER_DELETED (deletion is irreversible in v1). 409 SELF_OPERATION_FORBIDDEN when
+      the target is the caller (owner/last-admin guards do not apply: the role and state are untouched). Audited as
+      user_password_reset."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: One-time password
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/UserPasswordResetResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/principal-grants/{username}:
+  get:
+    tags:
+      - admin
+    operationId: readPrincipalGrants
+    deprecated: true
+    x-deprecation:
+      owner: task-1864
+      removeBy: MVP release
+      replacement: /api/v1/presets and /api/v1/bindings
+      reason: Direct grants are retired; capability comes from access-role bindings.
+    summary: "'[RETIRED — 410 tombstone] 管理员直授写面 (PLAN-0585) 的只读入口'"
+    description: |
+      **BL-320 批 2（2026-11-05 Lead 批准）：保留为 410 tombstone，不是可用接口。**
+      PLAN-0610 W2（决策 #28）/ V88 已退役该面：V88 把 `ck_grants_source` 收窄为五值后 `source='direct'`
+      不再合法，`PrincipalGrantAdminService` 两个入口统一返回 `410 PRINCIPAL_GRANTS_RETIRED`（先于目标解析与校验，
+      不写 grant/audit 行）；能力改由访问角色绑定授予 —— `/api/v1/presets/**` 与 `/api/v1/bindings`。
+      控制器保留的唯一目的是**回归锁**：4 个套件断言"退役面不会复活"（`PrincipalGrantAdminControllerContractTest`、
+      `PrincipalGrantAuthorizationIntegrationTest`、`PrincipalGrantLockTimeoutContractTest`、real E2E
+      `plan-0585-principal-grants.spec.ts`）。因此显式 `deprecated` 而不是删除路由。
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+        description: Path username 是唯一目标权威；退役后不解引用。
+    responses:
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "410":
+        description: PRINCIPAL_GRANTS_RETIRED — 该写面已退役（能力已迁 /api/v1/presets 与 /api/v1/bindings）
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  patch:
+    tags:
+      - admin
+    operationId: patchPrincipalGrants
+    deprecated: true
+    x-deprecation:
+      owner: task-1864
+      removeBy: MVP release
+      replacement: /api/v1/presets and /api/v1/bindings
+      reason: Direct grants are retired; capability comes from access-role bindings.
+    summary: "'[RETIRED — 410 tombstone] 管理员直授写面 (PLAN-0585) 的写入入口'"
+    description: 同 GET：恒 `410 PRINCIPAL_GRANTS_RETIRED`。请求体形状仅为历史记录（`{add:[{actionClass,resource}], remove:[...]}`），不再解析。
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: username
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: true
+            properties:
+              add:
+                type: array
+                items:
+                  type: object
+              remove:
+                type: array
+                items:
+                  type: object
+    responses:
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "410":
+        description: PRINCIPAL_GRANTS_RETIRED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/presets/catalog:
+  get:
+    tags:
+      - admin
+    operationId: getRoleCatalog
+    summary: Access-role atom catalog (PLAN-0610 W3-2a; labels PLAN-0651 D51-37)
+    description: "The permission vocabulary of the access-role model: 67 atoms = 64 action atoms + 3 capability atoms
+      (PLAN-0651 adds N1–N10; PLAN-0673 M2 adds GRANT_ANY_ATOM, instance-only; task-935 adds action:clone; task-1695
+      adds the five collaboration faces; task-1708 adds AUTOMATION_SELF_MANAGE and AUTOMATION_MANAGE; task-1783 adds
+      SCRATCHPAD_SELF_MANAGE and SCRATCHPAD_ADMIN_READ; task-1840 adds HARNESS_HISTORY_SEARCH and HARNESS_HISTORY_READ;
+      the org-unit and workspace-task faces complete the current 64). scope_class (instance|both) is the SSOT of
+      PermissionAtomCatalog — the API projects it and never carries its own table (R2-10); capability=true marks the
+      three atoms that become cap:<atom> authorities (instance:super, instance:admin, workspace:admin) and are never
+      materialized into grants (decision #23). Each atom carries displayName resolved server-side from the explicit
+      locale (zh-CN default, en-US supported, unknown ⇒ zh-CN) so the UI keeps no vocabulary of its own (D51-19/D51-37).
+      Gate: MANAGE_ROLES — an action atom, evaluated from the grant rows because only capability atoms are authorities
+      (R2-5). Since migration V125 (PLAN-0673 D-168) the built-in ADMIN role holds MANAGE_ROLES as well."
+    parameters:
+      - name: locale
+        in: query
+        required: false
+        description: Display-label locale for atom displayName (zh-CN default, en-US supported; any other value falls back to
+          zh-CN).
+        schema:
+          type: string
+          enum:
+            - zh-CN
+            - en-US
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Atom catalog
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/RoleCatalogView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/presets:
+  get:
+    tags:
+      - admin
+    operationId: listRoles
+    summary: List access-role definitions (PLAN-0610 W3-2a; PLAN-0667 gap-1 read path)
+    description: |
+      Two views share this endpoint. A caller holding `MANAGE_ROLES` gets every role definition
+      (PLAN-0610 admin view, unchanged). A caller who may manage an agent's bindings
+      (`MANAGE_WORKSPACE_AGENTS` in the `workspaceId` context, or the instance-tier
+      `MANAGE_AGENT_PRINCIPALS`) gets the **agent-bindable subset**: presets carrying any
+      `agentPrincipalForbidden` atom are omitted, because binding them would always answer 409
+      (Lead ruling 2026-11-05, real-stack gap 1: the OWNER previously received 403 and the
+      binding picker had no candidates). Role definitions are instance-wide — scope lives on the
+      binding — so no workspace-owned role can leak through this filter. Rows keep the same
+      RoleView shape (built-in presets first, then by name, atoms + bindingCount included).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: workspaceId
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: "Authorization context for the agent-binding view: MANAGE_WORKSPACE_AGENTS is evaluated in this workspace.
+          Ignored by the MANAGE_ROLES admin view. A workspace-tier caller cannot read candidates without it (403)."
+    responses:
+      "200":
+        description: Role definitions
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../schemas/admin.yaml#/RoleView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    tags:
+      - admin
+    operationId: createRole
+    summary: Create a custom access role (PLAN-0610 W3-2a)
+    description: "Gate: MANAGE_ROLES (ADMIN and SUPER_ADMIN hold it since V125). name must match ^[A-Z][A-Z0-9_]{1,63}$ —
+      the V87 ck_roles_name_format check constraint is the single source of truth; illegal names are refused with 400
+      INVALID_ROLE_NAME instead of reaching the INSERT (500) — and be unique (409 ROLE_NAME_EXISTS); atoms must be a
+      non-empty set of catalog atoms (400 INVALID_ROLE_ATOMS / 400 UNKNOWN_ACTION_CLASS), duplicates are removed.
+      Grant-side subset rule (PLAN-0673 M1): a role DEFINITION may only contain atoms the caller holds in some scope —
+      otherwise 403 PRIVILEGE_ESCALATION naming the exceeding atoms (that is the grantor gate; it is NOT the target-cap
+      409). The bypass atom GRANT_ANY_ATOM (instance-only, default SUPER_ADMIN) skips the subset check and is audited
+      with the skipped atom list. A custom role may combine any atoms; whether an atom may be bound at a given scope is
+      decided by the binding API (400 ROLE_SCOPE_MISMATCH there), not here. Audited as access_role_created."
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/admin.yaml#/RoleCreateRequest
+    responses:
+      "201":
+        description: Created role
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/RoleView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN (endpoint gate MANAGE_ROLES) or PRIVILEGE_ESCALATION (an atom outside the caller's own set —
+          detail names it; bypassed only by GRANT_ANY_ATOM)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/presets/{presetId}:
+  patch:
+    tags:
+      - admin
+    operationId: updateRole
+    summary: Update an access role (PLAN-0610 W3-2a)
+    description: "Gate: MANAGE_ROLES. A custom role may change name (same ^[A-Z][A-Z0-9_]{1,63}$ V87 format, 400
+      INVALID_ROLE_NAME / 409 ROLE_NAME_EXISTS), displayName, description and atoms; an atom change re-materializes
+      every holder in the same transaction (source=role rows reconciled, capability cache invalidated immediately and
+      after completion, token_version + 1 per holder whose set changed). Atom changes obey the same grant-side subset
+      rule as create: 403 PRIVILEGE_ESCALATION names any atom outside the caller's own set (GRANT_ANY_ATOM bypasses,
+      audited with the skipped atom list). A system role accepts ONLY displayName — any other field answers 409
+      SYSTEM_ROLE_IMMUTABLE. Audited as access_role_updated, which includes the holder count."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: presetId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/admin.yaml#/RoleUpdateRequest
+    responses:
+      "200":
+        description: Updated role
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/RoleView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN (endpoint gate MANAGE_ROLES) or PRIVILEGE_ESCALATION (atom change outside the caller's own set —
+          detail names it; bypassed only by GRANT_ANY_ATOM)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+  delete:
+    tags:
+      - admin
+    operationId: deleteRole
+    summary: Delete a custom access role (PLAN-0610 W3-2a)
+    description: "Gate: MANAGE_ROLES. 204 on success; a system role answers 409 SYSTEM_ROLE_IMMUTABLE, a role that still has
+      bindings answers 409 ROLE_IN_USE (unbind first through PUT /bindings). The atom rows are deleted with the role.
+      Audited as access_role_deleted."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: presetId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "204":
+        description: Deleted
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN (endpoint gate MANAGE_ROLES)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/presets/governance/compare:
+  get:
+    tags:
+      - admin
+    operationId: comparePresetGovernance
+    summary: Compare a subject's bound templates with its assigned rows (task-948 R39)
+    description: |
+      Read-only. Returns, per scope, the difference between what the subject's bound presets
+      would import (`source='assigned'`, one row per `(scope, atom, origin_preset_id)`) and what
+      the subject actually holds. It never writes. The classification is the same one the
+      realign replay acts on — a caller never sees a difference the replay would not perform.
+
+      Buckets: `missing` (template atom with no row; realign creates it), `extra` (attributed
+      row the owning group no longer carries, or a malformed row; realign deletes it),
+      `localAdded` (unattributed row, `origin_preset_id IS NULL` — local work that no replay
+      deletes), `overridden` (a missing atom the subject also holds from a localAdded row in the
+      same scope, i.e. "I deleted the imported row and added it back by hand").
+
+      Gate: `MANAGE_ROLES`, evaluated before the subject id is parsed or resolved — a 403 never
+      says whether the target exists; an unknown subject is 404 `SUBJECT_NOT_FOUND` only for an
+      authorized caller. Optional `presetId` narrows the comparison to one bound preset.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: subjectType
+        required: true
+        schema:
+          type: string
+          enum:
+            - user
+            - agent_principal
+        description: Subject kind; anything else is 400 INVALID_REQUEST.
+      - in: query
+        name: subjectId
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Subject id; a non-UUID is 400 INVALID_REQUEST.
+      - in: query
+        name: presetId
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Restrict the comparison to the bindings of this preset id.
+    responses:
+      "200":
+        description: Per-scope difference and totals
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/PresetGovernanceCompareView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN (endpoint gate MANAGE_ROLES); the body never names the target subject
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/presets/governance/realign:
+  post:
+    tags:
+      - admin
+    operationId: realignPresetGovernance
+    summary: Replay a subject's bound templates into their import groups (task-948 R39)
+    description: |
+      Reconciles the subject's `source='assigned'` rows against its bound presets, using the same
+      kernel an import uses: it creates the `missing` rows, deletes the `extra` ones, and never
+      touches `localAdded` (unattributed) rows. The response reports `created` / `deleted` /
+      `changed` and keeps `source='assigned'` — a replay never rewrites provenance.
+
+      A no-op realign (nothing to write) does **not** bump the user's epoch: users are not logged
+      out for asking to be realigned when they were already in sync.
+
+      Gate: `MANAGE_ROLES`, plus `MANAGE_WORKSPACE_AGENTS` in every workspace this subject's
+      bindings or assigned rows touch. Authorization runs before the subject is resolved.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/admin.yaml#/PresetGovernanceRealignRequest
+    responses:
+      "200":
+        description: Replay receipt
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/PresetGovernanceRealignView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN (endpoint gate MANAGE_ROLES / per-workspace MANAGE_WORKSPACE_AGENTS); the body never names the
+          target subject
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/bindings:
+  get:
+    tags:
+      - admin
+    operationId: listRoleBindings
+    summary: Read the binding set of one scope (PLAN-0610 W3-2a)
+    description: "Gate: MANAGE_ROLES; a workspace scope additionally requires MANAGE_WORKSPACE_AGENTS in that workspace (403
+      FORBIDDEN). Returns the complete user binding set of the scope. scope=instance must not carry scopeId (400
+      INVALID_SCOPE); scope=workspace requires an existing, non-deleted workspace (400 INVALID_SCOPE / 404
+      WORKSPACE_NOT_FOUND)."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: scope
+        required: false
+        schema:
+          type: string
+          enum:
+            - instance
+            - workspace
+          default: instance
+      - in: query
+        name: scopeId
+        required: false
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Binding set
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/BindingSetView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+  put:
+    tags:
+      - admin
+    operationId: replaceRoleBindings
+    summary: Replace the binding set of one scope (PLAN-0610 W3-2a)
+    description: "Full replacement, not a delta: the body is the complete desired set, absent rows are deleted and new pairs
+      inserted, so a retry with the same body is a true no-op (no epoch bump, no audit row, no re-materialization).
+      Gates: MANAGE_ROLES (endpoint; ADMIN holds it since V125/D-168) and, for a workspace scope,
+      MANAGE_WORKSPACE_AGENTS in that workspace. Validation before the first write, in order: subject exists (404
+      USER_NOT_FOUND) and is not soft-deleted (409 USER_DELETED), subjectType must be user (400 INVALID_BINDING), role
+      exists (404 ROLE_NOT_FOUND), atom scope compatibility for the added pairs (400 ROLE_SCOPE_MISMATCH), grant-side
+      subset rule for the added pairs (403 PRIVILEGE_ESCALATION — the caller must hold every handed-out atom in the
+      TARGET scope: instance rows cover every workspace, a workspace row never covers instance; capability atoms are
+      compared against the caller capabilities). GRANT_ANY_ATOM (instance-only, SUPER_ADMIN default) bypasses the subset
+      check and is audited with the skipped atom list. 409 on this endpoint is NOT the target-cap gate: it is
+      USER_DELETED / LAST_SUPER_ADMIN / LAST_OWNER / CONCURRENT_MODIFICATION. The agent-cap 409 ROLE_BINDING_EXCEEDS_CAP
+      belongs to the agent-principal binding endpoint (BL-287). Removing the last usable SUPER_ADMIN instance binding
+      answers 409 LAST_SUPER_ADMIN and removing the last usable WS_OWNER binding of a workspace answers 409 LAST_OWNER
+      (both change nothing). Every affected subject is re-materialized in the same transaction; an instance-tier change
+      also bumps the subject token_version, a workspace-tier change only invalidates the capability cache (W3-3: the
+      access token carries no workspace role, so bumping would log the subject out for a claim it never had). A
+      concurrent deadlock/serialization failure answers 409 CONCURRENT_MODIFICATION (retryable). Lock order:
+      instance_owner -> users. Audited as role_bindings_replaced (scope, added, removed, subject count)."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: scope
+        required: false
+        schema:
+          type: string
+          enum:
+            - instance
+            - workspace
+          default: instance
+      - in: query
+        name: scopeId
+        required: false
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/admin.yaml#/BindingReplaceRequest
+    responses:
+      "200":
+        description: Resulting binding set
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/BindingSetView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN (endpoint gate MANAGE_ROLES, or MANAGE_WORKSPACE_AGENTS for a workspace scope) or
+          PRIVILEGE_ESCALATION (an added pair carries an atom the caller does not hold in the TARGET scope — detail
+          names the atoms; GRANT_ANY_ATOM bypasses, audited with the skipped atom list)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: USER_DELETED / LAST_SUPER_ADMIN / LAST_OWNER / CONCURRENT_MODIFICATION — NOT the agent-cap gate (that one
+          is 409 ROLE_BINDING_EXCEEDS_CAP on the agent-principal role-binding endpoint)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/org-units:
+  get:
+    tags:
+      - admin
+    operationId: listOrgUnits
+    summary: List org-unit nodes (tree top, lazy-loaded children, or name search)
+    security:
+      - bearerAuth: []
+    description: |
+      PLAN-0773 M2-11 (batch A; D-1115). Org units are a single-parent tree on the **subject
+      side** (`org_units.path`, ltree). They are **not** a scope and carry **no** workspace:
+      org and workspace are parallel containers (design §4.5 Q1), so nothing here filters a
+      workspace and no `org_unit_id` column is consulted on the workspace side.
+
+      Two gates, **in this order** (the order is load-bearing, not stylistic):
+
+      1. **Scope.** The caller must be a member of some unit (`org_unit_members`,
+         `member_kind='human'`, `member_id` = caller) ⇒ the visible tree is **that unit's
+         subtree** (`target.path <@ own.path`, one index query, no recursion). A caller who
+         holds `READ_ORG_UNIT_MEMBERS` at **instance** scope with **no** membership row is an
+         instance-level reader and sees the whole tree (design §4.2: the instance admin default
+         grant is instance-scope). A caller with **neither** gets `404 ORG_UNIT_NOT_FOUND` —
+         deliberately not 403: a non-member must not learn whether a unit exists (design §4.3,
+         `tasks.md` M2-11 判据③).
+      2. **Atom.** `READ_ORG_UNIT_MEMBERS` (design §4.2). A member without the atom gets
+         `403 FORBIDDEN`. The atom gate runs **after** scope resolution precisely so the 404
+         above stays a 404 instead of collapsing into a 403 for everybody.
+
+      Paging shape: `parentId` absent ⇒ the **top** of the visible tree (the caller's own unit
+      for a member; every root — `parent_id IS NULL` — for an instance-level reader).
+      `parentId` present ⇒ its **direct children** (lazy loading), and each node carries
+      `hasChildren` so the UI can decide whether an expand is worth a request.
+
+      `q` filters by name inside the visible subtree and **ignores `parentId`** (it searches
+      the subtree, not one level) — a lazy tree cannot answer a name search one node at a time.
+
+      Names are translated at the read face only (DSD-1520 D3(c), `name_key` column added by V181):
+      the seeded units carry an i18n key, a locale that has a label for that key answers the
+      translated string, and everything else — a key with no label for this locale, or a unit a
+      user created or renamed (its `name_key` is NULL) — answers the **stored** name. The wire
+      shape does not change: `name` stays one string, never a map. `q` still searches the stored
+      name, not the translated one.
+
+      Nodes never carry member detail; that is `GET /api/v1/org-units/{unitId}/members`.
+    parameters:
+      - in: query
+        name: parentId
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: List the direct children of this unit. Absent ⇒ the top of the caller's visible tree.
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description: Case-insensitive name search (ILIKE %q%) inside the visible subtree; ignores parentId. Matches the stored
+          name, not the translated one.
+      - in: query
+        name: locale
+        required: false
+        schema:
+          type: string
+        description: Read-face language for seeded unit names (DSD-1520 D3(c)). Blank/absent falls back to Accept-Language, then
+          to the default zh-CN; a locale without a label answers the stored name. Affects names only, never the tree
+          shape.
+    responses:
+      "200":
+        description: Org-unit nodes
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/OrgUnitNodeListResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN — a member without READ_ORG_UNIT_MEMBERS, or a parentId outside the caller's subtree
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: ORG_UNIT_NOT_FOUND — no visibility for the caller (non-member) or a parentId that is not visible
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  post:
+    tags:
+      - admin
+    operationId: createOrgUnit
+    summary: Create an org unit (a root when parentId is null)
+    security:
+      - bearerAuth: []
+    description: |
+      PLAN-0773 M2-11 (batch B; D-1115). The writer maintains `path` and `depth` in the
+      same transaction as `parent_id` (design §3.1: `path` is a materialized index,
+      `parent_id` is the truth). Each path label is a UUID **with the hyphens removed**
+      (D-1116) — on this PG major the database would accept the hyphenated form, so the V163
+      CHECK is what keeps one spelling, not the type itself.
+
+      Gates: the same scope resolution as the read face, then `MANAGE_ORG_UNITS` (design §4.2).
+      Sibling names are unique per parent (`NULLS NOT DISTINCT`, so two roots cannot share a
+      name) ⇒ a clash is `409`, never a silent second row (D-1116: a UI hint cannot repair two
+      units with one name).
+    parameters:
+      - in: query
+        name: workspaceId
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Not part of org-unit addressing; accepted only so a shared client header can be echoed. Ignored server-side
+          (org units carry no workspace).
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/admin.yaml#/OrgUnitCreateRequest
+    responses:
+      "201":
+        description: Created
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/OrgUnitCreatedResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN — no MANAGE_ORG_UNITS within the caller's scope
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: ORG_UNIT_NOT_FOUND — parentId not visible to the caller
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: ORG_UNIT_NAME_CONFLICT — a sibling of that parent already uses this name
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/org-units/{unitId}/members:
+  get:
+    tags:
+      - admin
+    operationId: listOrgUnitMembers
+    summary: List the humans and agent principals attached to one org unit
+    security:
+      - bearerAuth: []
+    description: |
+      PLAN-0773 M2-11 (batch A; D-1115). Same two gates and same order as
+      `GET /api/v1/org-units`: scope (member subtree / instance-level reader), then the atom
+      `READ_ORG_UNIT_MEMBERS`. A **non-member** gets `404 ORG_UNIT_NOT_FOUND` for any unit
+      id, existing or not (design §4.3 — no existence leak); a **member** reading outside their
+      subtree gets `403 FORBIDDEN` (a sibling unit is known to exist to a member, and the
+      design says 403 there, not 404).
+
+      `includeDescendants=false` (default) lists members whose `org_unit_members.org_unit_id`
+      is that unit; `true` lists the whole subtree (`path <@ unit.path`) — equivalent because
+      `P ∈ subtree(U) ⇔ P.unit.path <@ U.path` (design §4.1.1).
+
+      Humans and agent principals are **one table** (`member_kind` tells them apart, M3-2). This
+      endpoint never returns a workspace, a role or a permission: a subject's atoms are visible
+      only through `GET /api/v1/me/permissions` for that subject's own caller.
+    parameters:
+      - in: path
+        name: unitId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: includeDescendants
+        required: false
+        schema:
+          type: boolean
+          default: false
+        description: true ⇒ members of the whole subtree (path <@ unit.path), false ⇒ that unit only.
+    responses:
+      "200":
+        description: Members of the unit
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/OrgUnitMemberListResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN — a member without READ_ORG_UNIT_MEMBERS, or a unit outside the caller's subtree
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: ORG_UNIT_NOT_FOUND — no visibility (non-member) or an unknown unit id
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/org-units/{unitId}/member-candidates:
+  get:
+    tags:
+      - admin
+    operationId: listOrgUnitMemberCandidates
+    summary: List subjects that may be added to an org unit (unassigned only)
+    security:
+      - bearerAuth: []
+    description: |
+      task-985. The "add a member" picker. Candidate judgement is **server-side** and whole-tree:
+      a subject is offered only when it belongs to **no unit at all**, and disabled/deleted
+      subjects are excluded because the member write face (`move`) would refuse them. The
+      invariant is `candidates ∩ members(whole tree) == ∅` — "not in this unit" is not enough:
+      a subject sitting in a descendant or sibling unit moves through `PUT …/members/{memberId}`
+      instead, and offering it here would let one person be added twice.
+
+      A client must **not** fetch a broader user/principal directory and filter it itself; that
+      reproduces exactly the bug this face replaces (a list face that forgets the whole-tree
+      rule the moment it is reused). `q` only narrows the set (case-insensitive display-name
+      search, `%`/`_` escaped), never widens it.
+
+      Gates reuse the member write face's order: **scope first** (a caller with no membership
+      row and no instance-scope `MANAGE_ORG_UNIT_MEMBERS` gets `404 ORG_UNIT_NOT_FOUND` for any
+      unit id, existing or not — no existence leak), **then** the atom (`403 FORBIDDEN`), **then**
+      the unit must be inside the caller's subtree (`403 FORBIDDEN`). The atom is
+      `MANAGE_ORG_UNIT_MEMBERS`, not `READ_ORG_UNIT_MEMBERS`: this picker exists only to feed a
+      write, and a read-only member has no business enumerating unassigned subjects.
+    parameters:
+      - in: path
+        name: unitId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: memberKind
+        required: true
+        schema:
+          type: string
+          enum:
+            - human
+            - agent_principal
+        description: "Which subject table to query. The response rows carry the same value back (M3-2: both subject kinds share
+          the member table)."
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 120
+        description: Case-insensitive display-name search; only narrows the candidate set. Blank/absent ⇒ all unassigned candidates.
+    responses:
+      "200":
+        description: Unassigned subjects
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/OrgUnitMemberCandidateListResponse
+      "400":
+        description: INVALID_MEMBER_KIND or INVALID_ORG_UNIT_ID
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN — a member without MANAGE_ORG_UNIT_MEMBERS, or a unit outside the caller's subtree
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: ORG_UNIT_NOT_FOUND — no visibility (non-member) or an unknown unit id
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/org-units/{unitId}:
+  patch:
+    tags:
+      - admin
+    operationId: renameOrgUnit
+    summary: Rename an org unit
+    security:
+      - bearerAuth: []
+    description: |
+      PLAN-0773 M2-11 (batch B; D-1115). Rename only — a rename does not touch `path`
+      (labels are UUIDs, not names, so the tree shape is untouched by construction). Gates:
+      scope + `MANAGE_ORG_UNITS`; sibling-name uniqueness as on create ⇒ `409`.
+    parameters:
+      - in: path
+        name: unitId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/admin.yaml#/OrgUnitRenameRequest
+    responses:
+      "200":
+        description: Renamed node
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/OrgUnitNode
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: ORG_UNIT_NOT_FOUND — unknown or not visible
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: ORG_UNIT_NAME_CONFLICT — a sibling already uses this name
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  delete:
+    tags:
+      - admin
+    operationId: deleteOrgUnit
+    summary: Delete an empty org unit (refused when it has children or members)
+    security:
+      - bearerAuth: []
+    description: |
+      R32 (task-956). Deletes one **empty** org unit. "Empty" is judged twice: the service counts
+      direct children and members and answers `409` with both counts before anything is written,
+      and the database keeps its own veto (`parent_id` and `org_unit_members` are
+      `ON DELETE RESTRICT`, V163/V164), so a child or member added concurrently is still refused
+      (translated back to `409 ORG_UNIT_NOT_EMPTY`).
+
+      **Cascade contract, stated rather than implied**: nothing under the unit is deleted
+      silently. Children and members are a refusal, never a cascade — a unit delete must not
+      take a subtree or people's membership with it. `org_unit_preset_bindings` **is** cascaded
+      (V166 `ON DELETE CASCADE`): a preset binding is configuration of the unit itself and has
+      no meaning once the unit id is gone. The audit row (`org_unit_deleted`) records the unit's
+      name/parent/depth and the preset ids that went with it, written in the same transaction.
+
+      Gates: the same scope resolution as the rest of the tree (`404` for a non-member; `403` for
+      a member without `MANAGE_ORG_UNITS`) — the atom is the existing one, no new permission.
+    parameters:
+      - in: path
+        name: unitId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "204":
+        description: Deleted; the unit's preset bindings were removed with it
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN — no MANAGE_ORG_UNITS within the caller's scope
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: ORG_UNIT_NOT_FOUND — unknown or not visible
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: ORG_UNIT_HAS_CHILDREN / ORG_UNIT_HAS_MEMBERS / ORG_UNIT_NOT_EMPTY — the problem body carries `childCount`
+          and `memberCount`; nothing was deleted
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/org-units/{unitId}/parent:
+  put:
+    tags:
+      - admin
+    operationId: moveOrgUnit
+    summary: Move an org unit under a new parent (rejects rings with 422)
+    security:
+      - bearerAuth: []
+    description: |
+      PLAN-0773 M2-11 (batch B; D-1115). The move rewrites `parent_id`, `path` (every
+      descendant's prefix) and `depth` (every descendant's depth) in one transaction: `path`
+      is a materialized index, so a move that forgets the subtree leaves a tree whose queries
+      and its own rows disagree.
+
+      A ring is refused **twice**, and the two refusals are not equivalent: the V165 trigger
+      (`trg_org_units_reject_cycle`) raises SQLSTATE `XH001` inside the same statement, so a
+      ring cannot be committed by a code path that forgot the check; the service then translates
+      that trigger refusal into `422 ORG_UNIT_CYCLE`. The service-side pre-check exists only to
+      keep the message readable — it never replaces the trigger.
+    parameters:
+      - in: path
+        name: unitId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/admin.yaml#/OrgUnitMoveRequest
+    responses:
+      "200":
+        description: Moved node
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/OrgUnitNode
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: ORG_UNIT_NOT_FOUND — unknown or not visible
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: ORG_UNIT_NAME_CONFLICT — the destination parent already has a child of this name
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "422":
+        description: ORG_UNIT_CYCLE — the destination is this unit or one of its descendants (refused by
+          trg_org_units_reject_cycle, never committed)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/org-units/{unitId}/members/{memberId}:
+  put:
+    tags:
+      - admin
+    operationId: moveOrgUnitMember
+    summary: "Add or move one human/agent into an org unit (G1: affected workspaces + audit + confirmation)"
+    security:
+      - bearerAuth: []
+    description: |
+      PLAN-0773 M2-11 batch C + M2-10b G1 (D-1115, D-1089). One row moves; nothing else is
+      written. Because "the permission follows the person" is an accepted consequence
+      (design §4.6), a move can silently change what atoms the subject holds — and every
+      `WS_OWNER` workspace it owns stays byte-identical, so the drift is invisible unless the
+      response says so.
+
+      Therefore **G1**: the response always carries `affectedWorkspaceIds` (the workspaces
+      where that subject is `WS_OWNER`); the field **must appear even when the array is empty**
+      (a missing field and an empty array are indistinguishable to a client that JSON-decodes
+      structurally, and "no affected workspaces" is a real answer, not an absence). When the
+      array is **non-empty**, the call requires `confirmAffected: true`; without it the
+      endpoint answers `409 ORG_UNIT_MOVE_CONFIRMATION_REQUIRED` and **nothing changed** —
+      the `org_unit_members` row is untouched and the `audit_logs` row count is unchanged
+      (`verify.md` V2-11 ③). The audit row (`org_membership_moved`, fields `memberId` /
+      `fromOrgUnitId` / `toOrgUnitId` / `affectedWorkspaceIds`) is written **in the same
+      transaction** as the move: a move that is not audited cannot happen.
+    parameters:
+      - in: path
+        name: unitId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: memberId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: memberKind
+        required: true
+        schema:
+          type: string
+          enum:
+            - human
+            - agent_principal
+        description: org_unit_members.member_kind of the member being placed.
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/admin.yaml#/OrgUnitMemberMoveRequest
+    responses:
+      "200":
+        description: Moved
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/OrgUnitMemberMoveResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: ORG_UNIT_NOT_FOUND — unit not visible to the caller
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: ORG_UNIT_MOVE_CONFIRMATION_REQUIRED — affectedWorkspaceIds is non-empty and confirmAffected was not true;
+          the member row and the audit count are unchanged
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  delete:
+    tags:
+      - admin
+    operationId: removeOrgUnitMember
+    summary: Deactivate one human/agent and remove it from its org unit
+    security:
+      - bearerAuth: []
+    description: |
+      PLAN-0773 M2-11 (batch C; D-1115) **revised by R31 (task-956)**: the MVP has no
+      free-floating member, so this endpoint is **deactivation**, not a bare membership delete.
+      The subject is soft-deleted/disabled (`users.deleted_at` + `users.status = DISABLED` for a
+      human, both credential epochs bumped in the same transaction; `agent_principals.disabled_at`
+      for an agent principal) and **all** of its `org_unit_members` rows disappear. The account
+      row stays for traceability. Other grants and bindings are never rewritten here.
+
+      Gates: scope + `MANAGE_ORG_UNIT_MEMBERS`. The membership pair is checked **before**
+      deactivation: a subject that is not in this unit is `404 ORG_UNIT_MEMBER_NOT_FOUND` and its
+      account is **not** disabled. A successful call writes the durable
+      `org_membership_deactivated` audit row in the same transaction.
+    parameters:
+      - in: path
+        name: unitId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: memberId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: memberKind
+        required: true
+        schema:
+          type: string
+          enum:
+            - human
+            - agent_principal
+    responses:
+      "204":
+        description: Removed
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: ORG_UNIT_NOT_FOUND or ORG_UNIT_MEMBER_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/org-units/{unitId}/preset-bindings:
+  put:
+    tags:
+      - admin
+    operationId: replaceOrgUnitRoleBindings
+    summary: Replace an org unit's role bindings as one set
+    security:
+      - bearerAuth: []
+    description: |
+      PLAN-0773 M2-11 (batch C; D-1115, D-1118). Whole-set write (`org_unit_role_bindings`):
+      the body is the complete role set of that unit, not a delta — a delta cannot express
+      "remove everything", and two clients sending deltas would each see the other's rows.
+
+      **Fail closed on non-governance presets**: org-unit grants are projected as *instance*-scope
+      grants (design §4.1.1), so a preset carrying a workspace-content atom would spread to every
+      workspace the member can reach. Presets whose atom set is not inside the governance whitelist
+      are therefore refused with `409 ORG_SCOPE_PRESET_FORBIDDEN` — and an **unknown** preset is
+      refused too (unknown is not empty, and an empty set would silently grant nothing while
+      looking like a stored binding).
+    parameters:
+      - in: path
+        name: unitId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/admin.yaml#/OrgUnitRoleBindingReplaceRequest
+    responses:
+      "200":
+        description: Stored set
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/admin.yaml#/OrgUnitRoleBindingListResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: ORG_UNIT_NOT_FOUND — unit not visible to the caller
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        $ref: ../components/common.yaml#/responses/OrgScopePresetForbidden

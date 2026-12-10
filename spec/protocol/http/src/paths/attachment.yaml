@@ -1,0 +1,286 @@
+/api/v1/sessions/{sessionId}/attachments:
+  post:
+    tags:
+      - attachment
+    operationId: uploadAttachments
+    summary: Upload attachments to one session
+    description: "Chat attachment upload. Successful items are CP-hosted logical files: AttachmentInfo.id is files.id and
+      AttachmentInfo.url is /api/v1/files/{fileId}. No response field exposes a host path, storage path, blob key, or
+      physical directory. Upload creates a session_draft_files binding; message submission moves it to
+      message_attachments."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - files
+            properties:
+              files:
+                type: array
+                minItems: 1
+                items:
+                  type: string
+                  format: binary
+    responses:
+      "200":
+        description: Upload result with success[] and failed[]
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/sessions/{sessionId}/attachments/{fileId}:
+  parameters:
+    - in: path
+      name: sessionId
+      required: true
+      schema:
+        type: string
+    - in: path
+      name: fileId
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Logical files.id; never a host path.
+  get:
+    tags:
+      - attachment
+    operationId: getAttachment
+    summary: Get one session attachment
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: AttachmentInfo metadata; id is files.id and url is /api/v1/files/{fileId}
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+  delete:
+    tags:
+      - attachment
+    operationId: deleteAttachment
+    summary: Delete one session attachment
+    security:
+      - bearerAuth: []
+    responses:
+      "204":
+        description: Deleted
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/files/{fileId}:
+  get:
+    tags:
+      - attachment
+    operationId: getFile
+    summary: Get one CP-hosted file
+    security:
+      - bearerAuth: []
+    description: "CP-hosted logical file content. `fileId` is files.id (UUID), not a Runtime workspace path or filename. A
+      single RFC 9110 `bytes` range is supported with a server-side preview budget (PLAN-0683 / BL-381): the 206 body is
+      clamped to at most 8 MiB, `Content-Range` always reports the real entity length, multi-range and
+      non-`bytes`/malformed headers are rejected with 400, and an unsatisfiable range returns 416. Requests without
+      `Range` keep the historical 200 full-body response."
+    parameters:
+      - in: path
+        name: fileId
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Logical files.id; never a Runtime workspace path.
+      - in: header
+        name: Range
+        required: false
+        schema:
+          type: string
+        description: Single byte range, e.g. `bytes=0-8388607`; multi-range (`bytes=0-9,20-29`) and non-bytes units are rejected
+          with 400.
+      - in: header
+        name: If-None-Match
+        required: false
+        schema:
+          type: string
+        description: RFC 9110 conditional GET. `*`, comma-separated validators, strong validators, and weak `W/` validators are
+          compared with the current quoted SHA-256 ETag. A match returns 304 before Range processing and without reading
+          blob bytes.
+    responses:
+      "200":
+        description: "Full file content (no Range header); `Accept-Ranges: bytes` is still advertised"
+        headers:
+          Accept-Ranges:
+            description: Always `bytes`
+            schema:
+              type: string
+          ETag:
+            description: Quoted SHA-256 of the blob
+            schema:
+              type: string
+          Content-Disposition:
+            description: Logical filename; SVG is served as attachment, safe media may be inline
+            schema:
+              type: string
+          X-Content-Type-Options:
+            description: Always nosniff
+            schema:
+              type: string
+          Content-Security-Policy:
+            description: default-src 'none'; sandbox
+            schema:
+              type: string
+      "206":
+        description: Single byte range; body length ≤ 8 MiB (`end = min(end, start + 8388608 - 1)`) and Content-Range carries
+          the real total, e.g. `bytes 0-8388607/16777216`
+        headers:
+          Accept-Ranges:
+            description: Always `bytes`
+            schema:
+              type: string
+          Content-Range:
+            description: "`bytes <start>-<end>/<real total>`; `<end>` reflects the 8 MiB clamp, `<real total>` is the entity length"
+            schema:
+              type: string
+          ETag:
+            description: Quoted SHA-256 of the blob
+            schema:
+              type: string
+          Content-Disposition:
+            description: Logical filename; SVG is served as attachment, safe media may be inline
+            schema:
+              type: string
+          X-Content-Type-Options:
+            description: Always nosniff
+            schema:
+              type: string
+          Content-Security-Policy:
+            description: default-src 'none'; sandbox
+            schema:
+              type: string
+      "304":
+        description: If-None-Match matched the current ETag
+        headers:
+          ETag:
+            description: Quoted SHA-256 of the blob
+            schema:
+              type: string
+      "400":
+        description: INVALID_RANGE — malformed Range header (including values a permissive parser would normalize, e.g.
+          `bytes=+0-9` or a trailing empty list element `bytes=0-9,`), non-bytes unit, or multi-range request;
+          `Content-Range` is `bytes */<total>`
+        headers:
+          Accept-Ranges:
+            description: Always `bytes`
+            schema:
+              type: string
+          Content-Range:
+            description: "`bytes */<real total>`"
+            schema:
+              type: string
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "416":
+        description: RANGE_NOT_SATISFIABLE — range start is at/after EOF or start > end; `Content-Range` is `bytes */<total>`
+        headers:
+          Accept-Ranges:
+            description: Always `bytes`
+            schema:
+              type: string
+          Content-Range:
+            description: "`bytes */<real total>`"
+            schema:
+              type: string
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "503":
+        description: BLOB_ROOT_UNAVAILABLE — the physical root recorded for this file is offline or disabled. The server MUST
+          NOT fall back to another root or expose its host path.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/files/upload:
+  post:
+    tags:
+      - attachment
+    operationId: uploadWorkspaceFile
+    summary: Upload a file to a workspace
+    security:
+      - bearerAuth: []
+    description: Runtime workspace upload; this route represents workspace files, not a CP-hosted blob.
+      TenantContext.workspaceId must equal the path workspaceId; mismatch returns 403 FORBIDDEN. Maximum file size is 64
+      MiB. Chat attachments use /api/v1/sessions/{sessionId}/attachments.
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - file
+            properties:
+              file:
+                type: string
+                format: binary
+    responses:
+      "200":
+        description: Uploaded workspace file
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - path
+                - size
+              properties:
+                path:
+                  type: string
+                size:
+                  type: integer
+      "403":
+        description: FORBIDDEN — tenant workspace mismatch
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "413":
+        description: Workspace file exceeds the 64 MiB file-tool limit
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "503":
+        description: BACKEND_DISABLED when the workspace backend is frozen
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails

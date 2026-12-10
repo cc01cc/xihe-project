@@ -1,0 +1,84 @@
+securitySchemes:
+  bearerAuth:
+    type: http
+    scheme: bearer
+responses:
+  WorkspaceContextRequired:
+    description: "409 WORKSPACE_CONTEXT_REQUIRED — the caller is authenticated but no workspace context was resolved (no
+      active workspace yet after a blank start, or several workspaces and none named via X-Workspace-Id or the path).
+      This is a request-state conflict, never a 401: credential failures keep answering 401 AUTHORIZATION_REQUIRED."
+    content:
+      application/problem+json:
+        schema:
+          $ref: ../schemas/common.yaml#/ProblemDetails
+  Problem:
+    description: RFC 9457 Problem Details
+    content:
+      application/problem+json:
+        schema:
+          $ref: ../schemas/common.yaml#/ProblemDetails
+  PluginRateLimited:
+    description: 429 from the plugin data plane (PLAN-0691 T1.5). PLUGIN_RATE_LIMITED means a per-binding limit refused the
+      call (the binding rate/burst/concurrency governor, or on the records face a statement that exceeded the plugin
+      statement timeout QUOTA-13), and it carries Retry-After; PLUGIN_KV_QUOTA_EXCEEDED and
+      PLUGIN_RECORDS_QUOTA_EXCEEDED mean the binding is at its key, TTL or document budget. The backend is healthy — the
+      caller is over a per-binding limit, so it is never a 503.
+    headers:
+      Retry-After:
+        description: Seconds before the caller should retry (set on PLUGIN_RATE_LIMITED)
+        schema:
+          type: integer
+          minimum: 1
+    content:
+      application/problem+json:
+        schema:
+          $ref: ../schemas/common.yaml#/ProblemDetails
+  RateLimited:
+    description: AUTH_RATE_LIMITED — too many attempts; retry after the header delay
+    headers:
+      Retry-After:
+        description: Seconds before the caller should retry
+        schema:
+          type: integer
+          minimum: 1
+      Cache-Control:
+        description: Always no-store for a throttle response
+        schema:
+          type: string
+          enum:
+            - no-store
+    content:
+      application/problem+json:
+        schema:
+          $ref: ../schemas/common.yaml#/ProblemDetails
+  ResourceExhausted:
+    description: "RESOURCE_EXHAUSTED — the resource governor refused admission (connection/model concurrency, queue depth or
+      window token budget). Fast refusal, never a queue wait and never a 503: the backend is healthy, the caller is over
+      its limit. Retry after the Retry-After delay or use another connection. The Retry-After header and
+      body.retryAfterSeconds always carry the same value."
+    headers:
+      Retry-After:
+        description: Seconds before the caller should retry (same value as body.retryAfterSeconds)
+        schema:
+          type: integer
+          minimum: 1
+      Cache-Control:
+        description: Always no-store for a throttle response
+        schema:
+          type: string
+          enum:
+            - no-store
+    content:
+      application/problem+json:
+        schema:
+          $ref: ../schemas/common.yaml#/ResourceExhaustedProblem
+  OrgScopePresetForbidden:
+    description: "409 ORG_SCOPE_PRESET_FORBIDDEN — the preset's action-atom set is not inside the org-unit governance
+      whitelist, so the binding is refused (fail closed: an unknown preset is not an empty one) — D-1118. Referenced by
+      `PUT /api/v1/org-units/{unitId}/preset-bindings` (PLAN-0773 M2-11 batch C). The refusal is fail closed on the
+      preset's atom set, never a role-name special case (D-1118). It is declared here so a client can branch on status +
+      code (never on detail text) before that endpoint exists."
+    content:
+      application/problem+json:
+        schema:
+          $ref: ../schemas/common.yaml#/ProblemDetails

@@ -1,0 +1,277 @@
+/api/v1/skills/import:
+  post:
+    tags:
+      - skill
+    operationId: importSkills
+    summary: Import skill definitions (PLAN-0628 D28-17)
+    description: "Manual import, the only writer of skill definitions. Every bookkeeping field is server-computed and never
+      read from the body: contentHash (sha256 over name/description/body/canonical attachments), bodyTokensEst
+      (codePointCount//2, mirrored by the Agent), oversize (D28-15: above 5000 tokens is MARKED, never rejected and
+      never truncated) and version (bumped only when the content changes). Idempotent by the qualified identity (name +
+      definitionScope): re-importing identical content answers action=unchanged with no write and no version bump, which
+      is what makes \"re-import the whole directory\" cheap. Item-level problems appear in rejected[] with a stable code
+      and the rest of the batch still applies; only a batch larger than 64 items, a caller without write rights, or a
+      personal-layer item carrying `trusted`, fails the whole request. Gates, one per definition scope: type=instance
+      requires instance administration, type=workspace requires workspace manage rights or instance administration, and
+      type=user requires MANAGE_PERSONAL_SKILLS — the only write atom of the personal layer: instance administration
+      (cap:instance:admin, or being ADMIN) deliberately does NOT cover it, D-1007 forbids a second discriminator, and
+      the atom authorizes the caller's own rows only (definition_scope_id is written from the token, never from the
+      body; there is no member to name another user). MANAGE_PERSONAL_SKILLS is granted to every authenticated user by
+      default — it is a revocable capability grant, not a role test — so personal import works out of the box and a
+      revocation turns it into 403 SKILL_IMPORT_FORBIDDEN. A caller missing it fails the whole request with 403
+      SKILL_IMPORT_FORBIDDEN and nothing is written, exactly like a non-writer on the other two layers. trusted=true may
+      only be imported by an instance administrator (D28-09 rule 1) and is otherwise reported as
+      SKILL_TRUSTED_FORBIDDEN, item-level, so the rest of the batch still applies — that holds on the instance and
+      workspace layers. The personal layer is stricter (ruling P-189-1, 2026-11-12): a type=user import does not accept
+      the `trusted` member at all — any item whose object carries that key, even false, fails the whole request with 400
+      INVALID_REQUEST before any item is processed and nothing is written, and a personal row is always stored with
+      trusted=false, so SKILL_TRUSTED_FORBIDDEN never appears for type=user. Rationale: trusted feeds the trust-gated
+      consumption surface (auto-injection / approval bypass); letting a user mark their own row trusted would be the
+      user issuing themselves a bypass, which is an approval-semantics decision and outside the personal layer's remit
+      (can I manage my own skills). Only an instance administrator may ever set trusted=true on a personal row, and this
+      endpoint has no shape for it."
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/skill.yaml#/SkillImportRequest
+    responses:
+      "200":
+        description: Per-skill outcomes, the rejected rows, and a summary
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/skill.yaml#/SkillImportResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: SKILL_IMPORT_FORBIDDEN (no write rights for the target definition scope — the whole request fails and
+          nothing is written) or SKILL_TRUSTED_FORBIDDEN (per-item, trustworthy flag without instance administration;
+          unreachable for type=user, where carrying the key is 400 INVALID_REQUEST instead)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/skills:
+  get:
+    tags:
+      - skill
+    operationId: listSkills
+    summary: List the skill definitions the caller may see (PLAN-0628)
+    description: "Instance-scope definitions are visible to every authenticated caller; a workspace-scope definition is
+      visible only to callers who can see that workspace; a user-scope definition is visible only to its owner, and
+      `definitionScope` selects exactly one layer, so this listing returns exactly the caller's own user rows for that
+      layer and never another user's (no parameter can ask for them). The default (`instance`) listing therefore never
+      contains personal rows: a personal definition cannot leak into the shared library view. The body is never included
+      here (see GET /api/v1/skills/{skillId}?includeBody=true)."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: definitionScope
+        required: false
+        schema:
+          type: string
+          enum:
+            - instance
+            - workspace
+            - user
+          default: instance
+        description: Defaults to the instance library. A workspace listing requires workspaceId; a user listing takes no id (the
+          caller is the owner) and must not carry workspaceId (400 INVALID_REQUEST). A workspace listing answers an
+          empty set (not 403) when the caller is not a member, so the endpoint is not an existence probe; a user listing
+          never answers another user's rows at all.
+      - in: query
+        name: workspaceId
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Required when definitionScope=workspace
+    responses:
+      "200":
+        description: Visible definitions
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/skill.yaml#/SkillListResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/skills/{skillId}:
+  get:
+    tags:
+      - skill
+    operationId: getSkill
+    summary: Read one skill definition (PLAN-0628)
+    description: "The body is omitted by default because it is the largest column; ?includeBody=true returns it. Visibility
+      is per definition scope: a workspace-scope definition is answered 404 SKILL_NOT_FOUND rather than 403 to a caller
+      who cannot see that workspace, a user-scope definition answers 404 SKILL_NOT_FOUND to everyone but its owner, and
+      a missing id answers the same code, so the endpoint does not become an existence probe. Reading one's own
+      user-scope definition needs authentication only, not MANAGE_PERSONAL_SKILLS: ownership is the read boundary, the
+      atom gates writes."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: skillId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: includeBody
+        required: false
+        schema:
+          type: boolean
+          default: false
+    responses:
+      "200":
+        description: The definition
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/skill.yaml#/SkillView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+  delete:
+    tags:
+      - skill
+    operationId: deleteSkill
+    summary: Delete a skill definition and its bindings (PLAN-0628)
+    description: "Removes the definition; its bindings cascade (V101 ON DELETE CASCADE). Same write gate as importing into
+      that definition scope — and for the user scope that gate is MANAGE_PERSONAL_SKILLS alone: instance administration
+      does not substitute, because a personal row is never an instance resource. Another user's user-scope definition
+      answers 404 SKILL_NOT_FOUND (never 403, never 204), the same answer as an unknown id, so the write face does not
+      disclose which personal rows exist. Deleting a definition that is still bound is allowed on purpose: the bindings
+      are the subject of the change, not an obstacle."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: skillId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "204":
+        description: Deleted
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/skills/{skillId}/bindings:
+  get:
+    tags:
+      - skill
+    operationId: listSkillBindings
+    summary: List the bindings of one skill (PLAN-0628)
+    description: Returns the 2×2 rows (subjectType × scopeType) of one definition. Same visibility rule as reading the
+      definition itself.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: skillId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Bindings of that definition
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/skill.yaml#/SkillBindingListResponse
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/skill-bindings:
+  post:
+    tags:
+      - skill
+    operationId: createSkillBinding
+    summary: Bind a skill to a subject at a scope (PLAN-0628 D28-14)
+    description: 'Two independent axes: subject (user | agent_principal) × scope (instance | workspace). subjectId is always
+      required — v1 has no "shared with everyone" tier, because role_bindings has the same shape (V87 subject_id NOT
+      NULL). Validation order is fixed and deliberate: existence (404 SKILL_NOT_FOUND) → shape (400
+      SKILL_BINDING_SCOPE_INVALID) → definition visibility (400 SKILL_DEFINITION_OUT_OF_SCOPE: a workspace-private
+      definition may only be bound inside its own workspace, otherwise it would leak through the binding) →
+      authorization (403 SKILL_BINDING_FORBIDDEN) → subject validity (400 SKILL_BINDING_SUBJECT_INVALID) → duplicate
+      (409 SKILL_BINDING_EXISTS). Authorization deliberately precedes subject validity: otherwise an unauthorized caller
+      could probe whether a user or principal exists (or is disabled) from the difference between two error codes.
+      Gates: instance scope requires instance administration; workspace scope requires workspace manage rights or
+      instance administration; binding another user requires instance administration (binding yourself does not). The
+      definition-visibility rule generalizes to the personal layer: a user-scope definition may only be bound inside its
+      own visibility domain (subjectType=user with subjectId equal to its owner) and otherwise answers 400
+      SKILL_DEFINITION_OUT_OF_SCOPE — a binding must never carry a personal definition to someone else, or to an agent
+      principal whose prompts another caller can drive.'
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/skill.yaml#/SkillBindingCreateRequest
+    responses:
+      "201":
+        description: Created binding
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/skill.yaml#/SkillBindingView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/skill-bindings/{bindingId}:
+  delete:
+    tags:
+      - skill
+    operationId: deleteSkillBinding
+    summary: Remove one binding (PLAN-0628)
+    description: Same gate as creating a binding at that row's scope. Missing rows answer 404 SKILL_BINDING_NOT_FOUND.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: bindingId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "204":
+        description: Removed
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem

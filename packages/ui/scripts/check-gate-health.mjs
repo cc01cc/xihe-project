@@ -75,12 +75,6 @@ export const GATE_REGISTRY = Object.freeze([
     { id: "write-invalidate", scanned: /files=(\d+)/, extra: /methods=(\d+)/ },
     { id: "typecheck-spec", scanned: /files=(\d+) errors=/ },
     { id: "gate-docs-sync", scanned: /docs=(\d+)/ },
-    {
-        id: "gate-health",
-        exempt:
-            "本门自身（元门）：它检查的就是别的门的规模读数，对自己没有「扫描集」语义；" +
-            "自指不能自证，改由 `--selftest` 的 5 例离线反证覆盖",
-    },
 ]);
 
 /** 从 `package.json` 的 `scripts.lint` 解析门清单（`--gate "id=cmd"` 两种写法都认）。 */
@@ -262,17 +256,20 @@ export function loadChain() {
     return loadChainFrom(PACKAGE_JSON);
 }
 
-/** 从给定 package.json 路径解析链（`--package` 供反证用临时清单，不碰仓内文件）。 */
+/** 从给定 package.json 路径解析链（合并 `scripts.lint` 与可选 `scripts["lint:hygiene"]`）。 */
 export function loadChainFrom(pkgPath) {
     const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
     const lintScript = pkg?.scripts?.lint;
     if (typeof lintScript !== "string" || lintScript.length === 0) {
         return { error: "package.json 没有 scripts.lint" };
     }
-    const chainIds = parseLintChain(lintScript);
+    const hygieneScript =
+        typeof pkg?.scripts?.["lint:hygiene"] === "string" ? pkg.scripts["lint:hygiene"] : "";
+    const combined = hygieneScript ? `${lintScript} ${hygieneScript}` : lintScript;
+    const chainIds = parseLintChain(combined);
     // 门命令行从链里取（而不是在注册表里再抄一份），保证「跑的」与「登记的」是同一份。
     const commands = new Map();
-    for (const match of lintScript.matchAll(/--gate\s+"([^"]+)"/g)) {
+    for (const match of combined.matchAll(/--gate\s+"([^"]+)"/g)) {
         const raw = match[1];
         const i = raw.indexOf("=");
         commands.set(raw.slice(0, i).trim(), raw.slice(i + 1).trim());

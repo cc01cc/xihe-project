@@ -1,0 +1,273 @@
+/api/v1/provider-connections/{connectionId}/api-type-change-impact:
+  get:
+    tags:
+      - provider
+    operationId: getProviderApiTypeChangeImpact
+    summary: Preview the impact of changing a provider connection's API type
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: connectionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: apiTypeId
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: version
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      "200":
+        description: Owner-visible compatible refs and aggregate incompatible override/session counts; no cross-user identities
+          or bodies
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/provider.yaml#/ApiTypeChangeImpact
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/provider-connections/{connectionId}/delete-impact:
+  get:
+    tags:
+      - provider
+    operationId: getProviderDeleteImpact
+    summary: Preview the config references a connection delete would cascade away
+    description: "PLAN-0505: counts only — other users' binding contents are never exposed. blocked is true while any
+      session row references the connection; blocked connections are rejected by DELETE with 409 CONNECTION_IN_USE."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: connectionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Delete impact counts and blocked flag
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/provider.yaml#/DeleteImpactView
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/provider-connections:
+  get:
+    tags:
+      - provider
+    operationId: listProviderConnections
+    summary: List provider connections visible to the current user
+    description: "Masked summaries of the caller's own USER rows and the current WORKSPACE rows; INSTANCE rows
+      (whole-deployment shared defaults) are listed only to callers holding cap:instance:admin (CAP_INSTANCE_ADMIN) and
+      are omitted for ordinary users, while runtime resolution still consumes them. No key, ciphertext, suffix or
+      credential plaintext is ever returned (maskedKey stays null) and the view is read-only for every scope. Profile
+      source precedence: workspace profile > workspace-default profile > user profile > instance profile (one whole
+      profile unit, the first configured layer wins, no key-level merge). The connection follows the profile owner: a
+      workspace or workspace-default profile uses the current WORKSPACE connection, a user profile uses the consuming
+      user's USER connection, and an instance profile uses the consuming user's USER connection; when that owner layer
+      has no enabled + READY connection, the INSTANCE connection is the last fallback - no other layer's connection is
+      searched. The first enabled + READY match wins; an unmatched profile fails with 409 LLM_PROFILE_CONFLICT - CP
+      never silently falls back to another owner or to a code default."
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Masked connection summaries (USER + WORKSPACE; plus INSTANCE for instance admins)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/provider.yaml#/ProviderConnectionListResponse
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    tags:
+      - provider
+    operationId: createProviderConnection
+    summary: Create and persist an encrypted provider connection
+    description: Creates one logical connection slot. The unique key is (scope, ownerId, providerId, connectionKey), so one
+      provider can carry several connections per owner only under different connectionKey values. USER rows belong to
+      the caller; WORKSPACE rows require a writable workspace role or the MANAGE_PROVIDER_CONNECTIONS capability;
+      INSTANCE rows are whole-deployment shared defaults and require cap:instance:admin (CAP_INSTANCE_ADMIN) - any other
+      caller answers 403 and no row is created. ownerId is derived server-side (the deployment instance identifier for
+      INSTANCE rows) and is never supplied by the client. apiKey and credentialId are mutually exclusive; the key is
+      write-only, lives in the credential vault and is never stored on the connection row or echoed in any response. For
+      an INSTANCE row a quick apiKey still creates a USER-owned lease-tier credential of the creating admin, which is
+      the credential the shared connection leases at run time.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/provider.yaml#/ProviderConnectionCreateRequest
+    responses:
+      "201":
+        description: Connection saved in verifying state
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/provider.yaml#/ProviderConnection
+      "400":
+        description: "PROVIDER_CONNECTION_INVALID / PROVIDER_CONNECTION_KEY_INVALID / PROVIDER_API_TYPE_UNSUPPORTED.
+          PLAN-0555/0563: label errors carry field=label; the label is trimmed, limited to 40 code points, and must not
+          contain control characters."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN - RFC 9457 ProblemDetails with code "FORBIDDEN" from the security access-denied handler. INSTANCE
+          scope requires cap:instance:admin (CAP_INSTANCE_ADMIN); WORKSPACE scope requires a writable workspace role or
+          MANAGE_PROVIDER_CONNECTIONS. The body never carries key material.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: PROVIDER_CONNECTION_KEY_CONFLICT when the (scope, ownerId, providerId, connectionKey) slot is already
+          taken, or CONNECTION_LABEL_EXISTS (field=label; detail names the conflicting label) when another connection in
+          the same owner layer already uses the label (case-insensitive, trimmed, regardless of provider). The same
+          label stays legal across layers (INSTANCE / USER / WORKSPACE).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/provider-connections/{connectionId}:
+  parameters:
+    - in: path
+      name: connectionId
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    tags:
+      - provider
+    operationId: updateProviderConnection
+    summary: Update provider connection metadata or replace credential
+    description: Updates metadata or replaces the linked credential; the owner scope is immutable. INSTANCE rows are shared
+      defaults, so only cap:instance:admin (CAP_INSTANCE_ADMIN) may update, rotate (credentialId or apiKey), disable or
+      re-point them - any other caller answers 403 and the row is unchanged. Revision CAS, connectionKey immutability
+      and label uniqueness are enforced regardless of scope. The replacement secret is write-only and is never echoed.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/provider.yaml#/ProviderConnectionUpdateRequest
+    responses:
+      "200":
+        description: Updated connection
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/provider.yaml#/ProviderConnection
+      "400":
+        description: "PROVIDER_CONNECTION_INVALID / PROVIDER_CONNECTION_KEY_INVALID / PROVIDER_API_TYPE_UNSUPPORTED.
+          PLAN-0555/0563: label errors carry field=label; the label is trimmed, limited to 40 code points, and must not
+          contain control characters."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "403":
+        description: FORBIDDEN - RFC 9457 ProblemDetails with code "FORBIDDEN". INSTANCE rows require cap:instance:admin
+          (CAP_INSTANCE_ADMIN); a non-admin write changes nothing and the body never carries key material.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: PROVIDER_CONNECTION_KEY_IMMUTABLE, CONNECTION_REVISION_CHANGED, or CONNECTION_LABEL_EXISTS (field=label;
+          detail names the conflicting label; label uniqueness is per owner layer, case-insensitive and trimmed,
+          regardless of provider).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  delete:
+    tags:
+      - provider
+    operationId: deleteProviderConnection
+    summary: Disable and remove a provider connection
+    description: "PLAN-0505: single-transaction cascade - clears providerModelBindings[connectionId] (cross-user user-layer
+      rows), connectionDefaultTemplates[connectionId] and model-config.profile rows pointing at the connection; template
+      bodies are untouched; counts go to the audit log. Rejected while sessions reference the connection. Deleting an
+      INSTANCE row removes the whole-deployment shared default for every consumer and requires cap:instance:admin
+      (CAP_INSTANCE_ADMIN); non-admin callers answer 403."
+    security:
+      - bearerAuth: []
+    responses:
+      "204":
+        description: Deleted
+      "403":
+        description: FORBIDDEN - RFC 9457 ProblemDetails with code "FORBIDDEN". Deleting an INSTANCE row requires
+          cap:instance:admin (CAP_INSTANCE_ADMIN); non-admin callers change nothing.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: CONNECTION_IN_USE - sessionCount reports the referencing session rows (including delete-requested ones)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/provider.yaml#/ConnectionInUseProblem
+/api/v1/provider-connections/{connectionId}/verify:
+  post:
+    tags:
+      - provider
+    operationId: verifyProviderConnection
+    summary: Verify a persisted provider connection
+    description: "Management operation: probes the stored credential against the provider and updates the connection status.
+      INSTANCE rows require cap:instance:admin (CAP_INSTANCE_ADMIN) - the verification uses the shared credential
+      without ever returning it; non-admin callers answer 403."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: connectionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Verification finished and connection status updated
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/provider.yaml#/ProviderConnectionVerifyResponse
+      "403":
+        description: FORBIDDEN - RFC 9457 ProblemDetails with code "FORBIDDEN". INSTANCE rows require cap:instance:admin
+          (CAP_INSTANCE_ADMIN).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "429":
+        $ref: ../components/common.yaml#/responses/Problem

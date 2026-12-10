@@ -176,13 +176,28 @@ run = "node --test \"packages/xihe-cli/__tests__/**/*.test.mjs\""
 run = "pnpm --dir packages/xhkit test"
 
 [tasks.lint]
-run = "node packages/xhkit/src/cli.mts gate run lint:ui lint:agent lint:cp lint:runtime lint:i18n lint:scripts lint:devkit lint:e2e"
+run = "node packages/xhkit/src/cli.mts gate run lint:ui lint:agent lint:cp lint:runtime lint:scripts"
 
 [tasks.validate]
 run = "node packages/xhkit/src/cli.mts gate run --all"
 
+[tasks."validate:ci"]
+run = "node packages/xhkit/src/cli.mts gate run check:docs check:ui-hygiene lint:e2e check:arch-ci"
+
 [tasks."validate:full"]
-depends = ["validate", "test:runtime", "test:integration"]
+depends = ["validate", "validate:ci", "test:runtime", "test:integration"]
+
+[tasks."check:docs"]
+run = "node packages/xhkit/src/gates/run-docs-gates.mts"
+
+[tasks."check:ui-hygiene"]
+run = "node packages/xhkit/src/gates/run-ui-hygiene-gates.mts"
+
+[tasks."check:arch-ci"]
+run = "node packages/xhkit/src/gates/run-arch-ci-gates.mts"
+
+[tasks."check:openapi"]
+run = "node packages/xhkit/src/gates/validate-openapi.mts"
 
 [tasks.typecheck]
 depends = ["typecheck:ui", "typecheck:xhkit"]

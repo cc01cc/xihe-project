@@ -1,0 +1,3093 @@
+/api/v1/workspaces/current:
+  get:
+    tags:
+      - workspace
+    operationId: getCurrentWorkspace
+    summary: Get the caller's current workspace
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Current workspace
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/Workspace
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces:
+  get:
+    tags:
+      - workspace
+    operationId: listWorkspaces
+    summary: List workspaces visible to the caller
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Active workspaces for current user
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../schemas/workspace.yaml#/Workspace
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    tags:
+      - workspace
+    operationId: createWorkspace
+    summary: Create a new workspace
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          maxLength: 128
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/WorkspaceCreateRequest
+    responses:
+      "201":
+        description: Created
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/Workspace
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: BACKEND_DISABLED (effective storageMode=managed_import needs the frozen docker backend; create
+          direct_attach with hostPath + windows-host/windows-mxc) or another create conflict
+/api/v1/workspaces/{workspaceId}:
+  get:
+    tags:
+      - workspace
+    operationId: getWorkspace
+    summary: Get one workspace by id
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: includeRuntimeEnvValues
+        required: false
+        schema:
+          type: boolean
+          default: false
+        description: "task-1663: include non-sensitive runtimeEnv var values. Honored only for a workspace owner/admin; secret
+          values are never returned. The default metadata view carries key names, provenance and credential reference
+          ids only."
+    responses:
+      "200":
+        description: Workspace
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/Workspace
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+  patch:
+    tags:
+      - workspace
+    operationId: updateWorkspace
+    summary: Update workspace settings
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/WorkspaceUpdateRequest
+    responses:
+      "200":
+        description: Updated
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/Workspace
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+  delete:
+    tags:
+      - workspace
+    operationId: deleteWorkspace
+    summary: Delete a workspace
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    responses:
+      "204":
+        description: Logically deleted
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/nested-repos:
+  get:
+    tags:
+      - workspace
+    operationId: listWorkspaceNestedRepos
+    summary: Nested git repositories discovered in a workspace (PLAN-0641 T2.3, TTL-cached)
+    description: |
+      PLAN-0641 M1 discovery read face (contract F2): `{path,type,declared}` items,
+      depth-ascending. CP keeps a 30 s TTL cache (contract §3) warmed by the
+      classify-only path after primary-root captures; declaring a root evicts the
+      cache so `declared` labels re-project immediately. `type` =
+      nested|gitdir|submodule|bare|symlink.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Nested repositories
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/WorkspaceNestedRepos
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        description: RUNTIME_UNAVAILABLE (Runtime unreachable for the read-only probe)
+/api/v1/workspaces/{workspaceId}/roots:
+  post:
+    tags:
+      - workspace
+    operationId: addWorkspaceRoot
+    summary: Add a root to a multi-root workspace (PLAN-0639 D39-3)
+    description: |
+      PLAN-0639 M1: runtime root CRUD. The new root is available immediately
+      (file access, authorization, watcher). Shadow repo is created lazily on
+      first checkpoint capture. Nested roots (fully contained) are allowed;
+      partial overlap → 400 INVALID_ROOT_OVERLAP. Requires workspace owner
+      or cap:workspace:admin. PLAN-0641 M2 T3.2 (conservative ruling): while any
+      run of the workspace is still non-terminal the declaration is refused with
+      409 ROOT_IN_USE — the new root changes the root set of every later capture,
+      so the in-flight run's rollback target would be incomplete.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/WorkspaceRootCreateRequest
+    responses:
+      "201":
+        description: Root created; projection returned, position appended. Shadow repo not yet created (lazy on first capture).
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/WorkspaceRoot
+      "400":
+        description: "Three causes, three codes (P-189 structure): a batch larger than 64 items fails the whole request with
+          SKILL_IMPORT_TOO_LARGE (nothing is written, no item is processed — this is the live implementation,
+          SkillImportValidator:105); a personal-layer (type=user) item whose object carries the trusted member fails the
+          whole request with INVALID_REQUEST before any item is processed (P-189-1); any other malformed body answers
+          INVALID_REQUEST."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: ROOT_PATH_CONFLICT (an active root already exists at that path) or ROOT_IN_USE (a workspace run is still
+          non-terminal; declare after it finishes)
+/api/v1/workspaces/{workspaceId}/roots/{rootId}:
+  patch:
+    tags:
+      - workspace
+    operationId: updateWorkspaceRoot
+    summary: Update root alias or position (PLAN-0639 D39-3)
+    description: |
+      PLAN-0639 M1: body {alias?, position?}. Position change triggers
+      sequential shift of sibling roots (soft-deleted rows do not
+      participate). Does not change root path or id.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: rootId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/WorkspaceRootPatchRequest
+    responses:
+      "200":
+        description: Root updated.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/WorkspaceRoot
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+  delete:
+    tags:
+      - workspace
+    operationId: deleteWorkspaceRoot
+    summary: Soft-delete a root (PLAN-0639 D39-3)
+    description: |
+      PLAN-0639 M1: soft-delete (deleted_at set). Shadow repo is archived
+      in-place (directory preserved, no longer written). Historical slices
+      remain readable (diff/preview) but execute-revert → 409 ROOT_DELETED.
+      Re-adding the same path creates a new rootId unconnected to old
+      history. If any non-terminal run has slices attributed to this root,
+      → 409 ROOT_IN_USE with reason (run ids). The Workspace default root
+      cannot be deleted until the default is rebound →
+      409 DEFAULT_WORKING_ROOT_IN_USE. A root explicitly selected by an
+      unarchived Session → 409 SESSION_WORKING_ROOT_IN_USE. A non-terminal
+      Run whose frozen working root is this root → 409 ROOT_IN_USE.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: rootId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "204":
+        description: Root soft-deleted. Shadow repo archived in-place.
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/members/{userId}/subject-summary:
+  get:
+    tags:
+      - workspace
+    operationId: readMemberSubjectSummary
+    summary: Read one human member's workspace-scoped subject summary
+    description: |
+      task-1888: privacy-safe aggregate for one HUMAN subject in one Workspace. The response
+      shape is the CP wire exactly: `sessions` is a nested object carrying `counts`,
+      `sessions`, `truncated` and `limit`; it is not flattened at the top level.
+
+      Authorization is the member-roster read gate: OWNER/EDITOR, or the instance
+      MANAGE_WORKSPACE_MEMBERS atom. Every session row reuses the per-Session content guard:
+      an unreadable row is still counted and listed with `readable=false` and `title=null`,
+      never with conversation content. Approval, task and delegated-decision projections are
+      counts only. Each successful read writes one `human_subject_summary_read` audit row.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Every row and count is scoped to this one Workspace; cross-workspace fan-out is not provided.
+    responses:
+      "200":
+        description: Workspace-scoped human subject summary
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/MemberSubjectSummaryView
+      "400":
+        description: INVALID_REQUEST (userId or workspaceId is not a UUID)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: WORKSPACE_FORBIDDEN (not a member, or a VIEWER)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: WORKSPACE_NOT_FOUND (instance-admin path only)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/members:
+  get:
+    tags:
+      - workspace
+    operationId: listWorkspaceMembers
+    summary: List workspace members (PLAN-0565)
+    description: |
+      PLAN-0565 (contract plans/PLAN-0565 spec §3): member list for
+      OWNER/EDITOR (ruling #2: EDITOR read-only view, VIEWER 403). Items are
+      `MemberView` (canonical role; legacy ADMIN/MEMBER project as EDITOR).
+      Instance ADMIN (ruling #3) may read the list even without membership;
+      non-members get 403 WORKSPACE_FORBIDDEN.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Member list
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../schemas/workspace.yaml#/MemberView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: WORKSPACE_FORBIDDEN (non-member or VIEWER) / WORKSPACE_READ_ONLY (VIEWER with X-Workspace-Id)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: WORKSPACE_NOT_FOUND (unknown/deleted workspace, authorized callers only)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  post:
+    tags:
+      - workspace
+    operationId: addWorkspaceMember
+    summary: Add an existing account as a workspace member (PLAN-0565)
+    description: |
+      PLAN-0565 (spec §3/§4): workspace OWNER only; instance ADMIN cannot add
+      (ruling #3). Looks up the account by unique username (ruling #7); insert-only
+      (role changes go through PATCH). Duplicate add → 409 MEMBER_ALREADY_EXISTS;
+      unknown username → 404 USER_NOT_FOUND. Audited (`workspace_member_added`).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/MemberAddRequest
+    responses:
+      "201":
+        description: Member added
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/MemberView
+      "400":
+        description: INVALID_REQUEST (illegal role; role is limited to EDITOR|VIEWER)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: WORKSPACE_FORBIDDEN (non-OWNER) / WORKSPACE_READ_ONLY (VIEWER with X-Workspace-Id)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: WORKSPACE_NOT_FOUND / USER_NOT_FOUND (username not registered; UI copy「该用户不存在，请对方先注册」)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: MEMBER_ALREADY_EXISTS
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/members/{userId}:
+  patch:
+    tags:
+      - workspace
+    operationId: updateWorkspaceMemberRole
+    summary: Change one member's role (PLAN-0565)
+    description: |
+      PLAN-0565 (spec §3/§4): workspace OWNER only; instance ADMIN cannot change
+      membership tiers (ruling #3). The new tier is limited to EDITOR|VIEWER. Removing/downgrading
+      the unique OWNER is rejected with 409 LAST_OWNER (server-authoritative, no
+      role exception). Audited (`workspace_member_role_changed`).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/MemberPresetUpdateRequest
+    responses:
+      "200":
+        description: Role updated
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/MemberView
+      "400":
+        description: INVALID_REQUEST (role not in EDITOR|VIEWER)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: WORKSPACE_FORBIDDEN (non-OWNER) / WORKSPACE_READ_ONLY (VIEWER with X-Workspace-Id)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: WORKSPACE_NOT_FOUND / MEMBER_NOT_FOUND (target not a member of this workspace)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: LAST_OWNER
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  delete:
+    tags:
+      - workspace
+    operationId: removeWorkspaceMember
+    summary: Remove one member (PLAN-0565)
+    description: |
+      PLAN-0565 (spec §3/§4): workspace OWNER, or instance-ADMIN emergency
+      removal (ruling #3). Removing the unique OWNER is rejected with 409
+      LAST_OWNER. Audited (`workspace_member_removed`).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "204":
+        description: Member removed
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: WORKSPACE_FORBIDDEN (not OWNER/instance-ADMIN) / WORKSPACE_READ_ONLY (VIEWER with X-Workspace-Id)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: WORKSPACE_NOT_FOUND / MEMBER_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: LAST_OWNER
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/members/{principalKind}/{principalId}/permission-default:
+  get:
+    tags:
+      - workspace
+    operationId: getWorkspaceMemberPermissionDefault
+    summary: Read permission default
+    description: |
+      task-1689: returns the member's live base, the stored workspaceDefault (null when no
+      default is configured), the resulting new-session sessionPermission, and whether a
+      default is configured. The default is an initialization template, never a runtime
+      ceiling. Callers must be able to read the workspace roster.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: principalKind
+        required: true
+        schema:
+          type: string
+          enum:
+            - HUMAN
+            - AGENT
+      - in: path
+        name: principalId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Member permission default view
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/WorkspaceMemberPermissionView
+      "400":
+        description: WORKSPACE_MEMBER_PERMISSION_INVALID (invalid principalKind)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: WORKSPACE_FORBIDDEN (non-member or VIEWER)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: MEMBER_NOT_FOUND / WORKSPACE_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  put:
+    tags:
+      - workspace
+    operationId: updateWorkspaceMemberPermissionDefault
+    summary: Set permission default
+    description: |
+      task-1689: workspace OWNER only. Every atom must be covered by the member's live base;
+      an over-reaching value is rejected with
+      WORKSPACE_MEMBER_PERMISSION_EXCEEDS_BASE and `exceedingAtoms`. An empty array is an
+      explicit default that grants no permission; it is distinct from deleting the row.
+      Existing sessions are never rewritten. Audited as
+      `workspace_member_permission_default_changed`.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: principalKind
+        required: true
+        schema:
+          type: string
+          enum:
+            - HUMAN
+            - AGENT
+      - in: path
+        name: principalId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/WorkspaceMemberPermissionUpdateRequest
+    responses:
+      "200":
+        description: Updated member permission default view
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/WorkspaceMemberPermissionView
+      "400":
+        description: WORKSPACE_MEMBER_PERMISSION_INVALID / WORKSPACE_MEMBER_PERMISSION_EXCEEDS_BASE
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: WORKSPACE_FORBIDDEN (not the workspace OWNER)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: MEMBER_NOT_FOUND / WORKSPACE_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  delete:
+    tags:
+      - workspace
+    operationId: clearWorkspaceMemberPermissionDefault
+    summary: Clear permission default
+    description: |
+      task-1689: workspace OWNER only. Deleting the row returns the member to "no default";
+      future sessions then inherit the member's live base. Existing sessions are untouched.
+      Audited as `workspace_member_permission_default_cleared`.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: principalKind
+        required: true
+        schema:
+          type: string
+          enum:
+            - HUMAN
+            - AGENT
+      - in: path
+        name: principalId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "204":
+        description: Default cleared
+      "400":
+        description: WORKSPACE_MEMBER_PERMISSION_INVALID
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: WORKSPACE_FORBIDDEN (not the workspace OWNER)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: MEMBER_NOT_FOUND / WORKSPACE_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/member-candidates:
+  get:
+    tags:
+      - workspace
+    operationId: listWorkspaceMemberCandidates
+    summary: List not-yet-member accounts for the add-member live search (task-1562)
+    description: |
+      task-1562 (route 甲): the non-ADMIN candidate face for "add member".
+      Workspace OWNER only; instance administrators without the workspace OWNER
+      role are refused, matching addMember (PLAN-0565 ruling #3).
+      `q` is a case-insensitive substring over username/email/name; absent or
+      blank returns all candidates. Candidates are ACTIVE, non-soft-deleted
+      accounts that are not current members of this workspace. Ordered by
+      username ascending and capped at 20. Read-only: no durable write.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+          maxLength: 120
+        description: Case-insensitive substring over username/email/name; blank or absent returns all candidates.
+    responses:
+      "200":
+        description: Candidate list (username ascending, at most 20; not-yet-member ACTIVE accounts only)
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../schemas/workspace.yaml#/MemberCandidateView
+      "400":
+        description: INVALID_REQUEST (q longer than 120 characters)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: WORKSPACE_FORBIDDEN (not a workspace member, or not the workspace OWNER)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: WORKSPACE_NOT_FOUND (unknown/deleted workspace, authorized callers only)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/imports:
+  get:
+    tags:
+      - workspace
+    operationId: listWorkspaceImports
+    summary: List imports of one workspace
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Workspace import jobs
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    tags:
+      - workspace
+    operationId: createWorkspaceImport
+    summary: Start a new workspace import
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - sourcePath
+              - idempotencyKey
+            properties:
+              sourcePath:
+                type: string
+              excludeRules:
+                type: array
+                items:
+                  type: string
+              idempotencyKey:
+                type: string
+    responses:
+      "202":
+        description: Import accepted
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        description: BACKEND_DISABLED (workspace runs on the frozen docker execution backend; migrate to direct_attach)
+/api/v1/workspaces/import-sources:
+  get:
+    tags:
+      - workspace
+    operationId: listWorkspaceImportSources
+    summary: List available workspace import sources
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: path
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Runtime-visible source directory entries
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "502":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    tags:
+      - workspace
+    operationId: createWorkspaceImportSourceDirectory
+    summary: Create one directory below an import source parent
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - parentPath
+              - name
+            properties:
+              parentPath:
+                type: string
+              name:
+                type: string
+    responses:
+      "201":
+        description: Created directory path
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - path
+              properties:
+                path:
+                  type: string
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/import-source-roots:
+  get:
+    tags:
+      - workspace
+    operationId: listWorkspaceImportSourceRoots
+    summary: List host roots for the workspace import wizard
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Readable host roots only (Windows drive letters / POSIX root); directory contents are not exposed here
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: object
+                required:
+                  - path
+                  - label
+                  - kind
+                properties:
+                  path:
+                    type: string
+                  label:
+                    type: string
+                  kind:
+                    type: string
+                    enum:
+                      - drive
+                      - root
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/mxc-install:
+  get:
+    tags:
+      - workspace
+    operationId: getMxcInstallSnapshot
+    summary: MXC install state for the execution-mode selector
+    description: |
+      task-992. `state` stays `managed|system|missing`; `reason` and `checksumState` carry the
+      detail, so an install whose executable no longer matches its pinned sha256 never renders as
+      `managed`. `source` reports which resolution layer actually answers
+      (`env(override)` > `instance(override)` > `managed` > `path` > `none`), matching the Runtime
+      resolver order. `downloadSizeBytes` lets the UI show the real download size before a click.
+      MXC is an early preview and is **not** a security boundary (`isolationDisclaimer`); Xihe uses it
+      as defense-in-depth only.
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Install snapshot (state/source/version/size/checksum state)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/MxcInstallSnapshot
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        description: MXC_INSTALL_UNAVAILABLE (installer bean missing on this instance)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  post:
+    tags:
+      - workspace
+    operationId: installManagedMxc
+    summary: Download and install the pinned MXC release under the Xihe-owned directory
+    description: |
+      task-992. Requires `WRITE_INSTANCE_CONTENT`. Flow: download to `.staging` → sha256 verify →
+      extract only `x64/**` → atomic rename → write `install.json` → keep at most two versions.
+      Refusals: `MXC_SOURCE_NOT_CONFIGURED` (no download source), `MXC_CHECKSUM_MISMATCH` (nothing
+      installed, previous build untouched, **no PATH fallback**), `MXC_INSTALL_BUSY` (single-flight),
+      `MXC_DOWNLOAD_FAILED`, `MXC_ARCHIVE_INVALID`. A failure never blocks workspace creation;
+      host execution stays selectable.
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Install completed; returns the refreshed snapshot
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/MxcInstallSnapshot
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: MXC_CHECKSUM_MISMATCH / MXC_INSTALL_BUSY / MXC_SOURCE_NOT_CONFIGURED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "502":
+        description: MXC_DOWNLOAD_FAILED / MXC_ARCHIVE_INVALID
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/mxc-install/override:
+  put:
+    tags:
+      - workspace
+    operationId: setMxcInstanceOverride
+    summary: Point the instance at an already installed MXC executable
+    description: |
+      task-992. Instance-owner override, delivered as `<installDir>/override.json` (the Runtime cannot
+      read CP's database). The path must be absolute and must already be a file; the override bypasses
+      the pinned checksum by design and is reported as `source=instance(override)`.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - executablePath
+            properties:
+              executablePath:
+                type: string
+    responses:
+      "200":
+        description: Override written; refreshed snapshot
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/MxcInstallSnapshot
+      "400":
+        description: INVALID_REQUEST (not absolute) / MXC_INSTANCE_OVERRIDE_MISSING (not a file)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+  delete:
+    tags:
+      - workspace
+    operationId: clearMxcInstanceOverride
+    summary: Remove the instance MXC override
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Override cleared; refreshed snapshot
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/MxcInstallSnapshot
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspace-imports/{importId}:
+  get:
+    tags:
+      - workspace
+    operationId: getWorkspaceImport
+    summary: Get one workspace import by id
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: importId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Import status
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspace-imports/{importId}/cancel:
+  post:
+    tags:
+      - workspace
+    operationId: cancelWorkspaceImport
+    summary: Cancel a running workspace import
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: importId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Import cancellation state
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/environment:
+  get:
+    tags:
+      - workspace
+    operationId: getWorkspaceEnvironment
+    summary: Get environment variables of one workspace
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Workspace environment status
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/WorkspaceEnvironment
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/capabilities/preflight:
+  post:
+    tags:
+      - workspace
+    operationId: preflightWorkspaceCapability
+    summary: Preflight the execution backend capability before creating a Workspace
+    description: |
+      Probes the Runtime direct-attach backend so the create/import UI can show the real
+      execution capability before any Workspace is persisted. `storageMode` defaults to and
+      must be `direct_attach`; any other storage/execution combination is `400`. A reachable
+      Runtime always answers `200`, including `available:false` with its `reason` (for example
+      `MXC_EXECUTABLE_MISSING`) — that is a valid result, not an error. Only an unreachable
+      Runtime or invalid JSON maps to `502 RUNTIME_UNAVAILABLE`, reusing Problem Details.
+      A Runtime `4xx` for the hostPath itself (missing, not a directory, or not accessible) is a
+      path verdict, not a service outage: it maps to `400 INVALID_HOST_PATH` and its `detail`
+      names the offending `hostPath`, so a caller never reads "Runtime unavailable" for a bad
+      directory.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/WorkspaceCapabilityPreflightRequest
+    responses:
+      "200":
+        description: Backend capability snapshot plus checkedAt (available:false is a valid 200 result)
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: ../schemas/common.yaml#/BackendCapabilitySnapshot
+                - type: object
+                  properties:
+                    checkedAt:
+                      type: string
+                      format: date-time
+                      description: CP read timestamp (ISO-8601).
+      "400":
+        description: "INVALID_STORAGE_MODE / INVALID_EXECUTION_MODE / INVALID_REQUEST (storageMode must be direct_attach;
+          hostPath is required) / INVALID_HOST_PATH (the Runtime rejected this hostPath: it does not exist, is not a
+          directory, or is not accessible; `detail` names the hostPath)"
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "502":
+        description: RUNTIME_UNAVAILABLE (Runtime unreachable or invalid JSON)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/automation/subscriptions:
+  get:
+    tags:
+      - workspace
+    operationId: listAutomationSubscriptions
+    summary: List caller-visible automation subscriptions
+    description: |
+      `AUTOMATION_SELF_MANAGE` lists the caller's own user subscriptions; `AUTOMATION_MANAGE`
+      lists every owner in the workspace. Advice subscriptions belong to the approval face and are
+      not exposed here.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Automation subscriptions visible to the caller
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/AutomationSubscriptionList
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    tags:
+      - workspace
+    operationId: createAutomationSubscription
+    summary: Create an automation subscription
+    description: |
+      The owner defaults to the caller. Creating for another owner or an agent requires
+      `AUTOMATION_MANAGE`; the owner's current domain atom is re-evaluated before every action.
+      `advise` is rejected on this automation face.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/AutomationSubscriptionCreateRequest
+    responses:
+      "201":
+        description: Created
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/AutomationSubscription
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/automation/subscriptions/{id}:
+  patch:
+    tags:
+      - workspace
+    operationId: updateAutomationSubscription
+    summary: Update an automation subscription with optimistic concurrency
+    description: |
+      Omitted owner/event/filter/action fields keep their current values. The owner must still be
+      allowed to manage the subscription; changing the owner additionally requires
+      `AUTOMATION_MANAGE`. Disabling a subscription cancels its pending deliveries.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/AutomationSubscriptionUpdateRequest
+    responses:
+      "200":
+        description: Updated
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/AutomationSubscription
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: TRIGGER_SUBSCRIPTION_REVISION_CONFLICT (stale expectedRevision)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  delete:
+    tags:
+      - workspace
+    operationId: disableAutomationSubscription
+    summary: Disable an automation subscription
+    description: Soft-disables the subscription and cancels its pending deliveries.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: expectedRevision
+        required: true
+        schema:
+          type: integer
+          minimum: 0
+    responses:
+      "204":
+        description: Disabled
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: TRIGGER_SUBSCRIPTION_REVISION_CONFLICT (stale expectedRevision)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/automation/webhook-endpoints:
+  post:
+    tags:
+      - workspace
+    operationId: createWebhookEndpoint
+    summary: Create a webhook endpoint for a webhook.received subscription
+    description: |
+      Creates the subscription and its one endpoint in the same operation. Requires
+      `AUTOMATION_MANAGE` and writes an audit row. The signing secret is returned once and never
+      read back. Allowed actions are `notify_human`, `start_agent_run`, `start_workspace_job`;
+      `wake_agent` and `advise` are refused.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/WebhookEndpointCreateRequest
+    responses:
+      "201":
+        description: Endpoint created; `secret` is present only on this response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/WebhookEndpointCreated
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/automation/webhook-endpoints/{id}:
+  delete:
+    tags:
+      - workspace
+    operationId: disableWebhookEndpoint
+    summary: Disable a webhook endpoint
+    description: Disables the endpoint and cancels its pending deliveries. Requires `AUTOMATION_MANAGE`.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Disabled
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/WebhookEndpointView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/webhooks/{endpointId}:
+  post:
+    tags:
+      - workspace
+    operationId: receiveWebhook
+    summary: Receive an authenticated external webhook fact
+    description: |
+      No user JWT. Authentication is the endpoint's HMAC-SHA256 secret over
+      `timestamp + "." + nonce + "." + rawBody`. The request only registers a durable fact; it
+      never starts a run or job. A duplicate `X-XH-Webhook-Event-Id` is accepted idempotently;
+      a reused nonce is 409. Body limit is 128 KiB.
+    security: []
+    parameters:
+      - in: path
+        name: endpointId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: X-XH-Webhook-Timestamp
+        required: true
+        schema:
+          type: string
+        description: Epoch seconds or ISO instant; within 300 seconds of server time.
+      - in: header
+        name: X-XH-Webhook-Nonce
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+      - in: header
+        name: X-XH-Webhook-Event-Id
+        required: true
+        schema:
+          type: string
+          maxLength: 146
+        description: "At most 146 characters: event_key is webhook.received:<subscriptionId>:<externalEventId> within VARCHAR(200)."
+      - in: header
+        name: X-XH-Webhook-Signature
+        required: true
+        schema:
+          type: string
+        description: Hex HMAC-SHA256; optional sha256= prefix is accepted.
+    requestBody:
+      required: true
+      content:
+        application/octet-stream:
+          schema:
+            type: string
+            format: binary
+    responses:
+      "202":
+        description: Fact registered (or duplicate event id accepted)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/WebhookReceiptAccepted
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: WEBHOOK_REPLAYED (reused nonce)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "413":
+        description: WEBHOOK_BODY_TOO_LARGE (body exceeds 128 KiB)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "429":
+        description: WEBHOOK_RATE_LIMITED (per-workspace 60 requests/minute)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/execution-mode:
+  patch:
+    tags:
+      - workspace
+    operationId: updateWorkspaceExecutionMode
+    summary: Update the execution mode of one workspace
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - executionMode
+            properties:
+              executionMode:
+                type: string
+                enum:
+                  - docker
+                  - windows-mxc
+                  - windows-host
+    responses:
+      "200":
+        description: Updated execution mode
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/materialize:
+  post:
+    tags:
+      - workspace
+    operationId: materializeWorkspace
+    summary: Materialize one workspace
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    responses:
+      "202":
+        description: Materialization accepted; poll environment for progress
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: Conflict passed through from Runtime (e.g. WORKSPACE_DESTROYING during destroy window; PLAN-0345)
+      "502":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        description: BACKEND_DISABLED (workspace runs on the frozen docker execution backend)
+/api/v1/workspaces/{workspaceId}/runtime/release:
+  post:
+    tags:
+      - workspace
+    operationId: releaseWorkspaceRuntime
+    summary: Release workspace execution resources (any accessible member)
+    description: "PLAN-0391: user-triggered release of the workspace runtime (watcher + in-memory instance + Job process
+      tree). Requires an Idempotency-Key; refused with 409 WORKSPACE_BUSY while a Job is active or another release is in
+      flight. Distinct from materialize (reuse is automatic)."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+    responses:
+      "200":
+        description: Idempotent replay of an existing release operation
+      "202":
+        description: Release accepted (durable operation created)
+      "400":
+        description: IDEMPOTENCY_KEY_REQUIRED or INVALID_REQUEST
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: WORKSPACE_BUSY (active Job / in-flight release) or WORKSPACE_DESTROYING
+      "502":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/checkpoints:
+  get:
+    tags:
+      - workspace
+    operationId: listWorkspaceCheckpoints
+    summary: List the workspace checkpoint slices
+    description: |
+      Returns the current workspace slice timeline. Rows with state `expired` have already been
+      collected and are not listed. Access is granted to any accessible workspace member; the
+      Job response is not scoped to a ChatRun.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Workspace checkpoint slices, newest first
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../schemas/workspace.yaml#/CheckpointSlice
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/checkpoints/revert/preview:
+  post:
+    tags:
+      - workspace
+    operationId: previewWorkspaceCheckpointRevert
+    summary: Preview restoring a workspace to a slice
+    description: |
+      Computes the complete set of changes between the selected slice and the current workspace.
+      The bounded `entries` list is marked by `truncated`; counts always cover the full plan. The
+      preview does not acquire the restore lock and does not mutate the workspace. Returns
+      `409 RUN_ACTIVE` while a ChatRun is active in the workspace (checked before slice
+      resolution), plus `CHECKPOINT_NOT_AVAILABLE` / `CHECKPOINT_TYPE_CHANGES_UNACKNOWLEDGED` /
+      `CHECKPOINT_RESTORE_LOCKED` as applicable.
+      The `nestedRepoAffected[]` block (PLAN-0641 M3) lists the undeclared nested repositories
+      this plan touches, each with `repoPath` / `kind` / `dirty` / `headMoved`. It is
+      informational on the preview face; the execute face enforces the matching gates.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/common.yaml#/CheckpointRevertPreviewRequest
+    responses:
+      "200":
+        description: Restore plan for the selected slice
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/CheckpointRevertPreviewResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/checkpoints/revert:
+  post:
+    tags:
+      - workspace
+    operationId: executeWorkspaceCheckpointRevert
+    summary: Restore a workspace to a slice
+    description: |
+      Executes the selected slice restore after explicit user confirmation. Only path type changes
+      require acknowledgement; all changes after the target slice are intentionally included in the
+      preview and may be discarded. The response reports each path and any concurrent-write suspects.
+      Returns `409 RUN_ACTIVE` while a ChatRun is active in the workspace (checked before slice
+      resolution).
+      PLAN-0641 M3 risk grading over undeclared nested repositories: a dirty repo answers
+      `409 NESTED_REPO_DIRTY` unless `force=true`; a head-drifted repo must be listed in
+      `acknowledgeNestedRepos`, otherwise `409 NESTED_REPO_UNCONFIRMED`. Both nested-repo
+      bodies carry `nestedRepos[]` (the affected workspace-relative repo roots), and a forced
+      revert that actually covers dirty repos writes one `nested_repo_force_revert` audit row.
+      PLAN-0641 M4: `409 CROSS_ROOT_LEGACY_SLICE` refuses a slice captured before a child root
+      was declared — the slice still carries that child path flat, so restoring it would write
+      into another root's directory. Its body adds `sliceCapturedAt` and
+      `legacyRoots[{rootId, path, declaredAt}]` (path relative to the slice's root). The slice
+      stays readable (list/diff/preview) and the manual rescue path is documented in the PLAN
+      evidence. The boundary is derived from `workspace_roots.created_at` (declaration instant)
+      vs `run_checkpoints.captured_at`: equal instants are treated as legacy (fail-closed).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/common.yaml#/CheckpointRevertRequest
+    responses:
+      "200":
+        description: Restore execution result
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/CheckpointRevertResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/checkpoints/blob:
+  get:
+    tags:
+      - workspace
+    operationId: getWorkspaceCheckpointBlob
+    summary: Read one plain-text file from a slice
+    description: Regular text files are capped at 1 MiB; traversal and binary content are rejected.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: sliceRef
+        required: true
+        schema:
+          type: string
+        description: Slice ref
+      - in: query
+        name: path
+        required: true
+        schema:
+          type: string
+        description: Workspace-relative path
+    responses:
+      "200":
+        description: Plain-text file content
+        content:
+          text/plain:
+            schema:
+              type: string
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "413":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/checkpoints/cleanup:
+  post:
+    tags:
+      - workspace
+    operationId: cleanupWorkspaceCheckpoints
+    summary: Physically clear all workspace checkpoint history
+    description: |
+      After explicit acknowledgement, asks Runtime to remove the shadow repository and then clears
+      the CP checkpoint slice record rows. The operation is idempotent; capture or restore in progress returns
+      `409 CHECKPOINT_BUSY` and CP rows are not removed before Runtime cleanup succeeds.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/CheckpointCleanupRequest
+    responses:
+      "200":
+        description: Cleanup result
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/CheckpointCleanupResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/git-status:
+  get:
+    tags:
+      - workspace
+    operationId: getWorkspaceGitStatus
+    summary: User-repository git status (dual-diff "待提交" side)
+    description: |
+      Read-only view of the workspace's own `.git` porcelain status, used next to the
+      shadow-checkpoint slice diff (the two are independent histories and may legitimately disagree).
+      Non-Git workspaces answer `isRepository: false` with an empty entry list; a missing/below-minimum
+      host git answers 503 `CHECKPOINT_UNAVAILABLE {reason}`. Ownership is enforced server-side.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Workspace git status
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - isRepository
+                - entries
+              properties:
+                isRepository:
+                  type: boolean
+                entries:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                      path:
+                        type: string
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/checkpoints/retention:
+  get:
+    tags:
+      - workspace
+    operationId: getWorkspaceCheckpointRetention
+    summary: Checkpoint retention constants and current slice/ref counts
+    description: |
+      Informational retention view. The fixed policy is the newest 50 slices plus a 30-day TTL;
+      expired slices are collected and custom retention values are not configurable. The existing
+      response field names `maxRuns`/`currentRuns` are retained while their values count slices.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Retention constants and current counts
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - maxRuns
+                - ttlDays
+                - unsealedNeverDeleted
+                - currentRuns
+                - currentRefs
+              properties:
+                maxRuns:
+                  type: integer
+                ttlDays:
+                  type: integer
+                unsealedNeverDeleted:
+                  type: boolean
+                currentRuns:
+                  type: integer
+                currentRefs:
+                  type: integer
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/checkpoints/gc:
+  post:
+    tags:
+      - workspace
+    operationId: runWorkspaceCheckpointGc
+    summary: Run the Runtime retention sweep for one workspace
+    description: |
+      Proxies the Runtime slice sweep (newest N=50 + TTL 30 days) and returns its counts. The sweep
+      is best-effort; expired slices are omitted from the public timeline.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Retention sweep counts
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                counts:
+                  type: object
+                  additionalProperties: true
+              additionalProperties: true
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/tools:
+  get:
+    tags:
+      - workspace
+    operationId: listWorkspaceTools
+    summary: List tool descriptors with workspace defaults and narrower bounds
+    description: |
+      task-1857. Workspace values and bounds may only narrow the instance hard bounds. The
+      response carries each effective value with its source layer (`instance`, `workspace`,
+      `session`) and whether it came from a value or a default.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: sessionId
+        required: false
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Tool descriptors with workspace-scoped effective values
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../schemas/common.yaml#/ToolDescriptorView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/tools/{toolId}:
+  put:
+    tags:
+      - workspace
+    operationId: putWorkspaceTool
+    summary: Write a workspace default and/or narrower bounds for one tool
+    description: |
+      task-1857. A workspace writer must not widen an instance hard bound. The workspace layer
+      may only tighten the min/max/allowed values supplied by the instance descriptor.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: toolId
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/common.yaml#/ToolDescriptorWriteRequest
+    responses:
+      "200":
+        description: Resolved tool descriptor after the write
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/ToolDescriptorView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/tasks:
+  get:
+    tags:
+      - workspace
+    summary: List workspace-level collaboration tasks
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Workspace task list
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/WorkspaceTaskList
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    tags:
+      - workspace
+    summary: Create a workspace-level collaboration task
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/WorkspaceTaskInput
+    responses:
+      "201":
+        description: Created task
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/WorkspaceTask
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/tasks/{taskId}:
+  get:
+    tags:
+      - workspace
+    summary: Read one workspace task with execution links
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Workspace task
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/WorkspaceTask
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+  patch:
+    tags:
+      - workspace
+    summary: Update, start, or complete a workspace task
+    security:
+      - bearerAuth: []
+    description: |
+      The action fixes the allowed transition. `update` edits details while pending/in_progress.
+      `start` is CAS pending -> in_progress and is refused while blocked dependencies remain.
+      `complete` is CAS in_progress -> completed and returns the only completion fact accepted
+      by the unified automation bus.
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/WorkspaceTaskPatch
+    responses:
+      "200":
+        description: Updated task, or task plus completion fact for `complete`
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: ../schemas/workspace.yaml#/WorkspaceTask
+                - $ref: ../schemas/workspace.yaml#/WorkspaceTaskCompletion
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+  delete:
+    tags:
+      - workspace
+    summary: Soft-delete a workspace task
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: expectedRevision
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+    responses:
+      "200":
+        description: Deleted task tombstone
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/WorkspaceTask
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/sessions/{sessionId}/workspace-tasks:
+  get:
+    tags:
+      - workspace
+    summary: List tasks whose active execution links include this session
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Session execution task slice
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/WorkspaceTaskList
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions:
+  post:
+    tags:
+      - workspace
+    summary: Attach a session/run/agent execution link to a task
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/WorkspaceTaskExecutionInput
+    responses:
+      "200":
+        description: Task with the attached execution link
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/WorkspaceTask
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions/{linkId}:
+  delete:
+    tags:
+      - workspace
+    summary: Retire one execution link without deleting the task
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: linkId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Task with the retired execution link
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/WorkspaceTask
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/announcements:
+  get:
+    tags:
+      - workspace
+    operationId: listAnnouncements
+    summary: List the visible announcement feed
+    description: The global message-center feed; the page has no workspace context. Every row is filtered by the
+      caller-visible channel and read state.
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: channel
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+    responses:
+      "200":
+        description: Visible announcements
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../schemas/workspace.yaml#/AnnouncementView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    tags:
+      - workspace
+    operationId: publishInstanceAnnouncement
+    summary: Publish an instance-visible announcement
+    description: Instance-visible announcements use this path. A body workspaceId is an optional tag only; private/workspace
+      visibility must use the workspace-scoped path.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/AnnouncementPublishRequest
+    responses:
+      "201":
+        description: Published announcement
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/AnnouncementView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/announcements/subscriptions:
+  get:
+    tags:
+      - workspace
+    operationId: listAnnouncementSubscriptions
+    summary: Read the caller's announcement subscriptions
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Subscription rows
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../schemas/workspace.yaml#/AnnouncementSubscriptionView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/announcements/subscriptions/{channel}:
+  put:
+    tags:
+      - workspace
+    operationId: updateAnnouncementSubscription
+    summary: Set one channel subscription for the caller
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: channel
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/AnnouncementSubscriptionUpdate
+    responses:
+      "200":
+        description: Updated subscription
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/AnnouncementSubscriptionView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/announcements/{announcementId}:
+  get:
+    tags:
+      - workspace
+    operationId: getAnnouncement
+    summary: Read one visible announcement
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: announcementId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Announcement
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/AnnouncementView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/announcements/{announcementId}/read:
+  post:
+    tags:
+      - workspace
+    operationId: markAnnouncementRead
+    summary: Mark one visible announcement read
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: announcementId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "204":
+        description: Marked read
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/announcements:
+  post:
+    tags:
+      - workspace
+    operationId: publishWorkspaceAnnouncement
+    summary: Publish a private or workspace announcement
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/AnnouncementPublishRequest
+    responses:
+      "201":
+        description: Published announcement
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/AnnouncementView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/decisions:
+  get:
+    tags:
+      - workspace
+    operationId: listDecisions
+    summary: List decisions visible in one workspace
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: screen
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+            - pending
+            - unfulfilled
+            - review
+    responses:
+      "200":
+        description: Decision records
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../schemas/workspace.yaml#/DecisionRecordView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    tags:
+      - workspace
+    operationId: proposeDecision
+    summary: Propose a decision record
+    description: A human proposal starts in proposed state. Agent-authored proposals can only remain proposed until an
+      authorized human marks them effective.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/DecisionRecordCreateRequest
+    responses:
+      "201":
+        description: Proposed decision
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/DecisionRecordView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/decisions/{decisionId}:
+  get:
+    tags:
+      - workspace
+    operationId: getDecision
+    summary: Read one visible decision
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: decisionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Decision
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/DecisionRecordView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/decisions/{decisionId}/effective:
+  post:
+    tags:
+      - workspace
+    operationId: markDecisionEffective
+    summary: Mark a proposed decision effective
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: decisionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Effective decision
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/DecisionRecordView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/decisions/{decisionId}/voided:
+  post:
+    tags:
+      - workspace
+    operationId: voidDecision
+    summary: Void an effective decision
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: decisionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/workspace.yaml#/DecisionVoidRequest
+    responses:
+      "200":
+        description: Voided decision
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/workspace.yaml#/DecisionRecordView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/decisions/by-ref:
+  get:
+    tags:
+      - workspace
+    operationId: listDecisionsByRef
+    summary: Reverse-lookup visible decisions by reference
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: type
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: refId
+        in: query
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Visible referenced decisions
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../schemas/workspace.yaml#/DecisionRecordView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/decisions/export:
+  get:
+    tags:
+      - workspace
+    operationId: exportDecisions
+    summary: Export visible decision records deterministically
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Canonical JSON export
+        content:
+          application/json:
+            schema:
+              type: string
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/refs/resolve:
+  post:
+    tags:
+      - workspace
+    operationId: resolveWorkspaceRefs
+    summary: Resolve task, calendar, announcement, and decision references
+    description: Preserves private-decision masking and returns structured entity refs; the web client derives every route.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - refs
+            properties:
+              refs:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - type
+                    - id
+                  properties:
+                    type:
+                      type: string
+                      enum:
+                        - task
+                        - calendar
+                        - announcement
+                        - decision
+                    id:
+                      type: string
+                      maxLength: 200
+              includeBacklinks:
+                type: boolean
+                default: false
+    responses:
+      "200":
+        description: Resolved visible references
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: object
+                required:
+                  - type
+                  - id
+                  - workspaceId
+                  - title
+                  - subtitle
+                  - status
+                  - visibility
+                  - masked
+                  - backlinks
+                properties:
+                  type:
+                    type: string
+                  id:
+                    type: string
+                  workspaceId:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+                  subtitle:
+                    type: string
+                  status:
+                    type: string
+                  visibility:
+                    type: string
+                  masked:
+                    type: boolean
+                  backlinks:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required:
+                        - type
+                        - id
+                        - workspaceId
+                        - title
+                      properties:
+                        type:
+                          type: string
+                        id:
+                          type: string
+                        workspaceId:
+                          type: string
+                          format: uuid
+                        title:
+                          type: string
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/refs/decision-context:
+  get:
+    tags:
+      - workspace
+    operationId: readDecisionContext
+    summary: Read effective decisions relevant to one workspace project line
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: projectKey
+        in: query
+        required: false
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Effective decisions and their visible links
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: object
+                required:
+                  - id
+                  - workspaceId
+                  - title
+                  - summary
+                  - projectKey
+                  - status
+                  - visibility
+                  - decidedAt
+                  - links
+                properties:
+                  id:
+                    type: string
+                  workspaceId:
+                    type: string
+                    format: uuid
+                  title:
+                    type: string
+                  summary:
+                    type: string
+                  projectKey:
+                    type:
+                      - string
+                      - "null"
+                  status:
+                    type: string
+                  visibility:
+                    type: string
+                  decidedAt:
+                    type:
+                      - string
+                      - "null"
+                    format: date-time
+                  links:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required:
+                        - type
+                        - id
+                        - workspaceId
+                        - title
+                        - subtitle
+                        - status
+                        - visibility
+                        - masked
+                        - backlinks
+                      properties:
+                        type:
+                          type: string
+                        id:
+                          type: string
+                        workspaceId:
+                          type: string
+                          format: uuid
+                        title:
+                          type: string
+                        subtitle:
+                          type: string
+                        status:
+                          type: string
+                        visibility:
+                          type: string
+                        masked:
+                          type: boolean
+                        backlinks:
+                          type: array
+                          items:
+                            type: object
+                            additionalProperties: false
+                            required:
+                              - type
+                              - id
+                              - workspaceId
+                              - title
+                            properties:
+                              type:
+                                type: string
+                              id:
+                                type: string
+                              workspaceId:
+                                type: string
+                                format: uuid
+                              title:
+                                type: string
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem

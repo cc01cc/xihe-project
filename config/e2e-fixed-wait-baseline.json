@@ -121,12 +121,6 @@
       "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
     },
     {
-      "file": "packages/ui/e2e/real/combobox-tab-228.spec.ts",
-      "line": 191,
-      "signature": "await page.waitForTimeout(200);",
-      "reason": "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目"
-    },
-    {
       "file": "packages/ui/e2e/real/container-persistence.spec.ts",
       "line": 225,
       "signature": "if (remaining > 0) await page.waitForTimeout(remaining);",

@@ -1,0 +1,768 @@
+/api/v1/workspaces/{workspaceId}/jobs:
+  get:
+    tags:
+      - job
+    operationId: listWorkspaceJobs
+    summary: List jobs of one workspace
+    description: "Workspace-scoped durable Job response (PLAN-0390 + PLAN-0465 T2.1); canonical identity is `jobId` (=
+      `workspace_jobs.id`, decision #7). Each item carries the full WorkspaceJob response view."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Workspace-scoped durable Job response
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../schemas/job.yaml#/WorkspaceJob
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    tags:
+      - job
+    operationId: startWorkspaceJob
+    summary: Start a Workspace-scoped durable Job
+    description: |
+      Creates a Workspace Job domain row and dispatches execution. `Idempotency-Key` is required.
+      Replaying the same key returns the existing Job with `200` and never starts a second process;
+      the same key with a different command/args/cwd/timeoutSecs returns `409 JOB_IDEMPOTENCY_CONFLICT`.
+      `windows-host` and `windows-mxc` direct-attach workspaces dispatch through the Runtime Job engine.
+      A Runtime probe/launcher response of `501 JOB_BACKEND_LAUNCH_PENDING` is fail-closed and never
+      falls back to another backend. When Runtime dispatch cannot be confirmed the durable state
+      becomes `interrupted` (never replayed) and the call answers `502 RUNTIME_UNAVAILABLE`.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+        description: Required. Replays the same request to the existing Job response; a different command/args/cwd/timeoutSecs
+          returns 409.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/job.yaml#/WorkspaceJobStartRequest
+    responses:
+      "200":
+        description: Idempotent replay of the existing Job response for the same Idempotency-Key
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/job.yaml#/WorkspaceJob
+      "202":
+        description: Job accepted and dispatched; body is the Job response
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/job.yaml#/WorkspaceJob
+      "400":
+        description: IDEMPOTENCY_KEY_REQUIRED (header missing) or INVALID_REQUEST (command missing)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: WORKSPACE_NOT_FOUND (missing or no Workspace access; no 403 leak)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: JOB_IDEMPOTENCY_CONFLICT (same key, different command/args/cwd/timeoutSecs)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "501":
+        description: JOB_BACKEND_LAUNCH_PENDING (Runtime launcher/probe unavailable; no fallback and no new process)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "502":
+        description: RUNTIME_UNAVAILABLE (dispatch unconfirmed; durable Job state becomes interrupted)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "503":
+        description: BACKEND_DISABLED (workspace runs on the frozen docker execution backend; no host fallback)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/jobs/{jobId}/output:
+  get:
+    tags:
+      - job
+    operationId: getWorkspaceJobOutput
+    summary: Get the output of one workspace job
+    security:
+      - bearerAuth: []
+    description: "PLAN-0465 T2.1 canonical durable job output resume (decision #7: path key = domain `jobId`). Byte-cursor
+      pagination over the container-side job output file; UTF-8 boundaries are guaranteed by the Runtime. Access =
+      Workspace membership; ownership is (jobId, workspaceId) double-keyed (foreign/missing collapse to 404 without
+      leaking existence)."
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: jobId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: stream
+        schema:
+          type: string
+          enum:
+            - stdout
+            - stderr
+          default: stdout
+      - in: query
+        name: offset
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Byte cursor; pass the nextOffset returned by the previous read
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1048576
+          default: 65536
+    responses:
+      "200":
+        description: Job output chunk
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/job.yaml#/JobOutputChunk
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: JOB_ARCHIVE_NOT_FOUND or WORKSPACE_NOT_FOUND
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: JOB_OUTPUT_LOST (job non-terminal but output gone) or JOB_OUTPUT_EXPIRED (terminal job output cleaned after
+          TTL)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "502":
+        description: RUNTIME_UNAVAILABLE
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/jobs/{jobId}/cancel:
+  post:
+    tags:
+      - job
+    operationId: cancelWorkspaceJob
+    summary: Cancel one workspace job
+    security:
+      - bearerAuth: []
+    description: |
+      PLAN-0465 T2.1 canonical single-job cancel (decision #7: path key =
+      domain `jobId`). Access = Workspace membership (not owner-only);
+      (jobId, workspaceId) double-keyed, foreign/missing collapse to 404.
+      Cancelling a job never
+      changes the run or conversation terminal state; terminal archives are
+      idempotent 200 with `changed=false`; 502 JOB_CANCEL_UNCONFIRMED and 502
+      RUNTIME_UNAVAILABLE leave the archive unchanged; Runtime 404 archives the
+      job as `orphaned` (`cancelReason=job_missing`, fail-closed); transition history
+      is recorded in `workspace_job_history`.
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: jobId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: "Cancel outcome: jobId/status/changed (domain jobId)"
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/job.yaml#/WorkspaceJobCancelResult
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: WORKSPACE_NOT_FOUND (foreign or missing; no 403) or JOB_ARCHIVE_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "502":
+        description: JOB_CANCEL_UNCONFIRMED (termination unconfirmed; archive unchanged) or RUNTIME_UNAVAILABLE
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/scheduled-tasks:
+  get:
+    tags:
+      - job
+    operationId: listAggregatedScheduledTasks
+    summary: List scheduled tasks across the caller's Workspaces (task-163)
+    description: |
+      task-163 (PLAN-0489 follow-up): read-only aggregate over `scheduled_tasks` for the
+      automation tab of the global page. The visible set is **the caller's own Workspace
+      membership bindings** (`WorkspaceMembershipService.workspaceRolesOf`), resolved
+      server-side — the client cannot widen it by passing a scope, and `instance:admin` is
+      not an exception. Rows are newest-created first (keyset, `created_at DESC, id DESC`)
+      and list `origin='user'` rows only (V94:13-14): system wake projections belong to the
+      session face below, not to the user's automation list. Each row carries the owning
+      `workspaceId` and its `origin`, which the per-Workspace list could not express
+      (that page keys its rows by the path `workspaceId` only). `prompt` is summarised to
+      80 characters here (the workspace list keeps 120; the detail route returns the full
+      text). `createdBy` projects the creating principal (name + type `human`/`agent`).
+      Paging is opaque-cursor: pass back the `nextCursor` verbatim; a cursor issued by
+      another face (or tampered with) answers 400 `INVALID_CURSOR`.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 100
+      - in: query
+        name: cursor
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Aggregate page of the caller's automation rows
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/job.yaml#/ScheduledTaskAggregatePage
+      "400":
+        description: INVALID_CURSOR (not a cursor issued by this endpoint)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/sessions/{sessionId}/scheduled-tasks:
+  get:
+    tags:
+      - job
+    operationId: listSessionScheduledTasks
+    summary: List scheduled tasks targeting one Session (task-163)
+    description: |
+      task-163 (PLAN-0489 follow-up): the automation rows whose `target_session_id` is this
+      Session, newest-created first, keyset-paged like the aggregate face. **Both origins are
+      listed here**: a user-created `session_wakeup` row and the system participant-wake
+      projection that keeps an idle Session alive are both automations of this conversation,
+      so filtering by origin would hide half the tab. Access is the Session read gate
+      (`SessionReadAccess.requireReadable`: owner, or an invited enabled human participant);
+      a non-reader gets the same 404 `SESSION_NOT_FOUND` as a missing Session (no existence
+      oracle). `prompt` is summarised to 80 characters. A cursor from the aggregate face is
+      refused with 400 `INVALID_CURSOR` (the two faces answer different authorization
+      questions, so a crossed cursor would widen the read set).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 100
+      - in: query
+        name: cursor
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Session-scoped page of automation rows
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/job.yaml#/ScheduledTaskSessionPage
+      "400":
+        description: INVALID_REQUEST (sessionId not a UUID) or INVALID_CURSOR
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: SESSION_NOT_FOUND (missing, archived, or not readable by the caller)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/scheduled-tasks:
+  get:
+    tags:
+      - job
+    operationId: listScheduledTasks
+    summary: List workspace scheduled tasks (PLAN-0489 T1.4)
+    description: |
+      PLAN-0489 T1.4 (contract PLAN-0486 spec §4): workspace-scoped read of
+      `scheduled_tasks`, newest-created first. Items are the 17-field read DTO
+      (`ScheduledTask`); `prompt` is truncated to 120 characters in list items
+      (the detail route returns the full text). `createdBy` projects the
+      creating principal (name + type `human`/`agent`).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - in: query
+        name: size
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 100
+    responses:
+      "200":
+        description: Paged scheduled-task list
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/job.yaml#/ScheduledTaskListPage
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: WORKSPACE_NOT_FOUND (missing or no Workspace access)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  post:
+    tags:
+      - job
+    operationId: createScheduledTask
+    summary: Create a scheduled task (human or agent principal, PLAN-0489 T1.4)
+    description: |
+      PLAN-0489 T1.4 (contract PLAN-0486 spec §4, decisions #9/#10): creates one
+      `delay_once`, `cron` or `interval` task. Requires the `CREATE_SCHEDULED_TASK` grant
+      (user grants for humans; agent-principal grants when `agentPrincipalId`
+      is supplied — agent `session_wakeup` targets are limited to Sessions of
+      the creating principal). `delay_once` schedules beyond the 7d TTL
+      (`expires_at = created_at + 7d`) are rejected at creation. Quotas: 50
+      active tasks per Workspace, 10 per principal (counted by `user_id`).
+      Validation is declared per kind (D-1706 contract table,
+      `ScheduledTaskContracts`): every required parameter answers its own problem
+      code (`SCHEDULED_TASK_AT_REQUIRED` / `INVALID_INTERVAL` /
+      `SCHEDULED_TASK_TARGET_SESSION_REQUIRED` / `SCHEDULED_TASK_PROMPT_REQUIRED` /
+      `SCHEDULED_TASK_PAYLOAD_REQUIRED`), so a client can tell which parameter is
+      missing. Creation is audited (`scheduled_task_created`).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/job.yaml#/ScheduledTaskCreateRequest
+    responses:
+      "201":
+        description: Created scheduled task (full-prompt read DTO)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/job.yaml#/ScheduledTask
+      "400":
+        description: "INVALID_REQUEST (shape/unknown kind/at not future/TTL exceeded), INVALID_CRON_EXPR (field count, syntax,
+          no future occurrence), INVALID_TIMEZONE, or a per-parameter code: SCHEDULED_TASK_AT_REQUIRED, INVALID_INTERVAL
+          (missing or below 60), SCHEDULED_TASK_TARGET_SESSION_REQUIRED, SCHEDULED_TASK_PROMPT_REQUIRED,
+          SCHEDULED_TASK_PAYLOAD_REQUIRED (each naming the offending field in the problem param member)"
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN — missing CREATE_SCHEDULED_TASK grant, disabled/unbound agent principal, or agent wakeup target
+          outside the creating principal
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: WORKSPACE_NOT_FOUND or SESSION_NOT_FOUND (target session missing/foreign)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: SCHEDULED_TASK_LIMIT (50 per Workspace) or SCHEDULED_TASK_PRINCIPAL_LIMIT (10 per principal)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}:
+  get:
+    tags:
+      - job
+    operationId: getScheduledTask
+    summary: Read one scheduled task (PLAN-0489 T1.4)
+    description: Full-prompt 17-field read DTO; foreign/missing tasks collapse to 404 (CP convention).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Scheduled task detail
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/job.yaml#/ScheduledTask
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: SCHEDULED_TASK_NOT_FOUND (foreign or missing) or WORKSPACE_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  delete:
+    tags:
+      - job
+    operationId: deleteScheduledTask
+    summary: Cancel a scheduled task (scheduled only; PLAN-0489 T1.4)
+    description: |
+      Equivalent removal path for `scheduled` tasks (`scheduled → cancelled`).
+      Missed/expired tasks must use `POST .../remove` (this route answers
+      `409 SCHEDULED_TASK_STATE` pointing there). An already `cancelled` task
+      returns idempotent `200` with `changed: false`. Requires creator rights
+      (0486 #10) or the `MANAGE_SCHEDULED_TASK` grant; audited
+      (`scheduled_task_cancelled`).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/job.yaml#/ScheduledTaskDisposeRequest
+    responses:
+      "200":
+        description: "Disposition outcome: taskId/status/changed + refreshed task view"
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/job.yaml#/ScheduledTaskDisposeResult
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN — non-creator without MANAGE_SCHEDULED_TASK
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: SCHEDULED_TASK_NOT_FOUND (foreign or missing)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: SCHEDULED_TASK_STATE — task is not `scheduled` (missed/expired use /remove)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}/rerun:
+  post:
+    tags:
+      - job
+    operationId: rerunScheduledTask
+    summary: Rerun a missed/expired scheduled task once (PLAN-0489 T1.4)
+    description: |
+      One-shot manual rerun of a `missed`/`expired` task (`completed`/`cancelled`
+      answer `409 SCHEDULED_TASK_STATE`). Double-click protection = the
+      `claimForRerun` CAS (a second request finds no claimable row) plus the
+      dedicated retry idempotency key `sched:{task_id}:{fire_at_ms}:retry:{uuid}`
+      on the dispatched job. On success cron tasks return to `scheduled` with a
+      recomputed next fire; `delay_once` becomes `completed`. Audited
+      (`scheduled_task_rerun`).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/job.yaml#/ScheduledTaskDisposeRequest
+    responses:
+      "200":
+        description: Refreshed task view after the rerun dispatch settles
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/job.yaml#/ScheduledTask
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN — non-creator without MANAGE_SCHEDULED_TASK
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: SCHEDULED_TASK_NOT_FOUND (foreign or missing)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: SCHEDULED_TASK_STATE (task not missed/expired)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}/remove:
+  post:
+    tags:
+      - job
+    operationId: removeScheduledTask
+    summary: Remove a missed/expired scheduled task (idempotent, PLAN-0489 T1.4)
+    description: |
+      `missed`/`expired → cancelled` disposition; `missed_count` is cleared
+      with the row cancellation. Idempotent: an already `cancelled` task
+      returns `200` with `changed: false`. `scheduled` tasks use DELETE;
+      other states answer `409 SCHEDULED_TASK_STATE`. Audited
+      (`scheduled_task_removed`; agent actors are explicitly marked).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/job.yaml#/ScheduledTaskDisposeRequest
+    responses:
+      "200":
+        description: "Disposition outcome: taskId/status/changed + refreshed task view"
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/job.yaml#/ScheduledTaskDisposeResult
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN — non-creator without MANAGE_SCHEDULED_TASK
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: SCHEDULED_TASK_NOT_FOUND (foreign or missing)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: SCHEDULED_TASK_STATE (task not missed/expired/cancelled)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}/postpone:
+  post:
+    tags:
+      - job
+    operationId: postponeScheduledTask
+    summary: Postpone a scheduled task to a future instant (PLAN-0489 T1.4)
+    description: |
+      `missed`/`expired`/`scheduled → scheduled` with a new `nextFireAt`
+      (`at` must be a future ISO-8601 UTC instant; `delay_once` may not pass
+      `expiresAt`, else `400`). Cron tasks only re-set the next fire — the
+      expression phase is untouched. Clears `missedCount`. Audited
+      (`scheduled_task_postponed`).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: taskId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/job.yaml#/ScheduledTaskPostponeRequest
+    responses:
+      "200":
+        description: Refreshed task view with the new nextFireAt
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/job.yaml#/ScheduledTask
+      "400":
+        description: INVALID_REQUEST — at missing, not future, or beyond delay_once expiresAt
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN — non-creator without MANAGE_SCHEDULED_TASK
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: SCHEDULED_TASK_NOT_FOUND (foreign or missing)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: SCHEDULED_TASK_STATE (task not missed/expired/scheduled)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails

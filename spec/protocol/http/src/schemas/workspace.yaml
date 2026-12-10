@@ -1,0 +1,2256 @@
+MxcInstallSnapshot:
+  type: object
+  additionalProperties: false
+  required:
+    - state
+    - source
+    - installDir
+    - pinnedVersion
+    - downloadSizeBytes
+    - sha256
+    - archiveName
+    - sourceUrl
+    - sourceConfigured
+    - installSupported
+    - checksumState
+    - managedVersion
+    - overridePresent
+    - availableVersions
+  properties:
+    state:
+      type: string
+      enum:
+        - managed
+        - system
+        - missing
+    source:
+      type: string
+      description: "Which resolution layer answers: env(override) > instance(override) > managed > path > none."
+    installDir:
+      type: string
+    pinnedVersion:
+      type: string
+      description: Release pinned by the product (MXC_MANAGED_VERSION).
+    downloadSizeBytes:
+      type: integer
+      minimum: 0
+      description: Archive size shown to the user before a click (~509 MB for v1.1.0).
+    sha256:
+      type: string
+      description: Pinned archive hash; a mismatch refuses the install and never falls back to PATH.
+    archiveName:
+      type: string
+    sourceUrl:
+      type: string
+    sourceConfigured:
+      type: boolean
+    installSupported:
+      type: boolean
+    checksumState:
+      type: string
+      enum:
+        - verified
+        - mismatch
+        - invalid-manifest
+        - missing-executable
+        - unknown
+    managedVersion:
+      type:
+        - string
+        - "null"
+    overridePresent:
+      type: boolean
+    overrideExecutable:
+      type:
+        - string
+        - "null"
+    availableVersions:
+      type: array
+      items:
+        type: string
+    reason:
+      type: string
+      description: MXC_NOT_INSTALLED / MXC_CHECKSUM_MISMATCH when applicable.
+    detail:
+      type: string
+    maturity:
+      type: string
+      description: "experimental: MXC is an early preview and not a security boundary."
+    isolationDisclaimer:
+      type: string
+MemberView:
+  type: object
+  required:
+    - userId
+    - username
+    - email
+    - role
+    - createdAt
+  properties:
+    userId:
+      type: string
+      format: uuid
+    username:
+      type: string
+    email:
+      type:
+        - string
+        - "null"
+      description: Optional account email (task-1413); null for a member who registered without one. The field is always
+        present, its value may be null.
+    name:
+      type:
+        - string
+        - "null"
+    role:
+      type: string
+      enum:
+        - OWNER
+        - EDITOR
+        - VIEWER
+      description: Canonical role; legacy ADMIN/MEMBER rows project as EDITOR (PLAN-0559).
+    createdAt:
+      type: string
+      format: date-time
+      description: Membership creation time (the joined-at value).
+MemberAddRequest:
+  type: object
+  required:
+    - username
+  properties:
+    username:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: ^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$
+      description: "Unique account username (PLAN-0565 ruling #7). 2026-11-03 name-format ruling: letters / Chinese characters
+        (U+4E00-U+9FFF) / digits only, must not start with a digit, no spaces or symbols; any other shape is rejected
+        with 400 INVALID_NAME_FORMAT (not the generic INVALID_REQUEST)."
+    role:
+      type: string
+      enum:
+        - EDITOR
+        - VIEWER
+      default: EDITOR
+      description: Defaults to EDITOR when omitted.
+MemberPresetUpdateRequest:
+  type: object
+  required:
+    - role
+  properties:
+    role:
+      type: string
+      enum:
+        - EDITOR
+        - VIEWER
+MemberCandidateView:
+  type: object
+  additionalProperties: false
+  required:
+    - userId
+    - username
+  properties:
+    userId:
+      type: string
+      format: uuid
+    username:
+      type: string
+    email:
+      type:
+        - string
+        - "null"
+      description: Optional account email (task-1413).
+    name:
+      type:
+        - string
+        - "null"
+MemberSubjectSummaryView:
+  type: object
+  additionalProperties: false
+  required:
+    - workspaceId
+    - subjectUserId
+    - sessions
+    - approvals
+    - tasks
+    - decisions
+  description: "task-1888: the exact CP response for one human member in one Workspace. Counts cover the full cohort; the
+    nested sessions list is capped at limit and each row is independently redacted."
+  properties:
+    workspaceId:
+      type: string
+      format: uuid
+    subjectUserId:
+      type: string
+      format: uuid
+    sessions:
+      type: object
+      additionalProperties: false
+      required:
+        - counts
+        - sessions
+        - truncated
+        - limit
+      properties:
+        counts:
+          type: object
+          additionalProperties: false
+          required:
+            - all
+            - owned
+            - participant
+          properties:
+            all:
+              type: integer
+              minimum: 0
+            owned:
+              type: integer
+              minimum: 0
+            participant:
+              type: integer
+              minimum: 0
+        sessions:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - title
+              - readable
+              - archived
+              - role
+              - kind
+              - spawnedFromSessionId
+              - spawnedAt
+              - createdAt
+              - updatedAt
+            properties:
+              id:
+                type: string
+                format: uuid
+              title:
+                type:
+                  - string
+                  - "null"
+                description: Null whenever readable=false; also null for a readable Session without a title.
+              readable:
+                type: boolean
+              archived:
+                type: boolean
+              role:
+                type: string
+                enum:
+                  - OWNER
+                  - MEMBER
+                  - GUARD
+              kind:
+                type:
+                  - string
+                  - "null"
+              spawnedFromSessionId:
+                type:
+                  - string
+                  - "null"
+                format: uuid
+              spawnedAt:
+                type:
+                  - string
+                  - "null"
+                format: date-time
+              createdAt:
+                type:
+                  - string
+                  - "null"
+                format: date-time
+              updatedAt:
+                type:
+                  - string
+                  - "null"
+                format: date-time
+        truncated:
+          type: boolean
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 500
+    approvals:
+      type: object
+      additionalProperties: false
+      required:
+        - all
+        - pending
+        - approved
+        - rejected
+        - expired
+      properties:
+        all:
+          type: integer
+          format: int64
+          minimum: 0
+        pending:
+          type: integer
+          format: int64
+          minimum: 0
+        approved:
+          type: integer
+          format: int64
+          minimum: 0
+        rejected:
+          type: integer
+          format: int64
+          minimum: 0
+        expired:
+          type: integer
+          format: int64
+          minimum: 0
+    tasks:
+      type: object
+      additionalProperties: false
+      required:
+        - all
+        - pending
+        - inProgress
+        - completed
+      properties:
+        all:
+          type: integer
+          format: int64
+          minimum: 0
+        pending:
+          type: integer
+          format: int64
+          minimum: 0
+        inProgress:
+          type: integer
+          format: int64
+          minimum: 0
+        completed:
+          type: integer
+          format: int64
+          minimum: 0
+    decisions:
+      type: object
+      additionalProperties: false
+      required:
+        - all
+        - allow
+        - deny
+        - defer
+      properties:
+        all:
+          type: integer
+          format: int64
+          minimum: 0
+        allow:
+          type: integer
+          format: int64
+          minimum: 0
+        deny:
+          type: integer
+          format: int64
+          minimum: 0
+        defer:
+          type: integer
+          format: int64
+          minimum: 0
+Workspace:
+  type: object
+  required:
+    - id
+    - name
+    - ownerId
+    - storageBackend
+    - storageRef
+    - storageMode
+    - executionMode
+    - generation
+    - runtimeEnv
+    - defaultWorkingRootId
+  properties:
+    id:
+      type: string
+    name:
+      type: string
+    description:
+      type:
+        - string
+        - "null"
+    ownerId:
+      type: string
+      description: "PLAN-0610 W4b: derived from the workspace's earliest-granted WS_OWNER role binding (workspaces.owner_id
+        was dropped by V89). The contract field is unchanged; it is null only for a workspace without an owner binding."
+    storageBackend:
+      type: string
+    storageRef:
+      type: string
+    storageMode:
+      type: string
+      enum:
+        - managed_import
+        - direct_attach
+    hostPath:
+      type:
+        - string
+        - "null"
+      description: Canonical host path of the current default working root, only for the owner/admin; null for ordinary
+        members. Never a display or authorization substitute.
+    defaultWorkingRootId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: "task-2088: the Workspace default working root. It is an explicit root identity, never root[0], workspaceId
+        or a positional fallback; null means Runs fail closed with WORKING_ROOT_REQUIRED."
+    roots:
+      type: array
+      description: "task-2088: declared roots in display order. position is display order only; id is the stable key; default
+        marks the Workspace default."
+      items:
+        $ref: "#/WorkspaceRoot"
+    executionMode:
+      type: string
+      enum:
+        - docker
+        - windows-mxc
+        - windows-host
+    workspaceRole:
+      type:
+        - string
+        - "null"
+      enum:
+        - OWNER
+        - EDITOR
+        - VIEWER
+        - null
+      description: PLAN-0559 canonical workspace role for the caller; ADMIN/MEMBER legacy rows project as EDITOR.
+    canWrite:
+      type: boolean
+      description: PLAN-0559 UI hint; CP remains authoritative.
+    generation:
+      type: integer
+    createdAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    updatedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    runtimeEnv:
+      $ref: "#/WorkspaceRuntimeEnvView"
+WorkspaceCreateRequest:
+  type: object
+  required:
+    - name
+    - storageMode
+  properties:
+    name:
+      type: string
+    description:
+      type:
+        - string
+        - "null"
+    profile:
+      type: string
+      enum:
+        - strict
+        - coding
+        - isolated
+      default: coding
+      description: Docker-only sandbox profile (requires the frozen docker backend).
+    image:
+      type: string
+      description: Docker-only allowlisted image (requires the frozen docker backend).
+    storageMode:
+      type: string
+      enum:
+        - managed_import
+        - direct_attach
+      description: Required. The docker backend is frozen, so the only usable value is direct_attach (with hostPath +
+        executionMode windows-mxc|windows-host); managed_import is rejected with 409 BACKEND_DISABLED while the backend
+        stays frozen and is kept only for the future thaw.
+    hostPath:
+      type: string
+      description: Required for direct_attach (legacy single-root form); mutually exclusive with roots[]. Runtime validates
+        the absolute directory. This request field is never echoed to ordinary members.
+    roots:
+      type: array
+      minItems: 1
+      description: "task-2088: ordered declarations, mutually exclusive with hostPath. Every path is an absolute host
+        directory. Nested roots are allowed; partial overlap is rejected with 400 INVALID_ROOT_OVERLAP. A single root is
+        selected automatically; a multi-root request must also send defaultRootPath."
+      items:
+        type: object
+        required:
+          - path
+        properties:
+          path:
+            type: string
+          alias:
+            type:
+              - string
+              - "null"
+            maxLength: 128
+          access:
+            type: string
+            enum:
+              - read
+              - write
+            default: write
+    defaultRootPath:
+      type: string
+      description: "task-2088 creation-time selector for the Workspace default root. Required for multiple roots; may be
+        omitted for one root. It is not stored as a second identity: the selected declared root id becomes
+        defaultWorkingRootId. Errors: DEFAULT_WORKING_ROOT_REQUIRED / DEFAULT_WORKING_ROOT_INVALID."
+    executionMode:
+      type: string
+      enum:
+        - docker
+        - windows-mxc
+        - windows-host
+    runtimeEnv:
+      $ref: "#/WorkspaceRuntimeEnvDeclaration"
+WorkspaceUpdateRequest:
+  type: object
+  properties:
+    name:
+      type: string
+    description:
+      type:
+        - string
+        - "null"
+    defaultWorkingRootId:
+      type: string
+      format: uuid
+      description: "task-2088: rebind the Workspace default root. The root must be an active root of this Workspace. The
+        change affects only future Run admissions; Session overrides and existing Run snapshots are unchanged."
+    runtimeEnv:
+      $ref: "#/WorkspaceRuntimeEnvDeclaration"
+WorkspaceRuntimeEnvDeclaration:
+  type: object
+  additionalProperties: false
+  description: |
+    task-1663: the workspace layer of runtime env injection. This is NOT the ConfigService
+    env overlay (source=env), Job env, stdio MCP env or plugin runner env. The declaration is
+    projected into sandboxSpec.env (the single storage node) and covered by sandboxSpecHash.
+    Keys are compared case-insensitively and must be in the instance allowlist. vars carry
+    non-sensitive values only; secretRefs carry credential references only, never plaintext.
+  properties:
+    vars:
+      type: object
+      propertyNames:
+        pattern: ^[A-Za-z_][A-Za-z0-9_]{0,127}$
+      additionalProperties:
+        type: string
+      description: Non-sensitive runtime variables. Keys must be allowed by the instance policy and must not collide with a
+        reserved key; duplicate keys that differ only by case answer 400 RUNTIME_ENV_DUPLICATE_KEY. Entry count and
+        value length are bounded by WorkspaceRuntimeEnvPolicy.
+    secretRefs:
+      type: array
+      items:
+        $ref: "#/WorkspaceRuntimeEnvSecretRef"
+      description: Credential references only. The secret value is resolved by CP at job start through the existing credential
+        vault and is never stored in the declaration, sandboxSpec, logs or any response.
+WorkspaceRuntimeEnvSecretRef:
+  type: object
+  additionalProperties: false
+  required:
+    - key
+    - credentialId
+    - field
+  properties:
+    key:
+      type: string
+      pattern: ^[A-Za-z_][A-Za-z0-9_]{0,127}$
+      description: Environment key to inject; compared case-insensitively and canonicalised to upper case.
+    credentialId:
+      type: string
+      format: uuid
+      description: Existing credential vault row. Only a WORKSPACE-owned credential of this workspace or an INSTANCE-owned
+        credential may be referenced; a USER-owned row answers 400 RUNTIME_ENV_CREDENTIAL_OWNER_UNSUPPORTED.
+    field:
+      type: string
+      enum:
+        - token
+        - accessKey
+        - secretKey
+      description: "Payload field inside the credential: token for kind=token; accessKey/secretKey for kind=key_pair. A
+        mismatch answers 400 RUNTIME_ENV_SECRET_FIELD_MISMATCH."
+WorkspaceRuntimeEnvVarView:
+  type: object
+  additionalProperties: false
+  required:
+    - key
+    - source
+    - valuePresent
+  properties:
+    key:
+      type: string
+    source:
+      type: string
+      enum:
+        - workspace
+    valuePresent:
+      type: boolean
+    value:
+      type:
+        - string
+        - "null"
+      description: Non-sensitive value. null unless the request set includeRuntimeEnvValues=true and the caller is a workspace
+        owner/admin; secret values never appear here.
+WorkspaceRuntimeEnvSecretRefView:
+  type: object
+  additionalProperties: false
+  required:
+    - key
+    - credentialId
+    - field
+    - source
+    - status
+    - resolvable
+  properties:
+    key:
+      type: string
+    credentialId:
+      type: string
+      format: uuid
+    field:
+      type: string
+      enum:
+        - token
+        - accessKey
+        - secretKey
+    source:
+      type: string
+      enum:
+        - workspace
+    status:
+      type: string
+      enum:
+        - active
+        - disabled
+        - missing
+      description: Credential row status at read time; missing means the id no longer resolves.
+    resolvable:
+      type: boolean
+      description: true only when the credential is active and the effective principal holds the credential_use authorization;
+        false is fail-closed at job start.
+WorkspaceRuntimeEnvEffectiveKey:
+  type: object
+  additionalProperties: false
+  required:
+    - key
+    - source
+    - secret
+    - resolvable
+  properties:
+    key:
+      type: string
+    source:
+      type: string
+      enum:
+        - workspace
+        - instance-default
+    secret:
+      type: boolean
+    resolvable:
+      type: boolean
+WorkspaceRuntimeEnvPolicy:
+  type: object
+  additionalProperties: false
+  required:
+    - allowedKeys
+    - reservedKeys
+    - defaultKeys
+    - maxVars
+    - maxValueLength
+  properties:
+    allowedKeys:
+      type: array
+      items:
+        type: string
+      description: Instance-level allowlist. A workspace declaration outside this set answers 400 RUNTIME_ENV_KEY_NOT_ALLOWED.
+    reservedKeys:
+      type: array
+      items:
+        type: string
+      description: Instance-managed keys that a workspace may neither declare nor override.
+    defaultKeys:
+      type: array
+      items:
+        type: string
+      description: Keys the instance supplies when the workspace does not declare them. Values are never returned.
+    maxVars:
+      type: integer
+      minimum: 0
+    maxValueLength:
+      type: integer
+      minimum: 0
+WorkspaceRuntimeEnvView:
+  type: object
+  additionalProperties: false
+  description: task-1663 read-only metadata. It returns key names, provenance and credential reference ids only; secret
+    plaintext never crosses this boundary. Non-sensitive var values appear only when includeRuntimeEnvValues=true and
+    the caller is a workspace owner/admin.
+  required:
+    - vars
+    - secretRefs
+    - effective
+    - policy
+  properties:
+    vars:
+      type: array
+      items:
+        $ref: "#/WorkspaceRuntimeEnvVarView"
+    secretRefs:
+      type: array
+      items:
+        $ref: "#/WorkspaceRuntimeEnvSecretRefView"
+    effective:
+      type: array
+      items:
+        $ref: "#/WorkspaceRuntimeEnvEffectiveKey"
+      description: Keys the next job receives after workspace declaration + instance defaults; keys and provenance only, never
+        values.
+    policy:
+      $ref: "#/WorkspaceRuntimeEnvPolicy"
+CheckpointRevertBookkeeping:
+  type: object
+  additionalProperties: false
+  required:
+    - state
+    - at
+    - counts
+    - ref
+    - attemptCount
+  properties:
+    state:
+      type: string
+      enum:
+        - none
+        - rolled_back
+        - partial
+        - failed
+    at:
+      type:
+        - string
+        - "null"
+      format: date-time
+    counts:
+      type:
+        - object
+        - "null"
+      additionalProperties: true
+    ref:
+      type:
+        - string
+        - "null"
+      description: Restored slice ref recorded for the attempt
+    attemptCount:
+      type: integer
+      minimum: 0
+CheckpointSlice:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - sliceRef
+    - capturedAt
+    - sourceRunId
+    - sourceSessionId
+    - actorPrincipalId
+    - predecessorRef
+    - changedFiles
+    - changedCount
+    - opaqueNestedRepos
+    - state
+    - unrollableReason
+    - revert
+  properties:
+    id:
+      type: string
+      format: uuid
+    sliceRef:
+      type:
+        - string
+        - "null"
+      description: Null only for a degraded capture record without a slice
+    capturedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    sourceRunId:
+      type:
+        - string
+        - "null"
+    sourceSessionId:
+      type:
+        - string
+        - "null"
+    actorPrincipalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Responder principal of the source run (chat_runs.agent_principal_id); null on legacy rows captured before
+        principal attribution
+    predecessorRef:
+      type:
+        - string
+        - "null"
+    changedFiles:
+      type: array
+      items:
+        $ref: ./common.yaml#/CheckpointChangedFile
+    changedCount:
+      type: integer
+      minimum: 0
+    truncated:
+      type: boolean
+      description: True when the bounded changedFiles list is incomplete
+    opaqueNestedRepos:
+      type: array
+      items:
+        type: string
+    state:
+      type: string
+      enum:
+        - captured
+        - abnormal-captured
+        - degraded
+        - expired
+    unrollableReason:
+      type:
+        - string
+        - "null"
+      enum:
+        - UNAVAILABLE
+        - INVALID_REQUEST
+        - GIT_UNAVAILABLE
+        - GIT_TOO_OLD
+        - GIT_FAILED
+        - WORKSPACE_UNKNOWN
+        - NESTED_REPO_LIMIT
+        - null
+    revert:
+      $ref: "#/CheckpointRevertBookkeeping"
+CheckpointCleanupRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - acknowledge
+  properties:
+    acknowledge:
+      type: boolean
+      const: true
+WorkspaceMemberPermissionUpdateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - atoms
+  properties:
+    atoms:
+      type: array
+      items:
+        $ref: ./common.yaml#/SessionPermissionAtom
+WorkspaceMemberPermissionView:
+  type: object
+  additionalProperties: false
+  required:
+    - workspaceId
+    - principalKind
+    - principalId
+    - basePermission
+    - workspaceDefault
+    - sessionPermission
+    - defaultConfigured
+  properties:
+    workspaceId:
+      type: string
+      format: uuid
+    principalKind:
+      type: string
+      enum:
+        - HUMAN
+        - AGENT
+    principalId:
+      type: string
+      format: uuid
+    basePermission:
+      type: array
+      items:
+        $ref: ./common.yaml#/SessionPermissionAtom
+      description: The member's live base permission.
+    workspaceDefault:
+      type:
+        - array
+        - "null"
+      items:
+        $ref: ./common.yaml#/SessionPermissionAtom
+      description: Stored default; null means no default row, [] means an explicit empty default.
+    sessionPermission:
+      type: array
+      items:
+        $ref: ./common.yaml#/SessionPermissionAtom
+      description: The value a newly created participant receives (base intersected with workspaceDefault, or base when no default).
+    defaultConfigured:
+      type: boolean
+      description: Whether workspaceDefault is present, including an explicit empty array.
+WorkspaceRootCreateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - path
+  properties:
+    path:
+      type: string
+      description: Absolute host directory for the new root. Must not partially overlap existing roots; fully-nested roots are
+        allowed.
+    alias:
+      type:
+        - string
+        - "null"
+      maxLength: 128
+      description: Optional display name; UI-only, not a path component.
+    access:
+      type: string
+      enum:
+        - read
+        - write
+      default: write
+      description: "task-1723: the read|write axis for this root. Default write preserves pre-D-1982 behaviour."
+WorkspaceRootPatchRequest:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    alias:
+      type:
+        - string
+        - "null"
+      maxLength: 128
+    position:
+      type: integer
+      minimum: 0
+      description: New display position in the ordered root list; triggers a sequential sibling shift. Position does not
+        select the Workspace default root.
+    access:
+      type: string
+      enum:
+        - read
+        - write
+      description: "task-1723: change this root's read|write axis."
+WorkspaceRoot:
+  type: object
+  required:
+    - id
+    - position
+    - default
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: Stable declared-root identity. It is independent of Workspace id and array position.
+    alias:
+      type:
+        - string
+        - "null"
+      maxLength: 128
+    position:
+      type: integer
+      minimum: 0
+      description: Display order only. It has no authorization or default-root meaning.
+    default:
+      type: boolean
+      description: "task-2088: true for the Workspace default working root; at most one declared root is default."
+    access:
+      type: string
+      enum:
+        - read
+        - write
+    path:
+      type:
+        - string
+        - "null"
+      description: "PLAN-0641 B12: workspace-relative POSIX path (nullable). Null for the default root itself, roots outside
+        the workspace tree, and callers who cannot see host paths (same rule as Workspace.hostPath). Display only —
+        rootId stays the key."
+WorkspaceNestedRepos:
+  type: object
+  required:
+    - workspaceId
+    - cachedAt
+    - items
+  properties:
+    workspaceId:
+      type: string
+      format: uuid
+    cachedAt:
+      type: string
+      format: date-time
+      description: When this answer was produced (contract F2).
+    items:
+      type: array
+      items:
+        $ref: "#/NestedRepoItem"
+NestedRepoItem:
+  type: object
+  required:
+    - path
+    - type
+    - declared
+  properties:
+    path:
+      type: string
+      description: Workspace-relative POSIX path.
+    type:
+      type: string
+      enum:
+        - nested
+        - gitdir
+        - submodule
+        - bare
+        - symlink
+    declared:
+      type: boolean
+      description: Whether the path is already a declared root of this workspace.
+WorkspaceEnvironment:
+  type: object
+  description: "task-1663 naming note: this route/schema describes the execution environment (storage, backend capability,
+    materialization, Job capability), NOT runtime env injection. Runtime env declarations and metadata live on
+    Workspace.runtimeEnv."
+  required:
+    - workspaceId
+    - status
+    - storageBackend
+    - storageRef
+    - storageMode
+    - executionMode
+    - capability
+    - jobCapability
+    - runtime
+  properties:
+    workspaceId:
+      type: string
+    status:
+      type: string
+    storageBackend:
+      type: string
+    storageRef:
+      type: string
+    storageMode:
+      type: string
+      enum:
+        - managed_import
+        - direct_attach
+    hostPath:
+      type:
+        - string
+        - "null"
+      description: Canonical host path only for the owner/admin; null for ordinary members.
+    executionMode:
+      type: string
+      enum:
+        - docker
+        - windows-mxc
+        - windows-host
+    capability:
+      $ref: ./common.yaml#/BackendCapabilitySnapshot
+    jobCapability:
+      $ref: "#/WorkspaceJobCapability"
+    executionSpec:
+      type: object
+      additionalProperties: true
+    runtime:
+      type: object
+      additionalProperties: true
+      description: "Runtime view. PLAN-0391 additive keys: activeJobCount (integer), releaseOperationId (string|null), reason
+        (USER_RELEASED|AUTO_EVICT|DESTROYED|CLEANUP_FAILED|RUNTIME_UNAVAILABLE|null)."
+AutomationSubscriptionFilter:
+  type: object
+  additionalProperties: false
+  description: Closed v1 filter vocabulary. No JSONPath, SQL, regex or script.
+  properties:
+    sessionIds:
+      type: array
+      items:
+        type: string
+        format: uuid
+      maxItems: 100
+    runStatuses:
+      type: array
+      items:
+        type: string
+        maxLength: 32
+      maxItems: 20
+    jobStatuses:
+      type: array
+      items:
+        type: string
+        maxLength: 32
+      maxItems: 20
+    pathPrefixes:
+      type: array
+      items:
+        type: string
+        maxLength: 512
+      maxItems: 32
+    changeTypes:
+      type: array
+      items:
+        type: string
+        maxLength: 32
+      maxItems: 20
+    actorKinds:
+      type: array
+      items:
+        type: string
+        enum:
+          - user
+          - agent
+          - system
+      maxItems: 3
+    excludeActor:
+      type: boolean
+    refs:
+      type: array
+      items:
+        type: string
+        maxLength: 200
+      maxItems: 32
+AutomationNotifyHumanSpec:
+  type: object
+  additionalProperties: false
+  required:
+    - selector
+    - title
+  properties:
+    selector:
+      type: string
+      enum:
+        - self
+        - taskOwner
+        - taskLeader
+        - participants
+        - completedBy
+    title:
+      type: string
+      maxLength: 200
+    body:
+      type: string
+      maxLength: 2000
+AutomationWakeAgentSpec:
+  type: object
+  additionalProperties: false
+  required:
+    - participantId
+  properties:
+    participantId:
+      type: string
+      format: uuid
+AutomationStartAgentRunSpec:
+  type: object
+  additionalProperties: false
+  required:
+    - sessionId
+    - prompt
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    prompt:
+      type: string
+      maxLength: 20000
+AutomationStartWorkspaceJobSpec:
+  type: object
+  additionalProperties: false
+  required:
+    - command
+  properties:
+    command:
+      type: string
+      maxLength: 4096
+    args:
+      type: array
+      items:
+        type: string
+        maxLength: 4096
+      maxItems: 128
+    cwd:
+      type: string
+      maxLength: 1024
+    timeoutSecs:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 86400
+    scope:
+      type: string
+      enum:
+        - run
+        - session
+        - workspace
+AutomationActionSpec:
+  oneOf:
+    - $ref: "#/AutomationNotifyHumanSpec"
+    - $ref: "#/AutomationWakeAgentSpec"
+    - $ref: "#/AutomationStartAgentRunSpec"
+    - $ref: "#/AutomationStartWorkspaceJobSpec"
+AutomationSubscriptionCreateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - eventType
+    - actionKind
+    - actionSpec
+  description: "Public automation creation is deliberately narrower than the trigger vocabulary: `ADVISE` and
+    `DECIDE_ON_BEHALF` are projected from guard hooks/templates and are rejected here, and the five guard input events
+    are not automation events. The closed sets below are the actual create face."
+  properties:
+    ownerPrincipalKind:
+      type: string
+      enum:
+        - user
+        - agent
+      default: user
+    ownerPrincipalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Defaults to the caller; another owner requires AUTOMATION_MANAGE.
+    eventType:
+      type: string
+      enum:
+        - chat.run.terminal
+        - job.terminal
+        - workspace.file.changed
+        - schedule.due
+        - calendar.event.starting_soon
+        - workspace_task.completed
+        - webhook.received
+    filter:
+      $ref: "#/AutomationSubscriptionFilter"
+    actionKind:
+      type: string
+      enum:
+        - notify_human
+        - wake_agent
+        - start_agent_run
+        - start_workspace_job
+      description: Guard-only ADVISE / DECIDE_ON_BEHALF are not accepted by this route.
+    actionSpec:
+      $ref: "#/AutomationActionSpec"
+AutomationSubscriptionUpdateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - expectedRevision
+  description: "task-1911: the update face keeps the automation-only action set; advice/decision subscriptions are
+    projected from guard templates and are not editable as automation."
+  properties:
+    ownerPrincipalKind:
+      type:
+        - string
+        - "null"
+      enum:
+        - user
+        - agent
+        - null
+    ownerPrincipalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    eventType:
+      type:
+        - string
+        - "null"
+      enum:
+        - chat.run.terminal
+        - job.terminal
+        - workspace.file.changed
+        - schedule.due
+        - calendar.event.starting_soon
+        - workspace_task.completed
+        - webhook.received
+        - null
+    filter:
+      oneOf:
+        - $ref: "#/AutomationSubscriptionFilter"
+        - type: "null"
+    actionKind:
+      type:
+        - string
+        - "null"
+      enum:
+        - notify_human
+        - wake_agent
+        - start_agent_run
+        - start_workspace_job
+        - null
+      description: Guard-only ADVISE / DECIDE_ON_BEHALF are not accepted by this route.
+    actionSpec:
+      oneOf:
+        - $ref: "#/AutomationActionSpec"
+        - type: "null"
+    enabled:
+      type:
+        - boolean
+        - "null"
+    expectedRevision:
+      type: integer
+      minimum: 0
+AutomationSubscription:
+  type: object
+  required:
+    - id
+    - workspaceId
+    - ownerPrincipalKind
+    - ownerPrincipalId
+    - eventType
+    - filter
+    - handlerKind
+    - actionKind
+    - actionSpec
+    - enabled
+    - enabledSince
+    - revision
+    - createdByPrincipalKind
+    - createdByPrincipalId
+  description: The automation subscription list projection; guard advice/decision subscriptions are template projections,
+    not rows returned here.
+  properties:
+    id:
+      type: string
+      format: uuid
+    workspaceId:
+      type: string
+      format: uuid
+    ownerPrincipalKind:
+      type: string
+      enum:
+        - user
+        - agent
+    ownerPrincipalId:
+      type: string
+      format: uuid
+    eventType:
+      type: string
+      enum:
+        - chat.run.terminal
+        - job.terminal
+        - workspace.file.changed
+        - schedule.due
+        - calendar.event.starting_soon
+        - workspace_task.completed
+        - webhook.received
+    filter:
+      $ref: "#/AutomationSubscriptionFilter"
+    handlerKind:
+      type: string
+      enum:
+        - automation
+    actionKind:
+      type: string
+      enum:
+        - notify_human
+        - wake_agent
+        - start_agent_run
+        - start_workspace_job
+    actionSpec:
+      $ref: "#/AutomationActionSpec"
+    enabled:
+      type: boolean
+    enabledSince:
+      type: string
+      format: date-time
+    revision:
+      type: integer
+      minimum: 0
+    createdByPrincipalKind:
+      type: string
+      enum:
+        - user
+        - agent
+        - system
+    createdByPrincipalId:
+      type: string
+      format: uuid
+AutomationSubscriptionList:
+  type: object
+  required:
+    - subscriptions
+  properties:
+    subscriptions:
+      type: array
+      items:
+        $ref: "#/AutomationSubscription"
+WebhookEndpointCreateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - actionKind
+    - actionSpec
+  properties:
+    actionKind:
+      type: string
+      enum:
+        - notify_human
+        - start_agent_run
+        - start_workspace_job
+    actionSpec:
+      $ref: "#/AutomationActionSpec"
+WebhookEndpointCreated:
+  type: object
+  required:
+    - id
+    - subscriptionId
+    - workspaceId
+    - enabled
+    - secret
+  properties:
+    id:
+      type: string
+      format: uuid
+    subscriptionId:
+      type: string
+      format: uuid
+    workspaceId:
+      type: string
+      format: uuid
+    enabled:
+      type: boolean
+    secret:
+      type: string
+      description: Plaintext HMAC signing secret; returned exactly once and never readable again.
+WebhookEndpointView:
+  type: object
+  required:
+    - id
+    - subscriptionId
+    - workspaceId
+    - enabled
+  properties:
+    id:
+      type: string
+      format: uuid
+    subscriptionId:
+      type: string
+      format: uuid
+    workspaceId:
+      type: string
+      format: uuid
+    enabled:
+      type: boolean
+WebhookReceiptAccepted:
+  type: object
+  required:
+    - eventId
+    - endpointId
+    - duplicate
+  properties:
+    eventId:
+      type: string
+      format: uuid
+      description: Durable trigger_events id.
+    endpointId:
+      type: string
+      format: uuid
+    duplicate:
+      type: boolean
+      description: True when the event id was already registered.
+WorkspaceCapabilityPreflightRequest:
+  type: object
+  required:
+    - hostPath
+  properties:
+    storageMode:
+      type: string
+      enum:
+        - direct_attach
+      default: direct_attach
+      description: Omitted defaults to direct_attach; managed_import is rejected with 400 INVALID_STORAGE_MODE.
+    hostPath:
+      type: string
+      description: Absolute host directory to attach; missing/blank returns 400 INVALID_REQUEST, and a directory the Runtime
+        cannot canonicalize or confirm as a directory returns 400 INVALID_HOST_PATH (never 502 RUNTIME_UNAVAILABLE).
+    executionMode:
+      type: string
+      enum:
+        - windows-mxc
+        - windows-host
+      default: windows-mxc
+      description: Omitted defaults to windows-mxc on direct_attach.
+WorkspaceJobCapability:
+  type: object
+  description: |
+    PLAN-0396: job availability for this workspace, proxied from the Runtime
+    `jobs/capabilities` entry (single source of truth). Always additive to
+    `executionMode`; a probe failure degrades this block only.
+  properties:
+    backendKind:
+      type: string
+      enum:
+        - docker
+        - windows-mxc
+        - windows-host
+    backendRevision:
+      type: string
+    maturity:
+      type: string
+    executionMode:
+      type: string
+      enum:
+        - docker
+        - windows-mxc
+        - windows-host
+    canStart:
+      type: boolean
+    canCancel:
+      type: boolean
+    canStreamOutput:
+      type: boolean
+    canIsolateFilesystem:
+      type: boolean
+      description: false for the unrestricted host backend; the UI must surface it.
+    available:
+      type: boolean
+    unavailableReason:
+      type:
+        - string
+        - "null"
+      description: RUNTIME_UNREACHABLE / CONTAINER_JOBS_SERVED_BY_DOCKER / backend reason.
+    fileOperations:
+      $ref: "#/FileOperationsCapability"
+    checkedAt:
+      type: string
+      description: ISO-8601 read timestamp recorded by CP.
+FileOperationsCapability:
+  type: object
+  required:
+    - contractVersion
+    - executionMode
+    - maxMutationBytes
+    - workerLifecycle
+    - operations
+  properties:
+    contractVersion:
+      type: string
+      enum:
+        - v1
+    executionMode:
+      type: string
+      enum:
+        - docker
+        - windows-mxc
+        - windows-host
+    maxMutationBytes:
+      type: integer
+      format: int64
+      minimum: 1
+      description: Workspace file-tool payload cap.
+    workerLifecycle:
+      type: string
+      enum:
+        - per-operation
+    operations:
+      type: object
+      additionalProperties:
+        $ref: "#/FileOperationCapability"
+FileOperationCapability:
+  type: object
+  required:
+    - available
+    - reason
+  properties:
+    available:
+      type: boolean
+    reason:
+      type:
+        - string
+        - "null"
+    cap:
+      type:
+        - integer
+        - "null"
+      format: int64
+WorkspaceTaskRef:
+  type: object
+  additionalProperties: false
+  required:
+    - kind
+    - id
+  properties:
+    kind:
+      type: string
+      maxLength: 32
+    id:
+      type: string
+      maxLength: 200
+WorkspaceTaskExecution:
+  type: object
+  additionalProperties: false
+  required:
+    - linkId
+    - sessionId
+    - runId
+    - agentPrincipalId
+    - retired
+    - retiredAt
+    - createdAt
+  properties:
+    linkId:
+      type: string
+      format: uuid
+    sessionId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    runId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    agentPrincipalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    retired:
+      type: boolean
+    retiredAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    createdAt:
+      type: string
+      format: date-time
+WorkspaceTask:
+  type: object
+  additionalProperties: false
+  required:
+    - taskId
+    - workspaceId
+    - taskNo
+    - revision
+    - subject
+    - description
+    - acceptanceCriteria
+    - status
+    - blocked
+    - ownerKind
+    - ownerPrincipalId
+    - ownerName
+    - blockedBy
+    - refs
+    - createdByUserId
+    - completedByUserId
+    - completedAt
+    - createdAt
+    - updatedAt
+    - executions
+  properties:
+    taskId:
+      type: string
+      format: uuid
+    workspaceId:
+      type: string
+      format: uuid
+    taskNo:
+      type: integer
+      format: int64
+      minimum: 1
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    subject:
+      type: string
+      maxLength: 200
+    description:
+      type:
+        - string
+        - "null"
+    acceptanceCriteria:
+      type:
+        - string
+        - "null"
+    status:
+      type: string
+      enum:
+        - pending
+        - in_progress
+        - completed
+        - deleted
+    blocked:
+      type: boolean
+      description: Derived; true only while pending and at least one dependency is unfinished.
+    ownerKind:
+      type:
+        - string
+        - "null"
+      enum:
+        - human
+        - agent
+    ownerPrincipalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    ownerName:
+      type:
+        - string
+        - "null"
+      maxLength: 128
+    blockedBy:
+      type: array
+      items:
+        type: string
+        format: uuid
+    refs:
+      type: array
+      items:
+        $ref: "#/WorkspaceTaskRef"
+    createdByUserId:
+      type: string
+      format: uuid
+    completedByUserId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    completedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    executions:
+      type: array
+      items:
+        $ref: "#/WorkspaceTaskExecution"
+WorkspaceTaskList:
+  type: object
+  additionalProperties: false
+  required:
+    - tasks
+  properties:
+    tasks:
+      type: array
+      items:
+        $ref: "#/WorkspaceTask"
+WorkspaceTaskInput:
+  type: object
+  additionalProperties: false
+  required:
+    - subject
+  properties:
+    subject:
+      type: string
+      minLength: 1
+      maxLength: 200
+    description:
+      type:
+        - string
+        - "null"
+    acceptanceCriteria:
+      type:
+        - string
+        - "null"
+    ownerKind:
+      type:
+        - string
+        - "null"
+      enum:
+        - human
+        - agent
+    ownerPrincipalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    ownerName:
+      type:
+        - string
+        - "null"
+      maxLength: 128
+    blockedBy:
+      type: array
+      maxItems: 50
+      items:
+        type: string
+        format: uuid
+    refs:
+      type: array
+      maxItems: 32
+      items:
+        $ref: "#/WorkspaceTaskRef"
+WorkspaceTaskPatch:
+  type: object
+  additionalProperties: false
+  required:
+    - action
+    - expectedRevision
+  properties:
+    action:
+      type: string
+      enum:
+        - update
+        - start
+        - complete
+    expectedRevision:
+      type: integer
+      format: int64
+      minimum: 0
+    task:
+      $ref: "#/WorkspaceTaskInput"
+WorkspaceTaskCompletedEvent:
+  type: object
+  additionalProperties: false
+  required:
+    - eventType
+    - eventKey
+    - taskId
+    - revision
+    - workspaceId
+    - completedBy
+    - completedAt
+    - ownerPrincipalId
+    - refs
+  properties:
+    eventType:
+      type: string
+      const: workspace_task.completed
+    eventKey:
+      type: string
+    taskId:
+      type: string
+      format: uuid
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    workspaceId:
+      type: string
+      format: uuid
+    completedBy:
+      type: string
+      format: uuid
+    completedAt:
+      type: string
+      format: date-time
+    ownerPrincipalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    refs:
+      type: array
+      items:
+        $ref: "#/WorkspaceTaskRef"
+WorkspaceTaskCompletion:
+  type: object
+  additionalProperties: false
+  required:
+    - task
+    - completedEvent
+  properties:
+    task:
+      $ref: "#/WorkspaceTask"
+    completedEvent:
+      $ref: "#/WorkspaceTaskCompletedEvent"
+WorkspaceTaskExecutionInput:
+  type: object
+  additionalProperties: false
+  description: At least one of sessionId, runId, agentPrincipalId is required.
+  properties:
+    sessionId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    runId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    agentPrincipalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+AnnouncementRef:
+  type: object
+  additionalProperties: false
+  required:
+    - type
+    - id
+  properties:
+    type:
+      type: string
+      maxLength: 32
+    id:
+      type: string
+      maxLength: 200
+AnnouncementView:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - workspaceId
+    - channel
+    - title
+    - body
+    - visibility
+    - notify
+    - authorId
+    - authorType
+    - mentions
+    - refs
+    - createdAt
+    - read
+  properties:
+    id:
+      type: string
+      format: uuid
+    workspaceId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    channel:
+      type: string
+    title:
+      type: string
+    body:
+      type: string
+    visibility:
+      type: string
+      enum:
+        - private
+        - workspace
+        - instance
+    notify:
+      type: string
+      enum:
+        - none
+        - all
+        - mentions
+        - digest
+    authorId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    authorType:
+      type: string
+      enum:
+        - human
+        - agent
+        - system
+    mentions:
+      type: array
+      items:
+        type: string
+    refs:
+      type: array
+      items:
+        $ref: "#/AnnouncementRef"
+    createdAt:
+      type: string
+      format: date-time
+    read:
+      type: boolean
+AnnouncementPublishRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - channel
+    - title
+    - body
+    - visibility
+  properties:
+    workspaceId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    channel:
+      type: string
+    title:
+      type: string
+      maxLength: 200
+    body:
+      type: string
+      maxLength: 20000
+    visibility:
+      type: string
+      enum:
+        - private
+        - workspace
+        - instance
+    notify:
+      type: string
+      enum:
+        - none
+        - all
+        - mentions
+        - digest
+    mentions:
+      type: array
+      items:
+        type: string
+    refs:
+      type: array
+      items:
+        type: object
+        required:
+          - type
+          - id
+        properties:
+          type:
+            type: string
+          id:
+            type: string
+AnnouncementSubscriptionView:
+  type: object
+  additionalProperties: false
+  required:
+    - channel
+    - subscription
+  properties:
+    channel:
+      type: string
+    subscription:
+      type: string
+      enum:
+        - all
+        - mentions
+        - digest
+        - none
+AnnouncementSubscriptionUpdate:
+  type: object
+  additionalProperties: false
+  required:
+    - subscription
+  properties:
+    subscription:
+      type: string
+      enum:
+        - all
+        - mentions
+        - digest
+        - none
+DecisionRef:
+  type: object
+  additionalProperties: false
+  required:
+    - type
+    - id
+  properties:
+    type:
+      type: string
+      maxLength: 32
+    id:
+      type: string
+      maxLength: 200
+DecisionRecordView:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - workspaceId
+    - projectKey
+    - title
+    - summary
+    - status
+    - visibility
+    - decidedBy
+    - decidedByType
+    - decidedAt
+    - replaces
+    - revisitWhen
+    - deferUntil
+    - refs
+    - evidence
+    - optionsConsidered
+    - createdBy
+    - createdByType
+    - createdAt
+    - updatedAt
+    - voidReason
+    - unfulfilled
+    - reviewDue
+  properties:
+    id:
+      type: string
+      format: uuid
+    workspaceId:
+      type: string
+      format: uuid
+    projectKey:
+      type:
+        - string
+        - "null"
+    title:
+      type: string
+    summary:
+      type: string
+    status:
+      type: string
+      enum:
+        - proposed
+        - effective
+        - voided
+        - superseded
+    visibility:
+      type: string
+      enum:
+        - private
+        - workspace
+    decidedBy:
+      type:
+        - string
+        - "null"
+      format: uuid
+    decidedByType:
+      type:
+        - string
+        - "null"
+      enum:
+        - human
+        - agent
+        - null
+    decidedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    replaces:
+      type: array
+      items:
+        type: string
+        format: uuid
+    revisitWhen:
+      type:
+        - string
+        - "null"
+      format: date-time
+    deferUntil:
+      type:
+        - string
+        - "null"
+      format: date-time
+    refs:
+      type: array
+      items:
+        $ref: "#/DecisionRef"
+    evidence:
+      type: array
+      items:
+        type: string
+    optionsConsidered:
+      type: array
+      items:
+        type: string
+    createdBy:
+      type:
+        - string
+        - "null"
+      format: uuid
+    createdByType:
+      type: string
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    voidReason:
+      type:
+        - string
+        - "null"
+    unfulfilled:
+      type: boolean
+    reviewDue:
+      type: boolean
+DecisionRecordCreateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - title
+    - summary
+    - visibility
+  properties:
+    projectKey:
+      type:
+        - string
+        - "null"
+    title:
+      type: string
+      maxLength: 200
+    summary:
+      type: string
+      maxLength: 20000
+    visibility:
+      type: string
+      enum:
+        - private
+        - workspace
+    replaces:
+      type: array
+      items:
+        type: string
+        format: uuid
+    revisitWhen:
+      type:
+        - string
+        - "null"
+      format: date-time
+    deferUntil:
+      type:
+        - string
+        - "null"
+      format: date-time
+    refs:
+      type: array
+      items:
+        type: object
+        required:
+          - type
+          - id
+        properties:
+          type:
+            type: string
+          id:
+            type: string
+    evidence:
+      type: array
+      items:
+        type: string
+    optionsConsidered:
+      type: array
+      items:
+        type: string
+DecisionVoidRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    reason:
+      type:
+        - string
+        - "null"
+      maxLength: 2000

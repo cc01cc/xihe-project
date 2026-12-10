@@ -1,0 +1,671 @@
+/api/v1/scratchpad/notebooks:
+  get:
+    tags:
+      - scratchpad
+    operationId: listScratchpadNotebooks
+    summary: List the caller's notebooks inside their private container
+    description: |
+      One container per owner, many independent notebooks. Each row carries its own title,
+      revision, TTL and archive state. The owner is derived from the caller; no client-supplied
+      owner or container id is accepted. A principal with no container gets an empty list.
+      Requires `scratchpad.self_manage`.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: includeArchived
+        required: false
+        schema:
+          type: boolean
+          default: false
+    responses:
+      "200":
+        description: Container plus notebook metadata
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookList
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN (scratchpad.self_manage not held)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  post:
+    tags:
+      - scratchpad
+    operationId: createScratchpadNotebook
+    summary: Create one independent notebook
+    description: |
+      `title` is required, `body` may be empty, and `operationKey` makes a retry idempotent.
+      A container holds at most 100 active notebooks; each notebook is capped at 1 MiB.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookCreateRequest
+    responses:
+      "201":
+        description: Created notebook metadata
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookView
+      "400":
+        description: INVALID_REQUEST
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: SCRATCHPAD_IDEMPOTENCY_CONFLICT
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "429":
+        description: SCRATCHPAD_QUOTA_EXCEEDED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/scratchpad/notebooks/{notebookId}:
+  get:
+    tags:
+      - scratchpad
+    operationId: readScratchpadNotebook
+    summary: Read one notebook with its full body
+    description: |
+      Returns metadata plus `bodyMarkdown` for the caller's active, unexpired notebook.
+      Requires `scratchpad.self_manage`.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: notebookId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Notebook metadata plus bodyMarkdown
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookExport
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: SCRATCHPAD_NOTEBOOK_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  patch:
+    tags:
+      - scratchpad
+    operationId: saveScratchpadNotebook
+    summary: Save a full body and/or rename one notebook
+    description: |
+      Human editing is full-text save, never range replacement. `revision` must match the
+      last read; `operationKey` is the retry identity. Omit `body` to rename only, or omit
+      `title` to save only the body.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: notebookId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookSaveRequest
+    responses:
+      "200":
+        description: Saved notebook metadata
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookView
+      "400":
+        description: INVALID_REQUEST
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: SCRATCHPAD_NOTEBOOK_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: SCRATCHPAD_CONFLICT or SCRATCHPAD_IDEMPOTENCY_CONFLICT
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "410":
+        description: SCRATCHPAD_NOTEBOOK_EXPIRED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "429":
+        description: SCRATCHPAD_QUOTA_EXCEEDED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/scratchpad/notebooks/{notebookId}/read:
+  get:
+    tags:
+      - scratchpad
+    operationId: readScratchpadNotebookRange
+    summary: Read a bounded window, or read another user's notebook under disclosure
+    description: |
+      For the caller's own notebook this is a revision-bound range/search read. For another
+      user's notebook, `agentPrincipalId` selects the disclosure agent and a policy/consent
+      refusal returns 200 with `masked=true` and no body. Agent-private notebooks are never
+      disclosed here.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: notebookId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: agentPrincipalId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: reason
+        required: false
+        schema:
+          type: string
+          maxLength: 500
+      - in: query
+        name: mode
+        required: false
+        schema:
+          type: string
+          enum:
+            - lines
+            - paragraphs
+            - skip_empty
+            - sampled
+            - search
+          default: lines
+      - in: query
+        name: fromLine
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+      - in: query
+        name: fromParagraph
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+      - in: query
+        name: maxLines
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+      - in: query
+        name: maxParagraphs
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      - in: query
+        name: everyN
+        required: false
+        schema:
+          type: integer
+          minimum: 2
+      - in: query
+        name: query
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: cursorRevision
+        required: false
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+      - in: query
+        name: cursorLine
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+      - in: query
+        name: cursorParagraph
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      "200":
+        description: A range of the caller's notebook, or the selected notebook with its disclosure decision
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookRead
+                - $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookDisclosureView
+      "400":
+        description: INVALID_REQUEST or an unknown mode
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN or OWNER_CONTENT_DISCLOSURE_FORBIDDEN
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: SCRATCHPAD_NOTEBOOK_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: SCRATCHPAD_CURSOR_STALE
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/scratchpad/notebooks/{notebookId}/append:
+  post:
+    tags:
+      - scratchpad
+    operationId: appendScratchpadNotebook
+    summary: Append one block to one notebook
+    description: |
+      Agent append surface. `revision` and `operationKey` are required; a retry with the same
+      key and content is idempotent, while changed content is 409.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: notebookId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookAppendRequest
+    responses:
+      "200":
+        description: Notebook metadata after the write
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: SCRATCHPAD_NOTEBOOK_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: SCRATCHPAD_CONFLICT or SCRATCHPAD_IDEMPOTENCY_CONFLICT
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "410":
+        description: SCRATCHPAD_NOTEBOOK_EXPIRED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "429":
+        description: SCRATCHPAD_QUOTA_EXCEEDED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/scratchpad/notebooks/{notebookId}/replace-range:
+  post:
+    tags:
+      - scratchpad
+    operationId: replaceScratchpadNotebookRange
+    summary: Replace one inclusive line range of one notebook (Agent surface)
+    description: |
+      Agent-only range write; the human UI never calls this. Revision and operationKey behave
+      as on append.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: notebookId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookReplaceRangeRequest
+    responses:
+      "200":
+        description: Notebook metadata after the write
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookView
+      "400":
+        description: INVALID_REQUEST or SCRATCHPAD_RANGE_INVALID
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: SCRATCHPAD_NOTEBOOK_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "410":
+        $ref: ../components/common.yaml#/responses/Problem
+      "429":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/scratchpad/notebooks/{notebookId}/clear:
+  post:
+    tags:
+      - scratchpad
+    operationId: clearScratchpadNotebook
+    summary: Clear one notebook body without archiving it
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: notebookId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookClearRequest
+    responses:
+      "200":
+        description: Notebook metadata after the clear
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: SCRATCHPAD_NOTEBOOK_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "410":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/scratchpad/notebooks/{notebookId}/archive:
+  post:
+    tags:
+      - scratchpad
+    operationId: archiveScratchpadNotebook
+    summary: Archive one notebook (recoverable soft delete)
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: notebookId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookArchiveRequest
+    responses:
+      "200":
+        description: Archived notebook metadata
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: SCRATCHPAD_NOTEBOOK_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/scratchpad/notebooks/{notebookId}/restore:
+  post:
+    tags:
+      - scratchpad
+    operationId: restoreScratchpadNotebook
+    summary: Restore one archived notebook and reset its TTL
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: notebookId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookRestoreRequest
+    responses:
+      "200":
+        description: Restored notebook metadata
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: SCRATCHPAD_NOTEBOOK_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/scratchpad/notebooks/{notebookId}/import:
+  post:
+    tags:
+      - scratchpad
+    operationId: importScratchpadNotebookFile
+    summary: Append a text workspace file to one notebook
+    description: |
+      Import targets the acting user's notebook only. A missing workspace context is 400,
+      a non-text MIME type is 415, and a file over 1 MiB is 413.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: notebookId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookImportRequest
+    responses:
+      "200":
+        description: Notebook metadata after the import
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookView
+      "400":
+        description: INVALID_REQUEST or INVALID_WORKSPACE_ID
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN or SCRATCHPAD_IMPORT_USER_CONTEXT_REQUIRED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: ATTACHMENT_NOT_FOUND or SCRATCHPAD_NOTEBOOK_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "410":
+        $ref: ../components/common.yaml#/responses/Problem
+      "413":
+        description: SCRATCHPAD_IMPORT_TOO_LARGE
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "415":
+        description: SCRATCHPAD_IMPORT_TEXT_REQUIRED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "429":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/scratchpad/notebooks/{notebookId}/admin-read:
+  get:
+    tags:
+      - scratchpad
+    operationId: adminReadScratchpadNotebook
+    summary: Break-glass read of one notebook with a reason and a durable notice
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: notebookId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: reason
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 500
+    responses:
+      "200":
+        description: Audited break-glass notebook read
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/scratchpad.yaml#/ScratchpadNotebookExport
+      "400":
+        description: INVALID_REQUEST (reason missing or too long)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN (scratchpad.admin_read not held)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: SCRATCHPAD_NOTEBOOK_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails

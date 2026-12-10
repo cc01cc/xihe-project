@@ -1,0 +1,2074 @@
+ConversationThreadCreateRequest:
+  type: object
+  required:
+    - scopeType
+    - scopeId
+  additionalProperties: false
+  properties:
+    scopeType:
+      type: string
+      enum:
+        - user
+        - agent
+        - workspace
+    scopeId:
+      type: string
+      format: uuid
+    title:
+      type:
+        - string
+        - "null"
+      maxLength: 255
+ConversationThreadAttachRequest:
+  type: object
+  required:
+    - sessionId
+  additionalProperties: false
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+ConversationThreadSession:
+  type: object
+  required:
+    - id
+    - title
+    - workspaceId
+    - userId
+    - createdAt
+  properties:
+    id:
+      type: string
+      format: uuid
+    title:
+      type:
+        - string
+        - "null"
+    workspaceId:
+      type: string
+      format: uuid
+    userId:
+      type: string
+      format: uuid
+    createdAt:
+      type: string
+      format: date-time
+ConversationThread:
+  type: object
+  required:
+    - id
+    - scopeType
+    - scopeId
+    - createdByUserId
+    - createdAt
+    - updatedAt
+    - sessions
+  properties:
+    id:
+      type: string
+      format: uuid
+    scopeType:
+      type: string
+      enum:
+        - user
+        - agent
+        - workspace
+    scopeId:
+      type: string
+      format: uuid
+    createdByUserId:
+      type: string
+      format: uuid
+    title:
+      type:
+        - string
+        - "null"
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    sessions:
+      type: array
+      items:
+        $ref: "#/ConversationThreadSession"
+ConversationThreadAttachResult:
+  allOf:
+    - $ref: "#/ConversationThread"
+    - type: object
+      required:
+        - attachedSessionId
+        - changed
+      properties:
+        attachedSessionId:
+          type: string
+          format: uuid
+        changed:
+          type: boolean
+SessionSummary:
+  type: object
+  additionalProperties: true
+  description: "BL-270 (2026-11-04): one row of `GET /api/v1/sessions`. The list projection carries the chat binding
+    (`providerConnectionId` / `modelProvider` / `modelName`) with the same values as the single-session `Session` view,
+    so a client can decide whether a Session is already bound from the list alone. Do not drop these fields: the UI
+    provider guard reads them and a missing field makes every send re-run `POST bind-defaults`."
+  required:
+    - id
+    - title
+    - kind
+    - spawnedFromSessionId
+    - spawnedAt
+    - workspaceId
+    - ownerUserId
+    - workingRootId
+    - agentPrincipalId
+    - isolation
+    - contextTemplateLayer
+    - contextTemplateId
+    - contextTemplateVersion
+    - providerConnectionId
+    - modelProvider
+    - modelName
+  properties:
+    id:
+      type: string
+    title:
+      type:
+        - string
+        - "null"
+    kind:
+      type:
+        - string
+        - "null"
+      description: "`SPAWN` = delegated child session (PLAN-0655)."
+    spawnedFromSessionId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    spawnedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    workspaceId:
+      type: string
+    ownerUserId:
+      type: string
+      description: "task-2197: the human Session owner, projected from sessions.user_id. The owner is not a participant row;
+        this field is the UI authority for owner-only Session settings."
+    workingRootId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: "task-2088: the Session explicit working-root override; null means the next Run inherits the Workspace
+        current default. The list does not project the effective root."
+    agentPrincipalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: The first enabled Agent in the Session default TO set; null when that set is empty.
+    isolation:
+      type: string
+      enum:
+        - scoped
+        - workspace
+      description: "D-1982: the mode the NEXT run will freeze. Existing rows default to workspace."
+    contextTemplateLayer:
+      type:
+        - string
+        - "null"
+      enum:
+        - instance
+        - user
+        - workspace
+        - null
+    contextTemplateId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    contextTemplateVersion:
+      type:
+        - integer
+        - "null"
+    providerConnectionId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    modelProvider:
+      type:
+        - string
+        - "null"
+    modelName:
+      type:
+        - string
+        - "null"
+Session:
+  type: object
+  required:
+    - id
+    - workspaceId
+    - ownerUserId
+    - title
+    - archived
+    - agentPrincipalId
+    - isolation
+    - workingRootId
+    - effectiveWorkingRootId
+    - workingRootSource
+  properties:
+    id:
+      type: string
+    workspaceId:
+      type: string
+    ownerUserId:
+      type: string
+      description: "task-2197: the human Session owner, projected from sessions.user_id. The owner is not a participant row;
+        this field is the UI authority for owner-only Session settings."
+    workingRootId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: "task-2088: the explicit Session override; null means inherit the Workspace current default."
+    effectiveWorkingRootId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      readOnly: true
+      description: "task-2088: the current effective root for the next Run: the explicit override if present, otherwise the
+        Workspace current default. This is a read projection, not a frozen Run value."
+    workingRootSource:
+      type:
+        - string
+        - "null"
+      enum:
+        - workspace_default
+        - session_override
+        - null
+      readOnly: true
+    agentPrincipalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: The first enabled Agent in the Session default TO set; null when that set is empty.
+    isolation:
+      type: string
+      enum:
+        - scoped
+        - workspace
+      description: "D-1982: the mode the NEXT run will freeze. Existing rows default to workspace."
+    title:
+      type:
+        - string
+        - "null"
+    modelProvider:
+      type:
+        - string
+        - "null"
+    modelName:
+      type:
+        - string
+        - "null"
+    providerConnectionId:
+      type:
+        - string
+        - "null"
+      readOnly: true
+    connectionRevision:
+      type:
+        - integer
+        - "null"
+      readOnly: true
+    contextTemplateLayer:
+      type:
+        - string
+        - "null"
+      enum:
+        - instance
+        - user
+        - workspace
+        - null
+      readOnly: true
+      description: All three pin fields are present together or null; null requires explicit rebind.
+    contextTemplateId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      readOnly: true
+    contextTemplateVersion:
+      type:
+        - integer
+        - "null"
+      readOnly: true
+    archived:
+      type: boolean
+    createdAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    updatedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    kind:
+      type:
+        - string
+        - "null"
+      enum:
+        - spawn
+        - fork
+        - null
+      description: "PLAN-0668 M2: detail projection aligned with SessionSummary lineage."
+    spawnedFromSessionId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    spawnedFromRunId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    spawnedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+SessionIsolation:
+  type: object
+  additionalProperties: false
+  required:
+    - sessionId
+    - isolation
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    isolation:
+      type: string
+      enum:
+        - scoped
+        - workspace
+      description: "D-1982: workspace = pre-existing whole-workspace grant; scoped = per-run narrowing that preserves each
+        root's declared read/write access."
+SessionIsolationUpdate:
+  type: object
+  additionalProperties: false
+  required:
+    - isolation
+  properties:
+    isolation:
+      type: string
+      enum:
+        - scoped
+        - workspace
+      description: Only the next run freezes this value; an admitted run keeps permission_snapshot.
+SessionForkResponse:
+  allOf:
+    - $ref: "#/Session"
+    - type: object
+      required:
+        - kind
+        - spawnedFromSessionId
+        - spawnedFromRunId
+        - spawnedAt
+      properties:
+        kind:
+          type: string
+          enum:
+            - fork
+        spawnedFromSessionId:
+          type: string
+          format: uuid
+          description: Lineage only; not an authorization root.
+        spawnedFromRunId:
+          type: string
+          format: uuid
+          description: Lineage only; not an authorization root.
+        spawnedAt:
+          type: string
+          format: date-time
+SessionCreateRequest:
+  type: object
+  required:
+    - agentPrincipalId
+  properties:
+    workspaceId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: "PLAN-0647 D-678: optional. Omitted/null together with no X-Workspace-Id means a workspace-less (pure-chat)
+        session; an explicit UUID is an explicit workspace surface (same membership + write-role gate as the path form).
+        The interceptor first-active-workspace fallback is never used for this decision."
+    title:
+      type:
+        - string
+        - "null"
+    modelProvider:
+      type:
+        - string
+        - "null"
+      description: Optional. When providerConnectionId, modelProvider and modelName are all omitted, CP attempts the default
+        binding (AgentPrincipal.defaultModelProvider/defaultModelName, else the effective model-config profile). A
+        missing or not-yet-usable default leaves the Session in an explicit unbound state; creation succeeds. An
+        explicit value always wins, and the target Agent resolves/validates its own model connection when a message is
+        actually sent to it.
+    modelName:
+      type:
+        - string
+        - "null"
+      description: Optional; resolved together with modelProvider. Explicit values are never overwritten by the default resolution.
+    providerConnectionId:
+      type:
+        - string
+        - "null"
+      description: Optional. When omitted, the Session remains creatable without a connection; the target Agent resolves its
+        usable chat connection at send/run admission. An explicit id is still validated before the Session row is
+        written.
+    agentPrincipalId:
+      type: string
+      format: uuid
+      description: Optional at creation; CP adds this principal as the first Agent in the Session default TO set. Creation
+        never fails because a connection is missing.
+    contextTemplateLayer:
+      type: string
+      enum:
+        - instance
+        - user
+        - workspace
+      description: Optional explicit Context Template selection; all three fields must be supplied together, otherwise the
+        server applies its default resolution.
+    contextTemplateId:
+      type: string
+      format: uuid
+    contextTemplateVersion:
+      type: integer
+      minimum: 1
+    workingRootId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: "task-2088: optional explicit working-root override. It must name an active root of the Workspace. Omit it
+        to inherit the Workspace current default at each Run admission. A workspace-less Session cannot set it."
+SessionForkRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - sourceBranchId
+    - anchorMessageId
+  properties:
+    sourceBranchId:
+      type: string
+      format: uuid
+    anchorMessageId:
+      type: string
+      format: uuid
+SessionBranchCreateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - sourceBranchId
+    - anchorMessageId
+  properties:
+    sourceBranchId:
+      type: string
+      format: uuid
+      description: Selected branch path used to validate anchor visibility.
+    anchorMessageId:
+      type: string
+      format: uuid
+SessionBranchListResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - sessionId
+    - items
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    items:
+      type: array
+      items:
+        $ref: "#/SessionBranch"
+FollowUpCreateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - content
+    - branchId
+  properties:
+    content:
+      type: string
+    attachments:
+      type: array
+      items:
+        type: string
+        format: uuid
+    branchId:
+      type: string
+      format: uuid
+    toolTimeouts:
+      type: object
+      additionalProperties:
+        type: integer
+        minimum: 1
+        maximum: 30
+    provider:
+      type: string
+    model:
+      type: string
+FollowUpQueueSnapshot:
+  type: object
+  additionalProperties: false
+  required:
+    - sessionId
+    - queueState
+    - outstandingCount
+    - capacityLimit
+    - items
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    queueState:
+      type: string
+      enum:
+        - empty
+        - queued
+        - paused
+    outstandingCount:
+      type: integer
+      minimum: 0
+    capacityLimit:
+      type: integer
+      const: 5
+    pauseReason:
+      type:
+        - string
+        - "null"
+    items:
+      type: array
+      items:
+        $ref: "#/FollowUpItem"
+FollowUpItem:
+  type: object
+  additionalProperties: false
+  required:
+    - queueItemId
+    - queueSequence
+    - status
+    - content
+    - attachments
+    - branchId
+    - createdAt
+    - updatedAt
+  properties:
+    queueItemId:
+      type: string
+      format: uuid
+    queueSequence:
+      type: integer
+      format: int64
+    status:
+      type: string
+      enum:
+        - queued
+        - paused
+        - admitted
+        - completed
+        - withdrawn
+    content:
+      type:
+        - string
+        - "null"
+    attachments:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - id
+          - name
+          - type
+          - size
+        properties:
+          id:
+            type: string
+            format: uuid
+          name:
+            type: string
+          type:
+            type:
+              - string
+              - "null"
+          size:
+            type: integer
+            format: int64
+          url:
+            type:
+              - string
+              - "null"
+    branchId:
+      type: string
+      format: uuid
+    anchorRunId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    pauseReason:
+      type:
+        - string
+        - "null"
+    childRunId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    childMessageId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    sourceKind:
+      type:
+        - string
+        - "null"
+      enum:
+        - human
+        - agent_steer
+        - null
+      description: task-188 S3 (V173) steer attribution - null means NO attribution (every pre-V173 row and every ordinary
+        human follow-up); agent_steer renders the from-Lead badge. A client must never substitute a default string for
+        null.
+    fromSessionId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: the steering (tree root) Session for agent_steer rows; null otherwise
+    expectedRevision:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+      description: "ADVISORY-ONLY echo (D-1830): the board revision the steering Lead assumed. Persisted and returned so a
+        reader can see what the interjection was written against; NOTHING gates on it."
+SessionBranch:
+  type: object
+  additionalProperties: false
+  required:
+    - branchId
+    - createdAt
+  properties:
+    branchId:
+      type: string
+      format: uuid
+    parentBranchId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Branch that owns the fork-point Message/Run; it can be an ancestor of the requested sourceBranchId.
+    forkPointMessageId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    forkPointRunId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    createdAt:
+      type: string
+      format: date-time
+SessionBranchCreatedResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - branchId
+    - parentBranchId
+    - forkPointMessageId
+  properties:
+    branchId:
+      type: string
+      format: uuid
+    parentBranchId:
+      type: string
+      format: uuid
+    forkPointMessageId:
+      type: string
+      format: uuid
+SessionCompactRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - branchId
+  properties:
+    branchId:
+      type: string
+      format: uuid
+    upToSequence:
+      type: integer
+      format: int64
+      minimum: 0
+SessionCompactResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - sequence
+    - eventType
+    - createdAt
+  properties:
+    sequence:
+      type: integer
+      format: int64
+    eventType:
+      type: string
+      const: compaction.manual_applied
+    createdAt:
+      type: string
+      format: date-time
+SessionMessage:
+  type: object
+  required:
+    - id
+    - sessionId
+    - role
+    - content
+    - createdAt
+    - attachments
+  properties:
+    id:
+      type: string
+      format: uuid
+    sessionId:
+      type: string
+      format: uuid
+    role:
+      type: string
+      enum:
+        - USER
+        - ASSISTANT
+    content:
+      type: string
+    createdAt:
+      type: string
+      format: date-time
+    runId:
+      type: string
+      format: uuid
+    runStatus:
+      type: string
+    terminalOutcome:
+      type: string
+    errorCode:
+      type: string
+    errorDetail:
+      type: string
+    partial:
+      type: boolean
+    participantId:
+      type: string
+      format: uuid
+      description: "PLAN-0669 M1 (V121): durable actor attribution — the session participant that produced this Message
+        (assistant rows carry the Run responder participant). Omitted for Messages written before V121 and for user
+        Messages in v1; names resolve from the session roster, the UUID is never rendered (DEV-032)."
+    jobSummary:
+      type: array
+      items:
+        type: object
+    toolCalls:
+      type: array
+      description: "PLAN-0572: bounded snapshot of the Run tool calls persisted with this assistant Message. Absent for
+        Messages written before V83; result bodies are the same CP-sanitized placeholder shown during the Run."
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - id
+          - name
+          - arguments
+          - status
+          - startedAt
+          - truncated
+        properties:
+          id:
+            type: string
+            description: Tool-call id; same value as the live SSE toolCallId.
+          name:
+            type: string
+          arguments:
+            type: string
+            description: Compact JSON string; bounded to 4096 chars with a self-describing truncation marker.
+          status:
+            type: string
+            enum:
+              - running
+              - completed
+              - failed
+              - cancelled
+              - pending
+          startedAt:
+            type: string
+            format: date-time
+          completedAt:
+            type: string
+            format: date-time
+          result:
+            type: string
+            description: CP-sanitized placeholder; raw tool output is never persisted.
+          entityRefs:
+            type: array
+            maxItems: 20
+            description: "task-1806: bounded navigation metadata from the tool result; not authorization truth and never a route or
+              URL."
+            items:
+              $ref: "#/ToolEntityRef"
+          refusalCode:
+            type: string
+            pattern: ^[A-Z][A-Z0-9_]{0,63}$
+            description: "PLAN-0649 M2: CP-decided refusal code, present only when the tool call was refused by CP (absent
+              otherwise). Shape-checked metadata — never tool output. The pattern is the shape gate; the vocabulary is
+              an open set of known codes owned by CP (`cp/chat/ToolRefusalCodes.java`), not a whitelist — currently
+              `DELEGATION_LIMIT_EXCEEDED` | `DELEGATION_POLICY_INVALID` | `SPAWN_ARGUMENTS_INVALID` |
+              `SPAWN_EXECUTION_FAILED` | `ACQUIRE_EXECUTION_FAILED` | `TOOL_GRANT_DENIED` | `TOOL_CONTEXT_MISMATCH`. The
+              three pre-dispatch refusals all answer with this envelope instead of a bare 403 so the model gets a code
+              instead of an opaque HTTP error: `TOOL_GRANT_DENIED` = no authorization or policy DENY (ask for the
+              grant), `TOOL_CONTEXT_MISMATCH` = the Session/Run/Invocation/ToolCall context does not match anything
+              durable (retrying is useless — fix the context first). Clients must render an unmapped code verbatim
+              rather than hiding or dropping it."
+          truncated:
+            type: boolean
+            description: Arguments were truncated.
+    toolCallsTruncated:
+      type: boolean
+      description: Present when the snapshot dropped tool calls beyond the card cap.
+    toolCallsTotal:
+      type: integer
+      minimum: 1
+      description: Total cards before the cap; only present with toolCallsTruncated.
+    delivery:
+      type: object
+      description: "PLAN-0665 D3 (V120): durable delivery audience of a Message — the composer TO / CC selection survives
+        refreshes (ends BL-239). `to`/`cc` are participant ids only; display names resolve from the roster. @mentions
+        are NOT stored there (they are rebuilt from the body + roster) with ONE exception: task-66① records, in
+        `unresolved`, the raw @tokens the roster could NOT resolve, on the Message that carried them (agent reply or
+        user submission). `unresolved` entries are literal untrusted text: render as plain text, never match them
+        against the roster or treat them as ids. Absent for Messages written before V120, for non-composer/internal
+        messages without a miss, and whenever nothing was missed (no empty marker is ever synthesized)."
+      properties:
+        to:
+          type: array
+          items:
+            type: string
+            format: uuid
+        cc:
+          type: array
+          items:
+            type: string
+            format: uuid
+        unresolved:
+          type: array
+          items:
+            type: string
+          maxItems: 20
+          description: "task-66①: raw @tokens the roster could not resolve, verbatim and capped; plain-text render only."
+    reasoning:
+      type: string
+      description: "PLAN-0761 (BL-555): reasoning text persisted with this assistant Message — the same text the live Run
+        rendered as a thinking block. Absent for Messages written before V150 (no backfill: reasoning accumulates from
+        the implementation date on)."
+    attachments:
+      type: array
+      items:
+        type: object
+SessionMessagePage:
+  type: object
+  additionalProperties: false
+  required:
+    - messages
+    - limit
+    - truncated
+  description: PLAN-0670 M2 pagination envelope (only returned when `limit` or `before` is present; otherwise the legacy
+    bare array is returned). `messages` is ascending by (createdAt, id); `truncated=true` means older messages remain
+    and `nextCursor` is then present. `nextCursor` is omitted (not an empty string) on the last page and is an opaque
+    composite (createdAt, id) cursor.
+  properties:
+    messages:
+      type: array
+      items:
+        $ref: "#/SessionMessage"
+    limit:
+      type: integer
+      minimum: 1
+      maximum: 200
+      description: Effective page size (default 50, truncated to 200 when the request asks for more).
+    truncated:
+      type: boolean
+      description: true when older messages remain (the next page exists).
+    nextCursor:
+      type: string
+      description: Opaque cursor for the next (older) page; absent on the last page.
+ToolEntityRef:
+  type: object
+  additionalProperties: false
+  required:
+    - kind
+    - id
+  description: "task-1806: bounded navigation metadata attached to a tool result. It is not authorization truth and never
+    carries a path, URL or internal API route."
+  properties:
+    kind:
+      type: string
+      enum:
+        - task
+        - decision
+        - calendar
+        - session
+        - run
+    id:
+      type: string
+      pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$
+      description: Opaque stable entity id. The client derives the route from kind plus ids.
+    workspaceId:
+      type: string
+      pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$
+      description: Optional workspace context; required by the client for task and decision navigation.
+    label:
+      type: string
+      maxLength: 200
+      description: Display hint only. Never authorization or routing truth.
+SessionUpdateRequest:
+  type: object
+  description: Metadata-only edits retain the pin. Binding edits require
+    modelProvider/modelName/providerConnectionId/connectionRevision together; omitted template triple resolves the
+    target default once; partial bindings fail. Cross-Type changes require confirmedTypeChange. clearModelBinding=true
+    clears all four binding fields and the three template fields; combining it with any binding or template value
+    returns 400 INVALID_REQUEST. Title may be updated in the same request.
+  properties:
+    title:
+      type:
+        - string
+        - "null"
+    modelProvider:
+      type: string
+    modelName:
+      type: string
+    providerConnectionId:
+      type: string
+      format: uuid
+    connectionRevision:
+      type: integer
+      minimum: 1
+    clearModelBinding:
+      type: boolean
+      description: Omitted means false.
+    confirmedTypeChange:
+      type: boolean
+    contextTemplateLayer:
+      type: string
+      enum:
+        - instance
+        - user
+        - workspace
+    contextTemplateId:
+      type: string
+      format: uuid
+    contextTemplateVersion:
+      type: integer
+      minimum: 1
+    workingRootId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: "task-2088: set this Session override; omitted or null keeps the current override. It must name an active
+        root of the Session Workspace."
+    clearWorkingRoot:
+      type: boolean
+      description: "task-2088: clear the explicit override so future Runs inherit the Workspace current default. Takes
+        precedence over workingRootId. Omitted means false."
+ApiRequestTemplateBindingRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - layer
+    - templateId
+    - version
+    - connectionRevision
+  properties:
+    connectionRevision:
+      type: integer
+      minimum: 1
+    layer:
+      type: string
+      enum:
+        - instance
+        - user
+        - workspace
+        - workspace-default
+    templateId:
+      type: string
+      format: uuid
+    version:
+      type: integer
+      minimum: 1
+      description: Must address an existing immutable revision in the given layer, otherwise 404 API_REQUEST_TEMPLATE_NOT_FOUND.
+SteerCreateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - text
+  properties:
+    text:
+      type: string
+      minLength: 1
+      maxLength: 8192
+      description: the instruction; it becomes the follow-up item content
+    expectedRevision:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+      description: "ADVISORY-ONLY (D-1830): persisted on the item and echoed back as item.expectedRevision, never a
+        compare-and-set gate"
+TeamTaskBoard:
+  type: object
+  required:
+    - sessionId
+    - teamRootSessionId
+    - tasks
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    teamRootSessionId:
+      type: string
+      format: uuid
+      description: the board key — the tree root; the UI filters out rows whose teamRootSessionId does not match (N4)
+    tasks:
+      type: array
+      items:
+        $ref: "#/TeamTaskRow"
+  additionalProperties: false
+TeamTaskRow:
+  type: object
+  required:
+    - taskId
+    - teamRootSessionId
+    - taskNo
+    - revision
+    - subject
+    - description
+    - status
+    - ready
+    - ownerSessionId
+    - ownerName
+    - blockedBy
+    - writeScopeWarnings
+    - createdBySessionId
+    - createdAt
+    - updatedAt
+  properties:
+    taskId:
+      type: string
+      format: uuid
+    teamRootSessionId:
+      type: string
+      format: uuid
+    taskNo:
+      type: integer
+      format: int64
+    revision:
+      type: integer
+      format: int64
+      description: advisory CAS identity — visible to readers, never gated on
+    subject:
+      type: string
+      maxLength: 200
+    description:
+      type:
+        - string
+        - "null"
+      maxLength: 16384
+    status:
+      type: string
+      enum:
+        - pending
+        - in_progress
+        - completed
+        - deleted
+    ready:
+      type: boolean
+      description: server-derived — no unfinished blockedBy dependency
+    ownerSessionId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    ownerName:
+      type:
+        - string
+        - "null"
+    blockedBy:
+      type: array
+      items:
+        type: string
+        format: uuid
+    writeScopeWarnings:
+      type: array
+      items:
+        type: string
+      description: server-derived advisory overlap warnings — derived at read time, never stored
+    createdBySessionId:
+      type: string
+      format: uuid
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+  additionalProperties: false
+SessionDerivedStateResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - sessionId
+    - activeChildren
+    - terminalNotices
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    activeChildren:
+      type: array
+      items:
+        $ref: "#/SessionDerivedActiveChild"
+    terminalNotices:
+      type: array
+      items:
+        $ref: "#/SessionDerivedTerminalNotice"
+DelegationSpawnRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - agentPrincipalId
+    - task
+  properties:
+    agentPrincipalId:
+      type: string
+      format: uuid
+      description: The agent principal added to the child Session default TO set; must be visible to the caller in this workspace.
+    task:
+      type: string
+      minLength: 1
+      maxLength: 4000
+      description: Human-authored task description; becomes the child Session's first user Message.
+DelegationSpawnResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - childSessionId
+    - rootSessionId
+    - chainDepth
+    - budget
+  properties:
+    childSessionId:
+      type: string
+      format: uuid
+    childRunId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: The admitted first Run; null until dispatch confirms (same lazy visibility as the spawn tool).
+    rootSessionId:
+      type: string
+      format: uuid
+    chainDepth:
+      type: integer
+      minimum: 1
+    budget:
+      $ref: "#/DelegationUsageView"
+DelegationSpawnAccepted:
+  type: object
+  additionalProperties: false
+  required:
+    - approvalRequestId
+    - statusUrl
+    - retryHeader
+  properties:
+    approvalRequestId:
+      type: string
+      minLength: 1
+      maxLength: 128
+      description: Durable ChatApproval request id; created or reused (same session + tool + canonical arguments hash).
+    statusUrl:
+      type: string
+      description: The existing approvals status surface — the same one the tool channel renders.
+    retryHeader:
+      type: string
+      enum:
+        - X-Xihe-Approval-Request-Id
+DelegationUsageView:
+  type: object
+  additionalProperties: false
+  required:
+    - rootSessionId
+    - usedSessions
+    - maxCount
+    - currentDepth
+    - maxDepth
+    - principalId
+    - principalName
+    - policySource
+    - disabled
+  properties:
+    rootSessionId:
+      type: string
+      format: uuid
+      description: The delegation root — the first non-spawn Session above this one (a fork is a new authority root).
+    usedSessions:
+      type: integer
+      minimum: 0
+      description: Spawn sessions in the root tree with a non-terminal Run — exactly the count the gate compares against maxCount.
+    maxCount:
+      type: integer
+      minimum: 0
+    currentDepth:
+      type: integer
+      minimum: 0
+      description: Deepest live chain depth under this root.
+    maxDepth:
+      type: integer
+      minimum: 1
+    principalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: null when the root carries no agent principal (the gate's fail-closed branch; the view still answers with
+        code defaults).
+    principalName:
+      type:
+        - string
+        - "null"
+    policySource:
+      type: string
+      enum:
+        - subject
+        - code-defaults
+      description: subject = agent_principals.delegation_policy (V100); code-defaults = the built-in 8/3.
+    disabled:
+      type: boolean
+      description: maxCount == 0 — every spawn under this principal is refused (PLAN-0648 ruling A1).
+SessionDerivedActiveChild:
+  type: object
+  additionalProperties: false
+  required:
+    - childSessionId
+    - runId
+    - name
+    - status
+  properties:
+    childSessionId:
+      type: string
+      format: uuid
+    runId:
+      type: string
+      format: uuid
+    name:
+      type:
+        - string
+        - "null"
+    status:
+      type: string
+      enum:
+        - accepted
+        - queued
+        - running
+        - streaming
+        - awaiting_approval
+        - dispatching
+        - cancelling
+SessionDerivedTerminalNotice:
+  type: object
+  additionalProperties: false
+  required:
+    - childSessionId
+    - runId
+    - name
+    - state
+    - terminalAt
+  properties:
+    childSessionId:
+      type: string
+      format: uuid
+    runId:
+      type: string
+      format: uuid
+    name:
+      type:
+        - string
+        - "null"
+    state:
+      type: string
+      enum:
+        - success
+        - error
+        - partial
+        - ambiguous
+        - cancelled
+    terminalAt:
+      type: string
+      format: date-time
+SessionParticipantView:
+  type: object
+  required:
+    - participantId
+    - principalKind
+    - principalId
+    - role
+    - orderIndex
+    - wakePolicy
+    - respondPolicy
+    - source
+    - selfOwned
+    - basePermission
+    - sessionPermission
+    - effectivePermission
+  properties:
+    participantId:
+      type: string
+      format: uuid
+    principalKind:
+      type: string
+      enum:
+        - HUMAN
+        - AGENT
+    principalId:
+      type: string
+      format: uuid
+      description: Polymorphic reference — no FK by design (R2)
+    role:
+      type: string
+      enum:
+        - MEMBER
+        - GUARD
+    orderIndex:
+      type: integer
+      description: "R4: 10, 20, 30 …; deletes leave gaps and never renumber"
+    wakePolicy:
+      type: string
+      enum:
+        - ALL_MESSAGES
+        - MENTION
+        - SCHEDULE
+    wakeConfig:
+      type:
+        - object
+        - "null"
+      description: "PLAN-0624 Q4: per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds
+        defaults to [0, interval*0.1), maxConcurrent defaults to the governor JOB ceiling"
+      properties:
+        intervalSeconds:
+          type: integer
+        jitterSeconds:
+          type: integer
+        maxConcurrent:
+          type: integer
+    respondPolicy:
+      type: string
+      enum:
+        - ALWAYS
+        - WHEN_MENTIONED
+        - JUDGE
+        - MUTED
+    deliveryDefaults:
+      type:
+        - array
+        - "null"
+      description: "PLAN-0690 T2.1 (V134): roster-level default delivery targets consumed by the composer prefill; null = not
+        configured, [] = explicitly none. Values are lower-case wire tokens, distinct, subset of {to,cc,mention_only}."
+      items:
+        type: string
+        enum:
+          - to
+          - cc
+          - mention_only
+      maxItems: 3
+      uniqueItems: true
+    source:
+      type: string
+      enum:
+        - workspace
+        - personal
+        - instance
+        - organization
+      description: AGENT participants report organization; they are organization members, not personal or workspace-owned
+        resources. HUMAN participants keep their existing source values.
+    disabledAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    displayName:
+      type: string
+      description: "PLAN-0684 (D-183): AGENT → agent_principals.name; HUMAN → the account username (NOT NULL since V82; the
+        legacy user name and the email are never projected); null only when the subject cannot be resolved — the UI then
+        shows an unknown-user placeholder, never a UUID."
+    defaultModelProvider:
+      type:
+        - string
+        - "null"
+      description: "AGENT participants only: the participant agent model intent; null for HUMAN."
+    defaultModelName:
+      type:
+        - string
+        - "null"
+      description: "AGENT participants only: the participant agent model intent; null for HUMAN."
+    basePermission:
+      type: array
+      items:
+        $ref: ./common.yaml#/SessionPermissionAtom
+      description: "task-1688: the principal live base permission (workspace role/preset for HUMAN, existing agent binding/cap
+        for AGENT)."
+    sessionPermission:
+      type:
+        - array
+        - "null"
+      items:
+        $ref: ./common.yaml#/SessionPermissionAtom
+      description: "task-1688: member-scoped subset; null = inherit base, [] = explicit no permission."
+    effectivePermission:
+      type: array
+      items:
+        $ref: ./common.yaml#/SessionPermissionAtom
+      description: "task-1688: base ∩ sessionPermission, recomputed on every read."
+    selfOwned:
+      type: boolean
+      description: "PLAN-0623 D23-27 + D-174: the caller may send as this row (mirrors the asParticipantId gate), so the UI
+        can list only legal targets. HUMAN = principalId is the caller; AGENT = owned by the caller (`owner_user_id`),
+        or owner-less (spoken for by the conversation owner). false for every row when the caller does not own the
+        conversation."
+    readCursor:
+      type:
+        - object
+        - "null"
+      description: R7 — read-only in 0623; advanced by the server off the event stream. null when the participant has no
+        cursor row yet — the UI relies on null rather than an empty object.
+      properties:
+        lastReadEventSeq:
+          type: integer
+        mentionCount:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time
+SessionParticipantListResponse:
+  type: object
+  required:
+    - participants
+    - capabilities
+  properties:
+    participants:
+      type: array
+      items:
+        $ref: "#/SessionParticipantView"
+    capabilities:
+      $ref: "#/SessionParticipantCapabilities"
+SessionParticipantCapabilities:
+  type: object
+  additionalProperties: false
+  required:
+    - view
+    - manage
+    - mention
+    - speakAs
+  description: What the caller may do in this conversation, computed at read time and never cached (PLAN-0623). manage =
+    Session owner or MANAGE_WORKSPACE_AGENTS; view and mention are true whenever the list is readable — a caller who may
+    not read the list gets 403 instead of an empty list with false flags.
+  properties:
+    view:
+      type: boolean
+    manage:
+      type: boolean
+    mention:
+      type: boolean
+    speakAs:
+      type: boolean
+      description: "PLAN-0623 D23-27: true iff at least one row has selfOwned=true (same predicate, so the block and the rows
+        can never disagree). false for non-owners and for an owner with no speakable participant."
+SessionParticipantCreateRequest:
+  type: object
+  required:
+    - principalKind
+    - principalId
+  properties:
+    principalKind:
+      type: string
+      enum:
+        - HUMAN
+        - AGENT
+    principalId:
+      type: string
+      format: uuid
+    role:
+      type: string
+      enum:
+        - MEMBER
+        - GUARD
+      default: MEMBER
+      description: A participant is a member or guard; the answering default is the separate 0..N default TO set.
+    wakePolicy:
+      type: string
+      enum:
+        - ALL_MESSAGES
+        - MENTION
+        - SCHEDULE
+      default: MENTION
+      description: SCHEDULE requires wakeConfig
+    respondPolicy:
+      type: string
+      enum:
+        - ALWAYS
+        - WHEN_MENTIONED
+        - JUDGE
+        - MUTED
+      default: WHEN_MENTIONED
+    deliveryDefaults:
+      type:
+        - array
+        - "null"
+      description: "PLAN-0690 T2.1: default delivery targets; duplicates are collapsed, values outside {to,cc,mention_only}
+        are 400 PARTICIPANT_DELIVERY_DEFAULTS_INVALID"
+      items:
+        type: string
+        enum:
+          - to
+          - cc
+          - mention_only
+    sessionPermission:
+      type:
+        - array
+        - "null"
+      items:
+        $ref: ./common.yaml#/SessionPermissionAtom
+      description: "task-1688: optional initial subset of base; null/omitted uses the workspace default when available,
+        otherwise inherits base."
+SessionParticipantUpdateRequest:
+  type: object
+  minProperties: 1
+  properties:
+    wakePolicy:
+      type: string
+      enum:
+        - ALL_MESSAGES
+        - MENTION
+        - SCHEDULE
+    wakeConfig:
+      type:
+        - object
+        - "null"
+      description: "PLAN-0624 Q4: per-participant schedule parameters, required when wakePolicy=SCHEDULE; jitterSeconds
+        defaults to [0, interval*0.1), maxConcurrent defaults to the governor JOB ceiling"
+      properties:
+        intervalSeconds:
+          type: integer
+        jitterSeconds:
+          type: integer
+        maxConcurrent:
+          type: integer
+    respondPolicy:
+      type: string
+      enum:
+        - ALWAYS
+        - WHEN_MENTIONED
+        - JUDGE
+        - MUTED
+    deliveryDefaults:
+      type:
+        - array
+        - "null"
+      description: "PLAN-0690 T2.1: omitted keeps the current value; [] clears it; duplicates are collapsed and
+        out-of-vocabulary values are 400 PARTICIPANT_DELIVERY_DEFAULTS_INVALID"
+      items:
+        type: string
+        enum:
+          - to
+          - cc
+          - mention_only
+    sessionPermission:
+      type:
+        - array
+        - "null"
+      items:
+        $ref: ./common.yaml#/SessionPermissionAtom
+      description: "task-1688: omitted keeps the current value; null returns to base inheritance; [] explicitly grants
+        nothing. Any atom outside base is rejected with PARTICIPANT_SESSION_PERMISSION_EXCEEDS_BASE."
+    disabled:
+      type: boolean
+      description: Soft disable keeps the row and its cursor for audit/history
+SessionGrantView:
+  type: object
+  additionalProperties: false
+  description: |
+    task-2207: the effective Session grant plus the pools that bound it. Effective fields are
+    resolved values (never null); `sources` names the layer that supplied each one
+    (`session` when the Session stored a selection, otherwise the pool layer). The UI shows
+    these effective values, the source layer and the narrowing pools together.
+  required:
+    - sessionId
+    - revision
+    - mcpServers
+    - toolNames
+    - skillIds
+    - credentialIds
+    - sources
+    - available
+    - fileRoot
+    - toolMode
+    - diagnostics
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    revision:
+      type: integer
+      format: int64
+      description: 0 when no Session row exists (pure inheritance).
+    mcpServers:
+      type: array
+      items:
+        type: string
+      description: Effective MCP server names; [] means none.
+    toolNames:
+      type:
+        - array
+        - "null"
+      items:
+        type: string
+      description: Effective tool-name narrowing; null means no tool-name narrowing.
+    skillIds:
+      type: array
+      items:
+        type: string
+        format: uuid
+      description: Effective Skills, already intersected with the Agent template baseline; [] means none.
+    credentialIds:
+      type:
+        - array
+        - "null"
+      items:
+        type: string
+        format: uuid
+      description: Effective credential narrowing; null means the principal×workspace pool is used.
+    sources:
+      type: object
+      additionalProperties: false
+      required:
+        - mcpServers
+        - toolNames
+        - skillIds
+        - credentialIds
+      properties:
+        mcpServers:
+          type: string
+          enum:
+            - session
+            - workspace
+          description: session = stored selection, workspace = workspace pool.
+        toolNames:
+          type: string
+          enum:
+            - session
+            - workspace
+        skillIds:
+          type: string
+          enum:
+            - session
+            - binding
+          description: binding = skills bound to the Agent/principal; session = stored selection.
+        credentialIds:
+          type: string
+          enum:
+            - session
+            - permission
+          description: permission = the principal×workspace credential pool.
+    available:
+      type: object
+      additionalProperties: false
+      required:
+        - mcpServers
+        - skillIds
+        - credentialIds
+      description: The upper-layer pools a Session may choose from; the UI never offers a value outside these.
+      properties:
+        mcpServers:
+          type: array
+          items:
+            type: string
+        skillIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        credentialIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+    fileRoot:
+      type: object
+      additionalProperties: false
+      required:
+        - rootId
+        - source
+      description: "MVP file-root scope: exactly one working root. source=session when the Session set workingRootId,
+        workspace_default otherwise."
+      properties:
+        rootId:
+          type: string
+          description: Empty when the Session has no explicit working root.
+        source:
+          type: string
+          enum:
+            - session
+            - workspace_default
+    toolMode:
+      type: string
+      enum:
+        - none
+        - workspace
+      description: Derived, never accepted from the client. workspace = the workspace Session's built-in file/exec and
+        CP-owned tool face, even when no external MCP server or Skill is granted; none = a workspace-less Session with
+        no file/command face.
+    diagnostics:
+      type: array
+      items:
+        type: string
+      description: Non-fatal narrowing notices, e.g. grant_inherits_workspace or skills_narrowed_to_empty.
+SessionGrantUpdateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - mcpServers
+    - toolNames
+    - skillIds
+    - credentialIds
+  description: |
+    task-2207 full replacement. Every field must be present: `null` inherits the upper-layer
+    pool, `[]` explicitly grants none. `revision` is the same lost-update precondition as the
+    `If-Match` header (header wins when both are present).
+  properties:
+    mcpServers:
+      type:
+        - array
+        - "null"
+      items:
+        type: string
+    toolNames:
+      type:
+        - array
+        - "null"
+      items:
+        type: string
+    skillIds:
+      type:
+        - array
+        - "null"
+      items:
+        type: string
+        format: uuid
+    credentialIds:
+      type:
+        - array
+        - "null"
+      items:
+        type: string
+        format: uuid
+    revision:
+      type:
+        - integer
+        - "null"
+      format: int64
+SessionConfigSnapshot:
+  type: object
+  description: |
+    The frozen `sessions.config_snapshot` document (task-1541 / DEV-017 §3). Its shape is the
+    snapshot service's own output, so the fields a derived or edited document adds (inheritedFrom
+    on a child session, updatedBy after a write) are optional rather than always present.
+    CP does not re-resolve the upper layers to produce it: values are what this session holds.
+    Only declared `session_surface` keys appear. Approval mode/ask list live in
+    `sessions.approval_mode` plus the upper-layer approval-policy domain; context-template
+    selection and the agent/model creation defaults are creation-time facts, not Session
+    configuration and never appear here.
+    Runtime env injection is not part of this document in v1: sessions inherit the workspace runtimeEnv
+    declaration by reference at job start. If a later version allows session overrides, they must be
+    restricted to the instance allowlist and frozen into this snapshot.
+  required:
+    - digest
+    - capturedAt
+    - values
+  properties:
+    digest:
+      type: string
+      description: sha256 over the canonical (key, value) pairs, so a client can tell two snapshots apart without diffing every key.
+    capturedAt:
+      type: string
+      description: ISO-8601 instant of the merge or of the last write, whichever produced this document.
+    inheritedFrom:
+      type:
+        - string
+        - "null"
+      description: Parent session id when this snapshot was derived from another session rather than merged from the layers;
+        absent for a directly merged session.
+    updatedBy:
+      type:
+        - string
+        - "null"
+      description: Actor of the last snapshot write; absent until something is written.
+    boundsRevision:
+      type:
+        - string
+        - "null"
+      description: "task-1877: content hash over every key's effective-bounds revision; bumps when any layer bound changes
+        without rewriting user/workspace rows."
+    boundsSignature:
+      type:
+        - string
+        - "null"
+      description: "task-1877: content hash over the per-key effective bounds and their overridable flag, so a client can tell
+        two effective-bound documents apart."
+    effectiveBounds:
+      type: object
+      description: "task-1877: effective (intersected) bounds per fully qualified config key; a client renders these and never
+        infers a range from the declaration alone."
+      additionalProperties:
+        $ref: "#/SessionConfigEffectiveBounds"
+    values:
+      type: object
+      description: Per-key entries, keyed by the fully qualified config key (domain.leaf).
+      additionalProperties:
+        $ref: "#/SessionConfigValue"
+SessionConfigEffectiveBounds:
+  type: object
+  additionalProperties: false
+  description: |
+    task-1877: the effective bound for one Session-surface key — the intersection of the
+    declaration constraint with every applicable layer bound (instance ∩ user ∩
+    workspace-default ∩ workspace). Only narrowing is representable: min takes the larger,
+    max the smaller, enums/allowlists intersect, a pattern must be identical everywhere.
+    `sources` names what produced the bound (declaration, instance, user:&lt;id&gt;,
+    workspace-default, workspace:&lt;id&gt;). `overridable=false` is an instance-only guardrail:
+    the Session may display it but cannot own a desired value.
+  properties:
+    min:
+      type:
+        - number
+        - "null"
+    max:
+      type:
+        - number
+        - "null"
+    enumValues:
+      type: array
+      items:
+        type: string
+    allowlist:
+      type: array
+      items:
+        type: string
+    pattern:
+      type:
+        - string
+        - "null"
+    mode:
+      type: string
+      description: reject | clamp
+    revision:
+      type: string
+      description: content hash of this effective bound
+    overridable:
+      type: boolean
+    instanceOnly:
+      type: boolean
+    sources:
+      type: array
+      items:
+        type: string
+SessionConfigValue:
+  type: object
+  description: |
+    One snapshot entry. `v` is the stored text of the value (containers arrive as JSON text,
+    decision #24); `src` says which layer supplied it, which is what the UI renders as a
+    provenance badge; `clamped` says a declared constraint narrowed it, and `clampedFrom` then
+    carries the pre-clamp value so the user can see what was asked for.
+  required:
+    - v
+    - src
+    - clamped
+  additionalProperties: false
+  properties:
+    v:
+      type: string
+    src:
+      type: string
+      description: "Provenance layer of the value: instance | user | workspace-default | workspace | default | env | inherited
+        | session."
+    clamped:
+      type: boolean
+    clampedFrom:
+      type:
+        - string
+        - "null"
+      description: The value before the constraint narrowed it; present only when clamped is true.
+    desired:
+      type:
+        - string
+        - "null"
+      description: The Session desired value when it differs from v because a bound narrowed it.
+    clampedBy:
+      type:
+        - string
+        - "null"
+      description: The key whose bound narrowed this value; present only when clamped is true.
+    boundsRevision:
+      type:
+        - string
+        - "null"
+      description: Revision of this key's effective bounds at render time.
+    bounds:
+      oneOf:
+        - $ref: "#/SessionConfigEffectiveBounds"
+        - type: "null"
+SessionConfigUpdateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - values
+  description: |
+    The write face of task-1541: a subset of fully qualified keys and their new values. Keys not
+    listed are left untouched, so a whole-document PUT is never implied. A value is a string, a
+    number, a boolean or a JSON container; CP serializes containers before the declaration
+    validator parses them.
+  properties:
+    values:
+      type: object
+      minProperties: 1
+      description: Config key → new value. An empty object is refused with 400 INVALID_REQUEST rather than silently clearing
+        nothing. A null or empty string writes an empty value for that key (`v` becomes the empty string) — the snapshot
+        does NOT re-apply the declared default on a write, because defaults are applied once when the snapshot is
+        computed (DEV-017 §3).
+      additionalProperties:
+        type:
+          - string
+          - number
+          - boolean
+          - "null"
+        description: Sent as-is; a number or boolean is stored as its text, a null or empty string stores an empty value.
+SessionTemporaryGrantRequest:
+  type: object
+  additionalProperties: false
+  description: |
+    The write face of task-124 / DSD-1509 ②: {atoms, ttlSeconds?}. Every atom must be covered by
+    one the caller already holds in this workspace (resource prefixes for fs: keys are compared as
+    prefixes inside the same root); capability atoms are refused.
+  required:
+    - atoms
+  properties:
+    atoms:
+      type: array
+      minItems: 1
+      maxItems: 20
+      items:
+        $ref: "#/SessionTemporaryGrantAtom"
+    ttlSeconds:
+      type: integer
+      minimum: 60
+      maximum: 28800
+      default: 900
+      description: bounded lifetime; out of range is 400, never a silent clamp
+SessionTemporaryGrantAtom:
+  type: object
+  additionalProperties: false
+  description: Same closed field set as grants.permissions; an unknown field is a client bug.
+  required:
+    - actionClass
+  properties:
+    actionClass:
+      type: string
+      description: a built-in action class; capability atoms are refused by the write face
+    resource:
+      type: string
+      default: "*"
+      description: resource pattern; fs:<workspaceId>[/rel] declaration keys keep their prefix semantics
+SessionTemporaryGrantView:
+  type: object
+  additionalProperties: false
+  description: |
+    One live (or just-issued) token. Live rows only: revoked and expired rows never appear in a
+    response, and revocation answers {grantId, revoked} instead of the row.
+  required:
+    - id
+    - sessionId
+    - principalId
+    - atoms
+    - grantedBy
+    - grantedAt
+    - expiresAt
+    - revokedAt
+  properties:
+    id:
+      type: string
+      format: uuid
+    sessionId:
+      type: string
+      format: uuid
+    principalId:
+      type: string
+      format: uuid
+      description: the session's first default-TO agent principal
+    atoms:
+      type: array
+      items:
+        $ref: "#/SessionTemporaryGrantAtom"
+    grantedBy:
+      type: string
+      format: uuid
+      description: the human who issued it (always the session creator)
+    grantedAt:
+      type: string
+      format: date-time
+    expiresAt:
+      type: string
+      format: date-time
+    revokedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      description: null for every row the list face returns

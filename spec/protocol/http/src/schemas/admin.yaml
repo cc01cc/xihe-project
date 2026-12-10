@@ -1,0 +1,1346 @@
+InstanceUsageView:
+  type: object
+  additionalProperties: false
+  required:
+    - users
+    - source
+    - limits
+  properties:
+    users:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Active, non-deleted users.
+    source:
+      type: string
+      enum:
+        - authoritative
+      description: Every value is a direct aggregate of the owning tables; there is no cached usage ledger.
+    limits:
+      $ref: ./common.yaml#/UsageLimits
+OrgUnitNode:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - name
+    - parentId
+    - depth
+    - hasChildren
+    - kind
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+    parentId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: null for a root unit.
+    depth:
+      type: integer
+      minimum: 0
+      description: 0 for a root, parent depth + 1 otherwise (org_units.depth, a materialized index beside parent_id).
+    hasChildren:
+      type: boolean
+      description: true when at least one unit has parent_id = this id — lets a tree UI decide whether expanding is worth a request.
+    kind:
+      type: string
+      enum:
+        - root
+        - central
+        - team
+      description: The closed node-kind vocabulary (V275 / task-1909). root parent_id is null; central stops ancestor grant
+        inheritance; team is the ordinary business or guard group. Parsed from org_units.kind, never supplied on create.
+OrgUnitNodeListResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - nodes
+  properties:
+    nodes:
+      type: array
+      items:
+        $ref: "#/OrgUnitNode"
+OrgUnitMemberView:
+  type: object
+  additionalProperties: false
+  required:
+    - memberKind
+    - memberId
+    - orgUnitId
+    - displayName
+  properties:
+    memberKind:
+      type: string
+      enum:
+        - human
+        - agent_principal
+      description: org_unit_members.member_kind. Humans and agent principals share one table and are told apart by this tag (M3-2).
+    memberId:
+      type: string
+      format: uuid
+    orgUnitId:
+      type: string
+      format: uuid
+      description: The unit the member sits in; org_unit_members rows are unique per (memberKind, memberId), so one subject
+        sits in at most one unit.
+    displayName:
+      type:
+        - string
+        - "null"
+      description: "Human: users.username (email when the username is blank); agent principal: agent_principals.name. null
+        when the referenced subject row is gone (the membership row is not cascaded away)."
+    origin:
+      type:
+        - string
+        - "null"
+      enum:
+        - USER
+        - SYSTEM_PRESET
+        - null
+      description: Agent provenance for an agent_principal member; null for a human member.
+OrgUnitMemberListResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - members
+  properties:
+    members:
+      type: array
+      items:
+        $ref: "#/OrgUnitMemberView"
+OrgUnitMemberCandidateView:
+  type: object
+  additionalProperties: false
+  required:
+    - memberKind
+    - memberId
+    - displayName
+  properties:
+    memberKind:
+      type: string
+      enum:
+        - human
+        - agent_principal
+      description: The subject table the row came from; echoed so a client can merge one picker without sniffing the id.
+    memberId:
+      type: string
+      format: uuid
+    displayName:
+      type: string
+      description: "Human: users.username (email when blank); agent principal: agent_principals.name. Never null here — a
+        disabled subject is not a candidate."
+    origin:
+      type:
+        - string
+        - "null"
+      enum:
+        - USER
+        - SYSTEM_PRESET
+        - null
+      description: "Same rule as OrgUnitMemberView.origin: agent provenance, null for a human candidate."
+OrgUnitMemberCandidateListResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - candidates
+  properties:
+    candidates:
+      type: array
+      items:
+        $ref: "#/OrgUnitMemberCandidateView"
+OrgUnitCreateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - name
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+      description: Trimmed server-side; the trimmed value is what the sibling uniqueness rule sees.
+    parentId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: null or absent ⇒ a root unit.
+OrgUnitCreatedResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - path
+  properties:
+    id:
+      type: string
+      format: uuid
+    path:
+      type: string
+      description: "The de-hyphenated ltree path (D-1116). A materialized index, not a second source of truth: parent_id
+        decides the shape and the writer keeps them agreeing."
+OrgUnitRenameRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - name
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+OrgUnitMoveRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - parentId
+  properties:
+    parentId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: New parent; null promotes the unit to a root. This unit or one of its descendants ⇒ 422 ORG_UNIT_CYCLE.
+OrgUnitMemberMoveRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    confirmAffected:
+      type: boolean
+      default: false
+      description: "Required true when affectedWorkspaceIds is non-empty: the caller states it understands the subject's
+        WS_OWNER workspaces are affected by the move. Absent or false with a non-empty list ⇒ 409
+        ORG_UNIT_MOVE_CONFIRMATION_REQUIRED and no write."
+OrgUnitMemberMoveResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - memberId
+    - fromOrgUnitId
+    - toOrgUnitId
+    - affectedWorkspaceIds
+    - auditEvent
+  properties:
+    memberId:
+      type: string
+      format: uuid
+    fromOrgUnitId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: null when the subject was not in any unit before this call (a first placement, not a move).
+    toOrgUnitId:
+      type: string
+      format: uuid
+    affectedWorkspaceIds:
+      type: array
+      items:
+        type: string
+        format: uuid
+      description: 'G1: workspaces where this subject holds WS_OWNER. **Always present, empty array included** — an empty
+        array is an answer ("no workspace is affected"), a missing field is a contract break.'
+    auditEvent:
+      type: string
+      enum:
+        - org_membership_moved
+      description: The audit action written in the same transaction as the move.
+OrgUnitRoleBindingReplaceRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - presetIds
+  properties:
+    presetIds:
+      type: array
+      items:
+        type: string
+        format: uuid
+      description: The complete preset set of the unit; an empty array clears it (this is why the write is a whole-set PUT).
+OrgUnitRoleBindingListResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - presetIds
+  properties:
+    presetIds:
+      type: array
+      items:
+        type: string
+        format: uuid
+      description: The stored set, ordered by preset id so two reads of unchanged data are byte-identical.
+UserAdminView:
+  type: object
+  description: PLAN-0581 admin view of an account (list rows and detail share the shape). Deliberately carries no
+    password_hash, token_version or session_version.
+  properties:
+    id:
+      type: string
+      format: uuid
+    email:
+      type:
+        - string
+        - "null"
+      description: Optional account email (task-1413); null for an account that registered without one.
+    username:
+      type: string
+    name:
+      type:
+        - string
+        - "null"
+    capabilities:
+      $ref: ./common.yaml#/UserCapabilities
+    status:
+      type: string
+      enum:
+        - ACTIVE
+        - DISABLED
+    deletedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      description: non-null only on a soft-deleted row
+    createdAt:
+      type: string
+      format: date-time
+UserAdminPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/UserAdminView"
+    total:
+      type: integer
+      format: int64
+    page:
+      type: integer
+    size:
+      type: integer
+UserCreateRequest:
+  type: object
+  required:
+    - email
+  properties:
+    email:
+      type: string
+      format: email
+    username:
+      type: string
+      minLength: 1
+      maxLength: 32
+      pattern: ^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$
+      description: "optional; v29 (2026-11-04) name rule shared with agent subject names: letters any case / Chinese
+        characters / digits, must not start with a digit, no spaces or symbols, 1-32 chars; derived from the email when
+        absent; invalid shape is 400 USERNAME_INVALID"
+    password:
+      type: string
+      description: optional; when absent the server generates a one-time password
+    name:
+      type: string
+UserCreatedResponse:
+  type: object
+  properties:
+    user:
+      $ref: "#/UserAdminView"
+    temporaryPassword:
+      type: string
+      description: present exactly once, and only when the caller did not supply a password
+UserStatusRequest:
+  type: object
+  required:
+    - status
+  properties:
+    status:
+      type: string
+      enum:
+        - ACTIVE
+        - DISABLED
+UserPasswordResetResponse:
+  type: object
+  properties:
+    temporaryPassword:
+      type: string
+      description: one-time plaintext; never logged, audited or persisted
+InstanceIdentityView:
+  type: object
+  additionalProperties: false
+  required:
+    - instanceId
+    - createdAt
+  description: "PLAN-0767 M1 (D-935): the immutable deployment identity. instanceId is the anchor for instance-layer
+    resources, createdAt is its first-boot instant, schemaVersion is the nullable Flyway schema version (null during M1,
+    filled from M2). Module versions come from GET /api/v1/version; ownerPrincipalId and the boot-time env override
+    state are deliberately absent (spec §5 / §8.3)."
+  properties:
+    instanceId:
+      type: string
+      format: uuid
+      description: Immutable UUID; the database row is the authority (env only seeds the first boot)
+    createdAt:
+      type: string
+      format: date-time
+      description: First-boot instant when the identity row was written
+    schemaVersion:
+      type:
+        - string
+        - "null"
+      description: Flyway schema version; null during M1 (not reported yet) and filled from M2 — null is not an error
+InstanceManifestVersions:
+  type: object
+  additionalProperties: false
+  required:
+    - app
+    - pg
+    - node
+    - mxc
+  properties:
+    app:
+      type: string
+    pg:
+      type: string
+    node:
+      type: string
+    mxc:
+      type: string
+InstanceManifestPorts:
+  type: object
+  additionalProperties: false
+  required:
+    - ui
+    - cp
+    - agent
+    - runtime
+    - pg
+  properties:
+    ui:
+      type: integer
+    cp:
+      type: integer
+    agent:
+      type: integer
+    runtime:
+      type: integer
+    pg:
+      type: integer
+InstanceManifestStorageRoot:
+  type: object
+  additionalProperties: false
+  required:
+    - rootId
+    - kind
+    - path
+    - quotaBytes
+    - priority
+    - enabled
+  properties:
+    rootId:
+      type: string
+    kind:
+      type: string
+    path:
+      type: string
+    quotaBytes:
+      type: integer
+      format: int64
+    priority:
+      type: integer
+    enabled:
+      type: boolean
+InstanceManifestNote:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - path
+    - text
+    - author
+    - createdAt
+  properties:
+    id:
+      type: string
+    path:
+      type:
+        - string
+        - "null"
+    text:
+      type: string
+    author:
+      type: string
+    createdAt:
+      type: string
+      format: date-time
+InstanceManifestView:
+  type: object
+  additionalProperties: false
+  description: |
+    task-2031: the launcher-owned instance manifest projection. The launcher schema
+    and atomic writer remain authoritative; the CP does not invent a second schema
+    or parse instance.json itself. `revision` and `sha256` are the CAS expectation
+    for a later patch, also exposed as the response ETag.
+  required:
+    - schemaVersion
+    - instanceId
+    - purpose
+    - description
+    - dataRoot
+    - versions
+    - ports
+    - storageRoots
+    - labels
+    - notes
+    - revision
+    - sha256
+    - createdAt
+    - updatedAt
+  properties:
+    schemaVersion:
+      type: integer
+    instanceId:
+      type: string
+      format: uuid
+    purpose:
+      type: string
+    description:
+      type: string
+    dataRoot:
+      type: string
+    versions:
+      $ref: "#/InstanceManifestVersions"
+    ports:
+      $ref: "#/InstanceManifestPorts"
+    storageRoots:
+      type: array
+      items:
+        $ref: "#/InstanceManifestStorageRoot"
+    labels:
+      type: object
+      additionalProperties:
+        type: string
+    notes:
+      type: array
+      items:
+        $ref: "#/InstanceManifestNote"
+    revision:
+      type: integer
+      format: int64
+    sha256:
+      type: string
+      pattern: ^[0-9a-f]{64}$
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+InstanceManifestStorageRootPatch:
+  type: object
+  additionalProperties: false
+  description: |
+    task-2031: an additive storage-root write. Only `rootId` and `path` reach the
+    launcher; existing metadata is preserved for an existing id. Sending an empty
+    `storageRoots` array is refused — roots are removed explicitly by id.
+  required:
+    - rootId
+    - path
+  properties:
+    rootId:
+      type: string
+      minLength: 1
+    path:
+      type: string
+      minLength: 1
+InstanceManifestNotePatch:
+  type: object
+  additionalProperties: false
+  description: |
+    task-2031: a note write. With `id`, edits the existing note text; without `id`,
+    creates a new note. Author and creation time are server-owned on create and are
+    preserved on edit. A new note requires non-empty text; an existing note may be
+    edited to an empty string.
+  required:
+    - text
+  properties:
+    id:
+      type:
+        - string
+        - "null"
+    text:
+      type: string
+      maxLength: 2048
+InstanceManifestPatch:
+  type: object
+  additionalProperties: false
+  description: |
+    task-2031: the whitelisted mutable manifest fields. At least one mutation is
+    required, and either `If-Match` or `expectedRevision` / `expectedSha256` must be
+    supplied. `instanceId`, `dataRoot`, `versions` and `ports` are intentionally
+    absent because the launcher keeps them immutable.
+  properties:
+    expectedRevision:
+      type: integer
+      format: int64
+      minimum: 0
+    expectedSha256:
+      type: string
+      pattern: ^(sha256:)?[0-9a-f]{64}$
+    description:
+      type:
+        - string
+        - "null"
+    purpose:
+      type:
+        - string
+        - "null"
+    storageRoots:
+      type: array
+      minItems: 1
+      items:
+        $ref: "#/InstanceManifestStorageRootPatch"
+    removeStorageRootIds:
+      type: array
+      items:
+        type: string
+        minLength: 1
+    labels:
+      type: object
+      additionalProperties:
+        type: string
+        minLength: 1
+    notes:
+      type: array
+      items:
+        $ref: "#/InstanceManifestNotePatch"
+    removeLabelKeys:
+      type: array
+      items:
+        type: string
+    removeNoteIds:
+      type: array
+      items:
+        type: string
+RoleAtomView:
+  type: object
+  description: "PLAN-0610 W3-2a: one permission atom of the access-role vocabulary, projected from PermissionAtomCatalog
+    (the SSOT). scopeClass=instance atoms may only be bound at instance scope; scopeClass=both atoms are bindable in
+    either scope (decision #27)."
+  properties:
+    name:
+      type: string
+    scopeClass:
+      type: string
+      enum:
+        - instance
+        - both
+    capability:
+      type: boolean
+      description: "true for instance:super / instance:admin / workspace:admin — resolved as cap:<atom> authorities, never
+        materialized (decision #23)"
+    resource:
+      type: string
+      description: "Resource pattern stored for the atom. Historically always the canonical form (* or credential:*); task-81
+        (G-1, DSD-1485) lets the write face narrow a workspace-domain atom to a path prefix, spelled
+        fs:<workspaceId>[/<relative path>] (normal form: lowercase, / separators, no trailing slash). The intersection
+        kernel resolves both sides to a physical key, so fs:<ws> as a grant covers fs:<ws>/src/a.ts."
+    displayName:
+      type: string
+      description: "PLAN-0651 D51-37: human label resolved server-side from ?locale (zh-CN default, en-US supported). Always
+        non-empty; the UI renders this instead of the wire name so it keeps no atom vocabulary of its own."
+    description:
+      type: string
+      description: "task-2200: human explanation of what granting this atom permits, resolved server-side from the same
+        ?locale as displayName. Always non-empty for catalog atoms."
+    agentPrincipalForbidden:
+      type: boolean
+      description: "task-415 (RBAC P0-1): true when AGENT_FORBIDDEN_ATOMS contains this atom, i.e. it can never be bound to an
+        agent principal (the only-subtract cap). PermissionAtomCatalog already computed it; before task-415 the view
+        dropped it, so a binding UI could offer a role the CP would refuse. The UI pre-disables instead of walking into
+        the refusal."
+RoleCatalogView:
+  type: object
+  required:
+    - atoms
+    - scopes
+    - defaultGrants
+  description: 'PLAN-0610 W3-2a + task-415 (RBAC P1-2): the atom vocabulary, the bindable scopes, and the built-in default
+    grant sets (SystemAccessRoleCatalog.roleSeeds) so the page can answer "who gets a new atom by default" without
+    reading code.'
+  properties:
+    atoms:
+      type: array
+      items:
+        $ref: "#/RoleAtomView"
+    scopes:
+      type: array
+      items:
+        type: string
+        enum:
+          - instance
+          - workspace
+    defaultGrants:
+      type: array
+      items:
+        $ref: "#/RoleDefaultGrantView"
+      description: "The seeded default grant set per built-in preset, in catalog order (instance tier first). These are the
+        code-level seeds, not the live DB rows: /api/v1/presets lists the rows, this lists what a fresh install grants."
+RoleDefaultGrantView:
+  type: object
+  required:
+    - roleName
+    - displayName
+    - atoms
+  properties:
+    roleName:
+      type: string
+    displayName:
+      type: string
+    description:
+      type:
+        - string
+        - "null"
+    atoms:
+      type: array
+      items:
+        type: string
+      description: Atom names of the seed set (capability atoms included), in seed order.
+RoleView:
+  type: object
+  description: "PLAN-0610 W3-2a: a role definition with its atom set and how many bindings reference it."
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    displayName:
+      type: string
+    description:
+      type:
+        - string
+        - "null"
+    system:
+      type: boolean
+      description: Seeded by V87; only the display name is editable
+    atoms:
+      type: array
+      items:
+        $ref: "#/RoleAtomView"
+    bindingCount:
+      type: integer
+      minimum: 0
+RoleAtomInput:
+  type: object
+  description: 'task-81 (G-1, DSD-1485): one atom on the role write face. A bare string ("read") keeps the historical
+    meaning and stores the atom canonical pattern, so existing clients are unchanged; the object form is the only way to
+    narrow a workspace-domain atom to a path prefix.'
+  required:
+    - actionClass
+  properties:
+    actionClass:
+      type: string
+      description: Atom name from GET /api/v1/presets/catalog
+    name:
+      type: string
+      description: Alias of actionClass (both are accepted; the deserializer keeps the last one seen)
+    resource:
+      type:
+        - string
+        - "null"
+      description: "Optional pattern; absent/null/blank means the atom canonical pattern. Capability atoms and instance-scoped
+        atoms refuse a pattern, credential atoms only accept credential:* or credential:<uuid>, every other atom accepts
+        * or fs:<workspaceId>[/<relative path>]. Rejected values are 400 INVALID_GRANT_RESOURCE; a non-existent or
+        deleted fs: root is 404 WORKSPACE_NOT_FOUND; a workspace the caller cannot administer bindings in is 403
+        (RequesterAuthority.requireWorkspaceBindingAuthority)."
+RoleCreateRequest:
+  type: object
+  required:
+    - name
+    - atoms
+  properties:
+    name:
+      type: string
+      description: Matches ^[A-Z][A-Z0-9_]{1,63}$ (V87 ck_roles_name_format); 400 INVALID_ROLE_NAME otherwise
+    displayName:
+      type:
+        - string
+        - "null"
+      description: Defaults to name; 1..200 characters
+    description:
+      type:
+        - string
+        - "null"
+    atoms:
+      type: array
+      minItems: 1
+      description: Atom names (strings) or atom objects (RoleAtomInput); both may be mixed in one request.
+      items:
+        oneOf:
+          - type: string
+          - $ref: "#/RoleAtomInput"
+RoleUpdateRequest:
+  type: object
+  description: Every field is optional; null/absent means unchanged. On a system role only displayName may be present.
+  properties:
+    name:
+      type: string
+    displayName:
+      type: string
+    description:
+      type:
+        - string
+        - "null"
+    atoms:
+      type: array
+      minItems: 1
+      description: Replaces the whole atom set; items are atom names or RoleAtomInput objects (task-81).
+      items:
+        oneOf:
+          - type: string
+          - $ref: "#/RoleAtomInput"
+PresetGovernanceAtomView:
+  type: object
+  additionalProperties: false
+  required:
+    - actionClass
+    - resource
+  description: "task-948 R39: one permission atom in wire form. `resource` is the canonical pattern; `*` means unrestricted."
+  properties:
+    actionClass:
+      type: string
+      description: Canonical atom name, e.g. action:read or WRITE_INSTANCE_CONTENT.
+    resource:
+      type: string
+      description: Resource pattern from the grant row / atom canonical.
+PresetGovernanceMissingAtomView:
+  type: object
+  additionalProperties: false
+  required:
+    - actionClass
+    - resource
+    - originPresetIds
+  description: A template atom the subject does not hold; `originPresetIds` are the bound preset groups a realign would
+    re-import it from.
+  properties:
+    actionClass:
+      type: string
+    resource:
+      type: string
+    originPresetIds:
+      type: array
+      items:
+        type: string
+        format: uuid
+      description: Bound preset ids whose import group carries this atom, sorted by UUID.
+PresetGovernanceExtraAtomView:
+  type: object
+  additionalProperties: false
+  required:
+    - actionClass
+    - resource
+    - originPresetId
+  description: An attributed row the owning preset group no longer carries (realign deletes it). `originPresetId` is null
+    for a malformed row that cannot be attributed.
+  properties:
+    actionClass:
+      type: string
+    resource:
+      type: string
+    originPresetId:
+      type:
+        - string
+        - "null"
+      format: uuid
+PresetGovernanceScopeDiffView:
+  type: object
+  additionalProperties: false
+  required:
+    - scopeType
+    - scopeId
+    - missing
+    - extra
+    - localAdded
+    - overridden
+    - inSync
+  properties:
+    scopeType:
+      type: string
+      enum:
+        - instance
+        - workspace
+    scopeId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Null for the instance scope.
+    missing:
+      type: array
+      items:
+        $ref: "#/PresetGovernanceMissingAtomView"
+    extra:
+      type: array
+      items:
+        $ref: "#/PresetGovernanceExtraAtomView"
+    localAdded:
+      type: array
+      items:
+        $ref: "#/PresetGovernanceAtomView"
+      description: Unattributed (origin_preset_id NULL) rows; local work no replay deletes.
+    overridden:
+      type: array
+      items:
+        $ref: "#/PresetGovernanceAtomView"
+      description: Missing template atoms the subject also holds locally in this scope.
+    inSync:
+      type: boolean
+      description: true when all four buckets are empty; a realign would write nothing.
+PresetGovernanceSummaryView:
+  type: object
+  additionalProperties: false
+  required:
+    - missing
+    - extra
+    - localAdded
+    - overridden
+    - changed
+  properties:
+    missing:
+      type: integer
+      minimum: 0
+    extra:
+      type: integer
+      minimum: 0
+    localAdded:
+      type: integer
+      minimum: 0
+    overridden:
+      type: integer
+      minimum: 0
+    changed:
+      type: boolean
+      description: true when a realign would create or delete at least one row (localAdded/overridden alone do not make it true).
+PresetGovernanceCompareView:
+  type: object
+  additionalProperties: false
+  required:
+    - subjectType
+    - subjectId
+    - scopes
+    - summary
+  properties:
+    subjectType:
+      type: string
+      enum:
+        - user
+        - agent_principal
+    subjectId:
+      type: string
+      format: uuid
+    scopes:
+      type: array
+      items:
+        $ref: "#/PresetGovernanceScopeDiffView"
+      description: Instance scope first, then workspace scopes by id.
+    summary:
+      $ref: "#/PresetGovernanceSummaryView"
+PresetGovernanceRealignRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - subjectType
+    - subjectId
+  properties:
+    subjectType:
+      type: string
+      enum:
+        - user
+        - agent_principal
+    subjectId:
+      type: string
+      format: uuid
+PresetGovernanceRealignView:
+  type: object
+  additionalProperties: false
+  required:
+    - created
+    - deleted
+    - changed
+    - scopes
+    - source
+  properties:
+    created:
+      type: integer
+      minimum: 0
+      description: Rows written (the missing bucket).
+    deleted:
+      type: integer
+      minimum: 0
+      description: Rows removed (the extra bucket).
+    changed:
+      type: boolean
+      description: false means the subject was already in sync and nothing (including the epoch) changed.
+    scopes:
+      type: integer
+      minimum: 0
+      description: Number of scopes the replay examined.
+    source:
+      type: string
+      enum:
+        - assigned
+      description: Provenance of every written row; a realign never rewrites it.
+BindingView:
+  type: object
+  description: "PLAN-0610 W3-2a: one preset binding row with the preset name resolved. task-1557 adds the guard answer per
+    row: `removable` is whether dropping THIS row alone would still leave the scope with a usable owner, and
+    `removableReasonCode` names the problem code the write side would answer with (`LAST_SUPER_ADMIN` at instance scope,
+    `LAST_OWNER` at workspace scope) when it is not removable, else null. Both come from the same evaluation `PUT
+    /api/v1/bindings` runs before it accepts the set (`ScopeOwnerGuard`), so a client disables the control instead of
+    letting the user click and then fail. Client rule: read these two fields — never re-derive the rule from a role or
+    preset name. When the scope's system preset is absent from the schema (the Flyway-disabled H2 test lane) the read
+    side carries no guard facts and every row reports `removable: true`; the write side still fails closed on that
+    missing row."
+  properties:
+    id:
+      type: string
+      format: uuid
+    subjectType:
+      type: string
+      enum:
+        - user
+    subjectId:
+      type: string
+      format: uuid
+    presetId:
+      type: string
+      format: uuid
+    roleName:
+      type: string
+    grantedBy:
+      type:
+        - string
+        - "null"
+      format: uuid
+    grantedAt:
+      type: string
+      format: date-time
+    removable:
+      type: boolean
+      description: "task-1557: false only for the row whose removal would leave the scope without a usable owner. Computed
+        server-side from the binding table (instance scope: usable SUPER_ADMIN holders; workspace scope: usable WS_OWNER
+        holders in that workspace); nothing is cached and no role-name test is pushed to the client."
+    removableReasonCode:
+      type:
+        - string
+        - "null"
+      enum:
+        - LAST_SUPER_ADMIN
+        - LAST_OWNER
+        - null
+      description: "task-1557: the problem code the write side would answer with if this row were dropped, i.e. the 409 the
+        client is preventing. Null when the row is removable. Same constant set as the PUT's 409 description."
+BindingSetView:
+  type: object
+  required:
+    - scopeType
+    - bindings
+  properties:
+    scopeType:
+      type: string
+      enum:
+        - instance
+        - workspace
+    scopeId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Null for the instance scope
+    bindings:
+      type: array
+      items:
+        $ref: "#/BindingView"
+BindingReplaceRequest:
+  type: object
+  required:
+    - bindings
+  description: The complete desired set for the scope; send an empty array to clear it.
+  properties:
+    bindings:
+      type: array
+      items:
+        type: object
+        required:
+          - subjectId
+          - presetId
+        properties:
+          subjectType:
+            type: string
+            enum:
+              - user
+            description: Optional; must be user when present
+          subjectId:
+            type: string
+            format: uuid
+          presetId:
+            type: string
+            format: uuid
+AuditPrincipalRow:
+  type: object
+  additionalProperties: false
+  required:
+    - principalId
+    - principalName
+    - origin
+    - runCount
+    - toolCallCount
+    - runOutcomes
+    - toolOutcomes
+    - firstEventAt
+    - lastEventAt
+  description: One Agent-principal aggregate built from the caller's own chat_runs and, through each run, mcp_invocations.
+    Counts are non-negative; outcome maps use the native status/outcome vocabulary and an in-flight run is named
+    `in_flight`. No prompt, argument or per-run detail is projected.
+  properties:
+    principalId:
+      type: string
+      format: uuid
+    principalName:
+      type:
+        - string
+        - "null"
+      description: Null when the principal row no longer resolves.
+    origin:
+      type:
+        - string
+        - "null"
+      description: Native Agent principal origin; null when the principal row no longer resolves.
+    runCount:
+      type: integer
+      format: int64
+      minimum: 0
+    toolCallCount:
+      type: integer
+      format: int64
+      minimum: 0
+    runOutcomes:
+      type: object
+      additionalProperties:
+        type: integer
+        format: int64
+        minimum: 0
+      description: Run terminal outcome or in_flight to count.
+    toolOutcomes:
+      type: object
+      additionalProperties:
+        type: integer
+        format: int64
+        minimum: 0
+      description: MCP invocation status to count.
+    firstEventAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    lastEventAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+AuditPrincipalSummaryResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - principalId
+    - from
+    - to
+    - principals
+  description: task-1238 aggregate envelope. The list form echoes principalId=null; the single form echoes the requested
+    UUID. from/to echo the effective window and are null when that bound was omitted.
+  properties:
+    principalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    from:
+      type:
+        - string
+        - "null"
+      format: date-time
+    to:
+      type:
+        - string
+        - "null"
+      format: date-time
+    principals:
+      type: array
+      items:
+        $ref: "#/AuditPrincipalRow"
+AuditEntryListResponse:
+  type: object
+  required:
+    - entries
+    - page
+    - size
+    - totalElements
+    - totalPages
+  description: One page of the audit view; newest first (created_at DESC, entry_id DESC).
+  properties:
+    entries:
+      type: array
+      items:
+        $ref: ./common.yaml#/AuditEntry
+    page:
+      type: integer
+      minimum: 0
+    size:
+      type: integer
+      minimum: 1
+      maximum: 100
+    totalElements:
+      type: integer
+      format: int64
+    totalPages:
+      type: integer
+      minimum: 0
+      description: 0 when the filtered set is empty
+AuditInstanceEntry:
+  type: object
+  required:
+    - entryType
+    - source
+    - id
+    - action
+    - resourceType
+    - actorUserId
+    - createdAt
+    - requestId
+  description: "task-2248 instance ledger row: either an explicitly instance-scoped `audit_logs` row (`entryType:
+    audit_log`) or a `config_audit` row at layer=instance (`entryType: config_audit`). `detail` is already redacted and
+    bounded on the server; config before/after values are never present."
+  properties:
+    entryType:
+      type: string
+      enum:
+        - audit_log
+        - config_audit
+    source:
+      type: string
+      enum:
+        - audit_logs
+        - config_audit
+      description: Persisted source relation; never inferred from entryType.
+    id:
+      type: string
+      format: uuid
+    action:
+      type: string
+      description: Original audit_logs.action; config rows use config_updated.
+    resourceType:
+      type: string
+      description: Original resource_type; config rows use config.
+    resourceId:
+      type:
+        - string
+        - "null"
+      description: Original resource_id; config rows carry the config row id.
+    actorUserId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Original user_id; nullable by design (audit_logs.user_id is nullable).
+    createdAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      readOnly: true
+    requestId:
+      type:
+        - string
+        - "null"
+      maxLength: 128
+      description: Persisted request correlation ID when the write path had a validated request context; otherwise null.
+    environment:
+      type:
+        - string
+        - "null"
+      description: config_audit only.
+    layer:
+      type:
+        - string
+        - "null"
+      description: config_audit only; instance rows are layer=instance.
+    domain:
+      type:
+        - string
+        - "null"
+      description: config_audit only.
+    configKey:
+      type:
+        - string
+        - "null"
+      description: config_audit only.
+    detail:
+      type:
+        - string
+        - "null"
+      description: audit_logs only; sanitized and bounded, never a config old/new value.
+AuditInstanceListResponse:
+  type: object
+  required:
+    - entries
+    - page
+    - size
+    - totalElements
+    - totalPages
+  description: One page of the instance audit ledger; newest first (created_at DESC, id DESC).
+  properties:
+    entries:
+      type: array
+      items:
+        $ref: "#/AuditInstanceEntry"
+    page:
+      type: integer
+      minimum: 0
+    size:
+      type: integer
+      minimum: 1
+      maximum: 100
+    totalElements:
+      type: integer
+      format: int64
+    totalPages:
+      type: integer
+      minimum: 0
+      description: 0 when the filtered set is empty
+AuditEntryDetailResponse:
+  type: object
+  required:
+    - entry
+    - timeline
+    - attempts
+  description: "Owner-facing detail: the entry (user tier) plus that domain's history timeline and, for mcp_invocation,
+    its attempts. `timeline` is empty for a row without history (pre-V50/V51/V53 shapes) — the entry still shows current
+    status, terminal outcome and finishedAt instead of invented events."
+  properties:
+    entry:
+      $ref: ./common.yaml#/AuditEntry
+    timeline:
+      type: array
+      items:
+        $ref: ./common.yaml#/AuditTimelineEvent
+    attempts:
+      type: array
+      items:
+        $ref: ./common.yaml#/AuditAttempt
+      description: Only mcp_invocation entries carry attempts; empty for the other types.

@@ -1,0 +1,448 @@
+RuntimeReadFileRequest:
+  type: object
+  required:
+    - path
+  additionalProperties: false
+  properties:
+    path:
+      type: string
+      description: Workspace-relative path.
+    max_bytes:
+      type: integer
+      description: Truncate content to N bytes; truncated=true marks an applied cut.
+WorkspaceFactsResult:
+  type: object
+  required:
+    - isRepository
+    - cwd
+    - platform
+    - shell
+    - observedAt
+  properties:
+    isRepository:
+      type: boolean
+    branch:
+      type: string
+      description: Omitted when non-repo or detached.
+    head:
+      type: string
+    cwd:
+      type:
+        - string
+        - "null"
+      description: Logical sandbox cwd (/workspace in docker); null = unknown (host/mxc never report host paths).
+    platform:
+      type:
+        - string
+        - "null"
+      description: Execution-face OS (container OS in docker, Runtime host OS otherwise).
+    shell:
+      type:
+        - string
+        - "null"
+      description: Tool-exec shell entry (xihe-shell in docker); null = no shell layer or unknown.
+    observedAt:
+      type: string
+      format: date-time
+      description: Report time (RFC3339 UTC); diagnostics only, never an idempotency key.
+RuntimeReadFileResult:
+  type: object
+  required:
+    - found
+    - content
+    - truncated
+  properties:
+    found:
+      type: boolean
+      description: false = path resolved to no content (missing file or unmaterialized root); true = content authoritative
+        even when empty string.
+    content:
+      type: string
+      description: File content; empty string when found=false or the file is empty (distinguish via found).
+    truncated:
+      type: boolean
+RuntimeCheckpointCaptureRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - runId
+    - actor
+    - callId
+  properties:
+    runId:
+      type: string
+    actor:
+      type: string
+    callId:
+      type: string
+    abnormal:
+      type: boolean
+      default: false
+RuntimeCheckpointCaptureResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - runId
+    - noChange
+    - sliceRef
+    - commit
+    - capturedAt
+    - state
+    - changedFiles
+    - opaqueNestedRepos
+    - predecessor
+  properties:
+    runId:
+      type: string
+    noChange:
+      type: boolean
+    sliceRef:
+      type:
+        - string
+        - "null"
+    commit:
+      type:
+        - string
+        - "null"
+    capturedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    state:
+      type: string
+      enum:
+        - captured
+        - abnormal-captured
+    changedFiles:
+      type: array
+      items:
+        $ref: ./common.yaml#/CheckpointChangedFile
+    opaqueNestedRepos:
+      type: array
+      items:
+        type: string
+    predecessor:
+      type:
+        - string
+        - "null"
+RuntimeCheckpointGcResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - counts
+  properties:
+    counts:
+      type: object
+      required:
+        - deleted
+        - kept
+      properties:
+        deleted:
+          type: integer
+        kept:
+          type: integer
+WorkspaceExecutionSpec:
+  type: object
+  required:
+    - workspaceId
+    - generation
+    - sandboxSpecHash
+    - sandboxSpec
+    - storageBackend
+    - storageRef
+    - storageMode
+    - executionMode
+  properties:
+    workspaceId:
+      type: string
+    generation:
+      type: integer
+    sandboxSpecHash:
+      type: string
+    sandboxSpec:
+      type: object
+      additionalProperties: true
+      description: "task-1663: sandboxSpec.env is the single storage node for the workspace runtime env declaration
+        (WorkspaceRuntimeEnvDeclaration). It carries non-sensitive vars and credential references only; secret plaintext
+        never appears here. Any env change must change sandboxSpecHash."
+    storageBackend:
+      type: string
+    storageRef:
+      type: string
+    storageMode:
+      type: string
+      enum:
+        - managed_import
+        - direct_attach
+    hostPath:
+      type:
+        - string
+        - "null"
+      description: "task-2088: the canonical host path of the Workspace default working root. It is not a positional alias for
+        roots[0]; the default root may appear at any position."
+    roots:
+      type: array
+      description: "task-2088: declared roots in display order; each root keeps its stable id and declared read/write access."
+      items:
+        type: object
+        required:
+          - rootId
+          - hostPath
+        properties:
+          rootId:
+            type: string
+          hostPath:
+            type: string
+          access:
+            type: string
+            enum:
+              - read
+              - write
+            description: "task-1723: legacy rows without access default to read in Runtime; CP writes explicit access."
+    executionMode:
+      type: string
+      enum:
+        - docker
+        - windows-mxc
+        - windows-host
+DirectAttachProbeRequest:
+  type: object
+  required:
+    - storageMode
+    - hostPath
+    - executionMode
+  properties:
+    storageMode:
+      type: string
+      enum:
+        - direct_attach
+    hostPath:
+      type: string
+    executionMode:
+      type: string
+      enum:
+        - windows-mxc
+        - windows-host
+PublishWorkspaceEventRequest:
+  type: object
+  required:
+    - kind
+    - source
+  properties:
+    kind:
+      type: string
+      enum:
+        - file_changed
+        - snapshot_required
+    path:
+      type: string
+      description: Workspace-relative POSIX path
+    changeType:
+      type: string
+      enum:
+        - created
+        - modified
+        - deleted
+    source:
+      type: string
+      enum:
+        - runtime
+    reason:
+      type: string
+      enum:
+        - overflow
+    rootId:
+      type: string
+      description: Opaque declared-root id; absent means the primary root
+    sourceEventId:
+      type: string
+      format: uuid
+      description: Required when kind=file_changed; must remain stable across every retry of the same Runtime event.
+WorkspaceEventAccepted:
+  type: object
+  required:
+    - accepted
+    - workspaceId
+    - sequence
+  properties:
+    accepted:
+      type: boolean
+    workspaceId:
+      type: string
+    sequence:
+      type: integer
+      format: int64
+    eventId:
+      type: string
+      format: uuid
+      description: Durable trigger event id for file_changed; absent for snapshot_required
+RuntimeHeartbeatRequest:
+  type: object
+  required:
+    - deviceId
+    - status
+  properties:
+    deviceId:
+      type: string
+    status:
+      type: string
+      enum:
+        - ready
+        - blocked
+RuntimeJobStartRequest:
+  type: object
+  required:
+    - jobId
+    - command
+  properties:
+    jobId:
+      type: string
+      format: uuid
+      description: Canonical Workspace Job identity.
+    command:
+      type: string
+    args:
+      type: array
+      items:
+        type: string
+      default: []
+    timeoutSecs:
+      type: integer
+      format: int64
+      default: 0
+      description: 0 means unlimited.
+    cwd:
+      type: string
+      description: Accepted but currently ignored by the Docker path.
+    env:
+      type: object
+      additionalProperties:
+        type: string
+      description: "task-1663: CP-resolved runtime env for this Job, produced only from the workspace declaration + instance
+        policy/defaults (+ allowed request overrides). Secret values may be present in transit on this service-runtime
+        route; they must never be logged, persisted, or echoed to ordinary users. The Docker path currently ignores this
+        field."
+RuntimeJobStartResponse:
+  type: object
+  required:
+    - jobId
+    - runtimeJobId
+    - status
+    - bootId
+  properties:
+    jobId:
+      type: string
+      format: uuid
+      description: Echo of the canonical Workspace Job identity from the request.
+    runtimeJobId:
+      type: string
+      description: Runtime backend handle used for status/output/cancel calls.
+    status:
+      type: string
+      enum:
+        - running
+    bootId:
+      type: string
+      description: Runtime per-process boot id; a change makes unconfirmed Jobs interrupted without replay.
+RuntimeJobHandleRequest:
+  type: object
+  required:
+    - jobId
+  properties:
+    jobId:
+      type: string
+      description: Canonical Workspace Job identity.
+RuntimeJobOutputRequest:
+  type: object
+  required:
+    - jobId
+    - stream
+    - offset
+    - limit
+  properties:
+    jobId:
+      type: string
+      description: Opaque Runtime job handle.
+    stream:
+      type: string
+      enum:
+        - stdout
+        - stderr
+    offset:
+      type: integer
+      format: int64
+      minimum: 0
+    limit:
+      type: integer
+      format: int64
+      minimum: 1
+      maximum: 1048576
+RuntimeJobCleanupResponse:
+  type: object
+  required:
+    - outcome
+    - processes
+  properties:
+    jobId:
+      type: string
+    outcome:
+      type: string
+      enum:
+        - completed
+        - failed
+    reason:
+      type:
+        - string
+        - "null"
+      description: Failure reason for outcome=failed; omitted/null on success.
+    processes:
+      type: integer
+      minimum: 0
+      description: Processes reclaimed from the job object during this cleanup.
+RuntimeJobCapabilityResponse:
+  type: object
+  required:
+    - backendKind
+    - canStart
+    - canCancel
+    - canStreamOutput
+    - canIsolateFilesystem
+    - available
+  properties:
+    backendKind:
+      type: string
+      enum:
+        - windows-mxc
+        - windows-host
+    backendRevision:
+      type: string
+    maturity:
+      type: string
+      description: Backend maturity marker (MXC stays experimental).
+    executionMode:
+      type: string
+      enum:
+        - windows-mxc
+        - windows-host
+    canStart:
+      type: boolean
+    canCancel:
+      type: boolean
+    canStreamOutput:
+      type: boolean
+    canIsolateFilesystem:
+      type: boolean
+      description: true only for windows-mxc; windows-host is unrestricted by design.
+    available:
+      type: boolean
+    unavailableReason:
+      type:
+        - string
+        - "null"
+      description: Stable reason when available=false.
+    reason:
+      type:
+        - string
+        - "null"
+      description: Legacy probe key kept in sync with unavailableReason.

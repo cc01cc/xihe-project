@@ -282,6 +282,34 @@ class RouteContractParityTest extends AbstractReusableIntegrationTest {
         assertVariableNamesMatch(documentedRoutes(), implementedRoutes());
     }
 
+    /**
+     * Wave 1 contract response-status check: stateless logical MCP GET/DELETE endpoints return 405
+     * Method Not Allowed in {@code McpProxyController}; {@code openapi.yaml} must document 405 (and
+     * not falsely promise 200/204).
+     */
+    @Test
+    void mcpStatelessEndpointsDocument405StatusCodes() throws Exception {
+        Path contract = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
+        try (InputStream input = Files.newInputStream(contract)) {
+            Map<?, ?> document = new Yaml().load(input);
+            Map<?, ?> paths = (Map<?, ?>) document.get("paths");
+            Map<?, ?> mcpPath = (Map<?, ?>) paths.get("/api/v1/mcp");
+            org.junit.jupiter.api.Assertions.assertNotNull(mcpPath, "/api/v1/mcp must be documented");
+            for (String verb : List.of("get", "delete")) {
+                Map<?, ?> op = (Map<?, ?>) mcpPath.get(verb);
+                org.junit.jupiter.api.Assertions.assertNotNull(op, verb + " /api/v1/mcp must exist");
+                Map<?, ?> responses = (Map<?, ?>) op.get("responses");
+                org.junit.jupiter.api.Assertions.assertTrue(
+                        responses.containsKey("405") || responses.containsKey(405),
+                        verb + " /api/v1/mcp must document 405");
+                org.junit.jupiter.api.Assertions.assertFalse(
+                        responses.containsKey("200") || responses.containsKey(200)
+                                || responses.containsKey("204") || responses.containsKey(204),
+                        verb + " /api/v1/mcp must not document 200/204");
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ parameter names
 
     private void assertVariableNamesMatch(List<String> documentedRaw, List<String> implementedRaw) {

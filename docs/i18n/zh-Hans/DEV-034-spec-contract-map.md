@@ -131,9 +131,8 @@ tags:
 
 | 轴 | 守门人 | 覆盖什么 / 不覆盖什么 |
 | --- | --- | --- |
-| 语法 + 冻结切片 | `check:openapi`（BL-162，`scripts/validate-openapi.mjs`） | 语法与冻结切片；**用 oxfmt 当 YAML 解析器，因此不报重复键** |
+| 语法 + Redocly lint + 切片 + SSE 契约 | `check:openapi` | `spec/protocol/http/src/` lint/bundle 对账、切片与 SSE 同步；重复键仍交 `OpenApiDuplicateKeyTest` |
 | contract ↔ code | `RouteContractParityTest`（BL-320） | live `RequestMappingHandlerMapping` 与契约的五类读数；豁免表规则见 §8 |
-| 规范级自洽（`$ref` 可解析 / `operationId` 唯一 / 无 unused） | `check:openapi:lint`（redocly，dev-only） | **report-only 起步**：默认恒 exit 0，显式 `--enforce` 才阻断 |
 | doc ↔ contract | `check:api-docs`（生成器 `--check`） | PLAN-0763 M4；只证明生成物与契约一致，不证明语义正确 |
 
 **各服务原生文档一律降级为调试/对账产物**：CP `/v3/api-docs` 默认关闭（`XIHE_SPRINGDOC_ENABLED=true` 或 dev/e2e/test profile 才开，PLAN-0763 M6）；**实测比 live mapping 少报 15 条路由，且完全不收录 `/internal/**`**；Agent 的 HTTP 面 SSOT 同样是 `spec/protocol/http/openapi.yaml`（§1 ①②），其 `/openapi.json` 只用于漂移对账。

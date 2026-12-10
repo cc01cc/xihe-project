@@ -35,11 +35,11 @@
 ## 门（Gates）
 
 - 任务卡记录、窗口、lane、lock、queue、gate、ledger 用 one 根 `onekit a03 <domain>`；旧 `internal/A03-xihe/scripts/*.mjs` 已退役，需要时从 git 历史找回。
-- 门清单唯一源 `gates.registry.json`；门数以 `xhkit gate list` 为准。
+- 门清单唯一源 `gates.registry.json`；门数以 `xhkit gate list` 为准（P0 收口 14 门进入 `validate`，其余按 4 组 `check:docs`/`check:ui-hygiene`/`lint:e2e`/`check:arch-ci` 执行）。
 - `validate` 是 keep-going 聚合器；门段并行、test 串行。
-- `check:openapi:lint` 在 validate 门段，errors-only、基线 0。
+- `check:openapi` 已集成 Redocly lint（errors-only、基线 0）、模块化源 `spec/protocol/http/src/` bundle 一致性校验与 SSE schema 同步校验。
 - `config-schema` 与 `migration-immutability` 默认阻断；后者只能成对关门。
-- 三个 report-only 门恒 exit 0，`--enforce` 才阻断。
+- `check:arch-ci` 中的 `deps-cooldown` 与 `swallowed-error` 为 report-only，恒 exit 0，`--enforce` 才阻断。
 - 其余阻断门与运维判据见 `DEV-002 §5`。
 - 新增门必须同批接线；只交本体不接线即假绿。
 
@@ -66,7 +66,8 @@
 ## 契约与 API（SPEC & API）
 
 - `spec/README.md` 是契约入口；Security 是认证/主体/角色/scope/授权正文唯一 owner；接口变更同步 OpenAPI、受影响 DEV 与测试。
-- **API 契约治理**：`openapi.yaml` 人工唯一 SSOT，改接口顺序 yaml→代码→门；四门各管一轴禁混用，`RouteContractParityTest` 两侧 `unexpected` 必须为 0；
+- **API 契约治理**：`spec/protocol/http/src/` 为模块化 OpenAPI 源，`spec/protocol/http/openapi.yaml` 为 bundle 产物；
+  改接口顺序 `src/`→`--bundle`→代码→门；`RouteContractParityTest` 两侧 `unexpected` 必须为 0；
   四门清单/springdoc 对账/分组快照/`proposed` 口径见 `DEV-034 §8–§9`。（D-800）
 - **配置域与 env**：`{domain}` 权威 `ConfigService.DOMAINS`（schema 文件集合不是权威）；新增域流程 `DEV-014`；新增 `XIHE_*` 变量须登记。
 
@@ -85,14 +86,13 @@
 - 跨协议改动（route/SSE/AgentEvent/durable record/OpenAPI/Flyway/env/多模块）：先定契约、同批同步消费者、验真实链路。
 - **日志**：禁记录原始 token/凭证/私钥/不可信正文；保留脱敏 + secret 扫描门；日志与 request ID 见 `DEV-004`。
 - **env/secret**：`.env*` 入库只放非敏感占位；真实凭证受保护本机/部署注入，不入 git/脚本/日志；模块间认证/密钥 `DEV-024`，MCP 逻辑入口无会话 `DEV-016`。
-- **`XIHE_SEED_ADMIN`**（登记 2026-11-19）：首跑是否建 `admin@xihe.local`；产品默认 false（`${XIHE_SEED_ADMIN:false}`，新装走 `/onboarding`），host/e2e 车道置 true；
-  不登记 ⇒ `check:mise-env`/`validate` 恒红。（D-1532）
+- **`XIHE_SEED_ADMIN`**（登记 2026-11-19）：首跑是否建 `admin@xihe.local`；产品默认 false（`${XIHE_SEED_ADMIN:false}`，新装走 `/onboarding`），host/e2e 车道置 true。（D-1532）
 - Config import / dev admin password / host/Compose 导入差异见 `DEV-002/003`；不得因未导入而绕过认证或写明文 secret。
 
 ## 运行·MCP·端口（Runtime/MCP/Ports）
 
 - E2E readiness/host/Compose profile/隔离数据根/teardown/失败证据见 `DEV-002/020/021`。
-- 端口默认事实源在本仓 `packages/xhkit/src/lib/stack-ports.mts`；one 侧 `config/ports.mjs` 是镜像，改一侧同批改另一侧并由 `check:ports` 校验。
+- 端口默认事实源在本仓 `packages/xhkit/src/lib/stack-ports.mts`；one 侧 `scripts/ports.mjs` 是镜像，改一侧同批改另一侧并由 `check:ports` 校验。
 - Agent 仅经 CP logical MCP endpoint 访问工具；CP 管 OAuth 凭证/策略，Runtime host connector 校验出网 allowlist/私网；协议/retry/endpoint 见 `DEV-014/016` + OpenAPI/inventory。
 - 用户直连 MCP mutation 与 Agent-mediated approval 是不同授权路径；改前在 `DEV-014/016` 核对 actor 与 gate owner；Fake OAuth/MCP 单独通过 ≠ 真实链路完成。
 

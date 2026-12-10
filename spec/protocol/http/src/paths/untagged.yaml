@@ -1,0 +1,432 @@
+/api/v1/calendar/calendars:
+  get:
+    operationId: listCalendars
+    summary: List the calendars the caller may read
+    description: |
+      task-1856: a calendar is an identity-bearing first-class subject, not an event filter.
+      The result is the caller's own calendar, Agent calendars whose `agent_owner_user_id`
+      resolves to the caller, and member calendars the visibility projection allows. A
+      disabled Agent fails closed and contributes no calendar. `reason` is the break-glass
+      reason an instance administrator must supply when the effective visibility would
+      otherwise mask another principal's calendar; it is never inferred from the caller role.
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: reason
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 500
+    responses:
+      "200":
+        description: Calendars visible to the caller
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - calendars
+              properties:
+                calendars:
+                  type: array
+                  items:
+                    $ref: ../schemas/untagged.yaml#/CalendarView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    operationId: createCalendar
+    summary: Create a human or Agent calendar
+    description: |
+      task-1856: a calendar is an identity-bearing subject, not a workspace filter.
+      A human may create only its own calendar; an Agent calendar may be created only
+      by the Agent owner. The first calendar for a principal becomes its default.
+      `workspaceId` is an optional sharing/filter scope and must be readable by the caller.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/untagged.yaml#/CalendarSubjectCreateRequest
+    responses:
+      "201":
+        description: Created calendar
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/untagged.yaml#/CalendarView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/calendar/calendars/{calendarId}:
+  patch:
+    operationId: updateCalendar
+    summary: Update a calendar's name, timezone or default visibility
+    description: |
+      task-1856: only a calendar manager may change these fields. Omitted fields keep
+      their current value; `visibility` is normalized by the server and becomes the
+      calendar default. `ownerPrincipalKind` and `ownerPrincipalId` are immutable.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: calendarId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/untagged.yaml#/CalendarSubjectPatchRequest
+    responses:
+      "200":
+        description: Updated calendar
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/untagged.yaml#/CalendarView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/calendar/calendars/{calendarId}/events:
+  get:
+    operationId: listCalendarEvents
+    summary: List occurrences visible in one calendar
+    description: |
+      task-2021: the per-calendar subscription read. A calendar the caller cannot read
+      contributes an empty list; an unknown calendar id is 404 `CALENDAR_NOT_FOUND`.
+      Supplying `reason` turns this into the same explicit break-glass read as
+      `/break-glass` and writes exactly one calendar audit row.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: calendarId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: view
+        in: query
+        required: false
+        schema:
+          $ref: ../schemas/untagged.yaml#/CalendarViewKind
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: reason
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 500
+    responses:
+      "200":
+        description: Occurrences in the calendar, after visibility projection
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - events
+              properties:
+                events:
+                  type: array
+                  items:
+                    $ref: ../schemas/untagged.yaml#/CalendarEventView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/calendar/calendars/{calendarId}/break-glass:
+  get:
+    operationId: breakGlassCalendar
+    summary: Read one calendar under an explicit break-glass reason
+    description: |
+      task-2021: the explicit instance-administrator read. `reason` is required; the
+      request is scoped to exactly one calendar and writes one audit row. A denied
+      attempt writes no successful-read audit row.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: calendarId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: view
+        in: query
+        required: false
+        schema:
+          $ref: ../schemas/untagged.yaml#/CalendarViewKind
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: reason
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 500
+    responses:
+      "200":
+        description: Occurrences in the calendar, after break-glass projection
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - events
+              properties:
+                events:
+                  type: array
+                  items:
+                    $ref: ../schemas/untagged.yaml#/CalendarEventView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/calendar/events:
+  get:
+    summary: List the caller's schedule or actual calendar occurrences
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: workspaceId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: calendarIds
+        in: query
+        required: false
+        description: |
+          Read the caller's subscriptions instead of only the caller's own occurrences.
+          Repeat the parameter or pass a comma-separated list. A calendar the caller cannot
+          read is absent from the result; a malformed or unknown id answers 404.
+        style: form
+        explode: true
+        schema:
+          type: array
+          items:
+            type: string
+            format: uuid
+      - name: reason
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 500
+      - name: view
+        in: query
+        required: false
+        schema:
+          $ref: ../schemas/untagged.yaml#/CalendarViewKind
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+    responses:
+      "200":
+        description: Owner-visible occurrences
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - events
+              properties:
+                events:
+                  type: array
+                  items:
+                    $ref: ../schemas/untagged.yaml#/CalendarEventView
+  post:
+    summary: Create a human schedule occurrence or record an actual occurrence
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/untagged.yaml#/CalendarCreateRequest
+    responses:
+      "201":
+        description: Created occurrence
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/untagged.yaml#/CalendarEventView
+/api/v1/calendar/events/{eventId}:
+  get:
+    operationId: readCalendarEvent
+    summary: Read one occurrence under the subject-disclosure gate
+    description: |
+      task-2001: the single-occurrence body face. List/range reads stay metadata-only;
+      this route is where the four-tier disclosure decision and its one audit/notice run.
+      A same-partition row is visible. An Agent Owner reading another subject's partition
+      gets the body only when the policy allows it; a refusal is still 200 with
+      `masked=true` and a stable `maskedReason`, never a bare 403. A non-Owner, an
+      unavailable Agent, an invisible calendar or failed metadata access is 403; a
+      missing row or a projection that must not appear is 404. This GET has no revision
+      precondition and never emits 409.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: reason
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 500
+        description: Break-glass reason; required by the break-glass-only policy.
+    responses:
+      "200":
+        description: Occurrence body/metadata plus the disclosure decision
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/untagged.yaml#/CalendarEventView
+      "400":
+        description: INVALID_REQUEST (bad eventId) or AGENT_OWNER_BREAK_GLASS_REASON_REQUIRED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: CALENDAR_FORBIDDEN or OWNER_CONTENT_DISCLOSURE_FORBIDDEN
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: CALENDAR_EVENT_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "500":
+        description: CALENDAR_DATA_INVALID (the persisted calendar row is missing)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  patch:
+    summary: Accept, decline, reschedule, or cancel an owned schedule occurrence
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/untagged.yaml#/CalendarPatchRequest
+    responses:
+      "200":
+        description: Updated occurrence
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/untagged.yaml#/CalendarEventView
+/api/v1/workspaces/{workspaceId}/calendar/availability:
+  get:
+    summary: Read the masked team-busy projection for a workspace
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+    responses:
+      "200":
+        description: Busy/tentative intervals without event details
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/untagged.yaml#/CalendarBusyView

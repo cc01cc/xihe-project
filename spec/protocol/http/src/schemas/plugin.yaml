@@ -1,0 +1,366 @@
+PluginBindingCreateRequest:
+  type: object
+  required:
+    - pluginId
+  description: Bind an installed plugin version to the calling workspace. `grantedAtoms` omitted keeps the builtin
+    workspace default set (grant source `default`); a third-party plugin requires it explicitly (403 PLUGIN_GRANT_DENIED
+    otherwise) and every atom must appear in the manifest's `requestedAtoms` (422 PLUGIN_MANIFEST_INVALID).
+  properties:
+    pluginId:
+      type: string
+      minLength: 1
+      description: Registry id; the current version row is resolved server-side
+    grantedAtoms:
+      type: array
+      items:
+        type: string
+      description: Atoms to grant on this binding (S5 vocabulary)
+PluginBindingUpdateRequest:
+  type: object
+  description: At least one field is required (400 INVALID_REQUEST otherwise). Only the operator half of the state machine
+    is writable here.
+  properties:
+    state:
+      type: string
+      enum:
+        - pending
+        - enabled
+        - degraded
+        - suspended
+        - disabled
+      description: "Writable: enabled, disabled. pending/degraded/suspended are CP-owned and answer 400 INVALID_REQUEST when
+        written directly."
+    grantedAtoms:
+      type: array
+      items:
+        type: string
+      description: Replaces the granted set; re-validated against the manifest and switches the grant source to `plugin_binding`
+PluginBindingView:
+  type: object
+  required:
+    - bindingId
+    - pluginId
+    - workspaceId
+    - source
+    - state
+    - version
+    - digest
+    - grantedAtoms
+    - effectiveAtoms
+    - createdAt
+    - updatedAt
+  description: One workspace's binding of one installed plugin version. `source` is the plugin source; `state` is the
+    five-state machine; `effectiveAtoms` is the intersection of the granted set with the manifest's requested atoms.
+  properties:
+    bindingId:
+      type: string
+      format: uuid
+      readOnly: true
+    pluginId:
+      type: string
+      readOnly: true
+    workspaceId:
+      type: string
+      format: uuid
+      readOnly: true
+    source:
+      type: string
+      enum:
+        - builtin
+        - third-party
+      readOnly: true
+    state:
+      type: string
+      enum:
+        - pending
+        - enabled
+        - degraded
+        - suspended
+        - disabled
+    version:
+      type: string
+      readOnly: true
+    digest:
+      type: string
+      readOnly: true
+      description: Version digest pinned by the composite FK (pluginId, digest)
+    grantedAtoms:
+      type: array
+      items:
+        type: string
+    effectiveAtoms:
+      type: array
+      items:
+        type: string
+      readOnly: true
+    createdAt:
+      type: string
+      format: date-time
+      readOnly: true
+    updatedAt:
+      type: string
+      format: date-time
+      readOnly: true
+PluginBindingListResponse:
+  type: object
+  required:
+    - items
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/PluginBindingView"
+PluginAuthorizationSummary:
+  type: object
+  required:
+    - bindingId
+    - requestedAtoms
+    - grantedAtoms
+    - effectiveAtoms
+    - sources
+  description: Three sets — manifest-requested, binding-granted, and their intersection — plus the grant source of every
+    effective atom. PLAN-0691 T1.3 delivered the `PLUGIN_BIND` authorization takeover on binding write paths; this
+    projection stays the read-only explanation surface (`effectiveAtoms` is `grantedAtoms ∩ requestedAtoms`).
+  properties:
+    bindingId:
+      type: string
+      format: uuid
+      readOnly: true
+    requestedAtoms:
+      type: array
+      items:
+        type: string
+      readOnly: true
+      description: From the installed manifest
+    grantedAtoms:
+      type: array
+      items:
+        type: string
+      readOnly: true
+      description: From the binding row
+    effectiveAtoms:
+      type: array
+      items:
+        type: string
+      readOnly: true
+      description: requestedAtoms ∩ grantedAtoms
+    sources:
+      type: array
+      items:
+        $ref: "#/PluginAtomGrant"
+      readOnly: true
+PluginAtomGrant:
+  type: object
+  required:
+    - atom
+    - source
+  properties:
+    atom:
+      type: string
+    source:
+      type: string
+      enum:
+        - default
+        - plugin_binding
+      description: S5 grant-source vocabulary; `default` = builtin workspace default set, `plugin_binding` = explicit grant on
+        this binding
+SessionPluginView:
+  type: object
+  required:
+    - bindingId
+    - pluginId
+    - version
+    - digest
+    - state
+    - revision
+    - attachedAt
+  description: One active attachment, projected from the snapshot frozen at attach time. The snapshot — not the live
+    binding — is what the running turn sees.
+  properties:
+    bindingId:
+      type: string
+      format: uuid
+      readOnly: true
+    pluginId:
+      type: string
+      readOnly: true
+    version:
+      type: string
+      readOnly: true
+    digest:
+      type: string
+      readOnly: true
+    state:
+      type: string
+      enum:
+        - pending
+        - enabled
+        - degraded
+        - suspended
+        - disabled
+      readOnly: true
+      description: State at attach time
+    revision:
+      type: integer
+      minimum: 1
+      readOnly: true
+    attachedAt:
+      type: string
+      format: date-time
+      readOnly: true
+SessionPluginListResponse:
+  type: object
+  required:
+    - items
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/SessionPluginView"
+PluginAttachRequest:
+  type: object
+  required:
+    - bindingId
+  description: The client sends only the binding; the snapshot is taken server-side.
+  properties:
+    bindingId:
+      type: string
+      format: uuid
+PluginAttachResult:
+  type: object
+  required:
+    - bindingId
+    - revision
+    - catalogVersion
+    - effectiveNextTurn
+  description: Result of an attach. Idempotent for an already-active pair (revision unchanged); a detached pair is revived
+    with revision+1. `catalogVersion` is the per-session revision high-water mark today (T1.6 replaces it with the
+    catalog sequence).
+  properties:
+    bindingId:
+      type: string
+      format: uuid
+      readOnly: true
+    revision:
+      type: integer
+      minimum: 1
+      readOnly: true
+    catalogVersion:
+      type: integer
+      minimum: 0
+      readOnly: true
+    effectiveNextTurn:
+      type: boolean
+      readOnly: true
+      description: The next turn of the session sees this attachment
+PluginActionView:
+  type: object
+  description: One action declared by the installed manifest, projected for the catalog. `actionClass` and `resourceType`
+    are manifest vocabulary; T1.1 does not interpret them.
+  required:
+    - name
+    - actionClass
+  properties:
+    name:
+      type: string
+    title:
+      type:
+        - string
+        - "null"
+      description: Manifest title; null when the manifest omits it
+    actionClass:
+      type: string
+    resourceType:
+      type:
+        - string
+        - "null"
+      description: Manifest resource type; null when the manifest omits it
+PluginLimits:
+  type: object
+  description: "Effective execution limits: manifest values, with the defaults 5000 ms and 4 concurrent calls applied when
+    the manifest omits them."
+  required:
+    - timeoutMs
+    - maxConcurrency
+  properties:
+    timeoutMs:
+      type: integer
+      minimum: 1
+    maxConcurrency:
+      type: integer
+      minimum: 1
+PluginView:
+  type: object
+  description: "One installed plugin version. The jsonb manifest never surfaces: actions, requestedAtoms and limits are
+    the only projections. `digest` content-addresses the package, so bindings are pinned to a (pluginId, digest) pair.
+    `state` is the plugin-level lifecycle switch and is independent of PluginBindingView.state."
+  required:
+    - pluginId
+    - version
+    - digest
+    - source
+    - state
+    - manifestVersion
+    - actions
+    - requestedAtoms
+    - limits
+    - createdAt
+    - updatedAt
+  properties:
+    pluginId:
+      type: string
+    version:
+      type: string
+    digest:
+      type: string
+      description: Content address of the installed package as written by the manifest
+    source:
+      type: string
+      enum:
+        - builtin
+        - third-party
+    state:
+      type: string
+      enum:
+        - enabled
+        - disabled
+    manifestVersion:
+      type: string
+      description: Manifest schema version declared by the package; a string, never a number
+    actions:
+      type: array
+      items:
+        $ref: "#/PluginActionView"
+    requestedAtoms:
+      type: array
+      items:
+        type: string
+      description: Atoms the manifest asks for; the binding decides which are granted
+    limits:
+      $ref: "#/PluginLimits"
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+PluginListResponse:
+  type: object
+  required:
+    - items
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/PluginView"
+PluginPackageRequest:
+  type: object
+  description: Install and upgrade take the same body (B-3). `packagePath` is a directory under the plugin package root;
+    blank is 400 INVALID_REQUEST and anything that does not resolve to a readable manifest is 422
+    PLUGIN_MANIFEST_INVALID.
+  required:
+    - packagePath
+  properties:
+    packagePath:
+      type: string
+      description: e.g. `official/<pluginId>` or `local/<pluginId>`; a leading `plugins/` prefix is accepted and stripped

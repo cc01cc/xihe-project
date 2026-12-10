@@ -1,0 +1,144 @@
+UserLayoutPreferenceView:
+  type: object
+  additionalProperties: false
+  required:
+    - scope
+    - workspaceId
+    - navWidth
+    - treeWidth
+    - dockWidth
+    - orgTreeWidth
+    - sessionOrder
+    - pinnedPanelViews
+    - mainFloorHintShown
+    - schemaVersion
+    - revision
+  description: 'task-1867: one durable layout preference for the authenticated user at global or workspace scope. Widths
+    are pixels; null means "no stored preference" and the client uses its current layout default. Arrays are sanitized
+    strings. This object never carries open/active tabs, collapsed state, focus, current column or file open target;
+    those are per-browser-tab view state and belong to sessionStorage (task-1868).'
+  properties:
+    scope:
+      type: string
+      enum:
+        - global
+        - workspace
+    workspaceId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: The workspace UUID for scope=workspace; null for scope=global.
+    navWidth:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+      description: Navigation panel width in px.
+    treeWidth:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+      description: Workbench file-tree width in px.
+    dockWidth:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+      description: Right dock width in px.
+    orgTreeWidth:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+      description: Organization member tree width in px.
+    sessionOrder:
+      type: array
+      items:
+        type: string
+      description: Caller-defined order of standalone session ids.
+    pinnedPanelViews:
+      type: array
+      items:
+        type: string
+      description: Panel view ids the caller pinned in the panel picker.
+    mainFloorHintShown:
+      type: boolean
+      description: Whether the one-time main-column below-floor hint has been shown.
+    schemaVersion:
+      type: integer
+      minimum: 1
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+      description: 0 when no row exists; incremented by one on every successful patch.
+UserLayoutPatch:
+  type: object
+  additionalProperties: false
+  required:
+    - expectedRevision
+  description: "task-1867: partial update of one layout preference row. Only non-null fields are applied; null/absent
+    fields keep their stored value. Arrays are deduplicated and must contain non-blank strings. `expectedRevision` is
+    the revision the client read; 0 creates the first row. A stale value is refused with 409 LAYOUT_REVISION_CONFLICT."
+  properties:
+    expectedRevision:
+      type: integer
+      format: int64
+      minimum: 0
+    navWidth:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+    treeWidth:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+    dockWidth:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+    orgTreeWidth:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+    sessionOrder:
+      type:
+        - array
+        - "null"
+      items:
+        type: string
+    pinnedPanelViews:
+      type:
+        - array
+        - "null"
+      items:
+        type: string
+    mainFloorHintShown:
+      type:
+        - boolean
+        - "null"
+LayoutRevisionConflictProblem:
+  type: object
+  description: "409 LAYOUT_REVISION_CONFLICT: the patch carried a stale expectedRevision; currentRevision is the stored
+    revision the client must read before retrying."
+  allOf:
+    - $ref: ./common.yaml#/ProblemDetails
+    - type: object
+      required:
+        - code
+        - currentRevision
+      properties:
+        code:
+          type: string
+          enum:
+            - LAYOUT_REVISION_CONFLICT
+        currentRevision:
+          type: integer
+          format: int64
+          minimum: 0

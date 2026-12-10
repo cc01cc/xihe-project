@@ -338,7 +338,7 @@ evidence. The reusable scripts (static extractor, handshake probe) live in
 
 - Protocol/transport details (headers, SSE unwrapping, failure classification, tool-map lifecycle):
   [`DEV-016`](../i18n/zh-Hans/DEV-016-mcp-architecture.md), [`mcp-protocol-matrix.md`](mcp-protocol-matrix.md)
-- Wire contracts for the HTTP endpoints behind the tools: [`openapi.yaml`](openapi.yaml),
+- Wire contracts for the HTTP endpoints behind the tools: [`openapi.yaml`](../../spec/protocol/http/openapi.yaml),
   [`inventory.md`](inventory.md)
 - Policy faces and approval gating: `ToolFaceRegistry.java`, `spec/protocol/mcp.md`
 

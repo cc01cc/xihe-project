@@ -29,7 +29,7 @@ doc_type: standard
 | 动作原子 | 44 | 判据单位（`actionClass × resource`） | 读，逐级求交 | `policy/PermissionAtomCatalog.java` |
 | 能力原子 | 3 | 入口闸（管理面准入） | 读，但不进交集 | `policy/PermissionAtomCatalog.java`、`policy/AuthzContext.java` |
 | 授权预设 | 11（8 个基础 + 3 个执行档） | 物化包（把原子写进 grants） | **不读** | `policy/SystemGrantPresetCatalog.java` |
-| 资源族 | 6 个已登记命名空间（另有裸形态，见 §5） | 第二轴（前缀匹配的目标） | 读，做前缀覆盖 | `policy/ResourceIdentity.java`、`policy/ToolFaceRegistry.java` |
+| 资源族 | 7 个已登记命名空间（另有裸形态，见 §5） | 第二轴（前缀匹配的目标） | 读，做前缀覆盖 | `policy/ResourceIdentity.java`、`policy/ToolFaceRegistry.java` |
 
 一句话：**求值只读动作原子、能力原子（入口闸）与资源；授权预设只在写入期被物化成 grants 行。**
 
@@ -90,7 +90,7 @@ doc_type: standard
 
 ## 5. 资源族
 
-**是什么**：资源是判据的第二轴，规范形态是「命名空间 + 值」的可前缀匹配串。当前有 6 个命名空间 + 裸形态，共 7 行：
+**是什么**：资源是判据的第二轴，规范形态是「命名空间 + 值」的可前缀匹配串。当前有 7 个命名空间 + 裸形态，共 8 行：
 
 | 资源族 | 形态 | 能进 grants | 求值期怎么用 |
 |---|---|---|---|
@@ -100,6 +100,7 @@ doc_type: standard
 | 技能 | `skill:<uuid>` / `skill:*` | 能 | 技能面按前缀匹配 |
 | MCP server | `mcp:<canonicalServerId>` / `mcp:*` | 能 | 网关调用与对象资源同时求值；`*` 不覆盖 `mcp:` |
 | 智能体单元 | `agent-unit:<ltree path>`（`/` 分段） | **不能**（`EVALUATION_ONLY`） | spawn 判据追加调用方自身单元子树；`tree` matcher 覆盖后代 |
+| 智能体主体 | `agent:<principalId>` | **不能**（`EVALUATION_ONLY`） | D-2002 主体治理边界（owner 关系在 `agent_principals` 表） |
 | 裸形态 | 裸路径 / URL / `*` | `*` 能 | 交分层匹配器 |
 
 **从哪读**：`policy/ResourceNamespaces.java` 是命名空间、matcher 与 canonicalizer 的单一注册表（task-830 建、task-870 增 `mcp:`）；`policy/ResourceIdentity.java` 解析 `fs:` / `phys:`；`PermissionAtomCatalog.actionResource` 给默认 `*` 与凭证类 `credential:*`。登记与 matcher 口径见 [DEV-037](DEV-037-authorization-model.md) §5.1，`mcp:` 的通道闸语义见 §5.5。

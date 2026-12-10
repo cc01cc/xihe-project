@@ -1,0 +1,2538 @@
+ContextFingerprintView:
+  type: object
+  description: |
+    PLAN-0666 read-side envelope (assertion A1). `available=false` means no stored document
+    exists — it is never re-encoded as `disabled`/`error`.
+  required:
+    - runId
+    - available
+  properties:
+    runId:
+      type: string
+      format: uuid
+    available:
+      type: boolean
+    reason:
+      type:
+        - string
+        - "null"
+      enum:
+        - pre_plan
+        - not_dispatched
+      description: Present iff `available=false`. `not_dispatched` is read-side only.
+    fingerprint:
+      oneOf:
+        - $ref: "#/ContextFingerprint"
+        - type: "null"
+ContextFingerprint:
+  type: object
+  description: |
+    Stored document (assertion A1): `status` is exactly one of `ok`/`disabled`/`error`;
+    `disabled` is the only state with `enabled=false`; `error` stays enabled (fail-open).
+  required:
+    - enabled
+    - status
+  properties:
+    enabled:
+      type: boolean
+    status:
+      type: string
+      enum:
+        - ok
+        - disabled
+        - error
+    reason:
+      type:
+        - string
+        - "null"
+      enum:
+        - workspace_disabled
+    reasonCode:
+      type:
+        - string
+        - "null"
+      description: Closed set, e.g. HASH_FAILED.
+    algo:
+      type: string
+      example: sha256
+    dispatchAttempt:
+      type: integer
+      minimum: 1
+      description: v1 is always 1 (first dispatch only).
+    layers:
+      type: object
+      additionalProperties:
+        oneOf:
+          - $ref: "#/ContextFingerprintLayer"
+          - $ref: "#/ContextFingerprintUnavailableLayer"
+    outbound:
+      oneOf:
+        - $ref: "#/ContextFingerprintLayer"
+        - $ref: "#/ContextFingerprintUnavailableLayer"
+ContextFingerprintLayer:
+  type: object
+  required:
+    - hash
+    - count
+    - bytes
+  properties:
+    hash:
+      type: string
+      description: sha256 hex over canonical JSON.
+    count:
+      type: integer
+    bytes:
+      type: integer
+    templateId:
+      type: string
+    version:
+      type: integer
+    layer:
+      type: string
+ContextFingerprintUnavailableLayer:
+  type: object
+  required:
+    - unavailable
+  properties:
+    unavailable:
+      type: string
+      description: "Closed reasons: agent_side | not_provided."
+ContextFingerprintDiffView:
+  type: object
+  required:
+    - againstRunId
+    - runId
+    - status
+  properties:
+    againstRunId:
+      type: string
+      format: uuid
+    runId:
+      type: string
+      format: uuid
+    status:
+      type: string
+      enum:
+        - comparable
+        - unavailable
+    sides:
+      type: array
+      items:
+        type: object
+        properties:
+          side:
+            type: string
+            enum:
+              - against
+              - current
+          reason:
+            type:
+              - string
+              - "null"
+          status:
+            type:
+              - string
+              - "null"
+    layers:
+      type: object
+      additionalProperties:
+        $ref: "#/ContextFingerprintLayerDiff"
+    outbound:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - unchanged
+            - changed
+            - added
+            - removed
+            - unavailable
+            - absent
+        bytesDelta:
+          type: integer
+    dispatchAttempt:
+      type: object
+      properties:
+        against:
+          type: integer
+        current:
+          type: integer
+    summary:
+      type: object
+      properties:
+        changedLayers:
+          type: array
+          items:
+            type: string
+        unavailableLayers:
+          type: array
+          items:
+            type: string
+ContextFingerprintLayerDiff:
+  type: object
+  required:
+    - layer
+    - status
+  description: "Assertion A2: unavailable is never downgraded to unchanged."
+  properties:
+    layer:
+      type: string
+    status:
+      type: string
+      enum:
+        - unchanged
+        - changed(sameShape)
+        - changed(grew)
+        - changed(shrank)
+        - added
+        - removed
+        - unavailable
+        - absent
+    countDelta:
+      type: integer
+    bytesDelta:
+      type: integer
+    againstReason:
+      type:
+        - string
+        - "null"
+    currentReason:
+      type:
+        - string
+        - "null"
+ProviderRequestFingerprintView:
+  type: object
+  description: |
+    PLAN-0679 read-side envelope (design D5). `available=false` means no row was ever
+    persisted — it is reported as `not_captured`, never re-encoded as `disabled`/`error`.
+  required:
+    - runId
+    - available
+  properties:
+    runId:
+      type: string
+      format: uuid
+    available:
+      type: boolean
+    reason:
+      type:
+        - string
+        - "null"
+      enum:
+        - not_captured
+      description: Present iff `available=false`; read-side synthetic state.
+    fingerprint:
+      oneOf:
+        - $ref: "#/ProviderRequestFingerprintDocument"
+        - $ref: "#/ProviderRequestFingerprintErrorMarker"
+        - type: "null"
+    request:
+      oneOf:
+        - $ref: "#/ProviderRequestFingerprintMetadata"
+        - type: "null"
+    steps:
+      type: array
+      description: |
+        task-103 (D-1869①): every captured provider step of this run, in provider order. The
+        request block above stays the first step's (v1 shape); `steps` is what makes a retry
+        countable — attempts = steps.length, retries = steps.length - 1. Absent when no row
+        exists; body content itself is not echoed (the durable row keeps the verbatim bytes).
+      items:
+        $ref: "#/ProviderRequestFingerprintStep"
+ProviderRequestFingerprintDocument:
+  type: object
+  description: |
+    Stored six-layer diagnostic (design 4.2), verbatim as the Agent produced it. Only
+    hash/count/bytes per layer plus the outbound calibration — never prompt content.
+  required:
+    - algo
+    - dispatchAttempt
+    - providerStep
+    - layers
+    - outbound
+  properties:
+    algo:
+      type: string
+      enum:
+        - sha256
+    dispatchAttempt:
+      type: integer
+      minimum: 1
+      description: v1 is always 1 (first dispatch only, design D2).
+    providerStep:
+      type: integer
+      minimum: 1
+      description: v1 is always 1; per-step rows are v2 (B-6).
+    layers:
+      type: object
+      description: Keys are the fixed layer set systemTemplate/history/userInput/toolSchema/config.
+      additionalProperties:
+        $ref: "#/ProviderRequestFingerprintLayer"
+    outbound:
+      $ref: "#/ProviderRequestFingerprintLayer"
+ProviderRequestFingerprintLayer:
+  type: object
+  required:
+    - hash
+    - bytes
+  properties:
+    hash:
+      type: string
+      description: sha256 hex over canonical JSON (Python-side, design D3).
+    bytes:
+      type: integer
+    count:
+      type:
+        - integer
+        - "null"
+      description: Present only where a count is meaningful (history, toolSchema, outbound).
+ProviderRequestFingerprintErrorMarker:
+  type: object
+  description: |
+    Agent fail-open marker stored when the payload exceeded the 8 KB cap (design 4.3). The
+    read side reports it as `unavailable` with `reasonCode`, never as `unchanged`.
+  required:
+    - status
+  properties:
+    status:
+      type: string
+      enum:
+        - error
+    reasonCode:
+      type: string
+      description: Closed set, e.g. FINGERPRINT_TOO_LARGE.
+ProviderRequestFingerprintMetadata:
+  type: object
+  description: |
+    Request metadata persisted next to the document (design 4.3). Diagnostic counts and
+    identity only — measured by the Agent, never re-derived by CP; no prompt content.
+  required:
+    - apiTypeId
+    - model
+    - messageCount
+    - toolCount
+    - bytesTotal
+  properties:
+    apiTypeId:
+      type: string
+      example: openai-chat-completions
+    apiTypeVersion:
+      type:
+        - integer
+        - "null"
+    model:
+      type: string
+      description: Agent-resolved model actually dispatched (incl. overrides).
+    messageCount:
+      type: integer
+    toolCount:
+      type: integer
+    bytesTotal:
+      type: integer
+      format: int64
+    dispatchAttempt:
+      type: integer
+      minimum: 1
+    providerStep:
+      type: integer
+      minimum: 1
+    roleHistogram:
+      type: object
+      description: Count per textual role only (e.g. {"user":2}); never message bodies.
+      additionalProperties:
+        type: integer
+    systemSources:
+      type: object
+      description: Source summary (template id/version, slot fill state, component counts).
+ProviderRequestFingerprintStep:
+  type: object
+  description: |
+    task-103: one provider step record. The durable row keeps the request/response/error bytes
+    VERBATIM (user ruling 2026-11-19, DEV-004 6.5b: no redaction, no rewriting); this view
+    exposes the sha256 + byte count of those bytes, never the bytes themselves.
+  required:
+    - providerStep
+    - request
+    - audit
+  properties:
+    providerStep:
+      type: integer
+      minimum: 1
+    request:
+      $ref: "#/ProviderRequestFingerprintMetadata"
+    audit:
+      $ref: "#/ProviderRequestFingerprintAudit"
+ProviderRequestFingerprintAudit:
+  type: object
+  description: |
+    Attempt facts measured by the Agent for this step. Every nullable field is null when the
+    provider did not report it — NULL is 'not reported', never 0 (0 would poison averages and
+    would claim a cache hit that did not happen).
+  required:
+    - tier
+    - streamed
+  properties:
+    tier:
+      type: string
+      enum:
+        - full
+        - metadata
+        - off
+      description: |
+        `full` keeps the verbatim bytes in the row; `metadata` keeps sha256/byte counts only;
+        `off` keeps no body at all (body columns NULL, never 0 and never an empty string).
+    httpStatus:
+      type:
+        - integer
+        - "null"
+      description: Provider HTTP status of the attempt.
+    streamed:
+      type:
+        - boolean
+        - "null"
+    finishReason:
+      type:
+        - string
+        - "null"
+      description: Provider-reported finish/stop reason; null when it reported none.
+    ttftMs:
+      type:
+        - integer
+        - "null"
+      description: Time to first byte, milliseconds.
+    totalMs:
+      type:
+        - integer
+        - "null"
+      description: Attempt wall time measured by the Agent.
+    requestSha256:
+      type:
+        - string
+        - "null"
+      description: sha256 of the stored request bytes.
+    requestBytes:
+      type:
+        - integer
+        - "null"
+      format: int64
+    responseSha256:
+      type:
+        - string
+        - "null"
+      description: sha256 of the stored response bytes/SSE stream.
+    responseBytes:
+      type:
+        - integer
+        - "null"
+      format: int64
+    errorSha256:
+      type:
+        - string
+        - "null"
+      description: sha256 of the stored provider error body.
+    errorBytes:
+      type:
+        - integer
+        - "null"
+      format: int64
+    cacheReadInputTokens:
+      type:
+        - integer
+        - "null"
+      format: int64
+      description: Cache hit tokens; null when the provider reported none.
+    cacheWriteInputTokens:
+      type:
+        - integer
+        - "null"
+      format: int64
+    requestParams:
+      type:
+        - object
+        - "null"
+      description: Parameter values as sent (model/stream/max_tokens/...); null under tier=off.
+    toolSurface:
+      type:
+        - object
+        - "null"
+      description: Rendered tool surface hash + count; null under tier=off.
+ProviderRequestFingerprintDiffView:
+  type: object
+  required:
+    - againstRunId
+    - runId
+    - status
+  properties:
+    againstRunId:
+      type: string
+      format: uuid
+    runId:
+      type: string
+      format: uuid
+    status:
+      type: string
+      enum:
+        - comparable
+        - unavailable
+    against:
+      $ref: "#/ProviderRequestFingerprintMetadata"
+    current:
+      $ref: "#/ProviderRequestFingerprintMetadata"
+    sides:
+      type: array
+      items:
+        type: object
+        properties:
+          side:
+            type: string
+            enum:
+              - against
+              - current
+          reason:
+            type:
+              - string
+              - "null"
+            description: Present when the side has no row (not_captured).
+          status:
+            type:
+              - string
+              - "null"
+          reasonCode:
+            type:
+              - string
+              - "null"
+    layers:
+      type: object
+      additionalProperties:
+        $ref: "#/ProviderRequestFingerprintLayerDiff"
+    outbound:
+      $ref: "#/ProviderRequestFingerprintLayerDiff"
+    dispatchAttempt:
+      type: object
+      properties:
+        against:
+          type: integer
+        current:
+          type: integer
+    summary:
+      type: object
+      properties:
+        changedLayers:
+          type: array
+          items:
+            type: string
+        unavailableLayers:
+          type: array
+          items:
+            type: string
+ProviderRequestFingerprintLayerDiff:
+  type: object
+  required:
+    - status
+  description: "Design 4.4: an unavailable side is never downgraded to unchanged."
+  properties:
+    layer:
+      type:
+        - string
+        - "null"
+    status:
+      type: string
+      enum:
+        - unchanged
+        - changed(sameShape)
+        - changed(grew)
+        - changed(shrank)
+        - added
+        - removed
+        - unavailable
+        - absent
+    countDelta:
+      type:
+        - integer
+        - "null"
+      description: Present only when both sides carry a count.
+    bytesDelta:
+      type:
+        - integer
+        - "null"
+    againstReason:
+      type:
+        - string
+        - "null"
+    currentReason:
+      type:
+        - string
+        - "null"
+GuidanceCreateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - content
+  properties:
+    content:
+      type: string
+      minLength: 1
+      maxLength: 8000
+      description: Guidance body markdown. Never carries sourceKind; the server pins `user` (ruling 1A).
+GuidanceSubmitCreated:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - runId
+    - sessionId
+    - sequence
+    - status
+    - createdAt
+  properties:
+    id:
+      type: string
+      format: uuid
+    runId:
+      type: string
+      format: uuid
+    sessionId:
+      type: string
+      format: uuid
+    sequence:
+      type: integer
+      format: int64
+    status:
+      type: string
+      const: pending
+    createdAt:
+      type: string
+      format: date-time
+GuidanceSubmitReplay:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - runId
+    - sessionId
+    - sequence
+    - status
+    - createdAt
+  properties:
+    id:
+      type: string
+      format: uuid
+    runId:
+      type: string
+      format: uuid
+    sessionId:
+      type: string
+      format: uuid
+    sequence:
+      type: integer
+      format: int64
+    status:
+      type: string
+      enum:
+        - pending
+        - consumed
+        - terminal_expired
+      description: Stored status of the original record; terminal states are never reverted.
+    createdAt:
+      type: string
+      format: date-time
+GuidanceItem:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - sequence
+    - sourceKind
+    - status
+    - createdAt
+    - authorPrincipalId
+    - content
+  properties:
+    id:
+      type: string
+      format: uuid
+    sequence:
+      type: integer
+      format: int64
+    sourceKind:
+      type: string
+      const: user
+    status:
+      type: string
+      enum:
+        - pending
+        - consumed
+        - terminal_expired
+    createdAt:
+      type: string
+      format: date-time
+    consumedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    terminalExpiredAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    authorPrincipalId:
+      type: string
+      format: uuid
+    content:
+      type: string
+GuidanceSnapshot:
+  type: object
+  additionalProperties: false
+  required:
+    - items
+    - latestSequence
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/GuidanceItem"
+    latestSequence:
+      type: integer
+      format: int64
+ChatRequest:
+  type: object
+  required:
+    - sessionId
+    - branchId
+    - content
+  properties:
+    sessionId:
+      type: string
+    branchId:
+      type: string
+      format: uuid
+      description: Required selected branch; included in Chat idempotency request hash.
+    content:
+      type: string
+    toParticipantIds:
+      type: array
+      items:
+        type: string
+        format: uuid
+      description: |
+        PLAN-0665 M1: explicit TO selection — 1..N session participants. An AGENT target
+        answers with its own run; a HUMAN target is notified and lands in `notifiedTargets[]`
+        with no run. The FIRST AGENT target owns this submission's `user_submission` run;
+        remaining targets produce derived runs. An explicit empty array suppresses the primary
+        (`terminalOutcome=suppressed_no_responder`). The sorted target set is part of the
+        Idempotency-Key request hash.
+    cc:
+      type: array
+      items:
+        type: string
+        format: uuid
+      description: |
+        PLAN-0630 M5b (D30-14): notify-only observer participant ids. CC never creates a run
+        and is not part of the idempotency request hash.
+    provider:
+      type: string
+      description: Legacy display hint; CP resolves the server-side Session connection.
+    model:
+      type: string
+      description: Legacy display hint; CP resolves the server-side Session connection.
+    attachments:
+      type: array
+      items:
+        type: string
+    toolTimeouts:
+      type: object
+      description: |
+        PLAN-0308 T1.9/T3.1: optional per-tool timeout request. Values are positive integer
+        seconds, max 30; invalid or oversized values are rejected with 400 INVALID_REQUEST.
+      additionalProperties:
+        type: integer
+        minimum: 1
+        maximum: 30
+      example:
+        execute_command: 20
+ChatRunResumePendingRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - mode
+  properties:
+    mode:
+      type: string
+      enum:
+        - resume_pending
+ChatRunAppendUserTurnRequest:
+  description: One user turn appended to the checkpoint; continuation creates a child run (a turn may span runs).
+  type: object
+  additionalProperties: false
+  required:
+    - mode
+    - message
+  properties:
+    mode:
+      type: string
+      enum:
+        - append_user_turn
+    message:
+      type: object
+      additionalProperties: false
+      required:
+        - content
+      properties:
+        content:
+          type: string
+ChatRunContinuationResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - runId
+    - mode
+  properties:
+    runId:
+      type: string
+      format: uuid
+    mode:
+      type: string
+      enum:
+        - resume_pending
+        - append_user_turn
+ChatRunResponse:
+  type: object
+  description: One execution (machine-readable run). UI terminology calls it a turn (回合); a turn may span several runs on
+    continuation / wake / follow-up / retry.
+  required:
+    - status
+    - origin
+    - sessionId
+    - runId
+  properties:
+    agentPrincipalId:
+      type:
+        - string
+        - "null"
+      readOnly: true
+      description: "PLAN-0623 R1: the agent principal that responded in this run; null on runs admitted before V92"
+    triggerSource:
+      type: string
+      readOnly: true
+      enum:
+        - user
+        - mention
+        - schedule
+        - judge
+        - guard
+        - chain
+      default: user
+      description: "PLAN-0624 G-24: who triggered this run; runs admitted before V93 read as user"
+    status:
+      type: string
+      enum:
+        - accepted
+        - queued
+        - running
+        - streaming
+        - awaiting_approval
+        - dispatching
+        - cancelling
+        - succeeded
+        - failed
+        - partial
+        - ambiguous
+        - cancelled
+    origin:
+      type: string
+      enum:
+        - user_submission
+      readOnly: true
+      description: Public POST /chat only returns user_submission; spawn is visible through GET run status
+    sessionId:
+      type: string
+    messageId:
+      type: string
+    runId:
+      type: string
+      description: "PLAN-0665 Q1: the FIRST target run (= runIds[0]); older clients that only read runId keep working unchanged."
+    runIds:
+      type: array
+      items:
+        type: string
+      description: "PLAN-0665 Q1: every run created by this submission, in selection order (first element equals runId).
+        Present only for toParticipantIds requests; absent on the legacy single-responder path."
+    failedTargets:
+      type: array
+      items:
+        type: object
+        required:
+          - participantId
+          - reason
+        properties:
+          participantId:
+            type: string
+          reason:
+            type: string
+            description: Failure reason, e.g. IllegalStateException / ConstraintViolationException / refused. Deferred targets are
+              NOT failures (BL-283) and neither are suppressed ones (task-60) — they are reported in deferredTargets /
+              suppressedTargets.
+          detail:
+            type: string
+            description: "Optional machine token narrowing the cause (task-60), e.g. participant_gone / participant_disabled /
+              session_gone / cross_session / judge_unanswered / verdict_invalid / judge_error:<ExceptionSimpleName>.
+              Machine token, never English prose: the UI maps tokens to localized copy."
+      description: "PLAN-0665 (2026-11-05 real-stack finding): TO targets that could NOT be dispatched at runtime because of a
+        real error. Never silent: runIds.length + failedTargets.length + deferredTargets.length + notifiedTargets.length
+        + suppressedTargets.length always equals the requested toParticipantIds count, absent arrays counting as 0
+        (BL-283 split queued out of failed; task-53 added notified; task-60 added suppressed). Pre-validation failures
+        (unknown / unauthorized / disabled / non-AGENT target) still reject the whole request with 400/403 instead."
+    deferredTargets:
+      type: array
+      items:
+        type: object
+        required:
+          - participantId
+          - reason
+        properties:
+          participantId:
+            type: string
+          reason:
+            type: string
+            description: "Always deferred for now: the Session was at its run cap and the target was queued as a follow-up item."
+          detail:
+            type: string
+            description: Optional machine token narrowing the cause (task-60); absent for deferred targets today.
+      description: "BL-283 (Lead ruling 2026-11-05): TO targets that were QUEUED instead of started because the Session hit
+        maxConcurrentRunsPerSession. The wake returns deferred as a value (never an exception), the follow-up item waits
+        for a slot, and the wake_dispatch audit keeps outcome=deferred. Counting these as failed made concurrency-full
+        indistinguishable from a real dispatch error."
+    notifiedTargets:
+      type: array
+      items:
+        type: object
+        required:
+          - participantId
+          - reason
+        properties:
+          participantId:
+            type: string
+          reason:
+            type: string
+            description: "Always notify for now: the target is a HUMAN participant, so the wake emitted a notification (durable
+              wake_dispatch outcome=notify) and no run exists for it."
+          detail:
+            type: string
+            description: Optional machine token narrowing the cause (task-60); absent for notify targets today.
+      description: "task-53 (D-1438 precondition): TO targets that were NOTIFIED instead of started — the wake outcome is
+        notify. A human target answers nothing on its own: the notice IS the delivery. Not a failure — these targets
+        never appear in failedTargets and the server never logs to_target_dispatch_failed for them. Present only when
+        non-empty, exactly like failedTargets/deferredTargets (absent ⇒ 0 in the accounting identity). task-65 (D-1438
+        兑现②) opened the guard, so this bucket now carries explicit HUMAN TO targets as well as CC observers: a HUMAN
+        target selected by TO is notified, never answered for. When the user-channel port is unavailable the entry
+        carries detail=notify_hint_unavailable and the server logs notify_undeliverable at ERROR — the durable
+        wake_dispatch row is still written, so the accounting never claims a delivery that could not be pushed."
+    suppressedTargets:
+      type: array
+      items:
+        type: object
+        required:
+          - participantId
+          - reason
+        properties:
+          participantId:
+            type: string
+          reason:
+            type: string
+            description: "Which kind of suppression: refused / skipped_muted / judged_no (the coarse wake outcome)."
+          detail:
+            type: string
+            description: "Machine token naming the cause; together with reason it is what makes the classes distinguishable — the
+              pairing is required, not decorative, because both labels are mixed. Suppressed tokens:
+              authorization:<CODE> (user-actionable: lift the policy), respond_policy_muted (config state: change the
+              respond policy), judge_declined (the judge decided not to speak). Leftover failure tokens stay in
+              failedTargets instead — participant_gone / participant_disabled / session_gone / cross_session /
+              judge_unanswered / verdict_invalid / judge_error:<ExceptionSimpleName> — because a target that is gone and
+              a judge that never answered or threw are not suppressions."
+      description: "task-60: TO targets that were deliberately NOT woken although nothing went wrong. They used to be reported
+        as failures at ERROR, which was a fake alarm: a muted participant, a judge that decided not to speak and a
+        policy refusal are outcomes, not malfunctions — INFO, not ERROR. Present only when non-empty, exactly like the
+        other buckets. reason keeps its existing meaning (the coarse wake outcome, unchanged by task-53/task-60); detail
+        is the new optional machine token. The split is by (reason, detail) on purpose: refused also covers targets that
+        are gone / disabled / cross-session, and judged_no also covers an unanswered judge or a judge call that threw —
+        those stay in failedTargets, not here."
+    providerConnectionId:
+      type:
+        - string
+        - "null"
+      readOnly: true
+    connectionRevision:
+      type:
+        - integer
+        - "null"
+      readOnly: true
+    outcome:
+      type: string
+      enum:
+        - success
+        - error
+        - partial
+        - ambiguous
+    errorCode:
+      type: string
+    reason:
+      type: string
+SessionRunSummary:
+  type: object
+  additionalProperties: false
+  required:
+    - runId
+    - sessionId
+    - origin
+    - status
+  properties:
+    runId:
+      type: string
+      format: uuid
+    sessionId:
+      type: string
+      format: uuid
+    origin:
+      type: string
+      enum:
+        - user_submission
+        - spawn
+      readOnly: true
+    status:
+      type: string
+      enum:
+        - accepted
+        - queued
+        - running
+        - streaming
+        - awaiting_approval
+        - cancelling
+        - dispatching
+        - succeeded
+        - failed
+        - partial
+        - ambiguous
+        - cancelled
+    terminalOutcome:
+      type:
+        - string
+        - "null"
+      enum:
+        - success
+        - error
+        - partial
+        - ambiguous
+        - cancelled
+    errorCode:
+      type:
+        - string
+        - "null"
+    createdAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    terminalAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    waitingOnRunId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Parent run this spawn child waits on (PLAN-0464 waiting link; null outside spawn or for pre-V50 rows)
+    waitingToolCallId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Parent `spawn_agent` tool call the wait belongs to
+SessionRunsResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - sessionId
+    - page
+    - size
+    - runs
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    page:
+      type: integer
+      minimum: 0
+    size:
+      type: integer
+      minimum: 1
+    runs:
+      type: array
+      items:
+        $ref: "#/SessionRunSummary"
+SessionDispatchQueueResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - sessionId
+    - queue
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    queue:
+      type: array
+      description: FIFO order; `position` is 0-based and equals "how many are ahead".
+      items:
+        $ref: "#/SessionDispatchQueueEntry"
+SessionDispatchQueueEntry:
+  type: object
+  additionalProperties: false
+  required:
+    - runId
+    - position
+  properties:
+    runId:
+      type: string
+      format: uuid
+    position:
+      type: integer
+      minimum: 0
+SessionMonitorResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - generatedAt
+    - session
+    - activity
+    - history
+    - readiness
+    - transport
+  properties:
+    generatedAt:
+      type: string
+      format: date-time
+    session:
+      $ref: "#/SessionMonitorSession"
+    activity:
+      type: array
+      items:
+        $ref: "#/SessionMonitorActivityItem"
+    history:
+      $ref: "#/SessionMonitorHistory"
+    readiness:
+      $ref: "#/SessionMonitorReadiness"
+    transport:
+      $ref: "#/ChatTransportAggregate"
+SessionMonitorSession:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+  properties:
+    id:
+      type: string
+      format: uuid
+    title:
+      type:
+        - string
+        - "null"
+    agentPrincipalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: The first enabled Agent in the Session default TO set; null when that set is empty.
+    modelProvider:
+      type:
+        - string
+        - "null"
+    modelName:
+      type:
+        - string
+        - "null"
+    providerConnectionId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    connectionRevision:
+      type:
+        - integer
+        - "null"
+    createdAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    updatedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+SessionMonitorActivityItem:
+  type: object
+  additionalProperties: false
+  required:
+    - runId
+    - origin
+    - status
+    - leaseExpired
+  properties:
+    runId:
+      type: string
+      format: uuid
+    origin:
+      type: string
+    status:
+      type: string
+      description: Effective status; `awaiting_approval` is synthesized by Control Plane from pending approvals
+    createdAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    waitingOnRunId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    waitingToolCallId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    leaseExpired:
+      type: boolean
+SessionMonitorHistory:
+  type: object
+  additionalProperties: false
+  required:
+    - windowSize
+    - counts
+    - recent
+  properties:
+    windowSize:
+      type: integer
+      minimum: 1
+    counts:
+      type: object
+      additionalProperties:
+        type: integer
+      description: Window counts keyed by terminal outcome (`unknown` for missing outcome)
+    recent:
+      type: array
+      items:
+        $ref: "#/SessionMonitorHistoryItem"
+SessionMonitorHistoryItem:
+  type: object
+  additionalProperties: false
+  required:
+    - runId
+    - origin
+  properties:
+    runId:
+      type: string
+      format: uuid
+    origin:
+      type: string
+    terminalOutcome:
+      type:
+        - string
+        - "null"
+    errorCode:
+      type:
+        - string
+        - "null"
+    createdAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    terminalAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+SessionMonitorReadiness:
+  type: object
+  additionalProperties: false
+  required:
+    - connection
+    - agent
+    - lastObservedRun
+  properties:
+    connection:
+      oneOf:
+        - $ref: "#/SessionMonitorConnectionFact"
+        - type: "null"
+      description: Explicit verify fact; null when unbound, missing or not visible (never fabricated)
+    agent:
+      $ref: "#/SessionMonitorAgentFact"
+    lastObservedRun:
+      oneOf:
+        - $ref: "#/SessionMonitorLastObservedRun"
+        - type: "null"
+SessionMonitorConnectionFact:
+  type: object
+  additionalProperties: false
+  required:
+    - status
+  properties:
+    status:
+      type: string
+      enum:
+        - UNVERIFIED
+        - VERIFYING
+        - READY
+        - INVALID_CREDENTIALS
+        - UNREACHABLE
+        - DISABLED
+    lastErrorCode:
+      type:
+        - string
+        - "null"
+    lastVerifiedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+SessionMonitorAgentFact:
+  type: object
+  additionalProperties: false
+  required:
+    - status
+    - llmReady
+    - configRevision
+  description: Agent-scoped readiness snapshot shared with `GET /api/v1/status`; may be stale while down — not a
+    per-Session live probe
+  properties:
+    status:
+      type: string
+      enum:
+        - up
+        - down
+        - unknown
+    llmReady:
+      type: string
+    verifiedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    configRevision:
+      type: string
+SessionMonitorLastObservedRun:
+  type: object
+  additionalProperties: false
+  required:
+    - runId
+  properties:
+    runId:
+      type: string
+      format: uuid
+    terminalOutcome:
+      type:
+        - string
+        - "null"
+    errorCode:
+      type:
+        - string
+        - "null"
+    terminalAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+ChatTransportAggregate:
+  type: object
+  additionalProperties: false
+  description: PLAN-0508 attempt counts over retained rows (running included); failed = error/timeout, partial = aborted/partial.
+  required:
+    - attemptCount
+    - failedCount
+    - partialCount
+  properties:
+    attemptCount:
+      type: integer
+      minimum: 0
+    failedCount:
+      type: integer
+      minimum: 0
+    partialCount:
+      type: integer
+      minimum: 0
+RunTransportAttemptsResponse:
+  type: object
+  additionalProperties: false
+  description: PLAN-0508 per-Run durable provider HTTP transport attempts in seq order.
+  required:
+    - runId
+    - attempts
+    - aggregate
+  properties:
+    runId:
+      type: string
+      format: uuid
+    attempts:
+      type: array
+      items:
+        $ref: "#/ChatTransportAttempt"
+    aggregate:
+      $ref: "#/ChatTransportAggregate"
+RunTraceResponse:
+  type: object
+  additionalProperties: false
+  description: PLAN-0509 read-only, bounded projection of privacy-safe durable Run facts.
+  required:
+    - runId
+    - asOf
+    - completeness
+    - provenance
+    - sources
+    - events
+    - nextCursor
+  properties:
+    runId:
+      type: string
+      format: uuid
+    asOf:
+      type: string
+      format: date-time
+    completeness:
+      type: string
+      enum:
+        - complete
+        - partial
+        - unknown
+    provenance:
+      $ref: "#/RunTraceProvenance"
+    sources:
+      type: array
+      items:
+        $ref: "#/RunTraceSource"
+    events:
+      type: array
+      items:
+        $ref: "#/RunTraceEvent"
+    nextCursor:
+      type:
+        - string
+        - "null"
+      maxLength: 1024
+RunTraceProvenance:
+  type: object
+  additionalProperties: false
+  description: PLAN-0509 allowlisted scalar provenance only. status is complete when all seven values are valid, partial
+    when some are valid, and unknown when none are available. No template body, request template, credential, or
+    connection secret is included.
+  required:
+    - status
+    - providerConnectionId
+    - connectionRevision
+    - apiTypeId
+    - apiTypeVersion
+    - contextTemplateLayer
+    - contextTemplateId
+    - contextTemplateVersion
+  properties:
+    status:
+      type: string
+      enum:
+        - complete
+        - partial
+        - unknown
+    providerConnectionId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    connectionRevision:
+      type:
+        - integer
+        - "null"
+      format: int64
+      minimum: 0
+    apiTypeId:
+      type:
+        - string
+        - "null"
+      minLength: 1
+      maxLength: 128
+      pattern: ^[A-Za-z0-9_.:-]+$
+    apiTypeVersion:
+      type:
+        - integer
+        - "null"
+      minimum: 1
+    contextTemplateLayer:
+      type:
+        - string
+        - "null"
+      enum:
+        - instance
+        - user
+        - workspace
+        - null
+    contextTemplateId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    contextTemplateVersion:
+      type:
+        - integer
+        - "null"
+      minimum: 1
+RunTraceSource:
+  type: object
+  additionalProperties: false
+  required:
+    - source
+    - status
+  properties:
+    source:
+      type: string
+      enum:
+        - chat_run
+        - context_event
+        - provider_attempt
+        - mcp_invocation
+        - runtime_job
+    status:
+      type: string
+      enum:
+        - complete
+        - unavailable
+        - not_applicable
+        - unknown
+RunTraceEvent:
+  type: object
+  additionalProperties: false
+  description: Allowlisted durable fact. This projection never exposes prompts, message bodies, tool arguments/results,
+    credentials, raw ContextEvent payloads, or Runtime state.
+  required:
+    - eventId
+    - occurredAt
+    - source
+    - kind
+    - status
+    - durationMs
+    - providerId
+    - modelId
+    - errorCode
+    - usage
+    - toolName
+    - references
+  properties:
+    eventId:
+      type: string
+      maxLength: 256
+    occurredAt:
+      type: string
+      format: date-time
+    source:
+      type: string
+      enum:
+        - chat_run
+        - context_event
+        - provider_attempt
+        - mcp_invocation
+        - runtime_job
+    kind:
+      type: string
+      enum:
+        - run.lifecycle
+        - input.admitted
+        - context.source
+        - agent.tool
+        - provider.attempt
+        - mcp.invocation
+        - runtime.job
+        - usage.recorded
+    status:
+      type:
+        - string
+        - "null"
+      enum:
+        - created
+        - queued
+        - running
+        - awaiting_approval
+        - completed
+        - failed
+        - cancelled
+        - admitted
+        - started
+        - succeeded
+        - pending
+        - ambiguous
+        - resolved
+        - missing
+        - rejected
+        - stale
+        - recorded
+        - estimated
+        - unknown
+        - null
+    durationMs:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+    providerId:
+      type:
+        - string
+        - "null"
+      maxLength: 128
+    modelId:
+      type:
+        - string
+        - "null"
+      maxLength: 128
+    errorCode:
+      type:
+        - string
+        - "null"
+      maxLength: 64
+    usage:
+      oneOf:
+        - $ref: "#/RunTraceUsage"
+        - type: "null"
+    toolName:
+      type:
+        - string
+        - "null"
+      maxLength: 128
+    references:
+      type: object
+      additionalProperties: false
+      properties:
+        contextEventId:
+          type: string
+          format: uuid
+        toolCallId:
+          type: string
+          maxLength: 128
+        attemptId:
+          type: string
+          format: uuid
+        mcpInvocationId:
+          type: string
+          format: uuid
+        runtimeJobId:
+          type: string
+          format: uuid
+  allOf:
+    - if:
+        required:
+          - kind
+        properties:
+          kind:
+            const: input.admitted
+      then:
+        properties:
+          source:
+            const: context_event
+          status:
+            const: admitted
+          durationMs:
+            type: "null"
+          toolName:
+            type: "null"
+          providerId:
+            type: "null"
+          modelId:
+            type: "null"
+          errorCode:
+            type: "null"
+          usage:
+            type: "null"
+          references:
+            type: object
+            additionalProperties: false
+            required:
+              - contextEventId
+            maxProperties: 1
+            properties:
+              contextEventId:
+                type: string
+                format: uuid
+RunTraceUsage:
+  type: object
+  additionalProperties: false
+  required:
+    - inputTokens
+    - outputTokens
+    - totalTokens
+  properties:
+    inputTokens:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+    outputTokens:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+    totalTokens:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+ChatTransportAttempt:
+  type: object
+  additionalProperties: false
+  description: |
+    PLAN-0508 durable transport attempt (V68 row projection); provider/model/connection
+    identity is projected from the immutable ChatRun snapshot. Terminal metrics come from
+    the Agent summary only (null when absent); `lastProgressStage` / `lastProgressElapsedMs`
+    are the last accepted bounded stage sample (static, never extrapolated); wire bytes are
+    fixed null in v1 (unknown); the single `errorCode` slot carries the safe string code or
+    the provider HTTP status.
+  required:
+    - attemptId
+    - seq
+    - status
+    - outcome
+    - provider
+    - model
+    - connectionId
+    - connectionRevision
+    - startedAt
+    - endedAt
+    - durationMs
+    - errorCode
+    - firstChunkMs
+    - chunkCount
+    - uploadBytes
+    - downloadBytes
+    - lastProgressStage
+    - lastProgressElapsedMs
+  properties:
+    attemptId:
+      type: string
+      format: uuid
+    seq:
+      type: integer
+      minimum: 1
+    status:
+      type: string
+      enum:
+        - running
+        - terminal
+    outcome:
+      oneOf:
+        - type: string
+          enum:
+            - success
+            - error
+            - timeout
+            - aborted
+            - partial
+        - type: "null"
+    provider:
+      type:
+        - string
+        - "null"
+    model:
+      type:
+        - string
+        - "null"
+    connectionId:
+      type:
+        - string
+        - "null"
+    connectionRevision:
+      type:
+        - integer
+        - "null"
+    startedAt:
+      type: string
+      format: date-time
+    endedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    durationMs:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+    errorCode:
+      oneOf:
+        - type: string
+        - type: integer
+        - type: "null"
+    firstChunkMs:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+    chunkCount:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+    uploadBytes:
+      type:
+        - integer
+        - "null"
+      description: Fixed null in v1 (unknown, never fabricated)
+    downloadBytes:
+      type:
+        - integer
+        - "null"
+      description: Fixed null in v1 (unknown, never fabricated)
+    lastProgressStage:
+      type:
+        - string
+        - "null"
+      enum:
+        - attempt_started
+        - first_chunk
+        - streaming
+        - attempt_finished
+    lastProgressElapsedMs:
+      type:
+        - integer
+        - "null"
+      minimum: 0
+ChatApprovalDecisionRequest:
+  type: object
+  required:
+    - decision
+  additionalProperties: false
+  description: |
+    PLAN-0328 M1 approval decision. `decision` selects the grant tier (`once` | `session` |
+    `saved`) or a rejection (`reject` | `reject_always`). `feedback` is reject-only;
+    `layer`/`rule` apply to rule-granting decisions.
+  properties:
+    decision:
+      type: string
+      minLength: 1
+      enum:
+        - once
+        - session
+        - saved
+        - reject
+        - reject_always
+    feedback:
+      type: string
+      minLength: 1
+      maxLength: 512
+      description: Rejection feedback carried to the model
+    layer:
+      type: string
+      minLength: 1
+      enum:
+        - workspace
+        - user
+      description: Target layer for saved/reject_always; default workspace
+    rule:
+      $ref: "#/ChatApprovalRuleSpec"
+  allOf:
+    - if:
+        required:
+          - feedback
+      then:
+        properties:
+          decision:
+            enum:
+              - reject
+              - reject_always
+    - if:
+        required:
+          - layer
+      then:
+        required:
+          - decision
+        properties:
+          decision:
+            enum:
+              - saved
+              - reject_always
+    - if:
+        required:
+          - rule
+      then:
+        required:
+          - decision
+        properties:
+          decision:
+            enum:
+              - session
+              - saved
+              - reject_always
+ChatApprovalRuleSpec:
+  type: object
+  additionalProperties: false
+  description: Optional narrowing of the granted rule; actionClass must equal the registry value (classification authority
+    stays with the classification workflow).
+  properties:
+    actionClass:
+      type: string
+      minLength: 1
+      maxLength: 64
+    resource:
+      type: string
+      minLength: 1
+      maxLength: 512
+ChatApprovalGrantedRule:
+  type: object
+  required:
+    - layer
+    - actionClass
+    - resource
+    - effect
+  properties:
+    layer:
+      type: string
+      enum:
+        - session
+        - workspace
+        - user
+    actionClass:
+      type: string
+      minLength: 1
+    resource:
+      type: string
+      minLength: 1
+    effect:
+      type: string
+      enum:
+        - allow
+        - deny
+ChatApprovalDecisionResponse:
+  type: object
+  additionalProperties: false
+  description: |
+    PLAN-0328 M1 result of a Chat approval decision. Mirrors what
+    `ApprovalService.decisionResponse` actually returns: the CP-only decision metadata is
+    added here (Agent's own response carries none of it). A repeated identical decision is
+    idempotent and still answers `accepted` with `propagated: 0`, while a repeat with a
+    *different* kind fails with 409 `APPROVAL_DECISION_CONFLICT` and no body of this shape.
+    task-161: `status` is `accepted` when the decision executed inline (the Agent was
+    woken and the rule, if any, was materialized), and `queued` when the Session was at
+    its execution cap: the decision is durably claimed (`dispatching`) but waits in the
+    deferred-resume queue for a free slot, so `propagated` is 0 and no `rule` is
+    returned. Callers read `GET /chat/sessions/{sessionId}/dispatch-queue` for its position.
+  required:
+    - status
+    - requestId
+    - approved
+    - decision
+    - propagated
+  properties:
+    status:
+      type: string
+      enum:
+        - accepted
+        - queued
+      description: accepted = executed inline; queued = durably claimed, waiting for an execution slot
+    requestId:
+      type: string
+      format: uuid
+    approved:
+      type: boolean
+      description: Derived from the resolved decision kind, not from the request field
+    decision:
+      type: string
+      enum:
+        - once
+        - session
+        - saved
+        - reject
+        - reject_always
+      description: Resolved decision kind; on an idempotent replay this is the recorded kind
+    propagated:
+      type: integer
+      minimum: 0
+      description: Number of sibling pending approvals re-solved in the same session after an allow; 0 on reject and on replay
+    modeAtGrant:
+      type:
+        - string
+        - "null"
+      description: Effective session policy mode captured when the row was claimed; null when it could not be resolved
+    rule:
+      $ref: "#/ChatApprovalGrantedRule"
+ChatRunStatusResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - runId
+    - sessionId
+    - origin
+    - status
+    - terminalOutcome
+    - leaseExpired
+    - pendingApprovals
+    - tokenCount
+    - budgetConsumed
+    - runMaxTokens
+    - runMaxTokensCeiling
+    - budgetAccounting
+  properties:
+    runId:
+      type: string
+      format: uuid
+    sessionId:
+      type: string
+      format: uuid
+    origin:
+      type: string
+      enum:
+        - user_submission
+        - spawn
+      readOnly: true
+    status:
+      type: string
+      enum:
+        - accepted
+        - queued
+        - running
+        - streaming
+        - awaiting_approval
+        - cancelling
+        - dispatching
+        - succeeded
+        - failed
+        - partial
+        - ambiguous
+        - cancelled
+    terminalOutcome:
+      type:
+        - string
+        - "null"
+      enum:
+        - success
+        - error
+        - partial
+        - ambiguous
+        - cancelled
+    leaseExpired:
+      type: boolean
+    pendingApprovals:
+      type: array
+      items:
+        $ref: "#/ChatApprovalRequest"
+    tokenCount:
+      type: integer
+      description: |
+        task-105: the provider's real cumulative token total of this Run, projected from
+        `chat_runs.token_count` (NOT NULL) and never recomputed on the read path.
+        It stays the real number even when it disagrees with `budgetConsumed`: a provider that
+        counts cache reads, or a Run charged fail-open because its cache counter was missing,
+        makes the two numbers diverge on purpose. Reading either one alone answers half the
+        question, so both are always returned together.
+    budgetConsumed:
+      type:
+        - integer
+        - "null"
+      description: |
+        task-105 (D-1869 ①): the accounting value of this Run, projected from
+        `chat_runs.budget_consumed` (V174, task-101/B) — the stored charge, never recomputed.
+        What it covers depends on `budgetAccounting`: `growth` charges
+        `(input - cacheRead) + output`, `cumulative` charges `input + output`.
+        **`null` means not recorded, never 0**: the Run predates accounting, reported no
+        `usage` payload, or carried no `budgetConsumed` in it (the Agent's fail-open full
+        charge is a number, not a null). A client renders "not recorded" for `null` and `0` as
+        a real charge of nothing; folding the two together would invent consumption that was
+        never accounted (V174 comment: NULL is the honest value).
+    runMaxTokens:
+      type:
+        - integer
+        - "null"
+      description: |
+        task-105: the token cap in force for this Run's `(workspace, user)` scope, resolved
+        from `agent-config.runMaxTokens` (code default 500000) at read time; `0` = the
+        dimension is disabled. The cap actually applied is
+        `runMaxTokensCeiling > 0 ? min(runMaxTokens, runMaxTokensCeiling) : runMaxTokens`, and
+        both numbers are returned so a reader can see which one binds — that is the whole point
+        of exposing them (the user must be able to see what limits them without a second config
+        call).
+        Provenance is **read-time, not admission-time**: `chat_runs` stores no per-run config
+        snapshot (PLAN-0590's per-run snapshot exists only in the dispatch payload), so a config
+        edit after admission is reflected here. `null` = the key could not be resolved or
+        parsed — again not 0.
+    runMaxTokensCeiling:
+      type:
+        - integer
+        - "null"
+      description: |
+        task-105: `agent-config.runMaxTokensCeiling` for the same scope, read the same way
+        (instance-only key, code default 1000000); `0` = no ceiling. Returned next to
+        `runMaxTokens` so the pair states both the configured value and the bound it cannot
+        exceed.
+    budgetAccounting:
+      type: string
+      enum:
+        - growth
+        - cumulative
+      description: |
+        task-105: which accounting basis this Run's charges follow —
+        `agent-config.budgetAccounting` (code default `growth`), read together with the two
+        limits above so "visible and adjustable" is one view. `growth` = run-progress charge
+        `(input - cacheRead) + output`; `cumulative` = `input + output` (the rollback switch
+        for multi-turn Runs whose input re-counts history). An absent or unrecognised configured
+        value reports the Agent's default, `growth`.
+    skillsSnapshot:
+      description: |
+        PLAN-0628 M2a-③ (D28-42): the skills listing this Run was admitted with, frozen into
+        `chat_runs.skills_snapshot` in the same transaction as `contextTemplateSnapshot`.
+        **Source of the listing** (skill-wiring ruling 2026-11-04): `skill_bindings` — resolved for
+        the Session's main Agent principal (and its owner), with `maxSkills`/`includeDescriptions`/
+        `sort` taken from the template's `skill_catalog` component when it has one and from the
+        frozen defaults otherwise. A template without that component (the built-in api-request
+        template) is therefore the *normal* case, not "no listing".
+        **Replay only**: the value participates in no decision, and the listing the model
+        sees is rendered from this same document at dispatch (D28-39) — so this is what the
+        model was shown, not a re-resolution against today's bindings. A binding added after
+        admission is therefore absent here *by design*, and a continuation Run reports the
+        parent's listing with `snapshotSource: inherited`.
+        `null` means the Run captured nothing: a Run admitted before M2a, a Run without a
+        resolvable subject, or a Run whose subject had no live binding at admission (the column
+        keeps its `{}` default rather than forging an "empty capture"). Its listing is resolved
+        live from the current bindings (D28-40), and that resolution is not replayable. `null`
+        never means "this Run had no skills" — that is `status: empty` inside the object.
+      oneOf:
+        - $ref: "#/ChatRunSkillsSnapshot"
+        - type: "null"
+    workingRoot:
+      description: |
+        task-2088: the working root frozen on this Run. The CP-private host path and the
+        full permission snapshot are never exposed. Historical Runs without a snapshot
+        return `null` (not a synthesized root).
+      oneOf:
+        - $ref: "#/ChatRunWorkingRoot"
+        - type: "null"
+ChatRunWorkingRoot:
+  type: object
+  additionalProperties: false
+  required:
+    - rootId
+    - source
+    - resolvedAt
+  description: |
+    Public projection of `chat_runs.working_root_*`. It contains no host path and no
+    permission snapshot; consumers must treat a null `workingRoot` as unavailable.
+  properties:
+    rootId:
+      type: string
+      format: uuid
+      readOnly: true
+    source:
+      type:
+        - string
+        - "null"
+      readOnly: true
+      enum:
+        - workspace_default
+        - session_override
+        - continuation
+        - null
+    resolvedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      readOnly: true
+ChatRunSkillsSnapshot:
+  type: object
+  additionalProperties: false
+  description: |
+    PLAN-0628 M2a-③: the skills listing a Run was admitted with (D28-35), replayed read-only.
+    It stores the listing itself — display names, descriptions, versions, content hashes — and
+    never a skill body: bodies are read on demand by the Agent, so freezing them would inflate
+    the row by ~100× without adding replayable truth. Storing the listing (rather than a
+    reference to the bindings) is what makes a Run reproducible: an edit during the Run cannot
+    change what its model saw.
+    A field added by a newer Control Plane is dropped by this projection; `version` tells a
+    reader which document shape it is looking at.
+  required:
+    - version
+    - status
+    - source
+    - snapshotSource
+    - maxSkills
+    - truncated
+    - diagnostics
+    - items
+  properties:
+    version:
+      type: integer
+      minimum: 1
+      description: Snapshot document schema version.
+    status:
+      type: string
+      description: |
+        Listing outcome frozen at admission: `ready`, `truncated` (the `maxSkills` bound was
+        reached), `empty` (nothing resolvable was bound) or `failed` (resolution produced an
+        error record; the Run still ran — a listing problem never blocks a Run).
+        Free-form on purpose: a newer Control Plane may report a state this client does not
+        know, and a closed enum here would make a diagnostic unreadable.
+    source:
+      type: string
+      description: The live table the listing was projected from (`skill_bindings`).
+    capturedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      description: Admission instant of the freeze; `null` only for a malformed legacy document.
+    snapshotSource:
+      type: string
+      enum:
+        - frozen
+        - inherited
+      description: |
+        `frozen` = computed at this Run's admission; `inherited` = copied verbatim from the
+        parent Run of a continuation (D28-39 ②), so a binding added while the parent ran is
+        absent from both.
+    maxSkills:
+      type: integer
+      minimum: 0
+      maximum: 200
+      description: The listing count bound this Run was admitted with (from the template component).
+    truncated:
+      type: boolean
+      description: True when `maxSkills` cut the listing; the model was told so separately.
+    diagnostics:
+      type: array
+      items:
+        type: string
+      description: |
+        Admission-time codes that explain the frozen trade-offs, e.g.
+        `skill_catalog_max_skills_reached`, `skill_catalog_name_collision`,
+        `skill_catalog_empty`, `skill_catalog_resolve_failed`, `skill_snapshot_too_large`,
+        `skill_snapshot_multiple_components`.
+    items:
+      type: array
+      items:
+        $ref: "#/ChatRunSkillsSnapshotItem"
+ChatRunSkillsSnapshotItem:
+  type: object
+  additionalProperties: false
+  description: |
+    One frozen listing entry. The body is deliberately absent (it is read on demand), and
+    `contentHash` is what lets a later comparison answer "was the skill I see now the skill this
+    Run was admitted with".
+  required:
+    - name
+    - version
+    - oversize
+  properties:
+    skillId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    qualifiedName:
+      type:
+        - string
+        - "null"
+      description: |
+        The three-segment `<subject>:<scope>:<definitionScope>:<name>` address (D28-31); it is
+        always the full form even when the rendered listing line used the bare name. A personal
+        row renders `user` in that segment, and only the session owner's own user rows can appear
+        in one run's listing, so the address stays unambiguous.
+    name:
+      type: string
+    description:
+      type:
+        - string
+        - "null"
+    version:
+      type: integer
+      minimum: 1
+    contentHash:
+      type:
+        - string
+        - "null"
+    oversize:
+      type: boolean
+      description: The skill's own body exceeded its size bound at import time (D28-15).
+    tier:
+      oneOf:
+        - $ref: "#/ChatRunSkillsSnapshotTier"
+        - type: "null"
+ChatRunSkillsSnapshotTier:
+  type: object
+  additionalProperties: false
+  description: Which binding axis put this entry in the listing (D28-14's two axes). `definitionScopeType` is which
+    library the definition itself lives in (instance | workspace | user); the axes are independent, so a personal
+    definition can appear in a run's listing while the binding that put it there is instance- or workspace-scoped.
+  required:
+    - subjectType
+    - scopeType
+    - definitionScopeType
+  properties:
+    subjectType:
+      type: string
+      enum:
+        - agent_principal
+        - user
+    scopeType:
+      type: string
+      enum:
+        - instance
+        - workspace
+    definitionScopeType:
+      type: string
+      enum:
+        - instance
+        - workspace
+        - user
+PendingApprovalSummary:
+  type: object
+  required:
+    - sessionId
+    - workspaceId
+    - count
+    - oldestRequestedAt
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    workspaceId:
+      type: string
+      format: uuid
+    count:
+      type: integer
+      minimum: 1
+    oldestRequestedAt:
+      type: string
+      format: date-time
+ChatApprovalRequest:
+  type: object
+  additionalProperties: false
+  description: CP-owned durable approval envelope used by live/replayed SSE events and ChatRun recovery. Details is a
+    bounded preview; raw tool arguments are never included. Legacy rows may omit argumentsHash and state; when present
+    they are preserved as emitted. `origin` is the durable creation provenance and is null for rows predating V25.
+  required:
+    - requestId
+    - runId
+    - sessionId
+    - workspaceId
+    - tool
+    - action
+    - details
+    - expiresAt
+    - replayed
+  properties:
+    requestId:
+      type: string
+      format: uuid
+    runId:
+      type: string
+      format: uuid
+    sessionId:
+      type: string
+      format: uuid
+    workspaceId:
+      type: string
+      format: uuid
+    tool:
+      type: string
+      minLength: 1
+    action:
+      type: string
+      minLength: 1
+    details:
+      type: string
+      minLength: 1
+    argumentsHash:
+      type:
+        - string
+        - "null"
+      description: Hash of the canonical arguments; the arguments themselves are not included.
+    expiresAt:
+      type: string
+      format: date-time
+    state:
+      type: string
+      enum:
+        - pending
+        - dispatching
+        - dispatch_unknown
+        - approved
+        - rejected
+        - expired
+    origin:
+      type:
+        - string
+        - "null"
+      enum:
+        - cp_gate
+        - agent_relay
+      description: Durable creation provenance (PLAN-0371); null for rows predating V25. Display metadata only — clients must
+        not infer an origin when absent or null.
+    replayed:
+      type: boolean
+    modeAtGrant:
+      $ref: ./common.yaml#/PolicyMode
+      description: Fallback top-level placement used only when no policy summary is available.
+    policy:
+      $ref: ./common.yaml#/ApprovalPolicySummary
+UserQuestionAnswerRequest:
+  type: object
+  required:
+    - answer
+  properties:
+    answer:
+      type: string
+      minLength: 1
+      maxLength: 2000
+      description: "The human answer. Blank/whitespace-only is 400 INVALID_REQUEST. Untrusted text: shown in the projection,
+        never written to a log, audit detail or problem detail."
+UserQuestionView:
+  type: object
+  required:
+    - id
+    - sessionId
+    - runId
+    - state
+    - prompt
+    - createdAt
+  description: "PLAN-0660 T5.10: one question. The same shape for the addressee and for a session-visible reader; `answer`
+    is only non-null for `answered` (spec/session/user-channel.md §6)."
+  properties:
+    id:
+      type: string
+      format: uuid
+    sessionId:
+      type: string
+      format: uuid
+    runId:
+      type: string
+      format: uuid
+    state:
+      type: string
+      enum:
+        - pending
+        - answered
+        - expired
+        - cancelled
+    prompt:
+      type: string
+      description: The question body (untrusted).
+    answer:
+      type:
+        - string
+        - "null"
+      description: Only set by the pending → answered transition.
+    expiresAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      description: null = blocking ask; otherwise the askTimed deadline.
+    createdAt:
+      type: string
+      format: date-time
+    firstDeliveredAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      description: "Reserved: first time the pending hint reached the addressee. CURRENTLY ALWAYS null — the relay path has no
+        write point yet (T5.25 reconciliation, tracked as drift); do not build UI logic on it."
+    settledAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      description: Terminal stamp; the "answered at" instant for an answered question (frozen column settled_at).
+UserQuestionListResponse:
+  type: object
+  required:
+    - items
+    - pendingCount
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/UserQuestionView"
+    pendingCount:
+      type: integer
+      description: Count of rows under the same filter as items (derived, never stored).
+SecurityAccessNotification:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - notificationType
+    - actorUserId
+    - agentPrincipalId
+    - resourceType
+    - resourceId
+    - reason
+    - result
+    - accessedAt
+    - readAt
+  properties:
+    id:
+      type: string
+      format: uuid
+    notificationType:
+      type: string
+      enum:
+        - agent_owner_access
+        - instance_admin_access
+    actorUserId:
+      type: string
+      format: uuid
+    agentPrincipalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    resourceType:
+      type: string
+      enum:
+        - memory
+        - calendar_event
+        - scratchpad_notebook
+    resourceId:
+      type: string
+      minLength: 1
+    reason:
+      type: string
+      maxLength: 500
+    result:
+      type: string
+      enum:
+        - allowed
+    accessedAt:
+      type: string
+      format: date-time
+    readAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+SecurityAccessNotificationList:
+  type: object
+  additionalProperties: false
+  required:
+    - items
+    - unreadCount
+    - nextCursor
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/SecurityAccessNotification"
+    unreadCount:
+      type: integer
+      minimum: 0
+    nextCursor:
+      type:
+        - string
+        - "null"
+      maxLength: 512

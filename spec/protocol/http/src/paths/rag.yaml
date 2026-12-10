@@ -1,0 +1,50 @@
+/api/v1/rag/stats:
+  get:
+    tags:
+      - rag
+    operationId: ragStats
+    summary: Get RAG index statistics
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: RAG statistics
+/api/v1/rag/ingest:
+  post:
+    tags:
+      - rag
+    operationId: ragIngest
+    summary: Ingest documents into the RAG index
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Ingest result
+/api/v1/rag/search:
+  post:
+    tags:
+      - rag
+    operationId: ragSearch
+    summary: Search the RAG index
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Search result
+/api/v1/rag/documents/{docId}:
+  delete:
+    tags:
+      - rag
+    operationId: ragDelete
+    summary: Delete one document from the RAG index
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: docId
+        required: true
+        schema:
+          type: string
+    responses:
+      "204":
+        description: Deleted

@@ -1,0 +1,1020 @@
+/internal/v1/agent/user-question/respond:
+  post:
+    tags:
+      - service-agent
+    operationId: agentUserQuestionRespond
+    summary: Deliver the user's answer to the Agent's blocked ask_user wait
+    description: "PLAN-0660 T5.12: service-to-service only (same Bearer as the other /internal/v1/agent/* routes); the
+      browser never calls this. 200 = accepted, or already_delivered for a replayed delivery (idempotent). Every other
+      outcome — 4xx/5xx/transport failure — is fail-closed on the CP side: the durable question stays pending and no
+      answer is recorded (never a fabricated answered; CP surfaces 502 AGENT_QUESTION_DELIVERY_FAILED and the user
+      retries). The answer body travels only on this wire: never logs, audit detail, problem detail or SSE."
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-agent.yaml#/UserQuestionRespondRequest
+    responses:
+      "200":
+        description: Delivered (accepted | already_delivered)
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - accepted
+                    - already_delivered
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/agent/chat:
+  post:
+    tags:
+      - service-agent
+    operationId: agentChat
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-agent.yaml#/AgentChatRequest
+    responses:
+      "200":
+        description: SSE stream
+        content:
+          text/event-stream: {}
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/agent/summarize:
+  post:
+    tags:
+      - service-agent
+    operationId: agentSummarize
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-agent.yaml#/AgentSummarizeRequest
+    responses:
+      "200":
+        description: Sectioned summary plus 0343-shaped usage
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-agent.yaml#/AgentSummarizeResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "502":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/agent/health:
+  get:
+    tags:
+      - service-agent
+    operationId: agentHealth
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Agent health
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+                - configState
+              properties:
+                status:
+                  type: string
+                configState:
+                  type: string
+                  enum:
+                    - pending
+                    - loading
+                    - ready
+                    - failed
+                  description: "PLAN-0632 D32-27: process config readiness. Only `ready` means process config is usable;
+                    pending/loading/failed make chat fail closed with CONFIG_UNAVAILABLE. A probe never triggers a
+                    load."
+                mcpInitialized:
+                  type: boolean
+                toolsCount:
+                  type: integer
+              additionalProperties: true
+/internal/v1/agent/tools:
+  get:
+    tags:
+      - service-agent
+    operationId: agentTools
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Agent tools
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - tools
+              properties:
+                tools:
+                  type: array
+                  items:
+                    type: object
+                customTools:
+                  type: array
+                  items:
+                    type: object
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/agent/approval/respond:
+  post:
+    tags:
+      - service-agent
+    operationId: respondApproval
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-agent.yaml#/AgentApprovalDecisionRequest
+    responses:
+      "200":
+        description: Resolved or repeated idempotent decision
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-agent.yaml#/AgentApprovalDecisionResponse
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "410":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/agent/approval/pending:
+  get:
+    tags:
+      - service-agent
+    operationId: pendingApprovals
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Pending approvals
+/internal/v1/agent/approval/{requestId}:
+  get:
+    tags:
+      - service-agent
+    operationId: approvalStatus
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: requestId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Approval status
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-agent.yaml#/AgentApprovalStatus
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/agent/mcp/reinit:
+  post:
+    tags:
+      - service-agent
+    operationId: reinitializeAgentMcp
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Reinitialized
+/internal/v1/agent/registry/workers:
+  get:
+    tags:
+      - service-agent
+    operationId: listWorkers
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Workers
+/internal/v1/agent/registry/workers/{workerId}/enable:
+  post:
+    tags:
+      - service-agent
+    operationId: enableWorker
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workerId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Enabled
+/internal/v1/agent/registry/workers/{workerId}/disable:
+  post:
+    tags:
+      - service-agent
+    operationId: disableWorker
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workerId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Disabled
+/internal/v1/agent/checkpoints/lineages:
+  x-owner: cp
+  post:
+    tags:
+      - service-agent
+    operationId: createAgentCheckpointLineage
+    summary: Create (or return) the CP-owned lineage for one LangGraph thread
+    description: Agent-only (service Bearer). BL-320 批 1：这 6 条此前实现存在但契约缺失。The body carries the owner triple
+      `{sessionId,userId,workspaceId}`; CP validates the scope before touching checkpoint storage. Creating a lineage
+      for a thread that already has one returns the existing row (idempotent) rather than duplicating it.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-agent.yaml#/AgentCheckpointLineageRequest
+    responses:
+      "201":
+        description: Created (or already existing) lineage
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-agent.yaml#/AgentCheckpointLineageView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: Four causes, four readings — disambiguate with the `branch` field (task-142). `CHECKPOINT_SCOPE_MISMATCH`
+          `SESSION_OWNER_TRIPLE_UNMATCHED` (no Session matches the triple, archived included);
+          `CHECKPOINT_TARGET_NOT_FOUND` `SOURCE_RUN_UNAVAILABLE` (the named source Run is absent from this scope or
+          carries no branch); `CHECKPOINT_TARGET_NOT_FOUND` `BRANCH_MISSING_FOR_SESSION` (the target branch row is
+          gone); `CHECKPOINT_LINEAGE_NOT_FOUND` `LINEAGE_ROW_UNREADABLE` (the row just inserted cannot be read back). A
+          foreign thread is never distinguished from an absent one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: "Confirmed key collision, distinguished by `branch`: `CHECKPOINT_KEY_CONFLICT` `LINEAGE_KEY_ALREADY_BOUND`
+          (the identity key was taken by a row that is not visible under this scope) or `LINEAGE_IDENTITY_AMBIGUOUS`
+          (more than one row claims the same identity)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/internal/v1/agent/checkpoints/lineages/{threadId}:
+  x-owner: cp
+  get:
+    tags:
+      - service-agent
+    operationId: getAgentCheckpointLineage
+    summary: Read one thread's lineage (owner-scoped)
+    description: Lookup by thread + full owner triple; `sourceRunId` / `probeId` narrow the owner scope when the caller has
+      them. A thread outside the caller-supplied owner answers 404 (no cross-owner read).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: threadId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: sessionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: userId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: sourceRunId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: probeId
+        required: false
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Lineage
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-agent.yaml#/AgentCheckpointLineageView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: "Distinguish with `branch` (task-142): `CHECKPOINT_LINEAGE_NOT_FOUND` `THREAD_NOT_BOUND_TO_OWNER` (no
+          lineage for this thread under this owner triple — deliberately identical for foreign and absent);
+          `CHECKPOINT_SCOPE_MISMATCH` `SESSION_OWNER_TRIPLE_UNMATCHED` / `LOOKUP_IDENTITY_SHAPE` (owner triple
+          unmatched, or `sourceRunId`/`probeId` not exactly one); `CHECKPOINT_TARGET_NOT_FOUND` `SOURCE_RUN_UNAVAILABLE`
+          / `BRANCH_MISSING_FOR_SESSION`; `CHECKPOINT_SCOPE_MISMATCH` `BOUND_IDENTITY_DIFFERS` (the lineage is bound to
+          another run/probe/branch, e.g. a sibling branch of the same Session)."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/internal/v1/agent/checkpoints/{threadId}:
+  x-owner: cp
+  delete:
+    tags:
+      - service-agent
+    operationId: deleteAgentCheckpointThread
+    summary: Delete one thread's checkpoint state for the given owner
+    description: "Removes the thread's checkpoints and pending writes. Idempotent: deleting a thread that stored nothing
+      still answers 204."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: threadId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-agent.yaml#/AgentCheckpointOwnerRequest
+    responses:
+      "204":
+        description: Deleted (idempotent)
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: "Same codes and `branch` values as `GET /lineages/{threadId}` — the delete runs through the same
+          owner-scope check (`THREAD_NOT_BOUND_TO_OWNER` / `SESSION_OWNER_TRIPLE_UNMATCHED` /
+          `BRANCH_MISSING_FOR_SESSION`). Per-branch check (task-142): the delete path reaches only notFound predicates,
+          so it answers **no 409** — a matched lineage cascades to checkpoints and pending writes, an unmatched one is
+          404, and a thread that stored nothing stays idempotent 204."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/internal/v1/agent/checkpoints/{threadId}/checkpoints:
+  x-owner: cp
+  put:
+    tags:
+      - service-agent
+    operationId: putAgentCheckpoint
+    summary: Store one checkpoint (owner-scoped, idempotent by checkpointId)
+    description: Upsert of one serialized LangGraph checkpoint (base64 payload + metadata) under `checkpointNs`; the parent
+      link is validated against the same thread. Re-putting the same `checkpointId` overwrites rather than duplicating.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: threadId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-agent.yaml#/AgentCheckpointPutRequest
+    responses:
+      "204":
+        description: Stored
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: "Distinguish with `branch` (task-142). Owner-scope family, identical to `GET /lineages/{threadId}`:
+          `CHECKPOINT_LINEAGE_NOT_FOUND` `THREAD_NOT_BOUND_TO_OWNER`, `CHECKPOINT_SCOPE_MISMATCH`
+          `SESSION_OWNER_TRIPLE_UNMATCHED`, `CHECKPOINT_TARGET_NOT_FOUND` `BRANCH_MISSING_FOR_SESSION`. Storage family:
+          `CHECKPOINT_TARGET_NOT_FOUND` `CONFLICTED_CHECKPOINT_ROW_MISSING` — the upsert reports the saver key as taken
+          while the scoped read-back finds no row, so CP cannot claim the key holds *different* data; a `409` would
+          assert a comparison that never happened, and this route keeps its previous 404 status. The code + `branch` are
+          what make it distinguishable."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: "`CHECKPOINT_KEY_CONFLICT` `CHECKPOINT_KEY_BOUND_TO_OTHER_DATA` — the saver key `(thread_id, checkpoint_ns,
+          checkpoint_id)` (V72 `uq_agent_graph_checkpoints_saver_key`) already holds a different
+          payload/parent/metadata. Not retryable: the same key with the same bytes replays idempotently."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  get:
+    tags:
+      - service-agent
+    operationId: listAgentCheckpoints
+    summary: List a thread's checkpoints (owner-scoped, newest first)
+    description: Bounded listing; `beforeCheckpointId` pages backwards, `limit` is server-clamped,
+      `filterSource`/`filterStep` narrow the metadata filter. Results never cross the owner triple in the query.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: threadId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: sessionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: userId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: checkpointNs
+        required: false
+        schema:
+          type: string
+          default: ""
+      - in: query
+        name: beforeCheckpointId
+        required: false
+        schema:
+          type:
+            - string
+            - "null"
+          format: uuid
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type:
+            - integer
+            - "null"
+      - in: query
+        name: filterSource
+        required: false
+        schema:
+          type:
+            - string
+            - "null"
+      - in: query
+        name: filterStep
+        required: false
+        schema:
+          type:
+            - integer
+            - "null"
+    responses:
+      "200":
+        description: Checkpoints
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../schemas/service-agent.yaml#/AgentCheckpointView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: "Owner-scope rejection only (the list reaches no storage predicate): `CHECKPOINT_LINEAGE_NOT_FOUND`
+          `THREAD_NOT_BOUND_TO_OWNER`, `CHECKPOINT_SCOPE_MISMATCH` `SESSION_OWNER_TRIPLE_UNMATCHED`,
+          `CHECKPOINT_TARGET_NOT_FOUND` `BRANCH_MISSING_FOR_SESSION`. A page that is merely empty answers 200 with
+          `[]`."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/internal/v1/agent/checkpoints/{threadId}/checkpoints/{checkpointId}:
+  x-owner: cp
+  get:
+    tags:
+      - service-agent
+    operationId: getAgentCheckpoint
+    summary: Read one checkpoint (owner-scoped)
+    description: "Single checkpoint incl. pending writes. Two different 404s (task-142 makes them distinguishable): the
+      **checkpoint** is absent for this owner/thread → `404 CHECKPOINT_NOT_FOUND` (empty result, no `branch`); the
+      **lineage/scope** around it is unavailable → `CHECKPOINT_LINEAGE_NOT_FOUND` `THREAD_NOT_BOUND_TO_OWNER`,
+      `CHECKPOINT_SCOPE_MISMATCH` `SESSION_OWNER_TRIPLE_UNMATCHED`, or `CHECKPOINT_TARGET_NOT_FOUND`
+      `BRANCH_MISSING_FOR_SESSION`. A caller that retried the missing-checkpoint case after a `PUT .../checkpoints`
+      returned 204 should check the scope codes first."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: threadId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: checkpointId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: sessionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: userId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: checkpointNs
+        required: false
+        schema:
+          type: string
+          default: ""
+    responses:
+      "200":
+        description: Checkpoint
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-agent.yaml#/AgentCheckpointView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: Codes above; read `branch` to tell an absent checkpoint (none) from an owner-scope rejection
+          (`THREAD_NOT_BOUND_TO_OWNER` / `SESSION_OWNER_TRIPLE_UNMATCHED` / `BRANCH_MISSING_FOR_SESSION`).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/internal/v1/agent/checkpoints/{threadId}/writes:
+  x-owner: cp
+  post:
+    tags:
+      - service-agent
+    operationId: putAgentCheckpointWrites
+    summary: Store pending writes for one checkpoint (owner-scoped)
+    description: Persists the pending writes of the checkpoint's next tasks (`taskId`/`taskPath` + `writes[]`). **Idempotent
+      per `(thread_id, checkpoint_ns, checkpoint_id, task_id, write_index)`** — the V72 saver key
+      `uq_agent_graph_checkpoint_writes_saver_key`, not `(checkpointId, taskPath, channel)` as this description used to
+      claim. A re-post of the same key with the **same** `taskPath`/`channel`/`payloadType`/bytes is skipped
+      idempotently; a re-post with **different** values on that key is rejected (`409`), never replaced — `channel` is a
+      compared field, not part of the key, so a same-key different-channel post conflicts instead of overwriting.
+      `writeIndex` defaults to the position in `writes[]` when omitted.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: threadId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-agent.yaml#/AgentCheckpointPutWritesRequest
+    responses:
+      "204":
+        description: Stored
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: "This is the code the window-2 incident saw. Distinguish with `branch` (task-142): owner-scope family
+          (`THREAD_NOT_BOUND_TO_OWNER`, `SESSION_OWNER_TRIPLE_UNMATCHED`, `BRANCH_MISSING_FOR_SESSION`);
+          `CHECKPOINT_TARGET_NOT_FOUND` `CHECKPOINT_ROW_MISSING` (the `FOR UPDATE` read found no checkpoint for this
+          `checkpointId`/`checkpointNs` — the checkpoint never landed, or landed in another namespace);
+          `CHECKPOINT_TARGET_NOT_FOUND` `PENDING_WRITE_ROW_MISSING_AFTER_CONFLICT` (the insert reported the saver-key
+          conflict and the row then read back empty). Both storage branches deliberately stay **404**: the Agent waits
+          for the checkpoint insert to become visible and retries the 404 family only."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: "`CHECKPOINT_WRITE_CONFLICT` `PENDING_WRITE_KEY_BOUND_TO_OTHER_DATA` — the saver key `(thread_id,
+          checkpoint_ns, checkpoint_id, task_id, write_index)` already holds a write whose
+          `taskPath`/`channel`/`payloadType`/bytes differ. Not retryable with the same payload: the producer must use a
+          new `taskId`/`writeIndex` or the same values. Budget exhaustion is a separate `400
+          INVALID_CHECKPOINT_REQUEST`."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/internal/v1/harness/runs/{runId}/history/search:
+  get:
+    tags:
+      - service-agent
+    operationId: searchHarnessHistoryForRun
+    summary: Run-scoped Agent search over imported harness history
+    description: |
+      task-1840: the Agent-facing search face. The run row is the actor: workspace and
+      owner are loaded from CP, never from a tool argument. Requires
+      `harness_history.search` at the run's workspace scope; private/workspace-shared
+      visibility still applies. Search is metadata-only and never context-eligible.
+      The call writes a durable `harness_history_search` audit row. `limit` defaults to
+      20 and is capped at 100.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: runId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - in: query
+        name: sourceKind
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+        description: Values <=0 use 20; values above 100 are capped.
+    responses:
+      "200":
+        description: Metadata-only search hits
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/HarnessHistorySearchResponse
+      "400":
+        description: INVALID_RUNID / HARNESS_HISTORY_QUERY_REQUIRED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN / HARNESS_WORKSPACE_REQUIRED / HARNESS_OWNER_REQUIRED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: HARNESS_RUN_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/internal/v1/harness/runs/{runId}/history/sessions/{sessionId}:
+  get:
+    tags:
+      - service-agent
+    operationId: readHarnessHistorySessionForRun
+    summary: Run-scoped Agent read of one imported harness session
+    description: |
+      task-1840: the explicit body read for the Agent. The run row supplies workspace and
+      owner; requires `harness_history.read` at that workspace scope. The response is
+      `contextEligible=true` and `isInjected=true`, and the durable
+      `harness_history_read` audit row is written before the body reaches the model.
+      `includeDsh` defaults to true.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: runId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: includeDsh
+        required: false
+        schema:
+          type: boolean
+          default: true
+    responses:
+      "200":
+        description: Context-eligible session detail
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-agent.yaml#/HarnessHistoryInternalReadResponse
+      "400":
+        description: INVALID_RUNID / INVALID_SESSIONID
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN / HARNESS_WORKSPACE_REQUIRED / HARNESS_OWNER_REQUIRED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: HARNESS_RUN_NOT_FOUND / HARNESS_SESSION_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/internal/v1/agent/judge/decide:
+  post:
+    tags:
+      - service-agent
+    operationId: agentJudgeDecide
+    summary: One judge completion for one CP-assembled prompt
+    description: "PLAN-0624 M1 (D24-01 path A) / PLAN-0763: service-to-service only. CP assembles the Q1 input window and
+      mints a one-use credential lease for this hop; the provider credential itself never travels in the body. 200
+      carries the raw verdict text plus provider usage; CP owns verdict parsing, cost accounting, fallbacks and the
+      judge_decisions audit row. Implemented by packages/agent/src/xihe_agent/api/judge.py:190; caller is CP
+      service/AgentJudgeModelClient.java:50."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: header
+        name: X-Request-Id
+        required: false
+        schema:
+          type: string
+        description: Correlation id; echoed back in the 200 envelope and in problem+json bodies.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-agent.yaml#/AgentJudgeDecideRequest
+    responses:
+      "200":
+        description: Judge completion (status ok + verdict text + usage)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-agent.yaml#/AgentJudgeDecideResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: PROVIDER_CREDENTIAL_LEASE_INVALID - judgeCredentialLease absent/empty (the lease gate refuses before any
+          provider call)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "502":
+        description: JUDGE_PROVIDER_FAILED - the provider call failed or returned an unusable response
+          (LLM_PROVIDER_INVALID_RESPONSE)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/internal/v1/agent/runs/{runId}/cancel:
+  post:
+    tags:
+      - service-agent
+    operationId: agentCancelRun
+    summary: Ask the Agent to cancel one live run
+    description: "PLAN-290 M0.3 / PLAN-0763: CP forwards a user cancel here before it settles the durable row. The endpoint
+      attaches the cancel to the run registry entry and is fire-and-forget for CP (forwarding failures are logged, never
+      surfaced to the caller). 202 accepted means the cancel attached; 404 unknown means this process does not know the
+      run (or it already finished); 500 failed means the cancel action itself blew up. Implemented by
+      packages/agent/src/xihe_agent/api/misc.py:57; caller is CP chat/ChatRunCancellationService.java:117."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: runId
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Chat run id; the wire path segment is the same value the Agent route declares as run_id.
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-agent.yaml#/AgentRunCancelRequest
+    responses:
+      "202":
+        description: Cancel attached to an active run
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-agent.yaml#/AgentRunCancelResponse
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: unknown - runId not registered in this process, or the run already finished
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-agent.yaml#/AgentRunCancelResponse
+      "500":
+        description: failed - the cancel action itself failed (CANCEL_FAILED)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-agent.yaml#/AgentRunCancelResponse
+/internal/v1/agents/spawn:
+  x-owner: cp
+  post:
+    tags:
+      - service-agent
+    operationId: spawnAgentSession
+    summary: Create an Agent spawn child Session from a durable parent run
+    description: Internal CP service surface only; the Agent production caller uses the CP-owned spawn_agent tool through
+      /api/v1/mcp.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-agent.yaml#/AgentSpawnRequest
+    responses:
+      "200":
+        description: Child Session and spawn ChatRun created, or the same child idempotently replayed; authorization, waiting
+          link, audit, and one-shot grant consumption commit atomically
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-agent.yaml#/AgentSpawnResponse
+      "400":
+        description: INVALID_REQUEST — body must contain exactly parentRunId and toolCallId as UUID strings; injected
+          identity/grant fields or incomplete/truncated durable prompt arguments are rejected before any write
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN — no explicit SPAWN_AGENT grant, the MCP invocation is not an agent spawn_agent call of this
+          parent run, or the parent Session has no active Workspace-bound Agent principal
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: SPAWN_PARENT_RUN_NOT_FOUND or SPAWN_EVENT_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: "APPROVAL_REQUIRED, SPAWN_PARENT_RUN_NOT_ACTIVE, SPAWN_ARGUMENTS_CHANGED, IDEMPOTENCY_KEY_CONFLICT,
+          DELEGATION_LIMIT_EXCEEDED (PLAN-0630 M1: the root subject delegation budget is exhausted - no
+          Session/run/participant row and no approval consumption, only one agent_spawn_refused audit line and an MCP
+          tool error), or DELEGATION_POLICY_INVALID (the stored delegation_policy of the ROOT subject is unreadable)"
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/agent/tool-audit:
+  post:
+    tags:
+      - service-agent
+    operationId: recordToolBridgeAudit
+    summary: Record a bounded Agent tool-bridge search or invocation audit event
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: X-Chat-Run-Id
+        in: header
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: X-Session-Id
+        in: header
+        required: false
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-agent.yaml#/ToolBridgeEvent
+    responses:
+      "200":
+        description: Audit row recorded
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-agent.yaml#/ToolBridgeAuditResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem

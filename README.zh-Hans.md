@@ -34,7 +34,7 @@ mise run reset-admin                # 本地重置开发管理员密码（输出
 ```
 
 首跑判据（空白实例 → 首条回复）见 [DEV-033](docs/i18n/zh-Hans/DEV-033-first-run-gold-path.md)。
-**首用是空白起步**：注册后不会自动创建任何工作区，需用 `direct_attach` 手动建第一个。
+**首用支持默认种子工作区与预置 Agent**（`FirstRunContentSeeder`）：启用首次启动种子后会自动准备默认工作区与预置主体，也可通过 `direct_attach` 随时挂载额外本地目录。
 
 **安装包源码在 `packages/pkg`**：`build-installer.mjs --stage-only` 生成可运行安装 stage，
 `makensis` 可用时 `build-installer.mjs` 生成 NSIS 安装器；`launcher.mjs` 是开发/冒烟用 supervisor。

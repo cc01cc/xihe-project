@@ -1,0 +1,326 @@
+/api/v1/harness/history:
+  get:
+    tags:
+      - harness
+    operationId: browseHarnessHistory
+    summary: Browse imported harness sources, sessions and detections
+    description: |
+      task-1840: the human read face for imported history. Requires the workspace-scoped
+      `harness_history.search` action atom. Visibility is private/workspace-shared on top
+      of the workspace boundary. `limit` defaults to 100 and is capped at 500; values <=0
+      use the default. `from`/`to` are ISO-8601 instants matched against `startedAt`;
+      `project` and `q` are case-insensitive substring filters; `role` keeps sessions with
+      at least one matching event role.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: sourceKind
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: project
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: role
+        required: false
+        schema:
+          type: string
+      - in: query
+        name: q
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 100
+        description: Values <=0 use 100; values above 500 are capped.
+    responses:
+      "200":
+        description: Catalog with sources, sessions, recent detections and counts
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/harness.yaml#/HarnessHistoryCatalog
+      "400":
+        description: WORKSPACE_CONTEXT_REQUIRED / INVALID_WORKSPACE_ID / INVALID_FROM / INVALID_TO
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN (harness_history.search not held)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/harness/history/sessions/{sessionId}:
+  get:
+    tags:
+      - harness
+    operationId: readHarnessHistorySession
+    summary: Read one imported session, its events and optional DSH projection
+    description: |
+      task-1840: the human detail face. Requires `harness_history.read`. Event bodies are
+      returned only here; search remains metadata-only. `includeDsh` defaults to true and
+      adds the normalized DSH v4 projection when the session's source is `dsh`; if that
+      projection is absent the response carries `dsh=null` plus
+      `dshUnavailableReason=DSH_PROJECTION_MISSING`.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: includeDsh
+        required: false
+        schema:
+          type: boolean
+          default: true
+    responses:
+      "200":
+        description: Session metadata, event bodies and optional DSH projection
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/HarnessHistorySessionDetail
+      "400":
+        description: WORKSPACE_CONTEXT_REQUIRED / INVALID_WORKSPACE_ID / INVALID_SESSIONID
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN (harness_history.read not held)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: HARNESS_SESSION_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/harness/history/search:
+  get:
+    tags:
+      - harness
+    operationId: searchHarnessHistory
+    summary: Search imported harness history without returning event bodies
+    description: |
+      task-1840: metadata-only search. A hit reports whether the query matched an event
+      body and how many events matched, but never includes the body. Every hit carries
+      `contextEligible=false`; this face is never injected into a model context. Requires
+      `harness_history.search`. `limit` defaults to 20 and is capped at 100.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: q
+        required: true
+        schema:
+          type: string
+          minLength: 1
+      - in: query
+        name: sourceKind
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 20
+        description: Values <=0 use 20; values above 100 are capped.
+    responses:
+      "200":
+        description: Metadata-only search hits
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/HarnessHistorySearchResponse
+      "400":
+        description: HARNESS_HISTORY_QUERY_REQUIRED / WORKSPACE_CONTEXT_REQUIRED / INVALID_WORKSPACE_ID
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN (harness_history.search not held)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/harness/history/detections:
+  get:
+    tags:
+      - harness
+    operationId: listHarnessHistoryDetections
+    summary: List recent harness format detections
+    description: |
+      task-1840: recent ingress detection rows for the workspace. Requires
+      `harness_history.search`. `limit` defaults to 50; values <=0 use 20 and values above
+      100 are capped.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: sourceKind
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 50
+        description: Values <=0 use 20; values above 100 are capped.
+    responses:
+      "200":
+        description: Recent detection rows
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/harness.yaml#/HarnessHistoryDetectionPage
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN (harness_history.search not held)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/harness/imports:
+  post:
+    tags:
+      - harness
+    operationId: runHarnessImport
+    summary: Import configured harness history into the current workspace
+    description: |
+      task-1819: the CP-owned harness importer. With no configured adapter the route
+      answers 501 `HARNESS_ADAPTER_UNAVAILABLE`; with several adapters `sourceKind` is
+      required. The scan runs off the request thread and returns the completed import
+      report as JSON. `dryRun=true` lists and classifies sessions without writing them.
+      The caller needs the workspace `WRITE_WORKSPACE_CONTENT` action atom; the report
+      never echoes attachment bytes.
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: sourceKind
+        in: query
+        required: false
+        schema:
+          type: string
+        description: |
+          Configured adapter kind (for example `codex`, `opencode`, `kilo`, `dsh` or
+          `pi`). Omit only when exactly one adapter is available.
+      - name: dryRun
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+    responses:
+      "200":
+        description: Completed import report
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/harness.yaml#/HarnessImportReport
+      "400":
+        description: WORKSPACE_CONTEXT_REQUIRED / INVALID_WORKSPACE_ID / HARNESS_SOURCE_KIND_REQUIRED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: HARNESS_SOURCE_UNAVAILABLE
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "501":
+        description: HARNESS_ADAPTER_UNAVAILABLE
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "503":
+        description: HARNESS_IMPORT_BUSY
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/harness/sessions/{sourceSessionId}/replay:
+  post:
+    tags:
+      - harness
+    operationId: replayHarnessSession
+    summary: Replay one imported harness session from its CP raw snapshot
+    description: Rebuilds the normalized versioned projection from the CP-owned raw zstd snapshot. The source directory is
+      not read. Requires the same workspace write atom as harness import. Returns 409 with HARNESS_RAW_MISSING when no
+      raw snapshot exists and HARNESS_REPLAY_MISMATCH when byte/projection hashes or counts differ.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sourceSessionId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Projection rebuilt from the raw snapshot
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/harness.yaml#/HarnessReplayResult
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: HARNESS_RAW_MISSING or HARNESS_REPLAY_MISMATCH
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails

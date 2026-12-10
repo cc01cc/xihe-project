@@ -39,10 +39,9 @@ mise run xihe -- provider add <provider> --scope USER --label <label>  # create 
 mise run reset-admin                # reset the local development admin password
 ```
 
-The first-run path (blank instance to first reply) is in
+The first-run path (fresh instance to first reply) is in
 [DEV-033](docs/i18n/en/DEV-033-first-run-gold-path.md).
-**First use starts blank**: registering does not create any workspace; create the first
-workspace manually with `direct_attach`.
+**First use includes default seeding** (`FirstRunContentSeeder`): onboarding seeds a default workspace and default agent presets when enabled, or you can attach additional local directories via `direct_attach`.
 
 **Installer sources live in `packages/pkg`**: `build-installer.mjs --stage-only`
 assembles the installable stage, `build-installer.mjs` builds the NSIS installer when

@@ -1,0 +1,438 @@
+PrincipalUsageView:
+  type: object
+  additionalProperties: false
+  required:
+    - principalId
+    - workspaces
+    - activeSessions
+    - blobBytes
+    - harnessImportBytes
+    - source
+    - limits
+  properties:
+    principalId:
+      type: string
+      format: uuid
+      description: Always the authenticated caller.
+    workspaces:
+      type: integer
+      format: int64
+      minimum: 0
+    activeSessions:
+      type: integer
+      format: int64
+      minimum: 0
+    blobBytes:
+      type: integer
+      format: int64
+      minimum: 0
+    harnessImportBytes:
+      type: integer
+      format: int64
+      minimum: 0
+    source:
+      type: string
+      enum:
+        - authoritative
+      description: Every value is a direct aggregate of the owning tables; there is no cached usage ledger.
+    limits:
+      $ref: ./common.yaml#/UsageLimits
+MePermissionsAtom:
+  type: object
+  description: "task-415 (RBAC P1-1): one effective atom, grouped by (actionClass, resource) — before task-415 the
+    projection emitted one entry per grant row, so the same atom could appear twice. Every grant that produces it is
+    listed in sources (the hit-source audit the permission-face rule asks for)."
+  properties:
+    actionClass:
+      type: string
+    resource:
+      type: string
+      description: '"*" when the atom is wildcard-scoped'
+    sources:
+      type: array
+      items:
+        $ref: "#/MePermissionsAtomSource"
+      description: Every materialized grant row that yields this atom, in evaluation order. Never empty for a listed atom.
+MePermissionsAtomSource:
+  type: object
+  description: "task-415: where one effective atom came from. source is the grant provenance (preset / spawn / template /
+    credential_binding / agent_default); roleName is the bound preset for source=preset; grantId addresses the durable
+    row for audit."
+  properties:
+    source:
+      type: string
+    roleName:
+      type:
+        - string
+        - "null"
+    scopeType:
+      type: string
+      enum:
+        - instance
+        - workspace
+    scopeId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    grantId:
+      type: string
+      format: uuid
+MePermissionsWorkspace:
+  type: object
+  properties:
+    workspaceId:
+      type: string
+      format: uuid
+    workspaceRole:
+      type:
+        - string
+        - "null"
+    workspaceAdmin:
+      type: boolean
+    permissions:
+      type: array
+      items:
+        $ref: "#/MePermissionsAtom"
+MePermissions:
+  type: object
+  properties:
+    userId:
+      type: string
+      format: uuid
+    instanceCapabilities:
+      type: array
+      items:
+        type: string
+      description: capability atoms such as instance:super / instance:admin
+    instancePermissions:
+      type: array
+      items:
+        $ref: "#/MePermissionsAtom"
+    workspaces:
+      type: array
+      items:
+        $ref: "#/MePermissionsWorkspace"
+AuthUser:
+  type: object
+  required:
+    - id
+    - email
+  properties:
+    id:
+      type: string
+      format: uuid
+    email:
+      type: string
+    username:
+      type: string
+    name:
+      type:
+        - string
+        - "null"
+    workspaceId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: "First active workspace of the account, or null while it has none (PLAN-0614 decision #2)."
+    capabilities:
+      $ref: ./common.yaml#/UserCapabilities
+InstanceOwnerView:
+  type: object
+  description: "PLAN-0580 owner pointer. Deliberately carries no account identifiers (no username/email/name): the users
+    surface is ADMIN-only."
+  properties:
+    ownerUserId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: null when the instance has no ADMIN yet
+    assignedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      description: ISO-8601 instant; null together with ownerUserId
+    isCurrentUser:
+      type: boolean
+      description: true when the requesting principal is the current owner
+InstanceOwnerTransferRequest:
+  type: object
+  required:
+    - targetUserId
+    - password
+  properties:
+    targetUserId:
+      type: string
+      format: uuid
+    password:
+      type: string
+      description: The current owner's login password (re-authentication, never stored or logged)
+    reason:
+      type: string
+      maxLength: 200
+      description: "PLAN-0767 M1-5: required only on the emergency face (unowned instance or unusable owner pointer); audited
+        verbatim as part of instance_owner_emergency_transferred and ignored on the normal owner-to-owner transfer."
+RegisterRequest:
+  type: object
+  required:
+    - name
+  properties:
+    email:
+      type:
+        - string
+        - "null"
+      description: Optional since task-1413 (1398 defect C); a blank value is normalized to null server-side and the account
+        stays reachable by its unique username. A non-empty value must still be an email address shape.
+    password:
+      type: string
+      description: Required; PLAN-0758 removed the server-generated local-mode password.
+    name:
+      type: string
+    username:
+      type: string
+      maxLength: 32
+      pattern: ^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$
+      description: "PLAN-0565 ruling #7 + 决策 v29 (2026-11-04): optional; blank derives a unique default from the email local
+        part. Explicit values follow the shared name rule (letters any case / Chinese characters / digits, no leading
+        digit, no spaces or symbols, 1-32 chars); invalid shape is 400 USERNAME_INVALID, taken is 409 USERNAME_TAKEN."
+FirstRunAccountDisclosure:
+  type: object
+  additionalProperties: false
+  required:
+    - state
+    - account
+  properties:
+    state:
+      type: string
+      enum:
+        - generated-secret
+        - operator-provided
+      description: generated-secret = this boot minted the password and the body carries it once; operator-provided = the
+        password came from deployment configuration and the body never carries it (D-1535 ②).
+    account:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - username
+      properties:
+        email:
+          type: string
+          description: The seeded account email. A placeholder never becomes editable on the rewrite face (D-1535 ④).
+        username:
+          type: string
+          description: The seeded account handle; rewritable through POST /api/v1/bootstrap/first-run-account/rewrite.
+    secret:
+      type:
+        - object
+        - "null"
+      additionalProperties: false
+      properties:
+        value:
+          type: string
+          description: The plaintext password. Present exactly once per boot and only for state=generated-secret; never logged.
+        issuedAt:
+          type: string
+          format: date-time
+          description: When this value was minted (process start).
+      description: "null for operator-provided: an operator secret is never echoed (D-1535 ②)."
+    source:
+      type:
+        - string
+        - "null"
+      enum:
+        - env
+        - null
+      description: Where an operator-provided password came from; null for generated-secret.
+FirstRunAccountRewriteRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - password
+  properties:
+    username:
+      type: string
+      minLength: 1
+      maxLength: 32
+      pattern: ^[A-Za-z\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff]*$
+      description: Optional replacement handle; the shared v29 name rule (letters any case / Chinese characters / digits, no
+        leading digit, no spaces or symbols, 1-32 chars). Invalid shape is 400 INVALID_NAME_FORMAT, taken is 409
+        USERNAME_TAKEN.
+    password:
+      type: string
+      minLength: 8
+      maxLength: 128
+      description: New password, stored as a hash only; both token epochs are bumped so the previous credential and its tokens
+        stop working. email is deliberately absent (D-1535 ④) — sending it is 400 INVALID_REQUEST.
+FirstRunAccountRewriteResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - account
+    - secretRevoked
+  properties:
+    account:
+      type: object
+      additionalProperties: false
+      required:
+        - email
+        - username
+      properties:
+        email:
+          type: string
+        username:
+          type: string
+    secretRevoked:
+      type: boolean
+      description: "Always true: the one-time disclosure window is closed after a successful rewrite."
+FirstRunProviderBindingRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - providerId
+  properties:
+    providerId:
+      type: string
+      minLength: 1
+      pattern: \S
+      description: Catalog-declared provider id; CP trims surrounding whitespace before lookup. No principal ids or other
+        fields are accepted.
+FirstRunProviderBindingResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - updated
+    - providerId
+  properties:
+    updated:
+      type: integer
+      minimum: 0
+      description: Number of seeded Agent subjects whose missing model intent was filled. Zero means every seed subject was
+        already bound.
+    providerId:
+      type: string
+      description: Echo of the request providerId; CP uses its trimmed value for the catalog lookup.
+LoginRequest:
+  type: object
+  required:
+    - identifier
+    - password
+  properties:
+    identifier:
+      type: string
+      description: "PLAN-0565 ruling #7: email (contains @) or username; renamed from the former email field."
+    password:
+      type: string
+AuthResponse:
+  type: object
+  properties:
+    accessToken:
+      type: string
+    refreshToken:
+      type: string
+    user:
+      type: object
+    workspaceId:
+      type:
+        - string
+        - "null"
+      description: "The account first active workspace, or null when it has none yet (PLAN-0614 blank start:
+        register/login/refresh never create a workspace; the user creates the first one explicitly)."
+OAuthBindingRequest:
+  type: object
+  required:
+    - workspaceId
+    - serverId
+  properties:
+    workspaceId:
+      type: string
+    serverId:
+      type: string
+SeedGroupStatus:
+  type: object
+  additionalProperties: false
+  required:
+    - status
+    - lastError
+    - finishedAt
+  properties:
+    status:
+      type: string
+      enum:
+        - pending
+        - complete
+        - skipped
+        - failed
+    lastError:
+      type:
+        - string
+        - "null"
+    finishedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+SeedStatusResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - initialized
+    - pending
+    - groups
+    - warnings
+  description: Read-only first-run content seed diagnostics. `initialized` means the seed journal reached its initialized
+    state; `pending` means at least one group can still be retried.
+  properties:
+    initialized:
+      type: boolean
+    pending:
+      type: boolean
+    groups:
+      type: object
+      additionalProperties: false
+      required:
+        - connections
+        - subjects
+        - grants
+        - defaultAgentSet
+        - workspace
+        - skills
+      properties:
+        connections:
+          $ref: "#/SeedGroupStatus"
+        subjects:
+          $ref: "#/SeedGroupStatus"
+        grants:
+          $ref: "#/SeedGroupStatus"
+        defaultAgentSet:
+          $ref: "#/SeedGroupStatus"
+        workspace:
+          $ref: "#/SeedGroupStatus"
+        skills:
+          $ref: "#/SeedGroupStatus"
+    warnings:
+      type: array
+      items:
+        type: string
+FirstRunAccountStatus:
+  type: object
+  additionalProperties: false
+  required:
+    - pending
+  properties:
+    pending:
+      type: boolean
+      description: True while the packaged first-run page still waits for the user to acknowledge the credential.
+FirstRunAccountAcknowledgeResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - acknowledged
+  properties:
+    acknowledged:
+      type: boolean
+      description: True when the acknowledgement marker exists or was written by this call; false when there was no pending
+        first-run credential.

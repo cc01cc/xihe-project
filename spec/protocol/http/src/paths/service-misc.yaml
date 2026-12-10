@@ -1,0 +1,1794 @@
+/internal/v1/oauth/token:
+  post:
+    tags:
+      - service-misc
+    operationId: brokerOAuthToken
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-misc.yaml#/OAuthTokenRequest
+    responses:
+      "200":
+        description: OAuth token response (access_token / token_type / expires_in / scope)
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        description: "OAUTH_REAUTH_REQUIRED: missing credential, non-AUTHORIZED status, scope mismatch, or provider rejected the
+          refresh (4xx / OAuth error)"
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        description: OAUTH_TOKEN_UNAVAILABLE (provider unreachable / timeout / 5xx) or OPERATION_LOCK_TIMEOUT (PLAN-0346 lock
+          wait was bounded)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/internal/v1/attachments/{attachmentId}/content:
+  get:
+    tags:
+      - service-misc
+    operationId: internalAttachmentContent
+    summary: Stream one attachment's stored bytes to the Agent (internal, run-bound)
+    description: "PLAN-0605 — the byte channel the Agent uses to render image content parts (BL-320 批
+      1：此前缺失）。Service-authenticated (`/internal/v1/**`, Bearer) and **run-bound**: `runId` must own the attachment (an
+      unrelated/unknown run answers 404, never a 403 oracle). The response body is the stored bytes only — no metadata
+      beyond `Content-Type`/`Content-Length`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`; never
+      cached, never re-encoded, no redirect."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: attachmentId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: runId
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Run that owns the attachment; the binding is checked, not trusted.
+      - in: header
+        name: X-Workspace-Id
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Optional workspace echo; when present it must match the attachment workspace.
+    responses:
+      "200":
+        description: Raw attachment bytes in the stored content type
+        content:
+          "*/*":
+            schema:
+              type: string
+              format: binary
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/config/effective/{domain}:
+  get:
+    tags:
+      - service-misc
+    operationId: getEffectiveConfig
+    summary: Resolve effective config for a domain (env > lock > workspace > user > instance > defaults); no layer exposure
+    description: |
+      PLAN-0590 (spec/run-config-snapshot.md): the Agent resolves one frozen
+      effective snapshot per `(workspaceId, userId)` run and reads its run
+      config from that snapshot. Both identity query parameters are optional;
+      when `workspaceId` is absent no workspace layer is read. The endpoint
+      does not check membership between `userId` and `workspaceId` — callers
+      are service-authenticated (`INTERNAL_SERVICE`) and the Agent always
+      passes identity keys taken from the CP run payload.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: domain
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: userId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: workspaceId
+        required: false
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Effective configuration (entries/revision/source)
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/queries/tier1/status:
+  get:
+    tags:
+      - service-misc
+    operationId: tier1ChainStatus
+    summary: Tier-1 provenance-chain status metadata (grant-free, downward only)
+    description: |
+      PLAN-0407 T3.1 (spec §5). Returns the target session's latest-run metadata as exactly
+      `{sessionId, runId, state, at}` with no content fields. Access requires the requester
+      session to be the target itself or one of its provenance ancestors in the same
+      workspace — the single downward direction along the reference edge, with no grant
+      check. Reverse direction (target is an ancestor of the requester), out-of-chain,
+      cross-workspace, dangling and cyclic provenance fail closed with 403. Content is never
+      served here; workspace-file reads keep using the existing workspace file channel.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: requesterSessionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: targetSessionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Target session latest-run status metadata
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/Tier1ChainStatus
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/queries/tier2/access:
+  get:
+    tags:
+      - service-misc
+    operationId: tier2ContentAccess
+    summary: Tier-2 content access decision through the single grant kernel
+    description: |
+      PLAN-0407 T3.1 (spec §5, evaluation-kernel uniqueness). After the same downward
+      provenance chain rules as Tier-1, the decision runs through the shared authorization
+      kernel (`GrantAuthorizationService.allows`: principal grants ∩ binding cap ∩ session
+      caps) for a `read` on the target session. 200 `{allowed: true}` only with an explicit
+      grant; without one, or on any chain violation, 403. A decision only — content is read
+      by the caller's own channel; workspace-file content keeps the existing file channel.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: requesterSessionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: targetSessionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Access allowed by an explicit grant
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/Tier2Access
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/workspaces/{workspaceId}/stdio-servers:
+  get:
+    tags:
+      - service-misc
+    operationId: getInternalWorkspaceStdioServers
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Stdio servers with generation/hash
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/llm/dispatch:
+  post:
+    tags:
+      - service-misc
+    operationId: dispatchLlmRequest
+    summary: Forward a rendered LLM request to its provider (CP passthrough)
+    description: "Service-to-service only (same /internal/v1/** Bearer). The rendered request travels as base64 and is
+      forwarded byte-for-byte: CP never injects or rewrites a field, so the sha256 the Agent rendered equals the sha256
+      CP sends. The provider stream is relayed unchanged with no buffering; CP scans usage on the side and records an
+      llm.usage event plus a metadata-tier chat_run_provider_requests row. Credential headers are attached in memory and
+      never stored, audited or logged (task-1201)."
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - apiTypeId
+              - apiTypeVersion
+              - bodyBase64
+            description: Identity is exactly one of runId (chat run) or lease (connection-scoped credential lease for the judge /
+              template probe, task-1284); supplying both or neither is 400 LLM_DISPATCH_IDENTITY_AMBIGUOUS /
+              LLM_DISPATCH_IDENTITY_REQUIRED. On the lease path connectionRevision is optional (the lease carries the
+              connection binding) and a run-scoped lease is refused with 409 LEASE_IDENTITY_MISMATCH.
+            properties:
+              runId:
+                type: string
+                format: uuid
+                description: run identity carrier (chat path)
+              lease:
+                type: string
+                description: connection-scoped credential lease token; the second identity carrier (judge / template probe). The
+                  connection/provider/model/revision are read from the lease; the credential is resolved inside CP
+              apiTypeId:
+                type: string
+              apiTypeVersion:
+                type: integer
+              connectionRevision:
+                type: integer
+                format: int64
+                description: required on the runId path; optional on the lease path
+              bodyBase64:
+                type: string
+                format: byte
+                description: base64 of the exact rendered request bytes; CP decodes and forwards them unchanged
+    responses:
+      "200":
+        description: Provider response stream, relayed byte-for-byte
+        content:
+          text/event-stream:
+            schema:
+              type: string
+              format: binary
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "502":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/llm/embed:
+  post:
+    tags:
+      - service-misc
+    operationId: dispatchLlmEmbedding
+    summary: Forward a rendered embedding request to its provider (CP passthrough)
+    description: "Service-to-service only (same /internal/v1/** Bearer), the embedding sibling of /internal/v1/llm/dispatch
+      (task-1252). Same carrier and same read-only rule: the rendered request travels as base64, CP decodes and forwards
+      those exact bytes unchanged (never re-serializing, never injecting a field), and the provider body is relayed
+      byte-for-byte as a single JSON document rather than an event stream. The apiType must be declared
+      operation=embedding in the API Type registry; a chat apiType is refused with 409 API_TYPE_OPERATION_MISMATCH, and
+      stream=true is refused with 400 LLM_EMBED_STREAM_UNSUPPORTED. The caller cannot supply a key or a base URL: the
+      credential is resolved in CP from the run's bound connection, attached to the outbound request in memory only, and
+      never stored, audited or logged. CP scans usage on the side (prompt_tokens / input_tokens normalize to
+      inputTokens; an embedding reports no outputTokens, which stays null rather than 0) and records an llm.usage event
+      plus a metadata-tier chat_run_provider_requests row."
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - runId
+              - apiTypeId
+              - apiTypeVersion
+              - connectionRevision
+              - bodyBase64
+            properties:
+              runId:
+                type: string
+                format: uuid
+              apiTypeId:
+                type: string
+              apiTypeVersion:
+                type: integer
+              connectionRevision:
+                type: integer
+                format: int64
+              bodyBase64:
+                type: string
+                format: byte
+                description: base64 of the exact rendered embedding request bytes; CP decodes and forwards them unchanged
+    responses:
+      "200":
+        description: Provider embedding response body, relayed byte-for-byte
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                object:
+                  type: string
+                  example: list
+                model:
+                  type: string
+                data:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      object:
+                        type: string
+                        example: embedding
+                      index:
+                        type: integer
+                      embedding:
+                        type: array
+                        items:
+                          type: number
+                usage:
+                  type: object
+                  properties:
+                    prompt_tokens:
+                      type: integer
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "502":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/provider-leases/redeem:
+  post:
+    tags:
+      - service-misc
+    operationId: redeemProviderCredentialLease
+    summary: Redeem a short-lived provider credential lease
+    description: Service-to-service only. The response contains an in-memory credential and must never be logged or returned
+      to a browser. PLAN-0622 — admission is gated by the resource governor (connection/model inflight, queue depth,
+      window token budget); an over-limit request is refused fast with 429 RESOURCE_EXHAUSTED + Retry-After, and the
+      lease is released on every terminal path.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-misc.yaml#/ProviderCredentialLeaseRedeemRequest
+    responses:
+      "200":
+        description: In-memory credential grant
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/ProviderCredentialLeaseGrant
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "429":
+        $ref: ../components/common.yaml#/responses/ResourceExhausted
+/internal/v1/credentials/rotation/status:
+  get:
+    tags:
+      - service-misc
+    operationId: getCredentialRotationStatus
+    summary: Credential key-ring rotation status
+    description: "PLAN-0495 M3: service-to-service only. Reports ring versions, the current version and per-version row
+      counts (retirement evidence); never a value or ciphertext."
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Rotation status
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/CredentialRotationStatus
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/credentials/rotation/runs:
+  post:
+    tags:
+      - service-misc
+    operationId: runCredentialRotationBatch
+    summary: Re-encrypt one batch of credentials under the current key version
+    description: "PLAN-0495 M3: service-to-service only. Decrypt/encrypt with compare-and-set write-back; batches are
+      resumable; a concurrent replace is never overwritten. Response carries counts only."
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-misc.yaml#/CredentialRotationBatchRequest
+    responses:
+      "200":
+        description: Batch result
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/CredentialRotationBatchResult
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/chat/runs/{runId}/guidance/pending:
+  get:
+    tags:
+      - service-misc
+    operationId: getPendingChatRunGuidance
+    summary: Pending Guidance for the Agent runner at the tool-batch boundary
+    description: |
+      PLAN-0528: service-to-service pending read for the consuming Agent (sequence order).
+      Source Run isolation: a continuation (new ChatRun) never sees the source Run's guidance.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: runId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Pending items
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/GuidancePendingView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/chat/runs/{runId}/user-questions/waiting:
+  get:
+    tags:
+      - service-misc
+    operationId: getChatRunWaitingQuestion
+    summary: The Agent resume claim read mouth — the run's current waiting-question envelope
+    description: |
+      G3-a C4 (task-188 地基批): after a restart the Agent must be able to re-arm or claim the
+      question it was waiting on, reading only durable facts. This is the ONLY mouth that carries
+      the answer body, and it is the CP↔Agent trust domain (service Bearer): the question PROMPT
+      never leaves the CP (spec/session/user-channel.md §5.2 — not in this payload, not in logs, not
+      in SSE, not in audit). An overdue pending row is lazily settled to expired by the same CAS
+      predicate as the user read face, and then answers with an empty items[] (the Agent maps that
+      to no_answer — settlement is not pushed as a hint, §6a.4-3).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: runId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Zero or one envelope item (a run has at most one live waiting row)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/ChatRunWaitingQuestionView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/chat/runs/{runId}/approval/waiting:
+  get:
+    tags:
+      - service-misc
+    operationId: getChatRunWaitingApproval
+    summary: The Agent approval resume claim read mouth — the run's current approval fact envelope
+    description: |
+      G3-a C4-approval (task-188 D-1834): after a restart the Agent re-arms or claims the approval
+      it was waiting on, reading only durable facts. Wire shape mirrors the user-question mouth:
+      {runId, items[]} with zero or one item of {requestId, state, expiresAt?} — keys are omitted,
+      never filled with nulls.
+      DELIBERATE C5/D-1820 NON-SYMMETRY: this mouth reads the waiting fact and NEVER consumes it —
+      reading an approved/rejected row changes nothing on the row (no grant_consumed_at, no
+      markConsumed semantics; the durable consume belongs to the C5 dispatch path only). The only
+      write ever performed here is the lazy settlement of an overdue pending row to expired (in the
+      DB, same CAS predicate discipline as the user-question mouth).
+      State mapping: pending → pending (with expiresAt); dispatching/dispatch_unknown fold into
+      pending (decision in flight or result unknown — the C5 explicit retry is a separate mechanism
+      this mouth does not drive); approved/rejected surface verbatim WITHOUT expiresAt (the deadline
+      is moot once decided); expired surfaces verbatim WITH expiresAt (the lapsed deadline is the
+      fact). feedback: the consumer shape reserves the key, but CP does not durably persist decision
+      feedback (the respond path is fire-and-forget), so the key is always omitted today.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: runId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Zero or one envelope item (a run has at most one current approval fact)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/ChatRunWaitingApprovalView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/chat/runs/{runId}/guidance/{guidanceId}/consume:
+  post:
+    tags:
+      - service-misc
+    operationId: consumeChatRunGuidance
+    summary: Acknowledge Guidance as injected into the next planning step
+    description: |
+      PLAN-0528: pending → consumed. Idempotent: repeat consume returns the same consumed record.
+      `firstConsumption` is `true` only for the transition winner and `false` on every later replay
+      (the database row decides the winner, so concurrent consumers see exactly one `true`).
+      Consuming a terminal-expired item returns `409 GUIDANCE_ALREADY_TERMINAL_EXPIRED` — the agent
+      must stop retrying and must not inject.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: runId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: guidanceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-misc.yaml#/GuidanceConsumeRequest
+    responses:
+      "200":
+        description: Consumed (first or idempotent replay)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/GuidanceConsumeResult
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/chat/runs/{runId}/to:
+  post:
+    tags:
+      - service-misc
+    operationId: agentHandoffRunTo
+    summary: Agent-initiated TO - hand the session to participants of the same session
+    description: |
+      task-40 S3 (D-1884 / D-1885): the agent-side twin of the composer TO. The actor is the RUN in
+      the path - session, workspace, owner and responder principal are read off the chat_runs row
+      and the body carries no actor field, so naming another participant never speaks as that
+      participant (Q2: no new capability atom; the face stays inside the existing CP<->Agent
+      service-Bearer trust domain, which is also why the response is the audience accounting rather
+      than a bare accepted flag).
+      Same-session rule: a target that is not a participant of this session is NOT a request error;
+      the AGENT half refuses it durably (wake_dispatch outcome=refused, reason starting cross_session:) and the
+      CC half drops it as not_in_roster, mirroring the human face.
+      Provenance on the audit face, not on the run row (Q1 = chain, zero migration): the runs this
+      creates carry trigger_source="chain" while the human composer keeps "user". Distinguishability
+      lives in the wake_dispatch rows: parentRunId is non-null (an agent hand-off IS a delegation
+      edge; human TO siblings stay NULL), the audit label is "to", and the round prefix is
+      "wake:to:agent:". Measured caveat: that label rides the submitted/notify/refused rows, while the
+      pre-existing chain_refused funnel stores the RAW trigger source ("chain" here, "user" for a
+      duplicated human TO hop) instead - so a refusal row is read by parentRunId plus round prefix,
+      never by the label alone. A reader that must tell a human-typed TO from an agent-emitted one
+      joins those three.
+      Adding a run column for it later is not the plan (agent_to is a future upgrade item, not
+      debt of this batch), and the "origin-side wake runs are always scheduled" limitation is closed
+      on this audit face via triggerSource="to".
+      The announced line (Q3): on success the content is persisted as one ASSISTANT message under the
+      CALLING run, so the human audience can read what was said. The write goes through the single
+      assistant write point with kind AGENT_HANDOFF, which does NOT move
+      chat_runs.assistant_message_id (the pointer keeps naming the model reply) and does NOT re-open
+      the mention chain (the audience is dispatched here, explicitly; a second mechanism would
+      double-dispatch and defeat the duplicate-hop gate). messageId is null exactly when nothing was
+      acted on: no sentence claims a hand-off that did not happen.
+      Idempotency: Idempotency-Key is required. The duplicate-run protection the fan-out offers is
+      the durable wake edge (parentRunId, responder principal) - see refuseBrokenChain - so a replay
+      cannot wake the same participant twice for this calling run; it re-announces the line, because
+      this face does not store the request hash (N8 open item).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: runId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-misc.yaml#/AgentHandoffRequest
+    responses:
+      "200":
+        description: Audience accounting for this hand-off (buckets conserve the requested targets)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/AgentHandoffView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "422":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/chat/runs/{runId}/participants:
+  get:
+    tags:
+      - service-misc
+    operationId: agentHandoffRunParticipants
+    summary: Session roster as the calling run sees it (display names for the hand-off face)
+    description: |
+      task-40 S3 batch 2: the read side that makes name-based hand-off honest. The hand-off face takes
+      display names, and the caller may only use names it actually read - so this face returns the
+      same roster MentionParser resolves against (SessionParticipantService.list), keyed by the calling
+      run in the path (session, workspace and owner all come off the chat_runs row; the request carries
+      no actor and no ids). A roster snapshot in a prompt would move name resolution out of CP and rot
+      with the next model or copy; this face keeps resolution here.
+      Disabled participants are INCLUDED with disabled=true: the caller should see why a name is not a
+      target instead of guessing from an empty list. Errors: 404 HANDOFF_RUN_NOT_FOUND (same token as
+      the hand-off face).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: runId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Roster of the run's session, in display order
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/AgentHandoffRosterView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/chat/runs/{runId}/inter-session-messages:
+  get:
+    tags:
+      - service-misc
+    operationId: listInterSessionMessages
+    summary: Explicitly list directed messages for the calling run's session
+    description: |
+      task-1880: the Agent read face for durable inter-session messages. The run in the path
+      supplies session, workspace and owner; no request field can name a different source.
+      The target Session must belong to the same root session tree, workspace and owner.
+      Every row has `contextEligible=false`; listing does not inject. Use the explicit inject
+      route to record `injected_at` / `injected_run_id` for one message.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: runId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+    responses:
+      "200":
+        description: Directed messages newest first
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/InterSessionMessageList
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    tags:
+      - service-misc
+    operationId: sendInterSessionMessage
+    summary: Send one directed inter-session message from the calling run
+    description: |
+      task-1880: the Agent write face. The path run is the actor and provenance source;
+      `fromSessionId` / `fromRunId` are derived by CP and cannot be supplied. Both Sessions
+      must be active, non-archived, in the same workspace, owner and root session tree.
+      The persisted row defaults to `contextEligible=false`.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: runId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-misc.yaml#/InterSessionMessageSendRequest
+    responses:
+      "201":
+        description: Created directed message
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/InterSessionMessage
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/chat/runs/{runId}/inter-session-messages/{messageId}/inject:
+  post:
+    tags:
+      - service-misc
+    operationId: injectInterSessionMessage
+    summary: Mark one directed message as explicitly pulled into the calling run
+    description: |
+      task-1880: idempotent explicit pull. The run must be the message's target Session's run.
+      The first call records `injectedAt` / `injectedRunId`; later calls return the same
+      `injected=false` answer. Message bodies are never auto-injected by list or send.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: runId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: messageId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Injection result
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/InterSessionMessageInjectionResult
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/context/{sessionId}/events:
+  get:
+    tags:
+      - service-misc
+    operationId: readContextEvents
+    description: |
+      Ordered Event Store read views for the existing Agent Event contract (explicit snake_case exception).
+      Each payload is a JSON object, never encoded JSON text. Any response mapping failure rejects
+      the entire response with 500 INTERNAL_ERROR; events are not silently dropped or replaced.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: afterSequence
+        schema:
+          type: integer
+          format: int64
+          default: 0
+    responses:
+      "200":
+        description: Ordered event views, or an empty array
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../schemas/service-misc.yaml#/ContextEventReadView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "500":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    tags:
+      - service-misc
+    operationId: appendContextEvent
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+    requestBody:
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              type:
+                type: string
+              payload:
+                type: object
+                additionalProperties: true
+              correlation_id:
+                type: string
+                description: "PLAN-0410: run-scoped events; CP validates the same-Session ChatRun and derives branch_id. A body
+                  branch_id is rejected (400)."
+    responses:
+      "201":
+        description: Appended
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/context/{sessionId}/snapshot:
+  get:
+    tags:
+      - service-misc
+    operationId: contextSnapshot
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: afterSequence
+        schema:
+          type: integer
+          format: int64
+          default: 0
+      - in: query
+        name: branchId
+        schema:
+          type: string
+        description: "PLAN-0410: CP-validated branch selector; unknown/foreign branch fails closed (404)."
+      - in: query
+        name: runId
+        schema:
+          type: string
+        description: "PLAN-0410: resolves the durable Run branch; must agree with branchId when both are given (409)."
+    responses:
+      "200":
+        description: Branch-scoped snapshot
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/context/{sessionId}/events/batch:
+  post:
+    tags:
+      - service-misc
+    operationId: appendContextEvents
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+    requestBody:
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              type: object
+              properties:
+                type:
+                  type: string
+                payload:
+                  type: object
+                  additionalProperties: true
+                correlation_id:
+                  type: string
+                  description: "PLAN-0410: run-scoped; validated per item, batch aborts whole on failure."
+    responses:
+      "201":
+        description: Appended
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/context/{sessionId}/events/latest:
+  get:
+    tags:
+      - service-misc
+    operationId: latestContextSequence
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Sequence
+/internal/v1/context/{sessionId}/refresh-sources:
+  post:
+    tags:
+      - service-misc
+    operationId: refreshContextSources
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: "status: created|updated|unchanged|failed"
+/internal/v1/context/{sessionId}/agents-md/resolve:
+  post:
+    tags:
+      - service-misc
+    operationId: resolveNestedAgentsMd
+    description: |
+      PLAN-0627 M1: internal (Agent-only) resolution of the ancestor AGENTS.md chain for one
+      touched path. The chain starts at the touched path's directory, walks up to the workspace
+      root and stops there (never the git root); the workspace-root AGENTS.md is excluded because
+      the eager `root_agents_md` source already injects it (D27-21). Each candidate file passes
+      the ordinary `read_file` policy: a grant denial / ASK / DENY only skips that file and never
+      raises an approval prompt (injection is system-initiated, D27-10). A Runtime transport or
+      contract failure fails the whole resolution closed with no entries. No body content is
+      exposed on any public surface.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+    requestBody:
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              path:
+                type: string
+                description: workspace-relative touched path; absolute paths, .. segments, drive letters and NUL are rejected
+              tool:
+                type: string
+                description: list_directory means the path is the directory itself; any other value treats it as a file
+    responses:
+      "200":
+        description: Resolved chain (empty entries are legal)
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - status
+                - entries
+                - diagnostics
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - ready
+                    - truncated
+                    - failed
+                    - unavailable
+                entries:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - path
+                      - content
+                      - truncated
+                    properties:
+                      path:
+                        type: string
+                      content:
+                        type: string
+                      truncated:
+                        type: boolean
+                diagnostics:
+                  type: array
+                  items:
+                    type: string
+              additionalProperties: false
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/context/{sessionId}/replay:
+  post:
+    tags:
+      - service-misc
+    operationId: replayContext
+    description: |
+      Preserves the existing replay use-case transaction and snapshot envelope; only events use
+      ContextEventReadView. Response mapping occurs after the original replay transaction succeeds.
+      A subsequent mapping failure returns 500 INTERNAL_ERROR without undoing the committed projection.
+      Original use-case failures retain their existing transaction semantics.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Existing snapshot envelope and ordered event read views
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - snapshot
+                - events
+              properties:
+                snapshot:
+                  description: Existing projection representation, unchanged by this read-view change
+                events:
+                  type: array
+                  items:
+                    $ref: ../schemas/service-misc.yaml#/ContextEventReadView
+              additionalProperties: true
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/WorkspaceContextRequired
+      "500":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/context/{sessionId}/compact:
+  post:
+    tags:
+      - service-misc
+    operationId: compactContext
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+    requestBody:
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              upToSequence:
+                type: integer
+                format: int64
+              branchId:
+                type: string
+                description: "PLAN-0410: CP-validated branch path; read-model input, prior summary, recovery band and written events all
+                  stay on it (404 when unknown/foreign)."
+    responses:
+      "200":
+        description: Compacted
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/internal/v1/context/{sourceSessionId}/fork:
+  post:
+    tags:
+      - service-misc
+    operationId: forkContext
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sourceSessionId
+        required: true
+        schema:
+          type: string
+    responses:
+      "201":
+        description: Forked
+/internal/v1/mcp/invocations/{invocationId}/late-termination:
+  post:
+    tags:
+      - service-misc
+    operationId: recordMcpInvocationLateTermination
+    description: "PLAN-0463 T2.2: records a Runtime-reported late termination against the MCP execution domain. Appends an
+      mcp_dispatch_history event (attempt.late_confirmed) and settles an unknown attempt/invocation to late_confirmed
+      when confirmed; an already settled invocation is never rewritten."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: invocationId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              confirmed:
+                type: boolean
+              attemptId:
+                type: string
+                format: uuid
+            required:
+              - confirmed
+    responses:
+      "200":
+        description: Recorded
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                    - recorded
+              required:
+                - status
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: MCP_INVOCATION_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "503":
+        description: OPERATION_LOCK_TIMEOUT - bounded database lock wait exceeded; safe to retry
+/internal/v1/audit/entries/{type}/{id}:
+  get:
+    tags:
+      - service-misc
+    operationId: getInternalAuditEntryDetail
+    security:
+      - bearerAuth: []
+    description: "PLAN-0466 T1.2: service-Bearer detail — the internal field tier adds
+      userId/idempotencyKey/requestId/runtimeJobId and attempt httpStatus/resultRef references. Prompt content,
+      credentials and raw arguments stay excluded in this tier as well."
+    parameters:
+      - in: path
+        name: type
+        required: true
+        schema:
+          type: string
+          enum:
+            - chat_run
+            - workspace_job
+            - mcp_invocation
+            - approval
+            - tool_bridge
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Audit entry detail (internal tier)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/InternalAuditEntryDetailResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: AUDIT_ENTRY_NOT_FOUND (unknown id)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/internal/v1/plugin-bindings/{bindingId}/kv/{namespace}:
+  get:
+    tags:
+      - service-misc
+    operationId: listPluginKv
+    summary: List a plugin KV namespace (PLAN-0691 T1.5 API-4)
+    description: "Prefix listing with an opaque cursor — `nextCursor` is the last key of this page and must be passed back
+      verbatim; it is null on the last page. `limit` defaults to 200 and must be 1..200 (400 INVALID_REQUEST otherwise);
+      an unparsable cursor is also 400 INVALID_REQUEST, because the cursor is only ever produced here. Credential
+      (SEC-1): this data plane accepts exactly one token — the binding-scoped plugin token (`Authorization: Bearer`, TTL
+      300 s) — and every request re-reads the live binding row before touching data, so a token minted for another
+      binding or another plugin version is 403 PLUGIN_GRANT_DENIED, a binding that is not `enabled` (or whose plugin
+      version was uninstalled) is 403 PLUGIN_BINDING_INACTIVE, and the global internal service token is refused on the
+      same check. Missing token: 401 AUTHORIZATION_REQUIRED. D-66: with `cp.plugin.enabled=false` this path answers
+      404."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: bindingId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: namespace
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+      - in: query
+        name: prefix
+        required: false
+        schema:
+          type: string
+        description: Only keys starting with this prefix are listed
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+        description: Opaque nextCursor of the previous page; clients must not parse it
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+        description: Page size, default 200
+    responses:
+      "200":
+        description: One page of items
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/PluginKvPage
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "429":
+        $ref: ../components/common.yaml#/responses/PluginRateLimited
+/internal/v1/plugin-bindings/{bindingId}/kv/{namespace}/{key}:
+  get:
+    tags:
+      - service-misc
+    operationId: readPluginKv
+    summary: Read one plugin KV key (PLAN-0691 T1.5 API-1)
+    description: "Returns the stored item with its current `version` and `expiresAt` (null when the key was written without
+      a TTL). An expired row is reported as absent (404 PLUGIN_NOT_FOUND) — expiry is evaluated on read, so a caller
+      cannot observe a stale value. Credential and binding checks are the ones documented on the namespace listing
+      (SEC-1/SEC-2): 403 PLUGIN_GRANT_DENIED or 403 PLUGIN_BINDING_INACTIVE before any data statement runs, 401
+      AUTHORIZATION_REQUIRED without a token. `namespace` is capped at 64 characters and `key` at 256 (400
+      INVALID_REQUEST)."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: bindingId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: namespace
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+      - in: path
+        name: key
+        required: true
+        schema:
+          type: string
+          maxLength: 256
+    responses:
+      "200":
+        description: One item
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/PluginKvItem
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "429":
+        $ref: ../components/common.yaml#/responses/PluginRateLimited
+  put:
+    tags:
+      - service-misc
+    operationId: writePluginKv
+    summary: Write one plugin KV key with CAS (PLAN-0691 T1.5 API-2/API-9)
+    description: "Create-or-overwrite reported as 200 with the stored item, so the next CAS can reuse the returned
+      `version`; there is deliberately no create/update split and therefore no 201. Preconditions (API-9): a brand-new
+      key may omit them; overwriting an existing key without one is 412 PLUGIN_PRECONDITION_REQUIRED; a stale version is
+      412 PLUGIN_PRECONDITION_FAILED; `If-Match: *` forces an overwrite. The header `If-Match` and the body `ifMatch`
+      may each carry the version but must agree when both are present (400 INVALID_REQUEST), and `If-Match: *` cannot be
+      combined with a body `ifMatch` (400 INVALID_REQUEST). `value` is required and stored verbatim as JSON (400
+      INVALID_REQUEST when absent); more than 262144 UTF-8 bytes is 413 PLUGIN_VALUE_TOO_LARGE. `ttlSeconds` absent
+      means no expiry, 0 or negative is 400 INVALID_REQUEST, and more than 7776000 s (90 days) is 429
+      PLUGIN_KV_QUOTA_EXCEEDED. A create race that still cannot be resolved is 409 CONCURRENT_MODIFICATION."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: bindingId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: namespace
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+      - in: path
+        name: key
+        required: true
+        schema:
+          type: string
+          maxLength: 256
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+        description: Expected `version` as a bare number (surrounding quotes tolerated), or `*` to force the overwrite
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-misc.yaml#/PluginKvPutRequest
+    responses:
+      "200":
+        description: Stored item (new version, expiresAt)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/PluginKvItem
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "412":
+        $ref: ../components/common.yaml#/responses/Problem
+      "413":
+        $ref: ../components/common.yaml#/responses/Problem
+      "429":
+        $ref: ../components/common.yaml#/responses/PluginRateLimited
+  delete:
+    tags:
+      - service-misc
+    operationId: deletePluginKv
+    summary: Delete one plugin KV key (PLAN-0691 T1.5 API-3/API-9)
+    description: "204 with no body. Optional `If-Match` guards the delete: a stale version is 412 PLUGIN_PRECONDITION_FAILED
+      (also when the row changes between the read and the delete), and deleting a key that does not exist answers 404
+      PLUGIN_NOT_FOUND rather than a success. Credential and binding checks follow the namespace listing (SEC-1/SEC-2)."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: bindingId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: namespace
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+      - in: path
+        name: key
+        required: true
+        schema:
+          type: string
+          maxLength: 256
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+        description: Expected `version` as a bare number; omit to delete unconditionally
+    responses:
+      "204":
+        description: Deleted
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "412":
+        $ref: ../components/common.yaml#/responses/Problem
+      "429":
+        $ref: ../components/common.yaml#/responses/PluginRateLimited
+/internal/v1/plugin-bindings/{bindingId}/records/{collection}:
+  get:
+    tags:
+      - service-misc
+    operationId: listPluginRecords
+    summary: Query one plugin records collection (PLAN-0691 T1.5 API-6/API-12)
+    description: Pages one manifest-declared collection. `filter` uses the declarative syntax `op(field,literal)` joined by
+      `and`; `sort` is `<field>:<asc|desc>`; `limit` is 1..200 and defaults to 200; `cursor` is the previous page
+      `nextCursor` and is bound to this binding, collection and sort order. Anything the compiler rejects — an
+      undeclared field, an unknown operator, a cursor from another binding, collection or sort — is 400 INVALID_FILTER,
+      except a cursor issued for another binding, which is 403 PLUGIN_GRANT_DENIED because the binding check is the
+      security decision and runs first. A collection the manifest does not declare is 404 PLUGIN_NOT_FOUND. The global
+      service token is refused here exactly like on the KV surface (SEC-1).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: bindingId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: collection
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: filter
+        required: false
+        schema:
+          type: string
+        description: Declarative filter, e.g. `eq(status,"open") and gt(score,3)`
+      - in: query
+        name: sort
+        required: false
+        schema:
+          type: string
+        description: "`<field>:<asc|desc>`; defaults to the collection declaration"
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+        description: Page size, default 200
+      - in: query
+        name: cursor
+        required: false
+        schema:
+          type: string
+        description: Opaque nextCursor of the previous page
+    responses:
+      "200":
+        description: One page of records
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/PluginRecordPage
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "429":
+        $ref: ../components/common.yaml#/responses/PluginRateLimited
+  post:
+    tags:
+      - service-misc
+    operationId: createPluginRecord
+    summary: Create one plugin record (PLAN-0691 T1.5 API-5)
+    description: "CP mints the record id and answers 201 with the stored item. The body wraps the document as `{doc: {...}}`
+      so the document has a name on the wire; `doc` must be a JSON object (400 INVALID_REQUEST otherwise) and is stored
+      verbatim. A document over 1048576 bytes is 413 PLUGIN_VALUE_TOO_LARGE; a collection already holding 200000 records
+      is 429 PLUGIN_RECORDS_QUOTA_EXCEEDED. The records surface has no conditional writes by design — no If-Match, never
+      a 412 (API-9). A collection the manifest does not declare is 404 PLUGIN_NOT_FOUND."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: bindingId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: collection
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-misc.yaml#/PluginRecordWriteRequest
+    responses:
+      "201":
+        description: Created record (id minted by CP)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/PluginRecordItem
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "413":
+        $ref: ../components/common.yaml#/responses/Problem
+      "429":
+        $ref: ../components/common.yaml#/responses/PluginRateLimited
+/internal/v1/plugin-bindings/{bindingId}/records/{collection}/{id}:
+  get:
+    tags:
+      - service-misc
+    operationId: readPluginRecord
+    summary: Read one plugin record (PLAN-0691 T1.5 API-6)
+    description: "Returns the record with its `version` and `updatedAt`. Absent record or undeclared collection: 404
+      PLUGIN_NOT_FOUND. Credential and binding checks follow the KV surface (SEC-1/SEC-2): 403 PLUGIN_GRANT_DENIED or
+      403 PLUGIN_BINDING_INACTIVE before any data statement runs."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: bindingId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: collection
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: One record
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/PluginRecordItem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "429":
+        $ref: ../components/common.yaml#/responses/PluginRateLimited
+  put:
+    tags:
+      - service-misc
+    operationId: upsertPluginRecord
+    summary: Upsert one plugin record (PLAN-0691 T1.5 API-5/API-10)
+    description: "Upserts the record and increments `version` (API-10), answering 200 with the stored item. The body is the
+      same `{doc: {...}}` wrapper as create, and `doc` must be a JSON object (400 INVALID_REQUEST). Unlike KV there is
+      no If-Match and no 412: last write wins by design (API-9). Document size 413 PLUGIN_VALUE_TOO_LARGE; a concurrent
+      conflict on the same key is 409 PLUGIN_RECORD_CONFLICT. Undeclared collection: 404 PLUGIN_NOT_FOUND."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: bindingId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: collection
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/service-misc.yaml#/PluginRecordWriteRequest
+    responses:
+      "200":
+        description: Stored record (new version)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/service-misc.yaml#/PluginRecordItem
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "413":
+        $ref: ../components/common.yaml#/responses/Problem
+      "429":
+        $ref: ../components/common.yaml#/responses/PluginRateLimited
+  delete:
+    tags:
+      - service-misc
+    operationId: deletePluginRecord
+    summary: Delete one plugin record (PLAN-0691 T1.5 API-7)
+    description: 204 with no body. Removing a record that does not exist is 404 PLUGIN_NOT_FOUND rather than a silent
+      success; there is no conditional delete (never a 412). Credential and binding checks follow the KV surface
+      (SEC-1/SEC-2).
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: bindingId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: collection
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+    responses:
+      "204":
+        description: Deleted
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "429":
+        $ref: ../components/common.yaml#/responses/PluginRateLimited

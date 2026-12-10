@@ -1,0 +1,1228 @@
+/api/v1/mcp:
+  post:
+    tags:
+      - mcp
+    operationId: mcpPost
+    summary: MCP JSON-RPC endpoint (tools/list, tools/call, discovery)
+    description: |
+      Agent-facing MCP gateway. The Gateway-public built-in mutation `apply_patch` is exposed
+      through the normal approval path. `tools/call` is policy-gated: ALLOW dispatches, ASK requires an
+      exact approval grant or session fingerprint. A run-scoped ASK without either creates (or
+      reuses) the durable pending approval and answers `409` with a JSON-RPC error frame carrying
+      the safe extension in `error.data`; a call without run context falls back to the legacy
+      `application/problem+json` body (no extension — the Agent registers no waiter and fails
+      closed).
+      `tools/list` item shape (PLAN-0691 T2.1): a plugin tool may carry the optional provenance
+      keys `pluginId`/`version`/`digest`; the item shape of existing (non-plugin) tools is
+      unchanged. When the request carries `X-Chat-Run-Id`, CP serves only plugin tools licensed
+      by that Run's frozen plugin snapshot (T1.6b `chat_runs.plugin_snapshot`) — an unlicensed
+      or unprovable plugin tool is dropped, non-plugin tools are never touched; without a run
+      identity the catalogue is returned unchanged. With `cp.plugin.enabled=false` (shipped
+      default, D-66) the plugin surface does not exist and this filter is a no-op.
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: MCP JSON-RPC response
+      "400":
+        description: UNKNOWN_TOOL — the system tool catalog was fetched successfully but the requested name is absent (audit
+          action unknown_tool).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "403":
+        description: MCP_SESSION_INVALID — the logical MCP endpoint is stateless and does not accept mcp-session-id (PLAN-0537)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+            example:
+              type: https://xihe.dev/problems/mcp-session-invalid
+              title: MCP session is invalid
+              status: 403
+              code: MCP_SESSION_INVALID
+              detail: The logical MCP endpoint is stateless and does not accept mcp-session-id
+              requestId: req-...
+      "409":
+        description: APPROVAL_REQUIRED — no valid approval grant / session fingerprint
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/McpApprovalRequiredError
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+            example:
+              type: https://xihe.dev/problems/approval-required
+              title: Approval required
+              status: 409
+              code: APPROVAL_REQUIRED
+              detail: Tool execution requires approval before dispatch
+              requestId: req-...
+      "429":
+        description: MCP_BUDGET_CAP_EXCEEDED — the call would push one node of the session path over its server budget (DEV-018
+          §5.1). level names instance/workspace/session/run; the body also carries serverName, scopeId, metric, used,
+          cap, remaining and windowStart. A rejected call is written to the ledger with outcome=rejected.
+          MCP_BUDGET_DEPTH_EXCEEDED and MCP_BUDGET_FANOUT_EXCEEDED use the same status for the instance-level
+          depth/fanout limits.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/McpBudgetCapExceededProblem
+      "503":
+        description: RUNTIME_UNAVAILABLE — Runtime unreachable, timed out, rejected the service credential, or returned an
+          unusable catalog. Problem Details carries dependency=runtime, reason
+          (unreachable|timeout|auth_failed|upstream_error) and retryable; audit action dependency_unavailable.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  get:
+    tags:
+      - mcp
+    operationId: mcpStream
+    summary: Stateless MCP endpoint rejects stream requests (405)
+    security:
+      - bearerAuth: []
+    responses:
+      "405":
+        description: MCP_STREAM_NOT_SUPPORTED — stateless logical MCP does not serve a server-initiated stream
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  delete:
+    tags:
+      - mcp
+    operationId: mcpDisconnect
+    summary: Stateless MCP endpoint rejects disconnect requests (405)
+    security:
+      - bearerAuth: []
+    responses:
+      "405":
+        description: MCP_SESSION_NOT_SUPPORTED — stateless logical MCP has no protocol session to terminate
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/mcp/servers:
+  get:
+    tags:
+      - mcp
+    operationId: getWorkspaceMcpServers
+    summary: List resolved MCP servers of one workspace
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: "Stdio MCP session snapshots: servers[{serverId,state,attempt,lastError,sinceMs,epoch}] + count; state
+          literals are starting/ready/restarting/failed/stopped"
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/McpServerStatusList
+      "404":
+        description: WORKSPACE_NOT_FOUND (CP inaccessible or Runtime passthrough)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: WORKSPACE_DESTROYING or WORKSPACE_BUSY passed through from Runtime
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "502":
+        description: RUNTIME_UNAVAILABLE (Runtime unreachable, timeout, unparseable, or unknown error code)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "503":
+        description: WORKSPACE_MATERIALIZATION_FAILED passed through from Runtime (first query may trigger materialization; retry)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/mcp-settings:
+  get:
+    tags:
+      - mcp
+    operationId: getWorkspaceMcpSettings
+    summary: Read one workspace's MCP close-list (workspace owner/admin only)
+    description: 'task-1504: the workspace only stores "turned off" registry names; every instance server is on by default.
+      Gated by the `workspace:admin` capability atom, which the `WS_OWNER` atom set contains (an instance administrator
+      gets it only through its default `workspace:admin` grant, never through `instance:admin` alone). A non-holder gets
+      403 WORKSPACE_FORBIDDEN. The list is name-ordered.'
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: The workspace close-list
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/WorkspaceMcpSettings
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: WORKSPACE_FORBIDDEN - the caller does not hold workspace:admin for this workspace
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: WORKSPACE_NOT_FOUND - no active workspace with this id
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  put:
+    tags:
+      - mcp
+    operationId: putWorkspaceMcpSettings
+    summary: Replace one workspace's MCP close-list (workspace owner/admin only)
+    description: "task-1504: full replacement of the close-list. `disabled` is required; an empty array re-enables
+      everything. Names are trimmed, de-duplicated preserving order, and must exist in the instance registry (an unknown
+      name answers 400 INVALID_REQUEST because deleting an instance server already cascades its close-list rows away).
+      Same `workspace:admin` gate as GET. Audited as `workspace_mcp_settings_updated` with the count only — never server
+      endpoints or credential references."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/mcp.yaml#/WorkspaceMcpSettingsUpdate
+    responses:
+      "200":
+        description: The stored close-list after replacement
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/WorkspaceMcpSettings
+      "400":
+        description: INVALID_REQUEST - missing `disabled`, a blank/over-long name, or a name not present in the instance registry
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: WORKSPACE_FORBIDDEN - the caller does not hold workspace:admin for this workspace
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: WORKSPACE_NOT_FOUND - no active workspace with this id
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/workspaces/{workspaceId}/mcp-effective:
+  get:
+    tags:
+      - mcp
+    operationId: getWorkspaceMcpEffective
+    summary: Read the effective MCP servers of one workspace (any member)
+    description: 'task-1504: member-visible projection of "instance enabled AND not closed by this workspace". Any workspace
+      member may read; a non-member gets the same 404 WORKSPACE_NOT_FOUND as other member reads. The response
+      deliberately carries only name, transport, label and enabled: no credentialId, credentialScope, raw endpoint/url
+      or toolAllowlist. `label` falls back to the registry name because the MVP registry has no provider column. The
+      list converges automatically when an instance server is deleted (close-list row cascades away, catalog row
+      disappears) or disabled (filtered out).'
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Effective MCP servers in registry name order
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/WorkspaceMcpEffectiveList
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: WORKSPACE_NOT_FOUND - no active workspace with this id, or the caller is not a member
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/mcp/budget-caps:
+  get:
+    tags:
+      - mcp
+    operationId: listMcpBudgetCaps
+    summary: List MCP budget caps for a scope
+    description: "task-1866: instance scope is admin-only; workspace/session/run scopes require that scope read access.
+      matchedLiveServer means an enabled stdio name or remote UUID exists in the scope workspace; it does not guarantee
+      reachability or tool authorization."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: scopeKind
+        required: true
+        schema:
+          type: string
+          enum:
+            - instance
+            - workspace
+            - session
+            - run
+      - in: query
+        name: scopeId
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Omit only for the instance scope; required for workspace/session/run.
+    responses:
+      "200":
+        description: Configured caps
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../schemas/mcp.yaml#/McpBudgetCapView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+  put:
+    tags:
+      - mcp
+    operationId: putMcpBudgetCap
+    summary: Set an MCP budget cap for a scope
+    description: "task-1866: instance scope is admin-only and accepts period/depthLimit/runFanoutLimit; workspace scope
+      requires workspace owner/admin or WRITE_WORKSPACE_CONTENT; session scope requires the session owner or
+      MANAGE_SESSION_CONFIG. The run layer is derived-only and refuses writes with 403 MCP_BUDGET_RUN_LAYER_READ_ONLY.
+      serverName is the exact external stdio name or remote UUID used for dispatch. maxTokens is refused with 400
+      MCP_BUDGET_TOKENS_UNSUPPORTED because MCP calls expose no token usage. A child cap above its parent answers 409
+      MCP_BUDGET_CAP_ABOVE_PARENT. Unmatched names are accepted and reported by matchedLiveServer."
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/mcp.yaml#/McpBudgetCapInput
+    responses:
+      "200":
+        description: Updated cap
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/McpBudgetCapView
+      "400":
+        description: INVALID_REQUEST | MCP_BUDGET_TOKENS_UNSUPPORTED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: MCP_BUDGET_CAP_ABOVE_PARENT
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/mcp/budget-caps/snapshot:
+  get:
+    tags:
+      - mcp
+    operationId: getMcpBudgetSnapshot
+    summary: Read configured, effective, used and remaining MCP budget values
+    description: "task-1866: the scope resolver reuses the dispatch provenance path and the ledger joins the same counter
+      projection, so this read face cannot disagree with reservation. A workspace/session/run scope returns the full
+      instance -> workspace -> session -> run chain; the instance scope has no row id and returns only the instance
+      layer. configured is the value written on that layer, effective is the value after ancestor tightening, and
+      sourceLayer names the layer that produced it. A run scope is read-only and derived. Instance reads use
+      cap:instance:admin; workspace/session/run follow the same atoms as the list face."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: scopeKind
+        required: true
+        schema:
+          type: string
+          enum:
+            - instance
+            - workspace
+            - session
+            - run
+      - in: query
+        name: scopeId
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Omit only for the instance scope; required for workspace/session/run.
+      - in: query
+        name: serverName
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+    responses:
+      "200":
+        description: Effective budget snapshot
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/McpBudgetSnapshot
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: MCP_BUDGET_SCOPE_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/mcp:
+  get:
+    tags:
+      - mcp
+    operationId: listInstanceMcpServers
+    summary: Read the instance MCP registry
+    description: "task-1493 (tool-and-mcp-design §7): the instance-level registry — the deployment-level catalog every
+      workspace inherits. Response is a flat list `{servers, count}` because a registry row carries `transport`,
+      `enabled`, `toolAllowlist`, `credentialId` and `credentialScope`, which the workspace `mcpServers` document cannot
+      express; `url` is the database `endpoint` column and matches the workspace MCP wire name. No secret material is
+      returned: a credential is referenced by id, never echoed. All five operations are gated by `cap:instance:admin`
+      (CAP_INSTANCE_ADMIN) at the capability-atom layer — the registry carries outbound endpoints and credential
+      references, so the read face is gated like the write face. A non-admin caller gets 403 FORBIDDEN before any row is
+      read."
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: The instance registry in name order
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpServerList
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN - cap:instance:admin (CAP_INSTANCE_ADMIN) missing
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  post:
+    tags:
+      - mcp
+    operationId: createInstanceMcpServer
+    summary: Register one instance MCP server (instance admin only)
+    description: "task-1493: registers exactly one entry. `name` is required, unique and immutable thereafter; the `__`
+      prefix is reserved for CP-owned tools. `transport` is `http`/`sse`/`stdio`; `url` is required for http/sse
+      (validated against the outbound policy: https only, http only for loopback/host.docker.internal, no private
+      address, no custom https port; when the Spring property `cp.mcp.allowed-hosts` — env `CP_MCP_ALLOWED_HOSTS` — or
+      the fallback `cp.oauth.allowed-hosts` is configured, only exact hosts and `*.suffix` wildcards are accepted) and
+      holds the command line for stdio. `credentialId` must reference an active INSTANCE-owned row of the existing
+      credential vault; `credentialScope` accepts `instance` only in the MVP, but the column already admits
+      workspace/user for the future layered resolution. A duplicate name answers 409 MCP_SERVER_EXISTS. The created row
+      is audited as mcp_server_created with metadata only (name/transport/host/enabled), never the query string or
+      credential material."
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/mcp.yaml#/InstanceMcpServerUpsert
+    responses:
+      "201":
+        description: The created registry row
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpServer
+      "400":
+        description: INVALID_REQUEST (missing/invalid name/transport/url/toolAllowlist), MCP_ENDPOINT_NOT_ALLOWED (outbound host
+          policy), CREDENTIAL_SCOPE_UNSUPPORTED (scope is not instance in the MVP)
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN - cap:instance:admin (CAP_INSTANCE_ADMIN) missing
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: CREDENTIAL_NOT_FOUND - no instance-owned (non-deleted) credential with this id
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: MCP_SERVER_EXISTS - a registry entry with this name already exists, or CREDENTIAL_DISABLED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/mcp/{name}:
+  patch:
+    tags:
+      - mcp
+    operationId: updateInstanceMcpServer
+    summary: Update one instance MCP server (instance admin only)
+    description: "task-1493: replaces the present keys of one entry addressed by name (a UUID row id is also accepted as the
+      path key). The server name is immutable: a body `name` that differs from the path answers 400 INVALID_REQUEST.
+      `url`, `transport`, `enabled`, `toolAllowlist` and `credentialId` are optional; an absent key keeps the stored
+      value, a blank `credentialId` clears the binding, and an empty `toolAllowlist` clears the allowlist (= every
+      tool). Changing transport revalidates `url` under the new transport. A disabled referenced credential answers 409
+      CREDENTIAL_DISABLED. Audited as mcp_server_updated with metadata only."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: name
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        description: The registry name (the primary key) or the row UUID.
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/mcp.yaml#/InstanceMcpServerUpsert
+    responses:
+      "200":
+        description: The updated registry row
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpServer
+      "400":
+        description: INVALID_REQUEST / MCP_ENDPOINT_NOT_ALLOWED / CREDENTIAL_SCOPE_UNSUPPORTED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN - cap:instance:admin (CAP_INSTANCE_ADMIN) missing
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: MCP_SERVER_NOT_FOUND - no registry entry with this name/id
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: CREDENTIAL_DISABLED - the referenced credential is not active
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  delete:
+    tags:
+      - mcp
+    operationId: deleteInstanceMcpServer
+    summary: Remove one instance MCP server from the registry (instance admin only)
+    description: 'task-1493: 204 and the row is gone; a second DELETE answers 404 (not idempotent by design — "not in the
+      registry" is the honest answer). The path key is the name (a UUID row id is also accepted). Workspace-level rows
+      are untouched. Audited as mcp_server_deleted with metadata only.'
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: name
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        description: The registry name (the primary key) or the row UUID.
+    responses:
+      "204":
+        description: Removed from the instance registry
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN - cap:instance:admin (CAP_INSTANCE_ADMIN) missing
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: MCP_SERVER_NOT_FOUND - no registry entry with this name/id
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/mcp/{name}/probe:
+  post:
+    tags:
+      - mcp
+    operationId: probeInstanceMcpServer
+    summary: Probe one instance MCP server's connectivity (instance admin only)
+    description: "task-1493: sends one MCP `initialize` request (never a tool call, so no side effect) to the entry endpoint
+      with an 8s request / 5s connect timeout and no redirect following. If a credential is bound and is an active
+      INSTANCE token credential, its plaintext is decrypted in-process and sent as `Authorization: Bearer`; the value
+      never reaches the response, audit or log. Three outcomes only: `ready` = 2xx with a JSON-RPC message (a JSON-RPC
+      `error` still proves the endpoint speaks MCP); `credential_required` = 401/403; `unreachable` =
+      DNS/TLS/connect/timeout failure, any other non-2xx status, an empty body, or a body that is not JSON-RPC. `stdio`
+      has no network endpoint to probe from CP, so it reports `unreachable` with a reason and must be verified in a
+      workspace session. Response body is never echoed or logged; the audit row carries the derived result and HTTP
+      status only."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: name
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        description: The registry name (the primary key) or the row UUID.
+    responses:
+      "200":
+        description: Probe outcome
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpProbeResult
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        description: FORBIDDEN - cap:instance:admin (CAP_INSTANCE_ADMIN) missing
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "404":
+        description: MCP_SERVER_NOT_FOUND - no registry entry with this name/id
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/mcp/packages:
+  get:
+    tags:
+      - mcp
+    operationId: listInstanceMcpPackages
+    summary: List installed MCP packages (instance admin only)
+    description: "task-1676: one row per installed package version. `totalBytes` is the sum of all installed versions.
+      `installPath` is stored relative to cp.mcp.package-root; absolute host paths are never returned for binding
+      decisions."
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Installed package versions
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpPackageList
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    tags:
+      - mcp
+    operationId: installInstanceMcpPackage
+    summary: Install one MCP package (instance admin only)
+    description: "task-1676: sourceType=url downloads a zip over an allowed https/loopback endpoint and requires sha256;
+      sourceType=directory copies a tree under cp.mcp.package-source-root. Both paths reject traversal, symlinks,
+      oversized archives and any mcp-manifest.json containing env. The manifest must be transport=stdio. A repeat
+      install of the same id@version+digest is idempotent; a different digest answers 409 MCP_PACKAGE_CONFLICT."
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/mcp.yaml#/InstanceMcpPackageInstallRequest
+    responses:
+      "201":
+        description: Installed package version
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpPackageView
+      "400":
+        description: MCP_PACKAGE_SOURCE_INVALID - bad sourceType/source/sha256/expectedId
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: MCP_PACKAGE_CONFLICT - id/version or digest already exists with a different artifact
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "422":
+        description: MCP_PACKAGE_DIGEST_MISMATCH or MCP_PACKAGE_MANIFEST_INVALID
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/mcp/install:
+  post:
+    tags:
+      - mcp
+    operationId: installAndBindInstanceMcpPackage
+    summary: Install and bind one MCP package (instance admin only)
+    description: "task-1676: the one-click path. Installs the package, then creates/updates an instance registry stdio entry
+      whose command/args are resolved to absolute paths under the install directory. A name collision with a server
+      bound to another package answers 409 MCP_PACKAGE_BIND_CONFLICT."
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/mcp.yaml#/InstanceMcpInstallRequest
+    responses:
+      "201":
+        description: Installed package and bound registry entry
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpInstallResult
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: MCP_PACKAGE_CONFLICT / MCP_PACKAGE_BIND_CONFLICT
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "422":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/instance/mcp/packages/{packageId}/bind:
+  post:
+    tags:
+      - mcp
+    operationId: bindInstanceMcpPackage
+    summary: Bind an installed MCP package to the instance registry (instance admin only)
+    description: "task-1676: resolves the current package version into a structured stdio registry entry. The name defaults
+      to the package id; an existing entry must already be bound to the same package."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: packageId
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/mcp.yaml#/InstanceMcpBindRequest
+    responses:
+      "200":
+        description: Bound registry entry
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpServer
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: MCP_PACKAGE_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: MCP_PACKAGE_BIND_CONFLICT
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/mcp/packages/{packageId}/rollback:
+  post:
+    tags:
+      - mcp
+    operationId: rollbackInstanceMcpPackage
+    summary: Roll an MCP package back to its previous version (instance admin only)
+    description: "task-1676: switches every registry entry bound to the package to the previous installed version and
+      recomputes its absolute command/args. Requires at least two installed versions."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: packageId
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+    responses:
+      "200":
+        description: The version now current
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpPackageView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: MCP_PACKAGE_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: MCP_PACKAGE_NO_ROLLBACK
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/mcp/packages/{packageId}:
+  delete:
+    tags:
+      - mcp
+    operationId: uninstallInstanceMcpPackage
+    summary: Uninstall an MCP package (instance admin only)
+    description: "task-1676: removes every installed version and its directory. Refused with 409
+      MCP_PACKAGE_UNINSTALL_BLOCKED while an instance registry entry still references the package."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: packageId
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+    responses:
+      "204":
+        description: Removed
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: MCP_PACKAGE_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: MCP_PACKAGE_UNINSTALL_BLOCKED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/mcp/catalog:
+  get:
+    tags:
+      - mcp
+    operationId: listInstanceMcpCatalog
+    summary: Read the curated MCP catalog (instance admin only)
+    description: "task-1677: metadata loaded from cp.mcp.catalog-path (default config/mcp-catalog.json). Each entry declares
+      transport, risk, side effect, runtime, credential requirement, tool allowlist and availability; secrets are never
+      present. The catalog never recommends filesystem/git/fetch/memory."
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Curated catalog
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpCatalogView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "500":
+        description: MCP_CATALOG_UNAVAILABLE / MCP_CATALOG_INVALID
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/mcp/catalog/{catalogId}/add:
+  post:
+    tags:
+      - mcp
+    operationId: addInstanceMcpCatalogEntry
+    summary: Add one curated catalog entry to the instance registry (instance admin only)
+    description: "task-1677: availability=ready and availability=oauth_required entries can be added. remote HTTP entries
+      create a registry row; stdio entries answer 409 MCP_RUNTIME_MANAGER_REQUIRED until task-1679. Credential-required
+      entries are created disabled; enabling one with a required credential answers 409 MCP_CREDENTIAL_REQUIRED."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: catalogId
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/mcp.yaml#/InstanceMcpCatalogAddRequest
+    responses:
+      "201":
+        description: Added registry entry
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpCatalogAddResult
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: MCP_CATALOG_ENTRY_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: MCP_CATALOG_UNAVAILABLE / MCP_RUNTIME_MANAGER_REQUIRED / MCP_CREDENTIAL_REQUIRED / MCP_SERVER_EXISTS
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/mcp/runtimes/node:
+  get:
+    tags:
+      - mcp
+    operationId: getInstanceMcpNodeRuntime
+    summary: Read the managed Node runtime status (instance admin only)
+    description: "task-1678: reports the pinned Node LTS version, platform, install directory, archive/download sizes,
+      managed executable and PATH-isolation flag. Reading never downloads. The default install root is
+      `%LOCALAPPDATA%\\\\Xihe\\\\runtimes\\\\node\\\\<version>`; the CP never writes system PATH or the registry."
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Managed Node runtime status
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpNodeRuntimeStatus
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+  delete:
+    tags:
+      - mcp
+    operationId: uninstallInstanceMcpNodeRuntime
+    summary: Uninstall the managed Node runtime (instance admin only)
+    description: "task-1678: removes the versioned runtime directory. It does not touch system PATH, the registry, MCP
+      package directories or server bindings. A runtime still in use may answer 409 NODE_RUNTIME_UNINSTALL_FAILED until
+      the owning processes stop."
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Runtime status after uninstall
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpNodeRuntimeStatus
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: NODE_RUNTIME_UNINSTALL_FAILED / NODE_RUNTIME_INSTALL_BUSY
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/mcp/runtimes/node/install:
+  post:
+    tags:
+      - mcp
+    operationId: installInstanceMcpNodeRuntime
+    summary: Install the pinned Node runtime after explicit confirmation (instance admin only)
+    description: "task-1678: requires `confirm=true` and the download size shown by the status face. Downloads the pinned
+      official LTS archive (or the configured local/mirror source), verifies SHA-256, extracts into `.staging`, probes
+      `node --version`, then atomically publishes the version directory. Interrupted downloads resume by range;
+      checksum, extraction or probe failures leave no half install and preserve the previous working version. Startup
+      and status reads never trigger a download."
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/mcp.yaml#/InstanceMcpNodeRuntimeInstallRequest
+    responses:
+      "200":
+        description: Installed managed runtime
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpNodeRuntimeStatus
+      "400":
+        description: RUNTIME_INSTALL_CONFIRMATION_REQUIRED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: NODE_RUNTIME_INSTALL_BUSY / NODE_RUNTIME_CHECKSUM_MISMATCH
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "502":
+        description: NODE_RUNTIME_DOWNLOAD_FAILED / NODE_RUNTIME_ARCHIVE_INVALID / NODE_RUNTIME_PROBE_FAILED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/mcp/runtimes/node/proxy:
+  get:
+    tags:
+      - mcp
+    operationId: getNodeDownloadProxy
+    summary: Read the effective managed-Node download proxy
+    description: |
+      task-1990: the effective decision plus the instance default/boundary, legacy
+      config/environment presence and the stored policy revision. The response never
+      contains a credential value, only a credential id reference.
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Effective Node download proxy view
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpNodeDownloadProxyView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: NODE_PROXY_CONFIG_INVALID
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+  put:
+    tags:
+      - mcp
+    operationId: putNodeDownloadProxy
+    summary: Replace the instance Node download default and boundary
+    description: |
+      task-1990: writes the instance default and approved-key boundary through the
+      task-1989 policy store. A blank/omitted `defaultSelection` means `direct`.
+      A default outside the approved set, a boundary that disallows direct with no
+      approved proxy, or a disabled/missing key is 409, never silently widened.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/mcp.yaml#/InstanceMcpNodeDownloadProxyWriteRequest
+    responses:
+      "200":
+        description: Effective proxy view after the write
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpNodeDownloadProxyView
+      "400":
+        description: INVALID_REQUEST
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: PROXY_OUTSIDE_INSTANCE_BOUNDARY / PROXY_DIRECT_FORBIDDEN / PROXY_DISABLED / PROXY_CREDENTIAL_UNAVAILABLE
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/mcp/runtimes/node/proxy/entry:
+  put:
+    tags:
+      - mcp
+    operationId: putNodeDownloadProxyEntry
+    summary: Upsert one Node download proxy entry and select it
+    description: |
+      task-1990: saves the registry entry and the instance default in one transaction.
+      Managed Node downloads currently accept only `http` proxies. The credential is
+      referenced by id and is resolved by the credential manager; its value is never
+      accepted, logged or returned here.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/mcp.yaml#/InstanceMcpNodeDownloadProxyEntryRequest
+    responses:
+      "200":
+        description: Effective proxy view after the upsert
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpNodeDownloadProxyView
+      "400":
+        description: INVALID_REQUEST
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        description: PROXY_CREDENTIAL_NOT_FOUND
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "409":
+        description: PROXY_KEY_CONFLICT / PROXY_CREDENTIAL_UNAVAILABLE
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+/api/v1/instance/mcp/runtimes/node/proxy/test:
+  post:
+    tags:
+      - mcp
+    operationId: testNodeDownloadProxy
+    summary: Test the saved or candidate Node download proxy
+    description: |
+      task-1990: with no body, tests the currently resolved decision. With a candidate
+      body, the candidate is used for this request only and is not persisted. The test
+      is an absolute-form HTTP GET through the proxy; CONNECT/HTTPS/SOCKS5 report 501
+      `NODE_PROXY_TEST_UNSUPPORTED` rather than a false success. A failed attempt is
+      502 `NODE_PROXY_TEST_FAILED`.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/mcp.yaml#/InstanceMcpNodeDownloadProxyTestRequest
+    responses:
+      "200":
+        description: Proxy test result
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/mcp.yaml#/InstanceMcpNodeDownloadProxyTestResult
+      "400":
+        description: INVALID_REQUEST
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "501":
+        description: NODE_PROXY_TEST_UNSUPPORTED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+      "502":
+        description: NODE_PROXY_TEST_FAILED
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails

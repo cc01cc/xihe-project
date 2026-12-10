@@ -1,0 +1,569 @@
+WorkspaceJob:
+  type: object
+  description: Workspace-scoped durable Job response. `jobId` is `workspace_jobs.id`; `runtimeJobId` is the opaque Runtime
+    backend handle. No Ledger identifiers are exposed. `succeeded`/`timeout`/`orphaned` retain the current Job status
+    vocabulary.
+  required:
+    - jobId
+    - workspaceId
+    - scope
+    - status
+  properties:
+    jobId:
+      type: string
+      format: uuid
+      description: Domain Job identity (`workspace_jobs.id`); the only key on
+        `/api/v1/workspaces/{workspaceId}/jobs/{jobId}/*` routes.
+    runtimeJobId:
+      type:
+        - string
+        - "null"
+      description: Opaque Runtime backend job handle (was `jobId` before PLAN-0465); CP-internal target for
+        output/status/cancel and container output-dir operations.
+    workspaceId:
+      type: string
+    sessionId:
+      type:
+        - string
+        - "null"
+    runId:
+      type:
+        - string
+        - "null"
+    source:
+      type: string
+      enum:
+        - ui
+        - agent
+        - runtime
+        - system
+        - mcp
+        - scheduled
+        - automation
+    scope:
+      type: string
+      enum:
+        - run
+        - session
+        - workspace
+      default: session
+    status:
+      type: string
+      enum:
+        - pending
+        - running
+        - succeeded
+        - cancelled
+        - timeout
+        - orphaned
+        - interrupted
+    startedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    endedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    exitCode:
+      type:
+        - integer
+        - "null"
+    timeoutSecs:
+      type:
+        - integer
+        - "null"
+    cancelReason:
+      type:
+        - string
+        - "null"
+      enum:
+        - user_cancel
+        - scope_run_end
+        - scope_session_stop
+        - workspace_destroy
+        - runtime_restart
+        - destroy_orphan
+        - job_missing
+        - null
+    backendKind:
+      type:
+        - string
+        - "null"
+      enum:
+        - docker
+        - windows-mxc
+        - windows-host
+        - null
+    executionMode:
+      type:
+        - string
+        - "null"
+      enum:
+        - docker
+        - windows-mxc
+        - windows-host
+        - null
+    actorType:
+      type:
+        - string
+        - "null"
+      enum:
+        - user
+        - agent
+        - system
+        - service
+        - null
+    createdAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    cleanupStatus:
+      type:
+        - string
+        - "null"
+      enum:
+        - not_started
+        - running
+        - completed
+        - failed
+        - null
+    errorCode:
+      type:
+        - string
+        - "null"
+WorkspaceJobStartRequest:
+  type: object
+  required:
+    - command
+  properties:
+    command:
+      type: string
+    args:
+      type: array
+      items:
+        type: string
+      default: []
+    cwd:
+      type: string
+    timeoutSecs:
+      type: integer
+      format: int64
+      default: 0
+      description: 0 means unlimited; positive values bound cumulative runtime.
+    scope:
+      type: string
+      enum:
+        - run
+        - session
+        - workspace
+      default: session
+    sessionId:
+      type:
+        - string
+        - "null"
+    runId:
+      type:
+        - string
+        - "null"
+    source:
+      type: string
+      enum:
+        - ui
+        - agent
+        - runtime
+        - system
+        - mcp
+        - scheduled
+        - automation
+      default: ui
+    env:
+      type: object
+      additionalProperties:
+        type: string
+      description: "task-1663: per-request overrides for runtime env injection, not an injection source. Only keys already
+        declared by the workspace runtimeEnv and allowed by the instance policy are accepted; undeclared keys answer 400
+        RUNTIME_ENV_KEY_NOT_DECLARED, secret keys cannot be overridden, and values are non-secret. The map never widens
+        the instance allowlist."
+ScheduledTaskCreatedBy:
+  type: object
+  required:
+    - name
+    - type
+  properties:
+    name:
+      type:
+        - string
+        - "null"
+      description: Principal display name (user name/email; agent principal name).
+    type:
+      type: string
+      enum:
+        - human
+        - agent
+ScheduledTask:
+  type: object
+  description: |
+    PLAN-0489 T1.4 read DTO (PLAN-0486 spec §1/§4): 17 camelCase fields; wire never
+    echoes snake_case or internal columns (`payload`, `cancel_reason` stay internal).
+    List items truncate `prompt` to 120 characters; the detail route returns the
+    full text. `createdBy` is projected from the creating principal
+    (`agent_principal_id` when set → type `agent` + `agent_principals.name`,
+    else `user_id` → type `human`; a deleted principal degrades to `human`).
+  required:
+    - id
+    - triggerKind
+    - timezone
+    - targetKind
+    - status
+    - missedCount
+    - createdBy
+    - createdAt
+    - updatedAt
+  properties:
+    id:
+      type: string
+      format: uuid
+    triggerKind:
+      type: string
+      enum:
+        - delay_once
+        - cron
+        - interval
+    cronExpr:
+      type:
+        - string
+        - "null"
+      description: cron only (5 fields, minute grain); always null for delay_once and interval.
+    timezone:
+      type: string
+      description: Creation-time snapshot (D3-A); never editable.
+    targetKind:
+      type: string
+      enum:
+        - session_wakeup
+        - job_dispatch
+    targetSessionId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: session_wakeup only; null after a hard session delete (target_gone).
+    prompt:
+      type:
+        - string
+        - "null"
+      description: session_wakeup payload; truncated to 120 chars in list items.
+    status:
+      type: string
+      enum:
+        - scheduled
+        - firing
+        - missed
+        - expired
+        - cancelled
+        - completed
+    nextFireAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      description: Next scheduled fire instant (UTC). null = no scheduled instant (event-triggered rows, D-1706 ③); a null row
+        is invisible to the due scan and unclaimable by claimToFiring.
+    expiresAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+      description: "delay_once only: created_at + 7d TTL; cron and interval are always null."
+    missedCount:
+      type: integer
+      minimum: 0
+      description: Consecutive missed rounds (E1); cleared on user disposition.
+    lastMissedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    missedReason:
+      type:
+        - string
+        - "null"
+      enum:
+        - target_gone
+        - dispatch_failed
+        - overdue_grace
+        - null
+    lastRunId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Latest dispatch carrier (chat_run / workspace_job domain id).
+    createdBy:
+      $ref: "#/ScheduledTaskCreatedBy"
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+ScheduledTaskCreateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - triggerKind
+    - targetKind
+  properties:
+    triggerKind:
+      type: string
+      enum:
+        - delay_once
+        - cron
+        - interval
+    cronExpr:
+      type: string
+      description: Required for cron; exactly 5 fields (minute grain, no seconds).
+    timezone:
+      type: string
+      default: UTC
+      description: IANA zone snapshot; invalid zones answer 400 INVALID_TIMEZONE.
+    targetKind:
+      type: string
+      enum:
+        - session_wakeup
+        - job_dispatch
+    targetSessionId:
+      type: string
+      format: uuid
+      description: Required for session_wakeup; forbidden for job_dispatch.
+    prompt:
+      type: string
+      description: Required for session_wakeup.
+    payload:
+      type: object
+      additionalProperties: true
+      description: "Required for job_dispatch: {command, args?, cwd?, timeoutSecs?}; dispatched with scope=workspace and
+        source=scheduled."
+    at:
+      type: string
+      format: date-time
+      description: "Required for delay_once: future ISO-8601 UTC instant within the 7d TTL."
+    intervalSeconds:
+      type: integer
+      minimum: 60
+      description: "Required for interval: period in seconds, at least 60 (D24-09; the DB CHECK holds the same bound). The
+        first fire is now + intervalSeconds; forbidden for other trigger kinds."
+    agentPrincipalId:
+      type: string
+      format: uuid
+      description: "Optional agent creator (0486 #9): grants are read from agent_principal and session_wakeup targets are
+        limited to this principal."
+ScheduledTaskDisposeRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    agentPrincipalId:
+      type: string
+      format: uuid
+      description: "Optional agent actor marker; agent dispositions are explicitly marked in the audit record (0486 #10)."
+ScheduledTaskPostponeRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - at
+  properties:
+    at:
+      type: string
+      format: date-time
+      description: Future ISO-8601 UTC instant; delay_once may not pass expiresAt.
+    agentPrincipalId:
+      type: string
+      format: uuid
+ScheduledTaskListPage:
+  type: object
+  required:
+    - workspaceId
+    - page
+    - size
+    - tasks
+  properties:
+    workspaceId:
+      type: string
+      format: uuid
+    page:
+      type: integer
+      minimum: 0
+    size:
+      type: integer
+      minimum: 1
+      maximum: 200
+    tasks:
+      type: array
+      items:
+        $ref: "#/ScheduledTask"
+ScheduledTaskAutomationRow:
+  type: object
+  required:
+    - workspaceId
+    - origin
+    - task
+  properties:
+    workspaceId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: Owning Workspace of the row; null only for a legacy row with no workspace (never for user-created rows).
+    origin:
+      type: string
+      enum:
+        - user
+        - system
+      description: '"user" = a principal created this row; "system" = a CP projection (participant wake) maintains it.
+        V94:13-14 separates them.'
+    task:
+      $ref: "#/ScheduledTask"
+ScheduledTaskAggregatePage:
+  type: object
+  required:
+    - size
+    - hasMore
+    - tasks
+  properties:
+    size:
+      type: integer
+      minimum: 1
+      maximum: 200
+      description: Page size actually applied (clamped server-side).
+    hasMore:
+      type: boolean
+      description: true when at least one more row follows the returned page.
+    nextCursor:
+      type:
+        - string
+        - "null"
+      description: Opaque keyset cursor; pass it back verbatim as cursor. Null when hasMore is false.
+    tasks:
+      type: array
+      items:
+        $ref: "#/ScheduledTaskAutomationRow"
+ScheduledTaskSessionPage:
+  type: object
+  required:
+    - sessionId
+    - size
+    - hasMore
+    - tasks
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    size:
+      type: integer
+      minimum: 1
+      maximum: 200
+    hasMore:
+      type: boolean
+    nextCursor:
+      type:
+        - string
+        - "null"
+      description: Opaque keyset cursor scoped to this session face.
+    tasks:
+      type: array
+      items:
+        $ref: "#/ScheduledTaskAutomationRow"
+ScheduledTaskDisposeResult:
+  type: object
+  required:
+    - taskId
+    - status
+    - changed
+    - task
+  properties:
+    taskId:
+      type: string
+      format: uuid
+    status:
+      type: string
+      enum:
+        - scheduled
+        - firing
+        - missed
+        - expired
+        - cancelled
+        - completed
+    changed:
+      type: boolean
+      description: false when the task was already cancelled (idempotent remove/delete).
+    task:
+      $ref: "#/ScheduledTask"
+JobOutputChunk:
+  type: object
+  description: Durable Job output chunk. `jobId` is the Workspace Job domain identity and `runtimeJobId` is the backend
+    handle. `nextOffset` is always a UTF-8 rune boundary; `truncated` means the output file hit the 1 MiB JOB_CAP.
+  required:
+    - jobId
+    - stream
+    - offset
+    - nextOffset
+    - sizeBytes
+    - truncated
+    - data
+    - jobStatus
+  properties:
+    jobId:
+      type: string
+      format: uuid
+      description: Workspace Job domain identity.
+    runtimeJobId:
+      type: string
+      description: Runtime backend handle.
+    stream:
+      type: string
+      enum:
+        - stdout
+        - stderr
+    offset:
+      type: integer
+      description: Actual byte offset (malformed input offsets are advanced to the nearest boundary)
+    nextOffset:
+      type: integer
+    sizeBytes:
+      type: integer
+    truncated:
+      type: boolean
+    data:
+      type: string
+    jobStatus:
+      type: string
+      enum:
+        - running
+        - succeeded
+        - cancelled
+        - timeout
+        - orphaned
+WorkspaceJobCancelResult:
+  type: object
+  description: Canonical single-job cancel outcome; `jobId` is the Workspace Job domain identity.
+  required:
+    - jobId
+    - status
+    - changed
+  properties:
+    jobId:
+      type: string
+      format: uuid
+    status:
+      type: string
+      enum:
+        - succeeded
+        - cancelled
+        - timeout
+        - orphaned
+    changed:
+      type: boolean

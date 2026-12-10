@@ -1,0 +1,341 @@
+SkillAttachment:
+  type: object
+  description: "PLAN-0628 D28-21: a manifest entry only — bytes stay in the source tree."
+  required:
+    - path
+    - sizeBytes
+    - sha256
+  properties:
+    path:
+      type: string
+      maxLength: 512
+      description: Relative path inside the skill directory (no "..", no absolute path, no drive prefix)
+    sizeBytes:
+      type: integer
+      minimum: 0
+    sha256:
+      type: string
+      pattern: ^[0-9a-f]{64}$
+    kind:
+      type: string
+      enum:
+        - reference
+        - script
+        - asset
+  additionalProperties: false
+SkillDefinitionScope:
+  type: object
+  description: "Where a definition lives: `instance` = the shared library every authenticated caller may see, `workspace`
+    = one workspace, `user` = the caller's personal library. Three rows may share a name across scopes (README frozen #4
+    \"双存\"); within one scope the name is unique, and for `user` that means unique per owner, so two users may each own
+    a skill with the same name (V156 `uq_skills_qualified_name` is UNIQUE NULLS NOT DISTINCT over **four** columns
+    (name, definition_scope_type, definition_scope_id, definition_scope_user_id) — the three-column V101 form was
+    replaced when the personal layer landed)."
+  required:
+    - type
+  properties:
+    type:
+      type: string
+      enum:
+        - instance
+        - workspace
+        - user
+      description: "`user` = the personal layer. Its owner is the authenticated caller and is never taken from the body: this
+        schema has no userId member, so no request can address another user's library (an attempt to add one is rejected
+        by additionalProperties, 400 INVALID_REQUEST)."
+    workspaceId:
+      type: string
+      format: uuid
+      description: Required exactly when type=workspace; must be absent when type=instance or type=user (400 INVALID_REQUEST
+        otherwise). A user-scope row stores the caller's userId in **`definition_scope_user_id`** —
+        `definition_scope_id` keeps its foreign key to `workspaces` and stays NULL on user rows — so no id travels on
+        the wire.
+  additionalProperties: false
+SkillImportItem:
+  type: object
+  required:
+    - name
+    - description
+    - body
+    - sourcePath
+  properties:
+    name:
+      type: string
+      maxLength: 64
+      description: 'Frontmatter name: lowercase kebab-case matching ^[a-z0-9][a-z0-9._-]{0,63}$ and equal to the source
+        directory name. ":" is reserved as the qualifier separator of the listing display name.'
+    description:
+      type: string
+      maxLength: 1024
+      description: One line, no leading/trailing whitespace; line breaks and control characters are refused (one listing item
+        must stay one prompt line).
+    body:
+      type: string
+      maxLength: 262144
+      description: SKILL.md body with the frontmatter block removed; stored verbatim.
+    sourcePath:
+      type: string
+      maxLength: 512
+      description: Workspace-relative path of the source file, compared against the definition directory name
+    attachments:
+      type: array
+      items:
+        $ref: "#/SkillAttachment"
+    trusted:
+      type: boolean
+      default: false
+      description: "D28-09 rule 1: only an instance administrator may set this to true. Not accepted at all when the request
+        targets the personal layer: a type=user item carrying the key is 400 INVALID_REQUEST (whole request, nothing
+        written) and personal rows are always stored trusted=false (P-189-1)."
+  additionalProperties: false
+SkillImportRequest:
+  type: object
+  required:
+    - definitionScope
+    - skills
+  properties:
+    definitionScope:
+      $ref: "#/SkillDefinitionScope"
+    skills:
+      type: array
+      maxItems: 64
+      items:
+        $ref: "#/SkillImportItem"
+  additionalProperties: false
+SkillImportResult:
+  type: object
+  required:
+    - skillId
+    - name
+    - action
+    - version
+    - bodyTokensEst
+    - oversize
+  properties:
+    skillId:
+      type: string
+      format: uuid
+    name:
+      type: string
+    action:
+      type: string
+      enum:
+        - created
+        - updated
+        - unchanged
+    version:
+      type: integer
+      minimum: 1
+    bodyTokensEst:
+      type: integer
+      minimum: 0
+    oversize:
+      type: boolean
+      description: "D28-15: marked only — the definition stays available"
+SkillImportRejection:
+  type: object
+  required:
+    - code
+  properties:
+    sourcePath:
+      type:
+        - string
+        - "null"
+    code:
+      type: string
+      enum:
+        - SKILL_NAME_INVALID
+        - SKILL_DESCRIPTION_REQUIRED
+        - SKILL_DESCRIPTION_TOO_LONG
+        - SKILL_DESCRIPTION_EDGE_WHITESPACE
+        - SKILL_DESCRIPTION_CONTROL_CHARACTER
+        - SKILL_BODY_EMPTY
+        - SKILL_BODY_TOO_LARGE
+        - SKILL_ATTACHMENT_INVALID
+        - SKILL_SOURCE_PATH_INVALID
+        - SKILL_TRUSTED_FORBIDDEN
+    detail:
+      type: string
+SkillImportSummary:
+  type: object
+  required:
+    - created
+    - updated
+    - unchanged
+    - rejected
+    - oversize
+  properties:
+    created:
+      type: integer
+      minimum: 0
+    updated:
+      type: integer
+      minimum: 0
+    unchanged:
+      type: integer
+      minimum: 0
+    rejected:
+      type: integer
+      minimum: 0
+    oversize:
+      type: integer
+      minimum: 0
+SkillImportResponse:
+  type: object
+  required:
+    - results
+    - rejected
+    - summary
+  properties:
+    results:
+      type: array
+      items:
+        $ref: "#/SkillImportResult"
+    rejected:
+      type: array
+      items:
+        $ref: "#/SkillImportRejection"
+    summary:
+      $ref: "#/SkillImportSummary"
+SkillView:
+  type: object
+  required:
+    - skillId
+    - name
+    - definitionScope
+    - description
+    - bodyTokensEst
+    - oversize
+    - trusted
+    - sourcePath
+    - contentHash
+    - version
+    - attachments
+    - createdAt
+    - updatedAt
+  properties:
+    skillId:
+      type: string
+      format: uuid
+    name:
+      type: string
+    definitionScope:
+      $ref: "#/SkillDefinitionScope"
+    description:
+      type: string
+    bodyTokensEst:
+      type: integer
+      minimum: 0
+    oversize:
+      type: boolean
+    trusted:
+      type: boolean
+    sourcePath:
+      type: string
+    contentHash:
+      type: string
+      pattern: ^[0-9a-f]{64}$
+    version:
+      type: integer
+      minimum: 1
+    attachments:
+      type: array
+      items:
+        $ref: "#/SkillAttachment"
+    body:
+      type: string
+      description: Only present when ?includeBody=true
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+SkillListResponse:
+  type: object
+  required:
+    - items
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/SkillView"
+SkillBindingCreateRequest:
+  type: object
+  required:
+    - skillId
+    - subjectType
+    - subjectId
+    - scopeType
+  properties:
+    skillId:
+      type: string
+      format: uuid
+    subjectType:
+      type: string
+      enum:
+        - user
+        - agent_principal
+    subjectId:
+      type: string
+      format: uuid
+      description: "Always required: v1 has no instance-wide shared tier (D28-14)"
+    scopeType:
+      type: string
+      enum:
+        - instance
+        - workspace
+    scopeId:
+      type: string
+      format: uuid
+      description: Present exactly when scopeType=workspace
+  additionalProperties: false
+SkillBindingView:
+  type: object
+  required:
+    - bindingId
+    - skillId
+    - subjectType
+    - subjectId
+    - scopeType
+    - createdAt
+  properties:
+    bindingId:
+      type: string
+      format: uuid
+    skillId:
+      type: string
+      format: uuid
+    subjectType:
+      type: string
+      enum:
+        - user
+        - agent_principal
+    subjectId:
+      type: string
+      format: uuid
+    scopeType:
+      type: string
+      enum:
+        - instance
+        - workspace
+    scopeId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    createdByUserId:
+      type: string
+      format: uuid
+    createdAt:
+      type: string
+      format: date-time
+SkillBindingListResponse:
+  type: object
+  required:
+    - items
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/SkillBindingView"

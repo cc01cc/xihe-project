@@ -1,0 +1,524 @@
+/api/v1/auth/register:
+  post:
+    tags:
+      - auth
+    operationId: register
+    summary: Register a new user account
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/RegisterRequest
+    responses:
+      "201":
+        description: Created
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/AuthResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "429":
+        $ref: ../components/common.yaml#/responses/RateLimited
+/api/v1/auth/login:
+  post:
+    tags:
+      - auth
+    operationId: login
+    summary: Log in and obtain an access token
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/LoginRequest
+    responses:
+      "200":
+        description: OK
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/AuthResponse
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "429":
+        $ref: ../components/common.yaml#/responses/RateLimited
+/api/v1/auth/refresh:
+  post:
+    tags:
+      - auth
+    operationId: refresh
+    summary: Refresh an expired access token
+    security: []
+    parameters:
+      - in: header
+        name: X-Workspace-Id
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: "PLAN-0559: optional workspace to echo in workspaceId. Access tokens are user-level; this header never
+          rebinds a token."
+    responses:
+      "200":
+        description: OK
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/me/permissions:
+  get:
+    tags:
+      - auth
+    operationId: myPermissions
+    summary: Effective capabilities of the caller (PLAN-0610 W3-2b)
+    description: "Instance-scope materialized atoms plus one entry per active workspace membership. Read-only self service:
+      the data source is the caller's role bindings plus the materialized grants union (users.role is never read).
+      task-415 (RBAC P1-1): atoms are grouped by (actionClass, resource) and each carries sources — the hit-source audit
+      (which grant / role / scope produced it), so a permission face can explain itself instead of only listing names."
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Self permission summary
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/MePermissions
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions:
+  get:
+    tags:
+      - auth
+    operationId: workspaceMemberEffectivePermissions
+    summary: Effective capabilities of one workspace member (task-52)
+    description: "task-52: same MePermissions shape and the same resolveCapFor evaluation as GET /api/v1/me/permissions,
+      resolved for another subject of this workspace. Parity is machine-checked: for the self view the atom set and the
+      source keys have an empty symmetric difference against that workspace entry in /me/permissions. Self is always
+      readable; another subject requires the instance MANAGE_WORKSPACE_MEMBERS atom or the workspace member-management
+      atom (an OWNER passes through the workspace atom). A missing atom and an unknown userId answer identically (same
+      status, code and detail) so existence is never leaked (D-1437). This endpoint never answers 403: the refusal is
+      404 MEMBER_NOT_FOUND and nothing else."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: userId
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: "Subject whose atoms are being read. Not an existence probe: see the refusal note above."
+    responses:
+      "200":
+        description: Effective capability summary of that subject
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/MePermissions
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+        description: "The refusal, and the ONLY refusal this endpoint emits: MEMBER_NOT_FOUND, whether the caller lacks the
+          member-management atom, the subject is not a member, or the userId does not exist — all three are
+          indistinguishable on purpose (D-1437). Reason this is a single shape rather than 403 + 404: the two native
+          gates disagree in form (authorize() answers 403 WORKSPACE_FORBIDDEN, the membership lookup answers 404
+          MEMBER_NOT_FOUND), so exposing each in its own shape would let a caller test whether an account is a member of
+          this workspace."
+/api/v1/auth/me:
+  get:
+    tags:
+      - auth
+    operationId: currentUser
+    summary: Get the current authenticated user
+    description: "Returns the account view plus the coarse capability projection. The authoritative per-atom projection is
+      GET /api/v1/me/permissions; this object only carries isInstanceAdmin / isInstanceSuper / workspaceAdminOf. The
+      retired role string is never returned (PLAN-0610 W3-2b decision #22)."
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Current user
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/AuthUser
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/auth/bootstrap-status:
+  get:
+    tags:
+      - auth
+    operationId: authBootstrapStatus
+    summary: Check whether the instance still needs bootstrap
+    security: []
+    responses:
+      "200":
+        description: Onboarding status {initialized} (always 200, ungated)
+/api/v1/auth/seed-status:
+  get:
+    tags:
+      - auth
+    operationId: authSeedStatus
+    summary: Read first-run content seed progress
+    description: "Read-only diagnostics for the grouped first-run content seed. The groups are independently retryable and a
+      pending group can be completed without restarting Control Plane. This route is ungated by authentication for the
+      same reason as bootstrap-status: it belongs to the first-run window before any usable account exists. It returns
+      status and bounded warning text only; no account credential or provider secret is exposed."
+    security: []
+    responses:
+      "200":
+        description: Current seed state, retry flag, per-group status and bounded warnings
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/SeedStatusResponse
+/api/v1/bootstrap/first-run-account:
+  post:
+    tags:
+      - auth
+    operationId: discloseFirstRunAccount
+    summary: Disclose the first-run administrator credential exactly once
+    description: |
+      D-1535 (task-5, formerly task-149): one-time disclosure of the first-run administrator
+      credential. POST only — a disclosure has a consuming side effect, so GET (and every other
+      method) is refused 405 instead of being reachable by prefetchers, proxies and access logs.
+      The local gate has four parts and each one closes the endpoint fail-closed (403
+      `FIRST_RUN_ACCOUNT_NOT_AVAILABLE`): the TCP peer address must be loopback; `Host` must name
+      a loopback host (`127.0.0.1` / `localhost` / `[::1]`); a present `Origin` must likewise be
+      an http(s) loopback origin (a browser request always carries one, so a cross-site page is
+      refused); and the instance must hold exactly one usable account (the seeded admin). With
+      `XIHE_ENV=prod` the endpoint is closed unconditionally. The endpoint sits inside the window
+      where no credential exists yet, so it cannot require a Bearer token.
+      The plaintext lives only in CP process memory for this boot, is returned exactly once and is
+      never logged. The second call answers 410 `FIRST_RUN_ACCOUNT_ALREADY_DISCLOSED` — the
+      "already initialized" marker — with no secret in the body. Path C (password pinned through
+      `XIHE_DEV_ADMIN_PASSWORD`, env or the .env chain) answers `state: operator-provided` with
+      `secret: null`: an operator secret is never echoed; recover or rotate it through
+      `POST /api/v1/users/{userId}/password-reset` (`cap:instance:admin`).
+    security: []
+    responses:
+      "200":
+        description: "generated-secret carries {value, issuedAt} exactly once; operator-provided carries secret: null and
+          source: env"
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/FirstRunAccountDisclosure
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+        description: FIRST_RUN_ACCOUNT_NOT_AVAILABLE — not this boot, cp.bootstrap.seed-admin off, the instance has another
+          account, a non-loopback peer/Host/Origin, or XIHE_ENV=prod
+      "405":
+        description: Only POST is served; GET and every other method are refused
+      "410":
+        $ref: ../components/common.yaml#/responses/Problem
+        description: FIRST_RUN_ACCOUNT_ALREADY_DISCLOSED — the plaintext was already handed out (or the account was rewritten)
+          in this boot; no secret is repeated
+/api/v1/bootstrap/first-run-account/status:
+  get:
+    tags:
+      - auth
+    operationId: firstRunAccountStatus
+    summary: Probe whether the first-run account is still pending acknowledgement
+    description: Non-consuming probe used by the entry guard and onboarding shell. This does not disclose or consume the
+      credential; it reports only whether a first-run acknowledgement is still pending. The same local gate as the
+      disclosure face applies (loopback peer, loopback Host, loopback Origin when present, and either a pending
+      first-run marker or a non-prod environment).
+    security: []
+    responses:
+      "200":
+        description: Pending acknowledgement flag
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/FirstRunAccountStatus
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+        description: FIRST_RUN_ACCOUNT_NOT_AVAILABLE — local-gate failure, or the endpoint is closed in prod without a pending
+          first-run marker
+      "405":
+        description: Only GET is served; every other method is refused
+/api/v1/bootstrap/first-run-account/acknowledge:
+  post:
+    tags:
+      - auth
+    operationId: acknowledgeFirstRunAccount
+    summary: End the first-run disclosure window without changing the credential
+    description: "Marks the first-run credential as acknowledged while keeping the credential file for local automation. The
+      password and account identity are unchanged. Repeating the call is idempotent and still answers 200; a local
+      caller with nothing pending receives `acknowledged: false`. The same local gate as the disclosure face applies."
+    security: []
+    responses:
+      "200":
+        description: Acknowledgement result
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/FirstRunAccountAcknowledgeResponse
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+        description: FIRST_RUN_ACCOUNT_NOT_AVAILABLE — local-gate failure, or the endpoint is closed in prod without a pending
+          first-run marker
+      "405":
+        description: Only POST is served; every other method is refused
+/api/v1/bootstrap/first-run-account/rewrite:
+  post:
+    tags:
+      - auth
+    operationId: rewriteFirstRunAccount
+    summary: Rewrite the first-run administrator username and password in place
+    description: |
+      D-1535 ④: the rewrite face carries `username?` + `password` only. `email` is not editable
+      here — sending it is refused 400 `INVALID_REQUEST`; a placeholder first-run email is changed
+      later through the admin surface. Same local gate as the disclosure endpoint (loopback peer,
+      loopback Host, loopback Origin when present, one usable account, prod closed). The new
+      password is stored as a hash only, and both token epochs are bumped in the same transaction
+      so every token minted for the previous credential stops working on its next use. The
+      disclosure window is single-shot per boot: a second rewrite answers 409
+      `FIRST_RUN_ACCOUNT_ALREADY_REWRITTEN`. Password length follows the registration bounds
+      (8–128); username follows the shared name rule (400 `INVALID_NAME_FORMAT`), and a taken
+      handle answers 409 `USERNAME_TAKEN`.
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/FirstRunAccountRewriteRequest
+    responses:
+      "200":
+        description: Rewritten; the one-time disclosure is now closed
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/FirstRunAccountRewriteResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+        description: INVALID_REQUEST (missing/oversized password, or an email field on this face) or INVALID_NAME_FORMAT
+          (username shape)
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+        description: FIRST_RUN_ACCOUNT_NOT_AVAILABLE — local gate failure, seed switched off, or the instance is no longer a
+          single-account first run
+      "405":
+        description: Only POST is served; GET and every other method are refused
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+        description: FIRST_RUN_ACCOUNT_ALREADY_REWRITTEN, or USERNAME_TAKEN
+/api/v1/bootstrap/first-run-provider/bind-agents:
+  post:
+    tags:
+      - auth
+    operationId: bindFirstRunProviderAgents
+    summary: Bind seeded first-run Agent subjects to the verified provider
+    description: |
+      Completes the first-run provider step after verification. The caller supplies only a
+      catalog provider id; no principal ids are accepted. CP resolves and updates only the
+      first-run seed Agent subjects created by the seed owner. A subject that already carries
+      both `defaultModelProvider` and `defaultModelName` is left unchanged. New bindings use the
+      provider catalog's default model. Repeating the call after every seed subject is bound
+      answers 200 with `updated: 0`.
+
+      Authorization is evaluated by CP, not by an admin role or capability atom: the current
+      instance-owner pointer is accepted, together with CP's earliest-created-account onboarding
+      fallback. Other authenticated callers answer 403 `NOT_INSTANCE_OWNER`.
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/FirstRunProviderBindingRequest
+    responses:
+      "200":
+        description: Binding result, including the number of seeded Agent subjects updated
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/FirstRunProviderBindingResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+        description: INVALID_REQUEST — the body must contain only providerId; an unsupported catalog provider is also refused here
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+        description: AUTHORIZATION_REQUIRED — no authenticated caller
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+        description: NOT_INSTANCE_OWNER — the caller is not the first-run instance owner
+      "405":
+        $ref: ../components/common.yaml#/responses/Problem
+        description: Only POST is served; every other method is refused
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+        description: FIRST_RUN_AGENT_BINDING_FAILED — the seeded subjects do not have a resolvable model intent and are not all
+          already bound
+/api/v1/oauth/sessions:
+  post:
+    tags:
+      - auth
+    operationId: startOAuthSession
+    summary: Start an OAuth session for a provider
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Created
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/oauth/callback:
+  get:
+    tags:
+      - auth
+    operationId: oauthCallback
+    summary: OAuth redirect callback
+    security: []
+    parameters:
+      - in: query
+        name: state
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: code
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: OK
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/oauth/revoke:
+  post:
+    tags:
+      - auth
+    operationId: revokeOAuthSession
+    summary: Revoke an OAuth session
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/OAuthBindingRequest
+    responses:
+      "200":
+        description: Revoked
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/StatusResponse
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/me/usage:
+  get:
+    tags:
+      - auth
+    operationId: getMyUsage
+    summary: Read the caller's authoritative multiuser usage (MULTIUSER-001)
+    description: "One principal usage document: workspaces, activeSessions, blobBytes and harnessImportBytes from the
+      authoritative tables, plus the configured limits. The principal is derived from the authenticated user; the caller
+      cannot choose another principal. 0 in any limit means unlimited."
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: The caller usage and limits
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/PrincipalUsageView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/instance/owner:
+  get:
+    tags:
+      - auth
+    operationId: getInstanceOwner
+    summary: Read the instance owner pointer (PLAN-0580)
+    description: "Any authenticated user. Returns ownerUserId/assignedAt/isCurrentUser; both owner fields are null when the
+      instance has no ADMIN yet (HTTP 200, never 404). The response MUST NOT carry username/email/name: the users
+      surface is ADMIN-only (PLAN-0581), so exposing the owner handle here would be an account-enumeration side
+      channel."
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: Instance owner view
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/InstanceOwnerView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+  put:
+    tags:
+      - auth
+    operationId: transferInstanceOwner
+    summary: Transfer instance ownership (PLAN-0580)
+    description: "Current owner only: an ADMIN who is not the owner gets 403 NOT_INSTANCE_OWNER. Body {targetUserId,
+      password, reason?}; the password is re-verified against the caller row (401 INVALID_CREDENTIALS, counted by the
+      PLAN-0558 lockout, no new counter). target must exist (404 USER_NOT_FOUND), be ACTIVE (409
+      OWNER_TARGET_UNAVAILABLE: a disabled account could never use the ownership and would leave the instance without a
+      usable super admin), not be soft-deleted (409 USER_DELETED) and hold the instance ADMIN capability — an
+      instance-scope ADMIN/SUPER_ADMIN role binding, never the legacy users.role column — else 409
+      OWNER_TARGET_NOT_ADMIN (PLAN-0610 T4.3). One transaction (lock order instance_owner -> users -> role_bindings):
+      instance lock -> owner/emergency gate -> target checks -> password -> binding handover (the incoming owner gets
+      SUPER_ADMIN, the outgoing owner is left on ADMIN) -> materialized atom reconciliation -> token_version bump ->
+      single-row UPDATE -> durable audit. Normal face audits instance_owner_transferred (detail from/to, never the
+      password) plus authorization_instance_super_admin_transferred. Emergency face (PLAN-0767 M1-5, spec §6 door 2 —
+      the pointer is empty because the first boot never assigned an owner or the DB was restored, or it points at an
+      account that is no longer usable because that account was manually disabled or soft-deleted outside the guarded
+      lifecycle): the caller must already hold cap:instance:admin at the URL layer, must send a non-blank reason (400
+      INVALID_REQUEST otherwise; at most 200 characters), and the pointer moves with
+      instance_owner_emergency_transferred (detail from=<none>|<uuid> to=… reason=…). The guarded lifecycle itself
+      cannot produce an unusable owner (the owner cannot be disabled, deleted or demoted and fk_instance_owner_user is
+      ON DELETE RESTRICT), so a non-owner ADMIN on a healthy pointer still gets 403 NOT_INSTANCE_OWNER. Any failure
+      rolls all of it back and the instance keeps at least one ACTIVE SUPER_ADMIN (409 LAST_SUPER_ADMIN if the
+      post-state would violate I5). The previous owner stays ADMIN. A lock wait over cp.lock-timeout-ms answers 503
+      OPERATION_LOCK_TIMEOUT."
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/InstanceOwnerTransferRequest
+    responses:
+      "200":
+        description: New owner view
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/InstanceOwnerView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "503":
+        $ref: ../components/common.yaml#/responses/Problem

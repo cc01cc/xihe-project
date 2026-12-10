@@ -1,0 +1,558 @@
+/api/v1/plugin-bindings:
+  get:
+    tags:
+      - plugin
+    operationId: listPluginBindings
+    summary: List the plugin bindings of the current workspace (PLAN-0691 T1.2)
+    description: "Workspace-scoped (X-Workspace-Id). D-66: every plugin route exists only while `cp.plugin.enabled=true`;
+      with the flag off these paths answer 404 as if the build had no plugin feature. A binding is one workspace's
+      decision to use one installed plugin version — the version row is pinned by (pluginId, digest) and the same plugin
+      may be bound by another workspace independently."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: state
+        required: false
+        schema:
+          type: string
+          enum:
+            - pending
+            - enabled
+            - degraded
+            - suspended
+            - disabled
+        description: Filter by the five-state vocabulary; omitted returns every state
+    responses:
+      "200":
+        description: Bindings of this workspace, oldest first
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plugin.yaml#/PluginBindingListResponse
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    tags:
+      - plugin
+    operationId: createPluginBinding
+    summary: Bind an installed plugin to the current workspace (PLAN-0691 T1.2)
+    description: "Validation order is fixed: workspace context (403 PLUGIN_GRANT_DENIED) → plugin installed (404
+      PLUGIN_NOT_FOUND) → duplicate (409 PLUGIN_CONFLICT) → grant shape (403 PLUGIN_GRANT_DENIED for a third-party
+      plugin without an explicit grant; 422 PLUGIN_MANIFEST_INVALID for an atom the manifest never requested). A builtin
+      plugin defaults to the workspace default atom set (`grantedAtoms` omitted ⇒ grant source `default`); a third-party
+      plugin must be granted explicitly. The initial state mirrors the plugin: a disabled plugin yields a `pending`
+      binding that cannot be attached to a session until both are enabled."
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/plugin.yaml#/PluginBindingCreateRequest
+    responses:
+      "201":
+        description: Created binding
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plugin.yaml#/PluginBindingView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "422":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/plugin-bindings/{bindingId}:
+  get:
+    tags:
+      - plugin
+    operationId: getPluginBinding
+    summary: Read one binding of the current workspace (PLAN-0691 T1.2)
+    description: A binding that belongs to another workspace answers 403 PLUGIN_GRANT_DENIED before existence is disclosed;
+      an unknown or malformed id answers 404 PLUGIN_NOT_FOUND.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: bindingId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: The binding
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plugin.yaml#/PluginBindingView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+  patch:
+    tags:
+      - plugin
+    operationId: updatePluginBinding
+    summary: Change a binding''s state or granted atoms (PLAN-0691 T1.2)
+    description: Only the operator half of the five-state machine is writable (`enabled`, `disabled`).
+      `pending`/`degraded`/`suspended` are CP-owned and answer 400 INVALID_REQUEST when written directly, as does a body
+      carrying neither field. Enabling a binding whose plugin is disabled answers 409 PLUGIN_CONFLICT — the caller must
+      enable the plugin first. An explicit grantedAtoms list is re-validated against the manifest (422
+      PLUGIN_MANIFEST_INVALID) and switches the grant source to `plugin_binding`.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: bindingId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/plugin.yaml#/PluginBindingUpdateRequest
+    responses:
+      "200":
+        description: Updated binding
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plugin.yaml#/PluginBindingView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "422":
+        $ref: ../components/common.yaml#/responses/Problem
+  delete:
+    tags:
+      - plugin
+    operationId: deletePluginBinding
+    summary: Remove a binding from the workspace (PLAN-0691 T1.2)
+    description: "Explicit removal: the session attachments of that binding cascade (DP-6), each deletion is audited, and
+      the plugin can be uninstalled afterwards. Until the last binding is gone, `DELETE /api/v1/plugins/{pluginId}`
+      keeps answering 409 PLUGIN_CONFLICT (D-65 ③). This is deliberately not a state flip — there is no `removed`
+      tombstone state."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: bindingId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "204":
+        description: Removed
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/plugin-bindings/{bindingId}/authorization:
+  get:
+    tags:
+      - plugin
+    operationId: getPluginBindingAuthorization
+    summary: Explain what a binding currently grants (PLAN-0691 T1.2)
+    description: 'Three sets: `requestedAtoms` come from the installed manifest, `grantedAtoms` from the binding row, and
+      `effectiveAtoms` is their intersection — an atom the manifest never asked for can never be effective. `sources`
+      attributes each effective atom to `default` (the builtin workspace default set) or `plugin_binding` (an explicit
+      grant), so "why does this plugin hold this atom" is answerable without reading the manifest. PLAN-0691 T1.3 is
+      delivered: binding write paths are gated by the plugin policy engine (missing `PLUGIN_BIND` answers `403
+      PLUGIN_GRANT_DENIED`); this read-only explanation endpoint stays authentication-only (workspace-scoped
+      disclosure).'
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: bindingId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Requested vs granted vs effective atoms
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plugin.yaml#/PluginAuthorizationSummary
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/sessions/{sessionId}/plugins:
+  get:
+    tags:
+      - plugin
+    operationId: listSessionPlugins
+    summary: List the plugin bindings attached to a session (PLAN-0691 T1.2)
+    description: Only active attachments are returned. Each row projects the frozen snapshot taken at attach time
+      (bindingId, pluginId, version, digest, state) plus its revision — the snapshot is what the running turn sees, so a
+      later binding edit does not rewrite history. A session in another workspace answers 404 PLUGIN_NOT_FOUND rather
+      than 403, so the route is not an existence oracle.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "200":
+        description: Active attachments
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plugin.yaml#/SessionPluginListResponse
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+  post:
+    tags:
+      - plugin
+    operationId: attachSessionPlugin
+    summary: Attach a binding to a session (PLAN-0691 T1.2)
+    description: Takes the snapshot server-side; the client sends only the binding id. Attaching an already-active pair is
+      idempotent and does not spend a revision (the running turn's snapshot did not move); re-attaching a detached pair
+      increments the revision. A `pending` or `disabled` binding answers 409 PLUGIN_CONFLICT. `catalogVersion` is the
+      per-session revision high-water mark today; T1.6 replaces it with the catalog sequence.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/plugin.yaml#/PluginAttachRequest
+    responses:
+      "201":
+        description: Attachment (created or unchanged)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plugin.yaml#/PluginAttachResult
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/sessions/{sessionId}/plugins/{bindingId}:
+  delete:
+    tags:
+      - plugin
+    operationId: detachSessionPlugin
+    summary: Detach a binding from a session (PLAN-0691 T1.2)
+    description: "Marks the attachment detached (detached_at); the binding itself and other sessions are untouched.
+      Idempotent: detaching a pair that is not attached answers 204 — the caller's intent already holds."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: bindingId
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      "204":
+        description: Detached (or already detached)
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/plugins:
+  get:
+    tags:
+      - plugin
+    operationId: listPlugins
+    summary: List installed plugins (PLAN-0691 T1.1)
+    description: "Catalog read face: one PluginView per installed plugin, current version only. `source` and `state` are
+      exact-match filters applied in the service — a value that matches nothing is a 200 with an empty list, never a
+      400, and an unknown value is not rejected either. D-66: every plugin route exists only while
+      `cp.plugin.enabled=true`; with the flag off these paths answer 404 as if the build had no plugin feature (never
+      400). Authorization in T1.1 is authentication-only (`isAuthenticated()`); the `plugin:manage` atom lands with
+      T1.3, so today every authenticated caller sees the same catalog."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: source
+        required: false
+        schema:
+          type: string
+          enum:
+            - builtin
+            - third-party
+        description: "Plugin source: builtin = packaged under plugins/official, third-party = plugins/local"
+      - in: query
+        name: state
+        required: false
+        schema:
+          type: string
+          enum:
+            - enabled
+            - disabled
+        description: Lifecycle state of the current version
+    responses:
+      "200":
+        description: Installed plugins
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plugin.yaml#/PluginListResponse
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/plugins/{pluginId}:
+  get:
+    tags:
+      - plugin
+    operationId: getPlugin
+    summary: Get one installed plugin (PLAN-0691 T1.1)
+    description: Current version of one plugin, projected from the stored manifest (the raw jsonb manifest never surfaces on
+      the wire). `digest` content-addresses the installed package, and a workspace binding is pinned to its (pluginId,
+      digest) pair. An id that is not installed answers 404 PLUGIN_NOT_FOUND.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: pluginId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: PluginView
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plugin.yaml#/PluginView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+  delete:
+    tags:
+      - plugin
+    operationId: uninstallPlugin
+    summary: Uninstall a plugin (PLAN-0691 T1.1)
+    description: "Deletes every stored version of the plugin. Refuses while any workspace binding still references it: 409
+      PLUGIN_CONFLICT names the binding count and requires deleting those bindings first (D-65 3 — no silent cascade, no
+      tombstone state). Not installed answers 404 PLUGIN_NOT_FOUND. Success is 204 with no body, and the removal is
+      audited as `plugin.uninstall`."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: pluginId
+        required: true
+        schema:
+          type: string
+    responses:
+      "204":
+        description: Uninstalled
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/plugins/install:
+  post:
+    tags:
+      - plugin
+    operationId: installPlugin
+    summary: Install a plugin package (PLAN-0691 T1.1)
+    description: "Resolves `packagePath` under the plugin package root (`cp.plugin.package-root`, default `plugins`; the
+      path must stay inside it), validates `manifest.json` and stores the version row. The installed version becomes
+      current but stays `disabled` — install never auto-enables in T1.1. Conflicts: the same digest again is 409
+      PLUGIN_DIGEST_EXISTS; installing a second version of an already installed plugin is 409 PLUGIN_CONFLICT, because
+      install must not replace a version (upgrade is the only replacement path). A blank packagePath is 400
+      INVALID_REQUEST; a path outside the root, a missing directory or manifest, an unreadable manifest and every
+      manifest validation failure are 422 PLUGIN_MANIFEST_INVALID. Audited as `plugin.install`."
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/plugin.yaml#/PluginPackageRequest
+    responses:
+      "201":
+        description: Installed (PluginView, state=disabled)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plugin.yaml#/PluginView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "422":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/plugins/{pluginId}/upgrade:
+  post:
+    tags:
+      - plugin
+    operationId: upgradePlugin
+    summary: Upgrade a plugin to a newer version (PLAN-0691 T1.1)
+    description: "Installs a newer version of the same plugin and makes it current; the previous version row stays in the
+      catalog (so bindings pinned to the old digest are not rewritten). The package must name the same plugin id as the
+      route, keep the installed source, and carry a strictly newer version — all three answer 422
+      PLUGIN_MANIFEST_INVALID, the same code package validation uses, so a client cannot distinguish them from a
+      malformed package. Unknown plugin: 404 PLUGIN_NOT_FOUND. Same digest again: 409 PLUGIN_DIGEST_EXISTS. Blank
+      packagePath: 400 INVALID_REQUEST. Audited as `plugin.upgrade`."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: pluginId
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/plugin.yaml#/PluginPackageRequest
+    responses:
+      "200":
+        description: Upgraded (PluginView of the new current version)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plugin.yaml#/PluginView
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        $ref: ../components/common.yaml#/responses/Problem
+      "422":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/plugins/{pluginId}/enable:
+  post:
+    tags:
+      - plugin
+    operationId: enablePlugin
+    summary: Enable a plugin (PLAN-0691 T1.1)
+    description: "Flips the current version to `enabled`. This is the plugin-level switch only: whether a workspace or
+      session may actually invoke the plugin is decided by its binding (`state` plus `grantedAtoms`), so enabling a
+      plugin widens no binding. Unknown plugin: 404 PLUGIN_NOT_FOUND. Idempotent — enabling an already enabled plugin
+      answers 200 with the same view. Audited as `plugin.enable`."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: pluginId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Enabled (PluginView)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plugin.yaml#/PluginView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/plugins/{pluginId}/disable:
+  post:
+    tags:
+      - plugin
+    operationId: disablePlugin
+    summary: Disable a plugin (PLAN-0691 T1.1)
+    description: "Flips the current version to `disabled`. Existing bindings keep their rows, but a disabled plugin cannot
+      be invoked (the binding side reports 409 while attaching one, and the data plane refuses its tokens), so this is
+      the kill switch for a suspect package. Unknown plugin: 404 PLUGIN_NOT_FOUND. Idempotent. Audited as
+      `plugin.disable`."
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: pluginId
+        required: true
+        schema:
+          type: string
+    responses:
+      "200":
+        description: Disabled (PluginView)
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/plugin.yaml#/PluginView
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem

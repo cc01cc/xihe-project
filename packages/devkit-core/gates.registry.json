@@ -1,8 +1,8 @@
 {
   "schema": "devkit-gates/2",
   "meta": {
-    "task": "task-1146",
-    "source": "A03-xihe/mise.toml 与 A03-xihe/packages/xhkit/src/gates（迁移后一次性抽取）",
+    "task": "task-2270",
+    "source": "A03-xihe/mise.toml 与 A03-xihe/packages/xhkit/src/gates（Wave 1 收敛：14 道 P0 + 4 组 CI/按需合并门）",
     "singleSource": "xhkit gate 的门清单=本文件 gates[] 派生；新增门只改本文件（外加 xhkit 注册）",
     "executorKinds": {
       "script": "node <file> <args>；file 相对 one 工作区根（与 owner 同口径），必须存在",
@@ -17,50 +17,6 @@
     "pathBase": "executor.file 相对 one 工作区根，与 owner 字段同口径"
   },
   "gates": [
-    {
-      "id": "check:openapi",
-      "category": "infra",
-      "since": "task-313",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/validate-openapi.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/validate-openapi.mts",
-      "aggregate": false
-    },
-    {
-      "id": "check:api-docs",
-      "category": "docs",
-      "since": "task-237",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/gen-api-docs.mts",
-        "args": ["--check"]
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/gen-api-docs.mts --check"
-    },
-    {
-      "id": "lint:links",
-      "category": "docs",
-      "since": "task-313",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-doc-links-entry.sh",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/mise/run-posix.mts packages/xhkit/src/gates/check-doc-links-entry.sh .",
-      "aggregate": false
-    },
     {
       "id": "lint:ui",
       "category": "language",
@@ -98,25 +54,6 @@
         "uv run mypy src/",
         "node ../../packages/xhkit/src/gates/file-size-shared.mts --config ../../packages/xhkit/src/gates/length-gates.config.json --profile agent"
       ]
-    },
-    {
-      "id": "check:provider-egress",
-      "category": "security",
-      "since": "task-1736",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": "packages/agent",
-      "executor": {
-        "kind": "tool",
-        "file": "A03-xihe/packages/agent/pyproject.toml",
-        "args": [
-          "pytest",
-          "-q",
-          "tests/unit/test_provider_egress_boundary.py"
-        ]
-      },
-      "mode": "enforce",
-      "command": "uv run pytest -q tests/unit/test_provider_egress_boundary.py",
-      "aggregate": true
     },
     {
       "id": "lint:cp",
@@ -158,34 +95,6 @@
       ]
     },
     {
-      "id": "lint:log-secrets",
-      "category": "language",
-      "since": "task-174",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/scan-log-secrets.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/scan-log-secrets.mts"
-    },
-    {
-      "id": "lint:i18n",
-      "category": "i18n",
-      "since": "task-96",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/i18n-scan.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/i18n-scan.mts"
-    },
-    {
       "id": "lint:scripts",
       "category": "language",
       "since": "task-59",
@@ -201,7 +110,48 @@
         ]
       },
       "mode": "enforce",
-      "command": "node packages/ui/node_modules/oxlint/bin/oxlint packages/xhkit/src packages/xihe-cli packages/pkg"
+      "command": "node packages/ui/node_modules/oxlint/bin/oxlint packages/xhkit/src packages/xihe-cli packages/pkg && node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/src -c .oxlintrc.json -D no-console && node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/test packages/devkit-core/scripts -c .oxlintrc.json",
+      "commands": [
+        "node packages/ui/node_modules/oxlint/bin/oxlint packages/xhkit/src packages/xihe-cli packages/pkg",
+        "node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/src -c .oxlintrc.json -D no-console",
+        "node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/test packages/devkit-core/scripts -c .oxlintrc.json"
+      ]
+    },
+    {
+      "id": "check:types",
+      "category": "process",
+      "since": "fe0f5e05c",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "package-script",
+        "file": "A03-xihe/packages/ui/package.json",
+        "args": [
+          "typecheck",
+          "typecheck:e2e"
+        ]
+      },
+      "mode": "enforce",
+      "command": "pnpm --dir packages/ui run typecheck && pnpm --dir packages/ui run typecheck:e2e && node packages/xhkit/src/gates/check-api-types-drift.mts --worktree",
+      "commands": [
+        "pnpm --dir packages/ui run typecheck",
+        "pnpm --dir packages/ui run typecheck:e2e",
+        "node packages/xhkit/src/gates/check-api-types-drift.mts --worktree"
+      ]
+    },
+    {
+      "id": "check:openapi",
+      "category": "infra",
+      "since": "task-313",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/packages/xhkit/src/gates/validate-openapi.mts",
+        "args": []
+      },
+      "mode": "enforce",
+      "command": "node packages/xhkit/src/gates/validate-openapi.mts"
     },
     {
       "id": "check:config-schema",
@@ -217,141 +167,25 @@
         ]
       },
       "mode": "enforce",
-      "command": "node packages/ui/scripts/gen-config-schema.mjs --check && node packages/ui/scripts/gen-mock-schema-catalog.mjs --check",
+      "command": "node packages/ui/scripts/gen-config-schema.mjs --check"
+    },
+    {
+      "id": "check:migrations",
+      "category": "infra",
+      "since": "task-134",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-migration-numbers.mts",
+        "args": []
+      },
+      "mode": "enforce",
+      "command": "node packages/xhkit/src/gates/check-migration-numbers.mts && node packages/xhkit/src/gates/check-migration-immutability.mts",
       "commands": [
-        "node packages/ui/scripts/gen-config-schema.mjs --check",
-        "node packages/ui/scripts/gen-mock-schema-catalog.mjs --check"
+        "node packages/xhkit/src/gates/check-migration-numbers.mts",
+        "node packages/xhkit/src/gates/check-migration-immutability.mts"
       ]
-    },
-    {
-      "id": "lint:e2e",
-      "category": "language",
-      "since": "task-66",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/run-e2e-static-gates.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/run-e2e-static-gates.mts"
-    },
-    {
-      "id": "check:lint-warnings",
-      "category": "ui",
-      "since": "task-120",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/ui/scripts/check-lint-warnings.mjs",
-        "args": [
-          "--enforce"
-        ]
-      },
-      "mode": "enforce",
-      "command": "node packages/ui/scripts/check-lint-warnings.mjs --enforce"
-    },
-    {
-      "id": "check:ui-copy",
-      "category": "ui",
-      "since": "task-172",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-ui-copy.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-ui-copy.mts"
-    },
-    {
-      "id": "check:i18n-fixture-copies",
-      "category": "i18n",
-      "since": "task-318",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-i18n-fixture-copies.mts",
-        "args": [
-          "--report-only"
-        ]
-      },
-      "mode": "report-only",
-      "command": "node packages/xhkit/src/gates/check-i18n-fixture-copies.mts --report-only"
-    },
-    {
-      "id": "check:dev-i18n-drift",
-      "category": "i18n",
-      "since": "task-73",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-dev-i18n-drift.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-dev-i18n-drift.mts"
-    },
-    {
-      "id": "check:form-validation",
-      "category": "ui",
-      "since": "task-927",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/ui/scripts/check-form-validation.mjs",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/ui/scripts/check-form-validation.mjs"
-    },
-    {
-      "id": "check:atom-display",
-      "category": "ui",
-      "since": "task-949",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/ui/scripts/check-atom-display.mjs",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/ui/scripts/check-atom-display.mjs"
-    },
-    {
-      "id": "check:filetree-ia",
-      "category": "ui",
-      "since": "task-939",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/ui/scripts/check-filetree-ia.mjs",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/ui/scripts/check-filetree-ia.mjs"
-    },
-    {
-      "id": "check:md-tables",
-      "category": "docs",
-      "since": "task-1184",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": "{{config_root}}",
-      "executor": {
-        "kind": "tool",
-        "file": "A03-xihe/mise.toml",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "'node packages/xhkit/src/checks/markdown/tables.mts --enforce docs spec'"
     },
     {
       "id": "check:ports",
@@ -370,391 +204,36 @@
       "command": "node packages/xhkit/src/gates/check-ports-parity.mts --require-mirror"
     },
     {
-      "id": "check:migrations",
-      "category": "infra",
-      "since": "task-134",
+      "id": "lint:log-secrets",
+      "category": "security",
+      "since": "task-174",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-migration-numbers.mts",
+        "file": "A03-xihe/packages/xhkit/src/gates/scan-log-secrets.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-migration-numbers.mts"
+      "command": "node packages/xhkit/src/gates/scan-log-secrets.mts"
     },
     {
-      "id": "check:migration-immutability",
-      "category": "infra",
-      "since": "task-842",
+      "id": "check:provider-egress",
+      "category": "security",
+      "since": "task-1736",
       "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-migration-immutability.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-migration-immutability.mts"
-    },
-    {
-      "id": "check:md-emphasis",
-      "category": "docs",
-      "since": "task-1190",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": "{{config_root}}",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/checks/markdown/emphasis.mts",
-        "args": [
-          "--no-default",
-          "--path",
-          "docs",
-          "--path",
-          "spec"
-        ]
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/checks/markdown/emphasis.mts --no-default --path docs --path spec"
-    },
-    {
-      "id": "check:terms",
-      "category": "docs",
-      "since": "task-1190",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": "{{config_root}}",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-terminology-identifiers.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-terminology-identifiers.mts"
-    },
-    {
-      "id": "check:types",
-      "category": "process",
-      "since": "fe0f5e05c",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "package-script",
-        "file": "A03-xihe/packages/ui/package.json",
-        "args": [
-          "typecheck",
-          "typecheck:e2e"
-        ]
-      },
-      "mode": "enforce",
-      "command": "pnpm --dir packages/ui run typecheck && pnpm --dir packages/ui run typecheck:e2e",
-      "commands": [
-        "pnpm --dir packages/ui run typecheck",
-        "pnpm --dir packages/ui run typecheck:e2e"
-      ]
-    },
-    {
-      "id": "check:commit-msg",
-      "category": "docs",
-      "since": "task-313",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-commit-msg.mts",
-        "args": [
-          "--range",
-          "a632de77..HEAD",
-          "--enforce"
-        ]
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-commit-msg.mts --range a632de77..HEAD --enforce"
-    },
-    {
-      "id": "check:event-keys",
-      "category": "process",
-      "since": "f228c5ee9",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-event-keys.mts",
-        "args": [
-          "--report-only"
-        ]
-      },
-      "mode": "report-only",
-      "command": "node packages/xhkit/src/gates/check-event-keys.mts --report-only"
-    },
-    {
-      "id": "check:a11y-refs",
-      "category": "ui",
-      "since": "16a99e508",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-a11y-refs.mts",
-        "args": [
-          "--report-only"
-        ]
-      },
-      "mode": "report-only",
-      "command": "node packages/xhkit/src/gates/check-a11y-refs.mts --report-only"
-    },
-    {
-      "id": "check:spawn-hide",
-      "category": "ui",
-      "since": "task-890",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/vendored/spawn-hide-lint.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/vendored/spawn-hide-lint.mts"
-    },
-    {
-      "id": "check:e2e-evidence-path",
-      "category": "ui",
-      "since": "task-892",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/vendored/e2e-evidence-path-lint.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/vendored/e2e-evidence-path-lint.mts"
-    },
-    {
-      "id": "check:doc-count-claims",
-      "category": "docs",
-      "since": "task-898",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/vendored/check-doc-count-claims.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/vendored/check-doc-count-claims.mts"
-    },
-    {
-      "id": "check:route-registry",
-      "category": "docs",
-      "since": "task-926",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/ui/scripts/check-route-registry.mjs",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/ui/scripts/check-route-registry.mjs"
-    },
-    {
-      "id": "check:select-hygiene",
-      "category": "ui",
-      "since": "task-926",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/ui/scripts/check-select-hygiene.mjs",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/ui/scripts/check-select-hygiene.mjs"
-    },
-    {
-      "id": "check-session-shell",
-      "category": "ui",
-      "since": "task-934",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/ui/scripts/check-session-shell.mjs",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/ui/scripts/check-session-shell.mjs"
-    },
-    {
-      "id": "check-write-invalidate",
-      "category": "ui",
-      "since": "task-937",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/ui/scripts/check-write-invalidate.mjs",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/ui/scripts/check-write-invalidate.mjs"
-    },
-    {
-      "id": "check-spring-ctor",
-      "category": "process",
-      "since": "task-720",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-spring-ctor-injection.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-spring-ctor-injection.mts"
-    },
-    {
-      "id": "check:a11y-name-snapshot",
-      "category": "ui",
-      "since": "task-952",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/vendored/check-a11y-name-snapshot.mts",
-        "args": [
-          "--check"
-        ]
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/vendored/check-a11y-name-snapshot.mts --check"
-    },
-    {
-      "id": "check:e2e-agent-names",
-      "category": "ui",
-      "since": "task-952",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/vendored/check-e2e-agent-names.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/vendored/check-e2e-agent-names.mts"
-    },
-    {
-      "id": "check:visual-await",
-      "category": "ui",
-      "since": "task-952",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/vendored/check-visual-await.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/vendored/check-visual-await.mts"
-    },
-    {
-      "id": "check:atom-evaluated",
-      "category": "ui",
-      "since": "task-968",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/vendored/check-atom-evaluated.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/vendored/check-atom-evaluated.mts"
-    },
-    {
-      "id": "check:length-gates",
-      "category": "infra",
-      "since": "task-1043",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-length-gates.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-length-gates.mts"
-    },
-    {
-      "id": "check:api-types-drift",
-      "category": "infra",
-      "since": "task-1276",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-api-types-drift.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-api-types-drift.mts",
-      "commands": [
-        "node packages/xhkit/src/gates/check-api-types-drift.mts"
-      ]
-    },
-    {
-      "id": "check:baseline-schema",
-      "category": "infra",
-      "since": "task-1144",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-baseline-schema.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-baseline-schema.mts"
-    },
-    {
-      "id": "lint:devkit",
-      "category": "devkit",
-      "since": "task-1181",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
+      "dir": "packages/agent",
       "executor": {
         "kind": "tool",
-        "file": "A03-xihe/.oxlintrc.json",
+        "file": "A03-xihe/packages/agent/pyproject.toml",
         "args": [
-          "packages/devkit-core/src",
-          "-D",
-          "no-console"
+          "pytest",
+          "-q",
+          "tests/unit/test_provider_egress_boundary.py"
         ]
       },
       "mode": "enforce",
-      "command": "node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/src -c .oxlintrc.json -D no-console && node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/test packages/devkit-core/scripts -c .oxlintrc.json",
-      "commands": [
-        "node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/src -c .oxlintrc.json -D no-console",
-        "node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/test packages/devkit-core/scripts -c .oxlintrc.json"
-      ]
-    },
-    {
-      "id": "check:md-width",
-      "category": "docs",
-      "since": "task-1208",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/checks/markdown/width.mts",
-        "args": [
-          "--enforce"
-        ]
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/checks/markdown/width.mts --enforce",
-      "addedBy": "task-1146 要求 5（吸收 task-1226：让 task-1208 的行宽门从孤儿变有执行者）"
+      "command": "uv run pytest -q tests/unit/test_provider_egress_boundary.py"
     },
     {
       "id": "check:authz-snapshot-sync",
@@ -768,8 +247,7 @@
         "args": []
       },
       "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-authz-snapshot-sync.mts",
-      "addedBy": "task-1236 (card B: 三源快照强制同批 + 结构门)"
+      "command": "node packages/xhkit/src/gates/check-authz-snapshot-sync.mts"
     },
     {
       "id": "check:context-cache-key",
@@ -785,68 +263,82 @@
         ]
       },
       "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-context-cache-key-annotations.mts --check",
-      "addedBy": "task-1303 (基线补 1 行 + 从零执行者接进 lint 聚合；生成器同脚本 --write，聚合只跑 --check)"
+      "command": "node packages/xhkit/src/gates/check-context-cache-key-annotations.mts --check"
     },
     {
-      "id": "check:deps-cooldown",
-      "category": "deps",
-      "since": "task-1344",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": "{{config_root}}",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/vendored/check-deps-cooldown.mts",
-        "args": []
-      },
-      "mode": "report-only",
-      "command": "node packages/xhkit/src/gates/vendored/check-deps-cooldown.mts",
-      "addedBy": "task-1344 (四生态 48h 冷却：pnpm/uv 走原生配置，cargo/maven 走本门；默认不触网，--live 才查 crates.io / Maven Central)"
-    },
-    {
-      "id": "check:swallowed-error",
-      "category": "process",
-      "since": "task-1347",
+      "id": "check:docs",
+      "category": "docs",
+      "since": "task-2270",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
         "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-swallowed-error.mts",
-        "args": []
-      },
-      "mode": "report-only",
-      "command": "node packages/xhkit/src/gates/check-swallowed-error.mts",
-      "addedBy": "task-1347 (门在但没接线→接进 registry；report-only 暂不 enforce，待 1351 清 2 OVER+1 STALE 后转 enforce)"
-    },
-    {
-      "id": "check:agent-import-boundary",
-      "category": "process",
-      "since": "task-1347",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/vendored/check-agent-import-boundary.mts",
-        "args": []
-      },
-      "mode": "report-only",
-      "command": "node packages/xhkit/src/gates/vendored/check-agent-import-boundary.mts",
-      "addedBy": "task-1347 (门在但没接线→接进 registry；report-only 暂不 enforce，待 1351 清 findings=3 后转 enforce)"
-    },
-    {
-      "id": "check:test-budget",
-      "category": "process",
-      "since": "task-2109",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-test-budget.mts",
+        "file": "A03-xihe/packages/xhkit/src/gates/run-docs-gates.mts",
         "args": []
       },
       "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-test-budget.mts",
-      "addedBy": "task-2109 (读取既有结果文件校验时长；无产物时 NOT_EVALUATED，里程碑用 --require-artifacts)"
+      "aggregate": false,
+      "command": "node packages/xhkit/src/gates/run-docs-gates.mts"
+    },
+    {
+      "id": "check:ui-hygiene",
+      "category": "ui",
+      "since": "task-2270",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/packages/xhkit/src/gates/run-ui-hygiene-gates.mts",
+        "args": []
+      },
+      "mode": "enforce",
+      "aggregate": false,
+      "command": "node packages/xhkit/src/gates/run-ui-hygiene-gates.mts"
+    },
+    {
+      "id": "lint:e2e",
+      "category": "language",
+      "since": "task-66",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/packages/xhkit/src/gates/run-e2e-static-gates.mts",
+        "args": []
+      },
+      "mode": "enforce",
+      "aggregate": false,
+      "command": "node packages/xhkit/src/gates/run-e2e-static-gates.mts"
+    },
+    {
+      "id": "check:arch-ci",
+      "category": "process",
+      "since": "task-2270",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/packages/xhkit/src/gates/run-arch-ci-gates.mts",
+        "args": []
+      },
+      "mode": "enforce",
+      "aggregate": false,
+      "command": "node packages/xhkit/src/gates/run-arch-ci-gates.mts"
+    },
+    {
+      "id": "check:api-types-drift",
+      "category": "infra",
+      "since": "task-242",
+      "miseFile": "A03-xihe/mise.toml",
+      "dir": ".",
+      "executor": {
+        "kind": "script",
+        "file": "A03-xihe/packages/xhkit/src/gates/check-api-types-drift.mts",
+        "args": []
+      },
+      "mode": "enforce",
+      "aggregate": false,
+      "command": "node packages/xhkit/src/gates/check-api-types-drift.mts"
     }
   ]
 }

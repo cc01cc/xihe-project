@@ -1,0 +1,640 @@
+ScratchpadNotebookView:
+  type: object
+  additionalProperties: false
+  description: One independent notebook's metadata and text statistics; the body lives on read/export.
+  required:
+    - id
+    - containerId
+    - title
+    - ownerPrincipalType
+    - ownerPrincipalId
+    - homeScope
+    - revision
+    - ttlDays
+    - expiresAt
+    - archivedAt
+    - createdAt
+    - updatedAt
+    - stats
+    - readable
+  properties:
+    id:
+      type: string
+      format: uuid
+    containerId:
+      type: string
+      format: uuid
+    title:
+      type: string
+      minLength: 1
+      maxLength: 200
+    ownerPrincipalType:
+      type: string
+      enum:
+        - user
+        - agent_principal
+    ownerPrincipalId:
+      type: string
+      format: uuid
+    homeScope:
+      type: string
+      enum:
+        - instance
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    ttlDays:
+      type: integer
+      enum:
+        - 3
+        - 7
+        - 14
+    expiresAt:
+      type: string
+      format: date-time
+    archivedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    stats:
+      $ref: "#/ScratchpadNotebookStats"
+    readable:
+      type: boolean
+      description: false when archived or past TTL.
+ScratchpadNotebookList:
+  type: object
+  additionalProperties: false
+  description: One owner-private container and its notebooks.
+  required:
+    - containerId
+    - ownerPrincipalType
+    - ownerPrincipalId
+    - homeScope
+    - notebooks
+  properties:
+    containerId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: null before the owner has created any notebook.
+    ownerPrincipalType:
+      type:
+        - string
+        - "null"
+      enum:
+        - user
+        - agent_principal
+        - null
+    ownerPrincipalId:
+      type:
+        - string
+        - "null"
+      format: uuid
+    homeScope:
+      type: string
+      enum:
+        - instance
+    notebooks:
+      type: array
+      items:
+        $ref: "#/ScratchpadNotebookView"
+ScratchpadNotebookStats:
+  type: object
+  additionalProperties: false
+  required:
+    - lines
+    - nonEmptyLines
+    - paragraphs
+    - codePoints
+    - utf8Bytes
+  properties:
+    lines:
+      type: integer
+      minimum: 0
+    nonEmptyLines:
+      type: integer
+      minimum: 0
+    paragraphs:
+      type: integer
+      minimum: 0
+    codePoints:
+      type: integer
+      minimum: 0
+    utf8Bytes:
+      type: integer
+      minimum: 0
+ScratchpadNotebookExport:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - containerId
+    - title
+    - ownerPrincipalType
+    - ownerPrincipalId
+    - homeScope
+    - revision
+    - ttlDays
+    - expiresAt
+    - archivedAt
+    - createdAt
+    - updatedAt
+    - stats
+    - readable
+    - bodyMarkdown
+    - source
+  properties:
+    id:
+      type: string
+      format: uuid
+    containerId:
+      type: string
+      format: uuid
+    title:
+      type: string
+      minLength: 1
+      maxLength: 200
+    ownerPrincipalType:
+      type: string
+      enum:
+        - user
+        - agent_principal
+    ownerPrincipalId:
+      type: string
+      format: uuid
+    homeScope:
+      type: string
+      enum:
+        - instance
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    ttlDays:
+      type: integer
+      enum:
+        - 3
+        - 7
+        - 14
+    expiresAt:
+      type: string
+      format: date-time
+    archivedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    stats:
+      $ref: "#/ScratchpadNotebookStats"
+    readable:
+      type: boolean
+    bodyMarkdown:
+      type: string
+    source:
+      type: string
+      enum:
+        - notebook.export
+        - notebook.admin_read
+ScratchpadNotebookCursor:
+  type: object
+  additionalProperties: false
+  required:
+    - revision
+    - nextLine
+  properties:
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    nextLine:
+      type: integer
+      minimum: 1
+    nextParagraph:
+      type: integer
+      minimum: 1
+      description: Present only for the paragraphs mode.
+ScratchpadNotebookRead:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - containerId
+    - title
+    - ownerPrincipalType
+    - ownerPrincipalId
+    - homeScope
+    - revision
+    - ttlDays
+    - expiresAt
+    - archivedAt
+    - createdAt
+    - updatedAt
+    - stats
+    - readable
+    - mode
+    - truncated
+    - sampled
+    - cursor
+    - source
+  properties:
+    id:
+      type: string
+      format: uuid
+    containerId:
+      type: string
+      format: uuid
+    title:
+      type: string
+      minLength: 1
+      maxLength: 200
+    ownerPrincipalType:
+      type: string
+      enum:
+        - user
+        - agent_principal
+    ownerPrincipalId:
+      type: string
+      format: uuid
+    homeScope:
+      type: string
+      enum:
+        - instance
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    ttlDays:
+      type: integer
+      enum:
+        - 3
+        - 7
+        - 14
+    expiresAt:
+      type: string
+      format: date-time
+    archivedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    stats:
+      $ref: "#/ScratchpadNotebookStats"
+    readable:
+      type: boolean
+    text:
+      type: string
+      description: Present for lines, paragraphs, skip_empty and sampled modes.
+    fromLine:
+      type: integer
+      minimum: 0
+    toLine:
+      type: integer
+      minimum: 0
+    fromParagraph:
+      type: integer
+      minimum: 0
+    toParagraph:
+      type: integer
+      minimum: 0
+    hits:
+      type: array
+      description: Present for search mode only.
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - line
+          - text
+        properties:
+          line:
+            type: integer
+            minimum: 1
+          text:
+            type: string
+    mode:
+      type: string
+      enum:
+        - lines
+        - paragraphs
+        - skip_empty
+        - sampled
+        - search
+    truncated:
+      type: boolean
+    sampled:
+      type: boolean
+    cursor:
+      $ref: "#/ScratchpadNotebookCursor"
+    source:
+      type: string
+      enum:
+        - notebook.read
+        - notebook.search
+ScratchpadNotebookDisclosureView:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - containerId
+    - title
+    - ownerPrincipalType
+    - ownerPrincipalId
+    - homeScope
+    - revision
+    - ttlDays
+    - expiresAt
+    - archivedAt
+    - createdAt
+    - updatedAt
+    - stats
+    - readable
+    - bodyMarkdown
+    - masked
+    - maskedReason
+  description: |
+    Disclosure-gated read of another user's notebook. A visible notebook carries the export
+    body; a masked notebook carries `bodyMarkdown=""`, zeroed stats and a stable reason.
+  properties:
+    id:
+      type: string
+      format: uuid
+    containerId:
+      type: string
+      format: uuid
+    title:
+      type: string
+      minLength: 1
+      maxLength: 200
+    ownerPrincipalType:
+      type: string
+      enum:
+        - user
+        - agent_principal
+    ownerPrincipalId:
+      type: string
+      format: uuid
+    homeScope:
+      type: string
+      enum:
+        - instance
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    ttlDays:
+      type: integer
+      enum:
+        - 3
+        - 7
+        - 14
+    expiresAt:
+      type: string
+      format: date-time
+    archivedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    stats:
+      $ref: "#/ScratchpadNotebookStats"
+    readable:
+      type: boolean
+    bodyMarkdown:
+      type: string
+    source:
+      type:
+        - string
+        - "null"
+      enum:
+        - notebook.export
+        - null
+    masked:
+      type: boolean
+    maskedReason:
+      type:
+        - string
+        - "null"
+      enum:
+        - owner_metadata_only
+        - owner_content_with_consent
+        - break_glass_only
+        - owner_content_forbidden
+        - null
+    status:
+      $ref: "#/ScratchpadNotebookStats"
+      description: Masked branch only; all counters are zero because they derive from the body.
+ScratchpadNotebookCreateRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - title
+    - operationKey
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 200
+    body:
+      type: string
+    ttlDays:
+      type: integer
+      enum:
+        - 3
+        - 7
+        - 14
+    operationKey:
+      type: string
+      minLength: 1
+      maxLength: 128
+ScratchpadNotebookSaveRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - revision
+    - operationKey
+  properties:
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    operationKey:
+      type: string
+      minLength: 1
+      maxLength: 128
+    title:
+      type: string
+      minLength: 1
+      maxLength: 200
+    body:
+      type: string
+    ttlDays:
+      type: integer
+      enum:
+        - 3
+        - 7
+        - 14
+ScratchpadNotebookAppendRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - revision
+    - operationKey
+    - body
+  properties:
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    operationKey:
+      type: string
+      minLength: 1
+      maxLength: 128
+    body:
+      type: string
+      minLength: 1
+    ttlDays:
+      type: integer
+      enum:
+        - 3
+        - 7
+        - 14
+ScratchpadNotebookReplaceRangeRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - revision
+    - operationKey
+    - startLine
+    - endLine
+  properties:
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    operationKey:
+      type: string
+      minLength: 1
+      maxLength: 128
+    startLine:
+      type: integer
+      minimum: 1
+    endLine:
+      type: integer
+      minimum: 0
+    body:
+      type: string
+    ttlDays:
+      type: integer
+      enum:
+        - 3
+        - 7
+        - 14
+ScratchpadNotebookClearRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - revision
+    - operationKey
+  properties:
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    operationKey:
+      type: string
+      minLength: 1
+      maxLength: 128
+    ttlDays:
+      type: integer
+      enum:
+        - 3
+        - 7
+        - 14
+ScratchpadNotebookArchiveRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - revision
+    - operationKey
+  properties:
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    operationKey:
+      type: string
+      minLength: 1
+      maxLength: 128
+ScratchpadNotebookRestoreRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - revision
+    - operationKey
+  properties:
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    operationKey:
+      type: string
+      minLength: 1
+      maxLength: 128
+    ttlDays:
+      type: integer
+      enum:
+        - 3
+        - 7
+        - 14
+ScratchpadNotebookImportRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - revision
+    - operationKey
+    - fileId
+  properties:
+    revision:
+      type: integer
+      format: int64
+      minimum: 0
+    operationKey:
+      type: string
+      minLength: 1
+      maxLength: 128
+    fileId:
+      type: string
+      minLength: 1
+    ttlDays:
+      type: integer
+      enum:
+        - 3
+        - 7
+        - 14

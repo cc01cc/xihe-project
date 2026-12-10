@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xihe.local/spec/protocol/event-stream.schema.json",
+  "title": "Xihe Session SSE Event Payload Contract",
+  "description": "Single-source JSON Schema for session-level SSE event payloads across Agent (Python), Control Plane (Java), and WebUI (TypeScript). Event keys stay governed by EventKeys.*.",
+  "type": "object",
+  "oneOf": [
+    { "$ref": "#/$defs/token" },
+    { "$ref": "#/$defs/tool_call" },
+    { "$ref": "#/$defs/tool_result" },
+    { "$ref": "#/$defs/approval_request" },
+    { "$ref": "#/$defs/approval_decided" },
+    { "$ref": "#/$defs/derived_state_changed" },
+    { "$ref": "#/$defs/status" },
+    { "$ref": "#/$defs/usage" },
+    { "$ref": "#/$defs/llm_usage" },
+    { "$ref": "#/$defs/transport_progress" },
+    { "$ref": "#/$defs/transport_attempt" },
+    { "$ref": "#/$defs/error" },
+    { "$ref": "#/$defs/done" }
+  ],
+  "$defs": {
+    "token": {
+      "type": "object",
+      "required": ["content"],
+      "additionalProperties": true,
+      "properties": {
+        "type": { "const": "token" },
+        "content": { "type": "string" },
+        "hint": { "type": ["string", "null"], "enum": ["text", "reasoning", null] },
+        "run_id": { "type": ["string", "null"] },
+        "runId": { "type": ["string", "null"] }
+      }
+    },
+    "tool_call": {
+      "type": "object",
+      "required": ["tool", "toolCallId"],
+      "additionalProperties": true,
+      "properties": {
+        "type": { "const": "tool_call" },
+        "tool": { "type": "string", "minLength": 1 },
+        "arguments": { "type": "object" },
+        "toolCallId": { "type": "string", "minLength": 1 },
+        "origin": { "type": ["string", "null"] },
+        "run_id": { "type": ["string", "null"] },
+        "runId": { "type": ["string", "null"] }
+      }
+    },
+    "tool_result": {
+      "type": "object",
+      "required": ["tool", "toolCallId"],
+      "additionalProperties": true,
+      "properties": {
+        "type": { "const": "tool_result" },
+        "tool": { "type": "string", "minLength": 1 },
+        "result": { "type": ["string", "object", "array", "number", "boolean", "null"] },
+        "toolCallId": { "type": "string", "minLength": 1 },
+        "origin": { "type": ["string", "null"] },
+        "status": {
+          "type": ["string", "null"],
+          "enum": ["completed", "failed", "refused", null]
+        },
+        "refusalCode": { "type": ["string", "null"] },
+        "resultTruncated": { "type": ["boolean", "null"] },
+        "resultBytes": { "type": ["integer", "null"], "minimum": 0 },
+        "run_id": { "type": ["string", "null"] },
+        "runId": { "type": ["string", "null"] }
+      }
+    },
+    "approval_request": {
+      "type": "object",
+      "required": ["requestId", "runId", "sessionId", "tool", "state"],
+      "additionalProperties": true,
+      "properties": {
+        "type": { "const": "approval_request" },
+        "requestId": { "type": "string", "minLength": 1 },
+        "runId": { "type": "string", "minLength": 1 },
+        "sessionId": { "type": "string", "minLength": 1 },
+        "workspaceId": { "type": ["string", "null"] },
+        "tool": { "type": "string", "minLength": 1 },
+        "action": { "type": ["string", "null"] },
+        "details": { "type": ["string", "null"] },
+        "argumentsHash": { "type": ["string", "null"] },
+        "expiresAt": { "type": ["string", "integer", "number", "null"] },
+        "state": { "type": "string", "minLength": 1 },
+        "origin": { "type": ["string", "null"] },
+        "replayed": { "type": "boolean" },
+        "modeAtGrant": { "type": ["string", "null"] }
+      }
+    },
+    "approval_decided": {
+      "type": "object",
+      "required": ["approvalId"],
+      "additionalProperties": true,
+      "properties": {
+        "type": { "const": "approval_decided" },
+        "approvalId": { "type": "string", "minLength": 1 },
+        "decision": { "type": ["string", "null"] },
+        "approved": { "type": ["boolean", "null"] },
+        "runId": { "type": ["string", "null"] }
+      }
+    },
+    "derived_state_changed": {
+      "type": "object",
+      "required": ["sessionId", "runId", "state", "at"],
+      "additionalProperties": true,
+      "properties": {
+        "type": { "const": "derived_state_changed" },
+        "sessionId": { "type": "string", "minLength": 1 },
+        "runId": { "type": "string", "minLength": 1 },
+        "state": { "type": "string", "minLength": 1 },
+        "at": { "type": "string", "minLength": 1 }
+      }
+    },
+    "status": {
+      "type": "object",
+      "required": ["status"],
+      "additionalProperties": true,
+      "properties": {
+        "type": { "const": "status" },
+        "status": { "type": "string", "minLength": 1 },
+        "run_id": { "type": ["string", "null"] },
+        "runId": { "type": ["string", "null"] }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "type": { "const": "usage" },
+        "runId": { "type": ["string", "null"] },
+        "inputTokens": { "type": ["integer", "null"], "minimum": 0 },
+        "outputTokens": { "type": ["integer", "null"], "minimum": 0 },
+        "totalTokens": { "type": ["integer", "null"], "minimum": 0 },
+        "cacheReadInputTokens": { "type": ["integer", "null"], "minimum": 0 },
+        "source": { "type": ["string", "null"] },
+        "usage": { "type": ["object", "null"], "additionalProperties": true }
+      }
+    },
+    "llm_usage": {
+      "type": "object",
+      "required": ["inputTokens", "outputTokens", "totalTokens", "source"],
+      "additionalProperties": true,
+      "properties": {
+        "type": { "const": "llm_usage" },
+        "inputTokens": { "type": "integer", "minimum": 0 },
+        "outputTokens": { "type": "integer", "minimum": 0 },
+        "totalTokens": { "type": "integer", "minimum": 0 },
+        "cacheReadInputTokens": { "type": ["integer", "null"], "minimum": 0 },
+        "source": { "type": "string", "enum": ["real", "estimated", "fallback"] }
+      }
+    },
+    "transport_progress": {
+      "type": "object",
+      "required": ["stage"],
+      "additionalProperties": true,
+      "properties": {
+        "type": { "const": "transport_progress" },
+        "stage": { "type": "string", "minLength": 1 },
+        "runId": { "type": ["string", "null"] },
+        "run_id": { "type": ["string", "null"] },
+        "attempt": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "transport_attempt": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "type": { "const": "transport_attempt" },
+        "runId": { "type": ["string", "null"] },
+        "run_id": { "type": ["string", "null"] },
+        "attempt": { "type": ["integer", "null"], "minimum": 0 },
+        "outcome": { "type": ["string", "null"] }
+      }
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": true,
+      "anyOf": [
+        { "required": ["code"] },
+        { "required": ["error"] },
+        { "required": ["detail"] }
+      ],
+      "properties": {
+        "type": { "const": "error" },
+        "code": { "type": ["string", "null"] },
+        "error": { "type": ["string", "null"] },
+        "detail": { "type": ["string", "null"] },
+        "details": { "type": ["string", "null"] },
+        "requestId": { "type": ["string", "null"] },
+        "runId": { "type": ["string", "null"] },
+        "run_id": { "type": ["string", "null"] },
+        "provider": { "type": ["string", "null"] },
+        "model": { "type": ["string", "null"] },
+        "retryable": { "type": ["boolean", "null"] },
+        "outcome": { "type": ["string", "null"] }
+      }
+    },
+    "done": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "type": { "const": "done" },
+        "outcome": { "type": ["string", "null"] },
+        "runId": { "type": ["string", "null"] },
+        "run_id": { "type": ["string", "null"] },
+        "requestId": { "type": ["string", "null"] },
+        "errorCode": { "type": ["string", "null"] },
+        "synthetic": { "type": ["boolean", "null"] },
+        "agentContextTruncation": { "type": ["object", "null"], "additionalProperties": true }
+      }
+    }
+  }
+}

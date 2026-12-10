@@ -1,0 +1,362 @@
+HarnessReplayResult:
+  type: object
+  required:
+    - sourceSessionId
+    - formatFamily
+    - formatVersion
+    - projectionHash
+    - sessions
+    - edges
+    - events
+    - tasks
+    - todos
+    - subagents
+    - frameCount
+  properties:
+    sourceSessionId:
+      type: string
+    formatFamily:
+      type: string
+      example: dsh.session
+    formatVersion:
+      type: integer
+      example: 4
+    projectionHash:
+      type: string
+      description: Deterministic hash of the rebuilt projection.
+    sessions:
+      type: integer
+    edges:
+      type: integer
+    events:
+      type: integer
+    tasks:
+      type: integer
+    todos:
+      type: integer
+    subagents:
+      type: integer
+    frameCount:
+      type: integer
+HarnessImportSessionStatus:
+  type: string
+  enum:
+    - IMPORTED
+    - WOULD_IMPORT
+    - SKIPPED
+    - WOULD_SKIP
+    - METADATA_ONLY
+    - FAILED
+HarnessImportSessionOutcome:
+  type: object
+  additionalProperties: false
+  required:
+    - sourceSessionId
+    - status
+    - eventCount
+    - chunkCount
+    - attachmentCount
+    - errorCode
+    - errorDetail
+  properties:
+    sourceSessionId:
+      type: string
+    status:
+      $ref: "#/HarnessImportSessionStatus"
+    eventCount:
+      type: integer
+    chunkCount:
+      type: integer
+    attachmentCount:
+      type: integer
+    errorCode:
+      type:
+        - string
+        - "null"
+    errorDetail:
+      type:
+        - string
+        - "null"
+HarnessImportIssue:
+  type: object
+  additionalProperties: false
+  required:
+    - sourceSessionId
+    - sourceEventId
+    - code
+    - detail
+  properties:
+    sourceSessionId:
+      type: string
+    sourceEventId:
+      type: string
+    code:
+      type: string
+    detail:
+      type: string
+HarnessImportReport:
+  type: object
+  additionalProperties: false
+  description: |
+    task-1819: the completed import report. `dryRun` reports WOULD_IMPORT/WOULD_SKIP
+    instead of writing. Counts and outcomes cover only the sessions actually scanned
+    before the run budget; issues carry per-session or per-event failures.
+  required:
+    - dryRun
+    - sourceKind
+    - listed
+    - imported
+    - skipped
+    - failed
+    - eventCount
+    - chunkCount
+    - attachmentCount
+    - outcomes
+    - issues
+  properties:
+    dryRun:
+      type: boolean
+    sourceKind:
+      type: string
+    listed:
+      type: integer
+    imported:
+      type: integer
+    skipped:
+      type: integer
+    failed:
+      type: integer
+    eventCount:
+      type: integer
+    chunkCount:
+      type: integer
+    attachmentCount:
+      type: integer
+    outcomes:
+      type: array
+      items:
+        $ref: "#/HarnessImportSessionOutcome"
+    issues:
+      type: array
+      items:
+        $ref: "#/HarnessImportIssue"
+HarnessHistoryStats:
+  type: object
+  additionalProperties: false
+  required:
+    - sourceCount
+    - sessionCount
+    - detectionCount
+    - metadataOnlyCount
+    - unverifiedCount
+  properties:
+    sourceCount:
+      type: integer
+      minimum: 0
+    sessionCount:
+      type: integer
+      minimum: 0
+    detectionCount:
+      type: integer
+      minimum: 0
+    metadataOnlyCount:
+      type: integer
+      format: int64
+      minimum: 0
+    unverifiedCount:
+      type: integer
+      format: int64
+      minimum: 0
+HarnessHistorySource:
+  type: object
+  additionalProperties: false
+  required:
+    - id
+    - sourceKind
+    - sourceId
+    - label
+    - formatFamily
+    - formatVersion
+    - adapterVersion
+    - detectionConfidence
+    - detectionEvidence
+    - unverified
+    - createdAt
+    - lastImportAt
+  properties:
+    id:
+      type: string
+      format: uuid
+    sourceKind:
+      type: string
+    sourceId:
+      type: string
+    label:
+      type: string
+    formatFamily:
+      type:
+        - string
+        - "null"
+    formatVersion:
+      type:
+        - integer
+        - "null"
+    adapterVersion:
+      type:
+        - string
+        - "null"
+    detectionConfidence:
+      type:
+        - string
+        - "null"
+    detectionEvidence:
+      type:
+        - string
+        - "null"
+    unverified:
+      type: boolean
+    createdAt:
+      type: string
+      format: date-time
+    lastImportAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+HarnessHistoryDetection:
+  type: object
+  additionalProperties: false
+  required:
+    - sourceSessionId
+    - sourceKind
+    - status
+    - completeness
+    - formatFamily
+    - formatVersion
+    - adapterVersion
+    - normalizedSchemaVersion
+    - projectionDomain
+    - detectionConfidence
+    - detectionEvidence
+    - errorCode
+    - errorDetail
+    - eventCount
+    - chunkCount
+    - attachmentCount
+    - metadataOnly
+    - unverified
+    - startedAt
+    - finishedAt
+  properties:
+    sourceSessionId:
+      type:
+        - string
+        - "null"
+    sourceKind:
+      type:
+        - string
+        - "null"
+    status:
+      type:
+        - string
+        - "null"
+    completeness:
+      type:
+        - string
+        - "null"
+    formatFamily:
+      type:
+        - string
+        - "null"
+    formatVersion:
+      type:
+        - integer
+        - "null"
+    adapterVersion:
+      type:
+        - string
+        - "null"
+    normalizedSchemaVersion:
+      type:
+        - string
+        - "null"
+    projectionDomain:
+      type:
+        - string
+        - "null"
+    detectionConfidence:
+      type:
+        - string
+        - "null"
+    detectionEvidence:
+      type:
+        - string
+        - "null"
+    errorCode:
+      type:
+        - string
+        - "null"
+    errorDetail:
+      type:
+        - string
+        - "null"
+    eventCount:
+      type: integer
+      minimum: 0
+    chunkCount:
+      type: integer
+      minimum: 0
+    attachmentCount:
+      type: integer
+      minimum: 0
+    metadataOnly:
+      type: boolean
+    unverified:
+      type: boolean
+    startedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    finishedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+HarnessHistoryCatalog:
+  type: object
+  additionalProperties: false
+  required:
+    - generatedAt
+    - sources
+    - sessions
+    - detections
+    - stats
+  properties:
+    generatedAt:
+      type: string
+      format: date-time
+    sources:
+      type: array
+      items:
+        $ref: "#/HarnessHistorySource"
+    sessions:
+      type: array
+      items:
+        $ref: ./common.yaml#/HarnessHistorySession
+    detections:
+      type: array
+      items:
+        $ref: "#/HarnessHistoryDetection"
+    stats:
+      $ref: "#/HarnessHistoryStats"
+HarnessHistoryDetectionPage:
+  type: object
+  additionalProperties: false
+  required:
+    - detections
+  properties:
+    detections:
+      type: array
+      items:
+        $ref: "#/HarnessHistoryDetection"

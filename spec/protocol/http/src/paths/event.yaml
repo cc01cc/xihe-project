@@ -1,0 +1,238 @@
+/api/v1/user-events:
+  get:
+    tags:
+      - event
+    operationId: userEvents
+    summary: Subscribe to the user-level persistent SSE channel
+    description: >
+      PLAN-0660 T5.4 — the **user-level** SSE channel (contract `spec/session/user-channel.md` §4). BL-320 批
+      1：此前只在该文件的其他描述里被提到，没有 path 条目。
+
+      * Authenticated by the user's Bearer token only: **no `X-Workspace-Id` is required** — the channel is per user and
+      survives workspace switching. Missing/invalid credentials answer `401 AUTHORIZATION_REQUIRED` before any stream
+      opens.
+
+      * The first frame is always `connected` with `{serverTime}` (ISO-8601 instant). There is **no replay** (the
+      session channel's `Last-Event-ID` semantics do not apply), so a reconnect is a fresh subscription.
+
+      * Event names are a **closed public set** — `connected` / `participant_notified` / `user_question` — deliberately
+      independent of the internal `wake_*` names:
+        * `participant_notified` = `{sessionId, participantId}` — a notify signal only (it never creates a Run);
+        * `user_question` = `{questionId, sessionId, state}` — an interactive question addressed to this user changed state (`pending`/`answered`/`expired`), the same filter as `GET /api/v1/user-questions`.
+      * This channel is the delivery path for the badge/unread surface; the durable sources stay `GET
+      /api/v1/user-questions` and the per-participant derived unread count.
+    security:
+      - bearerAuth: []
+    responses:
+      "200":
+        description: SSE stream — user-scoped notify + question events
+        content:
+          text/event-stream:
+            schema:
+              type: string
+            example: |
+              event: connected
+              data: {"serverTime":"2026-11-05T14:03:11.482Z"}
+
+              event: participant_notified
+              data: {"sessionId":"8c2a5c1e-0d9a-4d63-8a2e-6f6d5f7c1b11","participantId":"6f1c0c4e-9a41-4c33-9d5e-71a2b3c4d5e6"}
+
+              event: user_question
+              data: {"questionId":"a71e2f30-6b0e-42b7-9e55-2f8b1c0d9a77","sessionId":"8c2a5c1e-0d9a-4d63-8a2e-6f6d5f7c1b11","state":"pending"}
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+/api/v1/events:
+  get:
+    tags:
+      - event
+    operationId: chatEvents
+    summary: Subscribe to session-scoped persistent SSE
+    description: |
+      Session-scoped **persistent** Server-Sent Events connection.
+      * **BL-306 (A′): multiple connections per session.** The registry key is `(sessionId, viewerKey, connectionInstance)`. `viewerKey` is derived server-side from the authenticated caller (`owner:<userId>`, or `participant:<callerUserId>:<asParticipantId>` for a declared view) — never from a client-supplied participant id alone. `connectionInstance` is the optional `X-XH-SSE-Connection-Id` header (see below). Connections with different keys coexist; every session event is fanned out to all live connections, and one broken connection only removes its own entry — it never aborts the broadcast to the others.
+      * Reconnecting with the **same** connection key replaces only that entry; the old emitter's completion/timeout/error callbacks are identity-checked and must not delete the new entry (`stale_cleanup_ignored`). A missing or out-of-shape header gets a server-generated UUID instance per connection, so legacy clients still coexist across tabs; the cost is that a same-tab reconnect briefly leaves the old entry alive until heartbeat/disconnect cleanup.
+      * Per-session live-connection cap: default **8** (`sse.multiConnection.maxPerSession`). A NEW connection beyond the cap is refused with `409 SSE_CONNECTION_LIMIT` — existing connections are never silently kicked; same-key replacement is exempt from the cap.
+      * Server-side rollback: `sse.multiConnection.enabled=false` (default `true`) restores the legacy single-entry behaviour (one emitter per session, a new connection replaces the previous one). Stopping the client from sending the header does NOT roll back — the switch is server-side only.
+      * `connectionGeneration` is a per-session registration counter: each connection captures its own value when it registers, and its `heartbeat` frames carry that value (heartbeats are per-connection, not fanned out). Producer-less system events such as `connected` ARE fanned out to every live connection of the session, so an already-open tab also sees the `connected` frame of a newly subscribing tab.
+      * `done` terminates a **run**, not the session SSE. The connection stays open across multiple `POST /api/v1/chat` turns and only closes on client disconnect, session deletion, or explicit server termination.
+      * The server sends a `heartbeat` comment/event every 15s to keep the connection observable. Heartbeat never enters the message bubble nor resets the run's token count.
+      * Connection authorization is bounded by the access-token lifetime; v1 closes the SSE before token expiry and the UI enters a recoverable authenticated state (no silent credential leak).
+      * `derived_state_changed` is sent on the parent Session channel after a child terminal commits. Its JSON is exactly `{sessionId,runId,state,at}`: `sessionId` and `runId` identify the child, `at` equals durable `chat_runs.terminal_at`; it is best-effort only and the parent page re-reads its own `GET /api/v1/sessions/{sessionId}/derived-state` for authoritative state.
+      * PLAN-0338/0339: the session channel also carries `run_checkpoint` — `{runId, sessionId, sliceRef?, capturedAt?, state, changedCount, unrollableReason?, revert?}` — after a slice capture, a degraded capture, or a completed restore (`revert` = `{state, at, counts, ref, attemptCount}`). The event only annotates lifecycle; the workspace slice list remains the durable source on reload.
+      * PLAN-0508: bounded provider transport telemetry rides this same session channel as `transport_progress` (`{requestId,runId,attemptId,seq,stage,startedAt,elapsedMs}`; at most four stage transitions per attempt: `attempt_started`/`first_chunk`/`streaming`/`attempt_finished`) and `transport_attempt` (`{requestId,runId,attemptId,seq,startedAt,endedAt,durationMs,outcome,errorCode,firstChunkMs,chunkCount,uploadBytes,downloadBytes}`; exactly once per attempt, `outcome` ∈ `success|error|timeout|aborted`). CP persists the durable attempt row before relaying; ordering between telemetry and other events is not guaranteed and `GET /api/v1/chat/runs/{runId}/attempts` is the authoritative source. The events are diagnostic side-channel state and never change run semantics.
+        * Event order per run is `connected` (once per SSE open) → `status`/`thinking` (optional) → `approval_request` (optional) → approval decision via the CP public route → `tool_result` (approval gate) → downstream `tool_call`/`tool_result` and `token` (only after approval) → `done` (exactly one, may carry `errorCode`/`synthetic`). Tool events carry `toolCallId` and `origin` (`local` or `mcp`) for canonical tool-call correlation and source attribution; `request_approval` itself is represented by the approval request and approval-history record and does not emit a duplicate tool event. Approval live/replay envelopes are built from the durable row only and include `state`, the durable creation `origin` (`cp_gate` for CP-gate rows, `agent_relay` for model-initiated `request_approval`, null for rows predating V25) plus `replayed=false/true`; at creation, the display-only `policy` summary is persisted when it can be captured: `effect`, `sourceLayer`, `matchedRule`, `reason`, `mode`, `actionClass`, and `shape`. The policy summary never contains raw tool arguments. After the atomic decision claim, `policy.modeAtGrant` records the effective session mode at that decision and is never rewritten by a retry; replay uses the stored snapshot, and descriptor failure omits only policy metadata without blocking delivery. On rejection/expiry, no downstream sensitive tool call is allowed and a terminal `error` + `done` is sent. The session SSE is retained unless the emitter itself is unwritable. PLAN-0510: tool result bodies and failure diagnostics do not cross the public SSE boundary; `tool_result.result` is a fixed CP-sanitized placeholder and no `diagnostics` field is sent. Structured diagnostics remain in the internal model/artifact channel only.
+      * PLAN-0623 M1b-3: every event payload carries `participantId` — the session participant row that produced this output (AGENT run → the run's responder participant; HUMAN echo → the speaker's row), or an explicit `null` for producer-less system events (never invented). Consumers must not render a multi-subject stream as a single subject. The `asParticipantId` query parameter selects a participant view (see above); undeclared observers receive everything and still see `participantId` on every event.
+      * **PLAN-0645 M2 T0.2 (run-level events must carry `runId`)**: the session connection can carry up to `maxConcurrentRunsPerSession` (default 2) runs at once, so every **run-level** event — `token`, `status`, `tool_call`, `tool_result`, `usage`, `done`, `error`, `approval_request`, `run_checkpoint`, `transport_progress`, `transport_attempt`, `context_overflow_retry`, `derived_state_changed` — carries its `runId`. CP stamps the field at the relay/dispatch boundary (`ChatController.dispatchRelayedEvent`) when the producer omits it; an explicit producer value is preserved. Clients **must** key live-stream state (bubble, parser, terminal surface) by `runId` and must not assume a single active bubble per session; a client that receives a run-level event without `runId` may treat it as the legacy/fallback scope only. Session-level events (`heartbeat`, `context_sources_changed`, `context_compaction_circuit`) are not run-scoped.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: query
+        name: sessionId
+        required: true
+        schema:
+          type: string
+        description: Session to subscribe to (must belong to current workspace/user)
+      - in: query
+        name: asParticipantId
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: |
+          PLAN-0623 M1b-3 (D23-28): optional participant view. Declared => the stream is
+          filtered by producer — only events produced by that participant row plus
+          producer-less system events. Undeclared => the full stream (observer semantics,
+          which is what existing consumers keep using. Filtering is by producer, never by
+          visibility; @mention targeting ("sent to whom") is 0624 scope. The caller must be
+          authorised to act for the participant (D23-08 gate) — otherwise 403
+          `PARTICIPANT_CAP_DENIED`. A workspace-less (independent) session supports a declared
+          participant view too: the gate is the participant gate above, not a workspace context
+          (D-1438), so the former `WORKSPACE_LESS_FEATURE_FORBIDDEN` refusal on this parameter
+          is gone.
+      - in: header
+        name: X-XH-SSE-Connection-Id
+        required: false
+        schema:
+          type: string
+        description: |
+          BL-306: the client's per-tab connection instance id. Generate one per browser tab
+          in memory (e.g. `crypto.randomUUID()`); do NOT persist it in sessionStorage — a
+          duplicated tab would copy the value and the two tabs would replace each other.
+          Reconnecting with the same id replaces only that connection; different ids coexist
+          up to the per-session limit. Accepted shape: 1–64 chars of `[A-Za-z0-9._-]`.
+          Missing or out-of-shape values are NOT rejected — the server generates a random
+          UUID instance instead, so legacy clients keep working (two tabs still coexist; a
+          same-tab reconnect then briefly leaves the old entry to heartbeat/disconnect cleanup).
+    responses:
+      "200":
+        description: "SSE stream — one event per line `event: <name>` + `data: <json>`"
+        content:
+          text/event-stream:
+            schema:
+              type: string
+            example: |
+              event: connected
+              data: {"sessionId":"sess-123","type":"connected"}
+
+              event: token
+              data: {"content":"hello ","type":"token","runId":"run-abc"}
+
+              event: token
+              data: {"content":"world","type":"token","runId":"run-abc"}
+
+              event: tool_call
+              data: {"tool":"write_file","toolCallId":"call-1","origin":"mcp","type":"tool_call","runId":"run-abc"}
+
+              event: tool_result
+              data: {"tool":"write_file","toolCallId":"call-1","origin":"mcp","type":"tool_result","runId":"run-abc","result":"Tool result withheld from durable history because no checkpoint-safe output schema is registered."}
+
+              event: tool_result
+              data: {"tool":"execute_command","toolCallId":"call-2","origin":"mcp","type":"tool_result","runId":"run-abc","result":"Tool result withheld from durable history because no checkpoint-safe output schema is registered."}
+
+              event: usage
+              data: {"usage":{"inputTokens":372,"outputTokens":56,"totalTokens":428,"estimatedInputTokens":351,"source":"real","providerUnknownFields":["cache_read_input_tokens"],"windowTokens":131072,"model":"deepseek/deepseek-flash","cost":0.1620,"costCurrency":"USD","costSource":"price_table","costNote":null}}
+
+              event: done
+              data: {"type":"done","runId":"run-abc"}
+
+              event: run_checkpoint
+              data: {"runId":"run-abc","sessionId":"sess-123","sliceRef":"refs/xihe/slices/1757980000000-ab12cd","state":"captured","changedCount":3,"revert":null}
+
+              event: transport_progress
+              data: {"requestId":"req-123","runId":"run-abc","attemptId":"0b0f1f3e-8a2d-4f3a-9d6c-2f0c1e5a7b41","seq":1,"stage":"first_chunk","startedAt":"2026-10-14T08:00:00Z","elapsedMs":83}
+
+              event: transport_attempt
+              data: {"requestId":"req-123","runId":"run-abc","attemptId":"0b0f1f3e-8a2d-4f3a-9d6c-2f0c1e5a7b41","seq":1,"startedAt":"2026-10-14T08:00:00Z","endedAt":"2026-10-14T08:00:02Z","durationMs":2000,"outcome":"success","errorCode":null,"firstChunkMs":83,"chunkCount":5,"uploadBytes":null,"downloadBytes":null}
+
+              event: heartbeat
+              data: {"type":"heartbeat","connectionGeneration":2}
+
+              event: derived_state_changed
+              data: {"sessionId":"child-session-uuid","runId":"child-run-uuid","state":"success","at":"2026-09-27T04:00:00Z"}
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "409":
+        description: |
+          BL-306: `SSE_CONNECTION_LIMIT` — the session already holds the maximum number of
+          live SSE connections (default 8, `sse.multiConnection.maxPerSession`) and this is a
+          NEW connection instance. Existing connections are never kicked; close an unused tab
+          or reconnect with the same `X-XH-SSE-Connection-Id` (same-key replacement is exempt).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/common.yaml#/ProblemDetails
+            example:
+              type: https://xihe.dev/problems/sse-connection-limit
+              title: SSE connection limit
+              status: 409
+              code: SSE_CONNECTION_LIMIT
+              detail: session has reached the SSE connection limit of 8; close an unused tab or reconnect with the same connection id
+              requestId: req-...
+/api/v1/workspaces/{workspaceId}/events:
+  get:
+    tags:
+      - event
+    operationId: workspaceEvents
+    summary: Subscribe to workspace-scoped file and lifecycle SSE
+    description: |
+      Workspace-scoped Server-Sent Events for users who can access the Workspace,
+      including Workspaces without a Session. The stream carries compact `file_changed` hints;
+      file contents and directory listings are always re-read through the existing Workspace HTTP/MCP APIs.
+      Scheduled-task state changes (PLAN-0489 T1.5) are broadcast on the same stream as a coarse
+      `kind: scheduled_tasks_changed` invalidation hint with no per-row payload; on receipt the
+      client refetches `GET /api/v1/workspaces/{workspaceId}/scheduled-tasks`.
+      Each event has a Workspace-local sequence. v1 keeps no replay log: a gap or reconnect may require
+      an HTTP/MCP refresh. An overflow, or a stale `Last-Event-ID` gap, is signalled with
+      `kind: snapshot_required` plus a `reason` (`overflow` for a Runtime buffer overflow,
+      `sequence_gap` for a reconnect past the retained sequence); it carries no `snapshotVersion`,
+      so the client must re-read state through the Workspace HTTP/MCP APIs rather than apply a
+      partial replay.
+      Heartbeats are transport-only and do not represent file changes.
+    security:
+      - bearerAuth: []
+    parameters:
+      - in: path
+        name: workspaceId
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: Last-Event-ID
+        required: false
+        schema:
+          type: integer
+          format: int64
+          minimum: 0
+        description: Last received Workspace-local event sequence.
+    responses:
+      "200":
+        description: SSE stream — compact Workspace event hints
+        content:
+          text/event-stream:
+            schema:
+              type: string
+            example: |
+              id: 12
+              event: file_changed
+              data: {"workspaceId":"ws-123","sequence":12,"kind":"file_changed","path":"src/app.ts","changeType":"modified","source":"runtime"}
+
+              id: 13
+              event: scheduled_tasks_changed
+              data: {"workspaceId":"ws-123","sequence":13,"kind":"scheduled_tasks_changed","source":"control-plane"}
+
+              event: heartbeat
+              data: {"workspaceId":"ws-123","sequence":13,"type":"heartbeat"}
+      "400":
+        $ref: ../components/common.yaml#/responses/Problem
+      "401":
+        $ref: ../components/common.yaml#/responses/Problem
+      "403":
+        $ref: ../components/common.yaml#/responses/Problem
+      "404":
+        $ref: ../components/common.yaml#/responses/Problem
+      "429":
+        $ref: ../components/common.yaml#/responses/Problem

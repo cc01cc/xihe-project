@@ -423,14 +423,15 @@ function runGenerate(opts) {
   // 候选模式（onekit commit 同批提交契约 + 生成物）允许从工作树契约生成，戳记覆盖
   // 工作树字节；门随后用 candidate-tree 身份校验同一份字节，因此不会把脏内容夹带进
   // 已提交契约。非候选模式仍要求契约已在 HEAD，避免“脏契约配干净戳”。
-  const ident = candidateTree
+  const useWorktree = candidateTree || (opts.worktree && opts.candidatePaths.length === 0);
+  const ident = useWorktree
     ? worktreeIdentity(openapiAbs, opts.openapi)
     : sourceIdentity(openapiAbs);
   if (!ident.ok) {
     process.stderr.write(`[api-type-drift] --generate 判不了（exit 2）: E_SOURCE_IDENTITY ${ident.why}\n`);
     return 2;
   }
-  if (!candidateTree && ident.how.startsWith("git ") && sha256(readFileSync(openapiAbs)) !== ident.sha) {
+  if (!useWorktree && ident.how.startsWith("git ") && sha256(readFileSync(openapiAbs)) !== ident.sha) {
     process.stderr.write(
       `[api-type-drift] --generate 判不了（exit 2）: E_DIRTY_SOURCE 工作树的 ${opts.openapi} 与 ${ident.how} 不一致` +
         "（有未提交的契约改动）。先提交契约再生成，或用 --openapi 指向你想盖章的那份干净源；\n" +
@@ -493,7 +494,7 @@ export function runMain(argv) {
   const opts = {
     handwritten: DEFAULT_HANDWRITTEN, generated: DEFAULT_GENERATED, baseline: DEFAULT_BASELINE,
     uiTsconfig: DEFAULT_UI_TSCONFIG, tsc: DEFAULT_TSC, workdir: DEFAULT_WORKDIR,
-    json: false, emitOnly: false, updateBaseline: false, allowWiden: null, tscStub: null, exclude: [], openapi: DEFAULT_OPENAPI, generate: false,
+    json: false, emitOnly: false, updateBaseline: false, allowWiden: null, tscStub: null, exclude: [], openapi: DEFAULT_OPENAPI, generate: false, worktree: false,
     candidatePaths: parseCandidatePaths(process.env[GATE_PATHS_ENV]),
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -514,6 +515,7 @@ export function runMain(argv) {
     else if (a === "--candidate-paths") opts.candidatePaths = parseCandidatePaths(val());
     else if (a === "--candidate-path") opts.candidatePaths.push(val());
     else if (a === "--generate") opts.generate = true;
+    else if (a === "--worktree") opts.worktree = true;
     else if (a === "--json") opts.json = true;
     else if (a === "--selftest") {
       const t = spawnSync(process.execPath, ["--test", join(SCRIPT_DIR, "check-api-types-drift.test.mts")], { stdio: "inherit" });
@@ -575,10 +577,11 @@ function run(opts) {
   const generatedText = readFileSync(generatedAbs, "utf8");
   const openapiAbs = resolve(WORKSPACE_ROOT, opts.openapi);
   const candidateTree = candidateTreeHas(opts.candidatePaths, [openapiAbs, generatedAbs]);
+  const useWorktree = candidateTree || (opts.worktree && opts.candidatePaths.length === 0);
   let provenance = "not-required";
-  if (trackedInHead(generatedAbs) || candidateTree) {
-    provenance = candidateTree ? "candidate-tree" : "head";
-    const ident = candidateTree
+  if (trackedInHead(generatedAbs) || useWorktree) {
+    provenance = candidateTree ? "candidate-tree" : useWorktree ? "worktree" : "head";
+    const ident = useWorktree
       ? worktreeIdentity(openapiAbs, opts.openapi)
       : sourceIdentity(openapiAbs);
     if (!ident.ok) return bail("E_SOURCE_IDENTITY", ident.why);

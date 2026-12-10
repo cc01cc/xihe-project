@@ -1,0 +1,2240 @@
+openapi: 3.1.0
+info:
+  title: Xihe API
+  version: 1.0.0
+  description: >
+    Canonical HTTP contract for Xihe public and service APIs.
+
+    PLAN-0559 workspace context: workspace-scoped user requests carry `X-Workspace-Id` (uuid).
+
+    The header wins over the legacy access-token claim; missing header falls back to the legacy claim, then the caller's
+    default workspace.
+
+    Invalid header -> 400 `INVALID_WORKSPACE_ID`; non-member/deleted workspace -> 403 `WORKSPACE_FORBIDDEN`;
+
+    VIEWER writes -> 403 `WORKSPACE_READ_ONLY`; non-OWNER workspace lifecycle -> 403 `WORKSPACE_FORBIDDEN`.
+
+    Roles: OWNER (read/write/manage), EDITOR (read/write), VIEWER (read-only); legacy ADMIN/MEMBER map to EDITOR.
+
+    Workspace context is a request-state conflict, not an authentication failure: an authenticated caller with **no
+    resolved workspace context** (blank start with no workspace yet, or several workspaces and none named via
+    `X-Workspace-Id`/path) gets **409 `WORKSPACE_CONTEXT_REQUIRED`**. `401 AUTHORIZATION_REQUIRED` is reserved for
+    missing/invalid credentials. (BL-181: the previous 401 made clients force a logout.)
+
+    Context guards that find **no principal** (`@PreAuthorize` already guarantees one) are invariant fuses: they answer
+    **403 `FORBIDDEN`** and log a warning with the request id, never 401 (BL-182).
+servers:
+  - url: /
+x-owner-conventions: "'x-owner' on a path item names the service that implements its server side. It is written only
+  where the URL prefix would mislead: 7 paths under /internal/v1/agent* are served by CP (the Agent is their client), so
+  they carry 'x-owner: cp'. Unannotated paths follow the prefix convention: /api/v1/** -> CP; /internal/v1/agent/** ->
+  Agent; /internal/v1/runtime/** -> Runtime; other /internal/v1/** -> CP."
+tags:
+  - name: auth
+    description: Authentication, the caller's own identity (/me) and the OAuth device/callback flow
+  - name: admin
+    description: "Instance administration: users, presets, permission grants, bindings and the audit log"
+  - name: workspace
+    description: Workspace lifecycle, members, roots, checkpoints, git state and runtime materialization
+  - name: agent
+    description: Agent principals (and their templates), incl. per-workspace agent management and memories
+  - name: session
+    description: Sessions, conversation threads, transcripts and session-scoped operations
+  - name: chat
+    description: Chat runs, live monitoring, approvals and agent-to-user questions
+  - name: event
+    description: Workspace and session event streams
+  - name: config
+    description: "Layered configuration: domains, keys, locks, policy, models, API input types and evaluation context"
+  - name: provider
+    description: Model provider connections and the provider catalog
+  - name: credential
+    description: "Credential lifecycle: create, rotate, reveal, references and audit trail"
+  - name: mcp
+    description: "MCP servers: workspace server registry, stdio servers and MCP configuration"
+  - name: plugin
+    description: Plugins and plugin bindings (install, upgrade, enable/disable, per-session binding)
+  - name: skill
+    description: Skills and skill bindings
+  - name: rag
+    description: "Retrieval-augmented generation: ingest, search, documents and stats"
+  - name: harness
+    description: External harness history import, raw snapshots and replay
+  - name: attachment
+    description: Uploaded files and session attachments
+  - name: job
+    description: Long-running workspace jobs and scheduled tasks
+  - name: system
+    description: "Operational endpoints: health, status, version, logs and telemetry"
+  - name: service-agent
+    description: Service-to-service API used by the Agent service (internal only)
+  - name: service-runtime
+    description: Service-to-service API used by the Runtime service (internal only)
+  - name: service-misc
+    description: Remaining service-to-service API (OAuth token exchange, credential rotation, leases, queries, ...)
+x-tagGroups:
+  - name: public
+    tags:
+      - auth
+      - admin
+      - workspace
+      - agent
+      - session
+      - chat
+      - event
+      - config
+      - provider
+      - credential
+      - mcp
+      - plugin
+      - skill
+      - rag
+      - attachment
+      - job
+      - system
+  - name: internal
+    tags:
+      - service-agent
+      - service-runtime
+      - service-misc
+paths:
+  /api/v1/auth/register:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1auth~1register
+  /api/v1/auth/login:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1auth~1login
+  /api/v1/auth/refresh:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1auth~1refresh
+  /api/v1/me/permissions:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1me~1permissions
+  /api/v1/workspaces/{workspaceId}/members/{userId}/effective-permissions:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1members~1{userId}~1effective-permissions
+  /api/v1/auth/me:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1auth~1me
+  /api/v1/auth/bootstrap-status:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1auth~1bootstrap-status
+  /api/v1/auth/seed-status:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1auth~1seed-status
+  /api/v1/bootstrap/first-run-account:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1bootstrap~1first-run-account
+  /api/v1/bootstrap/first-run-account/status:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1bootstrap~1first-run-account~1status
+  /api/v1/bootstrap/first-run-account/acknowledge:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1bootstrap~1first-run-account~1acknowledge
+  /api/v1/bootstrap/first-run-account/rewrite:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1bootstrap~1first-run-account~1rewrite
+  /api/v1/bootstrap/first-run-provider/bind-agents:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1bootstrap~1first-run-provider~1bind-agents
+  /api/v1/scratchpad/notebooks:
+    $ref: ./paths/scratchpad.yaml#/~1api~1v1~1scratchpad~1notebooks
+  /api/v1/scratchpad/notebooks/{notebookId}:
+    $ref: ./paths/scratchpad.yaml#/~1api~1v1~1scratchpad~1notebooks~1{notebookId}
+  /api/v1/scratchpad/notebooks/{notebookId}/read:
+    $ref: ./paths/scratchpad.yaml#/~1api~1v1~1scratchpad~1notebooks~1{notebookId}~1read
+  /api/v1/scratchpad/notebooks/{notebookId}/append:
+    $ref: ./paths/scratchpad.yaml#/~1api~1v1~1scratchpad~1notebooks~1{notebookId}~1append
+  /api/v1/scratchpad/notebooks/{notebookId}/replace-range:
+    $ref: ./paths/scratchpad.yaml#/~1api~1v1~1scratchpad~1notebooks~1{notebookId}~1replace-range
+  /api/v1/scratchpad/notebooks/{notebookId}/clear:
+    $ref: ./paths/scratchpad.yaml#/~1api~1v1~1scratchpad~1notebooks~1{notebookId}~1clear
+  /api/v1/scratchpad/notebooks/{notebookId}/archive:
+    $ref: ./paths/scratchpad.yaml#/~1api~1v1~1scratchpad~1notebooks~1{notebookId}~1archive
+  /api/v1/scratchpad/notebooks/{notebookId}/restore:
+    $ref: ./paths/scratchpad.yaml#/~1api~1v1~1scratchpad~1notebooks~1{notebookId}~1restore
+  /api/v1/scratchpad/notebooks/{notebookId}/import:
+    $ref: ./paths/scratchpad.yaml#/~1api~1v1~1scratchpad~1notebooks~1{notebookId}~1import
+  /api/v1/scratchpad/notebooks/{notebookId}/admin-read:
+    $ref: ./paths/scratchpad.yaml#/~1api~1v1~1scratchpad~1notebooks~1{notebookId}~1admin-read
+  /api/v1/workspaces/current:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1current
+  /api/v1/workspaces:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces
+  /api/v1/workspaces/{workspaceId}:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}
+  /api/v1/workspaces/{workspaceId}/nested-repos:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1nested-repos
+  /api/v1/workspaces/{workspaceId}/roots:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1roots
+  /api/v1/workspaces/{workspaceId}/roots/{rootId}:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1roots~1{rootId}
+  /api/v1/workspaces/{workspaceId}/agents:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1agents
+  /api/v1/workspaces/{workspaceId}/agents/{principalId}:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1agents~1{principalId}
+  /api/v1/workspaces/{workspaceId}/agents/{principalId}/default:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1agents~1{principalId}~1default
+  /api/v1/workspaces/{workspaceId}/agents/{principalId}/effective-cap:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1agents~1{principalId}~1effective-cap
+  /api/v1/workspaces/{workspaceId}/agents/{principalId}/spawn-sessions:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1agents~1{principalId}~1spawn-sessions
+  /api/v1/agent-principals/{principalId}/memories:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1memories
+  /api/v1/agent-principals/{principalId}/memories/{memoryId}:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1memories~1{memoryId}
+  /api/v1/agent-principals/{principalId}/memories/export:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1memories~1export
+  /api/v1/agent-principals/{principalId}/memories/own/{memoryId}:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1memories~1own~1{memoryId}
+  /api/v1/members/{userId}/subject-summary:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1members~1{userId}~1subject-summary
+  /api/v1/workspaces/{workspaceId}/members:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1members
+  /api/v1/workspaces/{workspaceId}/members/{userId}:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1members~1{userId}
+  /api/v1/workspaces/{workspaceId}/members/{principalKind}/{principalId}/permission-default:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1members~1{principalKind}~1{principalId}~1permission-default
+  /api/v1/workspaces/{workspaceId}/member-candidates:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1member-candidates
+  /api/v1/workspaces/{workspaceId}/imports:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1imports
+  /api/v1/workspaces/import-sources:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1import-sources
+  /api/v1/workspaces/import-source-roots:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1import-source-roots
+  /api/v1/workspaces/mxc-install:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1mxc-install
+  /api/v1/workspaces/mxc-install/override:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1mxc-install~1override
+  /api/v1/workspace-imports/{importId}:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspace-imports~1{importId}
+  /api/v1/workspace-imports/{importId}/cancel:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspace-imports~1{importId}~1cancel
+  /api/v1/agent-principals/{principalId}/presets:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1presets
+  /api/v1/agent-principals/{principalId}/presets/{bindingId}:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1presets~1{bindingId}
+  /api/v1/agent-principals/{principalId}/skills:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1skills
+  /api/v1/agent-principals/{principalId}/skills/{bindingId}:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1skills~1{bindingId}
+  /api/v1/agent-principals:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals
+  /api/v1/agent-principals/{principalId}/clone:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1clone
+  /api/v1/agent-principals/{principalId}/save-as-template:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1save-as-template
+  /api/v1/agent-principals/{principalId}/disable:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1disable
+  /api/v1/agent-principals/{principalId}/enable:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1enable
+  /api/v1/agent-principals/{principalId}/owner:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1owner
+  /api/v1/agent-principals/{principalId}/user-data-consents:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1user-data-consents
+  /api/v1/agent-principals/{principalId}/user-data-consents/{consentId}:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1user-data-consents~1{consentId}
+  /api/v1/agent-principals/{principalId}:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}
+  /api/v1/agent-principals/{principalId}/governance:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1governance
+  /api/v1/agent-principals/{principalId}/sessions:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1sessions
+  /api/v1/agent-templates:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-templates
+  /api/v1/agent-templates/{templateId}:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-templates~1{templateId}
+  /api/v1/agent-templates/{templateId}/versions:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-templates~1{templateId}~1versions
+  /api/v1/agent-templates/{templateId}/references:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-templates~1{templateId}~1references
+  /api/v1/agent-templates/{templateId}/sync-diff:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-templates~1{templateId}~1sync-diff
+  /api/v1/agent-templates/{templateId}/sync:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-templates~1{templateId}~1sync
+  /api/v1/agent-templates/{templateId}/bump-version:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-templates~1{templateId}~1bump-version
+  /api/v1/agent-templates/{templateId}/archive:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-templates~1{templateId}~1archive
+  /api/v1/credentials:
+    $ref: ./paths/credential.yaml#/~1api~1v1~1credentials
+  /api/v1/credentials/precheck:
+    $ref: ./paths/credential.yaml#/~1api~1v1~1credentials~1precheck
+  /api/v1/credentials/{id}/replace:
+    $ref: ./paths/credential.yaml#/~1api~1v1~1credentials~1{id}~1replace
+  /api/v1/credentials/{id}:
+    $ref: ./paths/credential.yaml#/~1api~1v1~1credentials~1{id}
+  /api/v1/credentials/{id}/references:
+    $ref: ./paths/credential.yaml#/~1api~1v1~1credentials~1{id}~1references
+  /api/v1/credentials/{id}/reveal:
+    $ref: ./paths/credential.yaml#/~1api~1v1~1credentials~1{id}~1reveal
+  /api/v1/credentials/{id}/events:
+    $ref: ./paths/credential.yaml#/~1api~1v1~1credentials~1{id}~1events
+  /api/v1/credentials/{id}/bindings:
+    $ref: ./paths/credential.yaml#/~1api~1v1~1credentials~1{id}~1bindings
+  /api/v1/sessions:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions
+  /api/v1/workspaces/{workspaceId}/sessions:
+    $ref: ./paths/session.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1sessions
+  /api/v1/sessions/{sessionId}/follow-ups:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1follow-ups
+  /api/v1/sessions/{childSessionId}/steers:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{childSessionId}~1steers
+  /api/v1/sessions/{sessionId}/follow-ups/{itemId}:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1follow-ups~1{itemId}
+  /api/v1/sessions/{sessionId}/follow-ups/continue:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1follow-ups~1continue
+  /api/v1/sessions/{sessionId}/branches:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1branches
+  /api/v1/sessions/{sessionId}/fork:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1fork
+  /api/v1/sessions/{sessionId}:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}
+  /api/v1/sessions/{sessionId}/bind-defaults:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1bind-defaults
+  /api/v1/sessions/{sessionId}/api-request-template:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1api-request-template
+  /api/v1/sessions/{sessionId}/commands:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1commands
+  /api/v1/sessions/{sessionId}/export:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1export
+  /api/v1/sessions/{sessionId}/derived-state:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1derived-state
+  /api/v1/sessions/{sessionId}/team-tasks:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1team-tasks
+  /api/v1/sessions/{sessionId}/team-tasks/{taskId}:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1team-tasks~1{taskId}
+  /api/v1/sessions/{sessionId}/config:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1config
+  /api/v1/sessions/{sessionId}/config/{key}:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1config~1{key}
+  /api/v1/sessions/{sessionId}/grant:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1grant
+  /api/v1/sessions/{sessionId}/isolation:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1isolation
+  /api/v1/sessions/{sessionId}/temporary-grants:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1temporary-grants
+  /api/v1/sessions/{sessionId}/temporary-grants/{grantId}:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1temporary-grants~1{grantId}
+  /api/v1/sessions/{sessionId}/delegation-spawn:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1delegation-spawn
+  /api/v1/sessions/{sessionId}/delegation-usage:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1delegation-usage
+  /api/v1/sessions/{sessionId}/compact:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1compact
+  /api/v1/oauth/sessions:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1oauth~1sessions
+  /api/v1/oauth/callback:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1oauth~1callback
+  /api/v1/oauth/revoke:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1oauth~1revoke
+  /internal/v1/oauth/token:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1oauth~1token
+  /api/v1/mcp:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1mcp
+  /internal/v1/attachments/{attachmentId}/content:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1attachments~1{attachmentId}~1content
+  /internal/v1/config/effective/{domain}:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1config~1effective~1{domain}
+  /internal/v1/queries/tier1/status:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1queries~1tier1~1status
+  /internal/v1/queries/tier2/access:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1queries~1tier2~1access
+  /internal/v1/workspaces/{workspaceId}/stdio-servers:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1workspaces~1{workspaceId}~1stdio-servers
+  /api/v1/sessions/{sessionId}/participants:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1participants
+  /api/v1/sessions/{sessionId}/participants/{participantId}/cursor:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1participants~1{participantId}~1cursor
+  /api/v1/sessions/{sessionId}/participants/{participantId}:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1participants~1{participantId}
+  /api/v1/chat:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1chat
+  /api/v1/chat/runs/{sourceRunId}/continue:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1chat~1runs~1{sourceRunId}~1continue
+  /api/v1/chat/runs/{runId}:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1chat~1runs~1{runId}
+  /api/v1/chat/runs/{runId}/cancel:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1chat~1runs~1{runId}~1cancel
+  /api/v1/chat/runs/{runId}/attempts:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1chat~1runs~1{runId}~1attempts
+  /api/v1/chat/runs/{runId}/trace:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1chat~1runs~1{runId}~1trace
+  /api/v1/chat/runs/{runId}/context-fingerprint:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1chat~1runs~1{runId}~1context-fingerprint
+  /api/v1/chat/runs/{runId}/provider-request-fingerprint:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1chat~1runs~1{runId}~1provider-request-fingerprint
+  /api/v1/chat/runs/{runId}/guidance:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1chat~1runs~1{runId}~1guidance
+  /api/v1/chat/sessions/{sessionId}/runs:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1chat~1sessions~1{sessionId}~1runs
+  /api/v1/chat/sessions/{sessionId}/dispatch-queue:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1chat~1sessions~1{sessionId}~1dispatch-queue
+  /api/v1/chat/sessions/{sessionId}/monitor:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1chat~1sessions~1{sessionId}~1monitor
+  /api/v1/chat/approvals/{requestId}/decision:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1chat~1approvals~1{requestId}~1decision
+  /api/v1/user-notifications/security-access:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1user-notifications~1security-access
+  /api/v1/user-notifications/security-access/{notificationId}/read:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1user-notifications~1security-access~1{notificationId}~1read
+  /api/v1/user-questions:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1user-questions
+  /api/v1/user-questions/{id}:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1user-questions~1{id}
+  /api/v1/user-questions/{id}/answer:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1user-questions~1{id}~1answer
+  /api/v1/approvals/pending:
+    $ref: ./paths/chat.yaml#/~1api~1v1~1approvals~1pending
+  /api/v1/policy/mode:
+    $ref: ./paths/config.yaml#/~1api~1v1~1policy~1mode
+  /api/v1/policy/domains:
+    $ref: ./paths/config.yaml#/~1api~1v1~1policy~1domains
+  /api/v1/policy/tool-faces:
+    $ref: ./paths/config.yaml#/~1api~1v1~1policy~1tool-faces
+  /api/v1/authorization/explain:
+    $ref: ./paths/config.yaml#/~1api~1v1~1authorization~1explain
+  /api/v1/user-events:
+    $ref: ./paths/event.yaml#/~1api~1v1~1user-events
+  /api/v1/events:
+    $ref: ./paths/event.yaml#/~1api~1v1~1events
+  /api/v1/workspaces/{workspaceId}/events:
+    $ref: ./paths/event.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1events
+  /api/v1/models:
+    $ref: ./paths/config.yaml#/~1api~1v1~1models
+  /api/v1/api-input-types:
+    $ref: ./paths/config.yaml#/~1api~1v1~1api-input-types
+  /api/v1/api-input-types/{apiTypeId}/versions/{version}/validate:
+    $ref: ./paths/config.yaml#/~1api~1v1~1api-input-types~1{apiTypeId}~1versions~1{version}~1validate
+  /api/v1/api-request-templates/{layer}:
+    $ref: ./paths/config.yaml#/~1api~1v1~1api-request-templates~1{layer}
+  /api/v1/api-request-templates/{layer}/{templateId}/revisions:
+    $ref: ./paths/config.yaml#/~1api~1v1~1api-request-templates~1{layer}~1{templateId}~1revisions
+  /api/v1/api-request-templates/{layer}/connections/{connectionId}/binding:
+    $ref: ./paths/config.yaml#/~1api~1v1~1api-request-templates~1{layer}~1connections~1{connectionId}~1binding
+  /api/v1/config/model-config:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config~1model-config
+  /api/v1/config/{layer}/model-config:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config~1{layer}~1model-config
+  /api/v1/provider-connections/{connectionId}/api-type-change-impact:
+    $ref: ./paths/provider.yaml#/~1api~1v1~1provider-connections~1{connectionId}~1api-type-change-impact
+  /api/v1/provider-connections/{connectionId}/delete-impact:
+    $ref: ./paths/provider.yaml#/~1api~1v1~1provider-connections~1{connectionId}~1delete-impact
+  /api/v1/provider-catalog:
+    $ref: ./paths/config.yaml#/~1api~1v1~1provider-catalog
+  /api/v1/provider-connections:
+    $ref: ./paths/provider.yaml#/~1api~1v1~1provider-connections
+  /api/v1/provider-connections/{connectionId}:
+    $ref: ./paths/provider.yaml#/~1api~1v1~1provider-connections~1{connectionId}
+  /api/v1/provider-connections/{connectionId}/verify:
+    $ref: ./paths/provider.yaml#/~1api~1v1~1provider-connections~1{connectionId}~1verify
+  /internal/v1/llm/dispatch:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1llm~1dispatch
+  /internal/v1/llm/embed:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1llm~1embed
+  /internal/v1/provider-leases/redeem:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1provider-leases~1redeem
+  /internal/v1/credentials/rotation/status:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1credentials~1rotation~1status
+  /internal/v1/credentials/rotation/runs:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1credentials~1rotation~1runs
+  /internal/v1/chat/runs/{runId}/guidance/pending:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1chat~1runs~1{runId}~1guidance~1pending
+  /internal/v1/chat/runs/{runId}/user-questions/waiting:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1chat~1runs~1{runId}~1user-questions~1waiting
+  /internal/v1/chat/runs/{runId}/approval/waiting:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1chat~1runs~1{runId}~1approval~1waiting
+  /internal/v1/chat/runs/{runId}/guidance/{guidanceId}/consume:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1chat~1runs~1{runId}~1guidance~1{guidanceId}~1consume
+  /internal/v1/chat/runs/{runId}/to:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1chat~1runs~1{runId}~1to
+  /internal/v1/chat/runs/{runId}/participants:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1chat~1runs~1{runId}~1participants
+  /internal/v1/chat/runs/{runId}/inter-session-messages:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1chat~1runs~1{runId}~1inter-session-messages
+  /internal/v1/chat/runs/{runId}/inter-session-messages/{messageId}/inject:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1chat~1runs~1{runId}~1inter-session-messages~1{messageId}~1inject
+  /api/v1/health:
+    $ref: ./paths/system.yaml#/~1api~1v1~1health
+  /api/v1/status:
+    $ref: ./paths/system.yaml#/~1api~1v1~1status
+  /api/v1/version:
+    $ref: ./paths/system.yaml#/~1api~1v1~1version
+  /api/v1/logs:
+    $ref: ./paths/system.yaml#/~1api~1v1~1logs
+  /api/v1/telemetry/logs:
+    $ref: ./paths/system.yaml#/~1api~1v1~1telemetry~1logs
+  /api/v1/user-layouts/global:
+    $ref: ./paths/user-layouts.yaml#/~1api~1v1~1user-layouts~1global
+  /api/v1/user-layouts/workspaces/{workspaceId}:
+    $ref: ./paths/user-layouts.yaml#/~1api~1v1~1user-layouts~1workspaces~1{workspaceId}
+  /api/v1/config/{domain}:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config~1{domain}
+  /api/v1/config/{domain}/meta:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config~1{domain}~1meta
+  /api/v1/config/instance/{domain}:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config~1instance~1{domain}
+  /api/v1/config/instance/{domain}/{key}:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config~1instance~1{domain}~1{key}
+  /api/v1/config/workspace-default/{domain}:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config~1workspace-default~1{domain}
+  /api/v1/config/workspace-default/{domain}/{key}:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config~1workspace-default~1{domain}~1{key}
+  /api/v1/workspaces/{workspaceId}/config/{domain}:
+    $ref: ./paths/config.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1config~1{domain}
+  /api/v1/workspaces/{workspaceId}/config/{domain}/meta:
+    $ref: ./paths/config.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1config~1{domain}~1meta
+  /api/v1/workspaces/{workspaceId}/config/{domain}/{key}:
+    $ref: ./paths/config.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1config~1{domain}~1{key}
+  /api/v1/config/user/{domain}:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config~1user~1{domain}
+  /api/v1/config-locks:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config-locks
+  /api/v1/config-locks/{domain}/{key}:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config-locks~1{domain}~1{key}
+  /api/v1/config/embedding/effective:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config~1embedding~1effective
+  /api/v1/config/embedding/test:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config~1embedding~1test
+  /api/v1/config/import:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config~1import
+  /api/v1/config/export:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config~1export
+  /api/v1/config/bundle/export:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config~1bundle~1export
+  /api/v1/config/bundle/import:
+    $ref: ./paths/config.yaml#/~1api~1v1~1config~1bundle~1import
+  /api/v1/sessions/{sessionId}/messages:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1messages
+  /api/v1/sessions/{sessionId}/messages/{messageId}:
+    $ref: ./paths/session.yaml#/~1api~1v1~1sessions~1{sessionId}~1messages~1{messageId}
+  /api/v1/sessions/{sessionId}/attachments:
+    $ref: ./paths/attachment.yaml#/~1api~1v1~1sessions~1{sessionId}~1attachments
+  /api/v1/sessions/{sessionId}/attachments/{fileId}:
+    $ref: ./paths/attachment.yaml#/~1api~1v1~1sessions~1{sessionId}~1attachments~1{fileId}
+  /api/v1/files/{fileId}:
+    $ref: ./paths/attachment.yaml#/~1api~1v1~1files~1{fileId}
+  /api/v1/workspaces/{workspaceId}/files/upload:
+    $ref: ./paths/attachment.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1files~1upload
+  /api/v1/rag/stats:
+    $ref: ./paths/rag.yaml#/~1api~1v1~1rag~1stats
+  /api/v1/rag/ingest:
+    $ref: ./paths/rag.yaml#/~1api~1v1~1rag~1ingest
+  /api/v1/rag/search:
+    $ref: ./paths/rag.yaml#/~1api~1v1~1rag~1search
+  /api/v1/rag/documents/{docId}:
+    $ref: ./paths/rag.yaml#/~1api~1v1~1rag~1documents~1{docId}
+  /api/v1/workspaces/{workspaceId}/mcp/servers:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1mcp~1servers
+  /api/v1/workspaces/{workspaceId}/mcp-settings:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1mcp-settings
+  /api/v1/workspaces/{workspaceId}/mcp-effective:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1mcp-effective
+  /api/v1/workspaces/{workspaceId}/environment:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1environment
+  /api/v1/workspaces/capabilities/preflight:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1capabilities~1preflight
+  /api/v1/workspaces/{workspaceId}/jobs:
+    $ref: ./paths/job.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1jobs
+  /api/v1/workspaces/{workspaceId}/automation/subscriptions:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1automation~1subscriptions
+  /api/v1/workspaces/{workspaceId}/automation/subscriptions/{id}:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1automation~1subscriptions~1{id}
+  /api/v1/workspaces/{workspaceId}/automation/webhook-endpoints:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1automation~1webhook-endpoints
+  /api/v1/workspaces/{workspaceId}/automation/webhook-endpoints/{id}:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1automation~1webhook-endpoints~1{id}
+  /api/v1/webhooks/{endpointId}:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1webhooks~1{endpointId}
+  /api/v1/workspaces/{workspaceId}/guards/applications:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1guards~1applications
+  /api/v1/workspaces/{workspaceId}/guards/applications/{id}/revert:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1guards~1applications~1{id}~1revert
+  /api/v1/workspaces/{workspaceId}/execution-mode:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1execution-mode
+  /api/v1/workspaces/{workspaceId}/materialize:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1materialize
+  /api/v1/workspaces/{workspaceId}/runtime/release:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1runtime~1release
+  /api/v1/workspaces/{workspaceId}/checkpoints:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1checkpoints
+  /api/v1/workspaces/{workspaceId}/checkpoints/revert/preview:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1checkpoints~1revert~1preview
+  /api/v1/workspaces/{workspaceId}/checkpoints/revert:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1checkpoints~1revert
+  /api/v1/workspaces/{workspaceId}/checkpoints/blob:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1checkpoints~1blob
+  /api/v1/workspaces/{workspaceId}/checkpoints/cleanup:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1checkpoints~1cleanup
+  /api/v1/workspaces/{workspaceId}/git-status:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1git-status
+  /api/v1/workspaces/{workspaceId}/checkpoints/retention:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1checkpoints~1retention
+  /api/v1/workspaces/{workspaceId}/checkpoints/gc:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1checkpoints~1gc
+  /internal/v1/context/{sessionId}/events:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1context~1{sessionId}~1events
+  /internal/v1/runtime/workspaces/{workspaceId}/mcp:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1mcp
+  /internal/v1/runtime/remote-mcp/{workspaceId}/{serverId}/call:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1remote-mcp~1{workspaceId}~1{serverId}~1call
+  /internal/v1/agent/user-question/respond:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1user-question~1respond
+  /internal/v1/agent/chat:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1chat
+  /internal/v1/agent/summarize:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1summarize
+  /internal/v1/agent/health:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1health
+  /internal/v1/agent/tools:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1tools
+  /internal/v1/agent/approval/respond:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1approval~1respond
+  /internal/v1/agent/approval/pending:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1approval~1pending
+  /internal/v1/agent/approval/{requestId}:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1approval~1{requestId}
+  /internal/v1/agent/mcp/reinit:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1mcp~1reinit
+  /internal/v1/agent/registry/workers:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1registry~1workers
+  /internal/v1/agent/registry/workers/{workerId}/enable:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1registry~1workers~1{workerId}~1enable
+  /internal/v1/agent/registry/workers/{workerId}/disable:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1registry~1workers~1{workerId}~1disable
+  /internal/v1/agent/checkpoints/lineages:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1checkpoints~1lineages
+  /internal/v1/agent/checkpoints/lineages/{threadId}:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1checkpoints~1lineages~1{threadId}
+  /internal/v1/agent/checkpoints/{threadId}:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1checkpoints~1{threadId}
+  /internal/v1/agent/checkpoints/{threadId}/checkpoints:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1checkpoints~1{threadId}~1checkpoints
+  /internal/v1/agent/checkpoints/{threadId}/checkpoints/{checkpointId}:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1checkpoints~1{threadId}~1checkpoints~1{checkpointId}
+  /internal/v1/agent/checkpoints/{threadId}/writes:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1checkpoints~1{threadId}~1writes
+  /internal/v1/agent/tool-audit:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1tool-audit
+  /internal/v1/harness/runs/{runId}/history/search:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1harness~1runs~1{runId}~1history~1search
+  /internal/v1/harness/runs/{runId}/history/sessions/{sessionId}:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1harness~1runs~1{runId}~1history~1sessions~1{sessionId}
+  /internal/v1/context/{sessionId}/snapshot:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1context~1{sessionId}~1snapshot
+  /internal/v1/context/{sessionId}/events/batch:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1context~1{sessionId}~1events~1batch
+  /internal/v1/context/{sessionId}/events/latest:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1context~1{sessionId}~1events~1latest
+  /internal/v1/context/{sessionId}/refresh-sources:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1context~1{sessionId}~1refresh-sources
+  /internal/v1/context/{sessionId}/agents-md/resolve:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1context~1{sessionId}~1agents-md~1resolve
+  /api/v1/context/{sessionId}/sources:
+    $ref: ./paths/config.yaml#/~1api~1v1~1context~1{sessionId}~1sources
+  /internal/v1/context/{sessionId}/replay:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1context~1{sessionId}~1replay
+  /internal/v1/context/{sessionId}/compact:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1context~1{sessionId}~1compact
+  /internal/v1/context/{sourceSessionId}/fork:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1context~1{sourceSessionId}~1fork
+  /internal/v1/runtime/workspaces/{workspaceId}/git-facts:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1git-facts
+  /internal/v1/runtime/workspaces:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces
+  /internal/v1/runtime/workspaces/{workspaceId}/execution-spec:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1execution-spec
+  /internal/v1/runtime/capabilities/direct-attach/probe:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1capabilities~1direct-attach~1probe
+  /internal/v1/runtime/workspaces/{workspaceId}/events:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1events
+  /internal/v1/runtime/workspaces/{workspaceId}/status:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1status
+  /internal/v1/runtime/workspaces/{workspaceId}/materialize:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1materialize
+  /internal/v1/runtime/workspaces/{workspaceId}/release:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1release
+  /internal/v1/runtime/heartbeat:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1heartbeat
+  /internal/v1/runtime/workspaces/delete:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1delete
+  /internal/v1/runtime/workspaces/{workspaceId}/mcp/servers:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1mcp~1servers
+  /internal/v1/runtime/workspaces/{workspaceId}/mcp/servers/{serverId}:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1mcp~1servers~1{serverId}
+  /internal/v1/runtime/workspaces/{workspaceId}/mcp/stdio/{serverId}:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1mcp~1stdio~1{serverId}
+  /internal/v1/runtime/workspaces/{workspaceId}/executions/{toolCallId}/cancel:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1executions~1{toolCallId}~1cancel
+  /internal/v1/mcp/invocations/{invocationId}/late-termination:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1mcp~1invocations~1{invocationId}~1late-termination
+  /internal/v1/runtime/workspaces/{workspaceId}/jobs/start:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1jobs~1start
+  /internal/v1/runtime/workspaces/{workspaceId}/jobs/status:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1jobs~1status
+  /internal/v1/runtime/workspaces/{workspaceId}/jobs/output:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1jobs~1output
+  /internal/v1/runtime/workspaces/{workspaceId}/jobs/cancel:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1jobs~1cancel
+  /internal/v1/runtime/workspaces/{workspaceId}/jobs/cleanup:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1jobs~1cleanup
+  /internal/v1/runtime/workspaces/{workspaceId}/jobs/capabilities:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1jobs~1capabilities
+  /internal/v1/runtime/workspaces/{workspaceId}/checkpoints/capture:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1checkpoints~1capture
+  /internal/v1/runtime/workspaces/{workspaceId}/checkpoints/gc:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1checkpoints~1gc
+  /internal/v1/runtime/workspaces/{workspaceId}/checkpoints/cleanup:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1checkpoints~1cleanup
+  /internal/v1/runtime/workspaces/{workspaceId}/checkpoints/revert/preview:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1checkpoints~1revert~1preview
+  /internal/v1/runtime/workspaces/{workspaceId}/checkpoints/revert:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1checkpoints~1revert
+  /internal/v1/runtime/workspaces/{workspaceId}/checkpoints/blob:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1checkpoints~1blob
+  /internal/v1/runtime/workspaces/{workspaceId}/git-status:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1git-status
+  /internal/v1/runtime/workspaces/{workspaceId}/git-diff:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1git-diff
+  /internal/v1/runtime/workspaces/{workspaceId}/git-log:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1git-log
+  /internal/v1/runtime/workspaces/{workspaceId}/files/read:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1files~1read
+  /internal/v1/runtime/workspaces/{workspaceId}/files/list:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1files~1list
+  /internal/v1/runtime/workspaces/{workspaceId}/files/delete:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1files~1delete
+  /internal/v1/runtime/workspaces/{workspaceId}/files/mkdir:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1files~1mkdir
+  /internal/v1/runtime/workspaces/{workspaceId}/files/stat:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1files~1stat
+  /internal/v1/runtime/workspaces/{workspaceId}/files/write/{path}:
+    $ref: ./paths/service-runtime.yaml#/~1internal~1v1~1runtime~1workspaces~1{workspaceId}~1files~1write~1{path}
+  /api/v1/workspaces/{workspaceId}/jobs/{jobId}/output:
+    $ref: ./paths/job.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1jobs~1{jobId}~1output
+  /api/v1/workspaces/{workspaceId}/jobs/{jobId}/cancel:
+    $ref: ./paths/job.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1jobs~1{jobId}~1cancel
+  /api/v1/scheduled-tasks:
+    $ref: ./paths/job.yaml#/~1api~1v1~1scheduled-tasks
+  /api/v1/sessions/{sessionId}/scheduled-tasks:
+    $ref: ./paths/job.yaml#/~1api~1v1~1sessions~1{sessionId}~1scheduled-tasks
+  /api/v1/workspaces/{workspaceId}/scheduled-tasks:
+    $ref: ./paths/job.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1scheduled-tasks
+  /api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}:
+    $ref: ./paths/job.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1scheduled-tasks~1{taskId}
+  /api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}/rerun:
+    $ref: ./paths/job.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1scheduled-tasks~1{taskId}~1rerun
+  /api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}/remove:
+    $ref: ./paths/job.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1scheduled-tasks~1{taskId}~1remove
+  /api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}/postpone:
+    $ref: ./paths/job.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1scheduled-tasks~1{taskId}~1postpone
+  /internal/v1/agent/judge/decide:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1judge~1decide
+  /internal/v1/agent/runs/{runId}/cancel:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agent~1runs~1{runId}~1cancel
+  /internal/v1/agents/spawn:
+    $ref: ./paths/service-agent.yaml#/~1internal~1v1~1agents~1spawn
+  /api/v1/audit/entries:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1audit~1entries
+  /api/v1/audit/instance:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1audit~1instance
+  /api/v1/audit/entries/{type}/{id}:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1audit~1entries~1{type}~1{id}
+  /api/v1/audit/entries/principals:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1audit~1entries~1principals
+  /api/v1/audit/entries/principals/{principalId}:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1audit~1entries~1principals~1{principalId}
+  /internal/v1/audit/entries/{type}/{id}:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1audit~1entries~1{type}~1{id}
+  /api/v1/instance/credentials:
+    $ref: ./paths/credential.yaml#/~1api~1v1~1instance~1credentials
+  /api/v1/instance/credentials/{id}:
+    $ref: ./paths/credential.yaml#/~1api~1v1~1instance~1credentials~1{id}
+  /api/v1/instance/credentials/{id}/reveal:
+    $ref: ./paths/credential.yaml#/~1api~1v1~1instance~1credentials~1{id}~1reveal
+  /api/v1/instance/identity:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1instance~1identity
+  /api/v1/instance/manifest:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1instance~1manifest
+  /api/v1/instance/mcp/budget-caps:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp~1budget-caps
+  /api/v1/instance/mcp/budget-caps/snapshot:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp~1budget-caps~1snapshot
+  /api/v1/instance/user-usage:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1instance~1user-usage
+  /api/v1/me/usage:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1me~1usage
+  /api/v1/instance/mcp:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp
+  /api/v1/instance/mcp/{name}:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp~1{name}
+  /api/v1/instance/mcp/{name}/probe:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp~1{name}~1probe
+  /api/v1/instance/owner:
+    $ref: ./paths/auth.yaml#/~1api~1v1~1instance~1owner
+  /api/v1/instance/tools:
+    $ref: ./paths/config.yaml#/~1api~1v1~1instance~1tools
+  /api/v1/instance/tools/{toolId}:
+    $ref: ./paths/config.yaml#/~1api~1v1~1instance~1tools~1{toolId}
+  /api/v1/workspaces/{workspaceId}/tools:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1tools
+  /api/v1/workspaces/{workspaceId}/tools/{toolId}:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1tools~1{toolId}
+  /api/v1/sessions/{sessionId}/tools:
+    $ref: ./paths/config.yaml#/~1api~1v1~1sessions~1{sessionId}~1tools
+  /api/v1/sessions/{sessionId}/tools/{toolId}:
+    $ref: ./paths/config.yaml#/~1api~1v1~1sessions~1{sessionId}~1tools~1{toolId}
+  /api/v1/users:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1users
+  /api/v1/users/{userId}:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1users~1{userId}
+  /api/v1/users/{userId}/status:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1users~1{userId}~1status
+  /api/v1/users/{userId}/password-reset:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1users~1{userId}~1password-reset
+  /api/v1/principal-grants/{username}:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1principal-grants~1{username}
+  /api/v1/presets/catalog:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1presets~1catalog
+  /api/v1/presets:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1presets
+  /api/v1/presets/{presetId}:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1presets~1{presetId}
+  /api/v1/presets/governance/compare:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1presets~1governance~1compare
+  /api/v1/presets/governance/realign:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1presets~1governance~1realign
+  /api/v1/bindings:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1bindings
+  /api/v1/skills/import:
+    $ref: ./paths/skill.yaml#/~1api~1v1~1skills~1import
+  /api/v1/skills:
+    $ref: ./paths/skill.yaml#/~1api~1v1~1skills
+  /api/v1/skills/{skillId}:
+    $ref: ./paths/skill.yaml#/~1api~1v1~1skills~1{skillId}
+  /api/v1/skills/{skillId}/bindings:
+    $ref: ./paths/skill.yaml#/~1api~1v1~1skills~1{skillId}~1bindings
+  /api/v1/skill-bindings:
+    $ref: ./paths/skill.yaml#/~1api~1v1~1skill-bindings
+  /api/v1/skill-bindings/{bindingId}:
+    $ref: ./paths/skill.yaml#/~1api~1v1~1skill-bindings~1{bindingId}
+  /api/v1/plugin-bindings:
+    $ref: ./paths/plugin.yaml#/~1api~1v1~1plugin-bindings
+  /api/v1/plugin-bindings/{bindingId}:
+    $ref: ./paths/plugin.yaml#/~1api~1v1~1plugin-bindings~1{bindingId}
+  /api/v1/plugin-bindings/{bindingId}/authorization:
+    $ref: ./paths/plugin.yaml#/~1api~1v1~1plugin-bindings~1{bindingId}~1authorization
+  /api/v1/sessions/{sessionId}/plugins:
+    $ref: ./paths/plugin.yaml#/~1api~1v1~1sessions~1{sessionId}~1plugins
+  /api/v1/sessions/{sessionId}/plugins/{bindingId}:
+    $ref: ./paths/plugin.yaml#/~1api~1v1~1sessions~1{sessionId}~1plugins~1{bindingId}
+  /api/v1/plugins:
+    $ref: ./paths/plugin.yaml#/~1api~1v1~1plugins
+  /api/v1/plugins/{pluginId}:
+    $ref: ./paths/plugin.yaml#/~1api~1v1~1plugins~1{pluginId}
+  /api/v1/plugins/install:
+    $ref: ./paths/plugin.yaml#/~1api~1v1~1plugins~1install
+  /api/v1/plugins/{pluginId}/upgrade:
+    $ref: ./paths/plugin.yaml#/~1api~1v1~1plugins~1{pluginId}~1upgrade
+  /api/v1/plugins/{pluginId}/enable:
+    $ref: ./paths/plugin.yaml#/~1api~1v1~1plugins~1{pluginId}~1enable
+  /api/v1/plugins/{pluginId}/disable:
+    $ref: ./paths/plugin.yaml#/~1api~1v1~1plugins~1{pluginId}~1disable
+  /internal/v1/plugin-bindings/{bindingId}/kv/{namespace}:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1plugin-bindings~1{bindingId}~1kv~1{namespace}
+  /internal/v1/plugin-bindings/{bindingId}/kv/{namespace}/{key}:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1plugin-bindings~1{bindingId}~1kv~1{namespace}~1{key}
+  /internal/v1/plugin-bindings/{bindingId}/records/{collection}:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1plugin-bindings~1{bindingId}~1records~1{collection}
+  /internal/v1/plugin-bindings/{bindingId}/records/{collection}/{id}:
+    $ref: ./paths/service-misc.yaml#/~1internal~1v1~1plugin-bindings~1{bindingId}~1records~1{collection}~1{id}
+  /api/v1/conversation-threads:
+    $ref: ./paths/session.yaml#/~1api~1v1~1conversation-threads
+  /api/v1/conversation-threads/{threadId}:
+    $ref: ./paths/session.yaml#/~1api~1v1~1conversation-threads~1{threadId}
+  /api/v1/conversation-threads/{threadId}/sessions:
+    $ref: ./paths/session.yaml#/~1api~1v1~1conversation-threads~1{threadId}~1sessions
+  /api/v1/org-units:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1org-units
+  /api/v1/org-units/{unitId}/members:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1org-units~1{unitId}~1members
+  /api/v1/org-units/{unitId}/member-candidates:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1org-units~1{unitId}~1member-candidates
+  /api/v1/org-units/{unitId}:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1org-units~1{unitId}
+  /api/v1/org-units/{unitId}/parent:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1org-units~1{unitId}~1parent
+  /api/v1/org-units/{unitId}/members/{memberId}:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1org-units~1{unitId}~1members~1{memberId}
+  /api/v1/org-units/{unitId}/preset-bindings:
+    $ref: ./paths/admin.yaml#/~1api~1v1~1org-units~1{unitId}~1preset-bindings
+  /api/v1/workspaces/{workspaceId}/tasks:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1tasks
+  /api/v1/workspaces/{workspaceId}/tasks/{taskId}:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1tasks~1{taskId}
+  /api/v1/sessions/{sessionId}/workspace-tasks:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1sessions~1{sessionId}~1workspace-tasks
+  /api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1tasks~1{taskId}~1executions
+  /api/v1/workspaces/{workspaceId}/tasks/{taskId}/executions/{linkId}:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1tasks~1{taskId}~1executions~1{linkId}
+  /api/v1/calendar/calendars:
+    $ref: ./paths/untagged.yaml#/~1api~1v1~1calendar~1calendars
+  /api/v1/calendar/calendars/{calendarId}:
+    $ref: ./paths/untagged.yaml#/~1api~1v1~1calendar~1calendars~1{calendarId}
+  /api/v1/calendar/calendars/{calendarId}/events:
+    $ref: ./paths/untagged.yaml#/~1api~1v1~1calendar~1calendars~1{calendarId}~1events
+  /api/v1/calendar/calendars/{calendarId}/break-glass:
+    $ref: ./paths/untagged.yaml#/~1api~1v1~1calendar~1calendars~1{calendarId}~1break-glass
+  /api/v1/calendar/events:
+    $ref: ./paths/untagged.yaml#/~1api~1v1~1calendar~1events
+  /api/v1/calendar/events/{eventId}:
+    $ref: ./paths/untagged.yaml#/~1api~1v1~1calendar~1events~1{eventId}
+  /api/v1/workspaces/{workspaceId}/calendar/availability:
+    $ref: ./paths/untagged.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1calendar~1availability
+  /api/v1/instance/mcp/packages:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp~1packages
+  /api/v1/instance/mcp/install:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp~1install
+  /api/v1/instance/mcp/packages/{packageId}/bind:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp~1packages~1{packageId}~1bind
+  /api/v1/instance/mcp/packages/{packageId}/rollback:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp~1packages~1{packageId}~1rollback
+  /api/v1/instance/mcp/packages/{packageId}:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp~1packages~1{packageId}
+  /api/v1/instance/mcp/catalog:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp~1catalog
+  /api/v1/instance/mcp/catalog/{catalogId}/add:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp~1catalog~1{catalogId}~1add
+  /api/v1/instance/mcp/runtimes/node:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp~1runtimes~1node
+  /api/v1/instance/mcp/runtimes/node/install:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp~1runtimes~1node~1install
+  /api/v1/instance/mcp/runtimes/node/proxy:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp~1runtimes~1node~1proxy
+  /api/v1/instance/mcp/runtimes/node/proxy/entry:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp~1runtimes~1node~1proxy~1entry
+  /api/v1/instance/mcp/runtimes/node/proxy/test:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1instance~1mcp~1runtimes~1node~1proxy~1test
+  /api/v1/agent-principals/{principalId}/persona/revisions:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1persona~1revisions
+  /api/v1/agent-principals/{principalId}/persona/revisions/{revision}/restore:
+    $ref: ./paths/agent.yaml#/~1api~1v1~1agent-principals~1{principalId}~1persona~1revisions~1{revision}~1restore
+  /api/v1/announcements:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1announcements
+  /api/v1/announcements/subscriptions:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1announcements~1subscriptions
+  /api/v1/announcements/subscriptions/{channel}:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1announcements~1subscriptions~1{channel}
+  /api/v1/announcements/{announcementId}:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1announcements~1{announcementId}
+  /api/v1/announcements/{announcementId}/read:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1announcements~1{announcementId}~1read
+  /api/v1/workspaces/{workspaceId}/announcements:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1announcements
+  /api/v1/workspaces/{workspaceId}/decisions:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1decisions
+  /api/v1/workspaces/{workspaceId}/decisions/{decisionId}:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1decisions~1{decisionId}
+  /api/v1/workspaces/{workspaceId}/decisions/{decisionId}/effective:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1decisions~1{decisionId}~1effective
+  /api/v1/workspaces/{workspaceId}/decisions/{decisionId}/voided:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1decisions~1{decisionId}~1voided
+  /api/v1/workspaces/{workspaceId}/decisions/by-ref:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1decisions~1by-ref
+  /api/v1/workspaces/{workspaceId}/decisions/export:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1decisions~1export
+  /api/v1/workspaces/{workspaceId}/refs/resolve:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1refs~1resolve
+  /api/v1/workspaces/{workspaceId}/refs/decision-context:
+    $ref: ./paths/workspace.yaml#/~1api~1v1~1workspaces~1{workspaceId}~1refs~1decision-context
+  /api/v1/browser-tools/allowlist:
+    $ref: ./paths/instance.yaml#/~1api~1v1~1browser-tools~1allowlist
+  /api/v1/harness/history:
+    $ref: ./paths/harness.yaml#/~1api~1v1~1harness~1history
+  /api/v1/harness/history/sessions/{sessionId}:
+    $ref: ./paths/harness.yaml#/~1api~1v1~1harness~1history~1sessions~1{sessionId}
+  /api/v1/harness/history/search:
+    $ref: ./paths/harness.yaml#/~1api~1v1~1harness~1history~1search
+  /api/v1/harness/history/detections:
+    $ref: ./paths/harness.yaml#/~1api~1v1~1harness~1history~1detections
+  /api/v1/harness/imports:
+    $ref: ./paths/harness.yaml#/~1api~1v1~1harness~1imports
+  /api/v1/harness/sessions/{sourceSessionId}/replay:
+    $ref: ./paths/harness.yaml#/~1api~1v1~1harness~1sessions~1{sourceSessionId}~1replay
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: ./components/common.yaml#/securitySchemes/bearerAuth
+  responses:
+    WorkspaceContextRequired:
+      $ref: ./components/common.yaml#/responses/WorkspaceContextRequired
+    Problem:
+      $ref: ./components/common.yaml#/responses/Problem
+    PluginRateLimited:
+      $ref: ./components/common.yaml#/responses/PluginRateLimited
+    RateLimited:
+      $ref: ./components/common.yaml#/responses/RateLimited
+    ResourceExhausted:
+      $ref: ./components/common.yaml#/responses/ResourceExhausted
+    OrgScopePresetForbidden:
+      $ref: ./components/common.yaml#/responses/OrgScopePresetForbidden
+  schemas:
+    ScratchpadNotebookView:
+      $ref: ./schemas/scratchpad.yaml#/ScratchpadNotebookView
+    ScratchpadNotebookList:
+      $ref: ./schemas/scratchpad.yaml#/ScratchpadNotebookList
+    ScratchpadNotebookStats:
+      $ref: ./schemas/scratchpad.yaml#/ScratchpadNotebookStats
+    ScratchpadNotebookExport:
+      $ref: ./schemas/scratchpad.yaml#/ScratchpadNotebookExport
+    ScratchpadNotebookCursor:
+      $ref: ./schemas/scratchpad.yaml#/ScratchpadNotebookCursor
+    ScratchpadNotebookRead:
+      $ref: ./schemas/scratchpad.yaml#/ScratchpadNotebookRead
+    ScratchpadNotebookDisclosureView:
+      $ref: ./schemas/scratchpad.yaml#/ScratchpadNotebookDisclosureView
+    ScratchpadNotebookCreateRequest:
+      $ref: ./schemas/scratchpad.yaml#/ScratchpadNotebookCreateRequest
+    ScratchpadNotebookSaveRequest:
+      $ref: ./schemas/scratchpad.yaml#/ScratchpadNotebookSaveRequest
+    ScratchpadNotebookAppendRequest:
+      $ref: ./schemas/scratchpad.yaml#/ScratchpadNotebookAppendRequest
+    ScratchpadNotebookReplaceRangeRequest:
+      $ref: ./schemas/scratchpad.yaml#/ScratchpadNotebookReplaceRangeRequest
+    ScratchpadNotebookClearRequest:
+      $ref: ./schemas/scratchpad.yaml#/ScratchpadNotebookClearRequest
+    ScratchpadNotebookArchiveRequest:
+      $ref: ./schemas/scratchpad.yaml#/ScratchpadNotebookArchiveRequest
+    ScratchpadNotebookRestoreRequest:
+      $ref: ./schemas/scratchpad.yaml#/ScratchpadNotebookRestoreRequest
+    ScratchpadNotebookImportRequest:
+      $ref: ./schemas/scratchpad.yaml#/ScratchpadNotebookImportRequest
+    McpBudgetCapInput:
+      $ref: ./schemas/mcp.yaml#/McpBudgetCapInput
+    McpBudgetCapView:
+      $ref: ./schemas/mcp.yaml#/McpBudgetCapView
+    McpBudgetSnapshotMetric:
+      $ref: ./schemas/mcp.yaml#/McpBudgetSnapshotMetric
+    McpBudgetSnapshotLayer:
+      $ref: ./schemas/mcp.yaml#/McpBudgetSnapshotLayer
+    McpBudgetSnapshot:
+      $ref: ./schemas/mcp.yaml#/McpBudgetSnapshot
+    UsageLimits:
+      $ref: ./schemas/common.yaml#/UsageLimits
+    InstanceUsageView:
+      $ref: ./schemas/admin.yaml#/InstanceUsageView
+    PrincipalUsageView:
+      $ref: ./schemas/auth.yaml#/PrincipalUsageView
+    MxcInstallSnapshot:
+      $ref: ./schemas/workspace.yaml#/MxcInstallSnapshot
+    OrgUnitNode:
+      $ref: ./schemas/admin.yaml#/OrgUnitNode
+    OrgUnitNodeListResponse:
+      $ref: ./schemas/admin.yaml#/OrgUnitNodeListResponse
+    OrgUnitMemberView:
+      $ref: ./schemas/admin.yaml#/OrgUnitMemberView
+    OrgUnitMemberListResponse:
+      $ref: ./schemas/admin.yaml#/OrgUnitMemberListResponse
+    OrgUnitMemberCandidateView:
+      $ref: ./schemas/admin.yaml#/OrgUnitMemberCandidateView
+    OrgUnitMemberCandidateListResponse:
+      $ref: ./schemas/admin.yaml#/OrgUnitMemberCandidateListResponse
+    OrgUnitCreateRequest:
+      $ref: ./schemas/admin.yaml#/OrgUnitCreateRequest
+    OrgUnitCreatedResponse:
+      $ref: ./schemas/admin.yaml#/OrgUnitCreatedResponse
+    OrgUnitRenameRequest:
+      $ref: ./schemas/admin.yaml#/OrgUnitRenameRequest
+    OrgUnitMoveRequest:
+      $ref: ./schemas/admin.yaml#/OrgUnitMoveRequest
+    OrgUnitMemberMoveRequest:
+      $ref: ./schemas/admin.yaml#/OrgUnitMemberMoveRequest
+    OrgUnitMemberMoveResponse:
+      $ref: ./schemas/admin.yaml#/OrgUnitMemberMoveResponse
+    OrgUnitRoleBindingReplaceRequest:
+      $ref: ./schemas/admin.yaml#/OrgUnitRoleBindingReplaceRequest
+    OrgUnitRoleBindingListResponse:
+      $ref: ./schemas/admin.yaml#/OrgUnitRoleBindingListResponse
+    ConversationThreadCreateRequest:
+      $ref: ./schemas/session.yaml#/ConversationThreadCreateRequest
+    ConversationThreadAttachRequest:
+      $ref: ./schemas/session.yaml#/ConversationThreadAttachRequest
+    ConversationThreadSession:
+      $ref: ./schemas/session.yaml#/ConversationThreadSession
+    ConversationThread:
+      $ref: ./schemas/session.yaml#/ConversationThread
+    ConversationThreadAttachResult:
+      $ref: ./schemas/session.yaml#/ConversationThreadAttachResult
+    ContextFingerprintView:
+      $ref: ./schemas/chat.yaml#/ContextFingerprintView
+    ContextFingerprint:
+      $ref: ./schemas/chat.yaml#/ContextFingerprint
+    ContextFingerprintLayer:
+      $ref: ./schemas/chat.yaml#/ContextFingerprintLayer
+    ContextFingerprintUnavailableLayer:
+      $ref: ./schemas/chat.yaml#/ContextFingerprintUnavailableLayer
+    ContextFingerprintDiffView:
+      $ref: ./schemas/chat.yaml#/ContextFingerprintDiffView
+    ContextFingerprintLayerDiff:
+      $ref: ./schemas/chat.yaml#/ContextFingerprintLayerDiff
+    ProviderRequestFingerprintView:
+      $ref: ./schemas/chat.yaml#/ProviderRequestFingerprintView
+    ProviderRequestFingerprintDocument:
+      $ref: ./schemas/chat.yaml#/ProviderRequestFingerprintDocument
+    ProviderRequestFingerprintLayer:
+      $ref: ./schemas/chat.yaml#/ProviderRequestFingerprintLayer
+    ProviderRequestFingerprintErrorMarker:
+      $ref: ./schemas/chat.yaml#/ProviderRequestFingerprintErrorMarker
+    ProviderRequestFingerprintMetadata:
+      $ref: ./schemas/chat.yaml#/ProviderRequestFingerprintMetadata
+    ProviderRequestFingerprintStep:
+      $ref: ./schemas/chat.yaml#/ProviderRequestFingerprintStep
+    ProviderRequestFingerprintAudit:
+      $ref: ./schemas/chat.yaml#/ProviderRequestFingerprintAudit
+    ProviderRequestFingerprintDiffView:
+      $ref: ./schemas/chat.yaml#/ProviderRequestFingerprintDiffView
+    ProviderRequestFingerprintLayerDiff:
+      $ref: ./schemas/chat.yaml#/ProviderRequestFingerprintLayerDiff
+    UserCapabilities:
+      $ref: ./schemas/common.yaml#/UserCapabilities
+    MePermissionsAtom:
+      $ref: ./schemas/auth.yaml#/MePermissionsAtom
+    MePermissionsAtomSource:
+      $ref: ./schemas/auth.yaml#/MePermissionsAtomSource
+    MePermissionsWorkspace:
+      $ref: ./schemas/auth.yaml#/MePermissionsWorkspace
+    MePermissions:
+      $ref: ./schemas/auth.yaml#/MePermissions
+    GetConfigWithMeta:
+      $ref: ./schemas/config.yaml#/GetConfigWithMeta
+    ConfigMetaView:
+      $ref: ./schemas/config.yaml#/ConfigMetaView
+    ConfigKeyMeta:
+      $ref: ./schemas/config.yaml#/ConfigKeyMeta
+    ConfigKeyBounds:
+      $ref: ./schemas/config.yaml#/ConfigKeyBounds
+    UserLayoutPreferenceView:
+      $ref: ./schemas/user-layouts.yaml#/UserLayoutPreferenceView
+    UserLayoutPatch:
+      $ref: ./schemas/user-layouts.yaml#/UserLayoutPatch
+    LayoutRevisionConflictProblem:
+      $ref: ./schemas/user-layouts.yaml#/LayoutRevisionConflictProblem
+    ConfigWriteResult:
+      $ref: ./schemas/config.yaml#/ConfigWriteResult
+    ConfigImportReport:
+      $ref: ./schemas/config.yaml#/ConfigImportReport
+    AuthUser:
+      $ref: ./schemas/auth.yaml#/AuthUser
+    UserAdminView:
+      $ref: ./schemas/admin.yaml#/UserAdminView
+    UserAdminPage:
+      $ref: ./schemas/admin.yaml#/UserAdminPage
+    UserCreateRequest:
+      $ref: ./schemas/admin.yaml#/UserCreateRequest
+    UserCreatedResponse:
+      $ref: ./schemas/admin.yaml#/UserCreatedResponse
+    UserStatusRequest:
+      $ref: ./schemas/admin.yaml#/UserStatusRequest
+    UserPasswordResetResponse:
+      $ref: ./schemas/admin.yaml#/UserPasswordResetResponse
+    InstanceOwnerView:
+      $ref: ./schemas/auth.yaml#/InstanceOwnerView
+    InstanceOwnerTransferRequest:
+      $ref: ./schemas/auth.yaml#/InstanceOwnerTransferRequest
+    InstanceIdentityView:
+      $ref: ./schemas/admin.yaml#/InstanceIdentityView
+    InstanceManifestVersions:
+      $ref: ./schemas/admin.yaml#/InstanceManifestVersions
+    InstanceManifestPorts:
+      $ref: ./schemas/admin.yaml#/InstanceManifestPorts
+    InstanceManifestStorageRoot:
+      $ref: ./schemas/admin.yaml#/InstanceManifestStorageRoot
+    InstanceManifestNote:
+      $ref: ./schemas/admin.yaml#/InstanceManifestNote
+    InstanceManifestView:
+      $ref: ./schemas/admin.yaml#/InstanceManifestView
+    InstanceManifestStorageRootPatch:
+      $ref: ./schemas/admin.yaml#/InstanceManifestStorageRootPatch
+    InstanceManifestNotePatch:
+      $ref: ./schemas/admin.yaml#/InstanceManifestNotePatch
+    InstanceManifestPatch:
+      $ref: ./schemas/admin.yaml#/InstanceManifestPatch
+    RoleAtomView:
+      $ref: ./schemas/admin.yaml#/RoleAtomView
+    RoleCatalogView:
+      $ref: ./schemas/admin.yaml#/RoleCatalogView
+    RoleDefaultGrantView:
+      $ref: ./schemas/admin.yaml#/RoleDefaultGrantView
+    RoleView:
+      $ref: ./schemas/admin.yaml#/RoleView
+    RoleAtomInput:
+      $ref: ./schemas/admin.yaml#/RoleAtomInput
+    RoleCreateRequest:
+      $ref: ./schemas/admin.yaml#/RoleCreateRequest
+    RoleUpdateRequest:
+      $ref: ./schemas/admin.yaml#/RoleUpdateRequest
+    PresetGovernanceAtomView:
+      $ref: ./schemas/admin.yaml#/PresetGovernanceAtomView
+    PresetGovernanceMissingAtomView:
+      $ref: ./schemas/admin.yaml#/PresetGovernanceMissingAtomView
+    PresetGovernanceExtraAtomView:
+      $ref: ./schemas/admin.yaml#/PresetGovernanceExtraAtomView
+    PresetGovernanceScopeDiffView:
+      $ref: ./schemas/admin.yaml#/PresetGovernanceScopeDiffView
+    PresetGovernanceSummaryView:
+      $ref: ./schemas/admin.yaml#/PresetGovernanceSummaryView
+    PresetGovernanceCompareView:
+      $ref: ./schemas/admin.yaml#/PresetGovernanceCompareView
+    PresetGovernanceRealignRequest:
+      $ref: ./schemas/admin.yaml#/PresetGovernanceRealignRequest
+    PresetGovernanceRealignView:
+      $ref: ./schemas/admin.yaml#/PresetGovernanceRealignView
+    BindingView:
+      $ref: ./schemas/admin.yaml#/BindingView
+    BindingSetView:
+      $ref: ./schemas/admin.yaml#/BindingSetView
+    BindingReplaceRequest:
+      $ref: ./schemas/admin.yaml#/BindingReplaceRequest
+    ContextEventReadView:
+      $ref: ./schemas/service-misc.yaml#/ContextEventReadView
+    NativeAssistantHistoryMessage:
+      $ref: ./schemas/common.yaml#/NativeAssistantHistoryMessage
+    RuntimeReadFileRequest:
+      $ref: ./schemas/service-runtime.yaml#/RuntimeReadFileRequest
+    WorkspaceFactsResult:
+      $ref: ./schemas/service-runtime.yaml#/WorkspaceFactsResult
+    RuntimeReadFileResult:
+      $ref: ./schemas/service-runtime.yaml#/RuntimeReadFileResult
+    AgentCheckpointOwnerRequest:
+      $ref: ./schemas/service-agent.yaml#/AgentCheckpointOwnerRequest
+    AgentCheckpointLineageRequest:
+      $ref: ./schemas/service-agent.yaml#/AgentCheckpointLineageRequest
+    AgentCheckpointLineageView:
+      $ref: ./schemas/service-agent.yaml#/AgentCheckpointLineageView
+    AgentCheckpointPutRequest:
+      $ref: ./schemas/service-agent.yaml#/AgentCheckpointPutRequest
+    AgentCheckpointWriteValue:
+      $ref: ./schemas/service-agent.yaml#/AgentCheckpointWriteValue
+    AgentCheckpointWritesView:
+      $ref: ./schemas/service-agent.yaml#/AgentCheckpointWritesView
+    AgentCheckpointPutWritesRequest:
+      $ref: ./schemas/service-agent.yaml#/AgentCheckpointPutWritesRequest
+    AgentCheckpointView:
+      $ref: ./schemas/service-agent.yaml#/AgentCheckpointView
+    AgentSpawnRequest:
+      $ref: ./schemas/service-agent.yaml#/AgentSpawnRequest
+    AgentSpawnResponse:
+      $ref: ./schemas/service-agent.yaml#/AgentSpawnResponse
+    AgentJudgeDecideRequest:
+      $ref: ./schemas/service-agent.yaml#/AgentJudgeDecideRequest
+    AgentJudgeDecideResponse:
+      $ref: ./schemas/service-agent.yaml#/AgentJudgeDecideResponse
+    AgentRunCancelRequest:
+      $ref: ./schemas/service-agent.yaml#/AgentRunCancelRequest
+    AgentRunCancelResponse:
+      $ref: ./schemas/service-agent.yaml#/AgentRunCancelResponse
+    RegisterRequest:
+      $ref: ./schemas/auth.yaml#/RegisterRequest
+    FirstRunAccountDisclosure:
+      $ref: ./schemas/auth.yaml#/FirstRunAccountDisclosure
+    FirstRunAccountRewriteRequest:
+      $ref: ./schemas/auth.yaml#/FirstRunAccountRewriteRequest
+    FirstRunAccountRewriteResponse:
+      $ref: ./schemas/auth.yaml#/FirstRunAccountRewriteResponse
+    FirstRunProviderBindingRequest:
+      $ref: ./schemas/auth.yaml#/FirstRunProviderBindingRequest
+    FirstRunProviderBindingResponse:
+      $ref: ./schemas/auth.yaml#/FirstRunProviderBindingResponse
+    LoginRequest:
+      $ref: ./schemas/auth.yaml#/LoginRequest
+    MemberView:
+      $ref: ./schemas/workspace.yaml#/MemberView
+    MemberAddRequest:
+      $ref: ./schemas/workspace.yaml#/MemberAddRequest
+    MemberPresetUpdateRequest:
+      $ref: ./schemas/workspace.yaml#/MemberPresetUpdateRequest
+    MemberCandidateView:
+      $ref: ./schemas/workspace.yaml#/MemberCandidateView
+    MemberSubjectSummaryView:
+      $ref: ./schemas/workspace.yaml#/MemberSubjectSummaryView
+    AuthResponse:
+      $ref: ./schemas/auth.yaml#/AuthResponse
+    Workspace:
+      $ref: ./schemas/workspace.yaml#/Workspace
+    WorkspaceCreateRequest:
+      $ref: ./schemas/workspace.yaml#/WorkspaceCreateRequest
+    WorkspaceUpdateRequest:
+      $ref: ./schemas/workspace.yaml#/WorkspaceUpdateRequest
+    WorkspaceRuntimeEnvDeclaration:
+      $ref: ./schemas/workspace.yaml#/WorkspaceRuntimeEnvDeclaration
+    WorkspaceRuntimeEnvSecretRef:
+      $ref: ./schemas/workspace.yaml#/WorkspaceRuntimeEnvSecretRef
+    WorkspaceRuntimeEnvVarView:
+      $ref: ./schemas/workspace.yaml#/WorkspaceRuntimeEnvVarView
+    WorkspaceRuntimeEnvSecretRefView:
+      $ref: ./schemas/workspace.yaml#/WorkspaceRuntimeEnvSecretRefView
+    WorkspaceRuntimeEnvEffectiveKey:
+      $ref: ./schemas/workspace.yaml#/WorkspaceRuntimeEnvEffectiveKey
+    WorkspaceRuntimeEnvPolicy:
+      $ref: ./schemas/workspace.yaml#/WorkspaceRuntimeEnvPolicy
+    WorkspaceRuntimeEnvView:
+      $ref: ./schemas/workspace.yaml#/WorkspaceRuntimeEnvView
+    WorkspaceAgentPermission:
+      $ref: ./schemas/agent.yaml#/WorkspaceAgentPermission
+    WorkspaceAgentView:
+      $ref: ./schemas/agent.yaml#/WorkspaceAgentView
+    WorkspaceAgentListResponse:
+      $ref: ./schemas/agent.yaml#/WorkspaceAgentListResponse
+    WorkspaceAgentBindableCandidateView:
+      $ref: ./schemas/agent.yaml#/WorkspaceAgentBindableCandidateView
+    EffectiveCapView:
+      $ref: ./schemas/agent.yaml#/EffectiveCapView
+    AgentMemoryView:
+      $ref: ./schemas/agent.yaml#/AgentMemoryView
+    AgentMemoryListResponse:
+      $ref: ./schemas/agent.yaml#/AgentMemoryListResponse
+    AgentMemoryExport:
+      $ref: ./schemas/agent.yaml#/AgentMemoryExport
+    AgentMemoryExportRow:
+      $ref: ./schemas/agent.yaml#/AgentMemoryExportRow
+    AgentMemoryExportRef:
+      $ref: ./schemas/agent.yaml#/AgentMemoryExportRef
+    AgentMemoryCreateRequest:
+      $ref: ./schemas/agent.yaml#/AgentMemoryCreateRequest
+    AgentUserDataConsentRequest:
+      $ref: ./schemas/agent.yaml#/AgentUserDataConsentRequest
+    AgentUserDataConsentView:
+      $ref: ./schemas/agent.yaml#/AgentUserDataConsentView
+    AgentUserDataConsentListResponse:
+      $ref: ./schemas/agent.yaml#/AgentUserDataConsentListResponse
+    AgentMemoryUpdateRequest:
+      $ref: ./schemas/agent.yaml#/AgentMemoryUpdateRequest
+    DelegateSpawnSessionsResponse:
+      $ref: ./schemas/agent.yaml#/DelegateSpawnSessionsResponse
+    DelegateSpawnSession:
+      $ref: ./schemas/agent.yaml#/DelegateSpawnSession
+    PrincipalSessionListResponse:
+      $ref: ./schemas/agent.yaml#/PrincipalSessionListResponse
+    PrincipalSessionRow:
+      $ref: ./schemas/agent.yaml#/PrincipalSessionRow
+    AgentMemoryDisclosureView:
+      $ref: ./schemas/agent.yaml#/AgentMemoryDisclosureView
+    AgentMemoryResponse:
+      $ref: ./schemas/agent.yaml#/AgentMemoryResponse
+    AgentPrincipalRoleBindingView:
+      $ref: ./schemas/agent.yaml#/AgentPrincipalRoleBindingView
+    AgentPrincipalRoleBindingListResponse:
+      $ref: ./schemas/agent.yaml#/AgentPrincipalRoleBindingListResponse
+    AgentPrincipalRoleBindRequest:
+      $ref: ./schemas/agent.yaml#/AgentPrincipalRoleBindRequest
+    AgentPrincipalSkillBindingView:
+      $ref: ./schemas/agent.yaml#/AgentPrincipalSkillBindingView
+    AgentPrincipalSkillBindingListResponse:
+      $ref: ./schemas/agent.yaml#/AgentPrincipalSkillBindingListResponse
+    AgentPrincipalSkillBindRequest:
+      $ref: ./schemas/agent.yaml#/AgentPrincipalSkillBindRequest
+    AgentModelRef:
+      $ref: ./schemas/agent.yaml#/AgentModelRef
+    AgentOwnerTransferInput:
+      $ref: ./schemas/agent.yaml#/AgentOwnerTransferInput
+    AgentPrincipalCreateRequest:
+      $ref: ./schemas/agent.yaml#/AgentPrincipalCreateRequest
+    AgentPrincipalCreateView:
+      $ref: ./schemas/agent.yaml#/AgentPrincipalCreateView
+    AgentPrincipalView:
+      $ref: ./schemas/agent.yaml#/AgentPrincipalView
+    AgentGovernanceView:
+      $ref: ./schemas/agent.yaml#/AgentGovernanceView
+    AgentGovernanceBinding:
+      $ref: ./schemas/agent.yaml#/AgentGovernanceBinding
+    PrincipalSessionCounts:
+      $ref: ./schemas/agent.yaml#/PrincipalSessionCounts
+    AgentDelegatedSessionCounts:
+      $ref: ./schemas/agent.yaml#/AgentDelegatedSessionCounts
+    AgentGovernanceRunSummary:
+      $ref: ./schemas/agent.yaml#/AgentGovernanceRunSummary
+    AgentGovernanceDecisionSummary:
+      $ref: ./schemas/agent.yaml#/AgentGovernanceDecisionSummary
+    AgentPrincipalListResponse:
+      $ref: ./schemas/agent.yaml#/AgentPrincipalListResponse
+    AgentPrincipalUpdateRequest:
+      $ref: ./schemas/agent.yaml#/AgentPrincipalUpdateRequest
+    AgentPrincipalUpdateView:
+      $ref: ./schemas/agent.yaml#/AgentPrincipalUpdateView
+    ModelLimit:
+      $ref: ./schemas/provider.yaml#/ModelLimit
+    ResourceExhaustedProblem:
+      $ref: ./schemas/common.yaml#/ResourceExhaustedProblem
+    WorkspaceAgentCapView:
+      $ref: ./schemas/agent.yaml#/WorkspaceAgentCapView
+    WorkspaceAgentDefaultView:
+      $ref: ./schemas/agent.yaml#/WorkspaceAgentDefaultView
+    AgentTemplateListView:
+      $ref: ./schemas/agent.yaml#/AgentTemplateListView
+    AgentTemplateListRow:
+      $ref: ./schemas/agent.yaml#/AgentTemplateListRow
+    AgentTemplateView:
+      $ref: ./schemas/agent.yaml#/AgentTemplateView
+    AgentTemplateCreateRequest:
+      $ref: ./schemas/agent.yaml#/AgentTemplateCreateRequest
+    AgentTemplateUpdateRequest:
+      $ref: ./schemas/agent.yaml#/AgentTemplateUpdateRequest
+    AgentCloneRequest:
+      $ref: ./schemas/agent.yaml#/AgentCloneRequest
+    AgentSaveAsTemplateRequest:
+      $ref: ./schemas/agent.yaml#/AgentSaveAsTemplateRequest
+    AgentTemplateReferencesView:
+      $ref: ./schemas/agent.yaml#/AgentTemplateReferencesView
+    AgentTemplateSyncValue:
+      $ref: ./schemas/agent.yaml#/AgentTemplateSyncValue
+    AgentTemplateSyncFieldName:
+      $ref: ./schemas/agent.yaml#/AgentTemplateSyncFieldName
+    AgentTemplateSyncField:
+      $ref: ./schemas/agent.yaml#/AgentTemplateSyncField
+    AgentTemplateSyncDiff:
+      $ref: ./schemas/agent.yaml#/AgentTemplateSyncDiff
+    AgentTemplateSyncRequest:
+      $ref: ./schemas/agent.yaml#/AgentTemplateSyncRequest
+    AgentTemplateSyncResult:
+      $ref: ./schemas/agent.yaml#/AgentTemplateSyncResult
+    AgentTemplateTriggerSubscription:
+      $ref: ./schemas/agent.yaml#/AgentTemplateTriggerSubscription
+    CheckpointChangedFile:
+      $ref: ./schemas/common.yaml#/CheckpointChangedFile
+    CheckpointRevertBookkeeping:
+      $ref: ./schemas/workspace.yaml#/CheckpointRevertBookkeeping
+    CheckpointSlice:
+      $ref: ./schemas/workspace.yaml#/CheckpointSlice
+    CheckpointRevertPreviewRequest:
+      $ref: ./schemas/common.yaml#/CheckpointRevertPreviewRequest
+    CheckpointRevertRequest:
+      $ref: ./schemas/common.yaml#/CheckpointRevertRequest
+    CheckpointRevertPreviewEntry:
+      $ref: ./schemas/common.yaml#/CheckpointRevertPreviewEntry
+    CheckpointRevertPreviewResponse:
+      $ref: ./schemas/common.yaml#/CheckpointRevertPreviewResponse
+    CheckpointNestedRepoAffected:
+      $ref: ./schemas/common.yaml#/CheckpointNestedRepoAffected
+    CheckpointDescendantImpact:
+      $ref: ./schemas/common.yaml#/CheckpointDescendantImpact
+    CheckpointRevertEntry:
+      $ref: ./schemas/common.yaml#/CheckpointRevertEntry
+    CheckpointRevertResponse:
+      $ref: ./schemas/common.yaml#/CheckpointRevertResponse
+    CheckpointCleanupRequest:
+      $ref: ./schemas/workspace.yaml#/CheckpointCleanupRequest
+    CheckpointCleanupResponse:
+      $ref: ./schemas/common.yaml#/CheckpointCleanupResponse
+    RuntimeCheckpointCaptureRequest:
+      $ref: ./schemas/service-runtime.yaml#/RuntimeCheckpointCaptureRequest
+    RuntimeCheckpointCaptureResponse:
+      $ref: ./schemas/service-runtime.yaml#/RuntimeCheckpointCaptureResponse
+    RuntimeCheckpointGcResponse:
+      $ref: ./schemas/service-runtime.yaml#/RuntimeCheckpointGcResponse
+    SessionSummary:
+      $ref: ./schemas/session.yaml#/SessionSummary
+    Session:
+      $ref: ./schemas/session.yaml#/Session
+    SessionIsolation:
+      $ref: ./schemas/session.yaml#/SessionIsolation
+    SessionIsolationUpdate:
+      $ref: ./schemas/session.yaml#/SessionIsolationUpdate
+    SessionForkResponse:
+      $ref: ./schemas/session.yaml#/SessionForkResponse
+    SessionCreateRequest:
+      $ref: ./schemas/session.yaml#/SessionCreateRequest
+    SessionForkRequest:
+      $ref: ./schemas/session.yaml#/SessionForkRequest
+    SessionBranchCreateRequest:
+      $ref: ./schemas/session.yaml#/SessionBranchCreateRequest
+    SessionBranchListResponse:
+      $ref: ./schemas/session.yaml#/SessionBranchListResponse
+    FollowUpCreateRequest:
+      $ref: ./schemas/session.yaml#/FollowUpCreateRequest
+    FollowUpQueueSnapshot:
+      $ref: ./schemas/session.yaml#/FollowUpQueueSnapshot
+    GuidanceCreateRequest:
+      $ref: ./schemas/chat.yaml#/GuidanceCreateRequest
+    GuidanceSubmitCreated:
+      $ref: ./schemas/chat.yaml#/GuidanceSubmitCreated
+    GuidanceSubmitReplay:
+      $ref: ./schemas/chat.yaml#/GuidanceSubmitReplay
+    GuidanceItem:
+      $ref: ./schemas/chat.yaml#/GuidanceItem
+    GuidanceSnapshot:
+      $ref: ./schemas/chat.yaml#/GuidanceSnapshot
+    GuidancePendingView:
+      $ref: ./schemas/service-misc.yaml#/GuidancePendingView
+    GuidanceConsumeRequest:
+      $ref: ./schemas/service-misc.yaml#/GuidanceConsumeRequest
+    GuidanceConsumeResult:
+      $ref: ./schemas/service-misc.yaml#/GuidanceConsumeResult
+    AgentHandoffRequest:
+      $ref: ./schemas/service-misc.yaml#/AgentHandoffRequest
+    AgentHandoffRosterPeer:
+      $ref: ./schemas/service-misc.yaml#/AgentHandoffRosterPeer
+    AgentHandoffRosterView:
+      $ref: ./schemas/service-misc.yaml#/AgentHandoffRosterView
+    AgentHandoffFailure:
+      $ref: ./schemas/service-misc.yaml#/AgentHandoffFailure
+    AgentHandoffView:
+      $ref: ./schemas/service-misc.yaml#/AgentHandoffView
+    InterSessionMessage:
+      $ref: ./schemas/service-misc.yaml#/InterSessionMessage
+    InterSessionMessageList:
+      $ref: ./schemas/service-misc.yaml#/InterSessionMessageList
+    InterSessionMessageSendRequest:
+      $ref: ./schemas/service-misc.yaml#/InterSessionMessageSendRequest
+    InterSessionMessageInjectionResult:
+      $ref: ./schemas/service-misc.yaml#/InterSessionMessageInjectionResult
+    FollowUpItem:
+      $ref: ./schemas/session.yaml#/FollowUpItem
+    SessionBranch:
+      $ref: ./schemas/session.yaml#/SessionBranch
+    SessionBranchCreatedResponse:
+      $ref: ./schemas/session.yaml#/SessionBranchCreatedResponse
+    SessionCompactRequest:
+      $ref: ./schemas/session.yaml#/SessionCompactRequest
+    SessionCompactResponse:
+      $ref: ./schemas/session.yaml#/SessionCompactResponse
+    SessionMessage:
+      $ref: ./schemas/session.yaml#/SessionMessage
+    SessionMessagePage:
+      $ref: ./schemas/session.yaml#/SessionMessagePage
+    ToolEntityRef:
+      $ref: ./schemas/session.yaml#/ToolEntityRef
+    SessionUpdateRequest:
+      $ref: ./schemas/session.yaml#/SessionUpdateRequest
+    ApiRequestTemplateBindingRequest:
+      $ref: ./schemas/session.yaml#/ApiRequestTemplateBindingRequest
+    ChatRunWaitingQuestionView:
+      $ref: ./schemas/service-misc.yaml#/ChatRunWaitingQuestionView
+    ChatRunWaitingApprovalView:
+      $ref: ./schemas/service-misc.yaml#/ChatRunWaitingApprovalView
+    SteerCreateRequest:
+      $ref: ./schemas/session.yaml#/SteerCreateRequest
+    TeamTaskBoard:
+      $ref: ./schemas/session.yaml#/TeamTaskBoard
+    TeamTaskRow:
+      $ref: ./schemas/session.yaml#/TeamTaskRow
+    SessionDerivedStateResponse:
+      $ref: ./schemas/session.yaml#/SessionDerivedStateResponse
+    DelegationSpawnRequest:
+      $ref: ./schemas/session.yaml#/DelegationSpawnRequest
+    DelegationSpawnResponse:
+      $ref: ./schemas/session.yaml#/DelegationSpawnResponse
+    DelegationSpawnAccepted:
+      $ref: ./schemas/session.yaml#/DelegationSpawnAccepted
+    DelegationUsageView:
+      $ref: ./schemas/session.yaml#/DelegationUsageView
+    SessionDerivedActiveChild:
+      $ref: ./schemas/session.yaml#/SessionDerivedActiveChild
+    SessionDerivedTerminalNotice:
+      $ref: ./schemas/session.yaml#/SessionDerivedTerminalNotice
+    ChatRequest:
+      $ref: ./schemas/chat.yaml#/ChatRequest
+    ChatRunResumePendingRequest:
+      $ref: ./schemas/chat.yaml#/ChatRunResumePendingRequest
+    ChatRunAppendUserTurnRequest:
+      $ref: ./schemas/chat.yaml#/ChatRunAppendUserTurnRequest
+    ChatRunContinuationResponse:
+      $ref: ./schemas/chat.yaml#/ChatRunContinuationResponse
+    SessionPermissionAtom:
+      $ref: ./schemas/common.yaml#/SessionPermissionAtom
+    WorkspaceMemberPermissionUpdateRequest:
+      $ref: ./schemas/workspace.yaml#/WorkspaceMemberPermissionUpdateRequest
+    WorkspaceMemberPermissionView:
+      $ref: ./schemas/workspace.yaml#/WorkspaceMemberPermissionView
+    SessionParticipantView:
+      $ref: ./schemas/session.yaml#/SessionParticipantView
+    SessionParticipantListResponse:
+      $ref: ./schemas/session.yaml#/SessionParticipantListResponse
+    SessionParticipantCapabilities:
+      $ref: ./schemas/session.yaml#/SessionParticipantCapabilities
+    SessionParticipantCreateRequest:
+      $ref: ./schemas/session.yaml#/SessionParticipantCreateRequest
+    SessionParticipantUpdateRequest:
+      $ref: ./schemas/session.yaml#/SessionParticipantUpdateRequest
+    ChatRunResponse:
+      $ref: ./schemas/chat.yaml#/ChatRunResponse
+    SessionRunSummary:
+      $ref: ./schemas/chat.yaml#/SessionRunSummary
+    SessionRunsResponse:
+      $ref: ./schemas/chat.yaml#/SessionRunsResponse
+    SessionDispatchQueueResponse:
+      $ref: ./schemas/chat.yaml#/SessionDispatchQueueResponse
+    SessionDispatchQueueEntry:
+      $ref: ./schemas/chat.yaml#/SessionDispatchQueueEntry
+    SessionMonitorResponse:
+      $ref: ./schemas/chat.yaml#/SessionMonitorResponse
+    SessionMonitorSession:
+      $ref: ./schemas/chat.yaml#/SessionMonitorSession
+    SessionMonitorActivityItem:
+      $ref: ./schemas/chat.yaml#/SessionMonitorActivityItem
+    SessionMonitorHistory:
+      $ref: ./schemas/chat.yaml#/SessionMonitorHistory
+    SessionMonitorHistoryItem:
+      $ref: ./schemas/chat.yaml#/SessionMonitorHistoryItem
+    SessionMonitorReadiness:
+      $ref: ./schemas/chat.yaml#/SessionMonitorReadiness
+    SessionMonitorConnectionFact:
+      $ref: ./schemas/chat.yaml#/SessionMonitorConnectionFact
+    SessionMonitorAgentFact:
+      $ref: ./schemas/chat.yaml#/SessionMonitorAgentFact
+    SessionMonitorLastObservedRun:
+      $ref: ./schemas/chat.yaml#/SessionMonitorLastObservedRun
+    ChatTransportAggregate:
+      $ref: ./schemas/chat.yaml#/ChatTransportAggregate
+    RunTransportAttemptsResponse:
+      $ref: ./schemas/chat.yaml#/RunTransportAttemptsResponse
+    RunTraceResponse:
+      $ref: ./schemas/chat.yaml#/RunTraceResponse
+    RunTraceProvenance:
+      $ref: ./schemas/chat.yaml#/RunTraceProvenance
+    RunTraceSource:
+      $ref: ./schemas/chat.yaml#/RunTraceSource
+    RunTraceEvent:
+      $ref: ./schemas/chat.yaml#/RunTraceEvent
+    RunTraceUsage:
+      $ref: ./schemas/chat.yaml#/RunTraceUsage
+    ChatTransportAttempt:
+      $ref: ./schemas/chat.yaml#/ChatTransportAttempt
+    ChatApprovalDecisionRequest:
+      $ref: ./schemas/chat.yaml#/ChatApprovalDecisionRequest
+    ChatApprovalRuleSpec:
+      $ref: ./schemas/chat.yaml#/ChatApprovalRuleSpec
+    ChatApprovalGrantedRule:
+      $ref: ./schemas/chat.yaml#/ChatApprovalGrantedRule
+    ChatApprovalDecisionResponse:
+      $ref: ./schemas/chat.yaml#/ChatApprovalDecisionResponse
+    ChatRunStatusResponse:
+      $ref: ./schemas/chat.yaml#/ChatRunStatusResponse
+    ChatRunWorkingRoot:
+      $ref: ./schemas/chat.yaml#/ChatRunWorkingRoot
+    ChatRunSkillsSnapshot:
+      $ref: ./schemas/chat.yaml#/ChatRunSkillsSnapshot
+    ChatRunSkillsSnapshotItem:
+      $ref: ./schemas/chat.yaml#/ChatRunSkillsSnapshotItem
+    ChatRunSkillsSnapshotTier:
+      $ref: ./schemas/chat.yaml#/ChatRunSkillsSnapshotTier
+    PendingApprovalSummary:
+      $ref: ./schemas/chat.yaml#/PendingApprovalSummary
+    AgentApprovalDecisionRequest:
+      $ref: ./schemas/service-agent.yaml#/AgentApprovalDecisionRequest
+    AgentApprovalDecisionResponse:
+      $ref: ./schemas/service-agent.yaml#/AgentApprovalDecisionResponse
+    AgentApprovalStatus:
+      $ref: ./schemas/service-agent.yaml#/AgentApprovalStatus
+    PolicyMode:
+      $ref: ./schemas/common.yaml#/PolicyMode
+    PolicyModeState:
+      $ref: ./schemas/config.yaml#/PolicyModeState
+    PolicyModeUpdateRequest:
+      $ref: ./schemas/config.yaml#/PolicyModeUpdateRequest
+    PolicyModeUpdateResponse:
+      $ref: ./schemas/config.yaml#/PolicyModeUpdateResponse
+    AuthorizationExplainRequest:
+      $ref: ./schemas/config.yaml#/AuthorizationExplainRequest
+    AuthorizationExplainReason:
+      $ref: ./schemas/config.yaml#/AuthorizationExplainReason
+    AuthorizationExplainMissingLevel:
+      $ref: ./schemas/config.yaml#/AuthorizationExplainMissingLevel
+    AuthorizationExplainMatchedGrant:
+      $ref: ./schemas/config.yaml#/AuthorizationExplainMatchedGrant
+    AuthorizationExplainLevel:
+      $ref: ./schemas/config.yaml#/AuthorizationExplainLevel
+    AuthorizationExplainResponse:
+      $ref: ./schemas/config.yaml#/AuthorizationExplainResponse
+    SessionGrantView:
+      $ref: ./schemas/session.yaml#/SessionGrantView
+    SessionGrantUpdateRequest:
+      $ref: ./schemas/session.yaml#/SessionGrantUpdateRequest
+    SessionConfigSnapshot:
+      $ref: ./schemas/session.yaml#/SessionConfigSnapshot
+    SessionConfigEffectiveBounds:
+      $ref: ./schemas/session.yaml#/SessionConfigEffectiveBounds
+    SessionConfigValue:
+      $ref: ./schemas/session.yaml#/SessionConfigValue
+    SessionConfigUpdateRequest:
+      $ref: ./schemas/session.yaml#/SessionConfigUpdateRequest
+    SessionTemporaryGrantRequest:
+      $ref: ./schemas/session.yaml#/SessionTemporaryGrantRequest
+    SessionTemporaryGrantAtom:
+      $ref: ./schemas/session.yaml#/SessionTemporaryGrantAtom
+    SessionTemporaryGrantView:
+      $ref: ./schemas/session.yaml#/SessionTemporaryGrantView
+    Tier1ChainStatus:
+      $ref: ./schemas/service-misc.yaml#/Tier1ChainStatus
+    Tier2Access:
+      $ref: ./schemas/service-misc.yaml#/Tier2Access
+    PolicyDomainView:
+      $ref: ./schemas/config.yaml#/PolicyDomainView
+    ToolFaceView:
+      $ref: ./schemas/config.yaml#/ToolFaceView
+    ToolFaceUpsertRequest:
+      $ref: ./schemas/config.yaml#/ToolFaceUpsertRequest
+    ToolDescriptorView:
+      $ref: ./schemas/common.yaml#/ToolDescriptorView
+    ToolBound:
+      $ref: ./schemas/common.yaml#/ToolBound
+    ToolLayerState:
+      $ref: ./schemas/common.yaml#/ToolLayerState
+    ToolEffectiveValue:
+      $ref: ./schemas/common.yaml#/ToolEffectiveValue
+    ToolDescriptorWriteRequest:
+      $ref: ./schemas/common.yaml#/ToolDescriptorWriteRequest
+    ChatApprovalRequest:
+      $ref: ./schemas/chat.yaml#/ChatApprovalRequest
+    ApprovalPolicySummary:
+      $ref: ./schemas/common.yaml#/ApprovalPolicySummary
+    ApiInputTypeListResponse:
+      $ref: ./schemas/config.yaml#/ApiInputTypeListResponse
+    ApiInputType:
+      $ref: ./schemas/config.yaml#/ApiInputType
+    ProviderCatalogResponse:
+      $ref: ./schemas/config.yaml#/ProviderCatalogResponse
+    ProviderDefinition:
+      $ref: ./schemas/config.yaml#/ProviderDefinition
+    ApiTypePair:
+      $ref: ./schemas/common.yaml#/ApiTypePair
+    SupportedApiTypeEntry:
+      $ref: ./schemas/config.yaml#/SupportedApiTypeEntry
+    ProviderApiTypeCapability:
+      $ref: ./schemas/config.yaml#/ProviderApiTypeCapability
+    ProviderCredentialDefinition:
+      $ref: ./schemas/config.yaml#/ProviderCredentialDefinition
+    ProviderSupports:
+      $ref: ./schemas/config.yaml#/ProviderSupports
+    ProviderTransportHeaders:
+      $ref: ./schemas/common.yaml#/ProviderTransportHeaders
+    ProviderCapabilityOverride:
+      $ref: ./schemas/provider.yaml#/ProviderCapabilityOverride
+    ProviderConnectionListResponse:
+      $ref: ./schemas/provider.yaml#/ProviderConnectionListResponse
+    ProviderConnection:
+      $ref: ./schemas/provider.yaml#/ProviderConnection
+    ProviderConnectionCreateRequest:
+      $ref: ./schemas/provider.yaml#/ProviderConnectionCreateRequest
+    ApiRequestTemplateRef:
+      $ref: ./schemas/common.yaml#/ApiRequestTemplateRef
+    ApiRequestTemplate:
+      $ref: ./schemas/common.yaml#/ApiRequestTemplate
+    ApiRequestTemplateValidation:
+      $ref: ./schemas/config.yaml#/ApiRequestTemplateValidation
+    ApiRequestTemplateWriteRequest:
+      $ref: ./schemas/config.yaml#/ApiRequestTemplateWriteRequest
+    ApiRequestTemplateBindingWriteRequest:
+      $ref: ./schemas/config.yaml#/ApiRequestTemplateBindingWriteRequest
+    ContextTemplateComponent:
+      $ref: ./schemas/common.yaml#/ContextTemplateComponent
+    ContextTemplateRevision:
+      $ref: ./schemas/common.yaml#/ContextTemplateRevision
+    ContextTemplateWriteRequest:
+      $ref: ./schemas/common.yaml#/ContextTemplateWriteRequest
+    ContextTemplateRef:
+      $ref: ./schemas/common.yaml#/ContextTemplateRef
+    ContextTemplateProviderModelDefault:
+      $ref: ./schemas/common.yaml#/ContextTemplateProviderModelDefault
+    ContextTemplateBindingsRequest:
+      $ref: ./schemas/common.yaml#/ContextTemplateBindingsRequest
+    ApiTypeChangeImpact:
+      $ref: ./schemas/provider.yaml#/ApiTypeChangeImpact
+    DeleteImpactView:
+      $ref: ./schemas/provider.yaml#/DeleteImpactView
+    ConnectionInUseProblem:
+      $ref: ./schemas/provider.yaml#/ConnectionInUseProblem
+    ProviderConnectionUpdateRequest:
+      $ref: ./schemas/provider.yaml#/ProviderConnectionUpdateRequest
+    ProviderConnectionVerifyResponse:
+      $ref: ./schemas/provider.yaml#/ProviderConnectionVerifyResponse
+    ProviderModelCatalog:
+      $ref: ./schemas/config.yaml#/ProviderModelCatalog
+    ProviderModelProvider:
+      $ref: ./schemas/config.yaml#/ProviderModelProvider
+    ScopedProviderModelProvider:
+      $ref: ./schemas/config.yaml#/ScopedProviderModelProvider
+    LegacyProviderModelProvider:
+      $ref: ./schemas/config.yaml#/LegacyProviderModelProvider
+    ProviderModel:
+      $ref: ./schemas/common.yaml#/ProviderModel
+    ProviderModelPricing:
+      $ref: ./schemas/common.yaml#/ProviderModelPricing
+    ProviderModelCapabilities:
+      $ref: ./schemas/common.yaml#/ProviderModelCapabilities
+    ProviderCredentialLeaseRedeemRequest:
+      $ref: ./schemas/service-misc.yaml#/ProviderCredentialLeaseRedeemRequest
+    ProviderCredentialLeaseGrant:
+      $ref: ./schemas/service-misc.yaml#/ProviderCredentialLeaseGrant
+    CredentialRotationStatus:
+      $ref: ./schemas/service-misc.yaml#/CredentialRotationStatus
+    CredentialRotationBatchRequest:
+      $ref: ./schemas/service-misc.yaml#/CredentialRotationBatchRequest
+    CredentialRotationBatchResult:
+      $ref: ./schemas/service-misc.yaml#/CredentialRotationBatchResult
+    CredentialView:
+      $ref: ./schemas/credential.yaml#/CredentialView
+    CredentialSummary:
+      $ref: ./schemas/credential.yaml#/CredentialSummary
+    CredentialList:
+      $ref: ./schemas/credential.yaml#/CredentialList
+    CredentialCreateRequest:
+      $ref: ./schemas/credential.yaml#/CredentialCreateRequest
+    CredentialReplaceRequest:
+      $ref: ./schemas/credential.yaml#/CredentialReplaceRequest
+    CredentialBindRequest:
+      $ref: ./schemas/credential.yaml#/CredentialBindRequest
+    CredentialBindResult:
+      $ref: ./schemas/credential.yaml#/CredentialBindResult
+    CredentialReference:
+      $ref: ./schemas/credential.yaml#/CredentialReference
+    CredentialReferencesView:
+      $ref: ./schemas/credential.yaml#/CredentialReferencesView
+    CredentialDeleteReport:
+      $ref: ./schemas/credential.yaml#/CredentialDeleteReport
+    CredentialRevealRequest:
+      $ref: ./schemas/credential.yaml#/CredentialRevealRequest
+    CredentialRevealView:
+      $ref: ./schemas/credential.yaml#/CredentialRevealView
+    CredentialEventsView:
+      $ref: ./schemas/credential.yaml#/CredentialEventsView
+    CredentialEventView:
+      $ref: ./schemas/credential.yaml#/CredentialEventView
+    CredentialPrecheckRequest:
+      $ref: ./schemas/credential.yaml#/CredentialPrecheckRequest
+    CredentialPrecheckResult:
+      $ref: ./schemas/credential.yaml#/CredentialPrecheckResult
+    UserQuestionAnswerRequest:
+      $ref: ./schemas/chat.yaml#/UserQuestionAnswerRequest
+    UserQuestionView:
+      $ref: ./schemas/chat.yaml#/UserQuestionView
+    UserQuestionListResponse:
+      $ref: ./schemas/chat.yaml#/UserQuestionListResponse
+    SecurityAccessNotification:
+      $ref: ./schemas/chat.yaml#/SecurityAccessNotification
+    SecurityAccessNotificationList:
+      $ref: ./schemas/chat.yaml#/SecurityAccessNotificationList
+    UserQuestionRespondRequest:
+      $ref: ./schemas/service-agent.yaml#/UserQuestionRespondRequest
+    AgentChatRequest:
+      $ref: ./schemas/service-agent.yaml#/AgentChatRequest
+    AgentChatContinuation:
+      $ref: ./schemas/service-agent.yaml#/AgentChatContinuation
+    ContextTemplateSnapshot:
+      $ref: ./schemas/service-agent.yaml#/ContextTemplateSnapshot
+    ContextComponentSource:
+      $ref: ./schemas/service-agent.yaml#/ContextComponentSource
+    AgentMemoryComponentEntry:
+      $ref: ./schemas/service-agent.yaml#/AgentMemoryComponentEntry
+    AgentSummarizeRequest:
+      $ref: ./schemas/service-agent.yaml#/AgentSummarizeRequest
+    AgentSummarizeResponse:
+      $ref: ./schemas/service-agent.yaml#/AgentSummarizeResponse
+    OAuthBindingRequest:
+      $ref: ./schemas/auth.yaml#/OAuthBindingRequest
+    OAuthTokenRequest:
+      $ref: ./schemas/service-misc.yaml#/OAuthTokenRequest
+    StatusResponse:
+      $ref: ./schemas/common.yaml#/StatusResponse
+    EmbeddingEffectiveProfile:
+      $ref: ./schemas/config.yaml#/EmbeddingEffectiveProfile
+    EmbeddingTestResult:
+      $ref: ./schemas/config.yaml#/EmbeddingTestResult
+    WorkspaceExecutionSpec:
+      $ref: ./schemas/service-runtime.yaml#/WorkspaceExecutionSpec
+    WorkspaceRootCreateRequest:
+      $ref: ./schemas/workspace.yaml#/WorkspaceRootCreateRequest
+    WorkspaceRootPatchRequest:
+      $ref: ./schemas/workspace.yaml#/WorkspaceRootPatchRequest
+    WorkspaceRoot:
+      $ref: ./schemas/workspace.yaml#/WorkspaceRoot
+    WorkspaceNestedRepos:
+      $ref: ./schemas/workspace.yaml#/WorkspaceNestedRepos
+    NestedRepoItem:
+      $ref: ./schemas/workspace.yaml#/NestedRepoItem
+    WorkspaceEnvironment:
+      $ref: ./schemas/workspace.yaml#/WorkspaceEnvironment
+    WorkspaceJob:
+      $ref: ./schemas/job.yaml#/WorkspaceJob
+    WorkspaceJobStartRequest:
+      $ref: ./schemas/job.yaml#/WorkspaceJobStartRequest
+    AutomationSubscriptionFilter:
+      $ref: ./schemas/workspace.yaml#/AutomationSubscriptionFilter
+    AutomationNotifyHumanSpec:
+      $ref: ./schemas/workspace.yaml#/AutomationNotifyHumanSpec
+    AutomationWakeAgentSpec:
+      $ref: ./schemas/workspace.yaml#/AutomationWakeAgentSpec
+    AutomationStartAgentRunSpec:
+      $ref: ./schemas/workspace.yaml#/AutomationStartAgentRunSpec
+    AutomationStartWorkspaceJobSpec:
+      $ref: ./schemas/workspace.yaml#/AutomationStartWorkspaceJobSpec
+    AutomationActionSpec:
+      $ref: ./schemas/workspace.yaml#/AutomationActionSpec
+    AutomationSubscriptionCreateRequest:
+      $ref: ./schemas/workspace.yaml#/AutomationSubscriptionCreateRequest
+    AutomationSubscriptionUpdateRequest:
+      $ref: ./schemas/workspace.yaml#/AutomationSubscriptionUpdateRequest
+    AutomationSubscription:
+      $ref: ./schemas/workspace.yaml#/AutomationSubscription
+    AutomationSubscriptionList:
+      $ref: ./schemas/workspace.yaml#/AutomationSubscriptionList
+    GuardSurfaceApplication:
+      $ref: ./schemas/agent.yaml#/GuardSurfaceApplication
+    GuardSurfaceApplicationList:
+      $ref: ./schemas/agent.yaml#/GuardSurfaceApplicationList
+    GuardSurfaceApplicationRevertRequest:
+      $ref: ./schemas/agent.yaml#/GuardSurfaceApplicationRevertRequest
+    GuardSurfaceApplicationRevertResult:
+      $ref: ./schemas/agent.yaml#/GuardSurfaceApplicationRevertResult
+    WebhookEndpointCreateRequest:
+      $ref: ./schemas/workspace.yaml#/WebhookEndpointCreateRequest
+    WebhookEndpointCreated:
+      $ref: ./schemas/workspace.yaml#/WebhookEndpointCreated
+    WebhookEndpointView:
+      $ref: ./schemas/workspace.yaml#/WebhookEndpointView
+    WebhookReceiptAccepted:
+      $ref: ./schemas/workspace.yaml#/WebhookReceiptAccepted
+    ScheduledTaskCreatedBy:
+      $ref: ./schemas/job.yaml#/ScheduledTaskCreatedBy
+    ScheduledTask:
+      $ref: ./schemas/job.yaml#/ScheduledTask
+    ScheduledTaskCreateRequest:
+      $ref: ./schemas/job.yaml#/ScheduledTaskCreateRequest
+    ScheduledTaskDisposeRequest:
+      $ref: ./schemas/job.yaml#/ScheduledTaskDisposeRequest
+    ScheduledTaskPostponeRequest:
+      $ref: ./schemas/job.yaml#/ScheduledTaskPostponeRequest
+    ScheduledTaskListPage:
+      $ref: ./schemas/job.yaml#/ScheduledTaskListPage
+    ScheduledTaskAutomationRow:
+      $ref: ./schemas/job.yaml#/ScheduledTaskAutomationRow
+    ScheduledTaskAggregatePage:
+      $ref: ./schemas/job.yaml#/ScheduledTaskAggregatePage
+    ScheduledTaskSessionPage:
+      $ref: ./schemas/job.yaml#/ScheduledTaskSessionPage
+    ScheduledTaskDisposeResult:
+      $ref: ./schemas/job.yaml#/ScheduledTaskDisposeResult
+    DirectAttachProbeRequest:
+      $ref: ./schemas/service-runtime.yaml#/DirectAttachProbeRequest
+    WorkspaceCapabilityPreflightRequest:
+      $ref: ./schemas/workspace.yaml#/WorkspaceCapabilityPreflightRequest
+    WorkspaceJobCapability:
+      $ref: ./schemas/workspace.yaml#/WorkspaceJobCapability
+    FileOperationsCapability:
+      $ref: ./schemas/workspace.yaml#/FileOperationsCapability
+    FileOperationCapability:
+      $ref: ./schemas/workspace.yaml#/FileOperationCapability
+    BackendCapabilitySnapshot:
+      $ref: ./schemas/common.yaml#/BackendCapabilitySnapshot
+    PublishWorkspaceEventRequest:
+      $ref: ./schemas/service-runtime.yaml#/PublishWorkspaceEventRequest
+    WorkspaceEventAccepted:
+      $ref: ./schemas/service-runtime.yaml#/WorkspaceEventAccepted
+    RuntimeHeartbeatRequest:
+      $ref: ./schemas/service-runtime.yaml#/RuntimeHeartbeatRequest
+    SkillAttachment:
+      $ref: ./schemas/skill.yaml#/SkillAttachment
+    SkillDefinitionScope:
+      $ref: ./schemas/skill.yaml#/SkillDefinitionScope
+    SkillImportItem:
+      $ref: ./schemas/skill.yaml#/SkillImportItem
+    SkillImportRequest:
+      $ref: ./schemas/skill.yaml#/SkillImportRequest
+    SkillImportResult:
+      $ref: ./schemas/skill.yaml#/SkillImportResult
+    SkillImportRejection:
+      $ref: ./schemas/skill.yaml#/SkillImportRejection
+    SkillImportSummary:
+      $ref: ./schemas/skill.yaml#/SkillImportSummary
+    SkillImportResponse:
+      $ref: ./schemas/skill.yaml#/SkillImportResponse
+    SkillView:
+      $ref: ./schemas/skill.yaml#/SkillView
+    SkillListResponse:
+      $ref: ./schemas/skill.yaml#/SkillListResponse
+    SkillBindingCreateRequest:
+      $ref: ./schemas/skill.yaml#/SkillBindingCreateRequest
+    SkillBindingView:
+      $ref: ./schemas/skill.yaml#/SkillBindingView
+    SkillBindingListResponse:
+      $ref: ./schemas/skill.yaml#/SkillBindingListResponse
+    ProblemDetails:
+      $ref: ./schemas/common.yaml#/ProblemDetails
+    HarnessReplayResult:
+      $ref: ./schemas/harness.yaml#/HarnessReplayResult
+    HarnessImportSessionStatus:
+      $ref: ./schemas/harness.yaml#/HarnessImportSessionStatus
+    HarnessImportSessionOutcome:
+      $ref: ./schemas/harness.yaml#/HarnessImportSessionOutcome
+    HarnessImportIssue:
+      $ref: ./schemas/harness.yaml#/HarnessImportIssue
+    HarnessImportReport:
+      $ref: ./schemas/harness.yaml#/HarnessImportReport
+    HarnessHistoryStats:
+      $ref: ./schemas/harness.yaml#/HarnessHistoryStats
+    HarnessHistorySource:
+      $ref: ./schemas/harness.yaml#/HarnessHistorySource
+    HarnessHistorySession:
+      $ref: ./schemas/common.yaml#/HarnessHistorySession
+    HarnessHistoryDetection:
+      $ref: ./schemas/harness.yaml#/HarnessHistoryDetection
+    HarnessHistoryCatalog:
+      $ref: ./schemas/harness.yaml#/HarnessHistoryCatalog
+    HarnessHistoryDetectionPage:
+      $ref: ./schemas/harness.yaml#/HarnessHistoryDetectionPage
+    HarnessHistoryAttachment:
+      $ref: ./schemas/common.yaml#/HarnessHistoryAttachment
+    HarnessHistoryEvent:
+      $ref: ./schemas/common.yaml#/HarnessHistoryEvent
+    HarnessHistoryDshEdge:
+      $ref: ./schemas/common.yaml#/HarnessHistoryDshEdge
+    HarnessHistoryDshTask:
+      $ref: ./schemas/common.yaml#/HarnessHistoryDshTask
+    HarnessHistoryDshTodo:
+      $ref: ./schemas/common.yaml#/HarnessHistoryDshTodo
+    HarnessHistoryDshSubagent:
+      $ref: ./schemas/common.yaml#/HarnessHistoryDshSubagent
+    HarnessHistoryDshEventRef:
+      $ref: ./schemas/common.yaml#/HarnessHistoryDshEventRef
+    HarnessHistoryDshApprovalPair:
+      $ref: ./schemas/common.yaml#/HarnessHistoryDshApprovalPair
+    HarnessHistoryDshJobPair:
+      $ref: ./schemas/common.yaml#/HarnessHistoryDshJobPair
+    HarnessHistoryDshDiffRef:
+      $ref: ./schemas/common.yaml#/HarnessHistoryDshDiffRef
+    HarnessHistoryDshDetail:
+      $ref: ./schemas/common.yaml#/HarnessHistoryDshDetail
+    HarnessHistorySessionDetail:
+      $ref: ./schemas/common.yaml#/HarnessHistorySessionDetail
+    HarnessHistorySearchHit:
+      $ref: ./schemas/common.yaml#/HarnessHistorySearchHit
+    HarnessHistorySearchResponse:
+      $ref: ./schemas/common.yaml#/HarnessHistorySearchResponse
+    HarnessHistoryInternalReadResponse:
+      $ref: ./schemas/service-agent.yaml#/HarnessHistoryInternalReadResponse
+    McpBudgetCapExceededProblem:
+      $ref: ./schemas/mcp.yaml#/McpBudgetCapExceededProblem
+    McpBudgetMetricUsage:
+      $ref: ./schemas/mcp.yaml#/McpBudgetMetricUsage
+    JobOutputChunk:
+      $ref: ./schemas/job.yaml#/JobOutputChunk
+    InstanceMcpServerList:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpServerList
+    InstanceMcpProbeResult:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpProbeResult
+    WorkspaceMcpSettings:
+      $ref: ./schemas/mcp.yaml#/WorkspaceMcpSettings
+    WorkspaceMcpSettingsUpdate:
+      $ref: ./schemas/mcp.yaml#/WorkspaceMcpSettingsUpdate
+    WorkspaceMcpEffectiveServer:
+      $ref: ./schemas/mcp.yaml#/WorkspaceMcpEffectiveServer
+    WorkspaceMcpEffectiveList:
+      $ref: ./schemas/mcp.yaml#/WorkspaceMcpEffectiveList
+    McpServerStatusList:
+      $ref: ./schemas/mcp.yaml#/McpServerStatusList
+    WorkspaceJobCancelResult:
+      $ref: ./schemas/job.yaml#/WorkspaceJobCancelResult
+    RuntimeJobStartRequest:
+      $ref: ./schemas/service-runtime.yaml#/RuntimeJobStartRequest
+    RuntimeJobStartResponse:
+      $ref: ./schemas/service-runtime.yaml#/RuntimeJobStartResponse
+    RuntimeJobHandleRequest:
+      $ref: ./schemas/service-runtime.yaml#/RuntimeJobHandleRequest
+    RuntimeJobOutputRequest:
+      $ref: ./schemas/service-runtime.yaml#/RuntimeJobOutputRequest
+    RuntimeJobCleanupResponse:
+      $ref: ./schemas/service-runtime.yaml#/RuntimeJobCleanupResponse
+    RuntimeJobCapabilityResponse:
+      $ref: ./schemas/service-runtime.yaml#/RuntimeJobCapabilityResponse
+    SafePolicySummary:
+      $ref: ./schemas/common.yaml#/SafePolicySummary
+    McpApprovalRequiredError:
+      $ref: ./schemas/mcp.yaml#/McpApprovalRequiredError
+    McpApprovalRequiredData:
+      $ref: ./schemas/mcp.yaml#/McpApprovalRequiredData
+    AuditPrincipalRow:
+      $ref: ./schemas/admin.yaml#/AuditPrincipalRow
+    AuditPrincipalSummaryResponse:
+      $ref: ./schemas/admin.yaml#/AuditPrincipalSummaryResponse
+    SeedGroupStatus:
+      $ref: ./schemas/auth.yaml#/SeedGroupStatus
+    SeedStatusResponse:
+      $ref: ./schemas/auth.yaml#/SeedStatusResponse
+    FirstRunAccountStatus:
+      $ref: ./schemas/auth.yaml#/FirstRunAccountStatus
+    FirstRunAccountAcknowledgeResponse:
+      $ref: ./schemas/auth.yaml#/FirstRunAccountAcknowledgeResponse
+    AuditEntry:
+      $ref: ./schemas/common.yaml#/AuditEntry
+    InternalAuditEntry:
+      $ref: ./schemas/service-misc.yaml#/InternalAuditEntry
+    AuditTimelineEvent:
+      $ref: ./schemas/common.yaml#/AuditTimelineEvent
+    AuditAttempt:
+      $ref: ./schemas/common.yaml#/AuditAttempt
+    InternalAuditAttempt:
+      $ref: ./schemas/service-misc.yaml#/InternalAuditAttempt
+    AuditEntryListResponse:
+      $ref: ./schemas/admin.yaml#/AuditEntryListResponse
+    AuditInstanceEntry:
+      $ref: ./schemas/admin.yaml#/AuditInstanceEntry
+    AuditInstanceListResponse:
+      $ref: ./schemas/admin.yaml#/AuditInstanceListResponse
+    AuditEntryDetailResponse:
+      $ref: ./schemas/admin.yaml#/AuditEntryDetailResponse
+    InternalAuditEntryDetailResponse:
+      $ref: ./schemas/service-misc.yaml#/InternalAuditEntryDetailResponse
+    PluginBindingCreateRequest:
+      $ref: ./schemas/plugin.yaml#/PluginBindingCreateRequest
+    PluginBindingUpdateRequest:
+      $ref: ./schemas/plugin.yaml#/PluginBindingUpdateRequest
+    PluginBindingView:
+      $ref: ./schemas/plugin.yaml#/PluginBindingView
+    PluginBindingListResponse:
+      $ref: ./schemas/plugin.yaml#/PluginBindingListResponse
+    PluginAuthorizationSummary:
+      $ref: ./schemas/plugin.yaml#/PluginAuthorizationSummary
+    PluginAtomGrant:
+      $ref: ./schemas/plugin.yaml#/PluginAtomGrant
+    SessionPluginView:
+      $ref: ./schemas/plugin.yaml#/SessionPluginView
+    SessionPluginListResponse:
+      $ref: ./schemas/plugin.yaml#/SessionPluginListResponse
+    PluginAttachRequest:
+      $ref: ./schemas/plugin.yaml#/PluginAttachRequest
+    PluginAttachResult:
+      $ref: ./schemas/plugin.yaml#/PluginAttachResult
+    PluginActionView:
+      $ref: ./schemas/plugin.yaml#/PluginActionView
+    PluginLimits:
+      $ref: ./schemas/plugin.yaml#/PluginLimits
+    PluginView:
+      $ref: ./schemas/plugin.yaml#/PluginView
+    PluginListResponse:
+      $ref: ./schemas/plugin.yaml#/PluginListResponse
+    PluginPackageRequest:
+      $ref: ./schemas/plugin.yaml#/PluginPackageRequest
+    PluginKvItem:
+      $ref: ./schemas/service-misc.yaml#/PluginKvItem
+    PluginKvPage:
+      $ref: ./schemas/service-misc.yaml#/PluginKvPage
+    PluginKvPutRequest:
+      $ref: ./schemas/service-misc.yaml#/PluginKvPutRequest
+    PluginRecordItem:
+      $ref: ./schemas/service-misc.yaml#/PluginRecordItem
+    PluginRecordPage:
+      $ref: ./schemas/service-misc.yaml#/PluginRecordPage
+    PluginRecordWriteRequest:
+      $ref: ./schemas/service-misc.yaml#/PluginRecordWriteRequest
+    WorkspaceTaskRef:
+      $ref: ./schemas/workspace.yaml#/WorkspaceTaskRef
+    WorkspaceTaskExecution:
+      $ref: ./schemas/workspace.yaml#/WorkspaceTaskExecution
+    WorkspaceTask:
+      $ref: ./schemas/workspace.yaml#/WorkspaceTask
+    WorkspaceTaskList:
+      $ref: ./schemas/workspace.yaml#/WorkspaceTaskList
+    WorkspaceTaskInput:
+      $ref: ./schemas/workspace.yaml#/WorkspaceTaskInput
+    WorkspaceTaskPatch:
+      $ref: ./schemas/workspace.yaml#/WorkspaceTaskPatch
+    WorkspaceTaskCompletedEvent:
+      $ref: ./schemas/workspace.yaml#/WorkspaceTaskCompletedEvent
+    WorkspaceTaskCompletion:
+      $ref: ./schemas/workspace.yaml#/WorkspaceTaskCompletion
+    WorkspaceTaskExecutionInput:
+      $ref: ./schemas/workspace.yaml#/WorkspaceTaskExecutionInput
+    CalendarViewKind:
+      $ref: ./schemas/untagged.yaml#/CalendarViewKind
+    CalendarAvailability:
+      $ref: ./schemas/untagged.yaml#/CalendarAvailability
+    CalendarDisturbance:
+      $ref: ./schemas/untagged.yaml#/CalendarDisturbance
+    CalendarAgentQuestionPolicy:
+      $ref: ./schemas/untagged.yaml#/CalendarAgentQuestionPolicy
+    CalendarVisibility:
+      $ref: ./schemas/untagged.yaml#/CalendarVisibility
+    CalendarParticipant:
+      $ref: ./schemas/untagged.yaml#/CalendarParticipant
+    CalendarRef:
+      $ref: ./schemas/untagged.yaml#/CalendarRef
+    CalendarTimeVisibility:
+      $ref: ./schemas/untagged.yaml#/CalendarTimeVisibility
+    CalendarAudience:
+      $ref: ./schemas/untagged.yaml#/CalendarAudience
+    CalendarVisibilityDetails:
+      $ref: ./schemas/untagged.yaml#/CalendarVisibilityDetails
+    CalendarVisibilityManagement:
+      $ref: ./schemas/untagged.yaml#/CalendarVisibilityManagement
+    CalendarVisibilitySettings:
+      $ref: ./schemas/untagged.yaml#/CalendarVisibilitySettings
+    CalendarVisibilityOverride:
+      $ref: ./schemas/untagged.yaml#/CalendarVisibilityOverride
+    CalendarView:
+      $ref: ./schemas/untagged.yaml#/CalendarView
+    CalendarCreateRequest:
+      $ref: ./schemas/untagged.yaml#/CalendarCreateRequest
+    CalendarPatchRequest:
+      $ref: ./schemas/untagged.yaml#/CalendarPatchRequest
+    CalendarVisibilityRequest:
+      $ref: ./schemas/untagged.yaml#/CalendarVisibilityRequest
+    CalendarSubjectCreateRequest:
+      $ref: ./schemas/untagged.yaml#/CalendarSubjectCreateRequest
+    CalendarSubjectPatchRequest:
+      $ref: ./schemas/untagged.yaml#/CalendarSubjectPatchRequest
+    CalendarEventView:
+      $ref: ./schemas/untagged.yaml#/CalendarEventView
+    CalendarBusyView:
+      $ref: ./schemas/untagged.yaml#/CalendarBusyView
+    InstanceMcpServer:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpServer
+    InstanceMcpServerUpsert:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpServerUpsert
+    InstanceMcpPackageManifest:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpPackageManifest
+    InstanceMcpPackageView:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpPackageView
+    InstanceMcpPackageList:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpPackageList
+    InstanceMcpPackageInstallRequest:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpPackageInstallRequest
+    InstanceMcpInstallRequest:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpInstallRequest
+    InstanceMcpBindRequest:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpBindRequest
+    InstanceMcpInstallResult:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpInstallResult
+    InstanceMcpCatalogEntry:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpCatalogEntry
+    InstanceMcpCatalogView:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpCatalogView
+    InstanceMcpCatalogAddRequest:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpCatalogAddRequest
+    InstanceMcpNodeRuntimeStatus:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpNodeRuntimeStatus
+    InstanceMcpNodeRuntimeInstallRequest:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpNodeRuntimeInstallRequest
+    InstanceMcpNodeDownloadProxyView:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpNodeDownloadProxyView
+    InstanceMcpNodeDownloadProxyWriteRequest:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpNodeDownloadProxyWriteRequest
+    InstanceMcpNodeDownloadProxyEntryRequest:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpNodeDownloadProxyEntryRequest
+    InstanceMcpNodeDownloadProxyTestRequest:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpNodeDownloadProxyTestRequest
+    InstanceMcpNodeDownloadProxyTestResult:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpNodeDownloadProxyTestResult
+    InstanceMcpCatalogAddResult:
+      $ref: ./schemas/mcp.yaml#/InstanceMcpCatalogAddResult
+    PersonaRevision:
+      $ref: ./schemas/agent.yaml#/PersonaRevision
+    AnnouncementRef:
+      $ref: ./schemas/workspace.yaml#/AnnouncementRef
+    AnnouncementView:
+      $ref: ./schemas/workspace.yaml#/AnnouncementView
+    AnnouncementPublishRequest:
+      $ref: ./schemas/workspace.yaml#/AnnouncementPublishRequest
+    AnnouncementSubscriptionView:
+      $ref: ./schemas/workspace.yaml#/AnnouncementSubscriptionView
+    AnnouncementSubscriptionUpdate:
+      $ref: ./schemas/workspace.yaml#/AnnouncementSubscriptionUpdate
+    DecisionRef:
+      $ref: ./schemas/workspace.yaml#/DecisionRef
+    DecisionRecordView:
+      $ref: ./schemas/workspace.yaml#/DecisionRecordView
+    DecisionRecordCreateRequest:
+      $ref: ./schemas/workspace.yaml#/DecisionRecordCreateRequest
+    DecisionVoidRequest:
+      $ref: ./schemas/workspace.yaml#/DecisionVoidRequest
+    ToolBridgeEvent:
+      $ref: ./schemas/service-agent.yaml#/ToolBridgeEvent
+    ToolBridgeAuditResponse:
+      $ref: ./schemas/service-agent.yaml#/ToolBridgeAuditResponse

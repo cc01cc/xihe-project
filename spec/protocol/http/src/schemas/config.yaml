@@ -1,0 +1,968 @@
+GetConfigWithMeta:
+  type: object
+  required:
+    - domain
+    - entries
+    - envOverridden
+  properties:
+    domain:
+      type: string
+    entries:
+      type: object
+      additionalProperties:
+        type: string
+      description: Key -> string value of the selected/merged view; unit-domain values (model-config / embedding /
+        agent-config / model-config) are JSON strings.
+    envOverridden:
+      type: object
+      additionalProperties:
+        type: string
+      description: Key -> env-effective value for keys an env overlay wins.
+ConfigMetaView:
+  type: object
+  required:
+    - domain
+    - layer
+    - keys
+  properties:
+    domain:
+      type: string
+    layer:
+      type: string
+      enum:
+        - instance
+        - user
+        - workspace-default
+    keys:
+      type: array
+      items:
+        $ref: "#/ConfigKeyMeta"
+ConfigKeyMeta:
+  type: object
+  required:
+    - key
+    - source
+    - locked
+    - writable
+    - reason
+    - instanceEligible
+    - defaultPresent
+    - overridable
+    - adminLocked
+    - bounds
+  properties:
+    key:
+      type: string
+    source:
+      type: string
+      description: Resolved provenance of the value (instance|user|workspace-default|workspace|env|default).
+    locked:
+      type: boolean
+    writable:
+      type: boolean
+    reason:
+      type:
+        - string
+        - "null"
+      enum:
+        - ENV_LOCKED
+        - ADMIN_LOCKED
+        - LAYER_NOT_WRITABLE
+        - null
+      description: Why a key is not writable in this layer; null when writable. CP also defines INSTANCE_ONLY internally, but
+        instance-only keys are filtered out of non-instance layers, so that value is not observable today.
+    instanceEligible:
+      type: boolean
+      description: "Only meaningful on the instance layer: true when the domain is not an instance-dedicated domain."
+    defaultPresent:
+      type: boolean
+    overridable:
+      type: boolean
+      description: "Instance layer only: false => the key is INSTANCE_ONLY (ceiling) or the domain is instance-only, so the
+        user/workspace layer cannot override it."
+    adminLocked:
+      type: boolean
+      description: PLAN-0556 administrator lock.
+    lockReason:
+      type:
+        - string
+        - "null"
+    bounds:
+      type: array
+      items:
+        $ref: "#/ConfigKeyBounds"
+      description: "task-1541: the declared bounds carried by this storage row. A whole-unit row (model-config.defaults)
+        carries one entry per nested declaration, which is how a leaf field such as `defaults.softThresholdPct` gets the
+        range CP enforces; a scalar row carries exactly one entry whose `leaf` equals the row key. An empty array means
+        the row declares no constraint, not that bounds are unavailable."
+ConfigKeyBounds:
+  type: object
+  description: |
+    task-1541 (DEV-017 §2): one declared bound set, read straight from `config_keys.constraint`.
+    A client renders these values and never infers a range or a unit: the write path validates
+    the same declared constraint, so a value inside a displayed range cannot be refused for
+    bounds. `leaf` is the declaration key without its domain prefix — the spelling the meta row
+    keys and the settings field keys use — so a field is matched to its bounds by name alone.
+  required:
+    - key
+    - leaf
+  properties:
+    key:
+      type: string
+      description: Fully qualified declaration key (model-config.defaults.softThresholdPct) — the same spelling a session
+        config snapshot entry uses.
+    leaf:
+      type: string
+      description: The same key without its domain prefix (defaults.softThresholdPct).
+    min:
+      type:
+        - number
+        - "null"
+      description: Declared lower bound; null when the declaration does not bound this side.
+    max:
+      type:
+        - number
+        - "null"
+      description: Declared upper bound; null when unbounded on this side. On an array-typed key this is the item-count limit
+        (maxItems), not a value range.
+    unit:
+      type:
+        - string
+        - "null"
+      description: Declared unit label (config_keys.constraint.unit). Null means the declaration carries no unit and the UI
+        renders none; a client must not derive one from the key name.
+ConfigWriteResult:
+  type: object
+  required:
+    - status
+    - keys
+  properties:
+    status:
+      type: string
+      enum:
+        - ok
+    keys:
+      type: integer
+      minimum: 0
+      description: Number of top-level keys written.
+    removedCount:
+      type: integer
+      minimum: 0
+      description: "agent-config only (task-207 / D-1587): how many whole-list items (`presets`/`templates` ids) this write
+        erased. A write replaces the list it names, so omitted ids disappear silently; this is the receipt. Absent for
+        other domains."
+    removedIds:
+      type: array
+      items:
+        type: string
+      description: "agent-config only: the ids counted by removedCount, in previous-list order. Ids only - template prompt
+        text is never returned. Absent for other domains."
+ConfigImportReport:
+  type: object
+  required:
+    - status
+    - imported
+    - skipped
+    - warnings
+  properties:
+    status:
+      type: string
+      enum:
+        - ok
+    imported:
+      type: integer
+      description: Number of values imported.
+    skipped:
+      type: integer
+      description: Number of values skipped (env-locked keys and invalid entries).
+    warnings:
+      type: array
+      items:
+        type: string
+PolicyModeState:
+  type: object
+  additionalProperties: false
+  required:
+    - sessionId
+    - mode
+    - sessionRules
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    mode:
+      $ref: ./common.yaml#/PolicyMode
+    sessionRules:
+      type: integer
+      minimum: 0
+PolicyModeUpdateRequest:
+  type: object
+  required:
+    - sessionId
+    - mode
+  description: |
+    Sets the explicit session approval mode. The retired permission-tier field is not accepted.
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    mode:
+      $ref: ./common.yaml#/PolicyMode
+PolicyModeUpdateResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - sessionId
+    - mode
+    - scope
+  properties:
+    sessionId:
+      type: string
+      format: uuid
+    mode:
+      $ref: ./common.yaml#/PolicyMode
+    scope:
+      type: string
+      enum:
+        - session
+AuthorizationExplainRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - actionClass
+  description: |
+    The same shape the kernel consumes: one action class plus the resource string. A missing or
+    blank resource is normalized to the wildcard *, matching what a blank atom means inside the
+    kernel.
+  properties:
+    actionClass:
+      type: string
+      description: an action class such as read, write, exec or MANAGE_ROLES; capability atoms are refused by the kernel
+    resource:
+      type: string
+      description: the resource, for example * or fs:<rootId>/a/b; defaults to * when absent or blank
+    sessionId:
+      type: string
+      format: uuid
+      description: optional; puts the request in that session workspace context and must be readable by the caller
+AuthorizationExplainReason:
+  type: string
+  enum:
+    - empty-request
+    - empty-principal-path
+    - no-subject
+    - unknown-action-class
+    - blank-resource
+    - level-without-grants
+    - no-matching-atom
+  description: |
+    Why an evaluation stopped. The first five are pre-checks that answer before any level is
+    looked at; level-without-grants means the level held no grants at all, while
+    no-matching-atom means the level held grants but none of them covered the request -- the
+    difference is the actionable part of the answer.
+AuthorizationExplainMissingLevel:
+  type: object
+  additionalProperties: false
+  required:
+    - level
+    - levelLabel
+    - actionClass
+    - resource
+    - reason
+  properties:
+    level:
+      type: integer
+      description: index into the principal path; -1 for a pre-check refusal
+    levelLabel:
+      type: string
+      description: human-readable level name, for example user-grants
+    actionClass:
+      type: string
+    resource:
+      type: string
+    reason:
+      $ref: "#/AuthorizationExplainReason"
+AuthorizationExplainMatchedGrant:
+  type: object
+  additionalProperties: false
+  required:
+    - level
+    - levelLabel
+    - actionClass
+    - resource
+    - grantId
+    - grantSource
+  description: A grant row of the caller own principal path that authorized the request.
+  properties:
+    level:
+      type: integer
+    levelLabel:
+      type: string
+    actionClass:
+      type: string
+    resource:
+      type: string
+    grantId:
+      type: string
+      format: uuid
+    grantSource:
+      type: string
+      description: how the grant was created, for example role or template
+    originPresetId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      description: "task-933 / R39 (D-1926): for an assigned row, the preset it was imported from. Display and compare/realign
+        provenance only — the row authorizes the atom, the preset is a read-only template and never participates in the
+        decision. Every other source keeps it null."
+AuthorizationExplainLevel:
+  type: object
+  additionalProperties: false
+  required:
+    - level
+    - label
+    - atomCount
+    - matched
+  properties:
+    level:
+      type: integer
+    label:
+      type: string
+    atomCount:
+      type: integer
+      minimum: 0
+      description: how many atoms this level contributed (0 tells empty apart from mismatched)
+    matched:
+      type: boolean
+AuthorizationExplainResponse:
+  type: object
+  additionalProperties: false
+  required:
+    - allowed
+    - deepestMissingLevel
+    - missingAtom
+    - missingLevels
+    - matchedGrantRefs
+    - evaluatedLevels
+  properties:
+    allowed:
+      type: boolean
+    deepestMissingLevel:
+      type: integer
+      description: -1 when allowed, or when a pre-check refused the request before any level was evaluated (see missingAtom.reason)
+    missingAtom:
+      oneOf:
+        - $ref: "#/AuthorizationExplainMissingLevel"
+        - type: "null"
+      description: the deepest missing atom (null when allowed)
+    missingLevels:
+      type: array
+      items:
+        $ref: "#/AuthorizationExplainMissingLevel"
+    matchedGrantRefs:
+      type: array
+      items:
+        $ref: "#/AuthorizationExplainMatchedGrant"
+    evaluatedLevels:
+      type: array
+      items:
+        $ref: "#/AuthorizationExplainLevel"
+PolicyDomainView:
+  type: object
+  additionalProperties: false
+  required:
+    - actionClass
+    - effectiveLayer
+    - configuredLayers
+    - ruleCounts
+  properties:
+    actionClass:
+      type: string
+      minLength: 1
+      maxLength: 64
+    effectiveLayer:
+      type: string
+      enum:
+        - builtin
+        - instance
+        - user
+        - workspace-default
+        - workspace
+      description: "Highest layer that configures the domain, or `builtin`. `workspace-default` is forward-compatible only:
+        this view reads the legacy `policy_rules` table, which has no workspace-default producer yet — the shared
+        default layer currently reaches runtime policy only through the config surface's `approval-policy` domain.
+        Listing the value here does not promise the view emits it (PLAN-0766 follow-up, see listPolicyDomains)."
+    configuredLayers:
+      type: array
+      items:
+        type: string
+        enum:
+          - instance
+          - user
+          - workspace-default
+          - workspace
+    ruleCounts:
+      type: object
+      additionalProperties:
+        type: integer
+        minimum: 0
+ToolFaceView:
+  type: object
+  additionalProperties: false
+  description: |
+    Tool classification entry. Catalog built-ins use a nullable id and ownerId and the
+    literal response scope `builtin`; persisted instance/workspace rows retain their UUID
+    and owner. An unclassified tool is not a catalog entry and is represented at approval
+    time as actionClass `unclassified` with shape `opaque` and effect `ask`.
+  required:
+    - id
+    - scope
+    - ownerId
+    - tool
+    - actionClass
+    - shape
+  properties:
+    id:
+      type:
+        - string
+        - "null"
+      format: uuid
+      readOnly: true
+    scope:
+      type: string
+      enum:
+        - builtin
+        - instance
+        - workspace
+      readOnly: true
+    ownerId:
+      type:
+        - string
+        - "null"
+      readOnly: true
+    tool:
+      type: string
+      minLength: 1
+      readOnly: true
+    actionClass:
+      type: string
+      minLength: 1
+      readOnly: true
+    shape:
+      type: string
+      enum:
+        - structured
+        - interpreter
+        - opaque
+      readOnly: true
+ToolFaceUpsertRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - scope
+    - tool
+    - actionClass
+    - shape
+  properties:
+    scope:
+      type: string
+      enum:
+        - instance
+        - workspace
+    tool:
+      type: string
+      minLength: 1
+      maxLength: 128
+    actionClass:
+      type: string
+      minLength: 1
+      maxLength: 64
+    shape:
+      type: string
+      enum:
+        - structured
+        - interpreter
+        - opaque
+ApiInputTypeListResponse:
+  type: object
+  required:
+    - types
+  properties:
+    types:
+      type: array
+      items:
+        $ref: "#/ApiInputType"
+ApiInputType:
+  type: object
+  required:
+    - apiTypeId
+    - version
+    - operation
+    - method
+    - path
+    - requiredBaseSuffix
+    - requestShape
+    - responseShape
+    - streamShape
+  properties:
+    apiTypeId:
+      type: string
+    version:
+      type: integer
+      minimum: 1
+    operation:
+      type: string
+      enum:
+        - chat
+        - embedding
+    method:
+      type: string
+      enum:
+        - POST
+    path:
+      type: string
+    requiredBaseSuffix:
+      type: string
+      pattern: ^/
+      description: Static base-URL path prefix enforced at connection create/update; real wire compatibility is judged by the
+        operation sender tests (PLAN-0439/0485).
+    requestShape:
+      type: string
+    responseShape:
+      type: string
+    streamShape:
+      type: string
+ProviderCatalogResponse:
+  type: object
+  required:
+    - catalogRevision
+    - providers
+  properties:
+    catalogRevision:
+      type: string
+      enum:
+        - v1
+        - v2
+        - v3
+      description: "PLAN-0591: v2 adds per-API-Type tool capability and provider supports.toolsPartial. PLAN-0605: v3 adds
+        per-API-Type vision capability and provider supports.visionPartial. task-1833 keeps the catalog revision at v3
+        while adding the auto discovery intent to the projected enum."
+    providers:
+      type: array
+      items:
+        $ref: "#/ProviderDefinition"
+ProviderDefinition:
+  type: object
+  required:
+    - id
+    - displayName
+    - adapter
+    - modelDiscovery
+    - credential
+    - supports
+    - supportedApiTypes
+    - defaultApiType
+  properties:
+    id:
+      type: string
+      pattern: ^[a-z0-9][a-z0-9._:-]{1,127}$
+    displayName:
+      type: string
+    category:
+      type: string
+      enum:
+        - recommended
+        - other
+        - custom
+    adapter:
+      type: string
+      enum:
+        - native-litellm
+        - openai-compatible
+        - manual-model
+    litellmProvider:
+      type:
+        - string
+        - "null"
+    defaultBaseUrl:
+      type:
+        - string
+        - "null"
+      format: uri
+    modelDiscovery:
+      type: string
+      enum:
+        - auto
+        - remote-models
+        - curated
+        - manual
+      description: Discovery intent. auto probes the model catalogue first and falls back to the configured manual list when
+        discovery is absent or invalid.
+    credential:
+      $ref: "#/ProviderCredentialDefinition"
+    supports:
+      $ref: "#/ProviderSupports"
+    supportedApiTypes:
+      type: array
+      minItems: 1
+      items:
+        $ref: "#/SupportedApiTypeEntry"
+    defaultApiType:
+      $ref: ./common.yaml#/ApiTypePair
+SupportedApiTypeEntry:
+  type: object
+  required:
+    - apiTypeId
+    - version
+  properties:
+    apiTypeId:
+      type: string
+    version:
+      type: integer
+      minimum: 1
+    defaultBaseUrl:
+      type:
+        - string
+        - "null"
+      format: uri
+      description: Supported pair override; omitted uses provider default.
+    modelDiscovery:
+      type: string
+      enum:
+        - auto
+        - remote-models
+        - curated
+        - manual
+      description: Supported pair override; omitted uses provider default.
+    capability:
+      $ref: "#/ProviderApiTypeCapability"
+ProviderApiTypeCapability:
+  type: object
+  properties:
+    tools:
+      type: boolean
+      description: PLAN-0591 decision source per (providerId, apiTypeId, version); omitted is treated as unsupported
+        (fail-closed) at runtime.
+    vision:
+      type: boolean
+      description: PLAN-0605 decision source for image input per (providerId, apiTypeId, version); omitted is treated as
+        unsupported (fail-closed) at runtime. Renderer support in the Agent build is a separate precondition.
+ProviderCredentialDefinition:
+  type: object
+  required:
+    - type
+    - required
+  properties:
+    type:
+      type: string
+      enum:
+        - api-key
+        - none
+    required:
+      type: boolean
+    placeholder:
+      type:
+        - string
+        - "null"
+ProviderSupports:
+  type: object
+  required:
+    - customBaseUrl
+    - streaming
+  properties:
+    customBaseUrl:
+      type: boolean
+    streaming:
+      type: boolean
+    tools:
+      type: boolean
+      description: "PLAN-0591: boolean any-route rollup (provider-level display only; decision source is
+        supportedApiTypes[].capability.tools)."
+    toolsPartial:
+      type: boolean
+      description: "PLAN-0591: true when at least one API Type supports tools and another does not."
+    vision:
+      type: boolean
+      description: "PLAN-0605: vendor declaration only (any-route); the runtime decision source is
+        supportedApiTypes[].capability.vision."
+    visionPartial:
+      type: boolean
+      description: "PLAN-0605: true when at least one API Type is verified vision-capable and another is not (any && !all)."
+ApiRequestTemplateValidation:
+  type: object
+  required:
+    - valid
+    - diagnostics
+  properties:
+    valid:
+      type: boolean
+    diagnostics:
+      type: array
+      items:
+        type: object
+        required:
+          - code
+          - path
+          - message
+        properties:
+          code:
+            type: string
+          path:
+            type: string
+          message:
+            type: string
+ApiRequestTemplateWriteRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - name
+    - apiTypeId
+    - apiTypeVersion
+    - bodySource
+    - status
+  properties:
+    name:
+      type: string
+    description:
+      type:
+        - string
+        - "null"
+    apiTypeId:
+      type: string
+    apiTypeVersion:
+      type: integer
+      minimum: 1
+    bodySource:
+      type: string
+      description: Raw provider body. status=draft preserves invalid source; status=published must pass the API-Type validator
+        declared in spec/fixtures/xh-variables.json.
+    status:
+      type: string
+      enum:
+        - draft
+        - published
+    components:
+      type: array
+      description: Optional context-component manifest carried by the same immutable request-template revision. There is no
+        separate context-template default axis.
+      items:
+        $ref: ./common.yaml#/ContextTemplateComponent
+ApiRequestTemplateBindingWriteRequest:
+  type: object
+  additionalProperties: false
+  required:
+    - templateRef
+  properties:
+    model:
+      type:
+        - string
+        - "null"
+      description: null or omitted writes the connection default; a non-blank model writes
+        providerModelBindings[connectionId][model].
+    templateRef:
+      anyOf:
+        - $ref: ./common.yaml#/ApiRequestTemplateRef
+        - type: "null"
+      description: Required; null clears the selected binding.
+ProviderModelCatalog:
+  type: object
+  required:
+    - providers
+    - models
+    - configRevision
+  properties:
+    providers:
+      type: object
+      additionalProperties:
+        $ref: "#/ProviderModelProvider"
+    models:
+      type: object
+      additionalProperties:
+        type: array
+        items:
+          type: string
+    configRevision:
+      type: string
+ProviderModelProvider:
+  description: One entry under ProviderModelCatalog.providers. CP emits the scoped shape keyed by connectionId. status is
+    the live probe result (lowercase), distinct in meaning from ProviderConnection.status (DB lifecycle, uppercase).
+  oneOf:
+    - $ref: "#/ScopedProviderModelProvider"
+    - $ref: "#/LegacyProviderModelProvider"
+ScopedProviderModelProvider:
+  description: Scoped catalog entry produced by CP ProviderModelDescriptorService. Keyed by connectionId. The field is
+    named status (not probeStatus, D-1709 defers that rename); its vocabulary is the live probe result.
+  type: object
+  additionalProperties: false
+  required:
+    - connectionId
+    - connectionKey
+    - providerId
+    - apiTypeId
+    - apiTypeVersion
+    - operation
+    - scope
+    - displayName
+    - status
+    - reasonCode
+    - models
+    - verifiedAt
+    - connectionRevision
+    - configRevision
+  properties:
+    connectionId:
+      type: string
+      format: uuid
+    connectionKey:
+      type: string
+    providerId:
+      type: string
+    apiTypeId:
+      type: string
+    apiTypeVersion:
+      type: integer
+      minimum: 0
+    operation:
+      type: string
+      enum:
+        - chat
+        - embedding
+    scope:
+      type: string
+      enum:
+        - USER
+        - WORKSPACE
+        - INSTANCE
+        - SYSTEM
+    displayName:
+      type: string
+    status:
+      type: string
+      enum:
+        - ready
+        - invalid_response
+        - invalid_credentials
+        - unreachable
+      description: "Live probe result of the CP-owned discovery request. Never the DB lifecycle state: CP only probes
+        connections whose DB status is READY (ProviderModelDescriptorService)."
+    reasonCode:
+      type:
+        - string
+        - "null"
+    models:
+      type: array
+      items:
+        $ref: ./common.yaml#/ProviderModel
+    verifiedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    connectionRevision:
+      type:
+        - integer
+        - "null"
+    configRevision:
+      type: string
+LegacyProviderModelProvider:
+  type: object
+  additionalProperties: false
+  required:
+    - status
+    - reasonCode
+    - models
+    - verifiedAt
+    - configRevision
+  properties:
+    status:
+      type: string
+      enum:
+        - ready
+        - missing_credentials
+        - invalid_credentials
+        - unreachable
+        - invalid_response
+      description: Live probe result of the instance-level fallback credentials. missing_credentials is reachable only on this
+        shape.
+    reasonCode:
+      type:
+        - string
+        - "null"
+    models:
+      type: array
+      items:
+        $ref: ./common.yaml#/ProviderModel
+    verifiedAt:
+      type:
+        - string
+        - "null"
+      format: date-time
+    configRevision:
+      type: string
+EmbeddingEffectiveProfile:
+  type: object
+  required:
+    - contract
+    - profile
+    - profileScope
+    - resolved
+  properties:
+    contract:
+      type: object
+      required:
+        - modelId
+        - dimension
+      properties:
+        modelId:
+          type: string
+        dimension:
+          type: integer
+      description: Pinned V1 embedding contract served by CP.
+    profile:
+      type:
+        - object
+        - "null"
+      properties:
+        providerId:
+          type: string
+        connectionKey:
+          type: string
+        model:
+          type: string
+    profileScope:
+      type:
+        - string
+        - "null"
+      enum:
+        - instance
+        - user
+        - workspace-default
+        - workspace
+        - null
+    resolved:
+      type:
+        - object
+        - "null"
+      description: Non-secret owner view of the same-key READY embedding connection; null when absent or conflicting (code
+        carries the stable conflict code).
+    code:
+      type: string
+EmbeddingTestResult:
+  type: object
+  required:
+    - status
+    - model
+    - dimension
+    - requestId
+  properties:
+    status:
+      type: string
+      enum:
+        - ok
+    model:
+      type: string
+    dimension:
+      type: integer
+    requestId:
+      type: string
