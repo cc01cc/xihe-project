@@ -1892,7 +1892,13 @@ describe("task-29 首条消息后重读会话标题（零刷新）", () => {
 
 describe("task-1025 · 失败发送指名连接与模型（F18 前半）", () => {
     const FAILED_MESSAGE_ID = "99999999-9999-4999-8999-999999999999";
-    const TARGET = '[data-testid="chat-failed-send-target"]';
+    const TARGET = '[data-testid="chat-failed-send-context"]';
+
+    async function expandDiagnostics(wrapper: ReturnType<typeof mountPanel>) {
+        await wrapper.get('[data-testid="chat-failed-send-detail-toggle"]').trigger("click");
+        await nextTick();
+        return wrapper;
+    }
 
     async function mountWithFailedSend(extra: Record<string, unknown> = {}) {
         const wrapper = mountPanel();
@@ -1917,7 +1923,7 @@ describe("task-1025 · 失败发送指名连接与模型（F18 前半）", () =>
             modelName: "deepseek-chat",
         });
 
-        const line = wrapper.get(TARGET).text();
+        const line = (await expandDiagnostics(wrapper)).get(TARGET).text();
         expect(line).toContain("123456");
         expect(line).toContain("deepseek-chat");
         // 会话行夹具是 conn-1 / deepseek-flash；消息侧字段优先，不得展示会话行的值。
@@ -1929,7 +1935,7 @@ describe("task-1025 · 失败发送指名连接与模型（F18 前半）", () =>
     it("失败消息缺连接字段时回落到会话行，仍点名连接与模型", async () => {
         const wrapper = await mountWithFailedSend();
 
-        const line = wrapper.get(TARGET).text();
+        const line = (await expandDiagnostics(wrapper)).get(TARGET).text();
         expect(line).toContain("conn-1");
         expect(line).toContain("deepseek-flash");
         wrapper.unmount();
@@ -1965,6 +1971,7 @@ describe("task-1025 · 失败发送指名连接与模型（F18 前半）", () =>
         await flushPromises();
 
         expect(wrapper.find('[data-testid="chat-failed-send"]').exists()).toBe(true);
+        await expandDiagnostics(wrapper);
         expect(wrapper.find(TARGET).exists()).toBe(false);
         wrapper.unmount();
     });

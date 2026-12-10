@@ -24,6 +24,7 @@ import RunCheckpointMarker from "./RunCheckpointMarker.vue";
 import RunAnchorItem from "./RunAnchorItem.vue";
 import type { DerivedRunAnchor } from "../derivedAnchors";
 import type { AgentContextTruncation } from "../composables/useSSE";
+import type { ErrorRecoveryActionId } from "../../../../lib/errorRecovery";
 import { hasMultipleActors } from "../actorView";
 import { resolveDelivery, type ResolvedDelivery } from "../deliveryView";
 import { requestAuditRun } from "../../../../components/audit/auditNavigation";
@@ -155,6 +156,7 @@ const emit = defineEmits<{
     /** 点击 anchor ⇒ 进入对应子会话（路由由 ChatPanel 决定，契约 A5）。 */
     openSession: [sessionId: string];
     recoverRecipients: [content: string];
+    recoverError: [payload: { code: string; messageId: string; action: ErrorRecoveryActionId }];
 }>();
 
 const showSearch = ref(false),
@@ -832,6 +834,7 @@ watch(
                                         @retry="emit('retry', $event)"
                                         @branch="emit('branch', $event)"
                                         @recover-recipients="emit('recoverRecipients', $event)"
+                                        @recover-error="emit('recoverError', $event)"
                                     />
                                 </div>
                             </MessageScrollerItem>

@@ -231,4 +231,48 @@ describe("useChatProviderBinding · task-1741 auto-bind", () => {
         expect(send).toHaveBeenCalledWith(...pending);
         wrapper.unmount();
     });
+
+    it("repairs from a failed message and replays its original content and delivery", async () => {
+        const config = useConfigStore();
+        config.providerConnections = [connection()];
+        const { wrapper, binding, send } = mountBinding();
+
+        await expect(
+            binding.repairProviderForRequest({
+                prompt: "original question",
+                cc: ["cc-1"],
+                toParticipantIds: [PARTICIPANT_ID],
+                branchId: "branch-1",
+            }),
+        ).resolves.toBe(true);
+
+        expect(send).toHaveBeenCalledWith(
+            "original question",
+            undefined,
+            "branch-1",
+            undefined,
+            ["cc-1"],
+            [PARTICIPANT_ID],
+        );
+        expect(binding.pendingProviderBindingSend.value).toBeNull();
+        wrapper.unmount();
+    });
+
+    it("keeps the failed message ready when no auto-bind candidate exists", async () => {
+        const config = useConfigStore();
+        config.providerConnections = [];
+        const { wrapper, binding, send } = mountBinding();
+
+        await expect(
+            binding.repairProviderForRequest({
+                prompt: "original question",
+                toParticipantIds: [PARTICIPANT_ID],
+            }),
+        ).resolves.toBe(false);
+
+        expect(send).not.toHaveBeenCalled();
+        expect(binding.pendingProviderBindingSend.value?.[0]).toBe("original question");
+        expect(binding.providerBindingGuide.value).toMatchObject({ canAutoBind: false });
+        wrapper.unmount();
+    });
 });

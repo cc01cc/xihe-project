@@ -34,9 +34,9 @@ export const shardMessages = {
         rebindRequired: "这条消息没有发送成功：会话的模型连接或请求模板还不完整。",
         rebindRequiredHint: "请打开会话设置重新选择连接，保存后再发送。",
         rebindRequiredToast: "会话的模型连接或请求模板不完整：请在会话设置里重新选择连接后再发送",
-        principalMissing: "此会话尚未绑定可用的智能体（智能体主体）",
+        principalMissing: "此会话尚未绑定可用的智能体。",
         principalMissingHint:
-            "请在工作区设置 → 智能体管理绑定一个智能体，或联系工作区管理员开通绑定权限后重试",
+            "请打开「工作区 → 成员与智能体」绑定一个智能体，或联系工作区管理员；绑定后回来重试原消息。",
         // PLAN-0750 V10 (A1-lite): toast 通道专用（与上面的卡片通道分开），经
         // `errorCopyKey()` 走 key ⇒ 跟随 locale。动作导向：给出可操作路径。
         principalMissingToast:
@@ -121,13 +121,13 @@ export const shardMessages = {
             "Open the session settings, choose the connection again, save, then send.",
         rebindRequiredToast:
             "The session's model connection or request template is incomplete: choose the connection again in session settings, then send",
-        principalMissing: "This session has no active Agent principal bound",
+        principalMissing: "This session has no usable agent bound.",
         principalMissingHint:
-            "Bind an Agent in Workspace settings → Agent management, or ask a workspace admin to grant binding permission, then retry",
+            "Open Workspace → Members & Agents to bind an agent, or ask a workspace administrator; after binding, come back and retry the original message.",
         // PLAN-0750 V10 (A1-lite): toast-channel copy (separate from the card channel above);
         // resolved through `errorCopyKey()` so it follows the active locale.
         principalMissingToast:
-            "This session has no active Agent principal bound: bind one in Workspace settings → Agent management, then send again",
+            "This session has no usable agent bound: bind one in Workspace settings → Agent management, then send again",
         principalDisabledToast:
             "The Agent principal bound to this session is disabled: unbind it in Workspace settings → Agent management, then bind an available one",
         // task-102: CP answers 400 `PARTICIPANT_SELF_TARGET` when TO names your own row (`ChatController:743`).

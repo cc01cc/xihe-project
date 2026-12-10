@@ -1,6 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { createPinia } from "pinia";
+import { nextTick } from "vue";
 import { i18n } from "../../../../i18n";
 import type { Message } from "../../../../types";
 import type { SessionParticipantView } from "../../../../types/participant";
@@ -204,11 +205,9 @@ describe("MessageItem budget exhaustion (PLAN-0492)", () => {
         const wrapper = mountBudgetMessage(null, "PROVIDER_REQUIRED");
 
         const error = wrapper.get('[data-testid="message-error"]');
-        expect(error.text()).toContain("智能体配置存在问题");
-        expect(error.text()).toContain("（PROVIDER_REQUIRED）");
-        expect(error.text().indexOf("智能体配置存在问题")).toBeLessThan(
-            error.text().indexOf("PROVIDER_REQUIRED"),
-        );
+        expect(error.text()).toContain(i18n.global.t("errors.recoveryProviderRequired"));
+        expect(error.text()).not.toContain("PROVIDER_REQUIRED");
+        expect(wrapper.find('[data-testid="message-error-recovery-code"]').exists()).toBe(false);
         wrapper.unmount();
     });
 
@@ -232,12 +231,12 @@ describe("MessageItem budget exhaustion (PLAN-0492)", () => {
             global: { plugins: [i18n, createPinia()] },
         });
 
-        const prefix = wrapper.get('[data-testid="message-stream-error-target"]');
+        const prefix = wrapper.get('[data-testid="message-error-recovery-target"]');
         expect(prefix.text()).toBe(
             i18n.global.t("chat.delivery.failureTarget", { name: "WorkerA" }),
         );
-        expect(wrapper.get('[data-testid="message-stream-error"]').text()).toContain(
-            i18n.global.t("chat.delivery.failureTarget", { name: "WorkerA" }),
+        expect(wrapper.get('[data-testid="message-error-recovery-copy"]').text()).toBe(
+            i18n.global.t("errors.recoveryProviderRequired"),
         );
         wrapper.unmount();
     });
@@ -1117,17 +1116,25 @@ describe("MessageItem Agent principal binding refusal (PLAN-0750 / G8 task-155)"
     }
 
     // Positive: the dedicated code branches to actionable binding guidance, not a bare 403.
-    it("renders binding guidance for AGENT_PRINCIPAL_MISSING", () => {
+    it("renders binding guidance for AGENT_PRINCIPAL_MISSING", async () => {
         const wrapper = mountErrorMessage("AGENT_PRINCIPAL_MISSING");
 
         const error = wrapper.get('[data-testid="message-error"]');
-        expect(error.text()).toContain("AGENT_PRINCIPAL_MISSING");
-        expect(error.text()).toContain(i18n.global.t("chat.principalMissing"));
-        expect(wrapper.get('[data-testid="message-principal-missing-hint"]').text()).toContain(
-            i18n.global.t("chat.principalMissingHint"),
+        expect(error.text()).toContain(i18n.global.t("errors.recoveryAgentPrincipalMissing"));
+        expect(error.text()).not.toContain("AGENT_PRINCIPAL_MISSING");
+        expect(wrapper.get('[data-testid="message-error-recovery-action-repair"]').text()).toBe(
+            i18n.global.t("errors.recoveryAgentAction"),
+        );
+        expect(wrapper.get('[data-testid="message-error-recovery-alternative"]').text()).toContain(
+            "工作区管理员",
         );
         // The CP's raw English detail must not reach the visible surface (DEV-011).
         expect(error.text()).not.toContain("An active Agent principal bound to this Workspace");
+        await wrapper.get('[data-testid="message-error-recovery-detail-toggle"]').trigger("click");
+        await nextTick();
+        expect(wrapper.get('[data-testid="message-error-recovery-code"]').text()).toBe(
+            "AGENT_PRINCIPAL_MISSING",
+        );
         wrapper.unmount();
     });
 
@@ -1136,8 +1143,7 @@ describe("MessageItem Agent principal binding refusal (PLAN-0750 / G8 task-155)"
         const wrapper = mountErrorMessage("FORBIDDEN");
 
         const error = wrapper.get('[data-testid="message-error"]');
-        expect(wrapper.find('[data-testid="message-principal-missing"]').exists()).toBe(false);
-        expect(wrapper.find('[data-testid="message-principal-missing-hint"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="message-error-recovery"]').exists()).toBe(false);
         expect(error.text()).toContain("FORBIDDEN");
         expect(error.text()).not.toContain(i18n.global.t("chat.principalMissing"));
         wrapper.unmount();

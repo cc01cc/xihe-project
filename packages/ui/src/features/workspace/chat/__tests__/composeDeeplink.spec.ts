@@ -9,6 +9,7 @@ import {
     COMPOSE_RECIPIENT_LIMIT,
     COMPOSE_TEXT_LIMIT,
     decodeComposePayload,
+    encodeComposeDeeplink,
     normalizeComposeDeeplink,
     parseComposeDeeplink,
     stripComposeQuery,
@@ -130,6 +131,17 @@ describe("BL-339 深链工具函数", () => {
     it("decodeComposePayload 处理无 padding 的 base64url", () => {
         const raw = encode({ text: "中文 / ascii" }).replace(/=+$/, "");
         expect(decodeComposePayload(raw)).toBe('{"text":"中文 / ascii"}');
+    });
+
+    it("encodeComposeDeeplink round-trips a recovery prompt into the existing prefill payload", () => {
+        const raw = encodeComposeDeeplink({
+            text: "恢复后的原提问",
+            sessionId: "session-new",
+        });
+        expect(parseComposeDeeplink(raw)).toEqual({
+            text: "恢复后的原提问",
+            sessionId: "session-new",
+        });
     });
 
     it("stripComposeQuery 只去掉 compose，保留其它参数与 hash", () => {

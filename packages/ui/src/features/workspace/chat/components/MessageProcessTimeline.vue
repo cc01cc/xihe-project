@@ -6,6 +6,7 @@ import type { ProcessRowActor } from "./ProcessRow.vue";
 import ReasoningPart from "./parts/ReasoningPart.vue";
 import ToolCallHost from "./ToolCallHost.vue";
 import { groupStatusCounts, groupToolCallProcess, toolCallStepNumbers } from "./toolCallProcess";
+import type { ErrorRecoveryActionId } from "../../../../lib/errorRecovery";
 
 const props = defineProps<{
     reasoningParts: Array<Extract<MessagePart, { type: "reasoning" }>>;
@@ -20,6 +21,7 @@ const emit = defineEmits<{
     approve: [id: string];
     reject: [id: string];
     retry: [id: string];
+    recover: [action: ErrorRecoveryActionId];
 }>();
 
 const { t } = useI18n();
@@ -97,6 +99,7 @@ const steps = computed(() => toolCallStepNumbers(tools.value));
                 @approve="emit('approve', $event)"
                 @reject="emit('reject', $event)"
                 @retry="emit('retry', $event)"
+                @recover="emit('recover', $event)"
             />
         </section>
     </div>

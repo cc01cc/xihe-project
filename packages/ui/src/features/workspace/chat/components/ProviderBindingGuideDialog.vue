@@ -55,6 +55,13 @@ const body = computed(() =>
             {{ body }}
         </p>
         <p
+            v-if="!canAutoBind"
+            data-testid="provider-binding-guide-alternative"
+            class="mt-2 text-xs leading-relaxed text-muted-foreground"
+        >
+            {{ t("errors.recoveryProviderAlternative") }}
+        </p>
+        <p
             v-if="detail"
             data-testid="provider-binding-guide-detail"
             class="mt-2 break-all text-xs text-muted-foreground/80"

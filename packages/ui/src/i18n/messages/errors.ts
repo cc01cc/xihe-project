@@ -15,6 +15,28 @@ export const messages = {
             technicalDetail: "技术详情",
             // 码标签：折叠区**内部**的标签（展开后可看、可复制；折叠态不渲染，不是 display:none）。
             errorCodeLabel: "错误码",
+            // Wave 4 / task-2284: first-screen copy says what happened and where to click.
+            // The stable code, raw detail and technical target stay in the collapsed area.
+            recoveryProviderRequired: "这条消息没有发出：当前智能体还没有可用的模型连接。",
+            recoveryLlmNotConfigured: "这条消息没有发出：还没有选定可用的默认模型。",
+            recoveryAgentPrincipalMissing: "这条消息没有发出：这个会话还没有绑定可用的智能体。",
+            recoveryToolGrantDenied: "这次工具调用没有执行：当前智能体缺少该工具需要的权限。",
+            recoveryProviderAction: "修复模型连接",
+            recoveryLlmAction: "选择默认模型",
+            recoveryAgentAction: "去绑定智能体",
+            recoveryGrantAction: "去授予权限",
+            recoveryProviderAlternative:
+                "没有可用连接或没有修改权限时，请联系管理员配置连接；原消息会保留，修复后再重试。",
+            recoveryLlmAlternative:
+                "没有可用模型或没有修改权限时，请联系管理员选择默认模型；原消息会保留，修复后再重试。",
+            recoveryAgentAlternative:
+                "没有绑定权限时，请联系工作区管理员；绑定后回来点「重试原消息」。",
+            recoveryGrantAlternative:
+                "没有授权权限时，请联系工作区管理员；授权后点「在新会话继续」，原提问会自动带入。",
+            recoveryRetry: "已修复，重试原消息",
+            recoveryNewSession: "已授权，在新会话继续",
+            recoveryNewSessionUnavailable: "无法创建新会话：请先确认默认智能体可用。",
+            recoveryUnavailable: "当前无法打开修复入口，请联系管理员；原消息已经保留。",
         },
     },
     en: {
@@ -35,6 +57,33 @@ export const messages = {
             // Code label: lives **inside** the collapsed area (visible and copyable after expanding;
             // collapsed state does not render it — not display:none).
             errorCodeLabel: "Error code",
+            // Wave 4 / task-2284: what happened + where to click on the first screen.
+            recoveryProviderRequired:
+                "This message was not sent: the current agent has no usable model connection.",
+            recoveryLlmNotConfigured:
+                "This message was not sent: no usable default model has been selected.",
+            recoveryAgentPrincipalMissing:
+                "This message was not sent: this session has no usable agent bound.",
+            recoveryToolGrantDenied:
+                "This tool call did not run: the current agent lacks the permission this tool needs.",
+            recoveryProviderAction: "Fix model connection",
+            recoveryLlmAction: "Choose default model",
+            recoveryAgentAction: "Bind an agent",
+            recoveryGrantAction: "Grant permission",
+            recoveryProviderAlternative:
+                "If no connection is available or you cannot edit it, ask an administrator to configure it; the original message is kept, so retry after it is fixed.",
+            recoveryLlmAlternative:
+                "If no model is available or you cannot edit it, ask an administrator to choose the default model; the original message is kept, so retry after it is fixed.",
+            recoveryAgentAlternative:
+                "If you cannot bind an agent, ask a workspace administrator; after it is bound, come back and choose Retry original message.",
+            recoveryGrantAlternative:
+                "If you cannot grant permission, ask a workspace administrator; after granting it, choose Continue in a new session and the original prompt will be filled in.",
+            recoveryRetry: "Fixed, retry original message",
+            recoveryNewSession: "Granted, continue in a new session",
+            recoveryNewSessionUnavailable:
+                "Could not create a new session: confirm that a default agent is available.",
+            recoveryUnavailable:
+                "The repair entry could not be opened; contact an administrator. The original message is kept.",
         },
     },
 };

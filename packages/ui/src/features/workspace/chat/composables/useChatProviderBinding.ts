@@ -234,8 +234,45 @@ export function useChatProviderBinding(opts: {
         if (pending?.[0]) input.value?.setDraft?.(pending[0]);
     }
 
+    /**
+     * task-2284: the failed message itself is the replay source. The caller passes the
+     * exact durable content/delivery; after auto-bind (or an already-ready Agent) the
+     * same send is replayed once. If the profile cannot supply a candidate, the guide
+     * stays open instead of retrying forever.
+     */
+    async function repairProviderForRequest(request: {
+        prompt: string;
+        attachments?: AttachmentFile[];
+        branchId?: string;
+        speakAsParticipantId?: string;
+        cc?: string[];
+        toParticipantIds?: string[];
+    }): Promise<boolean> {
+        const pending: [string, AttachmentFile[]?, string?, string?, string[]?, string[]?] = [
+            request.prompt,
+            request.attachments,
+            request.branchId,
+            request.speakAsParticipantId,
+            request.cc,
+            request.toParticipantIds,
+        ];
+        pendingProviderBindingSend.value = pending;
+        const ready = await guardProviderBinding(
+            opts.sessionId(),
+            request.toParticipantIds,
+            request.speakAsParticipantId,
+        );
+        if (!ready) return false;
+        pendingProviderBindingSend.value = null;
+        await opts.send(...pending);
+        return true;
+    }
+
     async function openProviderSettings(): Promise<void> {
         providerBindingGuide.value = null;
+        const pending = pendingProviderBindingSend.value;
+        pendingProviderBindingSend.value = null;
+        if (pending?.[0]) input.value?.setDraft?.(pending[0]);
         try {
             await router.push(settingsDomainPath("user", "model-config"));
         } catch (cause) {
@@ -248,6 +285,7 @@ export function useChatProviderBinding(opts: {
         providerBindingGuide,
         guardProviderBinding,
         retryProviderBindingGuide,
+        repairProviderForRequest,
         closeProviderBindingGuide,
         openProviderSettings,
     };

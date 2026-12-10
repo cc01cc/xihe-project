@@ -46,8 +46,11 @@ const i18n = createI18n({
                 toolRefusalDelegationLimit: "The delegation budget is exhausted",
                 toolRefusalSpawnFailed: "Spawning the child task failed",
                 // task-54: grant-denial copy + its actionable exit.
-                toolRefusalGrantDenied: "This run was not granted the capability this tool needs",
-                toolRefusalGrantDeniedHint: "Grant the capability, then start a new session",
+                toolRefusalGrantDenied:
+                    "The current agent lacks the permission this tool needs, so the call did not run.",
+                toolRefusalGrantDeniedHint:
+                    "Grant the needed permission, then continue in a new session",
+                toolGrantContext: "Tool: {tool}",
                 approve: "Approve",
                 reject: "Reject",
                 toolDiagnosticsTitle: "Diagnostics",
@@ -90,6 +93,16 @@ const i18n = createI18n({
                 shortIdCopyAria: "Copy short ID",
                 shortIdCopyFullAria: "Copy full UUID",
                 retry: "Retry",
+            },
+            errors: {
+                technicalDetail: "Technical details",
+                errorCodeLabel: "Error code",
+                recoveryToolGrantDenied:
+                    "This tool call did not run: the current agent lacks the permission this tool needs.",
+                recoveryGrantAction: "Grant permission",
+                recoveryGrantAlternative:
+                    "If you cannot grant permission, ask a workspace administrator.",
+                recoveryNewSession: "Granted, continue in a new session",
             },
             auditPanels: {
                 openTrace: "Show execution trace",
@@ -672,11 +685,24 @@ describe("ToolCallCard refusal presentation (PLAN-0649 M3)", () => {
         await expandCard(wrapper);
 
         const block = wrapper.get('[data-testid="tool-refusal"]');
-        expect(block.text()).toContain("not granted the capability");
-        expect(block.text()).toContain("then start a new session");
+        expect(block.text()).toContain("lacks the permission this tool needs");
+        expect(block.text()).toContain("continue in a new session");
         // The generic hint must be gone: it would tell the user to do something impossible.
         expect(block.text()).not.toContain("Adjust the task or retry later");
-        expect(wrapper.get('[data-testid="tool-refusal-code"]').text()).toBe("TOOL_GRANT_DENIED");
+        expect(wrapper.text()).not.toContain("TOOL_GRANT_DENIED");
+        await wrapper.get('[data-testid="tool-refusal-recovery-detail-toggle"]').trigger("click");
+        expect(wrapper.get('[data-testid="tool-refusal-recovery-code"]').text()).toBe(
+            "TOOL_GRANT_DENIED",
+        );
+        expect(wrapper.get('[data-testid="tool-refusal-recovery-action-repair"]').text()).toBe(
+            "Grant permission",
+        );
+        await wrapper.get('[data-testid="tool-refusal-recovery-action-repair"]').trigger("click");
+        expect(wrapper.emitted("recover")).toEqual([["repair"]]);
+        await wrapper
+            .get('[data-testid="tool-refusal-recovery-action-new-session"]')
+            .trigger("click");
+        expect(wrapper.emitted("recover")).toEqual([["repair"], ["new-session"]]);
         // D-1708: "no permission" must not read as the same conclusion as "awaiting approval".
         expect(wrapper.get('[data-testid="tool-card-toggle"]').text()).toContain("No permission");
         expect(wrapper.get('[data-testid="tool-card-toggle"]').text()).not.toContain("Refused");

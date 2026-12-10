@@ -8,9 +8,15 @@ import {
     toolRefusalCopyKey,
     toolRefusalHintKey,
 } from "../../../../lib/errorMessages";
+import {
+    errorRecoveryActionsForCode,
+    errorRecoveryForCode,
+    type ErrorRecoveryActionId,
+} from "../../../../lib/errorRecovery";
 import { ChevronDown } from "@lucide/vue";
 import ProcessRow from "./ProcessRow.vue";
 import type { ProcessRowActor } from "./ProcessRow.vue";
+import ErrorRecoveryNotice from "./ErrorRecoveryNotice.vue";
 import ToolApprovalActions from "./ToolApprovalActions.vue";
 import ToolFailureLine from "./ToolFailureLine.vue";
 import ToolOutputBlock from "./ToolOutputBlock.vue";
@@ -42,6 +48,7 @@ const emit = defineEmits<{
     approve: [id: string];
     reject: [id: string];
     retry: [id: string];
+    recover: [action: ErrorRecoveryActionId];
 }>();
 
 const { t } = useI18n();
@@ -107,6 +114,9 @@ const refusalHint = computed(() => {
     const key = toolRefusalHintKey(refusalCode.value);
     return key ? t(key) : t("chat.toolRefusedHint");
 });
+const grantRecovery = computed(() => errorRecoveryForCode(refusalCode.value));
+const grantActions = computed(() => errorRecoveryActionsForCode(refusalCode.value, t));
+const grantContext = computed(() => t("chat.toolGrantContext", { tool: props.toolCall.name }));
 const statusLabel = computed(() => {
     if (!refusalCode.value) {
         if (props.toolCall.status === "pending" && props.toolCall.pendingState) {
@@ -353,13 +363,30 @@ async function loadJobOutput(reset: boolean) {
                 class="rounded border border-destructive/40 bg-background p-2"
                 data-testid="tool-refusal"
             >
-                <div class="font-medium text-destructive">{{ t("chat.toolRefusedTitle") }}</div>
-                <p class="mt-0.5 text-foreground">{{ refusalReason }}</p>
-                <p class="mt-0.5 text-muted-foreground">{{ refusalHint }}</p>
-                <p class="mt-0.5 text-muted-foreground">
-                    {{ t("chat.toolRefusedCodeLabel") }}
-                    <span class="font-mono" data-testid="tool-refusal-code">{{ refusalCode }}</span>
-                </p>
+                <ErrorRecoveryNotice
+                    v-if="grantRecovery"
+                    testid="tool-refusal-recovery"
+                    :code="refusalCode"
+                    :title="t('chat.toolRefusedTitle')"
+                    :copy="t(grantRecovery.copyKey)"
+                    :actions="grantActions"
+                    :alternative="t(grantRecovery.alternativeKey)"
+                    :context="grantContext"
+                    @action="emit('recover', $event)"
+                />
+                <template v-else>
+                    <div class="font-medium text-destructive">
+                        {{ t("chat.toolRefusedTitle") }}
+                    </div>
+                    <p class="mt-0.5 text-foreground">{{ refusalReason }}</p>
+                    <p class="mt-0.5 text-muted-foreground">{{ refusalHint }}</p>
+                    <p class="mt-0.5 text-muted-foreground">
+                        {{ t("chat.toolRefusedCodeLabel") }}
+                        <span class="font-mono" data-testid="tool-refusal-code">{{
+                            refusalCode
+                        }}</span>
+                    </p>
+                </template>
             </div>
             <div v-if="hasDiagnostics" class="space-y-1.5" data-testid="tool-diagnostics">
                 <div class="flex items-baseline justify-between gap-2">

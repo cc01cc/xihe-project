@@ -22,10 +22,10 @@ export const shardMessages = {
         toolRefusalAcquireFailed: "获取凭据时出错，本次没有取到凭据",
         // task-54：给「被拒绝」一个能照着做的出口。两段分开——先讲本会话为何被拒，
         // 再讲去哪改以及改完为什么这次仍不生效（快照在会话创建时冻结）。
-        toolRefusalGrantDenied:
-            "本次运行没有被授予该工具所需的能力（读取/执行等），因此 CP 拒绝了这次调用",
+        toolRefusalGrantDenied: "当前智能体没有执行这个工具所需的权限，本次调用没有执行。",
         toolRefusalGrantDeniedHint:
-            "到「工作区 → 智能体 → 编辑工作区授权」为这个智能体勾上对应能力后，新建一个会话再试；当前会话的权限在创建时已冻结，改授权不会追溯生效",
+            "到「工作区 → 成员与智能体」为这个智能体授予所需权限；当前会话的权限在创建时已固定，授权后请在新会话继续",
+        toolGrantContext: "工具：{tool}",
         jobOutputTitle: "后台任务输出",
         jobOutputLoad: "查看输出",
         jobOutputReload: "重新加载",
@@ -69,9 +69,10 @@ export const shardMessages = {
         toolRefusalSpawnFailed: "Spawning the child task failed, so no child task was created",
         toolRefusalAcquireFailed: "Fetching the credential failed, so no credential was delivered",
         toolRefusalGrantDenied:
-            "This run was not granted the capability this tool needs (read/exec), so CP refused the call",
+            "The current agent lacks the permission this tool needs, so the call did not run.",
         toolRefusalGrantDeniedHint:
-            'Grant the capability under "Workspace → Agents → Edit workspace authorization", then start a new session and retry; the current session\'s permissions were frozen at creation, so an authorization edit does not apply retroactively',
+            'Grant the needed permission under "Workspace → Members & Agents", then continue in a new session; this session\'s permissions were fixed when it was created, so the change does not apply retroactively',
+        toolGrantContext: "Tool: {tool}",
         jobOutputTitle: "Background job output",
         jobOutputLoad: "View output",
         jobOutputReload: "Reload",

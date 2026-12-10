@@ -80,6 +80,8 @@ describe("errorCopyKey (PLAN-0750 V10 / A1-lite)", () => {
     it("白名单之外的码一律 null（旧路径逐字节不变，BL-563）", () => {
         // 取样必须包含「有 mappedErrorCopy 文案」的码 —— 否则证明不了 key 通道没有越界。
         expect(errorCopyKey("PROVIDER_REQUIRED")).toBeNull();
+        expect(errorCopyKey("LLM_NOT_CONFIGURED")).toBeNull();
+        expect(errorCopyKey("TOOL_GRANT_DENIED")).toBeNull();
         expect(errorCopyKey("AGENT_TIMEOUT")).toBeNull();
         expect(errorCopyKey("RUNTIME_UNAVAILABLE")).toBeNull();
         expect(errorCopyKey("SOMETHING_NOT_MAPPED")).toBeNull();
@@ -177,7 +179,7 @@ describe("humanizeErrorCode", () => {
 
     it("maps the CP codes whose English detail was removed (PLAN-0706)", () => {
         const cases: Record<string, string> = {
-            LLM_NOT_CONFIGURED: "智能体配置存在问题",
+            LLM_NOT_CONFIGURED: "还没有选定可用的默认模型",
             LLM_CREDENTIALS_INVALID: "凭据被拒绝",
             LLM_PROVIDER_UNREACHABLE: "暂不可达",
             AGENT_CIRCUIT_OPEN: "暂不可用",
@@ -341,17 +343,17 @@ describe("problemDetailText (BL-288)", () => {
 
 describe("Agent model configuration errors (task-1741 / D-1995)", () => {
     it("maps provider/model codes to Agent-configuration copy, never Session binding", () => {
-        expect(mappedErrorCopy("PROVIDER_REQUIRED")).toContain("智能体配置存在问题");
-        expect(mappedErrorCopy("PROVIDER_CONNECTION_AMBIGUOUS")).toContain("多个可用连接");
+        expect(mappedErrorCopy("PROVIDER_REQUIRED")).toContain("没有可用的模型连接");
+        expect(mappedErrorCopy("PROVIDER_CONNECTION_AMBIGUOUS")).toContain("多个可用模型连接");
         expect(mappedErrorCopy("LLM_PROFILE_CONFLICT")).toContain("没有可用连接");
-        expect(mappedErrorCopy("LLM_NOT_CONFIGURED")).toContain("智能体配置存在问题");
+        expect(mappedErrorCopy("LLM_NOT_CONFIGURED")).toContain("还没有选定可用的默认模型");
         expect(mappedErrorCopy("PROVIDER_REQUIRED")).not.toContain("会话");
     });
 
     it("keeps the raw code visible in the toast so support can identify it", () => {
         const text = chatErrorToastText("PROVIDER_REQUIRED", "some detail");
         expect(text).toContain("PROVIDER_REQUIRED");
-        expect(text).toContain("智能体配置存在问题");
+        expect(text).toContain("没有可用的模型连接");
     });
 });
 

@@ -55,6 +55,15 @@ export function decodeComposePayload(raw: string): string | null {
     }
 }
 
+/** UTF-8 payload → base64url. Used when the UI itself hands a prompt to a new Session. */
+export function encodeComposeDeeplink(payload: ComposeDeeplink): string {
+    const json = JSON.stringify(payload);
+    const bytes = new TextEncoder().encode(json);
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 function isStringArray(value: unknown): value is string[] {
     return Array.isArray(value) && value.every((item) => typeof item === "string");
 }

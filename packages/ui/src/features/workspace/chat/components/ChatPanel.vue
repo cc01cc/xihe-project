@@ -36,6 +36,7 @@ import { useChatTeamBoard } from "../composables/useChatTeamBoard";
 import { useChatRunRecovery } from "../composables/useChatRunRecovery";
 import { useChatRevert } from "../composables/useChatRevert";
 import { useChatCompose } from "../composables/useChatCompose";
+import { useChatErrorRecovery } from "../composables/useChatErrorRecovery";
 import { useChatPanelLifecycle } from "./useChatPanelLifecycle";
 import { useChatPanelPrompts } from "./useChatPanelPrompts";
 
@@ -135,7 +136,7 @@ const providerBinding = useChatProviderBinding({
     inputComponent,
     send: (...args) => sendApi?.handleSend(...args) ?? Promise.resolve(),
 });
-const { providerBindingGuide, openProviderSettings } = providerBinding;
+const { providerBindingGuide, openProviderSettings, repairProviderForRequest } = providerBinding;
 
 let derivedApi: ReturnType<typeof useChatDerivedState>;
 const messagesApi = useChatMessages({
@@ -296,6 +297,16 @@ const {
 function recoverRecipients(content: string): void {
     inputComponent.value?.recoverForRecipients(content);
 }
+
+const { handleErrorRecovery, handleFailedSendRecovery } = useChatErrorRecovery({
+    sessionId: () => props.sessionId,
+    messages,
+    failedSendNotice: () => failedSendNotice.value,
+    retryFailedSend,
+    handleRetry,
+    repairProviderForRequest,
+});
+
 const { teamTasksStore, boardHighlightTaskId, onBoardNavigate, onBoardRetry, onFollowUpNavigate } =
     teamBoardApi;
 const { runRecovery, recoveryBannerRole, recoveryBannerClass } = recoveryApi;
@@ -370,7 +381,7 @@ useChatPanelLifecycle({
             :presentation="failedSendPresentation!"
             :agent-name="failedSendAgentName"
             :target="failedSendTarget"
-            @retry="retryFailedSend"
+            @recover="handleFailedSendRecovery"
         />
         <ChatRunStateMarkers
             :run-queued="runQueued"
@@ -398,6 +409,7 @@ useChatPanelLifecycle({
             @revert="openRevertPreview"
             @open-session="onFollowUpNavigate"
             @recover-recipients="recoverRecipients"
+            @recover-error="handleErrorRecovery"
         />
         <ChatHistoryState
             v-else-if="historyPhase === 'error' || historyPhase === 'loading'"

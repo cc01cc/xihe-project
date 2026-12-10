@@ -7,10 +7,16 @@ import { participantDisplayName, participantInitials } from "../../components/pa
 import { formatTime } from "../../../../lib/dateFormat";
 import { formatFileSize } from "../../../../lib/fileSize";
 import { mappedErrorCopy } from "../../../../lib/errorMessages";
+import {
+    errorRecoveryActionsForCode,
+    errorRecoveryForCode,
+    type ErrorRecoveryActionId,
+} from "../../../../lib/errorRecovery";
 import TextPart from "./parts/TextPart.vue";
 import ArtifactPart from "./parts/ArtifactPart.vue";
 import CitationPart from "./parts/CitationPart.vue";
 import MessageProcessTimeline from "./MessageProcessTimeline.vue";
+import ErrorRecoveryNotice from "./ErrorRecoveryNotice.vue";
 import ShortIdText from "../../../../components/ShortIdText.vue";
 import VoiceOutput from "../../../../components/multimodal/VoiceOutput.vue";
 import {
@@ -133,6 +139,7 @@ const emit = defineEmits<{
     retry: [id: string];
     branch: [id: string];
     recoverRecipients: [content: string];
+    recoverError: [payload: { code: string; messageId: string; action: ErrorRecoveryActionId }];
 }>();
 
 const hasNoRecipientReceipt = computed(
@@ -144,6 +151,22 @@ const hasNoRecipientReceipt = computed(
 
 function recoverRecipients(): void {
     emit("recoverRecipients", props.message.content);
+}
+
+function handleErrorRecovery(action: ErrorRecoveryActionId): void {
+    emit("recoverError", {
+        code: props.message.errorCode ?? "",
+        messageId: props.message.id,
+        action,
+    });
+}
+
+function handleToolRecovery(action: ErrorRecoveryActionId): void {
+    emit("recoverError", {
+        code: "TOOL_GRANT_DENIED",
+        messageId: props.message.id,
+        action,
+    });
 }
 
 /**
@@ -397,12 +420,12 @@ const failureTargetPrefix = computed(() => {
     return target ? t("chat.delivery.failureTarget", { name: target }) : null;
 });
 
-// PLAN-0750 / G8 (task-155): a submission refused because the Session has no active Agent
-// principal binding carries the dedicated `AGENT_PRINCIPAL_MISSING` code. Branch to actionable
-// guidance (bind one in Workspace settings → Agent management / ask a workspace admin) instead
-// of the generic 403 line — the bare code keeps the message identifiable for support.
-const principalMissingRefusal = computed(
-    () => props.message.errorCode?.trim() === "AGENT_PRINCIPAL_MISSING",
+// Wave 4 / task-2284: the four recoverable codes share one first-screen action contract.
+// The code and raw detail move into Technical details instead of being prefixed to the copy.
+const recoverableError = computed(() => errorRecoveryForCode(props.message.errorCode));
+const recoveryActions = computed(() => errorRecoveryActionsForCode(props.message.errorCode, t));
+const recoveryAlternative = computed(() =>
+    recoverableError.value ? t(recoverableError.value.alternativeKey) : null,
 );
 
 // task-1512: these two business refusals get their own actionable branch — the generic branch
@@ -611,6 +634,7 @@ onUnmounted(() => {
                 @approve="emit('approve', $event)"
                 @reject="emit('reject', $event)"
                 @retry="emit('retry', message.id)"
+                @recover="handleToolRecovery"
             />
 
             <Bubble v-if="hasBubbleContent" :variant="bubbleVariant">
@@ -683,16 +707,19 @@ onUnmounted(() => {
                         {{ t("chat.budgetExhaustedHint") }}
                     </span>
                 </template>
-                <template v-else-if="principalMissingRefusal">
-                    <span data-testid="message-principal-missing"
-                        >{{ message.errorCode }}: {{ t("chat.principalMissing") }}</span
-                    >
-                    <span
-                        data-testid="message-principal-missing-hint"
-                        class="text-muted-foreground"
-                    >
-                        {{ t("chat.principalMissingHint") }}
-                    </span>
+                <template v-else-if="recoverableError">
+                    <ErrorRecoveryNotice
+                        class="w-full border-0 bg-transparent p-0"
+                        testid="message-error-recovery"
+                        title-testid="message-error-recovery-target"
+                        :title="failureTargetPrefix"
+                        :code="message.errorCode ?? ''"
+                        :copy="t(recoverableError.copyKey)"
+                        :actions="recoveryActions"
+                        :alternative="recoveryAlternative"
+                        :detail="message.error"
+                        @action="handleErrorRecovery"
+                    />
                 </template>
                 <template v-else-if="noRecipientRefusal">
                     <span data-testid="message-no-recipient">{{ t("chat.noRecipient") }}</span>
@@ -756,7 +783,7 @@ onUnmounted(() => {
                     >
                 </template>
                 <button
-                    v-if="canRetry"
+                    v-if="canRetry && !recoverableError"
                     type="button"
                     class="font-medium underline underline-offset-2 hover:no-underline"
                     data-testid="message-retry-button"

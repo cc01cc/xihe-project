@@ -11,6 +11,7 @@
 import { computed } from "vue";
 import type { ToolCall } from "../../../../types";
 import type { ProcessRowActor } from "./ProcessRow.vue";
+import type { ErrorRecoveryActionId } from "../../../../lib/errorRecovery";
 import CommandToolCard, {
     type CommandCardView,
     type CommandResultView,
@@ -39,6 +40,7 @@ const emit = defineEmits<{
     approve: [id: string];
     reject: [id: string];
     retry: [id: string];
+    recover: [action: ErrorRecoveryActionId];
 }>();
 
 const JOB_TOOL_NAMES = [
@@ -448,5 +450,6 @@ const EMPTY_READ_VIEW: ReadCardView = {
         @approve="emit('approve', $event)"
         @reject="emit('reject', $event)"
         @retry="emit('retry', $event)"
+        @recover="emit('recover', $event)"
     />
 </template>
