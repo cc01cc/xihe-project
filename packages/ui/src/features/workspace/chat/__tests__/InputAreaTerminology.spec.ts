@@ -62,7 +62,7 @@ const messages = {
                 modelSourceResolving: "正在判定模型来源…",
                 modelOutOfCatalogBadge: "本地清单未发现",
                 modelOutOfCatalogHint:
-                    "本地模型清单里没有它；发送口径仍以来源为准，清单只用于候选项与角标。",
+                    "本地模型清单里没有它；发送方式仍以来源为准，清单只用于候选项与角标。",
             },
             followUpComposerNotice: "当前任务之后执行",
             followUpPausedNotice: "追加到暂停队列末尾",

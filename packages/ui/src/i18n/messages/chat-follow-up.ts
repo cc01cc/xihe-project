@@ -33,7 +33,7 @@ export const shardMessages = {
                 "名册或主体默认读取失败，UI 无法判定来源；这只表示「读不到」，不代表没有来源。",
             modelOutOfCatalogBadge: "本地清单未发现",
             modelOutOfCatalogHint:
-                "本地模型清单里没有它；发送口径仍以来源为准，清单只用于候选项与角标。",
+                "本地模型清单里没有它；发送方式仍以来源为准，清单只用于候选项与角标。",
             modelNoConnection: "未配置模型连接 · 去配置",
             modelNoConnectionHint: "实例还没有模型连接；先创建连接并完成验证。",
             modelConnectionUnready: "连接未就绪（缺密钥/未验证）· 去处理",

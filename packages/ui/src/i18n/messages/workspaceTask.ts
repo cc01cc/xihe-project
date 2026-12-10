@@ -13,7 +13,7 @@ export const messages = {
             blocked: "阻塞",
             selectTask: "查看 {label}",
             subject: "任务标题",
-            acceptanceCriteria: "验收口径",
+            acceptanceCriteria: "验收标准",
             description: "说明",
             owner: "负责人（协作标注）",
             ownerPlaceholder: "可填写人名或智能体名称",

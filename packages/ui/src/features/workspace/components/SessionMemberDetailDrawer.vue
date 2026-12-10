@@ -26,6 +26,7 @@ import type {
     ParticipantPermissionAtom,
     ParticipantRespondPolicy,
     ParticipantWakePolicy,
+    SessionParticipantRole,
     SessionParticipantView,
 } from "../../../types/participant";
 import { participantDisplayName } from "./participantInitials";
@@ -49,6 +50,16 @@ const { t } = useI18n();
 const authStore = useAuthStore();
 
 const DELIVERY_TOKENS = ["to", "cc", "mention_only"] as const;
+const ROLE_LABEL_KEYS: Record<SessionParticipantRole, string> = {
+    OWNER: "workspace.participantRoleOwner",
+    MEMBER: "workspace.participantRoleMember",
+    GUARD: "workspace.participantRoleGuardBuiltin",
+};
+const DELIVERY_LABEL_KEYS: Record<(typeof DELIVERY_TOKENS)[number], string> = {
+    to: "sessionSettings.memberDeliveryTo",
+    cc: "sessionSettings.memberDeliveryCc",
+    mention_only: "sessionSettings.memberDeliveryMentionOnly",
+};
 
 const saving = ref(false);
 const resetting = ref(false);
@@ -67,6 +78,9 @@ const displayName = computed(() =>
         props.participant?.displayName?.trim() ?? "",
         t("workspace.participantUnknownName"),
     ),
+);
+const roleLabel = computed(() =>
+    props.participant ? t(ROLE_LABEL_KEYS[props.participant.role]) : "",
 );
 const workspaceId = computed(() => readTabWorkspaceId() ?? authStore.workspace?.id ?? "");
 const workspaceConfigTarget = computed(() =>
@@ -257,7 +271,7 @@ async function resetToWorkspaceDefault(): Promise<void> {
                         <span class="text-muted-foreground">{{
                             t("sessionSettings.memberDetailRole")
                         }}</span>
-                        {{ participant.role }}
+                        {{ roleLabel }}
                     </p>
                     <p>
                         <span class="text-muted-foreground">{{
@@ -342,7 +356,7 @@ async function resetToWorkspaceDefault(): Promise<void> {
                                     )
                                 "
                             />
-                            <span>{{ token }}</span>
+                            <span>{{ t(DELIVERY_LABEL_KEYS[token]) }}</span>
                         </label>
                     </div>
                 </section>

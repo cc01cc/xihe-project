@@ -4,8 +4,8 @@
         "en",
         "zh-Hans"
     ],
-    "total": 11870,
-    "unique": 5935,
+    "total": 11876,
+    "unique": 5938,
     "keys": [
         "agentBindings.badgeDefault",
         "agentBindings.crumbBindings",
@@ -2537,7 +2537,10 @@
         "sessionSettings.isolationScopedMeaning",
         "sessionSettings.isolationTitle",
         "sessionSettings.isolationWorkspaceLabel",
+        "sessionSettings.memberDeliveryCc",
+        "sessionSettings.memberDeliveryMentionOnly",
         "sessionSettings.memberDeliveryTitle",
+        "sessionSettings.memberDeliveryTo",
         "sessionSettings.memberDetailKind",
         "sessionSettings.memberDetailModelIntent",
         "sessionSettings.memberDetailOpen",

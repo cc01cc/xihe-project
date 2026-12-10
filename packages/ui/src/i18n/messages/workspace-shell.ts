@@ -145,7 +145,7 @@ export const shardMessages = {
         dirDetailTitle: "目录信息",
         dirDetailChildren: "子项",
         dirDetailCounts: "共 {total} 项（{dirs} 个目录，{files} 个文件）",
-        dirDetailScope: "计数口径：文件树中可见的子项；隐藏文件与空的运行产物目录不计入。",
+        dirDetailScope: "计数方式：文件树中可见的子项；隐藏文件与空的运行产物目录不计入。",
         dirDetailFreshnessAge: "来自文件树快照，{seconds} 秒前读取，可能不是最新。",
         dirDetailFreshnessUnknown: "来自文件树快照，读取时间未知，可能不是最新。",
 
