@@ -4,8 +4,8 @@
         "en",
         "zh-Hans"
     ],
-    "total": 11868,
-    "unique": 5934,
+    "total": 11870,
+    "unique": 5935,
     "keys": [
         "agentBindings.badgeDefault",
         "agentBindings.crumbBindings",
@@ -815,6 +815,7 @@
         "chat.delegation.title",
         "chat.deleteMessage",
         "chat.delivery.cc",
+        "chat.delivery.failureTarget",
         "chat.delivery.listSeparator",
         "chat.delivery.mentioned",
         "chat.delivery.to",

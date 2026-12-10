@@ -455,7 +455,7 @@ export const messages = {
             grantLayerWorkspace: "Workspace pool",
             grantLayerAgent: "Agent template baseline",
             grantLayerSession: "This session's final grant",
-            grantLayerRun: "Run freeze snapshot",
+            grantLayerRun: "Frozen snapshot for this run",
             grantBoundaryMcp: "{count} MCP servers enabled by the workspace",
             grantBoundaryTools:
                 "{count} visible tools across {servers} servers, incl. the Agent template baseline",
