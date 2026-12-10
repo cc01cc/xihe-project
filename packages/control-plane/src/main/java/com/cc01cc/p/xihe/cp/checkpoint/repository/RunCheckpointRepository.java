@@ -74,6 +74,15 @@ public interface RunCheckpointRepository extends JpaRepository<RunCheckpoint, UU
             + "and c.sliceRef is not null")
     long countSliceRefs(@Param("workspaceId") String workspaceId);
 
+    /**
+     * Declared roots currently projected for one workspace. Cleanup reads this before deleting
+     * rows so the Runtime can remove every root's shadow/store artifacts, not just the legacy
+     * primary one.
+     */
+    @Query("select distinct c.rootId from RunCheckpoint c "
+            + "where c.workspaceId = :workspaceId and c.rootId is not null and c.rootId <> ''")
+    List<String> findDistinctRootIdsByWorkspaceId(@Param("workspaceId") String workspaceId);
+
     @Modifying
     @Transactional
     @Query("delete from RunCheckpoint c where c.workspaceId = :workspaceId")

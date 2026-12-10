@@ -191,8 +191,8 @@
             ))
             .header(axum::http::header::CONTENT_TYPE, "application/json")
             .header(
-                axum::http::header::AUTHORIZATION,
-                "Bearer dev-token-not-secure",
+                xihe_runtime::runtime_auth::INBOUND_HEADER,
+                xihe_runtime::runtime_auth::TEST_INBOUND_TOKEN,
             )
             .body(Body::from(body.to_string()))
             .expect("search request");

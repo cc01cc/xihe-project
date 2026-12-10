@@ -59,7 +59,8 @@ fn host_mcp_env_keeps_os_keys_and_drops_runtime_secrets() {
     let env = mcp_host_env_from([
         ("Path".into(), "C:\\Windows\\System32".into()),
         ("USERPROFILE".into(), "C:\\Users\\test".into()),
-        ("XIHE_CP_API_TOKEN".into(), "cp-secret".into()),
+        ("XIHE_RUNTIME_INBOUND_TOKEN".into(), "inbound-secret".into()),
+        ("XIHE_RUNTIME_SERVICE_TOKEN".into(), "service-secret".into()),
         ("OPENAI_API_KEY".into(), "provider-secret".into()),
     ]);
     assert_eq!(

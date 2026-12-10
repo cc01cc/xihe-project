@@ -1,35 +1,29 @@
-"""PLAN-0537: single service-token resolution order.
+"""The Agent inbound credential is a single key with no fallback."""
 
-Every Agent-side verifier/client must observe the same precedence:
-``XIHE_AGENT_API_TOKEN`` wins, ``XIHE_CP_API_TOKEN`` is the fallback, then the
-dev default.
-"""
+import pytest
 
-from xihe_agent.service_token import resolve_service_token
+from xihe_agent.service_token import ServiceTokenMissingError, resolve_service_token
 
 
-def test_new_token_wins_when_only_new_is_set():
-    assert resolve_service_token({"XIHE_AGENT_API_TOKEN": "new-token"}) == "new-token"
+def test_agent_token_is_the_only_accepted_key():
+    assert resolve_service_token({"XIHE_AGENT_API_TOKEN": "agent-token"}) == "agent-token"
 
 
-def test_legacy_token_is_used_when_only_legacy_is_set():
-    assert resolve_service_token({"XIHE_CP_API_TOKEN": "legacy-token"}) == "legacy-token"
+def test_legacy_shared_key_is_ignored():
+    with pytest.raises(ServiceTokenMissingError):
+        resolve_service_token({"XIHE_CP_API_TOKEN": "legacy-token"})
 
 
-def test_new_token_wins_when_both_are_set_to_the_same_value():
-    env = {"XIHE_AGENT_API_TOKEN": "same", "XIHE_CP_API_TOKEN": "same"}
-    assert resolve_service_token(env) == "same"
+def test_missing_token_is_an_error():
+    with pytest.raises(ServiceTokenMissingError):
+        resolve_service_token({})
 
 
-def test_new_token_wins_when_both_differ():
-    env = {"XIHE_AGENT_API_TOKEN": "new-token", "XIHE_CP_API_TOKEN": "legacy-token"}
-    assert resolve_service_token(env) == "new-token"
+def test_blank_token_is_an_error():
+    with pytest.raises(ServiceTokenMissingError):
+        resolve_service_token({"XIHE_AGENT_API_TOKEN": "   "})
 
 
-def test_dev_default_applies_when_neither_is_set():
-    assert resolve_service_token({}) == "dev-token-not-secure"
-
-
-def test_blank_new_token_falls_back_to_legacy():
-    env = {"XIHE_AGENT_API_TOKEN": "   ", "XIHE_CP_API_TOKEN": "legacy-token"}
-    assert resolve_service_token(env) == "legacy-token"
+def test_public_dev_token_is_rejected():
+    with pytest.raises(ServiceTokenMissingError):
+        resolve_service_token({"XIHE_AGENT_API_TOKEN": "dev-token-not-secure"})

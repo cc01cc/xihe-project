@@ -40,7 +40,7 @@ def _post_chat(payload: dict[str, Any]) -> Any:
         "/internal/v1/agent/chat",
         json=body,
         headers={
-            "Authorization": "Bearer dev-token-not-secure",
+            "Authorization": "Bearer xihe-agent-test-token",
             "X-Chat-Run-Id": "run-snapshot-contract",
             "X-Run-Token": "run-token-fixture",
         },
@@ -179,7 +179,7 @@ async def test_summarize_uses_payload_run_config(monkeypatch: pytest.MonkeyPatch
             "userId": "u-sum",
             "runConfig": _run_config(**{"model-config": {"modelParams": model_params}}),
         },
-        headers={"Authorization": "Bearer dev-token-not-secure"},
+        headers={"Authorization": "Bearer xihe-agent-test-token"},
     )
 
     assert response.status_code == 200
@@ -227,7 +227,7 @@ async def test_summarize_empty_run_config_uses_code_defaults(monkeypatch: pytest
             "text": "long text",
             "runConfig": _run_config(**{"model-config": {}}),
         },
-        headers={"Authorization": "Bearer dev-token-not-secure"},
+        headers={"Authorization": "Bearer xihe-agent-test-token"},
     )
 
     assert response.status_code == 200
@@ -250,7 +250,7 @@ async def test_summarize_without_run_config_fails_closed() -> None:
             "connectionRevision": 1,
             "text": "long text",
         },
-        headers={"Authorization": "Bearer dev-token-not-secure"},
+        headers={"Authorization": "Bearer xihe-agent-test-token"},
     )
 
     assert response.status_code == 400

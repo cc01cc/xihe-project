@@ -58,7 +58,7 @@ public class WorkspaceService implements AuditFailOpenMetricSource {
     final WorkspaceExecutionSpecService executionSpecService;
     final RestClient restClient;
     final String runtimeUrl;
-    final String serviceToken;
+    final String runtimeInboundToken;
     final JobStateService jobStateService;
     final tools.jackson.databind.ObjectMapper objectMapper;
     final WorkspaceEventManager workspaceEventManager;
@@ -110,7 +110,7 @@ public class WorkspaceService implements AuditFailOpenMetricSource {
                             WorkspaceExecutionSpecService executionSpecService,
                             @Qualifier("runtimeCleanupRestClient") RestClient restClient,
                             @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
-                            @Value("${cp.agent-api-token:dev-token-not-secure}") String serviceToken,
+                            @Value("${cp.runtime-inbound-token:}") String runtimeInboundToken,
                             JobStateService jobStateService,
                             tools.jackson.databind.ObjectMapper objectMapper,
                             WorkspaceEventManager workspaceEventManager,
@@ -129,7 +129,7 @@ public class WorkspaceService implements AuditFailOpenMetricSource {
         this.executionSpecService = executionSpecService;
         this.restClient = restClient;
         this.runtimeUrl = runtimeUrl;
-        this.serviceToken = serviceToken;
+        this.runtimeInboundToken = runtimeInboundToken;
         this.jobStateService = jobStateService;
         this.objectMapper = objectMapper;
         this.workspaceEventManager = workspaceEventManager;

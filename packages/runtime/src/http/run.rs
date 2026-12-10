@@ -188,8 +188,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
     let reaper_workspace_event_watchers = app_state.workspace_event_watchers.clone();
     let reaper_cp_url =
         std::env::var("XIHE_CP_URL").unwrap_or_else(|_| "http://127.0.0.1:12631".to_string());
-    let reaper_api_token =
-        std::env::var("XIHE_CP_API_TOKEN").unwrap_or_else(|_| "dev-token-not-secure".to_string());
+    let reaper_api_token = xihe_runtime::runtime_auth::service_token().unwrap_or_default();
     let reaper_ct = ct.child_token();
     tokio::spawn(async move {
         idle_reaper_loop(
@@ -227,8 +226,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
     let _hb_ready = hb_ready.clone();
     let hb_cp_url =
         std::env::var("XIHE_CP_URL").unwrap_or_else(|_| "http://127.0.0.1:12631".to_string());
-    let hb_api_token =
-        std::env::var("XIHE_CP_API_TOKEN").unwrap_or_else(|_| "dev-token-not-secure".to_string());
+    let hb_api_token = xihe_runtime::runtime_auth::service_token().unwrap_or_default();
     let hb_device_id = device_id.clone();
     let hb_ct = ct.child_token();
     tokio::spawn(async move {

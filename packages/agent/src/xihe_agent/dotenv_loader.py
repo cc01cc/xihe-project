@@ -26,7 +26,6 @@ _INTERPOLATION_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}")
 _CRITICAL_KEYS = frozenset(
     {
         "XIHE_CP_JWT_SECRET",
-        "XIHE_CP_API_TOKEN",
         "XIHE_AGENT_API_TOKEN",
         "XIHE_CP_OAUTH_ENCRYPTION_KEY",
         "XIHE_CP_PROVIDER_CREDENTIALS_KEY",

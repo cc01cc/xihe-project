@@ -136,4 +136,19 @@ public interface UserQuestionRepository extends JpaRepository<UserQuestion, UUID
             + "where q.id = :id and q.state = 'pending' "
             + "and q.expiresAt is not null and q.expiresAt <= :at")
     int settleExpiredById(@Param("id") UUID id, @Param("at") Instant at);
+
+    /**
+     * Global conditional expiry for the 60-second sweeper: every overdue {@code pending} row moves
+     * to {@code expired} in one statement. The per-addressee and per-row reads keep their lazy
+     * settlement; both paths are the same conditional {@code pending -> expired} transition and
+     * therefore idempotent against each other.
+     *
+     * @return the number of rows that actually moved
+     */
+    @Transactional
+    @Modifying
+    @Query("update UserQuestion q set q.state = 'expired', q.settledAt = :at "
+            + "where q.state = 'pending' "
+            + "and q.expiresAt is not null and q.expiresAt <= :at")
+    int settleExpiredAll(@Param("at") Instant at);
 }

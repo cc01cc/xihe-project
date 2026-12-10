@@ -5,7 +5,7 @@ use super::checkpoint_problem_response;
 use super::support::*;
 use axum::http::{Method, StatusCode};
 use tempfile::TempDir;
-use xihe_runtime::checkpoint::NestedRepoPolicy;
+use xihe_runtime::checkpoint::{CheckpointStorageMode, NestedRepoPolicy};
 use xihe_runtime::checkpoint_api::CheckpointService;
 use xihe_runtime::sandbox::SecurityProfile;
 
@@ -17,8 +17,28 @@ async fn checkpoint_capture_returns_slice_shape_no_change_and_replays_idempotent
         return;
     }
     let state = state_with(service).await;
+    state.checkpoints.set_declared_roots(
+        WS,
+        vec![(
+            WS.to_string(),
+            temp.path().join(WS).to_string_lossy().into_owned(),
+        )],
+    );
 
-    let (status, body) = capture_checkpoint(&state, WS, "run-1", false).await;
+    let capture_uri = format!("/internal/v1/runtime/workspaces/{WS}/checkpoints/capture");
+    let (status, body) = send(
+        &state,
+        Method::POST,
+        &capture_uri,
+        Some(serde_json::json!({
+            "runId": "run-1",
+            "actor": "tester",
+            "callId": "call-1",
+            "abnormal": false,
+            "rootId": WS,
+        })),
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "capture must return 200: {body}");
     assert_eq!(body["runId"], "run-1");
     assert_eq!(body["noChange"], false);
@@ -222,11 +242,17 @@ async fn checkpoint_cleanup_removes_shadow_repo_and_next_capture_bootstraps() {
         return;
     }
     let shadow = service.engine().shadow_git_dir(WS).expect("shadow path");
-    let state = state_with(service).await;
-
-    let (status, body) = capture_checkpoint(&state, WS, "run-1", false).await;
-    assert_eq!(status, StatusCode::OK, "{body}");
+    service.set_declared_roots(
+        WS,
+        vec![(WS.to_string(), ws_root.to_string_lossy().into_owned())],
+    );
+    let first = service
+        .capture(WS, WS, "run-1", "tester", "call-1", false)
+        .await
+        .expect("capture bootstraps the shadow repository");
+    assert!(!first.no_change);
     assert!(shadow.is_dir(), "capture bootstraps the shadow repository");
+    let state = state_with(service).await;
 
     let cleanup_uri = format!("/internal/v1/runtime/workspaces/{WS}/checkpoints/cleanup");
     let (cleanup_status, cleanup_body) = send(&state, Method::POST, &cleanup_uri, None).await;
@@ -245,15 +271,19 @@ async fn checkpoint_cleanup_removes_shadow_repo_and_next_capture_bootstraps() {
         "workspace files are untouched"
     );
 
-    let (recapture_status, recapture_body) = capture_checkpoint(&state, WS, "run-2", false).await;
-    assert_eq!(recapture_status, StatusCode::OK, "{recapture_body}");
-    assert_eq!(recapture_body["noChange"], false);
+    let recapture = state
+        .checkpoints
+        .capture(WS, WS, "run-2", "tester", "call-1", false)
+        .await
+        .expect("capture after cleanup bootstraps a fresh shadow");
+    assert!(!recapture.no_change);
     assert!(
-        recapture_body["sliceRef"]
-            .as_str()
+        recapture
+            .slice_ref
+            .as_deref()
             .unwrap_or("")
             .starts_with("refs/xihe/slices/"),
-        "{recapture_body}"
+        "{recapture:?}"
     );
 }
 
@@ -274,6 +304,245 @@ async fn checkpoint_cleanup_is_rejected_while_a_lock_is_held() {
     let (released_status, released_body) = send(&state, Method::POST, &uri, None).await;
     assert_eq!(released_status, StatusCode::OK, "{released_body}");
     assert_eq!(released_body["removed"], false);
+}
+
+#[tokio::test]
+async fn checkpoint_cleanup_removes_all_declared_roots_and_keeps_manifests() {
+    let temp = workspace_root();
+    let store_root = temp.path().join("store");
+    let service = CheckpointService::new(temp.path())
+        .with_auto_gc(false)
+        .with_checkpoint_storage(CheckpointStorageMode::Self_, &store_root)
+        .expect("store");
+    let store = service
+        .engine()
+        .store_root()
+        .expect("configured store")
+        .to_path_buf();
+    let state = state_with(service).await;
+
+    let roots = [WS.to_string(), "root-b".to_string()];
+    for root in &roots {
+        let shadow = state
+            .checkpoints
+            .engine()
+            .shadow_git_dir(root)
+            .expect("shadow path");
+        std::fs::create_dir_all(&shadow).expect("shadow dir");
+        std::fs::write(shadow.join("HEAD"), "shadow-payload").expect("shadow file");
+        std::fs::create_dir_all(store.join("slices").join(root)).expect("slice dir");
+        std::fs::write(
+            store.join("slices").join(root).join("slice.json"),
+            "slice-payload",
+        )
+        .expect("slice file");
+        std::fs::create_dir_all(store.join("index").join("refs").join(root)).expect("refs dir");
+        std::fs::write(
+            store.join("index").join("refs").join(root).join("ref.json"),
+            "ref-payload",
+        )
+        .expect("ref file");
+        std::fs::write(
+            store
+                .join("index")
+                .join("stat")
+                .join(format!("{root}.json")),
+            "stat-payload",
+        )
+        .expect("stat file");
+    }
+    let kept_root = "root-keep";
+    let kept_shadow = state
+        .checkpoints
+        .engine()
+        .shadow_git_dir(kept_root)
+        .expect("kept shadow");
+    std::fs::create_dir_all(&kept_shadow).expect("kept shadow dir");
+    std::fs::create_dir_all(store.join("slices").join(kept_root)).expect("kept slice dir");
+
+    let manifest = store
+        .join("manifests")
+        .join("aa")
+        .join("bb")
+        .join(format!("{}.json", "a".repeat(64)));
+    std::fs::create_dir_all(manifest.parent().expect("manifest parent")).expect("manifest dir");
+    std::fs::write(&manifest, "{\"v\":1}").expect("manifest file");
+
+    let uri = format!("/internal/v1/runtime/workspaces/{WS}/checkpoints/cleanup");
+    let (status, body) = send(
+        &state,
+        Method::POST,
+        &uri,
+        Some(serde_json::json!({ "rootIds": roots })),
+    )
+    .await;
+
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["removed"], true);
+    for root in &roots {
+        assert!(
+            !state
+                .checkpoints
+                .engine()
+                .shadow_git_dir(root)
+                .expect("shadow path")
+                .exists(),
+            "shadow for {root} must be removed"
+        );
+        assert!(
+            !store.join("slices").join(root).exists(),
+            "slices for {root}"
+        );
+        assert!(
+            !store.join("index").join("refs").join(root).exists(),
+            "refs for {root}"
+        );
+        assert!(
+            !store
+                .join("index")
+                .join("stat")
+                .join(format!("{root}.json"))
+                .exists(),
+            "stat for {root}"
+        );
+    }
+    assert!(kept_shadow.exists(), "other roots are untouched");
+    assert!(store.join("slices").join(kept_root).exists());
+    assert!(
+        manifest.exists(),
+        "manifests belong to the existing store GC"
+    );
+
+    let (again_status, again_body) = send(
+        &state,
+        Method::POST,
+        &uri,
+        Some(serde_json::json!({ "rootIds": roots })),
+    )
+    .await;
+    assert_eq!(again_status, StatusCode::OK, "{again_body}");
+    assert_eq!(again_body["removed"], false, "cleanup is idempotent");
+}
+
+#[tokio::test]
+async fn checkpoint_cleanup_counts_freed_bytes_across_shadow_and_store() {
+    let temp = workspace_root();
+    let service = CheckpointService::new(temp.path()).with_auto_gc(false);
+    let shadow = service.engine().shadow_git_dir(WS).expect("shadow path");
+    std::fs::create_dir_all(&shadow).expect("shadow dir");
+    std::fs::write(shadow.join("payload"), "12345").expect("payload");
+
+    let first = service
+        .cleanup(WS, &[WS.to_string()])
+        .await
+        .expect("cleanup");
+
+    assert!(first.removed);
+    assert!(first.bytes_freed >= 5, "bytes_freed={}", first.bytes_freed);
+    assert!(!shadow.exists());
+
+    let second = service
+        .cleanup(WS, &[WS.to_string()])
+        .await
+        .expect("idempotent cleanup");
+    assert!(!second.removed);
+    assert_eq!(0, second.bytes_freed);
+}
+
+#[tokio::test]
+async fn checkpoint_cleanup_busy_root_does_not_partially_delete() {
+    let temp = workspace_root();
+    let store_root = temp.path().join("store");
+    let service = CheckpointService::new(temp.path())
+        .with_auto_gc(false)
+        .with_checkpoint_storage(CheckpointStorageMode::Self_, &store_root)
+        .expect("store");
+    let store = service
+        .engine()
+        .store_root()
+        .expect("configured store")
+        .to_path_buf();
+    let state = state_with(service).await;
+    let roots = [WS.to_string(), "root-b".to_string()];
+    for root in &roots {
+        let shadow = state
+            .checkpoints
+            .engine()
+            .shadow_git_dir(root)
+            .expect("shadow path");
+        std::fs::create_dir_all(&shadow).expect("shadow dir");
+        std::fs::create_dir_all(store.join("slices").join(root)).expect("slice dir");
+        std::fs::write(
+            store
+                .join("index")
+                .join("stat")
+                .join(format!("{root}.json")),
+            "{}",
+        )
+        .expect("stat file");
+    }
+
+    let guard = state.checkpoints.engine().lock_capture("root-b").await;
+    let uri = format!("/internal/v1/runtime/workspaces/{WS}/checkpoints/cleanup");
+    let (busy_status, busy_body) = send(
+        &state,
+        Method::POST,
+        &uri,
+        Some(serde_json::json!({ "rootIds": roots })),
+    )
+    .await;
+    assert_eq!(busy_status, StatusCode::CONFLICT, "{busy_body}");
+    assert_eq!(busy_body["code"], "CHECKPOINT_BUSY");
+    for root in &roots {
+        assert!(
+            state
+                .checkpoints
+                .engine()
+                .shadow_git_dir(root)
+                .expect("shadow path")
+                .exists(),
+            "busy cleanup must not delete {root}"
+        );
+        assert!(store.join("slices").join(root).exists());
+    }
+    drop(guard);
+
+    let (released_status, released_body) = send(
+        &state,
+        Method::POST,
+        &uri,
+        Some(serde_json::json!({ "rootIds": roots })),
+    )
+    .await;
+    assert_eq!(released_status, StatusCode::OK, "{released_body}");
+    assert_eq!(released_body["removed"], true);
+}
+
+#[tokio::test]
+async fn checkpoint_cleanup_busy_restore_does_not_partially_delete() {
+    let temp = workspace_root();
+    let service = CheckpointService::new(temp.path()).with_auto_gc(false);
+    let shadow = service.engine().shadow_git_dir(WS).expect("shadow path");
+    std::fs::create_dir_all(&shadow).expect("shadow dir");
+    let state = state_with(service).await;
+    let guard = state
+        .checkpoints
+        .engine()
+        .try_lock_restore(WS)
+        .expect("restore lock");
+
+    let uri = format!("/internal/v1/runtime/workspaces/{WS}/checkpoints/cleanup");
+    let (status, body) = send(
+        &state,
+        Method::POST,
+        &uri,
+        Some(serde_json::json!({ "rootIds": [WS] })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT, "{body}");
+    assert_eq!(body["code"], "CHECKPOINT_BUSY");
+    assert!(shadow.exists(), "busy restore must not delete the shadow");
+    drop(guard);
 }
 
 #[tokio::test]

@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use axum::Json as AxumJson;
+use axum::body::Bytes;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Path, Query, RawQuery, State};
 use axum::http::StatusCode;
@@ -219,11 +220,34 @@ pub(crate) fn checkpoint_cleanup_failure_response(failure: CleanupFailure) -> Re
 pub(crate) async fn checkpoint_cleanup_handler(
     Path(ws_id): Path<String>,
     State(app): State<Arc<AppState>>,
+    body: Bytes,
 ) -> Response {
-    match app.checkpoints.cleanup(&ws_id).await {
+    let request = if body.is_empty() {
+        CleanupRequest::default()
+    } else {
+        match serde_json::from_slice::<CleanupRequest>(&body) {
+            Ok(request) => request,
+            Err(error) => {
+                return checkpoint_problem_response(
+                    StatusCode::BAD_REQUEST,
+                    "CHECKPOINT_INVALID_REQUEST",
+                    None,
+                    &format!("invalid cleanup request body: {error}"),
+                );
+            }
+        }
+    };
+    match app.checkpoints.cleanup(&ws_id, &request.root_ids).await {
         Ok(outcome) => AxumJson(outcome).into_response(),
         Err(failure) => checkpoint_cleanup_failure_response(failure),
     }
+}
+
+#[derive(Debug, Default, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CleanupRequest {
+    #[serde(default)]
+    root_ids: Vec<String>,
 }
 
 /// PLAN-0338: restore + slice-blob host API.

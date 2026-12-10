@@ -33,7 +33,7 @@ public class RuntimeMcpSessionClient {
 
     public RuntimeMcpSessionClient(
             @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
-            @Value("${cp.agent-api-token:dev-token-not-secure}") String serviceToken) {
+            @Value("${cp.runtime-inbound-token:}") String serviceToken) {
         this.runtimeUrl = runtimeUrl;
         this.serviceToken = serviceToken;
     }
@@ -54,7 +54,7 @@ public class RuntimeMcpSessionClient {
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .header("Authorization", "Bearer " + serviceToken)
+                    .header(RuntimeInboundAuth.HEADER, serviceToken)
                     .header("Accept", "application/json")
                     .timeout(CALL_TIMEOUT)
                     .GET()

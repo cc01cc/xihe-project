@@ -54,7 +54,7 @@ public class RuntimeJobClient {
 
     public RuntimeJobClient(
             @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
-            @Value("${cp.agent-api-token:dev-token-not-secure}") String serviceToken) {
+            @Value("${cp.runtime-inbound-token:}") String serviceToken) {
         this.runtimeUrl = runtimeUrl;
         this.serviceToken = serviceToken;
     }
@@ -361,7 +361,7 @@ public class RuntimeJobClient {
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .header("Authorization", "Bearer " + serviceToken)
+                    .header(RuntimeInboundAuth.HEADER, serviceToken)
                     .GET()
                     .timeout(CALL_TIMEOUT)
                     .build();
@@ -382,7 +382,7 @@ public class RuntimeJobClient {
             String payload = objectMapper.writeValueAsString(body);
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .header("Authorization", "Bearer " + serviceToken)
+                    .header(RuntimeInboundAuth.HEADER, serviceToken)
                     .header(RequestIdFilter.HEADER, requestId())
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(payload))

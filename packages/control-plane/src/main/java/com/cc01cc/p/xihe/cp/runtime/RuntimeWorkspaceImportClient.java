@@ -32,7 +32,7 @@ public class RuntimeWorkspaceImportClient {
             RestClient restClient,
             ObjectMapper objectMapper,
             @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
-            @Value("${cp.agent-api-token:dev-token-not-secure}") String serviceToken) {
+            @Value("${cp.runtime-inbound-token:}") String serviceToken) {
         this.restClient = restClient;
         this.objectMapper = objectMapper;
         this.runtimeUrl = runtimeUrl;
@@ -122,7 +122,7 @@ public class RuntimeWorkspaceImportClient {
     private HttpHeaders headers() {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth(serviceToken);
+        RuntimeInboundAuth.apply(headers, serviceToken);
         return headers;
     }
 }

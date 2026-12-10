@@ -8,7 +8,10 @@ import { connect as connectTcp } from 'node:net'
 import { createServer as createHttpServer, request as httpRequest } from 'node:http'
 import { pathToFileURL } from 'node:url'
 import { waitForAgentLlmReady } from './lib/agent-readiness.mts'
-import { isRestrictedServiceEnvKey } from './lib/service-env.mts'
+import {
+  ALL_STACK_SERVICE_TOKEN_KEYS,
+  isRestrictedServiceEnvKey,
+} from './lib/service-env.mts'
 import { cpBuildRoot, resolveBuildTargetForStack } from './lib/cp-build-dir.mts'
 import { cpTargetDir, externalCpBuildCheck, gitHead, mavenTargetDirArg } from './lib/cp-build-info.mts'
 import { DEFAULT_REAL_API_BASE, llmEnv } from './lib/llm-env.mts'
@@ -589,7 +592,9 @@ async function pruneStaleRunDirs() {
 }
 // PLAN-0465: reuse 模式下必须恢复为栈的 pg project（见 reuse block）。
 let pgProjectName = `xihe-e2e-host-${e2eRunId.replace(/[^a-z0-9]/gi, '')}`
-let serviceToken = randomPassword(24)
+let runtimeInboundToken = randomPassword(24)
+let runtimeServiceToken = randomPasswordDifferent(24, runtimeInboundToken)
+let agentApiToken = randomPasswordDifferent(24, runtimeInboundToken, runtimeServiceToken)
 const nativeNoProxy = [
   process.env.NO_PROXY,
   process.env.no_proxy,
@@ -1113,6 +1118,47 @@ function randomPassword(length) {
   return result
 }
 
+function randomPasswordDifferent(length, ...existing) {
+  let value = randomPassword(length)
+  while (existing.includes(value)) value = randomPassword(length)
+  return value
+}
+
+/**
+ * A persistent stack created before T3.1a stores one shared `serviceToken`.
+ * That value cannot be split into three keys without inventing values, so the
+ * old state is an explicit refusal instead of a silent reuse.
+ */
+function restorePersistentStackTokens(state) {
+  const keys = ['runtimeInboundToken', 'runtimeServiceToken', 'agentApiToken']
+  const legacy = Object.hasOwn(state, 'serviceToken')
+  const missing = keys.filter((key) => typeof state[key] !== 'string' || state[key].trim() === '')
+  if (legacy && missing.length > 0) {
+    throw new Error(
+      'E2E_STATE_TOO_OLD: persistent stack state predates the three directional tokens; '
+        + 'run `--teardown` and create a new persistent stack',
+    )
+  }
+  if (missing.length > 0) {
+    throw new Error(
+      `E2E_STATE_TOO_OLD: persistent stack state is missing ${missing.join(', ')}; `
+        + 'run `--teardown` and create a new persistent stack',
+    )
+  }
+  const values = keys.map((key) => state[key].trim())
+  if (new Set(values).size !== values.length) {
+    throw new Error(
+      'E2E_STATE_TOO_OLD: persistent stack state has duplicate directional tokens; '
+        + 'run `--teardown` and create a new persistent stack',
+    )
+  }
+  return {
+    runtimeInboundToken: values[0],
+    runtimeServiceToken: values[1],
+    agentApiToken: values[2],
+  }
+}
+
 function isWithin(child, parent) {
   const childPath = child.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase()
   const parentPath = parent.replaceAll('\\', '/').replace(/\/+$/, '').toLowerCase()
@@ -1512,7 +1558,17 @@ async function dockerCompose(args, options = {}) {
   const composeArgs = usePlugin
     ? ['compose', '-p', pgProjectName, '-f', join(projectDir, 'docker-compose.yml'), ...adapted]
     : ['-p', pgProjectName, '-f', join(projectDir, 'docker-compose.yml'), ...adapted]
-  return run(cmd, composeArgs, options)
+  return run(cmd, composeArgs, {
+    ...options,
+    // Compose interpolates all `:?must be set` keys before selecting a service,
+    // so even a postgres-only invocation needs the directional tokens present.
+    env: {
+      ...(options.env ?? {}),
+      XIHE_RUNTIME_INBOUND_TOKEN: runtimeInboundToken,
+      XIHE_RUNTIME_SERVICE_TOKEN: runtimeServiceToken,
+      XIHE_AGENT_API_TOKEN: agentApiToken,
+    },
+  })
 }
 
 async function startIsolatedPostgres() {
@@ -1587,8 +1643,6 @@ async function launchNativeService({ name, cmd, args, cwd, extraEnv, healthUrl }
   const serviceEnv = {
     ...inheritedEnv,
     XIHE_ENV: 'dev',
-    XIHE_CP_API_TOKEN: serviceToken,
-    XIHE_AGENT_API_TOKEN: serviceToken,
     XIHE_E2E_RUN_ID: e2eRunId,
     XIHE_WORKSPACE_HOST_ROOT: hostRoot,
     XIHE_LOG_DIR: e2eLogDir,
@@ -1598,10 +1652,23 @@ async function launchNativeService({ name, cmd, args, cwd, extraEnv, healthUrl }
     no_proxy: nativeNoProxy,
     ...extraEnv,
   }
+  for (const key of Object.keys(serviceEnv)) {
+    if (ALL_STACK_SERVICE_TOKEN_KEYS.includes(key.toUpperCase())) delete serviceEnv[key]
+  }
   if (name === 'agent' || name === 'runtime') {
     for (const key of Object.keys(serviceEnv)) {
       if (isRestrictedServiceEnvKey(key)) delete serviceEnv[key]
     }
+  }
+  if (name === 'control-plane') {
+    serviceEnv.XIHE_RUNTIME_INBOUND_TOKEN = runtimeInboundToken
+    serviceEnv.XIHE_RUNTIME_SERVICE_TOKEN = runtimeServiceToken
+    serviceEnv.XIHE_AGENT_API_TOKEN = agentApiToken
+  } else if (name === 'agent') {
+    serviceEnv.XIHE_AGENT_API_TOKEN = agentApiToken
+  } else if (name === 'runtime') {
+    serviceEnv.XIHE_RUNTIME_INBOUND_TOKEN = runtimeInboundToken
+    serviceEnv.XIHE_RUNTIME_SERVICE_TOKEN = runtimeServiceToken
   }
   if (name === 'agent') {
     // Only the exact T0.5 spec receives the dedicated router flag. The same
@@ -2687,6 +2754,9 @@ async function runPlaywright() {
     fakeLlmPort,
     realApiBase: process.env.XIHE_E2E_REAL_API_BASE,
   })
+  // A restarted Agent must keep its own directional token; the UI helper
+  // spreads this contract after its process.env defaults.
+  agentRestartEnv.XIHE_AGENT_API_TOKEN = agentApiToken
   // PLAN-0588 T4.2a (M4 gate passed 2026-10-31): one Agent process keeps a
   // per-workspace MCP shard, so a spec no longer needs a process restart to
   // switch workspace. `disabled` turns journey.ensureAgentWorkspaceBinding into
@@ -2747,7 +2817,9 @@ async function runPlaywright() {
       XIHE_WORKSPACE_HOST_ROOT: hostRoot,
       // BL-538: specs declare an intentional service stop here (see takeDeclaredServiceExit).
       ...(declaredExitDir ? { XIHE_E2E_EXPECTED_EXIT_DIR: declaredExitDir } : {}),
-      XIHE_CP_API_TOKEN: serviceToken,
+      XIHE_RUNTIME_INBOUND_TOKEN: runtimeInboundToken,
+      XIHE_RUNTIME_SERVICE_TOKEN: runtimeServiceToken,
+      XIHE_AGENT_API_TOKEN: agentApiToken,
       XIHE_UI_PORT: uiPort,
       XIHE_CP_PORT: cpPort,
       XIHE_AGENT_PORT: agentPort,
@@ -3916,10 +3988,13 @@ async function main() {
         if (state.ports.fakeOAuth) fakeOAuthPort = state.ports.fakeOAuth
         if (state.ports.fakeMcp) fakeMcpPort = state.ports.fakeMcp
         if (state.ports.fakeLlm) fakeLlmPort = state.ports.fakeLlm
-        // Reuse specs authenticate against the running stack, so the service
-        // Bearer must stay the recorded one; without this the external run
-        // signs with a fresh token and every service-authed call is a 401.
-        if (state.serviceToken) serviceToken = state.serviceToken
+        // Reuse specs authenticate against the running stack, so all three
+        // directional tokens must stay the recorded ones. Legacy state is a
+        // named refusal above instead of splitting one value into three.
+        const restoredTokens = restorePersistentStackTokens(state)
+        runtimeInboundToken = restoredTokens.runtimeInboundToken
+        runtimeServiceToken = restoredTokens.runtimeServiceToken
+        agentApiToken = restoredTokens.agentApiToken
         // D4: reuse-mode logins (configureFakeLlm, UI fixtures) must present the
         // stack's admin password, not this process's fresh random one.
         if (state.adminPassword) e2eAdminPassword = state.adminPassword
@@ -4291,9 +4366,11 @@ async function main() {
       ports: { ui: uiPort, cp: cpPort, agent: agentPort, runtime: runtimePort, pg: pgPort, fakeOAuth: fakeOAuthPort, fakeMcp: fakeMcpPort, fakeLlm: fakeLlmPort },
       pgProjectName,
       pids,
-      // The service token is otherwise unknowable to the operator; checkpoint-budget.mjs
-      // (documented --token=<XIHE_CP_API_TOKEN>) reads it from here against a persistent stack.
-      serviceToken,
+      // The three directional tokens are otherwise unknowable to the operator;
+      // checkpoint-budget.mjs and other reuse tools read them from here.
+      runtimeInboundToken,
+      runtimeServiceToken,
+      agentApiToken,
       // D4: reuse-mode runs must authenticate against the stack that is already
       // up; the dev admin password is regenerated per process otherwise.
       adminPassword: e2eAdminPassword,

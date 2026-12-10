@@ -1,7 +1,7 @@
 //! 错误映射与内部鉴权中间件（自 `main.rs` 原样搬移，task-1262 刀 8）。
 //!
 //! 含 `RuntimeError` → Problem+JSON 的三层映射（status / code / body）、
-//! 服务令牌校验与 `internal_auth_middleware`。函数体零改动。
+//! 入站凭据校验与 `internal_auth_middleware`。
 
 use axum::Json as AxumJson;
 use axum::extract::Request;
@@ -97,24 +97,31 @@ pub(crate) fn runtime_problem_with_header(
     )
 }
 
-pub(crate) fn runtime_service_token() -> String {
-    std::env::var("XIHE_CP_API_TOKEN").unwrap_or_else(|_| "dev-token-not-secure".to_string())
-}
-
-pub(crate) fn has_runtime_service_auth(headers: &HeaderMap) -> bool {
-    let expected = runtime_service_token();
-    headers
-        .get(axum::http::header::AUTHORIZATION)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("Bearer "))
-        .is_some_and(|token| !token.is_empty() && token == expected)
+pub(crate) fn has_runtime_inbound_auth(headers: &HeaderMap) -> bool {
+    xihe_runtime::runtime_auth::has_inbound_auth(headers)
 }
 
 pub(crate) async fn internal_auth_middleware(
     request: Request<axum::body::Body>,
     next: Next,
 ) -> Response {
-    if obs::is_public_probe(&request) || has_runtime_service_auth(request.headers()) {
+    if xihe_runtime::runtime_auth::inbound_token().is_err() {
+        let request_id = uuid::Uuid::new_v4().to_string();
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
+            AxumJson(serde_json::json!({
+                "type": "https://xihe.dev/problems/runtime-credential-missing",
+                "title": "Runtime credential missing",
+                "status": 500,
+                "code": "RUNTIME_CREDENTIAL_MISSING",
+                "detail": "Runtime inbound credential is not configured",
+                "requestId": request_id
+            })),
+        )
+            .into_response();
+    }
+    if obs::is_public_probe(&request) || has_runtime_inbound_auth(request.headers()) {
         return next.run(request).await;
     }
     let request_id = uuid::Uuid::new_v4().to_string();
@@ -126,7 +133,7 @@ pub(crate) async fn internal_auth_middleware(
             "title": "Authorization required",
             "status": 401,
             "code": "AUTHORIZATION_REQUIRED",
-            "detail": "A service Bearer token is required",
+            "detail": "X-Runtime-Inbound-Token is required",
             "requestId": request_id
         })),
     )

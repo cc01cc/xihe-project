@@ -112,9 +112,12 @@ class UserQuestionServiceIntegrationTest extends AbstractIntegrationTest {
 
     private String ownerId;
     private String workspaceId;
+    private UserQuestionExpirySweeper sweeper;
 
     @BeforeEach
     void fixture() {
+        // The test profile disables the scheduled bean; drive the same class explicitly.
+        sweeper = new UserQuestionExpirySweeper(questions);
         AGENT_STATUS.set(200);
         AGENT_AUTH.set("");
         AGENT_BODY.set("");
@@ -218,6 +221,60 @@ class UserQuestionServiceIntegrationTest extends AbstractIntegrationTest {
                 () -> service.answer(overdue.getId(), ownerId, "too late"));
         assertEquals(HttpStatus.CONFLICT, late.getStatus());
         assertEquals("QUESTION_EXPIRED", late.getCode());
+    }
+
+    @Test
+    void sweeperExpiresOnlyOverduePendingRowsAndIsIdempotent() {
+        // Drain rows left overdue by earlier cases so the global statement has a known count.
+        questions.settleExpiredAll(Instant.now());
+        UserQuestion overdue = ask(newRun(newSession(), null), Instant.now().minusSeconds(1));
+        UserQuestion live = ask(newRun(newSession(), null), Instant.now().plusSeconds(300));
+        UserQuestion noDeadline = ask(newRun(newSession(), null), null);
+        UserQuestion answered = ask(newRun(newSession(), null), Instant.now().plusSeconds(300));
+        service.answer(answered.getId(), ownerId, "done");
+        UserQuestion answeredRow = questions.findById(answered.getId()).orElseThrow();
+        answeredRow.setExpiresAt(Instant.now().minusSeconds(1));
+        questions.saveAndFlush(answeredRow);
+
+        int changed = sweeper.sweep(Instant.now());
+
+        assertEquals(1, changed, "only the overdue pending row moves");
+        assertEquals(UserQuestion.STATE_EXPIRED, service.stateOf(overdue.getId()).orElseThrow());
+        assertNotNull(questions.findById(overdue.getId()).orElseThrow().getSettledAt());
+        assertEquals(UserQuestion.STATE_PENDING, service.stateOf(live.getId()).orElseThrow());
+        assertEquals(UserQuestion.STATE_PENDING, service.stateOf(noDeadline.getId()).orElseThrow());
+        assertEquals(UserQuestion.STATE_ANSWERED, service.stateOf(answered.getId()).orElseThrow(),
+                "the sweeper can never roll an answered row back");
+
+        assertEquals(0, sweeper.sweep(Instant.now()), "a repeated sweep is a no-op");
+    }
+
+    @Test
+    void concurrentSweepsSettleAnOverdueRowExactlyOnce() throws Exception {
+        questions.settleExpiredAll(Instant.now());
+        UserQuestion overdue = ask(newRun(newSession(), null), Instant.now().minusSeconds(1));
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch gate = new CountDownLatch(1);
+        List<Future<Integer>> outcomes = new ArrayList<>();
+        try {
+            for (int index = 0; index < 2; index++) {
+                outcomes.add(pool.submit(() -> {
+                    gate.await();
+                    return sweeper.sweep(Instant.now());
+                }));
+            }
+            gate.countDown();
+        } finally {
+            pool.shutdown();
+        }
+        assertTrue(pool.awaitTermination(30, TimeUnit.SECONDS));
+
+        int changed = 0;
+        for (Future<Integer> outcome : outcomes) {
+            changed += outcome.get();
+        }
+        assertEquals(1, changed, "both sweeps together move the row exactly once");
+        assertEquals(UserQuestion.STATE_EXPIRED, service.stateOf(overdue.getId()).orElseThrow());
     }
 
     @Test

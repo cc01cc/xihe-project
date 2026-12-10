@@ -41,7 +41,7 @@ public class RuntimeExecutionClient {
 
     public RuntimeExecutionClient(
             @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
-            @Value("${cp.agent-api-token:dev-token-not-secure}") String serviceToken) {
+            @Value("${cp.runtime-inbound-token:}") String serviceToken) {
         this.runtimeUrl = runtimeUrl;
         this.serviceToken = serviceToken;
     }
@@ -70,7 +70,7 @@ public class RuntimeExecutionClient {
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .header("Authorization", "Bearer " + serviceToken)
+                    .header(RuntimeInboundAuth.HEADER, serviceToken)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString("{}"))
                     .timeout(CANCEL_TIMEOUT)

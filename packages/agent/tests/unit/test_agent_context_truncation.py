@@ -199,7 +199,7 @@ def _chat_done_event() -> dict[str, Any]:
             "runConfig": {"values": {}, "digest": "digest-fixture", "boundsRevision": "bounds-fixture"},
         },
         headers={
-            "Authorization": "Bearer dev-token-not-secure",
+            "Authorization": "Bearer xihe-agent-test-token",
             "X-Chat-Run-Id": "run-truncation",
             "X-Run-Token": "run-token-fixture",
             "X-Request-Id": "req-truncation",

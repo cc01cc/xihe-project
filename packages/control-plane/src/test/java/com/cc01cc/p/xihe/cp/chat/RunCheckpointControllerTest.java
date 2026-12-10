@@ -90,6 +90,7 @@ class RunCheckpointControllerTest extends AbstractH2Test {
     private static HttpServer runtimeServer;
     private static final Map<String, AtomicReference<StubResponse>> RESPONSES = new ConcurrentHashMap<>();
     private static final Map<String, AtomicInteger> CALLS = new ConcurrentHashMap<>();
+    private static final AtomicReference<String> CLEANUP_BODY = new AtomicReference<>("");
 
     private record StubResponse(int status, String body, String contentType) {}
 
@@ -100,6 +101,10 @@ class RunCheckpointControllerTest extends AbstractH2Test {
             runtimeServer.createContext("/", exchange -> {
                 String key = routeKey(exchange.getRequestURI().getPath());
                 CALLS.computeIfAbsent(key, ignored -> new AtomicInteger()).incrementAndGet();
+                if ("cleanup".equals(key)) {
+                    CLEANUP_BODY.set(new String(exchange.getRequestBody().readAllBytes(),
+                            StandardCharsets.UTF_8));
+                }
                 StubResponse response = RESPONSES.getOrDefault(key,
                         new AtomicReference<>(json(404, "{\"code\":\"CHECKPOINT_NOT_FOUND\"}"))).get();
                 byte[] bytes = response.body() == null
@@ -166,6 +171,7 @@ class RunCheckpointControllerTest extends AbstractH2Test {
     void setUpCheckpointFixtures() {
         RESPONSES.clear();
         CALLS.clear();
+        CLEANUP_BODY.set("");
 
         String email = "cp-ctrl-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         ResponseEntity<AuthResponse> reg = restClient.postForEntity(
@@ -224,15 +230,21 @@ class RunCheckpointControllerTest extends AbstractH2Test {
     }
 
     private RunCheckpoint seedCheckpoint(String state, String sliceRef, String sourceRunId) {
+        // task-2088: the row must point at the real default root, not at the workspace id.
+        String rootId = workspaceRootRepository
+                .findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(UUID.fromString(workspaceId))
+                .getFirst().getId().toString();
+        return seedCheckpoint(state, sliceRef, sourceRunId, rootId);
+    }
+
+    private RunCheckpoint seedCheckpoint(String state, String sliceRef, String sourceRunId,
+                                         String rootId) {
         RunCheckpoint row = new RunCheckpoint();
         row.setId(UUID.randomUUID());
         row.setSourceRunId(sourceRunId);
         row.setSourceSessionId(sessionId);
         row.setWorkspaceId(workspaceId);
-        // task-2088: the row must point at the real default root, not at the workspace id.
-        row.setRootId(workspaceRootRepository
-                .findByWorkspaceIdAndDeletedAtIsNullOrderByPositionAsc(UUID.fromString(workspaceId))
-                .getFirst().getId().toString());
+        row.setRootId(rootId);
         row.setSliceRef(sliceRef);
         row.setCapturedAt(Instant.parse("2026-09-15T00:00:00Z"));
         row.setPredecessorRef("refs/xihe/slices/1757900000000-998877");
@@ -517,6 +529,39 @@ class RunCheckpointControllerTest extends AbstractH2Test {
         assertEquals(true, response.getBody().get("removed"));
         assertEquals(1, calls("cleanup"));
         assertEquals(0, checkpointRepository.countByWorkspaceId(workspaceId));
+    }
+
+    @Test
+    void cleanupPassesEveryDistinctRootIdBeforeDeletingTheProjection() {
+        RunCheckpoint primary = seedCheckpoint(RunCheckpoint.STATE_CAPTURED);
+        seedCheckpoint(RunCheckpoint.STATE_CAPTURED,
+                "refs/xihe/slices/1757980000001-child", UUID.randomUUID().toString(),
+                CHILD_ROOT_ID);
+        RESPONSES.put("cleanup", new AtomicReference<>(json(200, "{\"removed\":true}")));
+
+        ResponseEntity<Map> response = post("/api/v1/workspaces/" + workspaceId
+                + "/checkpoints/cleanup", Map.of("acknowledge", true));
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertTrue(CLEANUP_BODY.get().contains(primary.getRootId()),
+                "default root is in the Runtime request: " + CLEANUP_BODY.get());
+        assertTrue(CLEANUP_BODY.get().contains(CHILD_ROOT_ID),
+                "child root is in the Runtime request: " + CLEANUP_BODY.get());
+        assertEquals(0, checkpointRepository.countByWorkspaceId(workspaceId));
+    }
+
+    @Test
+    void cleanupBusyKeepsTheProjectionForRetry() {
+        seedCheckpoint(RunCheckpoint.STATE_CAPTURED);
+        RESPONSES.put("cleanup", new AtomicReference<>(json(409,
+                "{\"code\":\"CHECKPOINT_BUSY\",\"reason\":\"capture_in_progress\"}")));
+
+        ResponseEntity<Map> response = noErrorClient().exchange(
+                url("/api/v1/workspaces/" + workspaceId + "/checkpoints/cleanup"), HttpMethod.POST,
+                new HttpEntity<>(Map.of("acknowledge", true), authHeaders()), Map.class);
+
+        assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+        assertEquals(1, checkpointRepository.countByWorkspaceId(workspaceId));
     }
 
     @Test

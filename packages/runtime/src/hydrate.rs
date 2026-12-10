@@ -65,8 +65,7 @@ impl ExecutionSpecClient {
     pub fn from_env() -> Self {
         let cp_url =
             std::env::var("XIHE_CP_URL").unwrap_or_else(|_| "http://127.0.0.1:12631".to_string());
-        let api_token = std::env::var("XIHE_CP_API_TOKEN")
-            .unwrap_or_else(|_| "dev-token-not-secure".to_string());
+        let api_token = crate::runtime_auth::service_token().unwrap_or_default();
         Self::new(&cp_url, &api_token)
     }
 

@@ -182,8 +182,8 @@ public class McpProxyController extends McpProxyControllerRules {
     private String runtimeBaseUrl;
     private com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy outboundUrlPolicy;
 
-    @Value("${cp.agent-api-token:dev-token-not-secure}")
-    private String runtimeServiceToken;
+    @Value("${cp.runtime-inbound-token:}")
+    private String runtimeInboundToken;
 
     private final WorkspaceService workspaceService;
     private final SessionService sessionService;
@@ -435,8 +435,8 @@ public class McpProxyController extends McpProxyControllerRules {
         return runtimeBaseUrl;
     }
 
-    public String runtimeServiceToken() {
-        return runtimeServiceToken;
+    public String runtimeInboundToken() {
+        return runtimeInboundToken;
     }
 
     public java.util.List<String> webFetchAllowedHosts() {

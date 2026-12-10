@@ -108,8 +108,10 @@
     fn auth_headers() -> HeaderMap {
         let mut headers = HeaderMap::new();
         headers.insert(
-            axum::http::header::AUTHORIZATION,
-            "Bearer dev-token-not-secure".parse().expect("auth header"),
+            xihe_runtime::runtime_auth::INBOUND_HEADER,
+            xihe_runtime::runtime_auth::TEST_INBOUND_TOKEN
+                .parse()
+                .expect("auth header"),
         );
         headers
     }

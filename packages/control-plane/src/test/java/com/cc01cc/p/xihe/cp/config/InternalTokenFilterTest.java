@@ -26,7 +26,8 @@ import static org.mockito.Mockito.when;
 class InternalTokenFilterTest {
 
     private final AgentRunTokenService runTokens = mock(AgentRunTokenService.class);
-    private final InternalTokenFilter filter = new InternalTokenFilter("test-token", runTokens);
+    private final InternalTokenFilter filter = new InternalTokenFilter(
+            "test-runtime-service-token", runTokens, new RuntimeInfraEndpointMatcher());
 
     @AfterEach
     void tearDown() {
@@ -38,19 +39,56 @@ class InternalTokenFilterTest {
         var request = mock(HttpServletRequest.class);
         var response = mock(HttpServletResponse.class);
         var chain = mock(FilterChain.class);
-        when(request.getHeader("Authorization")).thenReturn("Bearer test-token");
+        when(request.getHeader("Authorization")).thenReturn("Bearer test-runtime-service-token");
+        when(request.getMethod()).thenReturn("POST");
+        when(request.getRequestURI()).thenReturn("/internal/v1/runtime/heartbeat");
 
         filter.doFilterInternal(request, response, chain);
 
         var auth = SecurityContextHolder.getContext().getAuthentication();
         assertNotNull(auth);
-        assertEquals("internal-service", auth.getPrincipal());
+        assertEquals("runtime-infra", auth.getPrincipal());
         assertTrue(auth.getAuthorities().stream()
-            .anyMatch(a -> a.getAuthority().equals("cap:internal_service")));
+            .anyMatch(a -> a.getAuthority().equals("cap:runtime_infra")));
         assertTrue(auth.getAuthorities().stream()
-            .noneMatch(a -> a.getAuthority().equals("ROLE_INTERNAL_SERVICE")));
+            .noneMatch(a -> a.getAuthority().equals("cap:internal_service")));
         assertTrue(auth.getAuthorities().stream()
             .noneMatch(a -> a.getAuthority().equals(AgentRunTokenAuthentication.ROLE_AGENT_RUN)));
+        verify(chain).doFilter(request, response);
+    }
+
+    @Test
+    void runtimeServiceTokenOutsideInfrastructureSurfaceIsForbidden() throws Exception {
+        var request = mock(HttpServletRequest.class);
+        var response = mock(HttpServletResponse.class);
+        var chain = mock(FilterChain.class);
+        var body = new StringWriter();
+        when(request.getHeader("Authorization")).thenReturn("Bearer test-runtime-service-token");
+        when(request.getMethod()).thenReturn("GET");
+        when(request.getRequestURI()).thenReturn("/api/v1/admin/users");
+        when(response.getWriter()).thenReturn(new PrintWriter(body));
+
+        filter.doFilterInternal(request, response, chain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(response).setStatus(403);
+        assertTrue(body.toString().contains("RUNTIME_SCOPE_DENIED"));
+        verify(chain, never()).doFilter(request, response);
+    }
+
+    @Test
+    void staticAgentTokenNoLongerAuthenticatesTheInternalSurface() throws Exception {
+        var request = mock(HttpServletRequest.class);
+        var response = mock(HttpServletResponse.class);
+        var chain = mock(FilterChain.class);
+        when(request.getHeader("Authorization")).thenReturn("Bearer test-agent-api-token");
+        when(request.getMethod()).thenReturn("POST");
+        when(request.getRequestURI()).thenReturn("/internal/v1/runtime/heartbeat");
+
+        filter.doFilterInternal(request, response, chain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(chain).doFilter(request, response);
     }
 
     @Test

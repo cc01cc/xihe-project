@@ -18,7 +18,7 @@ import httpx
 from loguru import logger
 
 from xihe_agent.mcp_shards import resolve_cp_url
-from xihe_agent.service_token import resolve_service_token
+from xihe_agent.service_token import ServiceTokenMissingError, resolve_service_token
 
 TOOL_AUDIT_PATH = "/internal/v1/agent/tool-audit"
 
@@ -59,7 +59,10 @@ async def report(
     if identity is None:
         return
     run_id, session_id = identity
-    token = resolve_service_token()
+    try:
+        token = resolve_service_token()
+    except ServiceTokenMissingError:
+        token = ""
     if not token:
         logger.warning(
             "[LIFECYCLE] service=agent event=tool_audit_unwired runId={} reason=no_service_token",

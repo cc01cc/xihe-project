@@ -39,7 +39,8 @@ public final class DotenvLoader {
     /** §1.5: undefined interpolation escalates from WARN to ERROR for fail-fast keys. */
     private static final Set<String> CRITICAL_KEYS = Set.of(
             "XIHE_CP_JWT_SECRET",
-            "XIHE_CP_API_TOKEN",
+            "XIHE_RUNTIME_INBOUND_TOKEN",
+            "XIHE_RUNTIME_SERVICE_TOKEN",
             "XIHE_AGENT_API_TOKEN",
             "XIHE_CP_OAUTH_ENCRYPTION_KEY",
             "XIHE_CP_PROVIDER_CREDENTIALS_KEY",

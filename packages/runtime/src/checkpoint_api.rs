@@ -564,25 +564,33 @@ impl CheckpointService {
             },
         })
     }
-    /// Explicit cleanup (frozen plan B, Runtime side): remove the whole shadow
-    /// repository of one workspace. A capture or restore in progress rejects the
-    /// cleanup (409 busy, no queueing). CP-side projection invalidation, the
-    /// user confirmation flow and the UI entry are PLAN-0339.
-    pub async fn cleanup(&self, workspace_id: &str) -> Result<CleanupOutcome, CleanupFailure> {
+    /// Explicit cleanup (frozen plan B, Runtime side): remove every declared
+    /// root's shadow repository and store sidecars for one workspace. A capture
+    /// or restore in progress rejects the cleanup (409 busy, no queueing).
+    /// CP-side projection invalidation, the user confirmation flow and the UI
+    /// entry are PLAN-0339.
+    pub async fn cleanup(
+        &self,
+        workspace_id: &str,
+        root_ids: &[String],
+    ) -> Result<CleanupOutcome, CleanupFailure> {
         validate_workspace_id(workspace_id).map_err(|error| CleanupFailure::Validation {
             detail: error.to_string(),
         })?;
-        let outcome =
-            self.engine
-                .cleanup_workspace(workspace_id)
-                .await
-                .map_err(|error| match error {
-                    CheckpointError::CleanupBusy(_) => CleanupFailure::Busy,
-                    other => CleanupFailure::Unavailable {
-                        reason: engine_reason(&other),
-                        detail: other.to_string(),
-                    },
-                })?;
+        let outcome = self
+            .engine
+            .cleanup_workspace(workspace_id, root_ids)
+            .await
+            .map_err(|error| match error {
+                CheckpointError::InvalidIdentifier { .. } => CleanupFailure::Validation {
+                    detail: error.to_string(),
+                },
+                CheckpointError::CleanupBusy(_) => CleanupFailure::Busy,
+                other => CleanupFailure::Unavailable {
+                    reason: engine_reason(&other),
+                    detail: other.to_string(),
+                },
+            })?;
         // The workspace's slices are gone: drop the in-memory idempotency records.
         let prefix = format!("{workspace_id}/");
         self.captures

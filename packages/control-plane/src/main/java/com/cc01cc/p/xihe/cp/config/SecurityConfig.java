@@ -147,9 +147,8 @@ public class SecurityConfig {
                     .hasAuthority(CapabilityAuthorities.CAP_INSTANCE_ADMIN)
                 .requestMatchers(HttpMethod.PUT, "/api/v1/instance/owner")
                     .hasAuthority(CapabilityAuthorities.CAP_INSTANCE_ADMIN)
-                // /api/v1/mcp is the one prefix shared with the service identity; both a user
-                // token and the internal service token authenticate, so `authenticated()` keeps
-                // the pre-existing mixed surface without naming a role.
+                // /api/v1/mcp is shared by user JWTs and run-scoped agent credentials. The
+                // Runtime infrastructure service token is denied earlier by the scope matcher.
                 .requestMatchers("/api/v1/mcp", "/api/v1/mcp/**").authenticated()
                 // A human-user surface: the service identity keeps its own channels
                 // (/internal/** and /api/v1/mcp) and must not gain the user API just because it
@@ -175,6 +174,21 @@ public class SecurityConfig {
                 .requestMatchers(PluginKvTokenFilter.KV_PATH_PATTERN,
                         PluginKvTokenFilter.RECORDS_PATH_PATTERN)
                     .access((authentication, context) -> pluginKvDataPlane(authentication.get()))
+                // The Runtime service credential is only a transport identity for the exact
+                // infrastructure callback surface. The synthetic capability is never grantable
+                // to users or runs.
+                .requestMatchers(HttpMethod.GET, RuntimeInfraEndpointMatcher.EXECUTION_SPEC)
+                    .hasAuthority(CapabilityAuthorities.CAP_RUNTIME_INFRA)
+                .requestMatchers(HttpMethod.GET, RuntimeInfraEndpointMatcher.STDIO_SERVERS)
+                    .hasAuthority(CapabilityAuthorities.CAP_RUNTIME_INFRA)
+                .requestMatchers(HttpMethod.POST, RuntimeInfraEndpointMatcher.OAUTH_TOKEN)
+                    .hasAuthority(CapabilityAuthorities.CAP_RUNTIME_INFRA)
+                .requestMatchers(HttpMethod.POST, RuntimeInfraEndpointMatcher.HEARTBEAT)
+                    .hasAuthority(CapabilityAuthorities.CAP_RUNTIME_INFRA)
+                .requestMatchers(HttpMethod.POST, RuntimeInfraEndpointMatcher.LATE_TERMINATION)
+                    .hasAuthority(CapabilityAuthorities.CAP_RUNTIME_INFRA)
+                .requestMatchers(HttpMethod.POST, RuntimeInfraEndpointMatcher.WORKSPACE_EVENTS)
+                    .hasAuthority(CapabilityAuthorities.CAP_RUNTIME_INFRA)
                 // Service authentication is not user authorization. The judgement is the capability,
                 // not the role name (task-1255 W1).
                 .requestMatchers("/internal/v1/**")

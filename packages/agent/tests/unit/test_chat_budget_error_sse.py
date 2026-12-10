@@ -135,7 +135,7 @@ def test_budget_error_sse_carries_the_exhausted_dimension(stub_budget_runner: No
             "runConfig": {"values": {}, "digest": "digest-fixture", "boundsRevision": "bounds-fixture"},
         },
         headers={
-            "Authorization": "Bearer dev-token-not-secure",
+            "Authorization": "Bearer xihe-agent-test-token",
             "X-Chat-Run-Id": "run-budget-sse",
             "X-Run-Token": "run-token-fixture",
         },

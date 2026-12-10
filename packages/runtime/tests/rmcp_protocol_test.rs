@@ -272,7 +272,8 @@ impl CapabilityGateHarness {
             .env("XIHE_RUNTIME_HOST", "127.0.0.1")
             .env("XIHE_RUNTIME_PORT", runtime_port.to_string())
             .env("XIHE_CP_URL", format!("http://{cp_addr}"))
-            .env("XIHE_CP_API_TOKEN", PROBE_TOKEN)
+            .env("XIHE_RUNTIME_INBOUND_TOKEN", PROBE_TOKEN)
+            .env("XIHE_RUNTIME_SERVICE_TOKEN", "task-1088-test-service-token")
             .env("XIHE_WORKSPACE_HOST_ROOT", workspace_root.path())
             .env("XIHE_RUNTIME_STATE_DIR", &state_dir)
             .env("XIHE_LOG_DIR", &log_dir)
@@ -356,7 +357,7 @@ impl CapabilityGateHarness {
             .header(CONTENT_TYPE, "application/json")
             // spec 要求同时接受两种媒体，否则 rmcp 直接 406。
             .header("accept", "application/json, text/event-stream")
-            .header("authorization", format!("Bearer {PROBE_TOKEN}"));
+            .header("x-runtime-inbound-token", PROBE_TOKEN);
         if let Some(session_id) = session {
             request = request.header("mcp-session-id", session_id);
         }

@@ -16,6 +16,14 @@ function envJsonAt(root, extraEnv = {}) {
   const env = { ...process.env, ...extraEnv };
   delete env.XIHE_STACK_ID;
   if (!Object.hasOwn(extraEnv, "XIHE_INSTANCE_ID")) delete env.XIHE_INSTANCE_ID;
+  for (const key of [
+    "XIHE_CP_API_TOKEN",
+    "XIHE_RUNTIME_INBOUND_TOKEN",
+    "XIHE_RUNTIME_SERVICE_TOKEN",
+    "XIHE_AGENT_API_TOKEN",
+  ]) {
+    if (!Object.hasOwn(extraEnv, key)) delete env[key];
+  }
   const result = spawnSync(process.execPath, [stackRun, "env-json", "--stack", "3"], {
     cwd: root,
     env,
@@ -98,6 +106,41 @@ test("stack-run env-json rejects a legacy/non-UUID identity file", (t) => {
   const { result } = envJsonAt(root);
   assert.equal(result.status, 2);
   assert.match(result.stderr, /canonical lowercase UUID/);
+});
+
+test("stack-run env-json exposes secret key names, lengths and sources but never values", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "stack-run-secrets-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const { result } = envJsonAt(root);
+  assert.equal(result.status, 0, result.stderr);
+  const parsed = JSON.parse(result.stdout);
+  const keys = [
+    "XIHE_RUNTIME_INBOUND_TOKEN",
+    "XIHE_RUNTIME_SERVICE_TOKEN",
+    "XIHE_AGENT_API_TOKEN",
+  ];
+  assert.deepEqual(Object.keys(parsed.secrets).sort(), [...keys].sort());
+  for (const key of keys) {
+    assert.equal(parsed.secrets[key].length, 64);
+    assert.ok(["generated", "file", "env"].includes(parsed.secrets[key].source));
+    assert.equal(Object.hasOwn(parsed.secrets[key], "value"), false);
+    assert.equal(Object.hasOwn(parsed.env, key), false);
+  }
+  assert.match(parsed.secretsFile, /^\.xihe-stacks\/3\/secrets\.env$/);
+  const file = readFileSync(join(root, ".xihe-stacks", "3", "secrets.env"), "utf8");
+  for (const line of file.split(/\r?\n/)) {
+    if (!line || line.startsWith("#")) continue;
+    const value = line.slice(line.indexOf("=") + 1);
+    assert.equal(result.stdout.includes(value), false, "env-json must not print a secret value");
+  }
+});
+
+test("stack-run wires per-target token injection and the shared secrets loader", () => {
+  const source = readFileSync(stackRun, "utf8");
+  assert.match(source, /loadOrCreateStackSecrets\(/);
+  assert.match(source, /stackSecretEnvForTarget\(target, stackSecrets\)/);
+  assert.match(source, /stackSecretEnvAll\(stackSecrets\)/);
+  assert.match(source, /withoutStackTokenEnv/);
 });
 
 test("both CP launch paths inject the resolved stack UUID into child env", () => {

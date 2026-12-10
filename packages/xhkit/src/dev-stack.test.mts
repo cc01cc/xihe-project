@@ -9,7 +9,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -264,4 +264,14 @@ test('默认 gc（不带新 flag）行为不变：仍是只读 sweep 且 killed=
   assert.equal(json.mode, undefined, `默认 gc 不应带上 mode 字段：${got.out}`);
   assert.equal(json.killed, 0, got.out);
   assert.ok(json.candidates >= 0, got.out);
+});
+
+test('T3.1a：dev-stack 子进程 env 不带任何服务 token，由 stack-run 按目标注入', () => {
+  const source = readFileSync(script, 'utf8');
+  assert.match(source, /ensureStackSecrets\(\)/);
+  assert.match(source, /loadOrCreateStackSecrets\(/);
+  assert.match(source, /withoutStackTokenEnv\(makeChildEnv\(/);
+  assert.match(source, /resetAdminEnv\(\{ env: withoutStackTokenEnv\(childEnv\)/);
+  assert.doesNotMatch(source, /XIHE_CP_API_TOKEN/);
+  assert.doesNotMatch(source, /childEnv\.XIHE_(?:RUNTIME|AGENT)_[A-Z_]*TOKEN/);
 });

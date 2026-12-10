@@ -7,6 +7,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Map;
 
 /**
@@ -24,7 +26,7 @@ public class ChannelHandshakeInterceptor implements HandshakeInterceptor {
 
     public ChannelHandshakeInterceptor(
             @org.springframework.beans.factory.annotation.Value(
-                    "${cp.agent-api-token:dev-token-not-secure}") String expectedToken) {
+                    "${cp.runtime-service-token:}") String expectedToken) {
         this.expectedToken = expectedToken;
     }
 
@@ -37,7 +39,10 @@ public class ChannelHandshakeInterceptor implements HandshakeInterceptor {
         String token = auth != null && auth.startsWith("Bearer ")
                 ? auth.substring("Bearer ".length()).trim()
                 : null;
-        if (token == null || token.isBlank() || !token.equals(expectedToken)) {
+        if (token == null || token.isBlank() || expectedToken.isBlank()
+                || !MessageDigest.isEqual(
+                        token.getBytes(StandardCharsets.UTF_8),
+                        expectedToken.getBytes(StandardCharsets.UTF_8))) {
             return false;
         }
         attributes.put("channel.auth", "service-token");

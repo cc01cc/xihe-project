@@ -36,6 +36,13 @@ public final class SecurityDefaultsValidator {
     static void enforce(Function<String, String> envNameLookup) {
         String envName = envNameLookup.apply("XIHE_ENV");
         boolean prod = PROD_ENV_NAME.equals(envName);
+        List<String> credentialViolations = credentialViolations(SecurityDefaultsValidator::value);
+        if (!credentialViolations.isEmpty()) {
+            logger.error("Refusing to start: directional service credentials are incomplete:\n - {}",
+                    String.join("\n - ", credentialViolations));
+            throw new IllegalStateException(
+                    "Directional service credential configuration rejected in every environment");
+        }
         List<String> violations = collectViolations(SecurityDefaultsValidator::value);
         if (violations.isEmpty()) {
             return;
@@ -66,11 +73,7 @@ public final class SecurityDefaultsValidator {
             violations.add("XIHE_CP_JWT_SECRET: factory/placeholder secret is in use "
                     + "(generate a random secret, e.g. `openssl rand -base64 48`)");
         }
-        // task-1247: InternalTokenFilter's @Value default resolves a MISSING token to the public
-        // `dev-token-not-secure`, but this only compared against that string. prod must judge
-        // 缺失 / 空串 / 等于公开串 三种形态, or a forgotten token starts in prod (fail-open).
-        violations.addAll(serviceTokenViolations("XIHE_CP_API_TOKEN", lookup.apply("XIHE_CP_API_TOKEN")));
-        violations.addAll(serviceTokenViolations("XIHE_AGENT_API_TOKEN", lookup.apply("XIHE_AGENT_API_TOKEN")));
+        violations.addAll(credentialViolations(lookup));
         if ("true".equalsIgnoreCase(lookup.apply("XIHE_CP_OAUTH_ALLOW_DEV_KEY"))) {
             violations.add("XIHE_CP_OAUTH_ALLOW_DEV_KEY: must be `false` in prod "
                     + "(dev fallback encryption key would be accepted)");
@@ -113,18 +116,35 @@ public final class SecurityDefaultsValidator {
         return value == null || value.isBlank();
     }
 
-    /** task-1247: prod service token — 缺失/空串 and the public dev string are both violations,
-     * with distinct wording so the operator can tell "forgot to set it" from "dev token in use". */
-    private static List<String> serviceTokenViolations(String key, String rawValue) {
-        String value = rawValue == null ? "" : rawValue.strip();
-        if (value.isEmpty()) {
-            return List.of(key + ": required in prod (set a strong service token)");
+    /** The three directional credentials are mandatory and distinct in every environment. */
+    static List<String> credentialViolations(Function<String, String> lookup) {
+        String inbound = trimmed(lookup.apply("XIHE_RUNTIME_INBOUND_TOKEN"));
+        String service = trimmed(lookup.apply("XIHE_RUNTIME_SERVICE_TOKEN"));
+        String agent = trimmed(lookup.apply("XIHE_AGENT_API_TOKEN"));
+        List<String> violations = new ArrayList<>();
+        for (String[] entry : List.of(
+                new String[] {"XIHE_RUNTIME_INBOUND_TOKEN", inbound},
+                new String[] {"XIHE_RUNTIME_SERVICE_TOKEN", service},
+                new String[] {"XIHE_AGENT_API_TOKEN", agent})) {
+            String key = entry[0];
+            String value = entry[1];
+            if (value.isEmpty()) {
+                violations.add(key + ": required in every environment");
+            } else if (DEV_TOKEN.equals(value)) {
+                violations.add(key + ": public dev token is forbidden in every environment");
+            }
         }
-        if (DEV_TOKEN.equals(value)) {
-            return List.of(key + ": dev token `dev-token-not-secure` is in use "
-                    + "(set a strong service token)");
+        if (!inbound.isEmpty() && inbound.equals(service)
+                || !inbound.isEmpty() && inbound.equals(agent)
+                || !service.isEmpty() && service.equals(agent)) {
+            violations.add("XIHE_RUNTIME_INBOUND_TOKEN, XIHE_RUNTIME_SERVICE_TOKEN and "
+                    + "XIHE_AGENT_API_TOKEN: must not share one secret");
         }
-        return List.of();
+        return violations;
+    }
+
+    private static String trimmed(String value) {
+        return value == null ? "" : value.strip();
     }
 
     /**

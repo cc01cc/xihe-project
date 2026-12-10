@@ -39,7 +39,7 @@ class RuntimeMcpSessionClientTest {
         server.createContext("/", exchange -> {
             lastMethod.set(exchange.getRequestMethod());
             lastPath.set(exchange.getRequestURI().getPath());
-            lastAuth.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            lastAuth.set(exchange.getRequestHeaders().getFirst("X-Runtime-Inbound-Token"));
             Stub stub = route.apply(exchange.getRequestMethod(), exchange.getRequestURI().getPath());
             byte[] bytes = stub.body() == null
                     ? new byte[0] : stub.body().getBytes(StandardCharsets.UTF_8);
@@ -65,7 +65,7 @@ class RuntimeMcpSessionClientTest {
         assertTrue(result.body().contains("\"server_id\":\"fs\""));
         assertEquals("GET", lastMethod.get());
         assertEquals("/internal/v1/runtime/workspaces/ws-1/mcp/servers", lastPath.get());
-        assertEquals("Bearer test-token", lastAuth.get());
+        assertEquals("test-token", lastAuth.get());
     }
 
     @Test

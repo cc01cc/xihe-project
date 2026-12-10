@@ -15,8 +15,18 @@ const fakeOAuthPort = process.env.XIHE_FAKE_OAUTH_PORT ?? String(portSeed + 10)
 const fakeMcpPort = process.env.XIHE_FAKE_MCP_PORT ?? String(portSeed + 11)
 const fakeMcpAccessToken = process.env.XIHE_FAKE_MCP_ACCESS_TOKEN ?? `e2e-${randomBytes(24).toString('hex')}`
 process.env.XIHE_REMOTE_MCP_ALLOW_INSECURE_LOCAL ??= 'true'
-process.env.XIHE_CP_API_TOKEN ??= `e2e-${randomBytes(24).toString('hex')}`
-process.env.XIHE_AGENT_API_TOKEN = process.env.XIHE_CP_API_TOKEN
+delete process.env.XIHE_CP_API_TOKEN
+process.env.XIHE_RUNTIME_INBOUND_TOKEN ??= `e2e-inbound-${randomBytes(24).toString('hex')}`
+process.env.XIHE_RUNTIME_SERVICE_TOKEN ??= `e2e-runtime-service-${randomBytes(24).toString('hex')}`
+process.env.XIHE_AGENT_API_TOKEN ??= `e2e-agent-${randomBytes(24).toString('hex')}`
+const stackTokens = [
+  process.env.XIHE_RUNTIME_INBOUND_TOKEN,
+  process.env.XIHE_RUNTIME_SERVICE_TOKEN,
+  process.env.XIHE_AGENT_API_TOKEN,
+]
+if (new Set(stackTokens).size !== stackTokens.length) {
+  throw new Error('compose E2E requires three distinct directional service tokens')
+}
 process.env.XIHE_E2E_EXTERNAL_SERVER = 'true'
 const e2eProfile = process.env.XIHE_E2E_PROFILE ?? 'compose'
 if (e2eProfile !== 'compose') {

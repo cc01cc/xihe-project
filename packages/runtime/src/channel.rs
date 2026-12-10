@@ -68,8 +68,7 @@ impl ChannelClient {
         }
         Some(Self {
             url: channel_url(&url).ok()?,
-            api_token: std::env::var("XIHE_CP_API_TOKEN")
-                .unwrap_or_else(|_| "dev-token-not-secure".into()),
+            api_token: crate::runtime_auth::service_token().unwrap_or_default(),
             device_id,
             state: Arc::new(AtomicBool::new(false)),
             connected: Arc::new(AtomicBool::new(false)),

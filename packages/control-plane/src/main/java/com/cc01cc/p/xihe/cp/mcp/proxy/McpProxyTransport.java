@@ -162,8 +162,9 @@ public class McpProxyTransport {
                 .uri(URI.create(host.runtimeBaseUrl() + path))
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json, text/event-stream")
-                .header("MCP-Protocol-Version", STATELESS_PROTOCOL_VERSION)
-                .header("Authorization", "Bearer " + host.runtimeServiceToken());
+                .header("MCP-Protocol-Version", STATELESS_PROTOCOL_VERSION);
+            com.cc01cc.p.xihe.cp.runtime.RuntimeInboundAuth.apply(
+                    requestBuilder, host.runtimeInboundToken());
 
             requestBuilder.header("X-Workspace-Id", wsId);
             String rootGrants = attempt.rootGrantsHeaderForCall(headers, outboundBody);
@@ -366,8 +367,9 @@ public class McpProxyTransport {
                     .uri(URI.create(target))
                     .header("Content-Type", "application/json")
                     .header("Accept", "application/json")
-                    .header("Authorization", "Bearer " + host.runtimeServiceToken())
                     .header("X-Workspace-Id", wsId);
+            com.cc01cc.p.xihe.cp.runtime.RuntimeInboundAuth.apply(
+                    forwardBuilder, host.runtimeInboundToken());
             String rootGrants = attempt.rootGrantsHeaderForCall(headers, body);
             if (rootGrants != null) {
                 forwardBuilder.header("X-XH-Root-Grants", rootGrants);

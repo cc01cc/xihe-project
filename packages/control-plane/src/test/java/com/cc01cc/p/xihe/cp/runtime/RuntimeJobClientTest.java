@@ -42,7 +42,7 @@ class RuntimeJobClientTest {
         server.createContext("/", exchange -> {
             lastMethod.set(exchange.getRequestMethod());
             lastPath.set(exchange.getRequestURI().getPath());
-            lastAuth.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            lastAuth.set(exchange.getRequestHeaders().getFirst("X-Runtime-Inbound-Token"));
             lastBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             Stub stub = route.apply(exchange.getRequestMethod(), exchange.getRequestURI().getPath());
             byte[] bytes = stub.body() == null
@@ -72,7 +72,7 @@ class RuntimeJobClientTest {
         assertFalse(result.capability().path("canIsolateFilesystem").asBoolean(true));
         assertEquals("POST", lastMethod.get());
         assertEquals("/internal/v1/runtime/workspaces/ws-1/jobs/capabilities", lastPath.get());
-        assertEquals("Bearer test-token", lastAuth.get());
+        assertEquals("test-token", lastAuth.get());
     }
 
     @Test
@@ -113,7 +113,7 @@ class RuntimeJobClientTest {
         assertEquals("cancelled", result.status());
         assertEquals("POST", lastMethod.get());
         assertEquals("/internal/v1/runtime/workspaces/ws-1/jobs/cancel", lastPath.get());
-        assertEquals("Bearer test-token", lastAuth.get());
+        assertEquals("test-token", lastAuth.get());
         assertTrue(lastBody.get().contains("\"jobId\":\"job-1\""));
     }
 

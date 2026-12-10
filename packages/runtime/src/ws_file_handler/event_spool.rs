@@ -40,8 +40,7 @@ impl WorkspaceEventEndpoint {
                 .unwrap_or_else(|_| "http://127.0.0.1:12631".to_string())
                 .trim_end_matches('/')
                 .to_string(),
-            token: std::env::var("XIHE_CP_API_TOKEN")
-                .unwrap_or_else(|_| "dev-token-not-secure".to_string()),
+            token: xihe_runtime::runtime_auth::service_token().unwrap_or_default(),
         }
     }
 }

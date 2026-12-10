@@ -94,7 +94,7 @@ public class OAuthController {
     public ResponseEntity<?> token(Authentication authentication, @RequestBody BindingRequest request) {
         if (authentication == null || !authentication.isAuthenticated()
                 || !CapabilityAuthorities.hasCapability(authentication,
-                        CapabilityAuthorities.CAP_INTERNAL_SERVICE)) {
+                        CapabilityAuthorities.CAP_RUNTIME_INFRA)) {
             return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN", "Internal service authorization required");
         }
         // PLAN-0349: caller-side parameter problems are 400 (defensive branch, not a

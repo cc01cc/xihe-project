@@ -116,6 +116,12 @@ import {
 } from './lib/dev-admin-password.mts';
 import { assertEnvValues, makeChildEnv } from './lib/env-values.mts';
 import { resolveStackInstanceId } from './lib/stack-instance-id.mts';
+import { STACK_SERVICE_TOKEN_KEYS, withoutStackTokenEnv } from './lib/service-env.mts';
+import {
+  describeStackSecrets,
+  loadOrCreateStackSecrets,
+  stackSecretEnvAll,
+} from './lib/stack-secrets.mts';
 import {
   FRESH_REVIEW_COUNTS_SQL,
   FRESH_REVIEW_PROTECTED_STACKS,
@@ -561,12 +567,48 @@ const ports = derived.ports;
 // 真正的「构建后注入」是 A 案（`stack-run cp` mvn 结束后注入 + agent/runtime 重解析 `.current`），另案排期。
 const stackCpBuildAtStart = cpBuildFor(projectRoot);
 const stackBuildCommit = buildCommitForBoot({ cpBuild: stackCpBuildAtStart });
+let stackSecretBundle = null;
+
+/**
+ * Materialise this stack's three directional tokens. `stop`/`status`/`gc`
+ * remain read-only; only `start` creates the file (and `stack-run`, which the
+ * start path invokes, reuses it).
+ */
+function ensureStackSecrets() {
+  if (stackSecretBundle === null) {
+    stackSecretBundle = loadOrCreateStackSecrets({
+      projectRoot,
+      stackId: derived.stackId,
+      env: process.env,
+    });
+  }
+  return stackSecretBundle;
+}
+
+function describeStackSecretBundle(bundle) {
+  const described = describeStackSecrets(bundle);
+  const parts = STACK_SERVICE_TOKEN_KEYS.map(
+    (key) => `${key}=${described[key].source}/${described[key].length}`,
+  );
+  return `file=${relative(projectRoot, bundle.file).replace(/\\/g, '/')} ${parts.join(' ')}`;
+}
+
+function composeEnvForThisStack() {
+  return {
+    ...withoutStackTokenEnv(process.env),
+    ...stackSecretEnvAll(ensureStackSecrets()),
+  };
+}
+
 let stackInstanceId = null;
-let childEnv = makeChildEnv({
+if (args.action === 'start') {
+  console.log(`[dev-stack] stack secrets: ${describeStackSecretBundle(ensureStackSecrets())}`);
+}
+let childEnv = Object.freeze(withoutStackTokenEnv(makeChildEnv({
   stackId: derived.stackId,
   env: process.env,
   extra: buildCommitEnv(stackBuildCommit),
-});
+})));
 
 /* ------------------------------------------------------- lease (PLAN-0694) */
 
@@ -1060,7 +1102,7 @@ function resolvePostgresContainer() {
   // 而 XIHE_COMPOSE_PROJECT 不是 compose 认识的键 —— 少了它会在 stack-5/7 上解析到空容器。
   const ps = spawnSync('docker', ['compose', '-p', derived.composeProject, 'ps', '-q', 'postgres'], {
     cwd: projectRoot,
-    env: childEnv,
+    env: composeEnvForThisStack(),
     encoding: 'utf8',
     windowsHide: true,
   });
@@ -1260,6 +1302,7 @@ async function stopPg() {
   console.log(`[dev-stack] stopping PostgreSQL for ${derived.stackId} (compose project ${derived.composeProject}; volume kept) ...`);
   const result = spawnSync('docker', ['compose', '-p', derived.composeProject, 'stop', 'postgres'], {
     cwd: projectRoot,
+    env: composeEnvForThisStack(),
     stdio: 'inherit',
     windowsHide: true,
   });
@@ -1302,7 +1345,10 @@ function applyDevAdminPassword(adminPassword, { source = 'unknown', persisted = 
   const { args: psArgs } = buildResetAdminCommand({ wrapperPath: wrapper, stackId: derived.stackId });
   // BL-523：密码**只经 env** 传给入口（`XIHE_RESET_ADMIN_PASSWORD`，ResetAdmin 内部优先级
   // stdin > env > --password），argv 里不再出现明文 —— 进程表 / shell 历史都看不到。
-  const upsertEnv = assertEnvValues(resetAdminEnv({ env: childEnv, password }), 'spawn:reset-admin');
+  const upsertEnv = assertEnvValues(
+    resetAdminEnv({ env: withoutStackTokenEnv(childEnv), password }),
+    'spawn:reset-admin',
+  );
   const startedAt = Date.now();
   let result = spawnSync('pwsh', psArgs, {
     cwd: projectRoot,
@@ -1435,14 +1481,15 @@ function formatDevAdminStatus(info) {
 
 async function start() {
   stackInstanceId = resolveStackInstanceId({ projectRoot, stackId: derived.stackId });
-  childEnv = makeChildEnv({
+  ensureStackSecrets();
+  childEnv = Object.freeze(withoutStackTokenEnv(makeChildEnv({
     stackId: derived.stackId,
     env: process.env,
     extra: {
       ...buildCommitEnv(stackBuildCommit),
       XIHE_INSTANCE_ID: stackInstanceId,
     },
-  });
+  })));
   // A User-level CARGO_TARGET_DIR (common on this workstation) outranks the per-stack
   // derivation in `stack-run`, so two live stacks compile into one executable. A fresh
   // review stack must not share that directory: override it for this lane only, loudly.

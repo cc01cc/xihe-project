@@ -29,7 +29,7 @@ public class RuntimeWorkspaceFileClient {
 
     public RuntimeWorkspaceFileClient(RestClient restClient,
                                        @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
-                                       @Value("${cp.agent-api-token:dev-token-not-secure}") String serviceToken) {
+                                       @Value("${cp.runtime-inbound-token:}") String serviceToken) {
         this.restClient = restClient;
         this.runtimeUrl = runtimeUrl;
         this.serviceToken = serviceToken;
@@ -39,7 +39,7 @@ public class RuntimeWorkspaceFileClient {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(serviceToken);
+            RuntimeInboundAuth.apply(headers, serviceToken);
             Map<String, Object> body = Map.of("path", path);
             var response = restClient.post()
                     .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/files/read")
@@ -74,7 +74,7 @@ public class RuntimeWorkspaceFileClient {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
-            headers.setBearerAuth(serviceToken);
+            RuntimeInboundAuth.apply(headers, serviceToken);
             String uri = runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId
                     + "/files/write/" + org.springframework.web.util.UriUtils.encodePathSegment(
                             path, java.nio.charset.StandardCharsets.UTF_8);
@@ -103,7 +103,7 @@ public class RuntimeWorkspaceFileClient {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(serviceToken);
+            RuntimeInboundAuth.apply(headers, serviceToken);
             Map<String, Object> body = Map.of("path", path, "rootId", rootId);
             var response = restClient.post()
                     .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/files/delete")

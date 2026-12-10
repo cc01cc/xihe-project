@@ -80,7 +80,7 @@ public class RuntimeContextSourceClient {
 
     public RuntimeContextSourceClient(RestClient restClient,
                                       @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
-                                      @Value("${cp.agent-api-token:dev-token-not-secure}") String serviceToken) {
+                                      @Value("${cp.runtime-inbound-token:}") String serviceToken) {
         this.restClient = restClient;
         this.runtimeUrl = runtimeUrl;
         this.serviceToken = serviceToken;
@@ -118,7 +118,7 @@ public class RuntimeContextSourceClient {
             try {
                 HttpHeaders headers = new HttpHeaders();
                 headers.setContentType(MediaType.APPLICATION_JSON);
-                headers.setBearerAuth(serviceToken);
+                RuntimeInboundAuth.apply(headers, serviceToken);
                 Map<String, Object> body = new LinkedHashMap<>();
                 body.put("path", path);
                 body.put("rootId", rootId);
@@ -189,7 +189,7 @@ public class RuntimeContextSourceClient {
             try {
                 HttpHeaders headers = new HttpHeaders();
                 headers.setContentType(MediaType.APPLICATION_JSON);
-                headers.setBearerAuth(serviceToken);
+                RuntimeInboundAuth.apply(headers, serviceToken);
                 Map<String, Object> body = Map.of("path", relativePath);
                 ResponseEntity<Map<String, Object>> response = restClient.post()
                         .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/files/list")
@@ -251,7 +251,7 @@ public class RuntimeContextSourceClient {
             try {
                 HttpHeaders headers = new HttpHeaders();
                 headers.setContentType(MediaType.APPLICATION_JSON);
-                headers.setBearerAuth(serviceToken);
+                RuntimeInboundAuth.apply(headers, serviceToken);
                 Map<String, Object> body = new LinkedHashMap<>();
                 body.put("path", relativePath);
                 body.put("rootId", rootId);
@@ -313,7 +313,7 @@ public class RuntimeContextSourceClient {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
                 HttpHeaders headers = new HttpHeaders();
-                headers.setBearerAuth(serviceToken);
+                RuntimeInboundAuth.apply(headers, serviceToken);
                 var response = restClient.get()
                         .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/git-facts")
                         .headers(requestHeaders -> requestHeaders.addAll(headers))

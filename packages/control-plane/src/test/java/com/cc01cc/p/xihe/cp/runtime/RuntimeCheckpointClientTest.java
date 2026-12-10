@@ -50,7 +50,7 @@ class RuntimeCheckpointClientTest {
             lastMethod.set(exchange.getRequestMethod());
             lastPath.set(exchange.getRequestURI().getPath());
             lastQuery.set(exchange.getRequestURI().getRawQuery());
-            lastAuth.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            lastAuth.set(exchange.getRequestHeaders().getFirst("X-Runtime-Inbound-Token"));
             lastBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             Stub stub = route.apply(exchange.getRequestMethod(), exchange.getRequestURI().getPath());
             byte[] bytes = stub.body() == null
@@ -94,7 +94,7 @@ class RuntimeCheckpointClientTest {
         assertEquals("refs/xihe/slices/1757900000000-998877", result.predecessor());
         assertEquals("POST", lastMethod.get());
         assertEquals("/internal/v1/runtime/workspaces/ws-1/checkpoints/capture", lastPath.get());
-        assertEquals("Bearer test-token", lastAuth.get());
+        assertEquals("test-token", lastAuth.get());
         assertTrue(lastBody.get().contains("\"runId\":\"run-1\""));
         assertTrue(lastBody.get().contains("\"actor\":\"user-1\""));
         assertTrue(lastBody.get().contains("\"callId\":\"call-1\""));
@@ -186,14 +186,15 @@ class RuntimeCheckpointClientTest {
         String url = startServer((method, path) -> new Stub(200, "{\"removed\":true}"));
         RuntimeCheckpointClient client = new RuntimeCheckpointClient(url, "test-token");
 
-        RuntimeCheckpointClient.CleanupResult result = client.cleanup("ws-1");
+        RuntimeCheckpointClient.CleanupResult result =
+                client.cleanup("ws-1", List.of("root-a", "root-b"));
 
         assertEquals(RuntimeCheckpointClient.Outcome.OK, result.outcome());
         assertTrue(result.removed());
         assertEquals("POST", lastMethod.get());
         assertEquals("/internal/v1/runtime/workspaces/ws-1/checkpoints/cleanup", lastPath.get());
-        assertEquals("Bearer test-token", lastAuth.get());
-        assertEquals("{}", lastBody.get());
+        assertEquals("test-token", lastAuth.get());
+        assertEquals("{\"rootIds\":[\"root-a\",\"root-b\"]}", lastBody.get());
     }
 
     @Test
@@ -201,7 +202,7 @@ class RuntimeCheckpointClientTest {
         String url = startServer((method, path) -> new Stub(409,
                 "{\"code\":\"CHECKPOINT_BUSY\",\"reason\":\"capture_in_progress\"}"));
         RuntimeCheckpointClient.CleanupResult result =
-                new RuntimeCheckpointClient(url, "test-token").cleanup("ws-1");
+                new RuntimeCheckpointClient(url, "test-token").cleanup("ws-1", List.of());
 
         assertEquals(RuntimeCheckpointClient.Outcome.CLEANUP_BUSY, result.outcome());
         assertEquals("CHECKPOINT_BUSY", result.problem().get("code"));
@@ -215,7 +216,8 @@ class RuntimeCheckpointClientTest {
         assertEquals(RuntimeCheckpointClient.Outcome.TRANSPORT,
                 client.capture(" ", ROOT_ID, "run-1", "user-1", "call-1", false).outcome());
         assertEquals(RuntimeCheckpointClient.Outcome.TRANSPORT, client.gc(null).outcome());
-        assertEquals(RuntimeCheckpointClient.Outcome.INVALID_REQUEST, client.cleanup(" ").outcome());
+        assertEquals(RuntimeCheckpointClient.Outcome.INVALID_REQUEST,
+                client.cleanup(" ", List.of()).outcome());
         assertEquals(RuntimeCheckpointClient.Outcome.TRANSPORT,
                 client.previewRevert("ws-1", ROOT_ID, " ").outcome());
         assertEquals(RuntimeCheckpointClient.Outcome.TRANSPORT,
@@ -255,7 +257,7 @@ class RuntimeCheckpointClientTest {
         assertFalse(preview.truncated());
         assertEquals("POST", lastMethod.get());
         assertEquals("/internal/v1/runtime/workspaces/ws-1/checkpoints/revert/preview", lastPath.get());
-        assertEquals("Bearer test-token", lastAuth.get());
+        assertEquals("test-token", lastAuth.get());
         assertTrue(lastBody.get().contains("\"sliceRef\":\"" + sliceRef + "\""));
     }
 

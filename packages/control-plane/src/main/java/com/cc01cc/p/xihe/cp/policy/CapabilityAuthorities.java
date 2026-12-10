@@ -41,6 +41,10 @@ public final class CapabilityAuthorities {
     public static final String CAP_INTERNAL_SERVICE = PermissionAtomCatalog.AUTHORITY_PREFIX
             + "internal_service";
 
+    /** Runtime infrastructure callback capability; synthetic and non-grantable. */
+    public static final String CAP_RUNTIME_INFRA = PermissionAtomCatalog.AUTHORITY_PREFIX
+            + "runtime_infra";
+
     private CapabilityAuthorities() {
     }
 

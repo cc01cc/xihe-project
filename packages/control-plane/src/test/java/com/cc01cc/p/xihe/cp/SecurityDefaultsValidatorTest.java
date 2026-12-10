@@ -17,7 +17,8 @@ class SecurityDefaultsValidatorTest {
     private static final String[] PROPERTY_KEYS = {
         "XIHE_ENV",
         "XIHE_CP_JWT_SECRET",
-        "XIHE_CP_API_TOKEN",
+        "XIHE_RUNTIME_INBOUND_TOKEN",
+        "XIHE_RUNTIME_SERVICE_TOKEN",
         "XIHE_AGENT_API_TOKEN",
         "XIHE_CP_OAUTH_ALLOW_DEV_KEY",
         "XIHE_CP_PROVIDER_CREDENTIALS_ALLOW_DEV_KEY",
@@ -43,16 +44,17 @@ class SecurityDefaultsValidatorTest {
         List<String> violations = SecurityDefaultsValidator.collectViolations(key -> {
             Map<String, String> values = Map.of(
                     "XIHE_CP_JWT_SECRET", "xihe-cp-jwt-secret-key-change-in-production",
-                    "XIHE_CP_API_TOKEN", "dev-token-not-secure",
+                    "XIHE_RUNTIME_INBOUND_TOKEN", "dev-token-not-secure",
+                    "XIHE_RUNTIME_SERVICE_TOKEN", "dev-token-not-secure",
                     "XIHE_AGENT_API_TOKEN", "dev-token-not-secure",
                     "XIHE_CP_OAUTH_ALLOW_DEV_KEY", "true",
                     "XIHE_CP_PROVIDER_CREDENTIALS_ALLOW_DEV_KEY", "true",
                     "XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY", "true");
             return values.get(key);
         });
-        // 6 explicit insecure values + 5 empty-required secrets (the last one is the database
-        // password, DSD-1491 ② / task-98: optional only in dev, mandatory in prod).
-        assertEquals(11, violations.size());
+        // jwt + 3 public tokens + their shared-value violation + 3 flags
+        // + 5 empty-required secrets.
+        assertEquals(13, violations.size());
     }
 
     @Test
@@ -63,6 +65,7 @@ class SecurityDefaultsValidatorTest {
         System.setProperty("XIHE_CP_PROVIDER_CREDENTIALS_KEY", "secret-key");
         System.setProperty("XIHE_CP_CREDENTIALS_KEY", "secret-key");
         System.setProperty("XIHE_CP_CREDENTIALS_FINGERPRINT_KEY", "secret-key");
+        setSecureDirectionalCredentials();
 
         assertThrows(IllegalStateException.class, SecurityDefaultsValidator::enforce);
     }
@@ -71,9 +74,7 @@ class SecurityDefaultsValidatorTest {
     void prodWithSecureValuesStarts() {
         System.setProperty("XIHE_ENV", "prod");
         System.setProperty("XIHE_CP_JWT_SECRET", "a-real-random-secret");
-        System.setProperty("XIHE_CP_API_TOKEN", "strong-service-token");
-        // task-1247: 缺失 token 现在也是违规，所以「安全值」用例必须把两个 token 都设上。
-        System.setProperty("XIHE_AGENT_API_TOKEN", "strong-service-token");
+        setSecureDirectionalCredentials();
         System.setProperty("XIHE_CP_OAUTH_ALLOW_DEV_KEY", "false");
         System.setProperty("XIHE_CP_PROVIDER_CREDENTIALS_ALLOW_DEV_KEY", "false");
         System.setProperty("XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY", "false");
@@ -90,6 +91,7 @@ class SecurityDefaultsValidatorTest {
     void unsetEnvWarnsButDoesNotFail() {
         System.clearProperty("XIHE_ENV");
         System.setProperty("XIHE_CP_JWT_SECRET", "xihe-cp-jwt-secret-key-change-in-production");
+        setSecureDirectionalCredentials();
 
         SecurityDefaultsValidator.enforce();
     }
@@ -97,7 +99,7 @@ class SecurityDefaultsValidatorTest {
     @Test
     void explicitDevWarnsButDoesNotFail() {
         System.setProperty("XIHE_ENV", "dev");
-        System.setProperty("XIHE_CP_API_TOKEN", "dev-token-not-secure");
+        setSecureDirectionalCredentials();
         System.setProperty("XIHE_CP_OAUTH_ENCRYPTION_KEY", "base64-key");
         System.setProperty("XIHE_CP_PROVIDER_CREDENTIALS_KEY", "base64-key");
         System.setProperty("XIHE_CP_CREDENTIALS_KEY", "base64-key");
@@ -126,10 +128,9 @@ class SecurityDefaultsValidatorTest {
     void missingFingerprintKeyIsAProdViolation() {
         Map<String, String> env = new HashMap<>();
         env.put("XIHE_CP_JWT_SECRET", "a-real-random-secret");
-        env.put("XIHE_CP_API_TOKEN", "strong-service-token");
-        // task-1247: 原来是 `XIHE_CP_AGENT_API_TOKEN` 拼错（从没被读过），等于这条用例一直在
-        // 依赖「token 缺失不算违规」的旧行为；改成真正的变量名。
-        env.put("XIHE_AGENT_API_TOKEN", "strong-service-token");
+        env.put("XIHE_RUNTIME_INBOUND_TOKEN", "inbound-service-token");
+        env.put("XIHE_RUNTIME_SERVICE_TOKEN", "runtime-service-token");
+        env.put("XIHE_AGENT_API_TOKEN", "agent-service-token");
         env.put("XIHE_CP_OAUTH_ALLOW_DEV_KEY", "false");
         env.put("XIHE_CP_PROVIDER_CREDENTIALS_ALLOW_DEV_KEY", "false");
         env.put("XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY", "false");
@@ -148,8 +149,7 @@ class SecurityDefaultsValidatorTest {
     void prodWithBlankDatasourcePasswordRefusesToStart() {
         System.setProperty("XIHE_ENV", "prod");
         System.setProperty("XIHE_CP_JWT_SECRET", "a-real-random-secret");
-        System.setProperty("XIHE_CP_API_TOKEN", "strong-service-token");
-        System.setProperty("XIHE_AGENT_API_TOKEN", "strong-service-token");
+        setSecureDirectionalCredentials();
         System.setProperty("XIHE_CP_OAUTH_ALLOW_DEV_KEY", "false");
         System.setProperty("XIHE_CP_PROVIDER_CREDENTIALS_ALLOW_DEV_KEY", "false");
         System.setProperty("XIHE_CP_CREDENTIALS_ALLOW_DEV_KEY", "false");
@@ -207,7 +207,7 @@ class SecurityDefaultsValidatorTest {
     /*
      * task-1247: the fallback chain resolves a MISSING / BLANK service token to the public
      * `dev-token-not-secure`, but the validator only compared against that string. Case D is the
-     * decisive shape: prod, every other secret configured, only XIHE_*_API_TOKEN forgotten.
+     * decisive shape: every other secret configured, all directional tokens forgotten.
      */
     private static final Map<String, String> CASE_D_ENV = Map.of(
             "XIHE_CP_JWT_SECRET", "a-real-random-secret",
@@ -222,15 +222,19 @@ class SecurityDefaultsValidatorTest {
 
     private static List<String> tokenViolations(Map<String, String> env) {
         return SecurityDefaultsValidator.collectViolations(env::get).stream()
-                .filter(item -> item.startsWith("XIHE_CP_API_TOKEN")
+                .filter(item -> item.startsWith("XIHE_RUNTIME_INBOUND_TOKEN")
+                        || item.startsWith("XIHE_RUNTIME_SERVICE_TOKEN")
                         || item.startsWith("XIHE_AGENT_API_TOKEN"))
                 .toList();
     }
 
     @Test
-    void prodWithMissingServiceTokenRefusesToStart() {
+    void prodWithMissingDirectionalTokensRefusesToStart() {
         List<String> token = tokenViolations(CASE_D_ENV);
-        assertTrue(token.stream().anyMatch(item -> item.startsWith("XIHE_CP_API_TOKEN")), token::toString);
+        assertTrue(token.stream().anyMatch(item -> item.startsWith("XIHE_RUNTIME_INBOUND_TOKEN")),
+                token::toString);
+        assertTrue(token.stream().anyMatch(item -> item.startsWith("XIHE_RUNTIME_SERVICE_TOKEN")),
+                token::toString);
         assertTrue(token.stream().anyMatch(item -> item.startsWith("XIHE_AGENT_API_TOKEN")), token::toString);
 
         Map<String, String> prod = new HashMap<>(CASE_D_ENV);
@@ -242,24 +246,42 @@ class SecurityDefaultsValidatorTest {
     @Test
     void blankServiceTokenDiffersFromDevTokenInMessage() {
         Map<String, String> blank = new HashMap<>(CASE_D_ENV);
-        blank.put("XIHE_CP_API_TOKEN", "");
+        blank.put("XIHE_RUNTIME_INBOUND_TOKEN", "");
+        blank.put("XIHE_RUNTIME_SERVICE_TOKEN", "   ");
         blank.put("XIHE_AGENT_API_TOKEN", "   ");
-        String cpBlank = tokenViolations(blank).stream()
-                .filter(item -> item.startsWith("XIHE_CP_API_TOKEN")).findFirst().orElseThrow();
-        assertTrue(cpBlank.contains("required in prod"), cpBlank);
+        String inboundBlank = tokenViolations(blank).stream()
+                .filter(item -> item.startsWith("XIHE_RUNTIME_INBOUND_TOKEN")).findFirst().orElseThrow();
+        assertTrue(inboundBlank.contains("required in every environment"), inboundBlank);
 
         Map<String, String> dev = new HashMap<>(CASE_D_ENV);
-        dev.put("XIHE_CP_API_TOKEN", "dev-token-not-secure");
-        String cpDev = tokenViolations(dev).stream()
-                .filter(item -> item.startsWith("XIHE_CP_API_TOKEN")).findFirst().orElseThrow();
-        assertTrue(cpDev.contains("dev token"), cpDev);
+        dev.put("XIHE_RUNTIME_INBOUND_TOKEN", "dev-token-not-secure");
+        String inboundDev = tokenViolations(dev).stream()
+                .filter(item -> item.startsWith("XIHE_RUNTIME_INBOUND_TOKEN")).findFirst().orElseThrow();
+        assertTrue(inboundDev.contains("public dev token"), inboundDev);
     }
 
     @Test
-    void devWithMissingServiceTokenOnlyWarns() {
+    void devWithMissingDirectionalTokensRefusesToStart() {
         Map<String, String> dev = new HashMap<>(CASE_D_ENV);
         dev.put("XIHE_ENV", "dev");
         dev.forEach(System::setProperty);
-        SecurityDefaultsValidator.enforce();
+        assertThrows(IllegalStateException.class, SecurityDefaultsValidator::enforce);
+    }
+
+    @Test
+    void duplicateDirectionalTokensAreRejectedEvenInDev() {
+        Map<String, String> env = new HashMap<>(CASE_D_ENV);
+        env.put("XIHE_ENV", "dev");
+        env.put("XIHE_RUNTIME_INBOUND_TOKEN", "one-shared-secret");
+        env.put("XIHE_RUNTIME_SERVICE_TOKEN", "one-shared-secret");
+        env.put("XIHE_AGENT_API_TOKEN", "agent-secret");
+        assertTrue(SecurityDefaultsValidator.collectViolations(env::get).stream()
+                .anyMatch(item -> item.contains("must not share one secret")));
+    }
+
+    private static void setSecureDirectionalCredentials() {
+        System.setProperty("XIHE_RUNTIME_INBOUND_TOKEN", "inbound-service-token");
+        System.setProperty("XIHE_RUNTIME_SERVICE_TOKEN", "runtime-service-token");
+        System.setProperty("XIHE_AGENT_API_TOKEN", "agent-service-token");
     }
 }

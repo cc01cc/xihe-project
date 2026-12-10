@@ -1,6 +1,7 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.runtime.RuntimeInboundAuth;
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -30,7 +31,7 @@ public class McpCatalogStartupVerifier {
     public McpCatalogStartupVerifier(WorkspaceService workspaces,
             InstanceMcpMaterializationService materialization, ObjectMapper json,
             @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
-            @Value("${cp.agent-api-token:dev-token-not-secure}") String token) {
+            @Value("${cp.runtime-inbound-token:}") String token) {
         this.workspaces = workspaces;
         this.materialization = materialization;
         this.json = json;
@@ -83,14 +84,14 @@ public class McpCatalogStartupVerifier {
     }
 
     private JsonNode post(String workspaceId, String serverName, String body) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder()
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId
                         + "/mcp/stdio/" + serverName))
-                .header("Authorization", "Bearer " + token)
                 .header("Content-Type", "application/json")
                 .timeout(Duration.ofSeconds(90))
-                .POST(HttpRequest.BodyPublishers.ofString(body))
-                .build();
+                .POST(HttpRequest.BodyPublishers.ofString(body));
+        RuntimeInboundAuth.apply(builder, token);
+        HttpRequest request = builder.build();
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
         JsonNode parsed;
         try {
@@ -118,11 +119,12 @@ public class McpCatalogStartupVerifier {
 
     public boolean stop(String workspaceId, String serverName) {
         try {
-            HttpRequest request = HttpRequest.newBuilder()
+            HttpRequest.Builder builder = HttpRequest.newBuilder()
                     .uri(URI.create(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId
                             + "/mcp/servers/" + serverName))
-                    .header("Authorization", "Bearer " + token)
-                    .timeout(Duration.ofSeconds(10)).DELETE().build();
+                    .timeout(Duration.ofSeconds(10)).DELETE();
+            RuntimeInboundAuth.apply(builder, token);
+            HttpRequest request = builder.build();
             int status = http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
             return status / 100 == 2;
         } catch (InterruptedException interrupted) {

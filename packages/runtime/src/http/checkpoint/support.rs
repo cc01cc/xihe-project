@@ -18,7 +18,7 @@ use crate::*;
 pub(crate) use axum::http::StatusCode;
 
 pub(crate) const WS: &str = "ws-checkpoint";
-pub(crate) const AUTH: &str = "Bearer dev-token-not-secure";
+pub(crate) const AUTH: &str = xihe_runtime::runtime_auth::TEST_INBOUND_TOKEN;
 pub(crate) const DIAGNOSTICS_URI: &str = "/internal/v1/runtime/diagnostics";
 pub(crate) const CAPTURE_URI: &str =
     "/internal/v1/runtime/workspaces/ws-checkpoint/checkpoints/capture";
@@ -45,7 +45,7 @@ pub(crate) async fn send_with_auth(
 ) -> (StatusCode, serde_json::Value) {
     let mut builder = Request::builder().method(method).uri(uri);
     if let Some(auth) = auth {
-        builder = builder.header(axum::http::header::AUTHORIZATION, auth);
+        builder = builder.header(xihe_runtime::runtime_auth::INBOUND_HEADER, auth);
     }
     let request = match body {
         Some(value) => builder
@@ -178,7 +178,7 @@ pub(crate) async fn send_text(
     let request = Request::builder()
         .method(Method::GET)
         .uri(uri)
-        .header(axum::http::header::AUTHORIZATION, AUTH)
+        .header(xihe_runtime::runtime_auth::INBOUND_HEADER, AUTH)
         .body(Body::empty())
         .expect("request");
     let response = tower::ServiceExt::oneshot(build_app_router(state), request)

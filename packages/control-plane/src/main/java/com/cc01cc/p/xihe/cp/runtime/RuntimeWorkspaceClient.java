@@ -28,7 +28,7 @@ public class RuntimeWorkspaceClient {
 
     public RuntimeWorkspaceClient(RestClient restClient,
                                   @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
-                                  @Value("${cp.agent-api-token:dev-token-not-secure}") String serviceToken) {
+                                  @Value("${cp.runtime-inbound-token:}") String serviceToken) {
         this.restClient = restClient;
         this.runtimeUrl = runtimeUrl;
         this.serviceToken = serviceToken;
@@ -39,7 +39,7 @@ public class RuntimeWorkspaceClient {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setAccept(java.util.List.of(MediaType.APPLICATION_JSON));
-            headers.setBearerAuth(serviceToken);
+            RuntimeInboundAuth.apply(headers, serviceToken);
             ResponseEntityWrap<Map<String, Object>> response = invoke(
                     restClient.get()
                             .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/status")
@@ -74,7 +74,7 @@ public class RuntimeWorkspaceClient {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setAccept(java.util.List.of(MediaType.APPLICATION_JSON));
-            headers.setBearerAuth(serviceToken);
+            RuntimeInboundAuth.apply(headers, serviceToken);
             ResponseEntityWrap<Map<String, Object>> response = invoke(
                     restClient.get()
                             .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/status")
@@ -105,7 +105,7 @@ public class RuntimeWorkspaceClient {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(serviceToken);
+            RuntimeInboundAuth.apply(headers, serviceToken);
             ResponseEntity<Map> response = restClient.post()
                     .uri(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/materialize")
                     .headers(requestHeaders -> requestHeaders.addAll(headers))
@@ -150,7 +150,7 @@ public class RuntimeWorkspaceClient {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(serviceToken);
+            RuntimeInboundAuth.apply(headers, serviceToken);
             Map<String, String> body = new LinkedHashMap<>();
             body.put("releaseOperationId", releaseOperationId);
             ResponseEntity<Map> response = restClient.post()
@@ -199,7 +199,7 @@ public class RuntimeWorkspaceClient {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(serviceToken);
+            RuntimeInboundAuth.apply(headers, serviceToken);
             ResponseEntityWrap<Map<String, Object>> response = invoke(
                     restClient.post()
                             .uri(runtimeUrl + "/internal/v1/runtime/workspaces")
@@ -223,7 +223,7 @@ public class RuntimeWorkspaceClient {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(serviceToken);
+            RuntimeInboundAuth.apply(headers, serviceToken);
             ResponseEntityWrap<Map<String, Object>> response = invoke(
                     restClient.post()
                             .uri(runtimeUrl + path)

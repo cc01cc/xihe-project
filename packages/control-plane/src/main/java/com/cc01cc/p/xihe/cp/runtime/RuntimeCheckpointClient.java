@@ -210,7 +210,7 @@ public class RuntimeCheckpointClient {
 
     public RuntimeCheckpointClient(
             @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
-            @Value("${cp.agent-api-token:dev-token-not-secure}") String serviceToken) {
+            @Value("${cp.runtime-inbound-token:}") String serviceToken) {
         this.runtimeUrl = runtimeUrl;
         this.serviceToken = serviceToken;
     }
@@ -291,14 +291,20 @@ public class RuntimeCheckpointClient {
         }
     }
 
-    /** Removes the Runtime shadow repository for one workspace; the operation is idempotent. */
-    public CleanupResult cleanup(String workspaceId) {
+    /**
+     * Removes every declared root's Runtime shadow repository and store sidecars for one
+     * workspace; the operation is idempotent. An empty {@code rootIds} means the Runtime falls
+     * back to the primary root ({@code workspaceId}).
+     */
+    public CleanupResult cleanup(String workspaceId, List<String> rootIds) {
         if (isBlank(workspaceId)) {
             return new CleanupResult(Outcome.INVALID_REQUEST, false, "invalid_request", Map.of());
         }
         String url = baseUrl(workspaceId) + "/cleanup";
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("rootIds", rootIds == null ? List.of() : rootIds);
         try {
-            HttpResponse<String> response = send("cleanup", url, Map.of(), CLEANUP_TIMEOUT);
+            HttpResponse<String> response = send("cleanup", url, payload, CLEANUP_TIMEOUT);
             int status = response.statusCode();
             Map<String, Object> problem = status / 100 == 2 ? Map.of() : parseBody(response.body());
             if (status / 100 != 2) {
@@ -398,7 +404,7 @@ public class RuntimeCheckpointClient {
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .header("Authorization", "Bearer " + serviceToken)
+                    .header(RuntimeInboundAuth.HEADER, serviceToken)
                     .header("Accept", "text/plain")
                     .GET()
                     .timeout(BLOB_TIMEOUT)
@@ -428,7 +434,7 @@ public class RuntimeCheckpointClient {
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .header("Authorization", "Bearer " + serviceToken)
+                    .header(RuntimeInboundAuth.HEADER, serviceToken)
                     .header("Accept", "application/json")
                     .GET()
                     .timeout(GIT_STATUS_TIMEOUT)
@@ -467,7 +473,7 @@ public class RuntimeCheckpointClient {
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .header("Authorization", "Bearer " + serviceToken)
+                    .header(RuntimeInboundAuth.HEADER, serviceToken)
                     .header("Accept", "application/json")
                     .GET()
                     .timeout(GIT_DIFF_TIMEOUT)
@@ -510,7 +516,7 @@ public class RuntimeCheckpointClient {
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .header("Authorization", "Bearer " + serviceToken)
+                    .header(RuntimeInboundAuth.HEADER, serviceToken)
                     .header("Accept", "application/json")
                     .GET()
                     .timeout(GIT_LOG_TIMEOUT)
@@ -570,7 +576,7 @@ public class RuntimeCheckpointClient {
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .header("Authorization", "Bearer " + serviceToken)
+                    .header(RuntimeInboundAuth.HEADER, serviceToken)
                     .header("Accept", "application/json")
                     .GET()
                     .timeout(NESTED_REPOS_TIMEOUT)
@@ -606,7 +612,7 @@ public class RuntimeCheckpointClient {
             payload.put("paths", paths);
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
-                    .header("Authorization", "Bearer " + serviceToken)
+                    .header(RuntimeInboundAuth.HEADER, serviceToken)
                     .header("Content-Type", "application/json")
                     .header("Accept", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(OBJECT_MAPPER.writeValueAsString(payload)))
@@ -632,7 +638,7 @@ public class RuntimeCheckpointClient {
     private HttpResponse<String> send(String operation, String url, Map<String, Object> payload,
                                       Duration timeout) throws Exception {        HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
-                .header("Authorization", "Bearer " + serviceToken)
+                .header(RuntimeInboundAuth.HEADER, serviceToken)
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(OBJECT_MAPPER.writeValueAsString(payload)))

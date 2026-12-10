@@ -23,7 +23,7 @@ from xihe_agent.main import app as agent_app
 # to `/internal/v1/llm/dispatch` as base64; the provider SDK path (an
 # `llm.ainvoke(messages)` call against a provider connection) is gone (D-1953).
 
-DEV_TOKEN = {"Authorization": "Bearer dev-token-not-secure"}
+DEV_TOKEN = {"Authorization": "Bearer xihe-agent-test-token"}
 
 
 # ── prompt and usage ─────────────────────────────────────────────────────────

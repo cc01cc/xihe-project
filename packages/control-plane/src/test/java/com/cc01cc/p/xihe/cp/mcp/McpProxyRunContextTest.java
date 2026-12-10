@@ -106,13 +106,15 @@ class McpProxyRunContextTest extends AbstractH2Test {
                 "body was: " + response.getBody());
     }
 
-    /** ④ instance token is unaffected (runtime keeps it, per Lead ruling B5). */
+    /** ④ the Runtime service token is not accepted on the user MCP surface. */
     @Test
-    void instanceTokenIsNotRunScoped() {
-        ResponseEntity<String> response = callMcp("dev-token-not-secure", UUID.randomUUID().toString(), null);
+    void runtimeServiceTokenCannotUseTheUserMcpSurface() {
+        ResponseEntity<String> response = callMcp(
+                "test-runtime-service-token", UUID.randomUUID().toString(), null);
 
-        assertFalse(response.getBody() != null && response.getBody().contains("RUN_CONTEXT_MISMATCH"),
-                "instance token must not be judged against a run credential; body was: " + response.getBody());
+        assertEquals(403, response.getStatusCode().value());
+        assertTrue(response.getBody() != null && response.getBody().contains("RUNTIME_SCOPE_DENIED"),
+                "body was: " + response.getBody());
     }
 
     private ResponseEntity<String> callMcp(String token, String workspaceHeader, String sessionHeader) {

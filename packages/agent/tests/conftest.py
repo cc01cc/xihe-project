@@ -1,8 +1,12 @@
+import os
 from collections.abc import Iterator
 from unittest.mock import AsyncMock
 
 import pytest
 from fastapi.testclient import TestClient
+
+# Explicit test fixture credential: production has no fallback for this key.
+os.environ.setdefault("XIHE_AGENT_API_TOKEN", "xihe-agent-test-token")
 
 from xihe_agent import config_state
 from xihe_agent.main import app

@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -110,6 +111,7 @@ class RunCheckpointServiceTest {
                     }
                     return 0;
                 });
+        when(repository.findDistinctRootIdsByWorkspaceId(anyString())).thenReturn(List.of());
         when(repository.markExpired(any(), any()))
                 .thenAnswer(invocation -> {
                     UUID id = invocation.getArgument(0);
@@ -867,8 +869,11 @@ class RunCheckpointServiceTest {
 
     @Test
     void cleanupCallsRuntimeBeforeDeletingProjectionRows() {
-        when(client.cleanup(WORKSPACE_ID)).thenReturn(new RuntimeCheckpointClient.CleanupResult(
-                RuntimeCheckpointClient.Outcome.OK, true, null, Map.of()));
+        when(repository.findDistinctRootIdsByWorkspaceId(WORKSPACE_ID))
+                .thenReturn(List.of("root-b", WORKSPACE_ID, "root-a"));
+        when(client.cleanup(eq(WORKSPACE_ID), anyList())).thenReturn(
+                new RuntimeCheckpointClient.CleanupResult(
+                        RuntimeCheckpointClient.Outcome.OK, true, null, Map.of()));
         when(repository.deleteByWorkspaceId(WORKSPACE_ID)).thenReturn(3);
 
         RunCheckpointService.CleanupOutcome outcome = service.cleanup(WORKSPACE_ID);
@@ -876,20 +881,49 @@ class RunCheckpointServiceTest {
         assertEquals(RunCheckpointService.Gate.OK, outcome.gate());
         assertTrue(outcome.removed());
         assertEquals(3, outcome.deletedRows());
-        InOrder order = inOrder(client, repository);
-        order.verify(client).cleanup(WORKSPACE_ID);
+        InOrder order = inOrder(repository, client);
+        order.verify(repository).findDistinctRootIdsByWorkspaceId(WORKSPACE_ID);
+        order.verify(client).cleanup(WORKSPACE_ID,
+                List.of(WORKSPACE_ID, "root-a", "root-b"));
         order.verify(repository).deleteByWorkspaceId(WORKSPACE_ID);
     }
 
     @Test
     void cleanupFailureLeavesProjectionRowsForRetry() {
-        when(client.cleanup(WORKSPACE_ID)).thenReturn(new RuntimeCheckpointClient.CleanupResult(
-                RuntimeCheckpointClient.Outcome.UNAVAILABLE, false, "runtime_down", Map.of()));
+        when(client.cleanup(eq(WORKSPACE_ID), anyList())).thenReturn(
+                new RuntimeCheckpointClient.CleanupResult(
+                        RuntimeCheckpointClient.Outcome.UNAVAILABLE, false, "runtime_down", Map.of()));
 
         RunCheckpointService.CleanupOutcome outcome = service.cleanup(WORKSPACE_ID);
 
         assertEquals(RunCheckpointService.Gate.UNAVAILABLE, outcome.gate());
         assertEquals("runtime_down", outcome.reason());
+        verify(repository, never()).deleteByWorkspaceId(anyString());
+    }
+
+    @Test
+    void cleanupBusyLeavesProjectionRowsForRetry() {
+        when(client.cleanup(eq(WORKSPACE_ID), anyList())).thenReturn(
+                new RuntimeCheckpointClient.CleanupResult(
+                        RuntimeCheckpointClient.Outcome.CLEANUP_BUSY, false, "CHECKPOINT_BUSY",
+                        Map.of("code", "CHECKPOINT_BUSY")));
+
+        RunCheckpointService.CleanupOutcome outcome = service.cleanup(WORKSPACE_ID);
+
+        assertEquals(RunCheckpointService.Gate.CLEANUP_BUSY, outcome.gate());
+        verify(repository, never()).deleteByWorkspaceId(anyString());
+    }
+
+    @Test
+    void cleanupRootLookupFailureNeverCallsRuntimeOrDeletesRows() {
+        when(repository.findDistinctRootIdsByWorkspaceId(WORKSPACE_ID))
+                .thenThrow(new IllegalStateException("projection unavailable"));
+
+        RunCheckpointService.CleanupOutcome outcome = service.cleanup(WORKSPACE_ID);
+
+        assertEquals(RunCheckpointService.Gate.UNAVAILABLE, outcome.gate());
+        assertEquals("PROJECTION_LOOKUP_FAILED", outcome.reason());
+        verify(client, never()).cleanup(anyString(), anyList());
         verify(repository, never()).deleteByWorkspaceId(anyString());
     }
 

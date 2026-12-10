@@ -22,9 +22,10 @@ CP_PORT = int(os.environ.get("XIHE_CP_PORT", "12631"))
 CP_URL = f"http://localhost:{CP_PORT}"
 AGENT_PORT = int(os.environ.get("XIHE_AGENT_PORT", "12632"))
 AGENT_URL = os.environ.get("XIHE_AGENT_URL", f"http://localhost:{AGENT_PORT}")
-# Service Bearer shared by the compose stack (docker-compose.yml
-# XIHE_CP_API_TOKEN default) — the same token the Agent container uses.
-SERVICE_TOKEN = os.environ.get("XIHE_CP_API_TOKEN", "dev-token-not-secure")
+# Runtime infrastructure credential for CP internal callbacks (explicit test default).
+SERVICE_TOKEN = os.environ.get(
+    "XIHE_RUNTIME_SERVICE_TOKEN", "xihe-agent-integration-service-token"
+)
 
 
 def is_cp_running() -> bool:

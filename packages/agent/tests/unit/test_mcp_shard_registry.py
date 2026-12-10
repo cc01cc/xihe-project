@@ -406,7 +406,7 @@ def _client() -> TestClient:
 
 
 def _auth() -> dict[str, str]:
-    return {"Authorization": "Bearer dev-token-not-secure"}
+    return {"Authorization": "Bearer xihe-agent-test-token"}
 
 
 @pytest.fixture()

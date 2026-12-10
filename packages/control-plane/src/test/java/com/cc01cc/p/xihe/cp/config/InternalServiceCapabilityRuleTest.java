@@ -16,15 +16,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * task-1255 W1: {@code /internal/v1/**} judges the capability, not the role name.
  *
- * <p>Both producers ({@link InternalTokenFilter} and the per-run credential) grant
- * {@code cap:internal_service} alongside the legacy role, so moving the URL rule to
- * {@code hasAuthority(CAP_INTERNAL_SERVICE)} has to be invisible to callers. These two readings are
- * the counter-proof the card asks for; the run-token half stays covered by
- * {@code McpProxyRunContextTest} and {@code AgentRunTokenServiceTest}.</p>
+ * <p>The Runtime service credential reaches only its infrastructure whitelist; the run credential
+ * keeps {@code cap:internal_service} for agent traffic. These two readings are the counter-proof
+ * the card asks for; the run-token half stays covered by {@code McpProxyRunContextTest} and
+ * {@code AgentRunTokenServiceTest}.</p>
  */
 class InternalServiceCapabilityRuleTest extends AbstractIntegrationTest {
 
-    private static final String INTERNAL_TOKEN = "dev-token-not-secure";
+    private static final String INTERNAL_TOKEN = "test-runtime-service-token";
 
     private ResponseEntity<Map> heartbeat(String bearer) {
         HttpHeaders headers = new HttpHeaders();
@@ -40,8 +39,7 @@ class InternalServiceCapabilityRuleTest extends AbstractIntegrationTest {
     @Test
     void serviceTokenStillReachesTheInternalSurface() {
         assertEquals(HttpStatus.OK.value(), heartbeat(INTERNAL_TOKEN).getStatusCode().value(),
-                "cap:internal_service (granted by InternalTokenFilter)"
-                        + " still passes the /internal/v1/** rule after task-1255 W1");
+                "cap:runtime_infra reaches the heartbeat whitelist");
     }
 
     @Test

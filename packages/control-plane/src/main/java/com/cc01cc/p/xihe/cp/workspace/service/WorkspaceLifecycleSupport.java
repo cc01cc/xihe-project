@@ -189,7 +189,7 @@ public class WorkspaceLifecycleSupport {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(s.serviceToken);
+            com.cc01cc.p.xihe.cp.runtime.RuntimeInboundAuth.apply(headers, s.runtimeInboundToken);
             Map<String, String> body = new LinkedHashMap<>();
             body.put("workspaceId", workspaceId);
             if (storageRef != null && !storageRef.isBlank()) {

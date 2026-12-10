@@ -270,7 +270,11 @@ async fn m0_s0_small_100() {
     print_stats("S0.restore_execute_10", &executes, "gate");
 
     let started = Instant::now();
-    let cleanup = fixture.engine.cleanup_workspace(WS).await.expect("cleanup");
+    let cleanup = fixture
+        .engine
+        .cleanup_workspace(WS, &[WS.to_string()])
+        .await
+        .expect("cleanup");
     let cleanup_ms = started.elapsed().as_millis();
     assert!(cleanup.removed);
     assert_eq!(fixture.shadow_size(), 0);

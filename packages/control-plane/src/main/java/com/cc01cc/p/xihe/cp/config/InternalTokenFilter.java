@@ -7,19 +7,16 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.cc01cc.p.xihe.cp.auth.AgentRunTokenAuthentication;
 import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
-import com.cc01cc.p.xihe.cp.policy.CapabilityAuthorities;
+import com.cc01cc.p.xihe.cp.auth.RuntimeInfraAuthentication;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.util.List;
 
 @Component
 public class InternalTokenFilter extends OncePerRequestFilter {
@@ -28,12 +25,15 @@ public class InternalTokenFilter extends OncePerRequestFilter {
 
     private final String expectedToken;
     private final AgentRunTokenService runTokens;
+    private final RuntimeInfraEndpointMatcher endpointMatcher;
 
     public InternalTokenFilter(
-            @Value("${cp.agent-api-token:dev-token-not-secure}") String expectedToken,
-            AgentRunTokenService runTokens) {
+            @Value("${cp.runtime-service-token:}") String expectedToken,
+            AgentRunTokenService runTokens,
+            RuntimeInfraEndpointMatcher endpointMatcher) {
         this.expectedToken = expectedToken;
         this.runTokens = runTokens;
+        this.endpointMatcher = endpointMatcher;
     }
 
     @Override
@@ -43,16 +43,14 @@ public class InternalTokenFilter extends OncePerRequestFilter {
         String token = authHeader != null && authHeader.startsWith("Bearer ")
             ? authHeader.substring(7)
             : null;
-        if (token != null && constantTimeEquals(token, expectedToken)) {
-            SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(
-                    "internal-service", null,
-                    List.of(
-                        // PLAN-0610 W1b: service identity is the capability spelling.
-                        new SimpleGrantedAuthority(CapabilityAuthorities.CAP_INTERNAL_SERVICE))
-                )
-            );
-            log.debug("Internal token authenticated: {} {}", request.getMethod(), request.getRequestURI());
+        if (token != null && tokenMatchesRuntimeInfrastructure(token)) {
+            if (!endpointMatcher.matches(request.getMethod(), request.getRequestURI())) {
+                writeRuntimeScopeDenied(response);
+                return;
+            }
+            SecurityContextHolder.getContext().setAuthentication(RuntimeInfraAuthentication.of());
+            log.debug("Runtime infrastructure authenticated: {} {}",
+                    request.getMethod(), request.getRequestURI());
         } else if (token != null && looksLikeRunToken(token)) {
             // task-1231: the agent speaks with a per-run credential. It is not a JWT and not the
             // instance secret, so shape is enough to route it here; a failed verification is
@@ -104,6 +102,21 @@ public class InternalTokenFilter extends OncePerRequestFilter {
         response.setCharacterEncoding("UTF-8");
         response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Unauthorized\","
             + "\"status\":401,\"code\":\"" + code + "\"}");
+    }
+
+    private boolean tokenMatchesRuntimeInfrastructure(String token) {
+        return !token.isBlank()
+                && !expectedToken.isBlank()
+                && constantTimeEquals(token, expectedToken);
+    }
+
+    private static void writeRuntimeScopeDenied(HttpServletResponse response) throws IOException {
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setContentType("application/problem+json");
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Forbidden\","
+                + "\"status\":403,\"code\":\"RUNTIME_SCOPE_DENIED\","
+                + "\"detail\":\"Runtime infrastructure credential is not valid for this endpoint\"}");
     }
 
     private static boolean constantTimeEquals(String presented, String expected) {

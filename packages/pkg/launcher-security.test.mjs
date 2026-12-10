@@ -393,3 +393,79 @@ test('the security log gate runs on the cp phase, not only on failure', () => {
     'the scan happens after the readiness branch, so a CP that reaches health 200 would skip the gate',
   );
 });
+
+test('T3.1a: three directional tokens replace the one shared service.token', () => {
+  const required = /REQUIRED_SECRET_KEYS\s*=\s*List\.of\(([\s\S]*?)\);/.exec(source);
+  assert.ok(required, 'REQUIRED_SECRET_KEYS was not found');
+  for (const key of ['runtime.inbound.token', 'runtime.service.token', 'agent.service.token']) {
+    assert.ok(required[1].includes(`"${key}"`), `${key} is missing from REQUIRED_SECRET_KEYS`);
+  }
+  assert.ok(
+    !required[1].includes('"service.token"'),
+    'the retired service.token is still in REQUIRED_SECRET_KEYS',
+  );
+  assert.ok(
+    !/requireSecret\(secrets,\s*"service\.token"\)/.test(source),
+    'the launcher still reads the retired service.token through requireSecret()',
+  );
+  for (const envKey of ['XIHE_CP_API_TOKEN', 'XIHE_AGENT_API_TOKEN',
+    'XIHE_RUNTIME_INBOUND_TOKEN', 'XIHE_RUNTIME_SERVICE_TOKEN']) {
+    assert.ok(
+      !source.includes(`common.put("${envKey}"`),
+      `${envKey} must not be on the env shared by all services`,
+    );
+  }
+  for (const [envKey, variable] of [
+    ['XIHE_RUNTIME_INBOUND_TOKEN', 'runtimeInboundToken'],
+    ['XIHE_RUNTIME_SERVICE_TOKEN', 'runtimeServiceToken'],
+    ['XIHE_AGENT_API_TOKEN', 'agentServiceToken'],
+  ]) {
+    assert.ok(
+      source.includes(`cpEnv.put("${envKey}", ${variable})`),
+      `CP is missing its directional token ${envKey}`,
+    );
+  }
+  assert.ok(
+    source.includes('agentEnv.put("XIHE_AGENT_API_TOKEN", agentServiceToken)'),
+    'Agent is missing XIHE_AGENT_API_TOKEN',
+  );
+  assert.ok(
+    !source.includes('agentEnv.put("XIHE_RUNTIME_'),
+    'Agent must not receive a Runtime token',
+  );
+  assert.ok(
+    source.includes('runtimeEnv.put("XIHE_RUNTIME_INBOUND_TOKEN", runtimeInboundToken)')
+      && source.includes('runtimeEnv.put("XIHE_RUNTIME_SERVICE_TOKEN", runtimeServiceToken)'),
+    'Runtime is missing one of its directional tokens',
+  );
+  assert.ok(
+    !source.includes('runtimeEnv.put("XIHE_AGENT_API_TOKEN"'),
+    'Runtime must not receive the Agent token',
+  );
+});
+
+test('T3.1a: an existing secrets file gains only the missing directional keys', () => {
+  assert.ok(source.includes('ensureDirectionalSecrets('), 'the supplement path is gone');
+  assert.ok(source.includes('persistSecretsUpdate('), 'the supplement is never written back');
+  assert.ok(source.includes('newDistinctDirectionalSecret('), 'generated directional tokens are not checked for duplicates');
+  assert.ok(source.includes('requireDistinctDirectionalSecrets('), 'the distinctness gate is gone');
+  assert.ok(
+    source.includes('StandardCopyOption.REPLACE_EXISTING'),
+    'the supplement write cannot replace the existing secrets file',
+  );
+
+  const loadAt = source.indexOf('private Properties loadOrCreateSecrets');
+  const loadBody = source.slice(loadAt, source.indexOf('private boolean ensureDirectionalSecrets'));
+  assert.ok(loadBody.length > 0, 'loadOrCreateSecrets() not found — this gate would be vacuous');
+  const rehardenAt = loadBody.indexOf('rehardenExistingSecrets(file, dir)');
+  const supplementAt = loadBody.indexOf('ensureDirectionalSecrets(props)');
+  const updateAt = loadBody.indexOf('persistSecretsUpdate(props, file)');
+  assert.ok(
+    rehardenAt > 0 && supplementAt > rehardenAt && updateAt > supplementAt,
+    'an existing file must be re-hardened, supplemented, then atomically rewritten',
+  );
+  assert.ok(
+    !/props\.getProperty\("service\.token"\)/.test(source),
+    'the supplement path read the retired service.token',
+  );
+});

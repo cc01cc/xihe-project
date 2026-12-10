@@ -32,9 +32,8 @@ use crate::runtime_problem;
 use axum::extract::Path;
 use axum::http::HeaderMap;
 
-use crate::has_runtime_service_auth;
+use crate::has_runtime_inbound_auth;
 use crate::runtime_problem_with_header;
-use crate::runtime_service_token;
 
 use crate::CURRENT_SESSION_ID;
 use crate::CURRENT_WS_ID;
@@ -195,12 +194,12 @@ pub(crate) async fn remote_mcp_call_handler(
         AxumJson<serde_json::Value>,
     ),
 > {
-    if !has_runtime_service_auth(&headers) {
+    if !has_runtime_inbound_auth(&headers) {
         return Err((
             StatusCode::UNAUTHORIZED,
             [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
             AxumJson(
-                serde_json::json!({"type":"https://xihe.dev/problems/authorization-required","title":"Authorization required","status":401,"code":"AUTHORIZATION_REQUIRED","detail":"A service Bearer token is required","requestId":uuid::Uuid::new_v4().to_string()}),
+                serde_json::json!({"type":"https://xihe.dev/problems/authorization-required","title":"Authorization required","status":401,"code":"AUTHORIZATION_REQUIRED","detail":"X-Runtime-Inbound-Token is required","requestId":uuid::Uuid::new_v4().to_string()}),
             ),
         ));
     }
@@ -246,7 +245,7 @@ pub(crate) async fn remote_mcp_call_handler(
 
     let cp_url =
         std::env::var("XIHE_CP_URL").unwrap_or_else(|_| "http://localhost:12631".to_string());
-    let service_token = runtime_service_token();
+    let service_token = xihe_runtime::runtime_auth::service_token().unwrap_or_default();
     let binding = RequestStateBinding {
         user_id: request.user_id.clone(),
         workspace_id: workspace_id.clone(),
@@ -487,9 +486,8 @@ pub(crate) async fn stdio_spec_for(
         return Ok(spec);
     }
     let cp_url = std::env::var("XIHE_CP_URL").unwrap_or_else(|_| "http://localhost:12631".into());
-    let cp_api_token =
-        std::env::var("XIHE_CP_API_TOKEN").unwrap_or_else(|_| "dev-token-not-secure".into());
-    let (_hash, specs) = mcp_session::fetch_stdio_specs(&cp_url, &cp_api_token, ws_id)
+    let service_token = xihe_runtime::runtime_auth::service_token().unwrap_or_default();
+    let (_hash, specs) = mcp_session::fetch_stdio_specs(&cp_url, &service_token, ws_id)
         .await
         .map_err(|detail| RuntimeError::McpSessionUnavailable {
             workspace_id: ws_id.to_string(),
@@ -619,8 +617,7 @@ pub(crate) async fn mcp_config_poll_loop(
     ct: tokio_util::sync::CancellationToken,
 ) {
     let cp_url = std::env::var("XIHE_CP_URL").unwrap_or_else(|_| "http://localhost:12631".into());
-    let cp_api_token =
-        std::env::var("XIHE_CP_API_TOKEN").unwrap_or_else(|_| "dev-token-not-secure".into());
+    let service_token = xihe_runtime::runtime_auth::service_token().unwrap_or_default();
     let mut interval = tokio::time::interval(mcp_session::CONFIG_POLL_INTERVAL);
     loop {
         tokio::select! {
@@ -658,7 +655,7 @@ pub(crate) async fn mcp_config_poll_loop(
                     // CHN-2: a failed poll must never be mistaken for "no servers
                     // configured". On error, keep the currently running sessions.
                     let (_hash, specs) =
-                        match mcp_session::fetch_stdio_specs(&cp_url, &cp_api_token, ws_id).await {
+                        match mcp_session::fetch_stdio_specs(&cp_url, &service_token, ws_id).await {
                             Ok(polled) => polled,
                             Err(error) => {
                                 tracing::warn!(

@@ -220,7 +220,11 @@ async fn budget_capture_restore_cleanup_and_size_rules() {
     // ── 5. Cleanup (plan B) timing and size ───────────────────────────────────
     let shadow_bytes = fixture.shadow_size();
     let started = Instant::now();
-    let cleanup = fixture.engine.cleanup_workspace(WS).await.expect("cleanup");
+    let cleanup = fixture
+        .engine
+        .cleanup_workspace(WS, &[WS.to_string()])
+        .await
+        .expect("cleanup");
     let cleanup_ms = started.elapsed().as_millis();
     assert!(cleanup.removed);
     assert_eq!(fixture.shadow_size(), 0);

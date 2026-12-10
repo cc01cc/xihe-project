@@ -63,7 +63,7 @@ def test_cancel_endpoint_accepted_for_active_run():
     resp = client.post(
         "/internal/v1/agent/runs/run-live/cancel",
         json={"reason": "user_requested", "workspaceId": "ws-1"},
-        headers={"Authorization": "Bearer dev-token-not-secure"},
+        headers={"Authorization": "Bearer xihe-agent-test-token"},
     )
 
     assert resp.status_code == 202
@@ -77,7 +77,7 @@ def test_cancel_endpoint_unknown_for_finished_run():
     resp = client.post(
         "/internal/v1/agent/runs/run-gone/cancel",
         json={"reason": "user_requested"},
-        headers={"Authorization": "Bearer dev-token-not-secure"},
+        headers={"Authorization": "Bearer xihe-agent-test-token"},
     )
 
     assert resp.status_code == 404
@@ -95,7 +95,7 @@ def test_cancel_endpoint_failed_when_registry_raises(monkeypatch):
     resp = client.post(
         "/internal/v1/agent/runs/run-fail/cancel",
         json={},
-        headers={"Authorization": "Bearer dev-token-not-secure"},
+        headers={"Authorization": "Bearer xihe-agent-test-token"},
     )
 
     assert resp.status_code == 500

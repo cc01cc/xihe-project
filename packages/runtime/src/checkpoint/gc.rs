@@ -3,6 +3,8 @@
 //! task-1263: moved verbatim out of `checkpoint.rs` (pure split, no behaviour change).
 
 use super::*;
+use crate::checkpoint_store::store::root_id_dir;
+use std::fs;
 
 impl ShadowGit {
     /// Resolve a slice ref to its commit; `None` when the ref does not exist.
@@ -178,29 +180,100 @@ impl ShadowGit {
         self.active_restore_locks.load(Ordering::SeqCst)
     }
 
-    /// Explicit cleanup (frozen plan B): delete the whole shadow repository of
-    /// one workspace. Serialized against capture and restore with fail-fast
-    /// locks (a busy workspace is rejected, never queued). Idempotent: a missing
-    /// shadow repo reports `removed=false`, and the next capture bootstraps a
-    /// fresh repository through the normal path.
-    pub async fn cleanup_workspace(&self, workspace_id: &str) -> Result<CleanupOutcome> {
-        let shadow = self.shadow_git_dir(workspace_id)?;
-        let Some(_capture_guard) = self.try_lock_capture(workspace_id) else {
-            return Err(CheckpointError::CleanupBusy(workspace_id.to_string()));
+    /// Explicit cleanup (frozen plan B): delete every declared root's shadow
+    /// repository plus its store sidecars (`slices`, `index/refs`,
+    /// `index/stat`). Manifests and blobs stay for the existing store GC.
+    ///
+    /// All locks are acquired before the first deletion, ordered by root id:
+    /// one workspace restore lock, then each root's capture lock, then the
+    /// store's cross-process per-root lease. Any busy lock rejects the whole
+    /// request (`CHECKPOINT_BUSY`) instead of deleting a subset. A missing
+    /// artifact is idempotent, and the next capture bootstraps a fresh shadow.
+    pub async fn cleanup_workspace(
+        &self,
+        workspace_id: &str,
+        root_ids: &[String],
+    ) -> Result<CleanupOutcome> {
+        validate_workspace_id(workspace_id)?;
+        let mut roots: Vec<String> = if root_ids.is_empty() {
+            vec![workspace_id.to_string()]
+        } else {
+            root_ids
+                .iter()
+                .filter(|root| !root.trim().is_empty())
+                .cloned()
+                .collect()
         };
+        if roots.is_empty() {
+            roots.push(workspace_id.to_string());
+        }
+        roots.sort_unstable();
+        roots.dedup();
+        for root in &roots {
+            validate_workspace_id(root)?;
+        }
+
         let Some(_restore_guard) = self.try_lock_restore(workspace_id) else {
             return Err(CheckpointError::CleanupBusy(workspace_id.to_string()));
         };
-        let removed = match tokio::fs::remove_dir_all(&shadow).await {
-            Ok(()) => true,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
-            Err(error) => return Err(CheckpointError::Io(error)),
-        };
+        let mut capture_guards = Vec::with_capacity(roots.len());
+        for root in &roots {
+            let Some(guard) = self.try_lock_capture(root) else {
+                return Err(CheckpointError::CleanupBusy(root.clone()));
+            };
+            capture_guards.push(guard);
+        }
+        let mut store_locks = Vec::new();
+        if let Some(store) = self.store.as_ref() {
+            for root in &roots {
+                match store.lock_root(root) {
+                    Ok(lock) => store_locks.push(lock),
+                    Err(StoreError::Busy { .. }) => {
+                        return Err(CheckpointError::CleanupBusy(root.clone()));
+                    }
+                    Err(error) => {
+                        return Err(CheckpointError::StoreFailure {
+                            reason: "STORE_CLEANUP_LOCK".to_string(),
+                            detail: error.to_string(),
+                        });
+                    }
+                }
+            }
+        }
+
+        let mut removed = false;
+        let mut bytes_freed = 0u64;
+        for root in &roots {
+            let mut paths = vec![self.shadow_git_dir(root)?];
+            if let Some(store) = self.store.as_ref() {
+                let root_dir = root_id_dir(root);
+                paths.push(store.root().join("slices").join(&root_dir));
+                paths.push(store.root().join("index").join("refs").join(&root_dir));
+                paths.push(
+                    store
+                        .root()
+                        .join("index")
+                        .join("stat")
+                        .join(format!("{root_dir}.json")),
+                );
+            }
+            for path in paths {
+                let (found, bytes) = remove_path_with_bytes(&path)?;
+                removed |= found;
+                bytes_freed = bytes_freed.saturating_add(bytes);
+            }
+        }
         info!(
             workspace_id,
-            removed, "shadow checkpoint repository cleaned"
+            roots = roots.len(),
+            removed,
+            bytes_freed,
+            "shadow/store checkpoint artifacts cleaned"
         );
-        Ok(CleanupOutcome { removed })
+        Ok(CleanupOutcome {
+            removed,
+            bytes_freed,
+        })
     }
 
     /// Per-workspace serialization seam for engine operations that are not
@@ -231,4 +304,40 @@ impl ShadowGit {
             Err(CheckpointError::GitUnavailable(capability.detail))
         }
     }
+}
+
+/// Recursively count bytes without following symlinks.
+fn path_bytes(path: &Path) -> u64 {
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(_) => return 0,
+    };
+    if metadata.file_type().is_dir() {
+        let mut total = 0u64;
+        if let Ok(entries) = fs::read_dir(path) {
+            for entry in entries.flatten() {
+                total = total.saturating_add(path_bytes(&entry.path()));
+            }
+        }
+        total
+    } else {
+        metadata.len()
+    }
+}
+
+/// Remove one file/directory tree (never following symlinks), returning whether
+/// it existed and how many bytes it occupied.
+fn remove_path_with_bytes(path: &Path) -> Result<(bool, u64)> {
+    let metadata = match fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok((false, 0)),
+        Err(error) => return Err(CheckpointError::Io(error)),
+    };
+    let bytes = path_bytes(path);
+    if metadata.file_type().is_dir() {
+        fs::remove_dir_all(path)?;
+    } else {
+        fs::remove_file(path)?;
+    }
+    Ok((true, bytes))
 }

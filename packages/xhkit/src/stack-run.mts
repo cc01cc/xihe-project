@@ -18,7 +18,17 @@ import { fstatSync } from "node:fs";
 import net from "node:net";
 import { dirname, join, relative, resolve } from "node:path";
 import { resolveHostRoot } from "./host-root.mts";
-import { isRestrictedServiceEnvKey } from "./lib/service-env.mts";
+import {
+  STACK_SERVICE_TOKEN_KEYS,
+  isRestrictedServiceEnvKey,
+  withoutStackTokenEnv,
+} from "./lib/service-env.mts";
+import {
+  describeStackSecrets,
+  loadOrCreateStackSecrets,
+  stackSecretEnvAll,
+  stackSecretEnvForTarget,
+} from "./lib/stack-secrets.mts";
 import {
   buildInfoPath,
   cpTargetDir,
@@ -311,13 +321,31 @@ try {
   process.exit(2);
 }
 
+// T3.1a A0: every entry that can spawn a service first materialises this
+// stack's secrets file. Read-only subcommands (ui-argv/ui-status/slots-json)
+// stay side-effect free; `env-json` reports metadata only, never values.
+const STACK_SECRET_TARGETS = new Set(["env-json", "cp", "agent", "runtime", "pg"]);
+let stackSecrets = null;
+if (STACK_SECRET_TARGETS.has(target)) {
+  try {
+    stackSecrets = loadOrCreateStackSecrets({
+      projectRoot,
+      stackId: derived.stackId,
+      env: process.env,
+    });
+  } catch (error) {
+    console.error(`[stack] ERROR: ${error.message}`);
+    process.exit(2);
+  }
+}
+
 // PLAN-0574 M4: `--set KEY=VALUE` bootstrap overrides. The base env (OS env +
 // derived stack defaults) is assembled first so the parser can tell launcher
 // derived connection URLs (re-pointed to the new port) from user-provided ones
 // (kept, with a warning). Every check runs before anything is launched; an
 // unsupported key/value/target combination exits without starting a process,
 // and error messages never echo the provided value.
-const baseEnv = { ...process.env, ...stackEnvDefaults(derived, process.env) };
+const baseEnv = withoutStackTokenEnv({ ...process.env, ...stackEnvDefaults(derived, process.env) });
 baseEnv.XIHE_INSTANCE_ID = stackInstanceId;
 applyDatabaseOverrideEnv(baseEnv, derived);
 if (derived.databaseSource === "env") {
@@ -360,7 +388,7 @@ try {
 
 if (target === "env-json") {
   const hostRootResolved = resolveStackHostRoot(derived);
-  const env = {
+  const env = withoutStackTokenEnv({
     ...stackEnvDefaults(derived, process.env),
     XIHE_WORKSPACE_HOST_ROOT: hostRootResolved,
     ...(cargoTargetDir ? { CARGO_TARGET_DIR: cargoTargetDir } : {}),
@@ -368,7 +396,7 @@ if (target === "env-json") {
     // (reset-admin.ps1, ops scripts) read the same picture the spawned CP will get.
     XIHE_SEED_ADMIN: process.env.XIHE_SEED_ADMIN === undefined ? "true" : process.env.XIHE_SEED_ADMIN,
     XIHE_INSTANCE_ID: stackInstanceId,
-  };
+  });
   applyDatabaseOverrideEnv(env, derived);
   // PLAN-0770：附上 dev 管理员凭据的来源元数据（**非密**：身份 / 层级 / 相对路径 / 布尔），
   // 让 `env-json` 的消费者（reset-admin.ps1、运维脚本）能一并回答「这套栈的钥匙从哪来」。
@@ -378,7 +406,15 @@ if (target === "env-json") {
     env: process.env,
     relative: (absolute) => relative(projectRoot, absolute).replace(/\\/g, "/"),
   });
-  process.stdout.write(`${JSON.stringify({ ...derived, env, hostRootResolved, cargoTargetDir: cargoTargetDir ?? null, devAdmin }, null, 2)}\n`);
+  process.stdout.write(`${JSON.stringify({
+    ...derived,
+    env,
+    hostRootResolved,
+    cargoTargetDir: cargoTargetDir ?? null,
+    devAdmin,
+    secretsFile: relative(projectRoot, stackSecrets.file).replace(/\\/g, "/"),
+    secrets: describeStackSecrets(stackSecrets),
+  }, null, 2)}\n`);
   process.exit(0);
 }
 
@@ -541,7 +577,10 @@ if (!factory) {
   process.exit(2);
 }
 
-const env = baseEnv;
+const env = {
+  ...withoutStackTokenEnv(baseEnv),
+  ...(stackSecrets ? stackSecretEnvForTarget(target, stackSecrets) : {}),
+};
 
 // CLI --set wins over the OS env and the derived stack defaults (priority:
 // CLI --set > OS env > .env chain > defaults). The value travels as the
@@ -563,7 +602,11 @@ for (const warning of setWarnings) {
 
 if (target === "agent" || target === "runtime") {
   for (const key of Object.keys(env)) {
-    if (isRestrictedServiceEnvKey(key)) delete env[key];
+    // The generic filter exists for provider keys and database credentials.
+    // The target-specific directional token was added by envForTarget above.
+    if (isRestrictedServiceEnvKey(key) && !STACK_SERVICE_TOKEN_KEYS.includes(key.toUpperCase())) {
+      delete env[key];
+    }
   }
 }
 
@@ -599,9 +642,13 @@ if (target === "ui") {
 // derived port. A stale container from another project on the same port would
 // otherwise silently serve the wrong database.
 if (target === "pg") {
+  // Compose interpolates every `:?must be set` key in the file before it
+  // selects a service, so the postgres-only invocation still needs all three
+  // keys present in its process env. They are not passed into the container.
+  const composeEnv = { ...env, ...(stackSecrets ? stackSecretEnvAll(stackSecrets) : {}) };
   const up = spawnSync("docker", ["compose", "up", "-d", "--wait", "postgres"], {
     cwd: projectRoot,
-    env,
+    env: composeEnv,
     stdio: "inherit",
     windowsHide: true,
   });
@@ -611,7 +658,7 @@ if (target === "pg") {
   }
   const container = spawnSync("docker", ["compose", "ps", "-q", "postgres"], {
     cwd: projectRoot,
-    env,
+    env: composeEnv,
     encoding: "utf8",
     windowsHide: true,
   });

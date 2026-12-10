@@ -35,7 +35,7 @@ class RuntimeExecutionClientTest {
         AtomicReference<String> auth = new AtomicReference<>();
         server.createContext("/", exchange -> {
             path.set(exchange.getRequestURI().getPath());
-            auth.set(exchange.getRequestHeaders().getFirst("Authorization"));
+            auth.set(exchange.getRequestHeaders().getFirst("X-Runtime-Inbound-Token"));
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status, bytes.length);
             try (OutputStream out = exchange.getResponseBody()) {

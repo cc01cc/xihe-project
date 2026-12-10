@@ -426,6 +426,7 @@ fn main() -> anyhow::Result<()> {
     // Tokio runtime starts so process-env writes stay on the main thread.
     let cli_overrides = dotenv_loader::parse_cli_overrides(&args).map_err(anyhow::Error::msg)?;
     dotenv_loader::load(&cli_overrides);
+    xihe_runtime::runtime_auth::validate_startup()?;
     // PLAN-0307 T3.4: reject dangerous factory defaults in prod (WARN in dev/test).
     xihe_runtime::security_defaults::enforce()?;
 

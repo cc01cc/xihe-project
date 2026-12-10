@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.headerDoesNotExist;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -25,7 +26,8 @@ class RuntimeContextSourceClientDirectoryTest {
         RuntimeContextSourceClient client = new RuntimeContextSourceClient(builder.build(), "http://runtime", "service-secret");
         server.expect(requestTo("http://runtime/internal/v1/runtime/workspaces/ws-1/files/list"))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(header("Authorization", "Bearer service-secret"))
+                .andExpect(header("X-Runtime-Inbound-Token", "service-secret"))
+                .andExpect(headerDoesNotExist("Authorization"))
                 .andExpect(content().json("{\"path\":\"src\"}"))
                 .andRespond(withSuccess("{\"entries\":[{\"name\":\"A.md\",\"path\":\"src/A.md\","
                         + "\"is_dir\":false,\"is_symlink\":false}]}", MediaType.APPLICATION_JSON));

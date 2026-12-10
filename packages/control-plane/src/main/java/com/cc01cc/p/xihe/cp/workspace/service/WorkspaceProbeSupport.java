@@ -131,7 +131,7 @@ public class WorkspaceProbeSupport {
         try {
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.setBearerAuth(s.serviceToken);
+            com.cc01cc.p.xihe.cp.runtime.RuntimeInboundAuth.apply(headers, s.runtimeInboundToken);
             Map<String, String> body = Map.of(
                     "storageMode", storageMode,
                     // task-1164: the Runtime's path grammar rejects the canonical drive root `c:`

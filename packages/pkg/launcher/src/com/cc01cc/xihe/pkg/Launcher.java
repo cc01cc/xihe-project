@@ -200,7 +200,7 @@ public final class Launcher {
      */
 
     /**
-     * The 10 properties {@code launcher.properties} must carry. Missing any of them used to flow
+     * The properties {@code launcher.properties} must carry. Missing any of them used to flow
      * into {@code ProcessBuilder.environment().putAll(...)}, which on this JDK does <b>not</b>
      * throw: the PLAN-0650 M0 probe showed the child receives the literal 4-character string
      * {@code null}. A secret of {@code null} is non-blank, so the CP's own prod validator reports
@@ -209,7 +209,12 @@ public final class Launcher {
     private static final List<String> REQUIRED_SECRET_KEYS = List.of(
             "pg.bootstrap.password", "pg.migrator.password", "pg.cp.password", "pg.backup.password",
             "jwt.secret", "credentials.key", "credentials.fingerprint.key",
-            "oauth.encryption.key", "service.token", "admin.password");
+            "oauth.encryption.key", "runtime.inbound.token", "runtime.service.token",
+            "agent.service.token", "admin.password");
+
+    /** T3.1a: the three directional tokens an older install must gain on first start. */
+    private static final List<String> DIRECTIONAL_SECRET_KEYS = List.of(
+            "runtime.inbound.token", "runtime.service.token", "agent.service.token");
 
     /** The five CP envs the prod validator requires, each paired with its launcher property. */
     private static final Map<String, String> SECURITY_ENV_SOURCES = new LinkedHashMap<>();
@@ -3245,6 +3250,12 @@ public final class Launcher {
             // inherited from %LOCALAPPDATA% would never be revisited — so the create-path hardening
             // would say nothing about the file this start is about to hand to the child.
             rehardenExistingSecrets(file, dir);
+            // T3.1a: an install upgraded from the single-token layout has no directional
+            // keys. Generate only the missing three, write back atomically, and leave the
+            // retired service.token alone (it is never mapped into the new keys).
+            if (ensureDirectionalSecrets(props)) {
+                persistSecretsUpdate(props, file);
+            }
             return props;
         }
         SecureRandom random = new SecureRandom();
@@ -3256,7 +3267,7 @@ public final class Launcher {
         props.setProperty("credentials.key", randomBase64(random, 32));
         props.setProperty("credentials.fingerprint.key", randomBase64(random, 32));
         props.setProperty("oauth.encryption.key", randomBase64(random, 32));
-        props.setProperty("service.token", randomToken(random, 40));
+        setDistinctDirectionalSecrets(props, random);
         // The CP seeds `admin@xihe.local` as the instance owner and assigns SUPER_ADMIN to it
         // (DataSeeder, enabled by XIHE_SEED_ADMIN=true in cpEnv — D-1818/task-205). Without this env the password would be a random
         // value that exists only as a hash — i.e. the instance owner could never log in and nobody
@@ -3280,11 +3291,73 @@ public final class Launcher {
             // this branch then reads it first. Same rule as the existing-file branch: a file whose
             // owner-only DACL was never re-proven is not read.
             rehardenExistingSecrets(file, dir);
+            if (ensureDirectionalSecrets(existing)) {
+                persistSecretsUpdate(existing, file);
+            }
             return existing;
         }
         writeAdminCredentials(adminUsername, adminPassword);
         writeFirstRunNote(adminUsername, adminPassword);
         return props;
+    }
+
+    /**
+     * T3.1a upgrade path: an existing install has no directional tokens. Generate only the
+     * missing three; the retired {@code service.token} is never copied into them.
+     */
+    private boolean ensureDirectionalSecrets(Properties props) {
+        SecureRandom random = new SecureRandom();
+        boolean changed = false;
+        for (String key : DIRECTIONAL_SECRET_KEYS) {
+            String value = props.getProperty(key); // launcher-secret-read-ok: directional supplement check
+            if (value == null || value.isBlank()) {
+                props.setProperty(key, newDistinctDirectionalSecret(props, random));
+                changed = true;
+            }
+        }
+        requireDistinctDirectionalSecrets(props);
+        return changed;
+    }
+
+    private void setDistinctDirectionalSecrets(Properties props, SecureRandom random) {
+        for (String key : DIRECTIONAL_SECRET_KEYS) {
+            props.setProperty(key, newDistinctDirectionalSecret(props, random));
+        }
+    }
+
+    private String newDistinctDirectionalSecret(Properties props, SecureRandom random) {
+        String candidate;
+        do {
+            candidate = randomToken(random, 40);
+        } while (isDirectionalSecretInUse(props, candidate));
+        return candidate;
+    }
+
+    private boolean isDirectionalSecretInUse(Properties props, String candidate) {
+        for (String key : DIRECTIONAL_SECRET_KEYS) {
+            String value = props.getProperty(key); // launcher-secret-read-ok: duplicate check
+            if (candidate.equals(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void requireDistinctDirectionalSecrets(Properties props) {
+        Set<String> seen = new HashSet<>();
+        for (String key : DIRECTIONAL_SECRET_KEYS) {
+            String value = props.getProperty(key); // launcher-secret-read-ok: distinctness check
+            if (value == null || value.isBlank()) {
+                continue;
+            }
+            if (!seen.add(value)) {
+                throw new LauncherException(
+                        CODE_SECRETS_MISSING + ": directional service tokens must be distinct",
+                        "secrets\\launcher.properties 里 runtime/agent 三把 token 重复；"
+                                + "从备份恢复该文件，不要手工复制同一把钥匙",
+                        true);
+            }
+        }
     }
 
     /**
@@ -3331,6 +3404,35 @@ public final class Launcher {
         verifyHardened(file);
         log("secrets: wrote " + file + " (" + props.size() + " keys, atomic move, owner-only ACL)");
         return true;
+    }
+
+    /**
+     * T3.1a supplement write: same hardening order as {@link #persistSecrets}, but the move
+     * replaces the existing file so an upgraded install gains the three missing keys.
+     */
+    private void persistSecretsUpdate(Properties props, Path file) throws IOException {
+        Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+        Files.deleteIfExists(tmp);
+        try (OutputStream out = Files.newOutputStream(tmp, StandardOpenOption.CREATE_NEW,
+                StandardOpenOption.WRITE)) {
+            props.store(out, "Xihe secrets (directional tokens supplemented, never leaves this machine)");
+            out.flush();
+        }
+        try {
+            hardenPermissions(tmp);
+            hardenPermissions(file.getParent());
+        } catch (LauncherException failure) {
+            Files.deleteIfExists(tmp);
+            throw failure;
+        }
+        try {
+            Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException unsupported) {
+            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING);
+        }
+        verifyHardened(file);
+        log("secrets: supplemented " + file + " (" + props.size()
+                + " keys, atomic replace, owner-only ACL)");
     }
 
     /**
@@ -4050,7 +4152,9 @@ public final class Launcher {
         int cpPort = ports.get("cp");
         int agentPort = ports.get("agent");
         int runtimePort = ports.get("runtime");
-        String token = requireSecret(secrets, "service.token");
+        String runtimeInboundToken = requireSecret(secrets, "runtime.inbound.token");
+        String runtimeServiceToken = requireSecret(secrets, "runtime.service.token");
+        String agentServiceToken = requireSecret(secrets, "agent.service.token");
         String cpUrl = "http://127.0.0.1:" + cpPort;
 
         Map<String, String> common = new LinkedHashMap<>();
@@ -4071,8 +4175,6 @@ public final class Launcher {
         common.put("XIHE_LOG_DIR", logsDir.toString());
         common.put("XIHE_CP_URL", cpUrl);
         common.put("XIHE_CP_BASE_URL", cpUrl);
-        common.put("XIHE_CP_API_TOKEN", token);
-        common.put("XIHE_AGENT_API_TOKEN", token);
         // task-2095: packaged instances own their browser trust boundary. The UI is served by the
         // CP on this same origin, so an explicit own-origin grant is enough for normal browser
         // use; another instance's origin (or an arbitrary localhost port) receives no grant.
@@ -4101,6 +4203,9 @@ public final class Launcher {
 
         Map<String, String> cpEnv = new LinkedHashMap<>(common);
         cpEnv.put("XIHE_CP_PORT", String.valueOf(cpPort));
+        cpEnv.put("XIHE_RUNTIME_INBOUND_TOKEN", runtimeInboundToken);
+        cpEnv.put("XIHE_RUNTIME_SERVICE_TOKEN", runtimeServiceToken);
+        cpEnv.put("XIHE_AGENT_API_TOKEN", agentServiceToken);
         cpEnv.put("SERVER_ADDRESS", "127.0.0.1");
         cpEnv.put("XIHE_LAUNCHER_JAR", appDir.resolve(LAUNCHER_JAR_NAME).toString());
         cpEnv.put("XIHE_INSTALL_DIR", installDir.toString());
@@ -4150,6 +4255,7 @@ public final class Launcher {
 
         Map<String, String> agentEnv = new LinkedHashMap<>(common);
         agentEnv.put("XIHE_AGENT_PORT", String.valueOf(agentPort));
+        agentEnv.put("XIHE_AGENT_API_TOKEN", agentServiceToken);
         services.put("agent", new ServiceSpec(
                 "agent",
                 appPayloadDir().resolve("agent").resolve("xihe-agent-onedir.exe"),
@@ -4162,6 +4268,8 @@ public final class Launcher {
 
         Map<String, String> runtimeEnv = new LinkedHashMap<>(common);
         runtimeEnv.put("XIHE_RUNTIME_PORT", String.valueOf(runtimePort));
+        runtimeEnv.put("XIHE_RUNTIME_INBOUND_TOKEN", runtimeInboundToken);
+        runtimeEnv.put("XIHE_RUNTIME_SERVICE_TOKEN", runtimeServiceToken);
         runtimeEnv.put("XIHE_CHANNEL_URL", cpUrl);
         runtimeEnv.put("XIHE_WORKSPACE_IMAGE", "xihe/workspace:latest");
         runtimeEnv.put("XIHE_WORKSPACE_HOST_ROOT", workspaces.toString());

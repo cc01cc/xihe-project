@@ -822,7 +822,22 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
 
     /** Cleans Runtime first, then physically removes the workspace projection rows. */
     public CleanupOutcome cleanup(String workspaceId) {
-        RuntimeCheckpointClient.CleanupResult result = runtime.cleanup(workspaceId);
+        List<String> rootIds;
+        try {
+            LinkedHashSet<String> declared = new LinkedHashSet<>();
+            declared.add(workspaceId);
+            declared.addAll(checkpoints.findDistinctRootIdsByWorkspaceId(workspaceId));
+            rootIds = declared.stream()
+                    .filter(root -> root != null && !root.isBlank())
+                    .sorted()
+                    .toList();
+        } catch (Exception e) {
+            logger.warn("[LIFECYCLE] service=cp event=run_checkpoint_cleanup_root_lookup_failed "
+                    + "workspaceId={} failureType={}", workspaceId, e.getClass().getName());
+            return new CleanupOutcome(Gate.UNAVAILABLE, "PROJECTION_LOOKUP_FAILED", false, 0,
+                    Map.of());
+        }
+        RuntimeCheckpointClient.CleanupResult result = runtime.cleanup(workspaceId, rootIds);
         if (result.outcome() == RuntimeCheckpointClient.Outcome.CLEANUP_BUSY) {
             return new CleanupOutcome(Gate.CLEANUP_BUSY, "CHECKPOINT_BUSY", false, 0,
                     result.problem());
@@ -836,8 +851,8 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
         try {
             int deletedRows = checkpoints.deleteByWorkspaceId(workspaceId);
             logger.info("[LIFECYCLE] service=cp event=run_checkpoint_cleanup_completed "
-                            + "workspaceId={} removed={} deletedRows={}",
-                    workspaceId, result.removed(), deletedRows);
+                            + "workspaceId={} removed={} deletedRows={} roots={}",
+                    workspaceId, result.removed(), deletedRows, rootIds.size());
             return new CleanupOutcome(Gate.OK, null, result.removed(), deletedRows, Map.of());
         } catch (Exception e) {
             logger.warn("[LIFECYCLE] service=cp event=run_checkpoint_cleanup_projection_failed "

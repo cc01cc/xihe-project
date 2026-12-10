@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.headerDoesNotExist;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
@@ -48,13 +49,15 @@ class RuntimeOutboundClientsTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo("http://runtime/internal/v1/runtime/workspaces/ws-1/files/read"))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(header("Authorization", "Bearer service-secret"))
+                .andExpect(header("X-Runtime-Inbound-Token", "service-secret"))
+                .andExpect(headerDoesNotExist("Authorization"))
                 .andExpect(content().json("{\"path\":\"README.md\"}"))
                 .andRespond(withSuccess("{\"content\":\"hello\"}", MediaType.APPLICATION_JSON));
         server.expect(requestTo(
                         "http://runtime/internal/v1/runtime/workspaces/ws-1/files/write/data.bin?rootId=root-1"))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(header("Authorization", "Bearer service-secret"))
+                .andExpect(header("X-Runtime-Inbound-Token", "service-secret"))
+                .andExpect(headerDoesNotExist("Authorization"))
                 .andExpect(header("Content-Type", MediaType.APPLICATION_OCTET_STREAM_VALUE))
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
         server.expect(requestTo("http://runtime/internal/v1/runtime/workspaces/ws-1/files/delete"))
@@ -80,13 +83,15 @@ class RuntimeOutboundClientsTest {
         String importPath = "/internal/v1/runtime/workspaces/" + record.getWorkspaceId() + "/imports";
         server.expect(requestTo("http://runtime" + importPath))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(header("Authorization", "Bearer service-secret"))
+                .andExpect(header("X-Runtime-Inbound-Token", "service-secret"))
+                .andExpect(headerDoesNotExist("Authorization"))
                 .andExpect(content().json("{\"importId\":\"" + record.getId()
                         + "\",\"sourcePath\":\"/source\",\"excludeRules\":[]}", true))
                 .andRespond(withSuccess("{\"state\":\"queued\"}", MediaType.APPLICATION_JSON));
         server.expect(requestTo("http://runtime" + importPath + "/" + record.getId()))
                 .andExpect(method(HttpMethod.GET))
-                .andExpect(header("Authorization", "Bearer service-secret"))
+                .andExpect(header("X-Runtime-Inbound-Token", "service-secret"))
+                .andExpect(headerDoesNotExist("Authorization"))
                 .andRespond(withSuccess("{\"state\":\"running\"}", MediaType.APPLICATION_JSON));
         RuntimeWorkspaceImportClient client = new RuntimeWorkspaceImportClient(
                 builder.build(), new tools.jackson.databind.ObjectMapper(),
@@ -105,12 +110,14 @@ class RuntimeOutboundClientsTest {
         server.expect(requestTo(
                         "http://runtime/internal/v1/runtime/workspaces/ws-1/imports/import-1/cancel"))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(header("Authorization", "Bearer service-secret"))
+                .andExpect(header("X-Runtime-Inbound-Token", "service-secret"))
+                .andExpect(headerDoesNotExist("Authorization"))
                 .andExpect(content().json("{}", true))
                 .andRespond(withSuccess("{\"state\":\"cancelled\"}", MediaType.APPLICATION_JSON));
         server.expect(requestTo("http://runtime/internal/v1/runtime/source-directory"))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(header("Authorization", "Bearer service-secret"))
+                .andExpect(header("X-Runtime-Inbound-Token", "service-secret"))
+                .andExpect(headerDoesNotExist("Authorization"))
                 .andExpect(content().json("{\"path\":\"C:/source\"}", true))
                 .andRespond(withSuccess(
                         "{\"entries\":[{\"name\":\"src\",\"isDirectory\":true}]}",
@@ -133,7 +140,8 @@ class RuntimeOutboundClientsTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo("http://runtime/internal/v1/runtime/workspaces/delete"))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(header("Authorization", "Bearer service-secret"))
+                .andExpect(header("X-Runtime-Inbound-Token", "service-secret"))
+                .andExpect(headerDoesNotExist("Authorization"))
                 .andExpect(header("Content-Type", MediaType.APPLICATION_JSON_VALUE))
                 .andExpect(content().json("{\"workspaceId\":\"ws-1\"}", true))
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));

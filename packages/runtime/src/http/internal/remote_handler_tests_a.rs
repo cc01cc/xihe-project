@@ -601,8 +601,8 @@
             .method(axum::http::Method::POST)
             .uri("/internal/v1/runtime/workspaces/delete")
             .header(
-                axum::http::header::AUTHORIZATION,
-                "Bearer dev-token-not-secure",
+                xihe_runtime::runtime_auth::INBOUND_HEADER,
+                xihe_runtime::runtime_auth::TEST_INBOUND_TOKEN,
             )
             .header(axum::http::header::CONTENT_TYPE, "application/json")
             .body(Body::from(

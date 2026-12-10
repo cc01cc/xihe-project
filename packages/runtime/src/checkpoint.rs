@@ -402,6 +402,10 @@ pub struct RetentionReport {
 pub struct CleanupOutcome {
     /// `true` when a shadow repository existed and was removed.
     pub removed: bool,
+    /// Bytes deleted across shadow repositories and store sidecars. Runtime logs
+    /// this diagnostic; it is deliberately not part of the HTTP wire (G0-18).
+    #[serde(skip)]
+    pub bytes_freed: u64,
 }
 
 /// One entry of the user repository's porcelain status (`GET .../git-status`).
