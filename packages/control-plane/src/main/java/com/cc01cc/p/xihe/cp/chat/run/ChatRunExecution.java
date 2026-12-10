@@ -225,20 +225,8 @@ final class ChatRunExecution {
                 // ask from any run whose Session has a human interaction surface.
                 c.diagnostics.putParentRunId(ctx.agentRequest, ctx.persistedRun.parentRunId());
                 ctx.agentRequest.put("stream", true);
-                if (ctx.continuationContext != null) {
-                    if (!ctx.continuationContext.checkpoint().equals(ctx.persistedRun.continuation())) {
-                        throw new IllegalStateException("Continuation dispatch event does not match ChatRun provenance");
-                    }
-                    Map<String, Object> continuation = new java.util.LinkedHashMap<>();
-                    continuation.put("mode", ctx.continuationContext.checkpoint().mode());
-                    continuation.put("sourceRunId", ctx.continuationContext.checkpoint().sourceRunId());
-                    continuation.put("continuationRunId", ctx.runId);
-                    continuation.put("lineageId", ctx.continuationContext.checkpoint().lineageId());
-                    continuation.put("threadId", ctx.continuationContext.checkpoint().threadId());
-                    continuation.put("checkpointId", ctx.continuationContext.checkpoint().checkpointId());
-                    continuation.put("eventSequence", ctx.continuationContext.checkpoint().eventSequence());
-                    continuation.put("branchId", ctx.continuationContext.checkpoint().branchId());
-                    continuation.put("completedToolCallIds", ctx.continuationContext.completedToolCallIds());
+                Map<String, Object> continuation = ChatRunAgentContinuation.build(ctx);
+                if (continuation != null) {
                     ctx.agentRequest.put("continuation", continuation);
                 }
                 if (ctx.effectiveProvider != null && !ctx.effectiveProvider.isBlank()) {

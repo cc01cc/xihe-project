@@ -5,8 +5,10 @@ import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -90,10 +92,108 @@ public class SpawnChildJoinProjection {
         if (childRunId == null || childRunId.isBlank()) {
             return 0;
         }
+        // task-2279: this compatibility entry never overwrites the summary written by the
+        // terminal transaction. Rows already settled by settleTerminal are a strict no-op.
         return jdbcTemplate.update("UPDATE chat_run_child_joins "
-                        + "SET state = 'joined', terminal_status = ?, joined_at = now() "
+                        + "SET state = 'joined', terminal_status = ?, "
+                        + "child_terminal_state = COALESCE(child_terminal_state, ?), joined_at = now() "
                         + "WHERE child_run_id = ? AND state = 'waiting'",
-                terminalStatus, UUID.fromString(childRunId));
+                terminalStatus, terminalStatus, UUID.fromString(childRunId));
+    }
+
+    /**
+     * task-2279: same-transaction child terminal projection. The caller is the single terminal
+     * choke point, so the sanitized summary and the joined state commit or roll back together.
+     */
+    public int settleTerminal(String childRunId, String assistantMessageId,
+                              String terminalState, String errorCode) {
+        if (childRunId == null || childRunId.isBlank()) {
+            return 0;
+        }
+        UUID child = UUID.fromString(childRunId);
+        String content = assistantContent(child, assistantMessageId);
+        SpawnJoinChildResult.Summary summary = SpawnJoinChildResult.summarize(content);
+        String normalizedErrorCode = SpawnJoinChildResult.normalizeErrorCode(errorCode);
+        return jdbcTemplate.update("UPDATE chat_run_child_joins "
+                        + "SET state = 'joined', terminal_status = ?, child_terminal_state = ?, "
+                        + "child_summary = ?, child_error_code = ?, child_summary_truncated = ?, "
+                        + "joined_at = now() "
+                        + "WHERE child_run_id = ? AND state = 'waiting'",
+                terminalState, terminalState, summary.text(), normalizedErrorCode,
+                summary.truncated(), child);
+    }
+
+    /**
+     * task-2279: one stable childResults list for the parent wakeup.
+     *
+     * <p>Every join row is included even when its projection still says {@code waiting}: an event
+     * can be lost, but the child row itself is the terminal truth. A child that is not terminal,
+     * a missing identity field, an unknown spawn toolCallId or a duplicate child run fails closed.
+     * Legacy rows without the new columns fall back to {@code terminal_status}/{@code child status}
+     * and an empty summary.</p>
+     */
+    public List<SpawnJoinChildResult> childResultsForParent(UUID parentRunId) {
+        if (parentRunId == null) {
+            throw new SpawnJoinChildResult.SpawnJoinValidationException("parent run id is missing");
+        }
+        List<ChildJoinRow> rows = jdbcTemplate.query("SELECT j.tool_call_id::text AS tool_call_id, "
+                        + "c.session_id::text AS child_session_id, j.child_run_id::text AS child_run_id, "
+                        + "j.child_terminal_state, j.terminal_status, c.status AS child_status, "
+                        + "j.child_summary, j.child_error_code, j.child_summary_truncated "
+                        + "FROM chat_run_child_joins j JOIN chat_runs c ON c.id = j.child_run_id "
+                        + "WHERE j.parent_run_id = ? "
+                        + "ORDER BY j.created_at, j.tool_call_id",
+                (rs, rowNum) -> new ChildJoinRow(
+                        rs.getString("tool_call_id"),
+                        rs.getString("child_session_id"),
+                        rs.getString("child_run_id"),
+                        rs.getString("child_terminal_state"),
+                        rs.getString("terminal_status"),
+                        rs.getString("child_status"),
+                        rs.getString("child_summary"),
+                        rs.getString("child_error_code"),
+                        rs.getBoolean("child_summary_truncated")),
+                parentRunId);
+        if (rows.isEmpty()) {
+            throw new SpawnJoinChildResult.SpawnJoinValidationException("parent has no child join projection");
+        }
+        Set<String> knownToolCallIds = new HashSet<>(jdbcTemplate.queryForList(
+                "SELECT tool_call_id::text FROM mcp_invocations "
+                        + "WHERE run_id = ? AND source = 'agent' AND tool_name = 'spawn_agent'",
+                String.class, parentRunId));
+        List<SpawnJoinChildResult> results = rows.stream()
+                .map(row -> new SpawnJoinChildResult(
+                        row.toolCallId(),
+                        row.childSessionId(),
+                        row.childRunId(),
+                        row.terminalState(),
+                        row.summary(),
+                        row.errorCode(),
+                        row.truncated()))
+                .toList();
+        return SpawnJoinChildResult.validateForParent(results, knownToolCallIds);
+    }
+
+    private String assistantContent(UUID childRunId, String assistantMessageId) {
+        if (assistantMessageId != null && !assistantMessageId.isBlank()) {
+            try {
+                List<String> content = jdbcTemplate.query(
+                        "SELECT content FROM messages WHERE id = ?",
+                        (rs, rowNum) -> rs.getString("content"),
+                        UUID.fromString(assistantMessageId));
+                if (!content.isEmpty()) {
+                    return content.getFirst();
+                }
+            } catch (IllegalArgumentException invalidMessageId) {
+                // Fall through to the run-scoped read: the pointer is not trusted input.
+            }
+        }
+        List<String> content = jdbcTemplate.query(
+                "SELECT content FROM messages WHERE run_id = ? AND role = 'ASSISTANT' "
+                        + "ORDER BY created_at DESC, id DESC LIMIT 1",
+                (rs, rowNum) -> rs.getString("content"),
+                childRunId);
+        return content.isEmpty() ? null : content.getFirst();
     }
 
     /**
@@ -120,5 +220,17 @@ public class SpawnChildJoinProjection {
                 parentRunId, TERMINAL_STATUSES.get(0), TERMINAL_STATUSES.get(1),
                 TERMINAL_STATUSES.get(2), TERMINAL_STATUSES.get(3), TERMINAL_STATUSES.get(4));
         return updated == 1;
+    }
+
+    private record ChildJoinRow(String toolCallId, String childSessionId, String childRunId,
+                                String childTerminalState, String terminalStatus, String childStatus,
+                                String summary, String errorCode, boolean truncated) {
+        private String terminalState() {
+            String state = childTerminalState != null ? childTerminalState : terminalStatus;
+            if (state == null) {
+                state = childStatus;
+            }
+            return state;
+        }
     }
 }

@@ -189,6 +189,21 @@ class ChatRunRecoveryServiceTest {
     }
 
     @Test
+    void recoveryNeverBuriesQueuedSpawnJoinParent() {
+        // task-2279: queued + durable child join is rearmed by ChatRunDispatchRecoveryService.
+        ChatRun parkedParent = runWithStatus("queued");
+        SpawnChildJoinProjection joins = mock(SpawnChildJoinProjection.class);
+        when(joins.hasProjection(UUID.fromString(RUN_ID))).thenReturn(true);
+        ReflectionTestUtils.setField(service, "spawnChildJoins", joins);
+        when(chatRunRepository.findRecoverableRuns(any())).thenReturn(List.of(parkedParent));
+
+        service.reconcileOnStartup();
+
+        assertEquals("queued", parkedParent.getStatus());
+        verify(terminalService, never()).terminalize(any());
+    }
+
+    @Test
     void recoverySettlesDispatchingApprovalToDispatchUnknownForExplicitRetry() {
         // G3-a C5: a dispatching approval across the restart has an unknowable dispatch
         // outcome (and the full decision body is not durable) — settle to dispatch_unknown

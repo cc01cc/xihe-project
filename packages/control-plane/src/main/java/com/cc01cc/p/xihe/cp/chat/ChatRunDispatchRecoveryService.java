@@ -56,6 +56,10 @@ public class ChatRunDispatchRecoveryService {
     private final ChatRunDispatchQueueService dispatchQueueService;
     private final ChatRunDispatchDrainService drainService;
 
+    /** task-2279: rebuild a queued parent from its durable child join projection. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SpawnChildJoinProjection spawnChildJoins;
+
     public ChatRunDispatchRecoveryService(ChatRunRepository runs,
                                           UserQuestionRepository questions,
                                           RunDispatchQueue queue,
@@ -83,6 +87,11 @@ public class ChatRunDispatchRecoveryService {
                         .findFirstByRunIdAndStateOrderByCreatedAtDescIdDesc(
                                 run.getId(), UserQuestion.STATE_ANSWERED);
                 if (answered.isEmpty()) {
+                    // task-2279: queued parent with every child settled is rearmed, not swept.
+                    if (rebuildSpawnJoin(run)) {
+                        sessions.add(run.getSessionId());
+                        rebuilt++;
+                    }
                     // transport-queued 或死项：维持既有清扫路径，本类不扩权。
                     continue;
                 }
@@ -117,5 +126,37 @@ public class ChatRunDispatchRecoveryService {
         }
         logger.info("[LIFECYCLE] service=cp event=chat_run_dispatch_replay_completed rebuilt={} sessions={}",
                 rebuilt, sessions.size());
+    }
+
+    private boolean rebuildSpawnJoin(ChatRun run) {
+        if (spawnChildJoins == null || !spawnChildJoins.hasProjection(run.getId())
+                || spawnChildJoins.hasLiveChildren(run.getId())) {
+            return false;
+        }
+        if (queue.isParked(run.getSessionId(), run.getId().toString())) {
+            // The wakeup listener may have already parked this exact entry after commit.
+            return false;
+        }
+        List<SpawnJoinChildResult> childResults;
+        try {
+            childResults = spawnChildJoins.childResultsForParent(run.getId());
+        } catch (RuntimeException invalidJoin) {
+            logger.error("[LIFECYCLE] service=cp event=chat_run_spawn_join_rebuild_failed "
+                            + "runId={} sessionId={} reason={}",
+                    run.getId(), run.getSessionId(), invalidJoin.getMessage());
+            return false;
+        }
+        if (!dispatchQueueService.renewParkedLease(run.getId().toString())) {
+            logger.info("[LIFECYCLE] service=cp event=chat_run_dispatch_rebuild_skipped "
+                    + "runId={} reason=not_queued_anymore", run.getId());
+            return false;
+        }
+        queue.park(new RunDispatchQueue.Entry(run.getId().toString(), run.getSessionId(),
+                Instant.now(), new RunDispatchQueue.SpawnJoinResume(
+                        run.getId().toString(), run.getSessionId(), childResults)));
+        logger.info("[LIFECYCLE] service=cp event=chat_run_spawn_join_rebuilt sessionId={} "
+                        + "runId={} childResults={}",
+                run.getSessionId(), run.getId(), childResults.size());
+        return true;
     }
 }

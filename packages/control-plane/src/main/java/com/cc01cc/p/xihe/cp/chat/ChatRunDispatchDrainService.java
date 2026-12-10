@@ -37,17 +37,20 @@ public class ChatRunDispatchDrainService {
     private final ChatRunDispatchQueueService dispatchQueueService;
     private final ApprovalService approvalService;
     private final TaskScheduler taskScheduler;
+    private final ChatController chatController;
 
     public ChatRunDispatchDrainService(SessionRunConcurrencyGate gate,
                                        RunDispatchQueue queue,
                                        ChatRunDispatchQueueService dispatchQueueService,
                                        ApprovalService approvalService,
-                                       TaskScheduler taskScheduler) {
+                                       TaskScheduler taskScheduler,
+                                       ChatController chatController) {
         this.gate = gate;
         this.queue = queue;
         this.dispatchQueueService = dispatchQueueService;
         this.approvalService = approvalService;
         this.taskScheduler = taskScheduler;
+        this.chatController = chatController;
     }
 
     @EventListener
@@ -102,8 +105,35 @@ public class ChatRunDispatchDrainService {
             case RunDispatchQueue.ApprovalResume payload ->
                     approvalService.replayQueuedDecision(payload.requestId(), payload.userId(),
                             payload.workspaceId(), payload.decision());
+            case RunDispatchQueue.SpawnJoinResume payload -> dispatchSpawnJoin(payload);
             default -> logger.warn("[LIFECYCLE] service=cp event=chat_run_queue_unknown_payload "
                     + "runId={} payloadType={}", entry.runId(), entry.payload().getClass().getSimpleName());
         }
+    }
+
+    private void dispatchSpawnJoin(RunDispatchQueue.SpawnJoinResume payload) {
+        ChatController.DispatchOutcome outcome = chatController.dispatchSpawnJoinResume(payload);
+        if (outcome.dispatched()) {
+            return;
+        }
+        if (retryableSpawnJoinRefusal(outcome.reason())) {
+            // The parent is durably queued; repark so the next terminal event and the bounded
+            // retry can hand it off once the checkpoint/lease is available.
+            throw new IllegalStateException("spawn_join_dispatch_refused:" + outcome.reason());
+        }
+        // A stale/duplicate entry must not spin forever: the row keeps its queued fact, and
+        // reconciliation owns the terminal decision if it can never be dispatched.
+        logger.error("[LIFECYCLE] service=cp event=chat_run_spawn_join_dispatch_refused "
+                        + "sessionId={} runId={} reason={}",
+                payload.sessionId(), payload.runId(), outcome.reason());
+    }
+
+    private static boolean retryableSpawnJoinRefusal(String reason) {
+        return reason.startsWith("checkpoint_unavailable")
+                || reason.startsWith("checkpoint_missing")
+                || reason.startsWith("checkpoint_stale")
+                || reason.startsWith("lease_not_acquired")
+                || reason.startsWith("status_not_dispatchable:awaiting_child")
+                || reason.startsWith("handoff_failed");
     }
 }

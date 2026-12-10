@@ -18,7 +18,6 @@ import org.springframework.http.HttpStatus;
 /** Split out of ChatController (task-1265); reaches the controller through {@code c}. */
 class ChatRunLifecycle {
     private final ChatController c;
-
     ChatRunLifecycle(ChatController c) {
         this.c = c;
     }

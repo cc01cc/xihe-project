@@ -994,6 +994,13 @@ SessionRunSummary:
     sessionId:
       type: string
       format: uuid
+    parentRunId:
+      type:
+        - string
+        - "null"
+      format: uuid
+      readOnly: true
+      description: Parent Run that spawned or woke this Run; null for root Runs
     origin:
       type: string
       enum:

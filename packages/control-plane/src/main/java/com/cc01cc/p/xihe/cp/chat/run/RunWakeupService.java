@@ -1,5 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
+import jakarta.persistence.EntityManager;
 import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
 import org.slf4j.Logger;
@@ -10,7 +11,10 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -53,6 +57,17 @@ public class RunWakeupService {
      */
     @Autowired(required = false)
     private SpawnChildJoinProjection childJoins;
+
+    /**
+     * task-2279: the existing spawn/continuation queue is the dispatch handoff. Optional so the
+     * historical two-argument unit seam still constructs; production always supplies it.
+     */
+    @Autowired(required = false)
+    private RunDispatchQueue dispatchQueue;
+
+    /** The wake CAS is native SQL; the cached parent entity must not shadow the committed status. */
+    @Autowired(required = false)
+    private EntityManager entityManager;
 
     public RunWakeupService(ChatRunRepository chatRuns, ApplicationEventPublisher eventPublisher) {
         this.chatRuns = chatRuns;
@@ -163,11 +178,24 @@ public class RunWakeupService {
             if (childJoins.hasLiveChildren(parent.getId())) {
                 return WakeOutcome.STILL_WAITING;
             }
+            List<SpawnJoinChildResult> childResults;
+            try {
+                childResults = childJoins.childResultsForParent(parent.getId());
+            } catch (RuntimeException invalidJoin) {
+                // Fail closed: never dispatch a parent with a malformed/unknown/duplicated child
+                // result. The parent stays awaiting_child so an operator can repair the fact.
+                logger.error("[LIFECYCLE] service=cp event=spawn_join_invalid parentRunId={} reason={}",
+                        parent.getId(), invalidJoin.getMessage());
+                return WakeOutcome.NO_WAKEUP;
+            }
             String toolCallId = parent.getAwaitingChildToolCallId();
             if (!childJoins.claimLastChildWake(parent.getId())) {
                 return WakeOutcome.NO_WAKEUP;
             }
-            announceWoken(parent, toolCallId);
+            if (entityManager != null) {
+                entityManager.clear();
+            }
+            parkThenAnnounce(parent, toolCallId, childResults);
             return WakeOutcome.WOKEN;
         }
         /*
@@ -196,6 +224,38 @@ public class RunWakeupService {
 
         announceWoken(locked, toolCallId);
         return WakeOutcome.WOKEN;
+    }
+
+    /**
+     * Park only after the status transaction commits, then publish the queued event that drains
+     * the queue. Publishing before parking would let the synchronous drain observe an empty queue.
+     */
+    private void parkThenAnnounce(ChatRun parent, String toolCallId,
+                                  List<SpawnJoinChildResult> childResults) {
+        String runId = parent.getId().toString();
+        String sessionId = parent.getSessionId();
+        Runnable action = () -> {
+            if (dispatchQueue != null) {
+                boolean parked = dispatchQueue.parkIfAbsent(new RunDispatchQueue.Entry(
+                        runId, sessionId, Instant.now(),
+                        new RunDispatchQueue.SpawnJoinResume(runId, sessionId, childResults)));
+                logger.info("[LIFECYCLE] service=cp event=spawn_join_queued runId={} sessionId={} "
+                                + "childResults={} parked={}",
+                        runId, sessionId, childResults.size(), parked);
+            }
+            announceWoken(parent, toolCallId);
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            action.run();
+                        }
+                    });
+        } else {
+            action.run();
+        }
     }
 
     private void announceWoken(ChatRun run, String toolCallId) {

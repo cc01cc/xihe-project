@@ -41,10 +41,15 @@ class ChatRunDispatchRecoveryServiceTest {
             Mockito.mock(ChatRunDispatchQueueService.class);
     private final ChatRunDispatchDrainService drainService =
             Mockito.mock(ChatRunDispatchDrainService.class);
+    private final SpawnChildJoinProjection spawnChildJoins =
+            Mockito.mock(SpawnChildJoinProjection.class);
 
     private ChatRunDispatchRecoveryService service() {
-        return new ChatRunDispatchRecoveryService(runs, questions, queue,
-                dispatchQueueService, drainService);
+        ChatRunDispatchRecoveryService service = new ChatRunDispatchRecoveryService(
+                runs, questions, queue, dispatchQueueService, drainService);
+        org.springframework.test.util.ReflectionTestUtils.setField(
+                service, "spawnChildJoins", spawnChildJoins);
+        return service;
     }
 
     private ChatRun queuedRun() {
@@ -105,6 +110,32 @@ class ChatRunDispatchRecoveryServiceTest {
 
         assertFalse(queue.isParked(SESSION, RUN_ID));
         verify(drainService, never()).drain(anyString());
+    }
+
+    @Test
+    void queuedSpawnJoinParentIsRebuiltWithChildResultsAndDrained() {
+        // task-2279: restart rearm reads the durable join, not a lost in-memory event.
+        UUID run = UUID.fromString(RUN_ID);
+        SpawnJoinChildResult child = new SpawnJoinChildResult(
+                "44444444-4444-4444-8444-444444444444", SESSION, RUN_ID,
+                "succeeded", "child summary", null, false);
+        when(runs.findByStatus("queued")).thenReturn(List.of(queuedRun()));
+        when(questions.findFirstByRunIdAndStateOrderByCreatedAtDescIdDesc(
+                any(UUID.class), eq(UserQuestion.STATE_ANSWERED)))
+                .thenReturn(Optional.empty());
+        when(spawnChildJoins.hasProjection(run)).thenReturn(true);
+        when(spawnChildJoins.hasLiveChildren(run)).thenReturn(false);
+        when(spawnChildJoins.childResultsForParent(run)).thenReturn(List.of(child));
+        when(dispatchQueueService.renewParkedLease(RUN_ID)).thenReturn(true);
+
+        service().replayParkedAnswersOnStartup();
+
+        assertTrue(queue.isParked(SESSION, RUN_ID));
+        RunDispatchQueue.Entry entry = queue.pollFirst(SESSION);
+        assertTrue(entry.payload() instanceof RunDispatchQueue.SpawnJoinResume);
+        assertEquals(List.of(child),
+                ((RunDispatchQueue.SpawnJoinResume) entry.payload()).childResults());
+        verify(drainService).drain(SESSION);
     }
 
     @Test

@@ -179,6 +179,13 @@ public class ChatRunTerminalService {
     private final TriggerEventPublisher triggerEvents;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher; private final com.cc01cc.p.xihe.cp.auth.AgentRunTokenService agentRunTokens;
 
+    /**
+     * task-2279: optional so the large historical constructor surface in tests stays valid.
+     * Production always supplies it; without it the terminal write is unchanged.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SpawnChildJoinProjection childJoins;
+
     public ChatRunTerminalService(
             DbLockTimeout dbLockTimeout,
             @Value("${spring.datasource.url:}") String datasourceUrl,
@@ -283,6 +290,12 @@ public class ChatRunTerminalService {
             return new TerminalResult(Outcome.LOST, run.getStatus());
         }
         entityManager.refresh(run); agentRunTokens.revokeForRun(runId);
+        // task-2279: the child summary/error/state belongs to the SAME terminal transaction as
+        // the ChatRun transition. A lost after-commit event can no longer erase a child result.
+        if (childJoins != null) {
+            childJoins.settleTerminal(runId.toString(), run.getAssistantMessageId(),
+                    request.status(), request.errorCode());
+        }
         publishChatRunTerminal(run, session, terminalAt);
 
         // PLAN-0670 M2c / BL-293: persist the inbound truncation marker that CP already relayed to

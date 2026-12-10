@@ -43,8 +43,20 @@ public class RunDispatchQueue {
             implements ResumePayload {
     }
 
-    /** 恢复动作的两型并集；排水时按型分派。 */
-    public sealed interface ResumePayload permits QuestionResume, ApprovalResume {
+    /**
+     * task-2279: a parent Run woken by the last child terminal. The child results are the
+     * continuation side channel; no placeholder CP context event is written.
+     */
+    public record SpawnJoinResume(String runId, String sessionId,
+                                  List<SpawnJoinChildResult> childResults)
+            implements ResumePayload {
+        public SpawnJoinResume {
+            childResults = childResults == null ? List.of() : List.copyOf(childResults);
+        }
+    }
+
+    /** 恢复动作的类型并集；排水时按型分派。 */
+    public sealed interface ResumePayload permits QuestionResume, ApprovalResume, SpawnJoinResume {
     }
 
     /** 一个排队项。position 不入对象 —— 顺序以 deque 位置为准。 */
@@ -57,6 +69,22 @@ public class RunDispatchQueue {
     /** 队尾入列（FIFO）。 */
     public void park(Entry entry) {
         bySession.computeIfAbsent(entry.sessionId(), ignored -> new ConcurrentLinkedDeque<>()).addLast(entry);
+    }
+
+    /**
+     * task-2279: wakeup and startup rebuild can both observe the same durable join fact. Only one
+     * in-memory entry per Run is allowed; the second observation is a no-op.
+     */
+    public boolean parkIfAbsent(Entry entry) {
+        for (ConcurrentLinkedDeque<Entry> deque : bySession.values()) {
+            for (Entry parked : deque) {
+                if (parked.runId().equals(entry.runId())) {
+                    return false;
+                }
+            }
+        }
+        park(entry);
+        return true;
     }
 
     /** 弹出队头；空队列返回 {@code null}。 */

@@ -45,11 +45,13 @@ class ChatRunDispatchDrainServiceTest {
             Mockito.mock(ChatRunDispatchQueueService.class);
     private final ApprovalService approvalService = Mockito.mock(ApprovalService.class);
     private final TaskScheduler taskScheduler = Mockito.mock(TaskScheduler.class);
+    private final ChatController chatController = Mockito.mock(ChatController.class);
 
     private ChatRunDispatchDrainService drain() {
         SessionRunConcurrencyGate gate = new SessionRunConcurrencyGate(
                 runs, questions, approvals, queue, config);
-        return new ChatRunDispatchDrainService(gate, queue, queueService, approvalService, taskScheduler);
+        return new ChatRunDispatchDrainService(
+                gate, queue, queueService, approvalService, taskScheduler, chatController);
     }
 
     private void cap(String value) {
@@ -192,5 +194,40 @@ class ChatRunDispatchDrainServiceTest {
         assertEquals(0, queue.parkedCount(SESSION), "the terminal event is the drain trigger");
         assertFalse(queue.isParked(SESSION, RUN_A));
         assertTrue(Mockito.mockingDetails(queueService).getInvocations().size() >= 1);
+    }
+
+    @Test
+    void spawnJoinCheckpointRefusalStaysParkedForRetry() {
+        cap("2");
+        nonTerminal(run(RUN_A, "queued"));
+        queue.park(spawnJoinEntry());
+        when(chatController.dispatchSpawnJoinResume(any()))
+                .thenReturn(ChatController.DispatchOutcome.refused("checkpoint_missing"));
+
+        drain().drain(SESSION);
+
+        assertTrue(queue.isParked(SESSION, RUN_A), "a missing checkpoint is transient, not a lost wakeup");
+        Mockito.verify(taskScheduler).schedule(any(Runnable.class), any(Instant.class));
+    }
+
+    @Test
+    void spawnJoinPermanentRefusalDropsTheStaleEntry() {
+        cap("2");
+        nonTerminal(run(RUN_A, "queued"));
+        queue.park(spawnJoinEntry());
+        when(chatController.dispatchSpawnJoinResume(any()))
+                .thenReturn(ChatController.DispatchOutcome.refused("run_missing"));
+
+        drain().drain(SESSION);
+
+        assertFalse(queue.isParked(SESSION, RUN_A), "a dead run must not spin the retry loop");
+    }
+
+    private RunDispatchQueue.Entry spawnJoinEntry() {
+        SpawnJoinChildResult child = new SpawnJoinChildResult(
+                "55555555-5555-4555-8555-555555555555", SESSION, RUN_A,
+                "succeeded", "child", null, false);
+        return new RunDispatchQueue.Entry(RUN_A, SESSION, Instant.now(),
+                new RunDispatchQueue.SpawnJoinResume(RUN_A, SESSION, List.of(child)));
     }
 }

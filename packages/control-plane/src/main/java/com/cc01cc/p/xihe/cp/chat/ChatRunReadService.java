@@ -271,6 +271,7 @@ public class ChatRunReadService {
             item.put("runId", run.getId().toString());
             item.put("sessionId", run.getSessionId());
             item.put("origin", run.getOrigin());
+            item.put("parentRunId", run.getParentRunId());
             item.put("status", run.getStatus());
             item.put("terminalOutcome", run.getTerminalOutcome());
             item.put("errorCode", run.getErrorCode());

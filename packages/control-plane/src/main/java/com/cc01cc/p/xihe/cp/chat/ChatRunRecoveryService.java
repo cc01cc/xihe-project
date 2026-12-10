@@ -59,6 +59,13 @@ public class ChatRunRecoveryService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private RunWakeupService runWakeupService;
 
+    /**
+     * task-2279: a queued parent with a durable spawn join is rearmed by
+     * {@link ChatRunDispatchRecoveryService}; it must never be buried as CP_RESTARTED.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SpawnChildJoinProjection spawnChildJoins;
+
     public ChatRunRecoveryService(ChatRunRepository chatRunRepository,
                                   ChatApprovalRepository approvalRepository,
                                   UserQuestionRepository questionRepository,
@@ -88,6 +95,10 @@ public class ChatRunRecoveryService {
                 // every awaiting_child parent; this filter keeps the ambiguous-settle branch from
                 // ever terminalizing one, even if the shared constant is widened later.
                 .filter(run -> !RunWakeupService.AWAITING_CHILD_STATUS.equals(run.getStatus()))
+                // task-2279: queued is not "unrecoverable" when the durable child join says all
+                // children are settled. The LOWEST-precedence recovery listener rebuilds the
+                // dispatch entry; this pass must leave the row alone.
+                .filter(run -> !isRearmableSpawnJoin(run))
                 .toList();
         if (recoverable.isEmpty()) {
             logger.info("[LIFECYCLE] service=cp event=chat_run_recovery_completed recovered=0 ambiguous=0 "
@@ -276,6 +287,12 @@ public class ChatRunRecoveryService {
     private boolean hasReplayableParkedAnswer(ChatRun run) {
         return "queued".equals(run.getStatus())
                 && questionRepository.existsByRunIdAndState(run.getId(), UserQuestion.STATE_ANSWERED);
+    }
+
+    private boolean isRearmableSpawnJoin(ChatRun run) {
+        return "queued".equals(run.getStatus())
+                && spawnChildJoins != null
+                && spawnChildJoins.hasProjection(run.getId());
     }
 
     /** G3-a C5: settle approvals left dispatching by the restart to the explicit-retry state. */

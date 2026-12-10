@@ -73,6 +73,12 @@ public class ChatController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.chat.service.SessionGrantService>
             sessionGrantService;
+    /**
+     * task-2279: spawn-join resume reads the parent Run's latest safe checkpoint. Optional only
+     * because unit tests build this controller without Spring.
+     */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    com.cc01cc.p.xihe.cp.checkpoint.AgentGraphCheckpointService agentGraphCheckpoints;
     final com.cc01cc.p.xihe.cp.mcp.McpRelayToolRecorder mcpRelayToolRecorder;
     final com.cc01cc.p.xihe.cp.mcp.McpToolTimeoutService mcpToolTimeoutService;
     final com.cc01cc.p.xihe.cp.timeout.ToolTimeoutPolicy toolTimeoutPolicy;
@@ -115,6 +121,7 @@ public class ChatController {
     final ChatFollowUpDispatch followUpDispatch;
     final ChatRunQueries queries;
     final ChatRunExecution execution;
+    final SpawnJoinDispatch spawnJoinDispatch;
     final ChatRunStream stream;
     final ChatRunApproval approval;
     final ChatRunSupport support;
@@ -195,6 +202,7 @@ public class ChatController {
         this.followUpDispatch = new ChatFollowUpDispatch(this);
         this.queries = new ChatRunQueries(this);
         this.execution = new ChatRunExecution(this);
+        this.spawnJoinDispatch = new SpawnJoinDispatch(this);
         this.stream = new ChatRunStream(this);
         this.approval = new ChatRunApproval(this);
         this.support = new ChatRunSupport(this);
@@ -375,6 +383,11 @@ public class ChatController {
 
     DispatchOutcome dispatchSpawnRunDetailed(String runId) {
         return lifecycle.dispatchSpawnRunDetailed(runId);
+    }
+
+    /** task-2279: dispatch a parent Run parked by the spawn/join wakeup. */
+    DispatchOutcome dispatchSpawnJoinResume(RunDispatchQueue.SpawnJoinResume payload) {
+        return spawnJoinDispatch.dispatch(payload);
     }
 
     public boolean dispatchScheduledRun(String runId) {

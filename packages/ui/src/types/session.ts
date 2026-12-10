@@ -101,6 +101,7 @@ export interface SessionDerivedStateResponse {
 export interface SessionRunSummary {
     runId: string;
     sessionId: string;
+    parentRunId?: string | null;
     origin: string;
     status: string;
     terminalOutcome: string | null;
