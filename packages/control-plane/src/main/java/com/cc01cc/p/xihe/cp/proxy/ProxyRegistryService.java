@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.proxy;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
-import com.cc01cc.p.xihe.cp.entity.Credential;
-import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
+import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

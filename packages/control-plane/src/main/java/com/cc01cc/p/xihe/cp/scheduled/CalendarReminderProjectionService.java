@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.scheduled;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.event.TriggerAutomationPort;
 import com.cc01cc.p.xihe.cp.event.TriggerTypes;
-import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
+import com.cc01cc.p.xihe.cp.principal.service.AgentAvailabilityGuard;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;

@@ -4,9 +4,9 @@ import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.PolicyRuleEntity;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
-import com.cc01cc.p.xihe.cp.repository.PolicyRuleRepository;
+import com.cc01cc.p.xihe.cp.policy.entity.PolicyRuleEntity;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.policy.repository.PolicyRuleRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

@@ -1,12 +1,12 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
-import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPresetBinding;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetBindingRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 

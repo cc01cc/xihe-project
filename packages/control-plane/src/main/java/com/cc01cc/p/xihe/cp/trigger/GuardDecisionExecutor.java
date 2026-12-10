@@ -32,11 +32,11 @@ public class GuardDecisionExecutor implements TriggerDecisionExecutor {
     /** Result ref prefix for a delegated decision. */
     static final String DECIDED = "decision:decided:";
 
-    private final DecisionLedgerStore ledger;
+    private final DecisionRecordStore decisionStore;
     private final DecisionGuardPort guard;
 
-    public GuardDecisionExecutor(DecisionLedgerStore ledger, DecisionGuardPort guard) {
-        this.ledger = ledger;
+    public GuardDecisionExecutor(DecisionRecordStore decisionStore, DecisionGuardPort guard) {
+        this.decisionStore = decisionStore;
         this.guard = guard == null ? DecisionGuardPort.unavailable() : guard;
     }
 
@@ -66,7 +66,7 @@ public class GuardDecisionExecutor implements TriggerDecisionExecutor {
             logger.warn("[LIFECYCLE] service=cp event=guard_decision_failed deliveryId={}"
                             + " failureType={}", deliveryId(context),
                     failure.getClass().getName());
-            ledgerFailClosed(request, failure.getClass().getSimpleName());
+            recordFailClosed(request, failure.getClass().getSimpleName());
             return ask();
         }
     }
@@ -75,17 +75,17 @@ public class GuardDecisionExecutor implements TriggerDecisionExecutor {
      * An exception during evaluation/applying must still leave a decision-record trace: the user has a
      * right to see that the guard abstained, and a record write failure stays a log warning.
      */
-    private void ledgerFailClosed(DecisionGuardAsk request, String failureType) {
+    private void recordFailClosed(DecisionGuardAsk request, String failureType) {
         try {
-            ledger.append(request.guardPrincipalId(), request.representedUserId(),
+            decisionStore.append(request.guardPrincipalId(), request.representedUserId(),
                     request.subjectKind(), request.subjectId(),
                     DecisionGuardRecord.Decision.defer(request.representedUserId().toString(),
                             0.0, List.of("policy:decision_guard.v1"),
                             "deferred: guard_failed " + failureType));
-        } catch (RuntimeException ledgerFailed) {
-            logger.warn("[LIFECYCLE] service=cp event=guard_ledger_write_failed subjectKind={}"
+        } catch (RuntimeException recordFailed) {
+            logger.warn("[LIFECYCLE] service=cp event=guard_record_write_failed subjectKind={}"
                             + " subjectId={} failureType={}", request.subjectKind().wireName(),
-                    request.subjectId(), ledgerFailed.getClass().getName());
+                    request.subjectId(), recordFailed.getClass().getName());
         }
     }
 
@@ -96,7 +96,7 @@ public class GuardDecisionExecutor implements TriggerDecisionExecutor {
                     ? DecisionGuardRecord.Decision.defer(request.representedUserId().toString(),
                             0.0, List.of("policy:decision_guard.v1"), "deferred: no guard wired")
                     : decision;
-            ledger.append(request.guardPrincipalId(), request.representedUserId(),
+            decisionStore.append(request.guardPrincipalId(), request.representedUserId(),
                     request.subjectKind(), request.subjectId(), abstention);
             logger.info("[LIFECYCLE] service=cp event=guard_decision_deferred subjectKind={}"
                             + " subjectId={} reason={}", request.subjectKind().wireName(),
@@ -116,7 +116,7 @@ public class GuardDecisionExecutor implements TriggerDecisionExecutor {
         if (!applied) {
             // The domain refused (stale/expired/not found). Do NOT record an ALLOW that never
             // took effect; record the abstention and leave the human answerable.
-            ledger.append(request.guardPrincipalId(), request.representedUserId(),
+            decisionStore.append(request.guardPrincipalId(), request.representedUserId(),
                     request.subjectKind(), request.subjectId(),
                     DecisionGuardRecord.Decision.defer(request.representedUserId().toString(),
                             decision.confidence(), decision.basisRefs(),
@@ -124,7 +124,7 @@ public class GuardDecisionExecutor implements TriggerDecisionExecutor {
             return ask();
         }
 
-        ledger.append(request.guardPrincipalId(), request.representedUserId(),
+        decisionStore.append(request.guardPrincipalId(), request.representedUserId(),
                 request.subjectKind(), request.subjectId(), decision);
         logger.info("[LIFECYCLE] service=cp event=guard_decision_recorded subjectKind={}"
                         + " subjectId={} outcome={}", request.subjectKind().wireName(),

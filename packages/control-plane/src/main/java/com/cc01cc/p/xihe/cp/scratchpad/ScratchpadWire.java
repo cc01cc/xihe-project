@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.scratchpad;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ScratchpadContainer;
-import com.cc01cc.p.xihe.cp.entity.ScratchpadNotebook;
+import com.cc01cc.p.xihe.cp.scratchpad.entity.ScratchpadContainer;
+import com.cc01cc.p.xihe.cp.scratchpad.entity.ScratchpadNotebook;
 import org.springframework.http.HttpStatus;
 
 import java.nio.charset.StandardCharsets;

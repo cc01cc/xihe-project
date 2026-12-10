@@ -9,15 +9,15 @@ import com.cc01cc.p.xihe.cp.policy.PermissionAtomCatalog;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.proxy.ProxyPolicyService;
 import com.cc01cc.p.xihe.cp.proxy.ProxySelection;
-import com.cc01cc.p.xihe.cp.service.InstanceIdentityService;
+import com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnectionAudit;
-import com.cc01cc.p.xihe.cp.entity.ProviderCredentialLease;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionAuditRepository;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnectionAudit;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderCredentialLease;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionAuditRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.core.type.TypeReference;
@@ -57,19 +57,19 @@ public class ProviderConnectionService {
 
     private final ProviderConnectionRepository repository;
     private final ProviderConnectionAuditRepository auditRepository;
-    private final com.cc01cc.p.xihe.cp.repository.ProviderCredentialLeaseRepository leaseRepository;
+    private final com.cc01cc.p.xihe.cp.provider.repository.ProviderCredentialLeaseRepository leaseRepository;
     private final ProviderCatalogService catalog;
     private final ApiInputTypeService apiTypes;
     private final com.cc01cc.p.xihe.cp.credentials.CredentialService credentialService;
     private final ProviderCredentialAccess credentialAccess;
     private final ObjectMapper objectMapper;
-    private final com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService requestTemplates;
+    private final com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService requestTemplates;
     // ConfigService field-injects ProviderConnectionService, so a constructor
     // dependency here would be an unresolvable cycle; ObjectProvider defers the
     // resolution to first use (same pattern as ApiRequestTemplateService in
     // ConfigService).
     private final org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.config.ConfigService> configService;
-    private final com.cc01cc.p.xihe.cp.repository.ProviderConnectionModelLimitRepository modelLimitRepository;
+    private final com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionModelLimitRepository modelLimitRepository;
     private final RequesterAuthority requesterAuthority;
     private final InstanceIdentityService instanceIdentity;
     private final OutboundUrlPolicy outboundUrlPolicy;
@@ -80,15 +80,15 @@ public class ProviderConnectionService {
     public ProviderConnectionService(
             ProviderConnectionRepository repository,
             ProviderConnectionAuditRepository auditRepository,
-            com.cc01cc.p.xihe.cp.repository.ProviderCredentialLeaseRepository leaseRepository,
+            com.cc01cc.p.xihe.cp.provider.repository.ProviderCredentialLeaseRepository leaseRepository,
             ProviderCatalogService catalog,
             ApiInputTypeService apiTypes,
             com.cc01cc.p.xihe.cp.credentials.CredentialService credentialService,
             ProviderCredentialAccess credentialAccess,
             ObjectMapper objectMapper,
-            com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService requestTemplates,
+            com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService requestTemplates,
             org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.config.ConfigService> configService,
-            com.cc01cc.p.xihe.cp.repository.ProviderConnectionModelLimitRepository modelLimitRepository,
+            com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionModelLimitRepository modelLimitRepository,
             RequesterAuthority requesterAuthority,
             InstanceIdentityService instanceIdentity,
             OutboundUrlPolicy outboundUrlPolicy,
@@ -359,11 +359,11 @@ public class ProviderConnectionService {
         if (apiKey != null) {
             UUID linked = credentialService.create(
                     new com.cc01cc.p.xihe.cp.credentials.CredentialService.CreateRequest(
-                            com.cc01cc.p.xihe.cp.entity.Credential.OWNER_USER,
+                            com.cc01cc.p.xihe.cp.credentials.entity.Credential.OWNER_USER,
                             requireUserId(),
                             connection.getLabel(),
-                            com.cc01cc.p.xihe.cp.entity.Credential.KIND_TOKEN,
-                            com.cc01cc.p.xihe.cp.entity.Credential.TIER_LEASE,
+                            com.cc01cc.p.xihe.cp.credentials.entity.Credential.KIND_TOKEN,
+                            com.cc01cc.p.xihe.cp.credentials.entity.Credential.TIER_LEASE,
                             com.cc01cc.p.xihe.cp.credentials.CredentialService.SecretPayload.ofToken(apiKey)),
                     requireUserId()).getId();
             connection.setCredentialId(linked);
@@ -740,11 +740,11 @@ public class ProviderConnectionService {
         requireVisible(id);
         ensureCanManage(connection);
         if (expectedRevision != null && connection.getRevision() != expectedRevision) {
-            throw com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService.conflict("CONNECTION_REVISION_CHANGED", "Refresh the impact preview");
+            throw com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService.conflict("CONNECTION_REVISION_CHANGED", "Refresh the impact preview");
         }
         boolean changed = type != null && (!connection.getApiTypeId().equals(type) || connection.getApiTypeVersion() != version);
         if (changed && (expectedRevision == null || !confirmed || ("chat".equals(apiTypes.operation(type, version)) && defaultRef == null))) {
-            throw com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService.invalid("Type change requires revision, confirmation and compatible default");
+            throw com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService.invalid("Type change requires revision, confirmation and compatible default");
         }
         long previous = connection.getRevision();
         if (type != null) {
@@ -784,10 +784,10 @@ public class ProviderConnectionService {
      * credential, so the consumer leases a credential whose owner is an instance administrator.
      */
     private void requireInstanceOwnCredential(UUID credentialId, String userId) {
-        com.cc01cc.p.xihe.cp.entity.Credential credential =
+        com.cc01cc.p.xihe.cp.credentials.entity.Credential credential =
                 credentialAccess.findUsable(credentialId).orElse(null);
         if (credential == null
-                || !com.cc01cc.p.xihe.cp.entity.Credential.OWNER_USER.equals(credential.getOwnerType())
+                || !com.cc01cc.p.xihe.cp.credentials.entity.Credential.OWNER_USER.equals(credential.getOwnerType())
                 || userId == null || !userId.equalsIgnoreCase(credential.getOwnerId())) {
             throw new IllegalArgumentException(
                     "Instance connections must link the admin's own active lease-tier USER credential");
@@ -993,11 +993,11 @@ public class ProviderConnectionService {
         if (apiKey != null) {
             return credentialService.create(
                     new com.cc01cc.p.xihe.cp.credentials.CredentialService.CreateRequest(
-                            com.cc01cc.p.xihe.cp.entity.Credential.OWNER_USER,
+                            com.cc01cc.p.xihe.cp.credentials.entity.Credential.OWNER_USER,
                             userId,
                             label,
-                            com.cc01cc.p.xihe.cp.entity.Credential.KIND_TOKEN,
-                            com.cc01cc.p.xihe.cp.entity.Credential.TIER_LEASE,
+                            com.cc01cc.p.xihe.cp.credentials.entity.Credential.KIND_TOKEN,
+                            com.cc01cc.p.xihe.cp.credentials.entity.Credential.TIER_LEASE,
                             com.cc01cc.p.xihe.cp.credentials.CredentialService.SecretPayload.ofToken(apiKey)),
                     userId).getId();
         }
@@ -1296,15 +1296,15 @@ public class ProviderConnectionService {
         }
         if (input.modelLimits() != null) {
             modelLimitRepository.deleteAll(modelLimitRepository.findByConnectionId(connection.getId()));
-            List<com.cc01cc.p.xihe.cp.entity.ProviderConnectionModelLimit> rows = new ArrayList<>();
+            List<com.cc01cc.p.xihe.cp.provider.entity.ProviderConnectionModelLimit> rows = new ArrayList<>();
             for (ModelLimitInput limit : input.modelLimits()) {
                 if (limit == null || limit.provider() == null || limit.provider().isBlank()
                         || limit.model() == null || limit.model().isBlank()) {
                     throw new IllegalArgumentException("modelLimits entries need a provider and a model");
                 }
                 new LimitSpec(limit.maxInflight(), null, limit.windowTokenBudget(), limit.windowSeconds());
-                com.cc01cc.p.xihe.cp.entity.ProviderConnectionModelLimit row =
-                        new com.cc01cc.p.xihe.cp.entity.ProviderConnectionModelLimit();
+                com.cc01cc.p.xihe.cp.provider.entity.ProviderConnectionModelLimit row =
+                        new com.cc01cc.p.xihe.cp.provider.entity.ProviderConnectionModelLimit();
                 row.setConnectionId(connection.getId());
                 row.setProvider(limit.provider());
                 row.setModel(limit.model());

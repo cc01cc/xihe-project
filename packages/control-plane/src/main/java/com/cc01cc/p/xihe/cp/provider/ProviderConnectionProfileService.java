@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.provider;
 
 import com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.policy;
 
-import com.cc01cc.p.xihe.cp.entity.GrantPreset;
-import com.cc01cc.p.xihe.cp.entity.UserStatus;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPreset;
+import com.cc01cc.p.xihe.cp.auth.entity.UserStatus;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetBindingRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetRepository;
 
 import java.util.Optional;
 import java.util.UUID;

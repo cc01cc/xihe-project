@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.service.SessionReadAccess;
+import com.cc01cc.p.xihe.cp.chat.service.SessionReadAccess;
 
 import java.util.Set;
 import java.util.UUID;

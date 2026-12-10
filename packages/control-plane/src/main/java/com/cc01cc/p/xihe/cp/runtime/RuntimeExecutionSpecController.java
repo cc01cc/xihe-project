@@ -1,10 +1,10 @@
 package com.cc01cc.p.xihe.cp.runtime;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceExecutionSpec;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceExecutionSpec;
 import com.cc01cc.p.xihe.cp.policy.PathKey;
-import com.cc01cc.p.xihe.cp.service.WorkspaceExecutionSpecService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceExecutionSpecService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;

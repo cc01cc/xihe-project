@@ -1,15 +1,15 @@
 package com.cc01cc.p.xihe.cp.provider;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.policy.CredentialUseCap;
 import com.cc01cc.p.xihe.cp.policy.LimitSpec;
 import com.cc01cc.p.xihe.cp.policy.ResourceGovernor;
 import com.cc01cc.p.xihe.cp.policy.ResourceKey;
-import com.cc01cc.p.xihe.cp.entity.ProviderCredentialLease;
-import com.cc01cc.p.xihe.cp.repository.ProviderCredentialLeaseRepository;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionModelLimitRepository;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderCredentialLease;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderCredentialLeaseRepository;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionModelLimitRepository;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -31,7 +31,7 @@ import java.util.UUID;
 @Service
 public class ProviderCredentialLeaseService {
     @org.springframework.beans.factory.annotation.Autowired
-    private com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService requestTemplates;
+    private com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService requestTemplates;
     private static final Duration DEFAULT_TTL = Duration.ofMinutes(5);
     /**
      * Catalog discovery leases carry the wildcard instead of a concrete model:
@@ -183,7 +183,7 @@ public class ProviderCredentialLeaseService {
             Admission admission) {
         ProviderConnection connection = requestTemplates.lockConnection(providerConnectionId);
         if (expectedRevision != null && connection.getRevision() != expectedRevision) {
-            throw com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService.conflict(
+            throw com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService.conflict(
                     "STALE_PROVIDER_CONNECTION", "Provider connection revision is stale");
         }
         connectionService.requireUsableForOwner(providerConnectionId, userId, workspaceId);
@@ -229,7 +229,7 @@ public class ProviderCredentialLeaseService {
             throw new IllegalArgumentException("Provider connection does not match provider");
         }
         if (expectedRevision != null && connection.getRevision() != expectedRevision) {
-            throw com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService.conflict(
+            throw com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService.conflict(
                     "STALE_PROVIDER_CONNECTION", "Provider connection revision is stale");
         }
         // PLAN-0622 M1.5 (R2): admission happens **before** anything is persisted — a refused
@@ -356,7 +356,7 @@ public class ProviderCredentialLeaseService {
         }
         requestTemplates.requireVisible(connection, lease.getUserId(), lease.getWorkspaceId());
         if (connection.getRevision() != request.connectionRevision()) {
-            throw com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService.conflict(
+            throw com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService.conflict(
                     "STALE_PROVIDER_CONNECTION", "Provider credential lease revision mismatch");
         }
         if (lease.getRunId() != null && "chat".equals(
@@ -364,7 +364,7 @@ public class ProviderCredentialLeaseService {
             requestTemplates.requireModel(connection, request.model());
         }
         if (connection.getRevision() != request.connectionRevision()) {
-            throw com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService.conflict(
+            throw com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService.conflict(
                     "STALE_PROVIDER_CONNECTION", "Provider credential lease revision mismatch");
         }
         if (!connection.isEnabled() || !ProviderConnection.STATUS_READY.equals(connection.getStatus())) {

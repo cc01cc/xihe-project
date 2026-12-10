@@ -2,12 +2,12 @@ package com.cc01cc.p.xihe.cp.scratchpad;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ScratchpadContainer;
-import com.cc01cc.p.xihe.cp.entity.ScratchpadNotebook;
+import com.cc01cc.p.xihe.cp.scratchpad.entity.ScratchpadContainer;
+import com.cc01cc.p.xihe.cp.scratchpad.entity.ScratchpadNotebook;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentService;
 import com.cc01cc.p.xihe.cp.files.FileStorageService;
-import com.cc01cc.p.xihe.cp.repository.ScratchpadContainerRepository;
-import com.cc01cc.p.xihe.cp.repository.ScratchpadNotebookRepository;
+import com.cc01cc.p.xihe.cp.scratchpad.repository.ScratchpadContainerRepository;
+import com.cc01cc.p.xihe.cp.scratchpad.repository.ScratchpadNotebookRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;

@@ -30,11 +30,11 @@ public class UsageAggregator {
     private static final Logger log = LoggerFactory.getLogger(UsageAggregator.class);
 
     private final EventStoreService eventStore;
-    private final com.cc01cc.p.xihe.cp.service.BranchPathService branchPathService;
+    private final com.cc01cc.p.xihe.cp.chat.service.BranchPathService branchPathService;
     private final ObjectMapper objectMapper;
 
     public UsageAggregator(EventStoreService eventStore,
-                           com.cc01cc.p.xihe.cp.service.BranchPathService branchPathService,
+                           com.cc01cc.p.xihe.cp.chat.service.BranchPathService branchPathService,
                            ObjectMapper objectMapper) {
         this.eventStore = eventStore;
         this.branchPathService = branchPathService;

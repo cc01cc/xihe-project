@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.policy;
 
-import com.cc01cc.p.xihe.cp.service.SessionApprovalModeStore;
+import com.cc01cc.p.xihe.cp.chat.service.SessionApprovalModeStore;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;

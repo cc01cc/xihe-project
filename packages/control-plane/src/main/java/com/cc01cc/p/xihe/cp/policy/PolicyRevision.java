@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.policy;
 
-import com.cc01cc.p.xihe.cp.entity.PolicyRevisionEntity;
-import com.cc01cc.p.xihe.cp.repository.PolicyRevisionRepository;
+import com.cc01cc.p.xihe.cp.policy.entity.PolicyRevisionEntity;
+import com.cc01cc.p.xihe.cp.policy.repository.PolicyRevisionRepository;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.stereotype.Component;

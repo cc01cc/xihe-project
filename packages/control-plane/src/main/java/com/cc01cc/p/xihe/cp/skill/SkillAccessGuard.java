@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.skill;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -95,7 +95,7 @@ public class SkillAccessGuard {
     }
 
     public boolean canManageWorkspace(UUID workspaceId) {
-        return workspaceId != null && com.cc01cc.p.xihe.cp.entity.WorkspaceRole.canManage(
+        return workspaceId != null && com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.canManage(
                 workspaceService.resolveWorkspaceRole(workspaceId.toString(), requireActor()));
     }
 

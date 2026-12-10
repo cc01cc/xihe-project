@@ -5,7 +5,7 @@ import com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor;
 import com.cc01cc.p.xihe.cp.egress.OutboundHttpResponse;
 import com.cc01cc.p.xihe.cp.egress.OutboundTarget;
 import com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.proxy.ProxySelection;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;

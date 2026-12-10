@@ -39,17 +39,17 @@ public class ApiInputTypeController {
                            @org.springframework.web.bind.annotation.PathVariable int version,
                            @org.springframework.web.bind.annotation.RequestBody Map<String, String> request) {
         if (request == null || request.get("bodySource") == null) {
-            throw com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService.invalid("bodySource is required");
+            throw com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService.invalid("bodySource is required");
         }
         if (isDryRun(request.get("dryRun"))) {
             String connectionId = request.get("connectionId");
             String model = request.get("model");
             if (connectionId == null || connectionId.isBlank()) {
-                throw com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService.invalid(
+                throw com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService.invalid(
                         "connectionId is required for a probe");
             }
             if (model == null || model.isBlank()) {
-                throw com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService.invalid(
+                throw com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService.invalid(
                         "model is required for a probe");
             }
             return probes.probe(connectionId, apiTypeId, version, request.get("bodySource"), model);
