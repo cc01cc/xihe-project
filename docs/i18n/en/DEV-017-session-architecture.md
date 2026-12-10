@@ -66,7 +66,9 @@ ChatRun links to Messages via `runId`; server-returned `runStatus`, `terminalOut
   carrying `delivery_defaults=['to']`. Chat admission does not create a principal on first send.
 - Authorization is a five-layer chain: workspace pool, Agent template/principal baseline, `session_grants`,
   then `chat_run_grants`. Run-bound tool, Skill and credential reads use the frozen Run grant (task-2207).
-- `sessions.context_template_layer/id/version` (V48, PLAN-0414) is the Session-level pinned binding of the context template: resolved or explicitly selected at creation, and `PATCH /api/v1/sessions/{sessionId}/context-template` only affects subsequent Runs; model/Agent field updates must not disturb that binding; at admission the whole revision is copied into `chat_runs.context_template_snapshot` (in-flight runs are unchanged). Configuration domains and resolution precedence are in [DEV-014 §8f (zh)](../zh-Hans/DEV-014-control-plane-architecture.md).
+- `sessions.context_template_layer/id/version` pins the API request template revision selected for the Session.
+  The revision includes its context components and is frozen into `chat_runs.context_template_snapshot` at admission.
+  Changes to the Session binding affect subsequent Runs only.
 - Chat requests MUST NOT carry a per-run `agentPrincipalId` (the wire field is gone); recipients come from `toParticipantIds` or, when absent,
   the Session default TO set. Every selected AGENT target gets its own run and the run records its own responder in `chat_runs.agent_principal_id`;
   HUMAN targets are notified only. When neither an explicit TO target nor a default TO resolves, there is no Agent responder — and no role fallback. When a run requires an

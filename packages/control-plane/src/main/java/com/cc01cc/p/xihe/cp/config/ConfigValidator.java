@@ -7,10 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -63,123 +60,6 @@ public class ConfigValidator {
             return;
         }
         embeddingProfiles.parseProfile(value);
-    }
-
-    public void validateContextTemplateUpdate(String layer, Map<String, String> proposedEntries,
-                                              String currentTemplates) {
-        JsonNode proposedTemplates = parseJsonValue(proposedEntries.get("templates"), "templates");
-        JsonNode oldTemplates = parseJsonValue(currentTemplates, "templates");
-        if (!proposedTemplates.isArray() || !oldTemplates.isArray()) {
-            throw new IllegalArgumentException("context-templates.templates must be an array");
-        }
-
-        Map<String, JsonNode> oldRevisions = templateRevisions(oldTemplates);
-        Map<String, JsonNode> newRevisions = templateRevisions(proposedTemplates);
-        Map<String, Integer> oldLatest = templateLatestVersions(oldTemplates);
-        Map<String, Integer> newLatest = templateLatestVersions(proposedTemplates);
-        for (Map.Entry<String, JsonNode> old : oldRevisions.entrySet()) {
-            if (!old.getValue().equals(newRevisions.get(old.getKey()))) {
-                throw new CpApiException(org.springframework.http.HttpStatus.CONFLICT,
-                        "CONTEXT_TEMPLATE_REVISION_IMMUTABLE",
-                        "Existing context template revisions cannot be changed or deleted");
-            }
-        }
-        for (Map.Entry<String, Integer> latest : newLatest.entrySet()) {
-            int previous = oldLatest.getOrDefault(latest.getKey(), 0);
-            if (latest.getValue() > previous && latest.getValue() != previous + 1) {
-                throw new IllegalArgumentException("A context template update must append exactly the next version");
-            }
-        }
-        validateTemplateDefaults(layer, proposedEntries, proposedTemplates);
-    }
-
-    private void validateTemplateDefaults(String layer, Map<String, String> entries, JsonNode templates) {
-        if ("workspace".equals(layer)
-                && (entries.containsKey("defaultTemplate") || entries.containsKey("userDefault")
-                || (entries.containsKey("providerModelDefaults")
-                && !parseJsonValue(entries.get("providerModelDefaults"), "providerModelDefaults").isEmpty()))) {
-            throw new IllegalArgumentException("Workspace context templates cannot define defaults in v1");
-        }
-        if ("user".equals(layer) && entries.containsKey("defaultTemplate")) {
-            throw new IllegalArgumentException("defaultTemplate is reserved for the instance layer");
-        }
-        if ("instance".equals(layer)
-                && (entries.containsKey("userDefault") || entries.containsKey("providerModelDefaults"))) {
-            throw new IllegalArgumentException("Instance context templates may define only defaultTemplate");
-        }
-        if (entries.containsKey("userDefault")) {
-            JsonNode ref = parseJsonValue(entries.get("userDefault"), "userDefault");
-            if (!"user".equals(ref.path("layer").asText())) {
-                throw new IllegalArgumentException("userDefault must reference a user-layer template");
-            }
-            requireTemplateReference(templates, ref);
-        }
-        if (entries.containsKey("defaultTemplate")) {
-            JsonNode ref = parseJsonValue(entries.get("defaultTemplate"), "defaultTemplate");
-            if (!"instance".equals(ref.path("layer").asText())) {
-                throw new IllegalArgumentException("defaultTemplate must reference an instance-layer template");
-            }
-            requireTemplateReference(templates, ref);
-        }
-        if (entries.containsKey("providerModelDefaults")) {
-            JsonNode defaults = parseJsonValue(entries.get("providerModelDefaults"), "providerModelDefaults");
-            Set<String> providerModels = new HashSet<>();
-            for (JsonNode item : defaults) {
-                String pair = item.path("provider").asText().toLowerCase(Locale.ROOT)
-                        + "\u0000" + item.path("model").asText().toLowerCase(Locale.ROOT);
-                if (!providerModels.add(pair)) {
-                    throw new IllegalArgumentException("Duplicate provider/model context template default");
-                }
-                JsonNode ref = objectMapper.createObjectNode()
-                        .put("templateId", item.path("templateId").asText())
-                        .put("version", item.path("version").asInt());
-                requireTemplateReference(templates, ref);
-            }
-        }
-    }
-
-    private void requireTemplateReference(JsonNode templates, JsonNode ref) {
-        String id = ref.path("templateId").asText();
-        int version = ref.path("version").asInt();
-        for (JsonNode template : templates) {
-            if (id.equalsIgnoreCase(template.path("id").asText())
-                    && version == template.path("version").asInt()) {
-                return;
-            }
-        }
-        throw new IllegalArgumentException("Context template default references a missing revision");
-    }
-
-    private JsonNode parseJsonValue(String value, String key) {
-        if (value == null) {
-            return objectMapper.createArrayNode();
-        }
-        try {
-            return objectMapper.readTree(value);
-        } catch (JacksonException e) {
-            throw new IllegalArgumentException("context-templates." + key + " must be valid JSON", e);
-        }
-    }
-
-    private Map<String, JsonNode> templateRevisions(JsonNode templates) {
-        Map<String, JsonNode> result = new HashMap<>();
-        for (JsonNode template : templates) {
-            String id = template.path("id").asText().toLowerCase(Locale.ROOT);
-            int version = template.path("version").asInt();
-            if (result.putIfAbsent(id + ":" + version, template) != null) {
-                throw new IllegalArgumentException("Duplicate context template id/version");
-            }
-        }
-        return result;
-    }
-
-    private Map<String, Integer> templateLatestVersions(JsonNode templates) {
-        Map<String, Integer> result = new HashMap<>();
-        for (JsonNode template : templates) {
-            result.merge(template.path("id").asText().toLowerCase(Locale.ROOT),
-                    template.path("version").asInt(), Math::max);
-        }
-        return result;
     }
 
     /**

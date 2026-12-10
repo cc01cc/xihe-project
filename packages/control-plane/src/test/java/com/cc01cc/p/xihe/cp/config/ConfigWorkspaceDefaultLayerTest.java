@@ -163,9 +163,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void delete_contextTemplatesWorkspaceDefaultKey_isAccepted() {
-        // The workspace-default whole unit now participates in the same delete path as the
-        // other inherited layers.
+    void delete_contextTemplatesWorkspaceDefaultKey_isRetired() {
         String admin = adminToken();
         restClient.exchange(
             url("/api/v1/config/workspace-default/context-templates"), HttpMethod.PUT,
@@ -174,7 +172,8 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
             url("/api/v1/config/workspace-default/context-templates/templates"), HttpMethod.DELETE,
             new HttpEntity<>(authHeaders(admin)), Map.class);
 
-        assertEquals(HttpStatus.OK, resp.getStatusCode());
+        assertEquals(HttpStatus.GONE, resp.getStatusCode());
+        assertEquals("CONTEXT_TEMPLATE_CONFIG_RETIRED", resp.getBody().get("code"));
     }
 
     @Test

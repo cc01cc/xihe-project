@@ -5204,9 +5204,9 @@ paths:
 
         layer=instance is ADMIN only; user/workspace/workspace-default are layer-filtered and
         exclude instance-only keys. task-1862 extends the declaration matrix so workspace-default
-        and workspace are writable for agent-config, approval-policy, job-policy and
-        context-templates; context-templates remains service-backed by ContextTemplateService
-        and has no generic metadata row here. task-1408 adds one key-level exception: model-config
+        and workspace are writable for agent-config, approval-policy and job-policy.
+        context-templates writes are retired; its generic metadata row is unavailable.
+        task-1408 adds one key-level exception: model-config
         accepts exactly `templates` at this layer, so that meta row reports writable=true while
         every other model-config key keeps LAYER_NOT_WRITABLE. embedding and rag stay
         non-writable at every workspace-scoped layer.
@@ -5286,11 +5286,11 @@ paths:
         applies to every workspace without an explicit value; database precedence is workspace >
         workspace-default > user > instance, with env overlays and administrator lock pins still
         above every database layer and code defaults last. Writable on the behavior domains
-        job-policy, approval-policy, agent-config and context-templates, plus one key-level
+        job-policy, approval-policy and agent-config, plus one key-level
         exception from task-1408: model-config accepts exactly `templates` — deployment-level
-        custom request templates — and nothing else. context-templates writes are delegated to
-        ContextTemplateService (whole-unit, immutable-revision semantics); its generic metadata
-        row remains unavailable. `connectionDefaultTemplates` and `providerModelBindings` stay out
+        custom request templates — and nothing else. context-templates writes return 410
+        CONTEXT_TEMPLATE_CONFIG_RETIRED; components belong to request-template revisions.
+        `connectionDefaultTemplates` and `providerModelBindings` stay out
         of this layer because they need a Connection owner; every other model-config key, embedding
         and rag answer 400 DOMAIN_NOT_WORKSPACE_WRITABLE. All writes go through the
         MANAGE_WORKSPACE_DEFAULT_CONFIG action atom (capability
@@ -5313,7 +5313,7 @@ paths:
           description: Written
           content: { application/json: { schema: { $ref: '#/components/schemas/ConfigWriteResult' } } }
         '400':
-          description: 'DOMAIN_NOT_WORKSPACE_WRITABLE (domain outside the writable behavior domains job-policy, approval-policy, agent-config and context-templates; embedding and rag are excluded; model-config accepts only the `templates` key, so connectionDefaultTemplates, providerModelBindings or any mixed/other model-config key set answer 400), INVALID_REQUEST (unknown domain, malformed unit JSON, schema validation failure, or an imageProfile write outside the instance layer), or CONFIG_OWNERSHIP_VIOLATION (provider credentials belong to provider_connections).'
+          description: 'DOMAIN_NOT_WORKSPACE_WRITABLE for unsupported domains or model-config keys; INVALID_REQUEST for malformed configuration; CONFIG_OWNERSHIP_VIOLATION for provider credentials.'
           content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } }
         '403':
           description: 'FORBIDDEN - the caller does not hold the MANAGE_WORKSPACE_DEFAULT_CONFIG action atom.'
@@ -5326,7 +5326,7 @@ paths:
       tags: [config]
       operationId: deleteWorkspaceDefaultConfig
       summary: Clear one workspace-default-layer row so the chain inherits again
-      description: 'Deletes the workspace-default row of one key and falls back to the next layer (user, then instance, then code default). Idempotent when the row does not exist. Holds the MANAGE_WORKSPACE_DEFAULT_CONFIG action atom. task-1862 makes the writable behavior domains job-policy, approval-policy, agent-config and context-templates; context-templates keeps its dedicated immutable-revision service semantics. A domain outside that set answers 400 DOMAIN_NOT_WORKSPACE_WRITABLE — embedding/rag included since D-1122 49A. DELETE is not part of the task-1408 template exception: workspace-default/model-config still answers 400 DOMAIN_NOT_WORKSPACE_WRITABLE because published request-template revisions are immutable; an instance-layer request-template clear answers 409 API_REQUEST_TEMPLATE_REVISION_IMMUTABLE. Env-locked keys return 409 CONFIG_ENV_LOCKED; administrator-locked keys return 409 CONFIG_KEY_LOCKED (unlock with clearValue instead, PLAN-0556).'
+      description: 'Deletes one workspace-default key and falls back to the next layer. Requires MANAGE_WORKSPACE_DEFAULT_CONFIG. context-templates returns 410 CONTEXT_TEMPLATE_CONFIG_RETIRED. Unsupported domains, including model-config, embedding and rag, return 400 DOMAIN_NOT_WORKSPACE_WRITABLE. Locked keys return 409.'
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: path, name: domain, required: true, schema: { type: string } }

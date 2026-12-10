@@ -650,6 +650,7 @@ public class ConfigService {
     private void putLayerInternal(String layer, String domain, Map<String, String> entries,
                                   String changedBy, UUID userId, UUID workspaceId,
                                   boolean bypassAdminLock, String atomSource) {
+        rejectRetiredContextTemplateWrite(domain);
         Set<String> envLocked = envOverriddenKeys(domain);
         if (!envLocked.isEmpty()) {
             List<String> lockedKeys = new ArrayList<>();
@@ -725,11 +726,6 @@ public class ConfigService {
         }
         if ("agent-config".equals(domain)) {
             configValidator.validateDefaultParticipants(layer, effectiveEntries);
-        }
-        if ("context-templates".equals(domain)) {
-            String currentTemplates =
-                layerEntries(layer, "context-templates", userId, workspaceId).get("templates");
-            configValidator.validateContextTemplateUpdate(layer, effectiveEntries, currentTemplates);
         }
         if ("model-config".equals(domain)) {
             List<String> providerErrors = configValidator.validateProviderProfile(
@@ -954,6 +950,7 @@ public class ConfigService {
 
     private ClearedKey deleteKeyInternal(String layer, String domain, String configKey, String changedBy,
                                         UUID userId, UUID workspaceId, boolean bypassAdminLock) {
+        rejectRetiredContextTemplateWrite(domain);
         if (!bypassAdminLock && isAdminLocked(domain, configKey)) {
             throw new CpApiException(org.springframework.http.HttpStatus.CONFLICT,
                     "CONFIG_KEY_LOCKED",
@@ -994,6 +991,14 @@ public class ConfigService {
         repo.delete(entity);
         publishLoggingChanged(domain, layer);
         return new ClearedKey(configKey, entries);
+    }
+
+    private static void rejectRetiredContextTemplateWrite(String domain) {
+        if ("context-templates".equals(domain)) {
+            throw new CpApiException(org.springframework.http.HttpStatus.GONE,
+                    "CONTEXT_TEMPLATE_CONFIG_RETIRED",
+                    "Context components are written on the API request template revision");
+        }
     }
 
     /**
