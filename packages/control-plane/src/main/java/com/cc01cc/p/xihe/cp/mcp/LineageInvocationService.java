@@ -2,11 +2,11 @@ package com.cc01cc.p.xihe.cp.mcp;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
-import com.cc01cc.p.xihe.cp.entity.AgentLineageInvocation;
-import com.cc01cc.p.xihe.cp.entity.McpAttempt;
-import com.cc01cc.p.xihe.cp.entity.McpInvocation;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentLineageInvocation;
+import com.cc01cc.p.xihe.cp.mcp.entity.McpAttempt;
+import com.cc01cc.p.xihe.cp.mcp.entity.McpInvocation;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
-import com.cc01cc.p.xihe.cp.repository.AgentLineageInvocationRepository;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentLineageInvocationRepository;
 import tools.jackson.core.json.JsonFactory;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
@@ -287,7 +287,7 @@ public class LineageInvocationService {
                 rs.getObject("tool_call_id", UUID.class), rs.getString("tool_name"),
                 rs.getString("source"), rs.getString("status"), rs.getBoolean("dispatched")),
                 McpAttempt.STAGE_CP_FORWARD, lineageId, lineageId);
-        java.util.Set<UUID> matchedLedgerIds = new java.util.HashSet<>();
+        java.util.Set<UUID> matchedRecordIds = new java.util.HashSet<>();
         for (McpInvocationProjection mcp : mcpRows) {
             // PLAN-0510（2026-10-16 用户裁定）：SSE relay 记账半会为"计划中"的 tool call 先建
             // source=agent invocation（PLAN-0464 T2.2），此时 MCP gate 尚未运行。未进入 CP 派发
@@ -312,11 +312,11 @@ public class LineageInvocationService {
                     || !"completed".equals(mcp.status()))) {
                 throw reconciliation("Lineage MCP invocation does not match its mutation record");
             }
-            if (ledgerRow != null && !matchedLedgerIds.add(ledgerRow.getId())) {
+            if (ledgerRow != null && !matchedRecordIds.add(ledgerRow.getId())) {
                 throw reconciliation("Lineage mutation matched more than one MCP invocation");
             }
         }
-        if (matchedLedgerIds.size() != rows.size()) {
+        if (matchedRecordIds.size() != rows.size()) {
             throw reconciliation("Completed lineage mutation is missing its MCP invocation");
         }
         try {

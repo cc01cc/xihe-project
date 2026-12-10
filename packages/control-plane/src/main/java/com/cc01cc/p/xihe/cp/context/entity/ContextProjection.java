@@ -9,7 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-import com.cc01cc.p.xihe.cp.entity.UuidStringConverter;
+import com.cc01cc.p.xihe.cp.persistence.entity.UuidStringConverter;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import java.time.Instant;
@@ -75,7 +75,7 @@ public class ContextProjection {
         createdAt = Instant.now();
         updatedAt = Instant.now();
         if (branchId == null || branchId.isBlank()) {
-            branchId = com.cc01cc.p.xihe.cp.entity.RootBranchBinder.ensureRootBranchId(sessionId);
+            branchId = com.cc01cc.p.xihe.cp.chat.entity.RootBranchBinder.ensureRootBranchId(sessionId);
         }
     }
 

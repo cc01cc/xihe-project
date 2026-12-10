@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -41,13 +41,13 @@ public class McpBudgetChargeService {
     static final String CODE_SESSION_PATH_REQUIRED = "MCP_BUDGET_SESSION_PATH_REQUIRED";
     private static final int MAX_PATH_NODES = 64;
 
-    private final McpBudgetLedgerService ledger;
+    private final McpBudgetRecordService budgetRecords;
     private final SessionRepository sessions;
     private final ObjectMapper objectMapper;
 
-    public McpBudgetChargeService(McpBudgetLedgerService ledger, SessionRepository sessions,
+    public McpBudgetChargeService(McpBudgetRecordService budgetRecords, SessionRepository sessions,
                                   ObjectMapper objectMapper) {
-        this.ledger = ledger;
+        this.budgetRecords = budgetRecords;
         this.sessions = sessions;
         this.objectMapper = objectMapper;
     }
@@ -97,7 +97,7 @@ public class McpBudgetChargeService {
         if (!workspaceScope && !hasApplicationSession) {
             throw missingSession();
         }
-        if (ledger == null) {
+        if (budgetRecords == null) {
             return sender.get();
         }
         Charge charge = begin(operationItemId, workspaceId, serverId, leafSessionId, runId,
@@ -141,7 +141,7 @@ public class McpBudgetChargeService {
                     ? McpBudgetSessionPath.workspace(workspaceId)
                     : sessionPath(leafSessionId);
         } catch (CpApiException rejection) {
-            ledger.recordRejected(operationItemId, uuidOrNull(workspaceId), server,
+            budgetRecords.recordRejected(operationItemId, uuidOrNull(workspaceId), server,
                     uuidOrNull(principalId), uuidOrNull(runId), uuidOrNull(leafSessionId), null,
                     CODE_SESSION_PATH_REQUIRED.equals(rejection.getCode())
                             ? McpBudgetTypes.LEVEL_SESSION : McpBudgetTypes.LEVEL_WORKSPACE,
@@ -150,7 +150,7 @@ public class McpBudgetChargeService {
         }
         McpBudgetTypes.Estimate estimate =
                 new McpBudgetTypes.Estimate(1L, 0L, byteSize(requestBody));
-        ledger.reserve(operationItemId, workspace, server, uuidOrNull(principalId),
+        budgetRecords.reserve(operationItemId, workspace, server, uuidOrNull(principalId),
                 uuidOrNull(runId), path, estimate);
         return new Charge(operationItemId, server, estimate);
     }
@@ -163,7 +163,7 @@ public class McpBudgetChargeService {
         int status = response.getStatusCode().value();
         String body = response.getBody();
         if (status >= 200 && status < 300 && !isToolError(body)) {
-            ledger.settle(charge.operationItemId(),
+            budgetRecords.settle(charge.operationItemId(),
                     new McpBudgetTypes.Estimate(1L, 0L, byteSize(body)));
             return;
         }
@@ -174,7 +174,7 @@ public class McpBudgetChargeService {
                     status, charge.serverName(), charge.operationItemId());
             return;
         }
-        ledger.release(charge.operationItemId(), "failed");
+        budgetRecords.release(charge.operationItemId(), "failed");
     }
 
     /** A thrown dispatch means nothing was answered; refund the reservation. */
@@ -202,7 +202,7 @@ public class McpBudgetChargeService {
 
     private void releaseQuietly(UUID operationItemId, String outcome) {
         try {
-            ledger.release(operationItemId, outcome);
+            budgetRecords.release(operationItemId, outcome);
         } catch (CpApiException notFound) {
             // No open reservation (e.g. a call that never reached the budget) — nothing to refund.
             if (!"MCP_BUDGET_RESERVATION_NOT_FOUND".equals(notFound.getCode())) {

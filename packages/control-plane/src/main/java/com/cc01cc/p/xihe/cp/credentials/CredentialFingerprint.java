@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.credentials;
 
-import com.cc01cc.p.xihe.cp.entity.Credential;
+import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;

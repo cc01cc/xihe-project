@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.context.service;
 
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;

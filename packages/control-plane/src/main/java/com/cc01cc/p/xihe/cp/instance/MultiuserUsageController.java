@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.instance;
 
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.service.MultiuserUsageService;
+import com.cc01cc.p.xihe.cp.auth.service.MultiuserUsageService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;

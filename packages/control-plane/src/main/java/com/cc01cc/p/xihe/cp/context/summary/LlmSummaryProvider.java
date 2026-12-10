@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.context.summary;
 
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
-import com.cc01cc.p.xihe.cp.service.SessionReadService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionReadService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;

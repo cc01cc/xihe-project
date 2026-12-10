@@ -4,7 +4,7 @@ import com.cc01cc.p.xihe.cp.auth.ClientIpResolver;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.service.InstanceOwnershipService;
+import com.cc01cc.p.xihe.cp.auth.service.InstanceOwnershipService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.UUID;

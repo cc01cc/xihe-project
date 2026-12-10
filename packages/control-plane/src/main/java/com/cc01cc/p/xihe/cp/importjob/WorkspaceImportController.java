@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.importjob;
 
 import tools.jackson.databind.ObjectMapper;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceImport;
+import com.cc01cc.p.xihe.cp.importjob.entity.WorkspaceImport;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;

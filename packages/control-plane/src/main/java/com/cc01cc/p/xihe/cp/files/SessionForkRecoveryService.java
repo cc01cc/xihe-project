@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.files;
 
-import com.cc01cc.p.xihe.cp.entity.SessionForkRequest;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionForkRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,11 +28,11 @@ public class SessionForkRecoveryService {
     private static final Duration CLEANUP_RETRY_AFTER = Duration.ofMinutes(1);
     private static final int RECOVERY_BATCH_SIZE = 32;
 
-    private final com.cc01cc.p.xihe.cp.service.SessionForkRecoveryWriter forkWriter;
+    private final com.cc01cc.p.xihe.cp.chat.service.SessionForkRecoveryWriter forkWriter;
     private final ChatAttachmentService attachments;
     private final String datasourceUrl;
 
-    public SessionForkRecoveryService(com.cc01cc.p.xihe.cp.service.SessionForkRecoveryWriter forkWriter,
+    public SessionForkRecoveryService(com.cc01cc.p.xihe.cp.chat.service.SessionForkRecoveryWriter forkWriter,
                                       ChatAttachmentService attachments,
                                       @Value("${spring.datasource.url:}") String datasourceUrl) {
         this.forkWriter = forkWriter;

@@ -11,10 +11,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.cc01cc.p.xihe.cp.entity.ConfigEntity;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.config.entity.ConfigEntity;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
-import com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository;
+import com.cc01cc.p.xihe.cp.config.repository.ConfigJpaRepository;
 
 /**
  * LLM profile parsing and whole-unit shape validation.

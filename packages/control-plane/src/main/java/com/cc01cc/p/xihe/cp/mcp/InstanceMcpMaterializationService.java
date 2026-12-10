@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
-import com.cc01cc.p.xihe.cp.entity.McpServer;
-import com.cc01cc.p.xihe.cp.entity.McpStdioServer;
-import com.cc01cc.p.xihe.cp.repository.McpServerRepository;
-import com.cc01cc.p.xihe.cp.repository.McpStdioServerRepository;
+import com.cc01cc.p.xihe.cp.mcp.entity.McpServer;
+import com.cc01cc.p.xihe.cp.mcp.entity.McpStdioServer;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpServerRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpStdioServerRepository;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;

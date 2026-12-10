@@ -17,11 +17,11 @@ import java.util.UUID;
 @RequestMapping("/api/v1/instance/mcp/budget-caps")
 public class McpBudgetCapController {
     private final McpBudgetCapService service;
-    private final McpBudgetLedgerService ledger;
+    private final McpBudgetRecordService budgetRecords;
 
-    public McpBudgetCapController(McpBudgetCapService service, McpBudgetLedgerService ledger) {
+    public McpBudgetCapController(McpBudgetCapService service, McpBudgetRecordService budgetRecords) {
         this.service = service;
-        this.ledger = ledger;
+        this.budgetRecords = budgetRecords;
     }
 
     @GetMapping
@@ -52,9 +52,9 @@ public class McpBudgetCapController {
                                             @RequestParam String serverName) {
         McpBudgetScope scope = service.resolveScope(scopeKind, scopeId);
         if (McpBudgetTypes.LEVEL_INSTANCE.equals(scope.kind())) {
-            return ledger.instanceSnapshot(serverName);
+            return budgetRecords.instanceSnapshot(serverName);
         }
-        return ledger.detailedSnapshot(scope.workspaceId(), serverName, scope.runId(), scope.path());
+        return budgetRecords.detailedSnapshot(scope.workspaceId(), serverName, scope.runId(), scope.path());
     }
 
     public record CapRequest(String scopeKind, UUID scopeId, String serverName,

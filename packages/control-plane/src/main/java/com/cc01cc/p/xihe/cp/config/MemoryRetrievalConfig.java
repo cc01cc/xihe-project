@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.cc01cc.p.xihe.cp.service.MemoryRetrievalService;
+import com.cc01cc.p.xihe.cp.principal.service.MemoryRetrievalService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -40,8 +40,8 @@ public class MemoryRetrievalConfig {
             @Value("${cp.memory.decay.normal-half-life-days:30}") long normalDays,
             @Value("${cp.memory.decay.fast-half-life-days:7}") long fastDays) {
         return new MemoryDecayPolicy(Map.of(
-                com.cc01cc.p.xihe.cp.entity.AgentMemory.DECAY_SLOW, Duration.ofDays(slowDays),
-                com.cc01cc.p.xihe.cp.entity.AgentMemory.DECAY_NORMAL, Duration.ofDays(normalDays),
-                com.cc01cc.p.xihe.cp.entity.AgentMemory.DECAY_FAST, Duration.ofDays(fastDays)));
+                com.cc01cc.p.xihe.cp.principal.entity.AgentMemory.DECAY_SLOW, Duration.ofDays(slowDays),
+                com.cc01cc.p.xihe.cp.principal.entity.AgentMemory.DECAY_NORMAL, Duration.ofDays(normalDays),
+                com.cc01cc.p.xihe.cp.principal.entity.AgentMemory.DECAY_FAST, Duration.ofDays(fastDays)));
     }
 }

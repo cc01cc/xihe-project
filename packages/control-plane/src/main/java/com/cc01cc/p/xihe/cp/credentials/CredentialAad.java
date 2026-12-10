@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.credentials;
 
-import com.cc01cc.p.xihe.cp.entity.Credential;
+import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
 
 /**
  * PLAN-0495 I2 / PLAN-0576 决策 #1: AAD binding contract for credential envelopes.

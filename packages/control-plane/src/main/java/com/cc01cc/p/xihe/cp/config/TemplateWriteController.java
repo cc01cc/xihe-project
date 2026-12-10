@@ -1,12 +1,12 @@
 package com.cc01cc.p.xihe.cp.config;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
-import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;

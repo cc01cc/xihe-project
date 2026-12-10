@@ -2,10 +2,10 @@ package com.cc01cc.p.xihe.cp.credentials;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.crypto.EnvelopeEncryptionService;
-import com.cc01cc.p.xihe.cp.entity.Credential;
-import com.cc01cc.p.xihe.cp.entity.CredentialEvent;
-import com.cc01cc.p.xihe.cp.repository.CredentialEventRepository;
-import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
+import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
+import com.cc01cc.p.xihe.cp.credentials.entity.CredentialEvent;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialEventRepository;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialRepository;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Qualifier;

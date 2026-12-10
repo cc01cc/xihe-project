@@ -5,7 +5,7 @@ import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.credentials.CredentialNotFoundException;
 import com.cc01cc.p.xihe.cp.credentials.CredentialWireView;
-import com.cc01cc.p.xihe.cp.entity.Credential;
+import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
 import com.cc01cc.p.xihe.cp.policy.CredentialAdminService;
 import com.cc01cc.p.xihe.cp.policy.CredentialRevealService;
 import com.cc01cc.p.xihe.cp.policy.InstanceCredentialService;

@@ -32,8 +32,8 @@ public class ContextService {
     private final SummaryProvider summaryProvider;
     private final UsageCostMapper usageCostMapper;
     private final ConstraintExtractor constraintExtractor;
-    private final com.cc01cc.p.xihe.cp.service.BranchPathService branchPathService;
-    private final com.cc01cc.p.xihe.cp.service.AgentMemoryPassiveWriter passiveMemoryWriter;
+    private final com.cc01cc.p.xihe.cp.chat.service.BranchPathService branchPathService;
+    private final com.cc01cc.p.xihe.cp.principal.service.AgentMemoryPassiveWriter passiveMemoryWriter;
 
     public ContextService(EventStoreService eventStoreService,
                           ContextProjectionService projectionService,
@@ -42,8 +42,8 @@ public class ContextService {
                           SummaryProvider summaryProvider,
                           UsageCostMapper usageCostMapper,
                           ConstraintExtractor constraintExtractor,
-                          com.cc01cc.p.xihe.cp.service.BranchPathService branchPathService,
-                          com.cc01cc.p.xihe.cp.service.AgentMemoryPassiveWriter passiveMemoryWriter) {
+                          com.cc01cc.p.xihe.cp.chat.service.BranchPathService branchPathService,
+                          com.cc01cc.p.xihe.cp.principal.service.AgentMemoryPassiveWriter passiveMemoryWriter) {
         this.eventStoreService = eventStoreService;
         this.objectMapper = objectMapper;
         this.projectionService = projectionService;
@@ -87,7 +87,7 @@ public class ContextService {
 
     /** PLAN-0410 T2.2: resolved branch scope carried through one compaction/gate call. */
     private record BranchScope(String branchId, String runId,
-                               com.cc01cc.p.xihe.cp.service.BranchPathService.BranchVisibility visibility) {
+                               com.cc01cc.p.xihe.cp.chat.service.BranchPathService.BranchVisibility visibility) {
     }
 
     private BranchScope resolveScope(String sessionId, String runId, String branchId) {
@@ -445,12 +445,12 @@ public class ContextService {
     private void writePassiveMemory(String sessionId, String workspaceId, String trigger, long cursor,
                                     String summary) {
         try {
-            passiveMemoryWriter.onCompaction(new com.cc01cc.p.xihe.cp.service.AgentMemoryPassiveWriter
+            passiveMemoryWriter.onCompaction(new com.cc01cc.p.xihe.cp.principal.service.AgentMemoryPassiveWriter
                     .CompactionEnd(sessionId, workspaceId, trigger, cursor, summary));
         } catch (Exception passiveFailure) {
             logger.warn("[LIFECYCLE] service=cp event={} outcome=failed reason={} sessionId={} trigger={} "
-                            + "error={}", com.cc01cc.p.xihe.cp.service.AgentMemoryPassiveWriter.EVENT,
-                    com.cc01cc.p.xihe.cp.service.AgentMemoryPassiveWriter.REASON_UNEXPECTED, sessionId,
+                            + "error={}", com.cc01cc.p.xihe.cp.principal.service.AgentMemoryPassiveWriter.EVENT,
+                    com.cc01cc.p.xihe.cp.principal.service.AgentMemoryPassiveWriter.REASON_UNEXPECTED, sessionId,
                     trigger, passiveFailure.getClass().getSimpleName());
         }
     }
@@ -667,13 +667,13 @@ public class ContextService {
     }
 
     private tools.jackson.databind.JsonNode latestCompaction(
-            String sessionId, com.cc01cc.p.xihe.cp.service.BranchPathService.BranchVisibility visibility) {
+            String sessionId, com.cc01cc.p.xihe.cp.chat.service.BranchPathService.BranchVisibility visibility) {
         return latestCompaction(sessionId, visibility, Long.MAX_VALUE);
     }
 
     private tools.jackson.databind.JsonNode latestCompaction(
             String sessionId,
-            com.cc01cc.p.xihe.cp.service.BranchPathService.BranchVisibility visibility,
+            com.cc01cc.p.xihe.cp.chat.service.BranchPathService.BranchVisibility visibility,
             long upperBound) {
         List<com.cc01cc.p.xihe.cp.context.entity.ContextEvent> events =
                 eventStoreService.read(sessionId, 0L, visibility);
@@ -770,7 +770,7 @@ public class ContextService {
     }
 
     private tools.jackson.databind.JsonNode latestUsage(
-            String sessionId, com.cc01cc.p.xihe.cp.service.BranchPathService.BranchVisibility visibility) {
+            String sessionId, com.cc01cc.p.xihe.cp.chat.service.BranchPathService.BranchVisibility visibility) {
         List<com.cc01cc.p.xihe.cp.context.entity.ContextEvent> events =
                 eventStoreService.read(sessionId, 0L, visibility);
         for (int i = events.size() - 1; i >= 0; i--) {

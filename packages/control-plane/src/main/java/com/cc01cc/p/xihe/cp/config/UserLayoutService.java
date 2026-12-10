@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.cc01cc.p.xihe.cp.entity.UserLayoutPreference;
-import com.cc01cc.p.xihe.cp.repository.UserLayoutPreferenceRepository;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.auth.entity.UserLayoutPreference;
+import com.cc01cc.p.xihe.cp.auth.repository.UserLayoutPreferenceRepository;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

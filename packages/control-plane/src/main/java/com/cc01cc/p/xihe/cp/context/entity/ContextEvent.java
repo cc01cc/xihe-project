@@ -8,7 +8,7 @@ import jakarta.persistence.PostLoad;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
-import com.cc01cc.p.xihe.cp.entity.UuidStringConverter;
+import com.cc01cc.p.xihe.cp.persistence.entity.UuidStringConverter;
 import java.time.Instant;
 import java.util.UUID;
 

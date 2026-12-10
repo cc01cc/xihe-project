@@ -10,7 +10,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import com.cc01cc.p.xihe.cp.entity.UuidStringConverter;
+import com.cc01cc.p.xihe.cp.persistence.entity.UuidStringConverter;
 import java.time.Instant;
 import java.util.UUID;
 

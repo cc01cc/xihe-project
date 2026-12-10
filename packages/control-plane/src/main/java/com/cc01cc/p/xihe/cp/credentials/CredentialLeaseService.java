@@ -2,12 +2,12 @@ package com.cc01cc.p.xihe.cp.credentials;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.Credential;
-import com.cc01cc.p.xihe.cp.entity.CredentialEvent;
-import com.cc01cc.p.xihe.cp.entity.CredentialLease;
-import com.cc01cc.p.xihe.cp.repository.CredentialEventRepository;
-import com.cc01cc.p.xihe.cp.repository.CredentialLeaseRepository;
-import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
+import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
+import com.cc01cc.p.xihe.cp.credentials.entity.CredentialEvent;
+import com.cc01cc.p.xihe.cp.credentials.entity.CredentialLease;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialEventRepository;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialLeaseRepository;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialRepository;
 import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;

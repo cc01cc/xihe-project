@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.instance;
 
-import com.cc01cc.p.xihe.cp.service.InstanceIdentityService;
+import com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;

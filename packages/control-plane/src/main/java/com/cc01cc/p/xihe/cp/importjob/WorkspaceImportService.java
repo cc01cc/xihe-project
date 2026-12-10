@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.importjob;
 
-import com.cc01cc.p.xihe.cp.entity.WorkspaceImport;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceImportRepository;
+import com.cc01cc.p.xihe.cp.importjob.entity.WorkspaceImport;
+import com.cc01cc.p.xihe.cp.importjob.repository.WorkspaceImportRepository;
 import com.cc01cc.p.xihe.cp.workspace.WorkspaceImportAccess;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceImportClient;

@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.config;
 
-import com.cc01cc.p.xihe.cp.entity.AgentMemory;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentMemory;
 
 import java.time.Duration;
 import java.util.LinkedHashMap;
