@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialRepository;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 

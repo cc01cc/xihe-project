@@ -1,15 +1,15 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ChatApproval;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.RunCheckpoint;
-import com.cc01cc.p.xihe.cp.entity.UserQuestion;
-import com.cc01cc.p.xihe.cp.repository.ChatApprovalRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.RunCheckpointRepository;
-import com.cc01cc.p.xihe.cp.repository.UserQuestionRepository;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.checkpoint.entity.RunCheckpoint;
+import com.cc01cc.p.xihe.cp.auth.entity.UserQuestion;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatApprovalRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.checkpoint.repository.RunCheckpointRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserQuestionRepository;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeCheckpointClient;
-import com.cc01cc.p.xihe.cp.service.RunCheckpointService;
+import com.cc01cc.p.xihe.cp.checkpoint.service.RunCheckpointService;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -294,11 +294,11 @@ class ChatRunRecoveryServiceTest {
                 .thenReturn(Optional.of(terminal));
         RunCheckpointService realService = new RunCheckpointService(checkpointRepository, client,
                 chatRunRepository,
-                mock(com.cc01cc.p.xihe.cp.repository.SessionRepository.class),
-                mock(com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository.class),
+                mock(com.cc01cc.p.xihe.cp.chat.repository.SessionRepository.class),
+                mock(com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRootRepository.class),
                 new ObjectMapper(),
                 mock(com.cc01cc.p.xihe.cp.chat.SseEmitterManager.class),
-                mock(com.cc01cc.p.xihe.cp.service.WorkspaceNestedReposService.class));
+                mock(com.cc01cc.p.xihe.cp.workspace.service.WorkspaceNestedReposService.class));
         ChatRunRecoveryService recovery = new ChatRunRecoveryService(chatRunRepository,
                 approvalRepository, userQuestionRepository, activeRunRegistry, terminalService,
                 historyWriter, approvalHistoryWriter, realService);

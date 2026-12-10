@@ -1,10 +1,10 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
-import com.cc01cc.p.xihe.cp.repository.ChatApprovalRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.UserQuestionRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatApprovalRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserQuestionRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.scheduling.TaskScheduler;

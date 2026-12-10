@@ -12,9 +12,9 @@ import com.cc01cc.p.xihe.cp.policy.PolicyVerdict;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.policy.ToolShape;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.OrgUnitMemberRepository;
-import com.cc01cc.p.xihe.cp.repository.OrgUnitReadRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.OrgUnitMemberRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.OrgUnitReadRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -178,7 +178,7 @@ class AgentSpawnAuthorizationServiceTest {
     @Test
     void withinBudgetSpawnStillParksTheApprovalRequest() {
         // No exception from the precheck: the gate proceeds to the normal approval branch.
-        var row = new com.cc01cc.p.xihe.cp.entity.ChatApproval(
+        var row = new com.cc01cc.p.xihe.cp.chat.entity.ChatApproval(
                 UUID.randomUUID().toString(), invocation.parentRunId(), invocation.parentSessionId(),
                 "user-1", WORKSPACE_ID, ChatSubmissionService.SPAWN_TOOL_NAME,
                 invocation.authorizationBody(), "preview", "pending",

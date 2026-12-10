@@ -2,13 +2,13 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ChatApproval;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
 import com.cc01cc.p.xihe.cp.policy.PolicyEffect;
 import com.cc01cc.p.xihe.cp.policy.BuiltinPolicyContextProvider;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
-import com.cc01cc.p.xihe.cp.repository.ChatApprovalRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatApprovalRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -48,8 +48,8 @@ class ApprovalDecisionTierTest {
     private final AuditLogger audit = mock(AuditLogger.class);
     private final com.cc01cc.p.xihe.cp.policy.PolicyRevision policyRevision =
             mock(com.cc01cc.p.xihe.cp.policy.PolicyRevision.class);
-    private final com.cc01cc.p.xihe.cp.repository.WorkspaceRepository workspaceRepository =
-            mock(com.cc01cc.p.xihe.cp.repository.WorkspaceRepository.class);
+    private final com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository workspaceRepository =
+            mock(com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository.class);
     private final ApprovalPolicySummary policySummary = new ApprovalPolicySummary(
             new PolicyEngine(mock(AuditLogger.class), new BuiltinPolicyContextProvider()));
     private final ApprovalPendingStore pendingStore = new ApprovalPendingStore(
@@ -68,7 +68,7 @@ class ApprovalDecisionTierTest {
             org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.event.TriggerEventPublisher.class),
             org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.chat.SseEmitterManager.class),
             dispatchQueue,
-            org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.service.InstanceIdentityService.class),
+            org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService.class),
             Runnable::run);
 
     private static final String TEST_RUN_ID = "11111111-1111-1111-1111-111111111111";
@@ -155,7 +155,7 @@ class ApprovalDecisionTierTest {
     @Test
     void decisionRecordsReuseScopeRevisionAndGenerationOnTheClaim() {
         when(policyRevision.current()).thenReturn(42L);
-        com.cc01cc.p.xihe.cp.entity.Workspace workspace = new com.cc01cc.p.xihe.cp.entity.Workspace();
+        com.cc01cc.p.xihe.cp.workspace.entity.Workspace workspace = new com.cc01cc.p.xihe.cp.workspace.entity.Workspace();
         workspace.setId(UUID.fromString(TEST_WORKSPACE));
         workspace.setGeneration(7);
         when(workspaceRepository.findById(UUID.fromString(TEST_WORKSPACE)))

@@ -3,10 +3,10 @@ package com.cc01cc.p.xihe.cp.chat;
 import com.cc01cc.p.xihe.cp.support.TestInstanceIdentity;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
-import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

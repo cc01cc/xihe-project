@@ -2,12 +2,12 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.ChatApproval;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.repository.ChatApprovalRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatApprovalRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.policy.BuiltinPolicyContextProvider;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
 import com.cc01cc.p.xihe.cp.policy.PolicyRevision;
@@ -71,8 +71,8 @@ class ApprovalServiceTest {
     /** task-161：恢复闸替身。默认「拿到槽」（claim 返回 true），park 路径在专门用例里反转。 */
     private final ChatRunDispatchQueueService dispatchQueue =
             mock(ChatRunDispatchQueueService.class);
-    private final com.cc01cc.p.xihe.cp.service.InstanceIdentityService identity =
-            mock(com.cc01cc.p.xihe.cp.service.InstanceIdentityService.class);
+    private final com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService identity =
+            mock(com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService.class);
     private final ApprovalService service = new ApprovalService(approvals, runs, agent, new ObjectMapper(),
             historyWriter, grantWriter, audit, policySummary, pendingStore, sessionPolicyState,
             sessionApprovalMode, policyRevision, workspaceRepository, answererChain,

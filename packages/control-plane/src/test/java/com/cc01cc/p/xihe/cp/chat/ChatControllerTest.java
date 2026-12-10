@@ -31,30 +31,30 @@ import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Message;
-import com.cc01cc.p.xihe.cp.entity.MessageRole;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Message;
+import com.cc01cc.p.xihe.cp.chat.entity.MessageRole;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentTestData;
 import com.cc01cc.p.xihe.cp.files.FileBindingService;
 import com.cc01cc.p.xihe.cp.files.FileStorageService;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.repository.MessageRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.MessageRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.status.HealthMonitor;
-import com.cc01cc.p.xihe.cp.repository.McpInvocationRepository;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
-import com.cc01cc.p.xihe.cp.service.AgentTemplateService;
-import com.cc01cc.p.xihe.cp.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpInvocationRepository;
+import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.principal.service.AgentTemplateService;
+import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -109,22 +109,22 @@ class ChatControllerTest extends AbstractIntegrationTest {
     private SessionRepository sessionRepository;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository providerConnectionRepository;
+    private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository providerConnectionRepository;
 
     @MockitoSpyBean
-    private com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService apiRequestTemplates;
+    private com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
 
     /** PLAN-0660 T5.6 / BL-273：roster 读面故障时 warn 必须可观测（本类唯一注入点）。 */
     @MockitoSpyBean
-    private com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipantService;
+    private com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService sessionParticipantService;
 
     /** task-134 A1: 用来把「读健康快照」与「入队」之间的窗口撑开（见交错③的用例）。 */
     @MockitoSpyBean
     private ChatSubmissionService chatSubmissionService;
 
-    private com.cc01cc.p.xihe.cp.entity.ProviderConnection chatConnection;
+    private com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection chatConnection;
 
-    private com.cc01cc.p.xihe.cp.entity.ProviderConnection chatConnection() {
+    private com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection chatConnection() {
         if (chatConnection == null) {
             chatConnection = ChatBindingTestSupport.ensureChatConnection(
                     providerConnectionRepository, "USER", userId, "chat-controller");
@@ -146,7 +146,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
     /** PLAN-0660 T5.11: the relay's durable side. */
     @org.springframework.beans.factory.annotation.Autowired
-    private com.cc01cc.p.xihe.cp.repository.UserQuestionRepository userQuestionRepository;
+    private com.cc01cc.p.xihe.cp.auth.repository.UserQuestionRepository userQuestionRepository;
 
     @Autowired
     private com.cc01cc.p.xihe.cp.status.RequestQueue requestQueue;
@@ -155,7 +155,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     private JdbcTemplate jdbcTemplate;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.ConfigJpaRepository configJpaRepository;
+    private com.cc01cc.p.xihe.cp.config.repository.ConfigJpaRepository configJpaRepository;
 
     @Autowired
     private com.cc01cc.p.xihe.cp.config.ConfigService configService;
@@ -211,14 +211,14 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
     /** PLAN-0338: terminal transitions must request a Run slice capture. */
     @MockitoSpyBean
-    private com.cc01cc.p.xihe.cp.service.RunCheckpointService runCheckpointService;
+    private com.cc01cc.p.xihe.cp.checkpoint.service.RunCheckpointService runCheckpointService;
 
     /** PLAN-0648 D1: the suppression branch must still fan out the mention wake. */
     @MockitoSpyBean
     private WakeFanOutService wakeFanOutService;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository sessionParticipantRepository;
+    private com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository sessionParticipantRepository;
 
     private AgentPrincipal sessionPrincipal;
 
@@ -758,7 +758,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 "req-uq-1", userId, workspaceId, null);
 
         var pending = userQuestionRepository.findByRunIdAndStateIn(runUuid,
-                List.of(com.cc01cc.p.xihe.cp.entity.UserQuestion.STATE_PENDING));
+                List.of(com.cc01cc.p.xihe.cp.auth.entity.UserQuestion.STATE_PENDING));
         assertEquals(1, pending.size(), "the relay writes exactly one durable question");
         assertEquals(questionBody, pending.getFirst().getPrompt());
         assertEquals(userId, pending.getFirst().getAddresseeUserId().toString(),
@@ -771,7 +771,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 "session_question_asked", "{\"question\":\"second question\"}", runUuid.toString(),
                 "req-uq-2", userId, workspaceId, null);
         assertEquals(1, userQuestionRepository.findByRunIdAndStateIn(runUuid,
-                        List.of(com.cc01cc.p.xihe.cp.entity.UserQuestion.STATE_PENDING)).size(),
+                        List.of(com.cc01cc.p.xihe.cp.auth.entity.UserQuestion.STATE_PENDING)).size(),
                 "QUESTION_ALREADY_PENDING is refused at the relay instead of duplicating the row");
     }
 
@@ -1875,8 +1875,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
         // task-118: a real second Session row. A random UUID satisfied H2 (create-drop has no
         // fk_files_session), while PostgreSQL refuses the orphan attachment with
         // "insert or update on table \"files\" violates foreign key constraint \"fk_files_session\"".
-        com.cc01cc.p.xihe.cp.entity.Session otherSession =
-                new com.cc01cc.p.xihe.cp.entity.Session(workspaceId, userId, "Other session");
+        com.cc01cc.p.xihe.cp.chat.entity.Session otherSession =
+                new com.cc01cc.p.xihe.cp.chat.entity.Session(workspaceId, userId, "Other session");
         otherSession.setId(UUID.randomUUID());
         otherSession.setConfigSnapshot(objectMapper.createObjectNode());
         UUID otherSessionId = sessionRepository.saveAndFlush(otherSession).getId();
@@ -2248,7 +2248,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         // PLAN-0343 T1.2 (decisions #7/#9/#11): the relay must map cost at the
         // run-terminal snapshot (persistUsageExtension), store the enriched
         // payload verbatim, and relay the mapped usage event to the UI SSE.
-        com.cc01cc.p.xihe.cp.entity.ConfigEntity pricing = new com.cc01cc.p.xihe.cp.entity.ConfigEntity();
+        com.cc01cc.p.xihe.cp.config.entity.ConfigEntity pricing = new com.cc01cc.p.xihe.cp.config.entity.ConfigEntity();
         pricing.setLayer("instance");
         pricing.setDomain("pricing");
         pricing.setConfigKey("models");

@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.service.SessionService;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
 import com.cc01cc.p.xihe.cp.status.CircuitBreaker;
 import com.cc01cc.p.xihe.cp.status.HealthMonitor;
 import tools.jackson.databind.ObjectMapper;
@@ -66,10 +66,10 @@ class ChatControllerScheduledDispatchTest {
                 Mockito.mock(ChatSubmissionService.class),
                 Mockito.mock(FollowUpQueueService.class),
                 sessionService,
-                Mockito.mock(com.cc01cc.p.xihe.cp.service.AgentPrincipalService.class),
-                Mockito.mock(com.cc01cc.p.xihe.cp.service.SessionParticipantService.class),
+                Mockito.mock(com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService.class),
+                Mockito.mock(com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService.class),
                 Mockito.mock(WakeFanOutService.class),
-                Mockito.mock(com.cc01cc.p.xihe.cp.service.ParticipantCapabilityService.class),
+                Mockito.mock(com.cc01cc.p.xihe.cp.chat.service.ParticipantCapabilityService.class),
                 Mockito.mock(com.cc01cc.p.xihe.cp.files.ChatAttachmentService.class),
                 activeRunRegistry,
                 healthMonitor,
@@ -90,7 +90,7 @@ class ChatControllerScheduledDispatchTest {
                 messageReadService,
                 Mockito.mock(com.cc01cc.p.xihe.cp.context.service.ContextSourceRefreshService.class),
                 Mockito.mock(com.cc01cc.p.xihe.cp.usage.UsageCostMapper.class),
-                Mockito.mock(com.cc01cc.p.xihe.cp.service.ContextTemplateSourceService.class),
+                Mockito.mock(com.cc01cc.p.xihe.cp.context.service.ContextTemplateSourceService.class),
                 Mockito.mock(ApplicationEventPublisher.class),
                 new com.cc01cc.p.xihe.cp.policy.ResourceGovernor(),
                 Mockito.mock(com.cc01cc.p.xihe.cp.context.service.MentionPathResolver.class),

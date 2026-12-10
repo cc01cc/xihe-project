@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ChatApproval;
-import com.cc01cc.p.xihe.cp.repository.ChatApprovalRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatApprovalRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.policy.PolicyRevision;
 import com.cc01cc.p.xihe.cp.policy.SessionApprovalMode;
 import com.cc01cc.p.xihe.cp.policy.SessionPolicyState;
@@ -64,7 +64,7 @@ class ApprovalServiceAgentWaitingRowTest {
                 mock(com.cc01cc.p.xihe.cp.event.TriggerEventPublisher.class),
                 mock(SseEmitterManager.class),
                 mock(ChatRunDispatchQueueService.class),
-                mock(com.cc01cc.p.xihe.cp.service.InstanceIdentityService.class),
+                mock(com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService.class),
                 Runnable::run);
     }
 

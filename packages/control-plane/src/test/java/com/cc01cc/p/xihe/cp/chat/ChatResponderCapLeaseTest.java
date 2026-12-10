@@ -3,11 +3,11 @@ package com.cc01cc.p.xihe.cp.chat;
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,11 +38,11 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
     @Autowired private SessionParticipantService sessionParticipantService;
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private ObjectMapper json;
-    @Autowired private com.cc01cc.p.xihe.cp.repository.SessionRepository sessions;
-    @Autowired private com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository participantRows;
-    @Autowired private com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository principals;
-    @Autowired private com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository bindingRepository;
-    @Autowired private com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository grantRepository;
+    @Autowired private com.cc01cc.p.xihe.cp.chat.repository.SessionRepository sessions;
+    @Autowired private com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository participantRows;
+    @Autowired private com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository principals;
+    @Autowired private com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository bindingRepository;
+    @Autowired private com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository grantRepository;
 
     private String workspaceId;
     private String ownerId;
@@ -76,10 +76,10 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
         guardAgentId = guard.getId();
 
         // resolveCapFor requires a workspace binding for the AGENT principals.
-        bindingRepository.saveAndFlush(new com.cc01cc.p.xihe.cp.entity.WorkspaceAgent(
+        bindingRepository.saveAndFlush(new com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent(
                 primaryAgentId.toString(), workspaceId,
                 json.createArrayNode().add(json.createObjectNode().put("actionClass", "read"))));
-        bindingRepository.saveAndFlush(new com.cc01cc.p.xihe.cp.entity.WorkspaceAgent(
+        bindingRepository.saveAndFlush(new com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent(
                 guardAgentId.toString(), workspaceId,
                 json.createArrayNode().add(json.createObjectNode().put("actionClass", "write"))));
         // The cap is binding∩principal-grants; without grants both caps would be [].
@@ -237,7 +237,7 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
     }
 
     private void grant(UUID agentPrincipalId, String actionClass) {
-        com.cc01cc.p.xihe.cp.entity.AuthorizationGrant grant = new com.cc01cc.p.xihe.cp.entity.AuthorizationGrant();
+        com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant grant = new com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant();
         grant.setGranterType("user");
         grant.setGranterId(UUID.fromString(ownerId));
         grant.setSubjectType("agent_principal");

@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
-import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository;
+import com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 
@@ -76,8 +76,8 @@ public final class ChatBindingTestSupport {
             connection.setCredentialId(credentialService.create(
                     new com.cc01cc.p.xihe.cp.credentials.CredentialService.CreateRequest(
                             ownerType, ownerId, "chat fixture " + connectionKey,
-                            com.cc01cc.p.xihe.cp.entity.Credential.KIND_TOKEN,
-                            com.cc01cc.p.xihe.cp.entity.Credential.TIER_LEASE,
+                            com.cc01cc.p.xihe.cp.credentials.entity.Credential.KIND_TOKEN,
+                            com.cc01cc.p.xihe.cp.credentials.entity.Credential.TIER_LEASE,
                             com.cc01cc.p.xihe.cp.credentials.CredentialService.SecretPayload
                                     .ofToken("fixture-token")),
                     ownerId).getId());
