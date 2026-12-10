@@ -1,12 +1,12 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
 import tools.jackson.databind.JsonNode;
-import com.cc01cc.p.xihe.cp.entity.McpServer;
-import com.cc01cc.p.xihe.cp.entity.McpStdioServer;
-import com.cc01cc.p.xihe.cp.entity.McpToolAlias;
-import com.cc01cc.p.xihe.cp.repository.McpServerRepository;
-import com.cc01cc.p.xihe.cp.repository.McpStdioServerRepository;
-import com.cc01cc.p.xihe.cp.repository.McpToolAliasRepository;
+import com.cc01cc.p.xihe.cp.mcp.entity.McpServer;
+import com.cc01cc.p.xihe.cp.mcp.entity.McpStdioServer;
+import com.cc01cc.p.xihe.cp.mcp.entity.McpToolAlias;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpServerRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpStdioServerRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpToolAliasRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

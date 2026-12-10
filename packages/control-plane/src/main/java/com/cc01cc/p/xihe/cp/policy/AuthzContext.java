@@ -1,10 +1,10 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
-import com.cc01cc.p.xihe.cp.entity.GrantPresetAtom;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetAtomRepository;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPresetBinding;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPresetAtom;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetBindingRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetAtomRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;

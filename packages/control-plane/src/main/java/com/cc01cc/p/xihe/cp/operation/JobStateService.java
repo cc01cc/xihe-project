@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.operation;
 
 import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceJob;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceJobHistory;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceJobRepository;
+import com.cc01cc.p.xihe.cp.operation.entity.WorkspaceJob;
+import com.cc01cc.p.xihe.cp.operation.entity.WorkspaceJobHistory;
+import com.cc01cc.p.xihe.cp.operation.repository.WorkspaceJobRepository;
 import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import com.cc01cc.p.xihe.cp.event.TriggerTypes;

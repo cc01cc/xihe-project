@@ -86,14 +86,14 @@ public class PluginIndexDdlExecutor {
 
     private final JdbcTemplate jdbc;
     private final AuditLogger auditLogger;
-    private final TransactionTemplate ledgerTx;
+    private final TransactionTemplate recordTx;
 
     public PluginIndexDdlExecutor(JdbcTemplate jdbc, AuditLogger auditLogger,
             PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;
         this.auditLogger = auditLogger;
-        this.ledgerTx = new TransactionTemplate(transactionManager);
-        this.ledgerTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.recordTx = new TransactionTemplate(transactionManager);
+        this.recordTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /**
@@ -419,7 +419,7 @@ public class PluginIndexDdlExecutor {
             String actorUserId, String workspaceId, String failure) {
         String error = truncate(failure);
         try {
-            ledgerTx.executeWithoutResult(status -> {
+            recordTx.executeWithoutResult(status -> {
                 jdbc.execute("SET LOCAL lock_timeout TO DEFAULT");
                 for (PluginIndexDeclaration declaration : declarations) {
                     try {
@@ -445,7 +445,7 @@ public class PluginIndexDdlExecutor {
     private void recordRejection(UUID bindingId, List<PluginIndexDeclaration> rejected,
             String actorUserId, String workspaceId, String reason) {
         try {
-            ledgerTx.executeWithoutResult(status -> {
+            recordTx.executeWithoutResult(status -> {
                 jdbc.execute("SET LOCAL lock_timeout TO DEFAULT");
                 auditLogger.recordDurableChange(actorUserId, workspaceId, ACTION, RESOURCE_TYPE,
                         bindingId.toString(), "result=rejected error=" + truncate(reason)

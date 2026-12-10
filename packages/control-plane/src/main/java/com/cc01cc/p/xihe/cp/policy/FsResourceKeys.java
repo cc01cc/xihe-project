@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.policy;
 
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRootRepository;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;

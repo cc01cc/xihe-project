@@ -1,10 +1,10 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService;
-import com.cc01cc.p.xihe.cp.entity.McpInvocation;
-import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.mcp.entity.McpInvocation;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import com.cc01cc.p.xihe.cp.mcp.McpInvocationService;
-import com.cc01cc.p.xihe.cp.service.SessionReadService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionReadService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;

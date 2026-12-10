@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.policy;
 
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.policy.condition.ConditionBaseline;
 import com.cc01cc.p.xihe.cp.policy.condition.ConditionGate;
 import tools.jackson.databind.JsonNode;

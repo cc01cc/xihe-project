@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.operation;
 
-import com.cc01cc.p.xihe.cp.entity.WorkspaceJobHistory;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceJobHistoryRepository;
+import com.cc01cc.p.xihe.cp.operation.entity.WorkspaceJobHistory;
+import com.cc01cc.p.xihe.cp.operation.repository.WorkspaceJobHistoryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;

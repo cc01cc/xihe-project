@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.policy;
 
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
-import com.cc01cc.p.xihe.cp.repository.OrgUnitKind;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.policy.repository.OrgUnitKind;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import org.springframework.stereotype.Component;

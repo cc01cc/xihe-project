@@ -2,8 +2,8 @@ package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.credentials.CredentialService;
-import com.cc01cc.p.xihe.cp.entity.Credential;
-import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
+import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

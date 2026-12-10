@@ -13,7 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import com.cc01cc.p.xihe.cp.chat.ApprovalService;
 import com.cc01cc.p.xihe.cp.chat.SseEmitterManager;
-import com.cc01cc.p.xihe.cp.entity.ChatApproval;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
 import com.cc01cc.p.xihe.cp.policy.PolicyEngine;
 import java.time.Instant;
 import org.slf4j.Logger;

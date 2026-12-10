@@ -14,14 +14,14 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.logging.RequestIdFilter;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.AuthorizationResult;
 import com.cc01cc.p.xihe.cp.policy.CapabilityAuthorities;
-import com.cc01cc.p.xihe.cp.service.SessionService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 
 /**
  * task-1264（刀 3b）：入站鉴权与请求体取值 —— 谁在调用、是否内部服务、run/session 归属核对。

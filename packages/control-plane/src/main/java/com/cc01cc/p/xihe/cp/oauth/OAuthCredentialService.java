@@ -21,10 +21,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
 import com.cc01cc.p.xihe.cp.crypto.EnvelopeEncryptionService;
-import com.cc01cc.p.xihe.cp.entity.OAuthCredential;
-import com.cc01cc.p.xihe.cp.entity.McpServer;
+import com.cc01cc.p.xihe.cp.oauth.entity.OAuthCredential;
+import com.cc01cc.p.xihe.cp.mcp.entity.McpServer;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyCatalogService;
-import com.cc01cc.p.xihe.cp.repository.OAuthCredentialRepository;
+import com.cc01cc.p.xihe.cp.oauth.repository.OAuthCredentialRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 

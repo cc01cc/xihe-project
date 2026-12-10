@@ -3,16 +3,16 @@ package com.cc01cc.p.xihe.cp.policy;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
-import com.cc01cc.p.xihe.cp.entity.GrantPreset;
-import com.cc01cc.p.xihe.cp.entity.GrantPresetAtom;
-import com.cc01cc.p.xihe.cp.entity.GrantPresetBinding;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.InstanceOwner;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetBindingRepository;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetAtomRepository;
-import com.cc01cc.p.xihe.cp.repository.GrantPresetRepository;
-import com.cc01cc.p.xihe.cp.repository.InstanceOwnerRepository;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPreset;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPresetAtom;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPresetBinding;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.auth.entity.InstanceOwner;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetBindingRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetAtomRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.InstanceOwnerRepository;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -160,7 +160,7 @@ public class GrantPresetAdminService {
      * PLAN-0667 addendum (Lead ruling 2026-11-05, real-stack gap 1): the role candidates a caller
      * who may manage an agent's bindings is allowed to see.
      *
-     * <p>Role <em>definitions</em> are instance-wide (see {@link com.cc01cc.p.xihe.cp.entity.GrantPreset}:
+     * <p>Role <em>definitions</em> are instance-wide (see {@link com.cc01cc.p.xihe.cp.policy.entity.GrantPreset}:
      * scope lives on the binding, not on the role), so "workspace roles" cannot be filtered by an
      * ownership column. What can be filtered — and what the UI actually needs — is <b>bindability</b>:
      * a role carrying any {@code agentPrincipalForbidden} atom can never be bound to an agent, so

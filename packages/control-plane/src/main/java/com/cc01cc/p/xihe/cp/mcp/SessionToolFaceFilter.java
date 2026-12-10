@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
-import com.cc01cc.p.xihe.cp.service.SessionGrantService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionGrantService;
 import com.cc01cc.p.xihe.cp.tool.ToolSchemaBudget;
 import tools.jackson.databind.ObjectMapper;
 

@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
-import com.cc01cc.p.xihe.cp.entity.ChatApproval;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
 import java.net.http.HttpRequest;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyArgs;
 import org.springframework.http.HttpStatus;

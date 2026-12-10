@@ -2,18 +2,18 @@ package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.auth.AgentActingUserContextResolver;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.service.principal.AgentAvailabilityGuard;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.service.SessionReadService;
+import com.cc01cc.p.xihe.cp.principal.service.AgentAvailabilityGuard;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.chat.service.SessionReadService;
 import tools.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,7 +46,7 @@ public class GrantAuthorizationService {
     private final WorkspaceMembershipService memberships;
     private final SessionTemporaryGrantStore temporaryGrants;
     /** task-1591: default-TO ceiling resolution by participant kind (breaks the existing bean cycle). */
-    private final com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipants;
+    private final com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService sessionParticipants;
     private final com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService capabilityProjection;
     private final AgentActingUserContextResolver actingUserContextResolver;
 
@@ -61,7 +61,7 @@ public class GrantAuthorizationService {
                                      WorkspaceMembershipService memberships,
                                      SessionTemporaryGrantStore temporaryGrants,
                                      @org.springframework.context.annotation.Lazy
-                                     com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipants,
+                                     com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService sessionParticipants,
                                      com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService capabilityProjection,
                                      AgentActingUserContextResolver actingUserContextResolver) {
         this.grantRepository = grantRepository;
@@ -88,7 +88,7 @@ public class GrantAuthorizationService {
                                      WorkspaceMembershipService memberships,
                                      SessionTemporaryGrantStore temporaryGrants,
                                      @org.springframework.context.annotation.Lazy
-                                     com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipants,
+                                     com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService sessionParticipants,
                                      com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService capabilityProjection) {
         this(grantRepository, runRepository, agentPrincipalRepository, workspaceAgentRepository,
                 principalPathResolver, evaluator, workspaceRepository, memberships, temporaryGrants,
@@ -200,7 +200,7 @@ public class GrantAuthorizationService {
                 // principal id — a HUMAN default responder's id is a users.id with no workspace_agents row.
                 // responderFor(sessionId, null) IS the default-TO row (kind included) — one resolver,
                 // no parallel lookup method.
-                Optional<com.cc01cc.p.xihe.cp.service.SessionParticipantService.Responder> primary =
+                Optional<com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService.Responder> primary =
                         Optional.ofNullable(sessionParticipants.responderFor(
                                 UUID.fromString(request.sessionId()), null));
                 if (primary.isEmpty() || primary.get().principalId() == null) {
@@ -350,7 +350,7 @@ public class GrantAuthorizationService {
      * workspace. {@code null} means unresolved and the caller denies (fail closed).
      */
     private Set<GrantIntersectionEvaluator.PermissionAtom> primaryCeiling(
-            com.cc01cc.p.xihe.cp.service.SessionParticipantService.Responder primary,
+            com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService.Responder primary,
             UUID workspaceId) {
         if ("AGENT".equals(primary.principalKind())) {
             WorkspaceAgent binding = workspaceAgentRepository.findById(

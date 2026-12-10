@@ -1,13 +1,13 @@
 package com.cc01cc.p.xihe.cp.operation;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
 import com.cc01cc.p.xihe.cp.policy.GrantAuthorizationService;
 import com.cc01cc.p.xihe.cp.policy.PolicyRequest;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.policy.ToolShape;
-import com.cc01cc.p.xihe.cp.service.WorkspaceBackendPolicy;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceBackendPolicy;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import com.cc01cc.p.xihe.cp.trigger.TriggerActionPortResult;
 import com.cc01cc.p.xihe.cp.trigger.TriggerWorkspaceJobActionPort;
 import org.springframework.stereotype.Component;

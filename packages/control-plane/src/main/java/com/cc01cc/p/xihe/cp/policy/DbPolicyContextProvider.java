@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.config.ConfigService;
-import com.cc01cc.p.xihe.cp.entity.ToolFaceEntity;
-import com.cc01cc.p.xihe.cp.repository.ToolFaceRepository;
+import com.cc01cc.p.xihe.cp.policy.entity.ToolFaceEntity;
+import com.cc01cc.p.xihe.cp.policy.repository.ToolFaceRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Primary;

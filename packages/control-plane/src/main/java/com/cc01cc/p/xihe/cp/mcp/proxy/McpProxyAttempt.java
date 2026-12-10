@@ -135,8 +135,8 @@ public class McpProxyAttempt {
             // still follow a partial side effect, so they remain fail-closed.
             String lineageStatus = httpStatus >= 200 && httpStatus < 300
                     && errorCode == null && mcpResult != null && mcpResult.kind() == McpResultKind.COMPLETED
-                    ? com.cc01cc.p.xihe.cp.entity.AgentLineageInvocation.STATUS_COMPLETED
-                    : com.cc01cc.p.xihe.cp.entity.AgentLineageInvocation.STATUS_AMBIGUOUS;
+                    ? com.cc01cc.p.xihe.cp.principal.entity.AgentLineageInvocation.STATUS_COMPLETED
+                    : com.cc01cc.p.xihe.cp.principal.entity.AgentLineageInvocation.STATUS_AMBIGUOUS;
             try {
                 lineageInvocationService.settle(dispatch.lineageReservation(), lineageStatus);
             } catch (RuntimeException e) {

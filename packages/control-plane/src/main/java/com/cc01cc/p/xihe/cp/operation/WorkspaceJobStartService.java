@@ -1,12 +1,12 @@
 package com.cc01cc.p.xihe.cp.operation;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceJob;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.operation.entity.WorkspaceJob;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeJobClient;
 import com.cc01cc.p.xihe.cp.run.RunRootGrants;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
-import com.cc01cc.p.xihe.cp.service.workspace.WorkspaceEnvPolicy;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceEnvPolicy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;

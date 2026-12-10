@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.policy;
 
-import com.cc01cc.p.xihe.cp.repository.OrgUnitGrantRowsRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.OrgUnitGrantRowsRepository;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
