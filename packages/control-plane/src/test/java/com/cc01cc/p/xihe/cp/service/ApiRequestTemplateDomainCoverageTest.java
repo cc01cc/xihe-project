@@ -37,11 +37,8 @@ class ApiRequestTemplateDomainCoverageTest {
     private final ObjectMapper json = new ObjectMapper();
     private final ApiInputTypeService types = new ApiInputTypeService(json);
     private final ProviderConnectionRepository connections = mock(ProviderConnectionRepository.class);
-    @SuppressWarnings("unchecked")
-    private final org.springframework.beans.factory.ObjectProvider<ContextTemplateService> contextProvider =
-            mock(org.springframework.beans.factory.ObjectProvider.class);
     private final ApiRequestTemplateService service = new ApiRequestTemplateService(null, null, connections,
-            null, json, types, null, null, null, contextProvider, mock(RequesterAuthority.class),
+            null, json, types, null, null, null, mock(RequesterAuthority.class),
             TestInstanceIdentity.mock());
 
     private static String typeKey(JsonNode node) {

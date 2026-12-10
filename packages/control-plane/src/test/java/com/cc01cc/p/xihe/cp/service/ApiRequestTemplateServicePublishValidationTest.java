@@ -22,7 +22,7 @@ class ApiRequestTemplateServicePublishValidationTest {
     private final ApiInputTypeService types = mock(ApiInputTypeService.class);
     private final ApiRequestValidator validator = mock(ApiRequestValidator.class);
     private final ApiRequestTemplateService service = new ApiRequestTemplateService(
-            null, null, null, null, json, types, validator, null, null, null,
+            null, null, null, null, json, types, validator, null, null,
             mock(RequesterAuthority.class),
             com.cc01cc.p.xihe.cp.support.TestInstanceIdentity.mock());
 

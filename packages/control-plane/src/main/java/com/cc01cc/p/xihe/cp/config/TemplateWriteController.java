@@ -6,7 +6,6 @@ import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
-import com.cc01cc.p.xihe.cp.service.ContextTemplateService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -35,134 +34,24 @@ import java.util.UUID;
 public class TemplateWriteController {
     private static final Set<String> LAYERS =
             Set.of("instance", "user", "workspace-default", "workspace");
-    private static final Set<String> CONTEXT_BINDING_KEYS =
-            Set.of("defaultTemplate", "userDefault", "providerModelDefaults");
     private static final Set<String> REQUEST_TEMPLATE_STATUSES = Set.of("draft", "published");
 
-    private final ContextTemplateService contextTemplates;
     private final ApiRequestTemplateService requestTemplates;
     private final ProviderConnectionService connections;
     private final WorkspaceService workspaces;
     private final RequesterAuthority requesterAuthority;
     private final ObjectMapper json;
-    public TemplateWriteController(ContextTemplateService contextTemplates,
-                                   ApiRequestTemplateService requestTemplates,
+    public TemplateWriteController(ApiRequestTemplateService requestTemplates,
                                    ProviderConnectionService connections,
                                    WorkspaceService workspaces,
                                    RequesterAuthority requesterAuthority,
                                    ObjectMapper json) {
-        this.contextTemplates = contextTemplates;
         this.requestTemplates = requestTemplates;
         this.connections = connections;
         this.workspaces = workspaces;
         this.requesterAuthority = requesterAuthority;
         this.json = json;
     }
-    @PreAuthorize("isAuthenticated()")
-    @PostMapping("/api/v1/context-templates/{layer}")
-    public ResponseEntity<?> createContextTemplate(
-            @PathVariable String layer,
-            @RequestParam(value = "workspaceId", required = false) String workspaceId,
-            @RequestBody(required = false) ContextTemplateWriteRequest request) {
-        try {
-            Scope scope = scope(layer, workspaceId);
-            requireContextWrite(scope);
-            ObjectNode template = contextTemplate(request, UUID.randomUUID(), 1);
-            ObjectNode config = contextConfig(scope);
-            ArrayNode templates = templates(config);
-            templates.add(template);
-            config.set("templates", templates);
-            contextTemplates.putLayer(scope.layer, stringify(config), scope.actor.toString(),
-                    scope.user, scope.workspace);
-            return ResponseEntity.status(HttpStatus.CREATED).body(template);
-        } catch (CpApiException error) {
-            return ProblemDetailsHandler.problemResponse(error.getStatus(), error.getCode(), error.getMessage());
-        } catch (IllegalArgumentException error) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.BAD_REQUEST, "INVALID_CONTEXT_TEMPLATE", error.getMessage());
-        }
-    }
-
-    @PreAuthorize("isAuthenticated()")
-    @PostMapping("/api/v1/context-templates/{layer}/{templateId}/revisions")
-    public ResponseEntity<?> appendContextTemplateRevision(
-            @PathVariable String layer,
-            @PathVariable String templateId,
-            @RequestParam(value = "workspaceId", required = false) String workspaceId,
-            @RequestBody(required = false) ContextTemplateWriteRequest request) {
-        try {
-            Scope scope = scope(layer, workspaceId);
-            requireContextWrite(scope);
-            UUID id = uuid(templateId, "templateId");
-            if (ContextTemplateService.BUILTIN_TEMPLATE_ID.equals(id)) {
-                throw new CpApiException(HttpStatus.CONFLICT, "CONTEXT_TEMPLATE_REVISION_IMMUTABLE",
-                        "Built-in context templates are read-only; copy it to create an editable template");
-            }
-            ObjectNode config = contextConfig(scope);
-            ArrayNode templates = templates(config);
-            int latest = latestVersion(templates, id.toString());
-            if (latest == 0) {
-                throw new CpApiException(HttpStatus.NOT_FOUND, "CONTEXT_TEMPLATE_NOT_FOUND",
-                        "The context template family does not exist in the requested layer");
-            }
-            ObjectNode template = contextTemplate(request, id, latest + 1);
-            templates.add(template);
-            config.set("templates", templates);
-            contextTemplates.putLayer(scope.layer, stringify(config), scope.actor.toString(),
-                    scope.user, scope.workspace);
-            return ResponseEntity.status(HttpStatus.CREATED).body(template);
-        } catch (CpApiException error) {
-            return ProblemDetailsHandler.problemResponse(error.getStatus(), error.getCode(), error.getMessage());
-        } catch (IllegalArgumentException error) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.BAD_REQUEST, "INVALID_CONTEXT_TEMPLATE", error.getMessage());
-        }
-    }
-
-    @PreAuthorize("isAuthenticated()")
-    @PutMapping("/api/v1/context-templates/{layer}/bindings")
-    public ResponseEntity<?> setContextTemplateBindings(
-            @PathVariable String layer,
-            @RequestParam(value = "workspaceId", required = false) String workspaceId,
-            @RequestBody(required = false) JsonNode body) {
-        try {
-            Scope scope = scope(layer, workspaceId);
-            if (!Set.of("instance", "user").contains(scope.layer)) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_LAYER",
-                        "Context template defaults are only writable at instance or user layers");
-            }
-            requireContextWrite(scope);
-            if (body == null || !body.isObject() || body.isEmpty()) {
-                throw invalidContext("At least one binding field is required");
-            }
-            body.propertyNames().forEach(key -> {
-                if (!CONTEXT_BINDING_KEYS.contains(key)) {
-                    throw invalidContext("Unknown context template binding key: " + key);
-                }
-            });
-            ObjectNode config = contextConfig(scope);
-            for (String key : CONTEXT_BINDING_KEYS) {
-                if (!body.has(key)) {
-                    continue;
-                }
-                JsonNode value = body.get(key);
-                if (value == null || value.isNull()) {
-                    config.remove(key);
-                } else {
-                    config.set(key, value.deepCopy());
-                }
-            }
-            contextTemplates.putLayer(scope.layer, stringify(config), scope.actor.toString(),
-                    scope.user, scope.workspace);
-            return ResponseEntity.ok(Map.of("status", "ok", "keys", 1));
-        } catch (CpApiException error) {
-            return ProblemDetailsHandler.problemResponse(error.getStatus(), error.getCode(), error.getMessage());
-        } catch (IllegalArgumentException error) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.BAD_REQUEST, "INVALID_CONTEXT_TEMPLATE", error.getMessage());
-        }
-    }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/api-request-templates/{layer}")
     public ResponseEntity<?> createApiRequestTemplate(
@@ -293,32 +182,8 @@ public class TemplateWriteController {
         }
     }
 
-    private ObjectNode contextConfig(Scope scope) {
-        return parseEntries(contextTemplates.readLayer(scope.layer, scope.user, scope.workspace));
-    }
-
     private ObjectNode requestConfig(Scope scope) {
         return parseEntries(requestTemplates.readLayer(scope.layer, scope.user, scope.workspace));
-    }
-
-    private ObjectNode contextTemplate(ContextTemplateWriteRequest request, UUID id, int version) {
-        if (request == null) {
-            throw invalidContext("Template body is required");
-        }
-        if (request.document() == null) {
-            throw invalidContext("document is required");
-        }
-        if (request.components() == null || !request.components().isArray()) {
-            throw invalidContext("components must be an array");
-        }
-        ObjectNode template = json.createObjectNode();
-        template.put("id", id.toString());
-        template.put("version", version);
-        template.put("name", request.name());
-        template.put("description", request.description() == null ? "" : request.description());
-        template.put("document", request.document());
-        template.set("components", request.components().deepCopy());
-        return template;
     }
 
     private ObjectNode requestTemplate(ApiRequestTemplateWriteRequest request, UUID id, int version) {
@@ -344,6 +209,13 @@ public class TemplateWriteController {
         template.put("apiTypeVersion", request.apiTypeVersion());
         template.put("bodySource", request.bodySource());
         template.put("status", request.status());
+        if (request.components() != null) {
+            if (!request.components().isArray()) {
+                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_CONTEXT_COMPONENTS",
+                        "components must be an array");
+            }
+            template.set("components", request.components().deepCopy());
+        }
         return template;
     }
 
@@ -477,23 +349,15 @@ public class TemplateWriteController {
         }
     }
 
-    private static CpApiException invalidContext(String detail) {
-        return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_CONTEXT_TEMPLATE", detail);
-    }
-
     private record Scope(String layer, UUID actor, UUID user, UUID workspace) {}
-    public record ContextTemplateWriteRequest(
-            String name,
-            String description,
-            String document,
-            JsonNode components) {}
     public record ApiRequestTemplateWriteRequest(
             String name,
             String description,
             String apiTypeId,
             Integer apiTypeVersion,
             String bodySource,
-            String status) {}
+            String status,
+            JsonNode components) {}
     public record ApiRequestTemplateBindingWriteRequest(
             String model,
             @JsonProperty(value = "templateRef", required = true) JsonNode templateRef) {}

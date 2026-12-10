@@ -2,10 +2,8 @@ package com.cc01cc.p.xihe.cp.config;
 
 import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
-import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
-import com.cc01cc.p.xihe.cp.service.ContextTemplateService;
 import com.cc01cc.p.xihe.cp.service.WorkspaceService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,9 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -44,7 +40,6 @@ class TemplateWriteControllerTest {
     private static final UUID CONNECTION = UUID.randomUUID();
 
     private final ObjectMapper json = new ObjectMapper();
-    private ContextTemplateService contextTemplates;
     private ApiRequestTemplateService requestTemplates;
     private ProviderConnectionService connections;
     private WorkspaceService workspaces;
@@ -53,12 +48,11 @@ class TemplateWriteControllerTest {
 
     @BeforeEach
     void setUp() {
-        contextTemplates = mock(ContextTemplateService.class);
         requestTemplates = mock(ApiRequestTemplateService.class);
         connections = mock(ProviderConnectionService.class);
         workspaces = mock(WorkspaceService.class);
         requesterAuthority = mock(RequesterAuthority.class);
-        controller = new TemplateWriteController(contextTemplates, requestTemplates, connections,
+        controller = new TemplateWriteController(requestTemplates, connections,
                 workspaces, requesterAuthority, json);
         TenantContext.clear();
         TenantContext.setUserId(USER.toString());
@@ -68,109 +62,6 @@ class TemplateWriteControllerTest {
     @AfterEach
     void tearDown() {
         TenantContext.clear();
-    }
-
-    @Test
-    void createContextTemplate_appendsRevisionOne() throws Exception {
-        when(contextTemplates.readLayer("user", USER, null))
-                .thenReturn(new LinkedHashMap<>(Map.of("templates", "[]")));
-
-        ResponseEntity<?> response = controller.createContextTemplate(
-                "user", null, contextRequest());
-
-        assertEquals(HttpStatus.CREATED, response.getStatusCode());
-        ObjectNode body = (ObjectNode) response.getBody();
-        assertNotNull(body);
-        assertEquals(1, body.path("version").asInt());
-        assertNotNull(UUID.fromString(body.path("id").asText()));
-        Map<String, String> entries = capturedContextPut("user", USER, null);
-        ArrayNode persisted = (ArrayNode) json.readTree(entries.get("templates"));
-        assertEquals(1, persisted.size());
-        assertEquals(body.path("id").asText(), persisted.get(0).path("id").asText());
-    }
-
-    @Test
-    void appendContextTemplate_usesNextVersion() throws Exception {
-        UUID id = UUID.randomUUID();
-        when(contextTemplates.readLayer("user", USER, null))
-                .thenReturn(new LinkedHashMap<>(Map.of(
-                        "templates", json.createArrayNode().add(contextRevision(id, 1)).toString())));
-
-        ResponseEntity<?> response = controller.appendContextTemplateRevision(
-                "user", id.toString(), null, contextRequest());
-
-        assertEquals(HttpStatus.CREATED, response.getStatusCode());
-        ObjectNode body = (ObjectNode) response.getBody();
-        assertNotNull(body);
-        assertEquals(2, body.path("version").asInt());
-        Map<String, String> entries = capturedContextPut("user", USER, null);
-        ArrayNode persisted = (ArrayNode) json.readTree(entries.get("templates"));
-        assertEquals(2, persisted.size());
-    }
-
-    @Test
-    void setContextTemplateBindings_nullClearsDefault() throws Exception {
-        when(requesterAuthority.holdsActionAtom(
-                USER, ToolFaceRegistry.ACTION_WRITE_INSTANCE_CONTENT, null)).thenReturn(true);
-        Map<String, String> current = new LinkedHashMap<>();
-        current.put("templates", "[]");
-        current.put("defaultTemplate", """
-                {"layer":"instance","templateId":"00000000-0000-4000-8000-000000000001","version":1}
-                """);
-        when(contextTemplates.readLayer("instance", null, null)).thenReturn(current);
-        JsonNode body = json.readTree("{\"defaultTemplate\":null}");
-
-        ResponseEntity<?> response = controller.setContextTemplateBindings("instance", null, body);
-
-        assertEquals(HttpStatus.OK, response.getStatusCode());
-        Map<String, String> entries = capturedContextPut("instance", null, null);
-        assertFalse(entries.containsKey("defaultTemplate"));
-        assertTrue(entries.containsKey("templates"));
-    }
-
-    @Test
-    void createContextTemplate_instanceDeniedWithoutAtom() {
-        when(requesterAuthority.holdsActionAtom(
-                USER, ToolFaceRegistry.ACTION_WRITE_INSTANCE_CONTENT, null)).thenReturn(false);
-
-        ResponseEntity<?> response = controller.createContextTemplate(
-                "instance", null, contextRequest());
-
-        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
-        assertEquals("FORBIDDEN", problemCode(response));
-        verifyNoInteractions(contextTemplates);
-    }
-
-    @Test
-    void invalidLayer_rejected() {
-        ResponseEntity<?> response = controller.createContextTemplate(
-                "bogus", null, contextRequest());
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("INVALID_LAYER", problemCode(response));
-        verifyNoInteractions(contextTemplates);
-    }
-
-    @Test
-    void appendContextTemplate_unknownFamilyReturns404() {
-        when(contextTemplates.readLayer("user", USER, null))
-                .thenReturn(new LinkedHashMap<>(Map.of("templates", "[]")));
-
-        ResponseEntity<?> response = controller.appendContextTemplateRevision(
-                "user", UUID.randomUUID().toString(), null, contextRequest());
-
-        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
-        assertEquals("CONTEXT_TEMPLATE_NOT_FOUND", problemCode(response));
-    }
-
-    @Test
-    void contextTemplateBindings_workspaceLayerRejected() throws Exception {
-        ResponseEntity<?> response = controller.setContextTemplateBindings(
-                "workspace", null, json.readTree("{\"defaultTemplate\":null}"));
-
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertEquals("INVALID_LAYER", problemCode(response));
-        verifyNoInteractions(contextTemplates);
     }
 
     @Test
@@ -281,14 +172,6 @@ class TemplateWriteControllerTest {
         verifyNoInteractions(requestTemplates);
     }
 
-    private Map<String, String> capturedContextPut(String layer, UUID user, UUID workspace) {
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<Map<String, String>> captor = ArgumentCaptor.forClass(Map.class);
-        verify(contextTemplates).putLayer(eq(layer), captor.capture(), eq(USER.toString()),
-                eq(user), isNull());
-        return captor.getValue();
-    }
-
     private Map<String, String> capturedRequestPut(String layer, UUID user, UUID workspace) {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<String, String>> captor = ArgumentCaptor.forClass(Map.class);
@@ -297,32 +180,10 @@ class TemplateWriteControllerTest {
         return captor.getValue();
     }
 
-    private TemplateWriteController.ContextTemplateWriteRequest contextRequest() {
-        ObjectNode component = json.createObjectNode();
-        component.put("instanceId", UUID.randomUUID().toString());
-        component.put("type", "text");
-        component.put("enabled", true);
-        component.set("config", json.createObjectNode().put("text", "hello"));
-        ArrayNode components = json.createArrayNode().add(component);
-        return new TemplateWriteController.ContextTemplateWriteRequest(
-                "Custom context", "description", "hello", components);
-    }
-
-    private ObjectNode contextRevision(UUID id, int version) {
-        ObjectNode revision = json.createObjectNode();
-        revision.put("id", id.toString());
-        revision.put("version", version);
-        revision.put("name", "Custom context");
-        revision.put("description", "");
-        revision.put("document", "hello");
-        revision.set("components", json.createArrayNode());
-        return revision;
-    }
-
     private TemplateWriteController.ApiRequestTemplateWriteRequest requestRequest() {
         return new TemplateWriteController.ApiRequestTemplateWriteRequest(
                 "Custom request", "description", "openai-chat-completions", 1,
-                "{\"model\":\"${xh.model}\"}", "draft");
+                "{\"model\":\"${xh.model}\"}", "draft", null);
     }
 
     private static String problemCode(ResponseEntity<?> response) {

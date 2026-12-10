@@ -53,19 +53,12 @@ public class ApiRequestTemplateService {
     private final ApiRequestValidator validator;
     private final org.springframework.beans.factory.ObjectProvider<WorkspaceService> workspaces;
     private final DbLockTimeout timeout;
-    /**
-     * BL-284: supplies the component manifest merged into the frozen admission snapshot. Resolved
-     * lazily through a provider because ConfigService (needed by ContextTemplateService) already
-     * depends back on this service — a direct field would close a Spring dependency cycle.
-     */
-    private final org.springframework.beans.factory.ObjectProvider<ContextTemplateService> contextTemplates;
     private final RequesterAuthority requesterAuthority;
     private final InstanceIdentityService instanceIdentity;
 
     public ApiRequestTemplateService(ConfigJpaRepository configs, ConfigAuditRepository audits, ProviderConnectionRepository connections,
                                      EntityManager em, ObjectMapper json, ApiInputTypeService types,
                                      ApiRequestValidator validator, org.springframework.beans.factory.ObjectProvider<WorkspaceService> workspaces, DbLockTimeout timeout,
-                                     org.springframework.beans.factory.ObjectProvider<ContextTemplateService> contextTemplates,
                                      RequesterAuthority requesterAuthority,
                                       InstanceIdentityService instanceIdentity) {
         this.configs = configs;
@@ -77,7 +70,6 @@ public class ApiRequestTemplateService {
         this.validator = validator;
         this.workspaces = workspaces;
         this.timeout = timeout;
-        this.contextTemplates = contextTemplates;
         this.requesterAuthority = requesterAuthority;
         this.instanceIdentity = instanceIdentity;
     }
@@ -616,7 +608,7 @@ public class ApiRequestTemplateService {
         }
         ObjectNode template = resolveRef(ref, user, workspace, "", json.createArrayNode());
         compatible(connection, template);
-        mergeContextComponents(template, user, workspace);
+        validateContextComponents(template);
         ObjectNode snapshot = json.createObjectNode();
         snapshot.setAll((ObjectNode) ref);
         snapshot.put("source", source);
@@ -631,72 +623,34 @@ public class ApiRequestTemplateService {
     }
 
     /**
-     * BL-284: the admission snapshot freezes BOTH halves of the context:
-     * <ul>
-     *   <li>{@code bodySource} — the wire template, owned by the API request template;</li>
-     *   <li>{@code components} — the component manifest, owned by the context template
-     *       ({@code context-templates} domain, resolved workspace → user → instance → built-in).</li>
-     * </ul>
-     *
-     * <p>The merge happens <b>here, at admission</b>, and the result is stored on the ChatRun, so the
-     * same run always sees the same context (the fingerprint would be meaningless if the read side
-     * stitched it together later).</p>
-     *
-     * <p><b>Merge rule (Lead ruling 2026-11-05, BL-284 follow-up):</b> the merged manifest is the
-     * <b>union of component types</b>. When both sides declare the same type, the <b>API request
-     * template's component wins</b> — it is the more specific artifact for that connection/session,
-     * while the context template is the default provider. A duplicate of the same type <b>inside one
-     * manifest</b> is illegal input and still fails with
-     * {@code 409 CONTEXT_TEMPLATE_COMPONENTS_CONFLICT}.</p>
+     * The request template is the single source of its component manifest. A revision may carry
+     * {@code components} directly; admission freezes exactly what the template says. There is no
+     * second context-template default to merge at run time.
      */
-    void mergeContextComponents(ObjectNode template, UUID user, UUID workspace) {
-        ContextTemplateService.TemplateBinding contextBinding = contextTemplates.getObject().defaultBinding(user, workspace);
-        JsonNode contextComponents = contextBinding.snapshot().path("template").path("components");
-        if (!contextComponents.isArray() || contextComponents.isEmpty()) {
-            return;
-        }
+    void validateContextComponents(ObjectNode template) {
         JsonNode existing = template.path("components");
-        if (!existing.isArray() || existing.isEmpty()) {
-            template.set("components", contextComponents.deepCopy());
+        if (existing.isMissingNode() || existing.isNull()) {
+            template.set("components", builtinContextComponents());
             return;
         }
-        template.set("components", mergeManifests(existing, contextComponents));
-    }
-
-    /**
-     * Union by component type; the API request template wins on a shared type. Order is stable:
-     * the context template's order first (shared types replaced in place), then API-only types in
-     * their own order — so two equal inputs always produce the same snapshot.
-     */
-    private ArrayNode mergeManifests(JsonNode apiManifest, JsonNode contextManifest) {
-        Map<String, JsonNode> apiByType = indexByType(apiManifest, "apiRequestTemplate");
-        Map<String, JsonNode> contextByType = indexByType(contextManifest, "contextTemplate");
-        ArrayNode merged = json.createArrayNode();
-        for (JsonNode contextComponent : contextManifest) {
-            String type = contextComponent.path("type").asText("");
-            JsonNode chosen = apiByType.getOrDefault(type, contextComponent);
-            merged.add(chosen.deepCopy());
+        if (!existing.isArray()) {
+            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_CONTEXT_COMPONENTS",
+                    "components must be an array");
         }
-        for (Map.Entry<String, JsonNode> entry : apiByType.entrySet()) {
-            if (!contextByType.containsKey(entry.getKey())) {
-                merged.add(entry.getValue().deepCopy());
-            }
-        }
-        return merged;
+        indexByType(existing);
     }
 
     /** Rejects a manifest that declares the same component type twice (illegal input, not a conflict). */
-    private Map<String, JsonNode> indexByType(JsonNode manifest, String side) {
+    private void indexByType(JsonNode manifest) {
         Map<String, JsonNode> byType = new LinkedHashMap<>();
         for (JsonNode component : manifest) {
             String type = component.path("type").asText("");
             JsonNode previous = byType.put(type, component);
             if (previous != null) {
                 throw new CpApiException(HttpStatus.CONFLICT, "CONTEXT_TEMPLATE_COMPONENTS_CONFLICT",
-                        "Duplicate component type in " + side + ": " + type);
+                        "Duplicate component type in apiRequestTemplate: " + type);
             }
         }
-        return byType;
     }
 
     /**
@@ -764,16 +718,16 @@ public class ApiRequestTemplateService {
     }
 
     /**
-     * The unbound-Session snapshot: the context-template ref is already pinned on the Session, so
-     * resolve it directly (no connection is needed to read the stored pin) and merge the context
-     * components exactly like the bound path does.
+     * The unbound-Session snapshot: the request-template ref is already pinned on the Session, so
+     * resolve it directly (no connection is needed to read the stored pin). The revision carries
+     * its own component manifest; nothing else is merged here.
      */
     private ObjectNode pinnedSnapshot(Session session) {
         UUID user = UUID.fromString(session.getUserId());
         UUID workspace = UUID.fromString(session.getWorkspaceId());
         ObjectNode ref = sessionTemplateRef(session);
         ObjectNode template = resolveRef(ref, user, workspace, "", json.createArrayNode());
-        mergeContextComponents(template, user, workspace);
+        validateContextComponents(template);
         ObjectNode snapshot = json.createObjectNode();
         snapshot.setAll(ref.deepCopy());
         snapshot.put("source", "pinned");
@@ -1142,11 +1096,13 @@ public class ApiRequestTemplateService {
     }
 
     /**
-     * task-944: display-only fields of a built-in revision. The request shape and body stay frozen;
-     * the human-readable name/description belong to the code seed, so renaming the seed must not
-     * turn every later save on an existing database into a 409.
+     * Display-only fields of a built-in revision. The request shape and body stay frozen; the
+     * human-readable name/description belong to the code seed, so renaming the seed must not turn
+     * every later save on an existing database into a 409. {@code components} joins this set for
+     * the same reason: revision 2's context manifest is code-owned seed data, while older stored
+     * copies may legitimately predate it.
      */
-    private static final Set<String> BUILTIN_DISPLAY_FIELDS = Set.of("name", "description");
+    private static final Set<String> BUILTIN_DISPLAY_FIELDS = Set.of("name", "description", "components");
 
     /** A stored copy rebuilt without display-only fields, with the body canonicalised as JSON. */
     private JsonNode builtinComparable(JsonNode value) {
@@ -1308,10 +1264,49 @@ public class ApiRequestTemplateService {
     }
 
     private ObjectNode builtin(String id, int apiTypeVersion, int revision, String name, String body) {
-        return json.createObjectNode().put("id", builtinId(id, apiTypeVersion).toString()).put("version", revision)
+        ObjectNode node = json.createObjectNode().put("id", builtinId(id, apiTypeVersion).toString())
+                .put("version", revision)
                 .put("name", name)
                 .put("description", "Built-in API Request Template (read-only). Copy it to create your own editable template.")
-                .put("apiTypeId", id).put("apiTypeVersion", apiTypeVersion).put("bodySource", body).put("status", "published");
+                .put("apiTypeId", id).put("apiTypeVersion", apiTypeVersion)
+                .put("bodySource", body).put("status", "published");
+        if (revision >= 2) {
+            node.set("components", builtinContextComponents());
+        }
+        return node;
+    }
+
+    /**
+     * Revision 2 is the current seed: the same request body plus the four context-block slots.
+     * The manifest lives on the request-template revision itself; there is no independent
+     * context-template default that a run has to merge in.
+     */
+    private ArrayNode builtinContextComponents() {
+        ArrayNode components = json.createArrayNode();
+        ObjectNode prompt = components.addObject();
+        prompt.put("instanceId", UUID.nameUUIDFromBytes("context:system_prompt".getBytes(StandardCharsets.UTF_8)).toString());
+        prompt.put("type", "system_prompt");
+        prompt.put("enabled", true);
+        prompt.set("config", json.createObjectNode().put("source", "system").put("includeAgentPrompt", true));
+        ObjectNode history = components.addObject();
+        history.put("instanceId", UUID.nameUUIDFromBytes("context:conversation_history".getBytes(StandardCharsets.UTF_8)).toString());
+        history.put("type", "conversation_history");
+        history.put("enabled", true);
+        history.set("config", json.createObjectNode().put("selection", "recent")
+                .put("maxTurns", 20).put("maxTokens", 32000).put("includeCompaction", true));
+        addComponent(components, "agent_memory",
+                json.createObjectNode().put("maxEntries", 24).put("maxTokens", 4000));
+        addComponent(components, "skill_catalog",
+                json.createObjectNode().put("maxSkills", 40).put("includeDescriptions", true).put("sort", "binding"));
+        return components;
+    }
+
+    private void addComponent(ArrayNode components, String type, ObjectNode config) {
+        ObjectNode component = components.addObject();
+        component.put("instanceId", UUID.nameUUIDFromBytes(("context:" + type).getBytes(StandardCharsets.UTF_8)).toString());
+        component.put("type", type);
+        component.put("enabled", true);
+        component.set("config", config);
     }
 
     private JsonNode parse(String value) {

@@ -38,7 +38,7 @@ class ApiRequestTemplateShapeContractTest {
     private final ObjectMapper json = new ObjectMapper();
     private final ApiInputTypeService types = new ApiInputTypeService(json);
     private final ApiRequestTemplateService service = new ApiRequestTemplateService(
-            null, null, null, null, json, types, null, null, null, null, null, null);
+            null, null, null, null, json, types, null, null, null, null, null);
 
     private record Scan(int checked, List<String> violations) { }
 
