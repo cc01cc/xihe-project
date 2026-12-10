@@ -85,6 +85,12 @@ describe("chat bubble typography（PLAN-0631 T3.3 WFont）", () => {
         expect(scope).toContain("min-inline-size: 0");
     });
 
+    it("代码块与表格不被正文宽度二次收窄，仍可占满气泡并横向滚动", () => {
+        expect(main).toMatch(
+            /\.xihe-chat-markdown pre,\s*\.xihe-chat-markdown table\s*\{[^}]*max-inline-size:\s*100%[^}]*overflow-x:\s*auto/s,
+        );
+    });
+
     it("归一化标题标记后的空格，同时保留围栏代码中的原文", () => {
         const wrapper = mount(TextPart, {
             props: {
@@ -95,6 +101,18 @@ describe("chat bubble typography（PLAN-0631 T3.3 WFont）", () => {
 
         expect(wrapper.get("h2").text()).toBe("无空格标题");
         expect(wrapper.text()).toContain("##代码中的标题");
+        wrapper.unmount();
+    });
+
+    it("4 空格缩进的三反引号是代码块，不会吞掉后面的标题归一化", () => {
+        const wrapper = mount(TextPart, {
+            props: {
+                content: "    ```\n    ## 缩进代码\n\n##正文标题",
+                isStreaming: false,
+            },
+        });
+
+        expect(wrapper.get("h2").text()).toBe("正文标题");
         wrapper.unmount();
     });
 

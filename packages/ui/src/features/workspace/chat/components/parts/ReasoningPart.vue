@@ -58,7 +58,7 @@ function normalizeMarkdownHeadings(source: string): string {
     return source
         .split("\n")
         .map((line) => {
-            const fenceMatch = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
+            const fenceMatch = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
             if (fence) {
                 const marker = fenceMatch?.[1] ?? "";
                 if (

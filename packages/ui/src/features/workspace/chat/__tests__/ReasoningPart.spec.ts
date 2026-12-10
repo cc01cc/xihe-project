@@ -57,6 +57,13 @@ describe("ReasoningPart", () => {
         expect(wrapper.get("strong").text()).toBe("重点");
     });
 
+    it("does not treat a 4-space indented fence as code and still normalizes later headings", async () => {
+        const wrapper = mountPart("    ```\n    ## 缩进代码\n\n##推理标题");
+        await wrapper.get('[data-testid="process-row-toggle"]').trigger("click");
+
+        expect(wrapper.get("h2").text()).toBe("推理标题");
+    });
+
     it("renders empty content without crashing", () => {
         const wrapper = mountPart("");
         expect(wrapper.find('[data-testid="process-reasoning"]').exists()).toBe(true);

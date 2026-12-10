@@ -156,6 +156,32 @@ describe("MessageList run grouping (PLAN-0659 T1.1)", () => {
         expect(wrapper.findAll('[data-testid="run-header-failure"]')).toHaveLength(1);
     });
 
+    it("expands every occurrence of a non-contiguous failed run under one stable header", async () => {
+        const failed = (id: string) => ({
+            ...message(id, RUN_A, "assistant"),
+            error: "provider failed",
+            errorCode: "AGENT_STREAM_FAILED",
+            terminalOutcome: "error" as const,
+        });
+        const wrapper = mountList(
+            [failed("a-first"), message("b-only", RUN_B, "assistant"), failed("a-second")],
+            [runSummary(RUN_A, "failed", "error"), runSummary(RUN_B, "succeeded", "success")],
+        );
+
+        const header = wrapper
+            .findAll('[data-testid="run-header"]')
+            .find((node) => node.attributes("data-run-id") === RUN_A)!;
+        await header.get('[data-testid="run-header-toggle"]').trigger("click");
+
+        expect(wrapper.findAll('[data-testid="run-header"]')).toHaveLength(2);
+        expect(wrapper.findAll('[data-testid="stub-message"]').map((node) => node.text())).toEqual([
+            "a-first",
+            "b-only",
+            "a-second",
+        ]);
+        wrapper.unmount();
+    });
+
     it("collapses failed runs to a single header line by default, expands on click", async () => {
         const wrapper = mountList(
             [
