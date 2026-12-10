@@ -282,13 +282,15 @@ public class WakeFanOutService {
                                       List<UUID> targetParticipantIds, String wakeRoundId,
                                       String runTriggerSource, String auditLabel, String parentRunId) {
         if (targetParticipantIds == null || targetParticipantIds.isEmpty()) {
-            return new TargetedWake(List.of(), List.of(), List.of(), List.of(), List.of(), 0);
+            return new TargetedWake(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                    0);
         }
         List<UUID> runIds = new ArrayList<>();
         List<TargetedFailure> failedTargets = new ArrayList<>();
         List<TargetedFailure> deferredTargets = new ArrayList<>();
         List<TargetedFailure> notifiedTargets = new ArrayList<>();
         List<TargetedFailure> suppressedTargets = new ArrayList<>();
+        List<TargetedFailure> alreadyTargeted = new ArrayList<>();
         for (UUID participantId : targetParticipantIds) {
             WakeDispatchService.WakeFireResult result;
             try {
@@ -317,7 +319,18 @@ public class WakeFanOutService {
                 // follow-up item waiting for a slot, so it belongs in deferredTargets[] — counting it
                 // as a failure made "concurrency full" indistinguishable from a real dispatch error.
                 String reason = result.outcome() == null ? "not_dispatched" : result.outcome();
-                if ("deferred".equals(reason)) {
+                // task-2232: a delegation hop refused because this parent run already woke the same
+                // responder has NOT failed and was NOT muted. The platform already acted on this
+                // target; treating it as a failure made the model say "WorkerA did not start" while
+                // WorkerA's run existed. Keep the read-only bucket visibly separate from refusal
+                // classes so nothing else can re-label it as authorization/suppression.
+                if ("chain_refused".equals(reason) && "duplicate".equals(result.detail())) {
+                    alreadyTargeted.add(new TargetedFailure(participantId.toString(), reason,
+                            result.detail()));
+                    logger.info("[LIFECYCLE] service=cp event=to_target_already_targeted sessionId={} "
+                                    + "targetParticipantId={} round={} runIds={}", sessionId,
+                            participantId, wakeRoundId, runIds);
+                } else if ("deferred".equals(reason)) {
                     deferredTargets.add(new TargetedFailure(participantId.toString(), reason));
                     logger.info("[LIFECYCLE] service=cp event=to_target_deferred sessionId={} "
                                     + "targetParticipantId={} round={} runIds={}", sessionId,
@@ -353,43 +366,51 @@ public class WakeFanOutService {
             }
         }
         logger.info("[LIFECYCLE] service=cp event=wake_to_handoff sessionId={} round={} targets={} "
-                        + "dispatched={} deferred={} failed={} notified={} suppressed={}", sessionId,
+                        + "dispatched={} deferred={} failed={} notified={} suppressed={} alreadyTargeted={}",
+                sessionId,
                 wakeRoundId, targetParticipantIds.size(), runIds.size(), deferredTargets.size(),
-                failedTargets.size(), notifiedTargets.size(), suppressedTargets.size());
+                failedTargets.size(), notifiedTargets.size(), suppressedTargets.size(),
+                alreadyTargeted.size());
         return new TargetedWake(List.copyOf(runIds), List.copyOf(failedTargets),
                 List.copyOf(deferredTargets), List.copyOf(notifiedTargets),
-                List.copyOf(suppressedTargets), targetParticipantIds.size());
+                List.copyOf(suppressedTargets), List.copyOf(alreadyTargeted),
+                targetParticipantIds.size());
     }
 
     /**
      * What one explicit TO fan-out did: the created run ids, in selection order (Q1 {@code runIds[]}),
      * and the targets that did not get a run — split into the bucket that names what actually happened
-     * (runtime failure / queued / notified / suppressed — pre-validation failures reject the whole
-     * request instead).
+     * (runtime failure / queued / notified / suppressed / already targeted — pre-validation failures
+     * reject the whole request instead).
      */
     public record TargetedWake(List<UUID> runIds, List<TargetedFailure> failedTargets,
                                List<TargetedFailure> deferredTargets,
                                List<TargetedFailure> notifiedTargets,
-                               List<TargetedFailure> suppressedTargets, int targets) {
+                               List<TargetedFailure> suppressedTargets,
+                               List<TargetedFailure> alreadyTargeted,
+                               int targets) {
         public TargetedWake {
             runIds = List.copyOf(runIds);
             failedTargets = List.copyOf(failedTargets);
             deferredTargets = List.copyOf(deferredTargets);
             notifiedTargets = List.copyOf(notifiedTargets);
             suppressedTargets = List.copyOf(suppressedTargets);
+            alreadyTargeted = List.copyOf(alreadyTargeted);
         }
 
         /**
          * Total targets accounted for: every requested target is exactly one of "dispatched (run)",
          * "queued (deferred)", "notified (human target)", "suppressed (deliberately not woken)" or
-         * "failed". BL-283 made deferred a first-class outcome, task-53 did the same for notified
-         * (D-1438 precondition) and task-60 for suppressed, so the conservation invariant is
+         * "failed", plus task-2232's "already targeted" (the platform already delivered this message
+         * to that member). BL-283 made deferred a first-class outcome, task-53 did the same for
+         * notified (D-1438 precondition), task-60 for suppressed and task-2232 for already-targeted,
+         * so the conservation invariant is
          * {@code runIds + failedTargets + deferredTargets + notifiedTargets + suppressedTargets
-         * == targets}.
+         * + alreadyTargeted == targets}.
          */
         public int accounted() {
             return runIds.size() + failedTargets.size() + deferredTargets.size()
-                    + notifiedTargets.size() + suppressedTargets.size();
+                    + notifiedTargets.size() + suppressedTargets.size() + alreadyTargeted.size();
         }
     }
 

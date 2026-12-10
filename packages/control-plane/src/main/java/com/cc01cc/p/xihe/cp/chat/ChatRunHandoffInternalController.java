@@ -88,7 +88,8 @@ public class ChatRunHandoffInternalController {
                     "failedTargets", to.failedTargets(),
                     "deferredTargets", to.deferredTargets(),
                     "notifiedTargets", to.notifiedTargets(),
-                    "suppressedTargets", to.suppressedTargets()));
+                    "suppressedTargets", to.suppressedTargets(),
+                    "alreadyTargeted", to.alreadyTargeted()));
             body.put("cc", Map.of("notified", outcome.ccNotified(), "ignored", outcome.ccIgnored()));
             return ResponseEntity.ok(body);
         } catch (CpApiException e) {

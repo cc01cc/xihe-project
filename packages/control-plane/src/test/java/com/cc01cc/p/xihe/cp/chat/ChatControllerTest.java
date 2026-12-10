@@ -2888,7 +2888,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         stubAgentSuccessReply();
         WakeFanOutService.TargetedWake wake = new WakeFanOutService.TargetedWake(List.of(), List.of(),
                 List.of(), List.of(new WakeFanOutService.TargetedFailure(pair[1], "notify")),
-                List.of(), 1);
+                List.of(), List.of(), 1);
         doReturn(wake).when(wakeFanOutService).targetedFanOut(Mockito.any(), anyString(), anyString(),
                 anyString(), anyString(), Mockito.anyList());
 
@@ -2929,7 +2929,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         stubAgentSuccessReply();
         WakeFanOutService.TargetedWake wake = new WakeFanOutService.TargetedWake(List.of(), List.of(),
                 List.of(), List.of(), List.of(new WakeFanOutService.TargetedFailure(pair[1],
-                        "skipped_muted", "respond_policy_muted")), 1);
+                        "skipped_muted", "respond_policy_muted")), List.of(), 1);
         doReturn(wake).when(wakeFanOutService).targetedFanOut(Mockito.any(), anyString(), anyString(),
                 anyString(), anyString(), Mockito.anyList());
 
@@ -2983,7 +2983,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         stubAgentSuccessReply();
         WakeFanOutService.TargetedWake wake = new WakeFanOutService.TargetedWake(List.of(), List.of(),
                 List.of(new WakeFanOutService.TargetedFailure(pair[1], "deferred")), List.of(),
-                List.of(), 1);
+                List.of(), List.of(), 1);
         doReturn(wake).when(wakeFanOutService).targetedFanOut(Mockito.any(), anyString(), anyString(),
                 anyString(), anyString(), Mockito.anyList());
 

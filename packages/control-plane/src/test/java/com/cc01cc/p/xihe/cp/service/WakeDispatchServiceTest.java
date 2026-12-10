@@ -617,4 +617,25 @@ class WakeDispatchServiceTest {
         when(chatRuns.existsByParentRunIdAndAgentPrincipalId(RUN_ID.toString(), agent.getPrincipalId()))
                 .thenReturn(false);
     }
+
+    /** task-2232: the duplicate-hop cause must survive to the fan-out, not just the audit row. */
+    @Test
+    void duplicateHopRefusalCarriesItsDetailToken() {
+        stubAgentWake();
+        com.cc01cc.p.xihe.cp.entity.ChatRun parent = mock(com.cc01cc.p.xihe.cp.entity.ChatRun.class);
+        when(parent.getSessionId()).thenReturn(SESSION_ID.toString());
+        when(parent.getParentRunId()).thenReturn(null);
+        when(chatRuns.findByIdForUpdate(RUN_ID)).thenReturn(Optional.of(parent));
+        when(chatRuns.existsByParentRunIdAndAgentPrincipalId(RUN_ID.toString(), agent.getPrincipalId()))
+                .thenReturn(true);
+
+        WakeDispatchService.WakeFireResult result = service.fire(PARTICIPANT_ID, "chain", ROUND,
+                SESSION_ID, RUN_ID.toString(), "接手吧");
+
+        assertEquals("chain_refused", result.outcome());
+        assertEquals("duplicate", result.detail());
+        assertFalse(result.dispatched());
+        verify(wakeupService, never()).wakeupAs(anyString(), anyString(), anyString(), anyString(),
+                anyString(), any(), anyString(), any(), any(), any());
+    }
 }

@@ -81,6 +81,43 @@ def test_the_two_faces_are_separate_and_dispatch_has_no_cc_field():
     assert not any("cc" in key.lower() for key in schema["properties"])
 
 
+@pytest.mark.asyncio
+async def test_dispatch_honours_already_targeted_from_the_submissions_to(httpx_mock):
+    """task-2232: the platform already delivered this message to the target.
+
+    The model must not be told "no run was started" — the TO fan-out created that run before this
+    calling run even started. The status is its own value, not ok/not_dispatched.
+    """
+    httpx_mock.add_response(
+        method="POST",
+        url=f"{CP}/internal/v1/chat/runs/{RUN_ID}/to",
+        json={
+            "runId": RUN_ID,
+            "roundId": f"wake:to:agent:{RUN_ID}",
+            "messageId": None,
+            "to": {
+                "requested": 1,
+                "runIds": [],
+                "failedTargets": [],
+                "deferredTargets": [],
+                "notifiedTargets": [],
+                "suppressedTargets": [],
+                "alreadyTargeted": [
+                    {"participantId": "participant-worker-a", "reason": "already_targeted",
+                     "detail": "delivery.to"}
+                ],
+            },
+            "cc": {"notified": [], "ignored": []},
+        },
+    )
+    result = await _client()(TOOL_DISPATCH, {"target_display_name": "WorkerA", "instruction": "核对读数"})
+    assert result["status"] == "already_targeted"
+    assert result["dispatched_runs"] == 0
+    assert result["alreadyTargeted"] is True
+    assert "already delivered" in result["message"]
+    assert "not started" not in result["message"]
+
+
 # ── transport ───────────────────────────────────────────────────────────────────────────────────
 
 

@@ -493,7 +493,11 @@ public class WakeDispatchService {
                 sessionId, participantId, reason, parentRunId, detail);
         audit(sessionId, participantId, triggerSource, wakeRoundId, "chain_refused", reason, null,
                 parentRunId);
-        return new WakeFireResult(false, null, "chain_refused");
+        // task-2232: the refusal reason must survive to the fan-out, not only to the audit row.
+        // "duplicate" is the one cause that means "this target already has the run" — the caller
+        // turns it into the read-only already-targeted bucket instead of a failure. Every other
+        // cause (ancestor_missing / parent_invalid) stays a real failure.
+        return new WakeFireResult(false, null, "chain_refused", reason);
     }
 
     /**

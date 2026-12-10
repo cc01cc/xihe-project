@@ -2,8 +2,10 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.entity.Message;
 import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -47,9 +50,11 @@ class AgentHandoffServiceTest {
 
     private ChatRunRepository chatRunRepository;
     private SessionParticipantRepository participantRepository;
+    private MessageRepository messageRepository;
     private ChatSubmissionService submissionService;
     private WakeFanOutService wakeFanOutService;
     private SessionParticipantService participantService;
+    private ObjectMapper objectMapper;
     private AgentHandoffService service;
     private ChatRun run;
 
@@ -57,11 +62,13 @@ class AgentHandoffServiceTest {
     void setUp() {
         chatRunRepository = mock(ChatRunRepository.class);
         participantRepository = mock(SessionParticipantRepository.class);
+        messageRepository = mock(MessageRepository.class);
         submissionService = mock(ChatSubmissionService.class);
         wakeFanOutService = mock(WakeFanOutService.class);
         participantService = mock(SessionParticipantService.class);
-        service = new AgentHandoffService(chatRunRepository, participantRepository, submissionService,
-                wakeFanOutService, participantService);
+        objectMapper = new ObjectMapper();
+        service = new AgentHandoffService(chatRunRepository, participantRepository, messageRepository,
+                submissionService, wakeFanOutService, participantService, objectMapper);
         run = mock(ChatRun.class);
         when(run.getSessionId()).thenReturn(SESSION_ID.toString());
         when(run.getWorkspaceId()).thenReturn("ws-1");
@@ -77,14 +84,22 @@ class AgentHandoffServiceTest {
 
     private static WakeFanOutService.TargetedWake dispatched(UUID runId, int targets) {
         return new WakeFanOutService.TargetedWake(List.of(runId), List.of(), List.of(), List.of(),
-                List.of(), targets);
+                List.of(), List.of(), targets);
     }
 
     private static WakeFanOutService.TargetedWake nothingHappened(int targets, String reason) {
         return new WakeFanOutService.TargetedWake(List.of(),
                 List.of(new WakeFanOutService.TargetedFailure(UUID.randomUUID().toString(), reason,
                         "cross_session")),
-                List.of(), List.of(), List.of(), targets);
+                List.of(), List.of(), List.of(), List.of(), targets);
+    }
+
+    private void stubDelivery(String json) {
+        UUID messageId = UUID.randomUUID();
+        when(run.getUserMessageId()).thenReturn(messageId.toString());
+        Message message = mock(Message.class);
+        when(message.getDelivery()).thenReturn(json);
+        when(messageRepository.findById(messageId)).thenReturn(Optional.of(message));
     }
 
     @Test
@@ -253,7 +268,7 @@ class AgentHandoffServiceTest {
         when(wakeFanOutService.agentHandoffFanOut(any(), anyString(), anyString(), anyString(),
                 anyString(), any())).thenReturn(new WakeFanOutService.TargetedWake(List.of(), List.of(),
                 List.of(), List.of(), List.of(new WakeFanOutService.TargetedFailure(
-                TARGET.toString(), "skipped_muted", "respond_policy_muted")), 1));
+                TARGET.toString(), "skipped_muted", "respond_policy_muted")), List.of(), 1));
         when(submissionService.persistAssistantResponse(anyString(), anyString(), anyString(), any(),
                 any())).thenReturn("message-2");
         assertEquals("message-2", service.handoff(CALLER_RUN.toString(), "交接", List.of(TARGET),
@@ -372,5 +387,79 @@ class AgentHandoffServiceTest {
                 eq(ChatSubmissionService.AssistantWriteKind.AGENT_HANDOFF));
         verify(wakeFanOutService, never()).targetedFanOut(any(), anyString(), anyString(), anyString(),
                 anyString(), any());
+    }
+
+    /** task-2232: the target is already in this submission's durable TO set ⇒ no second run. */
+    @Test
+    void targetAlreadyInThisSubmissionsToIsReportedAsAlreadyTargetedAndNotDispatchedAgain() {
+        stubDelivery("{\"to\":[\"" + TARGET + "\"],\"cc\":[]}");
+        when(submissionService.persistAssistantResponse(anyString(), anyString(), anyString(), any(),
+                any())).thenReturn("message-already");
+
+        AgentHandoffService.HandoffOutcome outcome = service.handoff(CALLER_RUN.toString(),
+                "这件事交给你", List.of(TARGET), List.of(), KEY);
+
+        assertEquals(1, outcome.to().alreadyTargeted().size());
+        assertEquals("already_targeted", outcome.to().alreadyTargeted().get(0).reason());
+        assertEquals("delivery.to", outcome.to().alreadyTargeted().get(0).detail());
+        assertEquals(List.of(), outcome.to().runIds());
+        assertEquals(1, outcome.to().accounted(), "the conservation identity still holds");
+        verify(wakeFanOutService, never()).agentHandoffFanOut(any(), anyString(), anyString(),
+                anyString(), anyString(), any());
+    }
+
+    /** A target outside the submission's TO is untouched by the read-only pre-check. */
+    @Test
+    void targetOutsideThisSubmissionsToKeepsTheExistingDispatchPath() {
+        stubDelivery("{\"to\":[\"" + OBSERVER + "\"],\"cc\":[]}");
+        when(wakeFanOutService.agentHandoffFanOut(eq(SESSION_ID), eq("ws-1"), eq("owner-1"),
+                eq(CALLER_RUN.toString()), anyString(), eq(List.of(TARGET))))
+                .thenReturn(dispatched(UUID.randomUUID(), 1));
+        when(submissionService.persistAssistantResponse(anyString(), anyString(), anyString(), any(),
+                any())).thenReturn("message-1");
+
+        AgentHandoffService.HandoffOutcome outcome = service.handoff(CALLER_RUN.toString(),
+                "这件事交给你", List.of(TARGET), List.of(), KEY);
+
+        assertEquals(1, outcome.to().runIds().size());
+        assertEquals(List.of(), outcome.to().alreadyTargeted());
+    }
+
+    /** Two named targets, one already delivered: only the fresh one enters the fan-out. */
+    @Test
+    void mixedAudienceDispatchesOnlyTheFreshTargetAndKeepsAccounting() {
+        stubDelivery("{\"to\":[\"" + TARGET + "\"],\"cc\":[]}");
+        UUID freshChild = UUID.randomUUID();
+        when(wakeFanOutService.agentHandoffFanOut(eq(SESSION_ID), eq("ws-1"), eq("owner-1"),
+                eq(CALLER_RUN.toString()), anyString(), eq(List.of(OBSERVER))))
+                .thenReturn(dispatched(freshChild, 1));
+        when(submissionService.persistAssistantResponse(anyString(), anyString(), anyString(), any(),
+                any())).thenReturn("message-2");
+
+        AgentHandoffService.HandoffOutcome outcome = service.handoff(CALLER_RUN.toString(),
+                "两位都看一下", List.of(TARGET, OBSERVER), List.of(), KEY);
+
+        assertEquals(List.of(freshChild), outcome.to().runIds());
+        assertEquals(1, outcome.to().alreadyTargeted().size());
+        assertEquals(2, outcome.to().accounted());
+    }
+
+    /** A duplicate-hop refusal is the same fact: the target already has its run. */
+    @Test
+    void duplicateHopRefusalIsBucketedAsAlreadyTargetedNotFailed() {
+        when(wakeFanOutService.agentHandoffFanOut(any(), anyString(), anyString(), anyString(),
+                anyString(), any())).thenReturn(new WakeFanOutService.TargetedWake(List.of(),
+                List.of(), List.of(), List.of(), List.of(),
+                List.of(new WakeFanOutService.TargetedFailure(TARGET.toString(), "chain_refused",
+                        "duplicate")), 1));
+        when(submissionService.persistAssistantResponse(anyString(), anyString(), anyString(), any(),
+                any())).thenReturn("message-3");
+
+        AgentHandoffService.HandoffOutcome outcome = service.handoff(CALLER_RUN.toString(),
+                "接手吧", List.of(TARGET), List.of(), KEY);
+
+        assertEquals(1, outcome.to().alreadyTargeted().size());
+        assertEquals(List.of(), outcome.to().failedTargets());
+        assertEquals(1, outcome.to().accounted());
     }
 }

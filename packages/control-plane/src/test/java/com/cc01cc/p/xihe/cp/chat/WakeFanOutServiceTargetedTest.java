@@ -101,6 +101,38 @@ class WakeFanOutServiceTargetedTest {
         assertThat(result.targets()).isEqualTo(1);
     }
 
+    /**
+     * task-2232: the duplicate-hop refusal is not a failure and not a suppression — the target
+     * already has the run this parent would have created. It gets its own bucket so the Agent
+     * transport can answer "already delivered" instead of "nothing started".
+     */
+    @Test
+    void duplicateHopRefusal_landsInAlreadyTargeted_withoutErrorLog() {
+        Captured captured = fanOutCapturing(new WakeDispatchService.WakeFireResult(false, null,
+                "chain_refused", "duplicate"));
+
+        assertThat(captured.wake().alreadyTargeted()).hasSize(1);
+        assertThat(captured.wake().alreadyTargeted().get(0).reason()).isEqualTo("chain_refused");
+        assertThat(captured.wake().alreadyTargeted().get(0).detail()).isEqualTo("duplicate");
+        assertThat(captured.wake().failedTargets()).as("already targeted is not a failure").isEmpty();
+        assertThat(captured.wake().suppressedTargets()).isEmpty();
+        assertThat(captured.wake().accounted()).isEqualTo(1);
+        assertThat(messages(captured.events())).contains("event=to_target_already_targeted");
+        assertThat(loggedAtLeast(captured.events(), Level.WARN)).isFalse();
+    }
+
+    /** A genuinely broken chain is a real failure and keeps the ERROR path. */
+    @Test
+    void ancestorMissingRefusal_staysInFailedTargets_withErrorLog() {
+        Captured captured = fanOutCapturing(new WakeDispatchService.WakeFireResult(false, null,
+                "chain_refused", "ancestor_missing"));
+
+        assertThat(captured.wake().alreadyTargeted()).isEmpty();
+        assertThat(captured.wake().failedTargets()).hasSize(1);
+        assertThat(captured.wake().failedTargets().get(0).detail()).isEqualTo("ancestor_missing");
+        assertThat(loggedAtLeast(captured.events(), Level.ERROR)).isTrue();
+    }
+
     @Test
     void oneTargetsFailureIsReported_andDoesNotAbortTheOthers() {
         UUID reviewerRun = UUID.randomUUID();

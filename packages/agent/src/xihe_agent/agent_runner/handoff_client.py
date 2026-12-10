@@ -199,19 +199,35 @@ def _dispatch_success(target: str, body: Any) -> dict[str, Any]:
     to = body.get("to") if isinstance(body, Mapping) else None
     run_ids = to.get("runIds") if isinstance(to, Mapping) else None
     dispatched = len(run_ids) if isinstance(run_ids, list) else 0
+    already_targeted = to.get("alreadyTargeted") if isinstance(to, Mapping) else None
+    already = len(already_targeted) if isinstance(already_targeted, list) else 0
     announced = isinstance(body, Mapping) and body.get("messageId") is not None
-    return {
-        "status": "ok" if dispatched else "not_dispatched",
-        "target": target,
-        "dispatched_runs": dispatched,
-        "announced": announced,
-        "message": (
+    if dispatched:
+        status = "ok"
+        text = (
             f"{target} was woken: their agent now owns a run of its own and will answer in this "
             "conversation. You do not need to wait for it."
-            if dispatched
-            else (
-                f"{target} was named but no run was started (muted, judged no, refused or failed). "
-                "The platform recorded why; do not retry blindly."
-            )
-        ),
+        )
+    elif already:
+        # task-2232: "already_targeted" is a delivered fact, not a missing run. The platform
+        # fanned this submission's TO out before the calling run started, so saying "not started"
+        # here contradicts a run the human can already see.
+        status = "already_targeted"
+        text = (
+            f"The platform already delivered this message to {target}; they do not need a second "
+            "dispatch. Their run is already underway — do not claim it is missing."
+        )
+    else:
+        status = "not_dispatched"
+        text = (
+            f"{target} was named but no run was started (muted, judged no, refused or failed). "
+            "The platform recorded why; do not retry blindly."
+        )
+    return {
+        "status": status,
+        "target": target,
+        "dispatched_runs": dispatched,
+        "alreadyTargeted": already > 0,
+        "announced": announced,
+        "message": text,
     }

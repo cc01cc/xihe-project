@@ -2,14 +2,18 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.entity.Message;
 import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.service.SessionParticipantService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -60,8 +64,10 @@ public class AgentHandoffService {
 
     private final ChatRunRepository chatRunRepository;
     private final SessionParticipantRepository sessionParticipantRepository;
+    private final MessageRepository messageRepository;
     private final ChatSubmissionService chatSubmissionService;
     private final WakeFanOutService wakeFanOutService;
+    private final ObjectMapper objectMapper;
     /**
      * 名册与显示名的**唯一来源**：{@code SessionParticipantService.list} 就是 {@code MentionParser}
      * 拿名册的同一个入口（AGENT 取 agent_principals.name、HUMAN 取用户显示名、保留名剔除）。
@@ -71,14 +77,18 @@ public class AgentHandoffService {
 
     public AgentHandoffService(ChatRunRepository chatRunRepository,
                                SessionParticipantRepository sessionParticipantRepository,
+                               MessageRepository messageRepository,
                                ChatSubmissionService chatSubmissionService,
                                WakeFanOutService wakeFanOutService,
-                               SessionParticipantService sessionParticipantService) {
+                               SessionParticipantService sessionParticipantService,
+                               ObjectMapper objectMapper) {
         this.chatRunRepository = chatRunRepository;
         this.sessionParticipantRepository = sessionParticipantRepository;
+        this.messageRepository = messageRepository;
         this.chatSubmissionService = chatSubmissionService;
         this.wakeFanOutService = wakeFanOutService;
         this.sessionParticipantService = sessionParticipantService;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -201,8 +211,21 @@ public class AgentHandoffService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_SELF_TARGET",
                     "A hand-off cannot name the handing-off participant");
         }
-        WakeFanOutService.TargetedWake to = wakeFanOutService.agentHandoffFanOut(sessionId,
-                workspaceId, ownerUserId, runId, content, resolvedTo);
+        // task-2232: the same submission already delivered this message to some of the named
+        // members (durable messages.delivery.to on the CALLING run's user message). That is a
+        // read-only fact, not a refusal: exclude those targets from the fan-out and report them
+        // under their own bucket. Without this the model sees a "0 runs" hand-off and tells the
+        // human the member was never started, contradicting the run the platform already created.
+        List<UUID> alreadyDelivered = deliveryTargets(run, resolvedTo);
+        List<UUID> freshTargets = new ArrayList<>(resolvedTo);
+        freshTargets.removeAll(alreadyDelivered);
+        WakeFanOutService.TargetedWake fresh = freshTargets.isEmpty()
+                ? new WakeFanOutService.TargetedWake(List.of(), List.of(), List.of(), List.of(),
+                        List.of(), List.of(), 0)
+                : wakeFanOutService.agentHandoffFanOut(sessionId, workspaceId, ownerUserId, runId,
+                        content, freshTargets);
+        WakeFanOutService.TargetedWake to = mergeAlreadyTargeted(fresh, alreadyDelivered,
+                resolvedTo.size());
         List<UUID> ccRequested = new ArrayList<>();
         for (UUID participantId : resolvedCc) {
             if (!resolvedTo.contains(participantId)) {
@@ -222,13 +245,90 @@ public class AgentHandoffService {
         }
         logger.info("[LIFECYCLE] service=cp event=wake_to_handoff sessionId={} round={} targets={} "
                         + "dispatched={} deferred={} failed={} notified={} suppressed={} "
-                        + "ccNotified={} ccIgnored={} unresolvedNames={} announced={}", sessionId, roundId,
+                        + "alreadyTargeted={} ccNotified={} ccIgnored={} unresolvedNames={} announced={}",
+                sessionId, roundId,
                 resolvedTo.size(),
                 to.runIds().size(), to.deferredTargets().size(), to.failedTargets().size(),
-                to.notifiedTargets().size(), to.suppressedTargets().size(), ccNotified.size(),
+                to.notifiedTargets().size(), to.suppressedTargets().size(),
+                to.alreadyTargeted().size(), ccNotified.size(),
                 ccIgnored.size(), unresolvedNames, messageId != null);
         return new HandoffOutcome(runId, roundId, messageId, to, List.copyOf(ccNotified),
                 List.copyOf(ccIgnored), List.copyOf(unresolvedNames));
+    }
+
+    /**
+     * The participants this CALLING run's user Message was durably addressed to. This is the
+     * submission's own TO set ({@code messages.delivery.to}, V120/PLAN-0665 D3), read once and
+     * intersected with what the hand-off names. Empty when the row is absent or has no delivery
+     * record (a wake/internal message), which is exactly the pre-task-2232 behaviour.
+     */
+    private List<UUID> deliveryTargets(ChatRun run, List<UUID> requested) {
+        String userMessageId = run.getUserMessageId();
+        if (userMessageId == null || userMessageId.isBlank() || requested.isEmpty()) {
+            return List.of();
+        }
+        Message userMessage;
+        try {
+            userMessage = messageRepository.findById(UUID.fromString(userMessageId)).orElse(null);
+        } catch (IllegalArgumentException notUuid) {
+            logger.warn("[LIFECYCLE] service=cp event=wake_to_handoff outcome=already_targeted_scan "
+                            + "reason=user_message_id_invalid runId={}", run.getId());
+            return List.of();
+        }
+        if (userMessage == null || userMessage.getDelivery() == null
+                || userMessage.getDelivery().isBlank()) {
+            return List.of();
+        }
+        try {
+            JsonNode delivery = objectMapper.readTree(userMessage.getDelivery());
+            JsonNode to = delivery == null ? null : delivery.get("to");
+            if (to == null || !to.isArray()) {
+                return List.of();
+            }
+            List<UUID> hits = new ArrayList<>();
+            for (JsonNode node : to) {
+                if (!node.isTextual()) {
+                    continue;
+                }
+                UUID participantId;
+                try {
+                    participantId = UUID.fromString(node.asText());
+                } catch (IllegalArgumentException notParticipantId) {
+                    continue;
+                }
+                if (requested.contains(participantId) && !hits.contains(participantId)) {
+                    hits.add(participantId);
+                }
+            }
+            return List.copyOf(hits);
+        } catch (RuntimeException unreadable) {
+            // A malformed delivery record is a read-side absence, never a permission to dispatch
+            // twice. The fan-out below still applies every existing gate to the untouched target set.
+            logger.warn("[LIFECYCLE] service=cp event=wake_to_handoff outcome=already_targeted_scan "
+                            + "reason=unreadable_delivery runId={} failureType={}", run.getId(),
+                    unreadable.getClass().getSimpleName());
+            return List.of();
+        }
+    }
+
+    /**
+     * Rewrites one fan-out result as the requested set: fresh outcomes keep their buckets, the
+     * targets already covered by the submission's TO get {@code already_targeted}, and the
+     * conservation identity still sums to the number of participants the caller named.
+     */
+    static WakeFanOutService.TargetedWake mergeAlreadyTargeted(
+            WakeFanOutService.TargetedWake fresh, List<UUID> alreadyDelivered, int requested) {
+        if (alreadyDelivered.isEmpty() && fresh.targets() == requested) {
+            return fresh;
+        }
+        List<WakeFanOutService.TargetedFailure> already = new ArrayList<>(fresh.alreadyTargeted());
+        for (UUID participantId : alreadyDelivered) {
+            already.add(new WakeFanOutService.TargetedFailure(participantId.toString(),
+                    "already_targeted", "delivery.to"));
+        }
+        return new WakeFanOutService.TargetedWake(fresh.runIds(), fresh.failedTargets(),
+                fresh.deferredTargets(), fresh.notifiedTargets(), fresh.suppressedTargets(),
+                already, requested);
     }
 
     /**
