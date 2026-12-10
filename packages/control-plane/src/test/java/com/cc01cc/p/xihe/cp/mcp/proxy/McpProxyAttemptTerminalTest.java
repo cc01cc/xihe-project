@@ -10,10 +10,13 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.http.HttpHeaders;
 
+import java.net.URI;
+import java.net.http.HttpRequest;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -77,6 +80,30 @@ class McpProxyAttemptTerminalTest {
         assertEquals("TERMINAL_INVOCATION_REQUIRED", error.getCode());
         verify(invocations, never()).beginTerminalSandbox(any());
         verify(invocations, never()).startDispatchAttempt(any(), any());
+    }
+
+    @Test
+    void runLeaseReadsTheCanonicalHeaderAndForwardsIt() {
+        String lease = "xhlease.v1.payload.signature";
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Chat-Run-Id", "00000000-0000-0000-0000-0000000000b1");
+        headers.set("x-xh-run-lease", lease);
+
+        assertEquals(lease, attempt.runLease(headers));
+
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost/"));
+        assertTrue(attempt.attachRunLease(headers, builder));
+        assertEquals(lease, builder.build().headers()
+                .firstValue("X-XH-Run-Lease").orElseThrow());
+    }
+
+    @Test
+    void runLeaseDoesNotReadTheAuthorizationBearer() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Chat-Run-Id", "00000000-0000-0000-0000-0000000000b1");
+        headers.setBearerAuth("xhlease.v1.payload.signature");
+
+        assertNull(attempt.runLease(headers));
     }
 
     private static AccessContext access() {

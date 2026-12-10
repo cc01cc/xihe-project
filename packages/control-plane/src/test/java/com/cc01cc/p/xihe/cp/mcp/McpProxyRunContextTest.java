@@ -72,30 +72,32 @@ class McpProxyRunContextTest extends AbstractH2Test {
         runToken = runTokens.issue(runId, sessionId, workspaceId, null, null).token();
     }
 
-    /** ① token(W1) + X-Workspace-Id: W2 => 403 RUN_CONTEXT_MISMATCH. */
+    /** ① lease(W1) + X-Workspace-Id: W2 => 403 RUN_LEASE_SCOPE_DENIED at the Lease gate. */
     @Test
     void declaringAnotherWorkspaceIsRefused() {
-        ResponseEntity<String> response = callMcp(runToken, UUID.randomUUID().toString(), null);
+        ResponseEntity<String> response = callMcpWithLease(runToken,
+                UUID.randomUUID().toString(), null);
 
         assertEquals(403, response.getStatusCode().value());
-        assertTrue(response.getBody() != null && response.getBody().contains("RUN_CONTEXT_MISMATCH"),
+        assertTrue(response.getBody() != null && response.getBody().contains("RUN_LEASE_SCOPE_DENIED"),
                 "body was: " + response.getBody());
     }
 
-    /** ② token + X-Session-Id: <another session> => 403. */
+    /** ② lease + X-Session-Id: <another session> => 403 at the Lease gate. */
     @Test
     void declaringAnotherSessionIsRefused() {
-        ResponseEntity<String> response = callMcp(runToken, null, UUID.randomUUID().toString());
+        ResponseEntity<String> response = callMcpWithLease(runToken, null,
+                UUID.randomUUID().toString());
 
         assertEquals(403, response.getStatusCode().value());
-        assertTrue(response.getBody() != null && response.getBody().contains("RUN_CONTEXT_MISMATCH"),
+        assertTrue(response.getBody() != null && response.getBody().contains("RUN_LEASE_SCOPE_DENIED"),
                 "body was: " + response.getBody());
     }
 
     /** ③ no declaration => the guard is not a blanket reject: it proceeds with the token's context. */
     @Test
     void undeclaredWorkspaceFallsThroughToTheTokenContext() {
-        ResponseEntity<String> response = callMcp(runToken, null, null);
+        ResponseEntity<String> response = callMcpWithLease(runToken, null, null);
 
         assertFalse(response.getBody() != null && response.getBody().contains("RUN_CONTEXT_MISMATCH"),
                 "the guard must not reject an undeclared request; body was: " + response.getBody());
@@ -117,10 +119,24 @@ class McpProxyRunContextTest extends AbstractH2Test {
                 "body was: " + response.getBody());
     }
 
+    private ResponseEntity<String> callMcpWithLease(String lease, String workspaceHeader,
+                                                   String sessionHeader) {
+        return callMcp(lease, workspaceHeader, sessionHeader, true);
+    }
+
     private ResponseEntity<String> callMcp(String token, String workspaceHeader, String sessionHeader) {
+        return callMcp(token, workspaceHeader, sessionHeader, false);
+    }
+
+    private ResponseEntity<String> callMcp(String token, String workspaceHeader, String sessionHeader,
+                                           boolean asLease) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth(token);
+        if (asLease) {
+            headers.set("x-xh-run-lease", token);
+        } else {
+            headers.setBearerAuth(token);
+        }
         headers.setAccept(java.util.List.of(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM));
         if (workspaceHeader != null) {
             headers.set("X-Workspace-Id", workspaceHeader);

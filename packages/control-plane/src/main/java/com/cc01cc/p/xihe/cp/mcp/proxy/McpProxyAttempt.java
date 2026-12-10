@@ -231,20 +231,20 @@ public class McpProxyAttempt {
     }
 
     /**
-     * The incoming Authorization Bearer is the run Lease for an Agent-mediated
-     * MCP call. User JWTs have no {@code X-Chat-Run-Id}, so they return "" and
-     * are neither required to carry a Lease nor forwarded one.
+     * The incoming {@code x-xh-run-lease} header is the run Lease for an
+     * Agent-mediated MCP call. User JWTs have no {@code X-Chat-Run-Id}, so they
+     * return "" and are neither required to carry a Lease nor forwarded one.
      */
     public String runLease(HttpHeaders headers) {
         String runId = headers == null ? null : headers.getFirst("X-Chat-Run-Id");
         if (runId == null || runId.isBlank()) {
             return "";
         }
-        String authorization = headers.getFirst(HttpHeaders.AUTHORIZATION);
-        if (authorization == null || !authorization.startsWith("Bearer ")) {
+        String lease = headers.getFirst("x-xh-run-lease");
+        if (lease == null || lease.isBlank()) {
             return null;
         }
-        String token = authorization.substring(7).trim();
+        String token = lease.trim();
         return RunLeaseCodec.looksLikeLease(token) ? token : null;
     }
 

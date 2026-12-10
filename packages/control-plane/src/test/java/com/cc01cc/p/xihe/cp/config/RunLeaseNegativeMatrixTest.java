@@ -84,44 +84,57 @@ class RunLeaseNegativeMatrixTest extends AbstractH2Test {
                 new HttpEntity<>(body, headers), Map.class);
     }
 
+    private ResponseEntity<Map> callWithLease(String method, String path, String lease) {
+        return callWithLease(method, path, lease, Map.of());
+    }
+
+    private ResponseEntity<Map> callWithLease(String method, String path, String lease,
+                                              Map<String, Object> body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("x-xh-run-lease", lease);
+        return restClient.exchange(url(path), HttpMethod.valueOf(method),
+                new HttpEntity<>(body, headers), Map.class);
+    }
+
     @Test
     void runLeaseIsRejectedOnAdminChatPolicyAndCredentialFaces() {
         seedRun();
 
-        assertScopeDenied(call("GET", "/api/v1/users", lease));
-        assertScopeDenied(call("GET", "/api/v1/chat/runs/" + runId, lease));
-        assertScopeDenied(call("GET", "/api/v1/policy", lease));
-        assertScopeDenied(call("GET", "/api/v1/credentials", lease));
+        assertScopeDenied(callWithLease("GET", "/api/v1/users", lease));
+        assertScopeDenied(callWithLease("GET", "/api/v1/chat/runs/" + runId, lease));
+        assertScopeDenied(callWithLease("GET", "/api/v1/policy", lease));
+        assertScopeDenied(callWithLease("GET", "/api/v1/credentials", lease));
     }
 
     @Test
     void runLeaseIsRejectedOnRuntimeInfrastructureAndCredentialRotation() {
         seedRun();
 
-        assertScopeDenied(call("POST", "/internal/v1/runtime/heartbeat", lease,
+        assertScopeDenied(callWithLease("POST", "/internal/v1/runtime/heartbeat", lease,
                 Map.of("deviceId", "lease-matrix", "status", "READY")));
-        assertScopeDenied(call("GET", "/internal/v1/credentials/rotation/status", lease));
+        assertScopeDenied(callWithLease("GET", "/internal/v1/credentials/rotation/status", lease));
     }
 
     @Test
     void runLeaseOnUnknownInternalPathIsScopeDenied() {
         seedRun();
 
-        assertScopeDenied(call("GET", "/internal/v1/audit/entries", lease));
-        assertScopeDenied(call("GET", "/internal/v1/not-a-run-surface", lease));
+        assertScopeDenied(callWithLease("GET", "/internal/v1/audit/entries", lease));
+        assertScopeDenied(callWithLease("GET", "/internal/v1/not-a-run-surface", lease));
     }
 
     @Test
     void runLeaseCannotDeclareAnotherRunOrWorkspaceInTheQuery() {
         seedRun();
 
-        assertScopeDenied(call("GET",
+        assertScopeDenied(callWithLease("GET",
                 "/internal/v1/attachments/" + UUID.randomUUID()
                         + "/content?runId=" + UUID.randomUUID(), lease));
-        assertScopeDenied(call("GET",
+        assertScopeDenied(callWithLease("GET",
                 "/internal/v1/context/" + sessionId + "/snapshot?runId=" + UUID.randomUUID(),
                 lease));
-        assertScopeDenied(call("GET",
+        assertScopeDenied(callWithLease("GET",
                 "/internal/v1/context/" + sessionId + "/snapshot?workspaceId=" + UUID.randomUUID(),
                 lease));
     }
@@ -131,13 +144,40 @@ class RunLeaseNegativeMatrixTest extends AbstractH2Test {
         seedRun();
 
         assertEquals(HttpStatus.OK.value(),
-                call("GET", "/internal/v1/chat/runs/" + runId + "/approval/waiting", lease)
+                callWithLease("GET", "/internal/v1/chat/runs/" + runId + "/approval/waiting", lease)
                         .getStatusCode().value());
 
-        ResponseEntity<Map> foreign = call("GET",
+        ResponseEntity<Map> foreign = callWithLease("GET",
                 "/internal/v1/chat/runs/" + UUID.randomUUID() + "/approval/waiting", lease);
         assertEquals(HttpStatus.FORBIDDEN.value(), foreign.getStatusCode().value());
         assertTrue(String.valueOf(foreign.getBody()).contains("RUN_LEASE_SCOPE_DENIED"));
+    }
+
+    @Test
+    void leaseInAuthorizationIsNotAccepted() {
+        seedRun();
+
+        ResponseEntity<Map> response = call("GET",
+                "/internal/v1/chat/runs/" + runId + "/approval/waiting", lease);
+
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
+        assertTrue(String.valueOf(response.getBody()).contains("RUN_LEASE_MISSING"));
+    }
+
+    @Test
+    void conflictingLeaseHeadersAreRejected() {
+        seedRun();
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("x-xh-run-lease", lease);
+        headers.setBearerAuth("xhlease.v1.other.signature");
+        ResponseEntity<Map> response = restClient.exchange(
+                url("/internal/v1/chat/runs/" + runId + "/approval/waiting"),
+                HttpMethod.GET, new HttpEntity<>(Map.of(), headers), Map.class);
+
+        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
+        assertTrue(String.valueOf(response.getBody()).contains("RUN_LEASE_INVALID"));
     }
 
     @Test

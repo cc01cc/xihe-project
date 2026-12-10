@@ -23,6 +23,7 @@ import java.security.MessageDigest;
 public class InternalTokenFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(InternalTokenFilter.class);
+    private static final String RUN_LEASE_HEADER = "x-xh-run-lease";
 
     private final String expectedToken;
     private final AgentRunTokenService runTokens;
@@ -43,11 +44,24 @@ public class InternalTokenFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
-        String authHeader = request.getHeader("Authorization");
-        String token = authHeader != null && authHeader.startsWith("Bearer ")
-            ? authHeader.substring(7)
-            : null;
-        if (token != null && tokenMatchesRuntimeInfrastructure(token)) {
+        String leaseToken = trimToNull(request.getHeader(RUN_LEASE_HEADER));
+        String bearerToken = bearerToken(request);
+        if (leaseToken != null) {
+            if (bearerToken != null && !constantTimeEquals(leaseToken, bearerToken)) {
+                log.warn("[RUN_LEASE] service=cp event=rejected status={} method={} uri={} "
+                                + "reason=header_conflict",
+                        AgentRunTokenService.Status.INVALID,
+                        request.getMethod(), request.getRequestURI());
+                writeRunLeaseProblem(response, AgentRunTokenService.Status.INVALID);
+                return;
+            }
+            if (!authenticateRunLease(leaseToken, request, response)) {
+                return;
+            }
+            filterChain.doFilter(request, response);
+            return;
+        }
+        if (bearerToken != null && tokenMatchesRuntimeInfrastructure(bearerToken)) {
             if (!endpointMatcher.matches(request.getMethod(), request.getRequestURI())) {
                 writeRuntimeScopeDenied(response);
                 return;
@@ -55,61 +69,85 @@ public class InternalTokenFilter extends OncePerRequestFilter {
             SecurityContextHolder.getContext().setAuthentication(RuntimeInfraAuthentication.of());
             log.debug("Runtime infrastructure authenticated: {} {}",
                     request.getMethod(), request.getRequestURI());
-        } else if (token != null && RunLeaseCodec.looksLikeLease(token)) {
-            // task-1231: the agent speaks with a per-run credential. It is not a JWT and not the
-            // instance secret, so shape is enough to route it here; a failed verification is
-            // answered (401) by this filter rather than being left to the generic entry point,
-            // because "no credential" and "revoked credential" must be distinguishable in logs.
-            long requiredOperations = runLeasePolicy.requiredOperation(request.getRequestURI());
-            // A Lease is valid only on a positive-listed run surface. "No matching rule"
-            // must never become "zero required operations", because that would let a run
-            // credential reach arbitrary internal/user endpoints.
-            if (requiredOperations == 0L) {
-                log.warn("[RUN_LEASE] service=cp event=rejected status={} method={} uri={}",
-                        AgentRunTokenService.Status.OPERATION_NOT_ALLOWED,
-                        request.getMethod(), request.getRequestURI());
-                writeRunLeaseProblem(response, AgentRunTokenService.Status.OPERATION_NOT_ALLOWED);
-                return;
-            }
-            String declaredRunId = firstNonBlank(
-                    runLeasePolicy.declaredRunId(request.getRequestURI()),
-                    request.getHeader("X-Chat-Run-Id"),
-                    request.getParameter("runId"));
-            String declaredSessionId = firstNonBlank(
-                    runLeasePolicy.declaredSessionId(request.getRequestURI()),
-                    request.getHeader("X-Session-Id"),
-                    request.getParameter("sessionId"));
-            String declaredWorkspaceId = firstNonBlank(
-                    request.getHeader("X-Workspace-Id"),
-                    request.getParameter("workspaceId"));
-            AgentRunTokenService.Verification verification = runTokens.verifyFor(
-                    token, requiredOperations, declaredRunId, declaredSessionId, declaredWorkspaceId);
-            if (verification.valid()) {
-                // Query parameters are a second declaration channel (attachments and
-                // context snapshots carry runId in the query). Reject any contradiction
-                // even when the path/header declaration already matched.
-                if (!verification.context().coversRun(request.getParameter("runId"))
-                        || !verification.context().covers(
-                                request.getParameter("workspaceId"),
-                                request.getParameter("sessionId"))) {
-                    log.warn("[RUN_LEASE] service=cp event=rejected status={} method={} uri={}",
-                            AgentRunTokenService.Status.RUN_MISMATCH,
-                            request.getMethod(), request.getRequestURI());
-                    writeRunLeaseProblem(response, AgentRunTokenService.Status.RUN_MISMATCH);
-                    return;
-                }
-                SecurityContextHolder.getContext().setAuthentication(
-                    AgentRunTokenAuthentication.of(verification.context()));
-                log.debug("Run token authenticated: runId={} {} {}",
-                    verification.context().runId(), request.getMethod(), request.getRequestURI());
-            } else {
-                log.warn("[RUN_LEASE] service=cp event=rejected status={} method={} uri={}",
-                    verification.status(), request.getMethod(), request.getRequestURI());
-                writeRunLeaseProblem(response, verification.status());
-                return;
-            }
+        } else if (bearerToken != null && RunLeaseCodec.looksLikeLease(bearerToken)) {
+            // The Lease has one inbound channel. A Lease-shaped bearer here is the old
+            // transport, and silently honoring it would recreate a dual-read credential path.
+            log.warn("[RUN_LEASE] service=cp event=rejected status={} method={} uri={} "
+                            + "reason=lease_in_authorization",
+                    AgentRunTokenService.Status.MISSING,
+                    request.getMethod(), request.getRequestURI());
+            writeRunLeaseProblem(response, AgentRunTokenService.Status.MISSING);
+            return;
         }
         filterChain.doFilter(request, response);
+    }
+
+    private boolean authenticateRunLease(String token, HttpServletRequest request,
+                                         HttpServletResponse response) throws IOException {
+        long requiredOperations = runLeasePolicy.requiredOperation(request.getRequestURI());
+        // A Lease is valid only on a positive-listed run surface. "No matching rule"
+        // must never become "zero required operations", because that would let a run
+        // credential reach arbitrary internal/user endpoints.
+        if (requiredOperations == 0L) {
+            log.warn("[RUN_LEASE] service=cp event=rejected status={} method={} uri={}",
+                    AgentRunTokenService.Status.OPERATION_NOT_ALLOWED,
+                    request.getMethod(), request.getRequestURI());
+            writeRunLeaseProblem(response, AgentRunTokenService.Status.OPERATION_NOT_ALLOWED);
+            return false;
+        }
+        String declaredRunId = firstNonBlank(
+                runLeasePolicy.declaredRunId(request.getRequestURI()),
+                request.getHeader("X-Chat-Run-Id"),
+                request.getParameter("runId"));
+        String declaredSessionId = firstNonBlank(
+                runLeasePolicy.declaredSessionId(request.getRequestURI()),
+                request.getHeader("X-Session-Id"),
+                request.getParameter("sessionId"));
+        String declaredWorkspaceId = firstNonBlank(
+                request.getHeader("X-Workspace-Id"),
+                request.getParameter("workspaceId"));
+        AgentRunTokenService.Verification verification = runTokens.verifyFor(
+                token, requiredOperations, declaredRunId, declaredSessionId, declaredWorkspaceId);
+        if (!verification.valid()) {
+            log.warn("[RUN_LEASE] service=cp event=rejected status={} method={} uri={}",
+                    verification.status(), request.getMethod(), request.getRequestURI());
+            writeRunLeaseProblem(response, verification.status());
+            return false;
+        }
+        // Query parameters are a second declaration channel (attachments and
+        // context snapshots carry runId in the query). Reject any contradiction
+        // even when the path/header declaration already matched.
+        if (!verification.context().coversRun(request.getParameter("runId"))
+                || !verification.context().covers(
+                        request.getParameter("workspaceId"),
+                        request.getParameter("sessionId"))) {
+            log.warn("[RUN_LEASE] service=cp event=rejected status={} method={} uri={}",
+                    AgentRunTokenService.Status.RUN_MISMATCH,
+                    request.getMethod(), request.getRequestURI());
+            writeRunLeaseProblem(response, AgentRunTokenService.Status.RUN_MISMATCH);
+            return false;
+        }
+        SecurityContextHolder.getContext().setAuthentication(
+                AgentRunTokenAuthentication.of(verification.context()));
+        log.debug("Run Lease authenticated: runId={} {} {}",
+                verification.context().runId(), request.getMethod(), request.getRequestURI());
+        return true;
+    }
+
+    private static String bearerToken(HttpServletRequest request) {
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            return null;
+        }
+        return trimToNull(authHeader.substring(7));
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private static String firstNonBlank(String... values) {

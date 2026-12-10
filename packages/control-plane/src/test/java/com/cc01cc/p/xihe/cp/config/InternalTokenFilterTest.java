@@ -143,7 +143,7 @@ class InternalTokenFilterTest {
         var request = mock(HttpServletRequest.class);
         var response = mock(HttpServletResponse.class);
         var chain = mock(FilterChain.class);
-        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(request.getHeader("x-xh-run-lease")).thenReturn(token);
         when(request.getMethod()).thenReturn("GET");
         when(request.getRequestURI()).thenReturn(
                 "/internal/v1/chat/runs/" + context.runId() + "/approval/waiting");
@@ -174,7 +174,7 @@ class InternalTokenFilterTest {
         var response = mock(HttpServletResponse.class);
         var chain = mock(FilterChain.class);
         StringWriter body = new StringWriter();
-        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(request.getHeader("x-xh-run-lease")).thenReturn(token);
         when(request.getMethod()).thenReturn("GET");
         when(request.getRequestURI()).thenReturn(
                 "/internal/v1/chat/runs/" + UUID.randomUUID() + "/approval/waiting");
@@ -195,7 +195,7 @@ class InternalTokenFilterTest {
         var response = mock(HttpServletResponse.class);
         var chain = mock(FilterChain.class);
         StringWriter body = new StringWriter();
-        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(request.getHeader("x-xh-run-lease")).thenReturn(token);
         when(request.getMethod()).thenReturn("GET");
         when(request.getRequestURI()).thenReturn("/internal/v1/audit/entries");
         when(response.getWriter()).thenReturn(new PrintWriter(body));
@@ -217,7 +217,7 @@ class InternalTokenFilterTest {
         var response = mock(HttpServletResponse.class);
         var chain = mock(FilterChain.class);
         StringWriter body = new StringWriter();
-        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(request.getHeader("x-xh-run-lease")).thenReturn(token);
         when(request.getMethod()).thenReturn("GET");
         when(request.getRequestURI()).thenReturn(
                 "/internal/v1/attachments/a/content");
@@ -244,7 +244,7 @@ class InternalTokenFilterTest {
         var response = mock(HttpServletResponse.class);
         var chain = mock(FilterChain.class);
         StringWriter body = new StringWriter();
-        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(request.getHeader("x-xh-run-lease")).thenReturn(token);
         when(request.getMethod()).thenReturn("GET");
         when(request.getRequestURI()).thenReturn(
                 "/internal/v1/chat/runs/" + context.runId() + "/approval/waiting");
@@ -271,7 +271,7 @@ class InternalTokenFilterTest {
         var response = mock(HttpServletResponse.class);
         var chain = mock(FilterChain.class);
         StringWriter body = new StringWriter();
-        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(request.getHeader("x-xh-run-lease")).thenReturn(token);
         when(request.getMethod()).thenReturn("POST");
         when(request.getRequestURI()).thenReturn("/internal/v1/chat/runs/other/approval/waiting");
         when(response.getWriter()).thenReturn(new PrintWriter(body));
@@ -281,6 +281,51 @@ class InternalTokenFilterTest {
         assertNull(SecurityContextHolder.getContext().getAuthentication());
         verify(response).setStatus(403);
         assertTrue(body.toString().contains("RUN_LEASE_SCOPE_DENIED"));
+        verify(chain, never()).doFilter(request, response);
+    }
+
+    @Test
+    void authorizationLeaseWithoutTheLeaseHeaderIsRejected() throws Exception {
+        String token = "xhlease.v1.payload.signature";
+        var request = mock(HttpServletRequest.class);
+        var response = mock(HttpServletResponse.class);
+        var chain = mock(FilterChain.class);
+        StringWriter body = new StringWriter();
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(request.getMethod()).thenReturn("GET");
+        when(request.getRequestURI()).thenReturn(
+                "/internal/v1/chat/runs/" + UUID.randomUUID() + "/approval/waiting");
+        when(response.getWriter()).thenReturn(new PrintWriter(body));
+
+        filter.doFilterInternal(request, response, chain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(response).setStatus(401);
+        assertTrue(body.toString().contains("RUN_LEASE_MISSING"));
+        verify(runTokens, never()).verifyFor(any(), anyLong(), any(), any(), any());
+        verify(chain, never()).doFilter(request, response);
+    }
+
+    @Test
+    void conflictingLeaseHeadersAreAnswered401WithoutVerification() throws Exception {
+        String token = "xhlease.v1.payload.signature";
+        var request = mock(HttpServletRequest.class);
+        var response = mock(HttpServletResponse.class);
+        var chain = mock(FilterChain.class);
+        StringWriter body = new StringWriter();
+        when(request.getHeader("x-xh-run-lease")).thenReturn(token);
+        when(request.getHeader("Authorization")).thenReturn("Bearer xhlease.v1.other.signature");
+        when(request.getMethod()).thenReturn("GET");
+        when(request.getRequestURI()).thenReturn(
+                "/internal/v1/chat/runs/" + UUID.randomUUID() + "/approval/waiting");
+        when(response.getWriter()).thenReturn(new PrintWriter(body));
+
+        filter.doFilterInternal(request, response, chain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(response).setStatus(401);
+        assertTrue(body.toString().contains("RUN_LEASE_INVALID"));
+        verify(runTokens, never()).verifyFor(any(), anyLong(), any(), any(), any());
         verify(chain, never()).doFilter(request, response);
     }
 
