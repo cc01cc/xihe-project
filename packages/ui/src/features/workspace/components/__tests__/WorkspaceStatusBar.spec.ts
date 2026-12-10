@@ -290,6 +290,27 @@ describe("WorkspaceStatusBar 面包屑（task-160 从导航行搬来）", () => 
 });
 
 describe("WorkspaceStatusBar 读数的显示条件", () => {
+    it("治理日志 tab 不显示“本页未订阅工作区文件事件”，其他设置 tab 仍显示", async () => {
+        routeState.routeName = "workspace-settings";
+        route.value.name = "workspace-settings";
+        route.value.query = { tab: "audit" };
+        const auditWrapper = await mountBar();
+
+        expect(auditWrapper.find('[data-testid="workspace-status-connection"]').exists()).toBe(
+            false,
+        );
+        expect(auditWrapper.find('[data-testid="workspace-breadcrumb"]').exists()).toBe(true);
+        expect(auditWrapper.find('[data-testid="workspace-status-cp"]').exists()).toBe(true);
+        auditWrapper.unmount();
+
+        route.value.query = { tab: "config" };
+        const configWrapper = await mountBar();
+        expect(configWrapper.get('[data-testid="workspace-status-connection"]').text()).toBe(
+            i18n.global.t("workspace.eventsUnsubscribed"),
+        );
+        configWrapper.unmount();
+    });
+
     it("待审批 0 不渲染、>0 才渲染并显示数量", async () => {
         const { useAgentStore } = await import("../../../../stores/agent");
         const agent = useAgentStore();

@@ -141,6 +141,15 @@ const sessionPageLabel = computed(() =>
     route.name === "workbench-session" ? t("workspaceNav.session") : null,
 );
 
+/**
+ * The governance-log tab is a read-only settings surface and does not subscribe to workspace
+ * file events. Showing the file-event "not subscribed" reading there exposes an implementation
+ * fact that has no action or meaning on that page.
+ */
+const hideFileEventReading = computed(
+    () => route.name === "workspace-settings" && route.query.tab === "audit",
+);
+
 /** 待审批总数：全局 store，**本组件直接读**（壳层也拿得到，不需要 props 透传）。 */
 const pendingApprovalTotal = computed(() => agentStore.pendingApprovalTotal);
 
@@ -329,6 +338,7 @@ const usageCostTitle = computed(() =>
 
         <!-- ① SSE 连接态：三态各有独立 data 属性值，判据可断言「实际是哪一态」而不是「元素存在」。 -->
         <span
+            v-if="!hideFileEventReading"
             data-testid="workspace-status-connection"
             :data-connection-state="connectionState"
             :data-connection-error="showConnectionError ? connectionErrorDetail : undefined"

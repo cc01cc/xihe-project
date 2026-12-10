@@ -6,14 +6,11 @@ import { ApiError } from "../../../composables/api";
 import { useAuthStore } from "../../../stores/auth";
 import { formatDateTime } from "../../../lib/dateFormat";
 import { logger } from "../../../lib/logger";
-import {
-    auditActionLabel,
-    auditResourceLabel,
-    shortOpaqueId,
-} from "../../../lib/settingsDisplayLabels";
+import { shortOpaqueId } from "../../../lib/settingsDisplayLabels";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { workspaceAuditLogsApi, type WorkspaceAuditEntry } from "../workspaceAuditLogs";
+import { governanceActionLabel, governanceResourceLabel } from "../workspaceGovernanceLogLabels";
 
 const props = defineProps<{ workspaceId: string }>();
 
@@ -171,11 +168,11 @@ function toggleDetail(id: string): void {
 }
 
 function actionLabel(entry: WorkspaceAuditEntry): string {
-    return auditActionLabel(t, entry.action);
+    return governanceActionLabel(t, entry.action);
 }
 
 function resourceLabel(entry: WorkspaceAuditEntry): string {
-    const type = auditResourceLabel(t, entry.resourceType);
+    const type = governanceResourceLabel(t, entry.resourceType);
     const id = shortOpaqueId(entry.resourceId);
     if (type && id) return `${type} · ${id}`;
     return type || id || t("settings.workspaceAuditNoResource");
@@ -192,12 +189,6 @@ function actorLabel(entry: WorkspaceAuditEntry): string {
 
 function actorTitle(entry: WorkspaceAuditEntry): string | undefined {
     return entry.actorUserId ?? undefined;
-}
-
-function requestIdLabel(entry: WorkspaceAuditEntry): string {
-    return entry.requestId
-        ? shortOpaqueId(entry.requestId)
-        : t("settings.workspaceAuditRequestIdMissing");
 }
 
 function detailText(entry: WorkspaceAuditEntry): string {
@@ -369,11 +360,16 @@ watch(
                 >
                     <div class="flex flex-wrap items-start justify-between gap-2">
                         <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-medium">{{ actionLabel(entry) }}</p>
                             <p
+                                class="truncate text-sm font-medium"
+                                :data-audit-action="entry.action"
+                            >
+                                {{ actionLabel(entry) }}
+                            </p>
+                            <div
                                 class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground"
                             >
-                                <span
+                                <span :data-audit-resource-type="entry.resourceType ?? undefined"
                                     >{{ t("settings.workspaceAuditResource") }}:
                                     {{ resourceLabel(entry) }}</span
                                 >
@@ -381,17 +377,32 @@ watch(
                                     {{ t("settings.workspaceAuditActor") }}: {{ actorLabel(entry) }}
                                 </span>
                                 <span>{{ timeLabel(entry.createdAt) }}</span>
-                                <span>
+                                <span
+                                    v-if="!entry.requestId"
+                                    :data-testid="`workspace-audit-request-missing-${entry.id}`"
+                                >
                                     {{ t("settings.auditRequestId") }}:
-                                    <code
-                                        v-if="entry.requestId"
-                                        class="font-mono"
-                                        :title="entry.requestId"
-                                        >{{ requestIdLabel(entry) }}</code
-                                    >
-                                    <span v-else>{{ requestIdLabel(entry) }}</span>
+                                    {{ t("settings.workspaceAuditRequestIdMissing") }}
                                 </span>
-                            </p>
+                                <div v-else class="inline-flex min-w-0 items-baseline gap-1">
+                                    {{ t("settings.auditRequestId") }}:
+                                    <details
+                                        class="inline-block min-w-0"
+                                        :data-testid="`workspace-audit-request-${entry.id}`"
+                                    >
+                                        <summary
+                                            class="cursor-pointer underline underline-offset-2 hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        >
+                                            {{ t("settings.workspaceAuditRequestIdShow") }}
+                                        </summary>
+                                        <code
+                                            class="mt-1 block max-w-full rounded bg-muted px-2 py-1 font-mono break-all select-all"
+                                            :data-testid="`workspace-audit-request-value-${entry.id}`"
+                                            >{{ entry.requestId }}</code
+                                        >
+                                    </details>
+                                </div>
+                            </div>
                         </div>
                         <Button
                             type="button"
@@ -423,6 +434,22 @@ watch(
                         class="mt-3 rounded-md border bg-muted/30 px-3 py-2"
                     >
                         <dl class="grid gap-1 text-xs text-muted-foreground">
+                            <div class="flex min-w-0 gap-2">
+                                <dt class="shrink-0">
+                                    {{ t("settings.workspaceAuditRawAction") }}
+                                </dt>
+                                <dd class="min-w-0 font-mono break-all select-all">
+                                    {{ entry.action }}
+                                </dd>
+                            </div>
+                            <div v-if="entry.resourceType" class="flex min-w-0 gap-2">
+                                <dt class="shrink-0">
+                                    {{ t("settings.workspaceAuditRawResource") }}
+                                </dt>
+                                <dd class="min-w-0 font-mono break-all select-all">
+                                    {{ entry.resourceType }}
+                                </dd>
+                            </div>
                             <div v-if="entry.requestId" class="flex min-w-0 gap-2">
                                 <dt class="shrink-0">{{ t("settings.auditRequestId") }}</dt>
                                 <dd class="min-w-0 font-mono break-all select-all">

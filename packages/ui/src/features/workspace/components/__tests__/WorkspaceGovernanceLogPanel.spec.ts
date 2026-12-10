@@ -94,7 +94,11 @@ describe("WorkspaceGovernanceLogPanel (task-2286)", () => {
         expect(row.text()).toContain("添加工作区成员");
         expect(row.text()).toContain("工作区");
         expect(row.text()).toContain("…5678abcd");
-        expect(row.text()).toContain("…34567890");
+        expect(row.text()).toContain("请求 ID: 查看完整值");
+        expect(row.text()).not.toContain("…34567890");
+        expect(row.get('[data-testid="workspace-audit-request-value-audit-1"]').text()).toBe(
+            "req-1234567890",
+        );
         expect(row.find('[data-testid="workspace-audit-detail-body"]').exists()).toBe(false);
 
         await row.get('[data-testid="workspace-audit-detail-toggle-audit-1"]').trigger("click");
@@ -102,6 +106,110 @@ describe("WorkspaceGovernanceLogPanel (task-2286)", () => {
             "member=ada; role=EDITOR",
         );
         expect(row.text()).toContain("req-1234567890");
+        expect(row.text()).toContain("workspace_member_added");
+        expect(row.text()).toContain("workspace");
+        wrapper.unmount();
+    });
+
+    it("maps every observed governance action/resource pair without exposing raw tokens", async () => {
+        const observed = [
+            ["memory_injected", "agent_memory", "注入智能体记忆", "智能体记忆"],
+            ["proxy_run_freeze", "proxy_run_freeze", "固定本次运行的模型连接", "运行连接选择"],
+            ["workspace_agent_bound", "agent_principal", "绑定工作区智能体", "智能体"],
+            ["role_grant_guard_bypassed", "role_grant", "授予角色（已跳过校验）", "角色权限"],
+            ["authorization_preset_grant_materialized", "grant", "应用角色默认权限", "授权"],
+            ["workspace_created", "workspace", "创建工作区", "工作区"],
+            ["workspace_membership_bound", "workspace_member", "绑定工作区成员", "工作区成员"],
+        ] as const;
+        vi.mocked(workspaceAuditLogsApi.list).mockResolvedValue(
+            page({
+                entries: observed.map(([action, resourceType], index) =>
+                    entry({
+                        id: `observed-${index}`,
+                        action,
+                        resourceType,
+                        resourceId: null,
+                        requestId: null,
+                    }),
+                ),
+                totalElements: observed.length,
+                totalPages: 1,
+            }),
+        );
+        const wrapper = mountPanel();
+        await flushPromises();
+
+        for (const [
+            index,
+            [action, resourceType, actionLabel, resourceLabel],
+        ] of observed.entries()) {
+            const row = wrapper.get(`[data-testid="workspace-audit-entry-observed-${index}"]`);
+            expect(row.text()).toContain(actionLabel);
+            expect(row.text()).toContain(resourceLabel);
+            expect(row.text()).not.toContain(action);
+            expect(row.text()).not.toContain(resourceType);
+            expect(
+                row
+                    .get('[data-testid="workspace-audit-request-missing-observed-' + index + '"]')
+                    .text(),
+            ).toContain("未提供");
+
+            await row
+                .get(`[data-testid="workspace-audit-detail-toggle-observed-${index}"]`)
+                .trigger("click");
+            expect(row.text()).toContain(action);
+            expect(row.text()).toContain(resourceType);
+        }
+        wrapper.unmount();
+    });
+
+    it("keeps a future action readable and moves its raw token into expanded detail", async () => {
+        vi.mocked(workspaceAuditLogsApi.list).mockResolvedValue(
+            page({
+                entries: [
+                    entry({
+                        id: "future-1",
+                        action: "future_governance_event",
+                        resourceType: "future_resource_type",
+                        resourceId: null,
+                        requestId: null,
+                    }),
+                ],
+                totalElements: 1,
+                totalPages: 1,
+            }),
+        );
+        const wrapper = mountPanel();
+        await flushPromises();
+
+        const row = wrapper.get('[data-testid="workspace-audit-entry-future-1"]');
+        expect(row.text()).toContain("其他治理操作");
+        expect(row.text()).toContain("其他资源");
+        expect(row.text()).not.toContain("future governance event");
+        expect(row.text()).not.toContain("future resource type");
+
+        await row.get('[data-testid="workspace-audit-detail-toggle-future-1"]').trigger("click");
+        expect(row.text()).toContain("future_governance_event");
+        expect(row.text()).toContain("future_resource_type");
+        wrapper.unmount();
+    });
+
+    it("shows an explicitly missing request id instead of an ellipsis", async () => {
+        vi.mocked(workspaceAuditLogsApi.list).mockResolvedValue(
+            page({
+                entries: [entry({ id: "no-request", requestId: null })],
+                totalElements: 1,
+                totalPages: 1,
+            }),
+        );
+        const wrapper = mountPanel();
+        await flushPromises();
+
+        const row = wrapper.get('[data-testid="workspace-audit-entry-no-request"]');
+        expect(row.get('[data-testid="workspace-audit-request-missing-no-request"]').text()).toBe(
+            "请求 ID: 未提供",
+        );
+        expect(row.find('[data-testid="workspace-audit-request-no-request"]').exists()).toBe(false);
         wrapper.unmount();
     });
 
