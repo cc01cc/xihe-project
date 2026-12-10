@@ -4,11 +4,11 @@ import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
@@ -82,7 +82,7 @@ class SessionBindingProblemShapeTest {
     private WorkspaceFixture workspaceFixture;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository principalRepository;
+    private com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository principalRepository;
 
     private MockMvc mockMvc;
 
@@ -264,7 +264,7 @@ class SessionBindingProblemShapeTest {
     private UUID savePrincipal(AuthResponse user) {
         // task-173 (V170): ownership is NOT NULL with no database default, so a fixture must name
         // the side; this row is a user-door principal.
-        com.cc01cc.p.xihe.cp.entity.AgentPrincipal principal =
+        com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal principal =
                 com.cc01cc.p.xihe.cp.support.TestAgentPrincipals.newUserAgentPrincipal(
                         UUID.fromString(user.getUser().getId()));
         // @GeneratedValue(UUID): assigning the id would make Spring Data merge a non-existent row.

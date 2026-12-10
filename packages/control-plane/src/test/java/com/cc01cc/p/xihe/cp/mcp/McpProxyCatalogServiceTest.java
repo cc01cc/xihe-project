@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
-import com.cc01cc.p.xihe.cp.entity.McpStdioServer;
-import com.cc01cc.p.xihe.cp.repository.McpServerRepository;
-import com.cc01cc.p.xihe.cp.repository.McpStdioServerRepository;
-import com.cc01cc.p.xihe.cp.repository.McpToolAliasRepository;
+import com.cc01cc.p.xihe.cp.mcp.entity.McpStdioServer;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpServerRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpStdioServerRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpToolAliasRepository;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 

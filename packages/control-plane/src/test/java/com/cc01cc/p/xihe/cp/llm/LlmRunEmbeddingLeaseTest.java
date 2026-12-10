@@ -1,13 +1,13 @@
 package com.cc01cc.p.xihe.cp.llm;
 
 import com.cc01cc.p.xihe.cp.chat.LlmDispatchBindingAdapter;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.cc01cc.p.xihe.cp.entity.ProviderCredentialLease;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderCredentialLease;
 import com.cc01cc.p.xihe.cp.provider.ApiInputTypeService;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 import com.cc01cc.p.xihe.cp.provider.ProviderCredentialAccess;
 import com.cc01cc.p.xihe.cp.provider.ProviderCredentialLeaseService;
-import com.cc01cc.p.xihe.cp.repository.ProviderCredentialLeaseRepository;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderCredentialLeaseRepository;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

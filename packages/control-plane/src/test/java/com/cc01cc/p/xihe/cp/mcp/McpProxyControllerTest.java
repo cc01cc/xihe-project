@@ -36,10 +36,10 @@ class McpProxyControllerTest {
     private McpProxyController controller;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.McpToolAliasRepository aliasRepository;
+    private com.cc01cc.p.xihe.cp.mcp.repository.McpToolAliasRepository aliasRepository;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.service.WorkspaceService workspaceService;
+    private com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService workspaceService;
     @AfterEach
     void clearTenantContext() {
         TenantContext.clear();
@@ -148,9 +148,9 @@ class McpProxyControllerTest {
         String wsId = workspaceFixture.createOwnedWorkspace("alias-test", owner).getId().toString();
         java.util.UUID wsUuid = java.util.UUID.fromString(wsId);
 
-        aliasRepository.save(new com.cc01cc.p.xihe.cp.entity.McpToolAlias(
+        aliasRepository.save(new com.cc01cc.p.xihe.cp.mcp.entity.McpToolAlias(
                 wsId, "ask_question", java.util.UUID.nameUUIDFromBytes("deepwiki".getBytes()).toString(), "ask_question", 1L));
-        aliasRepository.save(new com.cc01cc.p.xihe.cp.entity.McpToolAlias(
+        aliasRepository.save(new com.cc01cc.p.xihe.cp.mcp.entity.McpToolAlias(
                 wsId, "github__ask_question", java.util.UUID.nameUUIDFromBytes("github".getBytes()).toString(), "ask_question", 1L));
 
         assertTrue(aliasRepository.findByWorkspaceIdAndIssuedName(UUID.fromString(wsId), "ask_question").isPresent());

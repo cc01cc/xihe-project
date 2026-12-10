@@ -20,14 +20,14 @@ import com.cc01cc.p.xihe.cp.policy.PolicyLayer;
 import com.cc01cc.p.xihe.cp.policy.PolicyVerdict;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.policy.ToolShape;
-import com.cc01cc.p.xihe.cp.repository.McpServerRepository;
-import com.cc01cc.p.xihe.cp.repository.McpStdioServerRepository;
-import com.cc01cc.p.xihe.cp.repository.McpToolAliasRepository;
-import com.cc01cc.p.xihe.cp.service.SessionService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpServerRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpStdioServerRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpToolAliasRepository;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import com.cc01cc.p.xihe.cp.timeout.ToolTimeoutPolicy;
 import com.cc01cc.p.xihe.cp.policy.SafePolicySummary;
-import com.cc01cc.p.xihe.cp.entity.ChatApproval;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -829,8 +829,8 @@ class McpProxyTest {
     @Test
     @SuppressWarnings("unchecked")
     void forwardToRuntime_remoteServer_usesRemotePath() throws Exception {
-        com.cc01cc.p.xihe.cp.entity.McpServer server =
-                new com.cc01cc.p.xihe.cp.entity.McpServer(TEST_WS_UUID, "deepwiki", "https://mcp.deepwiki.com/mcp");
+        com.cc01cc.p.xihe.cp.mcp.entity.McpServer server =
+                new com.cc01cc.p.xihe.cp.mcp.entity.McpServer(TEST_WS_UUID, "deepwiki", "https://mcp.deepwiki.com/mcp");
         server.setId(java.util.UUID.nameUUIDFromBytes("deepwiki".getBytes()));
         server.setEnabled(true);
         when(mcpServerRepository.findById(server.getId())).thenReturn(java.util.Optional.of(server));
@@ -871,8 +871,8 @@ class McpProxyTest {
     void forwardToRuntime_disabledStdioServerFailsClosedBeforeDispatch() throws Exception {
         when(mcpServerRepository.findById(java.util.UUID.nameUUIDFromBytes("disabled".getBytes())))
                 .thenReturn(java.util.Optional.empty());
-        com.cc01cc.p.xihe.cp.entity.McpStdioServer disabled =
-                new com.cc01cc.p.xihe.cp.entity.McpStdioServer(
+        com.cc01cc.p.xihe.cp.mcp.entity.McpStdioServer disabled =
+                new com.cc01cc.p.xihe.cp.mcp.entity.McpStdioServer(
                         TEST_WS_UUID, "disabled", objectMapper.createObjectNode());
         disabled.setEnabled(false);
         when(stdioServerRepository.findByWorkspaceIdAndName(TEST_WS_UUID, "disabled"))
@@ -1018,8 +1018,8 @@ class McpProxyTest {
             ReflectionTestUtils.setField(controller, "runtimeBaseUrl",
                     "http://127.0.0.1:" + stub.getAddress().getPort());
 
-            com.cc01cc.p.xihe.cp.entity.McpServer server =
-                    new com.cc01cc.p.xihe.cp.entity.McpServer(
+            com.cc01cc.p.xihe.cp.mcp.entity.McpServer server =
+                    new com.cc01cc.p.xihe.cp.mcp.entity.McpServer(
                             TEST_WS_UUID, "deepwiki", "https://mcp.deepwiki.com/mcp");
             server.setId(java.util.UUID.nameUUIDFromBytes("deepwiki".getBytes()));
             server.setEnabled(true);
@@ -1063,7 +1063,7 @@ class McpProxyTest {
             org.mockito.Mockito.verify(aliasRepository, org.mockito.Mockito.atLeastOnce()).save(
                     org.mockito.ArgumentMatchers.argThat(a ->
                             "fake_echo".equals(
-                                    ((com.cc01cc.p.xihe.cp.entity.McpToolAlias) a).getIssuedName())));
+                                    ((com.cc01cc.p.xihe.cp.mcp.entity.McpToolAlias) a).getIssuedName())));
 
             String callBody = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
                     + "\"params\":{\"name\":\"fake_echo\",\"arguments\":{}},\"id\":2}";
@@ -1117,8 +1117,8 @@ class McpProxyTest {
             ReflectionTestUtils.setField(controller, "runtimeBaseUrl",
                     "http://127.0.0.1:" + stub.getAddress().getPort());
 
-            com.cc01cc.p.xihe.cp.entity.McpServer server =
-                    new com.cc01cc.p.xihe.cp.entity.McpServer(
+            com.cc01cc.p.xihe.cp.mcp.entity.McpServer server =
+                    new com.cc01cc.p.xihe.cp.mcp.entity.McpServer(
                             TEST_WS_UUID, "deepwiki", "https://mcp.deepwiki.com/mcp");
             server.setId(java.util.UUID.nameUUIDFromBytes("deepwiki".getBytes()));
             server.setEnabled(true);
@@ -1187,8 +1187,8 @@ class McpProxyTest {
             ReflectionTestUtils.setField(controller, "runtimeBaseUrl",
                     "http://127.0.0.1:" + stub.getAddress().getPort());
 
-            com.cc01cc.p.xihe.cp.entity.McpServer server =
-                    new com.cc01cc.p.xihe.cp.entity.McpServer(
+            com.cc01cc.p.xihe.cp.mcp.entity.McpServer server =
+                    new com.cc01cc.p.xihe.cp.mcp.entity.McpServer(
                             TEST_WS_UUID, "deepwiki", "https://mcp.deepwiki.com/mcp");
             server.setId(java.util.UUID.nameUUIDFromBytes("deepwiki".getBytes()));
             server.setEnabled(true);
@@ -1895,8 +1895,8 @@ class McpProxyTest {
     @Test
     @SuppressWarnings("unchecked")
     void toolTimeoutPayload_perCallOverridesConfigAndShipsRawValues() {
-        com.cc01cc.p.xihe.cp.entity.McpServer server =
-                new com.cc01cc.p.xihe.cp.entity.McpServer(TEST_WS_UUID, "deepwiki", "https://mcp.deepwiki.com/mcp");
+        com.cc01cc.p.xihe.cp.mcp.entity.McpServer server =
+                new com.cc01cc.p.xihe.cp.mcp.entity.McpServer(TEST_WS_UUID, "deepwiki", "https://mcp.deepwiki.com/mcp");
         server.setId(java.util.UUID.nameUUIDFromBytes("deepwiki".getBytes()));
         server.setEnabled(true);
         server.setToolTimeoutS(15);
@@ -1922,8 +1922,8 @@ class McpProxyTest {
     @Test
     @SuppressWarnings("unchecked")
     void toolTimeoutPayload_withoutPerCallOmitsRawKey() {
-        com.cc01cc.p.xihe.cp.entity.McpServer server =
-                new com.cc01cc.p.xihe.cp.entity.McpServer(TEST_WS_UUID, "deepwiki", "https://mcp.deepwiki.com/mcp");
+        com.cc01cc.p.xihe.cp.mcp.entity.McpServer server =
+                new com.cc01cc.p.xihe.cp.mcp.entity.McpServer(TEST_WS_UUID, "deepwiki", "https://mcp.deepwiki.com/mcp");
         server.setId(java.util.UUID.nameUUIDFromBytes("deepwiki".getBytes()));
         server.setEnabled(true);
         server.setToolTimeoutS(15);
@@ -1945,8 +1945,8 @@ class McpProxyTest {
     void toolTimeoutPayload_oversizedLegacyConfigFallsBackToDefault() {
         // T3.1：数据库预算与 per-call 同顶 30s；旧上限时代的 90s 配置不再生效，
         // 告警后回落代码默认（30s），而不是静默截断成 30 再署名 config=90。
-        com.cc01cc.p.xihe.cp.entity.McpServer server =
-                new com.cc01cc.p.xihe.cp.entity.McpServer(TEST_WS_UUID, "deepwiki", "https://mcp.deepwiki.com/mcp");
+        com.cc01cc.p.xihe.cp.mcp.entity.McpServer server =
+                new com.cc01cc.p.xihe.cp.mcp.entity.McpServer(TEST_WS_UUID, "deepwiki", "https://mcp.deepwiki.com/mcp");
         server.setId(java.util.UUID.nameUUIDFromBytes("deepwiki".getBytes()));
         server.setEnabled(true);
         server.setToolTimeoutS(90);
@@ -2186,8 +2186,8 @@ class McpProxyTest {
         when(requestRewriter.rewrite(anyString(), anyString(), anyString()))
                 .thenAnswer(inv -> inv.getArgument(1));
         seedToolCache("stdio_tool", "some-stdio-server");
-        com.cc01cc.p.xihe.cp.entity.McpStdioServer stdio =
-                new com.cc01cc.p.xihe.cp.entity.McpStdioServer(
+        com.cc01cc.p.xihe.cp.mcp.entity.McpStdioServer stdio =
+                new com.cc01cc.p.xihe.cp.mcp.entity.McpStdioServer(
                         TEST_WS_UUID, "some-stdio-server", objectMapper.createObjectNode());
         stdio.setEnabled(true);
         when(stdioServerRepository.findByWorkspaceIdAndName(TEST_WS_UUID, "some-stdio-server"))
@@ -2272,8 +2272,8 @@ class McpProxyTest {
     }
 
     private void stubInternalProxyAuthorization() {
-        com.cc01cc.p.xihe.cp.entity.Workspace workspace =
-                mock(com.cc01cc.p.xihe.cp.entity.Workspace.class);
+        com.cc01cc.p.xihe.cp.workspace.entity.Workspace workspace =
+                mock(com.cc01cc.p.xihe.cp.workspace.entity.Workspace.class);
         when(workspace.getId()).thenReturn(UUID.fromString(TEST_WS_UUID));
         when(workspaceService.requireActiveWorkspace(TEST_WS_UUID)).thenReturn(workspace);
         when(sessionService.findMcpSessionOwner(
@@ -2574,8 +2574,8 @@ class McpProxyTest {
         try {
             ReflectionTestUtils.setField(controller, "runtimeBaseUrl",
                     "http://127.0.0.1:" + stub.getAddress().getPort());
-            com.cc01cc.p.xihe.cp.entity.McpServer server =
-                    new com.cc01cc.p.xihe.cp.entity.McpServer(
+            com.cc01cc.p.xihe.cp.mcp.entity.McpServer server =
+                    new com.cc01cc.p.xihe.cp.mcp.entity.McpServer(
                             TEST_WS_UUID, "deepwiki", "https://mcp.deepwiki.com/mcp");
             server.setId(remoteServerId);
             server.setEnabled(true);
@@ -2592,8 +2592,8 @@ class McpProxyTest {
                     new HttpHeaders(), "sess-1", accessContext(TEST_WS_UUID, "u-1"));
             assertNotNull(listResp);
             assertTrue(listResp.getBody().contains("fake_echo"));
-            org.mockito.ArgumentCaptor<com.cc01cc.p.xihe.cp.entity.McpToolAlias> saved =
-                    org.mockito.ArgumentCaptor.forClass(com.cc01cc.p.xihe.cp.entity.McpToolAlias.class);
+            org.mockito.ArgumentCaptor<com.cc01cc.p.xihe.cp.mcp.entity.McpToolAlias> saved =
+                    org.mockito.ArgumentCaptor.forClass(com.cc01cc.p.xihe.cp.mcp.entity.McpToolAlias.class);
             verify(aliasRepository, org.mockito.Mockito.atLeastOnce()).save(saved.capture());
             String issuedBefore = saved.getValue().getIssuedName();
             when(aliasRepository.findByWorkspaceId(java.util.UUID.fromString(TEST_WS_UUID)))
@@ -2617,8 +2617,8 @@ class McpProxyTest {
                     "the rebuilt alias must reach the remote Fake, got: " + callResp.getBody());
             assertEquals(listCallsAfterList + 1, listCalls.get(),
                     "the rebuild must fetch the remote catalog exactly once");
-            org.mockito.ArgumentCaptor<com.cc01cc.p.xihe.cp.entity.McpToolAlias> rebuilt =
-                    org.mockito.ArgumentCaptor.forClass(com.cc01cc.p.xihe.cp.entity.McpToolAlias.class);
+            org.mockito.ArgumentCaptor<com.cc01cc.p.xihe.cp.mcp.entity.McpToolAlias> rebuilt =
+                    org.mockito.ArgumentCaptor.forClass(com.cc01cc.p.xihe.cp.mcp.entity.McpToolAlias.class);
             verify(aliasRepository, org.mockito.Mockito.atLeast(2)).save(rebuilt.capture());
             assertEquals(issuedBefore, rebuilt.getAllValues().get(rebuilt.getAllValues().size() - 1)
                             .getIssuedName(),
@@ -2936,7 +2936,7 @@ class McpProxyTest {
     }
 
     private void seedStdioServers() {
-        com.cc01cc.p.xihe.cp.entity.McpStdioServer row = new com.cc01cc.p.xihe.cp.entity.McpStdioServer(
+        com.cc01cc.p.xihe.cp.mcp.entity.McpStdioServer row = new com.cc01cc.p.xihe.cp.mcp.entity.McpStdioServer(
                 TEST_WS_UUID, STDIO_SERVER_NAME, objectMapper.createObjectNode());
         row.setEnabled(true);
         when(stdioServerRepository.findByWorkspaceIdOrderByNameAsc(TEST_WS_UUID))

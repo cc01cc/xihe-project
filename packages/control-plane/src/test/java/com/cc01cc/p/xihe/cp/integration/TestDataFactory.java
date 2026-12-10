@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.integration;
 
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole;
 
 import java.security.SecureRandom;
 import java.util.Base64;
@@ -19,9 +19,9 @@ public class TestDataFactory {
      * <p>The host directory is created lazily once per JVM under the system temp dir and registered with
      * {@code deleteOnExit}; each workspace gets its own child directory (also deleteOnExit).
      */
-    public static com.cc01cc.p.xihe.cp.entity.Workspace directAttachWorkspace(String name) {
-        com.cc01cc.p.xihe.cp.entity.Workspace workspace =
-                new com.cc01cc.p.xihe.cp.entity.Workspace(name);
+    public static com.cc01cc.p.xihe.cp.workspace.entity.Workspace directAttachWorkspace(String name) {
+        com.cc01cc.p.xihe.cp.workspace.entity.Workspace workspace =
+                new com.cc01cc.p.xihe.cp.workspace.entity.Workspace(name);
         workspace.setStorageMode("direct_attach");
         workspace.setExecutionMode("windows-host");
         workspace.setHostPath(hostPath());

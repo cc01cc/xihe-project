@@ -1,12 +1,12 @@
 package com.cc01cc.p.xihe.cp.importjob;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceImport;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceImportRepository;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.importjob.entity.WorkspaceImport;
+import com.cc01cc.p.xihe.cp.importjob.repository.WorkspaceImportRepository;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceImportClient;
-import com.cc01cc.p.xihe.cp.service.WorkspaceBackendPolicy;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceBackendPolicy;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import com.cc01cc.p.xihe.cp.workspace.WorkspaceImportAccess;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;

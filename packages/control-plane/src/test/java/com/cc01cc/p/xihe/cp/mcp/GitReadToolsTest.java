@@ -14,12 +14,12 @@ import com.cc01cc.p.xihe.cp.policy.PolicyLayer;
 import com.cc01cc.p.xihe.cp.policy.PolicyVerdict;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.policy.ToolShape;
-import com.cc01cc.p.xihe.cp.repository.McpServerRepository;
-import com.cc01cc.p.xihe.cp.repository.McpStdioServerRepository;
-import com.cc01cc.p.xihe.cp.repository.McpToolAliasRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpServerRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpStdioServerRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpToolAliasRepository;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeCheckpointClient;
-import com.cc01cc.p.xihe.cp.service.SessionService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import com.cc01cc.p.xihe.cp.timeout.ToolTimeoutPolicy;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -125,7 +125,7 @@ class GitReadToolsTest {
         audit = mock(AuditLogger.class);
         var sessionService = mock(SessionService.class);
         when(sessionService.requireCurrent(eq(SESSION_ID), eq(USER_ID), eq(WS)))
-                .thenReturn(new com.cc01cc.p.xihe.cp.entity.Session());
+                .thenReturn(new com.cc01cc.p.xihe.cp.chat.entity.Session());
         var configService = mock(ConfigService.class);
         var toolTimeoutPolicy = new ToolTimeoutPolicy();
         toolTimeoutService = new McpToolTimeoutService(

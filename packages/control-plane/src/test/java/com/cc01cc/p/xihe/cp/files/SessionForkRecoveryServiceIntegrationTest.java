@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.files;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
-import com.cc01cc.p.xihe.cp.entity.SessionForkRequest;
-import com.cc01cc.p.xihe.cp.repository.SessionForkRequestRepository;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionForkRequest;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionForkRequestRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

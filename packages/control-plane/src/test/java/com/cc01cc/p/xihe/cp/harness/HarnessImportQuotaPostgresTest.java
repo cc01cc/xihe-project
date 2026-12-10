@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.harness;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
-import com.cc01cc.p.xihe.cp.service.MultiuserUsageService;
+import com.cc01cc.p.xihe.cp.auth.service.MultiuserUsageService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;

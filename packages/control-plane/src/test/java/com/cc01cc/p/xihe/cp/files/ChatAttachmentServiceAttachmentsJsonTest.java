@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.files;
 
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -29,11 +29,11 @@ class ChatAttachmentServiceAttachmentsJsonTest {
             "png,jpg,jpeg,webp",
             storage,
             bindings,
-            mock(com.cc01cc.p.xihe.cp.service.SessionAttachmentAnchorService.class),
+            mock(com.cc01cc.p.xihe.cp.chat.service.SessionAttachmentAnchorService.class),
             mock(WorkspaceRepository.class),
             mock(WorkspaceMembershipService.class),
             new ObjectMapper(),
-            mock(com.cc01cc.p.xihe.cp.service.MultiuserUsageService.class));
+            mock(com.cc01cc.p.xihe.cp.auth.service.MultiuserUsageService.class));
 
     @Test
     void emptyAttachmentLinkIsANoOpBeforeMessageLookup() {

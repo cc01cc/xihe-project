@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.mcp;
 
-import com.cc01cc.p.xihe.cp.entity.McpServer;
-import com.cc01cc.p.xihe.cp.repository.McpServerRepository;
-import com.cc01cc.p.xihe.cp.service.SessionGrantService;
+import com.cc01cc.p.xihe.cp.mcp.entity.McpServer;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpServerRepository;
+import com.cc01cc.p.xihe.cp.chat.service.SessionGrantService;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

@@ -22,11 +22,11 @@ import com.cc01cc.p.xihe.cp.policy.PolicyLayer;
 import com.cc01cc.p.xihe.cp.policy.PolicyVerdict;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.policy.ToolShape;
-import com.cc01cc.p.xihe.cp.repository.McpServerRepository;
-import com.cc01cc.p.xihe.cp.repository.McpStdioServerRepository;
-import com.cc01cc.p.xihe.cp.repository.McpToolAliasRepository;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
-import com.cc01cc.p.xihe.cp.service.SessionService;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpServerRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpStdioServerRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpToolAliasRepository;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
 import com.cc01cc.p.xihe.cp.timeout.ToolTimeoutPolicy;
 
 import java.time.Instant;
@@ -228,14 +228,14 @@ class JobTimeoutClampTest {
                     exchange.getResponseBody().write(response);
                     exchange.close();
                 });
-        com.cc01cc.p.xihe.cp.entity.McpServer server =
-                new com.cc01cc.p.xihe.cp.entity.McpServer(
+        com.cc01cc.p.xihe.cp.mcp.entity.McpServer server =
+                new com.cc01cc.p.xihe.cp.mcp.entity.McpServer(
                         TEST_WS_UUID, "deepwiki", "https://mcp.deepwiki.com/mcp");
         server.setId(java.util.UUID.nameUUIDFromBytes("deepwiki".getBytes()));
         server.setEnabled(true);
         server.setAuthMode("no-auth");
         when(mcpServerRepository.findById(server.getId())).thenReturn(java.util.Optional.of(server));
-        var stdioServer = new com.cc01cc.p.xihe.cp.entity.McpStdioServer(
+        var stdioServer = new com.cc01cc.p.xihe.cp.mcp.entity.McpStdioServer(
                 TEST_WS_UUID, "srv-stdio", objectMapper.createObjectNode());
         when(stdioServerRepository.findByWorkspaceIdAndName(TEST_WS_UUID, "srv-stdio"))
                 .thenReturn(java.util.Optional.of(stdioServer));

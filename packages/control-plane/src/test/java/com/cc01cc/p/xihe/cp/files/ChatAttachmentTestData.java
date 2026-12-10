@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.files;
 
-import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import tools.jackson.databind.node.JsonNodeFactory;
 
 import java.io.ByteArrayInputStream;

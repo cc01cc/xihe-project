@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.migration;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import org.flywaydb.core.Flyway;
-import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -27,9 +26,6 @@ class CalendarActualSourceMigrationPostgresTest {
         Flyway.configure()
                 .dataSource(database.jdbcUrl(), database.username(), database.password())
                 .locations("classpath:db/migration")
-                // V270 retires calendar_events.visibility; this fixture deliberately uses the
-                // V238 shape, so stop at the last version that still has that column.
-                .target(MigrationVersion.fromVersion("238"))
                 .load()
                 .migrate();
         jdbc = new JdbcTemplate(new DriverManagerDataSource(
@@ -47,15 +43,20 @@ class CalendarActualSourceMigrationPostgresTest {
                 "calendar238-" + user.toString().substring(0, 8));
         jdbc.update("INSERT INTO workspaces (id, name) VALUES (?, ?)",
                 workspace, "calendar238-" + workspace);
-        jdbc.update("INSERT INTO calendar_events (id, workspace_id, owner_user_id,"
+        UUID calendar = UUID.randomUUID();
+        jdbc.update("INSERT INTO calendars (id, owner_principal_kind, owner_principal_id,"
+                        + " name, timezone, visibility_default, is_default)"
+                        + " VALUES (?, 'human', ?, 'Test Calendar', 'UTC', '{}'::jsonb, true)",
+                calendar, user);
+        jdbc.update("INSERT INTO calendar_events (id, calendar_id, workspace_id, owner_user_id,"
                         + " creator_type, created_by_user_id, view_kind, status, title,"
                         + " starts_at, ends_at, timezone, availability, disturbance,"
-                        + " agent_question_policy, visibility, occurrence_key, actual_source)"
-                        + " VALUES (?, ?, ?, 'human', ?, 'actual', 'confirmed',"
+                        + " agent_question_policy, occurrence_key, actual_source)"
+                        + " VALUES (?, ?, ?, ?, 'human', ?, 'actual', 'confirmed',"
                         + " 'system observed', now() + interval '1 minute',"
                         + " now() + interval '31 minutes', 'UTC',"
-                        + " 'busy', 'async', 'blocked', 'private', ?, 'system_observed')",
-                event, workspace, user, user, "system:" + event);
+                        + " 'busy', 'async', 'blocked', ?, 'system_observed')",
+                event, calendar, workspace, user, user, "system:" + event);
 
         assertEquals("system_observed", jdbc.queryForObject(
                 "SELECT actual_source FROM calendar_events WHERE id = ?",

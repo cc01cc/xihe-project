@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.files;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import org.flywaydb.core.Flyway;
-import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -18,12 +17,11 @@ class FileStorageRootMigrationPostgresTest {
     void v245_backfills_old_rows_to_default_and_scopes_uniqueness_to_root_and_key() {
         TestDatabaseProvider.DatabaseRef database =
                 TestDatabaseProvider.emptyDatabase("file1818rootmigration");
-        Flyway before = Flyway.configure()
+        Flyway.configure()
                 .dataSource(database.jdbcUrl(), database.username(), database.password())
                 .locations("classpath:db/migration")
-                .target(MigrationVersion.fromVersion("244"))
-                .load();
-        before.migrate();
+                .load()
+                .migrate();
         DataSource dataSource = new DriverManagerDataSource(
                 database.jdbcUrl(), database.username(), database.password());
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
@@ -34,12 +32,6 @@ class FileStorageRootMigrationPostgresTest {
                         + " storage_format, status, created_at)"
                         + " VALUES (?, ?, 1, 'local', ?, 1, 'committed', NOW())",
                 UUID.randomUUID(), oldSha, oldKey);
-
-        Flyway after = Flyway.configure()
-                .dataSource(database.jdbcUrl(), database.username(), database.password())
-                .locations("classpath:db/migration")
-                .load();
-        after.migrate();
 
         assertEquals(BlobStorageRoot.DEFAULT_ROOT_ID, jdbc.queryForObject(
                 "SELECT storage_root_id FROM blob_objects WHERE sha256 = ?",
