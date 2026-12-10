@@ -102,6 +102,8 @@ pub struct AppState {
     pub ready: Arc<AtomicBool>,
     pub imports: Arc<ImportManager>,
     pub(crate) workspace_event_watchers: WorkspaceEventWatchers,
+    /// task-2281: local verdicts for revoked run Leases (persisted across restarts).
+    pub lease_revocations: Arc<xihe_runtime::run_lease::RevocationStore>,
 }
 
 impl AppState {
@@ -346,6 +348,10 @@ pub(crate) fn build_app_router(app_state: &Arc<AppState>) -> Router {
             get(runtime_diagnostics_handler),
         )
         .route(
+            "/internal/v1/runtime/leases/revoke",
+            post(http::lease::revoke_lease_handler),
+        )
+        .route(
             "/internal/v1/runtime/capabilities/direct-attach/probe",
             post(direct_attach_probe_handler),
         )
@@ -401,7 +407,10 @@ pub(crate) fn build_app_router(app_state: &Arc<AppState>) -> Router {
             "/internal/v1/runtime/workspaces/{ws_id}/files/search",
             post(ws_file_handler::handle_search_files),
         )
-        .layer(middleware::from_fn(internal_auth_middleware))
+        .layer(middleware::from_fn_with_state(
+            Arc::clone(app_state),
+            internal_auth_middleware,
+        ))
         .layer(middleware::from_fn(request_id_middleware))
         .layer(middleware::from_fn(obs::http_metrics_middleware))
         .layer(cors)
@@ -427,6 +436,7 @@ fn main() -> anyhow::Result<()> {
     let cli_overrides = dotenv_loader::parse_cli_overrides(&args).map_err(anyhow::Error::msg)?;
     dotenv_loader::load(&cli_overrides);
     xihe_runtime::runtime_auth::validate_startup()?;
+    xihe_runtime::run_lease::validate_startup()?;
     // PLAN-0307 T3.4: reject dangerous factory defaults in prod (WARN in dev/test).
     xihe_runtime::security_defaults::enforce()?;
 
@@ -535,6 +545,80 @@ mod job_cancel_tests {
                 "missing or unknown container status must never be reported as cancelled"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod lease_middleware_tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::http::Request;
+    use tower::ServiceExt;
+
+    const TOKEN: &str = "xhlease.v1.eyJ2IjoxLCJqdGkiOiIxMTExMTExMS0xMTExLTQxMTEtODExMS0xMTExMTExMTExMTEiLCJydW5JZCI6IjIyMjIyMjIyLTIyMjItNDIyMi04MjIyLTIyMjIyMjIyMjIyMiIsInNlc3Npb25JZCI6IjMzMzMzMzMzLTMzMzMtNDMzMy04MzMzLTMzMzMzMzMzMzMzMyIsIndvcmtzcGFjZUlkIjoiNDQ0NDQ0NDQtNDQ0NC00NDQ0LTg0NDQtNDQ0NDQ0NDQ0NDQ0IiwiYXVkIjoieGloZS1ydW4tYm91bmQiLCJvcHMiOjIwNDcsImlhdCI6IjIwMjUtMDEtMDFUMDA6MDA6MDBaIiwiZXhwIjoiMjAzMC0xMi0xMVQwMDowMDowMFoifQ.glM-0U4ovd1eN-q7SlNJphg_TR94mO7_7OKMBlA8Ovg";
+    const RUN: &str = "22222222-2222-4222-8222-222222222222";
+    const WS: &str = "44444444-4444-4444-8444-444444444444";
+
+    fn request(path: &str, lease: Option<&str>, run: Option<&str>) -> Request<Body> {
+        let mut builder = Request::builder().method("GET").uri(path).header(
+            xihe_runtime::runtime_auth::INBOUND_HEADER,
+            xihe_runtime::runtime_auth::TEST_INBOUND_TOKEN,
+        );
+        if let Some(lease) = lease {
+            builder = builder.header(xihe_runtime::run_lease::LEASE_HEADER, lease);
+        }
+        if let Some(run) = run {
+            builder = builder.header("x-chat-run-id", run);
+        }
+        builder.body(Body::empty()).expect("request")
+    }
+
+    async fn status(state: &std::sync::Arc<AppState>, request: Request<Body>) -> u16 {
+        build_app_router(state)
+            .oneshot(request)
+            .await
+            .expect("router response")
+            .status()
+            .as_u16()
+    }
+
+    #[tokio::test]
+    async fn run_bound_request_requires_a_lease_and_matching_scope() {
+        let state = super::remote_handler_tests::test_state("http://127.0.0.1:1").await;
+        let path = format!("/internal/v1/runtime/workspaces/{WS}/status");
+
+        assert_eq!(401, status(&state, request(&path, None, Some(RUN))).await);
+        assert_eq!(
+            404,
+            status(&state, request(&path, Some(TOKEN), Some(RUN))).await,
+            "valid lease passes the middleware; unknown workspace is the handler's 404"
+        );
+        assert_eq!(
+            403,
+            status(&state, request(&path, Some(TOKEN), Some("other-run"))).await
+        );
+        let other_ws = "/internal/v1/runtime/workspaces/other-ws/status";
+        assert_eq!(
+            403,
+            status(&state, request(other_ws, Some(TOKEN), Some(RUN))).await
+        );
+    }
+
+    #[tokio::test]
+    async fn revoked_lease_is_refused_locally() {
+        let state = super::remote_handler_tests::test_state("http://127.0.0.1:1").await;
+        state
+            .lease_revocations
+            .revoke(
+                "11111111-1111-4111-8111-111111111111",
+                chrono::Utc::now() + chrono::Duration::hours(1),
+            )
+            .expect("revoke");
+        let path = format!("/internal/v1/runtime/workspaces/{WS}/status");
+        assert_eq!(
+            401,
+            status(&state, request(&path, Some(TOKEN), Some(RUN))).await
+        );
     }
 }
 

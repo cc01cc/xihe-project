@@ -14,6 +14,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import com.cc01cc.p.xihe.cp.auth.AgentRunTokenAuthentication;
 import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
 import com.cc01cc.p.xihe.cp.auth.RuntimeInfraAuthentication;
+import com.cc01cc.p.xihe.cp.auth.RunLeaseCodec;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -26,14 +27,17 @@ public class InternalTokenFilter extends OncePerRequestFilter {
     private final String expectedToken;
     private final AgentRunTokenService runTokens;
     private final RuntimeInfraEndpointMatcher endpointMatcher;
+    private final RunLeaseEndpointPolicy runLeasePolicy;
 
     public InternalTokenFilter(
             @Value("${cp.runtime-service-token:}") String expectedToken,
             AgentRunTokenService runTokens,
-            RuntimeInfraEndpointMatcher endpointMatcher) {
+            RuntimeInfraEndpointMatcher endpointMatcher,
+            RunLeaseEndpointPolicy runLeasePolicy) {
         this.expectedToken = expectedToken;
         this.runTokens = runTokens;
         this.endpointMatcher = endpointMatcher;
+        this.runLeasePolicy = runLeasePolicy;
     }
 
     @Override
@@ -51,57 +55,95 @@ public class InternalTokenFilter extends OncePerRequestFilter {
             SecurityContextHolder.getContext().setAuthentication(RuntimeInfraAuthentication.of());
             log.debug("Runtime infrastructure authenticated: {} {}",
                     request.getMethod(), request.getRequestURI());
-        } else if (token != null && looksLikeRunToken(token)) {
+        } else if (token != null && RunLeaseCodec.looksLikeLease(token)) {
             // task-1231: the agent speaks with a per-run credential. It is not a JWT and not the
             // instance secret, so shape is enough to route it here; a failed verification is
             // answered (401) by this filter rather than being left to the generic entry point,
             // because "no credential" and "revoked credential" must be distinguishable in logs.
-            AgentRunTokenService.Verification verification = runTokens.verify(token);
+            long requiredOperations = runLeasePolicy.requiredOperation(request.getRequestURI());
+            // A Lease is valid only on a positive-listed run surface. "No matching rule"
+            // must never become "zero required operations", because that would let a run
+            // credential reach arbitrary internal/user endpoints.
+            if (requiredOperations == 0L) {
+                log.warn("[RUN_LEASE] service=cp event=rejected status={} method={} uri={}",
+                        AgentRunTokenService.Status.OPERATION_NOT_ALLOWED,
+                        request.getMethod(), request.getRequestURI());
+                writeRunLeaseProblem(response, AgentRunTokenService.Status.OPERATION_NOT_ALLOWED);
+                return;
+            }
+            String declaredRunId = firstNonBlank(
+                    runLeasePolicy.declaredRunId(request.getRequestURI()),
+                    request.getHeader("X-Chat-Run-Id"),
+                    request.getParameter("runId"));
+            String declaredSessionId = firstNonBlank(
+                    runLeasePolicy.declaredSessionId(request.getRequestURI()),
+                    request.getHeader("X-Session-Id"),
+                    request.getParameter("sessionId"));
+            String declaredWorkspaceId = firstNonBlank(
+                    request.getHeader("X-Workspace-Id"),
+                    request.getParameter("workspaceId"));
+            AgentRunTokenService.Verification verification = runTokens.verifyFor(
+                    token, requiredOperations, declaredRunId, declaredSessionId, declaredWorkspaceId);
             if (verification.valid()) {
+                // Query parameters are a second declaration channel (attachments and
+                // context snapshots carry runId in the query). Reject any contradiction
+                // even when the path/header declaration already matched.
+                if (!verification.context().coversRun(request.getParameter("runId"))
+                        || !verification.context().covers(
+                                request.getParameter("workspaceId"),
+                                request.getParameter("sessionId"))) {
+                    log.warn("[RUN_LEASE] service=cp event=rejected status={} method={} uri={}",
+                            AgentRunTokenService.Status.RUN_MISMATCH,
+                            request.getMethod(), request.getRequestURI());
+                    writeRunLeaseProblem(response, AgentRunTokenService.Status.RUN_MISMATCH);
+                    return;
+                }
                 SecurityContextHolder.getContext().setAuthentication(
                     AgentRunTokenAuthentication.of(verification.context()));
                 log.debug("Run token authenticated: runId={} {} {}",
                     verification.context().runId(), request.getMethod(), request.getRequestURI());
             } else {
-                log.warn("[RUN_TOKEN] service=cp event=rejected status={} method={} uri={}",
+                log.warn("[RUN_LEASE] service=cp event=rejected status={} method={} uri={}",
                     verification.status(), request.getMethod(), request.getRequestURI());
-                writeRunTokenProblem(response, verification.status());
+                writeRunLeaseProblem(response, verification.status());
                 return;
             }
         }
         filterChain.doFilter(request, response);
     }
 
-    /** 43 chars of base64url: 32 random bytes, no padding, and never shaped like a JWT. */
-    private static boolean looksLikeRunToken(String token) {
-        if (token.length() != 43) {
-            return false;
+    private static String firstNonBlank(String... values) {
+        if (values == null) {
+            return null;
         }
-        for (int i = 0; i < token.length(); i++) {
-            char c = token.charAt(i);
-            boolean base64Url = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
-                || (c >= '0' && c <= '9') || c == '-' || c == '_';
-            if (!base64Url) {
-                return false;
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value;
             }
         }
-        return true;
+        return null;
     }
 
-    private static void writeRunTokenProblem(HttpServletResponse response,
+    private static void writeRunLeaseProblem(HttpServletResponse response,
                                              AgentRunTokenService.Status status)
             throws IOException {
         String code = switch (status) {
-            case EXPIRED -> "RUN_TOKEN_EXPIRED";
-            case REVOKED, RUN_TERMINAL -> "RUN_TOKEN_REVOKED";
-            case MISSING -> "RUN_TOKEN_MISSING";
-            default -> "RUN_TOKEN_INVALID";
+            case EXPIRED -> "RUN_LEASE_EXPIRED";
+            case REVOKED, RUN_TERMINAL -> "RUN_LEASE_REVOKED";
+            case MISSING -> "RUN_LEASE_MISSING";
+            case AUDIENCE_MISMATCH, INVALID -> "RUN_LEASE_INVALID";
+            case OPERATION_NOT_ALLOWED, RUN_MISMATCH, SESSION_MISMATCH, WORKSPACE_MISMATCH ->
+                    "RUN_LEASE_SCOPE_DENIED";
+            default -> "RUN_LEASE_INVALID";
         };
-        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        boolean scopeDenied = code.equals("RUN_LEASE_SCOPE_DENIED");
+        response.setStatus(scopeDenied
+                ? HttpServletResponse.SC_FORBIDDEN : HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType("application/problem+json");
         response.setCharacterEncoding("UTF-8");
-        response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Unauthorized\","
-            + "\"status\":401,\"code\":\"" + code + "\"}");
+        response.getWriter().write("{\"type\":\"about:blank\",\"title\":\""
+            + (scopeDenied ? "Forbidden" : "Unauthorized") + "\","
+            + "\"status\":" + (scopeDenied ? 403 : 401) + ",\"code\":\"" + code + "\"}");
     }
 
     private boolean tokenMatchesRuntimeInfrastructure(String token) {

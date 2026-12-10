@@ -18,7 +18,7 @@ class SecurityConfigCorsTest {
 
     @Test
     void grantsTheConfiguredOriginAndDoesNotGrantAForeignOne() throws Exception {
-        SecurityConfig config = new SecurityConfig(null, null, null, false, false, "", "",
+        SecurityConfig config = new SecurityConfig(null, null, null, null, false, false, "", "",
                 "http://127.0.0.1:28131");
         var configuration = config.corsConfigurationSource()
                 .getCorsConfiguration(new MockHttpServletRequest("GET", "/probe"));

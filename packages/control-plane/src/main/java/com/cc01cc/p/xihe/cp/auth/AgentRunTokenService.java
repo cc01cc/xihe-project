@@ -4,8 +4,10 @@ import jakarta.persistence.EntityManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -19,15 +21,16 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Mint / verify / revoke the per-run credential introduced by task-1231 (D-1953).
+ * Mint / verify / revoke the run-bound Lease.
  *
- * <p>Storage is hash-only ({@code V190__agent_run_tokens.sql}): the plaintext exists in the
- * dispatch payload and in the agent's run context, never in the database, so a dump cannot mint
- * tokens. Verification answers one question — "which run is this, and is that run still
- * allowed to speak?" — and refuses rather than falling back to the instance-wide secret.</p>
+ * <p>The credential is a signed Lease ({@link RunLeaseCodec}) with run, session,
+ * workspace, audience, operation mask and expiry. The database stores only its
+ * SHA-256 digest plus the revocation id, so a dump cannot mint a Lease. Runtime
+ * verifies signature, audience and scope locally; this service adds the
+ * authoritative liveness facts (revocation, run terminal, Agent disabled).</p>
  *
- * <p>Revocation is the authoritative control and happens inside the terminal transaction
- * ({@code ChatRunTerminalService}); {@code expires_at} is only a backstop for a run whose
+ * <p>Revocation is the control: it is written inside the terminal transaction
+ * and is idempotent. {@code expires_at} is only the backstop for a run whose
  * terminal write never happened.</p>
  */
 @Service
@@ -51,19 +54,17 @@ public class AgentRunTokenService {
 
     /** Outcome of one verification attempt; only {@link #VALID} carries a context. */
     public enum Status {
-        /** No credential presented at all. */
         MISSING,
-        /** Presented, but no row matches the digest (forged / rotated away). */
         INVALID,
-        /** Past {@code expires_at} and not revoked. */
         EXPIRED,
-        /** Revoked by the terminal transition. */
         REVOKED,
-        /** Not revoked, not expired, but the run already reached a terminal status. */
         RUN_TERMINAL,
-        /** The run is live but its Agent principal was disabled after the token was issued. */
         AGENT_DISABLED,
-        /** Usable. */
+        AUDIENCE_MISMATCH,
+        OPERATION_NOT_ALLOWED,
+        RUN_MISMATCH,
+        SESSION_MISMATCH,
+        WORKSPACE_MISMATCH,
         VALID
     }
 
@@ -77,20 +78,28 @@ public class AgentRunTokenService {
         }
     }
 
-    /** The plaintext token plus the identity it stands for; the token is never stored. */
+    /** The plaintext Lease plus the identity it stands for; the token is never stored. */
     public record IssuedToken(String token, RunTokenContext context, Instant expiresAt) {
     }
 
+    /** After-commit signal; the Runtime revocation copy is not part of the DB transaction. */
+    public record RunLeaseRevoked(UUID tokenId, UUID runId, Instant expiresAt) {
+    }
+
     private final EntityManager entityManager;
+    private final RunLeaseCodec codec;
+    private final ApplicationEventPublisher events;
     private final Duration ttl;
 
     public AgentRunTokenService(
             EntityManager entityManager,
-            @Value("${cp.agent-run-token.ttl-hours:24}") long ttlHours) {
+            ObjectMapper objectMapper,
+            ApplicationEventPublisher events,
+            @Value("${cp.agent-run-token.ttl-hours:24}") long ttlHours,
+            @Value("${cp.runtime-inbound-token:}") String signingKey) {
         this.entityManager = entityManager;
-        // V190 only asserts expires_at > issued_at. Without an upper bound a misconfiguration (or
-        // a bug in a future caller) could mint a decade-long credential; the authoritative control
-        // is the terminal revocation, so refuse the absurd value at startup rather than clamp it.
+        this.events = events;
+        this.codec = new RunLeaseCodec(signingKey, objectMapper);
         if (ttlHours < 1 || ttlHours > MAX_TTL_HOURS) {
             throw new IllegalArgumentException(
                     "cp.agent-run-token.ttl-hours must be within 1.." + MAX_TTL_HOURS + ", got " + ttlHours);
@@ -98,35 +107,47 @@ public class AgentRunTokenService {
         this.ttl = Duration.ofHours(ttlHours);
     }
 
-    /**
-     * Mint (or rotate) the credential for one run.
-     *
-     * <p>{@code run_id} is UNIQUE, so a re-dispatch of the same run must not leave two rows. It
-     * rotates the digest of the existing row instead: the store is hash-only by design, which
-     * means the previous plaintext is unrecoverable, and the caller is rendering a fresh payload
-     * in the same flow — the retried request carries the token minted here.</p>
-     *
-     * <p><b>Revocation is durable across rotation.</b> A run whose token was already revoked must
-     * not be made usable again by a later dispatch: the row keeps {@code revoked_at}, so the fresh
-     * digest is a fresh name for a dead credential and {@link #verify} answers {@code REVOKED}
-     * before the run-terminal fallback.</p>
-     *
-     * <p>Context columns are taken from the caller and enforced against {@code chat_runs} by the
-     * V190 trigger; a caller that disagrees with the run cannot mint a token, it gets a
-     * constraint violation rather than a silently widened credential.</p>
-     */
     @Transactional
     public IssuedToken issue(UUID runId, UUID sessionId, UUID workspaceId,
                              UUID agentPrincipalId, String issuedBy) {
-        String token = mintToken();
-        String hash = sha256Hex(token);
+        return issue(runId, sessionId, workspaceId, agentPrincipalId, issuedBy,
+                RunLeaseCodec.AUDIENCE, RunLeaseOperations.ALL_RUN);
+    }
+
+    /**
+     * Mint (or rotate) the Lease for one run.
+     *
+     * <p>{@code run_id} is UNIQUE, so re-dispatch rotates the digest of the one
+     * row instead of adding a second credential. A previously revoked row keeps
+     * {@code revoked_at}; a fresh plaintext is a new name for a dead credential.</p>
+     */
+    @Transactional
+    public IssuedToken issue(UUID runId, UUID sessionId, UUID workspaceId,
+                             UUID agentPrincipalId, String issuedBy,
+                             String audience, long operations) {
+        if (!RunLeaseCodec.AUDIENCE.equals(audience)) {
+            throw new IllegalArgumentException("unsupported run-lease audience: " + audience);
+        }
+        if ((operations & ~RunLeaseOperations.ALL_RUN) != 0) {
+            throw new IllegalArgumentException("run lease requests operations outside ALL_RUN");
+        }
         Instant now = Instant.now();
         Instant expiresAt = now.plus(ttl);
+        UUID tokenId = tokenIdOfRun(runId);
+        if (tokenId == null) {
+            tokenId = UUID.randomUUID();
+        }
+        String token = codec.mint(new RunLeaseCodec.Claims(
+                tokenId, runId, sessionId, workspaceId, audience, operations, now, expiresAt));
+        String hash = sha256Hex(token);
         String issuer = issuedBy == null || issuedBy.isBlank() ? ISSUER_DISPATCH : issuedBy;
 
         int updated = entityManager.createNativeQuery(
                         "update agent_run_tokens set token_hash = :hash, issued_at = :issuedAt,"
                                 + " expires_at = :expiresAt, issued_by = :issuedBy,"
+                                + " session_id = cast(:sessionId as uuid),"
+                                + " workspace_id = cast(:workspaceId as uuid),"
+                                + " agent_principal_id = cast(:principalId as uuid),"
                                 + " revoked_at = case when revoked_at is null then null"
                                 + "      else greatest(revoked_at, :issuedAt) end"
                                 + " where run_id = cast(:runId as uuid)")
@@ -134,12 +155,13 @@ public class AgentRunTokenService {
                 .setParameter("issuedAt", Timestamp.from(now))
                 .setParameter("expiresAt", Timestamp.from(expiresAt))
                 .setParameter("issuedBy", issuer)
+                .setParameter("sessionId", sessionId.toString())
+                .setParameter("workspaceId", workspaceId == null ? null : workspaceId.toString())
+                .setParameter("principalId", agentPrincipalId == null ? null : agentPrincipalId.toString())
                 .setParameter("runId", runId.toString())
                 .executeUpdate();
 
-        UUID tokenId;
         if (updated == 0) {
-            tokenId = UUID.randomUUID();
             entityManager.createNativeQuery(
                             "insert into agent_run_tokens"
                                     + " (id, run_id, session_id, workspace_id, agent_principal_id,"
@@ -157,28 +179,31 @@ public class AgentRunTokenService {
                     .setParameter("expiresAt", Timestamp.from(expiresAt))
                     .setParameter("issuedBy", issuer)
                     .executeUpdate();
-        } else {
-            tokenId = tokenIdOfRun(runId);
         }
 
-        logger.debug("[RUN_TOKEN] service=cp event=issued runId={} tokenId={} expiresAt={}",
-                runId, tokenId, expiresAt);
+        logger.debug("[RUN_LEASE] service=cp event=issued runId={} tokenId={} audience={} ops={} expiresAt={}",
+                runId, tokenId, audience, operations, expiresAt);
         return new IssuedToken(token,
-                new RunTokenContext(tokenId, runId, sessionId, workspaceId, agentPrincipalId),
+                new RunTokenContext(tokenId, runId, sessionId, workspaceId, agentPrincipalId,
+                        audience, operations, expiresAt),
                 expiresAt);
     }
 
-    /**
-     * Verify a presented plaintext token.
-     *
-     * <p>The join makes {@code chat_runs} the authority on liveness: a token whose run already
-     * terminated is refused even if the revocation write never landed (RUN_TERMINAL), so there is
-     * no window where "terminal but still accepted" depends on one UPDATE succeeding.</p>
-     */
+    /** Verify signature/audience/expiry, then the authoritative DB liveness facts. */
     @Transactional(readOnly = true)
     public Verification verify(String rawToken) {
         if (rawToken == null || rawToken.isBlank()) {
             return Verification.rejected(Status.MISSING);
+        }
+        RunLeaseCodec.Claims claims;
+        try {
+            claims = codec.verify(rawToken, Instant.now());
+        } catch (RunLeaseCodec.LeaseRejectedException rejected) {
+            return Verification.rejected(switch (rejected.reason()) {
+                case EXPIRED -> Status.EXPIRED;
+                case AUDIENCE_MISMATCH -> Status.AUDIENCE_MISMATCH;
+                default -> Status.INVALID;
+            });
         }
         String hash = sha256Hex(rawToken);
         List<?> rows = entityManager.createNativeQuery(
@@ -202,23 +227,52 @@ public class AgentRunTokenService {
         if (status != Status.VALID) {
             return Verification.rejected(status);
         }
-        return new Verification(status, new RunTokenContext(
-                asUuid(row[0]), asUuid(row[1]), asUuid(row[2]), asUuid(row[3]), asUuid(row[4])));
+        UUID tokenId = asUuid(row[0]);
+        UUID runId = asUuid(row[1]);
+        UUID sessionId = asUuid(row[2]);
+        UUID workspaceId = asUuid(row[3]);
+        if (!claims.jti().equals(tokenId)
+                || !claims.runId().equals(runId)
+                || !claims.sessionId().equals(sessionId)
+                || !java.util.Objects.equals(claims.workspaceId(), workspaceId)) {
+            logger.warn("[RUN_LEASE] service=cp event=claim_row_mismatch runId={} tokenId={}",
+                    claims.runId(), claims.jti());
+            return Verification.rejected(Status.INVALID);
+        }
+        return new Verification(Status.VALID, new RunTokenContext(
+                tokenId, runId, sessionId, workspaceId, asUuid(row[4]),
+                claims.audience(), claims.operations(), claims.expiresAt()));
     }
 
     /**
-     * Revoke the credential of one run. Called from inside the terminal transaction so a
-     * rolled-back termination also rolls the revocation back.
-     *
-     * <p>{@code greatest(CURRENT_TIMESTAMP, issued_at)}: {@code issued_at} is stamped from the JVM
-     * clock ({@link #issue}), while {@code CURRENT_TIMESTAMP} is the database clock. On a host whose
-     * containers trail the JVM by a couple of seconds (measured 2.6 s on the test PG under Docker
-     * Desktop) the raw DB clock would land *before* the issue stamp and V190's
-     * {@code ck_agent_run_tokens_revoke_after_issue} would reject a legitimately sequential
-     * issue→revoke pair. Clamping to the issue stamp keeps the invariant "never revoked before it
-     * was issued" true by construction and is a no-op when the two clocks agree.
-     *
-     * @return the number of rows changed (0 when the run never had a token)
+     * Verify and enforce the request's declared scope. A contradiction is
+     * rejected, never overridden by the token's wider context.
+     */
+    @Transactional(readOnly = true)
+    public Verification verifyFor(String rawToken, long requiredOperations,
+                                  String declaredRunId, String declaredSessionId,
+                                  String declaredWorkspaceId) {
+        Verification verification = verify(rawToken);
+        if (!verification.valid()) {
+            return verification;
+        }
+        RunTokenContext context = verification.context();
+        if (!context.coversRun(declaredRunId)) {
+            return Verification.rejected(Status.RUN_MISMATCH);
+        }
+        if (!context.covers(declaredWorkspaceId, declaredSessionId)) {
+            return Verification.rejected(declaredSessionId != null
+                    ? Status.SESSION_MISMATCH : Status.WORKSPACE_MISMATCH);
+        }
+        if (!context.allows(requiredOperations)) {
+            return Verification.rejected(Status.OPERATION_NOT_ALLOWED);
+        }
+        return verification;
+    }
+
+    /**
+     * Revoke the Lease of one run inside the caller's terminal transaction.
+     * Idempotent: a second call changes no row.
      */
     @Transactional
     public int revokeForRun(UUID runId) {
@@ -228,9 +282,27 @@ public class AgentRunTokenService {
                 .setParameter("runId", runId.toString())
                 .executeUpdate();
         if (changed > 0) {
-            logger.debug("[RUN_TOKEN] service=cp event=revoked runId={}", runId);
+            logger.debug("[RUN_LEASE] service=cp event=revoked runId={}", runId);
+            publishRevocation(runId);
         }
         return changed;
+    }
+
+    private void publishRevocation(UUID runId) {
+        if (events == null) {
+            return;
+        }
+        List<?> rows = entityManager.createNativeQuery(
+                        "select id, expires_at from agent_run_tokens where run_id = cast(:runId as uuid)")
+                .setParameter("runId", runId.toString())
+                .getResultList();
+        if (rows.isEmpty()) {
+            return;
+        }
+        Object[] row = (Object[]) rows.get(0);
+        Instant expiresAt = instantOf(row[1]);
+        events.publishEvent(new RunLeaseRevoked(
+                asUuid(row[0]), runId, expiresAt));
     }
 
     private UUID tokenIdOfRun(UUID runId) {
@@ -239,12 +311,6 @@ public class AgentRunTokenService {
                 .setParameter("runId", runId.toString())
                 .getResultList();
         return rows.isEmpty() ? null : asUuid(rows.get(0));
-    }
-
-    private static String mintToken() {
-        byte[] raw = new byte[TOKEN_BYTES];
-        RANDOM.nextBytes(raw);
-        return ENCODER.encodeToString(raw);
     }
 
     static String sha256Hex(String value) {
@@ -264,8 +330,6 @@ public class AgentRunTokenService {
             return uuid;
         }
         if (value instanceof byte[] bytes) {
-            // H2 hands a native-query UUID back as its 16-byte binary form; PostgreSQL returns a
-            // UUID object. Same column, two JDBC shapes — decode both rather than assume one.
             if (bytes.length != 16) {
                 return null;
             }
@@ -277,5 +341,21 @@ public class AgentRunTokenService {
             return null;
         }
         return UUID.fromString(text);
+    }
+
+    private static Instant instantOf(Object value) {
+        if (value instanceof Timestamp timestamp) {
+            return timestamp.toInstant();
+        }
+        if (value instanceof java.time.LocalDateTime local) {
+            return local.toInstant(java.time.ZoneOffset.UTC);
+        }
+        if (value instanceof java.time.OffsetDateTime offset) {
+            return offset.toInstant();
+        }
+        if (value instanceof Instant instant) {
+            return instant;
+        }
+        return Instant.now();
     }
 }

@@ -12,6 +12,7 @@ pub(crate) mod diagnostics;
 pub(crate) mod errors;
 pub(crate) mod health;
 pub(crate) mod internal;
+pub(crate) mod lease;
 pub(crate) mod log_filter;
 pub(crate) mod mcp_tools;
 pub(crate) mod middleware_request_id;

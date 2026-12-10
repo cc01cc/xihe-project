@@ -37,6 +37,7 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final InternalTokenFilter internalTokenFilter;
+    private final CredentialOperatorTokenFilter credentialOperatorTokenFilter;
     private final PluginKvTokenFilter pluginKvTokenFilter;
     private final boolean pluginEnabled;
     private final boolean metricsScrapeExposed;
@@ -44,6 +45,7 @@ public class SecurityConfig {
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
                           InternalTokenFilter internalTokenFilter,
+                          CredentialOperatorTokenFilter credentialOperatorTokenFilter,
                           PluginKvTokenFilter pluginKvTokenFilter,
                           @Value("${cp.plugin.enabled:false}") boolean pluginEnabled,
                           // M1a (task-1149): the scrape is only anonymous when it is ALSO unreachable
@@ -58,6 +60,7 @@ public class SecurityConfig {
                           String corsAllowedOrigins) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.internalTokenFilter = internalTokenFilter;
+        this.credentialOperatorTokenFilter = credentialOperatorTokenFilter;
         this.pluginKvTokenFilter = pluginKvTokenFilter;
         this.pluginEnabled = pluginEnabled;
         this.metricsScrapeExposed = metricsEnabled
@@ -106,6 +109,13 @@ public class SecurityConfig {
                 .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 .requestMatchers("/api/v1/oauth/callback").permitAll()
+                // Credential key rotation is an operator action, never a Runtime callback:
+                // an administrator JWT or the independent XIHE_OPERATOR_TOKEN only.
+                .requestMatchers("/internal/v1/credentials/rotation/**")
+                    .access((authentication, context) -> new AuthorizationDecision(
+                            isInstanceAdmin(authentication.get())
+                                    || CapabilityAuthorities.hasCapability(authentication.get(),
+                                            CapabilityAuthorities.CAP_CREDENTIAL_OPERATOR)))
                 // task-1715: webhook ingress authenticates with the endpoint HMAC secret; there
                 // is no user JWT on this machine-to-machine surface.
                 .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/**").permitAll()
@@ -189,13 +199,29 @@ public class SecurityConfig {
                     .hasAuthority(CapabilityAuthorities.CAP_RUNTIME_INFRA)
                 .requestMatchers(HttpMethod.POST, RuntimeInfraEndpointMatcher.WORKSPACE_EVENTS)
                     .hasAuthority(CapabilityAuthorities.CAP_RUNTIME_INFRA)
-                // Service authentication is not user authorization. The judgement is the capability,
-                // not the role name (task-1255 W1).
-                .requestMatchers("/internal/v1/**")
+                .requestMatchers(RuntimeInfraEndpointMatcher.E2E_GUIDANCE_BARRIER)
+                    .hasAuthority(CapabilityAuthorities.CAP_RUNTIME_INFRA)
+                // task-2281: a run Lease reaches only the run-scoped business surface.
+                // There is deliberately no "/internal/v1/**" grant: infrastructure paths are
+                // enumerated above with cap:runtime_infra, and anything else under /internal/v1
+                // is denied even if a run credential carries cap:internal_service.
+                .requestMatchers(
+                        "/internal/v1/agent/checkpoints/**",
+                        "/internal/v1/agent/tool-audit/**",
+                        "/internal/v1/context/**",
+                        "/internal/v1/chat/runs/**",
+                        "/internal/v1/attachments/**",
+                        "/internal/v1/harness/runs/**",
+                        "/internal/v1/llm/**",
+                        "/internal/v1/queries/**",
+                        "/internal/v1/provider-leases/**",
+                        "/internal/v1/agents/**")
                         .hasAuthority(CapabilityAuthorities.CAP_INTERNAL_SERVICE)
+                .requestMatchers("/internal/v1/**").denyAll()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(internalTokenFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(credentialOperatorTokenFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             // Registered last so the binding claims it publishes are the ones the KV controller
             // reads. The other two filters only ever *add* authentication for credentials they can
@@ -217,9 +243,18 @@ public class SecurityConfig {
         // the chain would answer 500 instead of 401.
         boolean anonymous = auth instanceof AnonymousAuthenticationToken;
         boolean serviceIdentity = CapabilityAuthorities.hasCapability(
-                auth, CapabilityAuthorities.CAP_INTERNAL_SERVICE);
+                auth, CapabilityAuthorities.CAP_INTERNAL_SERVICE)
+                || CapabilityAuthorities.hasCapability(
+                        auth, CapabilityAuthorities.CAP_CREDENTIAL_OPERATOR)
+                || CapabilityAuthorities.hasCapability(
+                        auth, CapabilityAuthorities.CAP_RUNTIME_INFRA);
         return new AuthorizationDecision(
                 auth != null && auth.isAuthenticated() && !anonymous && !serviceIdentity);
+    }
+
+    private static boolean isInstanceAdmin(Authentication auth) {
+        return CapabilityAuthorities.hasCapability(
+                auth, CapabilityAuthorities.CAP_INSTANCE_ADMIN);
     }
 
     /**

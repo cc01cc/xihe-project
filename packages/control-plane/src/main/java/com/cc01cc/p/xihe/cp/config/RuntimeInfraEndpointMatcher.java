@@ -29,6 +29,8 @@ public class RuntimeInfraEndpointMatcher {
     public static final String WORKSPACE_EVENTS =
             "/internal/v1/runtime/workspaces/*/events";
     public static final String CHANNEL = "/internal/v1/channel";
+    /** E2E harness barrier: service-token only, and only when the e2e profile exists. */
+    public static final String E2E_GUIDANCE_BARRIER = "/internal/v1/e2e/guidance-barrier/**";
 
     private record Rule(HttpMethod method, PathPattern pattern) {}
 
@@ -43,7 +45,9 @@ public class RuntimeInfraEndpointMatcher {
                 new Rule(HttpMethod.POST, parser.parse(HEARTBEAT)),
                 new Rule(HttpMethod.POST, parser.parse(LATE_TERMINATION)),
                 new Rule(HttpMethod.POST, parser.parse(WORKSPACE_EVENTS)),
-                new Rule(HttpMethod.GET, parser.parse(CHANNEL)));
+                new Rule(HttpMethod.GET, parser.parse(CHANNEL)),
+                new Rule(HttpMethod.GET, parser.parse(E2E_GUIDANCE_BARRIER)),
+                new Rule(HttpMethod.POST, parser.parse(E2E_GUIDANCE_BARRIER)));
     }
 
     public boolean matches(String method, String path) {

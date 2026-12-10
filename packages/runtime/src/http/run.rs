@@ -131,6 +131,10 @@ pub(crate) async fn run() -> anyhow::Result<()> {
             .validate_self_startup()
             .map_err(anyhow::Error::msg)?;
     }
+    let lease_revocations = Arc::new(
+        xihe_runtime::run_lease::RevocationStore::from_state_dir(&state_dir)
+            .map_err(|error| anyhow::anyhow!("run-lease revocation store: {error}"))?,
+    );
     let app_state = Arc::new(AppState {
         registry: registry.clone(),
         manager: manager.clone(),
@@ -147,6 +151,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
         ready: readiness.clone(),
         imports: Arc::new(ImportManager::new()),
         workspace_event_watchers: WorkspaceEventWatchers::default(),
+        lease_revocations,
     });
     // `readiness` and `workspace_ensurer` are consumed by `app_state`; clone first
     // so the background loops can observe them without taking references into

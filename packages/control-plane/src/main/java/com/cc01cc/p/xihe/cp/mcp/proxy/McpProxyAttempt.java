@@ -10,6 +10,7 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.auth.RunLeaseCodec;
 import java.util.UUID;
 import com.cc01cc.p.xihe.cp.mcp.LineageInvocationService;
 import com.cc01cc.p.xihe.cp.mcp.McpInvocationService;
@@ -227,6 +228,36 @@ public class McpProxyAttempt {
         return mcpInvocationService
                 .rootGrantsHeaderForRun(headers.getFirst("X-Chat-Run-Id"))
                 .orElse(null);
+    }
+
+    /**
+     * The incoming Authorization Bearer is the run Lease for an Agent-mediated
+     * MCP call. User JWTs have no {@code X-Chat-Run-Id}, so they return "" and
+     * are neither required to carry a Lease nor forwarded one.
+     */
+    public String runLease(HttpHeaders headers) {
+        String runId = headers == null ? null : headers.getFirst("X-Chat-Run-Id");
+        if (runId == null || runId.isBlank()) {
+            return "";
+        }
+        String authorization = headers.getFirst(HttpHeaders.AUTHORIZATION);
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
+            return null;
+        }
+        String token = authorization.substring(7).trim();
+        return RunLeaseCodec.looksLikeLease(token) ? token : null;
+    }
+
+    /** Attach the run Lease to a Runtime request; false means it was required but absent. */
+    public boolean attachRunLease(HttpHeaders headers, java.net.http.HttpRequest.Builder builder) {
+        String lease = runLease(headers);
+        if (lease == null) {
+            return false;
+        }
+        if (!lease.isEmpty()) {
+            builder.header("X-XH-Run-Lease", lease);
+        }
+        return true;
     }
 
     /** task-2089: the Run's frozen working root for default-root tool calls. */

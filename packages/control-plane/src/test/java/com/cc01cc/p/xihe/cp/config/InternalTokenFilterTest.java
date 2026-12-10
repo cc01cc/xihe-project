@@ -22,12 +22,16 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 
 class InternalTokenFilterTest {
 
     private final AgentRunTokenService runTokens = mock(AgentRunTokenService.class);
     private final InternalTokenFilter filter = new InternalTokenFilter(
-            "test-runtime-service-token", runTokens, new RuntimeInfraEndpointMatcher());
+            "test-runtime-service-token", runTokens, new RuntimeInfraEndpointMatcher(),
+            new RunLeaseEndpointPolicy());
 
     @AfterEach
     void tearDown() {
@@ -131,15 +135,18 @@ class InternalTokenFilterTest {
 
     @Test
     void validRunTokenAuthenticatesAsThatRun() throws Exception {
-        String token = "a".repeat(43);
+        String token = "xhlease.v1.payload.signature";
         RunTokenContext context = new RunTokenContext(UUID.randomUUID(), UUID.randomUUID(),
                 UUID.randomUUID(), UUID.randomUUID(), null);
-        when(runTokens.verify(token)).thenReturn(
+        when(runTokens.verifyFor(eq(token), anyLong(), any(), any(), any())).thenReturn(
                 new AgentRunTokenService.Verification(AgentRunTokenService.Status.VALID, context));
         var request = mock(HttpServletRequest.class);
         var response = mock(HttpServletResponse.class);
         var chain = mock(FilterChain.class);
         when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(request.getMethod()).thenReturn("GET");
+        when(request.getRequestURI()).thenReturn(
+                "/internal/v1/chat/runs/" + context.runId() + "/approval/waiting");
 
         filter.doFilterInternal(request, response, chain);
 
@@ -148,7 +155,8 @@ class InternalTokenFilterTest {
         assertEquals("agent-run:" + context.runId(), auth.getPrincipal());
         assertTrue(auth.getAuthorities().stream()
             .anyMatch(a -> a.getAuthority().equals(AgentRunTokenAuthentication.ROLE_AGENT_RUN)));
-        // The transport authority must survive: /internal/v1/** is unchanged.
+        // The run capability survives, but the filter/SecurityConfig only accept it
+        // on the explicit run-scoped surface.
         assertTrue(auth.getAuthorities().stream()
             .anyMatch(a -> a.getAuthority().equals("cap:internal_service")));
         assertTrue(auth.getAuthorities().stream()
@@ -159,21 +167,120 @@ class InternalTokenFilterTest {
 
     @Test
     void revokedRunTokenIsAnswered401AndNeverReachesTheChain() throws Exception {
-        String token = "b".repeat(43);
-        when(runTokens.verify(token)).thenReturn(AgentRunTokenService.Verification
+        String token = "xhlease.v1.payload.signature";
+        when(runTokens.verifyFor(eq(token), anyLong(), any(), any(), any())).thenReturn(AgentRunTokenService.Verification
                 .rejected(AgentRunTokenService.Status.REVOKED));
         var request = mock(HttpServletRequest.class);
         var response = mock(HttpServletResponse.class);
         var chain = mock(FilterChain.class);
         StringWriter body = new StringWriter();
         when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(request.getMethod()).thenReturn("GET");
+        when(request.getRequestURI()).thenReturn(
+                "/internal/v1/chat/runs/" + UUID.randomUUID() + "/approval/waiting");
         when(response.getWriter()).thenReturn(new PrintWriter(body));
 
         filter.doFilterInternal(request, response, chain);
 
         assertNull(SecurityContextHolder.getContext().getAuthentication());
         verify(response).setStatus(401);
-        assertTrue(body.toString().contains("RUN_TOKEN_REVOKED"));
+        assertTrue(body.toString().contains("RUN_LEASE_REVOKED"));
+        verify(chain, never()).doFilter(request, response);
+    }
+
+    @Test
+    void runLeaseOnUnmatchedPathIsAnswered403WithoutVerification() throws Exception {
+        String token = "xhlease.v1.payload.signature";
+        var request = mock(HttpServletRequest.class);
+        var response = mock(HttpServletResponse.class);
+        var chain = mock(FilterChain.class);
+        StringWriter body = new StringWriter();
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(request.getMethod()).thenReturn("GET");
+        when(request.getRequestURI()).thenReturn("/internal/v1/audit/entries");
+        when(response.getWriter()).thenReturn(new PrintWriter(body));
+
+        filter.doFilterInternal(request, response, chain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(response).setStatus(403);
+        assertTrue(body.toString().contains("RUN_LEASE_SCOPE_DENIED"));
+        verify(runTokens, never()).verifyFor(any(), anyLong(), any(), any(), any());
+        verify(chain, never()).doFilter(request, response);
+    }
+
+    @Test
+    void runLeaseQueryRunMismatchIsAnswered403() throws Exception {
+        String token = "xhlease.v1.payload.signature";
+        String declaredRun = UUID.randomUUID().toString();
+        var request = mock(HttpServletRequest.class);
+        var response = mock(HttpServletResponse.class);
+        var chain = mock(FilterChain.class);
+        StringWriter body = new StringWriter();
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(request.getMethod()).thenReturn("GET");
+        when(request.getRequestURI()).thenReturn(
+                "/internal/v1/attachments/a/content");
+        when(request.getParameter("runId")).thenReturn(declaredRun);
+        when(runTokens.verifyFor(eq(token), anyLong(), eq(declaredRun), any(), any()))
+                .thenReturn(AgentRunTokenService.Verification.rejected(
+                        AgentRunTokenService.Status.RUN_MISMATCH));
+        when(response.getWriter()).thenReturn(new PrintWriter(body));
+
+        filter.doFilterInternal(request, response, chain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(response).setStatus(403);
+        assertTrue(body.toString().contains("RUN_LEASE_SCOPE_DENIED"));
+        verify(chain, never()).doFilter(request, response);
+    }
+
+    @Test
+    void runLeaseQueryContradictingAMatchingHeaderIsAnswered403() throws Exception {
+        String token = "xhlease.v1.payload.signature";
+        RunTokenContext context = new RunTokenContext(UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), UUID.randomUUID(), null);
+        var request = mock(HttpServletRequest.class);
+        var response = mock(HttpServletResponse.class);
+        var chain = mock(FilterChain.class);
+        StringWriter body = new StringWriter();
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(request.getMethod()).thenReturn("GET");
+        when(request.getRequestURI()).thenReturn(
+                "/internal/v1/chat/runs/" + context.runId() + "/approval/waiting");
+        when(request.getParameter("runId")).thenReturn(UUID.randomUUID().toString());
+        when(runTokens.verifyFor(eq(token), anyLong(), any(), any(), any())).thenReturn(
+                new AgentRunTokenService.Verification(AgentRunTokenService.Status.VALID, context));
+        when(response.getWriter()).thenReturn(new PrintWriter(body));
+
+        filter.doFilterInternal(request, response, chain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(response).setStatus(403);
+        assertTrue(body.toString().contains("RUN_LEASE_SCOPE_DENIED"));
+        verify(chain, never()).doFilter(request, response);
+    }
+
+    @Test
+    void runLeaseScopeMismatchIsAnswered403() throws Exception {
+        String token = "xhlease.v1.payload.signature";
+        when(runTokens.verifyFor(eq(token), anyLong(), any(), any(), any())).thenReturn(
+                AgentRunTokenService.Verification.rejected(
+                        AgentRunTokenService.Status.RUN_MISMATCH));
+        var request = mock(HttpServletRequest.class);
+        var response = mock(HttpServletResponse.class);
+        var chain = mock(FilterChain.class);
+        StringWriter body = new StringWriter();
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        when(request.getMethod()).thenReturn("POST");
+        when(request.getRequestURI()).thenReturn("/internal/v1/chat/runs/other/approval/waiting");
+        when(response.getWriter()).thenReturn(new PrintWriter(body));
+
+        filter.doFilterInternal(request, response, chain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(response).setStatus(403);
+        assertTrue(body.toString().contains("RUN_LEASE_SCOPE_DENIED"));
         verify(chain, never()).doFilter(request, response);
     }
 

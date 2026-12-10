@@ -167,6 +167,9 @@ public class McpProxyTransport {
                     requestBuilder, host.runtimeInboundToken());
 
             requestBuilder.header("X-Workspace-Id", wsId);
+            if (!attempt.attachRunLease(headers, requestBuilder)) {
+                return support.problem(HttpStatus.FORBIDDEN, "RUN_LEASE_REQUIRED", "run Lease required");
+            }
             String rootGrants = attempt.rootGrantsHeaderForCall(headers, outboundBody);
             if (rootGrants != null) {
                 requestBuilder.header("X-XH-Root-Grants", rootGrants);
@@ -370,6 +373,9 @@ public class McpProxyTransport {
                     .header("X-Workspace-Id", wsId);
             com.cc01cc.p.xihe.cp.runtime.RuntimeInboundAuth.apply(
                     forwardBuilder, host.runtimeInboundToken());
+            if (!attempt.attachRunLease(headers, forwardBuilder)) {
+                return support.problem(HttpStatus.FORBIDDEN, "RUN_LEASE_REQUIRED", "run Lease required");
+            }
             String rootGrants = attempt.rootGrantsHeaderForCall(headers, body);
             if (rootGrants != null) {
                 forwardBuilder.header("X-XH-Root-Grants", rootGrants);
@@ -486,9 +492,5 @@ public class McpProxyTransport {
         return new RemoteToolFetch(Collections.emptyList(), failure,
                 new RemoteServerFailure(failure.reason(), null, failure.retryable()));
     }
-
-
-
-
 
 }

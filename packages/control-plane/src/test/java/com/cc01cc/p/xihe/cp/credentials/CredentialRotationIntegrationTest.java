@@ -57,6 +57,7 @@ class CredentialRotationIntegrationTest {
             "0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] KEY_V2 =
             "fedcba9876543210fedcba9876543210".getBytes(StandardCharsets.US_ASCII);
+    private static final String OPERATOR_TOKEN = "test-credential-operator-token";
     /** PLAN-eff/task-13 M1（A1）/ task-28：库由 JVM 单例容器下发（模板克隆，HEAD schema）；本类 Flyway 到 HEAD 仅兜底。 */
     static TestDatabaseProvider.DatabaseRef postgres = TestDatabaseProvider.migratedDatabase("credential_rot");
 
@@ -70,6 +71,7 @@ class CredentialRotationIntegrationTest {
         registry.add("cp.credentials.key-ring", () -> "{\"v1\":\""
                 + Base64.getEncoder().encodeToString(KEY_V1) + "\",\"v2\":\""
                 + Base64.getEncoder().encodeToString(KEY_V2) + "\"}");
+        registry.add("cp.operator-token", () -> OPERATOR_TOKEN);
         registry.add("cp.credentials.current-version", () -> "v2");
     }
 
@@ -358,7 +360,7 @@ class CredentialRotationIntegrationTest {
     }
 
     @Test
-    void httpEndpointsRequireServiceTokenAndValidateBatchSize() {
+    void httpEndpointsRequireTheOperatorCredentialAndValidateBatchSize() {
         TestRestClient client = httpClient();
         String baseUrl = "http://localhost:" + port;
 
@@ -367,8 +369,16 @@ class CredentialRotationIntegrationTest {
         assertEquals(HttpStatus.UNAUTHORIZED, unauthorized.getStatusCode());
 
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth("dev-token-not-secure");
+        headers.setBearerAuth(OPERATOR_TOKEN);
         headers.setContentType(MediaType.APPLICATION_JSON);
+
+        HttpHeaders runtimeService = new HttpHeaders();
+        runtimeService.setBearerAuth("test-runtime-service-token");
+        ResponseEntity<String> serviceDenied = client.exchange(
+                baseUrl + "/internal/v1/credentials/rotation/status", HttpMethod.GET,
+                new HttpEntity<>(runtimeService), String.class);
+        assertEquals(HttpStatus.FORBIDDEN, serviceDenied.getStatusCode(),
+                "credential rotation must never accept the Runtime service token");
 
         ResponseEntity<String> status = client.exchange(
                 baseUrl + "/internal/v1/credentials/rotation/status", HttpMethod.GET,

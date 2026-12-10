@@ -45,6 +45,10 @@ public final class CapabilityAuthorities {
     public static final String CAP_RUNTIME_INFRA = PermissionAtomCatalog.AUTHORITY_PREFIX
             + "runtime_infra";
 
+    /** Credential-rotation operator capability; synthetic and non-grantable. */
+    public static final String CAP_CREDENTIAL_OPERATOR = PermissionAtomCatalog.AUTHORITY_PREFIX
+            + "credential_operator";
+
     private CapabilityAuthorities() {
     }
 

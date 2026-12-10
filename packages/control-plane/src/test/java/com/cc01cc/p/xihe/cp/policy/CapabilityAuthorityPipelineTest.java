@@ -53,7 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class CapabilityAuthorityPipelineTest extends AbstractIntegrationTest {
 
-    private static final String INTERNAL_TOKEN = "dev-token-not-secure";
+    private static final String INTERNAL_TOKEN = "test-runtime-service-token";
 
     @Autowired
     private UserRepository userRepository;
@@ -113,7 +113,7 @@ class CapabilityAuthorityPipelineTest extends AbstractIntegrationTest {
                 new HttpEntity<>(Map.of("deviceId", "cap-pipeline-test", "status", "READY"), headers),
                 Map.class);
         assertEquals(HttpStatus.OK.value(), heartbeat.getStatusCode().value(),
-                "cap:internal_service still passes /internal/v1/**");
+                "cap:runtime_infra still passes the exact Runtime whitelist");
 
         assertEquals(HttpStatus.FORBIDDEN.value(), postLogs(INTERNAL_TOKEN),
                 "the service identity is not an instance administrator");

@@ -5,12 +5,17 @@
 
 use axum::Json as AxumJson;
 use axum::extract::Request;
+use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use chrono::Utc;
+use std::sync::Arc;
 
 use xihe_runtime::error::RuntimeError;
 use xihe_runtime::observability as obs;
+
+use crate::AppState;
 
 pub(crate) fn runtime_error_status(error: &RuntimeError) -> StatusCode {
     match error {
@@ -102,6 +107,7 @@ pub(crate) fn has_runtime_inbound_auth(headers: &HeaderMap) -> bool {
 }
 
 pub(crate) async fn internal_auth_middleware(
+    State(app): State<Arc<AppState>>,
     request: Request<axum::body::Body>,
     next: Next,
 ) -> Response {
@@ -122,6 +128,9 @@ pub(crate) async fn internal_auth_middleware(
             .into_response();
     }
     if obs::is_public_probe(&request) || has_runtime_inbound_auth(request.headers()) {
+        if let Err(error) = enforce_run_lease(&app, &request) {
+            return run_lease_problem(error);
+        }
         return next.run(request).await;
     }
     let request_id = uuid::Uuid::new_v4().to_string();
@@ -134,6 +143,69 @@ pub(crate) async fn internal_auth_middleware(
             "status": 401,
             "code": "AUTHORIZATION_REQUIRED",
             "detail": "X-Runtime-Inbound-Token is required",
+            "requestId": request_id
+        })),
+    )
+        .into_response()
+}
+
+fn enforce_run_lease(
+    app: &AppState,
+    request: &Request<axum::body::Body>,
+) -> Result<(), xihe_runtime::run_lease::LeaseError> {
+    let lease = request
+        .headers()
+        .get(xihe_runtime::run_lease::LEASE_HEADER)
+        .and_then(|value| value.to_str().ok());
+    let run_id = request
+        .headers()
+        .get("x-chat-run-id")
+        .and_then(|value| value.to_str().ok())
+        .filter(|value| !value.is_empty());
+    match (run_id, lease) {
+        (None, None) => Ok(()),
+        (None, Some(_)) => Err(xihe_runtime::run_lease::LeaseError::Malformed),
+        (Some(_), None) => Err(xihe_runtime::run_lease::LeaseError::MissingToken),
+        (Some(run_id), Some(lease)) => {
+            let workspace = workspace_id_from_path(request.uri().path());
+            xihe_runtime::run_lease::verify(
+                lease,
+                workspace.as_deref(),
+                Some(run_id),
+                xihe_runtime::run_lease::OP_MCP,
+                Utc::now(),
+                &app.lease_revocations,
+            )
+            .map(|_| ())
+        }
+    }
+}
+
+fn workspace_id_from_path(path: &str) -> Option<String> {
+    let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
+    let marker = parts
+        .iter()
+        .position(|part| *part == "workspaces")
+        .or_else(|| parts.iter().position(|part| *part == "remote-mcp"))?;
+    parts.get(marker + 1).map(|value| (*value).to_string())
+}
+
+fn run_lease_problem(error: xihe_runtime::run_lease::LeaseError) -> Response {
+    let status = if error.is_scope_denied() {
+        StatusCode::FORBIDDEN
+    } else {
+        StatusCode::UNAUTHORIZED
+    };
+    let request_id = uuid::Uuid::new_v4().to_string();
+    (
+        status,
+        [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
+        AxumJson(serde_json::json!({
+            "type": "https://xihe.dev/problems/lease-rejected",
+            "title": status.canonical_reason().unwrap_or("Lease rejected"),
+            "status": status.as_u16(),
+            "code": error.code(),
+            "detail": "Run Lease rejected",
             "requestId": request_id
         })),
     )

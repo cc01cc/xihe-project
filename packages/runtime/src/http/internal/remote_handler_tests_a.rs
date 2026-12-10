@@ -568,6 +568,7 @@
             ready: Arc::new(AtomicBool::new(true)),
             imports: Arc::new(ImportManager::new()),
             workspace_event_watchers: WorkspaceEventWatchers::default(),
+            lease_revocations: Arc::new(xihe_runtime::run_lease::RevocationStore::in_memory()),
         })
     }
 

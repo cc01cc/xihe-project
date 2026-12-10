@@ -75,13 +75,16 @@ class AgentRunTokenServiceTest extends AbstractH2Test {
                 service.issue(runId, sessionId, workspaceId, null, AgentRunTokenService.ISSUER_DISPATCH);
 
         assertNotNull(issued.token());
-        assertEquals(43, issued.token().length());
+        assertTrue(issued.token().startsWith("xhlease.v1."));
+        assertTrue(issued.token().length() > 100);
 
         AgentRunTokenService.Verification verification = service.verify(issued.token());
         assertEquals(AgentRunTokenService.Status.VALID, verification.status());
         assertEquals(runId, verification.context().runId());
         assertEquals(sessionId, verification.context().sessionId());
         assertEquals(workspaceId, verification.context().workspaceId());
+        assertEquals("xihe-run-bound", verification.context().audience());
+        assertEquals(RunLeaseOperations.ALL_RUN, verification.context().operations());
     }
 
     @Test
@@ -189,5 +192,30 @@ class AgentRunTokenServiceTest extends AbstractH2Test {
                 .setParameter("runId", runId.toString())
                 .getSingleResult();
         assertEquals(1L, ((Number) rows).longValue());
+    }
+
+    @Test
+    void declaredRunSessionAndWorkspaceContradictionsAreRejected() {
+        AgentRunTokenService.IssuedToken issued =
+                service.issue(runId, sessionId, workspaceId, null, null);
+
+        assertEquals(AgentRunTokenService.Status.RUN_MISMATCH,
+                service.verifyFor(issued.token(), 0, UUID.randomUUID().toString(), null, null).status());
+        assertEquals(AgentRunTokenService.Status.SESSION_MISMATCH,
+                service.verifyFor(issued.token(), 0, null, UUID.randomUUID().toString(), null).status());
+        assertEquals(AgentRunTokenService.Status.WORKSPACE_MISMATCH,
+                service.verifyFor(issued.token(), 0, null, null, UUID.randomUUID().toString()).status());
+    }
+
+    @Test
+    void operationMaskIsSignedAndEnforced() {
+        AgentRunTokenService.IssuedToken issued = service.issue(
+                runId, sessionId, workspaceId, null, null,
+                RunLeaseCodec.AUDIENCE, RunLeaseOperations.CONTEXT);
+
+        assertEquals(AgentRunTokenService.Status.VALID,
+                service.verifyFor(issued.token(), RunLeaseOperations.CONTEXT, null, null, null).status());
+        assertEquals(AgentRunTokenService.Status.OPERATION_NOT_ALLOWED,
+                service.verifyFor(issued.token(), RunLeaseOperations.MCP, null, null, null).status());
     }
 }
