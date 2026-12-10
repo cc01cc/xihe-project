@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.provider;
 
-import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
+import com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;

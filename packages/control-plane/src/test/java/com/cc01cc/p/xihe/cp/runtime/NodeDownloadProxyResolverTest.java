@@ -2,7 +2,7 @@ package com.cc01cc.p.xihe.cp.runtime;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.credentials.CredentialEnvelope;
-import com.cc01cc.p.xihe.cp.entity.Credential;
+import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
 import com.cc01cc.p.xihe.cp.proxy.ProxyExitKind;
 import com.cc01cc.p.xihe.cp.proxy.ProxyInstancePolicy;
 import com.cc01cc.p.xihe.cp.proxy.ProxyInstancePolicyRepository;
@@ -14,7 +14,7 @@ import com.cc01cc.p.xihe.cp.proxy.ProxyRunFreezeRepository;
 import com.cc01cc.p.xihe.cp.proxy.ProxySessionSelectionRepository;
 import com.cc01cc.p.xihe.cp.proxy.ProxyWorkspacePolicyRepository;
 import com.cc01cc.p.xihe.cp.proxy.SystemProxyResolver;
-import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;

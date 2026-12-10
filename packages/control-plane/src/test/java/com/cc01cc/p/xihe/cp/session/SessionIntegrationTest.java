@@ -10,32 +10,32 @@ import com.cc01cc.p.xihe.cp.chat.SseEmitterManager;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.context.repository.ContextProjectionRepository;
 import com.cc01cc.p.xihe.cp.context.repository.EventStoreRepository;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
-import com.cc01cc.p.xihe.cp.entity.McpAttempt;
-import com.cc01cc.p.xihe.cp.entity.McpDispatchHistory;
-import com.cc01cc.p.xihe.cp.entity.McpInvocation;
-import com.cc01cc.p.xihe.cp.entity.Message;
-import com.cc01cc.p.xihe.cp.entity.MessageRole;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.mcp.entity.McpAttempt;
+import com.cc01cc.p.xihe.cp.mcp.entity.McpDispatchHistory;
+import com.cc01cc.p.xihe.cp.mcp.entity.McpInvocation;
+import com.cc01cc.p.xihe.cp.chat.entity.Message;
+import com.cc01cc.p.xihe.cp.chat.entity.MessageRole;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.policy.GrantDefaultService;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.repository.McpAttemptRepository;
-import com.cc01cc.p.xihe.cp.repository.McpDispatchHistoryRepository;
-import com.cc01cc.p.xihe.cp.repository.McpInvocationRepository;
-import com.cc01cc.p.xihe.cp.repository.MessageRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.service.SessionService;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpAttemptRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpDispatchHistoryRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpInvocationRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.MessageRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -103,10 +103,10 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
     private SessionService sessionService;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.service.BranchPathService branchPathService;
+    private com.cc01cc.p.xihe.cp.chat.service.BranchPathService branchPathService;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository providerConnections;
+    private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository providerConnections;
 
     @Autowired
     private GrantDefaultService grantDefaultService;

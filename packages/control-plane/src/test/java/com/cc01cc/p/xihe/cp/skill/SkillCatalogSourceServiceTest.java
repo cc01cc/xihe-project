@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.skill;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

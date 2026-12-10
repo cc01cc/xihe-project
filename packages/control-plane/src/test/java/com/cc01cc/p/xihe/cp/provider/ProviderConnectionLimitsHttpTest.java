@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.provider;
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import tools.jackson.databind.JsonNode;
@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ProviderConnectionLimitsHttpTest extends AbstractReusableIntegrationTest {
 
-    @Autowired private com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository connections;
+    @Autowired private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository connections;
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private ObjectMapper json;
 

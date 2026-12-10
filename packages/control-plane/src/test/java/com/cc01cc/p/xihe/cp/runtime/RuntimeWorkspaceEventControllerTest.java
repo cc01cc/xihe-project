@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.runtime;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.event.WorkspaceEvent;
 import com.cc01cc.p.xihe.cp.event.WorkspaceEventManager;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.mockito.Mockito;

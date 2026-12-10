@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.scratchpad;
 
-import com.cc01cc.p.xihe.cp.entity.ScratchpadNotebook;
-import com.cc01cc.p.xihe.cp.entity.ScratchpadContainer;
+import com.cc01cc.p.xihe.cp.scratchpad.entity.ScratchpadNotebook;
+import com.cc01cc.p.xihe.cp.scratchpad.entity.ScratchpadContainer;
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;

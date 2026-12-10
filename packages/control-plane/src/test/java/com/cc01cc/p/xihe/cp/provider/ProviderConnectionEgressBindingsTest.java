@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.provider;
 
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

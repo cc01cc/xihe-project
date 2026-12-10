@@ -1,10 +1,10 @@
 package com.cc01cc.p.xihe.cp.provider;
 
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionAuditRepository;
-import com.cc01cc.p.xihe.cp.repository.ProviderCredentialLeaseRepository;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionAuditRepository;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderCredentialLeaseRepository;
 import com.cc01cc.p.xihe.cp.support.TestInstanceIdentity;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -28,13 +28,13 @@ abstract class ProviderConnectionServiceTestSupport {
     final com.cc01cc.p.xihe.cp.credentials.CredentialService credentialService =
             mock(com.cc01cc.p.xihe.cp.credentials.CredentialService.class);
     final ProviderCredentialAccess credentialAccess = mock(ProviderCredentialAccess.class);
-    final com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService requestTemplates =
-            mock(com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService.class);
+    final com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService requestTemplates =
+            mock(com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService.class);
     @SuppressWarnings("unchecked")
     final org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.config.ConfigService> configService =
             mock(org.springframework.beans.factory.ObjectProvider.class);
-    final com.cc01cc.p.xihe.cp.repository.ProviderConnectionModelLimitRepository modelLimitRepository =
-            mock(com.cc01cc.p.xihe.cp.repository.ProviderConnectionModelLimitRepository.class);
+    final com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionModelLimitRepository modelLimitRepository =
+            mock(com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionModelLimitRepository.class);
     final com.cc01cc.p.xihe.cp.policy.RequesterAuthority requesterAuthority =
             mock(com.cc01cc.p.xihe.cp.policy.RequesterAuthority.class);
     // Fixture DNS: the developer machine's proxy resolves the fixture hosts into the
@@ -71,8 +71,8 @@ abstract class ProviderConnectionServiceTestSupport {
                 invocation -> repository.findById(UUID.fromString(invocation.getArgument(0))).orElseThrow());
         org.mockito.Mockito.lenient().when(credentialService.create(any(), anyString()))
                 .thenAnswer(invocation -> {
-                    com.cc01cc.p.xihe.cp.entity.Credential credential =
-                            new com.cc01cc.p.xihe.cp.entity.Credential();
+                    com.cc01cc.p.xihe.cp.credentials.entity.Credential credential =
+                            new com.cc01cc.p.xihe.cp.credentials.entity.Credential();
                     credential.setId(UUID.randomUUID());
                     return credential;
                 });

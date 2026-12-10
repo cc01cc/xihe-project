@@ -20,7 +20,7 @@ import com.cc01cc.p.xihe.cp.policy.PolicyLayer;
 import com.cc01cc.p.xihe.cp.policy.PolicyRequest;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ResourceNamespaces;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;

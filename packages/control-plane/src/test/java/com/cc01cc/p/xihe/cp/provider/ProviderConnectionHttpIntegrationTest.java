@@ -9,7 +9,7 @@ import com.cc01cc.p.xihe.cp.proxy.ProxyExitKind;
 import com.cc01cc.p.xihe.cp.proxy.ProxyPolicyService;
 import com.cc01cc.p.xihe.cp.proxy.ProxyRegistryEntry;
 import com.cc01cc.p.xihe.cp.proxy.ProxyRegistryRepository;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -225,7 +225,7 @@ class ProviderConnectionHttpIntegrationTest extends AbstractIntegrationTest {
         long before = repository.count();
         // Service now validates the discovery enum, so exercise a real DB-only failure at the
         // repository boundary (varchar(32) enforced by PG) and map it through the real advice.
-        var invalid = new com.cc01cc.p.xihe.cp.entity.ProviderConnection();
+        var invalid = new com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection();
         invalid.setId(UUID.randomUUID());
         invalid.setOwnerType("USER");
         invalid.setOwnerId("integrity-owner");
@@ -237,7 +237,7 @@ class ProviderConnectionHttpIntegrationTest extends AbstractIntegrationTest {
         invalid.setBaseUrl("https://provider.invalid/v1");
         invalid.setModelDiscovery("x".repeat(33));
         invalid.setEnabled(true);
-        invalid.setStatus(com.cc01cc.p.xihe.cp.entity.ProviderConnection.STATUS_UNVERIFIED);
+        invalid.setStatus(com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection.STATUS_UNVERIFIED);
 
         DataIntegrityViolationException failure = assertThrows(DataIntegrityViolationException.class,
                 () -> repository.saveAndFlush(invalid));
@@ -285,9 +285,9 @@ class ProviderConnectionHttpIntegrationTest extends AbstractIntegrationTest {
     @Test
     void labelUniqueIndexIsMappedToConflictNotServerError() throws Exception {
         String ownerId = "label-index-owner-" + UUID.randomUUID();
-        com.cc01cc.p.xihe.cp.entity.ProviderConnection first = scopedConnection(ownerId, "idx-a", "Indexed");
+        com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection first = scopedConnection(ownerId, "idx-a", "Indexed");
         repository.saveAndFlush(first);
-        com.cc01cc.p.xihe.cp.entity.ProviderConnection duplicate =
+        com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection duplicate =
                 scopedConnection(ownerId, "idx-b", " indexed ");
 
         DataIntegrityViolationException failure = assertThrows(DataIntegrityViolationException.class,
@@ -367,9 +367,9 @@ class ProviderConnectionHttpIntegrationTest extends AbstractIntegrationTest {
                 409, "PROXY_OUTSIDE_INSTANCE_BOUNDARY");
     }
 
-    private com.cc01cc.p.xihe.cp.entity.ProviderConnection scopedConnection(
+    private com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection scopedConnection(
             String ownerId, String key, String label) {
-        var connection = new com.cc01cc.p.xihe.cp.entity.ProviderConnection();
+        var connection = new com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection();
         connection.setId(UUID.randomUUID());
         connection.setOwnerType("USER");
         connection.setOwnerId(ownerId);
@@ -381,7 +381,7 @@ class ProviderConnectionHttpIntegrationTest extends AbstractIntegrationTest {
         connection.setBaseUrl("https://provider.invalid/v1");
         connection.setModelDiscovery("manual");
         connection.setEnabled(true);
-        connection.setStatus(com.cc01cc.p.xihe.cp.entity.ProviderConnection.STATUS_UNVERIFIED);
+        connection.setStatus(com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection.STATUS_UNVERIFIED);
         return connection;
     }
 

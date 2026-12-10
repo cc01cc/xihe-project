@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.runtime;
 
-import com.cc01cc.p.xihe.cp.entity.WorkspaceImport;
+import com.cc01cc.p.xihe.cp.importjob.entity.WorkspaceImport;
 import com.cc01cc.p.xihe.cp.support.TestRestClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;

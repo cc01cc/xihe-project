@@ -4,7 +4,6 @@ import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;
 import org.flywaydb.core.Flyway;
-import org.flywaydb.core.api.MigrationVersion;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
@@ -22,12 +21,11 @@ class ProviderConnectionProfileMigrationPostgresTest {
     private static JdbcTemplate jdbc;
 
     @BeforeAll
-    static void migrateLegacyRowThenV244() {
+    static void migrateBaselineAndSeedProfile() {
         database = TestDatabaseProvider.emptyDatabase("provider1833");
         Flyway.configure()
                 .dataSource(database.jdbcUrl(), database.username(), database.password())
                 .locations("classpath:db/migration")
-                .target(MigrationVersion.fromVersion("243"))
                 .load()
                 .migrate();
         jdbc = new JdbcTemplate(new DriverManagerDataSource(
@@ -43,12 +41,11 @@ class ProviderConnectionProfileMigrationPostgresTest {
                         'https://api.deepseek.com/v1', true, 'UNVERIFIED',
                         'remote-models', 1, 'legacy', 'openai-chat-completions', 1)
                 """, connectionId, UUID.randomUUID().toString());
-
-        Flyway.configure()
-                .dataSource(database.jdbcUrl(), database.username(), database.password())
-                .locations("classpath:db/migration")
-                .load()
-                .migrate();
+        jdbc.update("""
+                INSERT INTO provider_connection_profiles
+                    (connection_id, profile_version, profile_json)
+                VALUES (?, 1, '{"endpoint":{"mode":"legacy"}}'::jsonb)
+                """, connectionId);
     }
 
     @Test

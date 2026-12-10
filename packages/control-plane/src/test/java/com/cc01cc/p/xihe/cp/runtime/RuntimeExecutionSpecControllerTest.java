@@ -1,9 +1,9 @@
 package com.cc01cc.p.xihe.cp.runtime;
 
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceExecutionSpec;
-import com.cc01cc.p.xihe.cp.service.WorkspaceExecutionSpecService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceExecutionSpec;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceExecutionSpecService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 

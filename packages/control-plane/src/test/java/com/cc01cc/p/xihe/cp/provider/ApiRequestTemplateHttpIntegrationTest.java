@@ -5,10 +5,10 @@ import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,14 +39,14 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.cc01cc.p.xihe.cp.integration.WorkspaceFixture workspaceFixture;
-    @Autowired private com.cc01cc.p.xihe.cp.service.WorkspaceService workspaceService;
+    @Autowired private com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService workspaceService;
     @Autowired private ObjectMapper json;
     @Autowired private ConfigService config;
     @Autowired private SessionRepository sessions;
-    @Autowired private com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository connections;
+    @Autowired private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository connections;
     @Autowired private ApiRequestTemplateService templates;
     @Autowired private ApiRequestValidator apiRequestValidator;
-    @Autowired private com.cc01cc.p.xihe.cp.service.InstanceIdentityService identity;
+    @Autowired private com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService identity;
     @Autowired private ProviderCredentialLeaseService leases;
     @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired private ProviderCatalogService catalog;
@@ -547,16 +547,16 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
                 "dashscope-multimodal-embedding", 1, null, "isolated-test-only");
         effective = templates.effectiveConnections(userId, workspaceId, "custom-openai-compatible");
         assertEquals(java.util.List.of("shared", "solo"),
-                effective.stream().map(com.cc01cc.p.xihe.cp.entity.ProviderConnection::getConnectionKey).toList(),
+                effective.stream().map(com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection::getConnectionKey).toList(),
                 "the embedding connection must stay out of the Chat slot set");
         assertTrue(templates.effectiveConnections(userId, workspaceId, "openai").isEmpty());
     }
 
     @Test
     void instanceConnectionIsTheLastFallbackCandidate() throws Exception {
-        var instance = new com.cc01cc.p.xihe.cp.entity.ProviderConnection();
+        var instance = new com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection();
         instance.setId(UUID.randomUUID());
-        instance.setOwnerType(com.cc01cc.p.xihe.cp.entity.ProviderConnection.OWNER_INSTANCE);
+        instance.setOwnerType(com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection.OWNER_INSTANCE);
         instance.setOwnerId(identity.ownerId());
         instance.setProviderId("custom-openai-compatible");
         instance.setLabel("Inst Fallback");
@@ -564,20 +564,20 @@ class ApiRequestTemplateHttpIntegrationTest extends AbstractIntegrationTest {
         instance.setApiTypeId("openai-chat-completions");
         instance.setApiTypeVersion(1);
         instance.setEnabled(true);
-        instance.setStatus(com.cc01cc.p.xihe.cp.entity.ProviderConnection.STATUS_READY);
+        instance.setStatus(com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection.STATUS_READY);
         instance.setRevision(1L);
         connections.save(instance);
 
         assertEquals(java.util.List.of("inst-fallback"),
                 templates.effectiveConnections(userId, workspaceId, "custom-openai-compatible").stream()
-                        .map(com.cc01cc.p.xihe.cp.entity.ProviderConnection::getConnectionKey).toList(),
+                        .map(com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection::getConnectionKey).toList(),
                 "with no USER/WORKSPACE chat candidate the shared INSTANCE connection is usable");
 
         createConnection("custom-openai-compatible", "USER", "own-chat", "manual",
                 java.util.List.of("m1"), null, null, "https://provider.invalid/v1", "isolated-test-only");
         assertEquals(java.util.List.of("own-chat"),
                 templates.effectiveConnections(userId, workspaceId, "custom-openai-compatible").stream()
-                        .map(com.cc01cc.p.xihe.cp.entity.ProviderConnection::getConnectionKey).toList(),
+                        .map(com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection::getConnectionKey).toList(),
                 "a USER candidate demotes the INSTANCE fallback out of the slot set");
     }
 

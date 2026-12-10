@@ -7,23 +7,23 @@ import com.cc01cc.p.xihe.cp.policy.OrgUnitGrants;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId;
 import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
 import com.cc01cc.p.xihe.cp.event.WorkspaceEventManager;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.cc01cc.p.xihe.cp.policy.PolicyRequest;
 import com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.service.SessionService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -666,7 +666,7 @@ class ScheduledTaskApiServiceTest {
         UUID foreign = UUID.fromString("77777777-7777-4777-8777-777777777777");
         when(membershipService.workspaceRolesOf(UUID.fromString(USER_ID)))
                 .thenReturn(List.of(new WorkspaceMembershipService.WorkspaceRoleRef(
-                        mine, com.cc01cc.p.xihe.cp.entity.WorkspaceRole.MEMBER)));
+                        mine, com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.MEMBER)));
         when(repository.findByWorkspaceIdInAndOriginOrderByCreatedAtDescIdDesc(any(), any(), any()))
                 .thenReturn(List.of(taskIn(mine, ScheduledTask.ORIGIN_USER)));
 
@@ -713,7 +713,7 @@ class ScheduledTaskApiServiceTest {
         row.setPrompt(longPrompt);
         when(membershipService.workspaceRolesOf(UUID.fromString(USER_ID)))
                 .thenReturn(List.of(new WorkspaceMembershipService.WorkspaceRoleRef(
-                        mine, com.cc01cc.p.xihe.cp.entity.WorkspaceRole.MEMBER)));
+                        mine, com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.MEMBER)));
         when(repository.findByWorkspaceIdInAndOriginOrderByCreatedAtDescIdDesc(any(), any(), any()))
                 .thenReturn(List.of(row));
 
@@ -774,7 +774,7 @@ class ScheduledTaskApiServiceTest {
         List<ScheduledTask> rows = List.of(taskAt(mine, 3), taskAt(mine, 2), taskAt(mine, 1));
         when(membershipService.workspaceRolesOf(UUID.fromString(USER_ID)))
                 .thenReturn(List.of(new WorkspaceMembershipService.WorkspaceRoleRef(
-                        mine, com.cc01cc.p.xihe.cp.entity.WorkspaceRole.MEMBER)));
+                        mine, com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.MEMBER)));
         when(repository.findByWorkspaceIdInAndOriginOrderByCreatedAtDescIdDesc(any(), any(), any()))
                 .thenReturn(rows);
 
@@ -807,7 +807,7 @@ class ScheduledTaskApiServiceTest {
         List<ScheduledTask> rows = List.of(taskAt(mine, 2), taskAt(mine, 1));
         when(membershipService.workspaceRolesOf(UUID.fromString(USER_ID)))
                 .thenReturn(List.of(new WorkspaceMembershipService.WorkspaceRoleRef(
-                        mine, com.cc01cc.p.xihe.cp.entity.WorkspaceRole.MEMBER)));
+                        mine, com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.MEMBER)));
         when(repository.findByWorkspaceIdInAndOriginOrderByCreatedAtDescIdDesc(any(), any(), any()))
                 .thenReturn(rows);
         String aggregateCursor = service.listAggregated(USER_ID, 1, null).nextCursor();
@@ -828,7 +828,7 @@ class ScheduledTaskApiServiceTest {
         UUID mine = UUID.fromString(WORKSPACE_ID);
         when(membershipService.workspaceRolesOf(UUID.fromString(USER_ID)))
                 .thenReturn(List.of(new WorkspaceMembershipService.WorkspaceRoleRef(
-                        mine, com.cc01cc.p.xihe.cp.entity.WorkspaceRole.MEMBER)));
+                        mine, com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.MEMBER)));
 
         CpApiException error = assertThrows(CpApiException.class,
                 () -> service.listAggregated(USER_ID, 20, "not-a-cursor"));

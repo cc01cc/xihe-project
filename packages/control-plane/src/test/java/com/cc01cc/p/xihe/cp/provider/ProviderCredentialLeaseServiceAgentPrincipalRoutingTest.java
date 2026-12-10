@@ -1,10 +1,10 @@
 package com.cc01cc.p.xihe.cp.provider;
 
 import com.cc01cc.p.xihe.cp.support.TestInstanceIdentity;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
-import com.cc01cc.p.xihe.cp.repository.ProviderCredentialLeaseRepository;
-import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderCredentialLeaseRepository;
+import com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -58,7 +58,7 @@ class ProviderCredentialLeaseServiceAgentPrincipalRoutingTest {
                 mock(ApiInputTypeService.class),
                 new ObjectMapper(),
                 credentialAccess,
-                mock(com.cc01cc.p.xihe.cp.repository.ProviderConnectionModelLimitRepository.class),
+                mock(com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionModelLimitRepository.class),
                 new com.cc01cc.p.xihe.cp.policy.ResourceGovernor());
         ApiRequestTemplateService templates = mock(ApiRequestTemplateService.class);
         ReflectionTestUtils.setField(leases, "requestTemplates", templates);

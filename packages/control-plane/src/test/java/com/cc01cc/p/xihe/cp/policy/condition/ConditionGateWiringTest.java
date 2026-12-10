@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.policy.condition;
 
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator.GrantAtom;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator.GrantExplanation;

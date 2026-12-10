@@ -43,7 +43,7 @@ class InboxFreshMigrationTest {
         migrateToCurrent(jdbcUrl);
 
         try (Connection connection = connect(jdbcUrl)) {
-            for (String version : new String[]{"42", "43", "44", "45"}) {
+            for (String version : new String[]{"1", "2"}) {
                 assertEquals(1, scalarInt(connection, "SELECT count(*) FROM flyway_schema_history "
                         + "WHERE version = '" + version + "' AND success"),
                         "V" + version + " must be recorded as applied on the fresh chain");

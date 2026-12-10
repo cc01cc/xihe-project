@@ -1,12 +1,12 @@
 package com.cc01cc.p.xihe.cp.provider;
 
 import com.cc01cc.p.xihe.cp.config.ResourceExhaustedException;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnectionModelLimit;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnectionModelLimit;
 import com.cc01cc.p.xihe.cp.policy.ResourceGovernor;
 import com.cc01cc.p.xihe.cp.policy.ResourceKey;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionModelLimitRepository;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionModelLimitRepository;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -43,7 +43,7 @@ class ProviderCredentialLeaseAdmissionTest {
 
     private ProviderCredentialLeaseService service() {
         return new ProviderCredentialLeaseService(
-                Mockito.mock(com.cc01cc.p.xihe.cp.repository.ProviderCredentialLeaseRepository.class),
+                Mockito.mock(com.cc01cc.p.xihe.cp.provider.repository.ProviderCredentialLeaseRepository.class),
                 connections,
                 Mockito.mock(ProviderConnectionService.class),
                 Mockito.mock(ProviderCatalogService.class),
