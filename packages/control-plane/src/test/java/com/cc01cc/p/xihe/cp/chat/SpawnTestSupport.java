@@ -1,8 +1,8 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.entity.McpInvocation;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.McpInvocationRepository;
+import com.cc01cc.p.xihe.cp.mcp.entity.McpInvocation;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.mcp.repository.McpInvocationRepository;
 
 import java.time.Duration;
 import java.util.ArrayList;

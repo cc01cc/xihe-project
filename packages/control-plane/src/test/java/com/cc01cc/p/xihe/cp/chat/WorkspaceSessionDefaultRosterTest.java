@@ -1,15 +1,15 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.ConfigService;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.policy.WorkspaceMembershipService;
-import com.cc01cc.p.xihe.cp.repository.SessionParticipantCursorRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
-import com.cc01cc.p.xihe.cp.service.SessionPermissionResolver;
-import com.cc01cc.p.xihe.cp.service.SessionParticipantDeliveryDefaults;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantCursorRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionPermissionResolver;
+import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantDeliveryDefaults;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

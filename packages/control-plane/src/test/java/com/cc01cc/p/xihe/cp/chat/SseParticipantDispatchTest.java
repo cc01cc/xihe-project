@@ -3,9 +3,9 @@ package com.cc01cc.p.xihe.cp.chat;
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,9 +35,9 @@ class SseParticipantDispatchTest extends AbstractIntegrationTest {
 
     @Autowired private SseEmitterManager sseManager;
     @Autowired private WorkspaceFixture workspaceFixture;
-    @Autowired private com.cc01cc.p.xihe.cp.repository.SessionRepository sessions;
-    @Autowired private com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository participantRows;
-    @Autowired private com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository principals;
+    @Autowired private com.cc01cc.p.xihe.cp.chat.repository.SessionRepository sessions;
+    @Autowired private com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository participantRows;
+    @Autowired private com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository principals;
 
     private String token;
     private String ownerId;

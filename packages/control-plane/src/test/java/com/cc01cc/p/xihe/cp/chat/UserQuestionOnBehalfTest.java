@@ -2,12 +2,12 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.UserQuestion;
-import com.cc01cc.p.xihe.cp.repository.ChatApprovalRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.repository.UserQuestionRepository;
-import com.cc01cc.p.xihe.cp.service.SessionReadAccess;
+import com.cc01cc.p.xihe.cp.auth.entity.UserQuestion;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatApprovalRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserQuestionRepository;
+import com.cc01cc.p.xihe.cp.chat.service.SessionReadAccess;
 import com.cc01cc.p.xihe.cp.trigger.DecisionGuardGrant;
 import com.cc01cc.p.xihe.cp.trigger.DecisionGuardGrantReader;
 import org.junit.jupiter.api.BeforeEach;

@@ -4,11 +4,11 @@ import com.cc01cc.p.xihe.cp.calendar.CalendarEvent;
 import com.cc01cc.p.xihe.cp.calendar.CalendarEventRepository;
 import com.cc01cc.p.xihe.cp.collabaccess.CollabRefReadModelAdapter;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.CollabDecision;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceTaskRepository;
-import com.cc01cc.p.xihe.cp.service.AnnouncementService;
-import com.cc01cc.p.xihe.cp.service.DecisionService;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.workspace.entity.CollabDecision;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceTaskRepository;
+import com.cc01cc.p.xihe.cp.workspace.service.AnnouncementService;
+import com.cc01cc.p.xihe.cp.workspace.service.DecisionService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 

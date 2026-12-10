@@ -4,9 +4,9 @@ import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import tools.jackson.databind.JsonNode;
@@ -40,9 +40,9 @@ class SessionParticipantHttpTest extends AbstractIntegrationTest {
 
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private ObjectMapper json;
-    @Autowired private com.cc01cc.p.xihe.cp.repository.SessionRepository sessions;
-    @Autowired private com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository participantRepository;
-    @Autowired private com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository principals;
+    @Autowired private com.cc01cc.p.xihe.cp.chat.repository.SessionRepository sessions;
+    @Autowired private com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository participantRepository;
+    @Autowired private com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository principals;
 
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private String ownerToken;
@@ -197,11 +197,11 @@ class SessionParticipantHttpTest extends AbstractIntegrationTest {
         // The polymorphic participant has no FK (by design, R2): a row can outlive its user. Seed
         // such a row directly; the projection must answer null so the UI shows "unknown user".
         java.util.UUID ghost = java.util.UUID.randomUUID();
-        var row = new com.cc01cc.p.xihe.cp.entity.SessionParticipant(java.util.UUID.fromString(sessionId),
-                com.cc01cc.p.xihe.cp.entity.SessionParticipant.KIND_HUMAN, ghost,
-                com.cc01cc.p.xihe.cp.entity.SessionParticipant.ROLE_MEMBER, 30,
-                com.cc01cc.p.xihe.cp.entity.SessionParticipant.WAKE_MENTION,
-                com.cc01cc.p.xihe.cp.entity.SessionParticipant.RESPOND_WHEN_MENTIONED);
+        var row = new com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant(java.util.UUID.fromString(sessionId),
+                com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant.KIND_HUMAN, ghost,
+                com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant.ROLE_MEMBER, 30,
+                com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant.WAKE_MENTION,
+                com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant.RESPOND_WHEN_MENTIONED);
         participantRepository.saveAndFlush(row);
 
         JsonNode listed = find(send(ownerToken, "GET", participantsPath(), null).body().path("participants"),

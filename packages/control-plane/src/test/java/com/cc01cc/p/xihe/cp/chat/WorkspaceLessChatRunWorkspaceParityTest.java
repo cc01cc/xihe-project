@@ -5,17 +5,17 @@ import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.ProviderConnection;
-import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionBranchRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionBranchRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,7 +43,7 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
     @Autowired private ProviderConnectionRepository providerConnections;
     @Autowired private AgentPrincipalRepository principals;
     @Autowired private WorkspaceAgentRepository workspaceAgents;
-    @Autowired private com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService apiRequestTemplates;
+    @Autowired private com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
 
     private String userId;
     private String workspaceId;
@@ -62,7 +62,7 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
         principal.setName("ParityAgent");
         principal.setCreatedByUserId(userId);
         principalId = principals.save(principal).getId().toString();
-        workspaceAgents.saveAndFlush(new com.cc01cc.p.xihe.cp.entity.WorkspaceAgent(
+        workspaceAgents.saveAndFlush(new com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent(
                 principalId, workspaceId, tools.jackson.databind.node.JsonNodeFactory.instance.arrayNode()));
         ProviderConnection connection = ChatBindingTestSupport.ensureChatConnection(
                 providerConnections, "USER", userId, "parity-" + UUID.randomUUID());

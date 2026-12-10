@@ -2,14 +2,14 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Message;
-import com.cc01cc.p.xihe.cp.entity.MessageRole;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionFollowUpItemRepository;
-import com.cc01cc.p.xihe.cp.service.BranchPathService;
-import com.cc01cc.p.xihe.cp.service.SessionService;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Message;
+import com.cc01cc.p.xihe.cp.chat.entity.MessageRole;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionFollowUpItemRepository;
+import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.chat.service.SessionService;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,7 +61,7 @@ class SessionWakeupServiceTest {
     private BranchPathService branchPathService;
     private ChatSubmissionService chatSubmissionService;
     private ApplicationEventPublisher eventPublisher;
-    private com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipantService;
+    private com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService sessionParticipantService;
     private SessionWakeupService service;
 
     @BeforeEach
@@ -74,7 +74,7 @@ class SessionWakeupServiceTest {
         chatSubmissionService = Mockito.mock(ChatSubmissionService.class);
         eventPublisher = Mockito.mock(ApplicationEventPublisher.class);
         sessionParticipantService =
-                Mockito.mock(com.cc01cc.p.xihe.cp.service.SessionParticipantService.class);
+                Mockito.mock(com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService.class);
         service = new SessionWakeupService(sessionService, chatRunRepository,
                 followUpItemRepository, followUpQueueService, branchPathService,
                 chatSubmissionService, eventPublisher, new ObjectMapper(), sessionParticipantService);
@@ -119,7 +119,7 @@ class SessionWakeupServiceTest {
         when(chatSubmissionService.tryCreateScheduled(anyString(), anyString(), anyString(), anyString(),
                 anyString(), anyString(), anyString(), any(), any(), eq("none"), any(), any(),
                 any(), anyString(), eq("hi"), eq("[]"), eq(List.of()), eq(PARTICIPANT_ID.toString()),
-                eq(com.cc01cc.p.xihe.cp.entity.Message.VISIBILITY_INTERNAL)))
+                eq(com.cc01cc.p.xihe.cp.chat.entity.Message.VISIBILITY_INTERNAL)))
                 .thenAnswer(invocation -> {
                     String runId = invocation.getArgument(0);
                     ChatRun scheduledRun = new ChatRun(runId, SESSION_ID, USER_ID, WORKSPACE_ID,
@@ -137,7 +137,7 @@ class SessionWakeupServiceTest {
         verify(chatSubmissionService).tryCreateScheduled(runIdCaptor.capture(), eq(SESSION_ID), eq(USER_ID),
                 eq(WORKSPACE_ID), eq(BRANCH_ID), eq("sched-wakeup-1"), anyString(), any(), any(),
                 eq("none"), any(), any(), isNull(), anyString(), eq("hi"), eq("[]"), eq(List.of()),
-                eq(PARTICIPANT_ID.toString()), eq(com.cc01cc.p.xihe.cp.entity.Message.VISIBILITY_INTERNAL));
+                eq(PARTICIPANT_ID.toString()), eq(com.cc01cc.p.xihe.cp.chat.entity.Message.VISIBILITY_INTERNAL));
         assertEquals(runIdCaptor.getValue(), result.runId().toString(),
                 "started runId must be the persisted scheduled carrier");
         verify(eventPublisher).publishEvent(new ScheduledRunDispatchRequestedEvent(SESSION_ID,
@@ -199,7 +199,7 @@ class SessionWakeupServiceTest {
         when(chatSubmissionService.tryCreateScheduled(anyString(), anyString(), anyString(), anyString(),
                 anyString(), anyString(), anyString(), any(), any(), eq("none"), any(), any(),
                 any(), anyString(), eq("wake up"), eq("[]"), eq(List.of()),
-                eq(PARTICIPANT_ID.toString()), eq(com.cc01cc.p.xihe.cp.entity.Message.VISIBILITY_INTERNAL)))
+                eq(PARTICIPANT_ID.toString()), eq(com.cc01cc.p.xihe.cp.chat.entity.Message.VISIBILITY_INTERNAL)))
                 .thenAnswer(invocation -> {
                     String runId = invocation.getArgument(0);
                     ChatRun scheduledRun = new ChatRun(runId, SESSION_ID, USER_ID, WORKSPACE_ID,

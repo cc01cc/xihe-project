@@ -3,23 +3,23 @@ package com.cc01cc.p.xihe.cp.chat;
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
-import com.cc01cc.p.xihe.cp.entity.User;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService;
-import com.cc01cc.p.xihe.cp.service.WakeDispatchService;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService;
+import com.cc01cc.p.xihe.cp.chat.service.WakeDispatchService;
 import tools.jackson.databind.ObjectMapper;
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
 import org.junit.jupiter.api.AfterEach;
@@ -72,7 +72,7 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
     private UserRepository userRepository;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository providerConnectionRepository;
+    private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository providerConnectionRepository;
 
     @Autowired
     private ApiRequestTemplateService apiRequestTemplates;
@@ -118,18 +118,18 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
         // chat_runs.agent_principal_id FK, and the session cascade removes those runs first.
         for (UUID extra : extraPrincipalIds) {
             if (workspaceId != null && workspaceAgentRepository.existsById(
-                    new com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId(extra, UUID.fromString(workspaceId)))) {
+                    new com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId(extra, UUID.fromString(workspaceId)))) {
                 workspaceAgentRepository.deleteById(
-                        new com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId(extra, UUID.fromString(workspaceId)));
+                        new com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId(extra, UUID.fromString(workspaceId)));
             }
             agentPrincipalRepository.deleteById(extra);
         }
         extraPrincipalIds.clear();
         if (principalId != null && workspaceId != null
                 && workspaceAgentRepository.existsById(
-                        new com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId(principalId, UUID.fromString(workspaceId)))) {
+                        new com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId(principalId, UUID.fromString(workspaceId)))) {
             workspaceAgentRepository.deleteById(
-                    new com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId(principalId, UUID.fromString(workspaceId)));
+                    new com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId(principalId, UUID.fromString(workspaceId)));
         }
         if (principalId != null) {
             agentPrincipalRepository.deleteById(principalId);
@@ -337,7 +337,7 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Wake chain durable test", userId);
         workspaceId = workspace.getId().toString();
         workspaceFixture.bindWorkspaceRole(workspaceId, userId,
-                com.cc01cc.p.xihe.cp.entity.WorkspaceRole.OWNER);
+                com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.OWNER);
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Wake chain durable principal");
         principal.setCreatedByUserId(userId);
