@@ -1,4 +1,4 @@
-"""PLAN-0342 M1 unit tests: L0/L2 extraction, ledger, sorting and budgets."""
+"""PLAN-0342 M1 unit tests: L0/L2 extraction, dedup record, sorting and budgets."""
 
 import json
 
@@ -181,10 +181,10 @@ def test_extract_command_result_rejects_non_command_content():
     assert extract_command_result(json.dumps([1, 2, 3])) is None
 
 
-# ── 去重账本（连续重复抑制） ────────────────────────────────────────────────
+# ── 去重记录（连续重复抑制） ────────────────────────────────────────────────
 
 
-def test_ledger_suppresses_consecutive_duplicates():
+def test_dedup_record_suppresses_consecutive_duplicates():
     ledger = DiagnosticsLedger()
     first_item = _diag(file="a.rs", line=1)
     second_item = _diag(file="b.rs", line=2)
@@ -195,7 +195,7 @@ def test_ledger_suppresses_consecutive_duplicates():
     assert ledger.new_items("s1", [first_item, second_item]) == []
 
 
-def test_ledger_regression_after_disappearance_is_new_again():
+def test_dedup_record_regression_after_disappearance_is_new_again():
     ledger = DiagnosticsLedger()
     first_item = _diag(file="a.rs", line=1)
     other_item = _diag(file="b.rs", line=2)
@@ -209,7 +209,7 @@ def test_ledger_regression_after_disappearance_is_new_again():
     assert ledger.new_items("s1", [first_item]) == [first_item]
 
 
-def test_ledger_is_isolated_by_session_and_resettable():
+def test_dedup_record_is_isolated_by_session_and_resettable():
     ledger = DiagnosticsLedger()
     item = _diag(file="a.rs", line=1)
 
@@ -225,8 +225,8 @@ def test_ledger_is_isolated_by_session_and_resettable():
     assert ledger.new_items("s2", [item]) == [item]
 
 
-def test_ledger_evicts_oldest_session_beyond_cap(monkeypatch):
-    """round-15 P2-4: the process-level ledger is bounded (oldest evicted)."""
+def test_dedup_record_evicts_oldest_session_beyond_cap(monkeypatch):
+    """round-15 P2-4: the process-level record is bounded (oldest evicted)."""
     monkeypatch.setattr(diagnostics_module, "_MAX_SESSIONS", 2)
     ledger = DiagnosticsLedger()
     item = _diag(file="a.rs", line=1)

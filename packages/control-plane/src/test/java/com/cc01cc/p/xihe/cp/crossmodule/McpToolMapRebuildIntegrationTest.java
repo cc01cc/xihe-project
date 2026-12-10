@@ -41,7 +41,7 @@ import org.springframework.test.context.DynamicPropertySource;
  *
  * <p>为什么这里断言的是「名字被重建解析出来」而不是 200：Agent 来源的 `tools/call` 还必须通过
  * 持久化的 Session/Run/Invocation/ToolCall 门（{@code McpProxyController:731-738}），本测试不
- * 伪造那套账本。修复前的出口是 `400 UNKNOWN_TOOL`，修复后出口变成门禁 `403 FORBIDDEN`
+ * 伪造那套操作记录。修复前的出口是 `400 UNKNOWN_TOOL`，修复后出口变成门禁 `403 FORBIDDEN`
  * ——再加上 WireMock 对 stdio 目录扇出次数的精确计数，即可唯一确定「名字经重建解析成功」。
  * 路由到 200 的完整链路由 CP 单测（`McpProxyTest` Z3/Z4）与 host E2E（M2）承担。
  */

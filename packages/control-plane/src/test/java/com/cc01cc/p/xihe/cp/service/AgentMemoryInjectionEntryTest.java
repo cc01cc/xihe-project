@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * compatible with the Agent renderer.
  *
  * <p>{@code packages/agent/src/xihe_agent/context/agent_memory.py} reads {@code content} and
- * derives its idempotent ledger key from that string's hash. Renaming the field or widening it
+ * derives its idempotent budget-pool key from that string's hash. Renaming the field or widening it
  * back to the raw body would either break the renderer or silently spend the whole memory budget
  * on one stored row.</p>
  */

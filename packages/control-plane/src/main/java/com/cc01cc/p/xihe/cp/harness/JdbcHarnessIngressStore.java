@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PostgreSQL ingress ledger for harness imports.
+ * PostgreSQL import record for harness imports.
  *
  * <p>Every statement runs after {@code set_config('app.workspace_id', ...)}
  * so V255 FORCE RLS is the access boundary. Job rows contain detection and

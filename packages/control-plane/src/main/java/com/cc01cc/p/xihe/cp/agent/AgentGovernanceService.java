@@ -265,9 +265,9 @@ public class AgentGovernanceService {
     }
 
     /**
-     * task-1913: the delegated-decision ledger for this Agent, newest first. This is a governance
+     * task-1913: the delegated-decision record for this Agent, newest first. This is a governance
      * read: every caller who reached {@link #read} already passed the same owner/atom gate, and
-     * the ledger stores audit-level identifiers only (no ask body, no prompt, no tool payload).
+     * the record stores audit-level identifiers only (no ask body, no prompt, no tool payload).
      */
     private List<AgentGovernanceWireView.DecisionSummary> readDecisions(UUID principalId) {
         MapSqlParameterSource parameters = new MapSqlParameterSource()
@@ -295,7 +295,7 @@ public class AgentGovernanceService {
                 row.getTimestamp("created_at").toInstant()));
     }
 
-    /** The ledger stores a JSON string array; a malformed value is an outage, not an empty page. */
+    /** The record stores a JSON string array; a malformed value is an outage, not an empty page. */
     private static List<String> basisRefs(String json) {
         if (json == null || json.isBlank()) {
             return List.of();

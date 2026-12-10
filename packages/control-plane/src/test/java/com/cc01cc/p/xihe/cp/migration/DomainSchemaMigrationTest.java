@@ -533,7 +533,7 @@ class DomainSchemaMigrationTest {
     }
 
     @Test
-    void freshDatabaseDropsLedgerAndKeepsDomainTables() throws SQLException {
+    void freshDatabaseDropsOperationRecordAndKeepsDomainTables() throws SQLException {
         assertEquals(1, scalarInt(
                 "SELECT count(*) FROM information_schema.tables "
                         + "WHERE table_schema = 'public' AND table_type = 'BASE TABLE' "
@@ -549,11 +549,11 @@ class DomainSchemaMigrationTest {
         for (String table : new String[]{"ledger_operations", "operation_items", "operation_attempts",
                 "operation_events", "operation_extensions", "diagnostic_artifacts"}) {
             assertNull(scalarString("SELECT to_regclass('public." + table + "')"),
-                    "retired Ledger table still exists: " + table);
+                    "retired operation-record table still exists: " + table);
         }
         assertEquals(0, scalarInt("SELECT count(*) FROM information_schema.columns "
                 + "WHERE table_schema='public' AND table_name='workspace_jobs' "
-                + "AND column_name='operation_item_id'"), "WorkspaceJob must not retain the Ledger anchor");
+                + "AND column_name='operation_item_id'"), "WorkspaceJob must not retain the operation-record anchor");
         assertNotNull(scalarString(
                 "SELECT column_name FROM information_schema.columns "
                         + "WHERE table_schema = 'public' AND table_name = 'approval_requests' "

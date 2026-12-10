@@ -2,7 +2,7 @@
 
 PLAN-0473 M1 (spec/agent-module-boundaries.md): `LCToolAdapter`, its
 tool-schema/jit/diagnostics helpers, and the shared CP event write helpers
-(D5 writer gate, bounded preview, run correlation, append-failure ledger)
+(D5 writer gate, bounded preview, run correlation, append-failure record)
 moved out of `langgraph_runner.py` so registry/supervisor no longer import
 runner-private symbols and the runner imports tool_adapter one-way.
 Behavior moved verbatim; wire shapes stay byte-identical.
@@ -82,7 +82,7 @@ from xihe_agent.interfaces.tool_entity_refs import (
 )
 
 
-# PLAN-0410 T2.3: per-run ledger of required EventStore append failures kept on
+# PLAN-0410 T2.3: per-run record of required EventStore append failures kept on
 # the run's AgentContext.metadata (not a wire field; never sent back to CP).
 # PLAN-0381 T1.2: tool events use the canonical contract §1 payload.
 class LCToolAdapter(LCToolAdapterSupport, BaseTool):

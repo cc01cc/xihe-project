@@ -2,7 +2,7 @@
 
 Frozen constraints (do **not** "simplify" these away):
 
-* **Charging reuses the existing ledger** — ``InjectionLedger`` source ``"nested"`` with the
+* **Charging reuses the existing budget pool** — ``InjectionLedger`` source ``"nested"`` with the
   workspace-relative path as the key. This is not a shortcut, it is the *only* legal path:
   ``InjectionLedger.try_charge`` raises ``ValueError`` for any source outside ``SOURCES``
   (``skills`` / ``memory`` / ``nested``) and the caps/floors live in ``plan_limits``, so adding
@@ -101,7 +101,7 @@ def charge_path_mentions(
     inline_token_limit: int = INLINE_TOKEN_LIMIT,
     count_tokens: Callable[[str], int] = conservative_token_count,
 ) -> PathMentionInjection:
-    """Charge inline bodies on the shared ``nested`` ledger line, in the caller's order.
+    """Charge inline bodies on the shared ``nested`` budget-pool line, in the caller's order.
 
     * a path already charged under ``nested`` (by 0627 or by an earlier mention) is skipped —
       that *is* the dedupe rule;
@@ -168,7 +168,7 @@ def render_path_mentions(injection: PathMentionInjection) -> str:
 def render_for_context(
     context: Any, mentions: Sequence[PathMention]
 ) -> tuple[str, dict[str, Any]]:
-    """Charge ``mentions`` on the context's run-scoped ledger and render the block.
+    """Charge ``mentions`` on the context's run-scoped budget pool and render the block.
 
     Returns ``(block, diagnostics)``. ``block`` is ``""`` when nothing is injectable, so the
     caller can append unconditionally. ``diagnostics`` is structured and safe to log/persist
@@ -180,7 +180,7 @@ def render_for_context(
     * ``denied``     — charge rejected because the run budget is exhausted;
     * ``truncated``  — CP cut the body; the model was told so in-band.
 
-    The ledger is the *same* run-scoped instance PLAN-0627 uses, so nested ``AGENTS.md`` and a
+    The budget pool is the *same* run-scoped instance PLAN-0627 uses, so nested ``AGENTS.md`` and a
     ``@docs/AGENTS.md`` mention cannot both inject the same file.
     """
     diagnostics: dict[str, Any] = {

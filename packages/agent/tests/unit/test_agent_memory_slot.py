@@ -1,7 +1,7 @@
 """PLAN-0629 M1-5: ``${xh.agent_memory}`` slot rendering.
 
 Mirrors ``tests/unit/test_skill_catalog.py`` on purpose — the two slots share one seam
-(``api/chat.py#xh_context_slots``), one ledger and one rendering discipline, so a divergence in the
+(``api/chat.py#xh_context_slots``), one budget pool and one rendering discipline, so a divergence in the
 tests would be the first sign of a divergence in the code.
 """
 
@@ -59,7 +59,7 @@ def _source(entries: list[dict[str, Any]], *, status: str = "ready", truncated: 
 
 
 class _RunContext:
-    """Minimal stand-in for the run context (only ``metadata`` is needed by the ledger)."""
+    """Minimal stand-in for the run context (only ``metadata`` is needed by the budget pool)."""
 
     def __init__(self, window: int = 128_000) -> None:
         self.metadata: dict[str, object] = {"windowTokens": window, "assembledTokens": 0}
@@ -152,7 +152,7 @@ def test_tight_budget_keeps_the_head_and_says_so() -> None:
     assert DIAG_BUDGET_TRUNCATED in block.diagnostics
     assert ledger.by_source["memory"] <= ledger.limits.caps["memory"]
     assert ledger.used() <= ledger.limits.total
-    # The charge reported to the caller is what the ledger actually took.
+    # The charge reported to the caller is what the budget pool actually took.
     assert block.charged == ledger.by_source["memory"]
 
 
@@ -165,10 +165,10 @@ def test_unknown_window_degrades_to_the_absolute_cap() -> None:
     assert ledger.limits.caps["memory"] == 4_000
 
 
-def test_exhausted_budget_keeps_the_ledger_invariant() -> None:
+def test_exhausted_budget_keeps_the_budget_pool_invariant() -> None:
     # Production cannot reach this: "memory" is charged by this renderer only, so the source is
     # empty when it starts. The test pins the behaviour anyway — when even the note cannot be
-    # reserved, the ledger invariant (used <= total) wins over the in-band sentence, and the
+    # reserved, the budget-pool invariant (used <= total) wins over the in-band sentence, and the
     # truncation is still reported structurally.
     ledger = InjectionLedger.create(8_000)
     ledger.try_charge("memory", "pre-charged", ledger.limits.caps["memory"], priority=True)
@@ -238,6 +238,6 @@ def test_entry_tokens_trusts_cp_only_when_the_numbers_agree() -> None:
     missing = {"content": content}
 
     assert entry_tokens(agreeing) == 50
-    # A snapshot that under-reports its own size must not under-charge the ledger.
+    # A snapshot that under-reports its own size must not under-charge the budget pool.
     assert entry_tokens(disagreeing) == 50
     assert entry_tokens(missing) == 50

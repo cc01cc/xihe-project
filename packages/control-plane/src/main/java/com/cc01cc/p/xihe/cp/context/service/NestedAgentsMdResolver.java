@@ -36,7 +36,7 @@ import java.util.Map;
  * </ul>
  *
  * <p>The resolver is stateless and does not cache: PLAN-0627 keeps the run-scoped dedupe and
- * the injection budget ledger on the Agent side ({@code context/injection_budget.py}).
+ * the injection budget pool on the Agent side ({@code context/injection_budget.py}).
  */
 @Service
 public class NestedAgentsMdResolver {

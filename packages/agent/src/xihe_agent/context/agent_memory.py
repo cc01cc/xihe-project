@@ -10,7 +10,7 @@ third one gets invented:
   ``candidate``/soft-deleted rows and ordered the rest (pinned -> profile -> freshest). Nothing here
   re-filters or re-orders: a second ordering rule would drift from the one the operator sees in the
   UI.
-* **The Agent owns the budget.** Entries are charged against the run's single injection ledger
+* **The Agent owns the budget.** Entries are charged against the run's single injection budget pool
   (``context/injection_budget.py``: 2% floor / 4% cap, shared pool, eviction order
   ``nested -> memory -> skills``), never against a private budget.
 * **The renderer is the one in this file.** ``context/builder.py``'s legacy ``agent_memory``
@@ -86,7 +86,7 @@ def entry_tokens(entry: Mapping[str, Any]) -> int:
 
     CP and the Agent share one estimate rule (``spec/fixtures/memory-token-estimate.json``);
     trusting the payload number when it agrees keeps the two sides in lock-step, and re-deriving it
-    when it does not keeps a malformed snapshot from under-charging the ledger.
+    when it does not keeps a malformed snapshot from under-charging the budget pool.
     """
     content = entry.get("content")
     text = content if isinstance(content, str) else ""
@@ -98,7 +98,7 @@ def entry_tokens(entry: Mapping[str, Any]) -> int:
 
 
 def _entry_key(entry: Mapping[str, Any]) -> str:
-    """Stable ledger key of one memory entry: the content hash, not its position.
+    """Stable budget-pool key of one memory entry: the content hash, not its position.
 
     CP dedupes writes per ``(principal, content_sha256)`` (``AgentMemoryRepository``), so the full
     content is unique within one subject's memory. Since task-1931 the wire carries a bounded
@@ -173,7 +173,7 @@ def render_agent_memory(
     Args:
         entries: CP's ordered entries (``pinned``/``content``/``tokens``; task-1931 adds the
             ``contentTruncated``/``contentLength`` disclosure on summarized rows).
-        ledger: the run-scoped ledger; production passes the same instance skills and nested
+        ledger: the run-scoped budget pool; production passes the same instance skills and nested
             injection charge against.
         count_tokens: injected so a provider tokenizer could replace the conservative estimate.
         cp_truncated: CP reported its own ``maxEntries``/``maxTokens`` cut. The budget below may be
@@ -184,14 +184,14 @@ def render_agent_memory(
     """
     diagnostics: list[str] = []
     # 2026-11-04（PLAN-0629 收尾，镜像 805dc9fd skills 计费模式）：同一个 run 内二次渲染
-    # （retry / 中断后重放）不得重复扣池。账本只在 run 内存在（``injection_budget`` 明确
+    # （retry / 中断后重放）不得重复扣池。预算池只在 run 内存在（``injection_budget`` 明确
     # never persisted），跨进程重放不属于本修复范围。幂等两条：
-    #   1) 每条的 ledger 键是内容哈希（``_entry_key``），与 CP 的顺序无关；
-    #   2) 渲染前读 ``charged_keys("memory")``，已入账的键一律跳过计费 ——
-    #      ``try_charge`` 非幂等，跳过是调用方的责任（ledger 不猜"同键"语义）。
+    #   1) 每条的预算池键是内容哈希（``_entry_key``），与 CP 的顺序无关；
+    #   2) 渲染前读 ``charged_keys("memory")``，已计费的键一律跳过扣池 ——
+    #      ``try_charge`` 非幂等，跳过是调用方的责任（预算池不猜"同键"语义）。
     before = ledger.by_source["memory"]
     already = ledger.charged_keys("memory")
-    # Degenerate ledger: no window was supplied, so the cap is the absolute fallback. Say so
+    # Degenerate budget pool: no window was supplied, so the cap is the absolute fallback. Say so
     # instead of silently pretending the numbers are window-derived.
     if ledger.limits.window_tokens <= 0:
         diagnostics.append(DIAG_WINDOW_UNKNOWN)
@@ -271,8 +271,8 @@ def render_agent_memory(
     content = render_memory_block(admitted)
     if note_suffix:
         content = content + "\n" + "\n".join(note_suffix)
-    # A ledger reading, never a second sum: on a re-render the delta is 0, and the diagnostics
-    # number always equals what ``ledger.snapshot()["bySource"]["memory"]`` gained this call.
+    # A budget-pool reading, never a second sum: on a re-render the delta is 0, and the diagnostics
+    # number always equals what the snapshot's memory source gained this call.
     return AgentMemoryBlock(
         content=content,
         status=STATUS_TRUNCATED if truncated else STATUS_READY,
@@ -363,7 +363,7 @@ def render_from_component_sources(
         "charged": block.charged,
         "truncated": block.truncated,
         "diagnostics": list(block.diagnostics),
-        # Operator view of the ledger after this charge (no injected text) — the same shape the
+        # Operator view of the budget pool after this charge (no injected text) — the same shape the
         # 0628 skills diagnostics carry, so a test can assert the idempotency invariant without
         # reaching into ``context.metadata``.
         "ledger": ledger.snapshot(),

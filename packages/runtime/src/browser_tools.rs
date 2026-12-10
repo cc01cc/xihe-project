@@ -31,7 +31,7 @@ use tokio::sync::Mutex;
 use xihe_runtime::device;
 
 // The name constants and the census below are consumed by the tool-router regression
-// tests and the evidence ledger, not by a runtime code path.
+// tests and the evidence record, not by a runtime code path.
 #[allow(dead_code)]
 pub const TOOL_NAVIGATE: &str = "browser_navigate";
 #[allow(dead_code)]

@@ -26,8 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       parallel indexes for one declaration.</li>
  *   <li><b>Discrimination</b> — a changed binding/collection/index ⇒ a different name, so two
  *       declarations can never share one physical index through truncation or a short hash.</li>
- *   <li><b>Recomputability</b> — the name is a function of exactly the three ledger key columns
- *       (DP-3), so {@code DROP INDEX IF EXISTS} can be derived from a ledger row after a crash.</li>
+ *   <li><b>Recomputability</b> — the name is a function of exactly the three index-record key columns
+ *       (DP-3), so {@code DROP INDEX IF EXISTS} can be derived from an index record after a crash.</li>
  *   <li><b>Fail-closed grammar</b> — a non-manifest-legal segment is rejected, never escaped: an
  *       identifier cannot be a bind parameter, so the only safe options are "validated" or "refused".
  *       </li>
@@ -78,8 +78,8 @@ class PluginRecordsIndexNamingTest {
     }
 
     @Test
-    void theNameIsRecomputableFromLedgerColumnsAlone() {
-        // A ledger row is (binding_id, collection, index_name) — DP-3's primary key. Nothing else is
+    void theNameIsRecomputableFromIndexRecordColumnsAlone() {
+        // An index record is (binding_id, collection, index_name) — DP-3's primary key. Nothing else is
         // available during cleanup, so nothing else may participate in the name.
         UUID bindingId = UUID.randomUUID();
         String collection = "contacts";
@@ -89,8 +89,8 @@ class PluginRecordsIndexNamingTest {
         UUID recomputedFromLedgerRow = bindingId;
         assertEquals(created,
                 PluginIndexNaming.physicalName(recomputedFromLedgerRow, collection, indexName),
-                "cleanup recomputes the name from the ledger row, so the inputs must be exactly the"
-                        + " ledger key columns");
+                "cleanup recomputes the name from the index record, so the inputs must be exactly the"
+                        + " index-record key columns");
     }
 
     @Test
@@ -150,7 +150,7 @@ class PluginRecordsIndexNamingTest {
         assertEquals("contacts", declaration.collection());
         assertEquals("by_email", declaration.name());
         assertEquals(List.of("email"), declaration.fieldNames(),
-                "the ledger stores field names only (DP-3)");
+                "the index record stores field names only (DP-3)");
         assertEquals(List.of(new PluginIndexDeclaration.DeclaredField("email", "date")),
                 declaration.fields(),
                 "the type comes from the collection's declaration, not from the index");

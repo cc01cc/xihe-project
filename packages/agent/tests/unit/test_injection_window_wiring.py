@@ -8,11 +8,11 @@ Two pins, deliberately different in kind:
 
 * ``test_chat_carries_window_tokens_into_run_metadata`` — **structural**: the chat
   endpoint's run-metadata block must set ``windowTokens`` from the same resolver the
-  ``usage`` event uses (``_model_window_tokens``), so the injection ledger and the CP
+  ``usage`` event uses (``_model_window_tokens``), so the injection budget pool and the CP
   compaction gate read one number. The metadata write happens inside a closure of the
   request handler, so a runtime test would require the whole route (CP config snapshot,
   MCP discovery, provider lease); this pin keeps the wiring honest without faking that.
-* ``test_ledger_scales_caps_from_window_tokens`` / ``..._without_window_tokens`` —
+* ``test_budget_pool_scales_caps_from_window_tokens`` / ``..._without_window_tokens`` —
   **behavioural**: the "before vs after" contrast (absolute 4_000 pool vs
   128k-window proportional caps) that verify must be able to distinguish.
 """
@@ -33,7 +33,7 @@ def test_chat_carries_window_tokens_into_run_metadata():
     window = source[source.index(anchor) : source.index(anchor) + 600]
     assert '"windowTokens"' in window, (
         "the run metadata must carry windowTokens (PLAN-0627 D27-21 denominator); "
-        "without it the injection ledger silently falls back to the absolute pool"
+        "without it the injection budget pool silently falls back to the absolute pool"
     )
     assert "_model_window_tokens(" in window, (
         "windowTokens must come from _model_window_tokens(...) — the same resolver the usage "
@@ -41,7 +41,7 @@ def test_chat_carries_window_tokens_into_run_metadata():
     )
 
 
-def test_ledger_scales_caps_from_window_tokens():
+def test_budget_pool_scales_caps_from_window_tokens():
     """window=128k must produce the proportional caps (the 'after' state)."""
     context = AgentContext.empty("session-window")
     context.metadata["windowTokens"] = 128_000
@@ -53,7 +53,7 @@ def test_ledger_scales_caps_from_window_tokens():
     assert ledger.limits.floors == {"skills": 512, "memory": 2_560, "nested": 0}
 
 
-def test_ledger_without_window_tokens_falls_back_to_the_absolute_pool():
+def test_budget_pool_without_window_tokens_falls_back_to_the_absolute_pool():
     """No window fact = the pre-wiring behaviour (the 'before' state)."""
     context = AgentContext.empty("session-no-window")
     ledger = ledger_for_context(context)
@@ -63,7 +63,7 @@ def test_ledger_without_window_tokens_falls_back_to_the_absolute_pool():
     assert ledger.limits.caps == {"skills": 2_000, "memory": 4_000, "nested": 4_000}
 
 
-def test_ledger_reuses_the_same_instance_across_the_run():
+def test_budget_pool_reuses_the_same_instance_across_the_run():
     context = AgentContext.empty("session-reuse")
     context.metadata["windowTokens"] = 128_000
     first = ledger_for_context(context)
@@ -73,7 +73,7 @@ def test_ledger_reuses_the_same_instance_across_the_run():
     assert second.by_source["skills"] == 512
 
 
-def test_fallback_ledger_still_enforces_invariants():
+def test_fallback_budget_pool_still_enforces_invariants():
     """The absolute-pool fallback is a legal configuration, not a disabled budget."""
     ledger = InjectionLedger.create(0, 0)
     assert ledger.try_charge("nested", "src/AGENTS.md", 4_001) is False

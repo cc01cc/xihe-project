@@ -29,7 +29,7 @@ import java.util.UUID;
  */
 public class MemoryRetrievalService {
 
-    /** D29-33 keeps content bounded; the token estimate must stay char/2 to match the Agent ledger. */
+    /** D29-33 keeps content bounded; the token estimate must stay char/2 to match the Agent budget pool. */
     public record Weights(float relevance, float importance, float recency, float confidence,
                           Duration halfLife) {
 
@@ -132,7 +132,7 @@ public class MemoryRetrievalService {
      *
      * <p>A pinned row that does not fit the remaining token budget is still admitted: dropping the
      * operator's explicit pin to satisfy a soft component cap would make the pin meaningless. The
-     * Agent's ledger remains the hard ceiling and its floor/cap invariant stays unchanged.</p>
+     * Agent's budget pool remains the hard ceiling and its floor/cap invariant stays unchanged.</p>
      */
     public Selection select(List<AgentMemory> rows, int maxEntries, int maxTokens, Instant now) {
         return select(rows, maxEntries, maxTokens, now, null);

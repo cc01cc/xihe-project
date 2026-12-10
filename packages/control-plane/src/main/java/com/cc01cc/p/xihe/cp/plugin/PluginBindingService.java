@@ -248,7 +248,7 @@ public class PluginBindingService {
         grantWriter.materialize(AuthzContext.SUBJECT_USER, subject(actorUserId), workspace,
                 binding.getId());
         // T2.2: the binding is the unit that owns plugin_records (DP-2's indexes are partial on
-        // binding_id, DP-3's ledger is keyed by binding_id), so declared index DDL runs here — in the
+        // binding_id, DP-3's index record is keyed by binding_id), so declared index DDL runs here — in the
         // binding transaction — and a DDL failure fails the binding instead of leaving a half install
         // (LC-8). Uninstall cleanup is the mirrored drop in delete().
         List<String> indexes = indexDdl.applyForBinding(binding.getId(),
@@ -307,7 +307,7 @@ public class PluginBindingService {
         UUID workspace = requireBindAtom(workspaceId, actorUserId);
         PluginBinding binding = require(workspace, bindingId);
         long attached = attachments.countByBindingId(binding.getId());
-        // T2.2: drop the binding's declared indexes in the same transaction. The ledger rows stay
+        // T2.2: drop the binding's declared indexes in the same transaction. The index records stay
         // (LC-6: they are permanent), which is what lets a retried delete/reconcile sweep them again
         // via DROP INDEX IF EXISTS without needing a second source of truth.
         int indexesDropped = indexDdl.dropForBinding(binding.getId());

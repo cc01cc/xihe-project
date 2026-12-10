@@ -36,7 +36,7 @@ import java.util.UUID;
  *
  * <p>The CP reserves before dispatch and commits that reservation independently
  * of the external call. A repeated call can therefore never infer "not run"
- * from a missing Workspace Job projection or from a restarted Agent. This ledger
+ * from a missing Workspace Job projection or from a restarted Agent. This invocation record
  * contains no raw MCP arguments or result bodies.</p>
  */
 @Service
@@ -130,7 +130,7 @@ public class LineageInvocationService {
                 invocations.saveAndFlush(existing);
                 return new ReservationDecision(DecisionKind.IDENTITY_CONFLICT, null);
             }
-            // Even a completed dispatch has no reusable result body in this ledger.
+            // Even a completed dispatch has no reusable result body in this record.
             // Agent may reuse only a matching schema-safe ToolMessage from the
             // checkpoint; if it re-enters this dispatch path, reconciliation is required.
             return new ReservationDecision(DecisionKind.REPLAY_BLOCKED, null);
@@ -310,7 +310,7 @@ public class LineageInvocationService {
                     || !mcp.toolCallId().equals(ledgerRow.getFirstToolCallId())
                     || !mcp.toolName().equals(ledgerRow.getToolName())
                     || !"completed".equals(mcp.status()))) {
-                throw reconciliation("Lineage MCP invocation does not match its mutation ledger");
+                throw reconciliation("Lineage MCP invocation does not match its mutation record");
             }
             if (ledgerRow != null && !matchedLedgerIds.add(ledgerRow.getId())) {
                 throw reconciliation("Lineage mutation matched more than one MCP invocation");

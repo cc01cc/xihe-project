@@ -75,7 +75,7 @@ class RefVisibilityTest {
     void visibleDecisionReturnsOnlyTheServerProjection() {
         when(readModel.findDecision(ACTOR, WORKSPACE, DECISION))
                 .thenReturn(Optional.of(new CollabRefReadModel.Decision(DECISION,
-                        "Ship the workspace task ledger", "Decision summary", null,
+                        "Ship the workspace task record", "Decision summary", null,
                         "effective", "workspace", null, List.of())));
         RefVisibility.Actor actor =
                 new RefVisibility.Actor(ACTOR, RefVisibility.ActorKind.HUMAN, ACTOR);
@@ -84,7 +84,7 @@ class RefVisibilityTest {
                 new RefVisibility.RefKey("decision", DECISION.toString())).orElseThrow();
 
         assertEquals("decision", target.type());
-        assertEquals("Ship the workspace task ledger", target.title());
+        assertEquals("Ship the workspace task record", target.title());
         assertEquals("effective", target.status());
     }
 

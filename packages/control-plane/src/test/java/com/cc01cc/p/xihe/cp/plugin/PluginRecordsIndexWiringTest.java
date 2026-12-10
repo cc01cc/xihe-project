@@ -43,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li>{@code POST /api/v1/plugin-bindings} creates the manifest's declared indexes, records them as
  *       {@code applied} in {@code plugin_index_declarations}, and audits them under
  *       {@code plugin.install};</li>
- *   <li>{@code DELETE /api/v1/plugin-bindings/{id}} drops them, keeps the ledger (LC-6) and audits the
+ *   <li>{@code DELETE /api/v1/plugin-bindings/{id}} drops them, keeps the index record (LC-6) and audits the
  *       count.</li>
  * </ul>
  *
@@ -92,12 +92,12 @@ class PluginRecordsIndexWiringTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
         UUID bindingId = UUID.fromString(String.valueOf(created.getBody().get("bindingId")));
 
-        // 1. the ledger says applied, and the physical index is the name recomputed from that row
+        // 1. the index record says applied, and the physical index is the name recomputed from that row
         List<Map<String, Object>> ledger = jdbc.queryForList(
                 "SELECT collection, index_name, fields, unique_flag, state, applied_at, error"
                         + " FROM plugin_index_declarations WHERE binding_id = ?", bindingId);
         assertEquals(1, ledger.size(),
-                "the manifest declared one index, so the binding must own exactly one ledger row");
+                "the manifest declared one index, so the binding must own exactly one index record");
         Map<String, Object> row = ledger.get(0);
         assertEquals(COLLECTION, row.get("collection"));
         assertEquals(DECLARED_INDEX, row.get("index_name"));
@@ -110,7 +110,7 @@ class PluginRecordsIndexWiringTest extends AbstractIntegrationTest {
                 + " WHERE schemaname = 'public' AND indexname = ?", String.class, expectedName);
         assertEquals(1, definitions.size(),
                 "the binding create must have created " + expectedName + " (recomputed from the"
-                        + " ledger row, which is the cleanup path's only input)");
+                        + " index record, which is the cleanup path's only input)");
         String definition = definitions.get(0).replaceAll("\\s+", "");
         assertTrue(definition.contains("doc->>'email'"),
                 "the installed index must index the declared field: " + definitions.get(0));
@@ -123,7 +123,7 @@ class PluginRecordsIndexWiringTest extends AbstractIntegrationTest {
         assertTrue(details.get(0).contains("result=applied"), details.get(0));
         assertTrue(details.get(0).contains("indexes="), details.get(0));
 
-        // 3. delete drops the index and keeps the ledger (LC-6)
+        // 3. delete drops the index and keeps the index record (LC-6)
         assertEquals(HttpStatus.NO_CONTENT,
                 exchange(actor, HttpMethod.DELETE, "/api/v1/plugin-bindings/" + bindingId, null)
                         .getStatusCode());
@@ -132,7 +132,7 @@ class PluginRecordsIndexWiringTest extends AbstractIntegrationTest {
                 "the uninstall path must drop the binding's indexes");
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM plugin_index_declarations"
                 + " WHERE binding_id = ?", Integer.class, bindingId),
-                "LC-6: the ledger is permanent — it is what makes the drop recoverable");
+                "LC-6: the index record is permanent — it is what makes the drop recoverable");
         List<String> deleteDetails = jdbc.queryForList("SELECT details FROM audit_logs"
                         + " WHERE action = ? AND resource_id = ?", String.class,
                 "plugin.binding.delete", bindingId.toString());

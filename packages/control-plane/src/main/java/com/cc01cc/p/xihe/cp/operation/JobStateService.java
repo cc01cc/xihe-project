@@ -33,13 +33,13 @@ import java.util.UUID;
  * PLAN-0465 T1.2：Workspace Job durable 状态机（存储迁到 `workspace_jobs`，
  * PLAN-0462 decision #5/#7）。
  *
- * <p>与 append-only 的账本 extension 不同，job 状态是**可变事实**：同一 job 行按
+ * <p>与 append-only 的操作记录扩展不同，job 状态是**可变事实**：同一 job 行按
  * 「状态机前进」规则 upsert（running → 终态一次性，终态不可回退/异终态覆盖），
  * 并发写者之间用行锁串行化，撞唯一索引后重试一次。状态每次前进都同步 `status`
  * 查询列与 {@code workspace_job_history}（decision #8）。</p>
  *
  * <p>All reads and writes use the canonical `workspace_jobs.id` or `tool_call_id`;
- * no Ledger or extension fallback remains.</p>
+ * no operation-record or extension fallback remains.</p>
  *
  * <p>字段与状态机冻结口径见
  * {@code plans/PLAN-0344-XH-durable-job-continuation/evidence/job-freeze.md}；

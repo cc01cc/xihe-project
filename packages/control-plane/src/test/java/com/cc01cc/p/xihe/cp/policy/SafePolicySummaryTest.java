@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0328 T1.15: the operation ledger keeps a safe policy verdict snapshot — exact keys,
+ * PLAN-0328 T1.15: the operation record keeps a safe policy verdict snapshot — exact keys,
  * lower-case enum words, nullable descriptor fields, and never raw arguments or bodies.
  */
 class SafePolicySummaryTest {

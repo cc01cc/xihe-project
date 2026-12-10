@@ -47,7 +47,7 @@ import java.time.temporal.ChronoUnit;
  * orphaned when its {@code binding_id} is absent from {@code plugin_bindings} <b>and</b> it is older
  * than the cutoff.
  *
- * <p><b>What it must never do.</b> No {@code CASCADE}, no unbounded {@code DELETE}, and no ledger
+ * <p><b>What it must never do.</b> No {@code CASCADE}, no unbounded {@code DELETE}, and no index-record
  * reclamation: {@code plugin_index_declarations} is permanent (DP-3 / LC-6), so it is not passed in
  * here at all. Work is bounded twice — {@code batch-size} rows per statement and {@code max-batches}
  * statements per table per run — so a backlog costs several runs instead of one long table scan.

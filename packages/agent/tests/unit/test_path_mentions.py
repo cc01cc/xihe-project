@@ -1,4 +1,4 @@
-"""PLAN-0635 M2: `@文件` inline injection on the shared 0627 ledger.
+"""PLAN-0635 M2: `@文件` inline injection on the shared 0627 budget pool.
 
 The contract points under test are the ones a future reader is most likely to "simplify" away:
 charging under source ``"nested"`` (the only legal source), the resulting dedupe with PLAN-0627's
@@ -176,7 +176,7 @@ def test_inline_body_is_wrapped_in_the_untrusted_envelope():
 
 
 # --------------------------------------------------------------------------------------
-# End-to-end: CP payload -> ledger charge -> render -> the provider body that leaves the Agent.
+# End-to-end: CP payload -> budget-pool charge -> render -> the provider body that leaves the Agent.
 # --------------------------------------------------------------------------------------
 
 

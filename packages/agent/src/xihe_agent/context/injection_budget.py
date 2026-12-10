@@ -1,4 +1,4 @@
-"""PLAN-0627 D27-21/D27-22: the single run-scoped injection budget ledger.
+"""PLAN-0627 D27-21/D27-22: the single run-scoped injection budget pool.
 
 Three plans inject non-conversation text that shares one context window:
 
@@ -6,8 +6,8 @@ Three plans inject non-conversation text that shares one context window:
 * PLAN-0629 agent memory    — eager, assembly time (system slot).
 * PLAN-0627 nested AGENTS.md — JIT, appended to a tool result tail.
 
-D27-22 freezes **one** module for all three: every source asks the ledger
-"may I charge N tokens for source S?" and the ledger answers with the frozen
+D27-22 freezes **one** module for all three: every source asks the budget pool
+"may I charge N tokens for source S?" and the budget pool answers with the frozen
 allocation and eviction rule. Consumers must not keep a second private budget.
 
 Allocation (denominator = context window, D27-21; window = ``usage.windowTokens``
@@ -57,7 +57,7 @@ NESTED_CHARS_PER_CALL = 8 * 1024
 NESTED_CHARS_PER_RUN = 16 * 1024
 
 SOURCES = ("skills", "memory", "nested")
-#: Frozen degradation order (D27-22). The ledger only ever denies in this order.
+#: Frozen degradation order (D27-22). The budget pool only ever denies in this order.
 EVICTION_ORDER = ("nested", "memory", "skills")
 
 TRUNCATION_MARKER = "\n…[truncated]"
@@ -120,9 +120,9 @@ def plan_limits(window_tokens: int, baseline_tokens: int = 0) -> InjectionLimits
 
 @dataclass
 class InjectionLedger:
-    """Run-scoped charge ledger. One instance per ChatRun; never persisted.
+    """Run-scoped charge budget pool. One instance per ChatRun; never persisted.
 
-    The ledger is deliberately not thread-safe: a Run assembles and charges on
+    The budget pool is deliberately not thread-safe: a Run assembles and charges on
     one event loop.
     """
 
@@ -167,7 +167,7 @@ class InjectionLedger:
         Not idempotent: charging the same ``(source, key)`` twice spends the pool
         twice. A consumer that may render one source more than once per run must
         skip keys already in :meth:`charged_keys` before charging
-        (``charge_nested_for_touch`` and the 0628 listing both do); the ledger
+        (``charge_nested_for_touch`` and the 0628 listing both do); the budget pool
         deliberately does not guess, because only the source knows whether a
         repeated key means "same text again" or "new text under a reused key".
         """

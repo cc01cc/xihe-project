@@ -1,7 +1,7 @@
 """PLAN-0628 M1: the skills listing budget block.
 
 The two invariants under test are the ones a future edit is most likely to break: the block is
-charged on the **shared** ledger via ``charge_assembly`` (so it cannot quietly get a second budget
+charged on the **shared** budget pool via ``charge_assembly`` (so it cannot quietly get a second budget
 of its own), and every truncation carries a diagnostic (so a half listing never reads as "that
 skill does not exist").
 """
@@ -108,8 +108,8 @@ def test_component_max_tokens_only_tightens() -> None:
     assert tightened.charged <= 100
 
 
-def test_shares_one_ledger_with_nested_injection() -> None:
-    """D27-22: one ledger, so the two eager sources see each other's usage."""
+def test_shares_one_budget_pool_with_nested_injection() -> None:
+    """D27-22: one budget pool, so the two eager sources see each other's usage."""
     ledger = InjectionLedger.create(128_000)
 
     block = render_skill_catalog(_lines(10), ledger=ledger)
@@ -169,7 +169,7 @@ def test_cp_truncation_flag_is_forwarded_from_the_component_source() -> None:
 
 
 class _RunContext:
-    """Minimal stand-in for the run context (only ``metadata`` is needed by the ledger)."""
+    """Minimal stand-in for the run context (only ``metadata`` is needed by the budget pool)."""
 
     def __init__(self) -> None:
         self.metadata: dict[str, object] = {"windowTokens": 128_000, "assembledTokens": 0}

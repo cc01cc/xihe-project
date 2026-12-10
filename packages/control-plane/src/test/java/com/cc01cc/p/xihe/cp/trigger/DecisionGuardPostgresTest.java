@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1913 directed lane: V274 schema, the profile/ledger stores and the executor/answerer
+ * task-1913 directed lane: V274 schema, the profile/decision-record stores and the executor/answerer
  * matrix against real PostgreSQL.
  *
  * <p>The migration is applied on a real database so the V274 CHECK constraints and the
@@ -153,7 +153,7 @@ class DecisionGuardPostgresTest {
     }
 
     @Test
-    void ledgerAppendsEveryOutcomeWithItsBasisAndRejectsOverLongValues() {
+    void decisionRecordAppendsEveryOutcomeWithItsBasisAndRejectsOverLongValues() {
         DecisionLedgerStore ledger = new DecisionLedgerStore(jdbc);
         UUID principal = UUID.randomUUID();
         UUID represented = UUID.randomUUID();
@@ -229,7 +229,7 @@ class DecisionGuardPostgresTest {
     }
 
     @Test
-    void aFailingDomainCommandFallsBackToAskAndLedgersADeferral() {
+    void aFailingDomainCommandFallsBackToAskAndRecordsADeferral() {
         UUID caller = UUID.randomUUID();
         seedUser(caller);
         UUID guard = UUID.randomUUID();
@@ -302,7 +302,7 @@ class DecisionGuardPostgresTest {
     }
 
     @Test
-    void aThrownEvaluationStillLedgersADeferralAndSettlesAsAsk() {
+    void aThrownEvaluationStillRecordsADeferralAndSettlesAsAsk() {
         AtomicInteger calls = new AtomicInteger();
         DecisionGuardPort exploding = new DecisionGuardPort() {
             @Override
@@ -362,7 +362,7 @@ class DecisionGuardPostgresTest {
 
     /**
      * A real-stores port with a counting fake {@code apply}: it exercises the executor's
-     * orchestration and the actual grant/profile/ledger SQL, while keeping the chat-side
+     * orchestration and the actual grant/profile/decision-record SQL, while keeping the chat-side
      * command out of this slice.
      */
     private static DecisionGuardPort port(AtomicInteger calls, boolean applyResult) {

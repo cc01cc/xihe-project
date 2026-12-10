@@ -33,7 +33,7 @@ LLM 编排、工具调用、RAG 上下文消费 — Python Agent 服务。基于
 ## Module Boundaries
 
 - `api/` 按域分组承载 HTTP 路由、请求 schema 与路由级错误映射；`api/` 不得直接 import LangChain / LangGraph。
-- `agent_runner/tool_adapter.py` 是 `LCToolAdapter` 的唯一归属（writer gate、bounded preview、append 失败台账等共享事件 helper）；`agent_runner/graph_builder.py` 是 `create_react_agent` 直调的唯一归属
+- `agent_runner/tool_adapter.py` 是 `LCToolAdapter` 的唯一归属（writer gate、bounded preview、append 失败记录等共享事件 helper）；`agent_runner/graph_builder.py` 是 `create_react_agent` 直调的唯一归属
   （runner 主图与 registry / supervisor 均经其建图）。
 - `registry/` 保留 worker 配置 / 启停 / 文件持久化职责；`get_tools_for_worker` 为公开选择函数，supervisor / registry 不得引用其他模块私有符号（`_` 前缀）。
 - `llm/` 是 LLM 供应商调用的唯一落点：错误分类唯一实现在`llm/error_classification.py`，其他模块不得自建分类分支。

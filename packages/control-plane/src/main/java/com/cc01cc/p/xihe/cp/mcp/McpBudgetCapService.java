@@ -190,7 +190,7 @@ public class McpBudgetCapService {
      * task-1866: the instance layer stores its cap in two existing rows. The calls/bytes cap is
      * the per-server budget row keyed by the deterministic instance scope UUID, while the
      * period and depth/fan-out limits stay in mcp_budget_instance_limits. A single PUT therefore
-     * upserts both sides and reads them back as one view, never a second ledger.
+     * upserts both sides and reads them back as one view, never a second budget record.
      */
     private CapView putInstance(McpBudgetCapController.CapRequest request) {
         ValidatedPayload payload = validateInstanceRequest(request);

@@ -21,8 +21,8 @@ import java.util.function.Supplier;
 
 /**
  * task-1531 (DEV-018 §2-§3): the bridge between a real MCP {@code tools/call} and the budget
- * ledger. One call becomes one reserve -> settle/release cycle keyed by the durable invocation id
- * (the old operation-item id was retired with the ledger in V56, so the invocation is now the
+ * pool. One call becomes one reserve -> settle/release cycle keyed by the durable invocation id
+ * (the old operation-item id was retired with the operation record in V56, so the invocation is now the
  * single execution record per call).
  *
  * <p>The pre-call estimate only knows one fact: the call itself. Tokens are not observable before
@@ -53,7 +53,7 @@ public class McpBudgetChargeService {
     }
 
     /**
-     * Inert instance for hand-built (test) controllers that do not carry the ledger. Production
+     * Inert instance for hand-built (test) controllers that do not carry the budget service. Production
      * always injects the Spring bean, so this is never used on a real dispatch.
      */
     public static McpBudgetChargeService noOp() {
@@ -68,7 +68,7 @@ public class McpBudgetChargeService {
 
             @Override
             public void releaseOnConfirmedTermination(UUID operationItemId, boolean confirmed) {
-                // no ledger attached
+                // no budget service attached
             }
         };
     }

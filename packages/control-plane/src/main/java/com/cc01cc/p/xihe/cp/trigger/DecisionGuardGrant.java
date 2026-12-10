@@ -24,7 +24,7 @@ public record DecisionGuardGrant(String onBehalfOfUserId, String subscriptionId,
         }
     }
 
-    /** Stable basis ref recorded in the ledger for this grant. */
+    /** Stable basis ref recorded in the decision record for this grant. */
     public String basisRef() {
         return "grant:decide_on_behalf:user:" + onBehalfOfUserId + ":" + subscriptionId;
     }

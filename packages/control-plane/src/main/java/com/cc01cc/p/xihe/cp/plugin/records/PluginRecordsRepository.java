@@ -152,7 +152,7 @@ public class PluginRecordsRepository {
      * from {@code plugin_bindings} (DP-6a: no foreign key) and it is older than the cutoff.
      *
      * <p>{@code plugin_index_declarations} is <b>not</b> touched: DP-3/LC-6 keep the declared-index
-     * ledger forever, so uninstalling a plugin never erases the record that its indexes once existed.
+     * index record forever, so uninstalling a plugin never erases the record that its indexes once existed.
      *
      * <p>Shape: {@code DELETE … WHERE ctid IN (SELECT … LIMIT ?)} — PostgreSQL has no
      * {@code DELETE … LIMIT}, and {@code ctid} bounds the batch without a second pass. The statement

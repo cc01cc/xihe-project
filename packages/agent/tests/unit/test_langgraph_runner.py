@@ -115,7 +115,7 @@ def _command_result(exit_code: int, stdout: str = "", stderr: str = "") -> str:
 
 @pytest.fixture(autouse=True)
 def _reset_diagnostics_ledger():
-    """PLAN-0342: keep the process-level session ledger isolated per test."""
+    """PLAN-0342: keep the process-level session record isolated per test."""
     get_diagnostics_ledger().reset()
     yield
     get_diagnostics_ledger().reset()
@@ -525,7 +525,7 @@ async def test_arun_attaches_no_bundle_on_zero_exit():
 
 
 @pytest.mark.asyncio
-async def test_arun_zero_exit_clears_ledger_and_regression_reinjects():
+async def test_arun_zero_exit_clears_dedup_record_and_regression_reinjects():
     """PLAN-0342 V4: fail → fail (suppressed) → success (cleared) → fail (new)."""
     tool = FakeCommandTool(_command_result(1, "src/a.rs:3:1: error: boom", ""))
     adapter = LCToolAdapter(tool, AgentContext.empty("session-diag-regress"), None)

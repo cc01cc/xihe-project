@@ -128,7 +128,7 @@ def _render(  # noqa: C901, PLR0915
     elif kind == "agent_memory":
         # PLAN-0629 M1-4 (B): CP has already chosen and ordered the entries (pinned -> profile ->
         # freshest, maxEntries/maxTokens). This side only renders them into the SYSTEM slot and pays for
-        # them out of the run's single injection ledger (0627 D27-22). There is deliberately no second
+        # them out of the run's single injection budget pool (0627 D27-22). There is deliberately no second
         # budget here: `charge_assembly` owns the 2% floor / 4% cap and the shared pool.
         cfg = _config(component, ("maxEntries", "maxTokens"))
         source = next(
@@ -414,16 +414,16 @@ def _render(  # noqa: C901, PLR0915
     return ComponentResult(iid, kind, status, source, content, items, tokens,
                            cut or status == "truncated", diagnostics, truncation), messages
 def _injection_ledger(run: ChatRunContext) -> InjectionLedger:
-    """Return the run's single injection ledger, creating it once when the runner did not seed one.
+    """Return the run's single injection budget pool, creating it once when the runner did not seed one.
 
-    0627 D27-22: exactly one ledger per ChatRun, shared by every injection source. The builder must not
-    keep a private budget — it only asks this ledger whether memory may be charged.
+    0627 D27-22: exactly one budget pool per ChatRun, shared by every injection source. The builder must not
+    keep a private budget — it only asks this budget pool whether memory may be charged.
     """
     ledger = getattr(run, "injection_ledger", None)
     if isinstance(ledger, InjectionLedger):
         return ledger
     created = InjectionLedger.create()
-    # frozen/attached context: fall back to a per-assembly ledger.
+    # frozen/attached context: fall back to a per-assembly budget pool.
     # `setattr` rather than a static assignment only to satisfy the type checker: the property is
     # read-only on ChatRunContext, so the write raises AttributeError at runtime (suppressed here
     # by design) and mypy rejects it statically. Runtime semantics are identical.

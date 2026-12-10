@@ -140,7 +140,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         assertTrue(response.getBody().contains("\"patches\":{\"type\":\"array\"}"),
                 "apply_patch wire schema must remain structured");
         assertFalse(response.getBody().contains("revert_checkpoint"),
-                "revert_checkpoint is a CP ledger value, not a Gateway tool");
+                "revert_checkpoint is a CP operation-record value, not a Gateway tool");
 
         wireMock.verify(postRequestedFor(urlEqualTo(runtimePath))
                 .withHeader("Content-Type", containing("application/json"))

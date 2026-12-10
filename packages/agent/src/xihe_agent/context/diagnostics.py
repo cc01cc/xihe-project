@@ -1,4 +1,4 @@
-"""PLAN-0342 M1: L0 diagnostic extraction, dedup ledger and budget helpers.
+"""PLAN-0342 M1: L0 diagnostic extraction, dedup record and budget helpers.
 
 The Agent is the single place where raw command output turns into structured
 diagnostics (decision #13: language knowledge never moves into the Runtime).
@@ -11,7 +11,7 @@ This module stays pure:
   mapping. A miss degrades to an empty list (L2): the raw output is never
   rewritten or guessed at.
 - :class:`DiagnosticsLedger` is the session-scoped continuous-duplicate
-  suppression ledger (decisions #3/#5); identity = position key
+  suppression record (decisions #3/#5); identity = position key
   ``(file, line, column)``.
 - budget helpers: Top-N 20, single message 1k, head/tail 48k middle truncation.
 """
@@ -34,7 +34,7 @@ TOP_N = 20
 MESSAGE_LIMIT = 1000
 OUTPUT_LIMIT = 48_000
 
-# Bounded ledger growth (round-15 P2-4): oldest session evicted beyond the cap.
+# Bounded record growth (round-15 P2-4): oldest session evicted beyond the cap.
 _MAX_SESSIONS = 512
 
 # L0 shape (T0.4 freeze): anchored ``path:line[:col]: message``. The path
@@ -252,7 +252,7 @@ class DiagnosticsLedger:
     disappeared (fixed) and later reappears counts as new again while a
     continuously repeated one is only fed back once.
 
-    The ledger is a process-level hint, never authoritative: it is bounded to
+    The record is a process-level hint, never authoritative: it is bounded to
     ``_MAX_SESSIONS`` entries and evicts the oldest session first (round-15
     P2-4). A restart or an eviction only loses dedup state (extra noise), never
     correctness.
@@ -281,7 +281,7 @@ _DEFAULT_LEDGER: DiagnosticsLedger | None = None
 
 
 def get_diagnostics_ledger() -> DiagnosticsLedger:
-    """Process-level session ledger (same shape as ``cancel_registry``)."""
+    """Process-level session record (same shape as ``cancel_registry``)."""
     global _DEFAULT_LEDGER
     if _DEFAULT_LEDGER is None:
         _DEFAULT_LEDGER = DiagnosticsLedger()

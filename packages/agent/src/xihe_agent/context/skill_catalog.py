@@ -6,8 +6,8 @@ only decides how much of that listing fits the prompt.
 
 Budget rules are **not** re-derived here: the numbers live in
 :mod:`xihe_agent.context.injection_budget` (D27-22) and this module calls :func:`charge_assembly`,
-so skills are charged before memory on the *same* run-scoped ledger PLAN-0627's nested injection
-uses. Adding a second percentage or a second ledger is the thing this module exists to prevent.
+so skills are charged before memory on the *same* run-scoped budget pool PLAN-0627's nested injection
+uses. Adding a second percentage or a second budget pool is the thing this module exists to prevent.
 
 Where the listing sits in the frozen budget (D27-22「三 PLAN 合并预算」)
 ----------------------------------------------------------------------
@@ -27,7 +27,7 @@ Where the listing sits in the frozen budget (D27-22「三 PLAN 合并预算」)
 * **Truncation budget (D28-41)**: this module is the final renderer, so *it* pays for
   ``TRUNCATION_NOTE`` **before** the lines. Charging the sentence afterwards drops it exactly when
   the cap is already full — i.e. exactly when the model needs to be told. The reservation is
-  computed against the same room the ledger will grant (min of the skills cap and the shared pool,
+  computed against the same room the budget pool will grant (min of the skills cap and the shared pool,
   floor included); computing it from the cap alone misses pool-driven cuts.
 """
 
@@ -43,7 +43,7 @@ from .nested_injection import ledger_for_context
 #: One line of framing, charged like any other entry (otherwise the block could exceed its cap).
 HEADER = "Available skills (name — description); load full text by skillId when relevant:"
 
-#: Ledger key of the header, so it participates in charging and in ``charged_keys`` dedupe.
+#: Budget-pool key of the header, so it participates in charging and in ``charged_keys`` dedupe.
 HEADER_KEY = "skill_catalog:header"
 
 #: Separator CP uses between the qualified name and the description.
@@ -86,7 +86,7 @@ class SkillCatalogBlock:
 
 
 def _line_key(line: str) -> str:
-    """Ledger key of one listed skill: the display name CP put in front of the separator."""
+    """Budget-pool key of one listed skill: the display name CP put in front of the separator."""
     name = line.split(NAME_SEPARATOR, 1)[0].strip()
     return f"skill:{name}" if name else f"skill:{line[:32]}"
 
@@ -106,9 +106,9 @@ def render_skill_catalog(
 
     Args:
         items: already-rendered ``"<qualified name> — <description>"`` lines.
-        ledger: the run-scoped ledger; production passes the same instance the nested injection
+        ledger: the run-scoped budget pool; production passes the same instance the nested injection
             uses (``nested_injection.ledger_for_context``), tests may create one directly.
-        max_tokens: the component's own ``maxTokens``; it can only *tighten* the ledger cap.
+        max_tokens: the component's own ``maxTokens``; it can only *tighten* the budget-pool cap.
         count_tokens: injected so a provider tokenizer could replace the conservative estimate.
         cp_truncated: PLAN-0628 M2a (D28-39): CP reported the listing as cut by its own count bound
             (``maxSkills``) *before* it reached us. The budget below may be perfectly happy with what
@@ -121,7 +121,7 @@ def render_skill_catalog(
         return SkillCatalogBlock(diagnostics=(DIAG_EMPTY,))
 
     diagnostics: list[str] = []
-    # Tokens already booked on this ledger for `skills`. A second render in the same run (a retry
+    # Tokens already booked in this budget pool for `skills`. A second render in the same run (a retry
     # that re-enters the seam) must not charge the same entry twice: `try_charge` is not idempotent,
     # so skipping booked keys is the caller's job — the rule `charge_nested_for_touch` already
     # follows for the JIT chain.
@@ -145,7 +145,7 @@ def render_skill_catalog(
             diagnostics.append(DIAG_COMPONENT_MAX_TOKENS)
         pairs = kept
 
-    # 2) Degenerate ledger: no window was supplied, so the cap is the absolute fallback. Say so
+    # 2) Degenerate budget pool: no window was supplied, so the cap is the absolute fallback. Say so
     #    instead of silently pretending the numbers are window-derived.
     if ledger.limits.window_tokens <= 0:
         diagnostics.append(DIAG_WINDOW_UNKNOWN)
@@ -154,7 +154,7 @@ def render_skill_catalog(
     #    This is the subtle one: if the note were charged after the listing, it would fail exactly
     #    when it is most needed (the cap is already full because the listing was cut). Reserving it
     #    up front means the model always learns that the list is partial. The reservation is
-    #    arithmetic on the ledger's own limits — not a second budget computation.
+    #    arithmetic on the budget pool's own limits — not a second budget computation.
     #
     #    `room` must be the room `charge_assembly` will actually grant, not just the skills cap: a
     #    listing can fit the 1% cap and still be cut by the shared pool (memory already holds its
@@ -185,7 +185,7 @@ def render_skill_catalog(
         return SkillCatalogBlock(
             content=content,
             status=STATUS_TRUNCATED,
-            # A ledger reading, never a second sum: this call's delta is what it actually booked.
+            # A budget-pool reading, never a second sum: this call's delta is what it actually booked.
             charged=ledger.by_source["skills"] - before,
             truncated=True,
             diagnostics=tuple(diagnostics),
@@ -233,7 +233,7 @@ def render_from_component_sources(
     ``api/chat.py#xh_context_slots``). Returns ``(content, diagnostics)``; ``content`` is ``""``
     when the run has no listing, which is what keeps the slot from becoming ``MISSING_VARIABLE``.
 
-    The ledger is the run-scoped one (``ledger_for_context``), so the listing shares its budget with
+    The budget pool is the run-scoped one (``ledger_for_context``), so the listing shares its budget with
     PLAN-0627's nested injection and PLAN-0629's memory instead of getting a second budget.
     """
     sources = component_sources if isinstance(component_sources, Mapping) else {}
@@ -274,7 +274,7 @@ def render_from_component_sources(
         "charged": block.charged,
         "truncated": block.truncated,
         "diagnostics": list(block.diagnostics),
-        # Operator view of the ledger after this charge (no injected text): what the
+        # Operator view of the budget pool after this charge (no injected text): what the
         # ``event=skill_catalog_charge`` line in ``api/chat.py`` prints, and what a test can assert
         # without reaching into ``context.metadata``.
         "ledger": ledger.snapshot(),

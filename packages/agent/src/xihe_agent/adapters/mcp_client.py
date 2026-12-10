@@ -155,7 +155,7 @@ class MCPAgentTool(MCPAgentToolWaitMixin, BaseAgentTool):
                 ),
             )
             wait = _resolve_tool_wait(self._tool.name, context)
-            # 下游（CP/Runtime）返回的错误以 "Tool error:" 前缀透传（与 CP 台账同一约定）：
+            # 下游（CP/Runtime）返回的错误以 "Tool error:" 前缀透传（与 CP 操作记录同一约定）：
             # 该跳未到界，只转发下游结论 → origin=downstream（spec S5.1 规则 2）。
             downstream_error = content.startswith("Tool error:")
             logger.info(

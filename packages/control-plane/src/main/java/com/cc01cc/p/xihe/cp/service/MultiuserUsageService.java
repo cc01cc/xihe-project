@@ -22,7 +22,7 @@ import java.util.function.Supplier;
  *
  * <p>The numbers come straight from the tables that already own them — users, workspace
  * {@code WS_OWNER}/{@code WS_EDITOR}/{@code WS_VIEWER} bindings, sessions, files+blob_objects and
- * harness attachment links. There is no {@code principal_usage} ledger: a second truth would be the
+ * harness attachment links. There is no {@code principal_usage} record: a second truth would be the
  * next place where a delete or a failed upload leaves a wrong number behind.</p>
  *
  * <p>Defaults are {@code 0 = unlimited}. ConfigService resolves the instance domain; every read is
@@ -38,7 +38,7 @@ public class MultiuserUsageService {
     public static final String MAX_ACTIVE_SESSIONS = "maxActiveSessionsPerUser";
     public static final String MAX_BLOB_BYTES = "maxBlobBytesPerUser";
     public static final String MAX_HARNESS_BYTES = "maxHarnessImportBytesPerUser";
-    /** Every usage value is a direct aggregate of the owning tables, never a cached ledger. */
+    /** Every usage value is a direct aggregate of the owning tables, never a cached record. */
     public static final String SOURCE = "authoritative";
 
     private final ConfigService config;

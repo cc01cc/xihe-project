@@ -19,7 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * task-2182: the instance audit ledger read surface.
+ * task-2182: the instance operation record read surface.
  *
  * <pre>
  * GET /api/v1/audit/instance?action&amp;resourceType&amp;from&amp;to&amp;page&amp;size
@@ -32,7 +32,7 @@ import java.util.Map;
  *
  * <p>Visibility is the capability atom {@code cap:instance:admin}, evaluated as an authority —
  * never a role-name branch and never {@code hasRole}. A caller without it is refused before any
- * query runs, with the same 403 for an empty or non-empty ledger (the ledger is instance-wide, so
+ * query runs, with the same 403 for an empty or non-empty record (the record is instance-wide, so
  * there is no per-row existence to leak).</p>
  */
 @RestController

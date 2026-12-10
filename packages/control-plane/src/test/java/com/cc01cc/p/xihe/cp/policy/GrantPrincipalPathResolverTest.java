@@ -28,7 +28,7 @@ class GrantPrincipalPathResolverTest {
      * legacy operation/item path left to fall back to.
      */
     @Test
-    void missingInvocationYieldsEmptyVerdictWithoutTouchingLegacyLedger() {
+    void missingInvocationYieldsEmptyVerdictWithoutTouchingLegacyOperationRecord() {
         UUID userId = UUID.randomUUID();
         UUID workspaceId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();

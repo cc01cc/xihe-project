@@ -466,7 +466,7 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
                 # （record.exception 恒为 null），违反「每个 catch 必须有日志 + stacktrace」。
                 logger.opt(exception=e).error("LangGraph stream failed")
                 # PLAN-0410 T2.3: this error already surfaces as the terminal
-                # outcome — drop the failure ledger so the post-run check below
+                # outcome — drop the failure record so the post-run check below
                 # does not re-raise a duplicate of the same failure.
                 context.metadata.pop(EVENT_STORE_FAILURES_KEY, None)
                 yield AgentEvent(type=event_key.ERROR.key, data={"error": str(e)})

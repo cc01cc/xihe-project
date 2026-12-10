@@ -19,15 +19,15 @@ import java.util.regex.Pattern;
  *       does not accumulate parallel indexes.</li>
  *   <li><b>Recomputability</b> — the inputs are exactly {@code (binding_id, collection, index_name)},
  *       which are the three key columns of {@code plugin_index_declarations} (spec/data-plane.md
- *       DP-3). Uninstall cleanup therefore recomputes the physical name from the ledger row alone and
+ *       DP-3). Uninstall cleanup therefore recomputes the physical name from the index record alone and
  *       can issue {@code DROP INDEX IF EXISTS}, i.e. cleanup stays idempotent after a crash without
  *       storing a fourth, derived column.</li>
  * </ul>
  *
- * <p>{@code version}/{@code digest} are deliberately <b>not</b> hash inputs: DP-3 keeps one ledger row
+ * <p>{@code version}/{@code digest} are deliberately <b>not</b> hash inputs: DP-3 keeps one index record
  * per {@code (binding_id, collection, index_name)}, so an upgrade rewrites that row's {@code fields}
  * instead of creating a second identity. A digest or version in the name would leave the previous
- * index undeletable (no ledger row names it any more) and {@code CREATE INDEX IF NOT EXISTS} would
+ * index undeletable (no index record names it any more) and {@code CREATE INDEX IF NOT EXISTS} would
  * then silently keep the stale definition — the executor handles upgrades by rebuilding under this
  * stable name instead.</p>
  *
@@ -78,7 +78,7 @@ public final class PluginIndexNaming {
     }
 
     /**
-     * The physical index name for one ledger identity.
+     * The physical index name for one index-record identity.
      *
      * <p>Shape: {@code pi_<collection>_<index>_<12 hex>}, truncated (deterministically, longest part
      * first) to fit {@link #MAX_IDENTIFIER}. The hash covers the full untruncated identity, so

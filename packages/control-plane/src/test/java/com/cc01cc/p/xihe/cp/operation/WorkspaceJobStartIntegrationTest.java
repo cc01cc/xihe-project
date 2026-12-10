@@ -225,7 +225,7 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         assertEquals("running", job.get("status"));
         assertEquals("job-1", job.get("runtimeJobId"));
         assertNull(job.get("sessionId"));
-        assertFalse(job.containsKey("operationItemId"), "the wire has no retired Ledger alias");
+        assertFalse(job.containsKey("operationItemId"), "the wire has no retired operation-record alias");
 
         JobStateService.JobArchive archive =
                 jobStateService.findByJobId(UUID.fromString(jobId)).orElseThrow();

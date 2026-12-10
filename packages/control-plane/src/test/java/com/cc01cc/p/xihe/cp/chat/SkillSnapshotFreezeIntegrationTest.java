@@ -214,7 +214,7 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
 
         clearInvocations(skillCatalog);
         // D-1277 (F-11): the rendered row carries the [skillId=...] suffix because skill_read is
-        // uuid-only; a SUFFIX (not a prefix) keeps the agent ledger's dedupe key (the text before
+        // uuid-only; a SUFFIX (not a prefix) keeps the agent budget pool's dedupe key (the text before
         // " — ") unchanged — a prefix was measured and rejected. The suffix is therefore part of
         // the frozen row, not decoration.
         assertEquals(alpha.toString(), item.path("skillId").asText(),

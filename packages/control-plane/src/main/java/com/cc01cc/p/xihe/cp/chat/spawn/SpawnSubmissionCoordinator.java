@@ -155,7 +155,7 @@ public class SpawnSubmissionCoordinator {
         requireWorkspaceSpawn(parentRun, parentSession);
 
         // PLAN-0464 T2.1: spawn provenance is the Chat domain (Run/Session) plus
-        // the 0463 execution-domain invocation row, never a Ledger item.
+        // the 0463 execution-domain invocation row, never an operation-record item.
         McpInvocationService.SpawnInvocationView invocation = requireSpawnInvocation(parentRunId, toolCallId);
         validateSpawnInvocation(parentRunId, invocation);
         SpawnAgents.SpawnArguments arguments = SpawnAgents.deriveSpawnArguments(invocation.argumentsPreview(), objectMapper, logger);
@@ -224,7 +224,7 @@ public class SpawnSubmissionCoordinator {
         SessionRunConcurrencyGate.requireActiveParentRunForSpawn(parentRun);
 
         // PLAN-0464 T2.1: provenance comes from the 0463 invocation row plus the
-        // locked Chat domain, never from a Ledger root/item.
+        // locked Chat domain, never from an operation-record root/item.
         McpInvocationService.SpawnInvocationView invocation = requireSpawnInvocation(parentRunId, toolCallId);
         validateSpawnInvocation(parentRunId, invocation);
 
@@ -244,7 +244,7 @@ public class SpawnSubmissionCoordinator {
                 parentRun.getModel(), parentRun.getToolMode(), List.of(), Map.of());
 
         // The spawn idempotency key is the canonical tool call id: a stable
-        // execution-domain identity instead of a retired Ledger row id.
+        // execution-domain identity instead of a retired operation-record row id.
         String idempotencyKey = toolCallId;
         ChatRun existingSpawn = chatRunRepository
                 .findByUserIdAndIdempotencyKeyAndOrigin(parentRun.getUserId(), idempotencyKey,

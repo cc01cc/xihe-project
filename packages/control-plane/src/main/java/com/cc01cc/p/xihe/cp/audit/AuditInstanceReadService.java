@@ -21,14 +21,14 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * task-2182: read model for the instance audit ledger.
+ * task-2182: read model for the instance operation record.
  *
  * <p>It reads exactly {@code audit_logs} rows explicitly marked with instance scope and
  * {@code config_audit} rows at {@code layer='instance'}, never the four-domain
  * {@code v_audit_entries} view. Workspace foreign-key deletion cannot change an audit row's scope.</p>
  *
  * <p>Authorization is the controller's {@code cap:instance:admin} gate, not a SQL predicate: an
- * instance ledger belongs to the instance, not to an owner row. The service is read-only and does
+ * instance operation record belongs to the instance, not to an owner row. The service is read-only and does
  * not write any audit row for a refused request, so the refusal cannot reveal existence either.</p>
  *
  * <p><b>Redaction boundary.</b> {@code audit_logs.details} and {@code config_audit.old_value/
@@ -44,7 +44,7 @@ public class AuditInstanceReadService {
             + "request_id, layer, domain, config_key";
 
     /**
-     * The ledger is one relation over both sources; the exact filters stay on the view columns.
+     * The operation record is one relation over both sources; the exact filters stay on the view columns.
      * Config rows derive their filterable action/resourceType in the view (V291), so a query need
      * not special-case entry_type.
      */
@@ -55,7 +55,7 @@ public class AuditInstanceReadService {
     /**
      * Read-side-only credential scrub for older/externally written detail rows. The write-path
      * {@link AuditLogger#sanitize} already redacts bearer tokens and its sensitive assignments;
-     * the instance ledger additionally treats a bare {@code credential} or {@code key} assignment
+     * the instance operation record additionally treats a bare {@code credential} or {@code key} assignment
      * as secret material because a hand-written row can contain it.
      */
     private static final Pattern CREDENTIAL_OR_KEY_ASSIGNMENT = Pattern.compile(
@@ -157,7 +157,7 @@ public class AuditInstanceReadService {
 
     /**
      * Redact the free-text detail before it leaves CP. The stored row was already sanitized by
-     * {@link AuditLogger#sanitize} on the normal write path, but the ledger may also carry older or
+     * {@link AuditLogger#sanitize} on the normal write path, but the record may also carry older or
      * externally produced text, so the read side re-applies the same credential/bearer/assignment
      * patterns and then caps the length. A null/blank detail stays absent rather than "null" text.
      */

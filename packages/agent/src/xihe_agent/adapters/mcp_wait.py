@@ -350,7 +350,7 @@ def _result_text(result: Any) -> str:
     """fastmcp CallToolResult → LLM 可见文本（文本块拼接；无文本时退结构化内容/原始内容）。
 
     `is_error=True` 且文本未带 `Tool error:` 前缀时补前缀，保持与 CP/Runtime
-    台账同一约定（spec S5.1：下游结论透传，本跳未到界）。
+    操作记录同一约定（spec S5.1：下游结论透传，本跳未到界）。
     """
     blocks = getattr(result, "content", None) or []
     parts = [block.text for block in blocks if isinstance(block, _mcp_types.TextContent)]

@@ -19,7 +19,7 @@ import java.util.UUID;
  * {@link CalendarReminderDueService} in its own transaction. The service writes the shared
  * occurrence and the immutable fact before advancing {@code next_fire_at}; a failed event rolls
  * the whole row back. There is no executor, timeout, domain action, {@code firing} state or
- * {@code missed_count} action ledger here.</p>
+ * {@code missed_count} action record here.</p>
  */
 @Component
 public class ScheduledTaskScanService {

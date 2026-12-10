@@ -40,10 +40,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2182: the instance audit ledger over real HTTP and a real PostgreSQL schema.
+ * task-2182: the instance operation record over real HTTP and a real PostgreSQL schema.
  *
  * <p>It proves the three boundaries the card names: (1) non-admin is refused with the same
- * 403 for an empty or populated ledger, (2) the admin can read both {@code audit_logs} and
+ * 403 for an empty or populated record, (2) the admin can read both {@code audit_logs} and
  * {@code config_audit} rows while workspace-scoped rows stay out, and (3) action/resource/time
  * filters and pagination are applied in SQL. The fixture deliberately writes token-like text into
  * {@code audit_logs.details}; the response must not contain it.</p>
@@ -87,7 +87,7 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
     }
 
     @Test
-    void nonAdminIsRefusedWithTheSame403ForAnEmptyOrPopulatedLedger() {
+    void nonAdminIsRefusedWithTheSame403ForAnEmptyOrPopulatedRecord() {
         AuthResponse plain = register("plain");
 
         ResponseEntity<String> empty = exchange(plain.getAccessToken(), INSTANCE_AUDIT, null);
@@ -100,7 +100,7 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
         assertEquals("FORBIDDEN", problemCode(populated));
         assertEquals(empty.getBody() == null ? null : problemDetail(empty),
                 populated.getBody() == null ? null : problemDetail(populated),
-                "an empty and a populated ledger must answer with the same refusal");
+                "an empty and a populated record must answer with the same refusal");
     }
 
     @Test

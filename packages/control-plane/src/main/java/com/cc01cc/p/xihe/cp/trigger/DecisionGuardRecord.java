@@ -14,7 +14,7 @@ import java.util.List;
  */
 public final class DecisionGuardRecord {
 
-    /** Decision outcomes; only ALLOW/DENY may be ledgered as an actual decision. */
+    /** Decision outcomes; only ALLOW/DENY may be recorded as an actual decision. */
     public enum Outcome {
         ALLOW("allow"),
         DENY("deny"),
@@ -47,7 +47,7 @@ public final class DecisionGuardRecord {
         }
     }
 
-    /** Max display-safe reason length, matching the V274 ledger column. */
+    /** Max display-safe reason length, matching the V274 decision-record column. */
     public static final int MAX_REASON_LENGTH = 500;
     /** Max basis reference length; refs are identifiers, not prose. */
     public static final int MAX_BASIS_REF_LENGTH = 200;

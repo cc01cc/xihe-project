@@ -489,7 +489,7 @@ async def chat(request: Request):
                 context.runtime_state["systemToolWait"] = system_tool_wait
                 context.runtime_state["toolTimeouts"] = tool_timeouts
                 # PLAN-0635 M2: keep the raw rows for diagnostics/replay; charging happens just
-                # before the provider body is built (the ledger needs the window denominator).
+                # before the provider body is built (the budget pool needs the window denominator).
                 context.runtime_state["pathMentions"] = path_mentions
                 context.metadata.update(
                     {
@@ -501,7 +501,7 @@ async def chat(request: Request):
                         "branchId": context.branch_id,
                         # PLAN-0627 D27-21: the injection-budget denominator. Same
                         # resolver as the `usage` event below (one number feeds both the
-                        # ledger and the CP compaction gate); without it the ledger
+                        # budget pool and the CP compaction gate); without it the budget pool
                         # degrades to the absolute pool and the window clamp never engages.
                         "windowTokens": _model_window_tokens(request_config.model, config_snapshot),
                     }
@@ -695,9 +695,9 @@ async def chat(request: Request):
                 if skill_catalog_diagnostics["components"]:
                     context.runtime_state["skillCatalogDiagnostics"] = skill_catalog_diagnostics
                     # PLAN-0627 收尾③: the listing is charged through `charge_assembly` on the run
-                    # ledger (`context/injection_budget.py`), and this line is what makes the charge
+                    # budget pool (`context/injection_budget.py`), and this line is what makes the charge
                     # observable: `charged` alone is a renderer number, `usedTokens`/`poolTokens`
-                    # are the ledger's own reading next to the run id.
+                    # are the budget pool's own reading next to the run id.
                     skill_ledger = skill_catalog_diagnostics.get("ledger") or {}
                     logger.info(
                         "[LIFECYCLE] service=agent event=skill_catalog_charge requestId={} runId={}"

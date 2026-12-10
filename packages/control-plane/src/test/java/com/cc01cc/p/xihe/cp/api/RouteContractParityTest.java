@@ -270,7 +270,7 @@ class RouteContractParityTest extends AbstractReusableIntegrationTest {
         // so notExempt/classify stop consulting it — the gate goes silently blind to it (task-178
         // measured: three stale entries deleted, [bl320] byte-identical). Without this assertion the
         // only maintenance signal is somebody remembering to delete the entry, which is exactly the
-        // rot KNOWN_GAPS is protected from above. This is the mirrored guard: the extra side's ledger
+        // rot KNOWN_GAPS is protected from above. This is the mirrored guard: the extra side's record
         // must not rot either.
         Set<String> plannedHits = new TreeSet<>(intersectShapes(extra, PLANNED_APIS.keySet()));
         SortedSet<String> rottenPlanned = new TreeSet<>(difference(PLANNED_APIS.keySet(), plannedHits));

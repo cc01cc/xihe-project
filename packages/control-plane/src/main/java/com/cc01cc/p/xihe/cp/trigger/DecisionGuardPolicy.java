@@ -53,7 +53,7 @@ public final class DecisionGuardPolicy {
         }
     }
 
-    /** One evaluation: the decision plus the concrete reason code used for the ledger. */
+    /** One evaluation: the decision plus the concrete reason code used for the decision record. */
     public record Verdict(DecisionGuardRecord.Decision decision, String reasonCode) {
     }
 

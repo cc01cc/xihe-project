@@ -26,28 +26,28 @@ import java.util.regex.Pattern;
 
 /**
  * PLAN-0691 T2.2: creates and drops the physical indexes a plugin manifest declares, and keeps
- * {@code plugin_index_declarations} (spec/data-plane.md DP-3) as the ledger of what exists.
+ * {@code plugin_index_declarations} (spec/data-plane.md DP-3) as the index record of what exists.
  *
- * <h2>Why the ledger row is written after the DDL, not before</h2>
+ * <h2>Why the index record is written after the DDL, not before</h2>
  *
  * <p>LC-8 requires a failed install to roll back with no half index while still leaving a
- * {@code failed} ledger row. Those two demands pull in opposite directions on one row, and the naive
+ * {@code failed} index record. Those two demands pull in opposite directions on one row, and the naive
  * shape — insert {@code pending} in the install transaction, then rewrite the same row to
  * {@code failed} from a {@code REQUIRES_NEW} transaction — <b>self-deadlocks</b>: the install
  * transaction still holds the uncommitted row lock when the nested transaction tries to update the
  * same primary key.</p>
  *
  * <p>So the ordering is: run every {@code CREATE INDEX} first (PostgreSQL DDL is transactional, so a
- * later failure undoes them), then write the ledger rows as {@code applied} inside the install
+ * later failure undoes them), then write the index records as {@code applied} inside the install
  * transaction. On failure the install transaction has written <b>nothing</b> to this table, which is
  * what lets {@link #recordFailure} insert the {@code failed} rows from its own transaction without
  * contending for a lock — and the test asserts exactly that, including the absence of any
  * lock-timeout or deadlock error.</p>
  *
- * <h2>Refused declarations get an audit row, not a ledger row</h2>
+ * <h2>Refused declarations get an audit row, not an index record</h2>
  *
  * <p>A declaration the manifest grammar refuses (illegal segment, zero fields, more than four) is
- * rejected <b>before</b> any DDL, so it never acquires a physical identity: the ledger's primary key is
+ * rejected <b>before</b> any DDL, so it never acquires a physical identity: the index record's primary key is
  * {@code (binding_id, collection, index_name)} and its {@code fields} CHECK admits 1..4 entries, which
  * cannot even express a zero-field declaration. Writing an unapplied row for it would therefore either
  * fail the constraint or invent a second meaning for "row exists". The durable evidence of the refusal
@@ -61,7 +61,7 @@ import java.util.regex.Pattern;
  *       binding row must commit or roll back together (LC-8).</li>
  *   <li>{@code lock_timeout} 3 s / {@code statement_timeout} 5 s (QUOTA-13) are set with
  *       {@code SET LOCAL}, so they last exactly as long as the surrounding transaction and never
- *       leak into the pool connection. The ledger transaction does not inherit them (a fresh
+ *       leak into the pool connection. The index-record transaction does not inherit them (a fresh
  *       transaction re-defaults) and additionally resets {@code lock_timeout} explicitly, so a
  *       recovery write can never inherit a 3 s budget from a previous transaction on the same
  *       connection.</li>
@@ -100,11 +100,11 @@ public class PluginIndexDdlExecutor {
      * Creates (or rebuilds) every declared index for one binding and records it as {@code applied}.
      *
      * <p>Must run inside the install transaction: the caller's rollback is what removes the DDL, and
-     * the {@code failed} ledger rows are written from a separate transaction so they survive it.</p>
+     * the {@code failed} index records are written from a separate transaction so they survive it.</p>
      *
      * @return the physical index names that now exist, in declaration order
      * @throws CpApiException 422 {@code PLUGIN_MANIFEST_INVALID} when a declaration is not
-     *     manifest-legal — rejected before any DDL, audited as {@code result=rejected}, no ledger row
+     *     manifest-legal — rejected before any DDL, audited as {@code result=rejected}, no index record
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public List<String> applyForBinding(UUID bindingId, List<PluginIndexDeclaration> declarations,
@@ -156,13 +156,13 @@ public class PluginIndexDdlExecutor {
     }
 
     /**
-     * Drops the physical indexes of one binding and keeps its ledger rows (LC-6: the ledger survives
+     * Drops the physical indexes of one binding and keeps its index records (LC-6: the record survives
      * uninstall and purge).
      *
-     * <p>Names are recomputed from ledger rows only, so calling this twice — or after a crash between
+     * <p>Names are recomputed from index records only, so calling this twice — or after a crash between
      * the DDL and the commit — is a no-op rather than an error ({@code DROP INDEX IF EXISTS}).</p>
      *
-     * @return how many ledger rows were swept (not how many indexes existed)
+     * @return how many index records were swept (not how many indexes existed)
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public int dropForBinding(UUID bindingId) {
@@ -176,7 +176,7 @@ public class PluginIndexDdlExecutor {
             try {
                 name = PluginIndexNaming.physicalName(bindingId, row[0], row[1]);
             } catch (IllegalArgumentException e) {
-                // Only reachable if a ledger row was written outside this executor (the refuse path
+                // Only reachable if an index record was written outside this executor (the refuse path
                 // writes no rows): nothing can name that index, so the sweep cannot drop it. Keep the
                 // row — LC-6 — and surface the anomaly instead of silently reporting a clean sweep.
                 log.warn("skipping unrecomputable plugin index name binding={} collection={}"
@@ -203,7 +203,7 @@ public class PluginIndexDdlExecutor {
         if (existing != null) {
             // Same identity, different definition: an upgrade changed the fields, the uniqueness, or a
             // field's type. DP-3 keeps field types in the manifest only, so a type change cannot be
-            // seen in the ledger — the physical index definition is the evidence. CREATE INDEX IF NOT
+            // seen in the records — the physical index definition is the evidence. CREATE INDEX IF NOT
             // EXISTS would silently keep the stale cast, so the rebuild is explicit. Only the cast
             // types can differ physically; a string⇄date swap reaches the early return above because
             // its definition is identical (ruling C1: no rebuild, no rename).
@@ -216,8 +216,8 @@ public class PluginIndexDdlExecutor {
      * Whether the physical index under {@code name} still carries, <b>per field</b>, the cast that
      * field's declared type asks for.
      *
-     * <p>The ledger stores field <b>names only</b> (DP-3: the manifest is the single source of field
-     * types), so "did an upgrade change a type" cannot be answered from the ledger. The index
+     * <p>The index record stores field <b>names only</b> (DP-3: the manifest is the single source of field
+     * types), so "did an upgrade change a type" cannot be answered from the record. The index
      * definition can answer it for the <b>cast</b> types: PostgreSQL prints the cast we emitted
      * ({@code ::numeric}, {@code ::boolean}) right after each {@code (doc ->> 'f'::text)} element.
      * Comparing the <i>set</i> of casts would be too weak: an upgrade that swaps two fields' types
@@ -232,13 +232,13 @@ public class PluginIndexDdlExecutor {
      * (2026-11-08) therefore says that swap needs <b>no</b> rebuild and no rename: there is nothing
      * physical to change, the type's only effect is the write-side form check (which re-reads the
      * persisted manifest on every write), and adding a declaration snapshot to detect it would cost a
-     * migration while breaking the ledger-only name recomputation that uninstall relies on. What
+     * migration while breaking the record-only name recomputation that uninstall relies on. What
      * changes across that swap is the set of values the write path accepts: after
      * {@code string→date}, existing un-normalized values no longer satisfy the new invariant, so an
      * upgrade over data that is not already canonical must be refused, never silently re-normalized.</p>
      *
      * <p>A missing index, or an element absent from the definition, counts as "does not match": the
-     * ledger says applied but the physical object cannot be the declared one, and rebuilding is
+     * record says applied but the physical object cannot be the declared one, and rebuilding is
      * idempotent anyway.</p>
      */
     private boolean physicalExpressionMatches(String name, PluginIndexDeclaration declaration) {
@@ -438,8 +438,8 @@ public class PluginIndexDdlExecutor {
     }
 
     /**
-     * Records a refusal in its own transaction. No ledger row: see the class comment — a declaration
-     * that never reached DDL has no physical identity, and the ledger's {@code fields} CHECK could not
+     * Records a refusal in its own transaction. No index record: see the class comment — a declaration
+     * that never reached DDL has no physical identity, and the index record's {@code fields} CHECK could not
      * store a zero-field declaration anyway. Never throws, so the 422 reaches the caller unmasked.
      */
     private void recordRejection(UUID bindingId, List<PluginIndexDeclaration> rejected,
@@ -477,9 +477,9 @@ public class PluginIndexDdlExecutor {
     }
 
     /**
-     * One ledger row, read back to decide between "already applied" and "rebuild".
+     * One index record, read back to decide between "already applied" and "rebuild".
      *
-     * <p>{@code fields} is the ledger's own name list; the <b>types</b> are not stored there (DP-3),
+     * <p>{@code fields} is the index record's own name list; the <b>types</b> are not stored there (DP-3),
      * which is why the definition comparison in {@link #physicalExpressionMatches} is needed before
      * an install may skip the rebuild.</p>
      */

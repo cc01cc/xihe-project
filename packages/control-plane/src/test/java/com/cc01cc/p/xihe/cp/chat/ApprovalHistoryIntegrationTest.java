@@ -37,7 +37,7 @@ import static org.mockito.Mockito.doThrow;
 
 /**
  * PLAN-0464 T1.5: {@code approval_history} plus the single approval-domain
- * transaction that replaced the eight Operation-ledger write sites.
+ * transaction that replaced the eight operation-record write sites.
  */
 class ApprovalHistoryIntegrationTest extends AbstractIntegrationTest {
 

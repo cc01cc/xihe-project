@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0691 T2.2: the runtime index executor against real PostgreSQL 17 — DDL, ledger, audit, rollback
+ * PLAN-0691 T2.2: the runtime index executor against real PostgreSQL 17 — DDL, index record, audit, rollback
  * and cleanup, on the real migration output (no H2: expression + partial indexes are the whole point).
  *
  * <p>Transaction shape is the thing under test as much as the DDL. The executor demands
@@ -34,16 +34,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <ul>
  *   <li>apply → the physical index exists <i>and</i> {@code pg_get_indexdef} shows it is a partial
  *       expression index over {@code doc->>'field'}; a plain index would pass a name-only check.</li>
- *   <li>ledger → {@code state='applied'} plus {@code applied_at}, read back through JDBC, so "the
+ *   <li>index record → {@code state='applied'} plus {@code applied_at}, read back through JDBC, so "the
  *       executor says it wrote it" is not the evidence.</li>
  *   <li>the failure case → the install transaction is rolled back (a marker row inserted in the same
- *       transaction is gone, and no index exists), the {@code failed} ledger row <i>and</i> its audit
+ *       transaction is gone, and no index exists), the {@code failed} index record <i>and</i> its audit
  *       row survive, and the recorded error is not a lock timeout or deadlock — which is exactly the
- *       self-lock the ledger transaction exists to avoid.</li>
- *   <li>a declaration refused before any DDL → 422, no index, <i>no</i> ledger row, one
- *       {@code result=rejected} audit row: a refusal has no physical identity to ledger.</li>
- *   <li>cleanup → dropping twice is a no-op, the ledger rows stay (LC-6), and a second binding's index
- *       and ledger rows are untouched.</li>
+ *       self-lock the index-record transaction exists to avoid.</li>
+ *   <li>a declaration refused before any DDL → 422, no index, <i>no</i> index record, one
+ *       {@code result=rejected} audit row: a refusal has no physical identity to record.</li>
+ *   <li>cleanup → dropping twice is a no-op, the index records stay (LC-6), and a second binding's index
+ *       and index records are untouched.</li>
  * </ul>
  */
 class PluginRecordsIndexExecutorTest extends AbstractReusableIntegrationTest {
@@ -60,7 +60,7 @@ class PluginRecordsIndexExecutorTest extends AbstractReusableIntegrationTest {
     private PlatformTransactionManager transactionManager;
 
     @Test
-    void applyCreatesAPartialExpressionIndexAndMarksTheLedgerApplied() {
+    void applyCreatesAPartialExpressionIndexAndMarksTheIndexRecordApplied() {
         UUID bindingId = UUID.randomUUID();
         List<PluginIndexDeclaration> declarations = List.of(
                 new PluginIndexDeclaration(COLLECTION, "by_email", List.of(field("email")), true));
@@ -95,11 +95,11 @@ class PluginRecordsIndexExecutorTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * The recovery property the naming formula exists for: a ledger row alone is enough to recompute
+     * The recovery property the naming formula exists for: an index record alone is enough to recompute
      * the physical name, so a crashed install can be swept with {@code DROP INDEX IF EXISTS}.
      */
     @Test
-    void thePhysicalNameIsRecomputableFromTheLedgerRowAlone() {
+    void thePhysicalNameIsRecomputableFromTheIndexRecordAlone() {
         UUID bindingId = UUID.randomUUID();
         inTransaction(() -> executor.applyForBinding(bindingId,
                 List.of(new PluginIndexDeclaration(COLLECTION, "by_phone", List.of(field("phone")),
@@ -112,7 +112,7 @@ class PluginRecordsIndexExecutorTest extends AbstractReusableIntegrationTest {
         assertEquals(1, jdbc.queryForObject(
                 "SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname = ?",
                 Integer.class, recomputed),
-                "the name recomputed from the ledger row must be the index that actually exists");
+                "the name recomputed from the index record must be the index that actually exists");
     }
 
     /**
@@ -143,13 +143,13 @@ class PluginRecordsIndexExecutorTest extends AbstractReusableIntegrationTest {
                         + " WHERE binding_id = ? AND collection = ? AND index_name = ?",
                 (rs, rowNumber) -> List.of((String[]) rs.getArray(1).getArray()),
                 bindingId, COLLECTION, "by_contact").get(0),
-                "the ledger must describe the definition that is now in force");
+                "the index record must describe the definition that is now in force");
     }
 
     /**
-     * DP-3 keeps field <b>types</b> in the manifest only (the ledger stores names), so an upgrade that
+     * DP-3 keeps field <b>types</b> in the manifest only (the index record stores names), so an upgrade that
      * keeps a declaration's name, fields and uniqueness but changes one field's type is invisible to
-     * the ledger. The cast is the physical evidence: a {@code number} declaration must not silently
+     * the record. The cast is the physical evidence: a {@code number} declaration must not silently
      * keep the {@code text} expression, or the index would order {@code "10" < "9"}.
      */
     @Test
@@ -177,11 +177,11 @@ class PluginRecordsIndexExecutorTest extends AbstractReusableIntegrationTest {
                         + " WHERE binding_id = ? AND collection = ? AND index_name = ?",
                 (rs, rowNumber) -> List.of((String[]) rs.getArray(1).getArray()),
                 bindingId, COLLECTION, "by_age").get(0),
-                "the ledger keeps the names only (DP-3), unchanged by the type change");
+                "the index record keeps the names only (DP-3), unchanged by the type change");
     }
 
     /**
-     * Two fields <b>trading</b> types keeps the ledger, the field names and the multiset of casts
+     * Two fields <b>trading</b> types keeps the index record, the field names and the multiset of casts
      * identical — only which field carries which cast changes. A comparison over the set of casts
      * would accept the stale index; the executor compares per field, so this must rebuild.
      */
@@ -218,7 +218,7 @@ class PluginRecordsIndexExecutorTest extends AbstractReusableIntegrationTest {
                         + " AND index_name = ?",
                 (rs, rowNumber) -> List.of((String[]) rs.getArray(1).getArray()),
                 bindingId, COLLECTION, "by_pair").get(0),
-                "the ledger stores names only (DP-3), so the swap is invisible to it");
+                "the index record stores names only (DP-3), so the swap is invisible to it");
     }
 
     /**
@@ -318,12 +318,12 @@ class PluginRecordsIndexExecutorTest extends AbstractReusableIntegrationTest {
                         + " AND index_name = ?",
                 (rs, rowNumber) -> List.of((String[]) rs.getArray(1).getArray()),
                 bindingId, COLLECTION, "by_pair").get(0),
-                "the ledger (names only, DP-3) is unchanged by the swap");
+                "the index record (names only, DP-3) is unchanged by the swap");
     }
 
 
     @Test
-    void anIllegalDeclarationIsRefusedBeforeAnyDdlWithoutALedgerRow() {
+    void anIllegalDeclarationIsRefusedBeforeAnyDdlWithoutAnIndexRecord() {
         UUID bindingId = UUID.randomUUID();
         List<PluginIndexDeclaration> illegal = List.of(
                 new PluginIndexDeclaration(COLLECTION, "by_email", List.of(), false));
@@ -337,7 +337,7 @@ class PluginRecordsIndexExecutorTest extends AbstractReusableIntegrationTest {
         assertEquals(0, indexCount(bindingId), "no DDL may run for a refused declaration");
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM plugin_index_declarations"
                         + " WHERE binding_id = ?", Integer.class, bindingId),
-                "a refused declaration has no physical identity to ledger");
+                "a refused declaration has no physical identity to record");
         assertEquals(1, auditRows(bindingId, "result=rejected"),
                 "the refusal itself must be durably recorded, or the 422 leaves no trace");
         assertEquals(0, auditRows(bindingId, "result=applied"));
@@ -381,28 +381,28 @@ class PluginRecordsIndexExecutorTest extends AbstractReusableIntegrationTest {
         Map<String, Object> row = ledgerRow(bindingId, COLLECTION, "by_email");
         assertEquals("failed", row.get("state"));
         String error = String.valueOf(row.get("error"));
-        assertFalse(error.isBlank(), "the ledger row must carry the server's error");
+        assertFalse(error.isBlank(), "the index record must carry the server's error");
         assertEquals(1, auditRows(bindingId, "result=failed"),
                 "the failure must be audited durably, not only logged");
         assertEquals(0, auditRows(bindingId, "result=applied"));
 
-        // 3. the ledger write did not fight the install transaction for a lock: a self-deadlock or a
+        // 3. the index-record write did not fight the install transaction for a lock: a self-deadlock or a
         // 3s lock timeout here would mean the failure record was written while the install tx still
         // held the row lock, which is precisely the shape this design avoids.
         String lower = (error + " " + failure.getMessage()).toLowerCase(Locale.ROOT);
-        assertFalse(lower.contains("deadlock"), "the ledger write must not self-deadlock: " + error);
+        assertFalse(lower.contains("deadlock"), "the index-record write must not self-deadlock: " + error);
         assertFalse(lower.contains("lock timeout") || lower.contains("lock_timeout"),
-                "the ledger write must not inherit the 3s DDL lock budget: " + error);
+                "the index-record write must not inherit the 3s DDL lock budget: " + error);
         assertFalse(lower.contains("canceling statement due to statement timeout"),
-                "the ledger write must not inherit the 5s statement budget: " + error);
+                "the index-record write must not inherit the 5s statement budget: " + error);
     }
 
     /**
-     * Uninstall/cleanup path: drop is idempotent, keeps the ledger (LC-6), and never touches another
+     * Uninstall/cleanup path: drop is idempotent, keeps the index record (LC-6), and never touches another
      * binding's index — the predicate scoping is what makes "drop everything named like this" wrong.
      */
     @Test
-    void dropIsIdempotentKeepsTheLedgerAndLeavesOtherBindingsAlone() {
+    void dropIsIdempotentKeepsTheIndexRecordsAndLeavesOtherBindingsAlone() {
         UUID bindingId = UUID.randomUUID();
         UUID otherBinding = UUID.randomUUID();
         List<PluginIndexDeclaration> declarations = List.of(
@@ -419,16 +419,16 @@ class PluginRecordsIndexExecutorTest extends AbstractReusableIntegrationTest {
         assertEquals(2, indexCount(otherBinding),
                 "another binding's indexes must be untouched — the predicate is binding-scoped");
 
-        // Second sweep: no error, same count, ledger intact (LC-6: the ledger is not purged).
+        // Second sweep: no error, same count, index record intact (LC-6: the record is not purged).
         assertEquals(2, inTransaction(() -> executor.dropForBinding(bindingId)).intValue(),
                 "a retried cleanup must be a no-op, not an error");
         assertEquals(2, jdbc.queryForObject(
                 "SELECT count(*) FROM plugin_index_declarations WHERE binding_id = ?",
-                Integer.class, bindingId), "LC-6: the ledger survives the cleanup");
+                Integer.class, bindingId), "LC-6: the index record survives the cleanup");
         assertEquals(2, jdbc.queryForObject(
                 "SELECT count(*) FROM plugin_index_declarations WHERE binding_id = ? AND"
                         + " state = 'applied'", Integer.class, bindingId),
-                "the ledger still describes what was installed");
+                "the index record still describes what was installed");
         assertEquals(2, indexCount(otherBinding));
     }
 
@@ -468,7 +468,7 @@ class PluginRecordsIndexExecutorTest extends AbstractReusableIntegrationTest {
                 "SELECT collection, index_name, fields, unique_flag, state, applied_at, error"
                         + " FROM plugin_index_declarations WHERE binding_id = ? AND collection = ?"
                         + " AND index_name = ?", bindingId, collection, indexName);
-        assertFalse(rows.isEmpty(), "expected a ledger row for " + collection + "/" + indexName);
+        assertFalse(rows.isEmpty(), "expected an index record for " + collection + "/" + indexName);
         return rows.get(0);
     }
 

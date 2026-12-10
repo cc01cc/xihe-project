@@ -22,7 +22,7 @@ import java.util.Set;
  * {@code ->>} compares lexicographically and would order {@code "10" < "9"}). {@code date} keeps the
  * text form because a {@code timestamptz} cast is not indexable ({@code timestamptz_in} is
  * {@code STABLE}, so PostgreSQL refuses it) and the type is stored as a normalized fixed-width UTC
- * instant, which orders as text exactly as it orders in time. The ledger still stores <b>names
+ * instant, which orders as text exactly as it orders in time. The index record still stores <b>names
  * only</b> (DP-3: the manifest is the single source of field types), so {@link #fieldNames()} is the
  * persisted form and the type must be re-read from the manifest on every install. A type change is
  * therefore an index-definition change — {@code CREATE INDEX IF NOT EXISTS} would silently keep the

@@ -15,7 +15,7 @@ import java.util.UUID;
  *
  * <p>The admin route reports aggregate counts plus the configured limits; the self route reports
  * one principal's {@code workspaces / activeSessions / blobBytes / harnessImportBytes}. Both are
- * pure reads over authoritative tables, so no second usage ledger exists.</p>
+ * pure reads over authoritative tables, so no second usage record exists.</p>
  */
 @RestController
 @RequestMapping("/api/v1")

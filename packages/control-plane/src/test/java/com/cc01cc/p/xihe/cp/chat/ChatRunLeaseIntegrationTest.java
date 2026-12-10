@@ -338,7 +338,7 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
 
     /**
      * T2.6 + T2.4：Agent 不回音（本测试无 Agent）时取消仍自主收敛；Runtime 不可达
-     * 时账本落 `aborted`（spec S4 三分映射的"未确认"分支）。
+     * 时运行记录落 `aborted`（spec S4 三分映射的"未确认"分支）。
      */
     @Test
     void cancelConvergesWithoutAgentEchoAndFallsBackToAborted() {

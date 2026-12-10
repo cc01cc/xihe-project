@@ -308,7 +308,7 @@ class GrantPresetDataBackfillMigrationTest {
     }
 
     @Test
-    void v88SplitsDirectBySubjectWithAnAuditLedger() throws SQLException {
+    void v88SplitsDirectBySubjectWithAnAuditRecord() throws SQLException {
         assertEquals(0, scalarInt("SELECT count(*) FROM grants WHERE source = 'direct'"));
         assertEquals(1, scalarInt("SELECT count(*) FROM grants WHERE source = 'credential_binding' "
                 + "AND subject_type = 'agent_principal' AND subject_id = '" + principalDirectSubject + "'::uuid"),
@@ -322,7 +322,7 @@ class GrantPresetDataBackfillMigrationTest {
                 + "'authorization_direct_grant_retired' AND details::JSONB ->> 'subjectType' = 'user'"));
         assertTrue(scalarString("SELECT details FROM audit_logs WHERE action = "
                 + "'authorization_direct_grant_retired' AND details::JSONB ->> 'subjectType' = 'user' "
-                + "LIMIT 1").contains("permissions"), "the ledger keeps the retired atoms");
+                + "LIMIT 1").contains("permissions"), "the audit record keeps the retired atoms");
     }
 
     @Test

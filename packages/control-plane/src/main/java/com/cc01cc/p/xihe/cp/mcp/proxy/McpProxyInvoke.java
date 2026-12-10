@@ -359,8 +359,8 @@ public class McpProxyInvoke {
             }
         }
         // ALLOW：引擎已记 policy_check / policy_verdict；模式放行另有 policy_allowed_by_mode。
-        // PLAN-0328 T1.15：只为**实际派发**的调用构建安全 Verdict 快照（deny/未获批不落账本，
-        // 也不得凭空造 Verdict）；快照随后挂到该次派发的既有账本条目上。
+        // PLAN-0328 T1.15：只为**实际派发**的调用构建安全 Verdict 快照（deny/未获批不落操作记录，
+        // 也不得凭空造 Verdict）；快照随后挂到该次派发的既有记录条目上。
         // T1.7：会话指纹命中判为 reused=true（可审计），其余为 null（不适用）。
         ToolFaceRegistry.Face face = policy.faceOf(policyContext, policyToolName);
         // PLAN-0338：捕获改由 Run 终止触发（单次补拍）；派发前不再建立 checkpoint。

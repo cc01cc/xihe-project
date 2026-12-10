@@ -1,11 +1,11 @@
-"""PLAN-0627 收尾③: the skills listing is *booked* on the run ledger, not merely rendered.
+"""PLAN-0627 收尾③: the skills listing is *booked* on the run budget pool, not merely rendered.
 
 PLAN-0628 M1-②/③a shipped the renderer; the 0627 task board still carried "``charge_assembly``
 被 0628 真正调用" because nothing pinned the properties that make "charged" more than a number in a
 return value:
 
-1. the charge lands on the **run-scoped** ledger (``ledger_for_context``) and the reported token
-   count is the ledger's own number, so an operator can read ``used`` next to the cap;
+1. the charge lands on the **run-scoped** budget pool (``ledger_for_context``) and the reported token
+   count is the pool's own number, so an operator can read ``used`` next to the cap;
 2. the truncation sentence is *paid for before* the lines (D28-41) — "cut" and "told" are one event,
    including when the cut comes from the shared pool instead of the 1% skills cap;
 3. charging is not repeated if the seam renders twice in the same run (``try_charge`` is not
@@ -61,7 +61,7 @@ def _source(items: list[str]) -> dict[str, object]:
 
 
 class _RunContext:
-    """Minimal stand-in for the run context (only ``metadata`` is read by the ledger)."""
+    """Minimal stand-in for the run context (only ``metadata`` is read by the budget pool)."""
 
     def __init__(self, window_tokens: int = WINDOW, assembled_tokens: int = 0) -> None:
         self.metadata: dict[str, object] = {
@@ -70,8 +70,8 @@ class _RunContext:
         }
 
 
-def test_listing_is_booked_on_the_run_ledger() -> None:
-    """① Normal path: the reported charge is the ledger's number, not a local sum."""
+def test_listing_is_booked_on_the_run_budget_pool() -> None:
+    """① Normal path: the reported charge is the pool's number, not a local sum."""
     context = _RunContext()
     lines = _lines(5)
 
@@ -84,7 +84,7 @@ def test_listing_is_booked_on_the_run_ledger() -> None:
 
     assert content.startswith(HEADER)
     assert diagnostics["charged"] == expected > 0
-    # The estimate the renderer reports is the amount that actually reached the ledger …
+    # The estimate the renderer reports is the amount that actually reached the budget pool …
     assert ledger.by_source["skills"] == expected
     # … and an operator-visible snapshot carries it (what `event=skill_catalog_charge` logs).
     assert diagnostics["ledger"]["bySource"]["skills"] == expected
@@ -102,7 +102,7 @@ def test_over_budget_cut_keeps_the_sentence_and_has_paid_for_it() -> None:
     assert block.status == STATUS_TRUNCATED
     assert TRUNCATION_NOTE in block.content
     assert block.content.endswith(TRUNCATION_NOTE)
-    # Reserved, not appended for free: it has its own ledger entry …
+    # Reserved, not appended for free: it has its own budget-pool entry …
     assert TRUNCATION_NOTE_KEY in ledger.charged_keys("skills")
     assert ledger.by_source["skills"] == block.charged
     # … and that entry precedes the header, i.e. it was charged BEFORE the lines (D28-41). If the
@@ -151,11 +151,11 @@ def test_a_pool_driven_cut_still_pays_for_the_sentence() -> None:
     assert ledger.by_source["skills"] == block.charged
     assert ledger.used() <= ledger.limits.total
 
-def test_the_skill_id_suffix_does_not_change_the_ledger_key() -> None:
-    """task-258 / D-1277: the ``[skillId=<uuid>]`` suffix must not re-key the ledger.
+def test_the_skill_id_suffix_does_not_change_the_budget_pool_key() -> None:
+    """task-258 / D-1277: the ``[skillId=<uuid>]`` suffix must not re-key the budget pool.
 
     CP appends the suffix so the model can address ``skill_read`` by uuid (F-11). The suffix sits
-    *after* the name/description separator, so the ledger key — the display name in front of the
+    *after* the name/description separator, so the budget-pool key — the display name in front of the
     separator — is unchanged. If it changed, the same skill listed with and without a suffix would
     be booked twice in one run, quietly spending the shared pool.
     """
@@ -176,7 +176,7 @@ def test_the_skill_id_suffix_does_not_change_the_ledger_key() -> None:
     assert ledger_for_context(context).by_source["skills"] == charged_once
 
 
-def test_different_skill_names_still_get_different_ledger_keys() -> None:
+def test_different_skill_names_still_get_different_budget_pool_keys() -> None:
     """task-258: the guard above must not be satisfiable by a constant key.
 
     A ``_line_key`` that always returned the same string would pass the suffix test while making

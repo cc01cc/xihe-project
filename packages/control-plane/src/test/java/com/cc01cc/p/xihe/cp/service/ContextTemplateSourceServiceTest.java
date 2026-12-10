@@ -306,7 +306,7 @@ class ContextTemplateSourceServiceTest {
         ArgumentCaptor<SkillCatalogSourceService.Request> captor =
                 ArgumentCaptor.forClass(SkillCatalogSourceService.Request.class);
         verify(skillCatalog).resolve(captor.capture());
-        // CP hands over a COUNT; it must never hand over a token budget (that is the Agent's ledger).
+        // CP hands over a COUNT; it must never hand over a token budget (that is the Agent's budget pool).
         assertEquals(7, captor.getValue().maxSkills());
         assertTrue(!captor.getValue().includeDescriptions());
         assertEquals(SkillCatalogSourceService.SORT_BINDING, captor.getValue().sort());
@@ -333,7 +333,7 @@ class ContextTemplateSourceServiceTest {
                 "{\"maxSkills\":40,\"includeDescriptions\":true,\"sort\":\"binding\"}", frozen);
 
         // D-1277 (F-11): the rendered row ends with the [skillId=...] token (skill_read is
-        // uuid-only); the SUFFIX keeps the agent ledger's dedupe key (text before " — ") intact.
+        // uuid-only); the SUFFIX keeps the agent budget pool's dedupe key (text before " — ") intact.
         assertEquals(List.of("alpha — from the snapshot [skillId=" + frozenSkillId + "]"),
                 source.get("items"));
         assertEquals("ready", source.get("status"));

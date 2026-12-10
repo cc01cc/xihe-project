@@ -17,7 +17,7 @@ import java.util.UUID;
  * <p>It is the only path that can turn the 1911 seam from "always ask" into a delegated
  * decision. It reads the server-derived ask, delegates evaluation to the chat-side guard
  * through {@link DecisionGuardPort} (dependency inversion, so the two slices stay acyclic),
- * applies only an ALLOW/DENY the guard actually produced, and writes the ledger row after the
+ * applies only an ALLOW/DENY the guard actually produced, and writes the decision record after the
  * outcome is durable. Every other outcome — a missing/expired lease, an unparseable spec, a
  * deferral, a refused domain command, or any exception — settles as {@code decision:ask}: the
  * human stays answerable and no run/automation is created.</p>
@@ -72,8 +72,8 @@ public class GuardDecisionExecutor implements TriggerDecisionExecutor {
     }
 
     /**
-     * An exception during evaluation/applying must still leave a ledger trace: the user has a
-     * right to see that the guard abstained, and a ledger write failure stays a log warning.
+     * An exception during evaluation/applying must still leave a decision-record trace: the user has a
+     * right to see that the guard abstained, and a record write failure stays a log warning.
      */
     private void ledgerFailClosed(DecisionGuardAsk request, String failureType) {
         try {
@@ -114,7 +114,7 @@ public class GuardDecisionExecutor implements TriggerDecisionExecutor {
             applied = false;
         }
         if (!applied) {
-            // The domain refused (stale/expired/not found). Do NOT ledger an ALLOW that never
+            // The domain refused (stale/expired/not found). Do NOT record an ALLOW that never
             // took effect; record the abstention and leave the human answerable.
             ledger.append(request.guardPrincipalId(), request.representedUserId(),
                     request.subjectKind(), request.subjectId(),

@@ -22,7 +22,7 @@ import java.util.UUID;
  * / delete / cross-user, below confidence, or any failure. The rule lives once in
  * {@link DecisionGuardPolicy}; this class only supplies the server-derived facts.</p>
  *
- * <p>Per {@link ApprovalAnswerer}'s contract this class is side-effect free: the ledger row is
+ * <p>Per {@link ApprovalAnswerer}'s contract this class is side-effect free: the decision-record row is
  * written by the caller that applies the outcome. It also sits after {@link UserAnswerer}, so
  * the human stays first and the guard only speaks when the human answerer deferred.</p>
  */
@@ -58,7 +58,7 @@ public class DecisionGuardAnswerer implements ApprovalAnswerer {
     }
 
     /**
-     * The identity-carrying evaluation of the decision path. Pure: no audit and no ledger write
+     * The identity-carrying evaluation of the decision path. Pure: no audit and no decision-record write
      * here — the caller applies the outcome and records it (see {@code ApprovalAnswerer}).
      */
     public DecisionGuardRecord.Decision evaluate(DecisionGuardAsk ask) {

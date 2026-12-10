@@ -127,7 +127,7 @@ public class ChatRunLlmDispatchRecorder implements LlmDispatchRecorder {
      *
      * <ul>
      *   <li><b>judge</b> carries a session — the same {@code llm.usage} event the run path emits, so
-     *       the scan lands in the session ledger;</li>
+     *       the scan lands in the session record;</li>
      *   <li><b>probe</b> carries no session — there is no session row to attach to, so the scanned
      *       usage is surfaced on the audit log (readable, never silently dropped).</li>
      * </ul>

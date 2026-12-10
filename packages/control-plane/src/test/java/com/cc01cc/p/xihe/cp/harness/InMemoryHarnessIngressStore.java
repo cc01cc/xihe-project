@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Test-only ingress ledger that keeps the latest item per source session. */
+/** Test-only import record that keeps the latest item per source session. */
 final class InMemoryHarnessIngressStore implements HarnessIngressStore {
 
     private final Map<String, UUID> imports = new LinkedHashMap<>();

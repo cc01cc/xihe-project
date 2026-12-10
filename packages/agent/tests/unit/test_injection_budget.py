@@ -1,4 +1,4 @@
-"""PLAN-0627 D27-21/D27-22: injection budget ledger contract tests.
+"""PLAN-0627 D27-21/D27-22: injection budget pool contract tests.
 
 Five assertion groups required by the PLAN-0627 M1 task:
   1. allocation derivation (window / baseline / unknown-window fallback),
@@ -53,7 +53,7 @@ def test_limits_keep_invariant_on_tiny_window_and_large_baseline():
     assert exhausted.total == sum(exhausted.floors.values()) == 3_072
 
 
-def test_ledger_rejects_unknown_source_and_non_positive_charge():
+def test_budget_pool_rejects_unknown_source_and_non_positive_charge():
     ledger = InjectionLedger.create(128_000)
     with pytest.raises(ValueError, match="unknown injection source"):
         ledger.try_charge("conversation", "x", 10)
@@ -100,7 +100,7 @@ def test_assembly_keeps_floors_when_pool_is_tiny():
     )
     assert result.skills == () and result.skills_truncated
     assert result.memory == () and result.memory_truncated
-    # Nothing was forced through: the ledger stays consistent instead of over-charging.
+    # Nothing was forced through: the budget pool stays consistent instead of over-charging.
     assert ledger.used() == 0
     assert ledger.used() <= ledger.limits.total
 

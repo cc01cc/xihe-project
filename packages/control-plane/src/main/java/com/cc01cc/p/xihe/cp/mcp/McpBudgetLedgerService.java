@@ -225,7 +225,7 @@ public class McpBudgetLedgerService {
 
     /**
      * task-1866: the instance layer has no workspace anchor. It is still one row of the same
-     * ledger: the instance limit supplies configured/effective, and the window counter supplies
+     * budget pool: the instance limit supplies configured/effective, and the window counter supplies
      * used/remaining. No workspace, session or run layer is invented.
      */
     public McpBudgetTypes.Snapshot instanceSnapshot(String serverName) {

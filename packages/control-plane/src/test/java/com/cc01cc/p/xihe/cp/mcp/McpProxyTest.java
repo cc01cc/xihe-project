@@ -1503,7 +1503,7 @@ class McpProxyTest {
         verify(sseEmitterManager).send(eq("sess-1"), eq("tool_exec_denied"),
                 eq(Map.of("tool", "write_file", "reason", "authorization grant denied")));
         // §3.4 ② + the "grant 未命中" row of the audit table: the detail is a literal, not
-        // "some string" — a reader of the ledger uses it to tell this refusal from a policy deny.
+        // "some string" — a reader of the record uses it to tell this refusal from a policy deny.
         verify(auditLogger).record(eq("sess-1"), eq("write_file"),
                 eq("authorization_grant_denied"), eq("no matching grant or workspace membership"));
     }
@@ -1822,7 +1822,7 @@ class McpProxyTest {
                     internalAccessContext(TEST_WS_UUID, "u-1", "sess-1"));
 
             assertEquals(HttpStatus.OK, response.getStatusCode());
-            // The ledger lookup runs once for budget attribution and once for dispatch start;
+            // The record lookup runs once for budget attribution and once for dispatch start;
             // both are bookkeeping-only and must survive a missing invocation.
             verify(mcpInvocationService, org.mockito.Mockito.times(2))
                     .findAgentInvocation(anyString(), anyString());

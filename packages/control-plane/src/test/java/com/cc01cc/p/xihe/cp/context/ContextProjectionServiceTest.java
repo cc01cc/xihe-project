@@ -789,9 +789,9 @@ class ContextProjectionServiceTest extends AbstractH2Test {
     }
 
     @Test
-    void toolHistoryWriteOnceUnderRedeliveryWithoutLedgerInjection() {
-        // PLAN-0381 T3.4（m3-contract §3 + 机制账本）：同一轮工具事实在历史侧
-        // 重投只写一次；Operation Ledger 字段绝不注入模型历史（消息键白名单 =
+    void toolHistoryWriteOnceUnderRedeliveryWithoutRecordInjection() {
+        // PLAN-0381 T3.4（m3-contract §3 + 机制记录）：同一轮工具事实在历史侧
+        // 重投只写一次；操作记录字段绝不注入模型历史（消息键白名单 =
         // 注入防护）；runId/toolCallId 关联贯穿声明与结果。
         String sessionId = "aaaaab00-0000-0000-0000-000000000014";
         for (int delivery = 0; delivery < 2; delivery++) { // 第二次 = relay 重投
@@ -822,8 +822,8 @@ class ContextProjectionServiceTest extends AbstractH2Test {
         assertThat(messages.get(1).path("status").asText()).isEqualTo("completed");
 
         // 注入防护：消息顶层键 ⊆ 白名单（operation_id/itemId/requestId/source 等
-        // ledger 字段一旦出现即为跨机制注入）。PLAN-0416 T2.2 增加投影自有的
-        // sequence（事件来源序号，供精确 prune 定位），非 ledger 字段。
+        // 记录字段一旦出现即为跨机制注入）。PLAN-0416 T2.2 增加投影自有的
+        // sequence（事件来源序号，供精确 prune 定位），非记录字段。
         java.util.Set<String> allowed = java.util.Set.of(
                 "role", "content", "tool_calls", "tool_call_id", "tool_name", "status",
                 "truncated", "artifact_ref", "size_bytes", "error_code", "degraded",
@@ -831,7 +831,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
         for (JsonNode message : messages) {
             for (String key : message.propertyNames()) {
                 assertThat(allowed)
-                        .as("ledger/operation fields must never enter model history")
+                        .as("record/operation fields must never enter model history")
                         .contains(key);
             }
         }

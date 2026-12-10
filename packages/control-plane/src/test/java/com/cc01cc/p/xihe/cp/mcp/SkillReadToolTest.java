@@ -157,7 +157,7 @@ class SkillReadToolTest {
                 .thenReturn(new LineageInvocationService.ReservationDecision(
                         LineageInvocationService.DecisionKind.NOT_LINEAGED, null));
         mcpInvocationService = mock(McpInvocationService.class);
-        // The dispatch ledger is not what this class is about; every call settles as "no durable
+        // The dispatch record is not what this class is about; every call settles as "no durable
         // invocation row", which is the legacy non-lineaged shape.
         lenient().when(mcpInvocationService.findAgentInvocation(any(), any()))
                 .thenReturn(Optional.empty());

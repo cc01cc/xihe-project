@@ -18,7 +18,7 @@ import java.util.UUID;
  * task-1649: a workspace-level authoritative task.
  *
  * <p>This entity is deliberately separate from {@link TeamTask}. TeamTask remains the session-tree
- * advisory board; this row is the durable workspace ledger. Its lifecycle is CAS-guarded by
+ * advisory board; this row is the durable workspace task record. Its lifecycle is CAS-guarded by
  * {@code revision}; {@code blocked} is derived from unfinished {@code blockedBy} rows and is never
  * persisted as a fourth status.</p>
  */

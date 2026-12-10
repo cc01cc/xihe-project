@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       {@code plugin_records} rows are <b>still there</b> and the production entry point
  *       ({@code scheduledPurge()}, i.e. the configured seven-day grace) removes nothing of them. This
  *       is V6's first half; it excludes any grace-expiry behaviour (E2).</li>
- *   <li><b>E2 expiry reaps data, not audit or ledger</b> — with the rows aged past seven days the same
+ *   <li><b>E2 expiry reaps data, not audit or index record</b> — with the rows aged past seven days the same
  *       predicate removes both data rows, leaves {@code plugin_index_declarations} untouched
  *       (DP-3/LC-6), leaves the lifecycle audit rows readable, and writes exactly one
  *       {@code plugin.purge} entry (OBS-2) whose detail carries the counts. It excludes "does the
@@ -115,7 +115,7 @@ class PluginUninstallRetentionTest extends AbstractIntegrationTest {
     // ------------------------------------------------------------------ E2
 
     @Test
-    void expiredOrphansAreReapedButAuditAndLedgerStay() {
+    void expiredOrphansAreReapedButAuditAndIndexRecordStay() {
         drainOrphans();
         Fixture fixture = uninstalledPlugin();
         ageData(fixture.bindingId(), Instant.now().minus(8, ChronoUnit.DAYS));

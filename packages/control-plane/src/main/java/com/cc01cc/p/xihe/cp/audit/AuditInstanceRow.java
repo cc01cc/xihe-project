@@ -4,14 +4,14 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-2182: one row of the instance audit ledger, projected from
+ * task-2182: one row of the instance operation record, projected from
  * {@code v_instance_audit_entries}.
  *
  * <p>The view carries audit_logs and config_audit with the same column set so the list can be a
  * single paged SELECT. {@code details} / {@code oldValue} / {@code newValue} stay raw here; only
  * {@link AuditInstanceReadService} turns them into the wire whitelist. {@code actorUserId} and
  * {@code workspaceId} are nullable because audit_logs keeps both columns nullable: the instance
- * ledger includes instance-level rows that never had a workspace, and it never invents one.</p>
+ * operation record includes instance-level rows that never had a workspace, and it never invents one.</p>
  */
 public record AuditInstanceRow(
         String entryType,

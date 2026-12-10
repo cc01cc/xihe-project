@@ -227,7 +227,7 @@ public class ContextTemplateSourceService {
      * <p>A skill listing is subject-scoped, so the same {@code validBinding} guard the memory
      * component uses applies: an invalid session/workspace binding must not resolve anyone's library.
      * CP passes {@code maxSkills} (a count) and never a token number — the budget belongs to the
-     * Agent's ledger.</p>
+     * Agent's budget pool.</p>
      *
      * <p><b>PLAN-0628 M2a (D28-39): the Run's snapshot is the only read source.</b> When the Run was
      * admitted with a captured listing, this method renders from {@code chat_runs.skills_snapshot}

@@ -14,7 +14,7 @@ import java.util.UUID;
  * PLAN-0629 M1-4 (D29-20): the per-run memory injection snapshot handed to the Agent's system slot.
  *
  * <p>This is the CP half of the read path; the Agent half ({@code context/builder.py}) only renders
- * what arrives here and charges it against the run's single injection ledger. Splitting it this way
+ * what arrives here and charges it against the run's single injection budget pool. Splitting it this way
  * keeps the ordering/limit rule in one place (CP owns the data) and the budget in one place (Agent
  * owns {@code charge_assembly}).</p>
  *
@@ -26,7 +26,7 @@ import java.util.UUID;
  *
  * <p>Token estimate: {@code chars / 2}, deliberately the same conservative rule as the Agent's
  * {@code injection_budget.conservative_token_count} — the two sides must agree, or CP would hand over
- * more text than the ledger can charge and the Agent would have to drop it after the fact.</p>
+ * more text than the budget pool can charge and the Agent would have to drop it after the fact.</p>
  *
  * <p>Output is plain {@code Map}/{@code List}/scalars on purpose: 0633 C1 forbids a Jackson-2
  * {@code JsonNode} leaving a response/SSE/snapshot (Boot 4 serialises it as bean metadata).</p>
@@ -39,7 +39,7 @@ public class AgentMemoryInjectionService {
     /**
      * D27-22 fallback: the memory cap is {@code 4% * window} and this is the value used when the
      * window is unknown ({@code MEMORY_FALLBACK_CAP_TOKENS} in {@code context/injection_budget.py}).
-     * The floor is {@code 2% * window} and is enforced by the Agent ledger, not here.
+     * The floor is {@code 2% * window} and is enforced by the Agent budget pool, not here.
      */
     public static final int DEFAULT_MAX_TOKENS = 4_000;
     public static final int MAX_ENTRIES_UPPER = 500;
@@ -208,7 +208,7 @@ public class AgentMemoryInjectionService {
 
     /**
      * Same rule as {@code injection_budget.conservative_token_count}: pessimistic (char/2) so the
-     * Agent ledger never has to drop text CP already promised.
+     * Agent budget pool never has to drop text CP already promised.
      */
     public static int estimateTokens(String content) {
         if (content == null || content.isEmpty()) {
@@ -261,7 +261,7 @@ public class AgentMemoryInjectionService {
     /**
      * The wire shape of one injected memory row. Kept package-private and free of Spring state so
      * a unit test can pin the field names the Agent reads ({@code agent_memory.py} consumes
-     * {@code content}, and the ledger key is its hash).
+     * {@code content}, and the budget-pool key is its hash).
      */
     static Map<String, Object> entry(AgentMemory memory, InjectedContent injected, int tokens,
                                      List<Map<String, Object>> refs) {

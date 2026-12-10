@@ -325,7 +325,7 @@ pub(crate) async fn idle_reaper_loop(ctx: ReaperContext, ct: tokio_util::sync::C
                 }
 
                 // PLAN-0317 T2.9（决策 #14）：追偿未确认终止的执行；确认结束
-                // 后回调 CP 追加 item.terminated.late（账本不改终态）。
+                // 后回调 CP 追加 item.terminated.late（记录不改终态）。
                 for late in router.retry_unconfirmed_terminations().await {
                     report_late_termination(&cp_url, &api_token, &late).await;
                 }

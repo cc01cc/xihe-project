@@ -28,7 +28,7 @@ import static org.mockito.Mockito.when;
 /**
  * PLAN-0464 T2.2: the SSE-relay half of the MCP execution domain.
  *
- * <p>Replaces {@code LedgerToolRecorderTest}: the relay writes the invocation and
+ * <p>Replaces the retired tool-recorder test: the relay writes the invocation and
  * the {@code agent_tool} attempt only — no {@code operation_*} rows exist any
  * more, so the assertions are the execution-domain ones (open / start / finish,
  * source isolation, cancel guard, best-effort failures).</p>
@@ -168,7 +168,7 @@ class McpRelayToolRecorderTest {
     @Test
     void toolResult_completedStatusIgnoresAnErrorLookingBody() {
         // Authority check: once `status` is present it decides, so a body that merely *looks* like
-        // an error (e.g. a legacy relay or a tool echoing that text) cannot flip the ledger.
+        // an error (e.g. a legacy relay or a tool echoing that text) cannot flip the record.
         stubRunLookup("running");
         UUID invocationId = UUID.randomUUID();
         UUID attemptId = UUID.randomUUID();
@@ -185,7 +185,7 @@ class McpRelayToolRecorderTest {
 
     @Test
     void toolResult_legacyEventWithoutStatusKeepsTheTextPrefixFallback() {
-        // An Agent from before PLAN-0649 never sends `status`; the ledger must keep its old answer.
+        // An Agent from before PLAN-0649 never sends `status`; the record must keep its old answer.
         stubRunLookup("running");
         UUID failedInvocation = UUID.randomUUID();
         UUID failedAttempt = UUID.randomUUID();

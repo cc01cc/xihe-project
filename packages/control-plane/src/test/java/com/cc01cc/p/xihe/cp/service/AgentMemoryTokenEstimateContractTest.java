@@ -16,8 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * in the Agent runtime.
  *
  * <p>CP uses the estimate to decide how many memory entries fit into a component's {@code maxTokens};
- * the Agent's {@code context/injection_budget.py} uses the same number to charge the run ledger. If the
- * two drift, CP hands over more text than the ledger can pay for — the Agent would then have to drop
+ * the Agent's {@code context/injection_budget.py} uses the same number to charge the run budget pool. If the
+ * two drift, CP hands over more text than the pool can pay for — the Agent would then have to drop
  * text CP already promised, which is exactly the failure mode the design forbids.</p>
  *
  * <p>So the rule is pinned by a <b>shared fixture</b>, not by a comment:

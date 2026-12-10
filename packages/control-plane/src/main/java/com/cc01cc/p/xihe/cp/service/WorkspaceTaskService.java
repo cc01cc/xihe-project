@@ -35,7 +35,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1649: workspace-level task ledger and execution slices.
+ * task-1649: workspace-level task record and execution slices.
  *
  * <p>{@link #complete} is the only producer of the typed completion fact. It is returned to the
  * caller after the CAS; publishing belongs to the unified task-1693 event bus, never to a

@@ -165,7 +165,7 @@ class PluginManifestValidatorTest {
     /**
      * task-172 / PLAN-0691 §5.2: {@code storage.collections[].fields[]} carries
      * {@code {name, type}}, and the type reaches the index declaration from the collection — never
-     * from the index (DP-3: the ledger keeps names, the manifest is the single type source).
+     * from the index (DP-3: the index record keeps names, the manifest is the single type source).
      */
     @Test
     void collectionFieldsAcceptExactlyTheFourFrozenScalarTypes() throws Exception {

@@ -30,7 +30,7 @@ import java.util.TreeMap;
  *
  * <p>task-2090 makes every source, hash and cache entry root-scoped. The Run's frozen working root
  * is resolved once by {@link WorkingRootContextResolver}; continuation never re-reads Workspace or
- * Session defaults. Nested instructions are separate, tool-triggered additions on the Agent ledger.
+ * Session defaults. Nested instructions are separate, tool-triggered additions on the Agent budget pool.
  */
 @Service
 public class ContextSourceRefreshService {

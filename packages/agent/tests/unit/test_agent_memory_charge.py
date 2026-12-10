@@ -1,19 +1,19 @@
 """PLAN-0629 收尾（2026-11-04）：``agent_memory`` 计费幂等 —— 镜像 ``test_skill_catalog_charge.py``.
 
 The 0628 skills listing got these invariants in ``805dc9fd``; the memory twin (same seam, same
-ledger) lagged behind. This file pins the parity, five tests:
+budget pool) lagged behind. This file pins the parity, five tests:
 
-1. a first render books the charge on the **run-scoped** ledger, and the reported token count is
-   the ledger's own number (``bySource.memory``), never a locally summed estimate;
+1. a first render books the charge on the **run-scoped** budget pool, and the reported token count is
+   the pool's own number (``bySource.memory``), never a locally summed estimate;
 2. a second render **in the same run** does not spend the pool twice — same text, ``charged == 0``,
-   ledger untouched (``try_charge`` is not idempotent, so skipping booked keys is the caller's job);
-3. a **reordered** replay does not charge again — the ledger key is the content hash
+   budget pool untouched (``try_charge`` is not idempotent, so skipping booked keys is the caller's job);
+3. a **reordered** replay does not charge again — the budget-pool key is the content hash
    (``_entry_key``), not the positional index, so CP re-ordering between renders cannot mint new
    keys for the same rows;
 4. an **interrupted** render (the block is dropped, the seam re-enters) replays without double
-   charging. Scope note: the ledger is run-scoped and *never persisted*
+   charging. Scope note: the budget pool is run-scoped and *never persisted*
    (``injection_budget.InjectionLedger`` doc), so "replay" here means re-entry within one run —
-   a cross-process restart starts a new run with a new ledger and is out of scope by design;
+   a cross-process restart starts a new run with a new budget pool and is out of scope by design;
 5. a **pool-driven cut still pays for the sentence** (D28-41): when the shared pool is what stops
    the block, the truncation note is still reserved before the entries and still renders.
 """
@@ -65,7 +65,7 @@ def _source(entries: list[dict[str, Any]], *, status: str = "ready") -> dict[str
 
 
 class _RunContext:
-    """Minimal stand-in for the run context (only ``metadata`` is read by the ledger)."""
+    """Minimal stand-in for the run context (only ``metadata`` is read by the budget pool)."""
 
     def __init__(self, window_tokens: int = 128_000, assembled_tokens: int = 0) -> None:
         self.metadata: dict[str, object] = {
@@ -74,10 +74,10 @@ class _RunContext:
         }
 
 
-# ── 1. the charge lands on the run ledger, reported as the ledger's own number ────────────
+# ── 1. the charge lands on the run budget pool, reported as the pool's own number ─────────
 
 
-def test_first_render_books_the_charge_on_the_run_ledger() -> None:
+def test_first_render_books_the_charge_on_the_run_budget_pool() -> None:
     context = _RunContext()
     entries = _entries(3)
 
@@ -88,7 +88,7 @@ def test_first_render_books_the_charge_on_the_run_ledger() -> None:
     assert content  # the block rendered
     assert diagnostics["status"] == STATUS_READY
     assert diagnostics["charged"] > 0
-    # The reported number is the ledger reading, and diagnostics carry the operator snapshot
+    # The reported number is the budget-pool reading, and diagnostics carry the operator snapshot
     # (the 0628 twin shape) so a test never reaches into context.metadata to assert it.
     assert diagnostics["charged"] == diagnostics["ledger"]["bySource"]["memory"]
     assert diagnostics["ledger"]["bySource"]["memory"] == ledger.by_source["memory"]
@@ -102,7 +102,7 @@ def test_two_summaries_with_a_shared_prefix_keep_distinct_charge_keys() -> None:
     """task-1931: the wire carries bounded summaries, so the hash needs the row identity.
 
     Two long stored rows may share their first 512 characters. Hashing only the summary text
-    would merge them into one ledger key and admit the second row without charging it.
+    would merge them into one budget-pool key and admit the second row without charging it.
     """
     prefix = "x" * 512
     first = {
@@ -174,7 +174,7 @@ def test_a_reordered_replay_does_not_charge_again() -> None:
     assert len(ledger.charged_keys("memory")) == len(entries) + 1  # + HEADER_KEY
 
 
-# ── 4. interrupted render replays without double charging (run-scoped ledger) ─────────────
+# ── 4. interrupted render replays without double charging (run-scoped budget pool) ────────
 
 
 def test_replay_after_an_interrupted_render_does_not_double_charge() -> None:
@@ -190,8 +190,8 @@ def test_replay_after_an_interrupted_render_does_not_double_charge() -> None:
     assert replay.charged == 0
     assert replay.content == interrupted.content
     assert ledger.by_source["memory"] == interrupted.charged
-    # Scope (per InjectionLedger doc): the ledger is never persisted, so this invariant covers
-    # re-entry within one run. A cross-process restart is a new run with a new ledger — out of
+    # Scope (per InjectionLedger doc): the budget pool is never persisted, so this invariant covers
+    # re-entry within one run. A cross-process restart is a new run with a new budget pool — out of
     # scope for this fix, same as the 0628 skills twin.
 
 
@@ -212,7 +212,7 @@ def test_a_pool_driven_cut_still_pays_for_the_sentence() -> None:
     assert MEMORY_TRUNCATION_NOTE in block.content
     assert block.content.rstrip().endswith(MEMORY_TRUNCATION_NOTE)
     # The note is a real charge (reserved before the rows), and the reported number is the
-    # ledger delta — not a local re-sum of header + notes + rows.
+    # budget-pool delta — not a local re-sum of header + notes + rows.
     assert TRUNCATION_NOTE_KEY in ledger.charged_keys("memory")
     assert block.charged == ledger.by_source["memory"]
     assert 0 < block.charged <= ledger.limits.caps["memory"]

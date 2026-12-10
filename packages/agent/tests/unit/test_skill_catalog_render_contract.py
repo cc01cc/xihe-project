@@ -51,7 +51,7 @@ SLOT_KEY = "11111111-1111-4111-8111-111111111111"
 
 
 class _RunContext:
-    """Minimal stand-in for the run context (only ``metadata`` is read by the ledger)."""
+    """Minimal stand-in for the run context (only ``metadata`` is read by the budget pool)."""
 
     def __init__(self, window_tokens: int, assembled_tokens: int = 0) -> None:
         self.metadata: dict[str, object] = {
@@ -101,7 +101,7 @@ def test_the_model_visible_wording_is_pinned_by_the_shared_contract() -> None:
     )
     assert fixture["separator"] == NAME_SEPARATOR, (
         "the name/description separator drifted; the Agent splits each CP line on this exact"
-        " string to key its ledger"
+        " string to key its budget pool"
     )
 
 

@@ -1109,7 +1109,7 @@ class ApprovalServiceTest {
     }
 
     @Test
-    void recordPendingLedgerPreviewPreservesOriginalPayloadText() {
+    void recordPendingApprovalPreviewPreservesOriginalPayloadText() {
         when(runs.findById(UUID.fromString(TEST_RUN_ID))).thenReturn(Optional.of(runningRun()));
         when(approvals.findById(UUID.fromString(TEST_REQUEST_ID))).thenReturn(Optional.empty());
         HashMap<String, Object> payload = new HashMap<>(approvalPayload(TEST_SESSION));

@@ -892,7 +892,7 @@ class RunCheckpointServiceTest {
     }
 
     @Test
-    void revertHappyPathRecordsRolledBackLedgerAndAttemptCount() {
+    void revertHappyPathRecordsRolledBackOperationRecordAndAttemptCount() {
         seedCapturedRow();
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));

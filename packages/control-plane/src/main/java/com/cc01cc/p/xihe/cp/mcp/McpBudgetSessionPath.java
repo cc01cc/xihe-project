@@ -32,7 +32,7 @@ public final class McpBudgetSessionPath {
     }
 
     /**
-     * A workspace-scoped call has no session path, but the ledger row still needs an attributable,
+     * A workspace-scoped call has no session path, but the budget record still needs an attributable,
      * non-null {@code session_path} (V199 is NOT NULL + non-blank). The marker names the owning
      * workspace and is never parsed as a session id; the resolver only sees the empty node list.
      */

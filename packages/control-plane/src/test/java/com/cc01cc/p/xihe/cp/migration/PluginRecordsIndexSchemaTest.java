@@ -81,7 +81,7 @@ class PluginRecordsIndexSchemaTest {
                 "DP-2: (binding_id, collection, id) — the prefix is also what the purge sweep uses");
         assertEquals(List.of("binding_id", "collection", "index_name"),
                 primaryKey("plugin_index_declarations"),
-                "DP-3: one ledger row per (binding, collection, declaration)");
+                "DP-3: one index record per (binding, collection, declaration)");
     }
 
     @Test
@@ -114,7 +114,7 @@ class PluginRecordsIndexSchemaTest {
     }
 
     @Test
-    void aLedgerRowIsAcceptedOnlyWithAKnownStateAndBetweenOneAndFourFields() throws SQLException {
+    void anIndexRecordIsAcceptedOnlyWithAKnownStateAndBetweenOneAndFourFields() throws SQLException {
         UUID bindingId = UUID.randomUUID();
         execute("INSERT INTO plugin_index_declarations"
                         + " (binding_id, collection, index_name, fields, unique_flag, state, applied_at)"
@@ -160,7 +160,7 @@ class PluginRecordsIndexSchemaTest {
         assertEquals(0, foreignKeyCount("plugin_records"),
                 "DP-6a: a foreign key here would decide uninstall semantics in the wrong place");
         assertEquals(0, foreignKeyCount("plugin_index_declarations"),
-                "DP-6a: the ledger must survive uninstall too (LC-6)");
+                "DP-6a: the index record must survive uninstall too (LC-6)");
 
         // The behavioural half: a binding id that exists nowhere is accepted, i.e. there is no
         // dependency to violate — an orphan record is representable by design.

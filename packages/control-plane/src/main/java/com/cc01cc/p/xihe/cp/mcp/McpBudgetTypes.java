@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * task-1524 (DEV-018 §2-§3): wire-neutral value types shared by the MCP budget resolver, store
- * and ledger service. A null cap means "inherit the parent" and, at the instance layer, "no limit".
+ * and budget service. A null cap means "inherit the parent" and, at the instance layer, "no limit".
  */
 public final class McpBudgetTypes {
 

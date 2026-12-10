@@ -12,10 +12,10 @@ import java.util.UUID;
 import java.time.Instant;
 
 /**
- * task-1913: the append-only decision ledger.
+ * task-1913: the append-only decision record.
  *
  * <p>Rows are written for every delegated outcome (ALLOW, DENY and DEFER) so a user can always
- * see what the guard decided and refused. There is no update or delete path: the ledger is audit,
+ * see what the guard decided and refused. There is no update or delete path: the record is audit,
  * not state. {@code basisRefs} is stored as a JSON array of identifiers and never contains the
  * ask body.</p>
  */
@@ -105,7 +105,7 @@ public class DecisionLedgerStore {
                 .toList();
     }
 
-    /** One ledger row; {@code createdAt} is the append time of the decision. */
+    /** One decision-record row; {@code createdAt} is the append time of the decision. */
     public record LedgerRow(
             UUID id,
             UUID principalId,

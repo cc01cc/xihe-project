@@ -56,7 +56,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * PLAN-0407 T2.9 / V10：kind 传播差集成（真实 PostgreSQL），联测 PLAN-0409。
  *
  * <p><b>今天就能断言的</b>：sessions.kind CHECK 语义（V40）、停 spawn 链式停子 /
- * 停 fork 不停 fork 侧（本类经公开 cancel 端点路径）、fork child 终态不聚合父账本
+ * 停 fork 不停 fork 侧（本类经公开 cancel 端点路径）、fork child 终态不聚合父运行记录
  * （{@code ChatRunTerminalService.lockParentLink} 的 kind 门）、权限祖先路径只沿
  * kind=spawn / fork 为新 root（{@code GrantPrincipalPathResolver} 直连断言，spec §3.2）。
  *

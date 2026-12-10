@@ -28,7 +28,7 @@ Injection point: the tool result **tail**, outside the untrusted tool-output
 envelope (``tool_adapter.py`` concatenation seam). The durable ``tool.result``
 payload keeps the tool's own output only — injection text is model-wire only.
 
-Budget: everything here charges the run-scoped ledger from
+Budget: everything here charges the run-scoped budget pool from
 ``context/injection_budget.py`` (D27-22); there is no second budget in this
 module. Admission runs nearest -> root and rendering runs root -> nearest; the
 workspace-root file never enters the chain because the eager L1 source already
@@ -48,7 +48,7 @@ from xihe_agent.context.injection_budget import (
     charge_nested_for_touch,
 )
 
-#: Run-scoped ledger key on ``AgentContext.metadata`` (never persisted).
+#: Run-scoped budget-pool key on ``AgentContext.metadata`` (never persisted).
 INJECTION_LEDGER_KEY = "injectionLedger"
 
 #: Tools whose result tail receives path-local rules (D27-16 narrowing: read/list
@@ -119,10 +119,10 @@ def render_nested_blocks(entries: Sequence[tuple[str, str]]) -> str:
 
 
 def ledger_for_context(context: Any) -> InjectionLedger:
-    """Return the run-scoped ledger, creating it from the run's window facts.
+    """Return the run-scoped budget pool, creating it from the run's window facts.
 
     ``windowTokens`` (D27-21 denominator) and ``assembledTokens`` (baseline) are
-    optional run metadata; when absent the ledger degrades to the absolute caps,
+    optional run metadata; when absent the budget pool degrades to the absolute caps,
     which is a legal configuration (small/unknown window).
     """
     metadata = context.metadata
@@ -137,7 +137,7 @@ def ledger_for_context(context: Any) -> InjectionLedger:
 
 
 def entries_from_resolution(payload: dict[str, Any]) -> list[NestedEntry]:
-    """Project a CP resolve payload into ledger entries (drops malformed rows)."""
+    """Project a CP resolve payload into budget-pool entries (drops malformed rows)."""
     raw_entries = payload.get("entries")
     if not isinstance(raw_entries, list):
         return []
@@ -168,7 +168,7 @@ async def resolve_and_render(
     root_id: str | None = None,
     run_id: str | None = None,
 ) -> str:
-    """Resolve the chain through CP, charge the ledger and render the block.
+    """Resolve the chain through CP, charge the budget pool and render the block.
 
     Returns an empty string on any non-injectable outcome (unrelated tool, unsafe
     path, policy skip, transport failure, empty chain, exhausted budget): nested

@@ -135,7 +135,7 @@ class SkillCatalogRenderFixtureTest {
             }
 
             // A rendered description must be joined by the pinned separator, never by an ad-hoc
-            // dash: the Agent splits each line on exactly this string to build its ledger keys.
+            // dash: the Agent splits each line on exactly this string to build its budget-pool keys.
             // `descriptionRendered` (PLAN-0628 M3b-②) lets a case state what a DIRTY stored
             // description must render as — the expectation is written by hand in the fixture, so
             // this check restates the contract instead of re-deriving it from the renderer.

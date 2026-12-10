@@ -294,7 +294,7 @@ public class McpProxyAttempt {
         }
     }
 
-    /** The durable invocation id keys the budget ledger; a call without one gets a fresh id. */
+    /** The durable invocation id keys the budget pool; a call without one gets a fresh id. */
     public UUID budgetOperationItemId(String body, HttpHeaders headers) {
         String toolCallId = support.canonicalToolCallId(headers, body);
         if (toolCallId != null) {

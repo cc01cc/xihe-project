@@ -35,10 +35,10 @@ import static org.mockito.Mockito.when;
  * the real fan-out writes a {@code decision} delivery, the decision worker claims it (the
  * automation round must not), the real {@link GuardDecisionExecutor} reads the grant/profile
  * rows, the real {@link com.cc01cc.p.xihe.cp.chat.DecisionGuardBridge} calls the real
- * {@link ApprovalService#decide}, and the ledger is appended only after the command applied.</p>
+ * {@link ApprovalService#decide}, and the decision record is appended only after the command applied.</p>
  *
  * <p>Only {@link ApprovalAgentClient} is stubbed: it would call the separate Agent process. A
- * "no grant" run pins that the command is never called and the ledger records a DEFER.</p>
+ * "no grant" run pins that the command is never called and the decision record shows a DEFER.</p>
  */
 class GuardDecisionFullChainTest extends AbstractIntegrationTest {
 
@@ -108,7 +108,7 @@ class GuardDecisionFullChainTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void aDelegatedDecisionRunsTheRealBeansAndLandsOneLedgerRow() {
+    void aDelegatedDecisionRunsTheRealBeansAndLandsOneDecisionRecordRow() {
         UUID requestId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO approval_requests (
@@ -143,7 +143,7 @@ class GuardDecisionFullChainTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void withoutAGrantTheCommandIsNeverCalledAndTheLedgerRecordsDefer() {
+    void withoutAGrantTheCommandIsNeverCalledAndTheDecisionRecordShowsDefer() {
         UUID requestId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO approval_requests (

@@ -1633,7 +1633,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void chat_toolEventsCreateLedgerItemAndAgentAttempt() throws IOException, InterruptedException {
+    void chat_toolEventsCreateOperationRecordAndAgentAttempt() throws IOException, InterruptedException {
         String toolCallId = UUID.randomUUID().toString();
         String sseBody = "event: tool_call\ndata: {\"type\":\"tool_call\",\"tool\":\"read_file\",\"arguments\":{\"path\":\"README.md\"},\"run_id\":\""
                 + toolCallId + "\"}\n\n"

@@ -5,8 +5,8 @@
 --     `ddl-auto=create-drop` from the JPA entities, so a table that exists only in a migration file
 --     cannot appear there;
 --   * plugin_records and plugin_index_declarations are exactly that: raw-JDBC tables introduced by
---     V142 with deliberately no entity (DP-3's ledger is written by the index DDL executor, not JPA);
---   * `PluginBindingService.delete` -> `dropForBinding` SELECTs the ledger on every binding delete,
+--     V142 with deliberately no entity (DP-3's index record is written by the index DDL executor, not JPA);
+--   * `PluginBindingService.delete` -> `dropForBinding` SELECTs the index record on every binding delete,
 --     so without this shim every H2 test that deletes a binding answers 500.
 --
 -- CONSTRAINT ON THIS FILE: `spring.sql.init.mode=always` plus deferred datasource initialization run
@@ -293,7 +293,7 @@ MERGE INTO config_keys (
     FALSE
 );
 
--- V224 trigger foundation: trigger_events has no JPA entity (raw-JDBC append-only ledger), so
+-- V224 trigger foundation: trigger_events has no JPA entity (raw-JDBC append-only operation record), so
 -- create-drop cannot produce it. ChatRunTerminalService now publishes the chat.run.terminal event
 -- on every terminal transition, including the H2 lane's run-token revocation test. H2 has JSON but
 -- no jsonb type; the domain keeps the production `?::jsonb` cast parseable while the table remains
@@ -325,7 +325,7 @@ CREATE TABLE IF NOT EXISTS trigger_events (
     CONSTRAINT uq_trigger_events_key UNIQUE (event_key)
 );
 
--- V224 delivery ledger: also a raw-JDBC table with no JPA entity. TriggerAdviceService sweeps it
+-- V224 delivery record: also a raw-JDBC table with no JPA entity. TriggerAdviceService sweeps it
 -- on a schedule, so its absence surfaces as a repeating BadSqlGrammarException and, on the MCP
 -- materialization path, as a 500 for unrelated tool calls.
 CREATE TABLE IF NOT EXISTS trigger_deliveries (
@@ -348,7 +348,7 @@ CREATE TABLE IF NOT EXISTS trigger_deliveries (
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
 
--- V199 MCP budget ledger: raw-JDBC tables with no JPA entity. The reserve path reads the
+-- V199 MCP budget pool: raw-JDBC tables with no JPA entity. The reserve path reads the
 -- instance limits and caps before forwarding any user file tool, so their absence is a 500 on
 -- /api/v1/mcp rather than a missing-feature warning.
 CREATE TABLE IF NOT EXISTS mcp_budget_instance_limits (

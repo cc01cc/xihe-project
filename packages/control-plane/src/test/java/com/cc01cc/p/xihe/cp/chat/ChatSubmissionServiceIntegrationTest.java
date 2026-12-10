@@ -268,8 +268,8 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     /** A direct-user MCP Session is not implicitly adopted as an Agent responder by persistence. */
     @Test
     void userDirectInvocationSessionKeepsTheRunUnattributed() {
-        User user = userRepository.save(new User("chat-user-ledger-" + UUID.randomUUID() + "@test.com", "hash", "User ledger test"));
-        Workspace workspace = workspaceFixture.createOwnedWorkspace("User Ledger Workspace", user.getId().toString());
+        User user = userRepository.save(new User("chat-user-record-" + UUID.randomUUID() + "@test.com", "hash", "User record test"));
+        Workspace workspace = workspaceFixture.createOwnedWorkspace("User Record Workspace", user.getId().toString());
         Session session = saveEmptySession(user, workspace, "User direct operation");
         McpInvocation invocation = new McpInvocation();
         invocation.setId(UUID.randomUUID());

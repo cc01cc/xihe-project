@@ -120,7 +120,7 @@ public class HumanSubjectSummaryService {
     }
 
     /**
-     * The ledger has no workspace column. The workspace is derived from the approval or question
+     * The decision record has no workspace column. The workspace is derived from the approval or question
      * row named by {@code subject_id}; an unreadable/unscoped subject is not counted here.
      */
     private DecisionCounts decisions(UUID workspaceId, UUID subjectUserId) {

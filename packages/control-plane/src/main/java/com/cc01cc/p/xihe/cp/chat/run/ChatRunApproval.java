@@ -32,7 +32,7 @@ class ChatRunApproval {
             c.providerRequestFingerprintRecorder.recordFirstDispatch(c.diagnostics.asMap(parsedPayload), runId);
         }
         // PLAN-0464 T2.2：Agent 侧工具事实记账只剩执行域（invocation + agent_tool
-        // attempt）；LedgerToolRecorder 及其 operation_* 写入已随本计划删除。
+        // attempt）；旧工具记录器及其 operation_* 写入已随本计划删除。
         c.mcpRelayToolRecorder.record(eventName, c.diagnostics.asMap(parsedPayload), runId, requestId, runState);
         if ("approval_request".equals(eventName)) {
             ChatApproval storedApproval = c.approvalService.recordPending(

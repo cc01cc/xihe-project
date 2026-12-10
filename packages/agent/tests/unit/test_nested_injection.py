@@ -5,7 +5,7 @@ Assertion groups required by the M1 task:
   * reserved-tag neutralization keeps the text auditable (escape, never delete),
   * admission nearest -> root / rendering root -> nearest, root file never injected,
   * injection text never reaches the durable tool result stream,
-  * budget accounting goes through the shared ledger (no second budget).
+  * budget accounting goes through the shared budget pool (no second budget).
 """
 
 import pytest
@@ -249,7 +249,7 @@ async def test_injection_never_appears_in_the_durable_tool_result_stream():
     assert "untrusted-repo-instructions" not in durable_preview
 
 
-def test_ledger_is_created_once_per_run_from_window_metadata():
+def test_budget_pool_is_created_once_per_run_from_window_metadata():
     context = AgentContext.empty("session-1")
     context.metadata["windowTokens"] = 128_000
     context.metadata["assembledTokens"] = 20_000

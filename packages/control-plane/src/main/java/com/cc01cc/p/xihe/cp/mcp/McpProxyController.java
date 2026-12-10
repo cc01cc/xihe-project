@@ -690,7 +690,7 @@ public class McpProxyController extends McpProxyControllerRules {
     /**
      * PLAN-0463: dispatch tracking is owned by the MCP execution domain.
      * {@code invocationId}/{@code dispatchAttemptId} are null when the invocation
-     * or attempt could not be recorded; there is no Ledger fallback.
+     * or attempt could not be recorded; there is no operation-record fallback.
      */
 
     ResponseEntity<String> forwardRemoteToRuntime(

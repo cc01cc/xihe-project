@@ -2,7 +2,7 @@
 
 CP (``AgentMemoryInjectionService.estimateTokens``) decides how many memory entries fit into a
 component's ``maxTokens``; this package's ``context/injection_budget.conservative_token_count`` decides
-how much the run ledger charges. If the two drift, CP hands over more text than the ledger can pay for.
+how much the run budget pool charges. If the two drift, CP hands over more text than the pool can pay for.
 
 The rule is pinned by a shared fixture — ``spec/fixtures/memory-token-estimate.json`` — which is also
 read by CP's ``AgentMemoryTokenEstimateContractTest``. Adding a case there makes both suites assert it.

@@ -17,7 +17,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1524 (DEV-018 §2.3/§3.2): the SQL surface of the MCP budget ledger.
+ * task-1524 (DEV-018 §2.3/§3.2): the SQL surface of the MCP budget pool.
  *
  * <p>The conditional UPDATE is the concurrency primitive: the cap test and the increment happen
  * in one statement, so a zero row count means "this layer is at its cap" and the caller rolls the

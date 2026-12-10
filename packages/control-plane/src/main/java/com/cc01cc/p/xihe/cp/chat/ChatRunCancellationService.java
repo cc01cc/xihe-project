@@ -411,7 +411,7 @@ public class ChatRunCancellationService {
      *
      * <p>对每个仍在途的 CP→Runtime 转发：按 execution-domain 的 {@code toolCallId}
      * 调 Runtime 取消端点（PLAN-0464 后关联源是 {@code mcp_invocations}，不再读
-     * Ledger item/attempt）。最后把 run 收敛为 {@code cancelled}——成功/失败路径的
+     * 操作记录 item/attempt）。最后把 run 收敛为 {@code cancelled}——成功/失败路径的
      * 转换期望集不含 {@code cancelling}，因此不会被回音路径覆盖；run 终态事务负责
      * history、waiting link 与仍滞留 {@code active} 的 invocation 对账。</p>
      */

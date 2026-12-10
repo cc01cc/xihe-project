@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Durable ingress ledger for one harness import run.
+ * Durable import record for one harness import run.
  *
  * <p>This is the XH-owned access layer, not a projection domain. It records
  * the job, per-session detection and outcome so an unsupported or unverified
@@ -27,7 +27,7 @@ public interface HarnessIngressStore {
      * Latest per-session detection/outcome rows for the browse face. These rows
      * explain {@code metadata_only}, {@code unverified} and failed imports even
      * when no normalized session row exists. Defaults to empty for stores that
-     * do not persist the ingress ledger.
+     * do not persist the import record.
      */
     default List<ItemView> listRecentItems(
             UUID workspaceId, String viewerPrincipalId, int limit) {

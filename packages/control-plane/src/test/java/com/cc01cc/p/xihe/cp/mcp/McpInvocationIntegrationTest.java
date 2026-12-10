@@ -158,7 +158,7 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void lineageLedgerReservesBeforeReplayAndExposesOnlyBoundedIds() {
+    void lineageRecordReservesBeforeReplayAndExposesOnlyBoundedIds() {
         String firstToolCallId = UUID.randomUUID().toString();
         String originId = "provider-call-opaque-1";
         String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
@@ -379,7 +379,7 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void continuationEligibilityRejectsLedgerRowAfterMcpInvocationIsDeleted() {
+    void continuationEligibilityRejectsRecordRowAfterMcpInvocationIsDeleted() {
         LineageMutationFixture fixture = completeLineageMutation();
 
         deleteMcpInvocation(fixture.mcpInvocationId());
@@ -388,12 +388,12 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
                 SELECT count(*) FROM agent_lineage_invocations
                  WHERE lineage_id = ? AND originating_tool_call_id = ? AND mcp_invocation_id IS NULL
                 """, Integer.class, UUID.fromString(fixture.lineageId()), fixture.originatingToolCallId()),
-                "V74's FK must null the missing invocation reference rather than erase the ledger row");
+                "V74's FK must null the missing invocation reference rather than erase the record row");
         assertContinuationRejected(fixture);
     }
 
     @Test
-    void continuationEligibilityRejectsLedgerIdPointingAtAnotherLineageInvocation() {
+    void continuationEligibilityRejectsRecordIdPointingAtAnotherLineageInvocation() {
         LineageMutationFixture fixture = completeLineageMutation();
         createLineageChild(fixture.lineage());
         String childToolCallId = UUID.randomUUID().toString();
@@ -442,7 +442,7 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void continuationEligibilityRejectsDuplicateLedgerReferencesToOneMcpInvocation() {
+    void continuationEligibilityRejectsDuplicateRecordReferencesToOneMcpInvocation() {
         LineageMutationFixture fixture = completeLineageMutation();
         jdbc.update("""
                 INSERT INTO agent_lineage_invocations
@@ -712,7 +712,7 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
     /**
      * PLAN-0464 T2.2: the relay now records only the MCP execution domain —
  side of the former dual write is gone with
-     * LedgerToolRecorder.
+     * the operation-record recorder.
      */
     @Test
     void relayRecordsOnlyTheMcpExecutionDomainForTheSameCall() {

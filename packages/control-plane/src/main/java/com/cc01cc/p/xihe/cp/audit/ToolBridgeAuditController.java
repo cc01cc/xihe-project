@@ -25,7 +25,7 @@ import java.util.UUID;
 
 /**
  * task-2235: the Agent-side tool bridge reports its own search/call/refuse facts into the
- * existing audit ledger. The target tool execution still writes the ordinary
+ * existing operation record. The target tool execution still writes the ordinary
  * {@code mcp_invocation} row; this controller deliberately does not duplicate that success.
  *
  * <p>The caller is a per-run credential. The run in the path is the actor: session, workspace and
