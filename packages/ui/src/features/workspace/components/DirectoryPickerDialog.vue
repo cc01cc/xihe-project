@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { api, ApiError } from "../../../composables/api";
 import { logger } from "../../../lib/logger";
+import { causeErrorToastText } from "../../../lib/errorMessages";
 import { validateField } from "../../../lib/formValidation";
 import Dialog from "../../../components/ui/dialog/Dialog.vue";
 import DialogContent from "../../../components/ui/dialog/DialogContent.vue";
@@ -102,11 +103,7 @@ function parentPath(path: string): string {
 }
 
 function readReason(cause: unknown): string {
-    if (cause instanceof ApiError) {
-        if (cause.problem.code === "RUNTIME_UNAVAILABLE") return t("workspace.runtimeUnavailable");
-        return cause.problem.detail || cause.message;
-    }
-    return cause instanceof Error ? cause.message : t("workspace.sourceReadFailed");
+    return causeErrorToastText(t, cause, t("workspace.sourceReadFailed"));
 }
 
 function sourcePathMessage(reason: SourcePathError): string {

@@ -14,6 +14,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
@@ -22,6 +23,23 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class RuntimeOutboundClientsTest {
+
+    @Test
+    void sourceDirectoryPreservesRuntimeBadRequest() {
+        RestClient.Builder builder = new TestRestClient().restClientBuilder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("http://runtime/internal/v1/runtime/source-directory"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                        .body("{\"code\":\"INVALID_REQUEST\",\"detail\":\"source path is not readable\"}"));
+        RuntimeWorkspaceImportClient client = new RuntimeWorkspaceImportClient(
+                builder.build(), new tools.jackson.databind.ObjectMapper(), "http://runtime", "service-secret");
+        var error = assertThrows(com.cc01cc.p.xihe.cp.config.CpApiException.class,
+                () -> client.listSourceDirectory("C:/missing"));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+        assertEquals("INVALID_REQUEST", error.getCode());
+        assertEquals("source path is not readable", error.getMessage());
+        server.verify();
+    }
 
     @Test
     void fileClientReadsWritesAndDeletesWithOriginalHeadersAndBodies() {

@@ -3,14 +3,17 @@ package com.cc01cc.p.xihe.cp.runtime;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import com.cc01cc.p.xihe.cp.entity.WorkspaceImport;
+import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -70,7 +73,35 @@ public class RuntimeWorkspaceImportClient {
     }
 
     public Optional<Map<String, Object>> listSourceDirectory(String path) {
-        return post("/internal/v1/runtime/source-directory", Map.of("path", path));
+        try {
+            return Optional.ofNullable(restClient.post()
+                    .uri(runtimeUrl + "/internal/v1/runtime/source-directory")
+                    .headers(requestHeaders -> requestHeaders.addAll(headers()))
+                    .body(Map.of("path", path))
+                    .retrieve()
+                    .toEntity(new ParameterizedTypeReference<Map<String, Object>>() { })
+                    .getBody());
+        } catch (RestClientResponseException error) {
+            HttpStatus status = HttpStatus.resolve(error.getStatusCode().value());
+            if (status != null && status.is4xxClientError()) {
+                try {
+                    Map<String, Object> problem = objectMapper.readValue(error.getResponseBodyAsString(),
+                            new TypeReference<Map<String, Object>>() { });
+                    if (problem.get("code") instanceof String code && problem.get("detail") instanceof String detail) {
+                        throw new CpApiException(status, code, detail);
+                    }
+                } catch (CpApiException problem) {
+                    throw problem;
+                } catch (Exception malformed) {
+                    logger.warn("Malformed Runtime source-directory problem", malformed);
+                }
+            }
+            logger.warn("Runtime source-directory request failed status={}", error.getStatusCode());
+            return Optional.empty();
+        } catch (Exception error) {
+            logger.warn("Runtime source-directory request unavailable", error);
+            return Optional.empty();
+        }
     }
 
     private Optional<Map<String, Object>> post(String path, Map<String, Object> body) {
