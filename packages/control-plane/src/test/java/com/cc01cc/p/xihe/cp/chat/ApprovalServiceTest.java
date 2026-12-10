@@ -1,6 +1,8 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
 import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
@@ -137,6 +139,13 @@ class ApprovalServiceTest {
                 sessionApprovalMode, policyRevision, workspaceRepository, new AnswererChain(List.of(answerers)),
                 triggerEvents, sse, dispatchQueue, identity, Runnable::run);
         return created;
+    }
+
+    private ApprovalService serviceWithApplicantUsers(UserRepository users) {
+        return new ApprovalService(approvals, runs, agent, new ObjectMapper(),
+                historyWriter, grantWriter, audit, policySummary, pendingStore, sessionPolicyState,
+                sessionApprovalMode, policyRevision, workspaceRepository, answererChain,
+                triggerEvents, sse, dispatchQueue, identity, users, Runnable::run);
     }
 
     @Test
@@ -604,6 +613,46 @@ class ApprovalServiceTest {
         assertEquals(1, replay.size());
         assertEquals(TEST_REQUEST_ID, replay.get(0).get("requestId").toString());
         assertEquals(true, replay.get(0).get("replayed"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void replayProjectsTheApplicantDisplayNameBesideThePrincipalId() {
+        UserRepository users = mock(UserRepository.class);
+        User applicant = new User();
+        applicant.setId(UUID.fromString(TEST_USER));
+        applicant.setUsername("ada");
+        applicant.setName("Ada Lovelace");
+        when(users.findById(UUID.fromString(TEST_USER))).thenReturn(Optional.of(applicant));
+        when(approvals.findBySessionIdAndUserIdAndWorkspaceIdAndStateInOrderByCreatedAtAsc(
+                TEST_SESSION, TEST_USER, TEST_WORKSPACE,
+                List.of("pending", "dispatching", "dispatch_unknown")))
+                .thenReturn(List.of(pending(Instant.now().plusSeconds(60))));
+
+        Map<String, Object> payload = serviceWithApplicantUsers(users)
+                .replayPending(TEST_SESSION, TEST_USER, TEST_WORKSPACE).get(0);
+        Map<String, Object> applicantView = (Map<String, Object>) payload.get("applicant");
+
+        assertEquals(TEST_USER, applicantView.get("principalId"));
+        assertEquals("ada", applicantView.get("displayName"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void replayKeepsTheApplicantPrincipalIdWhenTheReadableNameIsGone() {
+        UserRepository users = mock(UserRepository.class);
+        when(users.findById(UUID.fromString(TEST_USER))).thenReturn(Optional.empty());
+        when(approvals.findBySessionIdAndUserIdAndWorkspaceIdAndStateInOrderByCreatedAtAsc(
+                TEST_SESSION, TEST_USER, TEST_WORKSPACE,
+                List.of("pending", "dispatching", "dispatch_unknown")))
+                .thenReturn(List.of(pending(Instant.now().plusSeconds(60))));
+
+        Map<String, Object> payload = serviceWithApplicantUsers(users)
+                .replayPending(TEST_SESSION, TEST_USER, TEST_WORKSPACE).get(0);
+        Map<String, Object> applicantView = (Map<String, Object>) payload.get("applicant");
+
+        assertEquals(TEST_USER, applicantView.get("principalId"));
+        assertNull(applicantView.get("displayName"));
     }
 
     @Test

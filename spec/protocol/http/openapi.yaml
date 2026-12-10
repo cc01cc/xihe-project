@@ -34026,6 +34026,7 @@ components:
         - tool
         - action
         - details
+        - applicant
         - expiresAt
         - replayed
       properties:
@@ -34041,6 +34042,19 @@ components:
         workspaceId:
           type: string
           format: uuid
+        applicant:
+          type: object
+          description: The human whose Run parked this Ask. `principalId` is the durable link; `displayName` is a read-side label and is null when the account can no longer be resolved.
+          required:
+            - principalId
+          properties:
+            principalId:
+              type: string
+              format: uuid
+            displayName:
+              type:
+                - string
+                - 'null'
         tool:
           type: string
           minLength: 1

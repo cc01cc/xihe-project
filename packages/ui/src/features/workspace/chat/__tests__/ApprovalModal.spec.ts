@@ -39,6 +39,21 @@ const i18n = createI18n({
             chat: {
                 approvalDispatchUnknown:
                     "Recovery retry required: the previous approval dispatch did not report a result. Choose a decision to retry it; no decision is sent automatically.",
+                approvalApplicant: "Applicant",
+                approvalUnknownApplicant: "Unknown applicant",
+                approvalTarget: "Affected target",
+                approvalTechnicalDetails: "Technical details",
+                approvalAdvancedOptions: "Advanced options",
+                approvalStatePending: "Pending approval",
+                approvalStateDispatching: "Submitting decision…",
+                approvalStateDecided: "Decided",
+                approvalStateApproved: "Allowed",
+                approvalStateRejected: "Rejected",
+                approvalStateExpired: "Expired",
+                approvalStateDispatchUnknown: "Awaiting confirmation",
+                approvalApplicantId: "Applicant ID",
+                approvalToolLabel: "Tool",
+                approvalSessionUnavailable: "Only one-time approval is available for this action.",
                 approvalRequired: "Approval Required",
                 approvalDescription: "Review this action",
                 approvalAction: "Action",
@@ -231,6 +246,138 @@ beforeEach(() => {
 });
 
 describe("ApprovalModal", () => {
+    it("keeps the first screen to applicant, action, target, state, and the three decisions", () => {
+        const wrapper = mountModal({
+            approval: {
+                ...baseApproval,
+                applicant: { principalId: "user-1", displayName: "Ada" },
+                action: "Write the release note",
+                details: JSON.stringify({
+                    tool: "write_file",
+                    arguments: { path: "docs/release.md", content: "internal body" },
+                }),
+                policy,
+            },
+            show: true,
+        });
+
+        const first = wrapper.get('[data-testid="approval-first-screen"]');
+        expect(first.get('[data-testid="approval-applicant"]').text()).toBe("Ada");
+        expect(first.get('[data-testid="approval-action"]').text()).toBe("Write the release note");
+        expect(first.get('[data-testid="approval-target"]').text()).toBe("docs/release.md");
+        expect(first.get('[data-testid="approval-state"]').text()).toBe("Pending approval");
+
+        for (const term of ["principal", "grant", "o-face", "policy"]) {
+            expect(first.text().toLowerCase()).not.toContain(term);
+        }
+        expect(first.text()).not.toContain("write_file");
+
+        expect(wrapper.find('[data-testid="approval-approve"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="approval-allow-session"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="approval-reject"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="approval-save-rule"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="approval-feedback"]').exists()).toBe(true);
+    });
+
+    it("names an unresolved applicant explicitly instead of leaking an id", () => {
+        const wrapper = mountModal({
+            approval: {
+                ...baseApproval,
+                applicant: { principalId: REQUEST_ID, displayName: null },
+            },
+            show: true,
+        });
+
+        expect(wrapper.get('[data-testid="approval-applicant"]').text()).toBe("Unknown applicant");
+        expect(wrapper.get('[data-testid="approval-first-screen"]').text()).not.toContain(
+            REQUEST_ID,
+        );
+    });
+
+    it("collapses technical evidence and advanced rule actions by default", () => {
+        const wrapper = mountModal({
+            approval: {
+                ...baseApproval,
+                applicant: { principalId: "user-1", displayName: "Ada" },
+                policy,
+            },
+            show: true,
+        });
+        const technical = wrapper.get('[data-testid="approval-technical-details"]')
+            .element as HTMLDetailsElement;
+        const advanced = wrapper.get('[data-testid="approval-advanced-options"]')
+            .element as HTMLDetailsElement;
+
+        expect(technical.open).toBe(false);
+        expect(advanced.open).toBe(false);
+        expect(technical.contains(wrapper.get('[data-testid="approval-tool"]').element)).toBe(true);
+        expect(
+            technical.contains(wrapper.get('[data-testid="approval-evidence-section"]').element),
+        ).toBe(true);
+        expect(advanced.contains(wrapper.get('[data-testid="approval-save-rule"]').element)).toBe(
+            true,
+        );
+        expect(advanced.contains(wrapper.get('[data-testid="approval-feedback"]').element)).toBe(
+            true,
+        );
+        expect(wrapper.get('[data-testid="approval-first-screen"]').text()).not.toContain(
+            "Structured",
+        );
+    });
+
+    it("covers pending, decided, expired, dispatching, and retry-recovery states", () => {
+        const cases = [
+            { state: "pending" as const, label: "Pending approval", blocked: false },
+            { state: "approved" as const, label: "Decided · Allowed", blocked: true },
+            { state: "rejected" as const, label: "Decided · Rejected", blocked: true },
+            { state: "expired" as const, label: "Expired", blocked: true },
+            { state: "dispatching" as const, label: "Submitting decision…", blocked: true },
+            {
+                state: "dispatch_unknown" as const,
+                label: "Awaiting confirmation",
+                blocked: false,
+            },
+        ];
+
+        for (const item of cases) {
+            const wrapper = mountModal({
+                approval: { ...baseApproval, state: item.state },
+                show: true,
+            });
+            expect(wrapper.get('[data-testid="approval-state"]').text()).toBe(item.label);
+            const approve = wrapper.get('[data-testid="approval-approve"]');
+            if (item.blocked) {
+                expect(approve.attributes("disabled")).toBeDefined();
+            } else {
+                expect(approve.attributes("disabled")).toBeUndefined();
+            }
+            expect(wrapper.find('[data-testid="approval-retry-warning"]').exists()).toBe(
+                item.state === "dispatch_unknown",
+            );
+            wrapper.unmount();
+        }
+    });
+
+    it("submits a first-screen decision only once even when clicked twice", async () => {
+        const wrapper = mountModal({ approval: { ...baseApproval, policy }, show: true });
+        const approve = wrapper.get('[data-testid="approval-approve"]');
+
+        await approve.trigger("click");
+        await approve.trigger("click");
+
+        expect(wrapper.emitted("approve")).toEqual([[{ decision: "once", requestId: REQUEST_ID }]]);
+    });
+
+    it("sends the session decision through the same first-screen button", async () => {
+        const wrapper = mountModal({ approval: { ...baseApproval, policy }, show: true });
+
+        await wrapper.get('[data-testid="approval-allow-session"]').trigger("click");
+
+        expect(wrapper.emitted("approve")).toEqual([
+            [{ decision: "session", requestId: REQUEST_ID }],
+        ]);
+    });
+
     it("renders the tool, action, details, and policy evidence fields", () => {
         const wrapper = mountModal({
             approval: { ...baseApproval, policy: { ...policy, modeAtGrant: "manual" } },
@@ -369,7 +516,9 @@ describe("ApprovalModal", () => {
         expect(wrapper.find('[data-testid="approval-tier-gate-reason"]').text()).toContain(
             "Delete actions only allow once",
         );
-        expect(wrapper.find('[data-testid="approval-allow-session"]').exists()).toBe(false);
+        expect(
+            wrapper.find('[data-testid="approval-allow-session"]').attributes("disabled"),
+        ).toBeDefined();
         expect(wrapper.find('[data-testid="approval-save-rule"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="approval-unclassified-notice"]').exists()).toBe(false);
     });
@@ -647,7 +796,7 @@ describe("ApprovalModal", () => {
             second = mountAttached(SECOND_REQUEST_ID);
         await nextTick();
 
-        const secondLast = second.find('[data-testid="approval-reject"]');
+        const secondLast = second.find('[data-testid="approval-feedback"]');
         secondLast.element.focus();
         document.dispatchEvent(
             new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }),
@@ -697,7 +846,9 @@ describe("ApprovalModal reuse-tier gating (PLAN-0328 T1.7)", () => {
         const wrapper = mountModal({ approval: baseApproval, show: true });
 
         expect(wrapper.find('[data-testid="approval-approve"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="approval-allow-session"]').exists()).toBe(false);
+        expect(
+            wrapper.find('[data-testid="approval-allow-session"]').attributes("disabled"),
+        ).toBeDefined();
         expect(wrapper.find('[data-testid="approval-save-rule"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="approval-tier-gate-reason"]').text()).toBe(
             "Shape evidence unavailable; only allow once is offered",
@@ -717,7 +868,9 @@ describe("ApprovalModal reuse-tier gating (PLAN-0328 T1.7)", () => {
         });
 
         expect(wrapper.find('[data-testid="approval-approve"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="approval-allow-session"]').exists()).toBe(false);
+        expect(
+            wrapper.find('[data-testid="approval-allow-session"]').attributes("disabled"),
+        ).toBeDefined();
         expect(wrapper.find('[data-testid="approval-save-rule"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="approval-tier-gate-reason"]').text()).toBe(
             "Shape evidence unavailable; only allow once is offered",
@@ -747,7 +900,9 @@ describe("ApprovalModal reuse-tier gating (PLAN-0328 T1.7)", () => {
         });
 
         expect(wrapper.find('[data-testid="approval-approve"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="approval-allow-session"]').exists()).toBe(false);
+        expect(
+            wrapper.find('[data-testid="approval-allow-session"]').attributes("disabled"),
+        ).toBeDefined();
         expect(wrapper.find('[data-testid="approval-save-rule"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="approval-tier-gate-reason"]').text()).toBe(
             "Opaque tools only allow once",
@@ -761,7 +916,9 @@ describe("ApprovalModal reuse-tier gating (PLAN-0328 T1.7)", () => {
         });
 
         expect(wrapper.find('[data-testid="approval-approve"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="approval-allow-session"]').exists()).toBe(false);
+        expect(
+            wrapper.find('[data-testid="approval-allow-session"]').attributes("disabled"),
+        ).toBeDefined();
         expect(wrapper.find('[data-testid="approval-save-rule"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="approval-tier-gate-reason"]').text()).toBe(
             "Delete actions only allow once",
@@ -778,7 +935,9 @@ describe("ApprovalModal reuse-tier gating (PLAN-0328 T1.7)", () => {
         });
 
         expect(wrapper.find('[data-testid="approval-unclassified-notice"]').exists()).toBe(true);
-        expect(wrapper.find('[data-testid="approval-allow-session"]').exists()).toBe(false);
+        expect(
+            wrapper.find('[data-testid="approval-allow-session"]').attributes("disabled"),
+        ).toBeDefined();
         expect(wrapper.find('[data-testid="approval-save-rule"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="approval-tier-gate-reason"]').exists()).toBe(false);
     });
@@ -800,7 +959,9 @@ describe("ApprovalModal unclassified classification (PLAN-0328 T1.14)", () => {
         expect(wrapper.find('[data-testid="approval-unclassified-notice"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="approval-classify-entry"]').exists()).toBe(true);
         // Unclassified tools can never materialize session or saved rules.
-        expect(wrapper.find('[data-testid="approval-allow-session"]').exists()).toBe(false);
+        expect(
+            wrapper.find('[data-testid="approval-allow-session"]').attributes("disabled"),
+        ).toBeDefined();
         expect(wrapper.find('[data-testid="approval-save-rule"]').exists()).toBe(false);
         expect(wrapper.emitted("approve")).toBeUndefined();
         expect(wrapper.emitted("reject")).toBeUndefined();

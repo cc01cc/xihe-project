@@ -100,8 +100,17 @@ const canSubmit = computed(
         !props.busy &&
         !submitted.value &&
         !props.resolvedElsewhere &&
+        !isTerminalState.value &&
+        !isDispatchingState.value &&
         canWriteWorkspace.value,
 );
+const isTerminalState = computed(
+    () =>
+        props.approval?.state === "approved" ||
+        props.approval?.state === "rejected" ||
+        props.approval?.state === "expired",
+);
+const isDispatchingState = computed(() => props.approval?.state === "dispatching");
 const isStructuredPolicy = computed(() => props.approval?.policy?.shape === "structured");
 /** O-face: the tool has no registered action class, so reuse rules cannot be granted. */
 const isUnclassifiedPolicy = computed(() => props.approval?.policy?.actionClass === "unclassified");

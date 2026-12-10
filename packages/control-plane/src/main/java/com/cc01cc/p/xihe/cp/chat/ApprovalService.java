@@ -2,6 +2,7 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.chat.entity.ApprovalHistory;
 import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
 import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
@@ -102,6 +103,8 @@ public class ApprovalService {
     private final ChatRunDispatchQueueService dispatchQueueService;
     /** task-161：排水重放时把 parked（queued）run 换回 running 需要换发 lease。 */
     private final com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService identity;
+    /** task-2283: read-side applicant label; the durable row keeps the applicant's principal id. */
+    private final UserRepository userRepository;
     /** task-2185: the relay runs off the user request thread. */
     private final Executor respondExecutor;
     private final boolean ownsRespondExecutor;
@@ -137,12 +140,13 @@ public class ApprovalService {
                            TriggerEventPublisher triggerEvents,
                            SseEmitterManager sseManager,
                            ChatRunDispatchQueueService dispatchQueueService,
-                           com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService identity) {
+                           com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService identity,
+                           UserRepository userRepository) {
         this(approvalRepository, chatRunRepository, agentClient, objectMapper, historyWriter,
                 grantWriter, audit, policySummary, pendingStore, sessionPolicyState,
                 sessionApprovalMode, policyRevision, workspaceRepository, answererChain,
                 triggerEvents, sseManager, dispatchQueueService, identity,
-                Executors.newVirtualThreadPerTaskExecutor(), true);
+                userRepository, Executors.newVirtualThreadPerTaskExecutor(), true);
     }
 
     /** Test seam: a direct executor keeps legacy assertions deterministic. */
@@ -168,7 +172,36 @@ public class ApprovalService {
         this(approvalRepository, chatRunRepository, agentClient, objectMapper, historyWriter,
                 grantWriter, audit, policySummary, pendingStore, sessionPolicyState,
                 sessionApprovalMode, policyRevision, workspaceRepository, answererChain,
-                triggerEvents, sseManager, dispatchQueueService, identity, respondExecutor, false);
+                triggerEvents, sseManager, dispatchQueueService, identity, null,
+                respondExecutor, false);
+    }
+
+    /** Test seam for the applicant display-name lookup. */
+    ApprovalService(ChatApprovalRepository approvalRepository,
+                    ChatRunRepository chatRunRepository,
+                    ApprovalAgentClient agentClient,
+                    ObjectMapper objectMapper,
+                    ApprovalHistoryWriter historyWriter,
+                    ApprovalGrantWriter grantWriter,
+                    AuditLogger audit,
+                    ApprovalPolicySummary policySummary,
+                    ApprovalPendingStore pendingStore,
+                    SessionPolicyState sessionPolicyState,
+                    SessionApprovalMode sessionApprovalMode,
+                    PolicyRevision policyRevision,
+                    WorkspaceRepository workspaceRepository,
+                    AnswererChain answererChain,
+                    TriggerEventPublisher triggerEvents,
+                    SseEmitterManager sseManager,
+                    ChatRunDispatchQueueService dispatchQueueService,
+                    com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService identity,
+                    UserRepository userRepository,
+                    Executor respondExecutor) {
+        this(approvalRepository, chatRunRepository, agentClient, objectMapper, historyWriter,
+                grantWriter, audit, policySummary, pendingStore, sessionPolicyState,
+                sessionApprovalMode, policyRevision, workspaceRepository, answererChain,
+                triggerEvents, sseManager, dispatchQueueService, identity, userRepository,
+                respondExecutor, false);
     }
 
     private ApprovalService(ChatApprovalRepository approvalRepository,
@@ -189,6 +222,7 @@ public class ApprovalService {
                             SseEmitterManager sseManager,
                             ChatRunDispatchQueueService dispatchQueueService,
                             com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService identity,
+                            UserRepository userRepository,
                             Executor respondExecutor,
                             boolean ownsRespondExecutor) {
         this.approvalRepository = approvalRepository;
@@ -212,6 +246,7 @@ public class ApprovalService {
         this.sseManager = sseManager;
         this.dispatchQueueService = dispatchQueueService;
         this.identity = identity;
+        this.userRepository = userRepository;
         this.respondExecutor = respondExecutor;
         this.ownsRespondExecutor = ownsRespondExecutor;
     }
@@ -1595,6 +1630,12 @@ public class ApprovalService {
         payload.put("runId", approval.getRunId());
         payload.put("sessionId", approval.getSessionId());
         payload.put("workspaceId", approval.getWorkspaceId());
+        // task-2283: the applicant is the human whose Run parked the Ask. The principal id is the
+        // durable link; displayName is a read-side projection and may be null for a deleted user.
+        Map<String, Object> applicant = new LinkedHashMap<>();
+        applicant.put("principalId", approval.getUserId());
+        applicant.put("displayName", applicantDisplayName(approval.getUserId()));
+        payload.put("applicant", applicant);
         payload.put("tool", approval.getTool());
         payload.put("action", approval.getAction());
         payload.put("details", approval.getDetails());
@@ -1620,6 +1661,23 @@ public class ApprovalService {
             payload.put("modeAtGrant", approval.getModeAtGrant());
         }
         return payload;
+    }
+
+    /** Mirrors the roster's human display source (`users.username`); null means "unknown" to the UI. */
+    private String applicantDisplayName(String userId) {
+        if (userRepository == null || userId == null || userId.isBlank()) {
+            return null;
+        }
+        try {
+            return userRepository.findById(UUID.fromString(userId))
+                    .map(user -> {
+                        String username = user.getUsername();
+                        return username == null || username.isBlank() ? null : username;
+                    })
+                    .orElse(null);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private String effectiveModeAtGrant(ChatApproval approval) {

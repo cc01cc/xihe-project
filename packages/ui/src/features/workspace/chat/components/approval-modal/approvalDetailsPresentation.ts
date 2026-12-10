@@ -26,6 +26,18 @@ export interface ApprovalDetailsPresentation {
 }
 
 const ROOT_KEYS = new Set(["rootId", "root_id"]);
+const TARGET_KEYS = [
+    "path",
+    "file",
+    "filePath",
+    "file_path",
+    "target",
+    "url",
+    "uri",
+    "resource",
+    "command",
+    "query",
+] as const;
 
 function scalarText(value: unknown): string {
     if (typeof value === "string") return value;
@@ -76,4 +88,34 @@ export function presentApprovalDetails(details = ""): ApprovalDetailsPresentatio
         if (row) rows.push(row);
     }
     return { rows, raw };
+}
+
+/**
+ * task-2283: one readable first-screen target. This is deliberately a narrow projection of
+ * well-known argument keys, never a JSON dump; unknown shapes fall back to the human action.
+ */
+export function presentApprovalTarget(details = "", fallback = ""): string {
+    const raw = details ?? "";
+    if (raw.trim() !== "") {
+        try {
+            const parsed: unknown = JSON.parse(raw);
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                const record = parsed as Record<string, unknown>;
+                const argumentsNode = record.arguments;
+                const source =
+                    argumentsNode &&
+                    typeof argumentsNode === "object" &&
+                    !Array.isArray(argumentsNode)
+                        ? (argumentsNode as Record<string, unknown>)
+                        : record;
+                for (const key of TARGET_KEYS) {
+                    const text = scalarText(source[key]).trim();
+                    if (text) return text;
+                }
+            }
+        } catch {
+            // Non-JSON details stay in the technical fold; the first screen keeps a human fallback.
+        }
+    }
+    return fallback.trim();
 }

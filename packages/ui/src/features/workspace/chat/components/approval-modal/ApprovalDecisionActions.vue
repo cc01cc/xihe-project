@@ -40,20 +40,12 @@ const feedback = computed({
     get: () => props.draft,
     set: (value: string) => emit("update:draft", value),
 });
+const canSubmitSession = computed(() => props.canSubmit && props.canOfferSessionTier);
 
 defineExpose({ onceButton, sessionButton, saveButton, classifyEntryButton });
 </script>
 
 <template>
-    <p
-        v-if="isUnclassifiedPolicy"
-        data-testid="approval-unclassified-notice"
-        class="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
-        role="status"
-    >
-        {{ t("chat.approvalUnclassifiedNotice") }}
-    </p>
-
     <p
         v-if="resolvedElsewhere"
         data-testid="approval-resolved-elsewhere"
@@ -66,33 +58,6 @@ defineExpose({ onceButton, sessionButton, saveButton, classifyEntryButton });
         </span>
     </p>
 
-    <div class="mb-4 space-y-1.5">
-        <label for="approval-feedback" class="text-sm font-medium">{{
-            t("chat.approvalRejectFeedbackLabel")
-        }}</label>
-        <p class="text-xs text-muted-foreground">
-            {{ t("chat.approvalRejectFeedbackOptional") }}
-        </p>
-        <textarea
-            id="approval-feedback"
-            v-model="feedback"
-            data-testid="approval-feedback"
-            rows="3"
-            class="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
-            :placeholder="t('chat.approvalRejectFeedbackPlaceholder')"
-            :disabled="busy || submitted"
-            maxlength="512"
-        />
-        <p
-            v-if="feedbackTooLong"
-            data-testid="approval-feedback-validation"
-            class="text-sm text-destructive"
-            role="alert"
-        >
-            {{ t("chat.approvalRejectFeedbackTooLong") }}
-        </p>
-    </div>
-
     <p
         v-if="error"
         id="approval-error"
@@ -102,14 +67,6 @@ defineExpose({ onceButton, sessionButton, saveButton, classifyEntryButton });
     >
         {{ error }}
     </p>
-    <p
-        v-if="tierGateReason"
-        data-testid="approval-tier-gate-reason"
-        class="mb-3 text-xs text-muted-foreground"
-    >
-        {{ tierGateReason }}
-    </p>
-
     <div class="flex flex-wrap justify-end gap-2 border-t pt-3">
         <button
             ref="onceButton"
@@ -124,37 +81,14 @@ defineExpose({ onceButton, sessionButton, saveButton, classifyEntryButton });
         </button>
         <button
             ref="sessionButton"
-            v-if="canOfferSessionTier"
             data-testid="approval-allow-session"
             type="button"
             class="inline-flex min-h-10 items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-            :disabled="!canSubmit"
+            :disabled="!canSubmitSession"
+            :title="canOfferSessionTier ? undefined : tierGateReason"
             @click="emit('submit-allow', 'session')"
         >
             {{ t("chat.approvalAllowSession") }}
-        </button>
-        <button
-            v-if="canOfferSavedTier"
-            ref="saveButton"
-            data-testid="approval-save-rule"
-            type="button"
-            class="inline-flex min-h-10 items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-            :disabled="!canSubmit"
-            @click="emit('open-save')"
-        >
-            {{ t("chat.approvalSaveRule") }}
-        </button>
-        <button
-            v-if="showClassifyEntry"
-            ref="classifyEntryButton"
-            data-testid="approval-classify-entry"
-            type="button"
-            class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 px-3 py-2 text-sm font-medium transition hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-            :disabled="!canSubmit"
-            @click="emit('open-classify')"
-        >
-            <ShieldCheck class="size-4" aria-hidden="true" />
-            {{ t("chat.approvalClassifyAndAllow") }}
         </button>
         <button
             data-testid="approval-reject"
@@ -166,4 +100,87 @@ defineExpose({ onceButton, sessionButton, saveButton, classifyEntryButton });
             {{ t("chat.reject") }}
         </button>
     </div>
+
+    <details data-testid="approval-advanced-options" class="mt-4 rounded-lg border bg-muted/20 p-3">
+        <summary class="cursor-pointer text-sm font-medium">
+            {{ t("chat.approvalAdvancedOptions") }}
+        </summary>
+        <div class="mt-3 space-y-3">
+            <p
+                v-if="!canOfferSessionTier"
+                data-testid="approval-session-unavailable"
+                class="text-xs text-muted-foreground"
+            >
+                {{ t("chat.approvalSessionUnavailable") }}
+            </p>
+            <p
+                v-if="isUnclassifiedPolicy"
+                data-testid="approval-unclassified-notice"
+                class="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
+                role="status"
+            >
+                {{ t("chat.approvalUnclassifiedNotice") }}
+            </p>
+            <p
+                v-if="tierGateReason"
+                data-testid="approval-tier-gate-reason"
+                class="text-xs text-muted-foreground"
+            >
+                {{ tierGateReason }}
+            </p>
+
+            <div class="flex flex-wrap gap-2">
+                <button
+                    v-if="canOfferSavedTier"
+                    ref="saveButton"
+                    data-testid="approval-save-rule"
+                    type="button"
+                    class="inline-flex min-h-10 items-center justify-center rounded-lg border px-3 py-2 text-sm font-medium transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                    :disabled="!canSubmit"
+                    @click="emit('open-save')"
+                >
+                    {{ t("chat.approvalSaveRule") }}
+                </button>
+                <button
+                    v-if="showClassifyEntry"
+                    ref="classifyEntryButton"
+                    data-testid="approval-classify-entry"
+                    type="button"
+                    class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 px-3 py-2 text-sm font-medium transition hover:bg-amber-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                    :disabled="!canSubmit"
+                    @click="emit('open-classify')"
+                >
+                    <ShieldCheck class="size-4" aria-hidden="true" />
+                    {{ t("chat.approvalClassifyAndAllow") }}
+                </button>
+            </div>
+
+            <div class="space-y-1.5">
+                <label for="approval-feedback" class="text-sm font-medium">{{
+                    t("chat.approvalRejectFeedbackLabel")
+                }}</label>
+                <p class="text-xs text-muted-foreground">
+                    {{ t("chat.approvalRejectFeedbackOptional") }}
+                </p>
+                <textarea
+                    id="approval-feedback"
+                    v-model="feedback"
+                    data-testid="approval-feedback"
+                    rows="3"
+                    class="w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm outline-none transition focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+                    :placeholder="t('chat.approvalRejectFeedbackPlaceholder')"
+                    :disabled="busy || submitted"
+                    maxlength="512"
+                />
+                <p
+                    v-if="feedbackTooLong"
+                    data-testid="approval-feedback-validation"
+                    class="text-sm text-destructive"
+                    role="alert"
+                >
+                    {{ t("chat.approvalRejectFeedbackTooLong") }}
+                </p>
+            </div>
+        </div>
+    </details>
 </template>

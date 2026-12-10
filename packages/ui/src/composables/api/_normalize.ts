@@ -170,6 +170,19 @@ export function hasField(record: JsonRecord, key: string): boolean {
     // 同 `runStateView.hasOwn`：本包 lib=ES2020，没有 `Object.hasOwn`。
     return Reflect.getOwnPropertyDescriptor(record, key) !== undefined;
 }
+
+function normalizeApprovalApplicant(value: unknown): ApprovalRequest["applicant"] {
+    const record = asRecord(value);
+    if (!record || typeof record.principalId !== "string" || !record.principalId.trim()) {
+        return undefined;
+    }
+    const displayName =
+        typeof record.displayName === "string" && record.displayName.trim()
+            ? record.displayName
+            : null;
+    return { principalId: record.principalId, displayName };
+}
+
 export function normalizeApprovalRequest(
     value: unknown,
     fallbackSessionId = "",
@@ -217,12 +230,14 @@ export function normalizeApprovalRequest(
     )
         return null;
     const policy = record.policy === undefined ? undefined : normalizeApprovalPolicy(record.policy);
+    const applicant = normalizeApprovalApplicant(record.applicant);
 
     return {
         requestId,
         runId: typeof record.runId === "string" ? record.runId : "",
         sessionId,
         workspaceId: typeof record.workspaceId === "string" ? record.workspaceId : undefined,
+        ...(applicant ? { applicant } : {}),
         tool: typeof record.tool === "string" ? record.tool : "request_approval",
         action: typeof record.action === "string" ? record.action : "",
         details: typeof record.details === "string" ? record.details : "",

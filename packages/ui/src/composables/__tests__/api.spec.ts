@@ -883,6 +883,29 @@ describe("api.getChatRunStatus approval recovery", () => {
         expect(unknown?.requestId).toBe(APPROVAL_ID);
         expect(unknown).not.toHaveProperty("origin");
     });
+
+    it("normalizes the approval applicant without leaking an unresolved label", () => {
+        const readable = normalizeApprovalRequest({
+            requestId: APPROVAL_ID,
+            sessionId: SESSION_ID,
+            applicant: { principalId: "user-1", displayName: "Ada" },
+        });
+        expect(readable?.applicant).toEqual({ principalId: "user-1", displayName: "Ada" });
+
+        const unresolved = normalizeApprovalRequest({
+            requestId: APPROVAL_ID,
+            sessionId: SESSION_ID,
+            applicant: { principalId: "user-1", displayName: "  " },
+        });
+        expect(unresolved?.applicant).toEqual({ principalId: "user-1", displayName: null });
+
+        const malformed = normalizeApprovalRequest({
+            requestId: APPROVAL_ID,
+            sessionId: SESSION_ID,
+            applicant: { displayName: "Ada" },
+        });
+        expect(malformed).not.toHaveProperty("applicant");
+    });
 });
 
 describe("api.getHealth", () => {

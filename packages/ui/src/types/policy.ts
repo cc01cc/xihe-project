@@ -105,6 +105,11 @@ export interface ApprovalRequest {
     runId: string;
     sessionId: string;
     workspaceId?: string;
+    /** task-2283: human whose Run parked this Ask; displayName is null when unresolved. */
+    applicant?: {
+        principalId: string;
+        displayName: string | null;
+    };
     tool: string;
     action: string;
     details: string;
