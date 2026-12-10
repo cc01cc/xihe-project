@@ -8,11 +8,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
 import com.cc01cc.p.xihe.cp.context.service.ContextEventPayloadSafety;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

@@ -1,11 +1,11 @@
 package com.cc01cc.p.xihe.cp.event;
 
 import com.cc01cc.p.xihe.cp.AbstractH2Test;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.entity.SessionParticipant;
-import com.cc01cc.p.xihe.cp.repository.SessionParticipantRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.service.WakeDispatchService;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.chat.service.WakeDispatchService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;

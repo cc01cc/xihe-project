@@ -29,9 +29,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
-import com.cc01cc.p.xihe.cp.entity.Session;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.UUID;

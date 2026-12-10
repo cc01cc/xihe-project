@@ -9,7 +9,7 @@ import static org.mockito.Mockito.doReturn;
 
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-import com.cc01cc.p.xihe.cp.service.WorkspaceBackendPolicy;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceBackendPolicy;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

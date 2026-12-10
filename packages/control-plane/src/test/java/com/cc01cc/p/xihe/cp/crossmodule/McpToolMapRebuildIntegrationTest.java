@@ -12,12 +12,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
-import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryService;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyCatalogService;
 import com.cc01cc.p.xihe.cp.mcp.McpToolTimeoutService;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import tools.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.util.List;

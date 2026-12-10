@@ -71,7 +71,7 @@ public abstract class AbstractWireMockTest {
     private int cpPort;
 
     @Autowired
-    protected com.cc01cc.p.xihe.cp.service.SessionParticipantService sessionParticipantService;
+    protected com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService sessionParticipantService;
 
     protected void bindPrimaryParticipant(String sessionId, String agentPrincipalId) {
         sessionParticipantService.ensureDefaultToParticipant(

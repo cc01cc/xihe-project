@@ -2,10 +2,10 @@ package com.cc01cc.p.xihe.cp.credentials;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import com.cc01cc.p.xihe.cp.crypto.EnvelopeEncryptionService;
-import com.cc01cc.p.xihe.cp.entity.Credential;
-import com.cc01cc.p.xihe.cp.repository.CredentialEventRepository;
-import com.cc01cc.p.xihe.cp.repository.CredentialLeaseRepository;
-import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
+import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialEventRepository;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialLeaseRepository;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

@@ -1,10 +1,10 @@
 package com.cc01cc.p.xihe.cp.credentials;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
-import com.cc01cc.p.xihe.cp.entity.Credential;
-import com.cc01cc.p.xihe.cp.entity.CredentialEvent;
-import com.cc01cc.p.xihe.cp.repository.CredentialEventRepository;
-import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
+import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
+import com.cc01cc.p.xihe.cp.credentials.entity.CredentialEvent;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialEventRepository;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 

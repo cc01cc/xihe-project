@@ -9,19 +9,19 @@ import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.AuthorizationGrant;
-import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.policy.GrantPrincipalPathResolver;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
-import com.cc01cc.p.xihe.cp.repository.AuthorizationGrantRepository;
-import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
-import com.cc01cc.p.xihe.cp.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.audit.repository.AuditLogRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
@@ -216,7 +216,7 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
                 "the unbound principal must fail the batch");
 
         var boundCap = workspaceAgentRepository.findById(
-                        new com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId(
+                        new com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId(
                                 boundPrincipal.getId(), UUID.fromString(workspaceId)))
                 .orElseThrow().getPermissionsSnapshot();
         assertFalse(boundCap.toString().contains("credential:" + credentialId),
@@ -332,7 +332,7 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
         assertFalse(objectMapper.readTree(unbound.getBody()).get("bound").asBoolean());
 
         var cap = workspaceAgentRepository.findById(
-                        new com.cc01cc.p.xihe.cp.entity.WorkspaceAgentId(
+                        new com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId(
                                 principal.getId(), UUID.fromString(workspaceId)))
                 .orElseThrow().getPermissionsSnapshot();
         assertFalse(cap.toString().contains("credential:" + credentialId),

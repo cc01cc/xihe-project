@@ -2,8 +2,8 @@ package com.cc01cc.p.xihe.cp.egress;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
-import com.cc01cc.p.xihe.cp.entity.ConfigAuditEntity;
-import com.cc01cc.p.xihe.cp.repository.ConfigAuditRepository;
+import com.cc01cc.p.xihe.cp.config.entity.ConfigAuditEntity;
+import com.cc01cc.p.xihe.cp.config.repository.ConfigAuditRepository;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

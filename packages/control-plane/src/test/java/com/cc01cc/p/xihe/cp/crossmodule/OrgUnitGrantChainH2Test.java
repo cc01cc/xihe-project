@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.crossmodule;
 
 import com.cc01cc.p.xihe.cp.AbstractH2Test;
-import com.cc01cc.p.xihe.cp.repository.OrgUnitGrantRowsRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.OrgUnitGrantRowsRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;

@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.egress;
 
 import com.cc01cc.p.xihe.cp.credentials.CredentialEnvelope;
-import com.cc01cc.p.xihe.cp.entity.Credential;
+import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
 import com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor.ProxyCredentials;
 import com.cc01cc.p.xihe.cp.egress.OutboundHttpExecutor.ProxyRoute;
 import com.cc01cc.p.xihe.cp.proxy.ProxyExitKind;
@@ -12,7 +12,7 @@ import com.cc01cc.p.xihe.cp.proxy.ProxyProtocol;
 import com.cc01cc.p.xihe.cp.proxy.ProxyRegistryEntry;
 import com.cc01cc.p.xihe.cp.proxy.ProxyRegistryService;
 import com.cc01cc.p.xihe.cp.proxy.ProxySelection;
-import com.cc01cc.p.xihe.cp.repository.CredentialRepository;
+import com.cc01cc.p.xihe.cp.credentials.repository.CredentialRepository;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;

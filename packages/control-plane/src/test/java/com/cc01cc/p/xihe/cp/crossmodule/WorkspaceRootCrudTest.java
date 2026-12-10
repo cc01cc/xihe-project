@@ -10,10 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.cc01cc.p.xihe.cp.entity.ChatRun;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRoot;
-import com.cc01cc.p.xihe.cp.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRoot;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRootRepository;
 import tools.jackson.databind.JsonNode;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -58,7 +58,7 @@ class WorkspaceRootCrudTest extends AbstractWireMockTest {
     private JdbcTemplate jdbcTemplate;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.service.WorkspaceExecutionSpecService executionSpecService;
+    private com.cc01cc.p.xihe.cp.workspace.service.WorkspaceExecutionSpecService executionSpecService;
 
     private String token;
 

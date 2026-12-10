@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.context;
 
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import org.flywaydb.core.Flyway;
-import org.flywaydb.core.api.MigrationVersion;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -35,22 +34,16 @@ class ContextSourceHashRootMigrationPostgresTest {
 
     private static TestDatabaseProvider.DatabaseRef database;
     private static Connection connection;
-    private static int legacyRowsAfterUpgrade;
 
     @BeforeAll
-    static void migrateToV287SeedLegacyRowAndUpgrade() throws SQLException {
+    static void migrateBaselineAndSeedWorkspace() throws SQLException {
         database = TestDatabaseProvider.emptyDatabase("task2090_context_hash");
-        flyway(database).target(MigrationVersion.fromVersion("287")).load().migrate();
+        flyway(database).load().migrate();
         connection = DriverManager.getConnection(
                 database.jdbcUrl(), database.username(), database.password());
 
         execute("INSERT INTO workspaces (id, name)"
                 + " VALUES ('" + WORKSPACE + "', 'task2090-context')");
-        execute("INSERT INTO context_source_hashes (id, workspace_id, source_key, hash)"
-                + " VALUES ('" + UUID.randomUUID() + "', '" + WORKSPACE + "', 'AGENTS.md', 'legacy-hash')");
-
-        flyway(database).load().migrate();
-        legacyRowsAfterUpgrade = scalarInt("SELECT count(*) FROM context_source_hashes");
     }
 
     @AfterAll
@@ -63,11 +56,6 @@ class ContextSourceHashRootMigrationPostgresTest {
     @BeforeEach
     void clearCacheRows() throws SQLException {
         execute("DELETE FROM context_source_hashes");
-    }
-
-    @Test
-    void legacyWorkspaceScopedCacheIsCleared() {
-        assertEquals(0, legacyRowsAfterUpgrade);
     }
 
     @Test

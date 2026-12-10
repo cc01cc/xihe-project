@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.crypto;
 
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 
 /**
  * PLAN-0470 #27 negative probe: a class inside the technical-facility

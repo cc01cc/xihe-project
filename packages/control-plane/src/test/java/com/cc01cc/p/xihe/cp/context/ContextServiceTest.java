@@ -52,7 +52,7 @@ class ContextServiceTest extends AbstractH2Test {
     private ContextProjectionService projectionService;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.ChatApprovalRepository approvalRepository;
+    private com.cc01cc.p.xihe.cp.chat.repository.ChatApprovalRepository approvalRepository;
 
     @Test
     void forkCreatesNewSessionWithForkedEvent() {
@@ -450,7 +450,7 @@ class ContextServiceTest extends AbstractH2Test {
                 "message", Map.of("role", "ai", "content", "ok, only touching src/")));
 
         // Decided approval row.
-        var approval = new com.cc01cc.p.xihe.cp.entity.ChatApproval(
+        var approval = new com.cc01cc.p.xihe.cp.chat.entity.ChatApproval(
                 java.util.UUID.randomUUID().toString(),
                 "aaaaa000-0000-0000-0000-000000000001", sessionId, TEST_USER, TEST_WS,
                 "write_file", "src/App.vue", "{}", "approved",

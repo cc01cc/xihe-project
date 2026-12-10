@@ -1,7 +1,7 @@
 package com.cc01cc.p.xihe.cp.crossmodule;
 
 import com.cc01cc.p.xihe.cp.policy.SystemGrantPresetCatalog;
-import com.cc01cc.p.xihe.cp.repository.OrgUnitGrantRowsRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.OrgUnitGrantRowsRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;

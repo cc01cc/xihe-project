@@ -24,19 +24,19 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.AuditLog;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceJob;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceJobHistory;
-import com.cc01cc.p.xihe.cp.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.audit.entity.AuditLog;
+import com.cc01cc.p.xihe.cp.operation.entity.WorkspaceJob;
+import com.cc01cc.p.xihe.cp.operation.entity.WorkspaceJobHistory;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
 import com.cc01cc.p.xihe.cp.event.WorkspaceEventManager;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.operation.JobStateService;
-import com.cc01cc.p.xihe.cp.repository.AuditLogRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceJobHistoryRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceJobRepository;
-import com.cc01cc.p.xihe.cp.service.WorkspaceService;
+import com.cc01cc.p.xihe.cp.audit.repository.AuditLogRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.operation.repository.WorkspaceJobHistoryRepository;
+import com.cc01cc.p.xihe.cp.operation.repository.WorkspaceJobRepository;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -395,7 +395,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                 java.util.Map.class);
         assertEquals(201, reg.getStatusCode().value());
         String memberUserId = userIdOf(email);
-        workspaceFixture.bindWorkspaceRole(target, memberUserId, com.cc01cc.p.xihe.cp.entity.WorkspaceRole.MEMBER);
+        workspaceFixture.bindWorkspaceRole(target, memberUserId, com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.MEMBER);
         String token = (String) reg.getBody().get("accessToken");
 
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
@@ -449,7 +449,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                 java.util.Map.of("email", email, "password", TestDataFactory.PASSWORD, "name", "Mat409"),
                 java.util.Map.class);
         String memberUserId = userIdOf(email);
-        workspaceFixture.bindWorkspaceRole(target, memberUserId, com.cc01cc.p.xihe.cp.entity.WorkspaceRole.MEMBER);
+        workspaceFixture.bindWorkspaceRole(target, memberUserId, com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.MEMBER);
         String token = (String) reg.getBody().get("accessToken");
 
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
@@ -482,7 +482,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                 java.util.Map.of("email", email, "password", TestDataFactory.PASSWORD, "name", "Mat502"),
                 java.util.Map.class);
         String memberUserId = userIdOf(email);
-        workspaceFixture.bindWorkspaceRole(target, memberUserId, com.cc01cc.p.xihe.cp.entity.WorkspaceRole.MEMBER);
+        workspaceFixture.bindWorkspaceRole(target, memberUserId, com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.MEMBER);
         String token = (String) reg.getBody().get("accessToken");
 
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
@@ -718,7 +718,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
     }
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.UserRepository userRepository;
+    private com.cc01cc.p.xihe.cp.auth.repository.UserRepository userRepository;
 
     private String userIdOf(String email) {
         return userRepository.findByEmail(email)

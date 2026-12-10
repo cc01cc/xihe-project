@@ -29,20 +29,20 @@ import static org.awaitility.Awaitility.await;
 import com.cc01cc.p.xihe.cp.chat.SseEmitterManager;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
-import com.cc01cc.p.xihe.cp.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.entity.Workspace;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceAgent;
-import com.cc01cc.p.xihe.cp.entity.WorkspaceRole;
-import com.cc01cc.p.xihe.cp.entity.Session;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import tools.jackson.databind.JsonNode;
 import org.mockito.ArgumentCaptor;
-import com.cc01cc.p.xihe.cp.repository.AgentPrincipalRepository;
-import com.cc01cc.p.xihe.cp.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceAgentRepository;
-import com.cc01cc.p.xihe.cp.repository.WorkspaceRepository;
-import com.cc01cc.p.xihe.cp.service.AgentPrincipalService;
-import com.cc01cc.p.xihe.cp.service.AgentTemplateService;
-import com.cc01cc.p.xihe.cp.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
+import com.cc01cc.p.xihe.cp.principal.service.AgentTemplateService;
+import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
 import com.cc01cc.p.xihe.cp.status.HealthMonitor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -87,7 +87,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
     private WorkspaceRepository workspaceRepository;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.WorkspaceRootRepository workspaceRootRepository;
+    private com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRootRepository workspaceRootRepository;
 
     @Autowired
     private WorkspaceFixture workspaceFixture;
@@ -99,10 +99,10 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
     private SessionRepository sessionRepository;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.ProviderConnectionRepository providerConnectionRepository;
+    private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository providerConnectionRepository;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.service.ApiRequestTemplateService apiRequestTemplates;
+    private com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
 
     @Autowired
     private AgentPrincipalRepository agentPrincipalRepository;
@@ -126,7 +126,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
     private BranchPathService branchPathService;
 
     @Autowired
-    private com.cc01cc.p.xihe.cp.repository.ChatRunRepository chatRunRepository;
+    private com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository chatRunRepository;
 
     private String token;
     private String userId;
@@ -149,9 +149,9 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
         userId = jwtTokenProvider.getUserIdFromToken(token);
         Workspace ws = TestDataFactory.directAttachWorkspace("Agent Test");
         ws = workspaceRepository.save(ws);
-        com.cc01cc.p.xihe.cp.entity.WorkspaceRoot defaultRoot =
+        com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRoot defaultRoot =
                 workspaceRootRepository.saveAndFlush(
-                        new com.cc01cc.p.xihe.cp.entity.WorkspaceRoot(
+                        new com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRoot(
                                 UUID.randomUUID(), ws.getId(), 0, ws.getHostPath(), "system:test"));
         ws.setDefaultWorkingRootId(defaultRoot.getId());
         ws = workspaceRepository.saveAndFlush(ws);
