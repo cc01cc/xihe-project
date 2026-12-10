@@ -38,7 +38,7 @@ const messages = {
         chat: {
             placeholder: "输入消息…",
             keyboardHelp: "Enter 发送 · Shift+Enter 换行",
-            send: "发送消息",
+            send: "发送",
             stop: "停止",
             // task-135 起 InputArea 恒渲染 composer 元信息行；本夹具原先没这几个键，
             // 自 5829a5cf5 起就落在「裸 i18n 键」护栏上（既有红，非 task-154 引入）。
@@ -77,8 +77,7 @@ const messages = {
                 // 且写的是「可能被」而代码两侧都不吃 muted，等于夹具在替过期文案背书）。
                 toHint: "相当于 {'@'}，会作为重要通知送达，不会被免打扰屏蔽（可多选）",
                 ccHint: "普通抄送通知（不会被免打扰屏蔽）",
-                toEmptyHint:
-                    "未选择接收人时，消息只保存到会话，不通知任何人，也不启动智能体。可选择“发送给”后重新发送。",
+                toEmptyHint: "未指定智能体收件人，本次发送仅保存记录。",
                 toEmptyHintDismiss: "知道了",
                 ccLabel: "抄送",
                 ccAdd: "添加…",
@@ -86,6 +85,9 @@ const messages = {
                 ccCollapse: "收起抄送",
                 recipientPlaceholder: "添加成员…",
                 recipientRemove: "移除",
+                recipientRoleOwner: "所有者",
+                recipientRoleMember: "成员",
+                recipientRoleGuard: "内置",
                 recipientHint: "输入名字搜索 · ↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
                 recipientEmpty: "没有匹配的成员",
                 recipientUnknown: "没有找到这个成员",
@@ -198,7 +200,7 @@ describe("task-50 composer 两词制（发送 / 抄送）", () => {
         expect(wrapper.get('[data-testid="to-targets-bar"]').text()).toContain("发送给");
         expect(wrapper.get('[data-testid="to-targets-bar"]').text()).not.toContain("代发");
         expect(wrapper.get('[data-testid="chat-send-button"]').attributes("aria-label")).toBe(
-            "发送消息",
+            "发送",
         );
         const keyboardHelp = wrapper.get('[data-testid="composer-keyboard-help-trigger"]');
         expect(keyboardHelp.element.tagName).toBe("BUTTON");

@@ -47,7 +47,7 @@ const messages = {
         chat: {
             placeholder: "输入消息...",
             keyboardHelp: "Enter 发送 · Shift+Enter 换行",
-            send: "发送消息",
+            send: "发送",
             stop: "停止",
             followUpEnqueue: "排队发送",
             followUpEnqueuing: "加入中…",
@@ -61,8 +61,7 @@ const messages = {
                 toLabelHint: "本条以所选身份的账号发出，对方看到的是它，不是你",
                 toTargetsLabel: "发送给",
                 toHint: "仅通知所选参与者；不选则消息只保存到会话，不触发智能体回复",
-                toEmptyHint:
-                    "未选择接收人时，消息只保存到会话，不通知任何人，也不启动智能体。可选择“发送给”后重新发送。",
+                toEmptyHint: "未指定智能体收件人，本次发送仅保存记录。",
                 toEmptyHintDismiss: "知道了",
                 ccLabel: "抄送",
                 ccAdd: "添加…",
@@ -70,6 +69,9 @@ const messages = {
                 recipientPlaceholder: "添加成员…",
                 recipientHint: "输入名字搜索 · ↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
                 recipientRemove: "移除",
+                recipientRoleOwner: "所有者",
+                recipientRoleMember: "成员",
+                recipientRoleGuard: "内置",
                 recipientUnknown: "没有找到这个成员",
                 recipientEmpty: "没有匹配的成员",
             },
@@ -483,7 +485,11 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
         expect(wrapper.find(HINT).exists()).toBe(false);
 
         await wrapper.get('[data-testid="chat-input"]').setValue("plain message");
-        expect(wrapper.get(HINT).text()).toContain("消息只保存到会话");
+        expect(wrapper.get(HINT).text()).toContain("未指定智能体收件人");
+        expect(wrapper.get(HINT).text()).toContain("仅保存记录");
+        const send = wrapper.get('[data-testid="chat-send-button"]');
+        expect(send.attributes("aria-label")).toBe("发送");
+        expect(send.attributes("disabled")).toBeUndefined();
         await wrapper.get('[data-testid="chat-send-button"]').trigger("click");
         await flushPromises();
 
@@ -593,7 +599,7 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
         });
         await flushPromises();
         await zh.get('[data-testid="chat-input"]').setValue("draft");
-        expect(zh.get(HINT).text()).toContain("未选择接收人时");
+        expect(zh.get(HINT).text()).toBe("未指定智能体收件人，本次发送仅保存记录。");
 
         const en = mount(InputArea, {
             props: { sessionId: "session-1" },
@@ -611,7 +617,55 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
         });
         await flushPromises();
         await en.get('[data-testid="chat-input"]').setValue("draft");
-        expect(en.get(HINT).text()).toContain("Without recipients, the message is saved only");
+        expect(en.get(HINT).text()).toBe(
+            "No agent recipient specified; this send is saved as a record only.",
+        );
+    });
+});
+
+describe("InputArea · empty TO/CC matrix keeps sending enabled", () => {
+    it.each([
+        ["TO empty / CC empty", false, false],
+        ["TO empty / CC present", false, true],
+        ["TO present / CC empty", true, false],
+        ["TO present / CC present", true, true],
+    ])("%s", async (_name, withTo, withCc) => {
+        storeState.participants = roster();
+        const wrapper = mountInputArea();
+        await flushPromises();
+
+        if (!withTo) {
+            while (wrapper.findAll('[data-testid="to-targets-chip-remove"]').length > 0) {
+                await wrapper.get('[data-testid="to-targets-chip-remove"]').trigger("click");
+            }
+            await flushPromises();
+        }
+        if (withCc) {
+            await wrapper.get('[data-testid="cc-expand"]').trigger("click");
+            await flushPromises();
+            await wrapper.get('[data-testid="cc-input"]').setValue("Helper");
+            await wrapper.get('[data-testid="cc-input"]').trigger("keydown", { key: " " });
+            await flushPromises();
+        }
+
+        await wrapper.get('[data-testid="chat-input"]').setValue("matrix");
+        const send = wrapper.get('[data-testid="chat-send-button"]');
+        expect(send.attributes("aria-label"), "the main action stays Send").toBe("发送");
+        expect(send.attributes("disabled")).toBeUndefined();
+        expect(
+            wrapper.find('[data-testid="composer-no-recipient-hint"]').exists(),
+            "the plain-record hint belongs to the no-recipient state, not CC-only",
+        ).toBe(!withTo && !withCc);
+        expect(wrapper.findAll('[data-testid="to-targets-chip"]')).toHaveLength(withTo ? 1 : 0);
+        expect(wrapper.findAll('[data-testid="cc-chip"]')).toHaveLength(withCc ? 1 : 0);
+
+        await send.trigger("click");
+        await flushPromises();
+        const emitted = wrapper.emitted("send")![0]!;
+        expect(emitted[4], "empty TO is explicit only after the user clears it").toEqual(
+            withTo ? undefined : [],
+        );
+        expect(emitted[3]).toEqual(withCc ? [HELPER_ID] : undefined);
     });
 });
 

@@ -21,6 +21,9 @@ const i18n = createI18n({
             chat: {
                 input: {
                     recipientRemove: "移除",
+                    recipientRoleOwner: "所有者",
+                    recipientRoleMember: "成员",
+                    recipientRoleGuard: "内置",
                     recipientUnknown: "没有找到这个成员",
                     recipientHint: "输入名字搜索 · ↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
                     recipientEmpty: "没有匹配的成员",
@@ -237,11 +240,24 @@ describe("RecipientField — 浮层与候选行（2026-11-04 composer 打磨）"
 
         const option = wrapper.get('[data-testid="cc-option"]');
         expect(option.classes().join(" ")).toContain("before:bg-ring");
-        expect(option.find(".font-mono").text()).toBe("MEMBER");
+        expect(option.find(".font-mono").text()).toBe("成员");
         expect(option.attributes("aria-selected")).toBe("true");
 
         // hover 只加浅底，键盘高亮才是 selected 状态（两者可区分）。
         expect(option.classes().join(" ")).toContain("hover:bg-accent/60");
+    });
+
+    it("renders recipient roles as business labels, never the bare enum", async () => {
+        const wrapper = mountField({
+            candidates: [
+                { ...candidate("id-guard", "守卫"), role: "GUARD" } as SessionParticipantView,
+            ],
+        });
+        await wrapper.get('[data-testid="cc-input"]').setValue("守");
+
+        const option = wrapper.get('[data-testid="cc-option"]');
+        expect(option.find(".font-mono").text()).toBe("内置");
+        expect(option.text()).not.toContain("GUARD");
     });
 
     it("无匹配候选时给空态提示（不静默）", async () => {

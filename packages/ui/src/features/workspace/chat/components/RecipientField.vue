@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { Info } from "@lucide/vue";
-import type { SessionParticipantView } from "../../../../types/participant";
+import type { SessionParticipantRole, SessionParticipantView } from "../../../../types/participant";
 import {
     Tooltip,
     TooltipContent,
@@ -45,6 +45,16 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+
+const ROLE_LABEL_KEYS: Record<SessionParticipantRole, string> = {
+    OWNER: "chat.input.recipientRoleOwner",
+    MEMBER: "chat.input.recipientRoleMember",
+    GUARD: "chat.input.recipientRoleGuard",
+};
+
+function roleLabel(role: SessionParticipantRole): string {
+    return t(ROLE_LABEL_KEYS[role]);
+}
 
 const query = ref("");
 const open = ref(false);
@@ -348,7 +358,7 @@ function onInputBlur(event: FocusEvent): void {
                     <span class="truncate text-sm font-medium">{{ candidate.displayName }}</span>
                     <span
                         class="ml-auto shrink-0 rounded-full border px-1.5 py-px font-mono text-xs tracking-wide text-muted-foreground"
-                        >{{ candidate.role }}</span
+                        >{{ roleLabel(candidate.role) }}</span
                     >
                 </button>
             </div>

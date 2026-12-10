@@ -174,6 +174,7 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
         expect(wrapper.find('[data-testid="cc-input"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="cc-bar"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="cc-expand"]').exists()).toBe(true);
+        expect(wrapper.findAll('[data-testid="cc-chip"]')).toHaveLength(0);
 
         await openCcBar(wrapper);
         expect(wrapper.find('[data-testid="cc-input"]').exists()).toBe(true);
@@ -198,6 +199,7 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
         await wrapper.get('[data-testid="cc-chip-remove"]').trigger("click");
         await flushPromises();
         expect(wrapper.findAll('[data-testid="cc-chip"]')).toHaveLength(0);
+        expect(wrapper.text()).not.toContain("undefined");
 
         // 移除后候选里还能再选回同一个人。
         await wrapper.get('[data-testid="cc-input"]').setValue("Helper");

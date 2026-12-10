@@ -7,7 +7,7 @@ export const i18nRoot = "chat";
 
 export const shardMessages = {
     "zh-Hans": {
-        send: "发送消息",
+        send: "发送",
         // task-792：空会话建议文案（两套 toolMode 都走 i18n，en 侧不得留 CJK）。
         suggest: {
             listFiles: "列出文件",
@@ -45,7 +45,7 @@ export const shardMessages = {
         keyboardHelp: "Enter 发送 · Shift+Enter 换行",
     },
     en: {
-        send: "Send message",
+        send: "Send",
         // task-792: empty-session suggestion copy (both toolMode sets go through i18n; no CJK in en).
         suggest: {
             listFiles: "List files",

@@ -7,6 +7,8 @@ import { isInstanceOnlyForUser, settingsDomainPath } from "../../lib/settingsIa"
 import SettingsSectionCard from "./SettingsSectionCard.vue";
 import JsonFieldEditor from "./JsonFieldEditor.vue";
 import { formatJsonText } from "./jsonFieldFormat";
+import DefaultParticipantsEditor from "./DefaultParticipantsEditor.vue";
+import { withDefaultParticipantsField } from "./defaultParticipantsField";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
@@ -24,7 +26,7 @@ const { t, te } = useI18n();
 export interface DomainField {
     key: string;
     label: string;
-    type: "text" | "password" | "select" | "number" | "json" | "textarea";
+    type: "text" | "password" | "select" | "number" | "json" | "textarea" | "participants";
     options?: { label: string; value: string }[];
     /** Written by the instance layer only (e.g. agent-config.instructions, decision #17). */
     instanceOnly?: boolean;
@@ -72,6 +74,14 @@ const props = defineProps<{
     effective?: Record<string, string>;
 }>();
 
+const panelSchema = computed<DomainField[]>(() =>
+    withDefaultParticipantsField(
+        props.domain,
+        props.schema,
+        t("settings.configKeyDefaultParticipants"),
+    ),
+);
+
 interface FieldSection {
     id: string;
     labelKey: string;
@@ -96,7 +106,7 @@ const fieldSections = computed<FieldSection[]>(() => {
             {
                 id: "all",
                 labelKey: "settings.configGroupBasic",
-                fields: props.schema,
+                fields: panelSchema.value,
                 openByDefault: true,
             },
         ];
@@ -105,7 +115,7 @@ const fieldSections = computed<FieldSection[]>(() => {
     const loop: DomainField[] = [];
     const budget: DomainField[] = [];
     const ceiling: DomainField[] = [];
-    for (const field of props.schema) {
+    for (const field of panelSchema.value) {
         if (field.key.endsWith("Ceiling")) ceiling.push(field);
         else if (field.key.startsWith("loop")) loop.push(field);
         else if (field.key.startsWith("runMax") || field.key.startsWith("delegationMax")) {
@@ -150,28 +160,10 @@ const emit = defineEmits<{
     dirty: [dirty: boolean];
 }>();
 
-/**
- * PLAN-0752 / BL-542：只有**实例层**能真正「删掉本层覆盖」。
- *
- * <p>证据：CP 只有 `DELETE /api/v1/config/instance/{domain}/{key}`（`ConfigController.java:350-351`，
- * 原子 `WRITE_INSTANCE_CONTENT`）；user/workspace 层没有删除端点，同款按钮会走
- * `PUT {key: ""}`，而通用写入路径把空串**原样入库**（`ConfigService.java:1374-1405`，只有
- * `model-config`/`embedding` 有空值=删行特例）⇒ 不回退继承，而是把该键钉成空串。</p>
- *
- * <p>因此这是**层的属性**，不由调用方传：传了就能传错（旧实现传的是 `layer !== 'user'`，
- * 于是 workspace 层也显示了假的 ↺）。将来 CP 给非实例层补删除语义时，改这一处即可。</p>
- */
+/** Only the instance layer has a config DELETE endpoint; lower layers must not show ↺. */
 const canDeleteOverride = computed(() => props.layer === "instance");
 
-/**
- * task-225（用户 2026-11-13：「默认都是合拢的，用户还得多次点击」）：域卡**默认展开**，
- * 折叠只保留为用户的显式动作（能力不删，用户仍可收起）。
- *
- * <p>草稿 `editing` 的初始化原先写在 `toggle()` 里（展开那一刻从 `entries` 取一次）；默认展开后
- * 那条路径不再触发，必须改成 `watch(expanded, …, { immediate: true })`，否则首屏输入框全空 ——
- * 那比折叠更糟：看起来像「本域没有配置」。语义与原来一致（每次**展开**时重取一次），只是多了一次
- * 挂载时的初始化。</p>
- */
+/** Domain cards default expanded; collapse stays an explicit user action (task-225). */
 const expanded = ref(true),
     editing = ref<Record<string, string>>({});
 
@@ -184,7 +176,7 @@ const syncedEntries = shallowRef<Record<string, string>>({});
 
 function entriesSnapshot(): Record<string, string> {
     const snap: Record<string, string> = {};
-    for (const field of props.schema) {
+    for (const field of panelSchema.value) {
         snap[field.key] = props.entries[field.key] ?? "";
     }
     return snap;
@@ -226,7 +218,7 @@ watch(
         if (!expanded.value) return;
         const next = entriesSnapshot();
         const merged: Record<string, string> = { ...editing.value };
-        for (const field of props.schema) {
+        for (const field of panelSchema.value) {
             const key = field.key;
             const dirty = (editing.value[key] ?? "") !== (syncedEntries.value[key] ?? "");
             if (!dirty) merged[key] = next[key];
@@ -249,7 +241,7 @@ watch(
  * <p>锁定 / 只读键用户改不动，两侧恒等，不必在这里额外排除。</p>
  */
 const draftDirty = computed(() => {
-    for (const field of props.schema) {
+    for (const field of panelSchema.value) {
         if (isDraftKeyDirty(field, editing.value[field.key], syncedEntries.value[field.key])) {
             return true;
         }
@@ -334,7 +326,7 @@ function isLayerReadonly(field: DomainField): boolean {
 }
 
 function isLayerReadonlyKey(key: string): boolean {
-    const field = props.schema.find((item) => item.key === key);
+    const field = panelSchema.value.find((item) => item.key === key);
     return field ? isLayerReadonly(field) : false;
 }
 
@@ -510,7 +502,7 @@ async function focusRowWhenReady(row: HTMLElement): Promise<boolean> {
  */
 async function applyAnchor(): Promise<void> {
     const key = anchoredKey.value;
-    if (!key || !props.schema.some((field) => field.key === key)) return;
+    if (!key || !panelSchema.value.some((field) => field.key === key)) return;
     if (!expanded.value) toggle();
     await nextTick();
     const row = rowRefs.get(key);
@@ -741,11 +733,11 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
     >
         <template #title-extra>
             <span
-                v-if="!expanded && schema.length > 0"
+                v-if="!expanded && panelSchema.length > 0"
                 :data-testid="`config-domain-field-count-${domain}`"
                 class="shrink-0 rounded border border-border px-1.5 py-0.5 text-xs leading-none font-normal text-muted-foreground"
             >
-                {{ t("settings.configCardFieldCount", { count: schema.length }) }}
+                {{ t("settings.configCardFieldCount", { count: panelSchema.length }) }}
             </span>
         </template>
         <p
@@ -908,6 +900,14 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                                 }}</span
                             >
                         </template>
+
+                        <DefaultParticipantsEditor
+                            v-else-if="field.type === 'participants'"
+                            v-model="editing[field.key]"
+                            :control-id="controlId(field)"
+                            :disabled="fieldReadonly(field) || !isWritable(field.key)"
+                            :test-id="`config-participants-${domain}-${field.key}`"
+                        />
 
                         <template v-else-if="!readonly && field.type === 'select'">
                             <!-- task-310：形态回落 vendor `Input` 默认（h-8 / rounded-lg / px-2.5 py-1 / bg-transparent），
@@ -1132,7 +1132,9 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                 size="xs"
                 class="min-h-7 px-3"
                 :data-testid="`config-save-${domain}`"
-                :disabled="!schema.some((field) => isWritable(field.key) && !isLocked(field.key))"
+                :disabled="
+                    !panelSchema.some((field) => isWritable(field.key) && !isLocked(field.key))
+                "
                 @click="handleSave"
             >
                 {{ t("common.save") }}

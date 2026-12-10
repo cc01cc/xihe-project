@@ -104,6 +104,7 @@ describe("MessageItem message-only no-recipient receipt (task-1894)", () => {
 
         const receipt = wrapper.get('[data-testid="message-send-receipt"]');
         expect(receipt.text()).toContain(i18n.global.t("chat.input.noRecipientReceipt"));
+        expect(receipt.text()).toContain("仅记录");
         expect(receipt.text()).toContain(i18n.global.t("chat.input.noRecipientReceiptAction"));
         expect(wrapper.find('[data-testid="composer-no-recipient-receipt"]').exists()).toBe(false);
         wrapper.unmount();

@@ -12,7 +12,7 @@
 /** 结构化草稿值的最小形状（面板 schema 的字段子集，避免与组件互相 import）。 */
 export interface DraftFieldLike {
     key: string;
-    type?: "text" | "password" | "select" | "number" | "json" | "textarea";
+    type?: "text" | "password" | "select" | "number" | "json" | "textarea" | "participants";
 }
 
 /** 掩码占位：`••••` / `****` / `<unchanged>` 这类「取读面表示已存在值」的哨兵。 */

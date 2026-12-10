@@ -74,10 +74,9 @@ export const shardMessages = {
             noAgentSendHint: "本会话还没有智能体：请先在参与者面板添加智能体后再发送",
             // P0-02 / task-1894：只在草稿存在时预告。发送后的 message-only 回执属于
             // transcript 的消息级状态，不得常驻 composer。
-            toEmptyHint:
-                "未选择接收人时，消息只保存到会话，不通知任何人，也不启动智能体。可选择“发送给”后重新发送。",
+            toEmptyHint: "未指定智能体收件人，本次发送仅保存记录。",
             toEmptyHintDismiss: "知道了",
-            noRecipientReceipt: "已保存到会话，未通知成员，也未启动智能体。",
+            noRecipientReceipt: "仅记录：已保存到会话，未通知成员，也未启动智能体。",
             noRecipientReceiptAction: "选择接收人 / 重新通知",
             // task-126 F3：深链「不可满足」提示。只点名 id（名册里查不到这些人 ⇒ 没有名字可取），
             // 第二句必须说清「为什么是 id」+「用户该做什么」，否则等于没说。
@@ -95,6 +94,9 @@ export const shardMessages = {
             recipientPlaceholder: "添加成员…",
             recipientUnknown: "没有找到这个成员",
             recipientRemove: "移除",
+            recipientRoleOwner: "所有者",
+            recipientRoleMember: "成员",
+            recipientRoleGuard: "内置",
             recipientHint: "输入名字搜索 · ↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
             recipientEmpty: "没有匹配的成员",
             ccCollapse: "收起抄送",
@@ -195,11 +197,10 @@ export const shardMessages = {
                 "This session has no agent yet: add an agent in the participants panel before sending",
             // P0-02 / task-1894: shown only while a draft exists. The post-send receipt belongs
             // to the transcript, never the resting composer.
-            toEmptyHint:
-                "Without recipients, the message is saved only: no one is notified and no agent starts. Choose To to send it again.",
+            toEmptyHint: "No agent recipient specified; this send is saved as a record only.",
             toEmptyHintDismiss: "Got it",
             noRecipientReceipt:
-                "Saved to the session. No member was notified and no agent was started.",
+                "Record only: saved to the session. No member was notified and no agent was started.",
             noRecipientReceiptAction: "Choose recipients / notify again",
             // task-126 F3: deep-link "unsatisfiable" hint. Ids only — these people are not in the
             // session roster, so there is no display name to show; the second line says why and what
@@ -220,6 +221,9 @@ export const shardMessages = {
             recipientPlaceholder: "Add people…",
             recipientUnknown: "No such member",
             recipientRemove: "Remove",
+            recipientRoleOwner: "Owner",
+            recipientRoleMember: "Member",
+            recipientRoleGuard: "Built-in",
             recipientHint:
                 "Type to search · ↑↓ to choose · Enter to confirm · Tab to complete · Esc to close",
             recipientEmpty: "No matching member",
