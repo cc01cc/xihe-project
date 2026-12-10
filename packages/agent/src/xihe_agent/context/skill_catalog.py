@@ -37,8 +37,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from .injection_budget import InjectionLedger, charge_assembly, conservative_token_count
-from .nested_injection import ledger_for_context
+from .injection_budget import InjectionLog, charge_assembly, conservative_token_count
+from .nested_injection import log_for_context
 
 #: One line of framing, charged like any other entry (otherwise the block could exceed its cap).
 HEADER = "Available skills (name — description); load full text by skillId when relevant:"
@@ -94,7 +94,7 @@ def _line_key(line: str) -> str:
 def render_skill_catalog(
     items: Sequence[str],
     *,
-    ledger: InjectionLedger,
+    injection_log: InjectionLog,
     max_tokens: int | None = None,
     count_tokens: Callable[[str], int] = conservative_token_count,
     cp_truncated: bool = False,
@@ -106,8 +106,8 @@ def render_skill_catalog(
 
     Args:
         items: already-rendered ``"<qualified name> — <description>"`` lines.
-        ledger: the run-scoped budget pool; production passes the same instance the nested injection
-            uses (``nested_injection.ledger_for_context``), tests may create one directly.
+        injection_log: the run-scoped budget pool; production passes the same instance the nested injection
+            uses (``nested_injection.log_for_context``), tests may create one directly.
         max_tokens: the component's own ``maxTokens``; it can only *tighten* the budget-pool cap.
         count_tokens: injected so a provider tokenizer could replace the conservative estimate.
         cp_truncated: PLAN-0628 M2a (D28-39): CP reported the listing as cut by its own count bound
@@ -125,8 +125,8 @@ def render_skill_catalog(
     # that re-enters the seam) must not charge the same entry twice: `try_charge` is not idempotent,
     # so skipping booked keys is the caller's job — the rule `charge_nested_for_touch` already
     # follows for the JIT chain.
-    before = ledger.by_source["skills"]
-    already = ledger.charged_keys("skills")
+    before = injection_log.by_source["skills"]
+    already = injection_log.charged_keys("skills")
     header_tokens = count_tokens(HEADER + "\n")
     pairs: list[tuple[str, int]] = [(HEADER_KEY, header_tokens)]
     pairs.extend((_line_key(line), count_tokens(line + "\n")) for line in lines)
@@ -147,7 +147,7 @@ def render_skill_catalog(
 
     # 2) Degenerate budget pool: no window was supplied, so the cap is the absolute fallback. Say so
     #    instead of silently pretending the numbers are window-derived.
-    if ledger.limits.window_tokens <= 0:
+    if injection_log.limits.window_tokens <= 0:
         diagnostics.append(DIAG_WINDOW_UNKNOWN)
 
     # 3) Reserve the truncation sentence BEFORE the lines are charged.
@@ -161,20 +161,20 @@ def render_skill_catalog(
     #    floor). Computing this from `caps["skills"]` alone let that cut through without the
     #    sentence — "cut but not told", the exact state D28-41 forbids.
     note_tokens = count_tokens(TRUNCATION_NOTE + "\n")
-    cap_room = ledger.limits.caps["skills"] - ledger.by_source["skills"]
-    floor_room = max(0, ledger.limits.floors["skills"] - ledger.by_source["skills"])
+    cap_room = injection_log.limits.caps["skills"] - injection_log.by_source["skills"]
+    floor_room = max(0, injection_log.limits.floors["skills"] - injection_log.by_source["skills"])
     # `priority=True` may borrow the floor even when the pool is exhausted (same rule as try_charge).
-    pool_room = max(ledger.remaining(), floor_room)
+    pool_room = max(injection_log.remaining(), floor_room)
     room = max(0, min(cap_room, pool_room))
     may_truncate = cp_truncated or sum(tokens for _, tokens in pairs) > room
     note_booked = TRUNCATION_NOTE_KEY in already
     reserved_note = False
     if may_truncate and not note_booked:
-        reserved_note = ledger.try_charge("skills", TRUNCATION_NOTE_KEY, note_tokens, priority=True)
+        reserved_note = injection_log.try_charge("skills", TRUNCATION_NOTE_KEY, note_tokens, priority=True)
 
     # 4) Charge only the entries this call has not booked yet, then address the block by the union:
     #    a re-render re-uses the booked lines instead of paying for the same text twice.
-    charge = charge_assembly(ledger, skills=[(key, tokens) for key, tokens in pairs if key not in already])
+    charge = charge_assembly(injection_log, skills=[(key, tokens) for key, tokens in pairs if key not in already])
     charged_keys = set(charge.skills) | already
     note_paid = reserved_note or note_booked
 
@@ -186,7 +186,7 @@ def render_skill_catalog(
             content=content,
             status=STATUS_TRUNCATED,
             # A budget-pool reading, never a second sum: this call's delta is what it actually booked.
-            charged=ledger.by_source["skills"] - before,
+            charged=injection_log.by_source["skills"] - before,
             truncated=True,
             diagnostics=tuple(diagnostics),
         )
@@ -197,7 +197,7 @@ def render_skill_catalog(
             break
         kept_lines.append(line)
 
-    charged_tokens = ledger.by_source["skills"] - before
+    charged_tokens = injection_log.by_source["skills"] - before
     truncated = cp_truncated or len(kept_lines) < len(lines)
     if (charge.skills_truncated or truncated) and DIAG_BUDGET_TRUNCATED not in diagnostics:
         diagnostics.append(DIAG_BUDGET_TRUNCATED)
@@ -233,7 +233,7 @@ def render_from_component_sources(
     ``api/chat.py#xh_context_slots``). Returns ``(content, diagnostics)``; ``content`` is ``""``
     when the run has no listing, which is what keeps the slot from becoming ``MISSING_VARIABLE``.
 
-    The budget pool is the run-scoped one (``ledger_for_context``), so the listing shares its budget with
+    The budget pool is the run-scoped one (``log_for_context``), so the listing shares its budget with
     PLAN-0627's nested injection and PLAN-0629's memory instead of getting a second budget.
     """
     sources = component_sources if isinstance(component_sources, Mapping) else {}
@@ -251,10 +251,10 @@ def render_from_component_sources(
         if entry.get("truncated") is True or str(entry.get("status")) == STATUS_TRUNCATED:
             cp_truncated = True
 
-    ledger = ledger_for_context(context)
+    injection_log = log_for_context(context)
     block = render_skill_catalog(
         items,
-        ledger=ledger,
+        injection_log=injection_log,
         max_tokens=max_tokens,
         count_tokens=count_tokens,
         cp_truncated=cp_truncated,
@@ -277,6 +277,6 @@ def render_from_component_sources(
         # Operator view of the budget pool after this charge (no injected text): what the
         # ``event=skill_catalog_charge`` line in ``api/chat.py`` prints, and what a test can assert
         # without reaching into ``context.metadata``.
-        "ledger": ledger.snapshot(),
+        "injection_log": injection_log.snapshot(),
     }
     return block.content, diagnostics

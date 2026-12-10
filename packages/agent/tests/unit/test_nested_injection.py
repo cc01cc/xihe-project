@@ -17,7 +17,7 @@ from xihe_agent.context.nested_injection import (
     JIT_FILE_TOOLS,
     SOFT_PREAMBLE,
     entries_from_resolution,
-    ledger_for_context,
+    log_for_context,
     neutralize_reserved_tags,
     render_nested_blocks,
     resolve_and_render,
@@ -129,8 +129,8 @@ async def test_injection_admits_nearest_first_and_renders_root_first():
     positions = [text.index(path) for path in ("src/AGENTS.md", "src/deep/AGENTS.md", "src/deep/deeper/AGENTS.md")]
     assert positions == sorted(positions), "rendering must be root -> nearest"
     assert "root rules" not in text, "the workspace-root file belongs to the eager L1 source"
-    ledger = context.metadata[INJECTION_LEDGER_KEY]
-    assert ledger.by_source["nested"] > 0
+    injection_log = context.metadata[INJECTION_LEDGER_KEY]
+    assert injection_log.by_source["nested"] > 0
 
 
 @pytest.mark.asyncio
@@ -253,8 +253,8 @@ def test_budget_pool_is_created_once_per_run_from_window_metadata():
     context = AgentContext.empty("session-1")
     context.metadata["windowTokens"] = 128_000
     context.metadata["assembledTokens"] = 20_000
-    first = ledger_for_context(context)
-    second = ledger_for_context(context)
+    first = log_for_context(context)
+    second = log_for_context(context)
     assert first is second
     assert first.limits.window_tokens == 128_000
     assert first.limits.baseline_tokens == 20_000
@@ -263,16 +263,16 @@ def test_budget_pool_is_created_once_per_run_from_window_metadata():
 def test_budget_denial_degrades_to_empty_without_touching_other_sources():
     context = AgentContext.empty("session-1")
     context.metadata["windowTokens"] = 8_000  # tiny window -> nested cap 320 tokens
-    ledger = ledger_for_context(context)
-    ledger.try_charge("skills", "alpha", 512, priority=True)
-    ledger.try_charge("memory", "m1", 160, priority=True)
+    injection_log = log_for_context(context)
+    injection_log.try_charge("skills", "alpha", 512, priority=True)
+    injection_log.try_charge("memory", "m1", 160, priority=True)
     injection = charge_nested_for_touch(
-        ledger, [NestedEntry("src/AGENTS.md", "y" * 4000)]
+        injection_log, [NestedEntry("src/AGENTS.md", "y" * 4000)]
     )
     assert injection.entries == ()
     # degraded order: nested denied, assembly sources untouched
-    assert ledger.by_source["skills"] == 512
-    assert ledger.by_source["memory"] == 160
+    assert injection_log.by_source["skills"] == 512
+    assert injection_log.by_source["memory"] == 160
 
 
 def test_jit_tool_set_is_read_list_only():

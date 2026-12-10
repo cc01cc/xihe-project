@@ -606,7 +606,7 @@ const TRANSACTION_BOUNDARIES = [
     rule:
       'The fact insert, subscription snapshot, delivery inserts and fanout_at claim share one transaction. (subscription_id, event_id) is the delivery dedupe key; event_key is the global fact dedupe key.',
     sources: [
-      'packages/control-plane/src/main/resources/db/migration/V224__trigger_foundation.sql',
+      'packages/control-plane/src/main/resources/db/migration/V1__baseline_schema.sql',
       'packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/trigger/TriggerFanoutService.java',
     ],
   },
@@ -616,7 +616,7 @@ const TRANSACTION_BOUNDARIES = [
     rule:
       'A leased delivery is settled by CAS. The stable delivery id is the downstream idempotency key; notify_human inserts are deduped by (delivery_id, recipient_user_id).',
     sources: [
-      'packages/control-plane/src/main/resources/db/migration/V224__trigger_foundation.sql',
+      'packages/control-plane/src/main/resources/db/migration/V1__baseline_schema.sql',
       'packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/trigger/TriggerDeliveryActionService.java',
     ],
   },
@@ -626,7 +626,7 @@ const TRANSACTION_BOUNDARIES = [
     rule:
       'The scanner claims scheduled_tasks, inserts one occurrence, publishes one schedule.due fact and advances next_fire_at in one transaction. (schedule_id, occurrence_key) is the occurrence identity.',
     sources: [
-      'packages/control-plane/src/main/resources/db/migration/V229__trigger_schedule_occurrences.sql',
+      'packages/control-plane/src/main/resources/db/migration/V1__baseline_schema.sql',
       'packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/scheduled/CalendarReminderDueService.java',
     ],
   },
@@ -636,7 +636,7 @@ const TRANSACTION_BOUNDARIES = [
     rule:
       'Only the CAS transition in_progress -> completed publishes workspace_task.completed. The CAS, audit row, route projection and event fact share the service transaction; event_key embeds task id and post-CAS revision.',
     sources: [
-      'packages/control-plane/src/main/resources/db/migration/V212__collab_task_panel.sql',
+      'packages/control-plane/src/main/resources/db/migration/V1__baseline_schema.sql',
       'packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/WorkspaceTaskService.java',
       'packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/WorkspaceTaskSupport.java',
     ],
@@ -647,8 +647,7 @@ const TRANSACTION_BOUNDARIES = [
     rule:
       'The calendar occurrence remains authoritative; reminder configuration is a projection keyed by occurrence_key and offset, and scheduled_tasks is only the time source. Update/cancel must retire or re-arm the old projection.',
     sources: [
-      'packages/control-plane/src/main/resources/db/migration/V213__collab_calendar.sql',
-      'packages/control-plane/src/main/resources/db/migration/V230__calendar_starting_soon_reminders.sql',
+      'packages/control-plane/src/main/resources/db/migration/V1__baseline_schema.sql',
       'packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/calendar/CalendarService.java',
     ],
   },
@@ -659,7 +658,7 @@ const TRANSACTION_BOUNDARIES = [
     rule:
       'A source session is replaced atomically after set_config(app.workspace_id, <uuid>, true); the session projection, events, chunks and typed attachment links share one transaction. Existing files.blob bytes are never copied.',
     sources: [
-      'packages/control-plane/src/main/resources/db/migration/V243__task1819_harness_history.sql',
+      'packages/control-plane/src/main/resources/db/migration/V1__baseline_schema.sql',
       'packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/harness/JdbcHarnessHistoryStore.java',
       'packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/harness/HarnessImportService.java',
     ],
@@ -1254,7 +1253,7 @@ export function buildManifest() {
         status: 'observed-gap',
         observed:
           'V201 declares embedding.profile writable at instance/user only, while the embedding contract describes workspace -> user -> instance resolution.',
-        exactPath: 'packages/control-plane/src/main/resources/db/migration/V201__task1519_config_keys.sql',
+        exactPath: 'packages/control-plane/src/main/resources/db/migration/V2__baseline_seed.sql',
         currentFact:
           'The fixture uses the user layer for the canonical profile so it does not depend on an unlanded workspace layer.',
         followUp: 'CP config owner must decide whether workspace-layer embedding profile is in scope.',
@@ -1264,7 +1263,7 @@ export function buildManifest() {
         status: 'observed-gap',
         observed:
           'V243 added FORCE RLS to the five original harness tables; V255/V256/V258 add the same policy shape to harness ingress, DSH projects and raw replay.',
-        exactPath: 'packages/control-plane/src/main/resources/db/migration/V235__rag_document_chunks.sql',
+        exactPath: 'packages/control-plane/src/main/resources/db/migration/V1__baseline_schema.sql',
         currentFact:
           `${forcedTables.length} tables currently have current.forced=true; other workspace-scoped tables still rely on the intended force/parent split.`,
         followUp: 'Keep the two-workspace probe in the harness PostgreSQL test and add equivalent probes as other tables receive policies.',

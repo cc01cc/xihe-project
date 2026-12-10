@@ -119,7 +119,7 @@ def plan_limits(window_tokens: int, baseline_tokens: int = 0) -> InjectionLimits
 
 
 @dataclass
-class InjectionLedger:
+class InjectionLog:
     """Run-scoped charge budget pool. One instance per ChatRun; never persisted.
 
     The budget pool is deliberately not thread-safe: a Run assembles and charges on
@@ -131,7 +131,7 @@ class InjectionLedger:
     entries: list[dict[str, object]] = field(default_factory=list)
 
     @classmethod
-    def create(cls, window_tokens: int = 0, baseline_tokens: int = 0) -> InjectionLedger:
+    def create(cls, window_tokens: int = 0, baseline_tokens: int = 0) -> InjectionLog:
         return cls(limits=plan_limits(window_tokens, baseline_tokens))
 
     # -- introspection -----------------------------------------------------
@@ -209,7 +209,7 @@ class AssemblyCharge:
 
 
 def charge_assembly(
-    ledger: InjectionLedger,
+    injection_log: InjectionLog,
     skills: Iterable[tuple[str, int]] = (),
     memory: Iterable[tuple[str, int, float]] = (),
 ) -> AssemblyCharge:
@@ -224,7 +224,7 @@ def charge_assembly(
     charged_skills: list[str] = []
     skills_truncated = False
     for key, tokens in skills:
-        if ledger.try_charge("skills", key, tokens, priority=True):
+        if injection_log.try_charge("skills", key, tokens, priority=True):
             charged_skills.append(key)
         else:
             skills_truncated = True
@@ -234,8 +234,8 @@ def charge_assembly(
     memory_truncated = False
     ordered = sorted(memory, key=lambda item: (-float(item[2]), str(item[0])))
     for key, tokens, _salience in ordered:
-        under_floor = ledger.by_source["memory"] < ledger.limits.floors["memory"]
-        if ledger.try_charge("memory", key, tokens, priority=under_floor):
+        under_floor = injection_log.by_source["memory"] < injection_log.limits.floors["memory"]
+        if injection_log.try_charge("memory", key, tokens, priority=under_floor):
             charged_memory.append(key)
         else:
             memory_truncated = True
@@ -296,7 +296,7 @@ def _safe_utf8_cut(text: str, limit_chars: int) -> str:
 
 
 def charge_nested_for_touch(
-    ledger: InjectionLedger,
+    injection_log: InjectionLog,
     entries: Sequence[NestedEntry],
     *,
     root_path: str = "AGENTS.md",
@@ -315,7 +315,7 @@ def charge_nested_for_touch(
         (entry for entry in entries if entry.path and entry.path != root_path and entry.content.strip()),
         key=lambda entry: (entry.depth(), entry.path),
     )
-    already = ledger.charged_keys("nested")
+    already = injection_log.charged_keys("nested")
     admitted: list[tuple[str, str]] = []
     denied: list[str] = []
     truncated = False
@@ -337,7 +337,7 @@ def charge_nested_for_touch(
             truncated = True
             break
         tokens = min(int(count_tokens(body)), NESTED_TOKENS_PER_FILE)
-        if not ledger.try_charge("nested", entry.key(), tokens):
+        if not injection_log.try_charge("nested", entry.key(), tokens):
             denied.append(entry.display_path())
             break
         admitted.append((entry.display_path(), body))

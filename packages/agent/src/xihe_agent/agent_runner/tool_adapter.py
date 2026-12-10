@@ -54,7 +54,7 @@ from xihe_agent.context.diagnostics import (
     extract_command_result,
     extract_diagnostics,  # noqa: F401
     format_diagnostics_block,
-    get_diagnostics_ledger,  # noqa: F401
+    get_diagnostics_log,  # noqa: F401
     make_bundle,  # noqa: F401
     sort_diagnostics,  # noqa: F401
     truncate_middle,

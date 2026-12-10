@@ -12,7 +12,7 @@ budget pool) lagged behind. This file pins the parity, five tests:
    keys for the same rows;
 4. an **interrupted** render (the block is dropped, the seam re-enters) replays without double
    charging. Scope note: the budget pool is run-scoped and *never persisted*
-   (``injection_budget.InjectionLedger`` doc), so "replay" here means re-entry within one run —
+   (``injection_budget.InjectionLog`` doc), so "replay" here means re-entry within one run —
    a cross-process restart starts a new run with a new budget pool and is out of scope by design;
 5. a **pool-driven cut still pays for the sentence** (D28-41): when the shared pool is what stops
    the block, the truncation note is still reserved before the entries and still renders.
@@ -34,8 +34,8 @@ from xihe_agent.context.agent_memory import (
     render_agent_memory,
     render_from_component_sources,
 )
-from xihe_agent.context.injection_budget import InjectionLedger
-from xihe_agent.context.nested_injection import INJECTION_LEDGER_KEY, ledger_for_context
+from xihe_agent.context.injection_budget import InjectionLog
+from xihe_agent.context.nested_injection import INJECTION_LEDGER_KEY, log_for_context
 
 
 def _entry(content: str, *, pinned: bool = False) -> dict[str, Any]:
@@ -83,17 +83,17 @@ def test_first_render_books_the_charge_on_the_run_budget_pool() -> None:
 
     content, diagnostics = render_from_component_sources(context, {"memory": _source(entries)})
 
-    ledger = context.metadata[INJECTION_LEDGER_KEY]
-    assert isinstance(ledger, InjectionLedger)
+    injection_log = context.metadata[INJECTION_LEDGER_KEY]
+    assert isinstance(injection_log, InjectionLog)
     assert content  # the block rendered
     assert diagnostics["status"] == STATUS_READY
     assert diagnostics["charged"] > 0
     # The reported number is the budget-pool reading, and diagnostics carry the operator snapshot
     # (the 0628 twin shape) so a test never reaches into context.metadata to assert it.
-    assert diagnostics["charged"] == diagnostics["ledger"]["bySource"]["memory"]
-    assert diagnostics["ledger"]["bySource"]["memory"] == ledger.by_source["memory"]
+    assert diagnostics["charged"] == diagnostics["injection_log"]["bySource"]["memory"]
+    assert diagnostics["injection_log"]["bySource"]["memory"] == injection_log.by_source["memory"]
     # The framing and every row have their own key — one charge per fact, visible in charged_keys.
-    keys = ledger.charged_keys("memory")
+    keys = injection_log.charged_keys("memory")
     assert HEADER_KEY in keys
     assert all(_entry_key(entry) in keys for entry in entries)
 
@@ -137,10 +137,10 @@ def test_short_rows_keep_the_historical_content_hash_key() -> None:
 
 def test_a_second_render_in_the_same_run_does_not_spend_the_pool_twice() -> None:
     context = _RunContext()
-    ledger = ledger_for_context(context)
+    injection_log = log_for_context(context)
     entries = _entries(4)
-    before_used = ledger.used()
-    before_entries = len(ledger.entries)
+    before_used = injection_log.used()
+    before_entries = len(injection_log.entries)
 
     first_content, first = render_from_component_sources(context, {"memory": _source(entries)})
     second_content, second = render_from_component_sources(context, {"memory": _source(entries)})
@@ -149,29 +149,29 @@ def test_a_second_render_in_the_same_run_does_not_spend_the_pool_twice() -> None
     # Byte-identical re-render: the text the model sees does not change, and neither does the bill.
     assert second_content == first_content
     assert second["charged"] == 0
-    assert second["ledger"]["bySource"]["memory"] == first["ledger"]["bySource"]["memory"]
-    assert ledger.used() == before_used + first["charged"]
-    assert len(ledger.entries) == before_entries + len(ledger.charged_keys("memory"))
+    assert second["injection_log"]["bySource"]["memory"] == first["injection_log"]["bySource"]["memory"]
+    assert injection_log.used() == before_used + first["charged"]
+    assert len(injection_log.entries) == before_entries + len(injection_log.charged_keys("memory"))
 
 
 # ── 3. content-hash keys: CP re-ordering cannot mint new charges for the same rows ────────
 
 
 def test_a_reordered_replay_does_not_charge_again() -> None:
-    ledger = InjectionLedger.create(window_tokens=128_000, baseline_tokens=0)
+    injection_log = InjectionLog.create(window_tokens=128_000, baseline_tokens=0)
     entries = _entries(3)
 
-    first = render_agent_memory(entries, ledger=ledger)
-    reordered = render_agent_memory(list(reversed(entries)), ledger=ledger)
+    first = render_agent_memory(entries, injection_log=injection_log)
+    reordered = render_agent_memory(list(reversed(entries)), injection_log=injection_log)
 
     assert first.charged > 0
     assert reordered.charged == 0
-    assert ledger.by_source["memory"] == first.charged
+    assert injection_log.by_source["memory"] == first.charged
     # The reordered render still shows every row (admission is by hash key, not position)…
     for entry in entries:
         assert entry["content"] in reordered.content
     # …and a row that *was* admitted is not charged a second time under its new index.
-    assert len(ledger.charged_keys("memory")) == len(entries) + 1  # + HEADER_KEY
+    assert len(injection_log.charged_keys("memory")) == len(entries) + 1  # + HEADER_KEY
 
 
 # ── 4. interrupted render replays without double charging (run-scoped budget pool) ────────
@@ -179,18 +179,18 @@ def test_a_reordered_replay_does_not_charge_again() -> None:
 
 def test_replay_after_an_interrupted_render_does_not_double_charge() -> None:
     context = _RunContext()
-    ledger = ledger_for_context(context)
+    injection_log = log_for_context(context)
     entries = _entries(3)
 
-    interrupted = render_agent_memory(entries, ledger=ledger)
+    interrupted = render_agent_memory(entries, injection_log=injection_log)
     # The block is dropped before it ever reaches the prompt — the run retries the seam.
-    replay = render_agent_memory(entries, ledger=ledger)
+    replay = render_agent_memory(entries, injection_log=injection_log)
 
     assert interrupted.charged > 0
     assert replay.charged == 0
     assert replay.content == interrupted.content
-    assert ledger.by_source["memory"] == interrupted.charged
-    # Scope (per InjectionLedger doc): the budget pool is never persisted, so this invariant covers
+    assert injection_log.by_source["memory"] == interrupted.charged
+    # Scope (per InjectionLog doc): the budget pool is never persisted, so this invariant covers
     # re-entry within one run. A cross-process restart is a new run with a new budget pool — out of
     # scope for this fix, same as the 0628 skills twin.
 
@@ -202,10 +202,10 @@ def test_a_pool_driven_cut_still_pays_for_the_sentence() -> None:
     # window 8k ⇒ memory cap 320 (4%), pool 672 total with the skills floor inside it. The header
     # (~125 tokens) plus five ~60-token rows exceeds the memory cap, so the cut is certain; the
     # truncation sentence must still be reserved first and still reach the model.
-    ledger = InjectionLedger.create(window_tokens=8_000, baseline_tokens=0)
+    injection_log = InjectionLog.create(window_tokens=8_000, baseline_tokens=0)
     entries = [_entry(f"pool-cut-{index} " + "y" * 100) for index in range(5)]
 
-    block = render_agent_memory(entries, ledger=ledger)
+    block = render_agent_memory(entries, injection_log=injection_log)
 
     assert block.truncated
     assert block.status == STATUS_TRUNCATED
@@ -213,6 +213,6 @@ def test_a_pool_driven_cut_still_pays_for_the_sentence() -> None:
     assert block.content.rstrip().endswith(MEMORY_TRUNCATION_NOTE)
     # The note is a real charge (reserved before the rows), and the reported number is the
     # budget-pool delta — not a local re-sum of header + notes + rows.
-    assert TRUNCATION_NOTE_KEY in ledger.charged_keys("memory")
-    assert block.charged == ledger.by_source["memory"]
-    assert 0 < block.charged <= ledger.limits.caps["memory"]
+    assert TRUNCATION_NOTE_KEY in injection_log.charged_keys("memory")
+    assert block.charged == injection_log.by_source["memory"]
+    assert 0 < block.charged <= injection_log.limits.caps["memory"]

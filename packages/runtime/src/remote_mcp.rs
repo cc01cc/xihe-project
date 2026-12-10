@@ -236,7 +236,7 @@ impl RemoteMcpConnector {
         let builder = Client::builder().timeout(timeout).redirect(Policy::none());
         let client = SystemProxy::from_env()
             .apply(builder, &endpoint)
-            .map_err(|error| RemoteMcpError::InvalidEndpoint(error))?
+            .map_err(RemoteMcpError::InvalidEndpoint)?
             .build()
             .map_err(RemoteMcpError::Request)?;
 

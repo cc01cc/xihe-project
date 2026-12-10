@@ -4,7 +4,7 @@ PLAN-0628 M1-②/③a shipped the renderer; the 0627 task board still carried "`
 被 0628 真正调用" because nothing pinned the properties that make "charged" more than a number in a
 return value:
 
-1. the charge lands on the **run-scoped** budget pool (``ledger_for_context``) and the reported token
+1. the charge lands on the **run-scoped** budget pool (``log_for_context``) and the reported token
    count is the pool's own number, so an operator can read ``used`` next to the cap;
 2. the truncation sentence is *paid for before* the lines (D28-41) — "cut" and "told" are one event,
    including when the cut comes from the shared pool instead of the 1% skills cap;
@@ -19,11 +19,11 @@ exists to prevent.
 from __future__ import annotations
 
 from xihe_agent.context.injection_budget import (
-    InjectionLedger,
+    InjectionLog,
     charge_assembly,
     conservative_token_count,
 )
-from xihe_agent.context.nested_injection import ledger_for_context
+from xihe_agent.context.nested_injection import log_for_context
 from xihe_agent.context.skill_catalog import (
     HEADER,
     HEADER_KEY,
@@ -80,35 +80,35 @@ def test_listing_is_booked_on_the_run_budget_pool() -> None:
     expected = conservative_token_count(HEADER + "\n") + sum(
         conservative_token_count(line + "\n") for line in lines
     )
-    ledger = ledger_for_context(context)
+    injection_log = log_for_context(context)
 
     assert content.startswith(HEADER)
     assert diagnostics["charged"] == expected > 0
     # The estimate the renderer reports is the amount that actually reached the budget pool …
-    assert ledger.by_source["skills"] == expected
+    assert injection_log.by_source["skills"] == expected
     # … and an operator-visible snapshot carries it (what `event=skill_catalog_charge` logs).
-    assert diagnostics["ledger"]["bySource"]["skills"] == expected
-    assert diagnostics["ledger"]["used"] == expected
-    assert diagnostics["ledger"]["caps"]["skills"] == 1_280
+    assert diagnostics["injection_log"]["bySource"]["skills"] == expected
+    assert diagnostics["injection_log"]["used"] == expected
+    assert diagnostics["injection_log"]["caps"]["skills"] == 1_280
 
 
 def test_over_budget_cut_keeps_the_sentence_and_has_paid_for_it() -> None:
     """② Over budget: truncated ⇒ the model is told, and the sentence was reserved first."""
-    ledger = InjectionLedger.create(8_000)  # 512-token floor ⇒ 40 lines cannot fit
+    injection_log = InjectionLog.create(8_000)  # 512-token floor ⇒ 40 lines cannot fit
 
-    block = render_skill_catalog(_lines(40), ledger=ledger)
+    block = render_skill_catalog(_lines(40), injection_log=injection_log)
 
     assert block.truncated
     assert block.status == STATUS_TRUNCATED
     assert TRUNCATION_NOTE in block.content
     assert block.content.endswith(TRUNCATION_NOTE)
     # Reserved, not appended for free: it has its own budget-pool entry …
-    assert TRUNCATION_NOTE_KEY in ledger.charged_keys("skills")
-    assert ledger.by_source["skills"] == block.charged
+    assert TRUNCATION_NOTE_KEY in injection_log.charged_keys("skills")
+    assert injection_log.by_source["skills"] == block.charged
     # … and that entry precedes the header, i.e. it was charged BEFORE the lines (D28-41). If the
     # reservation moved after `charge_assembly`, the sentence would be dropped exactly when the cap
     # is full — which is exactly when the model needs it.
-    keys = [str(entry["key"]) for entry in ledger.entries if entry["source"] == "skills"]
+    keys = [str(entry["key"]) for entry in injection_log.entries if entry["source"] == "skills"]
     assert keys.index(TRUNCATION_NOTE_KEY) < keys.index(HEADER_KEY)
 
 
@@ -118,16 +118,16 @@ def test_a_second_render_in_the_same_run_does_not_spend_the_pool_twice() -> None
     lines = _lines(5)
 
     first_content, _first = render_from_component_sources(context, {SLOT: _source(lines)})
-    charged_once = ledger_for_context(context).by_source["skills"]
-    entries_once = len(ledger_for_context(context).entries)
+    charged_once = log_for_context(context).by_source["skills"]
+    entries_once = len(log_for_context(context).entries)
     assert charged_once > 0
 
     second_content, second = render_from_component_sources(context, {SLOT: _source(lines)})
 
     assert first_content == second_content
     assert second["charged"] == 0
-    assert ledger_for_context(context).by_source["skills"] == charged_once
-    assert len(ledger_for_context(context).entries) == entries_once
+    assert log_for_context(context).by_source["skills"] == charged_once
+    assert len(log_for_context(context).entries) == entries_once
 
 
 def test_a_pool_driven_cut_still_pays_for_the_sentence() -> None:
@@ -138,18 +138,18 @@ def test_a_pool_driven_cut_still_pays_for_the_sentence() -> None:
     — inside the skills cap (1280) but far outside the pool. Computing "may truncate" from the cap
     alone therefore missed the cut and the model got a silently shortened listing.
     """
-    ledger = InjectionLedger.create(WINDOW, baseline_tokens=89_000)
-    charge_assembly(ledger, memory=[("agent_memory:0", 2_560, 1.0)])
-    assert ledger.remaining() == 512
-    assert ledger.limits.caps["skills"] - ledger.by_source["skills"] == 1_280
+    injection_log = InjectionLog.create(WINDOW, baseline_tokens=89_000)
+    charge_assembly(injection_log, memory=[("agent_memory:0", 2_560, 1.0)])
+    assert injection_log.remaining() == 512
+    assert injection_log.limits.caps["skills"] - injection_log.by_source["skills"] == 1_280
 
-    block = render_skill_catalog(_lines(40), ledger=ledger)
+    block = render_skill_catalog(_lines(40), injection_log=injection_log)
 
     assert block.truncated
     assert TRUNCATION_NOTE in block.content
-    assert TRUNCATION_NOTE_KEY in ledger.charged_keys("skills")
-    assert ledger.by_source["skills"] == block.charged
-    assert ledger.used() <= ledger.limits.total
+    assert TRUNCATION_NOTE_KEY in injection_log.charged_keys("skills")
+    assert injection_log.by_source["skills"] == block.charged
+    assert injection_log.used() <= injection_log.limits.total
 
 def test_the_skill_id_suffix_does_not_change_the_budget_pool_key() -> None:
     """task-258 / D-1277: the ``[skillId=<uuid>]`` suffix must not re-key the budget pool.
@@ -167,13 +167,13 @@ def test_the_skill_id_suffix_does_not_change_the_budget_pool_key() -> None:
     # …and the same holds through the real charging seam, not just the key function.
     context = _RunContext()
     _content, first = render_from_component_sources(context, {SLOT: _source([suffixed])})
-    charged_once = ledger_for_context(context).by_source["skills"]
+    charged_once = log_for_context(context).by_source["skills"]
     assert first["charged"] == charged_once > 0
 
     _plain_content, second = render_from_component_sources(context, {SLOT: _source([plain])})
 
     assert second["charged"] == 0
-    assert ledger_for_context(context).by_source["skills"] == charged_once
+    assert log_for_context(context).by_source["skills"] == charged_once
 
 
 def test_different_skill_names_still_get_different_budget_pool_keys() -> None:
@@ -190,10 +190,10 @@ def test_different_skill_names_still_get_different_budget_pool_keys() -> None:
 
     context = _RunContext()
     render_from_component_sources(context, {SLOT: _source([alpha])})
-    charged_once = ledger_for_context(context).by_source["skills"]
+    charged_once = log_for_context(context).by_source["skills"]
 
     _content, second = render_from_component_sources(context, {SLOT: _source([alpha, beta])})
 
     assert second["charged"] > 0
-    assert ledger_for_context(context).by_source["skills"] > charged_once
+    assert log_for_context(context).by_source["skills"] > charged_once
 

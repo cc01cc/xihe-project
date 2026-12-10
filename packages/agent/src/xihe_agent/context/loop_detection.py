@@ -1,7 +1,7 @@
 """PLAN-0493 observation window: semantic-repeat / no-progress detection.
 
 A per-Run, in-process, bounded **observation window** (never authoritative —
-the DiagnosticsLedger convention applies verbatim: a restart or an eviction
+the DiagnosticsLog convention applies verbatim: a restart or an eviction
 only loses detection state, never correctness).
 
 Frozen I/O contract (design §方案 1-6, tasks T1.1-T1.3):

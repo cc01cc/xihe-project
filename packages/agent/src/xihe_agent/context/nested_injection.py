@@ -43,13 +43,13 @@ from typing import Any
 from loguru import logger
 
 from xihe_agent.context.injection_budget import (
-    InjectionLedger,
+    InjectionLog,
     NestedEntry,
     charge_nested_for_touch,
 )
 
 #: Run-scoped budget-pool key on ``AgentContext.metadata`` (never persisted).
-INJECTION_LEDGER_KEY = "injectionLedger"
+INJECTION_LEDGER_KEY = "injectionLog"
 
 #: Tools whose result tail receives path-local rules (D27-16 narrowing: read/list
 #: only — a write happens *after* the injection point and gains nothing from it).
@@ -118,7 +118,7 @@ def render_nested_blocks(entries: Sequence[tuple[str, str]]) -> str:
     return "\n".join(blocks)
 
 
-def ledger_for_context(context: Any) -> InjectionLedger:
+def log_for_context(context: Any) -> InjectionLog:
     """Return the run-scoped budget pool, creating it from the run's window facts.
 
     ``windowTokens`` (D27-21 denominator) and ``assembledTokens`` (baseline) are
@@ -126,14 +126,14 @@ def ledger_for_context(context: Any) -> InjectionLedger:
     which is a legal configuration (small/unknown window).
     """
     metadata = context.metadata
-    ledger = metadata.get(INJECTION_LEDGER_KEY)
-    if isinstance(ledger, InjectionLedger):
-        return ledger
+    injection_log = metadata.get(INJECTION_LEDGER_KEY)
+    if isinstance(injection_log, InjectionLog):
+        return injection_log
     window = int(metadata.get("windowTokens") or 0)
     baseline = int(metadata.get("assembledTokens") or 0)
-    ledger = InjectionLedger.create(window, baseline)
-    metadata[INJECTION_LEDGER_KEY] = ledger
-    return ledger
+    injection_log = InjectionLog.create(window, baseline)
+    metadata[INJECTION_LEDGER_KEY] = injection_log
+    return injection_log
 
 
 def entries_from_resolution(payload: dict[str, Any]) -> list[NestedEntry]:
@@ -205,8 +205,8 @@ async def resolve_and_render(
     entries = entries_from_resolution(payload)
     if not entries:
         return ""
-    ledger = ledger_for_context(context)
-    injection = charge_nested_for_touch(ledger, entries)
+    injection_log = log_for_context(context)
+    injection = charge_nested_for_touch(injection_log, entries)
     if injection.denied:
         logger.debug("nested AGENTS.md budget denied {} ancestor(s) tool={}", len(injection.denied), tool_name)
     if not injection.entries:
@@ -215,6 +215,6 @@ async def resolve_and_render(
         "nested AGENTS.md injected tool={} blocks={} usedTokens={}",
         tool_name,
         len(injection.entries),
-        ledger.by_source["nested"],
+        injection_log.by_source["nested"],
     )
     return render_nested_blocks(injection.entries)

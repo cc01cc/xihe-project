@@ -10,7 +10,7 @@ This module stays pure:
   ``path:line[:col]: message`` plus the conservative ``severity`` / ``kind``
   mapping. A miss degrades to an empty list (L2): the raw output is never
   rewritten or guessed at.
-- :class:`DiagnosticsLedger` is the session-scoped continuous-duplicate
+- :class:`DiagnosticsLog` is the session-scoped continuous-duplicate
   suppression record (decisions #3/#5); identity = position key
   ``(file, line, column)``.
 - budget helpers: Top-N 20, single message 1k, head/tail 48k middle truncation.
@@ -244,7 +244,7 @@ def extract_diagnostics(
     return sort_diagnostics(items)
 
 
-class DiagnosticsLedger:
+class DiagnosticsLog:
     """Session-scoped continuous-duplicate suppression (decisions #3/#5).
 
     ``new_items`` compares against the diagnostics observed in the most recent
@@ -277,14 +277,14 @@ class DiagnosticsLedger:
             self._sessions.pop(session_id or "-", None)
 
 
-_DEFAULT_LEDGER: DiagnosticsLedger | None = None
+_DEFAULT_LEDGER: DiagnosticsLog | None = None
 
 
-def get_diagnostics_ledger() -> DiagnosticsLedger:
+def get_diagnostics_log() -> DiagnosticsLog:
     """Process-level session record (same shape as ``cancel_registry``)."""
     global _DEFAULT_LEDGER
     if _DEFAULT_LEDGER is None:
-        _DEFAULT_LEDGER = DiagnosticsLedger()
+        _DEFAULT_LEDGER = DiagnosticsLog()
     return _DEFAULT_LEDGER
 
 

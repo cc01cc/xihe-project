@@ -15,7 +15,7 @@ from xihe_agent.context.builder_sizing import (
     _take_newest,
     _tokens,
 )
-from xihe_agent.context.injection_budget import InjectionLedger, charge_assembly
+from xihe_agent.context.injection_budget import InjectionLog, charge_assembly
 from xihe_agent.interfaces.chat_run_context import (
     ChatRunContext,
     ComponentResult,
@@ -147,14 +147,14 @@ def _render(  # noqa: C901, PLR0915
                 raw_diagnostics = source.get("diagnostics") or []
                 diagnostics = tuple(str(item) for item in raw_diagnostics)
         else:
-            ledger = _injection_ledger(run)
+            injection_log = _injection_log(run)
             # Salience = CP's own order (earlier entries outrank later ones), so a tight pool keeps the
             # pinned/profile rows first and only ever drops the tail.
             candidates = [
                 (str(index), memory_entry_tokens(entry), float(len(entries) - index))
                 for index, entry in enumerate(entries)
             ]
-            charge = charge_assembly(ledger, memory=candidates)
+            charge = charge_assembly(injection_log, memory=candidates)
             admitted = [entry for index, entry in enumerate(entries) if str(index) in charge.memory]
             if admitted:
                 content = render_memory_block(admitted)
@@ -413,21 +413,21 @@ def _render(  # noqa: C901, PLR0915
     tokens = _tokens(messages, token_counter)
     return ComponentResult(iid, kind, status, source, content, items, tokens,
                            cut or status == "truncated", diagnostics, truncation), messages
-def _injection_ledger(run: ChatRunContext) -> InjectionLedger:
+def _injection_log(run: ChatRunContext) -> InjectionLog:
     """Return the run's single injection budget pool, creating it once when the runner did not seed one.
 
     0627 D27-22: exactly one budget pool per ChatRun, shared by every injection source. The builder must not
     keep a private budget — it only asks this budget pool whether memory may be charged.
     """
-    ledger = getattr(run, "injection_ledger", None)
-    if isinstance(ledger, InjectionLedger):
-        return ledger
-    created = InjectionLedger.create()
+    injection_log = getattr(run, "injection_log", None)
+    if isinstance(injection_log, InjectionLog):
+        return injection_log
+    created = InjectionLog.create()
     # frozen/attached context: fall back to a per-assembly budget pool.
     # `setattr` rather than a static assignment only to satisfy the type checker: the property is
     # read-only on ChatRunContext, so the write raises AttributeError at runtime (suppressed here
     # by design) and mypy rejects it statically. Runtime semantics are identical.
     with contextlib.suppress(AttributeError):
-        setattr(run, "injection_ledger", created)
+        setattr(run, "injection_log", created)
     return created
 

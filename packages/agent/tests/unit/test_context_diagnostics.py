@@ -6,7 +6,7 @@ import xihe_agent.context.diagnostics as diagnostics_module
 from xihe_agent.context.diagnostics import (
     TOP_N,
     Diagnostic,
-    DiagnosticsLedger,
+    DiagnosticsLog,
     extract_command_result,
     extract_diagnostics,
     format_diagnostics_block,
@@ -185,61 +185,61 @@ def test_extract_command_result_rejects_non_command_content():
 
 
 def test_dedup_record_suppresses_consecutive_duplicates():
-    ledger = DiagnosticsLedger()
+    injection_log = DiagnosticsLog()
     first_item = _diag(file="a.rs", line=1)
     second_item = _diag(file="b.rs", line=2)
 
-    assert ledger.new_items("s1", [first_item]) == [first_item]
-    assert ledger.new_items("s1", [first_item]) == []
-    assert ledger.new_items("s1", [first_item, second_item]) == [second_item]
-    assert ledger.new_items("s1", [first_item, second_item]) == []
+    assert injection_log.new_items("s1", [first_item]) == [first_item]
+    assert injection_log.new_items("s1", [first_item]) == []
+    assert injection_log.new_items("s1", [first_item, second_item]) == [second_item]
+    assert injection_log.new_items("s1", [first_item, second_item]) == []
 
 
 def test_dedup_record_regression_after_disappearance_is_new_again():
-    ledger = DiagnosticsLedger()
+    injection_log = DiagnosticsLog()
     first_item = _diag(file="a.rs", line=1)
     other_item = _diag(file="b.rs", line=2)
 
-    assert ledger.new_items("s1", [first_item]) == [first_item]
+    assert injection_log.new_items("s1", [first_item]) == [first_item]
     # 中间消失（换成别的诊断）后再出现 = 回归，照常回灌。
-    assert ledger.new_items("s1", [other_item]) == [other_item]
-    assert ledger.new_items("s1", [first_item]) == [first_item]
+    assert injection_log.new_items("s1", [other_item]) == [other_item]
+    assert injection_log.new_items("s1", [first_item]) == [first_item]
     # 空观察同样构成"消失"。
-    assert ledger.new_items("s1", []) == []
-    assert ledger.new_items("s1", [first_item]) == [first_item]
+    assert injection_log.new_items("s1", []) == []
+    assert injection_log.new_items("s1", [first_item]) == [first_item]
 
 
 def test_dedup_record_is_isolated_by_session_and_resettable():
-    ledger = DiagnosticsLedger()
+    injection_log = DiagnosticsLog()
     item = _diag(file="a.rs", line=1)
 
-    assert ledger.new_items("s1", [item]) == [item]
-    assert ledger.new_items("s2", [item]) == [item]
+    assert injection_log.new_items("s1", [item]) == [item]
+    assert injection_log.new_items("s2", [item]) == [item]
 
-    ledger.reset("s1")
-    assert ledger.new_items("s1", [item]) == [item]
-    assert ledger.new_items("s2", [item]) == []
+    injection_log.reset("s1")
+    assert injection_log.new_items("s1", [item]) == [item]
+    assert injection_log.new_items("s2", [item]) == []
 
-    ledger.reset()
-    assert ledger.new_items("s1", [item]) == [item]
-    assert ledger.new_items("s2", [item]) == [item]
+    injection_log.reset()
+    assert injection_log.new_items("s1", [item]) == [item]
+    assert injection_log.new_items("s2", [item]) == [item]
 
 
 def test_dedup_record_evicts_oldest_session_beyond_cap(monkeypatch):
     """round-15 P2-4: the process-level record is bounded (oldest evicted)."""
     monkeypatch.setattr(diagnostics_module, "_MAX_SESSIONS", 2)
-    ledger = DiagnosticsLedger()
+    injection_log = DiagnosticsLog()
     item = _diag(file="a.rs", line=1)
 
-    assert ledger.new_items("s1", [item]) == [item]
-    assert ledger.new_items("s2", [item]) == [item]
+    assert injection_log.new_items("s1", [item]) == [item]
+    assert injection_log.new_items("s2", [item]) == [item]
     # s3 exceeds the cap → oldest (s1) is evicted and re-injects next time.
-    assert ledger.new_items("s3", [item]) == [item]
-    assert ledger.new_items("s1", [item]) == [item]
+    assert injection_log.new_items("s3", [item]) == [item]
+    assert injection_log.new_items("s1", [item]) == [item]
     # s3 stayed tracked throughout the whole sequence.
-    assert ledger.new_items("s3", [item]) == []
+    assert injection_log.new_items("s3", [item]) == []
     # s2 became the oldest when s1 came back and was evicted in turn.
-    assert ledger.new_items("s2", [item]) == [item]
+    assert injection_log.new_items("s2", [item]) == [item]
 
 
 def test_identity_key_uses_dash_for_missing_parts():

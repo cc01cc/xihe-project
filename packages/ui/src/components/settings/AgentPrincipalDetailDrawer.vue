@@ -2,8 +2,7 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
-import { Plus, RotateCcw, X } from "@lucide/vue";
-import LoaderCircle from "@/components/MotionStateIcon.vue";
+import { RotateCcw } from "@lucide/vue";
 import {
     api,
     ApiError,
@@ -39,13 +38,15 @@ import AgentModelBindingFields, {
     type AgentModelBindingDraft,
 } from "./AgentModelBindingFields.vue";
 import AgentPrincipalGovernanceSummary from "./AgentPrincipalGovernanceSummary.vue";
-import AgentPrincipalPermissionPath from "./AgentPrincipalPermissionPath.vue";
+import AgentPrincipalHooksSection, {
+    type HookAdvisorDraft,
+} from "./AgentPrincipalHooksSection.vue";
+import AgentPrincipalRolesSection from "./AgentPrincipalRolesSection.vue";
 import { useConfigStore } from "../../stores/config";
 import { chatModelNamesOf } from "../../services/providerConnectionService";
 import DelegationPolicyFields from "./DelegationPolicyFields.vue";
 import ErrorBlock from "./AgentPrincipalDetailErrorBlock.vue";
 import AgentPersonaSection from "./AgentPersonaSection.vue";
-import AgentPrincipalGuardOptIn from "./AgentPrincipalGuardOptIn.vue";
 import InstanceAgentSkillsDialog from "../resources/InstanceAgentSkillsDialog.vue";
 import {
     buildDelegationPolicy,
@@ -196,10 +197,6 @@ interface ModelDraft {
     connectionId: string;
     model: string;
 }
-interface HookAdvisorDraft {
-    kind: string;
-    on: string[];
-}
 
 const modelDraft = reactive<ModelDraft>({
     provider: "",
@@ -274,19 +271,6 @@ function parseAdvisors(doc: Record<string, unknown> | null): HookAdvisorDraft[] 
         return [{ kind: entry.kind, on }];
     });
 }
-/** Wire values stay untouched; the main path only renders the fixed action label. */
-function hookActionLabel(kind: string): string {
-    if (kind === HOOK_ADVICE_KIND) return t(K + "hookActionAdvise");
-    return t(K + "hookActionUnknown");
-}
-function hookEventLabel(action: string): string {
-    if (action === HOOK_APPROVAL_EVENT) return t(K + "hookEventApprovalRequested");
-    return t(K + "hookEventUnknown");
-}
-function hookEventSummary(advisor: HookAdvisorDraft): string {
-    if (advisor.on.length === 0) return t(K + "hookEventUnknown");
-    return advisor.on.map(hookEventLabel).join(" · ");
-}
 
 function snapshotModel(draft: ModelDraft): string {
     // 连接只是挑选态，不进快照 —— 换个等价连接不算脏。
@@ -336,9 +320,6 @@ watch(
     { immediate: true },
 );
 
-// 主体还没绑定工作区 = 空态，不是错误（task-151 ④）；去绑定的入口在设置 › 角色
-// （src/router/index.ts:417-419 settings 子路由）。
-const ROLES_BIND_HREF = "/settings/presets";
 const rolesPrincipalMissing = computed(
     () => (rolesError.value?.code ?? "") === "AGENT_PRINCIPAL_NOT_FOUND",
 );
@@ -1142,306 +1123,37 @@ function discardAndClose() {
                     </div>
                 </section>
 
-                <!-- task-1740：主路径只呈现固定组合「当审批请求发生时，执行生成建议」。
-                     kind/on 留在高级详情；notify_human 属于另一条 automation 通道，当前
-                     hooks 文档不能写它，因此只读说明，不做假开关。 -->
-                <section data-testid="apd-hooks" class="space-y-2" :data-dirty="hooksDirty">
-                    <h3 class="text-sm font-medium text-muted-foreground">
-                        {{ t(K + "sectionHooks") }}
-                    </h3>
-                    <p class="text-xs leading-5 text-muted-foreground">
-                        {{ t(K + "hooksHelp") }}
-                    </p>
-                    <div
-                        v-if="canEdit('hooks')"
-                        class="space-y-2 rounded-md border border-border px-3 py-2"
-                        data-testid="apd-hooks-composer"
-                    >
-                        <AgentPrincipalGuardOptIn
-                            v-model:advisors="advisors"
-                            :advisor-kind="fixedAdviceKind"
-                            :advisor-event="fixedAdviceEvent"
-                            :available="adviceReady"
-                            :busy="hooksSaving"
-                        />
-                        <p class="text-sm" data-testid="apd-hooks-fixed-preview">
-                            {{
-                                t(K + "hooksSentence", {
-                                    event: hookEventLabel(HOOK_APPROVAL_EVENT),
-                                    action: hookActionLabel(HOOK_ADVICE_KIND),
-                                })
-                            }}
-                        </p>
-                        <div class="flex flex-wrap items-center gap-2 text-xs">
-                            <Badge variant="outline">{{ t(K + "hookActionAdvise") }}</Badge>
-                            <span
-                                class="text-muted-foreground"
-                                data-testid="apd-hooks-notify-unavailable"
-                            >
-                                {{ t(K + "hookActionNotifyHuman") }} ·
-                                {{ t(K + "hookActionNotifyUnavailable") }}
-                            </span>
-                        </div>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            data-testid="apd-hooks-add"
-                            :disabled="!adviceReady || hooksSaving"
-                            @click="addAdvisor"
-                        >
-                            <Plus class="size-3.5" aria-hidden="true" />
-                            {{ t(K + "hooksAdd") }}
-                        </Button>
-                        <p
-                            v-if="!adviceReady"
-                            class="text-xs text-muted-foreground"
-                            data-testid="apd-hooks-unavailable"
-                        >
-                            {{ t(K + "hooksUnavailable") }}
-                        </p>
-                    </div>
-                    <p
-                        v-if="advisors.length === 0"
-                        class="text-sm text-muted-foreground"
-                        data-testid="apd-hooks-empty"
-                    >
-                        {{ t(K + "hooksEmpty") }}
-                    </p>
-                    <ul v-else class="space-y-2" data-testid="apd-hooks-list">
-                        <li
-                            v-for="(advisor, index) in advisors"
-                            :key="index"
-                            class="space-y-2 rounded-md border border-border px-3 py-2 text-sm"
-                        >
-                            <div class="flex flex-wrap items-start gap-2">
-                                <p
-                                    class="min-w-0 flex-1"
-                                    :data-testid="'apd-hooks-sentence-' + index"
-                                >
-                                    {{
-                                        t(K + "hooksSentence", {
-                                            event: hookEventSummary(advisor),
-                                            action: hookActionLabel(advisor.kind),
-                                        })
-                                    }}
-                                </p>
-                                <Button
-                                    v-if="canEdit('hooks')"
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    class="shrink-0"
-                                    :data-testid="'apd-hooks-remove-' + index"
-                                    :aria-label="t(K + 'hooksRemove')"
-                                    @click="removeAdvisor(index)"
-                                >
-                                    <X class="size-3.5" aria-hidden="true" />
-                                </Button>
-                            </div>
-                            <details class="text-xs text-muted-foreground">
-                                <summary
-                                    class="cursor-pointer select-none"
-                                    :data-testid="'apd-hooks-advanced-toggle-' + index"
-                                >
-                                    {{ t(K + "hooksAdvanced") }}
-                                </summary>
-                                <dl
-                                    class="mt-1 space-y-1 rounded border border-border/60 px-2 py-1"
-                                    :data-testid="'apd-hooks-raw-' + index"
-                                >
-                                    <div class="flex gap-2">
-                                        <dt class="shrink-0">{{ t(K + "hooksRawKind") }}</dt>
-                                        <dd class="min-w-0 break-all font-mono">
-                                            {{ advisor.kind }}
-                                        </dd>
-                                    </div>
-                                    <div class="flex gap-2">
-                                        <dt class="shrink-0">{{ t(K + "hooksRawOn") }}</dt>
-                                        <dd class="min-w-0 break-all font-mono">
-                                            {{ advisor.on.join(", ") }}
-                                        </dd>
-                                    </div>
-                                </dl>
-                            </details>
-                        </li>
-                    </ul>
-                    <span
-                        v-if="canEdit('hooks') && hooksDirty"
-                        class="text-xs text-amber-600 dark:text-amber-400"
-                        data-testid="apd-hooks-unsaved"
-                    >
-                        {{ t(K + "unsaved") }}
-                    </span>
-                    <div v-if="sectionErrors.hooks" class="space-y-2">
-                        <ErrorBlock :presentation="sectionErrors.hooks" testid="apd-hooks-error" />
-                        <Button
-                            v-if="canEdit('hooks')"
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            data-testid="apd-hooks-retry"
-                            :disabled="hooksSaving"
-                            @click="saveHooks"
-                        >
-                            {{ t(K + "retry") }}
-                        </Button>
-                    </div>
-                </section>
-
-                <!-- 工作区角色（只读；授权在 CP，UI 不复制判定）。task-151 ③：名字从「能力」
-                     改为「工作区角色」——它读的是主体绑定的工作区角色（api.getAgentRoles），
-                     不是平台能力原子表（DSD-1499）。 -->
-                <section data-testid="apd-capabilities" class="space-y-2">
-                    <h3 class="text-sm font-medium text-muted-foreground">
-                        {{ t(K + "sectionCapabilities") }}
-                    </h3>
-                    <AgentPrincipalPermissionPath
-                        v-bind="{
-                            workspaceId,
-                            execToggle,
-                            execGranted,
-                            rolesLoading,
-                            rolesError,
-                            roles,
-                        }"
-                    />
-                    <div class="flex flex-wrap items-center gap-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            data-testid="apd-skills-open"
-                            :disabled="!skillsPrincipal"
-                            @click="skillsOpen = true"
-                        >
-                            {{ t("orgMembers.agentAbilitySkills") }}
-                        </Button>
-                        <a
-                            :href="ROLES_BIND_HREF"
-                            class="text-xs text-primary underline underline-offset-2"
-                            data-testid="apd-presets-link"
-                        >
-                            {{ t("settings.presetsTitle") }}
-                        </a>
-                    </div>
-                    <p
-                        v-if="rolesLoading"
-                        class="flex items-center gap-2 text-sm text-muted-foreground"
-                    >
-                        <LoaderCircle class="size-3.5" aria-hidden="true" />
-                        {{ t(K + "rolesLoading") }}
-                    </p>
-                    <template v-else-if="rolesError">
-                        <!-- task-151 ④：404 AGENT_PRINCIPAL_NOT_FOUND 是「还没绑角色」的空态，
-                             不是错误 —— 红卡会占掉功能位，这里只留一句说明 + 去绑定入口。 -->
-                        <p
-                            v-if="rolesPrincipalMissing"
-                            class="text-sm text-muted-foreground"
-                            data-testid="apd-roles-empty"
-                        >
-                            {{ t(K + "rolesNotBound") }}
-                        </p>
-                        <ErrorBlock v-else :presentation="rolesError" testid="apd-roles-error" />
-                        <div class="flex items-center gap-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                data-testid="apd-roles-retry"
-                                :disabled="rolesLoading"
-                                @click="retryRoles"
-                            >
-                                {{ t(K + "retry") }}
-                            </Button>
-                            <a
-                                v-if="rolesPrincipalMissing"
-                                :href="ROLES_BIND_HREF"
-                                class="text-xs text-primary underline underline-offset-2"
-                                data-testid="apd-roles-bind"
-                            >
-                                {{ t(K + "rolesBindCta") }}
-                            </a>
-                        </div>
-                    </template>
-                    <!-- task-219：「请求成功但列表为空」与上面那个「404 主体不存在」是两个语义，
-                         testid 必须分开（apd-roles-none / apd-roles-empty）—— 合并成一个，
-                         将来两分支被谁合成一处都没人能发现。 -->
-                    <p
-                        v-else-if="!roles || roles.length === 0"
-                        class="text-sm text-muted-foreground"
-                        data-testid="apd-roles-none"
-                    >
-                        {{ t(K + "rolesEmpty") }}
-                    </p>
-                    <ul v-else class="space-y-2">
-                        <li
-                            v-for="role in roles"
-                            :key="role.bindingId"
-                            class="rounded-md border border-border px-3 py-2 text-sm"
-                            :data-testid="'apd-role-' + role.bindingId"
-                        >
-                            <div class="flex items-center gap-2">
-                                <span class="font-medium">{{ role.displayName ?? role.name }}</span>
-                                <Badge v-if="role.isSystem" variant="outline">
-                                    {{ t(K + "roleSystem") }}
-                                </Badge>
-                            </div>
-                            <p class="mt-1 text-xs text-muted-foreground">
-                                {{
-                                    t(K + "rolesAtoms", {
-                                        atoms: role.atomSummary.join(" / "),
-                                        count: role.atomCount,
-                                    })
-                                }}
-                            </p>
-                        </li>
-                    </ul>
-                    <!-- task-994：执行权限（实例层 WS_RUNNER）。折进本组而不是新开一节 ——
-                         ln F4 只允许 6 个顶级语义组；执行权限本来就是「一个角色绑定」的读写，
-                         判据与上面的角色列表同源（roles 读面）。 -->
-                    <div
-                        v-if="execToggle"
-                        class="space-y-2 border-t border-border pt-2"
-                        data-testid="apd-exec"
-                    >
-                        <h4 class="text-sm font-medium text-muted-foreground">
-                            {{ t(K + "sectionExec") }}
-                        </h4>
-                        <p class="text-xs leading-5 text-muted-foreground">
-                            {{ t(K + "execHint") }}
-                        </p>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <Switch
-                                :model-value="execGranted"
-                                :disabled="execSwitchDisabled"
-                                data-testid="apd-exec-switch"
-                                :aria-label="t(K + 'execToggleLabel')"
-                                @update:model-value="setExecGrant"
-                            />
-                            <span class="text-sm">{{ t(K + "execToggleLabel") }}</span>
-                            <span
-                                v-if="!execToggleEditable"
-                                class="text-xs text-muted-foreground"
-                                data-testid="apd-exec-denied"
-                            >
-                                {{ t(K + "execRequiresAtom") }}
-                            </span>
-                            <span
-                                v-else-if="execBusy"
-                                class="text-xs text-muted-foreground"
-                                data-testid="apd-exec-saving"
-                            >
-                                {{ t(K + "saving") }}
-                            </span>
-                        </div>
-                        <ErrorBlock
-                            v-if="execError"
-                            :presentation="execError"
-                            testid="apd-exec-error"
-                        />
-                    </div>
-                </section>
+                <AgentPrincipalHooksSection
+                    :editable="canEdit('hooks')"
+                    :advisors="advisors"
+                    :fixed-advice-kind="fixedAdviceKind"
+                    :fixed-advice-event="fixedAdviceEvent"
+                    :advice-ready="adviceReady"
+                    :hooks-saving="hooksSaving"
+                    :hooks-dirty="hooksDirty"
+                    :hooks-error="sectionErrors.hooks"
+                    @update:advisors="advisors = $event"
+                    @add="addAdvisor"
+                    @remove="removeAdvisor"
+                    @retry="saveHooks"
+                />
+                <AgentPrincipalRolesSection
+                    :workspace-id="workspaceId"
+                    :exec-toggle="execToggle"
+                    :exec-granted="execGranted"
+                    :exec-switch-disabled="execSwitchDisabled"
+                    :exec-toggle-editable="execToggleEditable"
+                    :exec-busy="execBusy"
+                    :exec-error="execError"
+                    :roles-loading="rolesLoading"
+                    :roles-error="rolesError"
+                    :roles-principal-missing="rolesPrincipalMissing"
+                    :roles="roles"
+                    :skills-principal="Boolean(skillsPrincipal)"
+                    @open-skills="skillsOpen = true"
+                    @retry-roles="retryRoles"
+                    @set-exec-grant="setExecGrant"
+                />
                 <!-- 危险区：只有宿主没有自己 disable 入口时才渲染（user 层）。
                      task-151 ④：这一块不是语义分区，是页脚动作区 —— 用 div 承接，
                      顶级 <section> 因此只剩 6 组（form-contract F4）。 -->

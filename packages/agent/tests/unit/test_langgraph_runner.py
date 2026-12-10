@@ -14,7 +14,7 @@ from xihe_agent.adapters.approval_tool import ApprovalAgentTool
 from xihe_agent.adapters.sse_adapter import LangGraphEventAdapter
 from xihe_agent.agent_runner import LangGraphRunner
 from xihe_agent.agent_runner.credential_handoff import RunScopedCredentialHandoff
-from xihe_agent.context.diagnostics import get_diagnostics_ledger
+from xihe_agent.context.diagnostics import get_diagnostics_log
 from xihe_agent.interfaces.agent_runner import AgentEvent, RunnerConfig
 from xihe_agent.interfaces.context import AgentContext, ContextEpoch
 from xihe_agent.interfaces.event_adapter import EventAdapter
@@ -116,9 +116,9 @@ def _command_result(exit_code: int, stdout: str = "", stderr: str = "") -> str:
 @pytest.fixture(autouse=True)
 def _reset_diagnostics_ledger():
     """PLAN-0342: keep the process-level session record isolated per test."""
-    get_diagnostics_ledger().reset()
+    get_diagnostics_log().reset()
     yield
-    get_diagnostics_ledger().reset()
+    get_diagnostics_log().reset()
 
 
 @pytest.mark.asyncio

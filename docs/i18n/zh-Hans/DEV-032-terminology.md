@@ -156,7 +156,7 @@ doc_type: reference
 - `run`、`session`、`checkpoint`、`approval`、`steer`、`lane`、`sink`、`dispatch` 是领域词，保留；中文分别用回合、会话、检查点、审批、插话、并行组 / 模块分支、汇、分派。
 - `slice`、`sliceRef`、DTO、表名保留；只禁“切片”作检查点展示名。
 - `代决 / 代读` 的 `DECIDE_ON_BEHALF`、`proxy`、`acting user` 契约保留；只改用户文案。
-- `ledger` 只保留 `DiagnosticsLedger` 与历史标识；新结构不得再叫 ledger。
+- `ledger` 已统一收口为 `record` / `log`（如 `DiagnosticsLog`、`decision_records`）；新结构不得再叫 ledger。
 - `投递` 概念保留；只修 `to / cc / mention_only` 的显示。
 - `租约` 在技术详情保留 `lease`，主界面写“临时访问凭据（租约）”。
 - `工位`、`钉靶` 只留内部文，不上屏。

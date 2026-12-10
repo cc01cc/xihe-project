@@ -280,10 +280,10 @@ class LCToolAdapterSupport:
         stdout, stderr, exit_code = parsed
         session_id = self._context.aggregate_id or "-"
         if exit_code == 0:
-            host.get_diagnostics_ledger().new_items(session_id, [])
+            host.get_diagnostics_log().new_items(session_id, [])
             return None
         items = host.extract_diagnostics(stdout, stderr, exit_code, command=_command_text(kwargs))
-        new_items = host.get_diagnostics_ledger().new_items(session_id, items)
+        new_items = host.get_diagnostics_log().new_items(session_id, items)
         confidence: Any = "high" if items else "low"
         bundle = host.make_bundle(
             host.sort_diagnostics(new_items)[: host.DIAGNOSTICS_TOP_N], len(new_items), confidence

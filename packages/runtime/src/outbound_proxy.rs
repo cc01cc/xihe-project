@@ -204,14 +204,13 @@ fn no_proxy_matches(entries: &[String], target: &Url) -> bool {
         }
         let mut entry_host = entry.as_str();
         let mut entry_port = None;
-        if let Some((candidate_host, candidate_port)) = entry.rsplit_once(':') {
-            if !candidate_host.contains(':')
-                && !candidate_port.is_empty()
-                && candidate_port.chars().all(|ch| ch.is_ascii_digit())
-            {
-                entry_host = candidate_host;
-                entry_port = candidate_port.parse::<u16>().ok();
-            }
+        if let Some((candidate_host, candidate_port)) = entry.rsplit_once(':')
+            && !candidate_host.contains(':')
+            && !candidate_port.is_empty()
+            && candidate_port.chars().all(|ch| ch.is_ascii_digit())
+        {
+            entry_host = candidate_host;
+            entry_port = candidate_port.parse::<u16>().ok();
         }
         if entry_port.is_some_and(|value| value != port) {
             continue;

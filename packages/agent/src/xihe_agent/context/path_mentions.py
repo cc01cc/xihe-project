@@ -2,14 +2,14 @@
 
 Frozen constraints (do **not** "simplify" these away):
 
-* **Charging reuses the existing budget pool** — ``InjectionLedger`` source ``"nested"`` with the
+* **Charging reuses the existing budget pool** — ``InjectionLog`` source ``"nested"`` with the
   workspace-relative path as the key. This is not a shortcut, it is the *only* legal path:
-  ``InjectionLedger.try_charge`` raises ``ValueError`` for any source outside ``SOURCES``
+  ``InjectionLog.try_charge`` raises ``ValueError`` for any source outside ``SOURCES``
   (``skills`` / ``memory`` / ``nested``) and the caps/floors live in ``plan_limits``, so adding
   a fourth source would mean editing the budget itself (forbidden by PLAN-0635).
   Sharing the source **and the key space** has a second, deliberate effect: PLAN-0627's nested
   ``AGENTS.md`` injection and a ``@docs/AGENTS.md`` mention deduplicate each other, because
-  ``charge_nested_for_touch`` reads ``ledger.charged_keys("nested")`` too — the same file is
+  ``charge_nested_for_touch`` reads ``injection_log.charged_keys("nested")`` too — the same file is
   never injected twice in one run.
 * **CP does not estimate tokens**; counting happens here (same split as 0627 nested / 0629
   memory): CP only reports ``truncated``.
@@ -26,8 +26,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from .injection_budget import InjectionLedger, conservative_token_count
-from .nested_injection import ledger_for_context, neutralize_reserved_tags, render_nested_blocks
+from .injection_budget import InjectionLog, conservative_token_count
+from .nested_injection import log_for_context, neutralize_reserved_tags, render_nested_blocks
 
 #: D35-01: bodies at or below this many tokens are inlined; larger ones become path-only.
 INLINE_TOKEN_LIMIT = 2000
@@ -95,7 +95,7 @@ def parse_path_mentions(payload: Any) -> list[PathMention]:
 
 
 def charge_path_mentions(
-    ledger: InjectionLedger,
+    injection_log: InjectionLog,
     mentions: Sequence[PathMention],
     *,
     inline_token_limit: int = INLINE_TOKEN_LIMIT,
@@ -113,7 +113,7 @@ def charge_path_mentions(
     admitted: list[tuple[str, str]] = []
     path_only: list[str] = []
     denied: list[str] = []
-    already = ledger.charged_keys("nested")
+    already = injection_log.charged_keys("nested")
     for mention in mentions:
         if mention.path in already:
             continue
@@ -122,7 +122,7 @@ def charge_path_mentions(
             # charge it, so a second mention of the same directory does not repeat it.
             body = mention.content.strip()
             tokens = int(count_tokens(body)) if body else 0
-            if tokens and ledger.try_charge("nested", mention.path, tokens):
+            if tokens and injection_log.try_charge("nested", mention.path, tokens):
                 admitted.append((mention.path, body))
             elif tokens:
                 path_only.append(mention.path)
@@ -135,7 +135,7 @@ def charge_path_mentions(
         if mention.truncated:
             body = f"{body.rstrip()}\n{TRUNCATION_HINT}"
             tokens = int(count_tokens(body))
-        if tokens and not ledger.try_charge("nested", mention.path, tokens):
+        if tokens and not injection_log.try_charge("nested", mention.path, tokens):
             path_only.append(mention.path)
             denied.append(mention.path)
             continue
@@ -192,8 +192,8 @@ def render_for_context(
     }
     if not mentions:
         return "", diagnostics
-    ledger = ledger_for_context(context)
-    injection = charge_path_mentions(ledger, mentions)
+    injection_log = log_for_context(context)
+    injection = charge_path_mentions(injection_log, mentions)
     diagnostics["inlined"] = len(injection.entries)
     diagnostics["pathOnly"] = list(injection.path_only)
     diagnostics["denied"] = list(injection.denied)

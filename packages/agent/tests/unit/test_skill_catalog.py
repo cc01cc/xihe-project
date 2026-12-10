@@ -6,7 +6,7 @@ of its own), and every truncation carries a diagnostic (so a half listing never 
 skill does not exist").
 """
 
-from xihe_agent.context.injection_budget import InjectionLedger, NestedEntry
+from xihe_agent.context.injection_budget import InjectionLog, NestedEntry
 from xihe_agent.context.nested_injection import charge_nested_for_touch
 from xihe_agent.context.skill_catalog import (
     DIAG_BUDGET_TRUNCATED,
@@ -34,72 +34,72 @@ def _lines(count: int) -> list[str]:
 
 
 def test_forty_items_fit_the_one_percent_cap() -> None:
-    ledger = InjectionLedger.create(128_000)
+    injection_log = InjectionLog.create(128_000)
 
-    block = render_skill_catalog(_lines(40), ledger=ledger)
+    block = render_skill_catalog(_lines(40), injection_log=injection_log)
 
-    assert ledger.limits.caps["skills"] == 1280
+    assert injection_log.limits.caps["skills"] == 1280
     assert block.status == STATUS_READY
     assert not block.truncated
     assert block.diagnostics == ()
     assert block.content.startswith(HEADER)
     assert block.content.count("\n") == 40  # header + 40 lines
-    assert ledger.by_source["skills"] <= ledger.limits.caps["skills"]
+    assert injection_log.by_source["skills"] <= injection_log.limits.caps["skills"]
 
 
 def test_tail_drop_when_cap_exceeded() -> None:
-    ledger = InjectionLedger.create(128_000)
+    injection_log = InjectionLog.create(128_000)
 
-    block = render_skill_catalog(_lines(60), ledger=ledger)
+    block = render_skill_catalog(_lines(60), injection_log=injection_log)
 
     assert block.status == STATUS_TRUNCATED
     assert block.truncated
     assert DIAG_BUDGET_TRUNCATED in block.diagnostics
-    assert ledger.by_source["skills"] <= ledger.limits.caps["skills"]
+    assert injection_log.by_source["skills"] <= injection_log.limits.caps["skills"]
     # Whatever is rendered is a prefix — priority order is CP's, so the tail is the cheap end.
     assert block.content.count("\n") < 60
     assert "skill-000" in block.content
 
 
 def test_tiny_window_keeps_the_floor() -> None:
-    ledger = InjectionLedger.create(8_000)
+    injection_log = InjectionLog.create(8_000)
 
-    block = render_skill_catalog(_lines(40), ledger=ledger)
+    block = render_skill_catalog(_lines(40), injection_log=injection_log)
 
-    assert ledger.limits.caps["skills"] == 512
+    assert injection_log.limits.caps["skills"] == 512
     assert block.truncated
     assert block.content.startswith(HEADER)
     assert len(block.content) > len(HEADER)
-    assert ledger.by_source["skills"] <= ledger.limits.caps["skills"]
-    assert ledger.used() <= ledger.limits.total
+    assert injection_log.by_source["skills"] <= injection_log.limits.caps["skills"]
+    assert injection_log.used() <= injection_log.limits.total
 
 
 def test_unknown_window_degrades_to_absolute_cap() -> None:
-    ledger = InjectionLedger.create(0)
+    injection_log = InjectionLog.create(0)
 
-    block = render_skill_catalog(_lines(5), ledger=ledger)
+    block = render_skill_catalog(_lines(5), injection_log=injection_log)
 
-    assert ledger.limits.caps["skills"] == 2000
+    assert injection_log.limits.caps["skills"] == 2000
     assert DIAG_WINDOW_UNKNOWN in block.diagnostics
     assert block.status in {STATUS_READY, STATUS_TRUNCATED}
 
 
 def test_empty_items_is_empty_not_error() -> None:
-    ledger = InjectionLedger.create(128_000)
+    injection_log = InjectionLog.create(128_000)
 
-    block = render_skill_catalog([], ledger=ledger)
+    block = render_skill_catalog([], injection_log=injection_log)
 
     assert block.status == STATUS_EMPTY
     assert block.content == ""
     assert block.diagnostics == (DIAG_EMPTY,)
-    assert ledger.by_source["skills"] == 0
+    assert injection_log.by_source["skills"] == 0
 
 
 def test_component_max_tokens_only_tightens() -> None:
     lines = _lines(40)
 
-    untightened = render_skill_catalog(lines, ledger=InjectionLedger.create(128_000))
-    tightened = render_skill_catalog(lines, ledger=InjectionLedger.create(128_000), max_tokens=100)
+    untightened = render_skill_catalog(lines, injection_log=InjectionLog.create(128_000))
+    tightened = render_skill_catalog(lines, injection_log=InjectionLog.create(128_000), max_tokens=100)
 
     assert DIAG_COMPONENT_MAX_TOKENS in tightened.diagnostics
     assert tightened.content.count("\n") < untightened.content.count("\n")
@@ -110,19 +110,19 @@ def test_component_max_tokens_only_tightens() -> None:
 
 def test_shares_one_budget_pool_with_nested_injection() -> None:
     """D27-22: one budget pool, so the two eager sources see each other's usage."""
-    ledger = InjectionLedger.create(128_000)
+    injection_log = InjectionLog.create(128_000)
 
-    block = render_skill_catalog(_lines(10), ledger=ledger)
-    skills_after_listing = ledger.by_source["skills"]
+    block = render_skill_catalog(_lines(10), injection_log=injection_log)
+    skills_after_listing = injection_log.by_source["skills"]
     assert skills_after_listing == block.charged
 
     charge_nested_for_touch(
-        ledger, [NestedEntry(path="docs/AGENTS.md", content="nested rules " * 20)]
+        injection_log, [NestedEntry(path="docs/AGENTS.md", content="nested rules " * 20)]
     )
 
     # Nested injection spends its own source; it must not silently re-charge skills.
-    assert ledger.by_source["skills"] == skills_after_listing
-    assert ledger.by_source["nested"] > 0
+    assert injection_log.by_source["skills"] == skills_after_listing
+    assert injection_log.by_source["nested"] > 0
 
 
 def test_truncation_is_said_in_model_visible_text_not_only_in_diagnostics() -> None:
@@ -131,9 +131,9 @@ def test_truncation_is_said_in_model_visible_text_not_only_in_diagnostics() -> N
     Without the in-band sentence a cut listing reads as the complete set of skills and the model
     will confidently deny that a skill it cannot see exists.
     """
-    ledger = InjectionLedger.create(8_000)  # 512-token floor ⇒ the listing must be cut
+    injection_log = InjectionLog.create(8_000)  # 512-token floor ⇒ the listing must be cut
 
-    block = render_skill_catalog(_lines(40), ledger=ledger)
+    block = render_skill_catalog(_lines(40), injection_log=injection_log)
 
     assert block.truncated
     assert TRUNCATION_NOTE in block.content
@@ -145,14 +145,14 @@ def test_cp_truncated_listing_is_announced_to_the_model() -> None:
     the Agent, so the Agent's own budget can be perfectly happy with what it received. That is the
     dangerous case: a short listing would read as the complete set. The in-band sentence must still
     be emitted, and through the reserved-budget path (charged before the lines)."""
-    ledger = InjectionLedger.create(128_000)
+    injection_log = InjectionLog.create(128_000)
 
-    block = render_skill_catalog(_lines(5), ledger=ledger, cp_truncated=True)
+    block = render_skill_catalog(_lines(5), injection_log=injection_log, cp_truncated=True)
 
     assert block.truncated
     assert block.status == STATUS_TRUNCATED
     assert block.content.endswith(TRUNCATION_NOTE)
-    assert ledger.by_source["skills"] == block.charged
+    assert injection_log.by_source["skills"] == block.charged
 
 
 def test_cp_truncation_flag_is_forwarded_from_the_component_source() -> None:

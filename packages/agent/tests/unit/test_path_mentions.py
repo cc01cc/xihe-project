@@ -12,7 +12,7 @@ import pytest
 from langchain_core.messages import HumanMessage
 
 from xihe_agent.adapters.api_chat_model import ApiChatModel
-from xihe_agent.context.injection_budget import InjectionLedger
+from xihe_agent.context.injection_budget import InjectionLog
 from xihe_agent.context.path_mentions import (
     DIRECTORY_HINT,
     PATH_ONLY_HINT,
@@ -27,9 +27,9 @@ from xihe_agent.context.path_mentions import (
 from xihe_agent.llm.api_request import chat_type
 
 
-def _ledger() -> InjectionLedger:
+def _ledger() -> InjectionLog:
     # A normal window: the nested cap is far above what these small bodies need.
-    return InjectionLedger.create(128_000, 0)
+    return InjectionLog.create(128_000, 0)
 
 
 def test_parse_drops_malformed_rows_but_keeps_good_ones():
@@ -49,37 +49,37 @@ def test_parse_drops_malformed_rows_but_keeps_good_ones():
 
 
 def test_small_file_is_charged_under_the_nested_source_with_its_path_as_key():
-    ledger = _ledger()
+    injection_log = _ledger()
     injection = charge_path_mentions(
-        ledger, [PathMention(path="docs/guide.md", kind="file", content="hello")]
+        injection_log, [PathMention(path="docs/guide.md", kind="file", content="hello")]
     )
 
     assert injection.entries == (("docs/guide.md", "hello"),)
     assert injection.path_only == ()
     # Source must be "nested": a fourth source is physically rejected by try_charge.
-    assert ledger.by_source["nested"] > 0
-    assert "docs/guide.md" in ledger.charged_keys("nested")
+    assert injection_log.by_source["nested"] > 0
+    assert "docs/guide.md" in injection_log.charged_keys("nested")
 
 
 def test_body_above_the_inline_limit_becomes_path_only_and_is_not_charged():
-    ledger = _ledger()
+    injection_log = _ledger()
     big = "x" * 20_000
     injection = charge_path_mentions(
-        ledger,
+        injection_log,
         [PathMention(path="big.txt", kind="file", content=big)],
         inline_token_limit=100,
     )
 
     assert injection.entries == ()
     assert injection.path_only == ("big.txt",)
-    assert ledger.by_source["nested"] == 0
-    assert "big.txt" not in ledger.charged_keys("nested")
+    assert injection_log.by_source["nested"] == 0
+    assert "big.txt" not in injection_log.charged_keys("nested")
 
 
 def test_truncated_body_carries_the_hint_so_the_model_knows_it_is_partial():
-    ledger = _ledger()
+    injection_log = _ledger()
     injection = charge_path_mentions(
-        ledger, [PathMention(path="big.log", kind="file", content="head", truncated=True)]
+        injection_log, [PathMention(path="big.log", kind="file", content="head", truncated=True)]
     )
 
     assert len(injection.entries) == 1
@@ -89,48 +89,48 @@ def test_truncated_body_carries_the_hint_so_the_model_knows_it_is_partial():
 
 
 def test_duplicate_mention_of_the_same_path_is_charged_once():
-    ledger = _ledger()
+    injection_log = _ledger()
     mention = PathMention(path="docs/guide.md", kind="file", content="hello")
 
-    first = charge_path_mentions(ledger, [mention])
-    used_after_first = ledger.by_source["nested"]
-    second = charge_path_mentions(ledger, [mention])
+    first = charge_path_mentions(injection_log, [mention])
+    used_after_first = injection_log.by_source["nested"]
+    second = charge_path_mentions(injection_log, [mention])
 
     assert first.entries == (("docs/guide.md", "hello"),)
     assert second.entries == ()  # already charged under this key
-    assert ledger.by_source["nested"] == used_after_first
+    assert injection_log.by_source["nested"] == used_after_first
 
 
 def test_dedupes_against_a_plan_0627_nested_agents_md_charge():
     """`@docs/AGENTS.md` must not be injected twice when the nested chain already carried it."""
-    ledger = _ledger()
-    assert ledger.try_charge("nested", "docs/AGENTS.md", 10) is True
+    injection_log = _ledger()
+    assert injection_log.try_charge("nested", "docs/AGENTS.md", 10) is True
 
     injection = charge_path_mentions(
-        ledger, [PathMention(path="docs/AGENTS.md", kind="file", content="# rules")]
+        injection_log, [PathMention(path="docs/AGENTS.md", kind="file", content="# rules")]
     )
 
     assert injection.entries == ()
-    assert ledger.by_source["nested"] == 10  # unchanged: the nested charge still owns it
+    assert injection_log.by_source["nested"] == 10  # unchanged: the nested charge still owns it
 
 
 def test_directory_mention_keeps_the_listing_inline_and_is_charged():
-    ledger = _ledger()
+    injection_log = _ledger()
     injection = charge_path_mentions(
-        ledger, [PathMention(path="src/chat", kind="directory", content="a.ts\nb.ts")]
+        injection_log, [PathMention(path="src/chat", kind="directory", content="a.ts\nb.ts")]
     )
 
     assert injection.entries == (("src/chat", "a.ts\nb.ts"),)
-    assert "src/chat" in ledger.charged_keys("nested")
+    assert "src/chat" in injection_log.charged_keys("nested")
 
 
 def test_budget_exhaustion_falls_back_to_path_only_and_reports_denied():
-    ledger = _ledger()
+    injection_log = _ledger()
     # Burn the whole nested cap so the next charge cannot fit.
-    assert ledger.try_charge("nested", "filler.txt", ledger.limits.caps["nested"]) is True
+    assert injection_log.try_charge("nested", "filler.txt", injection_log.limits.caps["nested"]) is True
 
     injection = charge_path_mentions(
-        ledger, [PathMention(path="docs/guide.md", kind="file", content="hello")]
+        injection_log, [PathMention(path="docs/guide.md", kind="file", content="hello")]
     )
 
     assert injection.entries == ()
@@ -143,9 +143,9 @@ def test_render_is_empty_without_targets():
 
 
 def test_render_wraps_inline_bodies_in_the_untrusted_envelope_and_lists_path_only():
-    ledger = _ledger()
+    injection_log = _ledger()
     injection = charge_path_mentions(
-        ledger,
+        injection_log,
         [
             PathMention(path="docs/guide.md", kind="file", content="hello"),
             PathMention(path="src/chat", kind="directory", content="a.ts"),
@@ -162,9 +162,9 @@ def test_render_wraps_inline_bodies_in_the_untrusted_envelope_and_lists_path_onl
 
 
 def test_inline_body_is_wrapped_in_the_untrusted_envelope():
-    ledger = _ledger()
+    injection_log = _ledger()
     injection = charge_path_mentions(
-        ledger, [PathMention(path="docs/guide.md", kind="file", content="hello")]
+        injection_log, [PathMention(path="docs/guide.md", kind="file", content="hello")]
     )
 
     rendered = render_path_mentions(injection)

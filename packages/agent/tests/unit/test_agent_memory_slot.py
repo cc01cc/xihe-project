@@ -26,7 +26,7 @@ from xihe_agent.context.agent_memory import (
     render_agent_memory,
     render_from_component_sources,
 )
-from xihe_agent.context.injection_budget import InjectionLedger
+from xihe_agent.context.injection_budget import InjectionLog
 from xihe_agent.context.nested_injection import INJECTION_LEDGER_KEY
 
 
@@ -110,9 +110,9 @@ def test_slot_renders_cp_entries_in_cp_order() -> None:
     assert diagnostics["entries"] == 2
     assert diagnostics["cpTruncated"] is False
     assert diagnostics["unavailable"] is False
-    ledger = context.metadata[INJECTION_LEDGER_KEY]
-    assert isinstance(ledger, InjectionLedger)
-    assert ledger.by_source["memory"] > 0
+    injection_log = context.metadata[INJECTION_LEDGER_KEY]
+    assert isinstance(injection_log, InjectionLog)
+    assert injection_log.by_source["memory"] > 0
 
 
 def test_slot_value_is_carried_by_xh_context_slots() -> None:
@@ -140,9 +140,9 @@ def test_cp_truncation_puts_the_note_in_band() -> None:
 
 
 def test_tight_budget_keeps_the_head_and_says_so() -> None:
-    ledger = InjectionLedger.create(8_000)  # memory floor 160 / cap 320 tokens
+    injection_log = InjectionLog.create(8_000)  # memory floor 160 / cap 320 tokens
 
-    block = render_agent_memory(_entries(40), ledger=ledger)
+    block = render_agent_memory(_entries(40), injection_log=injection_log)
 
     assert block.truncated
     assert block.content.startswith(MEMORY_HEADER)
@@ -150,19 +150,19 @@ def test_tight_budget_keeps_the_head_and_says_so() -> None:
     assert "memory-039" not in block.content
     assert block.content.endswith(MEMORY_TRUNCATION_NOTE)
     assert DIAG_BUDGET_TRUNCATED in block.diagnostics
-    assert ledger.by_source["memory"] <= ledger.limits.caps["memory"]
-    assert ledger.used() <= ledger.limits.total
+    assert injection_log.by_source["memory"] <= injection_log.limits.caps["memory"]
+    assert injection_log.used() <= injection_log.limits.total
     # The charge reported to the caller is what the budget pool actually took.
-    assert block.charged == ledger.by_source["memory"]
+    assert block.charged == injection_log.by_source["memory"]
 
 
 def test_unknown_window_degrades_to_the_absolute_cap() -> None:
-    ledger = InjectionLedger.create(0)
+    injection_log = InjectionLog.create(0)
 
-    block = render_agent_memory(_entries(3), ledger=ledger)
+    block = render_agent_memory(_entries(3), injection_log=injection_log)
 
     assert DIAG_WINDOW_UNKNOWN in block.diagnostics
-    assert ledger.limits.caps["memory"] == 4_000
+    assert injection_log.limits.caps["memory"] == 4_000
 
 
 def test_exhausted_budget_keeps_the_budget_pool_invariant() -> None:
@@ -170,22 +170,22 @@ def test_exhausted_budget_keeps_the_budget_pool_invariant() -> None:
     # empty when it starts. The test pins the behaviour anyway — when even the note cannot be
     # reserved, the budget-pool invariant (used <= total) wins over the in-band sentence, and the
     # truncation is still reported structurally.
-    ledger = InjectionLedger.create(8_000)
-    ledger.try_charge("memory", "pre-charged", ledger.limits.caps["memory"], priority=True)
+    injection_log = InjectionLog.create(8_000)
+    injection_log.try_charge("memory", "pre-charged", injection_log.limits.caps["memory"], priority=True)
 
-    block = render_agent_memory(_entries(3), ledger=ledger)
+    block = render_agent_memory(_entries(3), injection_log=injection_log)
 
     assert block.truncated
     assert block.content == ""
     assert DIAG_BUDGET_TRUNCATED in block.diagnostics
-    assert ledger.used() <= ledger.limits.total
+    assert injection_log.used() <= injection_log.limits.total
 
 
 # ── "missing" vs "failed": the second one may never look empty ────────────────────────────
 
 
 def test_empty_memory_is_empty_not_failure() -> None:
-    block = render_agent_memory([], ledger=InjectionLedger.create(128_000))
+    block = render_agent_memory([], injection_log=InjectionLog.create(128_000))
 
     assert block.status != STATUS_FAILED
     assert block.content == ""

@@ -28,8 +28,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from .injection_budget import InjectionLedger, charge_assembly, conservative_token_count
-from .nested_injection import ledger_for_context
+from .injection_budget import InjectionLog, charge_assembly, conservative_token_count
+from .nested_injection import log_for_context
 
 #: The CP component ``source`` tag this module consumes (mirrors ``SOURCE_SKILL_BINDINGS``).
 SOURCE_AGENT_MEMORY = "agent_memory"
@@ -110,7 +110,7 @@ def _entry_key(entry: Mapping[str, Any]) -> str:
 
     A positional key (``agent_memory:{index}``) drifts whenever CP's ordering changes between
     renders — same text, new key, charged twice. ``try_charge`` is not idempotent
-    (``InjectionLedger`` doc), so the key must be stable *and* already-booked keys must be skipped
+    (``InjectionLog`` doc), so the key must be stable *and* already-booked keys must be skipped
     by the caller (the 805dc9fd skills twin does both; this module now does too).
     """
     content = entry.get("content")
@@ -159,7 +159,7 @@ def _well_formed_entries(entries: Any) -> list[Mapping[str, Any]]:
 def render_agent_memory(
     entries: Sequence[Mapping[str, Any]],
     *,
-    ledger: InjectionLedger,
+    injection_log: InjectionLog,
     count_tokens: Callable[[str], int] = conservative_token_count,
     cp_truncated: bool = False,
     unavailable: bool = False,
@@ -173,7 +173,7 @@ def render_agent_memory(
     Args:
         entries: CP's ordered entries (``pinned``/``content``/``tokens``; task-1931 adds the
             ``contentTruncated``/``contentLength`` disclosure on summarized rows).
-        ledger: the run-scoped budget pool; production passes the same instance skills and nested
+        injection_log: the run-scoped budget pool; production passes the same instance skills and nested
             injection charge against.
         count_tokens: injected so a provider tokenizer could replace the conservative estimate.
         cp_truncated: CP reported its own ``maxEntries``/``maxTokens`` cut. The budget below may be
@@ -189,11 +189,11 @@ def render_agent_memory(
     #   1) 每条的预算池键是内容哈希（``_entry_key``），与 CP 的顺序无关；
     #   2) 渲染前读 ``charged_keys("memory")``，已计费的键一律跳过扣池 ——
     #      ``try_charge`` 非幂等，跳过是调用方的责任（预算池不猜"同键"语义）。
-    before = ledger.by_source["memory"]
-    already = ledger.charged_keys("memory")
+    before = injection_log.by_source["memory"]
+    already = injection_log.charged_keys("memory")
     # Degenerate budget pool: no window was supplied, so the cap is the absolute fallback. Say so
     # instead of silently pretending the numbers are window-derived.
-    if ledger.limits.window_tokens <= 0:
+    if injection_log.limits.window_tokens <= 0:
         diagnostics.append(DIAG_WINDOW_UNKNOWN)
 
     notes: list[tuple[str, str]] = []
@@ -204,11 +204,11 @@ def render_agent_memory(
     if not entries:
         if not notes:
             return AgentMemoryBlock(diagnostics=tuple([*diagnostics, DIAG_EMPTY]))
-        _charged, texts = _charge_notes(notes, ledger, count_tokens, already)
+        _charged, texts = _charge_notes(notes, injection_log, count_tokens, already)
         return AgentMemoryBlock(
             content="\n".join(texts),
             status=STATUS_FAILED,
-            charged=ledger.by_source["memory"] - before,
+            charged=injection_log.by_source["memory"] - before,
             diagnostics=tuple(diagnostics),
         )
 
@@ -226,23 +226,23 @@ def render_agent_memory(
     # cap is already full — i.e. exactly when it is needed. An already-booked note is not charged
     # again; it stays payable for the text below.
     note_tokens = count_tokens(MEMORY_TRUNCATION_NOTE + "\n")
-    room = ledger.limits.caps["memory"] - ledger.by_source["memory"]
+    room = injection_log.limits.caps["memory"] - injection_log.by_source["memory"]
     may_truncate = cp_truncated or sum(tokens for _, tokens, _ in pairs) + header_tokens > room
     note_booked = TRUNCATION_NOTE_KEY in already
     reserved_note = False
     if may_truncate and not note_booked:
-        reserved_note = ledger.try_charge("memory", TRUNCATION_NOTE_KEY, note_tokens, priority=True)
+        reserved_note = injection_log.try_charge("memory", TRUNCATION_NOTE_KEY, note_tokens, priority=True)
 
-    _charged_notes, note_texts = _charge_notes(notes, ledger, count_tokens, already)
+    _charged_notes, note_texts = _charge_notes(notes, injection_log, count_tokens, already)
 
     # The header is charged like an entry and must fit first: without it the lines are a mystery
     # list of sentences attributed to nobody. A header booked by an earlier render stays booked.
     header_booked = HEADER_KEY in already
-    header_charged = header_booked or ledger.try_charge(
+    header_charged = header_booked or injection_log.try_charge(
         "memory", HEADER_KEY, header_tokens, priority=True
     )
     fresh = [(key, tokens, salience) for key, tokens, salience in pairs if key not in already]
-    charge = charge_assembly(ledger, memory=fresh) if header_charged else None
+    charge = charge_assembly(injection_log, memory=fresh) if header_charged else None
     # Admission addresses the union: what this call booked plus what an earlier render booked —
     # a re-render re-uses the same rows instead of paying for the same text twice.
     booked = (set(charge.memory) if charge is not None else set()) | already
@@ -263,7 +263,7 @@ def render_agent_memory(
         return AgentMemoryBlock(
             content="\n".join(note_suffix),
             status=STATUS_TRUNCATED if truncated else STATUS_EMPTY,
-            charged=ledger.by_source["memory"] - before,
+            charged=injection_log.by_source["memory"] - before,
             truncated=truncated,
             diagnostics=tuple(diagnostics),
         )
@@ -276,7 +276,7 @@ def render_agent_memory(
     return AgentMemoryBlock(
         content=content,
         status=STATUS_TRUNCATED if truncated else STATUS_READY,
-        charged=ledger.by_source["memory"] - before,
+        charged=injection_log.by_source["memory"] - before,
         truncated=truncated,
         diagnostics=tuple(diagnostics),
     )
@@ -284,7 +284,7 @@ def render_agent_memory(
 
 def _charge_notes(
     notes: Sequence[tuple[str, str]],
-    ledger: InjectionLedger,
+    injection_log: InjectionLog,
     count_tokens: Callable[[str], int],
     already: set[str],
 ) -> tuple[int, list[str]]:
@@ -301,7 +301,7 @@ def _charge_notes(
         if key in already:
             texts.append(text)
             continue
-        if ledger.try_charge("memory", key, tokens, priority=True):
+        if injection_log.try_charge("memory", key, tokens, priority=True):
             charged += tokens
             texts.append(text)
     return charged, texts
@@ -339,10 +339,10 @@ def render_from_component_sources(
         if str(entry.get("status")) == STATUS_FAILED:
             unavailable = True
 
-    ledger = ledger_for_context(context)
+    injection_log = log_for_context(context)
     block = render_agent_memory(
         entries,
-        ledger=ledger,
+        injection_log=injection_log,
         count_tokens=count_tokens,
         cp_truncated=cp_truncated,
         unavailable=unavailable,
@@ -366,6 +366,6 @@ def render_from_component_sources(
         # Operator view of the budget pool after this charge (no injected text) — the same shape the
         # 0628 skills diagnostics carry, so a test can assert the idempotency invariant without
         # reaching into ``context.metadata``.
-        "ledger": ledger.snapshot(),
+        "injection_log": injection_log.snapshot(),
     }
     return block.content, diagnostics

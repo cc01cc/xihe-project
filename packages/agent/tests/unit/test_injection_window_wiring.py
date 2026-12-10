@@ -19,8 +19,8 @@ Two pins, deliberately different in kind:
 
 from pathlib import Path
 
-from xihe_agent.context.injection_budget import InjectionLedger
-from xihe_agent.context.nested_injection import ledger_for_context
+from xihe_agent.context.injection_budget import InjectionLog
+from xihe_agent.context.nested_injection import log_for_context
 from xihe_agent.interfaces.context import AgentContext
 
 CHAT_MODULE = Path(__file__).resolve().parents[2] / "src" / "xihe_agent" / "api" / "chat.py"
@@ -45,37 +45,37 @@ def test_budget_pool_scales_caps_from_window_tokens():
     """window=128k must produce the proportional caps (the 'after' state)."""
     context = AgentContext.empty("session-window")
     context.metadata["windowTokens"] = 128_000
-    ledger = ledger_for_context(context)
+    injection_log = log_for_context(context)
 
-    assert ledger.limits.window_tokens == 128_000
-    assert ledger.limits.total == 10_240  # min(0.15 * 0.70*128k, 0.08 * 128k)
-    assert ledger.limits.caps == {"skills": 1_280, "memory": 5_120, "nested": 4_000}
-    assert ledger.limits.floors == {"skills": 512, "memory": 2_560, "nested": 0}
+    assert injection_log.limits.window_tokens == 128_000
+    assert injection_log.limits.total == 10_240  # min(0.15 * 0.70*128k, 0.08 * 128k)
+    assert injection_log.limits.caps == {"skills": 1_280, "memory": 5_120, "nested": 4_000}
+    assert injection_log.limits.floors == {"skills": 512, "memory": 2_560, "nested": 0}
 
 
 def test_budget_pool_without_window_tokens_falls_back_to_the_absolute_pool():
     """No window fact = the pre-wiring behaviour (the 'before' state)."""
     context = AgentContext.empty("session-no-window")
-    ledger = ledger_for_context(context)
+    injection_log = log_for_context(context)
 
-    assert ledger.limits.window_tokens == 0
-    assert ledger.limits.total == 4_000
-    assert ledger.limits.caps == {"skills": 2_000, "memory": 4_000, "nested": 4_000}
+    assert injection_log.limits.window_tokens == 0
+    assert injection_log.limits.total == 4_000
+    assert injection_log.limits.caps == {"skills": 2_000, "memory": 4_000, "nested": 4_000}
 
 
 def test_budget_pool_reuses_the_same_instance_across_the_run():
     context = AgentContext.empty("session-reuse")
     context.metadata["windowTokens"] = 128_000
-    first = ledger_for_context(context)
+    first = log_for_context(context)
     first.try_charge("skills", "alpha", 512, priority=True)
-    second = ledger_for_context(context)
+    second = log_for_context(context)
     assert second is first
     assert second.by_source["skills"] == 512
 
 
 def test_fallback_budget_pool_still_enforces_invariants():
     """The absolute-pool fallback is a legal configuration, not a disabled budget."""
-    ledger = InjectionLedger.create(0, 0)
-    assert ledger.try_charge("nested", "src/AGENTS.md", 4_001) is False
-    assert ledger.try_charge("nested", "src/AGENTS.md", 3_000) is True
-    assert ledger.used() <= ledger.limits.total
+    injection_log = InjectionLog.create(0, 0)
+    assert injection_log.try_charge("nested", "src/AGENTS.md", 4_001) is False
+    assert injection_log.try_charge("nested", "src/AGENTS.md", 3_000) is True
+    assert injection_log.used() <= injection_log.limits.total
