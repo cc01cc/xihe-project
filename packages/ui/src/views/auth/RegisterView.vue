@@ -5,6 +5,7 @@ import { useRouter } from "vue-router";
 import { useAuthStore } from "../../stores/auth";
 import { Sun } from "@lucide/vue";
 import { usernameError } from "../../lib/principalName";
+import { defaultWorkspacePath } from "./workspaceLanding";
 
 const { t } = useI18n(),
     router = useRouter(),
@@ -62,7 +63,9 @@ async function handleSubmit() {
     }
     phase.value = "entering";
     try {
-        const failure = await router.push("/workbench");
+        // task-2282: a new account on an initialized instance lands in its default workspace,
+        // not on the empty picker. Same resolver as login/onboarding.
+        const failure = await router.push(await defaultWorkspacePath(auth.workspace?.id ?? null));
         if (failure) {
             phase.value = "idle";
             localError.value = t("register.navigationFailed");

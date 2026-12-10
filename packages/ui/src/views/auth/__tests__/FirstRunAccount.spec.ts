@@ -8,13 +8,23 @@ import { messages as onboardingMessages } from "../../../i18n/messages/onboardin
 
 const mocks = vi.hoisted(() => ({
     disclose: vi.fn<typeof import("../../../composables/api").api.discloseFirstRunAccount>(),
-    rewrite: vi.fn<typeof import("../../../composables/api").api.rewriteFirstRunAccount>(),
     request: vi.fn<(path: string, options?: RequestInit) => Promise<unknown>>(),
     push: vi.fn<(location: { name: string }) => Promise<void>>(),
+    auth: {
+        adoptGuardSession: vi.fn<(...args: unknown[]) => void>(),
+        retryFirstRunWorkspace: vi.fn<() => Promise<boolean>>(),
+        isAuthenticated: false,
+        workspace: null as { id: string } | null,
+    },
 }));
 
 vi.mock("../../../composables/api", () => ({
-    api: { discloseFirstRunAccount: mocks.disclose, rewriteFirstRunAccount: mocks.rewrite },
+    api: {
+        discloseFirstRunAccount: mocks.disclose,
+        getCurrentWorkspace: vi.fn<() => Promise<never>>(() =>
+            Promise.reject(new Error("no default workspace")),
+        ),
+    },
     request: mocks.request,
     ApiError: class ApiError extends Error {
         constructor(public problem: { status: number }) {
@@ -22,6 +32,7 @@ vi.mock("../../../composables/api", () => ({
         }
     },
 }));
+vi.mock("../../../stores/auth", () => ({ useAuthStore: () => mocks.auth }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: mocks.push }) }));
 function mountView() {
     return mount(FirstRunAccount, { global: { plugins: [i18n], stubs: { RouterLink: true } } });
@@ -29,10 +40,14 @@ function mountView() {
 
 beforeEach(() => {
     mocks.disclose.mockReset();
-    mocks.rewrite.mockReset();
     mocks.request.mockReset();
     mocks.push.mockReset();
     mocks.push.mockResolvedValue(undefined);
+    mocks.auth.adoptGuardSession.mockReset();
+    mocks.auth.retryFirstRunWorkspace.mockReset();
+    mocks.auth.retryFirstRunWorkspace.mockResolvedValue(true);
+    mocks.auth.isAuthenticated = false;
+    mocks.auth.workspace = null;
     localStorage.clear();
     sessionStorage.clear();
 });
@@ -45,9 +60,25 @@ describe("first-run account", () => {
             account: { email: "admin@example.invalid", username: "admin" },
             secret: { value: sample },
         });
-        mocks.rewrite.mockResolvedValue({
-            account: { email: "admin@example.invalid", username: "admin" },
-            secretRevoked: true,
+        mocks.request.mockImplementation(async (path) => {
+            if (path !== "/bootstrap/first-run-account/rewrite") {
+                throw new Error(`unexpected request: ${path}`);
+            }
+            return {
+                account: { email: "admin@example.invalid", username: "admin" },
+                secretRevoked: true,
+                accessToken: "access-token-value",
+                refreshToken: "refresh-token-value",
+                expiresIn: 900,
+                tokenType: "Bearer",
+                user: {
+                    id: "user-1",
+                    email: "admin@example.invalid",
+                    username: "admin",
+                    name: "Admin",
+                },
+                workspaceId: "workspace-1",
+            };
         });
         const wrapper = mountView();
         expect(mocks.disclose).not.toHaveBeenCalled();
@@ -60,10 +91,26 @@ describe("first-run account", () => {
         await wrapper.get("#first-run-password").setValue("example-new-value");
         await wrapper.get("form").trigger("submit");
         await flushPromises();
-        expect(mocks.rewrite).toHaveBeenCalledWith("example-new-value", "admin");
+        expect(mocks.request).toHaveBeenCalledWith(
+            "/bootstrap/first-run-account/rewrite",
+            expect.objectContaining({
+                method: "POST",
+                body: JSON.stringify({ password: "example-new-value", username: "admin" }),
+            }),
+        );
+        expect(mocks.auth.adoptGuardSession).toHaveBeenCalledWith(
+            "access-token-value",
+            expect.objectContaining({ id: "user-1" }),
+            null,
+            "refresh-token-value",
+        );
+        expect(wrapper.emitted("signedIn")).toHaveLength(1);
+        // The service account marker is action state; the tokens must not be copied anywhere else.
+        expect(JSON.stringify(localStorage)).not.toContain("access-token-value");
         expect(wrapper.text()).not.toContain(sample);
         expect(wrapper.text()).toContain(i18n.global.t("onboarding.firstRunRewritten"));
         expect(localStorage.getItem(FIRST_RUN_ACCOUNT_CONFIRMED_STORAGE_KEY)).toBe("1");
+        expect(localStorage.getItem("xihe:first-run-provider-setup")).toBe("1");
         wrapper.unmount();
         expect(mountView().text()).not.toContain(sample);
     });
@@ -94,6 +141,59 @@ describe("first-run account", () => {
         });
         expect(localStorage.getItem(FIRST_RUN_ACCOUNT_CONFIRMED_STORAGE_KEY)).toBe("1");
         expect(mocks.push).toHaveBeenCalledWith({ name: "login" });
+    });
+
+    it("lands a signed-in first-run user in the default workspace instead of /login", async () => {
+        mocks.disclose.mockResolvedValue({
+            state: "operator-provided",
+            account: { email: "admin@example.invalid", username: "admin" },
+            secret: null,
+            source: "env",
+        });
+        mocks.request.mockResolvedValue({ acknowledged: true });
+        mocks.auth.isAuthenticated = true;
+        mocks.auth.workspace = { id: "workspace-1" };
+        const wrapper = mountView();
+        await wrapper.get("button").trigger("click");
+        await flushPromises();
+
+        const continueInWorkspace = wrapper
+            .findAll("button")
+            .find((button) => button.text() === i18n.global.t("onboarding.firstRunEnterWorkspace"));
+        expect(continueInWorkspace).toBeDefined();
+        await continueInWorkspace!.trigger("click");
+        await flushPromises();
+
+        expect(mocks.push).toHaveBeenCalledWith({
+            path: "/workbench/workspace-1",
+            query: { newChat: "1" },
+        });
+        expect(mocks.push).not.toHaveBeenCalledWith({ name: "login" });
+    });
+
+    it("does not bounce to /login when the rewrite response carries no sign-in", async () => {
+        mocks.disclose.mockResolvedValue({
+            state: "operator-provided",
+            account: { email: "admin@example.invalid", username: "admin" },
+            secret: null,
+            source: "env",
+        });
+        mocks.request.mockResolvedValue({
+            account: { email: "admin@example.invalid", username: "admin" },
+            secretRevoked: true,
+        });
+        const wrapper = mountView();
+        await wrapper.get("button").trigger("click");
+        await flushPromises();
+        await wrapper.get("#first-run-password").setValue("example-new-value");
+        await wrapper.get("form").trigger("submit");
+        await flushPromises();
+
+        expect(wrapper.get('[role="alert"]').text()).toBe(
+            i18n.global.t("onboarding.firstRunSignInFailed"),
+        );
+        expect(mocks.push).not.toHaveBeenCalled();
+        expect(mocks.auth.adoptGuardSession).not.toHaveBeenCalled();
     });
 
     it("does not show an operator-provided password", async () => {
@@ -230,9 +330,12 @@ describe("first-run account", () => {
                 requestId: "test",
             }),
         );
-        mocks.rewrite.mockResolvedValue({
+        mocks.request.mockResolvedValue({
             account: { email: "admin@example.invalid", username: "admin" },
             secretRevoked: true,
+            accessToken: "access-token-value",
+            refreshToken: "refresh-token-value",
+            user: { id: "user-1", email: "admin@example.invalid", username: "admin" },
         });
         const wrapper = mountView();
         await wrapper.get("button").trigger("click");
@@ -247,7 +350,12 @@ describe("first-run account", () => {
         await wrapper.get("#first-run-password").setValue("example-new-value");
         await wrapper.get("form").trigger("submit");
         await flushPromises();
-        expect(mocks.rewrite).toHaveBeenCalledWith("example-new-value", undefined);
+        expect(mocks.request).toHaveBeenCalledWith(
+            "/bootstrap/first-run-account/rewrite",
+            expect.objectContaining({
+                body: JSON.stringify({ password: "example-new-value" }),
+            }),
+        );
         expect(wrapper.text()).toContain(i18n.global.t("onboarding.firstRunRewritten"));
     });
 
@@ -259,7 +367,7 @@ describe("first-run account", () => {
                 requestId: "test",
             }),
         );
-        mocks.rewrite.mockRejectedValue(
+        mocks.request.mockRejectedValue(
             new ApiError({
                 status: 409,
                 code: "FIRST_RUN_ACCOUNT_ALREADY_REWRITTEN",
@@ -272,7 +380,7 @@ describe("first-run account", () => {
         await wrapper.get("#first-run-password").setValue("example-new-value");
         await wrapper.get("form").trigger("submit");
         await flushPromises();
-        expect(wrapper.text()).toContain(i18n.global.t("onboarding.firstRunRewritten"));
+        expect(wrapper.text()).toContain(i18n.global.t("onboarding.firstRunAlreadyRewritten"));
         expect(wrapper.find("form").exists()).toBe(false);
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     });

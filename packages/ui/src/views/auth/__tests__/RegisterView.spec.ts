@@ -2,16 +2,21 @@ import { mount, flushPromises } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import RegisterView from "../RegisterView.vue";
 
-const { authMock, pushMock } = vi.hoisted(() => ({
+const { authMock, pushMock, currentWorkspaceMock } = vi.hoisted(() => ({
     authMock: {
         register: vi.fn<(email: string, password: string, name: string) => Promise<boolean>>(),
         error: null as string | null,
         lastError: null as { code: string; retryAfterSeconds?: number } | null,
+        workspace: null as { id: string } | null,
     },
     pushMock: vi.fn<(location: unknown) => Promise<unknown>>(),
+    currentWorkspaceMock: vi.fn<() => Promise<{ id: string; name: string }>>(),
 }));
 
 vi.mock("../../../stores/auth", () => ({ useAuthStore: () => authMock }));
+vi.mock("../../../composables/api", () => ({
+    api: { getCurrentWorkspace: currentWorkspaceMock },
+}));
 vi.mock("vue-router", () => ({
     useRouter: () => ({ push: pushMock }),
 }));
@@ -44,7 +49,11 @@ beforeEach(() => {
     authMock.register.mockReset();
     authMock.error = null;
     authMock.lastError = null;
+    authMock.workspace = null;
     pushMock.mockReset();
+    pushMock.mockResolvedValue(undefined);
+    currentWorkspaceMock.mockReset();
+    currentWorkspaceMock.mockResolvedValue({ id: "ws-default", name: "Default Workspace" });
 });
 
 describe("RegisterView submission lock", () => {
@@ -92,6 +101,16 @@ describe("RegisterView submission lock", () => {
 
         expect(wrapper.text()).toContain("register.rateLimitedSeconds");
         expect(wrapper.text()).toContain("9");
+    });
+
+    it("lands in the default workspace instead of the empty picker (task-2282)", async () => {
+        authMock.register.mockResolvedValue(true);
+        const wrapper = mountView();
+        await fillAndSubmit(wrapper);
+        await flushPromises();
+
+        expect(currentWorkspaceMock).toHaveBeenCalledTimes(1);
+        expect(pushMock).toHaveBeenCalledWith("/workbench/ws-default");
     });
 });
 

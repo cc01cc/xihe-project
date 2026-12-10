@@ -4,21 +4,26 @@ import type * as VueI18nModule from "vue-i18n";
 import LoginView from "../LoginView.vue";
 import { i18n } from "../../../i18n";
 
-const { authMock, pushMock, configMock, routeMock } = vi.hoisted(() => ({
+const { authMock, pushMock, configMock, routeMock, currentWorkspaceMock } = vi.hoisted(() => ({
     authMock: {
         login: vi.fn<(email: string, password: string) => Promise<boolean>>(),
         error: null as string | null,
         errorDetail: null as string | null,
         lastError: null as { code: string; retryAfterSeconds?: number } | null,
         isAdmin: false,
+        workspace: null as { id: string } | null,
     },
     pushMock: vi.fn<(location: unknown) => Promise<unknown>>(),
     configMock: { loadAllDomains: vi.fn<() => Promise<void>>(() => Promise.resolve()) },
     routeMock: { query: {} as Record<string, unknown> },
+    currentWorkspaceMock: vi.fn<() => Promise<{ id: string; name: string }>>(),
 }));
 
 vi.mock("../../../stores/auth", () => ({ useAuthStore: () => authMock }));
 vi.mock("../../../stores/config", () => ({ useConfigStore: () => configMock }));
+vi.mock("../../../composables/api", () => ({
+    api: { getCurrentWorkspace: currentWorkspaceMock },
+}));
 vi.mock("vue-router", () => ({
     useRouter: () => ({ push: pushMock }),
     useRoute: () => routeMock,
@@ -62,9 +67,12 @@ beforeEach(() => {
     authMock.errorDetail = null;
     authMock.lastError = null;
     authMock.isAdmin = false;
+    authMock.workspace = null;
     pushMock.mockReset();
     configMock.loadAllDomains.mockClear();
     routeMock.query = {};
+    currentWorkspaceMock.mockReset();
+    currentWorkspaceMock.mockResolvedValue({ id: "ws-default", name: "Default Workspace" });
 });
 
 describe("LoginView submission lock", () => {
@@ -114,7 +122,7 @@ describe("LoginView submission lock", () => {
         expect(pushMock).toHaveBeenCalledWith("/workspace/ws-1/sessions?s=abc");
     });
 
-    it("falls back to /workspace for a nested or entry redirect (task-224)", async () => {
+    it("falls back to the default workspace for a nested or entry redirect (task-224/2282)", async () => {
         authMock.login.mockResolvedValue(true);
         pushMock.mockResolvedValue(undefined);
         routeMock.query = { redirect: "/login?redirect=/workspace" };
@@ -124,7 +132,19 @@ describe("LoginView submission lock", () => {
         await flushPromises();
 
         // 嵌套/自引用串一律不认：登录成功后不该再被送回登录页
-        expect(pushMock).toHaveBeenCalledWith("/workbench");
+        expect(pushMock).toHaveBeenCalledWith("/workbench/ws-default");
+    });
+
+    it("opens the default workspace instead of the empty picker (task-2282)", async () => {
+        authMock.login.mockResolvedValue(true);
+        pushMock.mockResolvedValue(undefined);
+        const wrapper = mountView();
+
+        await fillAndSubmit(wrapper);
+        await flushPromises();
+
+        expect(currentWorkspaceMock).toHaveBeenCalledTimes(1);
+        expect(pushMock).toHaveBeenCalledWith("/workbench/ws-default");
     });
 
     it("shows the localized retry copy for a 429", async () => {

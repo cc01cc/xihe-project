@@ -5,25 +5,33 @@ import OnboardingView from "../OnboardingView.vue";
 import type * as apiModule from "../../../composables/api";
 import { nextTick } from "vue";
 
-const { authMock, pushMock, routeMock, setupProviderMock } = vi.hoisted(() => ({
-    authMock: {
-        register: vi.fn<(email: string, password: string, name: string) => Promise<boolean>>(),
-        isAdmin: true,
-        error: null as string | null,
-        errorDetail: null as string | null,
-        lastError: null as { code: string; retryAfterSeconds?: number } | null,
-    },
-    pushMock: vi.fn<(location: unknown) => Promise<unknown>>(),
-    routeMock: { query: {} as Record<string, string> },
-    setupProviderMock: vi.fn<(input: unknown) => Promise<unknown>>(),
-}));
+const { authMock, pushMock, replaceMock, routeMock, setupProviderMock, currentWorkspaceMock } =
+    vi.hoisted(() => ({
+        authMock: {
+            register: vi.fn<(email: string, password: string, name: string) => Promise<boolean>>(),
+            retryFirstRunWorkspace: vi.fn<() => Promise<boolean>>(),
+            adoptGuardSession: vi.fn<(...args: unknown[]) => void>(),
+            isAdmin: true,
+            isAuthenticated: false,
+            workspace: null as { id: string } | null,
+            workspaceSeedError: null as string | null,
+            error: null as string | null,
+            errorDetail: null as string | null,
+            lastError: null as { code: string; retryAfterSeconds?: number } | null,
+        },
+        pushMock: vi.fn<(location: unknown) => Promise<unknown>>(),
+        replaceMock: vi.fn<(location: unknown) => Promise<unknown>>(),
+        routeMock: { query: {} as Record<string, string> },
+        setupProviderMock: vi.fn<(input: unknown) => Promise<unknown>>(),
+        currentWorkspaceMock: vi.fn<() => Promise<{ id: string; name: string }>>(),
+    }));
 
 vi.mock("../../../stores/auth", () => ({ useAuthStore: () => authMock }));
 vi.mock("../../../stores/config", () => ({
     useConfigStore: () => ({}),
 }));
 vi.mock("vue-router", () => ({
-    useRouter: () => ({ push: pushMock }),
+    useRouter: () => ({ push: pushMock, replace: replaceMock }),
     useRoute: () => routeMock,
 }));
 vi.mock("../../../components/settings/provider-hub/useProviderConnections", () => ({
@@ -39,6 +47,7 @@ vi.mock("../../../composables/api", async (importOriginal) => {
     const actual = await importOriginal<typeof apiModule>();
     return {
         ...actual,
+        api: { ...actual.api, getCurrentWorkspace: currentWorkspaceMock },
         request: vi.fn<typeof actual.request>(),
     };
 });
@@ -153,14 +162,25 @@ async function settle() {
 beforeEach(() => {
     authMock.register.mockReset();
     authMock.register.mockResolvedValue(true);
+    authMock.retryFirstRunWorkspace.mockReset();
+    authMock.retryFirstRunWorkspace.mockResolvedValue(true);
+    authMock.adoptGuardSession.mockReset();
     authMock.error = null;
     authMock.errorDetail = null;
     authMock.lastError = null;
     authMock.isAdmin = true;
+    authMock.isAuthenticated = false;
+    authMock.workspace = null;
+    authMock.workspaceSeedError = null;
     pushMock.mockReset();
+    replaceMock.mockReset();
+    pushMock.mockResolvedValue(undefined);
+    replaceMock.mockResolvedValue(undefined);
     routeMock.query = {};
     setupProviderMock.mockReset();
     setupProviderMock.mockResolvedValue({ model: "deepseek-flash" });
+    currentWorkspaceMock.mockReset();
+    currentWorkspaceMock.mockResolvedValue({ id: "ws-default", name: "Default Workspace" });
     mockedRequest.mockReset();
     mockedRequest.mockImplementation(async (path: string, options?: unknown) => {
         if (path === "/instance/mcp/runtimes/node") return notInstalledRuntime as never;
@@ -185,6 +205,8 @@ async function openRecommendations() {
     await settle();
     await wrapper.find("#first-run-provider-key").setValue("sk-test");
     await wrapper.find("form").trigger("submit");
+    await settle();
+    await wrapper.find('[data-testid="onboarding-guide-open"]').trigger("click");
     await settle();
     await wrapper.find('[data-testid="onboarding-mcp-recommendations-toggle"]').trigger("click");
     await settle();
@@ -279,6 +301,19 @@ describe("OnboardingView validation (BL-151)", () => {
         expect(pushMock).toHaveBeenCalled();
     });
 
+    it("lands a non-first-run registration in the default workspace (task-2282)", async () => {
+        const wrapper = mountView();
+        await settle();
+        await wrapper.find("#email").setValue("new@test.com");
+        await wrapper.find("#password").setValue("s3cret-pass");
+        await wrapper.find("form").trigger("submit");
+        await settle();
+
+        expect(authMock.register).toHaveBeenCalled();
+        expect(currentWorkspaceMock).toHaveBeenCalledTimes(1);
+        expect(pushMock).toHaveBeenCalledWith("/workbench/ws-default");
+    });
+
     it("localizes register failure + code, keeping the raw detail in the disclosure", async () => {
         authMock.register.mockResolvedValue(false);
         authMock.error = "该邮箱已注册，请直接登录或使用其他邮箱";
@@ -304,35 +339,49 @@ describe("OnboardingView validation (BL-151)", () => {
 });
 
 describe("OnboardingView managed MCP runtime", () => {
-    it("完成态固定在视口内，完成动作不随 MCP 目录滚动", async () => {
+    it("READY 后自动进入默认工作区的欢迎会话，不要求再点完成", async () => {
         const wrapper = await reachProviderSuccess();
-        await wrapper
-            .find('[data-testid="onboarding-mcp-recommendations-toggle"]')
-            .trigger("click");
-        await settle();
         const main = wrapper.get("main");
         const shell = wrapper.get('[data-testid="onboarding-shell"]');
         const providerBody = wrapper.get('[data-testid="onboarding-provider-body"]');
-        const finish = wrapper.get('[data-testid="onboarding-provider-finish"]');
-        const recommendations = wrapper.find('[data-testid="onboarding-mcp-recommendations"]');
-        const catalogScroll = wrapper.get('[data-testid="instance-mcp-catalog"]');
-        expect(recommendations.exists()).toBe(true);
-        expect(catalogScroll.classes()).toEqual(
-            expect.arrayContaining(["min-h-0", "flex-1", "overflow-y-auto"]),
-        );
-        expect(catalogScroll.element.contains(finish.element)).toBe(false);
-        expect(finish.element.closest('[data-testid="onboarding-mcp-recommendations"]')).toBeNull();
-
+        expect(pushMock).toHaveBeenCalledWith({
+            path: "/workbench/ws-default",
+            query: { newChat: "1" },
+        });
+        expect(wrapper.find('[data-testid="onboarding-provider-finish"]').exists()).toBe(false);
         expect(main.classes()).toContain("h-dvh");
         expect(main.classes()).toContain("overflow-hidden");
         expect(shell.classes()).toContain("h-full");
         expect(shell.classes()).toContain("max-w-6xl");
         expect(providerBody.classes()).toContain("grid-rows-[auto_minmax(0,1fr)]");
         expect(providerBody.classes()).toContain("lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]");
-        expect(wrapper.find('[data-testid="onboarding-mcp-recommendations"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it("资源、推荐 MCP 与运行时只在按需引导抽屉里", async () => {
+        const wrapper = await reachProviderSuccess();
+        expect(wrapper.find('[data-testid="resource-readiness"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="onboarding-mcp-recommendations"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="onboarding-mcp-runtime-confirm"]').exists()).toBe(false);
+
+        await wrapper.find('[data-testid="onboarding-guide-open"]').trigger("click");
+        await settle();
+        expect(wrapper.find('[data-testid="onboarding-guide-drawer"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="resource-readiness"]').exists()).toBe(true);
-        await finish.trigger("click");
-        expect(pushMock).toHaveBeenCalledWith("/workbench");
+        expect(wrapper.find('[data-testid="onboarding-mcp-recommendations"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it("进入欢迎会话失败时给出可执行的重试，而不是静默停在 READY", async () => {
+        currentWorkspaceMock.mockRejectedValue(new Error("WORKSPACE_NOT_FOUND"));
+        const wrapper = await reachProviderSuccess();
+        expect(wrapper.get('[data-testid="onboarding-provider-welcome-error"]').text()).toBe(
+            "onboarding.providerWizardWorkspaceMissing",
+        );
+        expect(wrapper.find('[data-testid="onboarding-provider-finish"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="onboarding-provider-finish"]').text()).toBe(
+            "onboarding.providerWizardRetryEnter",
+        );
         wrapper.unmount();
     });
 

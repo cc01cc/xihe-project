@@ -25883,6 +25883,9 @@ components:
       required:
         - account
         - secretRevoked
+        - accessToken
+        - refreshToken
+        - user
       properties:
         account:
           type: object
@@ -25898,6 +25901,27 @@ components:
         secretRevoked:
           type: boolean
           description: 'Always true: the one-time disclosure window is closed after a successful rewrite.'
+        accessToken:
+          type: string
+          description: Same access token POST /auth/login returns; minted after the rewrite bumps both token epochs.
+        refreshToken:
+          type: string
+          description: Same refresh token POST /auth/login returns; the rewrite response is a complete sign-in.
+        expiresIn:
+          type: integer
+          format: int64
+          description: Access-token lifetime in seconds (900), identical to POST /auth/login.
+        tokenType:
+          type: string
+          description: Always Bearer, identical to POST /auth/login.
+        user:
+          type: object
+          description: The same user projection POST /auth/login returns (id, email, username, name, capabilities).
+        workspaceId:
+          type:
+            - string
+            - 'null'
+          description: 'PLAN-0614: the account first active workspace (the same resolver login uses), or null when it has none yet.'
     FirstRunProviderBindingRequest:
       type: object
       additionalProperties: false
@@ -31620,6 +31644,13 @@ components:
         sessionId:
           type: string
           format: uuid
+        parentRunId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          readOnly: true
+          description: Parent Run that spawned or woke this Run; null for root Runs
         origin:
           type: string
           enum:

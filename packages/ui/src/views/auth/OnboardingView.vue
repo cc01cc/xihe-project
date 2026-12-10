@@ -15,6 +15,15 @@ import ResourceReadinessPanel from "../../components/resources/ResourceReadiness
 import { Button } from "../../components/ui/button";
 import { Switch } from "../../components/ui/switch";
 import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from "../../components/ui/sheet";
+import { FIRST_RUN_PROVIDER_SETUP_MARKER } from "../../router/entryGuard";
+import { defaultWorkspacePath, welcomeSessionTarget } from "./workspaceLanding";
+import {
     AlertDialog,
     AlertDialogCancel,
     AlertDialogContent,
@@ -59,6 +68,9 @@ const email = ref(""),
     providerError = ref(""),
     providerDiagnostic = ref(""),
     providerModel = ref(""),
+    welcomeLandingBusy = ref(false),
+    welcomeLandingError = ref(""),
+    showGuideDrawer = ref(false),
     showMcpRecommendations = ref(false),
     mcpCatalog = ref<McpCatalogHandle | null>(null),
     mcpRuntime = ref<ManagedNodeRuntimeStatus | null>(null),
@@ -141,7 +153,7 @@ async function handleSubmit() {
     if (!canSubmit()) return;
     loading.value = true;
     errorMsg.value = null;
-    localStorage.setItem("xihe:first-run-provider-setup", "1");
+    localStorage.setItem(FIRST_RUN_PROVIDER_SETUP_MARKER, "1");
     const ok = await auth.register(email.value.trim(), password.value, name.value);
     loading.value = false;
     if (ok) {
@@ -150,9 +162,12 @@ async function handleSubmit() {
             errorMsg.value = auth.workspaceSeedError;
             return;
         }
-        router.push((route.query.redirect as string) || "/workbench");
+        router.push(
+            (route.query.redirect as string) ||
+                (await defaultWorkspacePath(auth.workspace?.id ?? null)),
+        );
     } else {
-        localStorage.removeItem("xihe:first-run-provider-setup");
+        localStorage.removeItem(FIRST_RUN_PROVIDER_SETUP_MARKER);
         errorMsg.value = auth.error ?? t("authErrors.registerFailed");
     }
 }
@@ -161,13 +176,16 @@ async function retryFirstWorkspace() {
     if (loading.value) return;
     loading.value = true;
     errorMsg.value = null;
-    localStorage.setItem("xihe:first-run-provider-setup", "1");
+    localStorage.setItem(FIRST_RUN_PROVIDER_SETUP_MARKER, "1");
     const ready = await auth.retryFirstRunWorkspace();
     loading.value = false;
     if (ready) {
-        router.push((route.query.redirect as string) || "/workbench");
+        router.push(
+            (route.query.redirect as string) ||
+                (await defaultWorkspacePath(auth.workspace?.id ?? null)),
+        );
     } else {
-        localStorage.removeItem("xihe:first-run-provider-setup");
+        localStorage.removeItem(FIRST_RUN_PROVIDER_SETUP_MARKER);
         errorMsg.value = auth.workspaceSeedError ?? t("onboarding.failed");
     }
 }
@@ -196,7 +214,8 @@ async function saveProviderKey() {
         }
         providerKey.value = "";
         providerModel.value = result.model ?? "";
-        localStorage.removeItem("xihe:first-run-provider-setup");
+        localStorage.removeItem(FIRST_RUN_PROVIDER_SETUP_MARKER);
+        await enterWelcomeSession();
     } catch (cause) {
         providerError.value = t("onboarding.providerWizardFailed");
         providerDiagnostic.value = diagnosticText(cause);
@@ -207,14 +226,47 @@ async function saveProviderKey() {
 }
 
 async function openProviderSettings() {
-    localStorage.removeItem("xihe:first-run-provider-setup");
+    localStorage.removeItem(FIRST_RUN_PROVIDER_SETUP_MARKER);
     const { settingsDomainPath } = await import("../../lib/settingsIa");
     void router.push(settingsDomainPath(auth.isAdmin ? "instance" : "user", "model-config"));
 }
 
 function finishProviderSetup() {
-    localStorage.removeItem("xihe:first-run-provider-setup");
-    void router.push((route.query.redirect as string) || "/workbench");
+    void enterWelcomeSession();
+}
+
+/**
+ * task-2282: READY lands in the default workspace's fresh-session surface instead of asking for a
+ * second click. The workspace id comes from the shared default resolver (`/workspaces/current`),
+ * which is also what login/register use; `?newChat=1` is the existing welcome-session entry.
+ */
+async function enterWelcomeSession(): Promise<void> {
+    if (welcomeLandingBusy.value) return;
+    welcomeLandingBusy.value = true;
+    welcomeLandingError.value = "";
+    try {
+        const target = await welcomeSessionTarget(auth.workspace?.id ?? null);
+        if (!target) {
+            welcomeLandingError.value = t("onboarding.providerWizardWorkspaceMissing");
+            return;
+        }
+        localStorage.removeItem(FIRST_RUN_PROVIDER_SETUP_MARKER);
+        const failure = await router.push(target);
+        if (failure) {
+            welcomeLandingError.value = t("onboarding.providerWizardWelcomeFailed");
+        }
+    } catch (cause) {
+        welcomeLandingError.value = t("onboarding.providerWizardWelcomeFailed");
+        logger.warn("Failed to enter the first-run welcome session", cause);
+    } finally {
+        welcomeLandingBusy.value = false;
+    }
+}
+
+function handleFirstRunSignedIn(): void {
+    firstRunMode.value = false;
+    providerSetupMode.value = true;
+    void router.replace({ name: "onboarding", query: { providerSetup: "1" } });
 }
 
 function diagnosticText(cause: unknown): string {
@@ -382,16 +434,34 @@ async function installMcpRuntime(): Promise<void> {
                             <p role="status" class="text-sm">
                                 {{ t("onboarding.providerWizardReady", { model: providerModel }) }}
                             </p>
+                            <p
+                                v-if="welcomeLandingBusy"
+                                role="status"
+                                data-testid="onboarding-provider-entering"
+                                class="flex items-center gap-2 text-xs text-muted-foreground"
+                            >
+                                <Loader2 class="size-3.5" aria-hidden="true" />
+                                {{ t("onboarding.providerWizardEntering") }}
+                            </p>
                         </div>
+                        <p
+                            v-if="welcomeLandingError"
+                            role="alert"
+                            data-testid="onboarding-provider-welcome-error"
+                            class="rounded-md border border-destructive/30 px-3 py-2 text-sm text-destructive"
+                        >
+                            {{ welcomeLandingError }}
+                        </p>
                         <button
+                            v-if="welcomeLandingError"
                             type="button"
                             data-testid="onboarding-provider-finish"
-                            class="w-full rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground"
+                            class="w-full rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground disabled:opacity-60"
+                            :disabled="welcomeLandingBusy"
                             @click="finishProviderSetup"
                         >
-                            {{ t("onboarding.providerWizardFinish") }}
+                            {{ t("onboarding.providerWizardRetryEnter") }}
                         </button>
-                        <ResourceReadinessPanel compact />
                     </template>
                     <form v-else class="space-y-4" @submit.prevent="saveProviderKey">
                         <label class="block text-sm font-medium" for="first-run-provider-key">
@@ -442,6 +512,14 @@ async function installMcpRuntime(): Promise<void> {
                     </details>
                     <button
                         type="button"
+                        data-testid="onboarding-guide-open"
+                        class="w-full rounded-md border px-4 py-2 text-sm font-medium hover:bg-muted"
+                        @click="showGuideDrawer = true"
+                    >
+                        {{ t("onboarding.providerWizardGuideOpen") }}
+                    </button>
+                    <button
+                        type="button"
                         class="w-full text-center text-sm text-primary hover:underline"
                         :disabled="providerBusy"
                         @click="openProviderSettings"
@@ -449,127 +527,13 @@ async function installMcpRuntime(): Promise<void> {
                         {{ t("onboarding.providerWizardGoSettings") }}
                     </button>
                 </div>
-                <div
-                    v-if="providerModel"
-                    data-testid="onboarding-mcp-recommendations"
-                    class="flex min-h-0 flex-col gap-2 rounded-md border p-3"
-                >
-                    <button
-                        type="button"
-                        class="w-full text-left text-sm font-medium"
-                        data-testid="onboarding-mcp-recommendations-toggle"
-                        :aria-expanded="showMcpRecommendations"
-                        @click="toggleMcpRecommendations"
-                    >
-                        {{ t("onboarding.providerWizardMcpTitle") }}
-                    </button>
-                    <p class="text-xs text-muted-foreground">
-                        {{ t("onboarding.providerWizardMcpHint") }}
-                    </p>
-                    <template v-if="showMcpRecommendations">
-                        <p
-                            v-if="mcpRuntimeLoading"
-                            role="status"
-                            data-testid="onboarding-mcp-runtime-loading"
-                            class="flex items-center gap-2 text-xs text-muted-foreground"
-                        >
-                            <Loader2 class="size-3.5" aria-hidden="true" />
-                            {{ t("onboarding.providerWizardMcpRuntimeChecking") }}
-                        </p>
-                        <p
-                            v-if="mcpRuntimeInstalling"
-                            role="status"
-                            data-testid="onboarding-mcp-runtime-installing"
-                            class="flex items-center gap-2 text-xs text-muted-foreground"
-                        >
-                            <Loader2 class="size-3.5" aria-hidden="true" />
-                            {{ t("onboarding.providerWizardMcpRuntimeInstalling") }}
-                        </p>
-                        <div
-                            v-if="mcpRuntimeLoadError"
-                            role="alert"
-                            data-testid="onboarding-mcp-runtime-load-error"
-                            class="flex items-center justify-between gap-2 rounded-md border border-destructive/30 px-3 py-2 text-xs text-destructive"
-                        >
-                            <div class="min-w-0">
-                                <p>{{ mcpRuntimeLoadError }}</p>
-                                <details
-                                    v-if="auth.isAdmin && mcpRuntimeLoadDiagnostic"
-                                    data-testid="onboarding-mcp-runtime-load-diagnostic"
-                                    class="mt-1 text-left text-muted-foreground"
-                                >
-                                    <summary class="cursor-pointer">
-                                        {{ t("authErrors.technicalDetails") }}
-                                    </summary>
-                                    <pre class="mt-1 whitespace-pre-wrap break-all">{{
-                                        mcpRuntimeLoadDiagnostic
-                                    }}</pre>
-                                </details>
-                            </div>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                data-testid="onboarding-mcp-runtime-retry"
-                                @click="loadMcpRuntime"
-                            >
-                                {{ t("common.retry") }}
-                            </Button>
-                        </div>
-                        <p
-                            v-if="mcpRuntimeSuccess"
-                            role="status"
-                            data-testid="onboarding-mcp-runtime-success"
-                            class="rounded-md border border-emerald-600/30 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-400"
-                        >
-                            {{ mcpRuntimeSuccess }}
-                        </p>
-                        <p
-                            v-else-if="mcpRuntimeInstalled"
-                            role="status"
-                            data-testid="onboarding-mcp-runtime-ready"
-                            class="rounded-md border px-3 py-2 text-xs text-muted-foreground"
-                        >
-                            {{
-                                t("onboarding.providerWizardMcpRuntimeReady", {
-                                    version: mcpRuntimeVersion ?? "—",
-                                })
-                            }}
-                        </p>
-                        <p
-                            v-if="mcpRuntimeActionError"
-                            role="alert"
-                            data-testid="onboarding-mcp-runtime-action-error"
-                            class="rounded-md border border-destructive/30 px-3 py-2 text-xs text-destructive"
-                        >
-                            {{ mcpRuntimeActionError }}
-                        </p>
-                        <InstanceMcpCatalogSection
-                            ref="mcpCatalog"
-                            class="min-h-0 flex-1"
-                            compact
-                            :servers="[]"
-                            :runtime-installed="mcpRuntimeInstalled"
-                            :runtime-version="mcpRuntimeVersion"
-                            :runtime-installed-bytes="mcpRuntime?.installedBytes ?? 0"
-                            :runtime-busy="mcpRuntimeBusy"
-                            :runtime-install-action="mcpRuntimeLoaded"
-                            @install-runtime="openMcpRuntimeConfirm"
-                        />
-                        <a
-                            href="/resources/mcp"
-                            data-testid="onboarding-mcp-manage-link"
-                            class="inline-flex shrink-0 text-xs font-medium text-primary underline-offset-4 hover:underline"
-                        >
-                            {{ t("onboarding.providerWizardMcpManage") }}
-                        </a>
-                    </template>
-                </div>
             </div>
 
             <FirstRunAccount
                 v-else-if="firstRunMode"
                 auto-reveal
                 @unavailable="firstRunMode = false"
+                @signed-in="handleFirstRunSignedIn"
             />
             <form v-else class="space-y-4" @submit.prevent="handleSubmit">
                 <div>
@@ -682,6 +646,138 @@ async function installMcpRuntime(): Promise<void> {
                 </div>
             </form>
         </div>
+        <!--
+            task-2282: resources, recommended MCP and the managed Node runtime are on-demand
+            guidance, not a first-screen step. They stay reachable here without blocking the
+            first sentence in the welcome session.
+        -->
+        <Sheet v-model:open="showGuideDrawer">
+            <SheetContent side="right" width="config" data-testid="onboarding-guide-drawer">
+                <SheetHeader class="border-b pr-12">
+                    <SheetTitle>{{ t("onboarding.providerWizardGuideTitle") }}</SheetTitle>
+                    <SheetDescription>
+                        {{ t("onboarding.providerWizardGuideIntro") }}
+                    </SheetDescription>
+                </SheetHeader>
+                <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
+                    <ResourceReadinessPanel compact />
+                    <div
+                        data-testid="onboarding-mcp-recommendations"
+                        class="flex min-h-0 flex-col gap-2 rounded-md border p-3"
+                    >
+                        <button
+                            type="button"
+                            class="w-full text-left text-sm font-medium"
+                            data-testid="onboarding-mcp-recommendations-toggle"
+                            :aria-expanded="showMcpRecommendations"
+                            @click="toggleMcpRecommendations"
+                        >
+                            {{ t("onboarding.providerWizardMcpTitle") }}
+                        </button>
+                        <p class="text-xs text-muted-foreground">
+                            {{ t("onboarding.providerWizardMcpHint") }}
+                        </p>
+                        <template v-if="showMcpRecommendations">
+                            <p
+                                v-if="mcpRuntimeLoading"
+                                role="status"
+                                data-testid="onboarding-mcp-runtime-loading"
+                                class="flex items-center gap-2 text-xs text-muted-foreground"
+                            >
+                                <Loader2 class="size-3.5" aria-hidden="true" />
+                                {{ t("onboarding.providerWizardMcpRuntimeChecking") }}
+                            </p>
+                            <p
+                                v-if="mcpRuntimeInstalling"
+                                role="status"
+                                data-testid="onboarding-mcp-runtime-installing"
+                                class="flex items-center gap-2 text-xs text-muted-foreground"
+                            >
+                                <Loader2 class="size-3.5" aria-hidden="true" />
+                                {{ t("onboarding.providerWizardMcpRuntimeInstalling") }}
+                            </p>
+                            <div
+                                v-if="mcpRuntimeLoadError"
+                                role="alert"
+                                data-testid="onboarding-mcp-runtime-load-error"
+                                class="flex items-center justify-between gap-2 rounded-md border border-destructive/30 px-3 py-2 text-xs text-destructive"
+                            >
+                                <div class="min-w-0">
+                                    <p>{{ mcpRuntimeLoadError }}</p>
+                                    <details
+                                        v-if="auth.isAdmin && mcpRuntimeLoadDiagnostic"
+                                        data-testid="onboarding-mcp-runtime-load-diagnostic"
+                                        class="mt-1 text-left text-muted-foreground"
+                                    >
+                                        <summary class="cursor-pointer">
+                                            {{ t("authErrors.technicalDetails") }}
+                                        </summary>
+                                        <pre class="mt-1 whitespace-pre-wrap break-all">{{
+                                            mcpRuntimeLoadDiagnostic
+                                        }}</pre>
+                                    </details>
+                                </div>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    data-testid="onboarding-mcp-runtime-retry"
+                                    @click="loadMcpRuntime"
+                                >
+                                    {{ t("common.retry") }}
+                                </Button>
+                            </div>
+                            <p
+                                v-if="mcpRuntimeSuccess"
+                                role="status"
+                                data-testid="onboarding-mcp-runtime-success"
+                                class="rounded-md border border-emerald-600/30 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-400"
+                            >
+                                {{ mcpRuntimeSuccess }}
+                            </p>
+                            <p
+                                v-else-if="mcpRuntimeInstalled"
+                                role="status"
+                                data-testid="onboarding-mcp-runtime-ready"
+                                class="rounded-md border px-3 py-2 text-xs text-muted-foreground"
+                            >
+                                {{
+                                    t("onboarding.providerWizardMcpRuntimeReady", {
+                                        version: mcpRuntimeVersion ?? "—",
+                                    })
+                                }}
+                            </p>
+                            <p
+                                v-if="mcpRuntimeActionError"
+                                role="alert"
+                                data-testid="onboarding-mcp-runtime-action-error"
+                                class="rounded-md border border-destructive/30 px-3 py-2 text-xs text-destructive"
+                            >
+                                {{ mcpRuntimeActionError }}
+                            </p>
+                            <InstanceMcpCatalogSection
+                                ref="mcpCatalog"
+                                class="min-h-0 flex-1"
+                                compact
+                                :servers="[]"
+                                :runtime-installed="mcpRuntimeInstalled"
+                                :runtime-version="mcpRuntimeVersion"
+                                :runtime-installed-bytes="mcpRuntime?.installedBytes ?? 0"
+                                :runtime-busy="mcpRuntimeBusy"
+                                :runtime-install-action="mcpRuntimeLoaded"
+                                @install-runtime="openMcpRuntimeConfirm"
+                            />
+                            <a
+                                href="/resources/mcp"
+                                data-testid="onboarding-mcp-manage-link"
+                                class="inline-flex shrink-0 text-xs font-medium text-primary underline-offset-4 hover:underline"
+                            >
+                                {{ t("onboarding.providerWizardMcpManage") }}
+                            </a>
+                        </template>
+                    </div>
+                </div>
+            </SheetContent>
+        </Sheet>
         <AlertDialog :open="mcpRuntimeConfirmOpen" @update:open="closeMcpRuntimeConfirm">
             <AlertDialogContent
                 width="config"

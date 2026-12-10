@@ -3,8 +3,13 @@ package com.cc01cc.p.xihe.cp.config;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.cc01cc.p.xihe.cp.auth.AuthResponse;
+import com.cc01cc.p.xihe.cp.auth.AuthService;
+import com.cc01cc.p.xihe.cp.auth.UserResponse;
 import com.cc01cc.p.xihe.cp.auth.entity.User;
 import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -360,14 +366,21 @@ class FirstRunAccountDisclosureHttpTest {
     void rewriteMakesTheOldPasswordFailAndTheNewOneSucceed() throws Exception {
         String newPassword = "pw-" + UUID.randomUUID();
         String newUsername = "root" + UUID.randomUUID().toString().replace("-", "").substring(0, 6);
+        SigningService signing = signInService();
 
-        mockMvc.perform(local(post(BASE + "/rewrite"))
+        signing.mvc.perform(local(post(BASE + "/rewrite"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"" + newUsername + "\",\"password\":\""
                                 + newPassword + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.secretRevoked").value(true))
-                .andExpect(jsonPath("$.account.username").value(newUsername));
+                .andExpect(jsonPath("$.account.username").value(newUsername))
+                .andExpect(jsonPath("$.accessToken").value(signing.accessToken))
+                .andExpect(jsonPath("$.refreshToken").value(signing.refreshToken))
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.expiresIn").value(900))
+                .andExpect(jsonPath("$.user.id").value(admin.getId().toString()))
+                .andExpect(jsonPath("$.workspaceId").value(signing.workspaceId.toString()));
 
         assertTrue(encoder.matches(newPassword, admin.getPasswordHash()),
                 "the rewritten password must authenticate");
@@ -377,7 +390,67 @@ class FirstRunAccountDisclosureHttpTest {
         assertEquals(1, admin.getSessionVersion(), "the refresh-token epoch must be bumped");
 
         // The one-time window is closed: no re-disclosure after a rewrite.
-        mockMvc.perform(local(post(BASE))).andExpect(status().isGone());
+        signing.mvc.perform(local(post(BASE))).andExpect(status().isGone());
+    }
+
+    /**
+     * The rewrite response is the same sign-in contract as {@code POST /auth/login}: a token pair,
+     * the user projection and the resolved workspace. Neither token may reach a log event.
+     */
+    @Test
+    void rewriteSignsInWithTheLoginShapeAndNeverLogsTokens() throws Exception {
+        SigningService signing = signInService();
+        String newPassword = "pw-" + UUID.randomUUID();
+        Logger logger = (Logger) LoggerFactory.getLogger(FirstRunAccountService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            MvcResult result = signing.mvc.perform(local(post(BASE + "/rewrite"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"password\":\"" + newPassword + "\"}"))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            String body = result.getResponse().getContentAsString();
+            assertTrue(body.contains(signing.accessToken));
+            assertTrue(body.contains(signing.refreshToken));
+            assertFalse(body.contains(newPassword), "the password must never be echoed");
+            assertFalse(appender.list.isEmpty(), "the rewrite must emit a lifecycle log");
+            for (ILoggingEvent event : appender.list) {
+                String message = event.getFormattedMessage();
+                assertFalse(message.contains(signing.accessToken),
+                        "the access token must never be logged");
+                assertFalse(message.contains(signing.refreshToken),
+                        "the refresh token must never be logged");
+                assertFalse(message.contains(newPassword),
+                        "the rewritten password must never be logged");
+            }
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
+    }
+
+    private record SigningService(MockMvc mvc, String accessToken, String refreshToken,
+                                  UUID workspaceId) {
+    }
+
+    private SigningService signInService() {
+        UUID workspaceId = UUID.randomUUID();
+        Workspace workspace = Mockito.mock(Workspace.class);
+        when(workspace.getId()).thenReturn(workspaceId);
+        WorkspaceService workspaces = Mockito.mock(WorkspaceService.class);
+        when(workspaces.firstActiveWorkspace(anyString())).thenReturn(Optional.of(workspace));
+        AuthService auth = Mockito.mock(AuthService.class);
+        String accessToken = "access-" + UUID.randomUUID();
+        String refreshToken = "refresh-" + UUID.randomUUID();
+        when(auth.issueTokens(any(User.class), anyString())).thenAnswer(invocation ->
+                new AuthResponse(accessToken, refreshToken, 900,
+                        UserResponse.from(invocation.getArgument(0)), workspaceId.toString()));
+        FirstRunAccountService signingService = new FirstRunAccountService(
+                users, encoder, true, key -> null, () -> null, null, null,
+                user -> FirstRunAccountService.issueLoginSession(auth, workspaces, user));
+        return new SigningService(mvc(signingService, DEV), accessToken, refreshToken, workspaceId);
     }
 
     @Test

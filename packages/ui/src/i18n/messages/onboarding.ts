@@ -15,7 +15,10 @@ export const messages = {
             firstRunSecret: "一次性口令",
             firstRunNewPassword: "新密码（8–128 位）",
             firstRunRewrite: "保存新账号信息",
-            firstRunRewritten: "账号信息已保存，请使用新密码登录。",
+            firstRunRewritten: "账号信息已保存，并已自动登录。",
+            firstRunAlreadyRewritten: "账号信息已保存；请使用新密码登录。",
+            firstRunSignInFailed:
+                "账号已保存，但自动登录未完成。请前往登录并使用新密码；如持续失败，请联系实例管理员。",
             firstRunUnavailable:
                 "请返回登录页；如仍无法登录，请让实例管理员通过实例管理工具重置密码。",
             firstRunConsumed:
@@ -25,6 +28,7 @@ export const messages = {
             firstRunRevealFailed:
                 "无法确认口令是否已披露。请重试；如仍失败，请返回登录页并联系实例管理员重置密码。",
             firstRunLogin: "返回登录",
+            firstRunEnterWorkspace: "稍后配置模型，先进入工作区",
             providerWizardTitle: "配置模型凭据",
             providerWizardIntro: "用一步完成 DeepSeek 密钥、连通性校验、模型选择和默认配置。",
             providerWizardKey: "DeepSeek API Key",
@@ -39,6 +43,15 @@ export const messages = {
                 "智能体配置存在问题：默认智能体未能绑定 DeepSeek 模型，请检查智能体配置后重试。",
             providerWizardReady: "配置完成，默认模型为 {model}。",
             providerWizardFinish: "进入工作区",
+            providerWizardRetryEnter: "重试进入工作区",
+            providerWizardEntering: "配置完成，正在进入欢迎会话…",
+            providerWizardWelcomeFailed:
+                "配置已就绪，但无法进入工作区。请重试；如持续失败，请检查默认工作区是否存在。",
+            providerWizardWorkspaceMissing:
+                "尚未找到默认工作区，无法进入欢迎会话。请稍后重试；如持续失败，请让实例管理员检查首装资源。",
+            providerWizardGuideOpen: "按需引导（可选）",
+            providerWizardGuideTitle: "按需引导",
+            providerWizardGuideIntro: "资源、推荐工具与运行时都不影响首句对话；需要时再配置。",
             providerWizardGoSettings: "改为前往设置",
             providerWizardMcpTitle: "推荐工具（可选）",
             providerWizardMcpHint:
@@ -124,7 +137,10 @@ export const messages = {
             firstRunSecret: "One-time password",
             firstRunNewPassword: "New password (8–128 characters)",
             firstRunRewrite: "Save account changes",
-            firstRunRewritten: "Account changes saved. Sign in with the new password.",
+            firstRunRewritten: "Account changes saved, and you are signed in.",
+            firstRunAlreadyRewritten: "Account changes saved. Sign in with the new password.",
+            firstRunSignInFailed:
+                "The account was saved, but automatic sign-in did not finish. Continue to sign in with the new password; if it keeps failing, contact an instance administrator.",
             firstRunUnavailable:
                 "Return to sign in; if you still cannot sign in, ask an instance administrator to reset the password with the instance administration tool.",
             firstRunConsumed:
@@ -134,6 +150,7 @@ export const messages = {
             firstRunRevealFailed:
                 "The disclosure status could not be confirmed. Retry; if it still fails, return to sign in and ask an instance administrator to reset the password.",
             firstRunLogin: "Return to sign in",
+            firstRunEnterWorkspace: "Configure the model later and enter the workspace",
             providerWizardTitle: "Connect a model",
             providerWizardIntro:
                 "Complete the DeepSeek key, connectivity check, model selection and default profile in one step.",
@@ -150,6 +167,16 @@ export const messages = {
                 "Agent configuration is incomplete: the default Agent could not be bound to the DeepSeek model. Check the Agent configuration and retry.",
             providerWizardReady: "Setup complete. The default model is {model}.",
             providerWizardFinish: "Enter the workspace",
+            providerWizardRetryEnter: "Retry entering the workspace",
+            providerWizardEntering: "Setup complete. Entering the welcome session…",
+            providerWizardWelcomeFailed:
+                "Setup is ready, but the workspace could not be opened. Retry; if it keeps failing, check that the default workspace exists.",
+            providerWizardWorkspaceMissing:
+                "No default workspace was found, so the welcome session cannot open. Retry shortly; if it keeps failing, ask an instance administrator to check the first-run resources.",
+            providerWizardGuideOpen: "On-demand setup (optional)",
+            providerWizardGuideTitle: "On-demand setup",
+            providerWizardGuideIntro:
+                "Resources, recommended tools and the runtime do not affect your first sentence; configure them only when needed.",
             providerWizardGoSettings: "Go to settings instead",
             providerWizardMcpTitle: "Recommended tools (optional)",
             providerWizardMcpHint:

@@ -3,13 +3,19 @@ import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { Check, Copy } from "@lucide/vue";
-import { api, ApiError, type FirstRunAccountDisclosure } from "../../composables/api";
+import { api, ApiError, request, type FirstRunAccountDisclosure } from "../../composables/api";
 import { markFirstRunAccountConfirmed } from "../../lib/authEntry";
+import { useAuthStore } from "../../stores/auth";
+import { FIRST_RUN_PROVIDER_SETUP_MARKER } from "../../router/entryGuard";
+import type { components } from "../../types/generated/openapi";
+import type { User } from "../../types";
+import { welcomeSessionTarget } from "./workspaceLanding";
 
 const props = defineProps<{ autoReveal?: boolean }>();
-const emit = defineEmits<{ unavailable: [] }>();
+const emit = defineEmits<{ unavailable: []; signedIn: [] }>();
 const { t } = useI18n();
 const router = useRouter();
+const auth = useAuthStore();
 const disclosure = ref<FirstRunAccountDisclosure | null>(null);
 const username = ref("");
 const password = ref("");
@@ -17,11 +23,21 @@ const busy = ref(false);
 const attempted = ref(false);
 const consumed = ref(false);
 const rewritten = ref(false);
+const signedIn = ref(false);
 const copied = ref(false);
 const unavailable = ref(false);
 const error = ref("");
 let active = true;
 let copiedTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * task-2282: the rewrite face now answers with the same sign-in payload as `/auth/login`. The
+ * generated contract is the type source; the handwritten api wrapper intentionally stays narrower
+ * (it predates this field set), so the view reads the signed-in shape here.
+ */
+type RewriteResponse = Omit<components["schemas"]["FirstRunAccountRewriteResponse"], "user"> & {
+    user?: User & { workspaceId?: string | null };
+};
 
 /**
  * task-1398 缺陷 A：410 有两个来源——本 boot 已经披露过，或账号已经改写。
@@ -101,13 +117,35 @@ async function rewrite() {
     busy.value = true;
     error.value = "";
     try {
-        await api.rewriteFirstRunAccount(password.value, username.value.trim() || undefined);
+        const resolvedUsername = username.value.trim() || undefined;
+        const result = (await request("/bootstrap/first-run-account/rewrite", {
+            method: "POST",
+            cache: "no-store",
+            body: JSON.stringify({
+                password: password.value,
+                ...(resolvedUsername ? { username: resolvedUsername } : {}),
+            }),
+        })) as RewriteResponse;
         if (!active) return;
         disclosure.value = null;
         consumed.value = false;
         password.value = "";
         rewritten.value = true;
         markFirstRunAccountConfirmed();
+        if (result.accessToken && result.refreshToken && result.user) {
+            signedIn.value = true;
+            auth.adoptGuardSession(result.accessToken, result.user, null, result.refreshToken);
+            localStorage.setItem(FIRST_RUN_PROVIDER_SETUP_MARKER, "1");
+            // Best effort: Step 2 can still resolve the default workspace later. A seed hiccup must
+            // not turn a successful sign-in into a failed rewrite, and it must not delay the step
+            // transition (the welcome landing reuses `/workspaces/current` in any case).
+            void auth.retryFirstRunWorkspace();
+            emit("signedIn");
+        } else {
+            // Degraded assembly (old CP without the sign-in payload): keep the rewrite result
+            // visible and offer an explicit sign-in path; never bounce silently to /login.
+            error.value = "onboarding.firstRunSignInFailed";
+        }
     } catch (cause) {
         if (!active) return;
         if (cause instanceof ApiError && cause.problem.status === 409) {
@@ -148,13 +186,24 @@ async function acknowledgeLater() {
     busy.value = true;
     error.value = "";
     try {
-        const { request } = await import("../../composables/api");
         await request("/bootstrap/first-run-account/acknowledge", {
             method: "POST",
             cache: "no-store",
         });
         markFirstRunAccountConfirmed();
-        localStorage.setItem("xihe:first-run-provider-setup", "1");
+        if (auth.isAuthenticated) {
+            // Signed in already: "later" means skip the optional provider step and start in the
+            // default workspace's welcome session. Force-onboarding would trap the user here.
+            localStorage.removeItem(FIRST_RUN_PROVIDER_SETUP_MARKER);
+            const target = await welcomeSessionTarget(auth.workspace?.id ?? null);
+            if (!target) {
+                error.value = "onboarding.providerWizardWorkspaceMissing";
+                return;
+            }
+            await router.push(target);
+            return;
+        }
+        localStorage.setItem(FIRST_RUN_PROVIDER_SETUP_MARKER, "1");
         await router.push({ name: "login" });
     } catch {
         error.value = "onboarding.firstRunFailed";
@@ -162,6 +211,10 @@ async function acknowledgeLater() {
         if (active) busy.value = false;
     }
 }
+
+const laterLabel = computed(() =>
+    auth.isAuthenticated ? t("onboarding.firstRunEnterWorkspace") : t("onboarding.firstRunLogin"),
+);
 </script>
 
 <template>
@@ -256,7 +309,9 @@ async function acknowledgeLater() {
             </button>
         </form>
         <p v-if="rewritten" role="status" class="text-sm">
-            {{ t("onboarding.firstRunRewritten") }}
+            {{
+                t(signedIn ? "onboarding.firstRunRewritten" : "onboarding.firstRunAlreadyRewritten")
+            }}
         </p>
         <p v-if="error" role="alert" class="text-sm text-destructive">{{ t(error) }}</p>
         <button
@@ -266,7 +321,7 @@ async function acknowledgeLater() {
             :disabled="busy"
             @click="acknowledgeLater"
         >
-            {{ t("onboarding.firstRunLogin") }}
+            {{ laterLabel }}
         </button>
     </div>
 </template>

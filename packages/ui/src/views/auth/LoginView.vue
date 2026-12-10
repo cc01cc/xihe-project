@@ -5,6 +5,7 @@ import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../../stores/auth";
 import { useConfigStore } from "../../stores/config";
 import { safeRedirect } from "../../router/safeRedirect";
+import { defaultWorkspacePath } from "./workspaceLanding";
 import { Sun } from "@lucide/vue";
 
 const { t } = useI18n(),
@@ -43,8 +44,15 @@ async function enterWorkspace() {
     // `task-34` / `D-1122`；fallback 在 `router/safeRedirect.ts` 里）。原文写的是 `/workspace`，
     // 入口改名后这句成了过期注释（`task-146` 收口）。
     const redirect = safeRedirect(route.query.redirect);
+    // task-2282: `/workbench` is the picker. An account that authenticated without an explicit
+    // workspace belongs in its default workspace, resolved by the same `/workspaces/current`
+    // path login itself uses. A deeper redirect is an explicit destination and stays untouched.
+    const target =
+        redirect === "/workbench"
+            ? await defaultWorkspacePath(auth.workspace?.id ?? null)
+            : redirect;
     try {
-        const failure = await router.push(redirect);
+        const failure = await router.push(target);
         if (failure) {
             phase.value = "idle";
             errorMsg.value = t("login.navigationFailed");

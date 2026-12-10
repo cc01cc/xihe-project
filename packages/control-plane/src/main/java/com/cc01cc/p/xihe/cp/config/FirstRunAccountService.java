@@ -1,10 +1,13 @@
 package com.cc01cc.p.xihe.cp.config;
 
 import tools.jackson.databind.ObjectMapper;
+import com.cc01cc.p.xihe.cp.auth.AuthResponse;
+import com.cc01cc.p.xihe.cp.auth.AuthService;
 import com.cc01cc.p.xihe.cp.auth.NameFormat;
 import com.cc01cc.p.xihe.cp.auth.entity.User;
 import com.cc01cc.p.xihe.cp.calendar.CalendarIdentitySupport;
 import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -101,6 +104,13 @@ public class FirstRunAccountService {
     private final Supplier<String> property;
     private final Path credentialsDir;
     private final CalendarIdentitySupport calendarIdentity;
+    /**
+     * Rewrite closes the first-run window and signs the rewritten administrator in. The issuer is a
+     * seam so assembly tests can observe the response shape without constructing the whole auth
+     * graph; the Spring path is {@link #issueLoginSession} over the same {@link AuthService} and
+     * {@link WorkspaceService} that {@code /auth/login} uses.
+     */
+    private final Function<User, Map<String, Object>> loginSession;
     private final AtomicReference<Phase> phase = new AtomicReference<>(Phase.OPEN);
     private final Instant issuedAt = Instant.now();
 
@@ -113,10 +123,13 @@ public class FirstRunAccountService {
     @Autowired
     public FirstRunAccountService(UserRepository users, PasswordEncoder passwordEncoder,
                                   @Value("${cp.bootstrap.seed-admin:false}") boolean seedAdmin,
-                                  CalendarIdentitySupport calendarIdentity) {
+                                  CalendarIdentitySupport calendarIdentity,
+                                  AuthService authService,
+                                  WorkspaceService workspaceService) {
         this(users, passwordEncoder, seedAdmin, FirstRunLocalAccess::envValue,
                 () -> System.getProperty(PASSWORD_ENV_KEY),
-                credentialsDir(FirstRunLocalAccess::envValue), calendarIdentity);
+                credentialsDir(FirstRunLocalAccess::envValue), calendarIdentity,
+                user -> issueLoginSession(authService, workspaceService, user));
     }
 
     /** Test seam: the two suppliers are the same pair {@link DataSeeder#isPasswordConfigured} consumes. */
@@ -134,6 +147,14 @@ public class FirstRunAccountService {
     FirstRunAccountService(UserRepository users, PasswordEncoder passwordEncoder, boolean seedAdmin,
                            Function<String, String> env, Supplier<String> property,
                            Path credentialsDir, CalendarIdentitySupport calendarIdentity) {
+        this(users, passwordEncoder, seedAdmin, env, property, credentialsDir, calendarIdentity,
+                null);
+    }
+
+    FirstRunAccountService(UserRepository users, PasswordEncoder passwordEncoder, boolean seedAdmin,
+                           Function<String, String> env, Supplier<String> property,
+                           Path credentialsDir, CalendarIdentitySupport calendarIdentity,
+                           Function<User, Map<String, Object>> loginSession) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.seedAdmin = seedAdmin;
@@ -141,6 +162,7 @@ public class FirstRunAccountService {
         this.property = property;
         this.credentialsDir = credentialsDir;
         this.calendarIdentity = calendarIdentity;
+        this.loginSession = loginSession;
     }
 
     /**
@@ -323,17 +345,45 @@ public class FirstRunAccountService {
         if (calendarIdentity != null) {
             calendarIdentity.ensurePrincipalDefault("human", saved.getId());
         }
-        updateLauncherCredentials(saved.getUsername(), rawPassword);
-        phase.set(Phase.REWRITTEN);
-        acknowledgeMarker();
-        log.info("[LIFECYCLE] service=cp event=first_run_account_rewritten target={}", saved.getId());
         Map<String, Object> account = new LinkedHashMap<>();
         account.put("email", saved.getEmail());
         account.put("username", saved.getUsername());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("account", account);
         body.put("secretRevoked", true);
+        if (loginSession != null) {
+            // Same token pair + user projection as POST /auth/login. Never log the values: the
+            // response is the only carrier, and the caller receives it over the loopback face.
+            body.putAll(loginSession.apply(saved));
+        }
+        updateLauncherCredentials(saved.getUsername(), rawPassword);
+        phase.set(Phase.REWRITTEN);
+        acknowledgeMarker();
+        log.info("[LIFECYCLE] service=cp event=first_run_account_rewritten target={}", saved.getId());
         return body;
+    }
+
+    /**
+     * PLAN-0614: the sign-in response carries the account's first active workspace. Sharing this
+     * exact resolver with {@code /auth/login} is what makes the rewrite response structurally
+     * identical rather than merely similar.
+     */
+    static Map<String, Object> issueLoginSession(AuthService authService,
+                                                 WorkspaceService workspaceService,
+                                                 User user) {
+        String workspaceId = workspaceService == null ? null
+                : workspaceService.firstActiveWorkspace(user.getId().toString())
+                        .map(workspace -> workspace.getId().toString())
+                        .orElse(null);
+        AuthResponse tokens = authService.issueTokens(user, workspaceId);
+        Map<String, Object> session = new LinkedHashMap<>();
+        session.put("accessToken", tokens.getAccessToken());
+        session.put("refreshToken", tokens.getRefreshToken());
+        session.put("expiresIn", tokens.getExpiresIn());
+        session.put("tokenType", tokens.getTokenType());
+        session.put("user", tokens.getUser());
+        session.put("workspaceId", tokens.getWorkspaceId());
+        return session;
     }
 
     /**
