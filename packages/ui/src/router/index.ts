@@ -152,7 +152,7 @@ const router = createRouter({
                             },
                         },
                         {
-                            // task-1695：工作区级任务账本。
+                            // task-1695：工作区级任务记录。
                             path: "tasks",
                             name: "workspace-tasks",
                             component: () =>

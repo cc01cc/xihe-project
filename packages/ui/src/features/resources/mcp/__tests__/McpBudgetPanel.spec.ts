@@ -31,7 +31,7 @@ const i18n = createI18n({
                         tokensUnsupported: "MCP 调用没有 token 用量，maxTokens 不可编辑。",
                         usageUnwired: "用量读面未接线。",
                         usageExplanation:
-                            "已用与剩余来自同一 MCP 预算账本；MCP 调用没有 token 用量。",
+                            "已用与剩余来自同一 MCP 预算池；MCP 调用没有 token 用量。",
                         usageUnavailable: "当前没有可用的用量读数。",
                         runDerived: "Run 预算只读派生。",
                         metricSummary: "有效上限 {effective} · 已用 {used} · 剩余 {remaining}",

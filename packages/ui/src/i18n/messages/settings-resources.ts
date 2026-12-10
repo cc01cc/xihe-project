@@ -349,7 +349,7 @@ export const shardMessages = {
                     "实例级上限由平台统一设定；本页暂不支持编辑，避免保存看似生效。",
                 childNarrowOnly: "已配置值受上层硬边界约束；超出时由上层收紧后生效，不会放宽预算。",
                 usageUnwired: "用量与剩余额度暂不在本页显示；空白表示暂无读数，不代表用量为 0。",
-                usageExplanation: "已用与剩余来自同一 MCP 预算账本；MCP 调用没有 token 用量。",
+                usageExplanation: "已用与剩余来自同一 MCP 预算池；MCP 调用没有 token 用量。",
                 usageUnavailable: "当前没有可用的用量读数。",
                 metricSummary: "有效上限 {effective} · 已用 {used} · 剩余 {remaining}",
                 source: "调用来源：{calls}；字节来源：{bytes}",
@@ -764,7 +764,7 @@ export const shardMessages = {
                 usageUnwired:
                     "Usage and remaining budget are not shown here yet. A blank value means no reading, not zero usage.",
                 usageExplanation:
-                    "Used and remaining values come from the same MCP budget ledger. MCP calls have no token usage.",
+                    "Used and remaining values come from the same MCP budget. MCP calls have no token usage.",
                 usageUnavailable: "No usage reading is available for this scope.",
                 metricSummary: "Effective cap {effective} · used {used} · remaining {remaining}",
                 source: "Calls source: {calls}; bytes source: {bytes}",

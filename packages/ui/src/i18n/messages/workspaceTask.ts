@@ -2,7 +2,7 @@ export const messages = {
     "zh-Hans": {
         workspaceTask: {
             workspaceTitle: "工作区任务",
-            workspaceDescription: "跨会话、跨回合的工作区任务账本",
+            workspaceDescription: "跨会话、跨回合的工作区任务记录",
             sessionTitle: "会话任务",
             sessionDescription: "只显示与本会话有关的工作区任务与执行记录",
             create: "新建任务",
@@ -41,7 +41,7 @@ export const messages = {
     en: {
         workspaceTask: {
             workspaceTitle: "Workspace tasks",
-            workspaceDescription: "Workspace task ledger across sessions and runs",
+            workspaceDescription: "Workspace tasks across sessions and runs",
             sessionTitle: "Session tasks",
             sessionDescription: "Workspace tasks and execution records linked to this session",
             create: "New task",

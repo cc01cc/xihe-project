@@ -194,7 +194,7 @@ export const messages = {
             sessionsBreakdown: "主对话 {primary} / 普通成员 {member} / 守卫 {guard}",
             delegatedLabel: "委派子会话",
             delegatedCount: "共 {count} 个，其中直接委派 {direct}",
-            decisionsTitle: "代决账本",
+            decisionsTitle: "代决记录",
             decisionsDesc:
                 "只读最近代决记录：显示谁代表你、决策类型、结果、置信度、可回滚性与依据；不含提问正文或工具载荷。",
             decisionsEmpty: "没有可展示的代决记录。",
@@ -458,7 +458,7 @@ export const messages = {
             sessionsBreakdown: "Primary {primary} / Member {member} / Guard {guard}",
             delegatedLabel: "Delegated child sessions",
             delegatedCount: "{count} in total, {direct} delegated directly",
-            decisionsTitle: "Proxy-decision ledger",
+            decisionsTitle: "Proxy decisions",
             decisionsDesc:
                 "Read-only recent proxy decisions: who decided for you, the subject, outcome, confidence, reversibility and basis. Ask bodies and tool payloads are never included.",
             decisionsEmpty: "No proxy-decision record is available.",

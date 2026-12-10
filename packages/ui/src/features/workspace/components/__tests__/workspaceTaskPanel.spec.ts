@@ -102,7 +102,7 @@ beforeEach(() => {
 });
 
 describe("WorkspaceTaskPanel four states", () => {
-    it("workspace mode has exactly one page h1 and uses the task ledger title", async () => {
+    it("workspace mode has exactly one page h1 and uses the task record title", async () => {
         const wrapper = await mountPanel({ tasks: [wireTask()] });
         const headings = wrapper.findAll("h1");
         expect(headings).toHaveLength(1);

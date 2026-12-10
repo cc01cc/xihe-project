@@ -216,7 +216,7 @@ describe("AgentPrincipalGovernanceSummary（task-1986）", () => {
         );
     });
 
-    it("渲染真实代决账本：代你决策、结果、置信度、可回滚性与依据", async () => {
+    it("渲染真实代决记录：代你决策、结果、置信度、可回滚性与依据", async () => {
         stubReads(
             governanceView({
                 decisions: [
@@ -253,7 +253,7 @@ describe("AgentPrincipalGovernanceSummary（task-1986）", () => {
         );
     });
 
-    it("代决账本为空时显示空态，不伪造历史", async () => {
+    it("代决记录为空时显示空态，不伪造历史", async () => {
         const wrapper = mountSummary();
         await flushPromises();
 
