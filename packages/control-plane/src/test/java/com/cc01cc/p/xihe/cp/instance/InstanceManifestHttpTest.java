@@ -61,7 +61,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -208,7 +207,7 @@ class InstanceManifestHttpTest {
         assertTrue(request.getValue().storageRootAdds().isEmpty());
 
         ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
-        verify(audit).recordDurableChange(eq(ACTOR.toString()), isNull(),
+        verify(audit).recordInstanceDurableChange(eq(ACTOR.toString()),
                 eq("instance_manifest_write"), eq("instance_manifest"),
                 eq(INSTANCE.toString()), detail.capture());
         assertTrue(detail.getValue().contains("beforeSha256=" + BEFORE_SHA));

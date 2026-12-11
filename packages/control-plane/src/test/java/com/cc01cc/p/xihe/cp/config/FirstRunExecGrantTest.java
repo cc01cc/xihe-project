@@ -33,7 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -120,7 +119,7 @@ class FirstRunExecGrantTest {
 
         verify(grantMaterializer, times(1)).materializeSubject(
                 GrantPrincipalPathResolver.AGENT_PRINCIPAL, LEAD_ID, ADMIN_ID, null);
-        verify(audit, times(1)).recordDurableChange(eq(ADMIN_ID.toString()), isNull(),
+        verify(audit, times(1)).recordInstanceDurableChange(eq(ADMIN_ID.toString()),
                 eq(FirstRunContentSeeder.AUDIT_EXEC_SEED), eq("role_binding"), anyString(), anyString());
         assertEquals(List.of(), seeder.lastRunWarnings(), "a clean run warns about nothing");
     }
