@@ -109,8 +109,11 @@ public class McpProxyCatalog {
 
     public ResponseEntity<String> handleInitialize(
             String wsId, String body, HttpHeaders headers, String sessionId, AccessContext access) {
-        String token = auth.extractBearerToken(headers);
-        if (token == null) {
+        // The caller was already authorized by McpProxyController.authorize(), which knows both
+        // credential channels: a user JWT carries Authorization, while a run Lease carries the
+        // session/workspace binding and no bearer. Demanding a bearer here re-created a second,
+        // narrower gate that made every legitimate Lease initialize a hard 401.
+        if (access == null) {
             return support.problem(HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED", "Authorization required");
         }
         return transport.forwardToRuntime(wsId, null, body, headers, sessionId, access);

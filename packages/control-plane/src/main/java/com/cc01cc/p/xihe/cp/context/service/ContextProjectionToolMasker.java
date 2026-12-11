@@ -160,9 +160,13 @@ final class ContextProjectionToolMasker {
      * {@code system}: buildForkSeed only accepts human/ai/tool roles).
      */
     void addToolCalled(ObjectNode context, ObjectNode payload, String runId, ReplayState replay) {
-        String callId = payload.path("toolCallId").asText("");
-        String toolName = payload.path("toolName").asText("");
-        JsonNode rawArguments = payload.get("arguments");
+        // schemaVersion 2 spellings are canonical; the pre-v2 keys are a durable-history fact
+        // that existing Sessions still carry. Read both so an old declaration keeps its pair
+        // instead of degrading to an unpaired text fact.
+        String callId = payload.path("toolCallId").asText(payload.path("call_id").asText(""));
+        String toolName = payload.path("toolName").asText(payload.path("tool_name").asText(""));
+        JsonNode rawArguments = payload.hasNonNull("arguments")
+                ? payload.get("arguments") : payload.get("tool_input");
         JsonNode arguments = boundArguments(rawArguments);
         ArrayNode messages = (ArrayNode) context.get("messages");
         if (callId.isBlank()) {
@@ -253,8 +257,8 @@ final class ContextProjectionToolMasker {
     }
 
     void addToolResult(ObjectNode context, ObjectNode payload, long sequence, String runId, ReplayState replay) {
-        String callId = payload.path("toolCallId").asText("");
-        String toolName = payload.path("toolName").asText("");
+        String callId = payload.path("toolCallId").asText(payload.path("call_id").asText(""));
+        String toolName = payload.path("toolName").asText(payload.path("tool_name").asText(""));
         ArrayNode messages = (ArrayNode) context.get("messages");
         // m3-contract §3: first-wins on the call id — a replayed event is the
         // same fact, so the first result stays authoritative. A blank/absent

@@ -246,7 +246,12 @@ public class SecurityConfig {
         // excluded explicitly — otherwise an unauthenticated call would reach the controller and
         // the chain would answer 500 instead of 401.
         boolean anonymous = auth instanceof AnonymousAuthenticationToken;
-        boolean serviceIdentity = CapabilityAuthorities.hasCapability(
+        // A run Lease carries cap:internal_service for its transport, but it is not the
+        // instance-wide service identity: it stands for one run's acting user/session, and
+        // /api/v1/mcp is its session-scoped surface. Excluding it here made every legitimate
+        // Lease call on that surface a hard 401 before the controller could even authorize it.
+        boolean runLease = com.cc01cc.p.xihe.cp.agent.AgentRunCaller.isAgentRun(auth);
+        boolean serviceIdentity = !runLease && CapabilityAuthorities.hasCapability(
                 auth, CapabilityAuthorities.CAP_INTERNAL_SERVICE)
                 || CapabilityAuthorities.hasCapability(
                         auth, CapabilityAuthorities.CAP_CREDENTIAL_OPERATOR)

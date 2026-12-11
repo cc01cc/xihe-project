@@ -27,8 +27,10 @@ async def run() -> dict[str, object]:
     assert mode in {"success", "expected500", "expectedautherror"}
     session_id = os.environ["PLAN0470_SESSION_ID"]
     base_url = os.environ["PLAN0470_CP_URL"]
-    token = os.environ["PLAN0470_TOKEN"]
-    client = store_module.CPEventStoreClient(base_url, token)
+    run_lease = os.environ["PLAN0470_TOKEN"]
+    # The real Agent consumer is Lease-only: CPEventStoreClient takes a base URL and a per-run
+    # Lease, never a bearer token. Building the same client keeps this probe honest.
+    client = store_module.CPEventStoreClient(base_url).with_run_lease(run_lease)
     try:
         if mode == "success":
             payload = {
@@ -47,10 +49,10 @@ async def run() -> dict[str, object]:
             assert actual.correlation_id is None and actual.causation_id is None
             assert [event async for event in client.read(session_id, actual.sequence)] == []
             # Compare parser output to live wire, never a copied parser or fixture.
-            async with httpx.AsyncClient(timeout=10.0) as wire_client:
+            async with httpx.AsyncClient(timeout=10.0, trust_env=False) as wire_client:
                 response = await wire_client.get(
                     f"{base_url}/internal/v1/context/{session_id}/events",
-                    headers={"Authorization": f"Bearer {token}"},
+                    headers={"Accept": "application/json", "x-xh-run-lease": run_lease},
                 )
                 response.raise_for_status()
                 raw = response.json()[0]
@@ -74,7 +76,13 @@ async def run() -> dict[str, object]:
             assert count == 0 and error.response.status_code == expected_status
             problem = error.response.json()
             assert problem["status"] == expected_status
-            assert problem["requestId"] == error.response.headers["X-Request-Id"]
+            # The run Lease transport answers a minimal problem {status, code}; the
+            # controller-shaped 500 keeps the full Problem Details shape. Assert each
+            # contract on its own shape rather than inventing fields for the transport.
+            if "requestId" in problem:
+                assert problem["requestId"] == error.response.headers["X-Request-Id"]
+            else:
+                assert problem["code"] in {"RUN_LEASE_MISSING", "RUN_LEASE_INVALID"}
             assert os.environ["PLAN0470_SENSITIVE_MARKER"] not in error.response.text
             if mode == "expected500":
                 assert problem["code"] == "INTERNAL_ERROR"
