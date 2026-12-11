@@ -64,6 +64,9 @@ import static org.mockito.Mockito.when;
 class McpProxyTest {
 
     static final String TEST_WS_UUID = "66666666-6666-6666-6666-666666666666";
+
+    /** Format-valid Lease: attachRunLease validates the prefix and forwards the token. */
+    static final String TEST_RUN_LEASE = "xhlease.v1.test-run.test-signature";
     private static final String TEST_SESSION_UUID = "77777777-7777-7777-7777-777777777777";
     private static final String TOKEN = "xhcred_4f9a2c7e1b6d8a03c5e2f7b9d1a6c4e8";
     private static final String SECRET = "test-secret-value";
@@ -176,6 +179,7 @@ class McpProxyTest {
         cache.put(TEST_WS_UUID, new ConcurrentHashMap<>(Map.of("spawn_agent", "__cp__")));
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Chat-Run-Id", runId);
+        headers.set("x-xh-run-lease", TEST_RUN_LEASE);
         headers.set("X-Tool-Call-Id", toolCallId);
         headers.set("X-Xihe-Approval-Request-Id", approvalId);
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
@@ -243,6 +247,7 @@ class McpProxyTest {
 
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Chat-Run-Id", runId);
+        headers.set("x-xh-run-lease", TEST_RUN_LEASE);
         headers.set("X-Tool-Call-Id", toolCallId);
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", TEST_WS_UUID, body, headers, sessionId,
@@ -325,6 +330,10 @@ class McpProxyTest {
                         false)
         );
         ReflectionTestUtils.setField(controller, "runtimeBaseUrl", "http://localhost:9091");
+        // The production inbound credential has no dev fallback. A hand-built controller must
+        // still carry a value: RuntimeInboundAuth writes the header unconditionally, and a null
+        // value would abort every forward as a transport error instead of exercising the branch.
+        ReflectionTestUtils.setField(controller, "runtimeInboundToken", "test-runtime-inbound-token");
 
         when(policyEngine.loadContext(any(), any(), any())).thenReturn(PolicyContext.EMPTY);
         // task-1591: the internal MCP path resolves the Run's responder before authorization.
@@ -394,9 +403,11 @@ class McpProxyTest {
 
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Chat-Run-Id", runId);
+        headers.set("x-xh-run-lease", TEST_RUN_LEASE);
         headers.set("X-Tool-Call-Id", UUID.randomUUID().toString());
         HttpHeaders agentHeaders = new HttpHeaders();
         agentHeaders.set("X-Chat-Run-Id", TEST_WS_UUID);
+        agentHeaders.set("x-xh-run-lease", TEST_RUN_LEASE);
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", TEST_WS_UUID, body, headers, "sess-1",
                 internalAccessContext(TEST_WS_UUID, "u-1", "sess-1"));
@@ -608,6 +619,7 @@ class McpProxyTest {
                 + "\"params\":{\"name\":\"execute_command\",\"arguments\":{}},\"id\":32}";
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Chat-Run-Id", TEST_WS_UUID);
+        headers.set("x-xh-run-lease", TEST_RUN_LEASE);
         headers.set("X-Tool-Call-Id", UUID.randomUUID().toString());
 
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
@@ -732,6 +744,7 @@ class McpProxyTest {
                 runId, toolCallId, "read_file")).thenReturn(false);
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Chat-Run-Id", runId);
+        headers.set("x-xh-run-lease", TEST_RUN_LEASE);
         headers.set("X-Tool-Call-Id", toolCallId);
         seedToolCache("read_file", "__system__");
 
@@ -757,6 +770,7 @@ class McpProxyTest {
                 runId, toolCallId, "read_file")).thenReturn(false);
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Chat-Run-Id", runId);
+        headers.set("x-xh-run-lease", TEST_RUN_LEASE);
         headers.set("X-Tool-Call-Id", toolCallId);
         seedToolCache("read_file", "__system__");
 
@@ -1069,6 +1083,7 @@ class McpProxyTest {
                     + "\"params\":{\"name\":\"fake_echo\",\"arguments\":{}},\"id\":2}";
             org.springframework.http.HttpHeaders agentHeaders = new org.springframework.http.HttpHeaders();
             agentHeaders.set("X-Chat-Run-Id", TEST_WS_UUID);
+            agentHeaders.set("x-xh-run-lease", TEST_RUN_LEASE);
             org.springframework.http.ResponseEntity<String> callResp =
                     (org.springframework.http.ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                             controller, "handleToolsCall", TEST_WS_UUID, callBody,
@@ -1254,6 +1269,7 @@ class McpProxyTest {
         // real Agent does (mcp_client ApprovalMCPInterceptor).
         HttpHeaders agentHeaders = new HttpHeaders();
         agentHeaders.set("X-Chat-Run-Id", TEST_WS_UUID);
+        agentHeaders.set("x-xh-run-lease", TEST_RUN_LEASE);
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", TEST_WS_UUID, body,
                 agentHeaders, "sess-1", access);
@@ -1288,6 +1304,7 @@ class McpProxyTest {
 
         HttpHeaders agentHeaders = new HttpHeaders();
         agentHeaders.set("X-Chat-Run-Id", TEST_WS_UUID);
+        agentHeaders.set("x-xh-run-lease", TEST_RUN_LEASE);
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", TEST_WS_UUID, body,
                 agentHeaders, "sess-1", internalAccessContext(TEST_WS_UUID, "u-1", "sess-1"));
@@ -1314,6 +1331,7 @@ class McpProxyTest {
 
         HttpHeaders agentHeaders = new HttpHeaders();
         agentHeaders.set("X-Chat-Run-Id", TEST_WS_UUID);
+        agentHeaders.set("x-xh-run-lease", TEST_RUN_LEASE);
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", TEST_WS_UUID, body,
                 agentHeaders, "sess-1", internalAccessContext(TEST_WS_UUID, "u-1", "sess-1"));
@@ -1356,6 +1374,7 @@ class McpProxyTest {
 
         HttpHeaders agentHeaders = new HttpHeaders();
         agentHeaders.set("X-Chat-Run-Id", TEST_WS_UUID);
+        agentHeaders.set("x-xh-run-lease", TEST_RUN_LEASE);
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", TEST_WS_UUID, body,
                 agentHeaders, "sess-1", internalAccessContext(TEST_WS_UUID, "u-1", "sess-1"));
@@ -1410,6 +1429,7 @@ class McpProxyTest {
 
         HttpHeaders agentHeaders = new HttpHeaders();
         agentHeaders.set("X-Chat-Run-Id", TEST_WS_UUID);
+        agentHeaders.set("x-xh-run-lease", TEST_RUN_LEASE);
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", TEST_WS_UUID, body,
                 agentHeaders, "sess-1", internalAccessContext(TEST_WS_UUID, "u-1", "sess-1"));
@@ -1597,6 +1617,7 @@ class McpProxyTest {
     private static HttpHeaders durableToolCallHeaders() {
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Chat-Run-Id", "11111111-1111-1111-1111-111111111111");
+        headers.set("x-xh-run-lease", TEST_RUN_LEASE);
         headers.set("X-Tool-Call-Id", "33333333-3333-3333-3333-333333333333");
         return headers;
     }
@@ -1642,6 +1663,7 @@ class McpProxyTest {
                     "http://127.0.0.1:" + stub.getAddress().getPort());
             HttpHeaders headers = new HttpHeaders();
             headers.set("X-Chat-Run-Id", TEST_WS_UUID);
+            headers.set("x-xh-run-lease", TEST_RUN_LEASE);
             headers.set("X-Tool-Call-Id", UUID.randomUUID().toString());
 
             ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
@@ -1713,6 +1735,7 @@ class McpProxyTest {
                     "http://127.0.0.1:" + stub.getAddress().getPort());
             HttpHeaders headers = new HttpHeaders();
             headers.set("X-Chat-Run-Id", TEST_WS_UUID);
+            headers.set("x-xh-run-lease", TEST_RUN_LEASE);
             headers.set("X-Tool-Call-Id", UUID.randomUUID().toString());
 
             ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
@@ -1749,6 +1772,7 @@ class McpProxyTest {
 
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Chat-Run-Id", TEST_WS_UUID);
+        headers.set("x-xh-run-lease", TEST_RUN_LEASE);
         ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", TEST_WS_UUID, body, headers, "sess-1",
                 internalAccessContext(TEST_WS_UUID, "u-1", "sess-1"));
@@ -1783,6 +1807,7 @@ class McpProxyTest {
 
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Chat-Run-Id", TEST_WS_UUID);
+        headers.set("x-xh-run-lease", TEST_RUN_LEASE);
         headers.set("X-Xihe-Approval-Request-Id", "grant-1");
 
         assertThrows(RuntimeException.class, () -> ReflectionTestUtils.invokeMethod(
@@ -1814,6 +1839,7 @@ class McpProxyTest {
             // A missing MCP invocation is bookkeeping-only; it must not block dispatch.
             HttpHeaders headers = new HttpHeaders();
             headers.set("X-Chat-Run-Id", TEST_WS_UUID);
+            headers.set("x-xh-run-lease", TEST_RUN_LEASE);
             String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
                     + "\"params\":{\"name\":\"read_file\",\"arguments\":{}},\"id\":14}";
 
@@ -1868,6 +1894,7 @@ class McpProxyTest {
             Object access = internalAccessContext(TEST_WS_UUID, "u-1", "sess-1");
             HttpHeaders headers = new HttpHeaders();
             headers.set("X-Chat-Run-Id", TEST_WS_UUID);
+            headers.set("x-xh-run-lease", TEST_RUN_LEASE);
             headers.set("X-Xihe-Approval-Request-Id", "grant-1");
             ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                     controller, "handleToolsCall", TEST_WS_UUID, body, headers, "sess-1", access);
@@ -1997,6 +2024,7 @@ class McpProxyTest {
                     + "\"params\":{\"name\":\"read_file\",\"arguments\":{}},\"id\":3}";
             HttpHeaders headers = new HttpHeaders();
             headers.set("X-Chat-Run-Id", TEST_WS_UUID);
+            headers.set("x-xh-run-lease", TEST_RUN_LEASE);
             headers.set("X-Tool-Call-Id", "call-abc-123");
             headers.set("X-Xihe-Tool-Timeout-Per-Call", "25");
             // 上游伪造的出站头必须被剥离，只认 CP 自己的计算（信任边界 spec S2.2 规则 5）。
@@ -2035,6 +2063,7 @@ class McpProxyTest {
         for (String bad : new String[] {"abc", "0", "-5", "31", "601", "12.5"}) {
             HttpHeaders headers = new HttpHeaders();
             headers.set("X-Chat-Run-Id", TEST_WS_UUID);
+            headers.set("x-xh-run-lease", TEST_RUN_LEASE);
             headers.set("X-Xihe-Tool-Timeout-Per-Call", bad);
             ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                     controller, "handleToolsCall", TEST_WS_UUID, body, headers, "sess-1", access);
@@ -2080,6 +2109,7 @@ class McpProxyTest {
                     + "\"params\":{\"name\":\"read_file\",\"arguments\":{}},\"id\":6}";
             HttpHeaders headers = new HttpHeaders();
             headers.set("X-Chat-Run-Id", TEST_WS_UUID);
+            headers.set("x-xh-run-lease", TEST_RUN_LEASE);
             // 上游伪造的同名头必须被剥离，只认 CP 的配置值（信任边界）。
             headers.set("X-Xihe-Tool-Output-Limit", "1");
 
@@ -2119,6 +2149,7 @@ class McpProxyTest {
                     "http://127.0.0.1:" + stub.getAddress().getPort());
             HttpHeaders headers = new HttpHeaders();
             headers.set("X-Chat-Run-Id", TEST_WS_UUID);
+            headers.set("x-xh-run-lease", TEST_RUN_LEASE);
             // 未配置但上游带了一个值：仍应被剥离（未授权不得下发）
             headers.set("X-Xihe-Tool-Output-Limit", "1");
 
@@ -2215,6 +2246,7 @@ class McpProxyTest {
                     + "\"params\":{\"name\":\"stdio_tool\",\"arguments\":{}},\"id\":5}";
             HttpHeaders headers = new HttpHeaders();
             headers.set("X-Chat-Run-Id", TEST_WS_UUID);
+            headers.set("x-xh-run-lease", TEST_RUN_LEASE);
 
             ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                     controller, "handleToolsCall", TEST_WS_UUID, body, headers, "sess-1",
@@ -2294,6 +2326,7 @@ class McpProxyTest {
         headers.set("X-User-Id", "u-1");
         headers.set("X-Session-Id", TEST_SESSION_UUID);
         headers.set("X-Chat-Run-Id", fixture.runId());
+        headers.set("x-xh-run-lease", TEST_RUN_LEASE);
         headers.set("X-Tool-Call-Id", UUID.randomUUID().toString());
         try {
             return controller.proxy(body, headers);
@@ -2336,6 +2369,7 @@ class McpProxyTest {
     private ResponseEntity<String> callTool(String body) throws Exception {
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Chat-Run-Id", TEST_WS_UUID);
+        headers.set("x-xh-run-lease", TEST_RUN_LEASE);
         headers.set("X-Tool-Call-Id", UUID.randomUUID().toString());
         return (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", TEST_WS_UUID, body, headers, "sess-1",
@@ -2389,6 +2423,7 @@ class McpProxyTest {
                     "http://127.0.0.1:" + stub.getAddress().getPort());
             HttpHeaders headers = new HttpHeaders();
             headers.set("X-Chat-Run-Id", runId);
+            headers.set("x-xh-run-lease", TEST_RUN_LEASE);
             headers.set("X-Tool-Call-Id", runLocalId);
             headers.set("X-Originating-Tool-Call-Id", originId);
             ResponseEntity<String> response = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
@@ -2606,6 +2641,7 @@ class McpProxyTest {
                     + "\"params\":{\"name\":\"" + issuedBefore + "\",\"arguments\":{}},\"id\":2}";
         HttpHeaders agentHeaders = new HttpHeaders();
         agentHeaders.set("X-Chat-Run-Id", TEST_WS_UUID);
+        agentHeaders.set("x-xh-run-lease", TEST_RUN_LEASE);
             ResponseEntity<String> callResp = (ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                     controller, "handleToolsCall", TEST_WS_UUID, callBody,
                 agentHeaders, "sess-1",
@@ -2987,6 +3023,7 @@ class McpProxyTest {
                     "http://127.0.0.1:" + stub.getAddress().getPort());
             HttpHeaders headers = new HttpHeaders();
             headers.set("X-Chat-Run-Id", TEST_WS_UUID);
+            headers.set("x-xh-run-lease", TEST_RUN_LEASE);
             headers.set("X-Tool-Call-Id", UUID.randomUUID().toString());
             headers.set("X-Originating-Tool-Call-Id", "origin-only-inside-cp");
 
