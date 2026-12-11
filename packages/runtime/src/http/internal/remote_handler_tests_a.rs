@@ -101,6 +101,14 @@
             "sandboxSpec": {"profile": "strict"},
             "storageBackend": "host_directory",
             "storageRef": ws_id,
+            "storageMode": "direct_attach",
+            "hostPath": std::env::temp_dir().to_string_lossy(),
+            "executionMode": "windows-host",
+            "roots": [{
+                "rootId": ws_id,
+                "hostPath": std::env::temp_dir().to_string_lossy(),
+                "access": "write",
+            }],
         })
     }
 
@@ -297,7 +305,10 @@
             Some(primary.clone()),
             None,
             Some("windows-host"),
-            None,
+            Some(vec![RegisterRoot {
+                root_id: "ws-direct-reg".to_string(),
+                host_path: primary.clone(),
+            }]),
         );
         let response = create_workspace_handler(State(state.clone()), AxumJson(request))
             .await
@@ -364,7 +375,10 @@
             Some(first_path.clone()),
             None,
             Some("windows-host"),
-            None,
+            Some(vec![RegisterRoot {
+                root_id: "ws-idem".to_string(),
+                host_path: first_path.clone(),
+            }]),
         );
         let _ = create_workspace_handler(State(state.clone()), AxumJson(first_request))
             .await
@@ -397,9 +411,15 @@
             .await
             .expect("single overwritten instance");
         assert_eq!(instance.workspace_path, second_path);
+        // PK: a real declaring root is listed and stale work-tree overrides leak;
+        // c8add79cc requires every declared root (including the primary) to be a
+        // routable root, so the re-registration must keep both entries.
         assert_eq!(
             state.checkpoints.declared_roots("ws-idem"),
-            vec![("root-child".to_string(), child_path)]
+            vec![
+                ("ws-idem".to_string(), second_path.clone()),
+                ("root-child".to_string(), child_path)
+            ]
         );
     }
 

@@ -17,13 +17,7 @@ async fn checkpoint_capture_returns_slice_shape_no_change_and_replays_idempotent
         return;
     }
     let state = state_with(service).await;
-    state.checkpoints.set_declared_roots(
-        WS,
-        vec![(
-            WS.to_string(),
-            temp.path().join(WS).to_string_lossy().into_owned(),
-        )],
-    );
+    declare_primary_root(&state, WS, &temp.path().join(WS));
 
     let capture_uri = format!("/internal/v1/runtime/workspaces/{WS}/checkpoints/capture");
     let (status, body) = send(
@@ -93,9 +87,10 @@ async fn checkpoint_capture_reports_changes_abnormal_state_and_accepts_c0() {
     }
     let state = state_with(service).await;
     let ws_root = temp.path().join(WS);
+    declare_primary_root(&state, WS, &ws_root);
 
     let (_, first) = capture_checkpoint(&state, WS, "c0", false).await;
-    assert_eq!(first["runId"], "c0");
+    assert_eq!(first["runId"], "c0", "{first}");
     let first_ref = first["sliceRef"].as_str().expect("slice ref").to_string();
 
     std::fs::create_dir_all(ws_root.join("src")).expect("fixture dirs");
@@ -132,9 +127,13 @@ async fn off_table_store_reason_survives_problem_json() {
 #[tokio::test]
 async fn checkpoint_capture_probe_failure_returns_503_git_unavailable() {
     let temp = workspace_root();
+    let ws_root = temp.path().join(WS);
     let service =
         CheckpointService::new(temp.path()).with_git_binary("xihe-runtime-missing-git-binary");
     let state = state_with(service).await;
+    // The declared root is registered but the host-git probe must answer first;
+    // this keeps the 503 GIT_UNAVAILABLE contract rather than a fixture 400.
+    declare_primary_root(&state, WS, &ws_root);
 
     let (status, body) = capture_checkpoint(&state, WS, "run-1", false).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
@@ -176,7 +175,7 @@ async fn checkpoint_capture_uses_registered_workspace_path() {
         return;
     }
     let shadow = service.engine().shadow_git_dir(WS).expect("shadow dir");
-    let state = state_with(service).await;
+    let state = state_with_root(service, &direct).await;
     state
         .lifecycle
         .register_ready(
@@ -204,7 +203,9 @@ async fn checkpoint_capture_uses_registered_workspace_path() {
 #[tokio::test]
 async fn checkpoint_validation_rejects_unsafe_identifiers() {
     let temp = workspace_root();
+    let ws_root = temp.path().join(WS);
     let state = state_with(CheckpointService::new(temp.path())).await;
+    declare_primary_root(&state, WS, &ws_root);
 
     let (status, body) = capture_checkpoint(&state, WS, "../evil", false).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
@@ -597,6 +598,7 @@ async fn checkpoint_capture_nested_repo_policy_is_explicit() {
         return;
     }
     let reject_state = state_with(rejecting).await;
+    declare_primary_root(&reject_state, WS, &ws_root);
     let (status, body) = capture_checkpoint(&reject_state, WS, "run-1", false).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
     assert_eq!(body["code"], "CHECKPOINT_UNAVAILABLE");
@@ -612,6 +614,7 @@ async fn checkpoint_capture_nested_repo_policy_is_explicit() {
             .with_auto_gc(false),
     )
     .await;
+    declare_primary_root(&opaque_state, WS, &ws_root);
     let (ok_status, ok_body) = capture_checkpoint(&opaque_state, WS, "run-1", false).await;
     assert_eq!(ok_status, StatusCode::OK, "{ok_body}");
     assert_eq!(
@@ -635,6 +638,7 @@ async fn checkpoint_gc_counts_slices_and_keeps_the_newest() {
         return;
     }
     let state = state_with(service).await;
+    declare_primary_root(&state, WS, &ws_root);
     for index in 1..=3 {
         std::fs::write(ws_root.join("file.txt"), format!("version {index}\n"))
             .expect("fixture write");
@@ -705,6 +709,7 @@ async fn restore_preview_and_execute_round_trip() {
         return;
     }
     let state = state_with(service).await;
+    declare_primary_root(&state, WS, &ws_root);
 
     let (_, first) = capture_checkpoint(&state, WS, "run-1", false).await;
     let slice = first["sliceRef"].as_str().expect("slice ref").to_string();
@@ -789,11 +794,13 @@ async fn restore_preview_and_execute_round_trip() {
 #[tokio::test]
 async fn restore_unknown_slice_maps_404_and_unavailable_maps_503() {
     let temp = workspace_root();
+    let ws_root = temp.path().join(WS);
     let service = CheckpointService::new(temp.path());
     if !require_git(&service).await {
         return;
     }
     let state = state_with(service).await;
+    declare_primary_root(&state, WS, &ws_root);
     let unknown = "refs/xihe/slices/1700000000000-0123456789abcdef0123456789abcdef01234567";
 
     let (preview_status, preview) = restore_preview(&state, WS, unknown).await;
@@ -806,6 +813,7 @@ async fn restore_unknown_slice_maps_404_and_unavailable_maps_503() {
     let broken =
         CheckpointService::new(temp.path()).with_git_binary("xihe-runtime-missing-git-binary");
     let broken_state = state_with(broken).await;
+    declare_primary_root(&broken_state, WS, &ws_root);
     let (broken_status, broken_body) = restore_preview(&broken_state, WS, unknown).await;
     assert_eq!(broken_status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(broken_body["code"], "CHECKPOINT_UNAVAILABLE");
@@ -829,6 +837,7 @@ async fn restore_type_change_requires_acknowledgement() {
         return;
     }
     let state = state_with(service).await;
+    declare_primary_root(&state, WS, &ws_root);
     let (_, first) = capture_checkpoint(&state, WS, "run-1", false).await;
     let slice = first["sliceRef"].as_str().expect("slice ref").to_string();
 
@@ -883,6 +892,7 @@ async fn restore_lock_maps_409_checkpoint_restore_locked() {
         return;
     }
     let state = state_with(service).await;
+    declare_primary_root(&state, WS, &temp.path().join(WS));
     let (_, first) = capture_checkpoint(&state, WS, "run-1", false).await;
     let slice = first["sliceRef"].as_str().expect("slice ref").to_string();
 
@@ -911,6 +921,7 @@ async fn checkpoint_blob_serves_slice_text_and_rejects_caps_paths_and_binary() {
         return;
     }
     let state = state_with(service).await;
+    declare_primary_root(&state, WS, &ws_root);
     let (_, first) = capture_checkpoint(&state, WS, "run-1", false).await;
     let first_slice = first["sliceRef"].as_str().expect("slice ref").to_string();
 
@@ -925,13 +936,13 @@ async fn checkpoint_blob_serves_slice_text_and_rejects_caps_paths_and_binary() {
 
     let blob_uri = |slice: &str, path: &str| {
         format!(
-            "/internal/v1/runtime/workspaces/{WS}/checkpoints/blob?sliceRef={slice}&path={path}"
+            "/internal/v1/runtime/workspaces/{WS}/checkpoints/blob?sliceRef={slice}&path={path}&rootId={WS}"
         )
     };
     let blob_uri_encoded = |slice: &str, path: &str| {
         let encoded = slice.replace('/', "%2F");
         format!(
-            "/internal/v1/runtime/workspaces/{WS}/checkpoints/blob?sliceRef={encoded}&path={path}"
+            "/internal/v1/runtime/workspaces/{WS}/checkpoints/blob?sliceRef={encoded}&path={path}&rootId={WS}"
         )
     };
 

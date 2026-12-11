@@ -3,6 +3,7 @@
 
 #![allow(dead_code)]
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::body::{Body, to_bytes};
@@ -24,10 +25,101 @@ pub(crate) const CAPTURE_URI: &str =
     "/internal/v1/runtime/workspaces/ws-checkpoint/checkpoints/capture";
 
 pub(crate) async fn state_with(service: CheckpointService) -> Arc<AppState> {
-    let base = crate::remote_handler_tests::test_state("http://127.0.0.1:1").await;
+    let host_root = service.engine().host_root().to_path_buf();
+    state_with_root(service, &host_root.join(WS)).await
+}
+
+/// Test app whose targeted ExecutionSpec declares one root for `ws-checkpoint`.
+/// `refresh_checkpoint_work_tree` re-fetches the spec before every checkpoint
+/// request (task-2089), so the fixture needs a reachable CP stub; otherwise it
+/// clears the manually registered roots and every capture fails closed.
+pub(crate) async fn state_with_root(
+    service: CheckpointService,
+    root_path: &std::path::Path,
+) -> Arc<AppState> {
+    state_for_spec_root(service, WS, root_path).await
+}
+
+async fn state_for_spec_root(
+    service: CheckpointService,
+    workspace: &str,
+    root_path: &std::path::Path,
+) -> Arc<AppState> {
+    let route_path = "/internal/v1/runtime/workspaces/{ws_id}/execution-spec".to_string();
+    let mut specs = BTreeMap::new();
+    specs.insert(workspace.to_string(), root_path.to_path_buf());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("bind checkpoint spec stub");
+    let address = listener.local_addr().expect("checkpoint spec stub address");
+    tokio::spawn(async move {
+        let router = axum::Router::new().route(
+            &route_path,
+            axum::routing::get(
+                move |axum::extract::Path(ws_id): axum::extract::Path<String>| {
+                    let specs = specs.clone();
+                    async move {
+                        let Some(path) = specs.get(&ws_id) else {
+                            return (StatusCode::NOT_FOUND, "not found").into_response();
+                        };
+                        axum::Json(serde_json::json!({
+                            "workspaceId": ws_id,
+                            "generation": 1,
+                            "sandboxSpecHash": "d".repeat(64),
+                            "sandboxSpec": {"profile": "strict"},
+                            "storageBackend": "host_directory",
+                            "storageRef": ws_id,
+                            "storageMode": "direct_attach",
+                            "hostPath": path.to_string_lossy(),
+                            "executionMode": "windows-host",
+                            "roots": [{
+                                "rootId": ws_id,
+                                "hostPath": path.to_string_lossy(),
+                                "access": "write"
+                            }],
+                        }))
+                        .into_response()
+                    }
+                },
+            ),
+        );
+        let _ = axum::serve(listener, router).await;
+    });
+
+    let base = crate::remote_handler_tests::test_state(&format!("http://{address}")).await;
     let mut state = (*base).clone();
     state.checkpoints = Arc::new(service);
+    // refresh_checkpoint_work_tree only refreshes an instance present in the
+    // registry; otherwise it clears both the work tree and declared roots.
+    state
+        .registry
+        .register_external(workspace, &root_path.to_string_lossy(), "windows-host")
+        .await;
+    state.checkpoints.set_declared_roots(
+        workspace,
+        vec![(
+            workspace.to_string(),
+            root_path.to_string_lossy().into_owned(),
+        )],
+    );
     Arc::new(state)
+}
+
+/// Registers one declared root the way the materialization/refresh path does.
+/// Checkpoint capture/restore are explicit-root operations, so every fixture
+/// that exercises them must declare the root it requests.
+pub(crate) fn declare_primary_root(
+    state: &Arc<AppState>,
+    workspace: &str,
+    host_path: &std::path::Path,
+) {
+    state.checkpoints.set_declared_roots(
+        workspace,
+        vec![(
+            workspace.to_string(),
+            host_path.to_string_lossy().into_owned(),
+        )],
+    );
 }
 
 pub(crate) fn workspace_root() -> TempDir {
@@ -93,6 +185,7 @@ pub(crate) async fn capture_checkpoint(
             "actor": "tester",
             "callId": "call-1",
             "abnormal": abnormal,
+            "rootId": workspace,
         })),
     )
     .await
@@ -107,7 +200,7 @@ pub(crate) async fn restore_preview(
         state,
         Method::POST,
         &format!("/internal/v1/runtime/workspaces/{workspace}/checkpoints/revert/preview"),
-        Some(serde_json::json!({"sliceRef": slice_ref})),
+        Some(serde_json::json!({"sliceRef": slice_ref, "rootId": workspace})),
     )
     .await
 }
@@ -125,6 +218,7 @@ pub(crate) async fn restore_execute(
         Some(serde_json::json!({
             "sliceRef": slice_ref,
             "acknowledgeTypeChanges": acknowledge_type_changes,
+            "rootId": workspace,
         })),
     )
     .await

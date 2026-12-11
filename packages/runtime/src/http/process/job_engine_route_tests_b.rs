@@ -5,7 +5,6 @@
 
     #[tokio::test]
     async fn mxc_job_route_is_probe_gated() {
-        let _serial = PROCESS_LOCK.lock().await;
         let DirectAttachApp {
             app,
             ws_id,
@@ -22,14 +21,15 @@
         assert_eq!(capability_body["canIsolateFilesystem"], true);
         assert_eq!(capability_body["backendKind"], "windows-mxc");
 
-        // Branch 1/2 — the probe cannot run ⇒ fail closed. BL-568: the old version
-        // derived availability from "is the env var set" and then asserted *that*
-        // guess, so on a host with MXC installed but no override both branches were
-        // wrong at once; each branch is now driven explicitly instead.
-        let unrunnable = dir.path().join("bl568-no-such-wxc-exec.exe");
-        let job_id = uuid::Uuid::new_v4().to_string();
-        {
-            let _pin = MxcExecutablePin::set(&unrunnable);
+        // D-1985: production capability is the compiled mxc-sdk probe, not
+        // `XIHE_MXC_EXECUTABLE`. Assert the branch the real probe selected on
+        // this host instead of pinning a legacy exe the product no longer consults.
+        let sdk_available = xihe_runtime::mxc_sdk::probe_backend(
+            xihe_runtime::job_engine::MxcContainment::ProcessContainer,
+        )
+        .is_ok();
+        if !sdk_available {
+            let job_id = uuid::Uuid::new_v4().to_string();
             let problem = start_job(
                 &app,
                 &ws_id,
@@ -49,18 +49,14 @@
                 !app.job_engine.output_dir(&job_id).exists(),
                 "no artifact may be written when the probe fails"
             );
+            drop(dir);
+            return;
         }
 
-        // Branch 2/2 — the probe answers ⇒ the route accepts the job. Needs a host MXC
-        // that really answers `--probe`; failing loudly is deliberate, because an
-        // `#[ignore]`/env-skip here would present an unverified branch as a pass.
-        let executable = mxc_executable_answering_probe().expect(
-            "BL-568: the MXC available branch needs a host MXC answering `--probe` \
-             (install per the mxc-windows-sandbox-ops skill, or point XIHE_MXC_EXECUTABLE at it)",
-        );
+        // The SDK probe answers ⇒ the route accepts the job and it reaches a
+        // terminal state.
         let job_id = uuid::Uuid::new_v4().to_string();
         {
-            let _pin = MxcExecutablePin::set(&executable);
             let (status, _) = start_job(
                 &app,
                 &ws_id,
@@ -534,7 +530,6 @@
 
         // 两支都必须真跑一次（BL-568）：旧版按 "env 是否设置" 猜分支，本机装了 MXC
         // 后只跑得到一支，且断言的是另一支的期望 —— 于是恒红。
-        let _serial = PROCESS_LOCK.lock().await;
         let DirectAttachApp {
             app,
             ws_id,
@@ -542,10 +537,11 @@
             _server,
         } = direct_attach_app_with_mode("windows-mxc").await;
 
-        // Branch 1/2 — 探针跑不动 ⇒ 501 且带 reason。
-        let unrunnable = dir.path().join("bl568-no-such-wxc-exec.exe");
-        {
-            let _pin = MxcExecutablePin::set(&unrunnable);
+        let sdk_available = xihe_runtime::mxc_sdk::probe_backend(
+            xihe_runtime::job_engine::MxcContainment::ProcessContainer,
+        )
+        .is_ok();
+        if !sdk_available {
             let problem = start_job(
                 &app,
                 &ws_id,
@@ -560,16 +556,12 @@
                 !problem.1["detail"].as_str().unwrap_or_default().is_empty(),
                 "fail-closed must explain why: {problem:?}"
             );
+            drop(dir);
+            return;
         }
 
-        // Branch 2/2 — 探针跑得通 ⇒ 路由接受，跑到终态再收掉（否则 tempdir 会带着
-        // 一个活着的 job 被删）。
-        let executable = mxc_executable_answering_probe().expect(
-            "BL-568: the MXC available branch needs a host MXC answering `--probe` \
-             (install per the mxc-windows-sandbox-ops skill, or point XIHE_MXC_EXECUTABLE at it)",
-        );
+        // The SDK probe answers ⇒ 路由接受，跑到终态再收掉。
         {
-            let _pin = MxcExecutablePin::set(&executable);
             let job_id = uuid::Uuid::new_v4().to_string();
             let (status, _) = start_job(
                 &app,

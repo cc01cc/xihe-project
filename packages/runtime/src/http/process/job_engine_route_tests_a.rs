@@ -234,9 +234,11 @@
 
     // ---- task-85: MCP file tools must honour rootId (D39-5 boundary) ----
 
-    /// State ①: no rootId → primary root, byte-identical to the pre-0639 wire.
+    /// State ①: no rootId and no frozen working root fails closed. The
+    /// pre-0639 "fall back to the primary root" wire is gone in c8add79cc; this
+    /// asserts the new contract instead of silently reading root[0].
     #[tokio::test]
-    async fn test_mcp_list_directory_without_root_id_reads_primary_root() {
+    async fn test_mcp_list_directory_without_root_id_fails_closed() {
         let primary = tempfile::tempdir().expect("primary root");
         let second = tempfile::tempdir().expect("second root");
         std::fs::write(primary.path().join("primary-only.txt"), "p").unwrap();
@@ -252,18 +254,20 @@
             SecurityProfile::Strict,
             rooted.app.router.clone(),
         );
-        let listing = tool
+        // match, not expect_err: the Ok side (Json<DirectoryListing>) has no Debug.
+        let error = match tool
             .list_directory(Parameters(ListDirectoryRequest {
                 path: ".".into(),
                 root_id: None,
             }))
             .await
-            .expect("primary listing must succeed");
-        let names: Vec<&str> = listing.0.entries.iter().map(|e| e.name.as_str()).collect();
-        assert!(names.contains(&"primary-only.txt"), "names = {names:?}");
+        {
+            Ok(_) => panic!("no rootId must not fall back to a primary root"),
+            Err(error) => error,
+        };
         assert!(
-            !names.contains(&"second-only.txt"),
-            "no rootId means primary: {names:?}"
+            error.contains("ROOT_ID_REQUIRED"),
+            "the missing working root must be explicit: {error}"
         );
     }
 
@@ -869,69 +873,5 @@
             tokio::time::sleep(std::time::Duration::from_millis(25)).await;
         }
         assert_eq!(status, "succeeded");
-    }
-
-    /// BL-568: `XIHE_MXC_EXECUTABLE` is process-global, so tests that pin it must
-    /// serialise — the BL-262 rule enforced by `packages/xhkit/src/gates/check-test-global-state.mts`.
-    static PROCESS_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-
-    /// The executable `process_guard::probe_mxc` falls back to when the override is
-    /// unset (`process_guard.rs:686-687`).
-    const MXC_FALLBACK_EXECUTABLE: &str = "wxc-exec.exe";
-
-    /// Pins `XIHE_MXC_EXECUTABLE` to one branch's value and restores the previous
-    /// value on drop (also while unwinding), so branches cannot leak into each other
-    /// or into a sibling test.
-    struct MxcExecutablePin {
-        previous: Option<std::ffi::OsString>,
-    }
-
-    #[allow(unsafe_code)]
-    impl MxcExecutablePin {
-        // test-global-state: allow — only constructed by callers that hold PROCESS_LOCK.
-        fn set(value: &std::path::Path) -> Self {
-            let previous = std::env::var_os("XIHE_MXC_EXECUTABLE");
-            // Edition 2024: env mutation is unsafe; the process-wide value is written
-            // only while PROCESS_LOCK is held, and restored on drop.
-            unsafe {
-                std::env::set_var("XIHE_MXC_EXECUTABLE", value);
-            }
-            Self { previous }
-        }
-    }
-
-    #[allow(unsafe_code)]
-    impl Drop for MxcExecutablePin {
-        // test-global-state: allow — restoration half of `set`, same lock contract.
-        fn drop(&mut self) {
-            // Edition 2024: env mutation is unsafe (see `set`).
-            unsafe {
-                match self.previous.take() {
-                    Some(previous) => std::env::set_var("XIHE_MXC_EXECUTABLE", previous),
-                    None => std::env::remove_var("XIHE_MXC_EXECUTABLE"),
-                }
-            }
-        }
-    }
-
-    // BL-568: on a host **without** a usable MXC the `--bin xihe-runtime` route tests
-    // below go red by design — the branch really is unverified there, and a skip would
-    // disguise that as a pass. CI without MXC must not run this target
-    // (`test:runtime` / `--bin xihe-runtime`); the default gates are `--lib`.
-    /// The executable the implementation would probe, **if this host can actually
-    /// answer `--probe`** — the same criterion the product uses
-    /// (`process_guard.rs:686-687` plus a successful probe run), not "is the env var
-    /// set". `None` means the available branch is unverifiable here, which the caller
-    /// must treat as a failure rather than a skip (BL-568).
-    fn mxc_executable_answering_probe() -> Option<std::path::PathBuf> {
-        // task-1050: probe and launch share `mxc_install`'s resolver. The old version
-        // enumerated its own candidates and let the OS/PATH resolve a bare
-        // `wxc-exec.exe`, which `resolve_from` (literal `is_file`) then rejected after
-        // the pin wrote it into the env.
-        debug_assert_eq!(
-            MXC_FALLBACK_EXECUTABLE,
-            xihe_runtime::mxc_install::WXC_EXEC_NAME
-        );
-        xihe_runtime::mxc_install::resolve_answering_probe()
     }
 
