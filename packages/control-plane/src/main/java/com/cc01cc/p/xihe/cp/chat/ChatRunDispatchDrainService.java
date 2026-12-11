@@ -37,20 +37,20 @@ public class ChatRunDispatchDrainService {
     private final ChatRunDispatchQueueService dispatchQueueService;
     private final ApprovalService approvalService;
     private final TaskScheduler taskScheduler;
-    private final ChatController chatController;
+    private final SpawnJoinDispatcher spawnJoinDispatcher;
 
     public ChatRunDispatchDrainService(SessionRunConcurrencyGate gate,
                                        RunDispatchQueue queue,
                                        ChatRunDispatchQueueService dispatchQueueService,
                                        ApprovalService approvalService,
                                        TaskScheduler taskScheduler,
-                                       ChatController chatController) {
+                                       SpawnJoinDispatcher spawnJoinDispatcher) {
         this.gate = gate;
         this.queue = queue;
         this.dispatchQueueService = dispatchQueueService;
         this.approvalService = approvalService;
         this.taskScheduler = taskScheduler;
-        this.chatController = chatController;
+        this.spawnJoinDispatcher = spawnJoinDispatcher;
     }
 
     @EventListener
@@ -112,7 +112,7 @@ public class ChatRunDispatchDrainService {
     }
 
     private void dispatchSpawnJoin(RunDispatchQueue.SpawnJoinResume payload) {
-        ChatController.DispatchOutcome outcome = chatController.dispatchSpawnJoinResume(payload);
+        SpawnJoinDispatcher.Outcome outcome = spawnJoinDispatcher.dispatch(payload);
         if (outcome.dispatched()) {
             return;
         }

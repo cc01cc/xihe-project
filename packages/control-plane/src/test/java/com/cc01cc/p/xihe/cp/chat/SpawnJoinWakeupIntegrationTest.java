@@ -235,7 +235,7 @@ class SpawnJoinWakeupIntegrationTest extends AbstractIntegrationTest {
         SpawnJoinChildResult result = new SpawnJoinChildResult(
                 UUID.randomUUID().toString(), UUID.randomUUID().toString(), UUID.randomUUID().toString(),
                 "succeeded", "child result", null, false);
-        ChatController.DispatchOutcome outcome = controller.dispatchSpawnJoinResume(
+        SpawnJoinDispatcher.Outcome outcome = controller.dispatch(
                 new RunDispatchQueue.SpawnJoinResume(parent.parentRunId(), parent.parentSessionId(),
                         List.of(result)));
         assertTrue(outcome.dispatched(), outcome.reason());

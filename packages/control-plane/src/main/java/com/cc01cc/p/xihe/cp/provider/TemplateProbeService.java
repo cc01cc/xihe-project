@@ -55,7 +55,7 @@ public class TemplateProbeService {
             ProviderCredentialLeaseService leases,
             ObjectMapper objectMapper,
             @Value("${cp.agent-base-url:http://localhost:12632}") String agentBaseUrl,
-            @Value("${cp.agent-api-token:dev-token-not-secure}") String agentApiToken) {
+            @Value("${cp.agent-api-token:}") String agentApiToken) {
         this(connections, leases, objectMapper, agentBaseUrl, agentApiToken, System::nanoTime);
     }
 

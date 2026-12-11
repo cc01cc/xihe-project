@@ -91,7 +91,7 @@ public class ChatRunCancellationService {
     @Value("${cp.agent-url:http://localhost:12632/chat}")
     private String agentUrl;
 
-    @Value("${cp.agent-api-token:dev-token-not-secure}")
+    @Value("${cp.agent-api-token:}")
     private String agentApiToken;
 
     public ChatRunCancellationService(

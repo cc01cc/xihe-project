@@ -30,7 +30,7 @@ public class ApprovalAgentClient {
     public ApprovalAgentClient(
             ObjectMapper objectMapper,
             @Value("${cp.agent-base-url:http://localhost:12632}") String agentBaseUrl,
-            @Value("${cp.agent-api-token:dev-token-not-secure}") String agentApiToken,
+            @Value("${cp.agent-api-token:}") String agentApiToken,
             @Value("${cp.agent-approval-respond-timeout-ms:2000}") long respondTimeoutMs) {
         this.objectMapper = objectMapper;
         this.agentBaseUrl = agentBaseUrl.replaceAll("/+$", "");

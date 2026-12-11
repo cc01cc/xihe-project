@@ -37,7 +37,7 @@ public class AgentSummarizeClient {
     @Value("${cp.agent-base-url:http://localhost:12632}")
     private String agentBaseUrl;
 
-    @Value("${cp.agent-api-token:dev-token-not-secure}")
+    @Value("${cp.agent-api-token:}")
     private String agentApiToken;
 
     public AgentSummarizeClient(ObjectMapper objectMapper) {

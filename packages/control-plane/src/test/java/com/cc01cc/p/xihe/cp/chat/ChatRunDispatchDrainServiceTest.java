@@ -45,13 +45,13 @@ class ChatRunDispatchDrainServiceTest {
             Mockito.mock(ChatRunDispatchQueueService.class);
     private final ApprovalService approvalService = Mockito.mock(ApprovalService.class);
     private final TaskScheduler taskScheduler = Mockito.mock(TaskScheduler.class);
-    private final ChatController chatController = Mockito.mock(ChatController.class);
+    private final SpawnJoinDispatcher spawnJoinDispatcher = Mockito.mock(SpawnJoinDispatcher.class);
 
     private ChatRunDispatchDrainService drain() {
         SessionRunConcurrencyGate gate = new SessionRunConcurrencyGate(
                 runs, questions, approvals, queue, config);
         return new ChatRunDispatchDrainService(
-                gate, queue, queueService, approvalService, taskScheduler, chatController);
+                gate, queue, queueService, approvalService, taskScheduler, spawnJoinDispatcher);
     }
 
     private void cap(String value) {
@@ -201,8 +201,8 @@ class ChatRunDispatchDrainServiceTest {
         cap("2");
         nonTerminal(run(RUN_A, "queued"));
         queue.park(spawnJoinEntry());
-        when(chatController.dispatchSpawnJoinResume(any()))
-                .thenReturn(ChatController.DispatchOutcome.refused("checkpoint_missing"));
+        when(spawnJoinDispatcher.dispatch(any()))
+                .thenReturn(SpawnJoinDispatcher.Outcome.refused("checkpoint_missing"));
 
         drain().drain(SESSION);
 
@@ -215,8 +215,8 @@ class ChatRunDispatchDrainServiceTest {
         cap("2");
         nonTerminal(run(RUN_A, "queued"));
         queue.park(spawnJoinEntry());
-        when(chatController.dispatchSpawnJoinResume(any()))
-                .thenReturn(ChatController.DispatchOutcome.refused("run_missing"));
+        when(spawnJoinDispatcher.dispatch(any()))
+                .thenReturn(SpawnJoinDispatcher.Outcome.refused("run_missing"));
 
         drain().drain(SESSION);
 

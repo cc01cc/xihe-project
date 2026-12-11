@@ -75,7 +75,7 @@ public class AgentJudgeModelClient implements JudgeModelClient {
                                  ProviderCredentialLeaseService credentialLeases,
                                  ObjectMapper objectMapper,
                                  @Value("${cp.agent-base-url:http://localhost:12632}") String agentBaseUrl,
-                                 @Value("${cp.agent-api-token:dev-token-not-secure}") String agentApiToken,
+                                 @Value("${cp.agent-api-token:}") String agentApiToken,
                                  @Value("${cp.judge.timeout-ms:8000}") long timeoutMs) {
         this.sessionRepository = sessionRepository;
         this.providerConnections = providerConnections;

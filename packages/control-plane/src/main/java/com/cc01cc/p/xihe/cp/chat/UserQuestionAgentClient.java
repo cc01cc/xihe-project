@@ -44,7 +44,7 @@ public class UserQuestionAgentClient {
     public UserQuestionAgentClient(
             ObjectMapper objectMapper,
             @Value("${cp.agent-base-url:http://localhost:12632}") String agentBaseUrl,
-            @Value("${cp.agent-api-token:dev-token-not-secure}") String agentApiToken) {
+            @Value("${cp.agent-api-token:}") String agentApiToken) {
         this.objectMapper = objectMapper;
         this.agentBaseUrl = agentBaseUrl.replaceAll("/+$", "");
         this.agentApiToken = agentApiToken;

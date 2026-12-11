@@ -39,7 +39,7 @@ import org.springframework.web.bind.annotation.RestController;
  * assembly and exception mapping only.
  */
 @RestController
-public class ChatController {
+public class ChatController implements SpawnJoinDispatcher {
 
     static final Logger logger = LoggerFactory.getLogger(ChatController.class);
 
@@ -111,7 +111,7 @@ public class ChatController {
     @Value("${cp.agent-url:http://localhost:12632/chat}")
     String agentUrl;
 
-    @Value("${cp.agent-api-token:dev-token-not-secure}")
+    @Value("${cp.agent-api-token:}")
     String agentApiToken;
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -386,8 +386,12 @@ public class ChatController {
     }
 
     /** task-2279: dispatch a parent Run parked by the spawn/join wakeup. */
-    DispatchOutcome dispatchSpawnJoinResume(RunDispatchQueue.SpawnJoinResume payload) {
-        return spawnJoinDispatch.dispatch(payload);
+    @Override
+    public SpawnJoinDispatcher.Outcome dispatch(RunDispatchQueue.SpawnJoinResume payload) {
+        DispatchOutcome outcome = spawnJoinDispatch.dispatch(payload);
+        return outcome.dispatched()
+                ? SpawnJoinDispatcher.Outcome.ok()
+                : SpawnJoinDispatcher.Outcome.refused(outcome.reason());
     }
 
     public boolean dispatchScheduledRun(String runId) {

@@ -31,7 +31,7 @@ public class ProxyInstancePolicy {
     private String defaultSelection = ProxySelection.DIRECT;
 
     @JdbcTypeCode(SqlTypes.ARRAY)
-    @Column(name = "approved_proxy_keys", nullable = false, columnDefinition = "text[]")
+    @Column(name = "approved_proxy_keys", nullable = false, columnDefinition = "text array")
     private String[] approvedProxyKeys = new String[0];
 
     @Column(name = "allow_direct", nullable = false)

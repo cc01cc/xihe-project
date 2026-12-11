@@ -53,7 +53,7 @@ public class ProxyRegistryEntry {
     private UUID credentialId;
 
     @JdbcTypeCode(SqlTypes.ARRAY)
-    @Column(name = "no_proxy", columnDefinition = "text[]")
+    @Column(name = "no_proxy", columnDefinition = "text array")
     private String[] noProxy;
 
     @Column(name = "exit_kind", nullable = false, length = 32)
