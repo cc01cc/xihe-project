@@ -45,6 +45,19 @@ const kind = computed<MarkerKind>(() => {
 });
 
 /**
+ * A zero-difference capture still gets a sliceRef. Offering "restore available" for it is a
+ * false affordance: the restore is a no-op, but the user believes a change can be undone.
+ * Keep the snapshot visible as an audit fact, without the restore entry.
+ */
+const zeroChange = computed(() => {
+    const current = record.value;
+    if (!current) return false;
+    if (current.revert && current.revert.state !== "none") return false;
+    if (!("changedCount" in current)) return false;
+    return (current.changedCount ?? 0) === 0;
+});
+
+/**
  * A successful turn with no usable snapshot is the normal case, not an incident. Keeping the
  * marker on screen for every such run turned the transcript into a wall of "snapshot invalid"
  * lines; failures and restores still surface because they carry user-relevant information.
@@ -154,8 +167,7 @@ watch(
             >
                 <RotateCcw class="size-3.5 shrink-0" aria-hidden="true" />
                 {{ t("chat.checkpointMarkerChangedPrefix") }} {{ record.changedCount }}
-                {{ t("chat.checkpointMarkerChangedUnit") }} ·
-                {{ t("chat.checkpointMarkerRollbackable") }}
+                {{ t("chat.checkpointMarkerChangedUnit") }}
             </span>
             <span
                 data-testid="run-checkpoint-slice-ref"
@@ -171,6 +183,7 @@ watch(
                 >{{ formatDateTime(record.capturedAt) }}</time
             >
             <button
+                v-if="!zeroChange"
                 type="button"
                 data-testid="run-checkpoint-revert-entry"
                 class="inline-flex min-h-7 items-center rounded-md border px-2 py-1 font-medium transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"

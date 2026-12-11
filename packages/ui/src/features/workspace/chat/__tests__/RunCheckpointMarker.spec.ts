@@ -133,6 +133,23 @@ describe("RunCheckpointMarker", () => {
         expect(wrapper.emitted("revert")).toEqual([[SLICE_REF]]);
     });
 
+    it("keeps a zero-difference capture as an audit fact without a false restore entry", () => {
+        useCheckpointStore().mergeEvent({
+            runId: RUN_ID,
+            sessionId: SESSION_ID,
+            state: "captured" as const,
+            changedCount: 0,
+            sliceRef: SLICE_REF,
+        });
+        const wrapper = mountMarker();
+        expect(wrapper.find('[data-testid="run-checkpoint-marker"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="run-checkpoint-revert-entry"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain("restore available");
+        expect(wrapper.find('[data-testid="run-checkpoint-slice-ref"]').text()).toBe(
+            "Snapshot #slice-a",
+        );
+    });
+
     it("shows a short snapshot id, not the internal store ref", () => {
         useCheckpointStore().mergeEvent({
             runId: RUN_ID,
