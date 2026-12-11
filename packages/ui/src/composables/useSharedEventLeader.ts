@@ -499,11 +499,13 @@ export function useSharedEventLeader<T>(
 
         const locks = locksAvailable();
         if (locks) {
+            const requestToken = ++acquireToken;
             // 有通道 ⇒ 等锁期间就是 follower；没通道 ⇒ 只能等锁（acquiring），**不能**预置
             // `degraded-local`：那是 leader 家族，会让 becomeLeader 直接短路、连接永远不开。
             role.value = channel ? "follower" : "acquiring";
             void locks
                 .request(lockName(), { mode: "exclusive" }, async () => {
+                    if (!started || requestToken !== acquireToken) return;
                     lockHeld = true;
                     becomeLeader("leader");
                     await new Promise<void>((resolve) => {
@@ -512,6 +514,7 @@ export function useSharedEventLeader<T>(
                     lockHeld = false;
                 })
                 .catch((error: unknown) => {
+                    if (!started || requestToken !== acquireToken) return;
                     log.warn(`${tag}_locks_failed`, { error });
                     void tryStorageOrDefault();
                 });

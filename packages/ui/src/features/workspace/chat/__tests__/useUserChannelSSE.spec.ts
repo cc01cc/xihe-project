@@ -16,6 +16,26 @@ import {
 describe("useUserChannelSSE", () => {
     const encoder = new TextEncoder();
 
+    it("aborts the fetch and cancels an active reader on dispose", async () => {
+        const cancel = vi.fn<() => void>();
+        const onOpen = vi.fn<() => void>();
+        let signal: AbortSignal | null | undefined;
+        const client = createUserChannelSse({
+            getToken: () => "token",
+            onNotified: () => {},
+            onOpen,
+            fetchImpl: async (_input, init) => {
+                signal = init?.signal;
+                return new Response(new ReadableStream<Uint8Array>({ cancel }));
+            },
+        });
+        client.start();
+        await vi.waitFor(() => expect(onOpen).toHaveBeenCalledOnce());
+        client.dispose();
+        expect(signal?.aborted).toBe(true);
+        expect(cancel).toHaveBeenCalledOnce();
+    });
+
     function streamOf(chunks: string[]): ReadableStream<Uint8Array> {
         return new ReadableStream<Uint8Array>({
             start(controller) {

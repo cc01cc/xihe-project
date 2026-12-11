@@ -83,7 +83,7 @@ class UserChannelSseManagerTest {
     }
 
     /** Counts frames per emitter and remembers the payload key sets it was handed. */
-    private static final class CountingEmitter extends SseEmitter {
+    private static class CountingEmitter extends SseEmitter {
         private final AtomicInteger frames = new AtomicInteger();
         private final List<Map<?, ?>> payloads = new ArrayList<>();
 
@@ -108,6 +108,73 @@ class UserChannelSseManagerTest {
         List<Map<?, ?>> payloads() {
             return payloads;
         }
+    }
+
+    private static final class CloseableEmitter extends CountingEmitter {
+        private Runnable completion;
+
+        @Override
+        public void onCompletion(Runnable callback) {
+            completion = callback;
+        }
+
+        void clientClosed() {
+            completion.run();
+        }
+    }
+
+    @Test
+    void completionReleasesSlotsAcrossRepeatedConnections() {
+        for (int index = 0; index < 100; index++) {
+            CloseableEmitter emitter = new CloseableEmitter();
+            manager.registerForTest(USER_A, 0, emitter);
+            assertEquals(1, manager.connectionCount(USER_A));
+            emitter.clientClosed();
+            emitter.clientClosed();
+            assertEquals(0, manager.connectionCount(USER_A));
+        }
+    }
+
+    @Test
+    void closingOneOfEightAllowsAnotherSubscriber() {
+        CloseableEmitter first = new CloseableEmitter();
+        manager.registerForTest(USER_A, 0, first);
+        for (int index = 1; index < UserChannelSseManager.MAX_SUBSCRIBERS_PER_USER; index++) {
+            manager.registerForTest(USER_A, 0, new CloseableEmitter());
+        }
+        assertThrows(CpApiException.class, () -> manager.registerForTest(USER_A, 0, new CloseableEmitter()));
+        first.clientClosed();
+        manager.registerForTest(USER_A, 0, new CloseableEmitter());
+        assertEquals(8, manager.connectionCount(USER_A));
+    }
+
+    @Test
+    void failedCompletionDoesNotStopOtherHeartbeatDeliveries() {
+        CountingEmitter failing = new CountingEmitter() {
+            private boolean first = true;
+
+            @Override
+            public void send(SseEventBuilder builder) throws IOException {
+                if (first) {
+                    first = false;
+                    super.send(builder);
+                } else {
+                    throw new IOException("client disconnected");
+                }
+            }
+
+            @Override
+            public void complete() {
+                throw new IllegalStateException("response already closed");
+            }
+        };
+        manager.registerForTest(USER_A, 0, failing);
+        manager.sendHeartbeats();
+        assertEquals(0, manager.connectionCount(USER_A));
+        CountingEmitter next = new CountingEmitter();
+        manager.registerForTest(USER_A, 0, next);
+        manager.sendHeartbeats();
+        assertEquals(2, next.frames());
     }
 
     @Test

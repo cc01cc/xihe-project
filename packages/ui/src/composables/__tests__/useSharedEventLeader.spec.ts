@@ -108,6 +108,28 @@ describe("useSharedEventLeader", () => {
         vi.setSystemTime(new Date("2026-11-06T00:00:00Z"));
     });
 
+    it("does not open an upstream when a queued lock is granted after stop", async () => {
+        let grant: (() => Promise<void>) | undefined;
+        const upstream = makeUpstream();
+        const leader = useSharedEventLeader("user:queued", upstream.connect, {
+            deps: {
+                locks: {
+                    request: (_name, _options, callback) => {
+                        grant = callback;
+                        return new Promise(() => {});
+                    },
+                },
+                storage: null,
+                channelFactory: () => null,
+            },
+        });
+        leader.start();
+        leader.stop();
+        await grant?.();
+        expect(upstream.contexts).toHaveLength(0);
+        expect(leader.role.value).toBe("idle");
+    });
+
     function makeOptions(
         bus: ChannelBus,
         storage: FakeStorage,

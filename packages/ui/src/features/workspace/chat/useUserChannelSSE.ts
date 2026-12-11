@@ -134,6 +134,7 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
 
     let disposed = false;
     let controller: AbortController | null = null;
+    let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
     let timer: unknown = null;
     let inFlight = false;
     let attempts = 0;
@@ -226,6 +227,10 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
                 },
                 signal: requestController.signal,
             });
+            if (disposed) {
+                await response.body?.cancel();
+                return;
+            }
             if (!response.ok || !response.body) {
                 // PLAN-0660 T5.18（审计 P1）：401 先于 429 判定 —— Bearer 失效是终态，认证都不通时
                 // "订阅者上限"没有意义。旧实现没有 401 分支，会拿同一个过期 token 无限退避重连：
@@ -269,11 +274,16 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
             // 新连接：`connected` 的去重代号随之推进（见 `dispatch` 与 `connectionSeq`）。
             connectionSeq += 1;
             options.onOpen?.();
-            const reader = response.body.getReader();
+            if (disposed) {
+                await response.body.cancel();
+                return;
+            }
+            const currentReader = response.body.getReader();
+            reader = currentReader;
             const decoder = new TextDecoder();
             const parse = createSseFrameParser();
             for (;;) {
-                const { done, value } = await reader.read();
+                const { done, value } = await currentReader.read();
                 if (disposed) return;
                 if (done) break;
                 for (const frame of parse(decoder.decode(value, { stream: true }))) {
@@ -292,6 +302,7 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
             options.onClose?.();
             planReconnect();
         } finally {
+            reader = null;
             inFlight = false;
             if (controller === requestController) controller = null;
         }
@@ -315,6 +326,12 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
             }
             controller?.abort();
             controller = null;
+            if (reader) {
+                void reader.cancel().catch((failure: unknown) => {
+                    logger.warn("user_channel_sse_cancel_failed", { reason: String(failure) });
+                });
+                reader = null;
+            }
         },
         attempts(): number {
             return attempts;

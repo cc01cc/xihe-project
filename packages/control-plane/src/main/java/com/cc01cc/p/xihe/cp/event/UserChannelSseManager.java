@@ -74,7 +74,7 @@ public class UserChannelSseManager implements UserChannelPort {
             thread.setDaemon(true);
             return thread;
         });
-        heartbeat.scheduleAtFixedRate(this::sendHeartbeats, HEARTBEAT_SECONDS, HEARTBEAT_SECONDS,
+        heartbeat.scheduleAtFixedRate(this::sendHeartbeatsSafely, HEARTBEAT_SECONDS, HEARTBEAT_SECONDS,
                 TimeUnit.SECONDS);
     }
 
@@ -312,10 +312,24 @@ public class UserChannelSseManager implements UserChannelPort {
         }
     }
 
+    private void sendHeartbeatsSafely() {
+        try {
+            sendHeartbeats();
+        } catch (RuntimeException failure) {
+            // ScheduledExecutorService suppresses every future execution after an uncaught exception.
+            logger.warn("[LIFECYCLE] service=cp event=user_channel_heartbeat_failed", failure);
+        }
+    }
+
     private void close(String userId, Subscriber subscriber) {
         if (subscriber.closeOnce()) {
             removeFromRegistry(userId, subscriber);
-            subscriber.emitter.complete();
+            try {
+                subscriber.emitter.complete();
+            } catch (RuntimeException failure) {
+                logger.info("[LIFECYCLE] service=cp event=user_channel_complete_failed userId={} reason={}",
+                        userId, failure.getClass().getSimpleName());
+            }
         }
     }
 
@@ -332,5 +346,7 @@ public class UserChannelSseManager implements UserChannelPort {
             perUser.remove(subscriber);
             return perUser.isEmpty() ? null : perUser;
         });
+        logger.info("[LIFECYCLE] service=cp event=user_channel_closed userId={} connections={}",
+                userId, connectionCount(userId));
     }
 }
