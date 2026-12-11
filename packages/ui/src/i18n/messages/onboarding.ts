@@ -32,8 +32,7 @@ export const messages = {
             providerWizardTitle: "配置模型凭据",
             providerWizardIntro: "用一步完成 DeepSeek 密钥、连通性校验、模型选择和默认配置。",
             providerWizardKey: "DeepSeek API Key",
-            providerWizardKeyHint:
-                "密钥只发送到本机控制平面的既有凭据通道，不写入浏览器存储或日志。",
+            providerWizardKeyHint: "密钥只发送到本机服务的既有凭据通道，不写入浏览器存储或日志。",
             providerWizardSubmit: "校验并完成配置",
             providerWizardBusy: "正在校验并写入默认模型…",
             providerWizardFailed: "凭据配置未完成。请检查密钥、网络或模型服务地址后重试。",
