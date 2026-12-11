@@ -108,10 +108,16 @@ const applicantDisplayName = computed(() => {
 
 const applicantPrincipalId = computed(() => props.approval.applicant?.principalId ?? "");
 
+const action = computed(() => {
+    const raw = props.approval.action.trim();
+    if (!/^execute\s+\S+$/i.test(raw)) return raw;
+    if (props.approval.tool === "write_file")
+        return t("resources.toolDescriptors.tools.write_file.name");
+    return t("chat.approvalDescription");
+});
+
 const target = computed(
-    () =>
-        presentApprovalTarget(props.approval.details, props.approval.action) ||
-        props.approval.action,
+    () => presentApprovalTarget(props.approval.details, action.value) || action.value,
 );
 
 /**
@@ -119,7 +125,7 @@ const target = computed(
  * text. Repeating the same sentence under "影响目标" tells the user nothing and reads like a
  * rendering bug, so the duplicate row is omitted instead of shown twice.
  */
-const showTarget = computed(() => target.value.trim() !== props.approval.action.trim());
+const showTarget = computed(() => target.value.trim() !== action.value.trim());
 
 const displayState = computed(() => props.approval.state ?? "pending");
 
@@ -176,7 +182,7 @@ const stateLabel = computed(() => {
                     {{ t("chat.approvalAction") }}
                 </p>
                 <p data-testid="approval-action" class="text-sm whitespace-pre-wrap">
-                    {{ approval.action }}
+                    {{ action }}
                 </p>
             </div>
             <div v-if="showTarget">
@@ -207,6 +213,7 @@ const stateLabel = computed(() => {
             {{ t("chat.approvalTechnicalDetails") }}
         </summary>
         <div class="mt-3 space-y-4">
+            <p data-testid="approval-raw-action" class="text-sm">{{ approval.action }}</p>
             <div class="flex flex-wrap items-center gap-2 text-sm">
                 <Bot class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span data-testid="approval-tool" class="font-medium">{{ approval.tool }}</span>

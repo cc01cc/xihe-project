@@ -30,6 +30,7 @@ const i18n = createI18n({
     locale: "en",
     messages: {
         en: {
+            resources: { toolDescriptors: { tools: { write_file: { name: "Write file" } } } },
             workspace: {
                 approvalResolvedElsewhere: "This approval was handled in another window.",
                 approvalResolvedElsewhereDraftKept:
@@ -246,6 +247,34 @@ beforeEach(() => {
 });
 
 describe("ApprovalModal", () => {
+    it("localizes the CP tool action and keeps the original only in technical details", async () => {
+        const wrapper = mountModal({
+            approval: {
+                ...baseApproval,
+                action: "Execute write_file",
+                details: JSON.stringify({
+                    tool: "write_file",
+                    arguments: { path: "self-acceptance.txt" },
+                }),
+            },
+            show: true,
+        });
+        let first = wrapper.get('[data-testid="approval-first-screen"]');
+        expect(first.get('[data-testid="approval-action"]').text()).toBe("Write file");
+        expect(first.get('[data-testid="approval-target"]').text()).toBe("self-acceptance.txt");
+        expect(first.text()).not.toMatch(/Execute|write_file/);
+        expect(wrapper.get('[data-testid="approval-raw-action"]').text()).toBe(
+            "Execute write_file",
+        );
+        i18n.global.mergeLocaleMessage("zh-Hans", {
+            resources: { toolDescriptors: { tools: { write_file: { name: "写入文件" } } } },
+        });
+        i18n.global.locale.value = "zh-Hans";
+        await nextTick();
+        first = wrapper.get('[data-testid="approval-first-screen"]');
+        expect(first.get('[data-testid="approval-action"]').text()).toBe("写入文件");
+        expect(first.text()).not.toMatch(/Execute|write_file/);
+    });
     it("keeps the first screen to applicant, action, target, state, and the three decisions", () => {
         const wrapper = mountModal({
             approval: {

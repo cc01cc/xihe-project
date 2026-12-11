@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { useAgentStore } from "../agent";
 import type { ApprovalRequest } from "../../types";
+import { api, type ChatApprovalDecisionResponse } from "../../composables/api";
 
 /**
  * PLAN-0676 T3（BL-333）：`approval_decided` 的存储侧语义。
@@ -24,6 +25,31 @@ describe("agent store · applyApprovalResolved", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
     });
+    afterEach(() => vi.restoreAllMocks());
+
+    it.each(["accepted", "already_decided"] as const)(
+        "handles a broadcast before the %s response without misidentifying its source",
+        async (status) => {
+            const store = useAgentStore();
+            store.addApprovalRequest(pendingApproval("req-race"));
+            let finish!: (response: ChatApprovalDecisionResponse) => void;
+            vi.spyOn(api, "decideChatApproval").mockReturnValue(
+                new Promise((resolve) => {
+                    finish = resolve;
+                }),
+            );
+            vi.spyOn(api, "getPendingApprovals").mockResolvedValue([]);
+            const pending = store.decideApproval("req-race", { decision: "once" });
+            store.applyApprovalResolved({ approvalId: "req-race", approved: true });
+            expect(store.approvalResolvedElsewhere).toBeNull();
+            finish({ requestId: "req-race", status, approved: true });
+            await pending;
+            expect(store.agentState.pendingApprovals).toHaveLength(0);
+            expect(store.approvalResolvedElsewhere?.requestId ?? null).toBe(
+                status === "accepted" ? null : "req-race",
+            );
+        },
+    );
 
     it("removes the card another window already decided and reports it once", () => {
         const store = useAgentStore();

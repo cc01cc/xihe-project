@@ -33,6 +33,10 @@ export const useAgentStore = defineStore("agent", () => {
         pendingRefreshController: AbortController | null = null;
     const decisionPromises = new Map<string, Promise<ChatApprovalDecisionResponse>>(),
         decisionTokens = new Map<string, symbol>();
+    const deferredApprovalEvents = new Map<
+        string,
+        { approvalId?: string; decision?: string; approved?: boolean }
+    >();
 
     function getApprovalEpoch(sessionId: string): string {
         return `${approvalEpoch}:${sessionApprovalEpochs.get(sessionId) ?? 0}`;
@@ -216,6 +220,10 @@ export const useAgentStore = defineStore("agent", () => {
     }): boolean {
         const requestId = payload.approvalId;
         if (!requestId) return false;
+        if (decisionTokens.has(requestId)) {
+            deferredApprovalEvents.set(requestId, payload);
+            return true;
+        }
         const exists = agentState.value.pendingApprovals.some(
             (item) => item.requestId === requestId,
         );
@@ -335,14 +343,25 @@ export const useAgentStore = defineStore("agent", () => {
 
         const token = Symbol(requestId),
             generation = storeGeneration;
+        decisionTokens.set(requestId, token);
         const request = (async () => {
+            let accepted = false;
             try {
                 const response = await api.decideChatApproval(requestId, decision);
+                accepted = response.status === "accepted";
+                if (response.status === "already_decided" && generation === storeGeneration) {
+                    const event = deferredApprovalEvents.get(requestId);
+                    decisionTokens.delete(requestId);
+                    decisionPromises.delete(requestId);
+                    deferredApprovalEvents.delete(requestId);
+                    if (event) applyApprovalResolved(event);
+                }
                 // `accepted` and `already_decided` are both terminal from the UI's
                 // perspective. The server response is authoritative for propagation.
                 if (
                     generation === storeGeneration &&
-                    (response.status === "accepted" || response.status === "already_decided")
+                    (response.status === "accepted" || response.status === "already_decided") &&
+                    !resolvedElsewhereRequests.value[requestId]
                 ) {
                     const terminalState: ApprovalRequestState = response.approved
                         ? "approved"
@@ -368,10 +387,13 @@ export const useAgentStore = defineStore("agent", () => {
                 if (decisionTokens.get(requestId) === token) {
                     decisionTokens.delete(requestId);
                     decisionPromises.delete(requestId);
+                    const event = deferredApprovalEvents.get(requestId);
+                    deferredApprovalEvents.delete(requestId);
+                    if (!accepted && event && generation === storeGeneration)
+                        applyApprovalResolved(event);
                 }
             }
         })();
-        decisionTokens.set(requestId, token);
         decisionPromises.set(requestId, request);
         return request;
     }
@@ -429,6 +451,7 @@ export const useAgentStore = defineStore("agent", () => {
         pendingRefresh = null;
         decisionPromises.clear();
         decisionTokens.clear();
+        deferredApprovalEvents.clear();
         pendingApprovalSummaries.value = [];
         pendingSummaryScopeWorkspaceId.value = null;
         agentState.value.pendingApprovals = [];
@@ -445,6 +468,7 @@ export const useAgentStore = defineStore("agent", () => {
         storeGeneration += 1;
         decisionPromises.clear();
         decisionTokens.clear();
+        deferredApprovalEvents.clear();
         pendingRefresh = null;
         agentState.value = {
             status: "idle",
