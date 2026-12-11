@@ -18,6 +18,7 @@ export const USER_TERMS: readonly UserTerm[] = Object.freeze([
     { internal: "grant", zhHans: "权限", en: "permission / allow" },
     { internal: "Provider", zhHans: "模型服务", en: "model service" },
     { internal: "Runtime", zhHans: "执行服务", en: "execution service" },
+    { internal: "control plane", zhHans: "服务", en: "service" },
     { internal: "MXC", zhHans: "受控沙箱", en: "controlled sandbox" },
     { internal: "slice (checkpoint)", zhHans: "快照", en: "snapshot" },
     { internal: "slice (knowledge chunk)", zhHans: "分段", en: "chunk" },
@@ -57,6 +58,9 @@ export const INTERNAL_TERM_FAMILIES: readonly InternalTermFamily[] = Object.free
     { id: "grant", pattern: /\bgrant(?:s|ed|ing)?\b/i },
     { id: "provider", pattern: /\bproviders?\b/i },
     { id: "runtime", pattern: /\bruntime\b/i },
+    // `CP` alone is an established operator abbreviation on instance-level admin pages (like
+    // "API"), so it is not globally banned; the tests below pin the primary user surfaces.
+    { id: "control_plane", pattern: /\bcontrol[\s-]?plane\b/i },
     { id: "working_root", pattern: /\bworking[\s_-]?root\b/i },
     { id: "wire_shape", pattern: /\bwire\b/i },
     { id: "api_type", pattern: /\bAPI[\s_-]?type\b/i },

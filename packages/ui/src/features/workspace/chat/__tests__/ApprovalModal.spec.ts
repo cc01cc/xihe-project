@@ -294,6 +294,44 @@ describe("ApprovalModal", () => {
         );
     });
 
+    it("does not repeat the action as the affected target when no target is declared", () => {
+        const wrapper = mountModal({
+            approval: {
+                ...baseApproval,
+                action: "Run echo xihe-approval",
+                details: JSON.stringify({
+                    tool: "execute_command",
+                    arguments: { request_id: "req-1", note: "approval drill" },
+                }),
+            },
+            show: true,
+        });
+
+        const first = wrapper.get('[data-testid="approval-first-screen"]');
+        expect(first.get('[data-testid="approval-action"]').text()).toBe("Run echo xihe-approval");
+        expect(first.find('[data-testid="approval-target"]').exists()).toBe(false);
+    });
+
+    it("keeps a distinct target visible", () => {
+        const wrapper = mountModal({
+            approval: {
+                ...baseApproval,
+                action: "Write the release note",
+                details: JSON.stringify({
+                    tool: "write_file",
+                    arguments: { path: "docs/release.md", content: "body" },
+                }),
+            },
+            show: true,
+        });
+
+        expect(
+            wrapper
+                .get('[data-testid="approval-first-screen"] [data-testid="approval-target"]')
+                .text(),
+        ).toBe("docs/release.md");
+    });
+
     it("collapses technical evidence and advanced rule actions by default", () => {
         const wrapper = mountModal({
             approval: {

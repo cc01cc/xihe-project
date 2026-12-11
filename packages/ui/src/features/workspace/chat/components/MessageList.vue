@@ -14,7 +14,7 @@ import type { Message, SessionRunSummary } from "../../../../types";
 import type { SessionParticipantView } from "../../../../types/participant";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 import { formatDate } from "../../../../lib/dateFormat";
-import { presentError } from "../../../../lib/errorMessages";
+import { buildRunFailureView, type RunFailureView } from "../runFailureView";
 import { useChatStore } from "../stores/chat.ts";
 import MessageItem from "./MessageItem.vue";
 import ContextTruncationNotice from "./ContextTruncationNotice.vue";
@@ -309,12 +309,6 @@ function principalNameOf(groupMessages: Message[]): string | undefined {
     return responder?.displayName ?? undefined;
 }
 
-interface RunFailureView {
-    reason: string;
-    code: string | null;
-    detail: string | null;
-}
-
 /**
  * 折叠的失败 run 也需要一句可读原因。错误码只作为技术详情，不与原因拼成首屏标题；
  * 没有原因数据时返回 null，不渲染空占位。
@@ -324,8 +318,6 @@ const failureByRunId = computed(() => {
     for (const [runId, groupMessages] of runMessagesById.value) {
         const status = runStatusOf(runId, groupMessages);
         const outcome = runOutcomeOf(runId, groupMessages);
-        if (status !== "failed" && outcome !== "error") continue;
-
         let errorMessage: Message | undefined;
         for (let index = groupMessages.length - 1; index >= 0; index -= 1) {
             const candidate = groupMessages[index];
@@ -334,20 +326,14 @@ const failureByRunId = computed(() => {
                 break;
             }
         }
-        const code = errorMessage?.errorCode ?? runsById.value.get(runId)?.errorCode ?? null;
-        const detail = errorMessage?.error ?? null;
-        if (!code && !detail) continue;
-
-        const presentation = presentError(t, {
-            code,
-            detail,
-            fallback: t("chat.streamErrorGeneric"),
+        const view = buildRunFailureView({
+            status,
+            outcome,
+            code: errorMessage?.errorCode ?? runsById.value.get(runId)?.errorCode ?? null,
+            detail: errorMessage?.error ?? null,
+            t,
         });
-        failures.set(runId, {
-            reason: presentation.copy,
-            code: presentation.code,
-            detail: presentation.technicalDetail,
-        });
+        if (view) failures.set(runId, view);
     }
     return failures;
 });
@@ -773,6 +759,7 @@ watch(
                                 <RunCheckpointMarker
                                     :run-id="row.header.runId"
                                     :session-id="row.groupMessages[0]?.sessionId"
+                                    :run-status="row.header.status"
                                     @revert="emit('revert', $event)"
                                 />
                                 <ContextTruncationNotice

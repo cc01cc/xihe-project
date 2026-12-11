@@ -114,6 +114,13 @@ const target = computed(
         props.approval.action,
 );
 
+/**
+ * When the request declares no separate target, the presentation falls back to the action
+ * text. Repeating the same sentence under "影响目标" tells the user nothing and reads like a
+ * rendering bug, so the duplicate row is omitted instead of shown twice.
+ */
+const showTarget = computed(() => target.value.trim() !== props.approval.action.trim());
+
 const displayState = computed(() => props.approval.state ?? "pending");
 
 const stateLabel = computed(() => {
@@ -172,7 +179,7 @@ const stateLabel = computed(() => {
                     {{ approval.action }}
                 </p>
             </div>
-            <div>
+            <div v-if="showTarget">
                 <p class="mb-1 text-xs font-medium tracking-wide text-muted-foreground">
                     {{ t("chat.approvalTarget") }}
                 </p>

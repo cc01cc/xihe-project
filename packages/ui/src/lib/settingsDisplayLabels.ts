@@ -189,7 +189,11 @@ export function shortOpaqueId(value: string | null | undefined): string {
     const raw = String(value ?? "").trim();
     if (!raw) return "";
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw);
-    return isUuid || raw.length > 12 ? `…${raw.slice(-8)}` : raw;
+    // UUIDs are opaque, so their tail carries the same information as any other slice.
+    // Human-readable slugs ("proxy_run_freeze_connection") must not lose their head: `…nnection`
+    // reads as a broken word, so long slugs are truncated at the end instead.
+    if (isUuid) return `…${raw.slice(-8)}`;
+    return raw.length > 32 ? `${raw.slice(0, 28)}…` : raw;
 }
 
 export function auditEntryTypeLabel(t: Translate, entry: AuditInstanceEntry): string {

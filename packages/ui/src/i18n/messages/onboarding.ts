@@ -156,7 +156,7 @@ export const messages = {
                 "Complete the DeepSeek key, connectivity check, model selection and default profile in one step.",
             providerWizardKey: "DeepSeek API key",
             providerWizardKeyHint:
-                "The key goes only to the local control plane's existing credential channel; it is never stored in browser storage or logs.",
+                "The key goes only to the local service's existing credential channel; it is never stored in browser storage or logs.",
             providerWizardSubmit: "Verify and finish",
             providerWizardBusy: "Verifying and writing the default model…",
             providerWizardFailed:

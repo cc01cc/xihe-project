@@ -4,8 +4,8 @@
         "en",
         "zh-Hans"
     ],
-    "total": 12068,
-    "unique": 6034,
+    "total": 12072,
+    "unique": 6036,
     "keys": [
         "agentBindings.badgeDefault",
         "agentBindings.crumbBindings",
@@ -684,6 +684,7 @@
         "chat.checkpointMarkerRevertEntry",
         "chat.checkpointMarkerReverted",
         "chat.checkpointMarkerRollbackable",
+        "chat.checkpointMarkerSnapshotId",
         "chat.checkpointMarkerUnrollable",
         "chat.checkpointNestedRepoDirty",
         "chat.checkpointNestedRepoDriftAck",
@@ -1049,6 +1050,7 @@
         "chat.sseNotConnected",
         "chat.sseNotConnectedHint",
         "chat.stop",
+        "chat.streamAmbiguous",
         "chat.streamErrorGeneric",
         "chat.suggest.explainConcept",
         "chat.suggest.explainSelection",

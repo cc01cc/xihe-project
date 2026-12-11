@@ -540,7 +540,7 @@ export const shardMessages = {
             gapNoteMcp:
                 "MCP servers are registered by an instance admin under Tools → MCP; there is no personal-layer registration entry.",
             gapNoteKnowledge:
-                "Knowledge bases are workspace-scoped today: the control plane has no manageable knowledge-base entity, only four workspace-partitioned endpoints, so there is no “library” to manage here.",
+                "Knowledge bases are workspace-scoped today: the service has no manageable knowledge-base entity, only four workspace-partitioned endpoints, so there is no “library” to manage here.",
             navMonitoring: "Monitoring",
             navBrowserTools: "Browser tools",
             browserToolsTitle: "Browser tool access policy",

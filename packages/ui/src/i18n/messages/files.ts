@@ -166,7 +166,7 @@ export const messages = {
             storage: {
                 title: "File storage",
                 description:
-                    "Instance-level blob roots. Saving writes the launcher's instance.json; the control plane picks a root on its next start.",
+                    "Instance-level blob roots. Saving writes the launcher's instance.json; the service picks a root on its next start.",
                 rootsHint:
                     "Each root needs an absolute path and a unique rootId; default must stay enabled. Online and usage readings come from the server and are never copied into the manifest.",
                 rootId: "rootId",
@@ -184,7 +184,7 @@ export const messages = {
                 refresh: "Refresh",
                 save: "Save storage roots",
                 discard: "Discard changes",
-                saved: "Saved; added or removed roots apply after the next control-plane start.",
+                saved: "Saved; added or removed roots apply after the next service start.",
                 loading: "Loading the instance manifest…",
                 loadFailed: "Could not load file-storage settings.",
                 saveFailed: "Could not save file-storage settings.",

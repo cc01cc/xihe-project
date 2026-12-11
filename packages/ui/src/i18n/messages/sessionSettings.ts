@@ -24,8 +24,8 @@ export const messages = {
             isolationTitle: "隔离模式",
             isolationAffectsNextRun: "切换只影响下一次回合；在途回合保持原设置。",
             isolationLoading: "读取隔离模式…",
-            isolationReadFailed: "读取隔离模式失败，请重试；持续失败请检查 CP 连接。",
-            isolationSaveFailed: "保存隔离模式失败，请重试；持续失败请检查 CP 连接。",
+            isolationReadFailed: "读取隔离模式失败，请重试；持续失败请检查服务连接。",
+            isolationSaveFailed: "保存隔离模式失败，请重试；持续失败请检查服务连接。",
             isolationSaved: "隔离模式已保存。",
             isolationWorkspaceLabel: "弱隔离（工作区）",
             isolationScopedLabel: "强隔离（scoped）",
@@ -39,7 +39,7 @@ export const messages = {
             isolationHostWorkspaceWrite: "工作区外写保护：不提供。",
             isolationHostNetwork: "网络范围：不提供限制。",
             isolationHostValidTitle: "仍然生效的控制",
-            isolationHostCapabilities: "CP 原子 / 授权 / 工作区能力判定。",
+            isolationHostCapabilities: "由服务端判定原子权限、授权与工作区能力。",
             isolationHostCredentials: "凭据租约与 reveal/manage 分离。",
             isolationHostGovernance: "审计、审批、超时与取消。",
             isolationHostToolEntry: "工具入口拒绝。",
@@ -67,7 +67,7 @@ export const messages = {
                 "每个会话只有一个生效工作根；默认值、会话覆盖与回合快照表示来源状态，不表示额外目录。",
             workingRootDescription: "工作根决定下一次回合的唯一目录与根指令；修改只影响后续回合。",
             workingRootLoading: "正在读取工作根…",
-            workingRootReadFailed: "读取工作根失败，请重试；持续失败请检查 CP 连接。",
+            workingRootReadFailed: "读取工作根失败，请重试；持续失败请检查服务连接。",
             workingRootMissing: "未设置",
             workingRootAliasFallback: "根 {position}",
             workingRootDefaultLabel: "工作区默认根",
@@ -104,7 +104,7 @@ export const messages = {
             grantDescription:
                 "继承 = 使用上层池；不给 = 显式空集合；自定义 = 只授予勾选项。保存后由下一回合冻结。",
             grantLoading: "正在读取会话授予与可用池…",
-            grantLoadFailed: "读取会话授予失败，请重试；持续失败请检查 CP 连接。",
+            grantLoadFailed: "读取会话授予失败，请重试；持续失败请检查服务连接。",
             grantRetry: "重试",
             grantNoSession: "没有活动会话",
             grantNoSessionDescription: "打开一个会话后才能查看按智能体授予。",
@@ -193,7 +193,7 @@ export const messages = {
             modelTemplate: "请求模板：{template}",
             modelEffectiveNote: "改动对新回复生效；进行中的回合仍用启动时冻结的模型。",
             modelLoading: "正在读取会话模型…",
-            modelReadFailed: "会话模型读取失败，请重试；持续失败请检查 CP 连接。",
+            modelReadFailed: "会话模型读取失败，请重试；持续失败请检查服务连接。",
             modelClear: "切回继承",
             modelCleared: "已切回继承",
             modelClearFailed: "切回继承失败，请重试",
@@ -216,7 +216,7 @@ export const messages = {
             configSnapshotDescription:
                 "默认只读摘要；会话覆盖项优先，继承值按来源层折叠。原始键值只在高级区展示。",
             configSnapshotLoading: "正在读取配置快照…",
-            configSnapshotReadFailed: "读取配置快照失败，请重试；持续失败请检查 CP 连接。",
+            configSnapshotReadFailed: "读取配置快照失败，请重试；持续失败请检查服务连接。",
             configSnapshotEmpty: "该会话暂无可读配置项。",
             configSnapshotEmptyValue: "（空）",
             configSnapshotClampedFrom: "被窄化前：{value}",
@@ -282,7 +282,7 @@ export const messages = {
             configSnapshotSourceSession: "会话",
             configEditorTitle: "本会话配置",
             configEditorDescription:
-                "只编辑 CP 标记为会话可覆盖的配置项。期望值、最终值、来源层、生效范围与窄化原因均来自服务端，界面不会自行推导边界。",
+                "只编辑服务端标记为会话可覆盖的配置项。期望值、最终值、来源层、生效范围与窄化原因均来自服务端，界面不会自行推导边界。",
             configEditorMetaLoading: "正在读取配置键的覆盖与边界声明…",
             configEditorCounts:
                 "共 {total} 项：本会话覆盖 {modified} 项，被窄化 {clamped} 项，未保存修改 {dirty} 项。",
@@ -382,7 +382,7 @@ export const messages = {
                 "The working directory sets the next turn's single directory and root instructions. Changes affect later turns only.",
             workingRootLoading: "Reading the working directory…",
             workingRootReadFailed:
-                "Could not read the working directory; retry, and check the CP connection if it persists.",
+                "Could not read the working directory; retry, and check the service connection if it persists.",
             workingRootMissing: "Not set",
             workingRootAliasFallback: "Root {position}",
             workingRootDefaultLabel: "Workspace default",
@@ -426,7 +426,7 @@ export const messages = {
                 "Inherit uses the upper-layer pool; No permission means an explicit empty set; Custom allows only the checked items. The next turn freezes the result.",
             grantLoading: "Reading the session permissions and available pools…",
             grantLoadFailed:
-                "Could not read the session permission; retry, and check the CP connection if it persists.",
+                "Could not read the session permission; retry, and check the service connection if it persists.",
             grantRetry: "Retry",
             grantNoSession: "No active session",
             grantNoSessionDescription: "Open a session to view its per-Agent permissions.",
@@ -536,7 +536,7 @@ export const messages = {
                 "Changes apply to new replies; a running turn keeps the model frozen at start.",
             modelLoading: "Reading the session model…",
             modelReadFailed:
-                "Could not read the session model; retry, and check the CP connection if it persists.",
+                "Could not read the session model; retry, and check the service connection if it persists.",
             modelClear: "Back to inherited",
             modelCleared: "Switched back to inherited",
             modelClearFailed: "Could not switch back to inherited; please retry",
@@ -564,7 +564,7 @@ export const messages = {
                 "Read-only summary by default: session overrides come first and inherited values are folded by source layer. Raw keys stay in Advanced.",
             configSnapshotLoading: "Reading the config snapshot…",
             configSnapshotReadFailed:
-                "Could not read the config snapshot; retry, and check the CP connection if it persists.",
+                "Could not read the config snapshot; retry, and check the service connection if it persists.",
             configSnapshotEmpty: "No readable config items in this session.",
             configSnapshotEmptyValue: "(empty)",
             configSnapshotClampedFrom: "Before narrowing: {value}",
@@ -632,7 +632,7 @@ export const messages = {
             configSnapshotSourceSession: "Session",
             configEditorTitle: "This session's configuration",
             configEditorDescription:
-                "Edit only the keys CP marks as session-overridable. Desired/effective values, source layer, effective range and clamp reason all come from the server; the UI never infers a bound.",
+                "Edit only the keys the service marks as session-overridable. Desired/effective values, source layer, effective range and clamp reason all come from the server; the UI never infers a bound.",
             configEditorMetaLoading: "Reading override and bound declarations…",
             configEditorCounts:
                 "{total} items: {modified} overridden by this session, {clamped} narrowed, {dirty} unsaved.",
@@ -677,9 +677,9 @@ export const messages = {
                 "The switch affects only the next turn; in-flight turns keep their setting.",
             isolationLoading: "Reading isolation mode…",
             isolationReadFailed:
-                "Could not read isolation mode; retry, and check the CP connection if it persists.",
+                "Could not read isolation mode; retry, and check the service connection if it persists.",
             isolationSaveFailed:
-                "Could not save isolation mode; retry, and check the CP connection if it persists.",
+                "Could not save isolation mode; retry, and check the service connection if it persists.",
             isolationSaved: "Isolation mode saved.",
             isolationWorkspaceLabel: "Weak isolation (workspace)",
             isolationScopedLabel: "Strong isolation (scoped)",
@@ -696,7 +696,8 @@ export const messages = {
             isolationHostWorkspaceWrite: "Write protection outside the workspace: not provided.",
             isolationHostNetwork: "Network scope: no restriction.",
             isolationHostValidTitle: "Controls that still apply",
-            isolationHostCapabilities: "CP atoms / authorization / workspace capability checks.",
+            isolationHostCapabilities:
+                "Server-side permission atoms, authorization, and workspace capability checks.",
             isolationHostCredentials: "Credential leases and reveal/manage separation.",
             isolationHostGovernance: "Audit, approval, timeout, and cancellation.",
             isolationHostToolEntry: "Tool entry rejection.",

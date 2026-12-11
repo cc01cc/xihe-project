@@ -15,6 +15,8 @@ import type { WorkspaceCheckpointRevertCounts } from "../../../../types";
 const props = defineProps<{
     runId: string;
     sessionId?: string;
+    /** Terminal status of the owning run; used only to keep successful turns uncluttered. */
+    runStatus?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -42,14 +44,32 @@ const kind = computed<MarkerKind>(() => {
     return current.state;
 });
 
-/** Known reasons use localized copy; unknown reasons fall back to a generic label. */
-const unrollableLabel = computed(() => {
-    const current = record.value;
-    if (!current) return "";
-    if (current.state === "expired") return t("chat.checkpointReasonExpired");
-    return t(checkpointReasonKey(current.unrollableReason));
+/**
+ * A successful turn with no usable snapshot is the normal case, not an incident. Keeping the
+ * marker on screen for every such run turned the transcript into a wall of "snapshot invalid"
+ * lines; failures and restores still surface because they carry user-relevant information.
+ */
+const hiddenOnSuccess = computed(
+    () =>
+        (props.runStatus === "succeeded" || props.runStatus === "completed") &&
+        (kind.value === "none" || kind.value === "degraded" || kind.value === "expired"),
+);
+
+/** Short, human snapshot id; the raw store ref stays in the tooltip / technical fold. */
+const sliceShortId = computed(() => {
+    const ref = record.value?.sliceRef ?? "";
+    const tail = ref.split("/").filter(Boolean).pop() ?? "";
+    return tail.slice(0, 8);
 });
-const unrollableTitle = computed(() => checkpointReasonTitle(record.value?.unrollableReason));
+
+/**
+ * The visible line is now the same user phrase for every degraded capture, so the specific
+ * reason moves into the tooltip: localized for known codes, the raw code only for unknown ones.
+ */
+const unrollableTitle = computed(() => {
+    const reason = record.value?.unrollableReason;
+    return checkpointReasonTitle(reason) ?? (reason ? t(checkpointReasonKey(reason)) : undefined);
+});
 
 /** 缺值是**哨兵**（模板 `v-if="revertedAt"` 决定是否渲染这段），故返回 `""`。 */
 const revertedAt = computed(() => {
@@ -108,7 +128,7 @@ watch(
 
 <template>
     <div
-        v-if="record"
+        v-if="record && !hiddenOnSuccess"
         data-testid="run-checkpoint-marker"
         :data-checkpoint-kind="kind"
         :data-checkpoint-level="
@@ -139,9 +159,9 @@ watch(
             </span>
             <span
                 data-testid="run-checkpoint-slice-ref"
-                class="max-w-48 truncate font-mono text-xs text-muted-foreground"
+                class="max-w-48 truncate text-xs text-muted-foreground"
                 :title="record.sliceRef"
-                >{{ record.sliceRef }}</span
+                >{{ t("chat.checkpointMarkerSnapshotId", { id: sliceShortId }) }}</span
             >
             <time
                 v-if="record.capturedAt"
@@ -214,12 +234,7 @@ watch(
                 class="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-muted/20 px-2 py-1 text-muted-foreground"
             >
                 <CircleAlert class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                {{
-                    kind === "expired"
-                        ? t("chat.checkpointReasonExpired")
-                        : t("chat.checkpointMarkerUnrollable")
-                }}
-                <span class="text-muted-foreground">（{{ unrollableLabel }}）</span>
+                {{ t("chat.checkpointMarkerUnrollable") }}
             </span>
         </template>
 

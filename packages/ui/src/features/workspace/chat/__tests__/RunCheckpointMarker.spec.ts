@@ -46,6 +46,7 @@ const i18n = createI18n({
                 checkpointReasonExpired: "Expired",
                 checkpointMarkerUnrollable: "Unavailable",
                 checkpointMarkerNoSnapshot: "No slice",
+                checkpointMarkerSnapshotId: "Snapshot #{id}",
             },
         },
     },
@@ -120,6 +121,38 @@ describe("RunCheckpointMarker", () => {
         expect(wrapper.emitted("revert")).toEqual([[SLICE_REF]]);
     });
 
+    it("shows a short snapshot id, not the internal store ref", () => {
+        useCheckpointStore().mergeEvent({
+            runId: RUN_ID,
+            sessionId: SESSION_ID,
+            state: "captured" as const,
+            changedCount: 1,
+            sliceRef: SLICE_REF,
+        });
+        const wrapper = mountMarker();
+        const badge = wrapper.find('[data-testid="run-checkpoint-slice-ref"]');
+        expect(badge.text()).toBe("Snapshot #slice-a");
+        expect(badge.attributes("title")).toBe(SLICE_REF);
+    });
+
+    it("stays out of the transcript for a successful run with no snapshot", () => {
+        useCheckpointStore().mergeEvent({
+            runId: RUN_ID,
+            sessionId: SESSION_ID,
+            state: "degraded",
+            changedCount: 0,
+            unrollableReason: "GIT_UNAVAILABLE",
+        });
+        const wrapper = mount(RunCheckpointMarker, {
+            props: { runId: RUN_ID, sessionId: SESSION_ID, runStatus: "succeeded" },
+            global: {
+                plugins: [i18n],
+                stubs: { ArchiveRestore: true, CircleAlert: true, Clock: true, RotateCcw: true },
+            },
+        });
+        expect(wrapper.find('[data-testid="run-checkpoint-marker"]').exists()).toBe(false);
+    });
+
     it("renders a degraded checkpoint as a secondary status without dominating the run", () => {
         useCheckpointStore().mergeEvent({
             runId: RUN_ID,
@@ -147,9 +180,9 @@ describe("RunCheckpointMarker", () => {
         expect(
             wrapper.find('[data-testid="run-checkpoint-unavailable"]').classes().join(" "),
         ).not.toContain("amber");
-        expect(wrapper.find('[data-testid="run-checkpoint-unavailable"]').text()).toContain(
-            "Git unavailable",
-        );
+        const badge = wrapper.find('[data-testid="run-checkpoint-unavailable"]');
+        expect(badge.text()).toBe("Unavailable");
+        expect(badge.attributes("title")).toBe("Git unavailable");
     });
 
     it("keeps a partial revert as the warning level", () => {
@@ -191,8 +224,8 @@ describe("RunCheckpointMarker", () => {
         });
         const wrapper = mountMarker();
         const badge = wrapper.find('[data-testid="run-checkpoint-unavailable"]');
-        expect(badge.text()).toContain(label);
-        expect(badge.attributes("title")).toBeUndefined();
+        expect(badge.text()).toBe("Unavailable");
+        expect(badge.attributes("title")).toBe(label);
     });
 
     it("falls back to generic copy and exposes the raw code only in title", () => {
@@ -205,7 +238,7 @@ describe("RunCheckpointMarker", () => {
         });
         const wrapper = mountMarker();
         const badge = wrapper.find('[data-testid="run-checkpoint-unavailable"]');
-        expect(badge.text()).toContain("Unavailable");
+        expect(badge.text()).toBe("Unavailable");
         expect(badge.text()).not.toContain("FUTURE_REASON");
         expect(badge.attributes("title")).toBe("FUTURE_REASON");
     });

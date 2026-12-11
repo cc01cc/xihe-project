@@ -33,7 +33,7 @@ export const shardMessages = {
             limitsUnset: "当前未设置任何限额：该连接不受并发/配额约束。",
             kicker: "连接层",
             title: "模型服务连接",
-            desc: "连接模型服务。密钥由控制平面（Control Plane）加密保存，不写入浏览器存储。",
+            desc: "连接模型服务。密钥由本机服务加密保存，不写入浏览器存储。",
             loading: "加载模型服务目录…",
             searchPlaceholder: "搜索连接",
             searchLabel: "搜索连接",
@@ -130,7 +130,7 @@ export const shardMessages = {
             selectConnection: "选择或创建连接以查看详情与 Models。",
             scopeNoteTitle: "连接作用域",
             scopeNoteBody:
-                "模型配置按 工作区 > 工作区默认 > 个人 > 实例 的顺序取第一组存在的配置；连接归属提供该配置的那一层，仅当该层连接不可用时才回退到实例共享连接，不会改用其他层的个人或工作区连接。API key 由控制平面（Control Plane）加密存储，不会出现在浏览器存储或日志中。",
+                "模型配置按 工作区 > 工作区默认 > 个人 > 实例 的顺序取第一组存在的配置；连接归属提供该配置的那一层，仅当该层连接不可用时才回退到实例共享连接，不会改用其他层的个人或工作区连接。密钥由本机服务加密存储，不会出现在浏览器存储或日志中。",
             deleteTitle: "删除模型服务连接",
             deleteConfirmDesc: "确认删除「{label}」？此操作不可撤销。",
             deleteImpactLoading: "正在加载删除影响预览...",
@@ -235,7 +235,7 @@ export const shardMessages = {
             toastTemplatesLoadFailed: "请求模板加载失败",
             toastLoadFailed: "模型服务配置加载失败",
             toastTypePreviewRequired: "请先预览影响、选择兼容默认模板并确认协议变更",
-            toastApiKeyRequired: "请输入 API key",
+            toastApiKeyRequired: "请输入密钥",
             toastKeyInvalid: "连接标识只能包含小写字母、数字和连字符",
             toastConnectedVerified: "模型服务已连接并验证",
             toastStatus: "Model service {status}",
@@ -277,7 +277,7 @@ export const shardMessages = {
             limitsUnset: "No limits set: this connection is unconstrained.",
             kicker: "Connections",
             title: "Model connections",
-            desc: "Connect model services. Keys are encrypted by the Control Plane and never written to browser storage.",
+            desc: "Connect model services. Keys are encrypted by the local service and never written to browser storage.",
             loading: "Loading Model service catalog...",
             searchPlaceholder: "Search connections",
             searchLabel: "Search connections",
@@ -381,7 +381,7 @@ export const shardMessages = {
             selectConnection: "Select or create a connection to view details and models.",
             scopeNoteTitle: "Connection scope",
             scopeNoteBody:
-                "Profiles resolve as a whole unit in the order workspace > workspace-default > personal > instance; the connection belongs to the layer that supplied the profile, falling back to the shared instance connection only when that layer's connection is unavailable - connections from other layers are never used. API keys are encrypted by the Control Plane and never appear in browser storage or logs.",
+                "Profiles resolve as a whole unit in the order workspace > workspace-default > personal > instance; the connection belongs to the layer that supplied the profile, falling back to the shared instance connection only when that layer's connection is unavailable - connections from other layers are never used. Keys are encrypted by the local service and never appear in browser storage or logs.",
             deleteTitle: "Delete Model connection",
             deleteConfirmDesc: 'Delete "{label}"? This action cannot be undone.',
             deleteImpactLoading: "Loading delete impact preview...",
@@ -492,7 +492,7 @@ export const shardMessages = {
             toastLoadFailed: "Failed to load model service configuration",
             toastTypePreviewRequired:
                 "Preview the impact, choose a compatible default template, and confirm the protocol change first",
-            toastApiKeyRequired: "Please enter an API key",
+            toastApiKeyRequired: "Please enter the key",
             toastKeyInvalid:
                 "Connection key may only contain lowercase letters, digits, and hyphens",
             toastConnectedVerified: "Model service connected and verified",

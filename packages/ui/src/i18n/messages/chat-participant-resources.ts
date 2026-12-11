@@ -20,6 +20,7 @@ export const shardMessages = {
         budgetExhaustedHint: "可在下方输入框继续发送，接续本次会话",
         noProgressReason: "检测到重复或无进展动作，运行已停止",
         streamErrorGeneric: "本次运行未能完成，请重试；若持续失败请查看监控日志",
+        streamAmbiguous: "对话流中断，本次结果不确定；可重试或新建会话。",
         ambiguousNoRetry:
             "结果不确定，不能直接重试：这次调用可能已经执行。请先核对上方的执行记录；如需继续，请明确下一步。",
         ambiguousOpenSettings: "检查模型连接",
@@ -102,6 +103,8 @@ export const shardMessages = {
         noProgressReason: "Repeated or no-progress actions detected; the run was stopped",
         streamErrorGeneric:
             "This run did not finish. Retry; if it keeps failing, check the monitor logs.",
+        streamAmbiguous:
+            "The conversation stream was interrupted and the outcome is uncertain. Retry or start a new session.",
         ambiguousNoRetry:
             "The outcome is uncertain, so retrying directly is unsafe: this call may already have run. Review the execution record above; if you want to continue, choose the next step explicitly.",
         ambiguousOpenSettings: "Check model connection",
