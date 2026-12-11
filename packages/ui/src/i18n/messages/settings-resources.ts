@@ -271,11 +271,11 @@ export const shardMessages = {
                     errorProbeFailed:
                         "Node.js 安装后自检失败。请重试；持续失败时请展开「技术详情」并报给实例管理员。",
                     errorUninstallFailed:
-                        "Node.js 运行时目录无法删除。请先停止仍在使用它的进程，然后重试。",
+                        "Node.js 安装目录无法删除。请先停止仍在使用它的进程，然后重试。",
                     errorCommandUnsupported:
                         "当前平台不支持所需的 Node.js 命令。请检查运行环境后重试。",
                     errorUnknown:
-                        "Node.js 运行时不可用。请重试；若持续失败，请展开「技术详情」并将错误码报给实例管理员。",
+                        "Node.js 环境不可用。请重试；若持续失败，请展开「技术详情」并将错误码报给实例管理员。",
                 },
                 // task-1493 真栈口径：GET 也要求实例管理员能力（注册表含出口地址与凭据引用）。
                 // 非管理员不取数、不渲染管理面；这里只解释原因，不显示 403 原文。

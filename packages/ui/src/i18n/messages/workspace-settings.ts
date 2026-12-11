@@ -104,7 +104,7 @@ export const shardMessages = {
             "关闭时新会话直接继承成员自身权限；开启后只能从成员自身权限中选择子集。",
         memberPermissionDefaultNoBase: "该成员当前没有可配置的权限原子。",
         memberPermissionDefaultNotUpperBound:
-            "工作区默认值只是新会话的初始化模板，不是运行时上限；运行时仍按成员自身权限与会话权限的交集执行。",
+            "工作区默认值只是新会话的初始化模板，不是执行上限；执行时仍按成员自身权限与会话权限的交集执行。",
         memberPermissionDefaultSave: "保存默认权限",
         memberPermissionDefaultSaved: "新会话默认权限已保存",
         memberPermissionDefaultCleared: "已清除新会话默认权限",
@@ -162,7 +162,7 @@ export const shardMessages = {
         mcpCapabilityDockerFrozen: "Docker 执行后端已冻结：MCP 不可用。",
         mcpCapabilityDockerNoFallback: "不会静默回退到 host。",
         mcpCapabilityUnknown: "暂时无法读取 MCP 运行位置；可刷新后重试。",
-        environmentRuntimeTitle: "运行时",
+        environmentRuntimeTitle: "执行服务",
         environmentJobsTitle: "工作区任务",
         environmentFieldBackend: "后端",
         environmentFieldStorageMode: "存储方式",
@@ -262,7 +262,7 @@ export const shardMessages = {
             "服务端还没有返回这一层的执行配置，因此无法判断是否已分配；可点上方「刷新」重试。",
         // task-53 item 1：长摘要改为「截断 + 一键复制」后的按钮与反馈文案。
         environmentCopyDigest: "复制",
-        environmentSpecDigestSummary: "与运行时比对用；展开可查看完整指纹。",
+        environmentSpecDigestSummary: "与执行服务比对用；展开可查看完整指纹。",
         environmentSpecDigestShow: "查看完整指纹",
         environmentSpecDigestHide: "收起完整指纹",
         environmentDigestCopied: "已复制摘要",
