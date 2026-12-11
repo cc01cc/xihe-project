@@ -210,13 +210,25 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
                 String.class);
         assertEquals(HttpStatus.OK, login.getStatusCode(), "the fresh account can log in");
         restClient.getForEntity(url("/api/v1/auth/bootstrap-status"), String.class);
-        ResponseEntity<String> secondRegistration = restClient.postForEntity(url("/api/v1/auth/register"),
+        ResponseEntity<Map> secondRegistration = restClient.postForEntity(url("/api/v1/auth/register"),
                 Map.of("email", "second-user@xihe.test", "password", "second-pass-1A", "name", "Second"),
-                String.class);
+                Map.class);
         assertEquals(HttpStatus.CREATED, secondRegistration.getStatusCode());
+        assertNotNull(secondRegistration.getBody().get("workspaceId"),
+                "an ordinary second account must receive its lightweight workspace id");
 
         assertEquals(2, count("users"), "the second account exists");
-        assertEquals(1, count("workspaces"), "a second account/login seeds no second workspace");
+        User second = users.findByEmail("second-user@xihe.test")
+                .orElseThrow(() -> new AssertionError("the second account must be persisted"));
+        assertEquals(2, count("workspaces"),
+                "the second account gets its own lightweight workspace; the seed adds no third one");
+        assertEquals(1, jdbc.queryForObject(
+                        "SELECT count(*) FROM grant_preset_bindings b"
+                                + " JOIN grant_presets r ON r.id = b.role_id"
+                                + " WHERE b.subject_type = 'user' AND b.subject_id = ?::uuid"
+                                + " AND b.scope_type = 'workspace' AND r.name = 'WS_OWNER'",
+                        Integer.class, second.getId().toString()),
+                "the second account owns its lightweight workspace");
         assertEquals(3, countWhere("agent_principals", "origin = 'USER'"),
                 "and no second set of subjects");
         assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),

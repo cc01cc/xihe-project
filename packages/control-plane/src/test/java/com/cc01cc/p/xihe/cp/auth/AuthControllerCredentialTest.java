@@ -41,7 +41,8 @@ class AuthControllerCredentialTest {
         AuthController controller = new AuthController(authService, workspaceService,
                 attempts, resolver,
                 mock(com.cc01cc.p.xihe.cp.auth.RegistrationPolicy.class),
-                mock(PlatformTransactionManager.class));
+                mock(PlatformTransactionManager.class),
+                mock(RegistrationWorkspaceProvisioner.class));
 
         assertThrows(CpApiException.class, () -> controller.login(
                 new LoginRequest("a@test.com", "pw-12345678"), new MockHttpServletRequest()));
