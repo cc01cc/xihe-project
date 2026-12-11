@@ -399,8 +399,8 @@ public class SessionParticipantService {
                 workspaceId);
     }
 
-    /** task-2197: the first default-TO Agent sits above ordinary members. */
-    private static final int DEFAULT_TO_ORDER_INDEX = 10;
+    /** R4: participants are spaced by 10; the first row of an empty Session sits at 10. */
+    private static final int ORDER_STEP = 10;
 
     /**
      * task-2197: adds (or promotes) an Agent participant as a default TO target. This is the
@@ -430,10 +430,14 @@ public class SessionParticipantService {
             return;
         }
         Session session = sessionRepository.findById(sessionId).orElse(null);
+        // The roster snapshot may already have written a first row at 10 before this default-TO
+        // insert runs. A fixed 10 therefore collides with uq_session_participants_order and turns
+        // session creation into a 500; append after the current max instead.
+        int orderIndex = participantRepository.maxOrderIndex(sessionId) + ORDER_STEP;
         SessionParticipant row = new SessionParticipant(
                 sessionId, SessionParticipant.KIND_AGENT,
                 principalId,
-                SessionParticipant.ROLE_MEMBER, DEFAULT_TO_ORDER_INDEX,
+                SessionParticipant.ROLE_MEMBER, orderIndex,
                 SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS);
         row.setDeliveryDefaults(SessionParticipantDeliveryDefaults.withTo(null, true));
         row.setSessionPermission(defaultSessionPermission(session, SessionParticipant.KIND_AGENT,

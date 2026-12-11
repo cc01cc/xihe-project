@@ -266,6 +266,15 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         }
         assertEquals(List.of(peerUserId), humanIds,
                 "the configured human is seeded; a stale principal is skipped");
+        // regression: the roster snapshot and the default-TO insert must not both claim order 10
+        // (uq_session_participants_order turned session creation into a 500 before this fix).
+        List<Integer> orderIndexes = new java.util.ArrayList<>();
+        for (JsonNode participant : send(null, "GET",
+                "/api/v1/sessions/" + sessionId + "/participants", null).body().path("participants")) {
+            orderIndexes.add(participant.path("orderIndex").asInt());
+        }
+        assertEquals(orderIndexes.size(), new java.util.HashSet<>(orderIndexes).size(),
+                "participant order indexes must stay unique: " + orderIndexes);
     }
 
     @Test

@@ -146,11 +146,11 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         // org units, so this remains the migration baseline the emptiness gate compares against.
         assertEquals(4, count("org_units"), "V181 + V275 leave exactly the four-unit tree");
         assertEquals(1, count("org_unit_members"), "only the seeded admin is placed before the content seed");
-        // task-835: read the migrated head instead of pinning a version. The lane runs at the
-        // current schema head (V182 renamed the preset tables; V183 added the approve atom), so a
-        // literal would go stale on every later migration while the V181 org-tree fact stays true.
-        assertTrue(appliedMigrationHead() >= 181,
-                "the V181 org tree must already be applied in this lane (head="
+        // Wave 2 squashed 281 migrations into V1/V2/V3. The org tree is part of the V2 seed now,
+        // so "the baseline has been applied" is the honest precondition; pinning a pre-squash
+        // version would go stale on every future baseline regeneration.
+        assertTrue(appliedMigrationHead() >= 1,
+                "the baseline schema+seed must already be applied in this lane (head="
                         + appliedMigrationHead() + ")");
         int roleBindingsBefore = count("grant_preset_bindings");
         dumpReadings("baseline-before-content-seed");
@@ -447,8 +447,12 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 explicit.append("{\"principalKind\":\"AGENT\",\"principalId\":\"")
                         .append(principals.get(name).getId()).append("\",\"role\":\"")
                         .append(name.endsWith("Guard") ? "GUARD" : "MEMBER").append('"');
+                // The explicit block replaces the seeded `deliveryDefaults:["to"]`, so Lead's default
+                // TO has to be spelled out here or it falls back to the role default (WHEN_MENTIONED).
                 if ("DecisionGuard".equals(name)) {
                     explicit.append(",\"respondPolicy\":\"WHEN_MENTIONED\"");
+                } else if ("Lead".equals(name)) {
+                    explicit.append(",\"deliveryDefaults\":[\"to\"]");
                 }
                 explicit.append('}');
             }

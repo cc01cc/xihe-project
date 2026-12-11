@@ -178,9 +178,13 @@ public class WorkspaceSessionDefaultRoster {
             defaults = defaults.stream().filter(value -> !"to".equals(value)).toList();
         }
         String wake = entry.path("wakePolicy").asText(SessionParticipant.WAKE_MENTION);
-        String respond = SessionParticipant.ROLE_GUARD.equals(role)
-                ? SessionParticipant.RESPOND_MUTED
-                : entry.path("respondPolicy").asText(SessionParticipant.defaultRespondPolicy(role));
+        boolean deliveryTo = defaults != null && defaults.contains(SessionParticipant.DELIVERY_TO);
+        String entryRespond = entry.path("respondPolicy").asText("");
+        // An explicit respondPolicy always wins (a GUARD can deliberately be un-muted); otherwise
+        // the role + default-TO contract decides, and a GUARD defaults to MUTED.
+        String respond = entryRespond.isBlank()
+                ? SessionParticipant.defaultRespondPolicy(role, deliveryTo)
+                : entryRespond;
         SessionParticipant row = new SessionParticipant(sessionId, kind, principalId, role, orderIndex,
                 wake, respond);
         row.setDeliveryDefaults(SessionParticipantDeliveryDefaults.normalize(defaults));

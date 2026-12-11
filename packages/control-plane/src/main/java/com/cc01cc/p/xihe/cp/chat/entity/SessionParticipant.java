@@ -49,6 +49,19 @@ public class SessionParticipant {
         return ROLE_GUARD.equals(role) ? RESPOND_MUTED : RESPOND_WHEN_MENTIONED;
     }
 
+    /**
+     * The respond default for a roster entry: a GUARD is always muted; a participant the template
+     * also marks as default TO answers every message, because a member the product put in TO and
+     * then muted would make the first send "just a record" with no visible reason. Everything else
+     * keeps the role default (WHEN_MENTIONED).
+     */
+    public static String defaultRespondPolicy(String role, boolean deliveryTo) {
+        if (ROLE_GUARD.equals(role)) {
+            return RESPOND_MUTED;
+        }
+        return deliveryTo ? RESPOND_ALWAYS : defaultRespondPolicy(role);
+    }
+
     /** PLAN-0690 T2.1 wire token: this participant is part of the Session's default TO set. */
     public static final String DELIVERY_TO = "to";
 
