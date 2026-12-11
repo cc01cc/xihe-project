@@ -194,10 +194,11 @@ class WorkspaceIsolationTest {
         AuthResponse response = registerAndExtractAuth(email, TestDataFactory.PASSWORD, "Token Test");
         assertNotNull(response.getAccessToken());
         assertTrue(TestDataFactory.tokenProvider().validateToken(response.getAccessToken()));
-        // PLAN-0559: new access tokens stay user-level even though registration now provisions a
-        // lightweight default workspace and reports its id in the response.
+        // PLAN-0559: access tokens stay user-level. 2026-12-11: the automatic
+        // registration workspace was reverted (2029e63bb -> 4a433433f), so the
+        // response must not report a workspace id for a regular registration.
         assertNull(TestDataFactory.tokenProvider().getWorkspaceIdFromToken(response.getAccessToken()));
-        assertNotNull(response.getWorkspaceId(), "registration provisions a lightweight default workspace");
+        assertNull(response.getWorkspaceId(), "regular registration stays on the blank-start path");
     }
 
     @Test
