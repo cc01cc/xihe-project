@@ -312,14 +312,15 @@ class ChatRunTransportLifecycleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void migrationCreatesLifecycleSchemaAndIndexes() {
+    void baselineCreatesLifecycleSchemaAndIndexes() {
         assertEquals(1, jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM information_schema.tables "
                         + "WHERE table_schema = current_schema() AND table_name = 'chat_run_transport_attempts'",
                 Integer.class));
         assertEquals(1, jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '68' AND success = true",
-                Integer.class));
+                "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success = true",
+                Integer.class),
+                "the lifecycle table, index and progress constraints come from the baseline");
         assertEquals(1, jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM pg_indexes WHERE schemaname = current_schema() "
                         + "AND indexname = 'idx_chat_run_transport_attempts_running_run'",

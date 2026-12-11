@@ -124,9 +124,10 @@ class PolicyRevisionCounterIntegrationTest extends AbstractReusableIntegrationTe
     }
 
     @Test
-    void v21CounterRowIsSeededByFlywayAndSingleValued() {
+    void baselineCounterRowIsSeededByFlywayAndSingleValued() {
+        // Flyway baseline squash: the former V21 seed now lives in V2__baseline_seed.sql.
         Integer applied = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '21' AND success = true",
+                "SELECT count(*) FROM flyway_schema_history WHERE version = '2' AND success = true",
                 Integer.class);
         assertEquals(1, applied);
         Integer rows = jdbcTemplate.queryForObject("SELECT count(*) FROM policy_revision", Integer.class);

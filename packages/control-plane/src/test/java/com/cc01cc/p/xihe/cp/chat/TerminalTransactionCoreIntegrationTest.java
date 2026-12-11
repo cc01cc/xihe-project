@@ -107,7 +107,7 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void v44AndV52TerminalColumnsAreMappedOnAChainThatIncludesV45() {
+    void baselineTerminalColumnsAndHistoryAreMapped() {
         assertEquals(1, jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM information_schema.columns "
                         + "WHERE table_schema = current_schema() AND table_name = 'chat_runs' "
@@ -117,15 +117,17 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
                 "SELECT count(*) FROM information_schema.columns "
                         + "WHERE table_schema = current_schema() AND table_name = 'chat_runs' "
                         + "AND column_name = 'waiting_on_run_id'",
-                Integer.class), "PLAN-0464 V52 moved the waiting link onto the child run");
+                Integer.class),
+                "the baseline (formerly V52) carries the waiting link on the child run");
         assertEquals(1, jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM information_schema.tables "
                         + "WHERE table_schema = current_schema() AND table_name = 'chat_run_history'",
-                Integer.class), "PLAN-0464 V52 added the ChatRun transition history");
-        assertEquals(1, jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '45' AND success = true",
                 Integer.class),
-                "PLAN-0408 T1.1 added V45 to the chain this suite boots with");
+                "the baseline (formerly V52) carries the ChatRun transition history");
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success = true",
+                Integer.class),
+                "the terminal columns and history table are part of the baseline chain");
     }
 
     @Test

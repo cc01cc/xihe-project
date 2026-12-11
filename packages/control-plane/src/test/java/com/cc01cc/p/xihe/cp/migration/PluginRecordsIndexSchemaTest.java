@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0691 T2.2 (V142): {@code plugin_records} and {@code plugin_index_declarations} on real
+ * PLAN-0691 T2.2: {@code plugin_records} and {@code plugin_index_declarations} on real
  * PostgreSQL 17, migrated by the real Flyway files.
  *
  * <p>Why PostgreSQL-only: the H2 profile runs {@code spring.flyway.enabled=false} with
@@ -37,7 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       constraint that rejected everything would fail the positive case);</li>
  *   <li>zero foreign keys on either table — DP-6a's "records outlive their binding" decision, proven
  *       by inserting a record for a binding id that has no row anywhere;</li>
- *   <li>{@code flyway_schema_history} records V142 as successful, so this is the migration and not a
+ *   <li>{@code flyway_schema_history} records the baseline (formerly V142) as successful, so this is
+ *       the migration and not a
  *       table some test created by hand.</li>
  * </ul>
  */
@@ -176,13 +177,14 @@ class PluginRecordsIndexSchemaTest {
     }
 
     @Test
-    void flywayRecordedThisMigrationAsApplied() throws SQLException {
+    void flywayRecordedTheBaselineAsApplied() throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
                 "SELECT success FROM flyway_schema_history WHERE version = ?")) {
-            statement.setString(1, "142");
+            statement.setString(1, "1");
             try (ResultSet rs = statement.executeQuery()) {
-                assertTrue(rs.next(), "V142 must be in flyway_schema_history");
-                assertTrue(rs.getBoolean(1), "V142 must have applied successfully");
+                assertTrue(rs.next(),
+                        "the baseline schema (formerly V142) must be in flyway_schema_history");
+                assertTrue(rs.getBoolean(1), "the baseline schema must have applied successfully");
             }
         }
     }

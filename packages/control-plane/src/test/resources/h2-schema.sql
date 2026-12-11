@@ -155,6 +155,38 @@ CREATE TABLE IF NOT EXISTS agent_run_tokens (
     CONSTRAINT uq_agent_run_tokens_hash UNIQUE (token_hash)
 );
 
+-- The spawn-join projection is raw JDBC (SpawnChildJoinProjection), so create-drop cannot build
+-- it. ChatRunTerminalService writes the V3 child result columns in the same terminal transaction;
+-- without this shape every H2 terminal transition fails on `child_summary_truncated`.
+-- Keep the columns aligned with V1__baseline_schema.sql (join row) + V3__spawn_child_join_result.sql
+-- (child result). The table outlives a Hibernate context, so every statement must stay IF NOT EXISTS.
+CREATE TABLE IF NOT EXISTS chat_run_child_joins (
+    workspace_id UUID NOT NULL,
+    parent_run_id UUID NOT NULL,
+    child_run_id UUID NOT NULL,
+    tool_call_id UUID NOT NULL,
+    state VARCHAR(16) NOT NULL DEFAULT 'waiting',
+    terminal_status VARCHAR(16),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    joined_at TIMESTAMP WITH TIME ZONE,
+    child_summary VARCHAR(4000),
+    child_error_code VARCHAR(64),
+    child_terminal_state VARCHAR(16),
+    child_summary_truncated BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT pk_chat_run_child_joins PRIMARY KEY (parent_run_id, child_run_id),
+    CONSTRAINT uq_chat_run_child_joins_child UNIQUE (child_run_id),
+    CONSTRAINT uq_chat_run_child_joins_tool UNIQUE (parent_run_id, tool_call_id)
+);
+
+ALTER TABLE chat_run_child_joins
+    ADD COLUMN IF NOT EXISTS child_summary VARCHAR(4000);
+ALTER TABLE chat_run_child_joins
+    ADD COLUMN IF NOT EXISTS child_error_code VARCHAR(64);
+ALTER TABLE chat_run_child_joins
+    ADD COLUMN IF NOT EXISTS child_terminal_state VARCHAR(16);
+ALTER TABLE chat_run_child_joins
+    ADD COLUMN IF NOT EXISTS child_summary_truncated BOOLEAN NOT NULL DEFAULT FALSE;
+
 -- FILE-002: these canonical tables are raw JDBC (FileStorageService) rather than
 -- JPA entities, so the H2 lifecycle lane needs their shapes here.
 CREATE TABLE IF NOT EXISTS blob_objects (

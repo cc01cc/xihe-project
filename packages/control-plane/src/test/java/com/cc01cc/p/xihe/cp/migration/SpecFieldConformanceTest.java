@@ -150,9 +150,9 @@ class SpecFieldConformanceTest extends AbstractReusableIntegrationTest {
                 "spec provenance: the wake edge fences the self-reference at the DB level");
 
         assertEquals("timestamp with time zone", columnInfo("chat_runs", "terminal_at", "data_type"),
-                "V44 delta: chat_runs.terminal_at exists");
+                "the baseline (formerly V44) provides chat_runs.terminal_at");
         assertEquals("YES", columnInfo("chat_runs", "terminal_at", "is_nullable"),
-                "V44 delta: runs stay NULL there until the unified terminal transaction writes it");
+                "the baseline leaves terminal_at NULL until the unified terminal transaction writes it");
     }
 
     /** Hibernate validates the Flyway-managed schema at context startup (ddl-auto=validate). */
@@ -164,9 +164,9 @@ class SpecFieldConformanceTest extends AbstractReusableIntegrationTest {
                 "the JPA bootstrap ran against the Testcontainers database — that boot is when "
                         + "Hibernate performs schema validation");
         assertEquals(1, jdbcTemplate.queryForObject(
-                        "SELECT count(*) FROM flyway_schema_history WHERE version = '55' AND success = true",
+                        "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success = true",
                         Integer.class),
-                "the validated schema is the Flyway-managed one with the V44 delta applied");
+                "the validated schema is the Flyway-managed baseline");
     }
 
     private int columnCount(String table, String column) {

@@ -88,7 +88,7 @@ class InstanceOwnershipIntegrationTest extends AbstractIntegrationTest {
             }
         });
         // Deterministic starting point: no ADMINs, no owner, epoch back to the
-        // value V85 initializes. Each test promotes exactly the accounts it needs.
+        // value the baseline initializes. Each test promotes exactly the accounts it needs.
         // PLAN-0610 W4b: users.role is gone; each test grants the instance tier binding it needs.
         jdbc.update("DELETE FROM grant_preset_bindings WHERE scope_type = 'instance'");
         jdbc.update("UPDATE users SET token_version = 0");
@@ -98,14 +98,14 @@ class InstanceOwnershipIntegrationTest extends AbstractIntegrationTest {
     // ── V8: migration + deterministic backfill ────────────────────────────────
 
     /**
-     * V8: the shipped V85 backfill must pick the earliest ADMIN with an id
+     * V8: the shipped baseline backfill (formerly V85) must pick the earliest ADMIN with an id
      * tie-break. Two ADMINs share {@code created_at} on purpose (the column is
      * {@code DEFAULT NOW()} = transaction time, so equal values are the normal
      * case), which is exactly the situation where ordering by time alone is not
      * deterministic (round-1 F3).
      */
     @Test
-    void migrationBackfillPicksEarliestAdminWithTieBreak() throws Exception {
+    void baselineBackfillPicksEarliestAdminWithTieBreak() throws Exception {
         String first = register("tie-a@test.com");
         String second = register("tie-b@test.com");
         String firstId = userIdOf(first);
@@ -119,13 +119,15 @@ class InstanceOwnershipIntegrationTest extends AbstractIntegrationTest {
         String expected = firstId.compareTo(secondId) < 0 ? firstId : secondId;
 
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM instance_owner", Integer.class),
-                "V85 inserts exactly one singleton row");
+                "the baseline seed inserts exactly one singleton row");
+        // Flyway baseline squash: the former V85 seed now lives in V2__baseline_seed.sql.
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history"
-                + " WHERE version = '85' AND success = true", Integer.class),
-                "V85 must be recorded once as successful");
-        // V85 adds token_version with DEFAULT 0: a freshly registered account starts at 0.
+                + " WHERE version = '2' AND success = true", Integer.class),
+                "the baseline seed must be recorded once as successful");
+        // The baseline schema (formerly V85) adds token_version with DEFAULT 0:
+        // a freshly registered account starts at 0.
         assertEquals(0, jdbc.queryForObject("SELECT token_version FROM users WHERE id = CAST(? AS UUID)",
-                Integer.class, firstId), "V85 initializes the epoch of new rows to 0");
+                Integer.class, firstId), "the baseline initializes the epoch of new rows to 0");
 
         runShippedBackfill();
 
@@ -142,7 +144,7 @@ class InstanceOwnershipIntegrationTest extends AbstractIntegrationTest {
     }
 
 /**
-     * Replays the V85 pointer-claim contract against the access-role model.
+     * Replays the baseline (formerly V85) pointer-claim contract against the access-role model.
      *
      * <p>The shipped V85 SQL reads {@code users.role}, which V89 dropped, so the statement cannot be
      * re-executed verbatim. The contract it froze — "claim the earliest ADMIN, ties broken by id,
