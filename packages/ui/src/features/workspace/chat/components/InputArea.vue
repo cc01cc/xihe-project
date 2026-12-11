@@ -700,7 +700,7 @@ defineExpose({
                 {{ t("chat.input.workspaceLessNoTargets") }}
             </p>
             <div
-                class="composer-surface relative rounded-xl border border-border bg-muted/30 transition-[box-shadow,border-color] has-[:is(input,textarea):focus-visible]:ring-2 has-[:is(input,textarea):focus-visible]:ring-ring/50"
+                class="composer-surface relative rounded-xl border border-border bg-muted/30 transition-[box-shadow,border-color] has-[:is(input,textarea):focus-visible]:ring-2 has-[:is(input,textarea):focus-visible]:ring-ring/50 has-[:is(input,textarea):focus-visible]:border-ring"
                 data-testid="composer-surface"
             >
                 <RecipientRow

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { ChevronDown, ChevronUp, FileSearch, LockKeyhole, RefreshCw } from "@lucide/vue";
+import { ChevronDown, ChevronUp, FileSearch, LockKeyhole } from "@lucide/vue";
+import MotionStateIcon from "../../../components/MotionStateIcon.vue";
 import { ApiError } from "../../../composables/api";
 import { useAuthStore } from "../../../stores/auth";
 import { formatDateTime } from "../../../lib/dateFormat";
@@ -304,7 +305,7 @@ watch(
             data-testid="workspace-audit-loading"
             class="flex items-center gap-2 rounded-lg border bg-card px-4 py-6 text-sm text-muted-foreground"
         >
-            <RefreshCw class="size-4 animate-spin" aria-hidden="true" />
+            <MotionStateIcon state="running" class="size-4" />
             {{ t("common.loading") }}
         </div>
 
