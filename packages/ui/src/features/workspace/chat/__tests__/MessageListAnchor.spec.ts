@@ -167,6 +167,31 @@ describe("MessageList derived anchors (task-1)", () => {
         expect(wrapper.findAll('[data-testid="run-header"]')).toHaveLength(2);
     });
 
+    it("keeps a resumed run's later segment from absorbing an anchor for the run before it", () => {
+        const messages = [
+            message("a-user", RUN_A, "user", "2026-11-18T10:00:00.000Z"),
+            message("a-assistant", RUN_A, "assistant", "2026-11-18T10:00:05.000Z"),
+            message("b-user", RUN_B, "user", "2026-11-18T10:10:00.000Z"),
+            message("b-assistant", RUN_B, "assistant", "2026-11-18T10:10:05.000Z"),
+            message("a-resumed", RUN_A, "assistant", "2026-11-18T10:20:00.000Z"),
+            message("b-resumed", RUN_B, "assistant", "2026-11-18T10:21:00.000Z"),
+        ];
+        // 10:10:02 落在 run B 内部；run A 在 10:20 才恢复（非连续）。
+        const wrapper = mountList([anchor({ startedAt: "2026-11-18T10:10:02.000Z" })], {
+            messages,
+        });
+        expect(visibleOrder(wrapper)).toEqual([
+            "a-user",
+            "a-assistant",
+            "b-user",
+            "b-assistant",
+            "anchor:child-a",
+            "a-resumed",
+            "b-resumed",
+        ]);
+        expect(wrapper.findAll('[data-testid="run-header"]')).toHaveLength(2);
+    });
+
     it("keeps one anchor in place when the run turns terminal (N2: in-place update)", async () => {
         const wrapper = mountList([anchor({ status: "running" })]);
         expect(wrapper.findAll('[data-testid="run-anchor"]')).toHaveLength(1);

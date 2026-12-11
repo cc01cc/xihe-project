@@ -8,6 +8,7 @@ import { api, type ApiSessionMessage } from "../../../../composables/api";
 import { parseRawToParts } from "./useStreamParser.ts";
 import { mergeHistoryReasoning, mergeHistoryToolCalls } from "../components/jobSummaryToolCalls.ts";
 import { logger } from "../../../../lib/logger";
+import { MESSAGE_ONLY_NO_RECIPIENT_RECEIPT } from "./useChatSend.ts";
 import type {
     Message,
     SessionDerivedStateResponse,
@@ -306,6 +307,11 @@ export function useChatMessages(opts: {
             participantId: message.participantId ?? undefined,
             // PLAN-0665 M2 / V120：durable 投递语义随历史 DTO 回来；`null` 落成 undefined。
             delivery: message.delivery ?? undefined,
+            // A no-recipient send is durable but has no run and no delivery payload. That pair is
+            // the durable fact CP writes for a message-only turn, so no client-side memory is needed.
+            ...(!message.runId && !message.delivery && message.role.toLowerCase() === "user"
+                ? { sendReceipt: { kind: MESSAGE_ONLY_NO_RECIPIENT_RECEIPT } }
+                : {}),
             attachments: message.attachments?.map((attachment) => ({
                 id: attachment.fileId,
                 fileId: attachment.fileId,

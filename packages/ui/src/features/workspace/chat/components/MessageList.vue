@@ -37,7 +37,7 @@ import {
     recordHistoryPerf,
 } from "./messageListHistoryPerf";
 import {
-    mergeAnchors,
+    rowTimestamp,
     type MessageListRow as Row,
     type RunHeaderModel,
 } from "./messageListAnchors";
@@ -344,6 +344,39 @@ const failureByRunId = computed(() => {
  */
 const multiActor = computed(() => hasMultipleActors(props.messages));
 
+/**
+ * task-1 / D-1846：anchor 按 `startedAt` 落位时，如果命中缩进消息，要退到该 run 当前段的末尾，
+ * 不能切开组头与它的消息。同一 run 只渲一个 header，**非连续 run 的后段没有自己的 header**；
+ * 因此“组末尾”只在同 run 的连续消息处继续，遇到另一 run 的消息就停，否则会把 anchor 推到
+ * 后续 run 之后（实测：A 后段 10:20 恢复时，B 组内的 anchor 被吞到 B 后段之后）。
+ */
+function anchorInsertIndexFor(runRows: readonly Row[], startedAt: number): number {
+    const found = runRows.findIndex((row) => {
+        const timestamp = rowTimestamp(row);
+        return timestamp !== null && timestamp > startedAt;
+    });
+    const index = found === -1 ? runRows.length : found;
+    const row = runRows[index];
+    if (!row || row.type !== "message" || !row.indented) return index;
+    const runId = row.msg.runId;
+    if (!runId) return index;
+    let cursor = index;
+    while (cursor < runRows.length) {
+        const candidate = runRows[cursor];
+        if (!candidate) break;
+        if (candidate.type === "date") {
+            cursor += 1;
+            continue;
+        }
+        if (candidate.type === "message" && candidate.indented && candidate.msg.runId === runId) {
+            cursor += 1;
+            continue;
+        }
+        break;
+    }
+    return cursor;
+}
+
 const rows = computed<Row[]>(() => {
     const groupsById = runMessagesById.value;
     const collapseTerminal = groupsById.size > 1;
@@ -408,7 +441,22 @@ const rows = computed<Row[]>(() => {
         });
     }
     // task-1 / D-1846：anchor 与消息共用同一条时间线（不是末尾追加、不是独立区块）。
-    return mergeAnchors(result, props.anchors ?? [], Boolean(searchQuery.value));
+    if (searchQuery.value || (props.anchors ?? []).length === 0) return result;
+    const orderedAnchors = [...(props.anchors ?? [])].sort((left, right) => {
+        const byTime = Date.parse(left.startedAt) - Date.parse(right.startedAt);
+        return byTime === 0 ? left.key.localeCompare(right.key) : byTime;
+    });
+    const withAnchors = [...result];
+    for (const anchor of orderedAnchors) {
+        const startedAt = Date.parse(anchor.startedAt);
+        const anchorRow: Row = { type: "anchor", anchor, key: `anchor-${anchor.key}` };
+        if (!Number.isFinite(startedAt)) {
+            withAnchors.push(anchorRow);
+            continue;
+        }
+        withAnchors.splice(anchorInsertIndexFor(withAnchors, startedAt), 0, anchorRow);
+    }
+    return withAnchors;
 });
 
 /**

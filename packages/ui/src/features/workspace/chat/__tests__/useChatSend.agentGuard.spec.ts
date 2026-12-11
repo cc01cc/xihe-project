@@ -236,6 +236,59 @@ describe("useChatSend · task-1894 message-only receipt", () => {
         wrapper.unmount();
     });
 
+    it("restores the receipt on a later history read from the durable no-run/no-delivery fact", async () => {
+        const { useChatMessages } = await import("../composables/useChatMessages");
+        let history!: ReturnType<typeof useChatMessages>;
+        const Host = defineComponent({
+            setup() {
+                history = useChatMessages({
+                    sessionId: () => SESSION_ID,
+                    waitingOnByToolCallId: () => ({}),
+                    getDerivedState: () => null,
+                    loadWaitingOnProjection: async () => undefined,
+                });
+                return () => h("div");
+            },
+        });
+        const wrapper = mount(Host, { global: { plugins: [i18n] } });
+
+        const mapped = history.mapRawMessages([
+            {
+                id: "message-reload-receipt",
+                sessionId: SESSION_ID,
+                role: "user",
+                content: "plain message",
+                createdAt: "2026-12-02T00:00:00Z",
+                runId: null,
+                delivery: null,
+            },
+            {
+                id: "message-ordinary",
+                sessionId: SESSION_ID,
+                role: "user",
+                content: "ordinary",
+                createdAt: "2026-12-02T00:01:00Z",
+                runId: null,
+                delivery: { to: [], cc: [] },
+            },
+            {
+                id: "message-assistant",
+                sessionId: SESSION_ID,
+                role: "assistant",
+                content: "reply",
+                createdAt: "2026-12-02T00:02:00Z",
+                runId: null,
+                delivery: null,
+            },
+        ] as never);
+        expect((mapped[0] as MessageWithSendReceipt).sendReceipt?.kind ?? undefined).toBe(
+            MESSAGE_ONLY_NO_RECIPIENT_RECEIPT,
+        );
+        expect((mapped[1] as MessageWithSendReceipt).sendReceipt).toBeUndefined();
+        expect((mapped[2] as MessageWithSendReceipt).sendReceipt).toBeUndefined();
+        wrapper.unmount();
+    });
+
     it("does not mark a send whose server buckets contain a recipient", async () => {
         const { wrapper, sendApi } = mountReceiptHarness({
             messageId: "message-notified",

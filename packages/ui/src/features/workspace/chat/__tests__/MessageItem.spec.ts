@@ -881,7 +881,22 @@ describe("MessageItem delivery header (PLAN-0659 T1.3)", () => {
         );
         expect(wrapper.find('[data-testid="message-delivery-to"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="message-delivery-cc"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="message-delivery-cc-none"]').text()).toBe(
+            i18n.global.t("chat.delivery.ccNone"),
+        );
+        expect(wrapper.findAll('[data-testid="message-delivery-cc-none"]')).toHaveLength(1);
         expect(wrapper.get('[data-testid="message-delivery-mention"]').text()).toBe("@Member Two");
+        wrapper.unmount();
+    });
+
+    it("shows 无抄送 on a TO-only send instead of an empty chip", () => {
+        const wrapper = mountDelivery(
+            {},
+            { to: ["Owner One"], mentions: [], cc: [], unresolved: [] },
+        );
+        expect(wrapper.get('[data-testid="message-delivery-to"]').text()).toContain("Owner One");
+        expect(wrapper.find('[data-testid="message-delivery-cc"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="message-delivery-cc-none"]').text()).toBe("无抄送");
         wrapper.unmount();
     });
 

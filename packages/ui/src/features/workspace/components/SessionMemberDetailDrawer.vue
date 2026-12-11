@@ -71,6 +71,11 @@ const selectedKeys = ref<string[]>([]);
 const wakePolicy = ref<ParticipantWakePolicy>("MENTION");
 const respondPolicy = ref<ParticipantRespondPolicy>("WHEN_MENTIONED");
 const deliveryDefaults = ref<string[]>([]);
+/**
+ * Delivery defaults are changed only by an explicit member setting. A save that only tweaks
+ * wake/respond policy must not rewrite this participant's TO/CC flags as a side effect.
+ */
+const deliveryTouched = ref(false);
 
 const basePermission = computed(() => props.participant?.basePermission ?? []);
 const displayName = computed(() =>
@@ -120,6 +125,7 @@ function resetDraft(): void {
     wakePolicy.value = participant.wakePolicy;
     respondPolicy.value = participant.respondPolicy;
     deliveryDefaults.value = [...(participant.deliveryDefaults ?? [])];
+    deliveryTouched.value = false;
 }
 
 async function loadWorkspaceDefault(): Promise<void> {
@@ -170,6 +176,7 @@ function toggleDelivery(token: string, checked: boolean): void {
     if (checked) current.add(token);
     else current.delete(token);
     deliveryDefaults.value = DELIVERY_TOKENS.filter((item) => current.has(item));
+    deliveryTouched.value = true;
 }
 
 function permissionErrorMessage(cause: unknown): string {
@@ -193,7 +200,7 @@ async function save(): Promise<void> {
         await api.updateSessionParticipant(props.sessionId, participant.participantId, {
             wakePolicy: wakePolicy.value,
             respondPolicy: respondPolicy.value,
-            deliveryDefaults: deliveryDefaults.value,
+            ...(deliveryTouched.value ? { deliveryDefaults: deliveryDefaults.value } : {}),
             sessionPermission:
                 permissionMode.value === "inherit" ? null : effectivePermission.value,
         });
@@ -349,6 +356,7 @@ async function resetToWorkspaceDefault(): Promise<void> {
                                 type="checkbox"
                                 :checked="deliveryDefaults.includes(token)"
                                 :disabled="!canManage || saving"
+                                :data-testid="`session-member-delivery-${token}`"
                                 @change="
                                     toggleDelivery(
                                         token,
@@ -359,6 +367,12 @@ async function resetToWorkspaceDefault(): Promise<void> {
                             <span>{{ t(DELIVERY_LABEL_KEYS[token]) }}</span>
                         </label>
                     </div>
+                    <p
+                        class="text-muted-foreground"
+                        data-testid="session-member-delivery-scope-hint"
+                    >
+                        {{ t("sessionSettings.memberDeliveryScopeHint") }}
+                    </p>
                 </section>
 
                 <section

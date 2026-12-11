@@ -260,6 +260,22 @@ describe("RecipientField — 浮层与候选行（2026-11-04 composer 打磨）"
         expect(option.text()).not.toContain("GUARD");
     });
 
+    it("falls back to the member business word for an unknown future role token", async () => {
+        const wrapper = mountField({
+            candidates: [
+                {
+                    ...candidate("id-new-role", "新角色"),
+                    role: "PRIMARY",
+                } as unknown as SessionParticipantView,
+            ],
+        });
+        await wrapper.get('[data-testid="cc-input"]').setValue("新");
+
+        const option = wrapper.get('[data-testid="cc-option"]');
+        expect(option.find(".font-mono").text()).toBe("成员");
+        expect(option.text()).not.toContain("PRIMARY");
+    });
+
     it("无匹配候选时给空态提示（不静默）", async () => {
         const wrapper = mountField();
         await wrapper.get('[data-testid="cc-input"]').setValue("zzz");

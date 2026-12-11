@@ -18,6 +18,8 @@ export const messages = {
             memberDeliveryTo: "接收人",
             memberDeliveryCc: "抄送",
             memberDeliveryMentionOnly: "仅被 {'@'}",
+            memberDeliveryScopeHint:
+                "只对已有会话显式生效；新会话继承工作区默认，发送空接收人的消息不会改动这里。",
             memberPermissionTitle: "成员权限",
             memberPermissionSource: "生效来源：{source}",
             memberPermissionWorkspaceConfig: "去工作区配置",
@@ -350,6 +352,8 @@ export const messages = {
             memberDeliveryTo: "Recipient",
             memberDeliveryCc: "Cc",
             memberDeliveryMentionOnly: "Mention only",
+            memberDeliveryScopeHint:
+                "Applies only to this session when set explicitly. New sessions inherit the workspace default, and a send with no recipient never changes this value.",
             memberPermissionTitle: "Member permissions",
             memberPermissionSource: "Effective source: {source}",
             memberPermissionWorkspaceConfig: "Open workspace configuration",

@@ -196,6 +196,12 @@ export const shardMessages = {
         defaultParticipantsRoleAgent: "智能体",
         defaultParticipantsRoleHuman: "成员",
         defaultParticipantsRoleGuard: "内置",
+        defaultParticipantsRoleHint: "会话内身份",
+        defaultParticipantsGuardNoTo: "内置审核角色不能作为默认接收人",
+        defaultParticipantsStateOverride: "已设置 {count} 位默认参与者（覆盖工作区/实例默认）。",
+        defaultParticipantsStateInherited: "未配置：新会话继承工作区/实例的默认参与者。",
+        defaultParticipantsStateExplicitEmpty: "已显式设为空：新会话不预置默认参与者。",
+        defaultParticipantsInheritedNote: "保存任意参与者后才会写入本层覆盖。",
         defaultParticipantsDirectoryFailed: "工作区成员读取失败；现有配置仍可保留和编辑。",
         defaultParticipantsInvalidJson: "当前值不是参与者数组；请修正原文后再使用可视化编辑。",
         defaultParticipantsDelivery: {
@@ -465,6 +471,15 @@ export const shardMessages = {
         defaultParticipantsRoleAgent: "Agent",
         defaultParticipantsRoleHuman: "Member",
         defaultParticipantsRoleGuard: "Built-in",
+        defaultParticipantsRoleHint: "Session role",
+        defaultParticipantsGuardNoTo: "A built-in reviewer cannot be a default recipient",
+        defaultParticipantsStateOverride:
+            "{count} default participant(s) set; this overrides the workspace/instance default.",
+        defaultParticipantsStateInherited:
+            "Not configured: new sessions inherit the workspace/instance defaults.",
+        defaultParticipantsStateExplicitEmpty:
+            "Explicitly empty: new sessions start without preset participants.",
+        defaultParticipantsInheritedNote: "A workspace override is written only after adding a participant.",
         defaultParticipantsDirectoryFailed:
             "Could not load workspace members. Existing configuration is still editable.",
         defaultParticipantsInvalidJson:

@@ -545,6 +545,12 @@ onUnmounted(() => {
                         t("chat.delivery.cc", { names: deliveryCcNames })
                     }}</span>
                 </template>
+                <span
+                    v-else
+                    class="text-muted-foreground/70"
+                    data-testid="message-delivery-cc-none"
+                    >{{ t("chat.delivery.ccNone") }}</span
+                >
             </div>
             <!--
                 PLAN-0631 D31-09: identity row, reusing the shipped-but-unused MessageHeader.

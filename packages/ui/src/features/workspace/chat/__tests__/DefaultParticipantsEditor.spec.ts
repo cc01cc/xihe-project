@@ -117,11 +117,72 @@ describe("defaultParticipants friendly editor", () => {
         expect(editor.text()).toContain("智能体");
         expect(editor.text()).toContain("接收人");
         expect(editor.text()).toContain("已有会话");
-        expect(editor.text()).toContain("覆盖");
-        expect(editor.text()).toContain("继承");
+        expect(editor.text()).toContain("已设置 1 位默认参与者");
         expect(editor.text()).not.toContain("MEMBER");
         expect(wrapper.find('[data-testid="' + EDITOR + '-cc-0"]').exists()).toBe(true);
         expect(wrapper.find(`[data-testid="${EDITOR}-mention_only-0"]`).exists()).toBe(true);
+    });
+
+    it("distinguishes an absent workspace override from an explicit empty array", async () => {
+        const inherited = mountPanel({});
+        await flushPromises();
+        const inheritedState = inherited.get('[data-testid="default-participants-current-state"]');
+        expect(inheritedState.text()).toContain("继承");
+        expect(inheritedState.text()).not.toContain("defaultParticipantsState");
+        expect(inherited.get(`[data-testid="${EDITOR}"]`).attributes("data-override")).toBe(
+            "inherited",
+        );
+        inherited.unmount();
+
+        const explicit = mountPanel({ defaultParticipants: "[]" });
+        await flushPromises();
+        const explicitState = explicit.get('[data-testid="default-participants-current-state"]');
+        expect(explicitState.text()).toContain("已显式设为空");
+        expect(explicitState.text()).not.toContain("defaultParticipantsState");
+        expect(explicit.get(`[data-testid="${EDITOR}"]`).attributes("data-override")).toBe("set");
+        explicit.unmount();
+    });
+
+    it("upgrades the generated json field to the friendly editor without touching the catalog", async () => {
+        const wrapper = mountPanel({
+            defaultParticipants: JSON.stringify([
+                { principalKind: "AGENT", principalId: AGENT_ID, deliveryDefaults: ["to"] },
+            ]),
+        });
+        await flushPromises();
+        const ugly = await import("../../../../lib/configSchemaCatalog");
+        expect(
+            ugly.CONFIG_SCHEMA_CATALOG["agent-config"]?.find(
+                (field) => field.key === "defaultParticipants",
+            )?.type,
+        ).toBe("json");
+        expect(wrapper.find(`[data-testid="${EDITOR}"]`).exists()).toBe(true);
+        expect(
+            wrapper.find('[data-testid="config-json-agent-config-defaultParticipants"]').exists(),
+        ).toBe(false);
+        wrapper.unmount();
+    });
+
+    it("shows the business role first and keeps the GUARD word as a secondary hint", async () => {
+        const wrapper = mountPanel({
+            defaultParticipants: JSON.stringify([
+                {
+                    principalKind: "AGENT",
+                    principalId: AGENT_ID,
+                    role: "GUARD",
+                    deliveryDefaults: ["cc"],
+                },
+            ]),
+        });
+        await flushPromises();
+        const row = wrapper.get(`[data-testid="${EDITOR}-row-0"]`);
+        expect(row.text()).toContain("智能体");
+        expect(row.get(`[data-testid="${EDITOR}-role-hint-0"]`).text()).toBe("内置");
+        expect(row.find(`[data-testid="${EDITOR}-to-0"]`).attributes("disabled")).toBeDefined();
+        await wrapper.get(`[data-testid="${EDITOR}-to-0"]`).setValue(true);
+        const body = await save(wrapper);
+        const saved = JSON.parse(body.defaultParticipants) as Array<Record<string, unknown>>;
+        expect(saved[0]?.deliveryDefaults).toEqual(["cc"]);
     });
 
     it("writes delivery token changes back without dropping unrelated payload fields", async () => {

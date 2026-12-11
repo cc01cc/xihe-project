@@ -106,7 +106,6 @@ describe("SessionMemberDetailDrawer (task-1688)", () => {
             {
                 wakePolicy: "MENTION",
                 respondPolicy: "WHEN_MENTIONED",
-                deliveryDefaults: [],
                 sessionPermission: [{ actionClass: "action:read", resource: "*" }],
             },
         );
@@ -148,6 +147,45 @@ describe("SessionMemberDetailDrawer (task-1688)", () => {
             participant.participantId,
             expect.objectContaining({ sessionPermission: null }),
         );
+    });
+
+    /**
+     * 默认收件人只在用户显式勾选时写回。调一下唤醒策略就顺手提交 `deliveryDefaults: []`
+     * 等于把会话默认 TO 静默清掉，而用户根本没动那一栏。
+     */
+    it("does not rewrite delivery defaults unless the user changed them", async () => {
+        const wrapper = mountDrawer();
+        await flushPromises();
+
+        const callsBefore = updateSessionParticipant.mock.calls.length;
+        await wrapper.get('[data-testid="session-member-detail-save"]').trigger("click");
+        await flushPromises();
+        expect(updateSessionParticipant.mock.calls.length).toBe(callsBefore + 1);
+        const body = updateSessionParticipant.mock.calls.at(-1)?.[2] as Record<string, unknown>;
+        expect(body).not.toHaveProperty("deliveryDefaults");
+        wrapper.unmount();
+    });
+
+    it("sends the new delivery set after an explicit checkbox change", async () => {
+        const wrapper = mountDrawer();
+        await flushPromises();
+
+        await wrapper.get('[data-testid="session-member-delivery-to"]').setValue(true);
+        await wrapper.get('[data-testid="session-member-detail-save"]').trigger("click");
+        await flushPromises();
+        const body = updateSessionParticipant.mock.calls.at(-1)?.[2] as Record<string, unknown>;
+        expect(body.deliveryDefaults).toEqual(["to"]);
+        wrapper.unmount();
+    });
+
+    it("shows workspace inheritance and the explicit-set boundary on the member surface", async () => {
+        const wrapper = mountDrawer();
+        await flushPromises();
+
+        const hint = wrapper.get('[data-testid="session-member-delivery-scope-hint"]');
+        expect(hint.text()).toContain("新会话继承工作区默认");
+        expect(hint.text()).toContain("不会改动");
+        wrapper.unmount();
     });
 
     it("resets the session permission to the workspace default explicitly", async () => {

@@ -30,6 +30,7 @@ export const shardMessages = {
         delivery: {
             to: "接收人 → {name}",
             cc: "抄送 → {names}",
+            ccNone: "无抄送",
             failureTarget: "目标 {name}",
             // vue-i18n 里 `@` 是 link 语法修饰符，字面量必须用 `{'@'}` 转义。
             mentioned: "被 {'@'}：{name}",
@@ -66,6 +67,7 @@ export const shardMessages = {
         delivery: {
             to: "Recipient → {name}",
             cc: "Cc → {names}",
+            ccNone: "No cc",
             failureTarget: "Target {name}",
             // task-66①: raw @tokens the roster could not resolve (untrusted text; plain-text
             // render, never id-matched).

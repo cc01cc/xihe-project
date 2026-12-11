@@ -53,7 +53,10 @@ const ROLE_LABEL_KEYS: Record<SessionParticipantRole, string> = {
 };
 
 function roleLabel(role: SessionParticipantRole): string {
-    return t(ROLE_LABEL_KEYS[role]);
+    // A future CP role value must not leak into the candidate row as a raw token; fall back to the
+    // generic member word and leave the raw value to the folded technical surface.
+    const key = ROLE_LABEL_KEYS[role];
+    return key ? t(key) : t("chat.input.recipientRoleMember");
 }
 
 const query = ref("");
