@@ -34,52 +34,9 @@
 
 ## 门（Gates）
 
-- 任务卡记录、窗口、lane、lock、queue、gate、ledger 用 one 根 `onekit a03 <domain>`；旧 `internal/A03-xihe/scripts/*.mjs` 已退役，需要时从 git 历史找回。
-- 门清单唯一源 `packages/devkit-core/gates.registry.json`；逐门命令用 `xhkit gate list --json`。门数、聚合关系、档位与 report-only 名单见下方生成块，**不在正文抄写**。
-<!-- gate-ledger:begin -->
-> **本块由 `node scripts/gen-gate-ledger.mjs --write` 生成，勿手改。** 机器可导出的门事实只在这里出现一次；块外只写人类判断。
-
-**注册门 19 条**（源 `packages/devkit-core/gates.registry.json`；逐门命令见 `xhkit gate list --json`）。
-
-| 入口 | 覆盖门 | 说明 |
-|---|---|---|
-| `mise run lint` | lint:ui / lint:agent / lint:cp / lint:runtime / lint:scripts | 语言与类型门 |
-| `mise run validate` | 14 条注册门（`gate run --all`） | `aggregate:false` 的 5 条不参与 |
-| 不进 validate | `check:docs` / `check:ui-hygiene` / `lint:e2e` / `check:arch-ci` / `check:api-types-drift` | 逐条卡面判据才跑 |
-
-**聚合器子门**（并入父门，不可用 `xhkit gate run <子门名>` 单跑）：
-
-| 父门 | 子门 | 档 |
-|---|---|---|
-| `check:docs` | `api-docs` | enforce |
-| `check:docs` | `doc-links` | enforce |
-| `check:docs` | `md-tables` | enforce |
-| `check:docs` | `md-emphasis` | enforce |
-| `check:docs` | `terms` | enforce |
-| `check:docs` | `md-width` | enforce |
-| `check:docs` | `doc-count-claims` | enforce |
-| `check:ui-hygiene` | `ui-hygiene-chain` | enforce（扫描） |
-| `check:ui-hygiene` | `ui-copy` | enforce（扫描） |
-| `check:ui-hygiene` | `i18n-scan` | enforce（扫描） |
-| `check:ui-hygiene` | `a11y-name-snapshot` | enforce（扫描） |
-| `check:ui-hygiene` | `atom-evaluated` | enforce（扫描） |
-| `lint:e2e` | `timeout-budget` | enforce |
-| `lint:e2e` | `block-comments` | enforce |
-| `lint:e2e` | `fixture-diagnostics` | enforce |
-| `lint:e2e` | `spec-lane` | enforce |
-| `lint:e2e` | `e2e-evidence-path` | enforce |
-| `lint:e2e` | `e2e-agent-names` | enforce |
-| `lint:e2e` | `visual-await` | enforce |
-| `check:arch-ci` | `commit-msg` | enforce |
-| `check:arch-ci` | `spring-ctor` | enforce |
-| `check:arch-ci` | `spawn-hide` | enforce |
-| `check:arch-ci` | `test-budget` | enforce |
-| `check:arch-ci` | `agent-import-boundary` | enforce |
-| `check:arch-ci` | `deps-cooldown` | report-only |
-| `check:arch-ci` | `swallowed-error` | report-only |
-
-**report-only 子门**（默认 exit 0，仅 `--enforce` 阻断）：`deps-cooldown` / `swallowed-error`。
-<!-- gate-ledger:end -->
+- 任务卡、决策、里程碑、门与 lock 用 one 根 `onekit a03 <domain>`。
+- 旧 `internal/A03-xihe/scripts/*.mjs` 已退役，需要时从 git 历史找回。
+- 门清单唯一源 `packages/devkit-core/gates.registry.json`；门数、聚合关系、档位与 report-only 名单用 `xhkit gate list --json` 现查，**不在规则文件里抄写**。
 - `validate` 是 keep-going 聚合器；门段并行、test 串行。
 - `check:openapi` 已集成 Redocly lint（errors-only、基线 0）、模块化源 `spec/protocol/http/src/` bundle 一致性校验与 SSE schema 同步校验。
 - `config-schema` 与 `migration-immutability` 默认阻断；后者只能成对关门。
