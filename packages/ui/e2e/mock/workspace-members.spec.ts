@@ -1,6 +1,5 @@
 import { DEFAULT_MOCK_ALLOW, expect, test } from "./helpers/mock-test";
 import { setupMockAuth } from "./helpers/auth";
-import { selectByTestId } from "../helpers/select";
 import type { Page } from "@playwright/test";
 import { formatWarmUp, warmUpViteDeps } from "./helpers/vite-deps";
 
@@ -333,7 +332,7 @@ test.describe("PLAN-0565 workspace members page", () => {
 
         // Add by username (ruling #7) — the list reloads with the new row.
         await page.getByTestId("ws-members-add-input").fill("newmember");
-        await selectByTestId(page, "ws-members-add-role", "VIEWER");
+        // task-2258: the role chooser was removed; the server assigns the default role.
         await page.getByTestId("ws-members-add-btn").click();
         await expect(page.getByTestId("ws-members-row")).toHaveCount(3);
         await expect(page.getByTestId("workspace-members-list")).toContainText("newmember");

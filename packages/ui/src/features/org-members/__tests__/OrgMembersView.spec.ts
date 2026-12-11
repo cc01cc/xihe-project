@@ -440,7 +440,7 @@ describe("OrgMembersView 404 ⇔ 403 双文案（卡面 ②：不许混用）", 
         wrapper.unmount();
     });
 
-    it("403 FORBIDDEN（缺原子）⇒ 「缺少读取权限」并点名 READ_ORG_UNIT_MEMBERS，不出现 404 文案", async () => {
+    it("403 FORBIDDEN（缺原子）⇒ 「缺少读取权限」并说明缺的是组织单元成员读取权限，不出现 404 文案", async () => {
         mockFetch((url) => {
             if (url.pathname.endsWith("/org-units") && !url.searchParams.get("parentId")) {
                 return { status: 200, body: { nodes: [ROOT] } };
@@ -458,7 +458,7 @@ describe("OrgMembersView 404 ⇔ 403 双文案（卡面 ②：不许混用）", 
 
         const error = wrapper.get('[data-testid="org-member-error"]');
         expect(error.text()).toContain("缺少读取权限");
-        expect(error.text()).toContain("READ_ORG_UNIT_MEMBERS");
+        expect(error.text()).toContain("查看组织单元成员权限");
         expect(error.text()).not.toContain("无法查看组织单元");
         wrapper.unmount();
     });

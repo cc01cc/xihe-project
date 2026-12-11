@@ -21,6 +21,7 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
 beforeEach(() => {
     setActivePinia(createPinia());
     localStorage.clear();
+    sessionStorage.clear();
 });
 
 describe("useChatStore", () => {
@@ -665,7 +666,7 @@ describe("useChatStore", () => {
 
     it("clearAllData clears auth-only localStorage keys and resets in-memory messages", () => {
         localStorage.setItem("xihe-token", "abc");
-        localStorage.setItem("xihe-workspace", JSON.stringify({ id: "ws-1" }));
+        sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: "ws-1" }));
         const store = useChatStore();
         store.addMessage("s1", {
             id: "m1",

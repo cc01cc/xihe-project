@@ -258,7 +258,7 @@ describe("AgentPrincipalGovernanceSummary（task-1986）", () => {
         await flushPromises();
 
         expect(wrapper.get('[data-testid="agent-governance-decisions-empty"]').text()).toContain(
-            "没有可展示的代决记录",
+            "没有可展示的代理决策记录",
         );
     });
 

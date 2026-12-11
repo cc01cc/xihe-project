@@ -368,7 +368,9 @@ describe("SessionContextPanel (PLAN-0626 M2)", () => {
             expect(text).toContain("Command path scope");
             expect(text).toContain("Write protection outside the workspace");
             expect(text).toContain("Network scope");
-            expect(text).toContain("CP atoms / authorization / workspace capability checks");
+            expect(text).toContain(
+                "Server-side permission atoms, authorization, and workspace capability checks",
+            );
             expect(text).toContain("Credential leases");
             expect(text).toContain("Audit, approval, timeout, and cancellation");
             expect(text).toContain("Tool entry rejection");

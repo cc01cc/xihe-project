@@ -32,6 +32,11 @@ const i18n = createI18n({
     locale: "zh",
     messages: {
         zh: {
+            // RunGroupHeader's audit action reads this key; the fixture used to omit it and the
+            // checked-mount hook then reported a bare key before any assertion ran.
+            auditPanels: {
+                sessionTitle: "审计",
+            },
             workspace: { participantUnknownName: "未知用户" },
             chat: {
                 searchMessages: "Search messages",

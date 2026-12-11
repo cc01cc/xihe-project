@@ -67,7 +67,7 @@ beforeEach(() => {
     localStorage.setItem("xihe-token", "test-token");
     // 故意不带 capabilities：这就是受影响的「capabilities 缺失」主体。
     localStorage.setItem("xihe-user", JSON.stringify({ id: "u1", email: "owner@xihe.local" }));
-    localStorage.setItem("xihe-workspace", JSON.stringify({ id: WORKSPACE_ID, name: "Workspace" }));
+    sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: WORKSPACE_ID, name: "Workspace" }));
 });
 
 afterEach(() => {

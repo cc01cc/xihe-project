@@ -39,7 +39,7 @@ describe("技能三层 tab（T2b.3）", () => {
     it("三层都在，且文案写清「我的 / 本工作区 / 全平台」", () => {
         const wrapper = mountTabs();
         const tabs = wrapper.findAll("[role='tab']");
-        expect(tabs.map((tab) => tab.text())).toEqual(["我的技能", "本工作区技能", "全平台技能"]);
+        expect(tabs.map((tab) => tab.text())).toEqual(["我的", "本工作区", "全平台"]);
     });
 
     it("点「我的技能」与「全平台技能」各发一次 select（层值随事件走）", async () => {

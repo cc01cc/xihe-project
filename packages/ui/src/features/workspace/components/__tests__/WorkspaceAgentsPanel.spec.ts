@@ -1101,7 +1101,7 @@ describe("WorkspaceAgentsPanel PLAN-0629 read-only memory", () => {
         await flushPromises();
 
         expect(wrapper.get('[data-testid="agent-memory-empty"]').text()).toBe(
-            "该主体暂无记忆（记忆写入需 MEMORY_WRITE 授权）",
+            "该主体暂无记忆（记忆写入需记忆写入权限授权）",
         );
         expect(wrapper.find('[data-testid="agent-memory-list"]').exists()).toBe(false);
     });

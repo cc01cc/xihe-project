@@ -420,8 +420,9 @@ describe("DataControlsView snapshot retention (PLAN-0328 M3)", () => {
         vi.clearAllMocks();
         localStorage.clear();
         sessionStorage.clear();
+        setActivePinia(createPinia());
         localStorage.setItem("xihe-token", "test-token");
-        localStorage.setItem(
+        sessionStorage.setItem(
             "xihe-workspace",
             JSON.stringify({ id: WORKSPACE_ID, name: "Workspace" }),
         );
@@ -497,7 +498,7 @@ describe("DataControlsView snapshot retention (PLAN-0328 M3)", () => {
     });
 
     it("shows the no-workspace state and disables cleanup without a workspace context", async () => {
-        localStorage.removeItem("xihe-workspace");
+        sessionStorage.removeItem("xihe-workspace");
         const { default: DataControlsView } = await import("../DataControlsView.vue"),
             wrapper = mount(DataControlsView, { global: { plugins: [createI18nInstance()] } });
         await flushPromises();
@@ -667,8 +668,9 @@ describe("DataControlsView checkpoint constants stay unguarded (task-75)", () =>
         vi.clearAllMocks();
         localStorage.clear();
         sessionStorage.clear();
+        setActivePinia(createPinia());
         localStorage.setItem("xihe-token", "test-token");
-        localStorage.setItem(
+        sessionStorage.setItem(
             "xihe-workspace",
             JSON.stringify({ id: WORKSPACE_ID, name: "Workspace" }),
         );

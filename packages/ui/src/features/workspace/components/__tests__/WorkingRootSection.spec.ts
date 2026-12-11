@@ -257,7 +257,7 @@ describe("WorkingRootSection (task-2091)", () => {
         await flushPromises();
 
         expect(wrapper.get('[data-testid="working-root-blocked"]').text()).toContain(
-            "default working root was deleted",
+            "default working directory was deleted or is unavailable",
         );
         expect(
             wrapper.get(`[data-testid="working-root-use-${ROOT_A.id}"]`).attributes("disabled"),

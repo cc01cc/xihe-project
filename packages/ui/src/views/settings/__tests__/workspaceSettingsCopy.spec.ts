@@ -12,7 +12,7 @@ describe("workspace settings resource copy (task-1852)", () => {
     it("describes the current IA instead of promising every resource lives in Resources", () => {
         const zh = settingsDescription("zh-Hans");
 
-        expect(zh).toContain("配置按 实例 / 工作区默认 / 个人 分层");
+        expect(zh).toContain("配置按实例 / 工作区默认 / 个人分层");
         expect(zh).toContain("MCP 开关和技能在本页页签中维护");
         expect(zh).toContain("凭据在资源区（「资源」页）");
         expect(zh).toContain("知识库暂不可用");

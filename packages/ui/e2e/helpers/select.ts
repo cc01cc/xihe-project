@@ -32,10 +32,6 @@ export const SELECT_LABEL_KEYS: Record<string, Record<string, string>> = {
     },
     "settings-audit-status": { failed: "settings.auditStatusLabels.failed" },
     "settings-audit-type": { chat_run: "settings.auditTypeChatRun" },
-    "ws-members-add-role": {
-        EDITOR: "workspace.membersRoleEditor",
-        VIEWER: "workspace.membersRoleViewer",
-    },
     "workspace-execution-mode": {
         "windows-mxc": "workspace.environmentExecutionMode.windowsMxc",
         "windows-host": "workspace.executionModeHost",

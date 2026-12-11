@@ -533,7 +533,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         expect(q('[data-testid="apd-hooks-scope-actions"]').textContent).toContain("当前主体");
         expect(q('[data-testid="apd-hooks-scope-actions"]').textContent).toContain("ADVISE");
         expect(q('[data-testid="apd-hooks-decide-excluded"]').textContent).toContain(
-            "DECIDE_ON_BEHALF",
+            "不包含代理决策权限",
         );
 
         await click("apd-hooks-guard-optin");
@@ -900,7 +900,7 @@ describe("AgentPrincipalDetailDrawer", () => {
 
         const diagnostic = q('[data-testid="apd-model-diagnostic"]');
         expect(diagnostic.dataset.state).toBe("ambiguous");
-        expect(diagnostic.textContent).toContain("PROVIDER_CONNECTION_AMBIGUOUS");
+        expect(diagnostic.textContent).toContain("2 条可用连接会产生歧义");
         expect(diagnostic.textContent).toContain("2");
         expect(diagnostic.textContent).toContain("新建会话仍可完成");
         expect(diagnostic.textContent).not.toContain("新建会话会失败");

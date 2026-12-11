@@ -2669,11 +2669,18 @@ function openapiRequired(schema: string): string[] {
     const afterMarker = start + marker.length;
     const next = text.slice(afterMarker).search(/\n    [A-Z][A-Za-z0-9]*:/);
     const block = next < 0 ? text.slice(start) : text.slice(start, afterMarker + next);
-    const required = block.match(/required:\s*\[([^\]]*)\]/);
-    if (!required) throw new Error(`openapi schema ${schema} has no required list`);
-    return required[1]
-        .split(",")
-        .map((name) => name.trim())
+    const inline = block.match(/required:\s*\[([^\]]*)\]/);
+    if (inline) {
+        return inline[1]
+            .split(",")
+            .map((name) => name.trim())
+            .filter(Boolean);
+    }
+    const blockList = block.match(/required:\s*\n((?:\s{6,}-\s+\w+\n?)+)/);
+    if (!blockList) throw new Error(`openapi schema ${schema} has no required list`);
+    return blockList[1]
+        .split("\n")
+        .map((line) => line.replace(/^\s*-\s+/, "").trim())
         .filter(Boolean);
 }
 
@@ -2692,6 +2699,10 @@ describe("OpenAPI Session contract guard (PLAN-0668 M2)", () => {
                             title: "contract guard",
                             workspaceId: WORKSPACE_ID,
                             archived: false,
+                            ownerUserId: "owner-user",
+                            workingRootId: null,
+                            effectiveWorkingRootId: null,
+                            workingRootSource: null,
                             agentPrincipalId: null,
                             isolation: "workspace",
                             kind: null,

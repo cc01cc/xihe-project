@@ -146,7 +146,7 @@ describe("AgentPrincipalDetailDrawer · 执行权限（task-994）", () => {
         expect(sw.disabled).toBe(true);
         // 「还不知道/没权限」必须能读出来；把原因藏起来会让用户以为坏了。
         expect(maybe('[data-testid="apd-exec-denied"]')).not.toBeNull();
-        expect(document.body.textContent).toContain("MANAGE_AGENT_PRINCIPALS");
+        expect(document.body.textContent).toContain("需要管理智能体权限才能修改执行权限");
     });
 
     it("有权限且未绑定时，开启调用实例档 bind（workspaceId=null）", async () => {

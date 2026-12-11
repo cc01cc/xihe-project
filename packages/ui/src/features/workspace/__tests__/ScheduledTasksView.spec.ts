@@ -61,7 +61,7 @@ const mockedApi = vi.mocked(api, true);
 function setPrincipal(user: { id: string; name?: string; email: string; role?: string }) {
     localStorage.setItem("xihe-token", "mock-token");
     localStorage.setItem("xihe-user", JSON.stringify(user));
-    localStorage.setItem("xihe-workspace", JSON.stringify({ id: "ws-1", name: "Workspace" }));
+    sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: "ws-1", name: "Workspace" }));
 }
 
 function task(overrides: Partial<ScheduledTask> = {}): ScheduledTask {
@@ -106,6 +106,7 @@ async function mountView(): Promise<VueWrapper> {
 beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
     setPrincipal({ id: "user-1", email: "alice@example.com", name: "Alice" });
     setActivePinia(createPinia());
     mockedApi.listScheduledTasks.mockResolvedValue(listPage([]) as never);
@@ -414,7 +415,7 @@ describe("ScheduledTasksView disposition", () => {
             rerun = wrapper.get('[data-testid="scheduled-task-rerun-row"]');
 
         expect(rerun.attributes("disabled")).toBeDefined();
-        expect(rerun.attributes("title")).toContain("MANAGE_SCHEDULED_TASK");
+        expect(rerun.attributes("title")).toContain("定时任务管理权限");
         expect(
             wrapper.get('[data-testid="scheduled-task-remove-row"]').attributes("disabled"),
         ).toBeDefined();

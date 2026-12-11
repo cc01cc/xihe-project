@@ -288,7 +288,7 @@ describe("InstanceAgentSkillsDialog（task-402 实例档）", () => {
         await flushPromises();
         q("instance-agent-skills-bind")!.click();
         await flushPromises();
-        expect(q("instance-agent-skills-error")!.textContent).toContain("MANAGE_AGENT_PRINCIPALS");
+        expect(q("instance-agent-skills-error")!.textContent).toContain("管理智能体权限");
 
         bindAgentSkill.mockRejectedValue(
             new ApiError({ code: "SKILL_NOT_FOUND", detail: "Skill not found", status: 404 }),

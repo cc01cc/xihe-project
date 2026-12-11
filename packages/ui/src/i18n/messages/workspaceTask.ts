@@ -70,7 +70,7 @@ export const messages = {
             executions: "Executions",
             noExecutions: "No execution links yet",
             session: "Session",
-            run: "Run",
+            run: "Turn",
             agent: "Agent",
             retired: "Retired",
             retireExecution: "Retire execution link",

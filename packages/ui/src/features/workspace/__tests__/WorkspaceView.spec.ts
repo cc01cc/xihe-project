@@ -111,6 +111,11 @@ const i18n = createI18n({
     locale: "en",
     messages: {
         en: {
+            // RunGroupHeader's audit action reads this key; the fixture used to omit it and the
+            // checked-mount hook then reported a bare key for every test in this file.
+            auditPanels: {
+                sessionTitle: globalCopy("auditPanels.sessionTitle"),
+            },
             common: {
                 files: globalCopy("common.files"),
                 openChat: globalCopy("common.openChat"),
@@ -439,11 +444,12 @@ async function withWideViewport(run: () => Promise<void>): Promise<void> {
 
 beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     clearAllTabWorkspaceViews();
     __resetWorkspaceRuntimeLayoutForTests();
     localStorage.setItem("xihe-token", "mock-token");
     localStorage.setItem("xihe-user", JSON.stringify({ id: "user-1", email: "test@xihe.local" }));
-    localStorage.setItem(
+    sessionStorage.setItem(
         "xihe-workspace",
         JSON.stringify({ id: "workspace-1", name: "Mock Workspace", ownerId: "user-1" }),
     );

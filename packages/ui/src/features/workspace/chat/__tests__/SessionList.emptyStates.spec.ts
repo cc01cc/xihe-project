@@ -137,7 +137,7 @@ beforeEach(() => {
 
 describe("左栏工作区分组（task-352）", () => {
     it("loading 态：请求挂起时 loading 可见，empty/error 不可见且行数为 0", async () => {
-        seedWorkspace("ws-a");
+        seedWorkspace(null);
         getSessions.mockResolvedValue({ sessions: [], workspace: null });
         listWorkspaces.mockReturnValue(new Promise<unknown[]>(() => {}));
 
@@ -156,8 +156,8 @@ describe("左栏工作区分组（task-352）", () => {
         expect(wrapper.findAll('[data-testid="session-item"]')).toHaveLength(0);
     });
 
-    it("error 态：请求失败时 error 可见、含重试按钮、empty/loading 不可见且行数为 0", async () => {
-        seedWorkspace("ws-a");
+    it("error 态（无当前工作区）：请求失败时 error 可见、含重试按钮、empty/loading 不可见且行数为 0", async () => {
+        seedWorkspace(null);
         getSessions.mockResolvedValue({ sessions: [], workspace: null });
         listWorkspaces.mockRejectedValueOnce(new Error("workspace list failed"));
 
@@ -182,6 +182,20 @@ describe("左栏工作区分组（task-352）", () => {
 
         expect(wrapper.find('[data-testid="sidebar-groups-error"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="sidebar-groups-loading"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="sidebar-workspace-group-ws-a"]').exists()).toBe(true);
+    });
+
+    it("warning 态（有当前工作区）：请求失败时保留当前分组并给出可重试 warning，而不是整栏 error", async () => {
+        seedWorkspace("ws-a");
+        getSessions.mockResolvedValue({ sessions: [], workspace: null });
+        listWorkspaces.mockRejectedValueOnce(new Error("workspace list failed"));
+
+        const wrapper = mountGroups();
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="sidebar-groups-error"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="sidebar-groups-warning"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="sidebar-groups-warning-retry"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="sidebar-workspace-group-ws-a"]').exists()).toBe(true);
     });
 

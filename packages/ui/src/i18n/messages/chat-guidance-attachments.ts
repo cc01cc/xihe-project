@@ -68,6 +68,6 @@ export const shardMessages = {
         copy: "Copy",
         copied: "Copied",
         apply: "Apply",
-        run: "Run",
+        run: "Turn",
     },
 };

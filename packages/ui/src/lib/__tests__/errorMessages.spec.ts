@@ -154,15 +154,15 @@ describe("mappedErrorCopy", () => {
 describe("humanizeErrorCode", () => {
     it("maps runtime unavailable to human copy without assuming Docker", () => {
         const runtimeCopy = humanizeErrorCode("RUNTIME_UNAVAILABLE");
-        expect(runtimeCopy).toContain("运行时未就绪");
+        expect(runtimeCopy).toContain("执行服务未就绪");
         expect(runtimeCopy).not.toContain("Docker");
-        expect(humanizeErrorCode("RUNTIME_ERROR")).toContain("运行时未就绪");
+        expect(humanizeErrorCode("RUNTIME_ERROR")).toContain("执行服务未就绪");
         expect(humanizeErrorCode("MCP_STREAM_UNAVAILABLE")).toContain("Docker");
     });
 
     it("separates an unknown tool from dependency unavailability", () => {
         expect(humanizeErrorCode("UNKNOWN_TOOL")).toContain("工具不存在");
-        expect(humanizeErrorCode("UNKNOWN_TOOL")).not.toContain("运行时");
+        expect(humanizeErrorCode("UNKNOWN_TOOL")).not.toContain("执行服务");
         expect(humanizeErrorCode("AGENT_UNAVAILABLE")).toContain("Agent");
     });
 
@@ -174,7 +174,7 @@ describe("humanizeErrorCode", () => {
     it("keeps unknown codes visible", () => {
         expect(humanizeErrorCode("SOMETHING", "boom")).toContain("SOMETHING");
         expect(chatErrorToastText("RUNTIME_ERROR")).toContain("RUNTIME_ERROR");
-        expect(chatErrorToastText("RUNTIME_ERROR")).toContain("运行时");
+        expect(chatErrorToastText("RUNTIME_ERROR")).toContain("执行服务");
     });
 
     it("maps the CP codes whose English detail was removed (PLAN-0706)", () => {
@@ -223,7 +223,7 @@ describe("humanizeErrorCode", () => {
             CAPABILITY_UNAVAILABLE: "能力当前不可用",
             PROCESS_TIMEOUT: "进程执行超时",
             PROCESS_CANCELLED: "进程已取消",
-            JOB_BACKEND_LAUNCH_PENDING: "尚未提供 Job 启动器",
+            JOB_BACKEND_LAUNCH_PENDING: "尚未提供任务启动器",
             UNMAPPED_ERROR: "未映射具体错误",
         };
 

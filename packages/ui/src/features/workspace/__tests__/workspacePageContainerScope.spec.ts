@@ -203,7 +203,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     localStorage.setItem("xihe-token", "test-token");
     localStorage.setItem("xihe-user", JSON.stringify({ id: "u1" }));
-    localStorage.setItem("xihe-workspace", JSON.stringify({ id: WORKSPACE_ID, name: "Ws" }));
+    sessionStorage.setItem("xihe-workspace", JSON.stringify({ id: WORKSPACE_ID, name: "Ws" }));
     globalThis.fetch = vi
         .fn<typeof fetch>()
         .mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }));

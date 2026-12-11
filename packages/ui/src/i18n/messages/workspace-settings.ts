@@ -595,7 +595,7 @@ export const shardMessages = {
         },
         environmentJobSourceUnknown: "Unknown source",
         environmentJobScope: {
-            run: "Run",
+            run: "Turn",
             session: "Session",
             workspace: "Workspace",
         },

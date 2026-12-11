@@ -113,8 +113,8 @@ export const FORM_FIELD_RULES: Record<FormFieldRuleId, FieldRuleSpec> = {
         },
         hintKey: "settings.providerHub.keyHint",
         hint: {
-            zh: "小写字母、数字和连字符；同一 Provider/作用域内不可重复。保存后不可修改。",
-            en: "Lowercase letters, digits, and hyphens; unique per Provider/scope. Cannot be changed after saving.",
+            zh: "小写字母、数字和连字符；同一模型服务/作用域内不可重复。保存后不可修改。",
+            en: "Lowercase letters, digits, and hyphens; unique per model service/scope. Cannot be changed after saving.",
         },
     },
     "provider.label": {

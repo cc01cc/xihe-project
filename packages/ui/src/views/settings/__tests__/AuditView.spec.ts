@@ -176,7 +176,7 @@ describe("AuditView instance audit records (task-2182)", () => {
     });
 
     it("renders readable type, title and short resource reference", async () => {
-        const resourceId = "12345678-1234-1234-1234-a1b2c3d4";
+        const resourceId = "12345678-1234-4234-8234-0000a1b2c3d4";
         mocks.listAuditInstance.mockResolvedValue(
             page({
                 entries: [

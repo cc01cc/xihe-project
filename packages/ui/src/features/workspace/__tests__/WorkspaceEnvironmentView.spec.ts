@@ -218,7 +218,7 @@ describe("WorkspaceEnvironmentView job projection", () => {
         expect(wrapper.get('[data-testid="workspace-job-error"]').text()).toContain(
             "RUNTIME_UNAVAILABLE",
         );
-        expect(wrapper.get('[data-testid="workspace-job-error"]').text()).toContain("Runtime");
+        expect(wrapper.get('[data-testid="workspace-job-error"]').text()).toContain("执行服务");
         expect(statuses[1].text()).toBe("已取消");
     });
 
@@ -302,7 +302,7 @@ describe("WorkspaceEnvironmentView job-start capability (PLAN-0396)", () => {
         const wrapper = await mountView(),
             hint = wrapper.get('[data-testid="workspace-job-start-hint"]');
         expect(hint.attributes("aria-disabled")).toBe("false");
-        expect(hint.text()).toContain("Windows MXC 沙箱");
+        expect(hint.text()).toContain("Windows 受控沙箱");
         expect(hint.text()).toContain("沙盒隔离");
     });
 
@@ -343,8 +343,8 @@ describe("WorkspaceEnvironmentView MCP capability declaration (task-1793)", () =
             block = wrapper.get('[data-testid="workspace-mcp-capability"]');
         expect(block.attributes("data-lane")).toBe("mxc");
         expect(capabilityText(wrapper)).toContain("Windows 宿主进程");
-        expect(capabilityText(wrapper)).toContain("不进入 MXC 沙盒");
-        expect(capabilityText(wrapper)).toContain("Job / 命令执行");
+        expect(capabilityText(wrapper)).toContain("stdio MCP 作为 Windows 宿主进程");
+        expect(capabilityText(wrapper)).toContain("执行服务的任务与命令执行");
     });
 
     it("host: declares unrestricted execution and advisory-only path scope", async () => {
@@ -450,7 +450,7 @@ describe("WorkspaceEnvironmentView execution mode entry (PLAN-0551)", () => {
 
         const wrapper = await mountView(),
             fixed = wrapper.get('[data-testid="workspace-execution-mode-fixed"]');
-        expect(fixed.text()).toContain("Windows MXC 沙箱");
+        expect(fixed.text()).toContain("Windows 受控沙箱");
         expect(fixed.text()).toContain("历史配置");
         expect(fixed.text()).not.toContain("固定");
     });
@@ -508,7 +508,7 @@ describe("WorkspaceEnvironmentView execution mode entry (PLAN-0551)", () => {
         const wrapper = await mountView();
         expect(wrapper.find('[data-testid="workspace-execution-mode"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="workspace-execution-mode-hint"]').text()).toContain(
-            "受管工作区由 Runtime 托管存储，只能使用 Docker 执行后端",
+            "受管工作区由执行服务托管存储，只能使用 Docker 执行后端",
         );
     });
 
@@ -587,7 +587,7 @@ describe("WorkspaceEnvironmentView execution mode entry (PLAN-0551)", () => {
         expect(selectModelValue(wrapper, '[data-testid="workspace-execution-mode"]')).toBe(
             "windows-mxc",
         );
-        expect(toast.error).toHaveBeenCalledWith("有运行中的 Job，请先停止运行中的 Job 后重试");
+        expect(toast.error).toHaveBeenCalledWith("有运行中的任务，请先停止运行中的任务后重试");
     });
 });
 
@@ -1731,7 +1731,7 @@ describe("WorkspaceEnvironmentView 技术标识折叠（task-1133 A-06/F26）", 
         expect(wrapper.text()).not.toMatch(UUID_RE);
         expect(wrapper.text()).not.toContain("windows-mxc");
         expect(wrapper.get('[data-testid="workspace-environment-execution-mode"]').text()).toBe(
-            "Windows MXC 沙箱",
+            "Windows 受控沙箱",
         );
 
         await wrapper

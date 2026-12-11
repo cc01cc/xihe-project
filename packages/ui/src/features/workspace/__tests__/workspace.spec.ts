@@ -144,7 +144,7 @@ describe("workspace store deleteNode (B-2 failure semantics)", () => {
         const store = useWorkspaceStore(),
             result = await store.deleteNode("x.txt");
         expect(result).toBe(false);
-        expect(store.treeError).toContain("工作区运行时未就绪");
+        expect(store.treeError).toContain("工作区执行服务未就绪");
     });
 });
 
@@ -485,7 +485,7 @@ describe("PLAN-0557/BL-109: tree failure category drives the visible copy", () =
         await store.loadTree();
 
         expect(store.treeErrorKind).toBe("runtime");
-        expect(store.treeError).toContain("工作区运行时未就绪");
+        expect(store.treeError).toContain("工作区执行服务未就绪");
     });
 
     it("classifies a missing tool separately from a runtime outage", async () => {

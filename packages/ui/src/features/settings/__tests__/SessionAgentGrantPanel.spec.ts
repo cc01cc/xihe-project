@@ -164,7 +164,7 @@ describe("task-2210 SessionAgentGrantPanel", () => {
         expect(summary.text()).toContain("2 available items to 1");
         const toolMode = wrapper.get('[data-testid="session-agent-grant-tool-mode"]');
         expect(toolMode.text()).toContain(
-            "Tool face: workspace built-ins + granted external tools",
+            "Tool face: workspace built-ins + allowed external tools",
         );
         expect(toolMode.text()).toContain(
             "Derived from the Session workspace; not directly configurable",
@@ -175,7 +175,7 @@ describe("task-2210 SessionAgentGrantPanel", () => {
             "Exactly one root",
         );
         expect(wrapper.get('[data-testid="session-agent-grant-layers"]').text()).toContain(
-            "This session's final grant",
+            "This session's final permission",
         );
         expect(summary.text()).toContain("2 MCP servers enabled by the workspace");
         expect(
@@ -210,7 +210,7 @@ describe("task-2210 SessionAgentGrantPanel", () => {
             revision: 7,
         });
         expect(body).not.toHaveProperty("toolMode");
-        expect(toastSuccess).toHaveBeenCalledWith("Per-Agent grants saved.");
+        expect(toastSuccess).toHaveBeenCalledWith("Per-Agent permissions saved.");
     });
 
     it.each([1280, 1366])(

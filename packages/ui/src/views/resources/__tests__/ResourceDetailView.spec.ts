@@ -361,7 +361,7 @@ describe("ResourceDetailView — 技能/知识库（未接线诚实态）", () =
         expect(apiMock.getWorkspaceSkills).not.toHaveBeenCalled();
         expect(wrapper.find('[data-testid="resource-detail-unwired"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="resource-detail-title"]').text()).toBe("我的私有技能");
-        expect(wrapper.get('[data-testid="resource-detail-layer"]').text()).toBe("我的技能");
+        expect(wrapper.get('[data-testid="resource-detail-layer"]').text()).toBe("我的");
     });
 
     it("技能个人层读不到（404）⇒ not-found，而不是未接线", async () => {

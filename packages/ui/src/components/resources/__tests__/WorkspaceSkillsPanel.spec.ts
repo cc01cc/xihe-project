@@ -106,7 +106,7 @@ describe("本工作区技能面板：不画来源列（T2b.3）", () => {
         expect(note.exists()).toBe(true);
         expect(note.text()).toContain("只读");
         expect(note.text()).toContain("导入");
-        expect(note.text()).toContain("我的技能");
-        expect(note.text()).toContain("作用域");
+        expect(note.text()).toContain("个人与全平台技能");
+        expect(note.text()).toContain("筛选");
     });
 });

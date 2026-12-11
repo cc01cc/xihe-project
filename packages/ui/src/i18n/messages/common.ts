@@ -121,7 +121,7 @@ export const messages = {
                     decision: "Decision",
                     session: "Session",
                     calendar: "Calendar",
-                    run: "Run",
+                    run: "Turn",
                     announcement: "Announcement",
                 },
                 maskedTitle: "Title not available",

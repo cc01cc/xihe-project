@@ -156,7 +156,7 @@ describe("task-59 ①-2 树真的拉不起来：仍然显示「文件树加载�
         wsStub.treeErrorKind = "runtime";
         wsStub.errorScope = "tree";
         expect(mountPanel().find('[data-testid="workspace-tree-error-message"]').text()).toContain(
-            "运行时未就绪",
+            "执行服务未就绪",
         );
     });
 });
