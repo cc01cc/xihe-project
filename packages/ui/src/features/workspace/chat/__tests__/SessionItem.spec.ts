@@ -162,4 +162,43 @@ describe("SessionItem 行内 ⋯（task-89 ③ / WUI-039）", () => {
         expect(wrapper.find('[data-testid="session-item-more"]').exists()).toBe(false);
         wrapper.unmount();
     });
+
+    it("键盘可聚焦 ⋯ 并用 Enter/Space 打开同一菜单", async () => {
+        const session = {
+            id: "s1",
+            title: "Keyboard more",
+            workspaceId: "w1",
+            updatedAt: new Date().toISOString(),
+        };
+        const wrapper = mount(SessionItem, {
+            props: { session, isActive: false },
+            global: { stubs: { Teleport: { template: "<div><slot /></div>" } } },
+        });
+        const more = wrapper.get('[data-testid="session-item-more"]');
+        expect(more.attributes("tabindex")).toBeUndefined();
+        expect((more.element as HTMLButtonElement).tabIndex).toBe(0);
+        expect(
+            wrapper.find('[data-testid="session-item-more-rename"]').exists(),
+            "前置：菜单默认关闭",
+        ).toBe(false);
+
+        await more.trigger("keydown", { key: "Enter" });
+        await flushPromises();
+        expect(wrapper.find('[data-testid="session-item-more-rename"]').exists()).toBe(true);
+        expect(wrapper.emitted("select")).toBeUndefined();
+
+        wrapper.unmount();
+
+        const spaceWrapper = mount(SessionItem, {
+            props: { session, isActive: false },
+            global: { stubs: { Teleport: { template: "<div><slot /></div>" } } },
+        });
+        await spaceWrapper
+            .get('[data-testid="session-item-more"]')
+            .trigger("keydown", { key: " " });
+        await flushPromises();
+        expect(spaceWrapper.find('[data-testid="session-item-more-rename"]').exists()).toBe(true);
+        expect(spaceWrapper.emitted("select")).toBeUndefined();
+        spaceWrapper.unmount();
+    });
 });

@@ -44,11 +44,24 @@ export function anchorInsertIndex(rows: readonly MessageListRow[], startedAt: nu
     const index = found === -1 ? rows.length : found;
     const row = rows[index];
     if (!row || row.type !== "message" || !row.indented) return index;
+    // task-2277: a run that resumed non-contiguously renders one header and several
+    // segments. Walking "all following indented messages" would swallow anchors past
+    // that segment's end and past an unrelated run's header. Stop at the run boundary.
+    const runId = row.msg.runId;
     let cursor = index;
     while (cursor < rows.length) {
         const candidate = rows[cursor];
         if (!candidate) break;
-        if (candidate.type === "date" || (candidate.type === "message" && candidate.indented)) {
+        if (candidate.type === "date") {
+            cursor += 1;
+            continue;
+        }
+        if (
+            candidate.type === "message" &&
+            candidate.indented &&
+            runId !== undefined &&
+            candidate.msg.runId === runId
+        ) {
             cursor += 1;
             continue;
         }
