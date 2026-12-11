@@ -384,9 +384,11 @@ export function toolRefusalCopyKey(code: string | undefined | null): string | nu
  * task-54: the *actionable* half of a refusal code, kept separate from the cause line.
  *
  * <p>Only the grant denial has an actionable entry today. It must name the correct place
- * ("编辑工作区角色" / Edit workspace role) <b>and</b> its real blast radius: the Session
- * carries a frozen `agent_permissions_snapshot` (D-54 / DEV-017 §1.1), so a cap edit
- * applies to Sessions created afterwards, not to the one that just refused.</p>
+ * ("编辑工作区角色" / Edit workspace role) <b>and</b> its real blast radius: since task-1373
+ * the session-level `agent_permissions_snapshot` was removed (V193), so a workspace grant
+ * edit applies to the <b>next run of an existing session</b>. The only narrower scope left is
+ * a per-member {@code session_permission} narrowing, or the permissions already frozen for
+ * the run that is currently executing — neither is retroactively widened.</p>
  */
 export function toolRefusalHintKey(code: string | undefined | null): string | null {
     switch ((code ?? "").trim()) {

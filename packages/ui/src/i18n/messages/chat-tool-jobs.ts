@@ -20,11 +20,12 @@ export const shardMessages = {
         toolRefusalDelegationPolicy: "委托策略当前不可用，本次没有派子任务",
         toolRefusalSpawnFailed: "派发子任务时出错，本次没有产生子任务",
         toolRefusalAcquireFailed: "获取凭据时出错，本次没有取到凭据",
-        // task-54：给「被拒绝」一个能照着做的出口。两段分开——先讲本会话为何被拒，
-        // 再讲去哪改以及改完为什么这次仍不生效（快照在会话创建时冻结）。
+        // task-54：给「被拒绝」一个能照着做的出口。两段分开——先讲这次为何被拒，
+        // 再讲去哪改、改完什么时候生效（下次运行生效；同一轮不回溯）。
         toolRefusalGrantDenied: "当前智能体没有执行这个工具所需的权限，本次调用没有执行。",
         toolRefusalGrantDeniedHint:
-            "到「工作区 → 成员与智能体」为这个智能体授予所需权限；当前会话的权限在创建时已固定，授权后请在新会话继续",
+            "到「工作区 → 成员与智能体」为这个智能体授予所需权限：改完的下一次运行会生效；" +
+            "如果该会话为该成员单独收窄过权限，请在那里一并放宽，或在新会话继续",
         toolGrantContext: "工具：{tool}",
         jobOutputTitle: "后台任务输出",
         jobOutputLoad: "查看输出",
@@ -71,7 +72,8 @@ export const shardMessages = {
         toolRefusalGrantDenied:
             "The current agent lacks the permission this tool needs, so the call did not run.",
         toolRefusalGrantDeniedHint:
-            'Enable the needed permission under "Workspace → Members & Agents", then continue in a new session; this session\'s permissions were fixed when it was created, so the change does not apply retroactively',
+            'Enable the needed permission under "Workspace → Members & Agents"; the next run picks it up. ' +
+            "If this session narrowed that member's permissions, widen them there too, or continue in a new session",
         toolGrantContext: "Tool: {tool}",
         jobOutputTitle: "Background task output",
         jobOutputLoad: "View output",
