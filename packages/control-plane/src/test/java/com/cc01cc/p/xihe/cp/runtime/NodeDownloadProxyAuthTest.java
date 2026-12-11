@@ -144,8 +144,7 @@ class NodeDownloadProxyAuthTest extends AbstractIntegrationTest {
         // proves the registry row rolled back instead of surviving as a half-written entry.
         org.mockito.Mockito.doThrow(new IllegalStateException("injected policy audit failure"))
                 .when(auditLogger)
-                .recordDurableChange(org.mockito.ArgumentMatchers.any(),
-                        org.mockito.ArgumentMatchers.any(),
+                .recordInstanceDurableChange(org.mockito.ArgumentMatchers.any(),
                         org.mockito.ArgumentMatchers.eq("proxy_instance_policy_write"),
                         org.mockito.ArgumentMatchers.any(),
                         org.mockito.ArgumentMatchers.any(),

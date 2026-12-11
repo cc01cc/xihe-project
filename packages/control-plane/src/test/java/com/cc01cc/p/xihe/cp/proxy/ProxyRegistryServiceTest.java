@@ -162,8 +162,8 @@ class ProxyRegistryServiceTest {
         service.delete("actor", "corp-https");
 
         verify(registry).delete(entry);
-        verify(audit).recordDurableChange(anyString(), any(), anyString(), anyString(),
-                anyString(), anyString());
+        verify(audit).recordInstanceDurableChange(anyString(), anyString(), anyString(), any(),
+                anyString());
     }
 
     @Test

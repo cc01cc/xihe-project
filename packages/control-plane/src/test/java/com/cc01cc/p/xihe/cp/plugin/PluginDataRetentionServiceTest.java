@@ -130,7 +130,7 @@ class PluginDataRetentionServiceTest {
         when(records.deleteOrphanedBefore(any(), anyInt())).thenReturn(0);
         service(168, 500, 20).scheduledPurge();
         verifyNoInteractions(audit);
-        verify(audit, never()).recordDurableChange(any(), any(), any(), any(), any(), any());
+        verify(audit, never()).recordInstanceDurableChange(any(), any(), any(), any(), any());
 
         when(kv.deleteOrphanedBefore(any(), anyInt())).thenReturn(1);
         service(168, 500, 20).scheduledPurge();
@@ -138,7 +138,7 @@ class PluginDataRetentionServiceTest {
         ArgumentCaptor<String> action = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> resourceType = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
-        verify(audit).recordDurableChange(any(), any(), action.capture(), resourceType.capture(),
+        verify(audit).recordInstanceDurableChange(any(), action.capture(), resourceType.capture(),
                 any(), detail.capture());
         assertEquals(PluginDataRetentionService.ACTION_PURGE, action.getValue());
         assertEquals("plugin_binding", resourceType.getValue());

@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.trigger;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,13 +31,14 @@ public class GuardSurfaceApplyService {
     private static final int DEFAULT_LIMIT = 50;
 
     private final GuardSurfaceApplyStore store;
-    private final WorkspaceService workspaces;
+    private final TriggerSubscriptionAuthorityPort authority;
     private final AuditLogger audit;
 
-    public GuardSurfaceApplyService(GuardSurfaceApplyStore store, WorkspaceService workspaces,
+    public GuardSurfaceApplyService(GuardSurfaceApplyStore store,
+                                    TriggerSubscriptionAuthorityPort authority,
                                     AuditLogger audit) {
         this.store = store;
-        this.workspaces = workspaces;
+        this.authority = authority;
         this.audit = audit;
     }
 
@@ -46,7 +46,7 @@ public class GuardSurfaceApplyService {
     @Transactional(readOnly = true)
     public List<GuardSurfaceApplyRecord> appliedForRun(UUID workspaceId, UUID runId,
                                                       UUID callerId, int limit) {
-        workspaces.requireAccessibleWorkspace(workspaceId.toString(), callerId.toString());
+        authority.requireWorkspace(workspaceId, callerId);
         return store.appliedForRun(runId, bounded(limit)).stream()
                 .filter(row -> workspaceId.equals(row.workspaceId()))
                 .toList();
@@ -56,7 +56,7 @@ public class GuardSurfaceApplyService {
     @Transactional(readOnly = true)
     public List<GuardSurfaceApplyRecord> appliedForWorkspace(UUID workspaceId, UUID callerId,
                                                             int limit) {
-        workspaces.requireAccessibleWorkspace(workspaceId.toString(), callerId.toString());
+        authority.requireWorkspace(workspaceId, callerId);
         return store.appliedForWorkspace(workspaceId, bounded(limit));
     }
 
@@ -67,7 +67,7 @@ public class GuardSurfaceApplyService {
      */
     @Transactional
     public Reverted revert(UUID workspaceId, UUID id, UUID callerId, String reason) {
-        workspaces.requireAccessibleWorkspace(workspaceId.toString(), callerId.toString());
+        authority.requireWorkspace(workspaceId, callerId);
         GuardSurfaceApplyRecord row = store.find(id)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "GUARD_SURFACE_APPLICATION_NOT_FOUND",

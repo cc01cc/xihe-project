@@ -64,8 +64,8 @@ class InstanceOwnerTransferAtomicityTest extends AbstractIntegrationTest {
     void failTheTransferAuditRowOnly() {
         doThrow(new IllegalStateException("injected audit failure"))
                 .when(auditLogger)
-                .recordDurableChange(any(), any(), eq("instance_owner_transferred"), any(), any(),
-                        any());
+                .recordInstanceDurableChange(any(), eq("instance_owner_transferred"), any(),
+                        any(), any());
     }
 
     @AfterEach
@@ -126,8 +126,8 @@ class InstanceOwnerTransferAtomicityTest extends AbstractIntegrationTest {
     void aFailureOnTheEmergencyAuditRollsBackTheClaimEntirely() {
         doThrow(new IllegalStateException("injected audit failure"))
                 .when(auditLogger)
-                .recordDurableChange(any(), any(), eq("instance_owner_emergency_transferred"), any(),
-                        any(), any());
+                .recordInstanceDurableChange(any(), eq("instance_owner_emergency_transferred"),
+                        any(), any(), any());
         User target = newUser("atomic-emergency-target");
         grantTier(target, "ADMIN");
         authzContext.invalidateAll();

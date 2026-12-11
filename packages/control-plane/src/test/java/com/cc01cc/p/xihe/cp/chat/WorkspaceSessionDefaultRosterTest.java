@@ -52,6 +52,41 @@ class WorkspaceSessionDefaultRosterTest {
                 .save(any(SessionParticipant.class));
     }
 
+    /**
+     * 6ad108742 changed the guard rule: the read-only default is still MUTED, but an entry that
+     * spells an explicit respondPolicy is allowed to un-mute the guard deliberately. Keeping both
+     * halves here pins the default and the override, so neither can drift silently.
+     */
+    @Test
+    void explicitRespondPolicyUnmutesAGuard() {
+        ConfigService config = mock(ConfigService.class);
+        SessionParticipantRepository participants = mock(SessionParticipantRepository.class);
+        List<SessionParticipant> rows = new ArrayList<>();
+        when(participants.save(any(SessionParticipant.class))).thenAnswer(invocation -> {
+            SessionParticipant row = invocation.getArgument(0);
+            rows.add(row);
+            return row;
+        });
+        UUID user = UUID.randomUUID();
+        UUID workspace = UUID.randomUUID();
+        Session session = new Session(workspace.toString(), user.toString(), "test");
+        session.setId(UUID.randomUUID());
+        String entry = "{\"principalKind\":\"AGENT\",\"principalId\":\"" + UUID.randomUUID()
+                + "\",\"role\":\"GUARD\",\"respondPolicy\":\"ALWAYS\""
+                + ",\"deliveryDefaults\":[\"to\"]}";
+        when(config.resolve(anyString(), anyString(), any(), any()))
+                .thenReturn("[" + entry + "]");
+        WorkspaceSessionDefaultRoster roster = new WorkspaceSessionDefaultRoster(config, participants,
+                mock(SessionParticipantCursorRepository.class), mock(UserRepository.class),
+                mock(WorkspaceMembershipService.class), mock(AgentPrincipalService.class),
+                mock(SessionPermissionResolver.class));
+
+        assertEquals(1, roster.seed(session, user.toString()).size());
+        SessionParticipant row = rows.getFirst();
+        assertEquals(SessionParticipant.RESPOND_ALWAYS, row.getRespondPolicy());
+        assertFalse(row.hasDefaultTo(), "a GUARD never gets a default TO");
+    }
+
     private void assertRoster(boolean withTargets) {
         ConfigService config = mock(ConfigService.class);
         SessionParticipantRepository participants = mock(SessionParticipantRepository.class);
@@ -69,10 +104,10 @@ class WorkspaceSessionDefaultRosterTest {
         for (int i = 0; i < 7; i++) {
             boolean guard = i >= 3;
             String defaults = (guard || withTargets && i == 0) ? "[\"to\"]" : "[]";
+            String respond = guard ? "" : ",\"respondPolicy\":\"WHEN_MENTIONED\"";
             entries.add("{\"principalKind\":\"AGENT\",\"principalId\":\"" + UUID.randomUUID()
                     + "\",\"role\":\"" + (guard ? "GUARD" : "MEMBER")
-                    + "\",\"respondPolicy\":\"" + (guard ? "ALWAYS" : "WHEN_MENTIONED")
-                    + "\",\"deliveryDefaults\":" + defaults + "}");
+                    + "\"" + respond + ",\"deliveryDefaults\":" + defaults + "}");
         }
         when(config.resolve(anyString(), anyString(), any(), any()))
                 .thenReturn("[" + String.join(",", entries) + "]");

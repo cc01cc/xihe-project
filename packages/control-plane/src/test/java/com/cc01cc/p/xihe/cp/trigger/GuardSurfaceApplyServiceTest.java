@@ -9,7 +9,6 @@ import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import com.cc01cc.p.xihe.cp.audit.repository.AuditLogRepository;
-import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -85,7 +84,7 @@ class GuardSurfaceApplyServiceTest {
     void revertFlipsTheRowAndRemovesItFromTheEffectiveSet() {
         UUID deliveryId = deliveryWithAppliedRow();
         GuardSurfaceApplyService service = new GuardSurfaceApplyService(
-                store, accessibleWorkspace(), auditLogger());
+                store, accessibleAuthority(), auditLogger());
 
         GuardSurfaceApplyService.Reverted reverted = service.revert(
                 WORKSPACE, store.forDelivery(deliveryId).orElseThrow().id(), HUMAN,
@@ -103,7 +102,7 @@ class GuardSurfaceApplyServiceTest {
     void theReadProjectionCarriesFieldNamesOnlyNeverTheSurfaceBody() {
         deliveryWithAppliedRow();
         GuardSurfaceApplyService service = new GuardSurfaceApplyService(
-                store, accessibleWorkspace(), auditLogger());
+                store, accessibleAuthority(), auditLogger());
 
         List<GuardSurfaceApplyService.ApplicationView> rows =
                 service.appliedForRun(WORKSPACE, RUN, HUMAN, 10).stream()
@@ -118,7 +117,7 @@ class GuardSurfaceApplyServiceTest {
     void aSecondRevertIsAConflictNotASilentNoOp() {
         UUID deliveryId = deliveryWithAppliedRow();
         GuardSurfaceApplyService service = new GuardSurfaceApplyService(
-                store, accessibleWorkspace(), auditLogger());
+                store, accessibleAuthority(), auditLogger());
         service.revert(WORKSPACE, store.forDelivery(deliveryId).orElseThrow().id(), HUMAN,
                 "first");
 
@@ -132,12 +131,12 @@ class GuardSurfaceApplyServiceTest {
     @Test
     void aCallerWithoutWorkspaceAccessCannotReadOrRevert() {
         UUID deliveryId = deliveryWithAppliedRow();
-        WorkspaceService workspaces = mock(WorkspaceService.class);
+        TriggerSubscriptionAuthorityPort authority = mock(TriggerSubscriptionAuthorityPort.class);
         doThrow(new CpApiException(org.springframework.http.HttpStatus.NOT_FOUND,
                 "WORKSPACE_NOT_FOUND", "workspace not found"))
-                .when(workspaces).requireAccessibleWorkspace(any(), any());
+                .when(authority).requireWorkspace(any(), any());
         GuardSurfaceApplyService service = new GuardSurfaceApplyService(
-                store, workspaces, auditLogger());
+                store, authority, auditLogger());
         UUID id = store.forDelivery(deliveryId).orElseThrow().id();
 
         assertThrows(CpApiException.class,
@@ -146,10 +145,8 @@ class GuardSurfaceApplyServiceTest {
                 () -> service.revert(WORKSPACE, id, HUMAN, "unauthorized"));
     }
 
-    private static WorkspaceService accessibleWorkspace() {
-        WorkspaceService workspaces = mock(WorkspaceService.class);
-        when(workspaces.requireAccessibleWorkspace(any(), any())).thenReturn(null);
-        return workspaces;
+    private static TriggerSubscriptionAuthorityPort accessibleAuthority() {
+        return mock(TriggerSubscriptionAuthorityPort.class);
     }
 
     private static AuditLogger auditLogger() {

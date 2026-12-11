@@ -292,7 +292,13 @@ class ProviderConnectionHttpIntegrationTest extends AbstractIntegrationTest {
 
         DataIntegrityViolationException failure = assertThrows(DataIntegrityViolationException.class,
                 () -> repository.saveAndFlush(duplicate));
-        assertTrue(hasConstraint(failure, "uq_provider_connections_owner_provider_label"));
+        List<String> constraintNames = constraintNames(failure);
+        System.out.println("label unique-index conflict reported as: " + constraintNames);
+        // task-976/R18 made the label unique per owner layer, so PG may report either the
+        // layer-wide index or the older provider-scoped one; both must map to the same 409.
+        assertTrue(constraintNames.contains("uq_provider_connections_owner_label")
+                        || constraintNames.contains("uq_provider_connections_owner_provider_label"),
+                () -> "expected a label uniqueness index, got " + constraintNames);
 
         var request = org.mockito.Mockito.mock(jakarta.servlet.http.HttpServletRequest.class);
         var response = advice.integrityViolation(failure, request);
@@ -393,6 +399,16 @@ class ProviderConnectionHttpIntegrationTest extends AbstractIntegrationTest {
             }
         }
         return false;
+    }
+
+    private List<String> constraintNames(Throwable failure) {
+        List<String> names = new java.util.ArrayList<>();
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException constraint) {
+                names.add(String.valueOf(constraint.getConstraintName()));
+            }
+        }
+        return names;
     }
 
     private HttpResponse<String> send(String method, String path, String body) throws Exception {

@@ -34,7 +34,8 @@ class AuditEntryPointInventoryTest {
             "recordCredentialEvent",
             "recordCredentialRotation",
             "recordAuthEvent",
-            "recordDurableChange"
+            "recordDurableChange",
+            "recordInstanceDurableChange"
     };
 
     /**

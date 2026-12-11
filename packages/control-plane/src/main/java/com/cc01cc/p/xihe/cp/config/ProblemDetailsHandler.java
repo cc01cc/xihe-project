@@ -302,11 +302,12 @@ public class ProblemDetailsHandler {
                 }
                 // PLAN-0555: the label index is a second, independent uniqueness
                 // rule; without this branch a concurrent conflict degrades to 500.
-                if ("uq_provider_connections_owner_provider_label".equals(constraintName)) {
+                if ("uq_provider_connections_owner_label".equals(constraintName)
+                        || "uq_provider_connections_owner_provider_label".equals(constraintName)) {
                     logger.warn("Provider connection label conflict at {}", request.getRequestURI());
                     ResponseEntity<Map<String, Object>> response = problem(
                             HttpStatus.CONFLICT, "PROVIDER_CONNECTION_LABEL_CONFLICT",
-                            "A connection with this label already exists for this provider and scope",
+                            "A connection with this label already exists in this scope",
                             request);
                     Map<String, Object> body = response.getBody();
                     if (body != null) {
