@@ -266,30 +266,43 @@ function collectPlanLandings(plansDir, out = new Set(), depth = 0, errors = []) 
 function collectDecisionLandings(docsDir, errors = []) {
     const main = new Set();
     const archive = new Set();
-    const mainFile = path.join(docsDir, "lead-decisions-ledger.md");
+    // 双卷台账 2026-12-11 起冻结进 `archive/`（D-2036），同时新增一条一文件的 `decisions/records/`。
+    // 登记面 = 归档双卷 + 新决策文件；主册原位不再存在是**预期**，不是 E 级缺源。
+    const archiveDir = path.join(docsDir, "archive");
+    const recordsDir = path.join(docsDir, "..", "decisions", "records");
     const collect = (text, into) => {
         for (const m of text.matchAll(/(?:^|[^A-Za-z])D-(\d{3,4})(?!\d)/gmu)) into.add(`D-${m[1]}`);
     };
     const pushErr = (detail, p) => errors.push({ code: "E_INPUT_MISSING", detail, path: p, source: "registry" });
     // task-73（b）：三源（主册 / 归档卷 / plans）缺失或读失败一律 E 级。
     // 旧实现静默成空集 ⇒ 假红（全部 D 号报未登记）与假绿（ops 恒 0 ⇒「错册提示」永不出现）双向。
-    if (fs.existsSync(mainFile)) {
-        const res = readTextSafe(mainFile);
-        if (res.ok) collect(res.text, main);
-        else pushErr(`登记面源读取失败：台账主册 ${res.error} ⇒ 登记面判据停用`, mainFile);
-    } else {
-        pushErr("登记面源不可读：台账主册 lead-decisions-ledger.md 不存在 ⇒ 登记面判据停用（旧实现静默成空集，会把全部 D 号报成未登记）", mainFile);
-    }
-    const archiveDir = path.join(docsDir, "archive");
+    const volumeFiles = [];
     if (fs.existsSync(archiveDir)) {
         for (const name of fs.readdirSync(archiveDir)) {
             if (!/^lead-decisions.*\.md$/u.test(name)) continue;
-            const res = readTextSafe(path.join(archiveDir, name));
-            if (res.ok) collect(res.text, archive);
-            else pushErr(`登记面源读取失败：归档卷 ${name}（${res.error}）⇒ 归档 D 号未纳入登记面`, path.join(archiveDir, name));
+            volumeFiles.push(path.join(archiveDir, name));
         }
     } else {
         pushErr(`登记面源不可读：归档卷目录不存在（${archiveDir}）⇒ 归档 D 号未纳入登记面`, archiveDir);
+    }
+    if (volumeFiles.length === 0) {
+        pushErr(`登记面源不可读：${archiveDir} 下没有 lead-decisions*.md ⇒ 历史 D 号未纳入登记面`, archiveDir);
+    }
+    for (const file of volumeFiles) {
+        const res = readTextSafe(file);
+        if (res.ok) collect(res.text, archive);
+        else pushErr(`登记面源读取失败：归档卷 ${path.basename(file)}（${res.error}）⇒ 归档 D 号未纳入登记面`, file);
+    }
+    // 新决策文件：一条一份，编号与正文都在自己文件里。
+    if (fs.existsSync(recordsDir)) {
+        for (const name of fs.readdirSync(recordsDir)) {
+            if (!/^D-\d+\.md$/u.test(name)) continue;
+            const res = readTextSafe(path.join(recordsDir, name));
+            if (res.ok) collect(res.text, main);
+            else pushErr(`登记面源读取失败：决策文件 ${name}（${res.error}）⇒ 该号未纳入登记面`, path.join(recordsDir, name));
+        }
+    } else {
+        pushErr(`登记面源不可读：决策文件目录不存在（${recordsDir}）⇒ 新裁定 D 号未纳入登记面`, recordsDir);
     }
     // 操作台账（`lead-ledger.md`）：**不在登记面**（2026-11-19 按 D-1898 退役）。缺它不是错误，
     // 但旧实现把「文件不存在」渲染成「另有 0 个」⇒ 读者读成「确实没有错册登记」。现显式带存在性。
@@ -736,16 +749,18 @@ function makeFixture(root) {
     fs.writeFileSync(path.join(root, "plans/archive/20260101/PLAN-0088-legacy.md"), "# legacy\n", "utf8");
     const docs = path.join(root, "internal/A03-xihe/docs");
     fs.mkdirSync(path.join(docs, "archive"), { recursive: true });
-    fs.writeFileSync(
-        path.join(docs, "lead-decisions-ledger.md"),
-        "### D-0002 main volume\n\ntext\n",
-        "utf8",
-    );
+    // 登记面三源（D-2036 后的真实布局）：
+    //   ① archive/ 卷 = D-0001（历史裁定正文）
+    //   ② decisions/records/ = D-0002（新裁定，一条一份文件）
+    // 原先把 D-0002 写进 docs 根的 lead-decisions-ledger.md；主册已冻结入 archive，这里对齐新布局。
     fs.writeFileSync(
         path.join(docs, "archive/lead-decisions-2026-01-01-x.md"),
         "### D-0001 archive volume\n",
         "utf8",
     );
+    const records = path.join(root, "internal/A03-xihe/decisions/records");
+    fs.mkdirSync(records, { recursive: true });
+    fs.writeFileSync(path.join(records, "D-0002.md"), "### D-0002 decision record\n\ntext\n", "utf8");
     const write = (dir, name, body) => fs.writeFileSync(path.join(dir, name), body, "utf8");
     // 干净对：两侧编号与登记面都齐
     write(zh, "T1.md", "见 `PLAN-0099` / `D-0002` / `D-0001` / `task-7`。\n");
@@ -894,19 +909,20 @@ function runSelftest() {
             JSON.stringify(sideOnlyUnreg.findings),
         );
 
-        // 16) task-73 (b) 正：台账主册缺失 ⇒ E 级，且**必须抑制**由空登记面产生的 unregistered 假红
-        const mainLedger = path.join(fx.root, "internal/A03-xihe/docs/lead-decisions-ledger.md");
-        const mainLedgerBody = fs.readFileSync(mainLedger, "utf8");
-        fs.rmSync(mainLedger, { force: true });
+        // 16) task-73 (b) 正：登记面源（新决策文件目录）缺失 ⇒ E 级，且**必须抑制**由空登记面产生的 unregistered 假红
+        const recordsDir = path.join(fx.root, "internal/A03-xihe/decisions/records");
+        const recordsBody = fs.readFileSync(path.join(recordsDir, "D-0002.md"), "utf8");
+        fs.rmSync(recordsDir, { recursive: true, force: true });
         const noLedger = scan({ workspace: fx.root, a03: fx.a03 });
         check(
-            "16 主册缺失 ⇒ E_INPUT_MISSING 且不产生 unregistered 假红",
+            "16 决策文件目录缺失 ⇒ E_INPUT_MISSING 且不产生 unregistered 假红",
             noLedger.errors.some((e) => e.code === "E_INPUT_MISSING") &&
                 !noLedger.findings.some((f) => f.kind === "unregistered") &&
                 Boolean(noLedger.suppression),
             JSON.stringify(noLedger.errors) + " / findings " + JSON.stringify(noLedger.findings),
         );
-        fs.writeFileSync(mainLedger, mainLedgerBody, "utf8");
+        fs.mkdirSync(recordsDir, { recursive: true });
+        fs.writeFileSync(path.join(recordsDir, "D-0002.md"), recordsBody, "utf8");
 
         // 17) task-73 (b) 正：plans/ 目录缺失同样 E 级，且抑制 PLAN 假红
         const plansDir = path.join(fx.root, "plans");
