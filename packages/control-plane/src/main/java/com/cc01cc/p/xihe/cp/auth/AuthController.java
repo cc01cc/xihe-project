@@ -28,10 +28,11 @@ import java.util.Map;
 
 
 /**
- * PLAN-0470 #25: the auth entry orchestrates identity bootstrap. Register commits
- * the account first, then may provision a lightweight default workspace for an
- * ordinary new account; login and refresh only resolve the account's first active
- * workspace. The resolved id (or null) is handed to {@link AuthService#issueTokens}.
+ * PLAN-0470 #25: the auth entry orchestrates identity bootstrap. Since
+ * PLAN-0614, register/login/refresh never create a Workspace; they resolve the
+ * account's first active workspace and hand its id to
+ * {@link AuthService#issueTokens} (null when there is none), so Auth itself no
+ * longer depends on Workspace.
  *
  * <p>PLAN-0758 (D-787) removes the retired single-user local-mode entry
  * ({@code local-login} / {@code local-password-reset}); {@code bootstrap-status}
@@ -49,7 +50,6 @@ public class AuthController {
     private final ClientIpResolver clientIpResolver;
     private final TransactionTemplate transactionTemplate;
     private final DataSeeder dataSeeder;
-    private final RegistrationWorkspaceProvisioner workspaceProvisioner;
     /** PLAN-0581 §6: bootstrap env switch for public self-registration (default open). */
     private final RegistrationPolicy registrationPolicy;
 
@@ -57,10 +57,9 @@ public class AuthController {
                    LoginAttemptService loginAttemptService,
                    ClientIpResolver clientIpResolver,
                    RegistrationPolicy registrationPolicy,
-                   PlatformTransactionManager transactionManager,
-                   RegistrationWorkspaceProvisioner workspaceProvisioner) {
+                   PlatformTransactionManager transactionManager) {
         this(authService, workspaceService, loginAttemptService, clientIpResolver,
-                registrationPolicy, transactionManager, null, workspaceProvisioner);
+                registrationPolicy, transactionManager, null);
     }
 
     @Autowired
@@ -69,8 +68,7 @@ public class AuthController {
                           ClientIpResolver clientIpResolver,
                           RegistrationPolicy registrationPolicy,
                           PlatformTransactionManager transactionManager,
-                          DataSeeder dataSeeder,
-                          RegistrationWorkspaceProvisioner workspaceProvisioner) {
+                          DataSeeder dataSeeder) {
         this.authService = authService;
         this.workspaceService = workspaceService;
         this.loginAttemptService = loginAttemptService;
@@ -78,7 +76,6 @@ public class AuthController {
         this.registrationPolicy = registrationPolicy;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.dataSeeder = dataSeeder;
-        this.workspaceProvisioner = workspaceProvisioner;
     }
 
     /**
@@ -115,17 +112,13 @@ public class AuthController {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "password is required");
         }
         try {
-            User user = transactionTemplate.execute(status -> {
-                User registered = authService.registerUser(request);
+            AuthResponse response = transactionTemplate.execute(status -> {
+                User user = authService.registerUser(request);
                 if (dataSeeder != null) {
-                    dataSeeder.placeHumanInRootUnit(registered);
+                    dataSeeder.placeHumanInRootUnit(user);
                 }
-                return registered;
+                return withFirstWorkspace(user);
             });
-            String workspaceId = workspaceProvisioner.provision(user)
-                    .map(workspace -> workspace.getId().toString())
-                    .orElse(null);
-            AuthResponse response = authService.issueTokens(user, workspaceId);
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (CpApiException e) {
             throw e;
@@ -214,11 +207,12 @@ public class AuthController {
     }
 
     /**
-     * PLAN-0614 (blank start, decision #2): the login response carries the account's first
-     * active workspace, or {@code null} when the account has none.
+     * PLAN-0614 (blank start, decision #2): the entry-level response carries the account's first
+     * active workspace, or {@code null} when the account has none yet.
      *
-     * <p>Only login resolves here. Registration provisions its own lightweight default workspace
-     * through {@link RegistrationWorkspaceProvisioner} before issuing tokens.</p>
+     * <p>Register/login/refresh all go through here, so a fresh account can authenticate
+     * (201/200) while its first screen is empty; the user then creates the first workspace explicitly.
+     * Nothing is created on the auth path any more (that was the BL-171 default workspace).</p>
      */
     private AuthResponse withFirstWorkspace(User user) {
         return authService.issueTokens(user, firstWorkspaceId(user.getId().toString()));

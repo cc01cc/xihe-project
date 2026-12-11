@@ -18,14 +18,15 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Registration now provisions a lightweight personal workspace; login/refresh only resolve it.
+ * PLAN-0614 (blank start): register/login/refresh never create a workspace.
  *
- * <p>A fresh ordinary account authenticates successfully (201) with a non-null {@code workspaceId};
- * the workspace has no roots and is owned by the account. Later auth calls resolve the same first
- * active workspace, and an existing workspace is never replaced.</p>
+ * <p>A fresh account authenticates successfully (201/200) with {@code workspaceId = null} and an empty
+ * {@code GET /api/v1/workspaces}; the first workspace only exists after the user creates it explicitly.
+ * An account that already has workspaces keeps getting its first one — nothing is migrated.</p>
  */
 class BlankStartAuthenticationIntegrationTest extends AbstractH2Test {
 
@@ -36,42 +37,42 @@ class BlankStartAuthenticationIntegrationTest extends AbstractH2Test {
     private WorkspaceService workspaceService;
 
     @Test
-    void freshAccountRegistersWithLightweightDefaultWorkspace() {
+    void freshAccountRegistersBlankWithoutSystemCreatedWorkspace() {
         String email = "plan0614-blank-" + UUID.randomUUID() + "@test.local";
 
         ResponseEntity<Map> registered = register(email);
 
         assertEquals(HttpStatus.CREATED, registered.getStatusCode(), String.valueOf(registered.getBody()));
         assertTrue(registered.getBody().containsKey("workspaceId"));
-        String workspaceId = (String) registered.getBody().get("workspaceId");
-        assertNotNull(workspaceId, "a fresh ordinary account gets its lightweight personal workspace");
+        assertNull(registered.getBody().get("workspaceId"),
+                "V1/V2: a fresh account authenticates with no workspace instead of failing");
         String token = (String) registered.getBody().get("accessToken");
         assertNotNull(token);
 
         ResponseEntity<List> workspaces = restClient.exchange(url("/api/v1/workspaces"),
                 HttpMethod.GET, authEntity(token), List.class);
         assertEquals(HttpStatus.OK, workspaces.getStatusCode());
-        assertEquals(1, workspaces.getBody().size(), "registration creates exactly one workspace");
-        assertEquals(workspaceId, ((Map<?, ?>) workspaces.getBody().get(0)).get("id"));
+        assertTrue(workspaces.getBody().isEmpty(),
+                "I3: the list is an empty array, not a 404 and not a fabricated item");
 
-        // The account can enter the resolved workspace immediately.
-        ResponseEntity<Map> current = restClient.exchange(
-                url("/api/v1/workspaces/current"), HttpMethod.GET, authEntity(token), Map.class);
-        assertEquals(HttpStatus.OK, current.getStatusCode(), String.valueOf(current.getBody()));
-        assertEquals(workspaceId, current.getBody().get("id"));
+        // No workspace context yet: the existing 404 stays 404 (no new error code, I2).
+        ResponseEntity<String> current = restClient.exchange(
+                url("/api/v1/workspaces/current"), HttpMethod.GET, authEntity(token), String.class);
+        assertEquals(HttpStatus.NOT_FOUND, current.getStatusCode(),
+                "no workspace context keeps the existing WORKSPACE_NOT_FOUND semantics");
 
-        // Login and refresh resolve the same workspace.
+        // Login and refresh behave the same: 200 with a null workspace id.
         ResponseEntity<Map> login = restClient.postForEntity(url("/api/v1/auth/login"),
                 new HttpEntity<>(Map.of("identifier", email, "password", "pw-12345678"), jsonHeaders()),
                 Map.class);
         assertEquals(HttpStatus.OK, login.getStatusCode(), String.valueOf(login.getBody()));
-        assertEquals(workspaceId, login.getBody().get("workspaceId"));
+        assertNull(login.getBody().get("workspaceId"), "V4-adjacent: login does not create a workspace either");
 
         ResponseEntity<Map> refresh = restClient.postForEntity(url("/api/v1/auth/refresh"),
                 new HttpEntity<>(Map.of("refreshToken", login.getBody().get("refreshToken")), jsonHeaders()),
                 Map.class);
         assertEquals(HttpStatus.OK, refresh.getStatusCode(), String.valueOf(refresh.getBody()));
-        assertEquals(workspaceId, refresh.getBody().get("workspaceId"));
+        assertNull(refresh.getBody().get("workspaceId"), "refresh does not create a workspace either");
     }
 
     @Test
@@ -80,21 +81,18 @@ class BlankStartAuthenticationIntegrationTest extends AbstractH2Test {
         ResponseEntity<Map> registered = register(email);
         assertEquals(HttpStatus.CREATED, registered.getStatusCode(), String.valueOf(registered.getBody()));
         String userId = ((Map<?, ?>) registered.getBody().get("user")).get("id").toString();
-        String defaultWorkspaceId = (String) registered.getBody().get("workspaceId");
-        assertNotNull(defaultWorkspaceId);
 
-        Workspace second = workspaceFixture.createOwnedWorkspace("Second explicit workspace", userId);
+        Workspace created = workspaceFixture.createOwnedWorkspace("First explicit workspace", userId);
 
         ResponseEntity<Map> login = restClient.postForEntity(url("/api/v1/auth/login"),
                 new HttpEntity<>(Map.of("identifier", email, "password", "pw-12345678"), jsonHeaders()),
                 Map.class);
 
         assertEquals(HttpStatus.OK, login.getStatusCode(), String.valueOf(login.getBody()));
-        assertEquals(defaultWorkspaceId, login.getBody().get("workspaceId"),
-                "an account with more than one workspace still receives its first active one");
-        assertEquals(UUID.fromString(defaultWorkspaceId),
+        assertEquals(created.getId().toString(), login.getBody().get("workspaceId"),
+                "I5: an account with a workspace still receives its first active workspace");
+        assertEquals(created.getId(),
                 workspaceService.firstActiveWorkspace(userId).map(Workspace::getId).orElseThrow());
-        assertNotNull(second.getId());
     }
 
     // ------------------------------------------------------------------ helpers
