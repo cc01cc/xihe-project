@@ -93,7 +93,7 @@ pub(crate) fn checkpoint_problem_response_with(
         "status": status.as_u16(),
         "code": code,
         "detail": detail,
-        "requestId": uuid::Uuid::new_v4().to_string(),
+        "requestId": xihe_runtime::request_id::current(),
     });
     if let Some(reason) = reason {
         body["reason"] = serde_json::Value::String(reason.to_string());

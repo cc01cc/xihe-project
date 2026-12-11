@@ -88,7 +88,7 @@ pub(crate) fn job_not_found_problem(
             "status": 404,
             "code": "JOB_NOT_FOUND",
             "detail": format!("Job {job_id} not found in workspace {ws_id}"),
-            "requestId": uuid::Uuid::new_v4().to_string(),
+            "requestId": xihe_runtime::request_id::current(),
         })),
     )
 }
@@ -360,7 +360,7 @@ pub(crate) fn job_engine_problem(
             "status": status.as_u16(),
             "code": error.code(),
             "detail": error.reason(),
-            "requestId": uuid::Uuid::new_v4().to_string(),
+            "requestId": xihe_runtime::request_id::current(),
         })),
     )
 }
@@ -410,7 +410,7 @@ pub(crate) fn job_backend_launch_pending_problem(
             "status": status.as_u16(),
             "code": "JOB_BACKEND_LAUNCH_PENDING",
             "detail": reason,
-            "requestId": uuid::Uuid::new_v4().to_string(),
+            "requestId": xihe_runtime::request_id::current(),
         })),
     )
 }

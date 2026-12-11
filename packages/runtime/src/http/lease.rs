@@ -55,7 +55,7 @@ fn problem(
             "status": status.as_u16(),
             "code": code,
             "detail": detail,
-            "requestId": uuid::Uuid::new_v4().to_string(),
+            "requestId": xihe_runtime::request_id::current(),
         })),
     )
 }

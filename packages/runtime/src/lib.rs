@@ -36,6 +36,7 @@ pub mod outbound_proxy;
 pub mod plugin;
 pub mod process_guard;
 pub mod remote_mcp;
+pub mod request_id;
 pub mod run_lease;
 pub mod run_scope;
 pub mod runtime_auth;

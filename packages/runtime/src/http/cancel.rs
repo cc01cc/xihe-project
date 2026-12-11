@@ -11,6 +11,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 
 use xihe_runtime::executor::ExecutionEnd;
+use xihe_runtime::request_id;
 
 use crate::AppState;
 
@@ -37,7 +38,7 @@ pub(crate) async fn cancel_execution_handler(
 ) -> Response {
     let in_flight = state.router.in_flight();
     let Some(mut outcome) = in_flight.request_termination(&ws_id, &tool_call_id) else {
-        let request_id = uuid::Uuid::new_v4().to_string();
+        let request_id = request_id::current();
         return (
             StatusCode::NOT_FOUND,
             [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
