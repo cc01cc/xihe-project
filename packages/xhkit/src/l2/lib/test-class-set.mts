@@ -48,6 +48,11 @@ function isDockerFrozenOnly(source) {
     return frozenTags >= tests;
 }
 
+/** A real JUnit test annotation, not a substring of @TestConfiguration/@Testcontainers or a Javadoc mention. */
+function hasTestAnnotation(source) {
+    return /^\s*@(?:[A-Za-z_][\w.]*\.)?Test\b/mu.test(source);
+}
+
 export function computeExpectedTestClasses({ repoRoot }) {
     const expected = [];
     const excludedAbstract = [];
@@ -66,7 +71,7 @@ export function computeExpectedTestClasses({ repoRoot }) {
             count += files.length;
             for (const file of files) {
                 const source = readFileSync(file, "utf8");
-                if (!source.includes("@Test")) {
+                if (!hasTestAnnotation(source)) {
                     excludedSupport.push(relative(repoRoot, file).replace(/\\/g, "/"));
                     continue;
                 }

@@ -3,8 +3,8 @@ package com.cc01cc.p.xihe.cp.config;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.auth.entity.User;
 import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;

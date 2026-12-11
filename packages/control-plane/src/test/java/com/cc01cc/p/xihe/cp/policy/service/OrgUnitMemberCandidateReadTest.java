@@ -58,10 +58,10 @@ class OrgUnitMemberCandidateReadTest extends AbstractIntegrationTest {
     private static final List<String> ORG_MEMBER_FACES = List.of(
             "instance/OrgUnitController.java",
             "instance/OrgUnitWireView.java",
-            "service/OrgUnitMemberService.java",
-            "service/OrgUnitReadService.java",
-            "repository/OrgUnitMemberRepository.java",
-            "repository/OrgUnitReadRepository.java");
+            "policy/service/OrgUnitMemberService.java",
+            "policy/service/OrgUnitReadService.java",
+            "policy/repository/OrgUnitMemberRepository.java",
+            "policy/repository/OrgUnitReadRepository.java");
 
     @Autowired
     private JdbcTemplate jdbc;

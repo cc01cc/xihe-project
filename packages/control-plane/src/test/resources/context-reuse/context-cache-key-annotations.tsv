@@ -1,6 +1,6 @@
 # context cache-key annotation baseline — task-29 (PLAN-0691 / PLAN-0682 context-reuse)
 #
-# 生成：node scripts/check-context-cache-key-annotations.mjs --write（不得手抄；守卫会重算并逐行比对）
+# 生成：node packages/xhkit/src/gates/check-context-cache-key-annotations.mts --write（不得手抄；守卫会重算并逐行比对）
 # 列：annotation <TAB> file（相对 src/test/java）<TAB> reasonCode（由注解类别推导，不接受自定义理由）
 # 词汇：@SpringBootTest=suite-context | @DirtiesContext=isolation | @TestPropertySource=property-variant | @DynamicPropertySource=property-variant | @ActiveProfiles=profile-variant | @MockitoBean=bean-override | @MockitoSpyBean=bean-override | @Import=fixture-config | @TestConfiguration=fixture-config
 # 规则：当前 ⊆ 基线（新增未登记即红）；基线 ⊆ 当前（消失的行必须同步删除，防腐化）；行序稳定（annotation,file）
@@ -34,9 +34,8 @@
 @ActiveProfiles	com/cc01cc/p/xihe/cp/oauth/OAuthBrokerIntegrationTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/oauth/OAuthRefreshRaceProbeTest.java	profile-variant
 @ActiveProfiles	com/cc01cc/p/xihe/cp/observability/CpBusinessMetricsScrapeTest.java	profile-variant
-@ActiveProfiles	com/cc01cc/p/xihe/cp/service/AgentPrincipalScopeUpgradeBehaviorTest.java	profile-variant
-@ActiveProfiles	com/cc01cc/p/xihe/cp/service/WorkspaceServiceCustomPathTest.java	profile-variant
-@ActiveProfiles	com/cc01cc/p/xihe/cp/service/WorkspaceServiceTest.java	profile-variant
+@ActiveProfiles	com/cc01cc/p/xihe/cp/workspace/service/WorkspaceServiceCustomPathTest.java	profile-variant
+@ActiveProfiles	com/cc01cc/p/xihe/cp/workspace/service/WorkspaceServiceTest.java	profile-variant
 @DirtiesContext	com/cc01cc/p/xihe/cp/AbstractH2Test.java	isolation
 @DirtiesContext	com/cc01cc/p/xihe/cp/AbstractIntegrationTest.java	isolation
 @DirtiesContext	com/cc01cc/p/xihe/cp/config/ConfigLockServiceTest.java	isolation
@@ -54,9 +53,8 @@
 @DirtiesContext	com/cc01cc/p/xihe/cp/mcp/McpProxyControllerTest.java	isolation
 @DirtiesContext	com/cc01cc/p/xihe/cp/oauth/OAuthBrokerIntegrationTest.java	isolation
 @DirtiesContext	com/cc01cc/p/xihe/cp/oauth/OAuthRefreshRaceProbeTest.java	isolation
-@DirtiesContext	com/cc01cc/p/xihe/cp/service/AgentPrincipalScopeUpgradeBehaviorTest.java	isolation
-@DirtiesContext	com/cc01cc/p/xihe/cp/service/WorkspaceServiceCustomPathTest.java	isolation
-@DirtiesContext	com/cc01cc/p/xihe/cp/service/WorkspaceServiceTest.java	isolation
+@DirtiesContext	com/cc01cc/p/xihe/cp/workspace/service/WorkspaceServiceCustomPathTest.java	isolation
+@DirtiesContext	com/cc01cc/p/xihe/cp/workspace/service/WorkspaceServiceTest.java	isolation
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/AbstractIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/chat/AgentDisabledChatAdmissionPgHttpTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/chat/ApprovalIntegrationTest.java	property-variant
@@ -107,15 +105,14 @@
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/oauth/OAuthBrokerLockTimeoutIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/plugin/PluginManifestControllerTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/plugin/PluginUninstallRetentionTest.java	property-variant
-@DynamicPropertySource	com/cc01cc/p/xihe/cp/service/AgentJudgeModelClientAuditIntegrationTest.java	property-variant
-@DynamicPropertySource	com/cc01cc/p/xihe/cp/service/AgentPrincipalScopeUpgradeBehaviorTest.java	property-variant
-@DynamicPropertySource	com/cc01cc/p/xihe/cp/service/DefaultAgentOwnerBoundaryIntegrationTest.java	property-variant
-@DynamicPropertySource	com/cc01cc/p/xihe/cp/service/WorkspaceNestedReposCacheTest.java	property-variant
-@DynamicPropertySource	com/cc01cc/p/xihe/cp/service/WorkspaceRegistrationPushTest.java	property-variant
+@DynamicPropertySource	com/cc01cc/p/xihe/cp/principal/service/AgentJudgeModelClientAuditIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/workingroot/WorkingRootFoundationIntegrationTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/workspace/ExecutionModeAuthorityTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/workspace/WorkspaceCreateReadinessTest.java	property-variant
 @DynamicPropertySource	com/cc01cc/p/xihe/cp/workspace/WorkspaceQuotaConcurrentHttpTest.java	property-variant
+@DynamicPropertySource	com/cc01cc/p/xihe/cp/workspace/service/DefaultAgentOwnerBoundaryIntegrationTest.java	property-variant
+@DynamicPropertySource	com/cc01cc/p/xihe/cp/workspace/service/WorkspaceNestedReposCacheTest.java	property-variant
+@DynamicPropertySource	com/cc01cc/p/xihe/cp/workspace/service/WorkspaceRegistrationPushTest.java	property-variant
 @Import	com/cc01cc/p/xihe/cp/AbstractIntegrationTest.java	fixture-config
 @Import	com/cc01cc/p/xihe/cp/AbstractReusableIntegrationTest.java	fixture-config
 @Import	com/cc01cc/p/xihe/cp/chat/SpawnLifecycleConcurrencyTest.java	fixture-config
@@ -125,15 +122,17 @@
 @MockitoBean	com/cc01cc/p/xihe/cp/chat/AgentSpawnPrincipalContractTest.java	bean-override
 @MockitoBean	com/cc01cc/p/xihe/cp/chat/ChatRunLeaseIntegrationTest.java	bean-override
 @MockitoBean	com/cc01cc/p/xihe/cp/chat/ChatRunTerminalCollisionTest.java	bean-override
+@MockitoBean	com/cc01cc/p/xihe/cp/chat/service/WakeDispatchJudgeTransactionIntegrationTest.java	bean-override
 @MockitoBean	com/cc01cc/p/xihe/cp/context/ContextServiceRunConfigTest.java	bean-override
 @MockitoBean	com/cc01cc/p/xihe/cp/context/ContextSourceRefreshServiceTest.java	bean-override
 @MockitoBean	com/cc01cc/p/xihe/cp/operation/CapabilityEnvelopeRefusalTest.java	bean-override
 @MockitoBean	com/cc01cc/p/xihe/cp/operation/WorkspaceJobCancelIntegrationTest.java	bean-override
 @MockitoBean	com/cc01cc/p/xihe/cp/operation/WorkspaceJobOutputIntegrationTest.java	bean-override
 @MockitoBean	com/cc01cc/p/xihe/cp/operation/WorkspaceJobStartIntegrationTest.java	bean-override
-@MockitoBean	com/cc01cc/p/xihe/cp/service/AgentJudgeModelClientAuditIntegrationTest.java	bean-override
-@MockitoBean	com/cc01cc/p/xihe/cp/service/WakeDispatchJudgeTransactionIntegrationTest.java	bean-override
+@MockitoBean	com/cc01cc/p/xihe/cp/principal/service/AgentJudgeModelClientAuditIntegrationTest.java	bean-override
 @MockitoBean	com/cc01cc/p/xihe/cp/trigger/GuardDecisionFullChainTest.java	bean-override
+@MockitoSpyBean	com/cc01cc/p/xihe/cp/auth/RegistrationWorkspaceProvisioningIntegrationTest.java	bean-override
+@MockitoSpyBean	com/cc01cc/p/xihe/cp/auth/service/InstanceOwnerTransferAtomicityTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/chat/AgentSpawnPrincipalContractTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/chat/ApprovalHistoryIntegrationTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/chat/ChatControllerTest.java	bean-override
@@ -145,6 +144,7 @@
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/chat/SkillSnapshotFreezeIntegrationTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/chat/TerminalInboxAtomicityIntegrationTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/chat/TerminalTransactionCoreIntegrationTest.java	bean-override
+@MockitoSpyBean	com/cc01cc/p/xihe/cp/chat/service/WakeDispatchJudgeTransactionIntegrationTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/config/FirstRunProviderBindingHttpTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/crossmodule/ChatBackendGateIntegrationTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/crossmodule/RuntimeWorkspaceIntegrationTest.java	bean-override
@@ -153,8 +153,6 @@
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/provider/ProviderConnectionHttpIntegrationTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/provider/ProviderVerificationFinalizerIntegrationTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/runtime/NodeDownloadProxyAuthTest.java	bean-override
-@MockitoSpyBean	com/cc01cc/p/xihe/cp/service/InstanceOwnerTransferAtomicityTest.java	bean-override
-@MockitoSpyBean	com/cc01cc/p/xihe/cp/service/WakeDispatchJudgeTransactionIntegrationTest.java	bean-override
 @SpringBootTest	com/cc01cc/p/xihe/cp/AbstractH2Test.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/AbstractIntegrationTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/AbstractReusableIntegrationTest.java	suite-context
@@ -187,18 +185,16 @@
 @SpringBootTest	com/cc01cc/p/xihe/cp/mcp/McpForwardTimeoutTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/mcp/McpProxyControllerTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/mcp/TerminalProjectionContextTest.java	suite-context
-@SpringBootTest	com/cc01cc/p/xihe/cp/migration/AgentUserSeedMigrationUpgradeTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/oauth/OAuthBrokerIntegrationTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/oauth/OAuthRefreshRaceProbeTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/observability/CpBusinessMetricsScrapeTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/policy/GrantabilityGuardIntegrationTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/policy/PresetGrantMalformedReconcileTest.java	suite-context
 @SpringBootTest	com/cc01cc/p/xihe/cp/policy/ToolFaceAdminAtomScopeIntegrationTest.java	suite-context
-@SpringBootTest	com/cc01cc/p/xihe/cp/service/AgentPrincipalScopeUpgradeBehaviorTest.java	suite-context
-@SpringBootTest	com/cc01cc/p/xihe/cp/service/SetWorkspaceCapGateIntegrationTest.java	suite-context
-@SpringBootTest	com/cc01cc/p/xihe/cp/service/WorkspaceAgentCapSourceIntegrationTest.java	suite-context
-@SpringBootTest	com/cc01cc/p/xihe/cp/service/WorkspaceServiceCustomPathTest.java	suite-context
-@SpringBootTest	com/cc01cc/p/xihe/cp/service/WorkspaceServiceTest.java	suite-context
+@SpringBootTest	com/cc01cc/p/xihe/cp/policy/service/SetWorkspaceCapGateIntegrationTest.java	suite-context
+@SpringBootTest	com/cc01cc/p/xihe/cp/workspace/service/WorkspaceAgentCapSourceIntegrationTest.java	suite-context
+@SpringBootTest	com/cc01cc/p/xihe/cp/workspace/service/WorkspaceServiceCustomPathTest.java	suite-context
+@SpringBootTest	com/cc01cc/p/xihe/cp/workspace/service/WorkspaceServiceTest.java	suite-context
 @TestConfiguration	com/cc01cc/p/xihe/cp/chat/ChatControllerTest.java	fixture-config
 @TestConfiguration	com/cc01cc/p/xihe/cp/chat/SessionTitleNamingIntegrationTest.java	fixture-config
 @TestConfiguration	com/cc01cc/p/xihe/cp/chat/SessionWorkspaceBindingNegativeTest.java	fixture-config
@@ -207,7 +203,7 @@
 @TestConfiguration	com/cc01cc/p/xihe/cp/crossmodule/ApprovalAgentIntegrationTest.java	fixture-config
 @TestConfiguration	com/cc01cc/p/xihe/cp/crossmodule/ContextTemplateIntegrationTest.java	fixture-config
 @TestConfiguration	com/cc01cc/p/xihe/cp/crossmodule/ToolHistoryCrossModuleIntegrationTest.java	fixture-config
-@TestConfiguration	com/cc01cc/p/xihe/cp/service/AgentPrincipalOrgUnitGateTest.java	fixture-config
+@TestConfiguration	com/cc01cc/p/xihe/cp/principal/service/AgentPrincipalOrgUnitGateTest.java	fixture-config
 @TestConfiguration	com/cc01cc/p/xihe/cp/session/SessionIntegrationTest.java	fixture-config
 @TestConfiguration	com/cc01cc/p/xihe/cp/support/ReusableTestContextConfiguration.java	fixture-config
 @TestConfiguration	com/cc01cc/p/xihe/cp/support/TestEgressConfiguration.java	fixture-config
@@ -247,7 +243,6 @@
 @TestPropertySource	com/cc01cc/p/xihe/cp/provider/ApiRequestTemplateHttpIntegrationTest.java	property-variant
 @TestPropertySource	com/cc01cc/p/xihe/cp/provider/ProviderConnectionHttpIntegrationTest.java	property-variant
 @TestPropertySource	com/cc01cc/p/xihe/cp/scheduled/CalendarReminderIntegrationTest.java	property-variant
-@TestPropertySource	com/cc01cc/p/xihe/cp/service/AgentPrincipalScopeUpgradeBehaviorTest.java	property-variant
-@TestPropertySource	com/cc01cc/p/xihe/cp/service/principal/CalendarReminderAgentDisablePgTest.java	property-variant
 @TestPropertySource	com/cc01cc/p/xihe/cp/trigger/TriggerChatTerminalIntegrationTest.java	property-variant
 @TestPropertySource	com/cc01cc/p/xihe/cp/trigger/TriggerScheduleDueIntegrationTest.java	property-variant
+@TestPropertySource	com/cc01cc/p/xihe/cp/workspace/service/CalendarReminderAgentDisablePgTest.java	property-variant

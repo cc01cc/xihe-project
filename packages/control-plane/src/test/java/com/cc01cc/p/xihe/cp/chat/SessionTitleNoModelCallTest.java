@@ -30,7 +30,7 @@ class SessionTitleNoModelCallTest {
     /** Packages that would make a model/provider call reachable. */
     private static final List<String> ALLOWED_IMPORT_PREFIXES = List.of(
             "java.",
-            "com.cc01cc.p.xihe.cp.entity.",
+            "com.cc01cc.p.xihe.cp.chat.entity.",
             "org.slf4j.",
             "org.springframework.stereotype.");
 

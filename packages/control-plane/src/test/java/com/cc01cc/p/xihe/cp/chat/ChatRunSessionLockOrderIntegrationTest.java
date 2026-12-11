@@ -132,7 +132,7 @@ class ChatRunSessionLockOrderIntegrationTest {
      */
     @Test
     void productionLocksSessionRowsBeforeRunRows() throws IOException {
-        String wake = source("service/WakeDispatchService.java");
+        String wake = source("chat/service/WakeDispatchService.java");
         int wakeSession = wake.indexOf("sessionRepository.findByIdForUpdate(sessionId)");
         int wakeRun = wake.indexOf("chatRunRepository.findByIdForUpdate(parentRunId)");
         assertTrue(wakeSession >= 0 && wakeRun >= 0,

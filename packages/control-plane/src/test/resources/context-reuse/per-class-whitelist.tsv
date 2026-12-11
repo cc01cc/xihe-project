@@ -134,29 +134,31 @@ com.cc01cc.p.xihe.cp.provider.ProviderConnectionLabelUniquenessTest		继承 Abst
 com.cc01cc.p.xihe.cp.provider.ProviderVerificationFinalizerIntegrationTest	mockito-bean	Boot4 bean override：@MockitoBean/@MockitoSpyBean
 com.cc01cc.p.xihe.cp.runtime.NodeDownloadProxyAuthTest	mockito-bean	Boot4 bean override
 com.cc01cc.p.xihe.cp.scheduled.CalendarReminderIntegrationTest	test-property-source	自带 @TestPropertySource（context key 唯一）
-com.cc01cc.p.xihe.cp.service.AgentOwnerTransferHttpTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
-com.cc01cc.p.xihe.cp.service.AgentPrincipalOrgUnitGateTest	test-configuration	@Import/@TestConfiguration/@ContextConfiguration
-com.cc01cc.p.xihe.cp.service.AgentPrincipalReadSourceScopeTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（task-946 新建，task-970 补登）
-com.cc01cc.p.xihe.cp.service.AgentPrincipalVisibilityContractTest	chat-run-dispatch	design §4.1：提交/派发 async chat run（跨类串行已实测串扰）
-com.cc01cc.p.xihe.cp.service.DefaultAgentOwnerBoundaryIntegrationTest	dynamic-property-source,before-all	自带 @DynamicPropertySource（WireMock 运行时探针 URL，context key 唯一）+ @BeforeAll/@AfterAll 静态夹具；继承 AbstractIntegrationTest 的独立库 ⇒ per-class，不可复用 [源码]
-com.cc01cc.p.xihe.cp.service.GuardTemplateDefaultGrantsTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
-com.cc01cc.p.xihe.cp.service.InstanceIdentityIntegrationTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
-com.cc01cc.p.xihe.cp.service.InstanceOwnershipIntegrationTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
-com.cc01cc.p.xihe.cp.service.InstanceOwnerTransferAtomicityTest	mockito-bean	Boot4 bean override：@MockitoBean/@MockitoSpyBean
-com.cc01cc.p.xihe.cp.service.OrgUnitMemberCandidateHttpTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（task-956 新建即 per-class：HTTP 面写组织/成员种子，需独立库；task-1007 补登）
-com.cc01cc.p.xihe.cp.service.OrgUnitMemberCandidateReadTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（task-956 新建即 per-class：读面依赖独立种子，不能共享他类写入；task-1007 补登）
-com.cc01cc.p.xihe.cp.service.OrgUnitMemberRemoveHttpGuardTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
-com.cc01cc.p.xihe.cp.service.OrgUnitMemberServiceIntegrationTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
-com.cc01cc.p.xihe.cp.service.OrgUnitPresetBindingServiceIntegrationTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
-com.cc01cc.p.xihe.cp.service.OrgUnitReadServiceIntegrationTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
-com.cc01cc.p.xihe.cp.service.OrgUnitWriteServiceIntegrationTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
-com.cc01cc.p.xihe.cp.service.principal.AgentLifecycleFailurePathPgTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
-com.cc01cc.p.xihe.cp.service.principal.AgentLifecyclePgHttpSseTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
-com.cc01cc.p.xihe.cp.service.principal.CalendarReminderAgentDisablePgTest	test-property-source	自带 @TestPropertySource
-com.cc01cc.p.xihe.cp.service.SessionQuotaConcurrentHttpTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
-com.cc01cc.p.xihe.cp.service.UserAdminIntegrationTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
-com.cc01cc.p.xihe.cp.service.UserLifecycleIntegrationTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
-com.cc01cc.p.xihe.cp.service.WorkspaceMemberControllerContractTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
+com.cc01cc.p.xihe.cp.policy.service.AgentOwnerTransferHttpTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
+com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalOrgUnitGateTest	test-configuration	@Import/@TestConfiguration/@ContextConfiguration
+com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalReadSourceScopeTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（task-946 新建，task-970 补登）
+com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalVisibilityContractTest	chat-run-dispatch	design §4.1：提交/派发 async chat run（跨类串行已实测串扰）
+com.cc01cc.p.xihe.cp.workspace.service.DefaultAgentOwnerBoundaryIntegrationTest	dynamic-property-source,before-all	自带 @DynamicPropertySource（WireMock 运行时探针 URL，context key 唯一）+ @BeforeAll/@AfterAll 静态夹具；继承 AbstractIntegrationTest 的独立库 ⇒ per-class，不可复用 [源码]
+com.cc01cc.p.xihe.cp.policy.service.GuardTemplateDefaultGrantsTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
+com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityIntegrationTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
+com.cc01cc.p.xihe.cp.auth.service.InstanceOwnershipIntegrationTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
+com.cc01cc.p.xihe.cp.auth.service.InstanceOwnerTransferAtomicityTest	mockito-bean	Boot4 bean override：@MockitoBean/@MockitoSpyBean
+com.cc01cc.p.xihe.cp.policy.service.OrgUnitMemberCandidateHttpTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（task-956 新建即 per-class：HTTP 面写组织/成员种子，需独立库；task-1007 补登）
+com.cc01cc.p.xihe.cp.policy.service.OrgUnitMemberCandidateReadTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（task-956 新建即 per-class：读面依赖独立种子，不能共享他类写入；task-1007 补登）
+com.cc01cc.p.xihe.cp.policy.service.OrgUnitMemberRemoveHttpGuardTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
+com.cc01cc.p.xihe.cp.policy.service.OrgUnitMemberServiceIntegrationTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
+com.cc01cc.p.xihe.cp.policy.service.OrgUnitPresetBindingServiceIntegrationTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
+com.cc01cc.p.xihe.cp.policy.service.OrgUnitReadServiceIntegrationTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
+com.cc01cc.p.xihe.cp.policy.service.OrgUnitWriteServiceIntegrationTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
+com.cc01cc.p.xihe.cp.chat.service.AgentLifecycleFailurePathPgTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
+com.cc01cc.p.xihe.cp.chat.service.AgentLifecyclePgHttpSseTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
+com.cc01cc.p.xihe.cp.workspace.service.CalendarReminderAgentDisablePgTest	test-property-source	自带 @TestPropertySource
+com.cc01cc.p.xihe.cp.chat.service.SessionQuotaConcurrentHttpTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
+com.cc01cc.p.xihe.cp.auth.service.UserAdminIntegrationTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
+com.cc01cc.p.xihe.cp.auth.service.UserLifecycleIntegrationTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解
+com.cc01cc.p.xihe.cp.workspace.service.WorkspaceMemberControllerContractTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型）
+com.cc01cc.p.xihe.cp.auth.RunLeaseTerminalRevokePgTest		继承 AbstractIntegrationTest 的 RANDOM_PORT/@DirtiesContext 上下文；无自有 context key 注解（task-2281）
+com.cc01cc.p.xihe.cp.chat.SpawnJoinWakeupIntegrationTest	async-sse	异步/SSE/并发（executor/latch/SSE 类型，本地 SSE stub；task-2279）
 com.cc01cc.p.xihe.cp.session.SessionIntegrationTest	test-configuration,async-sse	@Import/@TestConfiguration/@ContextConfiguration；异步/SSE/并发（executor/latch/SSE 类型）
 com.cc01cc.p.xihe.cp.trigger.GuardDecisionFullChainTest	mockito-bean	Boot4 bean override
 com.cc01cc.p.xihe.cp.trigger.TriggerChatTerminalIntegrationTest	test-property-source	自带 @TestPropertySource（context key 唯一）

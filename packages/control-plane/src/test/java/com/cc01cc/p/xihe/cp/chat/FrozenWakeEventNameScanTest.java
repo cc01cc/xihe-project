@@ -45,7 +45,7 @@ class FrozenWakeEventNameScanTest {
     private static final List<Path> SCANNED = List.of(
             Path.of("com/cc01cc/p/xihe/cp/chat/WakeChainService.java"),
             Path.of("com/cc01cc/p/xihe/cp/chat/WakeFanOutService.java"),
-            Path.of("com/cc01cc/p/xihe/cp/service/WakeDispatchService.java"));
+            Path.of("com/cc01cc/p/xihe/cp/chat/service/WakeDispatchService.java"));
 
     /**
      * The frozen observable event-name surface.
@@ -89,7 +89,12 @@ class FrozenWakeEventNameScanTest {
             // ERROR-level "failed" line for a target that deliberately was not woken / was reached by
             // a notification — so the names are registered here with this justification instead.
             "to_target_notified",
-            "to_target_suppressed");
+            "to_target_suppressed",
+            // task-2232: a duplicate hand-off is a delivered fact, not a failure or suppression.
+            // WakeFanOutService keeps it in its own alreadyTargeted bucket so the model cannot say
+            // "WorkerA did not start" when WorkerA's run already exists. Fold it back only with a
+            // design change that restores that lost visibility.
+            "to_target_already_targeted");
 
     /**
      * Names that must never come back.

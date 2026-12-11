@@ -33,10 +33,12 @@ class WorkspaceLessSessionScopeScanTest {
 
     private static final Path MAIN_SOURCES = Path.of("src/main/java/com/cc01cc/p/xihe/cp");
 
-    /** Conversation surface only; policy/ holds the audited management faces. */
-    private static final List<Path> SCAN_ROOTS = List.of(
-            MAIN_SOURCES.resolve("chat"),
-            MAIN_SOURCES.resolve("service"));
+    /**
+     * Conversation surface only: {@code chat/} plus the service layer in each capability slice.
+     * The former {@code cp/service} package was split into {@code <slice>/service}; scanning only
+     * the old literal directory would turn this gate into an empty walk.
+     */
+    private static final List<Path> SCAN_ROOTS = serviceScanRoots();
 
     /**
      * Audited legal instance-management faces (D-711). Each entry is an explicit, reviewed
@@ -46,11 +48,11 @@ class WorkspaceLessSessionScopeScanTest {
     private static final Map<String, String> ALLOWLIST = new LinkedHashMap<>();
 
     static {
-        ALLOWLIST.put("service/AgentPrincipalService.java",
+        ALLOWLIST.put("principal/service/AgentPrincipalService.java",
                 "instance-scope agent-principal admin: grants/role materialization for admin faces");
-        ALLOWLIST.put("service/AgentPrincipalSkillBindingService.java",
+        ALLOWLIST.put("principal/service/AgentPrincipalSkillBindingService.java",
                 "instance-scope skill binding administration (admin face, not chat path)");
-        ALLOWLIST.put("service/AgentPrincipalPresetBindingService.java",
+        ALLOWLIST.put("principal/service/AgentPrincipalPresetBindingService.java",
                 "instance-scope role binding administration (admin face, not chat path)");
         ALLOWLIST.put("policy/AccessScopeResolver.java",
                 "resolves the scope of an authenticated request; instance is the explicit fallback axis");
@@ -60,9 +62,9 @@ class WorkspaceLessSessionScopeScanTest {
                 "instance role administration: manages instance-scope roles");
         ALLOWLIST.put("policy/PresetGrantMaterializer.java",
                 "materializes instance-scope grants for the role/binding admin faces");
-        ALLOWLIST.put("service/AnnouncementService.java",
+        ALLOWLIST.put("workspace/service/AnnouncementService.java",
                 "instance-announcement publish gate: admin face, not the pure-chat path");
-        ALLOWLIST.put("service/principal/PrincipalBindingSupport.java",
+        ALLOWLIST.put("principal/service/PrincipalBindingSupport.java",
                 "agent-binding admin: template grantability at the instance target axis, not the chat path");
     }
 
@@ -124,6 +126,22 @@ class WorkspaceLessSessionScopeScanTest {
             }
         }
         return hits;
+    }
+
+    private static List<Path> serviceScanRoots() {
+        List<Path> roots = new ArrayList<>();
+        roots.add(MAIN_SOURCES.resolve("chat"));
+        try (Stream<Path> slices = Files.list(MAIN_SOURCES)) {
+            slices.filter(Files::isDirectory)
+                    .map(slice -> slice.resolve("service"))
+                    .filter(Files::isDirectory)
+                    .sorted()
+                    .forEach(roots::add);
+        } catch (IOException failure) {
+            throw new IllegalStateException("cannot enumerate CP service roots under "
+                    + MAIN_SOURCES.toAbsolutePath(), failure);
+        }
+        return List.copyOf(roots);
     }
 
     private static List<String> scanSource(String relative, String source) {

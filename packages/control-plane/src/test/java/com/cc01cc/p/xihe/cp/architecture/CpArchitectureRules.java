@@ -315,7 +315,7 @@ final class CpArchitectureRules {
                     "workspace"),
             entry("principal", "audit", "auth", "chat", "config", "credentials", "policy", "provider", "skill",
                     "workspace"),
-            entry("provider", "auth", "chat", "config", "context", "credentials", "policy", "workspace"),
+            entry("provider", "auth", "chat", "config", "credentials", "policy", "workspace"),
             entry("runtime", "config", "event", "importjob", "workspace"),
             entry("scheduled", "audit", "auth", "chat", "config", "event", "policy", "principal",
                     "workspace"),
@@ -342,7 +342,7 @@ final class CpArchitectureRules {
     }
 
     /** task-132: the whitelisted edge count, i.e. the ceiling the shrink-only test enforces. */
-    static final int SLICE_CYCLE_BASELINE_EDGE_COUNT = 150;
+    static final int SLICE_CYCLE_BASELINE_EDGE_COUNT = 149;
 
     /**
      * task-132: build the slice-cycle rule for an arbitrary assignment and baseline. Extracted as a factory so

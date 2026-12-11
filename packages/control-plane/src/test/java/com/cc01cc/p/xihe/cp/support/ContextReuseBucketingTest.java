@@ -121,7 +121,7 @@ class ContextReuseBucketingTest {
 
     static final Set<String> ASYNC_CHAT_RUN_CLASSES = Set.of(
             BASE_PACKAGE + "chat.SessionPrimaryParticipantTest",
-            BASE_PACKAGE + "service.AgentPrincipalVisibilityContractTest",
+            BASE_PACKAGE + "principal.service.AgentPrincipalVisibilityContractTest",
             BASE_PACKAGE + "chat.ChatRunContextTruncationIntegrationTest",
             BASE_PACKAGE + "chat.ChatRunGuidanceHttpIntegrationTest",
             BASE_PACKAGE + "chat.ChatRunGuidanceRecoveryIntegrationTest",
@@ -278,8 +278,8 @@ class ContextReuseBucketingTest {
         // + CountDownLatch/SSE 面 + @AfterAll，继承 AbstractIntegrationTest ⇒ 只能 per-class，补登白名单 1 行
         // （判定码 dynamic-property-source,async-sse,before-all）。实读：白名单 112→113、per-class 112→113、
         // 合计 207→208、reusable 95 不变。判据（problems 空集 + 互斥穷尽 + 判定码严格相等）一字未改。
-        assertEquals(157, whitelist.size(), "per-class 白名单 = 157（HEAD 全树实读）");
-        assertEquals(157, perClass, "per-class 类数必须等于白名单条目数（实读 157）");
+        assertEquals(159, whitelist.size(), "per-class 白名单 = 159（HEAD 全树实读）");
+        assertEquals(159, perClass, "per-class 类数必须等于白名单条目数（实读 159）");
         // 2026-11-13（task-157）：9b356e6a9（PLAN-0774）新增 WorkspaceAgentCapSourceIntegrationTest（@SpringBootTest）
         // ⇒ 进 reusable 桶 +1：78→79，合计 155→156。只更新由实现推导出的常量，上面的判据
         // （problems 空集 + 白名单/复用桶互斥穷尽）一字未改；也未改成「从集合长度推导」——那样等于同义反复。
@@ -297,8 +297,8 @@ class ContextReuseBucketingTest {
         // context-key 注解 ⇒ reusable 91→93、合计 196→198。判据一字未改，只更新守卫实读常量。
         // task-1927（2026-12-08）：MemoryExtractionServiceTest 与 MemoryPromotionServiceTest 均
         // extends AbstractReusableIntegrationTest ⇒ reusable +2、合计 +2，per-class 白名单仍为 154。
-        assertEquals(118, reusable, "reusable 桶 = 118（实读：275 类 - 157 per-class）");
-        assertEquals(275, classes.size(), "275 = 157 per-class + 118 reusable（HEAD 实读）");
+        assertEquals(118, reusable, "reusable 桶 = 118（实读：277 类 - 159 per-class）");
+        assertEquals(277, classes.size(), "277 = 159 per-class + 118 reusable（HEAD 实读）");
         Map<String, Integer> counts = new TreeMap<>();
         for (WhitelistEntry entry : whitelist.values()) {
             for (String code : entry.codes()) {
