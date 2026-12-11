@@ -116,6 +116,10 @@
             WorkspaceExecutionRouter::map_sandbox_error("UNSUPPORTED", "deferred".into()),
             RuntimeError::Unsupported { .. }
         ));
+        assert!(matches!(
+            WorkspaceExecutionRouter::map_sandbox_error("FILE_CONFLICT", "guarded.txt".into()),
+            RuntimeError::FileConflict { .. }
+        ));
     }
 
     /// task-1723 反证: a primary-root MXC file-worker request must still fetch

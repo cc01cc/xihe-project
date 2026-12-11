@@ -61,7 +61,16 @@ pub(super) async fn dispatch_operation(
                 .get("content")
                 .and_then(|v| v.as_str())
                 .unwrap_or("");
-            let msg = fs::write_file(path, content, WORKSPACE).await?;
+            let msg = fs::write_file_checked(
+                path,
+                content,
+                WORKSPACE,
+                req.payload
+                    .get("expectedSha256")
+                    .or_else(|| req.payload.get("expected_sha256"))
+                    .and_then(|v| v.as_str()),
+            )
+            .await?;
             Ok(serde_json::json!({"message": msg}))
         }
         "list_directory" => {
@@ -167,8 +176,18 @@ pub(super) async fn dispatch_operation(
                 .get("replace_all")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
-            let res =
-                fs::edit_file(file_path, old_string, new_string, replace_all, WORKSPACE).await?;
+            let res = fs::edit_file_checked(
+                file_path,
+                old_string,
+                new_string,
+                replace_all,
+                WORKSPACE,
+                req.payload
+                    .get("expectedSha256")
+                    .or_else(|| req.payload.get("expected_sha256"))
+                    .and_then(|v| v.as_str()),
+            )
+            .await?;
             Ok(serde_json::to_value(res).unwrap())
         }
         "delete_file" => {

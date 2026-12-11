@@ -94,6 +94,8 @@ struct OperationResponse {
     error: Option<OperationError>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error_code: Option<String>,
+    #[serde(rename = "requestId", skip_serializing_if = "Option::is_none")]
+    request_id: Option<String>,
 }
 #[derive(serde::Serialize)]
 struct OperationError {
@@ -109,6 +111,7 @@ async fn oneshot_main() -> anyhow::Result<()> {
         anyhow::bail!("empty stdin for oneshot");
     }
     let req: OperationRequest = serde_json::from_str(line.trim())?;
+    let request_id = req.request_id.clone();
     // PLAN-0317 T2.2：宿主在执行期间保持 stdin 打开；并发监听中止帧/EOF，
     // 命中即对当前操作登记过的进程组执行两阶段终止。
     tokio::spawn(async move {
@@ -145,6 +148,7 @@ async fn oneshot_main() -> anyhow::Result<()> {
             result: val,
             error: None,
             error_code: None,
+            request_id,
         },
         Err(e) => {
             let (code, msg) = map_runtime_error(&e);
@@ -156,6 +160,7 @@ async fn oneshot_main() -> anyhow::Result<()> {
                     message: msg.clone(),
                 }),
                 error_code: Some(code),
+                request_id,
             }
         }
     };
@@ -172,6 +177,7 @@ fn map_runtime_error(e: &RuntimeError) -> (String, String) {
         ),
         RuntimeError::InvalidPath(msg) => ("INVALID_PATH".to_string(), msg.clone()),
         RuntimeError::FileNotFound(msg) => ("FILE_NOT_FOUND".to_string(), msg.clone()),
+        RuntimeError::FileConflict { .. } => ("FILE_CONFLICT".to_string(), e.to_string()),
         RuntimeError::WorkspaceNotFound(msg) => ("WORKSPACE_NOT_FOUND".to_string(), msg.clone()),
         // PLAN-0308 T3.4（决策 #31）：守卫到界必须是独立错误码，host 侧据此补全署名并保持
         // Timeout 语义（此前落到 EXEC_FAILED，被 host 归成 Docker 错误、丢掉超时归因）。
@@ -258,6 +264,40 @@ mod tests {
     use super::*;
     use crate::jobs::*;
     use crate::patch::*;
+
+    #[test]
+    fn file_conflict_maps_to_file_conflict_code() {
+        let (code, _) = map_runtime_error(&RuntimeError::FileConflict {
+            path: "guarded.txt".to_string(),
+        });
+        assert_eq!(code, "FILE_CONFLICT");
+    }
+
+    #[test]
+    fn oneshot_response_echoes_request_id() {
+        let ok = serde_json::to_value(OperationResponse {
+            ok: true,
+            result: serde_json::json!({"status": "ok"}),
+            error: None,
+            error_code: None,
+            request_id: Some("oneshot-req-ok".to_string()),
+        })
+        .expect("success json");
+        assert_eq!(ok["requestId"], "oneshot-req-ok");
+        let failed = serde_json::to_value(OperationResponse {
+            ok: false,
+            result: serde_json::Value::Null,
+            error: Some(OperationError {
+                code: "INVALID_PATH".to_string(),
+                message: "bad".to_string(),
+            }),
+            error_code: Some("INVALID_PATH".to_string()),
+            request_id: Some("oneshot-req-err".to_string()),
+        })
+        .expect("error json");
+        assert_eq!(failed["requestId"], "oneshot-req-err");
+    }
+
     use crate::sync_output::*;
     #[cfg(unix)]
     use std::time::Instant;

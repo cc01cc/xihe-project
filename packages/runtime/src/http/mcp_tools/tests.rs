@@ -105,6 +105,47 @@ fn apply_patch_tool_exposes_structured_patch_schema() {
     );
 }
 
+#[test]
+fn file_mutation_tools_advertise_expected_sha256() {
+    let tools = XiheRuntime::tool_router().list_all();
+    for name in ["write_file", "edit_file"] {
+        let tool = tools
+            .iter()
+            .find(|tool| tool.name.as_ref() == name)
+            .unwrap_or_else(|| panic!("{name} present"));
+        let json = serde_json::to_value(tool).expect("tool serializes");
+        let props = json
+            .get("inputSchema")
+            .and_then(|schema| schema.get("properties"))
+            .and_then(|properties| properties.as_object())
+            .unwrap_or_else(|| panic!("{name} input schema missing"));
+        assert!(
+            props.contains_key("expectedSha256"),
+            "{name} must advertise the optional expectedSha256 guard: {props:?}"
+        );
+    }
+}
+
+#[test]
+fn file_conflict_tool_result_is_structured_and_coded() {
+    let error = rmcp::ErrorData::internal_error(
+        "FILE_CONFLICT: File conflict: guarded.txt does not match expected SHA-256",
+        None,
+    );
+    let result = file_conflict_tool_result(&error).expect("conflict result");
+    assert_eq!(result.is_error, Some(true));
+    let structured = result.structured_content.expect("structured content");
+    assert_eq!(
+        structured.get("status").and_then(|value| value.as_u64()),
+        Some(409)
+    );
+    assert_eq!(
+        structured.get("code").and_then(|value| value.as_str()),
+        Some("FILE_CONFLICT")
+    );
+    assert!(file_conflict_tool_result(&rmcp::ErrorData::internal_error("other", None)).is_none());
+}
+
 /// PLAN-0317 T1.2（V2）：后台任务工具的参数与描述统一为 `jobId`；
 /// 旧的 `path` 参数写法不得残留。
 #[test]

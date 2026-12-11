@@ -20,6 +20,8 @@ struct OperationRequest {
     operation: String,
     #[serde(default)]
     payload: Value,
+    #[serde(default, alias = "requestId")]
+    request_id: Option<String>,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -31,6 +33,8 @@ struct OperationResponse {
     error: Option<OperationError>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error_code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    request_id: Option<String>,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -41,11 +45,17 @@ struct OperationError {
 }
 
 /// Encodes a binary write frame for the worker stdin.
-pub fn encode_binary_request(path: &str, root_id: Option<&str>, data: &[u8]) -> Result<Vec<u8>> {
+pub fn encode_binary_request(
+    path: &str,
+    root_id: Option<&str>,
+    data: &[u8],
+    request_id: Option<&str>,
+) -> Result<Vec<u8>> {
     ensure_payload_size(data.len())?;
     let header = serde_json::to_vec(&serde_json::json!({
         "operation": "write_binary",
         "payload": {"path": path, "rootId": root_id},
+        "requestId": request_id,
     }))
     .map_err(|error| RuntimeError::Command(format!("serialize file worker header: {error}")))?;
     let mut frame = Vec::with_capacity(header.len() + 1 + 8 + data.len());
@@ -104,12 +114,22 @@ pub async fn run(args: &[String]) -> anyhow::Result<()> {
         None
     };
 
-    let response = match dispatch(&request, binary.as_deref(), &roots).await {
+    let response = finish(
+        request.request_id.clone(),
+        dispatch(&request, binary.as_deref(), &roots).await,
+    );
+    println!("{}", serde_json::to_string(&response)?);
+    Ok(())
+}
+
+fn finish(request_id: Option<String>, outcome: Result<Value>) -> OperationResponse {
+    match outcome {
         Ok(result) => OperationResponse {
             ok: true,
             result,
             error: None,
             error_code: None,
+            request_id,
         },
         Err(error) => {
             let (code, message) = map_error(&error);
@@ -121,11 +141,10 @@ pub async fn run(args: &[String]) -> anyhow::Result<()> {
                     message,
                 }),
                 error_code: Some(code),
+                request_id,
             }
         }
-    };
-    println!("{}", serde_json::to_string(&response)?);
-    Ok(())
+    }
 }
 
 /// task-979: parse repeated `--root <rootId>=<absolute hostPath>` arguments.
@@ -223,7 +242,14 @@ async fn dispatch(
             let content = payload.get("content").and_then(Value::as_str).unwrap_or("");
             ensure_payload_size(content.len())?;
             Ok(serde_json::json!({
-                "message": fs::write_file(path(), content, &workspace).await?
+                "message": fs::write_file_checked(
+                    path(),
+                    content,
+                    &workspace,
+                    payload.get("expectedSha256")
+                        .or_else(|| payload.get("expected_sha256"))
+                        .and_then(Value::as_str),
+                ).await?
             }))
         }
         "write_binary" => {
@@ -251,7 +277,7 @@ async fn dispatch(
                 .unwrap_or("");
             ensure_payload_size(old.len().saturating_add(new.len()))?;
             serde_json::to_value(
-                fs::edit_file(
+                fs::edit_file_checked(
                     file_path,
                     old,
                     new,
@@ -261,6 +287,10 @@ async fn dispatch(
                         .and_then(Value::as_bool)
                         .unwrap_or(false),
                     &workspace,
+                    payload
+                        .get("expectedSha256")
+                        .or_else(|| payload.get("expected_sha256"))
+                        .and_then(Value::as_str),
                 )
                 .await?,
             )
@@ -328,6 +358,7 @@ fn map_error(error: &RuntimeError) -> (String, String) {
         RuntimeError::PayloadTooLarge { .. } => "PAYLOAD_TOO_LARGE",
         RuntimeError::InvalidPath(_) => "INVALID_PATH",
         RuntimeError::FileNotFound(_) => "FILE_NOT_FOUND",
+        RuntimeError::FileConflict { .. } => "FILE_CONFLICT",
         RuntimeError::Unsupported { .. } => "UNSUPPORTED",
         RuntimeError::PartialRollbackFailed { .. } => "PARTIAL_ROLLBACK_FAILED",
         _ => "EXEC_FAILED",
@@ -361,11 +392,15 @@ mod tests {
 
     #[test]
     fn binary_frame_has_length_prefix_and_exact_payload() {
-        let frame = encode_binary_request("x.bin", None, &[0, 1, 0xff]).expect("frame");
+        let frame =
+            encode_binary_request("x.bin", None, &[0, 1, 0xff], Some("req-bin")).expect("frame");
         let header_end = frame
             .iter()
             .position(|byte| *byte == b'\n')
             .expect("header");
+        let header: Value =
+            serde_json::from_slice(&frame[..header_end]).expect("binary header json");
+        assert_eq!(header["requestId"], "req-bin");
         assert_eq!(
             u64::from_le_bytes(frame[header_end + 1..header_end + 9].try_into().unwrap()),
             3
@@ -375,9 +410,38 @@ mod tests {
 
     #[test]
     fn binary_frame_rejects_payload_over_cap() {
-        let error = encode_binary_request("x.bin", None, &vec![0; MAX_FILE_OPERATION_BYTES + 1])
-            .expect_err("oversized payload");
+        let error =
+            encode_binary_request("x.bin", None, &vec![0; MAX_FILE_OPERATION_BYTES + 1], None)
+                .expect_err("oversized payload");
         assert!(matches!(error, RuntimeError::PayloadTooLarge { .. }));
+    }
+
+    #[test]
+    fn response_echoes_request_id_on_success_and_error() {
+        let ok = serde_json::to_value(finish(Some("req-ok".into()), Ok(Value::Null)))
+            .expect("success json");
+        assert_eq!(ok["requestId"], "req-ok");
+        let failed = serde_json::to_value(finish(
+            Some("req-err".into()),
+            Err(RuntimeError::InvalidPath("bad".into())),
+        ))
+        .expect("error json");
+        assert_eq!(failed["requestId"], "req-err");
+        assert_eq!(failed["errorCode"], "INVALID_PATH");
+    }
+
+    #[test]
+    fn request_header_accepts_snake_and_camel_request_id() {
+        for (key, value) in [("request_id", "req-snake"), ("requestId", "req-camel")] {
+            let header = serde_json::json!({
+                "operation": "read_file",
+                "payload": {"path": "probe.txt"},
+                key: value,
+            });
+            let request: OperationRequest =
+                serde_json::from_value(header).expect("worker header");
+            assert_eq!(request.request_id.as_deref(), Some(value), "{key}");
+        }
     }
 
     /// task-979: the worker must route a `rootId` to that root's own host path
@@ -394,6 +458,7 @@ mod tests {
         let write = OperationRequest {
             operation: "write_file".to_string(),
             payload: serde_json::json!({"path": "probe.txt", "content": "from-root-b", "rootId": "root-b"}),
+            request_id: None,
         };
         dispatch(&write, None, &roots)
             .await
@@ -407,6 +472,7 @@ mod tests {
         let read = OperationRequest {
             operation: "read_file".to_string(),
             payload: serde_json::json!({"path": "probe.txt", "rootId": "root-b"}),
+            request_id: None,
         };
         let value = dispatch(&read, None, &roots)
             .await
@@ -416,6 +482,7 @@ mod tests {
         let unknown = OperationRequest {
             operation: "read_file".to_string(),
             payload: serde_json::json!({"path": "probe.txt", "rootId": "root-unknown"}),
+            request_id: None,
         };
         assert!(matches!(
             dispatch(&unknown, None, &roots).await,
@@ -425,6 +492,7 @@ mod tests {
         let missing = OperationRequest {
             operation: "read_file".to_string(),
             payload: serde_json::json!({"path": "probe.txt"}),
+            request_id: None,
         };
         match dispatch(&missing, None, &roots).await {
             Err(RuntimeError::InvalidPath(detail)) => {
@@ -432,5 +500,31 @@ mod tests {
             }
             other => panic!("missing rootId must fail closed: {other:?}"),
         }
+    }
+
+    #[tokio::test]
+    async fn expected_sha256_mismatch_is_file_conflict() {
+        let root = tempfile::TempDir::new().expect("tempdir");
+        std::fs::write(root.path().join("guarded.txt"), "before").expect("seed");
+        let roots = vec![("root-a".to_string(), root.path().to_path_buf())];
+        let request = OperationRequest {
+            operation: "write_file".to_string(),
+            payload: serde_json::json!({
+                "path": "guarded.txt",
+                "content": "after",
+                "expectedSha256": "0".repeat(64),
+                "rootId": "root-a",
+            }),
+            request_id: None,
+        };
+
+        let error = dispatch(&request, None, &roots)
+            .await
+            .expect_err("stale hash must fail closed");
+        assert!(matches!(error, RuntimeError::FileConflict { .. }));
+        assert_eq!(
+            std::fs::read_to_string(root.path().join("guarded.txt")).expect("unchanged"),
+            "before"
+        );
     }
 }

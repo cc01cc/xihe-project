@@ -56,7 +56,22 @@ impl WorkspaceExecutionRouter {
         path: &str,
         content: &str,
     ) -> Result<String> {
-        let payload = serde_json::json!({"path": path, "content": content});
+        self.write_file_checked(workspace_id, path, content, None)
+            .await
+    }
+
+    pub async fn write_file_checked(
+        &self,
+        workspace_id: &str,
+        path: &str,
+        content: &str,
+        expected_sha256: Option<&str>,
+    ) -> Result<String> {
+        let payload = serde_json::json!({
+            "path": path,
+            "content": content,
+            "expectedSha256": expected_sha256,
+        });
         let val = self
             .exec_oneshot(workspace_id, "write_file", payload)
             .await?;
@@ -76,7 +91,23 @@ impl WorkspaceExecutionRouter {
         path: &str,
         content: &str,
     ) -> Result<String> {
-        let payload = serde_json::json!({"path": path, "content": content});
+        self.write_file_in_root_checked(workspace_id, boundary, path, content, None)
+            .await
+    }
+
+    pub async fn write_file_in_root_checked(
+        &self,
+        workspace_id: &str,
+        boundary: &fs::RootBoundary,
+        path: &str,
+        content: &str,
+        expected_sha256: Option<&str>,
+    ) -> Result<String> {
+        let payload = serde_json::json!({
+            "path": path,
+            "content": content,
+            "expectedSha256": expected_sha256,
+        });
         let val = self
             .exec_oneshot_in_root(workspace_id, boundary, "write_file", payload)
             .await?;
@@ -270,7 +301,33 @@ impl WorkspaceExecutionRouter {
         new_string: &str,
         replace_all: bool,
     ) -> Result<Value> {
-        let payload = serde_json::json!({"file_path": file_path, "old_string": old_string, "new_string": new_string, "replace_all": replace_all});
+        self.edit_file_checked(
+            workspace_id,
+            file_path,
+            old_string,
+            new_string,
+            replace_all,
+            None,
+        )
+        .await
+    }
+
+    pub async fn edit_file_checked(
+        &self,
+        workspace_id: &str,
+        file_path: &str,
+        old_string: &str,
+        new_string: &str,
+        replace_all: bool,
+        expected_sha256: Option<&str>,
+    ) -> Result<Value> {
+        let payload = serde_json::json!({
+            "file_path": file_path,
+            "old_string": old_string,
+            "new_string": new_string,
+            "replace_all": replace_all,
+            "expectedSha256": expected_sha256,
+        });
         self.exec_oneshot(workspace_id, "edit_file", payload).await
     }
 
@@ -283,11 +340,35 @@ impl WorkspaceExecutionRouter {
         new_string: &str,
         replace_all: bool,
     ) -> Result<Value> {
+        self.edit_file_in_root_checked(
+            workspace_id,
+            boundary,
+            file_path,
+            old_string,
+            new_string,
+            replace_all,
+            None,
+        )
+        .await
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub async fn edit_file_in_root_checked(
+        &self,
+        workspace_id: &str,
+        boundary: &fs::RootBoundary,
+        file_path: &str,
+        old_string: &str,
+        new_string: &str,
+        replace_all: bool,
+        expected_sha256: Option<&str>,
+    ) -> Result<Value> {
         let payload = serde_json::json!({
             "file_path": file_path,
             "old_string": old_string,
             "new_string": new_string,
-            "replace_all": replace_all
+            "replace_all": replace_all,
+            "expectedSha256": expected_sha256,
         });
         self.exec_oneshot_in_root(workspace_id, boundary, "edit_file", payload)
             .await

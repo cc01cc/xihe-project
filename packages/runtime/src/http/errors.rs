@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 use xihe_runtime::error::RuntimeError;
 use xihe_runtime::observability as obs;
+use xihe_runtime::request_id;
 
 use crate::AppState;
 
@@ -37,6 +38,7 @@ pub(crate) fn runtime_error_status(error: &RuntimeError) -> StatusCode {
         RuntimeError::PathTraversal { .. } | RuntimeError::SymlinkEscape { .. } => {
             StatusCode::FORBIDDEN
         }
+        RuntimeError::FileConflict { .. } => StatusCode::CONFLICT,
         RuntimeError::InvalidPath(_) => StatusCode::BAD_REQUEST,
         // PLAN-0345 (decision #7/#11): explicit destroy conflict surfaces as 409,
         // never as 502 collapse.
@@ -66,6 +68,7 @@ pub(crate) fn runtime_error_code(error: &RuntimeError) -> &'static str {
         RuntimeError::WorkspaceBusy { .. } => "WORKSPACE_BUSY",
         RuntimeError::Unsupported { .. } => "CAPABILITY_UNAVAILABLE",
         RuntimeError::PathTraversal { .. } | RuntimeError::SymlinkEscape { .. } => "FORBIDDEN",
+        RuntimeError::FileConflict { .. } => "FILE_CONFLICT",
         RuntimeError::InvalidPath(_) => "INVALID_REQUEST",
         _ => "RUNTIME_ERROR",
     }
@@ -82,7 +85,7 @@ pub(crate) fn runtime_problem(error: RuntimeError) -> (StatusCode, AxumJson<serd
             "status": status.as_u16(),
             "code": code,
             "detail": error.to_string(),
-            "requestId": uuid::Uuid::new_v4().to_string(),
+            "requestId": request_id::current(),
         })),
     )
 }
@@ -112,7 +115,7 @@ pub(crate) async fn internal_auth_middleware(
     next: Next,
 ) -> Response {
     if xihe_runtime::runtime_auth::inbound_token().is_err() {
-        let request_id = uuid::Uuid::new_v4().to_string();
+        let request_id = request_id::current();
         return (
             StatusCode::INTERNAL_SERVER_ERROR,
             [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
@@ -133,7 +136,7 @@ pub(crate) async fn internal_auth_middleware(
         }
         return next.run(request).await;
     }
-    let request_id = uuid::Uuid::new_v4().to_string();
+    let request_id = request_id::current();
     (
         StatusCode::UNAUTHORIZED,
         [(axum::http::header::CONTENT_TYPE, "application/problem+json")],
@@ -190,13 +193,27 @@ fn workspace_id_from_path(path: &str) -> Option<String> {
     parts.get(marker + 1).map(|value| (*value).to_string())
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn file_conflict_maps_to_409_file_conflict() {
+        let error = RuntimeError::FileConflict {
+            path: "guarded.txt".to_string(),
+        };
+        assert_eq!(runtime_error_status(&error), StatusCode::CONFLICT);
+        assert_eq!(runtime_error_code(&error), "FILE_CONFLICT");
+    }
+}
+
 fn run_lease_problem(error: xihe_runtime::run_lease::LeaseError) -> Response {
     let status = if error.is_scope_denied() {
         StatusCode::FORBIDDEN
     } else {
         StatusCode::UNAUTHORIZED
     };
-    let request_id = uuid::Uuid::new_v4().to_string();
+    let request_id = request_id::current();
     (
         status,
         [(axum::http::header::CONTENT_TYPE, "application/problem+json")],

@@ -37,7 +37,7 @@ impl WorkspaceExecutionRouter {
         payload: Value,
     ) -> Result<Value> {
         let container_name = Self::container_name(workspace_id);
-        let request_id = uuid::Uuid::new_v4().to_string();
+        let request_id = crate::request_id::current();
         // Register under the canonical CP-provided `toolCallId` so a
         // cancel request can address this exact run. The guard removes the
         // entry on every exit path.
@@ -299,6 +299,7 @@ impl WorkspaceExecutionRouter {
             },
             "INVALID_PATH" => RuntimeError::InvalidPath(msg),
             "FILE_NOT_FOUND" => RuntimeError::FileNotFound(msg),
+            "FILE_CONFLICT" => RuntimeError::FileConflict { path: msg },
             "WORKSPACE_NOT_FOUND" => RuntimeError::WorkspaceNotFound(msg),
             "PAYLOAD_TOO_LARGE" => RuntimeError::PayloadTooLarge {
                 actual: FILE_OPERATION_MAX_PAYLOAD_BYTES.saturating_add(1),

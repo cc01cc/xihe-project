@@ -178,10 +178,17 @@ fn mxc_file_worker_real_boundary_matrix() {
 
     let (status, binary, _) = run_worker(
         workspace.path(),
-        encode_binary_request("binary/data.bin", None, &[0, 1, 127, 128, 254, 255]).unwrap(),
+        encode_binary_request(
+            "binary/data.bin",
+            None,
+            &[0, 1, 127, 128, 254, 255],
+            Some("file-worker-mxc-req"),
+        )
+        .unwrap(),
     );
     assert_eq!(status, JobStatus::Succeeded);
     assert_eq!(binary["ok"], true);
+    assert_eq!(binary["requestId"], "file-worker-mxc-req");
     assert_eq!(
         fs::read(workspace.path().join("binary/data.bin")).unwrap(),
         [0, 1, 127, 128, 254, 255]

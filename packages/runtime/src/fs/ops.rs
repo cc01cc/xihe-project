@@ -100,15 +100,29 @@ pub async fn write_file_binary(path: &str, data: &[u8], workspace: &str) -> Resu
 }
 
 pub async fn write_file(path: &str, content: &str, workspace: &str) -> Result<String> {
+    write_file_checked(path, content, workspace, None).await
+}
+
+/// task-2272 T3.2: optional compare-and-swap write. `expectedSha256` is the
+/// hex SHA-256 of the file's current content; a missing or different file is a
+/// `FILE_CONFLICT`, never a silent overwrite. Callers that create a new file
+/// omit the expectation.
+pub async fn write_file_checked(
+    path: &str,
+    content: &str,
+    workspace: &str,
+    expected_sha256: Option<&str>,
+) -> Result<String> {
     let socket = file_socket_path(workspace);
-    if socket.exists() {
-        call_file_service(&socket, "write", path, Some(content)).await?;
-        return Ok(format!("Written {} bytes to {}", content.len(), path));
-    }
     #[cfg(target_os = "linux")]
     let full_path = secure_write_beneath(path, workspace)?;
     #[cfg(not(target_os = "linux"))]
     let full_path = resolve_write_path(path, workspace)?;
+    verify_expected_sha256(path, &full_path, expected_sha256).await?;
+    if socket.exists() {
+        call_file_service(&socket, "write", path, Some(content)).await?;
+        return Ok(format!("Written {} bytes to {}", content.len(), path));
+    }
     if let Some(parent) = full_path.parent() {
         tokio::fs::create_dir_all(parent).await?;
     }
@@ -138,8 +152,42 @@ pub async fn edit_file(
     replace_all: bool,
     workspace: &str,
 ) -> Result<EditFileResult> {
+    edit_file_checked(
+        file_path,
+        old_string,
+        new_string,
+        replace_all,
+        workspace,
+        None,
+    )
+    .await
+}
+
+/// task-2272 T3.2: edit with the same optional compare-and-swap precondition as
+/// `write_file_checked`. The hash is over the whole pre-edit file, not the
+/// `old_string` fragment.
+pub async fn edit_file_checked(
+    file_path: &str,
+    old_string: &str,
+    new_string: &str,
+    replace_all: bool,
+    workspace: &str,
+    expected_sha256: Option<&str>,
+) -> Result<EditFileResult> {
     let full_path = resolve_read_path(file_path, workspace)?;
-    let content = tokio::fs::read_to_string(&full_path).await?;
+    let content = match tokio::fs::read_to_string(&full_path).await {
+        Ok(content) => content,
+        Err(error)
+            if error.kind() == std::io::ErrorKind::NotFound
+                && normalize_expected_sha256(expected_sha256)?.is_some() =>
+        {
+            return Err(RuntimeError::FileConflict {
+                path: file_path.to_string(),
+            });
+        }
+        Err(error) => return Err(error.into()),
+    };
+    verify_expected_sha256(file_path, &full_path, expected_sha256).await?;
 
     if old_string.is_empty() {
         return Err(RuntimeError::InvalidPath(
@@ -189,6 +237,48 @@ pub async fn edit_file(
         replacements: replacement_count,
         message: format!("Replaced {replacement_count} occurrence(s) in {file_path}"),
     })
+}
+
+fn normalize_expected_sha256(expected_sha256: Option<&str>) -> Result<Option<String>> {
+    let Some(raw) = expected_sha256 else {
+        return Ok(None);
+    };
+    let value = raw.trim();
+    if value.is_empty() {
+        return Ok(None);
+    }
+    if value.len() != 64 || !value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(RuntimeError::InvalidPath(
+            "expectedSha256 must be 64 hexadecimal characters".into(),
+        ));
+    }
+    Ok(Some(value.to_ascii_lowercase()))
+}
+
+async fn verify_expected_sha256(
+    display_path: &str,
+    full_path: &std::path::Path,
+    expected_sha256: Option<&str>,
+) -> Result<()> {
+    let Some(expected) = normalize_expected_sha256(expected_sha256)? else {
+        return Ok(());
+    };
+    let current = match tokio::fs::read(full_path).await {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Err(RuntimeError::FileConflict {
+                path: display_path.to_string(),
+            });
+        }
+        Err(error) => return Err(error.into()),
+    };
+    let actual = crate::checkpoint_store::sha256_hex_bytes(current);
+    if actual != expected {
+        return Err(RuntimeError::FileConflict {
+            path: display_path.to_string(),
+        });
+    }
+    Ok(())
 }
 
 pub async fn delete_file(path: &str, workspace: &str) -> Result<String> {

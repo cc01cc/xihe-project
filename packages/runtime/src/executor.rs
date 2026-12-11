@@ -407,8 +407,10 @@ struct OperationResponse {
     result: Value,
     #[serde(default)]
     error: Option<OperationError>,
-    #[serde(default)]
+    #[serde(default, alias = "errorCode")]
     error_code: Option<String>,
+    #[serde(default, alias = "requestId")]
+    request_id: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -597,4 +599,23 @@ mod file_operation_tests {
     use super::*;
 
     include!("executor/tests_file_ops.rs");
+}
+
+#[cfg(test)]
+mod operation_response_tests {
+    use super::OperationResponse;
+
+    #[test]
+    fn worker_camel_case_fields_are_parsed() {
+        let response: OperationResponse = serde_json::from_value(serde_json::json!({
+            "ok": false,
+            "result": null,
+            "error": {"code": "FILE_CONFLICT", "message": "conflict"},
+            "errorCode": "FILE_CONFLICT",
+            "requestId": "worker-req-1"
+        }))
+        .expect("worker response");
+        assert_eq!(response.error_code.as_deref(), Some("FILE_CONFLICT"));
+        assert_eq!(response.request_id.as_deref(), Some("worker-req-1"));
+    }
 }

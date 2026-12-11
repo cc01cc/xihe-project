@@ -240,7 +240,7 @@ fn problem(status: StatusCode, code: &str, detail: &str) -> (StatusCode, Json<Va
             "status": status.as_u16(),
             "code": code,
             "detail": detail,
-            "requestId": uuid::Uuid::new_v4().to_string(),
+            "requestId": xihe_runtime::request_id::current(),
         })),
     )
 }
@@ -271,6 +271,7 @@ pub(crate) fn map_error(e: RuntimeError) -> (StatusCode, Json<Value>) {
         RuntimeError::InvalidExecutionSpec { .. } => StatusCode::UNPROCESSABLE_ENTITY,
         RuntimeError::PayloadTooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
         RuntimeError::PartialRollbackFailed { .. } => StatusCode::CONFLICT,
+        RuntimeError::FileConflict { .. } => StatusCode::CONFLICT,
         RuntimeError::InvalidPath(_) => StatusCode::BAD_REQUEST,
         RuntimeError::Io(_) => StatusCode::INTERNAL_SERVER_ERROR,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
@@ -283,6 +284,7 @@ pub(crate) fn map_error(e: RuntimeError) -> (StatusCode, Json<Value>) {
         StatusCode::CONFLICT if matches!(e, RuntimeError::PartialRollbackFailed { .. }) => {
             "PARTIAL_ROLLBACK_FAILED"
         }
+        StatusCode::CONFLICT if matches!(e, RuntimeError::FileConflict { .. }) => "FILE_CONFLICT",
         _ => "RUNTIME_ERROR",
     };
     problem(status, code, "Runtime file operation failed")
@@ -360,7 +362,7 @@ pub async fn handle_write_binary(
                     "status": 400,
                     "code": "INVALID_REQUEST",
                     "detail": "Invalid file path",
-                    "requestId": uuid::Uuid::new_v4().to_string(),
+                    "requestId": xihe_runtime::request_id::current(),
                 })),
             )
         })?;

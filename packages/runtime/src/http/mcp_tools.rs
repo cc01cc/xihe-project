@@ -9,9 +9,10 @@ use std::sync::Arc;
 
 use rmcp::handler::server::wrapper::Json;
 use rmcp::handler::server::wrapper::Parameters;
-use rmcp::model::ProtocolVersion;
+use rmcp::model::{CallToolResult, ProtocolVersion};
 use rmcp::{ServerHandler, tool, tool_handler, tool_router};
 
+use xihe_runtime::error::RuntimeError;
 use xihe_runtime::executor::WorkspaceExecutionRouter;
 use xihe_runtime::fetch;
 use xihe_runtime::fetch::WebFetchResult;
@@ -26,6 +27,27 @@ use crate::browser_tools;
 mod types;
 
 pub(crate) use types::*;
+
+const FILE_CONFLICT_MESSAGE_PREFIX: &str = "FILE_CONFLICT:";
+
+fn file_tool_error(error: RuntimeError) -> String {
+    match error {
+        RuntimeError::FileConflict { .. } => format!("{FILE_CONFLICT_MESSAGE_PREFIX} {error}"),
+        other => other.to_string(),
+    }
+}
+
+fn file_conflict_tool_result(error: &rmcp::ErrorData) -> Option<CallToolResult> {
+    let message = error.message.as_ref();
+    if !message.starts_with(FILE_CONFLICT_MESSAGE_PREFIX) {
+        return None;
+    }
+    Some(CallToolResult::structured_error(serde_json::json!({
+        "status": 409,
+        "code": "FILE_CONFLICT",
+        "detail": error.message.as_ref(),
+    })))
+}
 
 #[derive(Clone)]
 pub struct XiheRuntime {
@@ -156,15 +178,22 @@ impl XiheRuntime {
         Parameters(WriteFileRequest {
             path,
             content,
+            expected_sha256,
             root_id,
         }): Parameters<WriteFileRequest>,
     ) -> Result<String, String> {
         let root_id = self.tool_root_id(root_id.as_deref())?;
         let boundary = self.root_boundary_for(&root_id).await?;
         self.router
-            .write_file_in_root(&self.ws_id, &boundary, &path, &content)
+            .write_file_in_root_checked(
+                &self.ws_id,
+                &boundary,
+                &path,
+                &content,
+                expected_sha256.as_deref(),
+            )
             .await
-            .map_err(|e| e.to_string())
+            .map_err(file_tool_error)
     }
 
     #[tool(description = "List directory contents with file metadata")]
@@ -328,6 +357,7 @@ impl XiheRuntime {
             old_string,
             new_string,
             replace_all,
+            expected_sha256,
             root_id,
         }): Parameters<EditFileRequest>,
     ) -> Result<Json<EditFileResult>, String> {
@@ -335,16 +365,17 @@ impl XiheRuntime {
         let boundary = self.root_boundary_for(&root_id).await?;
         let val = self
             .router
-            .edit_file_in_root(
+            .edit_file_in_root_checked(
                 &self.ws_id,
                 &boundary,
                 &file_path,
                 &old_string,
                 &new_string,
                 replace_all.unwrap_or(false),
+                expected_sha256.as_deref(),
             )
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(file_tool_error)?;
         let result: EditFileResult = serde_json::from_value(val).map_err(|e| e.to_string())?;
         Ok(Json(result))
     }
@@ -887,9 +918,16 @@ impl ServerHandler for XiheRuntime {
                 None => call.await,
             }
         };
-        match working_root_id {
+        let result = match working_root_id {
             Some(root_id) => xihe_runtime::run_scope::scope_working_root(root_id, scoped).await,
             None => scoped.await,
+        };
+        match result {
+            Err(error) => match file_conflict_tool_result(&error) {
+                Some(conflict) => Ok(conflict.into()),
+                None => Err(error),
+            },
+            Ok(response) => Ok(response),
         }
     }
 }

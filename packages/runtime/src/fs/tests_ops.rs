@@ -167,6 +167,71 @@
     }
 
     #[test]
+    fn test_write_file_expected_sha256_matches_and_conflicts() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = dir.path().to_str().unwrap();
+        std::fs::write(dir.path().join("guarded.txt"), "before").unwrap();
+        let expected = crate::checkpoint_store::sha256_hex_bytes(b"before");
+        let rt = tokio::runtime::Runtime::new().unwrap();
+
+        rt.block_on(write_file_checked(
+            "guarded.txt",
+            "after",
+            ws,
+            Some(&expected),
+        ))
+        .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("guarded.txt")).unwrap(),
+            "after"
+        );
+
+        let error = rt
+            .block_on(write_file_checked(
+                "guarded.txt",
+                "lost",
+                ws,
+                Some(&expected),
+            ))
+            .unwrap_err();
+        assert!(matches!(error, RuntimeError::FileConflict { .. }));
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("guarded.txt")).unwrap(),
+            "after"
+        );
+    }
+
+    #[test]
+    fn test_write_file_expected_sha256_never_overwrites_a_missing_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = dir.path().to_str().unwrap();
+        let expected = crate::checkpoint_store::sha256_hex_bytes(b"old");
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let error = rt
+            .block_on(write_file_checked(
+                "missing.txt",
+                "new",
+                ws,
+                Some(&expected),
+            ))
+            .unwrap_err();
+        assert!(matches!(error, RuntimeError::FileConflict { .. }));
+        assert!(!dir.path().join("missing.txt").exists());
+    }
+
+    #[test]
+    fn test_write_file_expected_sha256_must_be_hex() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = dir.path().to_str().unwrap();
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let error = rt
+            .block_on(write_file_checked("new.txt", "x", ws, Some("not-a-hash")))
+            .unwrap_err();
+        assert!(matches!(error, RuntimeError::InvalidPath(_)));
+        assert!(!dir.path().join("new.txt").exists());
+    }
+
+    #[test]
     fn test_list_directory() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("a.txt"), "aaa").unwrap();
@@ -332,6 +397,45 @@
 
         let content = std::fs::read_to_string(dir.path().join("test.txt")).unwrap();
         assert_eq!(content, "b b b");
+    }
+
+    #[test]
+    fn test_edit_file_expected_sha256_matches_and_conflicts() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = dir.path().to_str().unwrap();
+        std::fs::write(dir.path().join("test.txt"), "hello world").unwrap();
+        let expected = crate::checkpoint_store::sha256_hex_bytes(b"hello world");
+        let rt = tokio::runtime::Runtime::new().unwrap();
+
+        rt.block_on(edit_file_checked(
+            "test.txt",
+            "world",
+            "rust",
+            false,
+            ws,
+            Some(&expected),
+        ))
+        .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("test.txt")).unwrap(),
+            "hello rust"
+        );
+
+        let error = rt
+            .block_on(edit_file_checked(
+                "test.txt",
+                "rust",
+                "lost",
+                false,
+                ws,
+                Some(&expected),
+            ))
+            .unwrap_err();
+        assert!(matches!(error, RuntimeError::FileConflict { .. }));
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("test.txt")).unwrap(),
+            "hello rust"
+        );
     }
 
     #[test]

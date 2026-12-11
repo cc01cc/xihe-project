@@ -18,6 +18,10 @@ pub struct ReadFileRequest {
 pub struct WriteFileRequest {
     pub path: String,
     pub content: String,
+    /// Optional hex SHA-256 of the current file content. A mismatch is
+    /// `FILE_CONFLICT` and the file is not written.
+    #[serde(default, rename = "expectedSha256")]
+    pub expected_sha256: Option<String>,
     #[serde(default, rename = "rootId")]
     pub root_id: Option<String>,
 }
@@ -170,6 +174,10 @@ pub struct EditFileRequest {
     pub old_string: String,
     pub new_string: String,
     pub replace_all: Option<bool>,
+    /// Optional hex SHA-256 of the whole pre-edit file. A mismatch is
+    /// `FILE_CONFLICT` and the file is not edited.
+    #[serde(default, rename = "expectedSha256")]
+    pub expected_sha256: Option<String>,
     #[serde(default, rename = "rootId")]
     pub root_id: Option<String>,
 }

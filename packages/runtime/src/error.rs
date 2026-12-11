@@ -14,6 +14,12 @@ pub enum RuntimeError {
     #[error("File not found: {0}")]
     FileNotFound(String),
 
+    /// task-2272 T3.2: an optional compare-and-swap precondition failed. The
+    /// caller's `expectedSha256` no longer describes the file on disk, so the
+    /// mutation must not proceed.
+    #[error("File conflict: {path} does not match expected SHA-256")]
+    FileConflict { path: String },
+
     #[error("Symlink escape: {path} resolved to {resolved} outside workspace")]
     SymlinkEscape { path: String, resolved: String },
 

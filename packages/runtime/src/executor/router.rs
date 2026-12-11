@@ -25,6 +25,7 @@ impl WorkspaceExecutionRouter {
         let target_path = boundary.host_path.to_string_lossy().into_owned();
         payload["rootId"] = Value::String(root_id.to_string());
         preflight_file_operation(&target_path, operation, &payload)?;
+        let request_id = crate::request_id::current();
         let capability = crate::process_guard::probe_direct_attach(
             crate::process_guard::DirectAttachProbeRequest {
                 storage_mode: "direct_attach".to_string(),
@@ -46,12 +47,13 @@ impl WorkspaceExecutionRouter {
                 payload.get("path").and_then(Value::as_str).unwrap_or(""),
                 Some(root_id),
                 data,
+                Some(&request_id),
             )?
         } else {
             let request = OperationRequest {
                 operation: operation.to_string(),
                 payload,
-                request_id: Some(uuid::Uuid::new_v4().to_string()),
+                request_id: Some(request_id),
             };
             let mut frame = serde_json::to_vec(&request).map_err(|error| {
                 RuntimeError::InvalidPath(format!("serialize file worker request: {error}"))
@@ -450,7 +452,8 @@ impl WorkspaceExecutionRouter {
             "get_file_info" => serde_json::to_value(fs::get_file_info(path(), workspace_path)?)
                 .map_err(|error| RuntimeError::Command(format!("serialize file info: {error}"))),
             "edit_file" => {
-                let result = fs::edit_file(
+                let result = fs::edit_file_checked(
+                    // The expected hash is optional; absent means unconditional.
                     payload
                         .get("filePath")
                         .or_else(|| payload.get("file_path"))
@@ -472,6 +475,10 @@ impl WorkspaceExecutionRouter {
                         .and_then(Value::as_bool)
                         .unwrap_or(false),
                     workspace_path,
+                    payload
+                        .get("expectedSha256")
+                        .or_else(|| payload.get("expected_sha256"))
+                        .and_then(Value::as_str),
                 )
                 .await?;
                 serde_json::to_value(result).map_err(|error| {
@@ -664,10 +671,14 @@ impl WorkspaceExecutionRouter {
                 }
             }
             "write_file" => Ok(serde_json::json!({
-                "message": fs::write_file(
+                "message": fs::write_file_checked(
                     path(),
                     payload.get("content").and_then(Value::as_str).unwrap_or(""),
                     workspace_path,
+                    payload
+                        .get("expectedSha256")
+                        .or_else(|| payload.get("expected_sha256"))
+                        .and_then(Value::as_str),
                 )
                 .await?,
             })),
