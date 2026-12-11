@@ -121,6 +121,12 @@ public final class DbBootstrap {
             execute(connection, "CREATE EXTENSION IF NOT EXISTS " + LTREE_EXTENSION);
             requireExtension(connection, EXTENSION);
             requireExtension(connection, LTREE_EXTENSION);
+            // Extension comments live here, not in V1: the bootstrap user owns the
+            // extensions, while Flyway runs as the non-superuser migrator role.
+            execute(connection, "COMMENT ON EXTENSION " + EXTENSION
+                    + " IS 'vector data type and ivfflat and hnsw access methods'");
+            execute(connection, "COMMENT ON EXTENSION " + LTREE_EXTENSION
+                    + " IS 'data type for hierarchical tree-like structures'");
 
             execute(connection, "ALTER SCHEMA public OWNER TO " + quoteIdentifier(MIGRATOR_ROLE));
             execute(connection, "REVOKE CREATE ON SCHEMA public FROM PUBLIC");
