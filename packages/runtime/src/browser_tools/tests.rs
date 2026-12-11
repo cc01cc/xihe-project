@@ -194,6 +194,14 @@ const PROBE_PAGE: &str = r#"<!doctype html>
   <button id="go" onclick="document.getElementById('status').textContent='clicked'">Go</button>
 </body></html>"#;
 
+/// Real-browser tests share a profile directory per temp workspace only within
+/// one test, but the OS still serialises singleton profile locks per browser
+/// install. Two tests launching pages concurrently make Edge fail with
+/// `ProcessSingleton ... Error code: 32` (seen in the full `--bin` run). The
+/// product intentionally keeps one page per session, so serialise the whole
+/// browser lifecycle per test instead of masking it with `--test-threads=1`.
+static BROWSER_TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 async fn serve_probe_page() -> (String, tokio::task::JoinHandle<()>) {
     use axum::routing::get;
     let app = axum::Router::new().route("/", get(|| async { axum::response::Html(PROBE_PAGE) }));
@@ -213,6 +221,7 @@ async fn serve_probe_page() -> (String, tokio::task::JoinHandle<()>) {
 /// `XIHE_BROWSER_TEST_REQUIRED=1` to turn that skip into a failure in acceptance runs.
 #[tokio::test]
 async fn real_browser_navigate_snapshot_click_screenshot() {
+    let _serial = BROWSER_TEST_LOCK.lock().await;
     if let Err(error) = resolve_executable() {
         assert_eq!(error.code, ERROR_NOT_INSTALLED);
         if std::env::var("XIHE_BROWSER_TEST_REQUIRED").as_deref() == Ok("1") {
@@ -317,6 +326,7 @@ async fn unlisted_origin_is_rejected_before_any_browser_launch() {
 /// behave like one page; a different session (or a different workspace) must not see it.
 #[tokio::test]
 async fn registry_shares_one_page_per_session_and_isolates_others() {
+    let _serial = BROWSER_TEST_LOCK.lock().await;
     if let Err(error) = resolve_executable() {
         assert_eq!(error.code, ERROR_NOT_INSTALLED);
         if std::env::var("XIHE_BROWSER_TEST_REQUIRED").as_deref() == Ok("1") {
@@ -416,6 +426,7 @@ fn registry_returns_the_same_slot_for_the_same_key_only() {
 /// per-call (like `XiheRuntime`, which dies with each MCP protocol session).
 #[tokio::test]
 async fn registry_evicts_by_capacity_and_idle_ttl_then_rebuilds_on_navigate() {
+    let _serial = BROWSER_TEST_LOCK.lock().await;
     if let Err(error) = resolve_executable() {
         assert_eq!(error.code, ERROR_NOT_INSTALLED);
         if std::env::var("XIHE_BROWSER_TEST_REQUIRED").as_deref() == Ok("1") {

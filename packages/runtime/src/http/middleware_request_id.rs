@@ -112,6 +112,49 @@ mod tests {
 
     use xihe_runtime::error::RuntimeError;
 
+    /// A permissive process-wide default so the callsite interest cache never
+    /// settles on `never` because a sibling test ran with no thread default.
+    /// Per-test capture still comes from the thread-local `Captured` layer.
+    #[derive(Default)]
+    struct Permissive;
+
+    impl Subscriber for Permissive {
+        fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+            true
+        }
+        fn register_callsite(
+            &self,
+            _: &'static tracing::Metadata<'static>,
+        ) -> tracing::subscriber::Interest {
+            tracing::subscriber::Interest::always()
+        }
+        fn max_level_hint(&self) -> Option<tracing::level_filters::LevelFilter> {
+            Some(tracing::level_filters::LevelFilter::TRACE)
+        }
+        fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+            tracing::span::Id::from_u64(1)
+        }
+        fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+        fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+        fn event(&self, _: &tracing::Event<'_>) {}
+        fn enter(&self, _: &tracing::span::Id) {}
+        fn exit(&self, _: &tracing::span::Id) {}
+    }
+
+    static PERMISSIVE_GLOBAL: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+
+    fn ensure_permissive_global() {
+        PERMISSIVE_GLOBAL.get_or_init(|| {
+            let _ = tracing::subscriber::set_global_default(Permissive);
+        });
+    }
+
+    /// Subscriber installation is process-global, so this test must own the
+    /// default subscriber for its whole request sequence. Running it under the
+    /// shared test harness without this lock lets another test's subscriber
+    /// capture only part of the three access events (2/3 seen in practice).
+    static ACCESS_LOG_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
     fn problem_app() -> Router {
         Router::new()
             .route("/ok", get(|| async { "OK" }))
@@ -268,18 +311,47 @@ mod tests {
 
     #[tokio::test]
     async fn access_log_records_safe_fields_and_levels() {
+        let _serial = ACCESS_LOG_LOCK.lock().await;
+        ensure_permissive_global();
+        tracing::callsite::rebuild_interest_cache();
         let captured = Captured::default();
-        let subscriber = registry().with(captured.clone());
-        let _guard = tracing::subscriber::set_default(subscriber);
-        send(problem_app(), "GET", "/ok", Some("req-info")).await;
-        send(
-            problem_app(),
-            "GET",
-            "/bad?token=super-secret&body=also-secret",
-            Some("req-warn"),
-        )
-        .await;
-        send(problem_app(), "GET", "/boom", Some("req-error")).await;
+        // The harness runs this test on a worker; `set_default` is thread-local
+        // and requests move across workers, so capture only part of the 3 events
+        // (2/3 or 1/3). Run the whole sequence on a dedicated thread with its own
+        // current-thread runtime: the subscriber default and every request task
+        // then share one thread, without `--test-threads=1`. `rebuild_interest_cache`
+        // re-evaluates the process-wide callsite cache after installing it; without
+        // that, a sibling test's first registration can mark the WARN callsite
+        // never/off and this test silently loses the 400 event.
+        let captured_for_thread = captured.clone();
+        std::thread::spawn(move || {
+            let subscriber = registry().with(captured_for_thread);
+            tracing::subscriber::with_default(subscriber, || {
+                // Callsite interest is cached process-wide from earlier runs.
+                // `with_default` registers the dispatch but tracing does not
+                // rebuild the callsite cache on a per-thread swap, so do it
+                // while this subscriber is current. This is a test-only
+                // isolation step; the middleware itself is untouched.
+                tracing::callsite::rebuild_interest_cache();
+                let runtime = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .expect("access-log test runtime");
+                runtime.block_on(async {
+                    send(problem_app(), "GET", "/ok", Some("req-info")).await;
+                    send(
+                        problem_app(),
+                        "GET",
+                        "/bad?token=super-secret&body=also-secret",
+                        Some("req-warn"),
+                    )
+                    .await;
+                    send(problem_app(), "GET", "/boom", Some("req-error")).await;
+                });
+            });
+        })
+        .join()
+        .expect("access-log test thread");
 
         let events = captured.0.lock().expect("captured lock");
         let access: Vec<_> = events
