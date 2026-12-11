@@ -31,11 +31,26 @@ function normalized(value: string | null | undefined): string {
         .toLowerCase();
 }
 
+function workspaceFallbackTranslate(t: Translate): Translate {
+    return (key, named) => {
+        if (key === "settings.auditUnknownAction") {
+            return t("settings.workspaceAuditUnknownAction");
+        }
+        if (key === "settings.auditUnknownResource") {
+            return t("settings.workspaceAuditUnknownResource");
+        }
+        return t(key, named);
+    };
+}
+
 export function governanceActionLabel(t: Translate, action: string | null | undefined): string {
     const raw = normalized(action);
     const key = ACTION_LABEL_KEY[raw];
     if (key) return t(key);
-    return auditActionLabel(t, raw) || t("settings.auditUnknownAction");
+    return (
+        auditActionLabel(workspaceFallbackTranslate(t), raw) ||
+        t("settings.workspaceAuditUnknownAction")
+    );
 }
 
 export function governanceResourceLabel(
@@ -45,7 +60,10 @@ export function governanceResourceLabel(
     const raw = normalized(resourceType);
     const key = RESOURCE_LABEL_KEY[raw];
     if (key) return t(key);
-    return auditResourceLabel(t, raw) || t("settings.auditUnknownResource");
+    return (
+        auditResourceLabel(workspaceFallbackTranslate(t), raw) ||
+        t("settings.workspaceAuditUnknownResource")
+    );
 }
 
 export const GOVERNANCE_ACTION_LABEL_KEYS = ACTION_LABEL_KEY;
