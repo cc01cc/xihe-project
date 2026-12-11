@@ -112,7 +112,7 @@ pub fn correlation_from_headers(headers: &HeaderMap) -> Correlation {
     Correlation {
         tool_call_id: value(HEADER_TOOL_CALL_ID),
         run_id: value(HEADER_RUN_ID),
-        request_id: value(HEADER_REQUEST_ID),
+        request_id: value(HEADER_REQUEST_ID).or_else(crate::request_id::current_opt),
         invocation_id: value(HEADER_INVOCATION_ID),
         job_id: value(HEADER_JOB_ID),
     }
@@ -435,6 +435,23 @@ mod tests {
         assert!(!rendered.contains("requestId="), "{rendered}");
         assert!(rendered.contains("invocationId=inv-1"), "{rendered}");
         assert!(rendered.contains("jobId=job-1"), "{rendered}");
+    }
+
+    #[tokio::test]
+    async fn correlation_falls_back_to_the_request_task_local() {
+        let from_local = crate::request_id::scope("req-mcp-local".to_string(), async {
+            correlation_from_headers(&HeaderMap::new()).request_id
+        })
+        .await;
+        assert_eq!(from_local.as_deref(), Some("req-mcp-local"));
+
+        let mut headers = HeaderMap::new();
+        headers.insert(HEADER_REQUEST_ID, "req-mcp-header".parse().unwrap());
+        let from_header = crate::request_id::scope("req-mcp-local".to_string(), async {
+            correlation_from_headers(&headers).request_id
+        })
+        .await;
+        assert_eq!(from_header.as_deref(), Some("req-mcp-header"));
     }
 
     /// Retired Operation item headers are ignored; only current domain headers are parsed.
