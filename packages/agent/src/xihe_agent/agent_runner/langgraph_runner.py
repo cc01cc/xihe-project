@@ -45,6 +45,7 @@ from xihe_agent.agent_runner.spawn_join import (
     SPAWN_TOOL_NAME,
     SpawnJoinBarrier,
     SpawnJoinError,
+    _checkpoint_unavailable,
     plan_child_result_messages,
     validate_child_results,
 )
@@ -97,6 +98,7 @@ ASSEMBLY_FUSE_LIMIT = 20
 # Fixed (non-sliding) cumulative chars of tool-result content to keep.
 # Configurable via model-config.pruneWindowChars (T1.6); this is the code default.
 # Back-compat alias used by existing unit tests (PLAN-294 surface).
+
 class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
     """AgentRunner backed by LangGraph `create_react_agent`."""
 
@@ -516,6 +518,21 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
                         "checkpoint_ns": "",
                     }
                 }
+                if _checkpoint_unavailable(config.checkpoint_saver):
+                    # The saver refused a checkpoint write for this run (a tool result or
+                    # channel has no checkpoint-safe projection), so the store still holds
+                    # the pre-run checkpoint. Reading it would report next=("model",) and
+                    # turn a normally finished run into a false "parked mid-graph" failure
+                    # (real run c14fb4d1 after tool_search). Without durable checkpoints the
+                    # barrier already fails closed on a real spawn, so a finished stream is
+                    # the whole truth this run can have.
+                    logger.info(
+                        "LangGraph run finished without durable checkpoints: runId={} reason=unsafe_state_seen",
+                        context.metadata.get("runId"),
+                    )
+                    if done_event is not None:
+                        yield done_event
+                    break
                 snapshot = await agent.aget_state(latest_config)
                 next_nodes = tuple(snapshot.next or ()) if snapshot is not None else ()
                 if next_nodes == (SPAWN_BARRIER_NODE_NAME,):
@@ -526,6 +543,16 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
                     )
                     break
                 if next_nodes:
+                    # Diagnostic for the end-of-stream state check: the node set alone does not
+                    # say whether the graph is parked mid-tool-batch or on a middleware node.
+                    last_message = ((snapshot.values or {}).get("messages") or [None])[-1]
+                    logger.error(
+                        "LangGraph ended with pending nodes: runId={} next={} lastType={} lastToolCalls={}",
+                        context.metadata.get("runId"),
+                        next_nodes,
+                        type(last_message).__name__ if last_message is not None else None,
+                        len(getattr(last_message, "tool_calls", None) or ()),
+                    )
                     raise RuntimeError("LangGraph run stopped at an unsupported checkpoint")
                 if done_event is not None:
                     yield done_event

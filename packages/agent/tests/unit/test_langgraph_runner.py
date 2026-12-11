@@ -3,6 +3,7 @@
 import asyncio
 import json
 from datetime import UTC
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -662,6 +663,97 @@ def test_command_text_joins_command_and_args():
 
 
 # ── PLAN-0508 T3.2：provider transport telemetry 合流（sink queue → SSE 流） ───
+
+
+def _end_snapshot(next_nodes: tuple[str, ...], *, step: int, checkpoint_id: str) -> SimpleNamespace:
+    return SimpleNamespace(
+        next=next_nodes,
+        values={"messages": []},
+        metadata={"step": step},
+        config={"configurable": {"checkpoint_id": checkpoint_id}},
+    )
+
+
+class _GraphEndAgent:
+    """Fake graph that ends normally and serves canned `aget_state` reads."""
+
+    def __init__(self, states: list[SimpleNamespace]) -> None:
+        self._states = states
+        self.reads = 0
+
+    def astream_events(self, _inputs, version, **kwargs):
+        async def events():
+            yield {"event": "on_chain_end", "name": "LangGraph", "data": {}, "run_id": "graph-run"}
+
+        return events()
+
+    async def aget_state(self, _config):
+        self.reads += 1
+        return self._states[min(self.reads - 1, len(self._states) - 1)]
+
+
+@pytest.mark.asyncio
+async def test_runner_completes_when_checkpoint_store_refused_state(monkeypatch):
+    """真跑 c14fb4d1：tool_search 之后 saver 拒绝 checkpoint，旧状态仍是 next=("model",)。"""
+
+    agent = _GraphEndAgent([_end_snapshot(("model",), step=1, checkpoint_id="cp-prerun")])
+    monkeypatch.setattr(langgraph_runner_module, "build_react_graph", lambda _model, _tools, **_kwargs: agent)
+    runner = LangGraphRunner(model_factory=lambda _name: object())
+    config = RunnerConfig(
+        model="fake",
+        system_prompt="",
+        tools=[FakeTool("spawn_agent")],
+        checkpoint_saver=SimpleNamespace(thread_id="thread-1", _unsafe_state_seen=asyncio.Event()),
+    )
+    config.checkpoint_saver._unsafe_state_seen.set()
+
+    events = [event async for event in runner.stream([TextMessage("human", "hi")], config)]
+
+    assert agent.reads == 0
+    assert not [event for event in events if event.type == "error"]
+    assert len([event for event in events if event.type == "done"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_runner_fails_closed_when_checkpoint_stays_parked(monkeypatch):
+    """checkpoint 可写却停在非 barrier 节点：仍然必须失败。"""
+
+    agent = _GraphEndAgent([_end_snapshot(("tools",), step=1, checkpoint_id="cp-parked")])
+    monkeypatch.setattr(langgraph_runner_module, "build_react_graph", lambda _model, _tools, **_kwargs: agent)
+    runner = LangGraphRunner(model_factory=lambda _name: object())
+    config = RunnerConfig(
+        model="fake",
+        system_prompt="",
+        tools=[FakeTool("spawn_agent")],
+        checkpoint_saver=SimpleNamespace(thread_id="thread-1", _unsafe_state_seen=asyncio.Event()),
+    )
+
+    events = [event async for event in runner.stream([TextMessage("human", "hi")], config)]
+
+    assert [event for event in events if event.type == "error"]
+    assert not [event for event in events if event.type == "done"]
+
+
+@pytest.mark.asyncio
+async def test_runner_keeps_spawn_barrier_as_suspension(monkeypatch):
+    """真 spawn 挂起仍是 suspended，不能被当成正常结束。"""
+
+    agent = _GraphEndAgent(
+        [_end_snapshot(("spawn_barrier.before_model",), step=2, checkpoint_id="cp-barrier")]
+    )
+    monkeypatch.setattr(langgraph_runner_module, "build_react_graph", lambda _model, _tools, **_kwargs: agent)
+    runner = LangGraphRunner(model_factory=lambda _name: object())
+    config = RunnerConfig(
+        model="fake",
+        system_prompt="",
+        tools=[FakeTool("spawn_agent")],
+        checkpoint_saver=SimpleNamespace(thread_id="thread-1", _unsafe_state_seen=asyncio.Event()),
+    )
+
+    events = [event async for event in runner.stream([TextMessage("human", "hi")], config)]
+
+    assert not [event for event in events if event.type == "error"]
+    assert not [event for event in events if event.type == "done"]
 
 
 @pytest.mark.asyncio

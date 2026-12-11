@@ -110,8 +110,13 @@ def _encode_writes(
                 or channel == "__interrupt__"
                 else saver._value_for_storage(value)
             )
-        except CheckpointUnsafeStateError:
+        except CheckpointUnsafeStateError as exc:
             saver._unsafe_state_seen.set()
+            logger.warning(
+                "checkpoint state is not checkpoint-safe; the run continues on in-memory state: channel={} reason={}",
+                channel if isinstance(channel, str) else type(channel).__name__,
+                exc,
+            )
             return None
         payload_type, payload = saver.serde.dumps_typed(projected_value)
         encoded_writes.append(
@@ -164,11 +169,18 @@ class CheckpointWritePaths(CheckpointSaverAttrs):
             return self._checkpoint_config(thread_id, checkpoint_ns, str(checkpoint["id"]))
         try:
             projected_checkpoint = self._checkpoint_for_storage(checkpoint)
-        except CheckpointUnsafeStateError:
+        except CheckpointUnsafeStateError as exc:
             # Keep this Run alive with its in-memory Pregel state. Since no
             # checkpoint is written, a later continuation is blocked by the
             # CP branch-head/cursor freshness check.
             self._unsafe_state_seen.set()
+            logger.warning(
+                "checkpoint state is not checkpoint-safe; the run continues on in-memory state: "
+                "ns={} checkpointId={} reason={}",
+                checkpoint_ns,
+                str(checkpoint["id"]),
+                exc,
+            )
             return self._checkpoint_config(thread_id, checkpoint_ns, str(checkpoint["id"]))
         payload_type, payload = self.serde.dumps_typed(projected_checkpoint)
         body = {
@@ -229,8 +241,15 @@ class CheckpointWritePaths(CheckpointSaverAttrs):
             return self._checkpoint_config(thread_id, checkpoint_ns, str(checkpoint["id"]))
         try:
             projected_checkpoint = self._checkpoint_for_storage(checkpoint)
-        except CheckpointUnsafeStateError:
+        except CheckpointUnsafeStateError as exc:
             self._unsafe_state_seen.set()
+            logger.warning(
+                "checkpoint state is not checkpoint-safe; the run continues on in-memory state: "
+                "ns={} checkpointId={} reason={}",
+                checkpoint_ns,
+                str(checkpoint["id"]),
+                exc,
+            )
             return self._checkpoint_config(thread_id, checkpoint_ns, str(checkpoint["id"]))
         payload_type, payload = self.serde.dumps_typed(projected_checkpoint)
         body = {
