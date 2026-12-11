@@ -58,8 +58,13 @@ function mountRecovery(messages: Message[]) {
             recovery = useChatErrorRecovery({
                 sessionId: () => SESSION_ID,
                 messages: ref(messages),
-                failedSendNotice: () =>
-                    messages.find((item) => item.runStatus === "failed") ?? null,
+                failedSendNotice: () => {
+                    const latest = messages.reduce<Message | null>(
+                        (previous, item) => (item.role === "user" ? item : previous),
+                        null,
+                    );
+                    return latest?.runStatus === "failed" ? latest : null;
+                },
                 retryFailedSend,
                 handleRetry,
                 repairProviderForRequest,
@@ -85,6 +90,32 @@ beforeEach(() => {
 });
 
 describe("useChatErrorRecovery (task-2284)", () => {
+    it("only retries the latest failed turn and ignores stale notice events", async () => {
+        const messages = [
+            message({ id: "old", runStatus: "failed", errorCode: "LLM_NOT_CONFIGURED" }),
+            message({ id: "new", runStatus: "failed", errorCode: "LLM_NOT_CONFIGURED" }),
+        ];
+        const { wrapper, recovery, retryFailedSend } = mountRecovery(messages);
+        await recovery.handleErrorRecovery({
+            code: "LLM_NOT_CONFIGURED",
+            messageId: "old",
+            action: "retry",
+        });
+        recovery.handleFailedSendRecovery({
+            code: "LLM_NOT_CONFIGURED",
+            messageId: "old",
+            action: "retry",
+        });
+        expect(retryFailedSend).not.toHaveBeenCalled();
+        recovery.handleFailedSendRecovery({
+            code: "LLM_NOT_CONFIGURED",
+            messageId: "new",
+            action: "retry",
+        });
+        await Promise.resolve();
+        expect(retryFailedSend).toHaveBeenCalledExactlyOnceWith("new");
+        wrapper.unmount();
+    });
     it("repairs a provider error from the durable user turn, including delivery", async () => {
         const messages = [
             message({

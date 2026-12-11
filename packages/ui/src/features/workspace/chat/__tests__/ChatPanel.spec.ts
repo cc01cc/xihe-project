@@ -1975,4 +1975,58 @@ describe("task-1025 · 失败发送指名连接与模型（F18 前半）", () =>
         expect(wrapper.find(TARGET).exists()).toBe(false);
         wrapper.unmount();
     });
+
+    it.each(["succeeded", "streaming"] as const)(
+        "较新用户回合为 %s 时隐藏旧失败提示但保留原消息",
+        async (runStatus) => {
+            const wrapper = await mountWithFailedSend();
+            expect(wrapper.find('[data-testid="chat-failed-send-action-repair"]').exists()).toBe(
+                true,
+            );
+            useChatStore().addMessage(SESSION_ID, {
+                id: "new-user",
+                sessionId: SESSION_ID,
+                role: "user",
+                content: "new question",
+                timestamp: "2026-11-24T23:01:00Z",
+                runStatus,
+            });
+            await nextTick();
+            expect(wrapper.find('[data-testid="chat-failed-send"]').exists()).toBe(false);
+            expect(
+                useChatStore()
+                    .getMessages(SESSION_ID)
+                    .find((m) => m.id === FAILED_MESSAGE_ID),
+            ).toMatchObject({ runStatus: "failed", errorCode: "LLM_NOT_CONFIGURED" });
+            wrapper.unmount();
+        },
+    );
+
+    it("刷新后按持久化消息顺序隐藏旧失败提示", async () => {
+        vi.mocked(api.getMessages).mockResolvedValue([
+            {
+                id: FAILED_MESSAGE_ID,
+                sessionId: SESSION_ID,
+                role: "user",
+                content: "old",
+                createdAt: "2026-11-24T23:00:00Z",
+                runStatus: "failed",
+                errorCode: "LLM_NOT_CONFIGURED",
+            },
+            {
+                id: "new-user",
+                sessionId: SESSION_ID,
+                role: "user",
+                content: "new",
+                createdAt: "2026-11-24T23:01:00Z",
+                runStatus: "succeeded",
+            },
+        ] as never);
+        const wrapper = mountPanel();
+        await flushPromises();
+        expect(api.getMessages).toHaveBeenCalled();
+        expect(useChatStore().getMessages(SESSION_ID)).toHaveLength(2);
+        expect(wrapper.find('[data-testid="chat-failed-send"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
 });

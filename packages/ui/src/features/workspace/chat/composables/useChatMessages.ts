@@ -158,8 +158,7 @@ export function useChatMessages(opts: {
         for (let index = list.length - 1; index >= 0; index -= 1) {
             const message = list[index];
             if (message.role !== "user") continue;
-            if (message.runStatus !== "failed" || !message.errorCode) continue;
-            return message;
+            return message.runStatus === "failed" && message.errorCode ? message : null;
         }
         return null;
     });

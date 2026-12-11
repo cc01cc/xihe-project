@@ -108,7 +108,9 @@ export function useChatErrorRecovery(opts: {
         const definition = errorRecoveryForCode(payload.code);
         const source = sourceUserMessage(payload.messageId);
         if (payload.action === "retry") {
-            if (!source) {
+            const lastMessage = opts.messages.value[opts.messages.value.length - 1];
+            const latestUser = lastMessage ? sourceUserMessage(lastMessage.id) : null;
+            if (!source || source.id !== latestUser?.id) {
                 toast.error(t("errors.recoveryUnavailable"));
                 return;
             }
@@ -148,10 +150,11 @@ export function useChatErrorRecovery(opts: {
 
     function handleFailedSendRecovery(payload: {
         code: string;
+        messageId: string;
         action: ErrorRecoveryActionId;
     }): void {
         const notice = opts.failedSendNotice();
-        if (!notice) return;
+        if (!notice || notice.id !== payload.messageId || notice.errorCode !== payload.code) return;
         void handleErrorRecovery({
             code: payload.code,
             messageId: notice.id,

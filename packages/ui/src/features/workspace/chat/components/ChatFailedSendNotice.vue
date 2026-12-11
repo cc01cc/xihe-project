@@ -24,7 +24,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-    recover: [payload: { code: string; action: ErrorRecoveryActionId }];
+    recover: [payload: { code: string; messageId: string; action: ErrorRecoveryActionId }];
 }>();
 
 const { t } = useI18n();
@@ -63,6 +63,8 @@ const context = computed(() =>
         :context="context"
         :detail="presentation.technicalDetail"
         class="mx-4 mt-2"
-        @action="emit('recover', { code: notice.errorCode ?? '', action: $event })"
+        @action="
+            emit('recover', { code: notice.errorCode ?? '', messageId: notice.id, action: $event })
+        "
     />
 </template>

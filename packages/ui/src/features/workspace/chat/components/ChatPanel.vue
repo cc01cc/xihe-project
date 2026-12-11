@@ -307,6 +307,10 @@ const { handleErrorRecovery, handleFailedSendRecovery } = useChatErrorRecovery({
     repairProviderForRequest,
 });
 
+function handleMessageRetry(messageId: string): void {
+    void handleErrorRecovery({ code: "", messageId, action: "retry" });
+}
+
 const { teamTasksStore, boardHighlightTaskId, onBoardNavigate, onBoardRetry, onFollowUpNavigate } =
     teamBoardApi;
 const { runRecovery, recoveryBannerRole, recoveryBannerClass } = recoveryApi;
@@ -404,7 +408,7 @@ useChatPanelLifecycle({
             @approve="approveTool"
             @reject="rejectTool"
             @delete="handleDeleteMessage"
-            @retry="handleRetry"
+            @retry="handleMessageRetry"
             @branch="handleCreateBranch"
             @revert="openRevertPreview"
             @open-session="onFollowUpNavigate"
