@@ -194,6 +194,25 @@ class AgentRunTokenServiceTest extends AbstractH2Test {
         assertEquals(1L, ((Number) rows).longValue());
     }
 
+    /**
+     * A re-dispatch may omit the optional scope (workspace-less session, unbound run). The
+     * mint and the row write must then use the same authoritative values from {@code chat_runs};
+     * otherwise the stored row is written but the signed claims stay null and {@code verify()}
+     * rejects its own freshly minted token.
+     */
+    @Test
+    void reissueWithOmittedScopeStaysVerifiable() {
+        String first = service.issue(runId, sessionId, workspaceId, null, null).token();
+        assertTrue(service.verify(first).valid());
+
+        String second = service.issue(runId, null, null, null, null).token();
+
+        AgentRunTokenService.Verification verification = service.verify(second);
+        assertEquals(AgentRunTokenService.Status.VALID, verification.status());
+        assertEquals(sessionId, verification.context().sessionId());
+        assertEquals(workspaceId, verification.context().workspaceId());
+    }
+
     @Test
     void declaredRunSessionAndWorkspaceContradictionsAreRejected() {
         AgentRunTokenService.IssuedToken issued =

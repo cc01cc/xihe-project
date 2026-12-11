@@ -131,6 +131,15 @@ public class AgentRunTokenService {
         if ((operations & ~RunLeaseOperations.ALL_RUN) != 0) {
             throw new IllegalArgumentException("run lease requests operations outside ALL_RUN");
         }
+        // The token row and the signed claims must be one set of facts. A re-dispatch may
+        // legitimately omit the optional scope (a workspace-less session, an unbound run),
+        // so resolve the authoritative values from chat_runs once and use that same set for
+        // both the mint and the row write. A caller-supplied value that contradicts the run
+        // is rejected instead of silently winning.
+        RunBinding binding = resolveRunBinding(runId, sessionId, workspaceId, agentPrincipalId);
+        UUID effectiveSession = binding.sessionId();
+        UUID effectiveWorkspace = binding.workspaceId();
+        UUID effectivePrincipal = binding.agentPrincipalId();
         Instant now = Instant.now();
         Instant expiresAt = now.plus(ttl);
         UUID tokenId = tokenIdOfRun(runId);
@@ -138,7 +147,7 @@ public class AgentRunTokenService {
             tokenId = UUID.randomUUID();
         }
         String token = codec.mint(new RunLeaseCodec.Claims(
-                tokenId, runId, sessionId, workspaceId, audience, operations, now, expiresAt));
+                tokenId, runId, effectiveSession, effectiveWorkspace, audience, operations, now, expiresAt));
         String hash = sha256Hex(token);
         String issuer = issuedBy == null || issuedBy.isBlank() ? ISSUER_DISPATCH : issuedBy;
 
@@ -155,9 +164,9 @@ public class AgentRunTokenService {
                 .setParameter("issuedAt", Timestamp.from(now))
                 .setParameter("expiresAt", Timestamp.from(expiresAt))
                 .setParameter("issuedBy", issuer)
-                .setParameter("sessionId", sessionId.toString())
-                .setParameter("workspaceId", workspaceId == null ? null : workspaceId.toString())
-                .setParameter("principalId", agentPrincipalId == null ? null : agentPrincipalId.toString())
+                .setParameter("sessionId", effectiveSession.toString())
+                .setParameter("workspaceId", effectiveWorkspace == null ? null : effectiveWorkspace.toString())
+                .setParameter("principalId", effectivePrincipal == null ? null : effectivePrincipal.toString())
                 .setParameter("runId", runId.toString())
                 .executeUpdate();
 
@@ -171,9 +180,9 @@ public class AgentRunTokenService {
                                     + "  cast(:principalId as uuid), :hash, :issuedAt, :expiresAt, :issuedBy)")
                     .setParameter("id", tokenId.toString())
                     .setParameter("runId", runId.toString())
-                    .setParameter("sessionId", sessionId.toString())
-                    .setParameter("workspaceId", workspaceId == null ? null : workspaceId.toString())
-                    .setParameter("principalId", agentPrincipalId == null ? null : agentPrincipalId.toString())
+                    .setParameter("sessionId", effectiveSession.toString())
+                    .setParameter("workspaceId", effectiveWorkspace == null ? null : effectiveWorkspace.toString())
+                    .setParameter("principalId", effectivePrincipal == null ? null : effectivePrincipal.toString())
                     .setParameter("hash", hash)
                     .setParameter("issuedAt", Timestamp.from(now))
                     .setParameter("expiresAt", Timestamp.from(expiresAt))
@@ -184,9 +193,47 @@ public class AgentRunTokenService {
         logger.debug("[RUN_LEASE] service=cp event=issued runId={} tokenId={} audience={} ops={} expiresAt={}",
                 runId, tokenId, audience, operations, expiresAt);
         return new IssuedToken(token,
-                new RunTokenContext(tokenId, runId, sessionId, workspaceId, agentPrincipalId,
+                new RunTokenContext(tokenId, runId, effectiveSession, effectiveWorkspace, effectivePrincipal,
                         audience, operations, expiresAt),
                 expiresAt);
+    }
+
+    /** The run's durable identity: what {@code verify()} compares the signed claims against. */
+    private record RunBinding(UUID sessionId, UUID workspaceId, UUID agentPrincipalId) {
+    }
+
+    private RunBinding resolveRunBinding(UUID runId, UUID sessionId, UUID workspaceId,
+                                         UUID agentPrincipalId) {
+        List<?> rows = entityManager.createNativeQuery(
+                        "select session_id, workspace_id, agent_principal_id"
+                                + " from chat_runs where id = cast(:runId as uuid)")
+                .setParameter("runId", runId.toString())
+                .getResultList();
+        if (rows.isEmpty()) {
+            throw new IllegalArgumentException("run lease requested for an unknown run: " + runId);
+        }
+        Object[] row = (Object[]) rows.get(0);
+        UUID durableSession = asUuid(row[0]);
+        if (durableSession == null) {
+            throw new IllegalStateException("chat run has no session: " + runId);
+        }
+        UUID durableWorkspace = asUuid(row[1]);
+        UUID durablePrincipal = asUuid(row[2]);
+        if (sessionId != null && !sessionId.equals(durableSession)) {
+            throw new IllegalArgumentException("run lease session contradicts the run: " + runId);
+        }
+        // A durable value wins; only a legacy run with no stamped column falls back to the
+        // caller. Anything else would mint claims/facts verify() must reject, or widen scope.
+        if (durableWorkspace != null && workspaceId != null && !workspaceId.equals(durableWorkspace)) {
+            logger.warn("[RUN_LEASE] service=cp event=binding_drift field=workspace runId={}", runId);
+        }
+        if (durablePrincipal != null && agentPrincipalId != null
+                && !agentPrincipalId.equals(durablePrincipal)) {
+            logger.warn("[RUN_LEASE] service=cp event=binding_drift field=principal runId={}", runId);
+        }
+        return new RunBinding(durableSession,
+                durableWorkspace != null ? durableWorkspace : workspaceId,
+                durablePrincipal != null ? durablePrincipal : agentPrincipalId);
     }
 
     /** Verify signature/audience/expiry, then the authoritative DB liveness facts. */
