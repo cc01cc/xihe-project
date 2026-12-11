@@ -247,10 +247,6 @@ public final class ContextEventPayloadSafety {
                         && tombstone.path("sequence").asLong() >= 0) {
                     clean.set("sequence", tombstone.get("sequence").deepCopy());
                 }
-                String hash = tombstone.path("content_hash").asText("");
-                if (hash.matches("(?i)[0-9a-f]{64}")) {
-                    clean.put("content_hash", hash);
-                }
                 if (tombstone.path("size").canConvertToLong() && tombstone.path("size").asLong() >= 0) {
                     clean.set("size", tombstone.get("size").deepCopy());
                 }
@@ -261,7 +257,7 @@ public final class ContextEventPayloadSafety {
                 if (Set.of("duplicate", "oversized", "window").contains(reason)) {
                     clean.put("reason", reason);
                 }
-                // Durable tombstones retain only occurrence/hash metadata. Their
+                // Durable tombstones retain only occurrence metadata. Their
                 // head/tail fields are previews of the withheld tool output.
                 tombstones.add(clean);
             }

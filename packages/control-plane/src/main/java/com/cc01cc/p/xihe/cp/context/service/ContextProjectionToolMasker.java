@@ -18,7 +18,6 @@ final class ContextProjectionToolMasker {
 
     static final class ReplayState {
         final java.util.Map<String, java.util.List<JsonNode>> runMessages = new java.util.HashMap<>();
-        final java.util.Map<JsonNode, java.util.Set<String>> carrierHashes = new java.util.IdentityHashMap<>();
         final java.util.Map<JsonNode, java.util.List<JsonNode>> carrierOccurrences = new java.util.IdentityHashMap<>();
         final java.util.Map<JsonNode, String> runOfMessage = new java.util.IdentityHashMap<>();
         final java.util.Set<String> blockedRuns = new java.util.HashSet<>();
@@ -267,7 +266,6 @@ final class ContextProjectionToolMasker {
         ObjectNode message = objectMapper.createObjectNode();
         message.put("role", "tool");
         putResultContent(message, payload.get("result"));
-        replay.carrierHashes.put(message, resultContentHashes(payload.get("result")));
         ContextProjectionPruneSupport.putSequence(message, sequence);
         if (callId.isBlank()) {
             message.put("degraded", true);
@@ -361,68 +359,6 @@ final class ContextProjectionToolMasker {
             }
         }
         return ids;
-    }
-
-    /** Original-value hashes stay process-local so old prune tombstones still reconcile. */
-    java.util.Set<String> nativeToolOutputHashes(String apiTypeId, JsonNode records) {
-        java.util.Set<String> hashes = new java.util.HashSet<>();
-        if (records == null || !records.isArray()) {
-            return hashes;
-        }
-        String shape = com.cc01cc.p.xihe.cp.provider.ApiTypeShapes.of(apiTypeId);
-        for (JsonNode record : records) {
-            if (com.cc01cc.p.xihe.cp.provider.ApiTypeShapes.CHAT_COMPLETIONS.equals(shape)
-                    && (record.path("role").asText("").equals("tool")
-                    || record.path("role").asText("").equals("function"))) {
-                addTextHash(hashes, record.get("content"));
-            } else if (com.cc01cc.p.xihe.cp.provider.ApiTypeShapes.ANTHROPIC_MESSAGES.equals(shape)) {
-                for (JsonNode block : record.path("content")) {
-                    if (block.path("type").asText("").equals("tool_result")) {
-                        addTextHash(hashes, block.get("content"));
-                    }
-                }
-            } else if (com.cc01cc.p.xihe.cp.provider.ApiTypeShapes.RESPONSES.equals(shape)
-                    && record.path("type").asText("").equals("function_call_output")) {
-                addTextHash(hashes, record.get("output"));
-            }
-        }
-        return hashes;
-    }
-
-    void addTextHash(java.util.Set<String> hashes, JsonNode value) {
-        if (value == null || value.isNull()) {
-            return;
-        }
-        if (value.isTextual()) {
-            hashes.add(ContextProjectionPruneSupport.sha256Hex(value.asText()));
-        } else if (value.isArray()) {
-            for (JsonNode item : value) {
-                JsonNode text = item.has("text") ? item.get("text") : item.get("content");
-                if (text != null && text.isTextual()) {
-                    hashes.add(ContextProjectionPruneSupport.sha256Hex(text.asText()));
-                }
-            }
-        }
-    }
-
-    java.util.Set<String> resultContentHashes(JsonNode result) {
-        java.util.Set<String> hashes = new java.util.HashSet<>();
-        String content;
-        if (result == null || result.isNull()) {
-            content = "";
-        } else if (result.isTextual()) {
-            content = result.asText();
-        } else if (result.isObject() && result.path("content").isTextual()) {
-            content = result.path("content").asText();
-        } else if (result.isObject() && result.path("preview").isTextual()) {
-            content = result.path("preview").asText();
-        } else {
-            ObjectNode bounded = objectMapper.createObjectNode();
-            putBoundedJsonPreview(bounded, result);
-            content = bounded.path("content").asText("");
-        }
-        hashes.add(ContextProjectionPruneSupport.sha256Hex(content));
-        return hashes;
     }
 
 }

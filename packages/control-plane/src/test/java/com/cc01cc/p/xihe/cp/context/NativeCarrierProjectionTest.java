@@ -16,8 +16,6 @@ import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -57,9 +55,11 @@ class NativeCarrierProjectionTest {
     }
 
     @Test
-    void lateOldToolTombstoneRemovesItsWholeCarrier() throws Exception {
+    void lateToolTombstoneRemovesItsWholeCarrier() throws Exception {
         var input = runEvents();
-        input.add(event("context.prune", null, Map.of("tombstones", List.of(Map.of("content_hash", hash("bounded tool output"))))));
+        ContextEvent toolResult = input.get(4);
+        input.add(event("context.prune", null, Map.of("tombstones", List.of(Map.of(
+                "sequence", toolResult.getSequence(), "tool_call_id", "call")))));
         when(events.read("session", 0L, null)).thenReturn(input);
         JsonNode messages = projector.project("session", 0L, null).path("messages");
         assertEquals(3, messages.size());
@@ -71,8 +71,10 @@ class NativeCarrierProjectionTest {
     @Test
     void pruneBeforeFinalCarrierCannotResurrectNativeToolContent() throws Exception {
         var input = runEvents();
+        ContextEvent toolResult = input.get(4);
         ContextEvent finalCarrier = input.remove(input.size() - 1);
-        input.add(event("context.prune", null, Map.of("tombstones", List.of(Map.of("content_hash", hash("bounded tool output"))))));
+        input.add(event("context.prune", null, Map.of("tombstones", List.of(Map.of(
+                "sequence", toolResult.getSequence(), "tool_call_id", "call")))));
         input.add(finalCarrier);
         input.add(finalCarrier); // repeated final publication must remain blocked after prune
         input.add(event("tool.result", "current", Map.of("toolCallId", "call", "result", "bounded tool output")));
@@ -83,15 +85,17 @@ class NativeCarrierProjectionTest {
     }
 
     @Test
-    void forkPreservesCarrierAndCarrierHashPruneRemovesItAtomically() throws Exception {
+    void forkPreservesCarrierAndPrecisePruneRemovesItAtomically() throws Exception {
         when(events.read("session", 0L, null)).thenReturn(runEvents());
         JsonNode original = projector.project("session", 0L, null).path("messages");
+        long carrierSequence = original.get(original.size() - 1).path("sequence").asLong();
         var fork = new ArrayList<ContextEvent>();
         fork.add(event("session.forked", null, Map.of("source_session_id", "source", "anchor_message_id", "anchor",
                 "summary_seed", Map.of("messages", original, "contextEpoch", "child-epoch"))));
         when(events.read("child", 0L, null)).thenReturn(fork);
         assertEquals(original, projector.project("child", 0L, null).path("messages"));
-        fork.add(event("context.prune", null, Map.of("tombstones", List.of(Map.of("content_hash", hash("final answer"))))));
+        fork.add(event("context.prune", null, Map.of("tombstones", List.of(Map.of(
+                "sequence", carrierSequence)))));
         assertEquals(3, projector.project("child", 0L, null).path("messages").size());
     }
 
@@ -255,7 +259,4 @@ class NativeCarrierProjectionTest {
         return event;
     }
 
-    private String hash(String value) throws Exception {
-        return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
-    }
 }

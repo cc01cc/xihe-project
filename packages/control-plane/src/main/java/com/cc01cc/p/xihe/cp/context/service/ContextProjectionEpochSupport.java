@@ -35,11 +35,6 @@ final class ContextProjectionEpochSupport {
         if (payload.has("epoch_id")) {
             epoch.put("epoch_id", payload.path("epoch_id").asText());
         }
-        if (payload.has("baseline_hash")) {
-            // Legacy field maps to source_hash for old epoch.started events.
-            epoch.put("source_hash", payload.path("baseline_hash").asText());
-            epoch.put("summary_hash", payload.path("baseline_hash").asText());
-        }
         if (payload.has("source_hash")) {
             epoch.put("source_hash", payload.path("source_hash").asText());
         }
@@ -122,8 +117,6 @@ final class ContextProjectionEpochSupport {
         }
         if (payload.hasNonNull("root_id")) {
             epoch.put("l1_root_id", payload.path("root_id").asText());
-        } else if (payload.hasNonNull("working_root_id")) {
-            epoch.put("l1_root_id", payload.path("working_root_id").asText());
         }
         if (l1Status != null) {
             epoch.put("l1_status", l1Status);

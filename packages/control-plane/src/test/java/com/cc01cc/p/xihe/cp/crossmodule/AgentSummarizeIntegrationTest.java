@@ -187,7 +187,7 @@ class AgentSummarizeIntegrationTest extends AbstractWireMockTest {
                 "workspace_id", WORKSPACE_ID,
                 "user_id", USER_ID,
                 "epoch_id", "e1",
-                "baseline_hash", "h1",
+                "source_hash", "h1",
                 "system_messages", List.of("sys")));
         eventStoreService.append(sessionId, WORKSPACE_ID, USER_ID, "prompt.admitted", Map.of(
                 "message", Map.of("role", "human", "content", "please finish PLAN-0354")));

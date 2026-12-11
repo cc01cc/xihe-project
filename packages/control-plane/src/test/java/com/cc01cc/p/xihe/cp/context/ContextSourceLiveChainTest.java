@@ -171,7 +171,7 @@ class ContextSourceLiveChainTest extends AbstractH2Test {
         String userOk = UUID.randomUUID().toString();
         contextService.appendEvent(sessionOk, wsOk, userOk, "session.created", Map.of(
                 "workspace_id", wsOk, "user_id", userOk,
-                "epoch_id", "epoch-live-1", "baseline_hash", "h0",
+                "epoch_id", "epoch-live-1", "source_hash", "h0",
                 "system_messages", java.util.List.of("You are xihe")));
 
         String statusOk = refreshService.refresh(sessionOk, wsOk, userOk);
@@ -197,7 +197,7 @@ class ContextSourceLiveChainTest extends AbstractH2Test {
         String userMissing = UUID.randomUUID().toString();
         contextService.appendEvent(sessionMissing, wsMissing, userMissing, "session.created", Map.of(
                 "workspace_id", wsMissing, "user_id", userMissing,
-                "epoch_id", "epoch-live-2", "baseline_hash", "h0",
+                "epoch_id", "epoch-live-2", "source_hash", "h0",
                 "system_messages", java.util.List.of("You are xihe")));
 
         String statusMissing = refreshService.refresh(sessionMissing, wsMissing, userMissing);

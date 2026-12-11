@@ -70,7 +70,7 @@ class ContextServiceRunConfigTest extends AbstractH2Test {
                 "workspace_id", TEST_WS,
                 "user_id", TEST_USER,
                 "epoch_id", "e1",
-                "baseline_hash", "h1",
+                "source_hash", "h1",
                 "system_messages", List.of("sys")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
                 "message", Map.of("role", "human", "content", "frozen config probe")));

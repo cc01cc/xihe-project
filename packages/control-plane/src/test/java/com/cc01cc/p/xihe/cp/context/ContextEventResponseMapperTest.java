@@ -127,7 +127,7 @@ class ContextEventResponseMapperTest {
         assertThat(wire).doesNotContain(canary, "artifact-" + canary);
         assertThat(wire).contains(ContextEventPayloadSafety.UNSAFE_TOOL_RESULT_PLACEHOLDER,
                 "legacy-call", "call-1", "pruned-call");
-        assertThat(wire).doesNotContain("head", "tail", "artifact_ref");
+        assertThat(wire).doesNotContain("head", "tail", "artifact_ref", "content_hash");
     }
 
     @ParameterizedTest

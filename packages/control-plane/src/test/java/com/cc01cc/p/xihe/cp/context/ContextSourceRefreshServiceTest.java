@@ -182,6 +182,15 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
 
         assertThat(status).isEqualTo(ContextSourceRefreshService.STATUS_CREATED);
         assertThat(sourceEventCount(sessionId)).isEqualTo(1);
+        var sourceEvent = eventStoreService.read(sessionId, 0L).stream()
+                .filter(e -> "context.source_changed".equals(e.getEventType()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(sourceEvent.getPayload())
+                .contains("\"source_hash\"")
+                .contains("\"root_id\"")
+                .doesNotContain("baseline_hash")
+                .doesNotContain("working_root_id");
         // PLAN-0382: content read projects l1_status=ok end-to-end.
         assertThat(projectedEpochText(sessionId, "l1_status")).isEqualTo("ok");
         // Env facts recorded with the frozen status enum (non-repo here).

@@ -49,7 +49,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
             "workspace_id", TEST_WS,
             "user_id", TEST_USER,
             "epoch_id", "epoch-1",
-            "baseline_hash", "hash-1",
+            "source_hash", "hash-1",
             "system_messages", java.util.List.of("You are xihe")
         ));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
@@ -72,7 +72,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
                 "workspace_id", TEST_WS,
                 "user_id", TEST_USER,
                 "epoch_id", "epoch-1",
-                "baseline_hash", "hash-1",
+                "source_hash", "hash-1",
                 "system_messages", java.util.List.of("You are xihe")
         ));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
@@ -414,16 +414,13 @@ class ContextProjectionServiceTest extends AbstractH2Test {
     }
 
     @Test
-    void legacyHashOnlyTombstoneStillReplays() {
-        // Pre-0416 tombstones carry only content_hash; replay compatibility must
-        // keep masking the matching result.
+    void legacyHashOnlyTombstoneIsIgnoredFailClosed() {
+        // Pre-0416 tombstones carry only content_hash. The current format is
+        // sequence/tool_call_id; an occurrence-less row must not guess a target.
         String sessionId = "aaaaaaad-0000-0000-0000-000000000000";
         String content = "legacy prune target";
-        // BL-371: a pre-0416 row. ContextEventPayloadSafety (PLAN-0628) now withholds unregistered
-        // tool bodies at write time, so appendEvent would store the placeholder and the legacy hash
-        // would match nothing. A real legacy database still has the raw result, so the fixture writes
-        // the raw row directly (same pattern as
-        // EventStoreServiceIntegrationTest.forkDoesNotCopyLegacyRawToolResultRows).
+        // A real legacy database still has the raw result, so write the raw row
+        // directly (same pattern as EventStoreServiceIntegrationTest).
         eventStoreRepository.save(new ContextEvent(sessionId, TEST_WS, TEST_USER, "tool.result", 1L,
                 "{\"toolCallId\":\"legacy-call-1\",\"result\":\"" + content + "\"}"));
 
@@ -440,14 +437,46 @@ class ContextProjectionServiceTest extends AbstractH2Test {
         ));
 
         ObjectNode ctx = projectionService.project(sessionId, 0L);
-        boolean masked = false;
         for (var msg : ctx.get("messages")) {
             if ("tool".equals(msg.path("role").asText())
                     && msg.path("pruned").asBoolean(false)) {
-                masked = true;
+                throw new AssertionError("legacy hash-only tombstone must not prune: " + msg);
             }
         }
-        assertThat(masked).isTrue();
+        assertThat(ctx.get("messages").toString()).doesNotContain("[old tool result cleared]");
+    }
+
+    @Test
+    void legacyEpochBaselineHashIsIgnoredFailClosed() {
+        String sessionId = "aaaaaaae-0000-0000-0000-000000000000";
+        contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
+                "workspace_id", TEST_WS,
+                "user_id", TEST_USER,
+                "epoch_id", "legacy-epoch",
+                "baseline_hash", "legacy-hash",
+                "system_messages", List.of("legacy system")));
+
+        ObjectNode epoch = (ObjectNode) projectionService.project(sessionId, 0L).get("epoch");
+
+        assertThat(epoch.path("epoch_id").asText()).isEqualTo("legacy-epoch");
+        assertThat(epoch.path("source_hash").asText()).isEmpty();
+        assertThat(epoch.path("summary_hash").asText()).isEmpty();
+    }
+
+    @Test
+    void legacySourceWorkingRootIdIsIgnoredFailClosed() {
+        String sessionId = "aaaaaaaf-0000-0000-0000-000000000000";
+        contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "context.source_changed", Map.of(
+                "status", "created",
+                "baseline_hash", "legacy-hash",
+                "working_root_id", "legacy-root",
+                "rendered_text", "legacy L1"));
+
+        ObjectNode epoch = (ObjectNode) projectionService.project(sessionId, 0L).get("epoch");
+
+        assertThat(epoch.path("source_hash").asText()).isEmpty();
+        assertThat(epoch.path("l1_root_id").asText()).isEmpty();
+        assertThat(epoch.path("l1_rendered").asText()).isEqualTo("legacy L1");
     }
 
     private static String sha256HexForTest(String value) {

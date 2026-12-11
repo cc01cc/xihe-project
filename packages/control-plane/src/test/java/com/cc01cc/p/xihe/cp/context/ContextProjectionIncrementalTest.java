@@ -103,7 +103,7 @@ class ContextProjectionIncrementalTest extends AbstractH2Test {
         String sessionId = newSessionId();
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
                 "workspace_id", TEST_WS, "user_id", TEST_USER,
-                "epoch_id", "epoch-1", "baseline_hash", "hash-1",
+                "epoch_id", "epoch-1", "source_hash", "hash-1",
                 "system_messages", List.of("You are xihe")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted",
                 Map.of("message", Map.of("role", "human", "content", "run the tool")));
@@ -224,7 +224,7 @@ class ContextProjectionIncrementalTest extends AbstractH2Test {
     private void seedTwoTurns(String sessionId) {
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
                 "workspace_id", TEST_WS, "user_id", TEST_USER,
-                "epoch_id", "epoch-1", "baseline_hash", "hash-1",
+                "epoch_id", "epoch-1", "source_hash", "hash-1",
                 "system_messages", List.of("You are xihe")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted",
                 Map.of("message", Map.of("role", "human", "content", "first question")));

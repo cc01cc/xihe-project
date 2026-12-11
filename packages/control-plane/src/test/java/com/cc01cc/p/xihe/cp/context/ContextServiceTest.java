@@ -63,7 +63,7 @@ class ContextServiceTest extends AbstractH2Test {
                 "workspace_id", TEST_WS,
                 "user_id", TEST_USER,
                 "epoch_id", "epoch-1",
-                "baseline_hash", "hash-1",
+                "source_hash", "hash-1",
                 "system_messages", List.of("You are xihe")
         ));
         contextService.appendEvent(sourceSessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
@@ -119,7 +119,7 @@ class ContextServiceTest extends AbstractH2Test {
                 "workspace_id", TEST_WS,
                 "user_id", TEST_USER,
                 "epoch_id", "epoch-1",
-                "baseline_hash", "hash-1",
+                "source_hash", "hash-1",
                 "system_messages", List.of("You are xihe")
         ));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
@@ -143,7 +143,7 @@ class ContextServiceTest extends AbstractH2Test {
                 "workspace_id", TEST_WS,
                 "user_id", TEST_USER,
                 "epoch_id", "epoch-1",
-                "baseline_hash", "hash-1",
+                "source_hash", "hash-1",
                 "system_messages", List.of("You are xihe")
         ));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
@@ -182,7 +182,7 @@ class ContextServiceTest extends AbstractH2Test {
         String sessionId = "aaaaaaae-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
                 "workspace_id", TEST_WS, "user_id", TEST_USER,
-                "epoch_id", "e1", "baseline_hash", "h1",
+                "epoch_id", "e1", "source_hash", "h1",
                 "system_messages", List.of("sys")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
                 "message", Map.of("role", "human", "content", "manual-trigger")));
@@ -208,7 +208,7 @@ class ContextServiceTest extends AbstractH2Test {
         String sessionId = "aaaaaaad-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
                 "workspace_id", TEST_WS, "user_id", TEST_USER,
-                "epoch_id", "e1", "baseline_hash", "h1",
+                "epoch_id", "e1", "source_hash", "h1",
                 "system_messages", List.of("sys")));
         for (int i = 0; i < 60; i++) {
             contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
@@ -231,7 +231,7 @@ class ContextServiceTest extends AbstractH2Test {
         String sessionId = "aaaaaaae-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
                 "workspace_id", TEST_WS, "user_id", TEST_USER,
-                "epoch_id", "e1", "baseline_hash", "h1",
+                "epoch_id", "e1", "source_hash", "h1",
                 "system_messages", List.of("sys")));
         for (int i = 0; i < 60; i++) {
             contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
@@ -247,7 +247,7 @@ class ContextServiceTest extends AbstractH2Test {
         String sessionId = "aaaaaaaf-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
                 "workspace_id", TEST_WS, "user_id", TEST_USER,
-                "epoch_id", "e1", "baseline_hash", "h1",
+                "epoch_id", "e1", "source_hash", "h1",
                 "system_messages", List.of("sys")));
         for (int i = 0; i < 60; i++) {
             contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
@@ -275,7 +275,7 @@ class ContextServiceTest extends AbstractH2Test {
         String sessionId = "aaaaaabc-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
                 "workspace_id", TEST_WS, "user_id", TEST_USER,
-                "epoch_id", "e1", "baseline_hash", "h1",
+                "epoch_id", "e1", "source_hash", "h1",
                 "system_messages", List.of("sys")));
         for (int i = 0; i < 60; i++) {
             contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
@@ -298,7 +298,7 @@ class ContextServiceTest extends AbstractH2Test {
         String sessionId = "aaaaaabb-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
                 "workspace_id", TEST_WS, "user_id", TEST_USER,
-                "epoch_id", "e1", "baseline_hash", "h1",
+                "epoch_id", "e1", "source_hash", "h1",
                 "system_messages", List.of("sys")));
         // Large content so the chars/4 estimate is meaningful.
         StringBuilder big = new StringBuilder();
@@ -324,7 +324,7 @@ class ContextServiceTest extends AbstractH2Test {
         String sessionId = "aaaaaacc-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
                 "workspace_id", TEST_WS, "user_id", TEST_USER,
-                "epoch_id", "e1", "baseline_hash", "h1",
+                "epoch_id", "e1", "source_hash", "h1",
                 "system_messages", List.of("sys")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
                 "message", Map.of("role", "human", "content", "fix src/App.vue please")));
@@ -368,7 +368,7 @@ class ContextServiceTest extends AbstractH2Test {
         String sessionId = "aaaaaadd-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
                 "workspace_id", TEST_WS, "user_id", TEST_USER,
-                "epoch_id", "e1", "baseline_hash", "h1",
+                "epoch_id", "e1", "source_hash", "h1",
                 "system_messages", List.of("sys")));
         for (int i = 0; i < 15; i++) {
             contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
@@ -396,7 +396,7 @@ class ContextServiceTest extends AbstractH2Test {
         String constraint = "Do not touch the production config, ask first";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
                 "workspace_id", TEST_WS, "user_id", TEST_USER,
-                "epoch_id", "e1", "baseline_hash", "h1",
+                "epoch_id", "e1", "source_hash", "h1",
                 "system_messages", List.of("sys")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
                 "message", Map.of("role", "human", "content", constraint)));
@@ -441,7 +441,7 @@ class ContextServiceTest extends AbstractH2Test {
         String sessionId = "aaaaaaff-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
                 "workspace_id", TEST_WS, "user_id", TEST_USER,
-                "epoch_id", "e1", "baseline_hash", "h1",
+                "epoch_id", "e1", "source_hash", "h1",
                 "system_messages", List.of("sys")));
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
                 "message", Map.of("role", "human",
@@ -482,7 +482,7 @@ class ContextServiceTest extends AbstractH2Test {
         String sessionId = "aaaaaaee-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
                 "workspace_id", TEST_WS, "user_id", TEST_USER,
-                "epoch_id", "e1", "baseline_hash", "h1",
+                "epoch_id", "e1", "source_hash", "h1",
                 "system_messages", List.of("sys")));
         // Window 60K tokens → bandLimit = 60K * 0.7 * 0.8 = 33600 tokens ≈ 134400 chars.
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "llm.usage", Map.of(

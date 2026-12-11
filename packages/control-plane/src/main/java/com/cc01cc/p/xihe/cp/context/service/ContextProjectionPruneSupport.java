@@ -28,31 +28,23 @@ final class ContextProjectionPruneSupport {
             return;
         }
         java.util.List<JsonNode> preciseTargets = new java.util.ArrayList<>();
-        java.util.Set<String> legacyHashes = new java.util.HashSet<>();
         for (var tombstone : payload.get("tombstones")) {
             long sequence = tombstone.path("sequence").asLong(0L);
             String callId = tombstone.path("tool_call_id").asText("");
             if (sequence > 0L || !callId.isBlank()) {
                 preciseTargets.add(tombstone);
             }
-            String hash = tombstone.path("content_hash").asText("");
-            if (!hash.isBlank()) {
-                legacyHashes.add(hash);
-            }
         }
-        boolean precise = !preciseTargets.isEmpty();
-        if (precise) {
-            // A precise target inside a run's replaced set makes that run's
-            // native carrier irreversibly pruned, matching the hash path's
-            // pruned-marker rule: the run must never resurrect later.
-            for (var entry : replay.runMessages.entrySet()) {
-                if (entry.getValue().stream()
-                        .anyMatch(node -> matchesPrecise(node, preciseTargets, replay))) {
-                    replay.blockedRuns.add(entry.getKey());
-                }
-            }
-        } else if (legacyHashes.isEmpty()) {
+        if (preciseTargets.isEmpty()) {
             return;
+        }
+        // A precise target inside a run's replaced set makes that run's
+        // native carrier irreversibly pruned: the run must never resurrect later.
+        for (var entry : replay.runMessages.entrySet()) {
+            if (entry.getValue().stream()
+                    .anyMatch(node -> matchesPrecise(node, preciseTargets, replay))) {
+                replay.blockedRuns.add(entry.getKey());
+            }
         }
         int replaced = 0;
         for (int i = 0; i < messages.size(); i++) {
@@ -61,13 +53,7 @@ final class ContextProjectionPruneSupport {
                 continue;
             }
             boolean carrierNode = node.has("nativeRecords");
-            if (!precise && !carrierNode && !"tool".equals(node.path("role").asText(""))) {
-                continue;
-            }
-            boolean hit = precise
-                    ? matchesPrecise(node, preciseTargets, replay)
-                    : matchesLegacy(node, legacyHashes, replay);
-            if (!hit) {
+            if (!matchesPrecise(node, preciseTargets, replay)) {
                 continue;
             }
             String runId = replay.runOfMessage.get(node);
@@ -80,12 +66,9 @@ final class ContextProjectionPruneSupport {
                 continue;
             }
             if (!"tool".equals(node.path("role").asText(""))) {
-                // Precise targeting may name a non-tool fact; the legacy hash
-                // path only ever matched tool results.
-                if (precise) {
-                    messages.remove(i--);
-                    replaced++;
-                }
+                // Precise targeting may name a non-tool fact.
+                messages.remove(i--);
+                replaced++;
                 continue;
             }
             String content = node.path("content").asText("");
@@ -98,8 +81,8 @@ final class ContextProjectionPruneSupport {
             replaced++;
         }
         if (replaced > 0) {
-            logger.info("Applied prune tombstones: replaced={} precise={} targets={} legacyHashes={}",
-                    replaced, precise, preciseTargets.size(), legacyHashes.size());
+            logger.info("Applied prune tombstones: replaced={} targets={}",
+                    replaced, preciseTargets.size());
         }
     }
 
@@ -140,17 +123,6 @@ final class ContextProjectionPruneSupport {
         } else {
             message.put("sequence", sequence);
         }
-    }
-
-    /**
-     * Legacy tombstones (written before PLAN-0416) carry only content hashes;
-     * they stay replayable but are never produced by new prune writes.
-     */
-    static boolean matchesLegacy(JsonNode node, java.util.Set<String> legacyHashes, ContextProjectionToolMasker.ReplayState replay) {
-        java.util.Set<String> hashes = new java.util.HashSet<>(
-                replay.carrierHashes.getOrDefault(node, java.util.Set.of()));
-        hashes.add(sha256Hex(node.path("content").asText("")));
-        return hashes.stream().anyMatch(legacyHashes::contains);
     }
 
     static String sha256Hex(String data) {

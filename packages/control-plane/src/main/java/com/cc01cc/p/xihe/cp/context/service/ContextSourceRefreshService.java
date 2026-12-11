@@ -191,10 +191,8 @@ public class ContextSourceRefreshService {
         payload.put("status", created ? STATUS_CREATED : STATUS_UPDATED);
         payload.put("l1_status", L1_OK);
         payload.put("source_hash", hash);
-        payload.put("baseline_hash", hash);
         payload.put("rendered_text", rendered);
         payload.put("root_id", rootId);
-        payload.put("working_root_id", rootId);
         ArrayNode sources = payload.putArray("sources");
         ObjectNode src = sources.addObject();
         src.put("key", SOURCE_KEY);
@@ -240,7 +238,6 @@ public class ContextSourceRefreshService {
         payload.put("source_hash", "");
         payload.put("rendered_text", "");
         payload.put("root_id", rootId);
-        payload.put("working_root_id", rootId);
         payload.putArray("sources");
         contextService.appendEvent(sessionId, workspaceId, userId, "context.source_changed",
                 objectMapper.convertValue(payload, Map.class));

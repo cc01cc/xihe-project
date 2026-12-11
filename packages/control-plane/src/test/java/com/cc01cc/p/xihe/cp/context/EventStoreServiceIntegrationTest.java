@@ -191,6 +191,7 @@ class EventStoreServiceIntegrationTest extends AbstractIntegrationTest {
         assertFalse(prunePayload.contains(canary));
         assertFalse(prunePayload.contains("head"));
         assertFalse(prunePayload.contains("tail"));
+        assertFalse(prunePayload.contains("content_hash"));
         assertTrue(prunePayload.contains("pruned-call"));
 
         var fork = eventStoreService.append(sessionId, workspaceId, userId, "session.forked", Map.of(

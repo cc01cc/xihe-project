@@ -505,12 +505,9 @@ public class ContextProjectionService {
         }
         ArrayNode messages = (ArrayNode) context.get("messages");
         var replaced = replay.runMessages.computeIfAbsent(runId, ignored -> new java.util.ArrayList<>());
-        java.util.Set<String> hashes = new java.util.HashSet<>();
         java.util.List<JsonNode> occurrences = new java.util.ArrayList<>();
         boolean removed = replay.blockedRuns.contains(runId);
         for (JsonNode previous : replaced) {
-            hashes.add(ContextProjectionPruneSupport.sha256Hex(previous.path("content").asText("")));
-            hashes.addAll(replay.carrierHashes.getOrDefault(previous, java.util.Set.of()));
             occurrences.add(previous);
             occurrences.addAll(replay.carrierOccurrences.getOrDefault(previous, java.util.List.of()));
             boolean present = false;
@@ -538,13 +535,11 @@ public class ContextProjectionService {
         ContextProjectionPruneSupport.putSequence(message, sequence);
         String apiTypeId = source.path("apiTypeId").asText("");
         JsonNode nativeRecords = source.get("nativeRecords");
-        hashes.addAll(toolMasker.nativeToolOutputHashes(apiTypeId, nativeRecords));
         message.set("apiTypeId", source.get("apiTypeId").deepCopy());
         message.set("apiTypeVersion", source.get("apiTypeVersion").deepCopy());
         message.set("nativeRecords", toolMasker.maskNativeToolOutputs(apiTypeId, nativeRecords));
         messages.add(message);
         replaced.add(message);
-        replay.carrierHashes.put(message, hashes);
         replay.carrierOccurrences.put(message, occurrences);
         replay.runOfMessage.put(message, runId);
     }
@@ -599,9 +594,7 @@ public class ContextProjectionService {
             for (String field : sourceMessage.propertyNames()) {
                 message.set(field, sourceMessage.get(field));
             }
-            java.util.Set<String> historicalHashes = new java.util.HashSet<>();
             if (role.equals("tool")) {
-                historicalHashes.add(ContextProjectionPruneSupport.sha256Hex(sourceMessage.path("content").asText("")));
                 message.put("content", sourceMessage.path("tool_name").asText("").equals("acquire_credential")
                         ? ContextProjectionToolMasker.CREDENTIAL_RESULT_PLACEHOLDER
                         : ContextProjectionToolMasker.UNSAFE_TOOL_RESULT_PLACEHOLDER);
@@ -611,11 +604,7 @@ public class ContextProjectionService {
             }
             if (sourceMessage.has("nativeRecords")) {
                 String apiTypeId = sourceMessage.path("apiTypeId").asText("");
-                historicalHashes.addAll(toolMasker.nativeToolOutputHashes(apiTypeId, sourceMessage.get("nativeRecords")));
                 message.set("nativeRecords", toolMasker.maskNativeToolOutputs(apiTypeId, sourceMessage.get("nativeRecords")));
-            }
-            if (!historicalHashes.isEmpty()) {
-                replay.carrierHashes.put(message, historicalHashes);
             }
             messages.add(message);
         }
@@ -654,7 +643,7 @@ public class ContextProjectionService {
      * PLAN-0341 T1.2 (I5 anti-resurrection): apply prune tombstones in-place.
      * Matching tool messages are replaced with the placeholder so replay or a
      * changed window constant cannot resurrect the original content.
-     * Precise tombstones preserve sequence/call-id pairs; hashes are legacy-only.
+     * Tombstones target sequence/call-id occurrence pairs.
      */
     private ObjectNode parsePayload(String payload) {
         try {
