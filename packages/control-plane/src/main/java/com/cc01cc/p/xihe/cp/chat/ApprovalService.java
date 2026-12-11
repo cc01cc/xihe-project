@@ -1580,7 +1580,8 @@ public class ApprovalService {
             return null;
         }
         try {
-            JsonNode arguments = objectMapper.readTree(mcpBody).path("params").path("arguments");
+            JsonNode arguments = objectMapper.readTree(canonicalInvocationBody(tool, mcpBody))
+                    .path("params").path("arguments");
             if (arguments.isMissingNode()) {
                 logger.warn("[LIFECYCLE] service=cp event=approval_grant_hash_mismatch tool={} reason=missing_arguments", tool);
                 return null;
@@ -1594,6 +1595,28 @@ public class ApprovalService {
                     tool, e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * {@code spawn_agent} has one canonical arguments form: the durable Agent preview may be
+     * prompt-only while a later request spells out its defaults (or arrives as a full JSON-RPC
+     * body). Normalizing on both the gate-write and consume paths keeps semantic equality
+     * survivable, while a changed prompt/target/mode/refs/snapshot still hashes differently.
+     * Every other tool keeps its existing {@code params.arguments} hash semantics.
+     */
+    private String canonicalInvocationBody(String tool, String mcpBody)
+            throws tools.jackson.core.JacksonException {
+        if (!ChatSubmissionService.SPAWN_TOOL_NAME.equals(tool)) {
+            return mcpBody;
+        }
+        JsonNode request = objectMapper.readTree(mcpBody);
+        JsonNode args = request.path("params").path("arguments");
+        if (args.isMissingNode() || !args.isObject()) {
+            return mcpBody;
+        }
+        SpawnAgents.SpawnArguments spawn = SpawnAgents.deriveSpawnArguments(
+                args.toString(), objectMapper, logger);
+        return SpawnAgents.authorizationBody(spawn, objectMapper);
     }
 
     private static String hexSha256(String canonical) {

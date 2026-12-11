@@ -806,6 +806,95 @@ class ApprovalServiceTest {
                 + CANONICAL_VECTOR_ARGUMENTS + "}}";
     }
 
+    private static String spawnBody(String arguments) {
+        return "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"id\":1,\"params\":{\"name\":\"spawn_agent\","
+                + "\"arguments\":" + arguments + "}}";
+    }
+
+    /** Record a pending spawn gate row exactly as the MCP gate does, then approve it. */
+    private ChatApproval recordAndApproveSpawn(String rawArguments) {
+        when(approvals.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(approvals.findBySessionIdAndToolAndArgumentsHashAndStateInOrderByCreatedAtAsc(
+                eq(TEST_SESSION), eq(ChatSubmissionService.SPAWN_TOOL_NAME), any(), any()))
+                .thenReturn(List.of());
+        when(runs.findById(UUID.fromString(TEST_RUN_ID))).thenReturn(Optional.of(runningRun()));
+        when(runs.transition(any(), any(), any(), any(), any(), any(), anyInt(), anyInt())).thenReturn(1);
+
+        ChatApproval approval = service.recordGatePending(TEST_SESSION, TEST_RUN_ID, TEST_USER,
+                TEST_WORKSPACE, ChatSubmissionService.SPAWN_TOOL_NAME, spawnBody(rawArguments),
+                Instant.now().plusSeconds(300)).orElseThrow().row();
+        approval.setApproved(true);
+        approval.setState("approved");
+        approval.setDecisionKind("once");
+        approval.setReuseScope("once");
+        approval.setPolicyRevision(0L);
+        approval.setSandboxGeneration(0);
+        when(approvals.findById(approval.getRequestId())).thenReturn(Optional.of(approval));
+        return approval;
+    }
+
+    @Test
+    void spawnApprovalConsumesAPromptOnlyApprovalWithTheNormalizedSpawnBody() {
+        // The gate stores raw Agent arguments; prompt-only carries no contextMode while the
+        // durable spawn invocation spells out its default (fresh). Same semantic call, one grant.
+        ChatApproval approval = recordAndApproveSpawn("{\"prompt\":\"child task\"}");
+        when(approvals.consumeApprovedGrant(eq(approval.getRequestId()), eq(TEST_USER),
+                eq(TEST_WORKSPACE), eq(TEST_SESSION), eq(ChatSubmissionService.SPAWN_TOOL_NAME),
+                any(Instant.class))).thenReturn(1);
+
+        assertTrue(service.consumeApprovedGrant(approval.getRequestId().toString(), TEST_USER,
+                TEST_WORKSPACE, TEST_SESSION, ChatSubmissionService.SPAWN_TOOL_NAME,
+                spawnBody("{\"prompt\":\"child task\",\"contextMode\":\"fresh\"}")),
+                "prompt-only approval and explicit-default spawn body must share one hash");
+    }
+
+    @Test
+    void spawnApprovalRejectsAChangedPromptOrContextMode() {
+        ChatApproval approval = recordAndApproveSpawn("{\"prompt\":\"child task\"}");
+
+        assertFalse(service.consumeApprovedGrant(approval.getRequestId().toString(), TEST_USER,
+                TEST_WORKSPACE, TEST_SESSION, ChatSubmissionService.SPAWN_TOOL_NAME,
+                spawnBody("{\"prompt\":\"a different task\"}")),
+                "a changed prompt must stay invalid");
+        assertFalse(service.consumeApprovedGrant(approval.getRequestId().toString(), TEST_USER,
+                TEST_WORKSPACE, TEST_SESSION, ChatSubmissionService.SPAWN_TOOL_NAME,
+                spawnBody("{\"prompt\":\"child task\",\"contextMode\":\"refs\","
+                        + "\"contextRefs\":[\"task:11111111-1111-1111-1111-111111111111\"]}")),
+                "a changed context mode must stay invalid");
+    }
+
+    @Test
+    void spawnApprovalCoversRefsAndTargetSessionShapes() {
+        String ref = "task:11111111-1111-1111-1111-111111111111";
+        ChatApproval refs = recordAndApproveSpawn(
+                "{\"prompt\":\"x\",\"contextMode\":\"refs\",\"contextRefs\":[\"" + ref + "\"]}");
+        when(approvals.consumeApprovedGrant(eq(refs.getRequestId()), eq(TEST_USER),
+                eq(TEST_WORKSPACE), eq(TEST_SESSION), eq(ChatSubmissionService.SPAWN_TOOL_NAME),
+                any(Instant.class))).thenReturn(1);
+        assertTrue(service.consumeApprovedGrant(refs.getRequestId().toString(), TEST_USER,
+                TEST_WORKSPACE, TEST_SESSION, ChatSubmissionService.SPAWN_TOOL_NAME,
+                spawnBody("{\"prompt\":\"x\",\"contextRefs\":[\"" + ref + "\"]"
+                        + ",\"contextMode\":\"refs\"}")),
+                "refs mode must consume regardless of key order");
+
+        String target = "22222222-2222-2222-2222-222222222222";
+        ChatApproval targetApproval = recordAndApproveSpawn(
+                "{\"prompt\":\"continue\",\"targetSessionId\":\"" + target + "\"}");
+        when(approvals.consumeApprovedGrant(eq(targetApproval.getRequestId()), eq(TEST_USER),
+                eq(TEST_WORKSPACE), eq(TEST_SESSION), eq(ChatSubmissionService.SPAWN_TOOL_NAME),
+                any(Instant.class))).thenReturn(1);
+        assertTrue(service.consumeApprovedGrant(targetApproval.getRequestId().toString(), TEST_USER,
+                TEST_WORKSPACE, TEST_SESSION, ChatSubmissionService.SPAWN_TOOL_NAME,
+                spawnBody("{\"prompt\":\"continue\",\"targetSessionId\":\"" + target + "\""
+                        + ",\"contextMode\":\"continue\"}")),
+                "targetSessionId defaults to continue and must consume the normalized grant");
+        assertFalse(service.consumeApprovedGrant(targetApproval.getRequestId().toString(), TEST_USER,
+                TEST_WORKSPACE, TEST_SESSION, ChatSubmissionService.SPAWN_TOOL_NAME,
+                spawnBody("{\"prompt\":\"continue\",\"targetSessionId\":"
+                        + "\"33333333-3333-3333-3333-333333333333\",\"contextMode\":\"continue\"}")),
+                "a changed target session must stay invalid");
+    }
+
     private ChatApproval approvedRowWithHash(String argumentsHash) {
         ChatApproval approval = new ChatApproval(
                 TEST_REQUEST_ID,
