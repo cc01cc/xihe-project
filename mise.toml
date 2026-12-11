@@ -117,6 +117,16 @@ depends = ["test:ui", "test:agent", "test:cp", "test:runtime:lib", "test:xhkit",
 run = "pnpm run test:unit"
 dir = "packages/ui"
 
+# Declared as the incremental UI test entry in A03-xihe/AGENTS.md §上手与命令.
+[tasks."test:ui:changed"]
+run = "node scripts/test-ui-changed.mjs"
+dir = "packages/ui"
+
+# Fixture self-tests; run before touching packages/ui/e2e/fixtures/.
+[tasks."test:e2e:fixtures"]
+run = "pnpm run test:e2e:fixtures"
+dir = "packages/ui"
+
 [tasks."test:agent"]
 run = "uv run pytest"
 dir = "packages/agent"

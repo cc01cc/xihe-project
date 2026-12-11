@@ -24,7 +24,7 @@ Do not copy measured test counts, gate counts or route counts into this page.
 ```powershell
 mise run test
 mise run lint
-mise run check:types
+node packages/xhkit/src/cli.mts gate run check:types
 mise run validate
 ```
 
@@ -56,7 +56,7 @@ node packages/xhkit/src/cli.mts gate list
 | Repo-root scripts | `mise run test:cli` | Explicit list; a new test must be registered |
 | Integration | `mise run test:integration` | Tier T2; T3 needs Docker |
 | Host E2E | `mise run test:e2e:host` | Boots an isolated stack and its own build target |
-| Mock smoke | `mise run test:mock:smoke` | `XIHE_UI_PORT` must be set explicitly |
+| Mock smoke | `pnpm exec playwright test --config e2e/playwright.config.ts --workers=4 <spec…>` | `XIHE_UI_PORT` must be set explicitly |
 | Fixture self-test | `mise run test:e2e:fixtures` | No stack; seconds |
 
 Host E2E parameter semantics, retry knobs and evidence rules are owned by DEV-020.

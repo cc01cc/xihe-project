@@ -147,7 +147,7 @@ pnpm run build
 - **i18n 域文件的顶层键根在同一 locale 下必须全局唯一**：`src/i18n/index.ts` 按域合并，两个 `messages/<域>.ts` 写同一个根键时后者会整棵覆盖前者，叶子静默丢失而类型、单测、
   页面都不报。大域分片一律走深合并，或显式改 `scripts/i18n-key-baseline.json` （`node scripts/check-i18n-key-invariant.mjs --write-baseline`，丢键默认拒绝）；
   机器判据 `pnpm run gate:i18n-key-invariant` （同键集合变化会逐条点名 `lost=` / `added=`，另有不依赖基线的 `E_TOP_LEVEL_COLLISION`）。
-- Vue `t()` 消息不得包含 `{...}` placeholder；locale 文本按实际插值参数编写。 机器判据：`mise run lint:i18n`（`scripts/i18n-scan.mjs`，只读三查：两侧键差集 /
+- Vue `t()` 消息不得包含 `{...}` placeholder；locale 文本按实际插值参数编写。 机器判据：`xhkit gate run check:ui-hygiene`（`scripts/i18n-scan.mjs`，只读三查：两侧键差集 /
   同键占位漂移 / 源码 `t("…")` 静态引用；通过时零输出）。改 locale 前后都跑它。
 - 语言切换：唯一入口 `src/i18n/locale.ts#applyLocale` （同时写 `i18n.global.locale` 与 `<html lang>`）， 持久化经 `useSettingsStore().setLanguage` 落到 `xihe-language`
   （VueUse 字符串序列化 = raw 字符串，不是 JSON）；启动期由 `main.ts` 的 `initLanguage()` 统一应用。业务代码**禁止**直接写 `i18n.global.locale` 或改 `<html lang>`；

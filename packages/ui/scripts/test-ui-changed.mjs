@@ -17,6 +17,7 @@
 //       node scripts/test-ui-changed.mjs --full         # 强制全量
 //       node scripts/test-ui-changed.mjs --base develop # 对基线比较（默认 HEAD）
 //       node scripts/test-ui-changed.mjs --json         # 机读选择结果
+//       node scripts/test-ui-changed.mjs --allow-empty  # 显式接受“改动面无 spec”（默认 exit 2）
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -301,6 +302,7 @@ function main(argv) {
         maxFraction: argv.includes("--max-fraction")
             ? Number(argv[argv.indexOf("--max-fraction") + 1])
             : null,
+        allowEmpty: argv.includes("--allow-empty"),
     };
     const result = select(opts);
     if (opts.json) {
@@ -323,7 +325,18 @@ function main(argv) {
         else if (result.mode === "full")
             console.log("    （全量 " + result.specs.length + " spec）");
     }
-    if (opts.printOnly || result.mode === "none") process.exit(0);
+    if (result.mode === "none") {
+        if (opts.printOnly) process.exit(0);
+        if (!opts.allowEmpty) {
+            console.error(
+                "[test:ui:changed] 选择为空，退出 2（零测试不得当绿）。" +
+                    " 用 --allow-empty 显式放行，或 --full 跑全量。",
+            );
+            process.exit(2);
+        }
+        process.exit(0);
+    }
+    if (opts.printOnly) process.exit(0);
     const args =
         result.mode === "full"
             ? ["exec", "vitest", "run"]

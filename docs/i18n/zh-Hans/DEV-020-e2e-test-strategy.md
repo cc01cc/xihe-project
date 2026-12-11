@@ -44,7 +44,7 @@ host lane 每轮创建独立 PostgreSQL、构建 target、host root 与日志目
 
 ```powershell
 mise run test:e2e:host
-mise run test:mock:smoke
+pnpm exec playwright test --config e2e/playwright.config.ts --workers=4 <spec…>
 mise run test:e2e:fixtures
 ```
 

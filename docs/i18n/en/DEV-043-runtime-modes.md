@@ -158,7 +158,7 @@ node packages/xhkit/src/stack-run.mts env-json --stack 2
 - `mise run dev:stop` and `mise run dev:reset` touch only the current stack.
 - Port defaults come from `packages/xhkit/src/lib/stack-ports.mts`; the ONE-side
   `scripts/ports.mjs` is only a mirror and must change in the same batch.
-  `mise run check:ports` verifies both sides and fails closed when the mirror is missing.
+  `node packages/xhkit/src/cli.mts gate run check:ports` verifies both sides and fails closed when the mirror is missing.
 - E2E uses its own build target and does not require stopping dev stacks.
 
 The cargo target family is documented in

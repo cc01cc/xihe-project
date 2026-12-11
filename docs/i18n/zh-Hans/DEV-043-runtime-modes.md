@@ -148,7 +148,7 @@ node packages/xhkit/src/stack-run.mts env-json --stack 2
 - `mise run dev:stop` 与 `mise run dev:reset` 只作用于当前栈。
 - 端口事实源在本仓 `packages/xhkit/src/lib/stack-ports.mts`；上层工作区的
   `scripts/ports.mjs` 只是镜像，两侧必须同批修改。
-  `mise run check:ports` 会校验两侧，镜像缺失时 fail-closed。
+  `node packages/xhkit/src/cli.mts gate run check:ports` 会校验两侧，镜像缺失时 fail-closed。
 - E2E 使用独立构建 target，不要求先停 dev 栈。
 
 cargo target 家族见 [DEV-046](DEV-046-build-version-and-worktree.md)。

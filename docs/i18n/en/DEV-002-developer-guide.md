@@ -152,7 +152,7 @@ mise install
 
 If the current shell hasn't executed `mise activate`, root tasks are recommended to use `mise run ...` format. `task` / `Taskfile.yml` have been removed; `mise run ...` is the only entry point.
 
-> **This repository runs from a single clone** — no parent ONE workspace required. `mise run check:standalone` exports a parent-less copy and verifies `stack-run` / `dev check` do not need the one root. Port defaults are **sourced from this repository** (`packages/xhkit/src/lib/stack-ports.mts`); the ONE-side `scripts/ports.mjs` is only a mirror for orchestration (see [DEV-043](DEV-043-runtime-modes.md)).
+> **This repository runs from a single clone** — no parent ONE workspace required. Port defaults are **sourced from this repository** (`packages/xhkit/src/lib/stack-ports.mts`); the ONE-side `scripts/ports.mjs` is only a mirror for orchestration (see [DEV-043](DEV-043-runtime-modes.md)).
 
 ```bash
 node --version  # v22+

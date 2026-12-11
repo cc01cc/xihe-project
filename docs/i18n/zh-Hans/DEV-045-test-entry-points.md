@@ -24,7 +24,7 @@ doc_type: runbook
 ```powershell
 mise run test
 mise run lint
-mise run check:types
+node packages/xhkit/src/cli.mts gate run check:types
 mise run validate
 ```
 
@@ -56,7 +56,7 @@ node packages/xhkit/src/cli.mts gate list
 | 仓根脚本 | `mise run test:cli` | 显式清单，新增测试要同批登记 |
 | 集成 | `mise run test:integration` | T2；T3 需要 Docker |
 | host E2E | `mise run test:e2e:host` | 自举隔离栈与独立构建 target |
-| mock 快车道 | `mise run test:mock:smoke` | `XIHE_UI_PORT` 必须显式设置 |
+| mock 快车道 | `pnpm exec playwright test --config e2e/playwright.config.ts --workers=4 <spec…>` | `XIHE_UI_PORT` 必须显式设置 |
 | 夹具自测 | `mise run test:e2e:fixtures` | 不起栈，秒级 |
 
 host E2E 的参数语义、重试旋钮与证据规则由 DEV-020 所有。

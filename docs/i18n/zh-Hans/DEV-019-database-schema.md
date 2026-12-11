@@ -120,7 +120,7 @@ V56 删除了 Operation Ledger 的六张表；旧 `workspace_snapshots` 与 `app
 已合入 develop 的 `V*.sql` 逐字节只读。注释、格式、重命名和删除都算破坏；Flyway checksum 会让所有已迁移库在启动时拒绝起来。
 
 ```powershell
-mise run check:migration-immutability
+node packages/xhkit/src/cli.mts gate run check:migration-immutability
 ```
 
 本门默认阻断。逃生口只有成对的 `--allow-published-edit <V> --reason <text>` 与 `--report-only`，命令行和输出双留痕。没有任何环境变量能关掉本门。
@@ -128,7 +128,7 @@ mise run check:migration-immutability
 ### 4.2 编号登记
 
 ```powershell
-mise run check:migrations
+node packages/xhkit/src/cli.mts gate run check:migrations
 ```
 
 这条命令核对迁移号与工作区登记册，检查重号、登记册落后、新号未登记。退出码 1 表示有 finding，2 表示判不了；2 不是绿。

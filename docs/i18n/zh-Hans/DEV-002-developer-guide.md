@@ -56,7 +56,7 @@ mise run setup
 
 `.env`、`.env.dev`、`.env.test`、`.env.prod` 都已入库，只放非敏感占位值。需要在本机覆盖时写 `.env.local`，它已被 git 忽略。工具链版本以 `mise.toml` 为准；Docker 只用于 PostgreSQL，WSL2 只作为 Docker 后端，不承担开发命令。
 
-这个仓库可以单独 clone，不依赖上层工作区。需要确认独立性时运行 `mise run check:standalone`。
+这个仓库可以单独 clone，不依赖上层工作区。
 端口默认值的事实源是本仓 `packages/xhkit/src/lib/stack-ports.mts`；
 上层工作区的 `scripts/ports.mjs` 只是镜像，改一侧必须同批改另一侧。
 

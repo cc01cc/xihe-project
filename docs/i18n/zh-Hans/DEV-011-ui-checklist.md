@@ -1022,7 +1022,7 @@ portal 只有打开后才存在。因此补三个可选矩阵字段：
 - 真实栈 Playwright 可判：改字段，断言 dirty 指示可见，关弹窗，
   断言出现拦截提示或明写「未保存」。
 - 无静态门可判，必须真实栈。
-- 执行者 `mise run e2e:ui-baseline`（`e2e-host` 起一次性原生栈，
+- 执行者 `xhkit e2e real-stack --specs ui-baseline`（`e2e-host` 起一次性原生栈，
   跑本卡加在 `e2e/real/ui-baseline.spec.ts` 的六个 `@host` 用例：
   beforeunload、路由离开守卫、抽屉关闭确认，正反各一，
   用例数用 `--expect-tests=6` 钉住；任务块 `mise.toml:467-470`，
@@ -1154,7 +1154,7 @@ portal 只有打开后才存在。因此补三个可选矩阵字段：
 | 17.1 | 可（静态） | 规则 A：可编辑 section 命中两列网格 | 新门草案 | **已落地** = `F1` 违规 2 / 债 2，`F2` 2 / 0 |
 | 17.2 | 可（组件单测） | 断言 label[for] 解析，placeholder 与标签不同 | 组件 spec | 静态面 = `F11` 11 / 0（写控件无关联标签）；placeholder 重复标签的组件用例仍缺 |
 | 17.3 | 可（静态） | 规则 B：同一 section 内 Switch / Checkbox 与保存 testid | 新门草案 | 本族 `F7` 实测 0（0 / 0）：规则要求开关与保存按钮在同一 section 且无 form 根，真实调用点不是这个形状，**判据已死**；rule-1 要重做形状测试，不得再称机判 |
-| 17.4 | 否，需真实栈 | Playwright：改字段、dirty 指示、关闭时拦截 | 真栈 spec | **执行器已接线**：`mise run e2e:ui-baseline` 跑本文件六个 `@host` 用例。加 `⑥E1'` 锚点后旧的决策到测试检查已闭合。六个用例在真实栈跑过两轮（2026-11-21，均 exit 1）：首轮 3 失败 / 3 通过，后为 2 失败 / 4 通过（22.8s）；2136 ✗（本卡 J7，beforeunload 0），2152 ✗（本卡 J1 产品缺口：路由守卫不拦截，url 落到 `/login`）；2145/2163/2171/2190 ✓。可见 dirty 指示仍 **UNCOVERED（不是 PASS）**，等本卡给 testid |
+| 17.4 | 否，需真实栈 | Playwright：改字段、dirty 指示、关闭时拦截 | 真栈 spec | **执行器已接线**：`xhkit e2e real-stack --specs ui-baseline` 跑本文件六个 `@host` 用例。加 `⑥E1'` 锚点后旧的决策到测试检查已闭合。六个用例在真实栈跑过两轮（2026-11-21，均 exit 1）：首轮 3 失败 / 3 通过，后为 2 失败 / 4 通过（22.8s）；2136 ✗（本卡 J7，beforeunload 0），2152 ✗（本卡 J1 产品缺口：路由守卫不拦截，url 落到 `/login`）；2145/2163/2171/2190 ✓。可见 dirty 指示仍 **UNCOVERED（不是 PASS）**，等本卡给 testid |
 | 17.5 | 半可（静态加真栈） | 规则 C：ErrorBlock 调用点缺重试即红；断网重试走真栈 | 新门草案加真栈 | 静态面已落地 = `F3` 10 / 2 与 `F8` 3 / 0（保存按钮无 disabled 兜底）；断网到重试成功仍要真实栈 |
 | 17.6 | 可（静态） | 规则 D：枚举字段 testid 落在文本输入即红 | 新门草案 | **已落地** = `F4` 4 / 0，`F5` 4 / 0，`F6` 23（枚举词根 20 加长度 3）/ 32 |
 | 17.7 | 可（组件单测） | 分层选择器必须给继承项与生效值，≥5 例 | 组件 spec | 静态面 = `F9` 0 / 10（只有输入框无档位提示）；组件面只有 `ConfigDomainPanel.spec.ts` 的 `lockLayered`，钉住锁死面不渲染档位控件；生效值与继承项正例随 `task-155` |

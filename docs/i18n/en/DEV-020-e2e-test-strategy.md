@@ -59,12 +59,12 @@ e2e/
     └── sample.pdf            # PDF viewer test fixture
 ```
 
-> 🧊 **Lane frozen (2026-10-07 user ruling; 2026-10-09 mise task commented out)**: the `real/compose` lane and its `mise run test:e2e:compose` / `test:e2e` were discontinued together with the Docker service-containerization freeze (only PostgreSQL stays containerized; CP/Agent/Runtime/UI all run as host processes). The compose row below is kept as **historical reference**; actual acceptance runs on the `real/host` lane (`mise run test:e2e:host`).
+> 🧊 **Lane frozen (2026-10-07 user ruling; 2026-10-09 mise task commented out)**: the `real/compose` lane and its `xhkit e2e compose` / `test:e2e` were discontinued together with the Docker service-containerization freeze (only PostgreSQL stays containerized; CP/Agent/Runtime/UI all run as host processes). The compose row below is kept as **historical reference**; actual acceptance runs on the `real/host` lane (`mise run test:e2e:host`).
 
 | Layer | External Dependencies | Startup Method | Test Count |
 |-------|----------------------|----------------|------------|
 | mock | None | `webServer` auto-starts Vite dev | Varies as specs grow |
-| real / compose | Docker Compose CP/Agent/Runtime/PG + host UI | `mise run test:e2e:compose` manages Compose automatically **[frozen 2026-10-07]** | Excludes `@host` specs by default |
+| real / compose | Docker Compose CP/Agent/Runtime/PG + host UI | `xhkit e2e compose` manages Compose automatically **[frozen 2026-10-07]** | Excludes `@host` specs by default |
 | real / host | Windows-native CP/Agent/Runtime/UI + per-round isolated PostgreSQL/host root/Sandbox | The host E2E runner arranges an isolated environment per round from `e2eRunId` | Runs the `@host` specs; never connects to the long-lived dev DB |
 
 How the three lanes relate (inline SVG, see DEV-030 §6.1): the `real / compose` lane was frozen on 2026-10-07, so acceptance runs on the `real / host` lane (`mise run test:e2e:host`).
@@ -193,8 +193,8 @@ pnpm exec playwright test e2e/mock/<reviewed-spec>.spec.ts --config e2e/playwrig
 > ① `--batch=<name>` and positional spec paths are a **union** — every batch spec still runs and a positional path only appends; narrow with `--only=<full path|basename|unique substring>` (an ambiguous substring is refused with candidates instead of guessing);
 > ② a `--llm-mode` (or `XIHE_E2E_LLM_MODE`) that differs from the batch `llmMode` in `config/e2e-batches.jsonc` **refuses to start** (the declared lane must not be silently overridden); cross-lane debugging needs the explicit `--allow-llm-mode-override`;
 > ③ `--retries` is Playwright's per-test retry, `XIHE_E2E_RETRY_ROUNDS` is a whole-run replay (with a DB reset between rounds); when both are set the total attempts = rounds × (1 + retries); evidence runs should use `--retries=0` plus `XIHE_E2E_RETRY_ROUNDS=1` so a retry cannot mask a real failure;
-> ④ pre-flight your arguments without booting anything: `node scripts/e2e-host.mjs --batch=<name> [--only=…] --check-cli`.
-> ⑤ phase-order self-check (no rebuild, no window, no stack): `node scripts/e2e-host.mjs --plan-only` — it runs the real `enter()` statements in `main()` and prints `declared` (plan) vs `executed` (actual order); a mismatch exits 1, and combining it with `XIHE_E2E_EXTERNAL_SERVER=1` is refused (see §3.1c).
+> ④ pre-flight your arguments without booting anything: `xhkit e2e host --batch=<name> [--only=…] --check-cli`.
+> ⑤ phase-order self-check (no rebuild, no window, no stack): `xhkit e2e host --plan-only` — it runs the real `enter()` statements in `main()` and prints `declared` (plan) vs `executed` (actual order); a mismatch exits 1, and combining it with `XIHE_E2E_EXTERNAL_SERVER=1` is refused (see §3.1c).
 
 If Linux validation is authorized in future work, the local candidate workflow uses these two screenshot specs:
 
@@ -211,10 +211,10 @@ xhkit e2e compose e2e/real/screenshots.spec.ts --workers=1 --retries=0
 The Host runner imports a controlled provider configuration through the CP Admin API before starting Agent, so these tests exercise the real ConfigService boundary:
 
 ```bash
-node scripts/e2e-host.mjs --llm-mode=missing e2e/real/chat-availability.spec.ts
-node scripts/e2e-host.mjs --llm-mode=invalid e2e/real/chat-availability.spec.ts
-node scripts/e2e-host.mjs --llm-mode=success e2e/real/chat-availability.spec.ts
-node scripts/e2e-host.mjs --llm-mode=disconnect e2e/real/chat-availability.spec.ts
+xhkit e2e host --llm-mode=missing e2e/real/chat-availability.spec.ts
+xhkit e2e host --llm-mode=invalid e2e/real/chat-availability.spec.ts
+xhkit e2e host --llm-mode=success e2e/real/chat-availability.spec.ts
+xhkit e2e host --llm-mode=disconnect e2e/real/chat-availability.spec.ts
 ```
 
 `missing` omits credentials, `invalid` makes the fake provider return 401, `success` emits at least two SSE tokens, and `disconnect` closes after the first token. Set `XIHE_E2E_HEADED=1` and `XIHE_E2E_BROWSER_CHANNEL=chrome-beta` for Chrome Beta headed runs. Each run uses isolated database, host root, ports, and evidence output.
@@ -226,15 +226,15 @@ The headed walkthrough is a batch of scenarios a **human can re-check** (every s
 ```powershell
 # 1) start the persistent isolated stack (important: pass --bootstrap-user=register, otherwise the Agent
 #    reports llmReady=missing_credentials and the runner judges the stack not ready)
-node scripts/e2e-host.mjs --persistent --llm-mode=mock --first-run=local --bootstrap-user=register
+xhkit e2e host --persistent --llm-mode=mock --first-run=local --bootstrap-user=register
 
 # 2) headed walkthrough (reuse that stack; Chrome Beta is single-window per machine, so make sure no other
 #    headed session is running)
 $env:XIHE_E2E_EXTERNAL_SERVER="1"; $env:XIHE_E2E_HEADED="1"; $env:XIHE_E2E_BROWSER_CHANNEL="chrome-beta"
-node scripts/e2e-host.mjs --batch=headed --retries=0
+xhkit e2e host --batch=headed --retries=0
 
 # 3) tear down
-node scripts/e2e-host.mjs --teardown
+xhkit e2e host --teardown
 ```
 
 - **Where the evidence lands**: `packages/ui/.tmp/xh-headed-walkthrough/runs/<XIHE_E2E_RUN_ID>/` (`shots/NN-*.png` + `report.json` with per-step step/URL/assertion/screenshot + `console-errors.log`). Screenshots are local artefacts and are **not committed**.
@@ -246,7 +246,7 @@ node scripts/e2e-host.mjs --teardown
 
 ```bash
 # healthy wiring: declared == executed == [cp-boot-plan, preflight-gate], exit 0
-node scripts/e2e-host.mjs --plan-only
+xhkit e2e host --plan-only
 
 # wiring moved (the gate now runs before the CP rebuild): reports
 # "boot phase order violated" and exits 1 before any heavy work
@@ -264,7 +264,7 @@ It answers exactly one question: **are the boot steps in `main()` still entered 
 When a test needs a deterministic ordering between "the browser request has reached CP" and "the real state change", do **not** mock the server response — that proves nothing about the real state check. CP ships a `@Profile("e2e")` run-scoped barrier (`/internal/v1/e2e/guidance-barrier`) that only the host runner's service token may call; `dev`/`prod` never activate that profile, so the route does not exist there.
 
 ```bash
-node scripts/e2e-host-detached.mjs --timeout-min 45 \
+xhkit e2e detached --timeout-min 45 \
   e2e/real/plan0536-guidance-race.spec.ts --llm-mode=approval --retries=0
 ```
 
@@ -285,7 +285,7 @@ The runner picks how CP's auth rate-limit env is injected with `--auth-lane=<exe
 | `ratelimit` (rate-limit assertion stack) | `XIHE_CP_AUTH_LOGIN_REGISTER_MAX_ATTEMPTS=6`, `XIHE_CP_AUTH_TRUSTED_PROXIES=127.0.0.1/32,::1/128` (a loopback remote counts as trusted ⇒ a non-loopback XFF literal takes effect), `XIHE_CP_AUTH_LOGIN_ACCOUNT_MAX_FAILURES=3`, `XIHE_CP_AUTH_LOGIN_ACCOUNT_LOCK_SECONDS=6` | wires up `auth-rate-limit.spec.ts` (reverse assertions: 429 + `AUTH_RATE_LIMITED` + `Retry-After`) and `auth-lockout.spec.ts` (`@host`, uses the identifier selector for login) |
 
 ```bash
-node scripts/e2e-host-detached.mjs --timeout-min 25 --auth-lane=ratelimit \
+xhkit e2e detached --timeout-min 25 --auth-lane=ratelimit \
   e2e/real/auth-rate-limit.spec.ts e2e/real/auth-lockout.spec.ts --llm-mode=mock
 ```
 
@@ -311,7 +311,7 @@ The 2026-10-31 rule "`test:e2e:host` is the only exemption" **was superseded by 
 A `--persistent` isolated stack is **not** a sandbox you can re-mode freely: the `llm-provider` profile and the fake connection both live in that stack's own PG rows, so switching the profile once contaminates every later round.
 
 - **A real-provider round and a fake-fixture round must never run one after the other on the same stack.** Measured (right after PLAN-0630 S6's real-key round, then `real/agent-spawn-caller`): the real round replaced the instance-layer profile with a real model (`mimo-v2.6-flash`), while the fake fixture connection had only registered `fake-openai` ⇒ creating a session returned `400 "Model is not registered under this Connection"`; switching the other way (real→fake) additionally produced a transient `POST /chat 503`. **Either use another stack, or re-run `--first-run=local --bootstrap-user=register` without the real key to re-import the fake profile, and wait for the agent to report `llmReady=ready`.**
-- **Rebuild CP and stamp it after every code change**: the rebuild branch of `scripts/e2e-host.mjs` writes `build-info.properties` after a successful package (`gitHead()` reads the current worktree HEAD) and, since task-90, writes the jar fingerprint manifest in the same batch (§3.6.1); for a hand-run `mvn -q -DskipTests clean package -Dxihe.target.dir=<target>` see §3.6.1 Migration for who produces the manifest and how to supply it — an external reuse stack (`XIHE_E2E_EXTERNAL_SERVER=1`) fails fast against `build-info`.
+- **Rebuild CP and stamp it after every code change**: the rebuild branch of `xhkit e2e host` writes `build-info.properties` after a successful package (`gitHead()` reads the current worktree HEAD) and, since task-90, writes the jar fingerprint manifest in the same batch (§3.6.1); for a hand-run `mvn -q -DskipTests clean package -Dxihe.target.dir=<target>` see §3.6.1 Migration for who produces the manifest and how to supply it — an external reuse stack (`XIHE_E2E_EXTERNAL_SERVER=1`) fails fast against `build-info`.
 - **Browser network transients are not product defects**: on the first start after a merge Vite runs `Re-optimizing dependencies`, and in that window `net::ERR_NO_BUFFER_SPACE` can appear once (a plain GET through the dev proxy, not SSE). Criterion = not reproducible on the same stack + no stream-drop logs on CP/agent ⇒ record as an observation; **never** add it to an allow-list or relax an assertion.
 - When `XIHE_EVIDENCE_DIR` is unset on the mock lane, `e2e/helpers/evidence.ts` falls back to `<repo>/.local/evidence/e2e-auto` and warns once (4 cases went red over this earlier; it is an environment prerequisite, not a regression).
 
@@ -321,7 +321,7 @@ The E2E CP build root defaults to `C:/xihe-build/e2e` (`scripts/e2e-host.mjs:99-
 
 - **To run in parallel, give the second run its own root**: `XIHE_CP_TARGET_DIR=C:/xihe-build/e2e-runs/<runId>` — the runner passes that value straight to mvn (`scripts/e2e-host.mjs:99-103`), **no code change needed**; the cost is an independent cold build (~2–3 min + disk).
 - **The shared root is the E2E default, not an architectural limit**: dev stacks already isolate CP build directories per `<root>/<stackId>/<sha12>[-dirty]` (`scripts/lib/cp-build-dir.mjs:11`, default root on `:29`, dirty suffix on `:36`); E2E simply does not use that derivation.
-- **Parallel is allowed only when all three hold**: ① the two runs use different build roots; ② neither is a measurement spec; ③ both are pinned to the same SHA (numbers from different commits are not comparable). Before opening a window, also run `node scripts/e2e-preflight.mjs` (read-only): any `FAIL` blocks, and only exit 0 (no blocking finding, `scripts/e2e-preflight.mjs:39`) opens the window.
+- **Parallel is allowed only when all three hold**: ① the two runs use different build roots; ② neither is a measurement spec; ③ both are pinned to the same SHA (numbers from different commits are not comparable). Before opening a window, also run `xhkit e2e preflight` (read-only): any `FAIL` blocks, and only exit 0 (no blocking finding, `scripts/e2e-preflight.mjs:39`) opens the window.
 - **Measurement specs always run alone**: with another spec alongside, session-scale/memory-sampling numbers move because GC pressure and memory watermarks change — the run no longer measures what it is meant to measure.
 - **The window itself is not here**: opening, freezing and pinned-SHA rules live in the SSOT `one/internal/A03-xihe/docs/l2-window-protocol.md` (ONE private layer, not in this repo) §3–§5.
 - **Two runs must not share one `packages/ui/test-results/`** (task-224, measured 2026-11-15): when two Playwright processes share that directory, the one that starts later wipes it, so the earlier process gets `ENOENT … playwright-artifacts-N\traces\…` in `browserContext.close` while writing traces; **that failure's error carries no assertion failure at all**, so it disguises itself as a test failure.
@@ -357,7 +357,7 @@ Read priority (`scripts/lib/cp-jar-sidecar.mjs`, step 0 of the preflight artifac
 
 **Skip surface (ruled 2026-11-08)**: `--jar-mode=use`, `--jar-mode=native` and `XIHE_E2E_EXTERNAL_SERVER=1` (the runner collapses all three into `--ignore-build` for the preflight) skip the whole artifact section, so **the manifest does not participate in the verdict** — even when a `*.buildinfo.json` sits in `C:/xihe-build/e2e`, that run neither reads it nor lets it turn anything green or red. Skipping is not the defect; skipping *silently* is: the artifact section prints a WARN naming the cause and stating that the CP jar's identity is NOT verified and nothing later re-checks it, followed by a line saying the neighbouring manifest does not participate. To judge identity there are exactly two paths: run once with the default `--jar-mode=auto|rebuild` (the pre-gate rebuild rewrites the manifest), or cross-check by hand on an external stack (see Migration).
 
-**Migration (old jars)**: artifacts built before task-90 (and any jar from a hand-run `mvn package`) have no manifest and simply take the content path; **one rebuild through `scripts/e2e-host.mjs` produces it — no compatibility code and no expiry window**. Manual cross-check: `git ls-tree -r HEAD -- packages/control-plane | sha256sum` must equal `sourceTreeSha256`, and `sha256sum <jar>` must equal `jarSha256`. **Never forge a manifest**: only the path that produced the jar may write it; a hand-written manifest is fabricated identity evidence — and the writer refuses outright when the jar's mtime is more than 120 s older than the call (an after-the-fact manifest would claim the current tree built that artifact, which the reader would report as `fresh`; reproduced during task-90 evidence collection).
+**Migration (old jars)**: artifacts built before task-90 (and any jar from a hand-run `mvn package`) have no manifest and simply take the content path; **one rebuild through `xhkit e2e host` produces it — no compatibility code and no expiry window**. Manual cross-check: `git ls-tree -r HEAD -- packages/control-plane | sha256sum` must equal `sourceTreeSha256`, and `sha256sum <jar>` must equal `jarSha256`. **Never forge a manifest**: only the path that produced the jar may write it; a hand-written manifest is fabricated identity evidence — and the writer refuses outright when the jar's mtime is more than 120 s older than the call (an after-the-fact manifest would claim the current tree built that artifact, which the reader would report as `fresh`; reproduced during task-90 evidence collection).
 
 **Two different gates — 120 s is not the whole story**: the write-side guard stops an **after-the-fact manifest** (a time window: you write "now" while the thing being attested is the past). It does **not** stop **the working tree changing during the build** — there the recorded tree hash really was HEAD at build time, but the jar may contain half-finished code. That case is carried by the manifest's `dirty` field and by `sourceTreeSha256`: when `dirty=true` or the tree hash disagrees with HEAD the reader reports `degraded`/`stale` and **falls back to content evidence** (`unverifiable` still blocks). So the time window and tree consistency are two separate gates; having 120 s does not mean having identity.
 
@@ -377,7 +377,7 @@ Read priority (`scripts/lib/cp-jar-sidecar.mjs`, step 0 of the preflight artifac
 
 `counts.expected` / `counts.skipped` in `packages/ui/e2e/mock-baseline.json` **follow the actual collected counts automatically** via `packages/xhkit/src/gates/check-mock-baseline.mts`; both numbers and that run's `sourceRun` come from the **same** `summarizeReport` result, so judging and writing can never cross runs.
 
-- **Written by default**: with `failed=0`, one `mise run check:mock-baseline` (or a direct script run) rewrites the two counts to the report's actual values and records provenance in `sourceRun` (command + collection time + HEAD + `specs sha256` + the four counts). The collection time comes from the report's own `stats.startTime`, **not** from the moment the gate runs ⇒ running twice on the same run is byte-identical (idempotent).
+- **Written by default**: with `failed=0`, one `node packages/xhkit/src/cli.mts gate run check:mock-baseline` (or a direct script run) rewrites the two counts to the report's actual values and records provenance in `sourceRun` (command + collection time + HEAD + `specs sha256` + the four counts). The collection time comes from the report's own `stats.startTime`, **not** from the moment the gate runs ⇒ running twice on the same run is byte-identical (idempotent).
 - **Guard: with `failed≠0` nothing is written.** The default mode prints "count auto-follow **skipped**" and still fails on drift; `--write-baseline` exits **2** and lists every failed case (`file :: title`).
 - **Two flags**: `--no-write-baseline` = fall back to read-only comparison (a ruler that contradicts itself becomes a hard failure again, `E_MOCK_BASELINE_SELF_INCONSISTENT`); `--write-baseline` = write only, no comparison, exit 2 when `failed≠0`.
 - When the baseline disagrees with the current lane (the lane is still red) the gate **does not** touch it — the next clean full run follows automatically.
