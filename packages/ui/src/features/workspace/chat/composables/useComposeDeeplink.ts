@@ -200,8 +200,7 @@ export interface ComposeDeeplinkOptions {
  */
 export function useComposeDeeplink(options: ComposeDeeplinkOptions): void {
     const router = useRouter();
-    const raw = router.currentRoute.value.query.compose;
-    if (raw === undefined) return;
+    let pending: ComposeDeeplink | null = null;
 
     const clearParam = (): void => {
         const query = { ...router.currentRoute.value.query };
@@ -210,24 +209,39 @@ export function useComposeDeeplink(options: ComposeDeeplinkOptions): void {
         void router.replace({ query });
     };
 
-    const payload = parseComposeDeeplink(raw);
-    if (payload === null) {
-        clearParam();
-        return;
-    }
-    // 指定了其它会话 ⇒ 本会话不消费，保留参数给目标会话（不要让两个会话都预填）。
-    if (payload.sessionId !== undefined && payload.sessionId !== options.sessionId()) return;
+    const applyPending = (): void => {
+        if (pending === null) return;
+        // 指定了其它会话 ⇒ 本会话不消费，保留参数给目标会话（不要让两个会话都预填）。
+        if (pending.sessionId !== undefined && pending.sessionId !== options.sessionId()) return;
+        if (!(options.ready?.() ?? true)) return;
+        if (options.apply(pending)) {
+            pending = null;
+            clearParam();
+        }
+    };
 
-    let applied = false;
-    watch(
-        [() => options.ready?.() ?? true, () => options.retryKey?.()],
-        ([ready]) => {
-            if (applied || !ready) return;
-            if (payload.sessionId !== undefined && payload.sessionId !== options.sessionId())
-                return;
-            applied = options.apply(payload);
-            if (applied) clearParam();
-        },
-        { immediate: true },
-    );
+    const consume = (): void => {
+        const raw = router.currentRoute.value.query.compose;
+        if (raw === undefined) {
+            pending = null;
+            return;
+        }
+        const payload = parseComposeDeeplink(raw);
+        if (payload === null) {
+            pending = null;
+            clearParam();
+            return;
+        }
+        pending = payload;
+        applyPending();
+    };
+
+    // task-2283: also observe later `?compose=` values so returning to an already-open session
+    // can prefill the composer without remounting the page.
+    watch(() => [router.currentRoute.value.query.compose, options.sessionId()] as const, consume, {
+        immediate: true,
+    });
+    watch([() => options.ready?.() ?? true, () => options.retryKey?.()], applyPending, {
+        immediate: true,
+    });
 }

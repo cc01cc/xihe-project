@@ -9,6 +9,7 @@ import {
     type ToolParameterProperty,
 } from "../../services/toolDescriptors";
 import {
+    builtinToolNameKey,
     localizedToolName,
     toolLoadPolicy,
     toolNamespace,
@@ -25,24 +26,6 @@ import {
 export function useToolDescriptorPresentation() {
     const { t } = useI18n();
 
-    const toolNameKeys: Record<string, string> = {
-        read_file: "resources.toolDescriptors.tools.read_file.name",
-        write_file: "resources.toolDescriptors.tools.write_file.name",
-        execute_command: "resources.toolDescriptors.tools.execute_command.name",
-        start_background_process: "resources.toolDescriptors.tools.start_background_process.name",
-        web_fetch: "resources.toolDescriptors.tools.web_fetch.name",
-        browser_navigate: "resources.toolDescriptors.tools.browser_navigate.name",
-        browser_snapshot: "resources.toolDescriptors.tools.browser_snapshot.name",
-        browser_click: "resources.toolDescriptors.tools.browser_click.name",
-        browser_take_screenshot: "resources.toolDescriptors.tools.browser_take_screenshot.name",
-        read_command_output: "resources.toolDescriptors.tools.read_command_output.name",
-        terminal_start: "resources.toolDescriptors.tools.terminal_start.name",
-        terminal_write: "resources.toolDescriptors.tools.terminal_write.name",
-        terminal_read: "resources.toolDescriptors.tools.terminal_read.name",
-        terminal_resize: "resources.toolDescriptors.tools.terminal_resize.name",
-        terminal_close: "resources.toolDescriptors.tools.terminal_close.name",
-        terminal_wait: "resources.toolDescriptors.tools.terminal_wait.name",
-    };
     const toolDescriptionKeys: Record<string, string> = {
         read_file: "resources.toolDescriptors.tools.read_file.description",
         write_file: "resources.toolDescriptors.tools.write_file.description",
@@ -108,7 +91,7 @@ export function useToolDescriptorPresentation() {
     function toolDisplayName(descriptor: ToolDescriptorView): string {
         const catalogName = localizedToolName(descriptor);
         if (catalogName !== descriptor.id) return catalogName;
-        const key = toolNameKeys[descriptor.id];
+        const key = builtinToolNameKey(descriptor.id);
         if (key) return t(key);
         return t("resources.toolDescriptors.toolFallbackName", { id: descriptor.id });
     }

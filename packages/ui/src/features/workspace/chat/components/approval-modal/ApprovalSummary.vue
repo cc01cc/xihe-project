@@ -11,6 +11,7 @@ import type {
 import { Bot } from "@lucide/vue";
 import { presentPolicyConclusion } from "./approvalPolicyConclusion";
 import { presentApprovalDetails, presentApprovalTarget } from "./approvalDetailsPresentation";
+import { builtinToolNameKey } from "../../../../../services/toolCatalog";
 
 const props = defineProps<{
     approval: ApprovalRequest;
@@ -110,39 +111,69 @@ const applicantPrincipalId = computed(() => props.approval.applicant?.principalI
 
 const action = computed(() => {
     const raw = props.approval.action.trim();
+    const nameKey = builtinToolNameKey(props.approval.tool);
+    if (props.approval.origin === "cp_gate") {
+        // CP already resolved the action through its catalog business-name table. Prefer the UI
+        // copy when this tool has one; otherwise keep CP's label rather than inventing a second
+        // name table in the approval feature.
+        return nameKey ? t(nameKey) : raw;
+    }
     if (!/^execute\s+\S+$/i.test(raw)) return raw;
-    if (props.approval.tool === "write_file")
-        return t("resources.toolDescriptors.tools.write_file.name");
-    return t("chat.approvalDescription");
+    return nameKey
+        ? t(nameKey)
+        : t("chat.approvalActionToolFallback", { tool: props.approval.tool });
 });
 
-const target = computed(
-    () => presentApprovalTarget(props.approval.details, action.value) || action.value,
-);
+const target = computed(() => presentApprovalTarget(props.approval.details));
+const targetDisplay = computed(() => target.value.trim() || t("chat.approvalTargetUnspecified"));
 
-/**
- * When the request declares no separate target, the presentation falls back to the action
- * text. Repeating the same sentence under "影响目标" tells the user nothing and reads like a
- * rendering bug, so the duplicate row is omitted instead of shown twice.
- */
-const showTarget = computed(() => target.value.trim() !== action.value.trim());
+type ApprovalDisplayState = "pending" | "decided" | "expired" | "dispatch_unknown";
 
-const displayState = computed(() => props.approval.state ?? "pending");
+/** task-2283: four mutually exclusive badge states; approved/rejected share "decided". */
+const displayState = computed<ApprovalDisplayState>(() => {
+    switch (props.approval.state) {
+        case "approved":
+        case "rejected":
+            return "decided";
+        case "expired":
+            return "expired";
+        case "dispatch_unknown":
+            return "dispatch_unknown";
+        default:
+            return "pending";
+    }
+});
 
 const stateLabel = computed(() => {
+    if (props.approval.state === "dispatching") return t("chat.approvalStateDispatching");
     switch (displayState.value) {
-        case "approved":
-            return `${t("chat.approvalStateDecided")} · ${t("chat.approvalStateApproved")}`;
-        case "rejected":
-            return `${t("chat.approvalStateDecided")} · ${t("chat.approvalStateRejected")}`;
+        case "decided":
+            return t("chat.approvalStateDecided");
         case "expired":
             return t("chat.approvalStateExpired");
-        case "dispatching":
-            return t("chat.approvalStateDispatching");
         case "dispatch_unknown":
             return t("chat.approvalStateDispatchUnknown");
         default:
             return t("chat.approvalStatePending");
+    }
+});
+
+const outcomeLabel = computed(() => {
+    if (props.approval.state === "approved") return t("chat.approvalStateApproved");
+    if (props.approval.state === "rejected") return t("chat.approvalStateRejected");
+    return "";
+});
+
+const stateBadgeClass = computed(() => {
+    switch (displayState.value) {
+        case "decided":
+            return "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+        case "expired":
+            return "border-border bg-muted/40 text-muted-foreground";
+        case "dispatch_unknown":
+            return "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+        default:
+            return "border-border bg-background text-muted-foreground";
     }
 });
 </script>
@@ -159,14 +190,23 @@ const stateLabel = computed(() => {
         >
             {{ t("chat.approvalQueueProgress", { position: 1, total: queueTotal }) }}
         </p>
-        <p
-            data-testid="approval-state"
-            :data-state="displayState"
-            class="mb-4 inline-flex rounded-full border px-2.5 py-1 text-xs font-medium text-muted-foreground"
-            role="status"
-        >
-            {{ stateLabel }}
-        </p>
+        <div class="mb-4 flex flex-wrap items-center gap-2" role="status">
+            <span
+                data-testid="approval-state"
+                :data-state="displayState"
+                class="inline-flex rounded-full border px-2.5 py-1 text-xs font-medium"
+                :class="stateBadgeClass"
+            >
+                {{ stateLabel }}
+            </span>
+            <span
+                v-if="outcomeLabel"
+                data-testid="approval-state-outcome"
+                class="inline-flex rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground"
+            >
+                {{ outcomeLabel }}
+            </span>
+        </div>
 
         <section class="mb-4 space-y-3">
             <div>
@@ -185,12 +225,12 @@ const stateLabel = computed(() => {
                     {{ action }}
                 </p>
             </div>
-            <div v-if="showTarget">
+            <div>
                 <p class="mb-1 text-xs font-medium tracking-wide text-muted-foreground">
                     {{ t("chat.approvalTarget") }}
                 </p>
                 <p data-testid="approval-target" class="break-all text-sm whitespace-pre-wrap">
-                    {{ target }}
+                    {{ targetDisplay }}
                 </p>
             </div>
         </section>

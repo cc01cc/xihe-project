@@ -92,9 +92,10 @@ export function presentApprovalDetails(details = ""): ApprovalDetailsPresentatio
 
 /**
  * task-2283: one readable first-screen target. This is deliberately a narrow projection of
- * well-known argument keys, never a JSON dump; unknown shapes fall back to the human action.
+ * well-known argument keys, never a JSON dump. Unknown shapes return an empty string so the
+ * caller can render an explicit "not provided" placeholder instead of hiding the column.
  */
-export function presentApprovalTarget(details = "", fallback = ""): string {
+export function presentApprovalTarget(details = ""): string {
     const raw = details ?? "";
     if (raw.trim() !== "") {
         try {
@@ -112,10 +113,16 @@ export function presentApprovalTarget(details = "", fallback = ""): string {
                     const text = scalarText(source[key]).trim();
                     if (text) return text;
                 }
+                return "";
             }
+            const scalar = scalarText(parsed).trim();
+            if (scalar) return scalar;
         } catch {
-            // Non-JSON details stay in the technical fold; the first screen keeps a human fallback.
+            // A plain-text preview is itself the target; malformed JSON-looking text stays in
+            // the technical fold and the first screen shows the explicit placeholder.
+            const text = raw.trim();
+            return text.startsWith("{") || text.startsWith("[") ? "" : text;
         }
     }
-    return fallback.trim();
+    return "";
 }

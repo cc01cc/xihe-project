@@ -282,6 +282,20 @@ final class SpawnAgents {
         return authorizationBody(new SpawnArguments(content, null), objectMapper);
     }
 
+    /**
+     * Canonical approval body for a spawn MCP request. The gate and the durable spawn path must
+     * freeze and consume the same arguments, including defaults a prompt-only body omitted.
+     */
+    static String canonicalApprovalBody(String mcpBody, ObjectMapper objectMapper, Logger logger)
+            throws JacksonException {
+        JsonNode arguments = objectMapper.readTree(mcpBody).path("params").path("arguments");
+        if (!arguments.isObject()) {
+            return mcpBody;
+        }
+        SpawnArguments spawn = deriveSpawnArguments(arguments.toString(), objectMapper, logger);
+        return authorizationBody(spawn, objectMapper);
+    }
+
     /** The durable spawn arguments: prompt plus the optional target principal/session and context mode. */
     record SpawnArguments(String prompt, String targetAgentPrincipalId, String targetSessionId,
                           String contextMode, List<String> contextRefs, String snapshotId) {

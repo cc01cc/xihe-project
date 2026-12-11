@@ -18,6 +18,7 @@ import com.cc01cc.p.xihe.cp.policy.SessionPolicyState;
 import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import com.cc01cc.p.xihe.cp.event.TriggerTypes;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -835,9 +836,12 @@ class ApprovalServiceTest {
 
     @Test
     void spawnApprovalConsumesAPromptOnlyApprovalWithTheNormalizedSpawnBody() {
-        // The gate stores raw Agent arguments; prompt-only carries no contextMode while the
-        // durable spawn invocation spells out its default (fresh). Same semantic call, one grant.
+        // The gate freezes the normalized Agent arguments; prompt-only gains its default (fresh)
+        // before the hash is stored, so the durable spawn invocation consumes the same body.
         ChatApproval approval = recordAndApproveSpawn("{\"prompt\":\"child task\"}");
+        JsonNode frozen = new ObjectMapper().readTree(approval.getDetails()).path("arguments");
+        assertEquals("fresh", frozen.path("contextMode").asText(),
+                "the approval row must freeze the default before hashing");
         when(approvals.consumeApprovedGrant(eq(approval.getRequestId()), eq(TEST_USER),
                 eq(TEST_WORKSPACE), eq(TEST_SESSION), eq(ChatSubmissionService.SPAWN_TOOL_NAME),
                 any(Instant.class))).thenReturn(1);
@@ -846,6 +850,22 @@ class ApprovalServiceTest {
                 TEST_WORKSPACE, TEST_SESSION, ChatSubmissionService.SPAWN_TOOL_NAME,
                 spawnBody("{\"prompt\":\"child task\",\"contextMode\":\"fresh\"}")),
                 "prompt-only approval and explicit-default spawn body must share one hash");
+    }
+
+    @Test
+    void spawnApprovalFreezesAnExplicitContextModeAndConsumesTheOmittedShape() {
+        ChatApproval approval = recordAndApproveSpawn(
+                "{\"prompt\":\"child task\",\"contextMode\":\"fresh\"}");
+        JsonNode frozen = new ObjectMapper().readTree(approval.getDetails()).path("arguments");
+        assertEquals("fresh", frozen.path("contextMode").asText());
+        when(approvals.consumeApprovedGrant(eq(approval.getRequestId()), eq(TEST_USER),
+                eq(TEST_WORKSPACE), eq(TEST_SESSION), eq(ChatSubmissionService.SPAWN_TOOL_NAME),
+                any(Instant.class))).thenReturn(1);
+
+        assertTrue(service.consumeApprovedGrant(approval.getRequestId().toString(), TEST_USER,
+                TEST_WORKSPACE, TEST_SESSION, ChatSubmissionService.SPAWN_TOOL_NAME,
+                spawnBody("{\"prompt\":\"child task\"}")),
+                "an explicit-default approval and prompt-only retry must share one hash");
     }
 
     @Test
@@ -1136,6 +1156,7 @@ class ApprovalServiceTest {
         assertTrue(outcome.isPresent());
         assertTrue(outcome.orElseThrow().parked());
         assertEquals(CANONICAL_VECTOR_HASH, captor.getValue().getArgumentsHash());
+        assertEquals("写入文件", captor.getValue().getAction());
         assertEquals("pending", captor.getValue().getState());
         assertEquals(TEST_RUN_ID, captor.getValue().getRunId());
     }

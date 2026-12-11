@@ -1,5 +1,6 @@
 import { computed, nextTick, ref, watch, type Ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
 import { toast } from "vue-sonner";
 import { useAgentStore } from "../../../../stores/agent";
 import { useAuthStore } from "../../../../stores/auth";
@@ -7,7 +8,10 @@ import { useChatStore } from "../stores/chat.ts";
 import { ApiError } from "../../../../composables/api";
 import { logger } from "../../../../lib/logger";
 import { presentCauseError } from "../../../../lib/errorMessages";
-import type { ApprovalDecisionEnvelope, Message } from "../../../../types";
+import { standaloneChatPath, workspaceSessionPath } from "../../../../lib/routes";
+import type { ApprovalDecisionEnvelope, ApprovalRequest, Message } from "../../../../types";
+import { presentApprovalTarget } from "../components/approval-modal/approvalDetailsPresentation";
+import { encodeComposeDeeplink } from "./useComposeDeeplink";
 import { isTerminalRunStatus, runStateLabelKey } from "../runStateView";
 
 /**
@@ -24,6 +28,7 @@ export function useChatApprovals(opts: {
     const agentStore = useAgentStore();
     const authStore = useAuthStore();
     const chatStore = useChatStore();
+    const router = useRouter();
 
     /**
      * PLAN-0665 M2 D5：多路审批**串行**（按 run 创建序逐个弹；首卡显示「1/N 待批」）。
@@ -139,6 +144,28 @@ export function useChatApprovals(opts: {
         agentStore.rejectTool(toolId);
     }
 
+    /**
+     * task-2283: an expired request can only be re-initiated by the user. Prefill the original
+     * session composer through the existing `?compose=` deeplink; never auto-send.
+     */
+    function reopenExpiredApproval(approval: ApprovalRequest): void {
+        const target =
+            presentApprovalTarget(approval.details).trim() || t("chat.approvalTargetUnspecified");
+        const workspaceId = approval.workspaceId ?? authStore.currentWorkspaceId ?? "";
+        const path = workspaceId
+            ? workspaceSessionPath(workspaceId, approval.sessionId)
+            : standaloneChatPath(approval.sessionId);
+        void router.push({
+            path,
+            query: {
+                compose: encodeComposeDeeplink({
+                    text: t("chat.approvalExpiredRecompose", { target }),
+                    sessionId: approval.sessionId,
+                }),
+            },
+        });
+    }
+
     async function decideApproval(submission: ApprovalDecisionEnvelope) {
         const approval = pendingApproval.value;
         if (!approval || approvalSubmitting.value) return;
@@ -170,8 +197,14 @@ export function useChatApprovals(opts: {
             const message = presentCauseError(t, err, t("errors.requestFailed")).copy;
             if (err instanceof ApiError && err.problem.code === "APPROVAL_EXPIRED") {
                 // PLAN-0663 M2/T2.1: the store already retired the expired request, so the modal
-                // is gone — explain it with a NON-modal notice instead.
-                toast.error(t("chat.approvalExpiredNotice"));
+                // is gone — explain it with a NON-modal notice instead. task-2283 adds the
+                // user-driven recovery path; the notice itself never resends the request.
+                toast.error(t("chat.approvalExpiredNotice"), {
+                    action: {
+                        label: t("chat.approvalExpiredRecover"),
+                        onClick: () => reopenExpiredApproval(approval),
+                    },
+                });
             } else {
                 approvalError.value = message;
             }
@@ -203,6 +236,7 @@ export function useChatApprovals(opts: {
         approveTool,
         rejectTool,
         decideApproval,
+        reopenExpiredApproval,
         resetApprovals,
     };
 }

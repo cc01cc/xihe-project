@@ -65,6 +65,15 @@ class ToolCatalogMetadataTest {
     }
 
     @Test
+    void actionLabelReusesCatalogNamesAndKeepsUnknownToolsStable() {
+        assertEquals("写入文件", ToolCatalogMetadata.actionLabel("write_file"));
+        assertEquals("派生 Agent", ToolCatalogMetadata.actionLabel("spawn_agent"));
+        assertEquals("执行工具 third_party_tool",
+                ToolCatalogMetadata.actionLabel("third_party_tool"));
+        assertEquals("执行工具", ToolCatalogMetadata.actionLabel(""));
+    }
+
+    @Test
     void catalogReadingFitsTheTokenBudgetForAFullWorkspace() {
         ObjectMapper json = new ObjectMapper();
         List<Map<String, Object>> tools = new ArrayList<>();

@@ -57,7 +57,9 @@ const i18n = createI18n({
                 approvalSessionUnavailable: "Only one-time approval is available for this action.",
                 approvalRequired: "Approval Required",
                 approvalDescription: "Review this action",
+                approvalActionToolFallback: "Run tool {tool}",
                 approvalAction: "Action",
+                approvalTargetUnspecified: "No target provided",
                 approvalDetails: "Parameter preview",
                 approvalDetailsRaw: "Raw arguments (technical detail)",
                 approvalDetailUnspecified: "Not specified",
@@ -275,6 +277,25 @@ describe("ApprovalModal", () => {
         expect(first.get('[data-testid="approval-action"]').text()).toBe("写入文件");
         expect(first.text()).not.toMatch(/Execute|write_file/);
     });
+    it("localizes a gate-created catalog action by tool id even when CP stored the business name", () => {
+        const wrapper = mountModal({
+            approval: {
+                ...baseApproval,
+                origin: "cp_gate",
+                action: "写入文件",
+                details: JSON.stringify({
+                    tool: "write_file",
+                    arguments: { path: "self-acceptance.txt" },
+                }),
+            },
+            show: true,
+        });
+
+        const first = wrapper.get('[data-testid="approval-first-screen"]');
+        expect(first.get('[data-testid="approval-action"]').text()).toBe("Write file");
+        expect(first.get('[data-testid="approval-target"]').text()).toBe("self-acceptance.txt");
+        expect(wrapper.get('[data-testid="approval-raw-action"]').text()).toBe("写入文件");
+    });
     it("keeps the first screen to applicant, action, target, state, and the three decisions", () => {
         const wrapper = mountModal({
             approval: {
@@ -323,7 +344,7 @@ describe("ApprovalModal", () => {
         );
     });
 
-    it("does not repeat the action as the affected target when no target is declared", () => {
+    it("keeps a stable target placeholder when the argument shape has no known target", () => {
         const wrapper = mountModal({
             approval: {
                 ...baseApproval,
@@ -338,7 +359,59 @@ describe("ApprovalModal", () => {
 
         const first = wrapper.get('[data-testid="approval-first-screen"]');
         expect(first.get('[data-testid="approval-action"]').text()).toBe("Run echo xihe-approval");
-        expect(first.find('[data-testid="approval-target"]').exists()).toBe(false);
+        expect(first.get('[data-testid="approval-target"]').text()).toBe("No target provided");
+    });
+
+    it("keeps CP's catalog business name for tools the UI has no local key for", () => {
+        const wrapper = mountModal({
+            approval: {
+                ...baseApproval,
+                origin: "cp_gate",
+                tool: "spawn_agent",
+                action: "派生 Agent",
+                details: JSON.stringify({ tool: "spawn_agent", arguments: {} }),
+            },
+            show: true,
+        });
+
+        const first = wrapper.get('[data-testid="approval-first-screen"]');
+        expect(first.get('[data-testid="approval-action"]').text()).toBe("派生 Agent");
+        expect(first.get('[data-testid="approval-target"]').text()).toBe("No target provided");
+    });
+
+    it("uses a stable human fallback for a legacy unknown tool instead of a bare wire name", () => {
+        const wrapper = mountModal({
+            approval: {
+                ...baseApproval,
+                tool: "third_party_tool",
+                action: "Execute third_party_tool",
+                details: JSON.stringify({ tool: "third_party_tool", arguments: {} }),
+            },
+            show: true,
+        });
+
+        expect(
+            wrapper
+                .get('[data-testid="approval-first-screen"] [data-testid="approval-action"]')
+                .text(),
+        ).toBe("Run tool third_party_tool");
+    });
+
+    it("shows plain-text details as the target when they are not a JSON object", () => {
+        const wrapper = mountModal({
+            approval: {
+                ...baseApproval,
+                action: "Write the release note",
+                details: "docs/release.md",
+            },
+            show: true,
+        });
+
+        expect(
+            wrapper
+                .get('[data-testid="approval-first-screen"] [data-testid="approval-target"]')
+                .text(),
+        ).toBe("docs/release.md");
     });
 
     it("keeps a distinct target visible", () => {
@@ -394,14 +467,42 @@ describe("ApprovalModal", () => {
 
     it("covers pending, decided, expired, dispatching, and retry-recovery states", () => {
         const cases = [
-            { state: "pending" as const, label: "Pending approval", blocked: false },
-            { state: "approved" as const, label: "Decided · Allowed", blocked: true },
-            { state: "rejected" as const, label: "Decided · Rejected", blocked: true },
-            { state: "expired" as const, label: "Expired", blocked: true },
-            { state: "dispatching" as const, label: "Submitting decision…", blocked: true },
+            {
+                state: "pending" as const,
+                label: "Pending approval",
+                dataState: "pending",
+                blocked: false,
+            },
+            {
+                state: "approved" as const,
+                label: "Decided",
+                dataState: "decided",
+                outcome: "Allowed",
+                blocked: true,
+            },
+            {
+                state: "rejected" as const,
+                label: "Decided",
+                dataState: "decided",
+                outcome: "Rejected",
+                blocked: true,
+            },
+            {
+                state: "expired" as const,
+                label: "Expired",
+                dataState: "expired",
+                blocked: true,
+            },
+            {
+                state: "dispatching" as const,
+                label: "Submitting decision…",
+                dataState: "pending",
+                blocked: true,
+            },
             {
                 state: "dispatch_unknown" as const,
                 label: "Awaiting confirmation",
+                dataState: "dispatch_unknown",
                 blocked: false,
             },
         ];
@@ -412,6 +513,16 @@ describe("ApprovalModal", () => {
                 show: true,
             });
             expect(wrapper.get('[data-testid="approval-state"]').text()).toBe(item.label);
+            expect(wrapper.get('[data-testid="approval-state"]').attributes("data-state")).toBe(
+                item.dataState,
+            );
+            if ("outcome" in item) {
+                expect(wrapper.get('[data-testid="approval-state-outcome"]').text()).toBe(
+                    item.outcome,
+                );
+            } else {
+                expect(wrapper.find('[data-testid="approval-state-outcome"]').exists()).toBe(false);
+            }
             const approve = wrapper.get('[data-testid="approval-approve"]');
             if (item.blocked) {
                 expect(approve.attributes("disabled")).toBeDefined();

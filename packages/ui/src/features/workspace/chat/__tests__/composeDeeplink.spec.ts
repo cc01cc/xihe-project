@@ -5,6 +5,9 @@
  * 不抛错、不弹窗 —— 深链来自外部入口，不能因为别人拼错参数就打断用户。
  */
 import { describe, expect, it, vi } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { defineComponent, nextTick } from "vue";
+import { createMemoryHistory, createRouter } from "vue-router";
 import {
     COMPOSE_RECIPIENT_LIMIT,
     COMPOSE_TEXT_LIMIT,
@@ -13,6 +16,7 @@ import {
     normalizeComposeDeeplink,
     parseComposeDeeplink,
     stripComposeQuery,
+    useComposeDeeplink,
 } from "../composables/useComposeDeeplink";
 import { logger } from "../../../../lib/logger";
 
@@ -160,5 +164,46 @@ describe("BL-339 深链工具函数", () => {
         });
         expect(warn).not.toHaveBeenCalled();
         warn.mockRestore();
+    });
+});
+
+describe("task-2283 same-session compose deeplink", () => {
+    it("prefills once when an already-open session receives a new compose query", async () => {
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [{ path: "/:pathMatch(.*)*", component: { template: "<div />" } }],
+        });
+        await router.push("/chat/session-1");
+        await router.isReady();
+
+        const applied: string[] = [];
+        const Host = defineComponent({
+            setup() {
+                useComposeDeeplink({
+                    sessionId: () => "session-1",
+                    apply: (payload) => {
+                        applied.push(payload.text);
+                        return true;
+                    },
+                });
+                return () => null;
+            },
+        });
+        mount(Host, { global: { plugins: [router] } });
+
+        await router.push({
+            path: "/chat/session-1",
+            query: {
+                compose: encodeComposeDeeplink({
+                    text: "请重新发起刚才的审批（目标：docs/release.md）。",
+                    sessionId: "session-1",
+                }),
+            },
+        });
+        await nextTick();
+        await flushPromises();
+
+        expect(applied).toEqual(["请重新发起刚才的审批（目标：docs/release.md）。"]);
+        expect(router.currentRoute.value.query.compose).toBeUndefined();
     });
 });

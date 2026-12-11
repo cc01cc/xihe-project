@@ -31,6 +31,34 @@ export interface ToolCatalogEntry extends ToolCatalogMetadata {
     source?: string;
 }
 
+/**
+ * task-2283: i18n keys for the built-in tools whose catalog page has human copy. This is the
+ * existing descriptor-name table, moved here so approval surfaces can reuse it instead of
+ * keeping a second tool-name list.
+ */
+export const BUILTIN_TOOL_NAME_KEYS: Readonly<Record<string, string>> = {
+    read_file: "resources.toolDescriptors.tools.read_file.name",
+    write_file: "resources.toolDescriptors.tools.write_file.name",
+    execute_command: "resources.toolDescriptors.tools.execute_command.name",
+    start_background_process: "resources.toolDescriptors.tools.start_background_process.name",
+    web_fetch: "resources.toolDescriptors.tools.web_fetch.name",
+    browser_navigate: "resources.toolDescriptors.tools.browser_navigate.name",
+    browser_snapshot: "resources.toolDescriptors.tools.browser_snapshot.name",
+    browser_click: "resources.toolDescriptors.tools.browser_click.name",
+    browser_take_screenshot: "resources.toolDescriptors.tools.browser_take_screenshot.name",
+    read_command_output: "resources.toolDescriptors.tools.read_command_output.name",
+    terminal_start: "resources.toolDescriptors.tools.terminal_start.name",
+    terminal_write: "resources.toolDescriptors.tools.terminal_write.name",
+    terminal_read: "resources.toolDescriptors.tools.terminal_read.name",
+    terminal_resize: "resources.toolDescriptors.tools.terminal_resize.name",
+    terminal_close: "resources.toolDescriptors.tools.terminal_close.name",
+    terminal_wait: "resources.toolDescriptors.tools.terminal_wait.name",
+};
+
+export function builtinToolNameKey(toolId: string): string | undefined {
+    return BUILTIN_TOOL_NAME_KEYS[toolId];
+}
+
 /** The CP catalog envelope: `_meta["xihe/catalog"]` on every `tools/list` entry. */
 export const CP_CATALOG_META_NAMESPACE = "xihe/catalog";
 

@@ -13,6 +13,7 @@ import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.node.ObjectNode;
 import com.cc01cc.p.xihe.cp.chat.repository.ChatApprovalRepository;
 import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.mcp.proxy.ToolCatalogMetadata;
 import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.policy.LayeredPolicyResolver;
 import com.cc01cc.p.xihe.cp.policy.PolicyContext;
@@ -1420,8 +1421,9 @@ public class ApprovalService {
                 || expiresAt == null) {
             return Optional.empty();
         }
-        String argumentsHash = canonicalInvocationHash(tool, mcpBody);
-        String dedupeKey = gateDedupeKey(runId, tool, mcpBody);
+        String canonicalBody = canonicalApprovalBody(tool, mcpBody);
+        String argumentsHash = canonicalInvocationHash(tool, canonicalBody);
+        String dedupeKey = gateDedupeKey(runId, tool, canonicalBody);
         // task-2185: a parallel duplicate delivery (same run+tool+normalized arguments in the
         // window) reuses the remembered row so two tabs/retries never raise two cards.
         Optional<GateDedupeEntry> remembered = recentGate(dedupeKey);
@@ -1464,8 +1466,8 @@ public class ApprovalService {
             payload.put("runId", runId);
             payload.put("sessionId", sessionId);
             payload.put("tool", tool);
-            payload.put("action", "Execute " + tool);
-            payload.put("details", gateDetailsPreview(tool, mcpBody));
+            payload.put("action", ToolCatalogMetadata.actionLabel(tool));
+            payload.put("details", gateDetailsPreview(tool, canonicalBody));
             payload.put("argumentsHash", argumentsHash);
             payload.put("expiresAt", expiresAt.toString());
             // PLAN-0337 V25: gate-created rows are tagged cp_gate so the durable row (and any
@@ -1609,14 +1611,16 @@ public class ApprovalService {
         if (!ChatSubmissionService.SPAWN_TOOL_NAME.equals(tool)) {
             return mcpBody;
         }
-        JsonNode request = objectMapper.readTree(mcpBody);
-        JsonNode args = request.path("params").path("arguments");
-        if (args.isMissingNode() || !args.isObject()) {
+        return SpawnAgents.canonicalApprovalBody(mcpBody, objectMapper, logger);
+    }
+
+    /** Freeze shape before the hash/preview are derived; an unreadable body keeps legacy behavior. */
+    private String canonicalApprovalBody(String tool, String mcpBody) {
+        try {
+            return canonicalInvocationBody(tool, mcpBody);
+        } catch (Exception invalid) {
             return mcpBody;
         }
-        SpawnAgents.SpawnArguments spawn = SpawnAgents.deriveSpawnArguments(
-                args.toString(), objectMapper, logger);
-        return SpawnAgents.authorizationBody(spawn, objectMapper);
     }
 
     private static String hexSha256(String canonical) {

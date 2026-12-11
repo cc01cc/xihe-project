@@ -139,6 +139,19 @@ public final class ToolCatalogMetadata {
         return "mcp:" + serverId;
     }
 
+    /**
+     * task-2283: one user-facing action label for an approval card. Known tools reuse the same
+     * Chinese catalog name that {@link #catalog} publishes; an unknown tool gets a stable
+     * "执行工具 {name}" fallback instead of the internal wire name standing alone. No second
+     * name table is introduced here.
+     */
+    public static String actionLabel(String name) {
+        if (name == null || name.isBlank()) {
+            return "执行工具";
+        }
+        return ZH_NAMES.getOrDefault(name, "执行工具 " + name);
+    }
+
     public static boolean alwaysLoad(String name, String namespace) {
         return ALWAYS_LOAD_NAMES.contains(name) || ALWAYS_LOAD_NAMESPACES.contains(namespace);
     }

@@ -17,9 +17,6 @@ export const shardMessages = {
         approvalQueueProgress: "第 {position}/{total} 张待批",
         approvalAction: "动作",
         approvalDetails: "参数预览",
-        approvalDetailsRaw: "原始参数（技术详情）",
-        approvalDetailUnspecified: "未指定",
-        approvalDetailWorkspaceRoot: "工作区根",
         approvalEvidence: "策略依据",
         approvalEvidenceActionClass: "动作类别",
         approvalEvidenceShape: "工具形态",
@@ -29,27 +26,12 @@ export const shardMessages = {
         approvalEvidenceMode: "模式",
         approvalEvidenceModeAtGrant: "决定时模式",
         approvalEvidenceUnavailable: "策略依据暂不可用。没有收到服务端策略证据，不能推断默认值。",
-        approvalConclusionExplicitAllow: "命中显式规则，按其结论放行。",
-        approvalConclusionExplicitAsk: "命中显式规则，要求人工确认。",
-        approvalConclusionExplicitDeny: "命中显式规则，拒绝本次操作。",
-        approvalConclusionDefaultAllow: "未命中显式规则，按「{layer}」默认策略放行。",
-        approvalConclusionDefaultAsk: "未命中显式规则，按「{layer}」默认策略要求确认。",
-        approvalConclusionDefaultDeny: "未命中显式规则，按「{layer}」默认策略拒绝。",
-        approvalConclusionBuiltinAllow: "未命中显式规则，按内置默认策略放行。",
-        approvalConclusionBuiltinAsk: "未命中显式规则，按内置默认策略要求确认。",
-        approvalConclusionBuiltinDeny: "未命中显式规则，按内置默认策略拒绝。",
-        approvalBasisExplicit: "依据：规则 {rule}，生效层 {layer}。",
-        approvalBasisDefault:
-            "依据：「{layer}」是实际生效的配置层，动作类别 {actionClass}；未命中显式规则。",
-        approvalBasisBuiltin:
-            "依据：没有任何已配置层提供策略，内置默认层按动作类别 {actionClass} 处理。",
         approvalOriginCpGate: "策略门禁",
         approvalOriginAgentRelay: "模型请求",
         approvalLayerBuiltin: "内置层",
         approvalLayerInstance: "实例层",
         approvalLayerUser: "个人层",
         approvalLayerWorkspace: "工作区层",
-        approvalLayerWorkspaceDefault: "工作区默认层",
         approvalLayerSession: "会话层",
         approvalLayerPerCall: "单次调用层",
         approvalModeManual: "手动审批",
@@ -99,6 +81,28 @@ export const shardMessages = {
         contextTemplateFollowDefault: "模板：跟随连接默认",
         contextTemplateLocked: "模板：已锁定 {name}",
         approvalModeChanged: "已切换审批模式",
+        approvalDetailsRaw: "原始参数（技术详情）",
+        approvalDetailUnspecified: "未指定",
+        approvalDetailWorkspaceRoot: "工作区根",
+        approvalConclusionExplicitAllow: "命中显式规则，按其结论放行。",
+        approvalConclusionExplicitAsk: "命中显式规则，要求人工确认。",
+        approvalConclusionExplicitDeny: "命中显式规则，拒绝本次操作。",
+        approvalConclusionDefaultAllow: "未命中显式规则，按「{layer}」默认策略放行。",
+        approvalConclusionDefaultAsk: "未命中显式规则，按「{layer}」默认策略要求确认。",
+        approvalConclusionDefaultDeny: "未命中显式规则，按「{layer}」默认策略拒绝。",
+        approvalConclusionBuiltinAllow: "未命中显式规则，按内置默认策略放行。",
+        approvalConclusionBuiltinAsk: "未命中显式规则，按内置默认策略要求确认。",
+        approvalConclusionBuiltinDeny: "未命中显式规则，按内置默认策略拒绝。",
+        approvalBasisExplicit: "依据：规则 {rule}，生效层 {layer}。",
+        approvalBasisDefault:
+            "依据：「{layer}」是实际生效的配置层，动作类别 {actionClass}；未命中显式规则。",
+        approvalBasisBuiltin:
+            "依据：没有任何已配置层提供策略，内置默认层按动作类别 {actionClass} 处理。",
+        approvalLayerWorkspaceDefault: "工作区默认层",
+        approvalActionToolFallback: "执行工具 {tool}",
+        approvalTargetUnspecified: "未提供目标",
+        approvalExpiredRecover: "回到原会话重新发起",
+        approvalExpiredRecompose: "请重新发起刚才的审批（目标：{target}）。",
     },
     en: {
         backToChat: "← Back to Session",
@@ -111,9 +115,6 @@ export const shardMessages = {
         approvalQueueProgress: "Approval {position} of {total} pending",
         approvalAction: "Action",
         approvalDetails: "Parameter preview",
-        approvalDetailsRaw: "Raw arguments (technical detail)",
-        approvalDetailUnspecified: "Not specified",
-        approvalDetailWorkspaceRoot: "Workspace root",
         approvalEvidence: "Policy evidence",
         approvalEvidenceActionClass: "Action class",
         approvalEvidenceShape: "Tool shape",
@@ -124,34 +125,12 @@ export const shardMessages = {
         approvalEvidenceModeAtGrant: "Mode at decision",
         approvalEvidenceUnavailable:
             "Policy evidence is unavailable. No server-side evidence was received, so no default can be inferred.",
-        approvalConclusionExplicitAllow: "An explicit rule matched; this call is allowed by it.",
-        approvalConclusionExplicitAsk:
-            "An explicit rule matched; this call requires your confirmation.",
-        approvalConclusionExplicitDeny: "An explicit rule matched; this call is denied.",
-        approvalConclusionDefaultAllow:
-            "No explicit rule matched; the {layer} default policy allows this call.",
-        approvalConclusionDefaultAsk:
-            "No explicit rule matched; the {layer} default policy requires confirmation.",
-        approvalConclusionDefaultDeny:
-            "No explicit rule matched; the {layer} default policy denies this call.",
-        approvalConclusionBuiltinAllow:
-            "No explicit rule matched; the built-in default policy allows this call.",
-        approvalConclusionBuiltinAsk:
-            "No explicit rule matched; the built-in default policy requires confirmation.",
-        approvalConclusionBuiltinDeny:
-            "No explicit rule matched; the built-in default policy denies this call.",
-        approvalBasisExplicit: "Basis: rule {rule}, effective at {layer}.",
-        approvalBasisDefault:
-            "Basis: {layer} is the effective configured layer for action class {actionClass}; no explicit rule matched.",
-        approvalBasisBuiltin:
-            "Basis: no configured layer supplies a policy, so the built-in default layer falls back to action class {actionClass}.",
         approvalOriginCpGate: "Policy gate",
         approvalOriginAgentRelay: "Model request",
         approvalLayerBuiltin: "Built-in layer",
         approvalLayerInstance: "Instance layer",
         approvalLayerUser: "Personal layer",
         approvalLayerWorkspace: "Workspace layer",
-        approvalLayerWorkspaceDefault: "Workspace default layer",
         approvalLayerSession: "Session layer",
         approvalLayerPerCall: "Per-call layer",
         approvalModeManual: "Manual approval",
@@ -208,5 +187,34 @@ export const shardMessages = {
         contextTemplateFollowDefault: "Template: follow connection default",
         contextTemplateLocked: "Template: locked to {name}",
         approvalModeChanged: "Approval mode changed",
+        approvalDetailsRaw: "Raw arguments (technical detail)",
+        approvalDetailUnspecified: "Not specified",
+        approvalDetailWorkspaceRoot: "Workspace root",
+        approvalConclusionExplicitAllow: "An explicit rule matched; this call is allowed by it.",
+        approvalConclusionExplicitAsk:
+            "An explicit rule matched; this call requires your confirmation.",
+        approvalConclusionExplicitDeny: "An explicit rule matched; this call is denied.",
+        approvalConclusionDefaultAllow:
+            "No explicit rule matched; the {layer} default policy allows this call.",
+        approvalConclusionDefaultAsk:
+            "No explicit rule matched; the {layer} default policy requires confirmation.",
+        approvalConclusionDefaultDeny:
+            "No explicit rule matched; the {layer} default policy denies this call.",
+        approvalConclusionBuiltinAllow:
+            "No explicit rule matched; the built-in default policy allows this call.",
+        approvalConclusionBuiltinAsk:
+            "No explicit rule matched; the built-in default policy requires confirmation.",
+        approvalConclusionBuiltinDeny:
+            "No explicit rule matched; the built-in default policy denies this call.",
+        approvalBasisExplicit: "Basis: rule {rule}, effective at {layer}.",
+        approvalBasisDefault:
+            "Basis: {layer} is the effective configured layer for action class {actionClass}; no explicit rule matched.",
+        approvalBasisBuiltin:
+            "Basis: no configured layer supplies a policy, so the built-in default layer falls back to action class {actionClass}.",
+        approvalLayerWorkspaceDefault: "Workspace default layer",
+        approvalActionToolFallback: "Run tool {tool}",
+        approvalTargetUnspecified: "No target provided",
+        approvalExpiredRecover: "Return to the session and start again",
+        approvalExpiredRecompose: "Please start the earlier approval again (target: {target}).",
     },
 };
