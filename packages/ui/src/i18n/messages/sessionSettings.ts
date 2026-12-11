@@ -213,7 +213,7 @@ export const messages = {
             modelIncomplete: "提供方、连接、模型要一起选，或一起留空。",
             modelConnectionNotReady: "所选连接没有可用的 revision，请重新选择连接。",
             modelWhitelistNotice:
-                "所选模型不在该智能体声明的允许模型内；当前不阻断，平台尚未在运行时强制该白名单。",
+                "所选模型不在该智能体声明的允许模型内；当前不阻断，执行服务尚未强制执行该白名单。",
             configSnapshotTitle: "配置快照来源",
             configSnapshotDescription:
                 "默认只读摘要；会话覆盖项优先，继承值按来源层折叠。原始键值只在高级区展示。",

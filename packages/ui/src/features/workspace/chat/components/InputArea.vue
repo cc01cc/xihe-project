@@ -224,7 +224,15 @@ watch(settledChatWorkspaceId, (workspaceId) => {
     void configStore.ensureChatModelSource(props.sessionId, workspaceId ?? null);
 });
 
-const input = ref(""),
+/**
+ * task-2284: the composer text belongs to the Session, not this component instance. A route
+ * transition to settings unmounts InputArea; keeping the draft in ChatStore makes the return trip
+ * lossless without auto-sending anything.
+ */
+const input = computed({
+        get: () => chatStore.getDraft(props.sessionId),
+        set: (value: string) => chatStore.setDraft(props.sessionId, value),
+    }),
     isComposing = ref(false),
     recipientMenuOpen = ref(false);
 

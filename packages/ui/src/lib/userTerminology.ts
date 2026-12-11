@@ -23,7 +23,8 @@ export const USER_TERMS: readonly UserTerm[] = Object.freeze([
     { internal: "slice (checkpoint)", zhHans: "快照", en: "snapshot" },
     { internal: "slice (knowledge chunk)", zhHans: "分段", en: "chunk" },
     { internal: "Working root", zhHans: "工作目录", en: "working directory" },
-    { internal: "API Type", zhHans: "连接类型", en: "connection type" },
+    { internal: "API Type / apiTypeId", zhHans: "连接类型", en: "connection type" },
+    { internal: "幂等键 / idempotency key", zhHans: "请求编号", en: "request ID" },
     { internal: "wire shape", zhHans: "请求格式", en: "request format" },
     { internal: "代决 / 代读", zhHans: "代理决策 / 代理读取", en: "proxy decision / proxy read" },
     { internal: "收口", zhHans: "归档", en: "closed / recorded" },
@@ -57,13 +58,14 @@ export const INTERNAL_TERM_FAMILIES: readonly InternalTermFamily[] = Object.free
     { id: "job", pattern: /\bjobs?\b/i },
     { id: "grant", pattern: /\bgrant(?:s|ed|ing)?\b/i },
     { id: "provider", pattern: /\bproviders?\b/i },
-    { id: "runtime", pattern: /\bruntime\b/i },
+    { id: "runtime", pattern: /运行时|\bruntime\b/i },
     // `CP` alone is an established operator abbreviation on instance-level admin pages (like
     // "API"), so it is not globally banned; the tests below pin the primary user surfaces.
     { id: "control_plane", pattern: /\bcontrol[\s-]?plane\b/i },
     { id: "working_root", pattern: /\bworking[\s_-]?root\b/i },
     { id: "wire_shape", pattern: /\bwire\b/i },
-    { id: "api_type", pattern: /\bAPI[\s_-]?type\b/i },
+    { id: "api_type", pattern: /\bAPI[\s_-]?type\b|apiTypeId/ },
+    { id: "idempotency", pattern: /幂等键(?:冲突)?|\bidempotency(?:[\s_-]?key)?\b/i },
     { id: "mxc", pattern: /\bMXC\b/ },
     { id: "mention_only", pattern: /\b(?:mention_only|PRIMARY|MEMBER|GUARD)\b/ },
     { id: "read_face", pattern: /读面|\bread[- ]face\b/i },
@@ -106,6 +108,42 @@ export const INTERNAL_TERM_WHITELIST: readonly InternalTermWhitelistEntry[] = Ob
 
 export const FOLD_COPY_PATH_PATTERN = /(?:technical|diagnostic|raw)/i;
 
+/**
+ * Exact primary-copy exceptions. These are deliberately narrower than the diagnostic whitelist:
+ * a path + family + matched token must all agree, so a broad regex can never exempt a whole file.
+ */
+export interface InternalTermCopyException {
+    path: string;
+    family: string;
+    match: string;
+    reason: string;
+    ownerTask: string;
+}
+
+export const INTERNAL_TERM_COPY_EXCEPTIONS: readonly InternalTermCopyException[] = Object.freeze([
+    {
+        path: "onboarding.providerWizardMcpRuntimeChecking",
+        family: "runtime",
+        match: "运行时",
+        reason: "Node.js 运行时 is the product component name in this Node.js status/install flow.",
+        ownerTask: "task-2285",
+    },
+    {
+        path: "onboarding.providerWizardMcpRuntimeLoadFailed",
+        family: "runtime",
+        match: "运行时",
+        reason: "Node.js 运行时 names the managed component whose status could not be read.",
+        ownerTask: "task-2285",
+    },
+    {
+        path: "onboarding.providerWizardMcpRuntimeInstallTitle",
+        family: "runtime",
+        match: "运行时",
+        reason: "Install title for the managed Node.js 运行时; it is not XH's execution service.",
+        ownerTask: "task-2285",
+    },
+]);
+
 /** Whitelists are valid only for explicitly folded diagnostic copy. */
 export function validateWhitelist(entries: readonly InternalTermWhitelistEntry[]): string[] {
     const errors: string[] = [];
@@ -125,6 +163,31 @@ export function validateWhitelist(entries: readonly InternalTermWhitelistEntry[]
         if (!families.has(entry.family)) {
             errors.push(`whitelist family is unknown: ${entry.family}`);
         }
+    }
+    return errors;
+}
+
+export function validateCopyExceptions(entries: readonly InternalTermCopyException[]): string[] {
+    const errors: string[] = [];
+    const families = new Set(INTERNAL_TERM_FAMILIES.map((family) => family.id));
+    const seen = new Set<string>();
+    for (const entry of entries) {
+        if (!entry.path || !entry.family || !entry.match || !entry.reason || !entry.ownerTask) {
+            errors.push(
+                `copy exception is missing path/family/match/reason/ownerTask: ${entry.path || "<empty>"}`,
+            );
+        }
+        if (!families.has(entry.family)) {
+            errors.push(`copy exception family is unknown: ${entry.family}`);
+        }
+        if (FOLD_COPY_PATH_PATTERN.test(entry.path)) {
+            errors.push(
+                `copy exception path is folded diagnostic; use the technical-details whitelist: ${entry.path}`,
+            );
+        }
+        const key = `${entry.path}::${entry.family}::${entry.match}`;
+        if (seen.has(key)) errors.push(`copy exception is duplicated: ${key}`);
+        seen.add(key);
     }
     return errors;
 }

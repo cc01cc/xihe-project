@@ -29,7 +29,7 @@ export const shardMessages = {
             submit: "创建委派",
             created: "委派已创建，子会话已就绪",
             approvalPending: "审批已发起，批准后将自动创建委派",
-            approvalPendingHint: "会话中已发起审批；批准后会用同一幂等键自动重试，无需重填",
+            approvalPendingHint: "会话中已发起审批；批准后会自动重试同一请求，无需重填",
             approvalRejected: "委派审批被拒绝或已过期",
             submitFailed: "委派创建失败，请稍后重试",
             // PLAN-0659 T1.4：委派 DAG（右栏）。节点状态复用 derivedStateStatus/Outcome
@@ -157,7 +157,7 @@ export const shardMessages = {
             created: "Delegation created, child session is ready",
             approvalPending: "Approval requested; it will be created automatically once allowed",
             approvalPendingHint:
-                "An approval was opened in this session; allowing it replays the same idempotency key — no need to refill",
+                "An approval was opened in this session; allowing it retries the same request — no need to refill",
             approvalRejected: "The delegation approval was rejected or expired",
             submitFailed: "Could not create the delegation, try again later",
             // PLAN-0659 T1.4: delegation DAG (right dock). Node statuses reuse the existing

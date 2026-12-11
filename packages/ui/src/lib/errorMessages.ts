@@ -126,7 +126,7 @@ export function mappedErrorCopy(code: string | undefined | null): string | null 
         case "AGENT_CIRCUIT_OPEN":
             return "Agent 服务暂不可用，请稍后重试";
         case "IDEMPOTENCY_KEY_CONFLICT":
-            return "该请求已处理过（幂等键冲突），请刷新后重试";
+            return "该请求已处理过（请求编号重复），请刷新后重试";
         case "APPROVAL_EXECUTOR_UNSUPPORTED":
             return "当前 Agent 执行器不支持审批";
         case "APPROVAL_DECISION_CONFLICT":

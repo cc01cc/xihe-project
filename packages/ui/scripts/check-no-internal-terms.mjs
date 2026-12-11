@@ -3,10 +3,10 @@
  * no-internal-terms — user-visible copy must use product language.
  *
  * Scans every i18n value in both locales plus string literals in
- * `src/lib/errorMessages.ts`. Placeholder names are masked because they are
- * code identifiers, not rendered text. Whitelist entries are accepted only for
- * an exact folded diagnostic key and must carry a reason, owner task and
- * `location: "technical-details"`.
+ * `src/lib/errorMessages.ts` and `src/composables/api/_errors.ts`. Placeholder
+ * names are masked because they are code identifiers, not rendered text.
+ * Whitelist entries are accepted only for an exact folded diagnostic key and
+ * must carry a reason, owner task and `location: "technical-details"`.
  *
  * Usage:
  *   node scripts/check-no-internal-terms.mjs
@@ -18,15 +18,18 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import {
+    INTERNAL_TERM_COPY_EXCEPTIONS,
     INTERNAL_TERM_FAMILIES,
     INTERNAL_TERM_WHITELIST,
     findInternalTerms,
+    validateCopyExceptions,
     validateWhitelist,
 } from "../src/lib/userTerminology.ts";
 
 const HERE = import.meta.dirname;
 const UI_ROOT = path.resolve(HERE, "..");
 const ERROR_COPY_FILE = path.join(UI_ROOT, "src", "lib", "errorMessages.ts");
+const JOB_ERROR_COPY_FILE = path.join(UI_ROOT, "src", "composables", "api", "_errors.ts");
 
 export function flattenMessages(node, prefix = [], out = []) {
     if (typeof node === "string") {
@@ -41,11 +44,20 @@ export function flattenMessages(node, prefix = [], out = []) {
     return out;
 }
 
-export function evaluateEntries(entries, whitelist = INTERNAL_TERM_WHITELIST) {
+export function evaluateEntries(
+    entries,
+    whitelist = INTERNAL_TERM_WHITELIST,
+    copyExceptions = INTERNAL_TERM_COPY_EXCEPTIONS,
+) {
     const whitelistErrors = validateWhitelist(whitelist);
+    const exceptionErrors = validateCopyExceptions(copyExceptions);
     const allowed = new Set(whitelist.map((entry) => `${entry.path}::${entry.family}`));
+    const allowedCopy = new Set(
+        copyExceptions.map((entry) => `${entry.path}::${entry.family}::${entry.match}`),
+    );
     const hits = [];
     let whitelisted = 0;
+    let excepted = 0;
     for (const entry of entries) {
         const localePrefix = entry.locale ? `${entry.locale}.` : "";
         const barePath =
@@ -61,15 +73,24 @@ export function evaluateEntries(entries, whitelist = INTERNAL_TERM_WHITELIST) {
                 whitelisted += 1;
                 continue;
             }
+            const copyKey = `${barePath}::${hit.family}::${hit.match}`;
+            if (allowedCopy.has(copyKey)) {
+                excepted += 1;
+                continue;
+            }
             hits.push({ path: entry.path, locale: entry.locale, ...hit, text: entry.text });
         }
     }
-    return { hits, whitelisted, whitelistErrors };
+    return { hits, whitelisted, excepted, whitelistErrors, exceptionErrors };
 }
 
 export function verdict({ entries, locales, errorStrings, evaluation }) {
     if (entries.length === 0 || locales < 2 || errorStrings === 0) return 1;
-    return evaluation.whitelistErrors.length > 0 || evaluation.hits.length > 0 ? 1 : 0;
+    return evaluation.whitelistErrors.length > 0 ||
+        evaluation.exceptionErrors.length > 0 ||
+        evaluation.hits.length > 0
+        ? 1
+        : 0;
 }
 
 export async function loadI18nEntries() {
@@ -140,6 +161,18 @@ function runSelftest() {
         findInternalTerms("Runtime unreachable").some((h) => h.family === "runtime"),
     );
     check(
+        "Chinese runtime injection",
+        findInternalTerms("运行时不可用").some((h) => h.family === "runtime"),
+    );
+    check(
+        "apiTypeId injection",
+        findInternalTerms("与 apiTypeId 一起定位").some((h) => h.family === "api_type"),
+    );
+    check(
+        "idempotency injection",
+        findInternalTerms("幂等键冲突").some((h) => h.family === "idempotency"),
+    );
+    check(
         "provider injection",
         findInternalTerms("Provider connection").some((h) => h.family === "provider"),
     );
@@ -168,6 +201,46 @@ function runSelftest() {
         ],
     );
     check("folded whitelist accepted", folded.whitelisted === 1 && folded.hits.length === 0);
+    const excepted = evaluateEntries(
+        [
+            {
+                path: "zh-Hans.onboarding.providerWizardMcpRuntimeChecking",
+                locale: "zh-Hans",
+                text: "正在检查 Node.js 运行时…",
+            },
+        ],
+        [],
+        [
+            {
+                path: "onboarding.providerWizardMcpRuntimeChecking",
+                family: "runtime",
+                match: "运行时",
+                reason: "product component name",
+                ownerTask: "task-2285",
+            },
+        ],
+    );
+    check("exact copy exception accepted", excepted.excepted === 1 && excepted.hits.length === 0);
+    const wrongPath = evaluateEntries(
+        [
+            {
+                path: "zh-Hans.onboarding.providerWizardOther",
+                locale: "zh-Hans",
+                text: "正在检查 Node.js 运行时…",
+            },
+        ],
+        [],
+        [
+            {
+                path: "onboarding.providerWizardMcpRuntimeChecking",
+                family: "runtime",
+                match: "运行时",
+                reason: "product component name",
+                ownerTask: "task-2285",
+            },
+        ],
+    );
+    check("copy exception is path exact", wrongPath.hits.length === 1);
     const invalid = validateWhitelist([
         {
             path: "chat.error",
@@ -194,6 +267,11 @@ function runSelftest() {
     );
     check("injection reaches gate", evaluation.hits.length === 1);
     check(
+        "Chinese injection reaches gate",
+        evaluateEntries([{ path: "zh-Hans.chat.primary", locale: "zh-Hans", text: "运行时不可用" }])
+            .hits.length === 1,
+    );
+    check(
         "empty scan is red",
         verdict({
             entries: [],
@@ -206,7 +284,7 @@ function runSelftest() {
         console.error("[no-internal-terms] SELFTEST FAIL: " + failures.join(", "));
         return 1;
     }
-    console.log("[no-internal-terms] SELFTEST PASS cases=11");
+    console.log("[no-internal-terms] SELFTEST PASS cases=17");
     return 0;
 }
 
@@ -214,15 +292,23 @@ export async function runCli(argv) {
     if (argv.includes("--selftest")) return runSelftest();
     const json = argv.includes("--json");
     const whitelistErrors = validateWhitelist(INTERNAL_TERM_WHITELIST);
+    const exceptionErrors = validateCopyExceptions(INTERNAL_TERM_COPY_EXCEPTIONS);
     if (whitelistErrors.length > 0) {
         for (const error of whitelistErrors) console.error("[no-internal-terms] " + error);
+        return 1;
+    }
+    if (exceptionErrors.length > 0) {
+        for (const error of exceptionErrors) console.error("[no-internal-terms] " + error);
         return 1;
     }
     let i18nEntries;
     let errorEntries;
     try {
         i18nEntries = await loadI18nEntries();
-        errorEntries = await collectErrorEntries();
+        errorEntries = [
+            ...(await collectErrorEntries(ERROR_COPY_FILE)),
+            ...(await collectErrorEntries(JOB_ERROR_COPY_FILE)),
+        ];
     } catch (error) {
         console.error("[no-internal-terms] environment: " + (error?.message ?? error));
         return 2;
@@ -244,7 +330,9 @@ export async function runCli(argv) {
         locales,
         families: INTERNAL_TERM_FAMILIES.length,
         whitelist: INTERNAL_TERM_WHITELIST.length,
+        exceptions: INTERNAL_TERM_COPY_EXCEPTIONS.length,
         whitelisted: evaluation.whitelisted,
+        excepted: evaluation.excepted,
         hits: evaluation.hits,
     };
     if (json) {
@@ -252,7 +340,8 @@ export async function runCli(argv) {
     } else if (exit === 0) {
         console.log(
             `[no-internal-terms] PASS strings=${report.strings} locales=${report.locales} ` +
-                `errors=${report.errorStrings} whitelist=${report.whitelist}`,
+                `errors=${report.errorStrings} whitelist=${report.whitelist} ` +
+                `exceptions=${report.exceptions}`,
         );
     } else {
         console.error(

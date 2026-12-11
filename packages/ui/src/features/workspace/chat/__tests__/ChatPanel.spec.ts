@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { useSessionStore } from "../../../../stores/session";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
+import { useConfigStore } from "../../../../stores/config";
 import ChatPanel from "../components/ChatPanel.vue";
 import ChatEmptyState from "../components/ChatEmptyState.vue";
 import ApprovalModal from "../components/ApprovalModal.vue";
@@ -322,6 +323,26 @@ beforeEach(() => {
             defaultModelName: "deepseek-flash",
         },
     ];
+    const config = useConfigStore();
+    config.providerConnections = [
+        {
+            id: "connection-deepseek-default",
+            providerId: "deepseek",
+            connectionKey: "default",
+            apiTypeId: "openai-chat",
+            apiTypeVersion: 1,
+            operation: "chat",
+            label: "DeepSeek default",
+            scope: "USER",
+            modelDiscovery: "curated",
+            manualModels: [],
+            hasKey: true,
+            enabled: true,
+            status: "READY",
+            revision: 1,
+        } as never,
+    ];
+    config.providerConnectionsLoaded = true;
     vi.mocked(api.decideChatApproval).mockReset();
     vi.mocked(api.getPendingApprovals).mockReset();
     vi.mocked(api.getPendingApprovals).mockResolvedValue([]);
@@ -551,7 +572,15 @@ describe("ChatPanel approval terminal states (PLAN-0663 M2)", () => {
         await nextTick();
 
         expect(wrapper.findComponent(ApprovalModal).props("show")).toBe(false);
-        expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("过期"));
+        expect(toast.error).toHaveBeenCalledWith(
+            expect.stringContaining("过期"),
+            expect.objectContaining({
+                action: expect.objectContaining({
+                    label: expect.stringContaining("重新发起"),
+                    onClick: expect.any(Function),
+                }),
+            }),
+        );
     });
 });
 

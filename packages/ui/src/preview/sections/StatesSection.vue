@@ -70,7 +70,7 @@ import SectionShell from "../SectionShell.vue";
                         <div class="text-xs">
                             <p class="text-sm font-medium text-foreground">加载失败</p>
                             <p class="mt-0.5 text-muted-foreground">
-                                RUNTIME_UNAVAILABLE · 运行时未就绪，稍后重试
+                                RUNTIME_UNAVAILABLE · 执行服务未就绪，稍后重试
                             </p>
                         </div>
                     </div>

@@ -198,7 +198,7 @@ export const shardMessages = {
             proxySelectionHint:
                 "跟随系统：使用操作系统代理，系统未配置代理时等同直连；直连：始终绕过系统代理。",
             proxyEgressNote:
-                "模型服务出网代理按连接选择“跟随系统”或“直连”；实例页的运行时下载代理只影响 Node/MCP 下载，不是全局出网代理。",
+                "模型服务出网代理按连接选择“跟随系统”或“直连”；实例页的下载代理只影响 Node/MCP 下载，不是全局出网代理。",
             fieldManualModels: "模型列表",
             manualModelsPlaceholder: "每行一个模型 ID",
             saving: "保存中...",
@@ -212,9 +212,9 @@ export const shardMessages = {
             statusUnverified: "待验证",
             // task-385（D-1233）：保存 profile 后连接未就绪 / ghost 的 inline 警示（不阻断保存）。
             profileWarningUnverified:
-                "连接未就绪：配置已保存，但当前解析不了该模型，运行时发送会返回 409。",
+                "连接未就绪：配置已保存，但当前解析不了该模型，发送会返回 409。",
             profileWarningGhost:
-                "配置引用的连接已不可见：配置已保存，但当前解析不了该模型，运行时发送会返回 409。",
+                "配置引用的连接已不可见：配置已保存，但当前解析不了该模型，发送会返回 409。",
             profileWarningDismiss: "知道了",
             neverVerified: "未验证",
             justVerified: "刚刚验证",

@@ -46,6 +46,12 @@ export const useChatStore = defineStore("chat", () => {
         // "thinking" and they own no streaming message. Cleared as soon as the run
         // actually starts, terminates, or the session is detached/reset.
         sessionRunQueued = ref<Record<string, RunQueuedInfo>>({});
+    /**
+     * Composer drafts survive route transitions (task-2284). They are keyed by Session and live
+     * in memory only: the server remains the source of truth for messages, and a draft is not a
+     * durable message.
+     */
+    const sessionDrafts = ref<Record<string, string>>({});
     // PLAN-0343: last run-terminal usage snapshot per session (CP relays the
     // mapped usage event once per run). Not persisted across reloads — the
     // llm.usage ContextEvent is durable; the header line is live-run visibility.
@@ -81,6 +87,26 @@ export const useChatStore = defineStore("chat", () => {
      */
     function getMessages(sessionId: string): Message[] {
         return [...(messages.value[sessionId] ?? [])];
+    }
+
+    function getDraft(sessionId: string): string {
+        return sessionDrafts.value[sessionId] ?? "";
+    }
+
+    function setDraft(sessionId: string, text: string) {
+        if (text === "") {
+            if (!(sessionId in sessionDrafts.value)) return;
+            const next = { ...sessionDrafts.value };
+            delete next[sessionId];
+            sessionDrafts.value = next;
+            return;
+        }
+        if (sessionDrafts.value[sessionId] === text) return;
+        sessionDrafts.value = { ...sessionDrafts.value, [sessionId]: text };
+    }
+
+    function clearDraft(sessionId: string) {
+        setDraft(sessionId, "");
     }
 
     function getSessionBranches(sessionId: string): ApiSessionBranch[] {
@@ -1013,6 +1039,7 @@ export const useChatStore = defineStore("chat", () => {
 
     function clearSession(sessionId: string) {
         delete messages.value[sessionId];
+        clearDraft(sessionId);
         clearSessionBranches(sessionId);
         // PLAN-0645 M2: the live-bubble map is keyed by (sessionId, runId) — drop every run scope.
         const streamPrefix = `${sessionId}${STREAM_KEY_SEP}`;
@@ -1041,6 +1068,7 @@ export const useChatStore = defineStore("chat", () => {
             }
         }
         messages.value = {};
+        sessionDrafts.value = {};
         sessionBranches.value = {};
         selectedBranchIds.value = {};
         for (const sessionId of new Set([...branchVersions.keys(), ...branchLoadPromises.keys()])) {
@@ -1061,6 +1089,7 @@ export const useChatStore = defineStore("chat", () => {
 
     function clearForUserSwitch() {
         messages.value = {};
+        sessionDrafts.value = {};
         sessionBranches.value = {};
         selectedBranchIds.value = {};
         for (const sessionId of new Set([...branchVersions.keys(), ...branchLoadPromises.keys()])) {
@@ -1085,7 +1114,11 @@ export const useChatStore = defineStore("chat", () => {
         sessionRunStates,
         sessionRunQueued,
         runRecovery,
+        sessionDrafts,
         getMessages,
+        getDraft,
+        setDraft,
+        clearDraft,
         getSessionBranches,
         getSelectedBranchId,
         setSessionBranches,

@@ -183,7 +183,7 @@ describe("humanizeErrorCode", () => {
             LLM_CREDENTIALS_INVALID: "凭据被拒绝",
             LLM_PROVIDER_UNREACHABLE: "暂不可达",
             AGENT_CIRCUIT_OPEN: "暂不可用",
-            IDEMPOTENCY_KEY_CONFLICT: "幂等键冲突",
+            IDEMPOTENCY_KEY_CONFLICT: "请求编号重复",
             APPROVAL_EXECUTOR_UNSUPPORTED: "不支持审批",
             APPROVAL_DECISION_CONFLICT: "不同决定",
             AGENT_EVENT_ID_MISMATCH: "不匹配",

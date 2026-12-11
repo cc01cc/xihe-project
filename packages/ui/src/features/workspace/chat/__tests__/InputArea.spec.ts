@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
 import { createPinia, setActivePinia } from "pinia";
+import { createMemoryHistory, createRouter } from "vue-router";
 import { toast } from "vue-sonner";
 import { api, ApiError } from "../../../../composables/api";
 import { useChatStore } from "../stores/chat.ts";
@@ -145,6 +146,39 @@ describe("InputArea", () => {
     it("renders textarea for input", () => {
         const wrapper = mountInputArea();
         expect(wrapper.find("textarea").exists()).toBe(true);
+    });
+
+    it("task-2284: keeps the original question across a settings round trip", async () => {
+        const router = createRouter({
+            history: createMemoryHistory(),
+            routes: [
+                { path: "/chat", component: { template: "<div />" } },
+                { path: "/settings/model-config", component: { template: "<div />" } },
+            ],
+        });
+        await router.push("/chat");
+        await router.isReady();
+
+        const firstVisit = mountInputArea();
+        await firstVisit.get('[data-testid="chat-input"]').setValue("请保留这条尚未发送的提问");
+
+        await router.push("/settings/model-config");
+        firstVisit.unmount();
+
+        await router.push("/chat");
+        const returned = mountInputArea();
+        expect(
+            (returned.get('[data-testid="chat-input"]').element as HTMLTextAreaElement).value,
+        ).toBe("请保留这条尚未发送的提问");
+        expect(returned.emitted("send")).toBeUndefined();
+
+        const otherSession = mountInputArea({ sessionId: "another-session" });
+        expect(
+            (otherSession.get('[data-testid="chat-input"]').element as HTMLTextAreaElement).value,
+        ).toBe("");
+
+        returned.unmount();
+        otherSession.unmount();
     });
 
     it("renders multimodal action buttons", () => {

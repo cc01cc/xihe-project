@@ -51,7 +51,7 @@ export const shardMessages = {
         agentRoleNoPermissions: "未授予权限",
         approvalModeManual: "手动审批（ask 交人确认）",
         approvalModeAuto: "自动放行（ask 自动放行，deny 与能力边界仍生效）",
-        domainJobPolicy: "任务运行时限",
+        domainJobPolicy: "任务执行时限",
         domainProviderEgress: "模型服务出站",
         fieldProviderEgressAllowedHosts: "允许的模型服务主机（逗号分隔）",
         fieldProviderEgressAllowLoopback: "允许回环地址",

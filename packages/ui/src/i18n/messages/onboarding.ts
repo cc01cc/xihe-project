@@ -50,7 +50,7 @@ export const messages = {
                 "尚未找到默认工作区，无法进入欢迎会话。请稍后重试；如持续失败，请让实例管理员检查首装资源。",
             providerWizardGuideOpen: "按需引导（可选）",
             providerWizardGuideTitle: "按需引导",
-            providerWizardGuideIntro: "资源、推荐工具与运行时都不影响首句对话；需要时再配置。",
+            providerWizardGuideIntro: "资源、推荐工具与执行功能都不影响首句对话；需要时再配置。",
             providerWizardGoSettings: "改为前往设置",
             providerWizardMcpTitle: "推荐工具（可选）",
             providerWizardMcpHint:
@@ -63,7 +63,7 @@ export const messages = {
             providerWizardMcpRuntimeInstalling: "正在下载并安装 Node.js…",
             providerWizardMcpRuntimeInstallTitle: "安装 Node.js 运行时",
             providerWizardMcpRuntimeInstallBody:
-                "Playwright 需要 XH 管理的 Node.js。安装只写入 XH 运行时目录，不修改系统 PATH 或注册表；取消不会下载或写入任何内容。",
+                "Playwright 需要 XH 管理的 Node.js。安装只写入 XH 的安装目录，不修改系统 PATH 或注册表；取消不会下载或写入任何内容。",
             providerWizardMcpRuntimeVersion: "版本",
             providerWizardMcpRuntimeSize: "下载大小",
             providerWizardMcpRuntimeCancel: "取消",

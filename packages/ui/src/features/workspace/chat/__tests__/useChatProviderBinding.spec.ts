@@ -8,6 +8,7 @@ import { i18n } from "../../../../i18n";
 import { useConfigStore } from "../../../../stores/config";
 import type { SessionParticipantView } from "../../../../types/participant";
 import type { ProviderConnection } from "../../../../types/providerConnection";
+import { useChatStore } from "../stores/chat";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
 import { useChatProviderBinding } from "../composables/useChatProviderBinding";
 
@@ -147,6 +148,90 @@ describe("useChatProviderBinding · task-1741 auto-bind", () => {
         wrapper.unmount();
     });
 
+    it("task-2284: treats a filled Agent default as ready only when its chat connection is READY", async () => {
+        const participants = useSessionParticipantsStore();
+        participants.participants = [
+            participant({
+                defaultModelProvider: "deepseek",
+                defaultModelName: "deepseek-flash",
+            }),
+        ];
+        const config = useConfigStore();
+        config.providerConnections = [connection({ status: "UNVERIFIED" })];
+        const { wrapper, binding } = mountBinding();
+
+        await expect(binding.guardProviderBinding(SESSION_ID, [PARTICIPANT_ID])).resolves.toBe(
+            false,
+        );
+
+        expect(api.updateAgentPrincipal).not.toHaveBeenCalled();
+        expect(binding.providerBindingGuide.value).toMatchObject({
+            agentName: "Agent One",
+            canAutoBind: false,
+        });
+
+        config.providerConnections = [connection({ enabled: false, status: "READY" })];
+        await expect(binding.guardProviderBinding(SESSION_ID, [PARTICIPANT_ID])).resolves.toBe(
+            false,
+        );
+
+        config.providerConnections = [connection()];
+        await expect(binding.guardProviderBinding(SESSION_ID, [PARTICIPANT_ID])).resolves.toBe(
+            true,
+        );
+        wrapper.unmount();
+    });
+
+    it("task-2284: fails open when the connection roster cannot be loaded", async () => {
+        const participants = useSessionParticipantsStore();
+        participants.participants = [
+            participant({
+                defaultModelProvider: "deepseek",
+                defaultModelName: "deepseek-flash",
+            }),
+        ];
+        const config = useConfigStore();
+        vi.mocked(config.loadProviderConnections).mockRejectedValueOnce(
+            new Error("connection roster unavailable"),
+        );
+        const { wrapper, binding } = mountBinding();
+
+        await expect(binding.guardProviderBinding(SESSION_ID, [PARTICIPANT_ID])).resolves.toBe(
+            true,
+        );
+
+        expect(api.updateAgentPrincipal).not.toHaveBeenCalled();
+        expect(binding.providerBindingGuide.value).toBeNull();
+        wrapper.unmount();
+    });
+
+    it("task-2284: fails open when the Agent provider is absent from visible connections", async () => {
+        const participants = useSessionParticipantsStore();
+        participants.participants = [
+            participant({
+                defaultModelProvider: "deepseek",
+                defaultModelName: "deepseek-flash",
+            }),
+        ];
+        const config = useConfigStore();
+        config.providerConnections = [
+            connection({
+                id: "connection-openai-default",
+                providerId: "openai",
+                connectionKey: "default",
+            }),
+        ];
+        const { wrapper, binding } = mountBinding();
+
+        await expect(binding.guardProviderBinding(SESSION_ID, [PARTICIPANT_ID])).resolves.toBe(
+            true,
+        );
+
+        expect(api.updateAgentPrincipal).not.toHaveBeenCalled();
+        expect(binding.providerBindingGuide.value).toBeNull();
+        wrapper.unmount();
+    });
+
     it("does not offer auto-bind when multiple same-key connections are usable", async () => {
         const config = useConfigStore();
         config.providerConnections = [
@@ -273,6 +358,17 @@ describe("useChatProviderBinding · task-1741 auto-bind", () => {
         expect(send).not.toHaveBeenCalled();
         expect(binding.pendingProviderBindingSend.value?.[0]).toBe("original question");
         expect(binding.providerBindingGuide.value).toMatchObject({ canAutoBind: false });
+        wrapper.unmount();
+    });
+
+    it("task-2284: stores the pending question before leaving for model settings", async () => {
+        const { wrapper, binding } = mountBinding();
+        binding.pendingProviderBindingSend.value = ["original question"];
+
+        await binding.openProviderSettings();
+
+        expect(useChatStore().getDraft(SESSION_ID)).toBe("original question");
+        expect(binding.pendingProviderBindingSend.value).toBeNull();
         wrapper.unmount();
     });
 });

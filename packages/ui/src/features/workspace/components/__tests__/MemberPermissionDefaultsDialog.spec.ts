@@ -90,7 +90,7 @@ describe("MemberPermissionDefaultsDialog", () => {
         expect(dialog?.textContent).toContain("成员自身权限（base）");
         expect(dialog?.textContent).toContain("工作区默认值");
         expect(dialog?.textContent).toContain("新会话初始权限");
-        expect(dialog?.textContent).toContain("不是运行时上限");
+        expect(dialog?.textContent).toContain("不是执行上限");
         expect(
             (
                 wrapper.find('[data-testid="member-permission-default-enabled"]')

@@ -168,7 +168,7 @@ export const shardMessages = {
                     },
                     apiTypeVersion: {
                         label: "连接类型版本",
-                        description: "所选连接类型的定义版本；与 apiTypeId 一起定位请求形状。",
+                        description: "所选连接类型的定义版本；与连接类型标识一起定位请求格式。",
                     },
                     bodySource: {
                         label: "请求正文",
@@ -201,7 +201,7 @@ export const shardMessages = {
                         position: "任意字符串字段（tools 数组除外）。",
                     },
                     model: {
-                        description: "只读模型槽；运行时决定实际模型名。",
+                        description: "只读模型槽；服务端决定实际模型名。",
                         position: "只能作为 $.model 的完整 token。",
                     },
                     conversation_history: {
@@ -274,7 +274,7 @@ export const shardMessages = {
             sourceWorkspaceDefault: "工作区默认",
             sourceSessionValue: "会话实际值",
             toolFallbackName: "工具 {id}",
-            runtimeToolDescription: "内置运行时工具。",
+            runtimeToolDescription: "内置执行工具。",
             mcpToolDescription: "从已绑定 MCP 服务器发现的工具。",
             tools: {
                 read_file: { name: "读取文件", description: "读取工作区中的文件内容。" },
@@ -290,7 +290,7 @@ export const shardMessages = {
                 web_fetch: {
                     name: "抓取网页",
                     description:
-                        "抓取 URL 并返回 text、html 或 markdown；运行时只允许公网 HTTPS 且不跟随重定向。",
+                        "抓取 URL 并返回 text、html 或 markdown；执行服务只允许公网 HTTPS 且不跟随重定向。",
                 },
                 browser_navigate: {
                     name: "浏览器打开页面",
@@ -544,7 +544,7 @@ export const shardMessages = {
                     apiTypeVersion: {
                         label: "connection type version",
                         description:
-                            "Definition version of the selected connection type; together with apiTypeId it locates the request shape.",
+                            "Definition version of the selected connection type; together with the connection type identifier it locates the request format.",
                     },
                     bodySource: {
                         label: "Request body",

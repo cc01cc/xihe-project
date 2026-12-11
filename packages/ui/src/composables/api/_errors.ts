@@ -15,13 +15,13 @@ export const WORKSPACE_JOB_ERROR_CODES = [
 ] as const;
 export type WorkspaceJobErrorCode = (typeof WORKSPACE_JOB_ERROR_CODES)[number];
 export const WORKSPACE_JOB_ERROR_REASONS: Record<WorkspaceJobErrorCode, string> = {
-    IDEMPOTENCY_KEY_REQUIRED: "缺少 Idempotency-Key，无法安全启动 Job",
+    IDEMPOTENCY_KEY_REQUIRED: "缺少请求编号，无法安全启动任务",
     WORKSPACE_NOT_FOUND: "工作区不存在或无权访问",
-    JOB_IDEMPOTENCY_CONFLICT: "幂等键冲突：相同键对应了不同的启动参数",
-    JOB_BACKEND_LAUNCH_PENDING: "当前执行后端尚未提供 Job 启动器，暂不可用",
-    RUNTIME_UNAVAILABLE: "Runtime 暂不可达，请确认服务已启动后重试",
+    JOB_IDEMPOTENCY_CONFLICT: "请求编号重复：相同编号对应了不同的启动参数",
+    JOB_BACKEND_LAUNCH_PENDING: "当前执行后端尚未提供任务启动器，暂不可用",
+    RUNTIME_UNAVAILABLE: "执行服务暂不可达，请确认服务已启动后重试",
     PATH_OUT_OF_SCOPE: "路径超出工作区范围，操作已拒绝",
-    CAPABILITY_UNAVAILABLE: "执行能力当前不可用，请检查 Runtime 或后端状态",
+    CAPABILITY_UNAVAILABLE: "执行能力当前不可用，请检查执行服务或后端状态",
     PROCESS_TIMEOUT: "进程执行超时，任务已终止",
     PROCESS_CANCELLED: "进程已取消",
     UNMAPPED_ERROR: "执行失败，后端未映射具体错误",

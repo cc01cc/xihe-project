@@ -1429,14 +1429,14 @@ describe("workspaceJobErrorReason", () => {
         const conflict = workspaceJobErrorReason(
             apiError(409, "JOB_IDEMPOTENCY_CONFLICT", "conflict"),
         );
-        expect(conflict).toContain("幂等键冲突");
+        expect(conflict).toContain("请求编号重复");
         expect(conflict).not.toContain("JOB_IDEMPOTENCY_CONFLICT");
 
         expect(workspaceJobErrorReason(apiError(400, "IDEMPOTENCY_KEY_REQUIRED"))).toContain(
-            "Idempotency-Key",
+            "请求编号",
         );
         expect(workspaceJobErrorReason(apiError(404, "WORKSPACE_NOT_FOUND"))).toContain("工作区");
-        expect(workspaceJobErrorReason(apiError(502, "RUNTIME_UNAVAILABLE"))).toContain("Runtime");
+        expect(workspaceJobErrorReason(apiError(502, "RUNTIME_UNAVAILABLE"))).toContain("执行服务");
         expect(workspaceJobErrorReason(apiError(422, "PATH_OUT_OF_SCOPE"))).toContain(
             "超出工作区范围",
         );

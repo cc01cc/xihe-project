@@ -29,7 +29,7 @@ const COPY = {
     "zh-Hans": {
         title: "浏览器工具",
         description:
-            "实例级 origin allowlist。首装只允许本机 HTTP；保存后运行时在下一次工具调用生效，无需重启。",
+            "实例级 origin allowlist。首装只允许本机 HTTP；保存后在下一次工具调用生效，无需重启。",
         source: "当前来源",
         sourceSettings: "设置页保存",
         sourceEnvironment: "环境变量",
@@ -54,7 +54,7 @@ const COPY = {
     "en-US": {
         title: "Browser tools",
         description:
-            "Instance-level origin allowlist. First install allows local HTTP only; a save is read by the Runtime on the next tool call, with no restart.",
+            "Instance-level origin allowlist. First install allows local HTTP only; a save is read on the next tool call, with no restart.",
         source: "Effective source",
         sourceSettings: "Saved in settings",
         sourceEnvironment: "Environment",

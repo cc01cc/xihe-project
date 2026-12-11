@@ -88,8 +88,8 @@ export const shardMessages = {
         auditActionRoleGrantGuardAllowed: "角色授予校验通过",
         auditActionRoleGrantGuardBypassed: "已放行角色授予校验",
         auditActionRoleGrantGuardDenied: "已拒绝角色授予",
-        auditActionRuntimeInstalled: "安装运行时",
-        auditActionRuntimeUninstalled: "卸载运行时",
+        auditActionRuntimeInstalled: "安装执行服务",
+        auditActionRuntimeUninstalled: "卸载执行服务",
         auditActionSessionConfigUpdated: "更改会话配置",
         auditActionWorkspaceAgentDefaultCleared: "清除工作区默认智能体",
         auditActionWorkspaceAgentDefaultSet: "设置工作区默认智能体",
@@ -479,7 +479,8 @@ export const shardMessages = {
             "Not configured: new sessions inherit the workspace/instance defaults.",
         defaultParticipantsStateExplicitEmpty:
             "Explicitly empty: new sessions start without preset participants.",
-        defaultParticipantsInheritedNote: "A workspace override is written only after adding a participant.",
+        defaultParticipantsInheritedNote:
+            "A workspace override is written only after adding a participant.",
         defaultParticipantsDirectoryFailed:
             "Could not load workspace members. Existing configuration is still editable.",
         defaultParticipantsInvalidJson:

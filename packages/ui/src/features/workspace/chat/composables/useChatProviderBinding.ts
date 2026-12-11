@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { toast } from "vue-sonner";
 import { useConfigStore } from "../../../../stores/config";
 import { useSessionParticipantsStore } from "../../stores/sessionParticipants";
+import { useChatStore } from "../stores/chat";
 import { api } from "../../../../composables/api";
 import { logger } from "../../../../lib/logger";
 import { settingsDomainPath } from "../../../../lib/settingsIa";
@@ -48,6 +49,7 @@ export function useChatProviderBinding(opts: {
     const router = useRouter();
     const configStore = useConfigStore();
     const participantsStore = useSessionParticipantsStore();
+    const chatStore = useChatStore();
     const input = opts.inputComponent as Ref<{ setDraft?: (text: string) => void } | null>;
 
     /** The original send is replayed verbatim after a successful Agent-default repair. */
@@ -159,9 +161,35 @@ export function useChatProviderBinding(opts: {
 
         const provider = trimmed(agent.defaultModelProvider);
         const model = trimmed(agent.defaultModelName);
-        if (provider && model) return { ready: true };
-
         const agentName = agent.displayName ?? agent.principalId;
+        if (provider && model) {
+            try {
+                await configStore.loadProviderConnections();
+            } catch {
+                // A transient roster read failure must not lock the composer. CP owns the precise
+                // provider error; let the send through and surface its stable code instead.
+                return { ready: true };
+            }
+            const providerConnections = configStore.providerConnections.filter(
+                (connection) => connection.providerId === provider,
+            );
+            // Instance-shared connections may exist without appearing in the current user's list.
+            // No visible source means no evidence to block on; fail open and let CP decide.
+            if (providerConnections.length === 0) return { ready: true };
+            const chatConnections = providerConnections.filter(
+                (connection) => connection.operation === "chat",
+            );
+            const connectionReady = chatConnections.some(
+                (connection) => connection.enabled && connection.status === "READY",
+            );
+            if (connectionReady) return { ready: true };
+            const hasUnusableChatConnection = chatConnections.some(
+                (connection) => !connection.enabled || connection.status !== "READY",
+            );
+            if (hasUnusableChatConnection) return { ready: false, issue: { agentName } };
+            return { ready: true };
+        }
+
         const candidate = await profileCandidate(agent);
         if (!candidate) {
             return {
@@ -231,7 +259,12 @@ export function useChatProviderBinding(opts: {
         providerBindingGuide.value = null;
         const pending = pendingProviderBindingSend.value;
         pendingProviderBindingSend.value = null;
-        if (pending?.[0]) input.value?.setDraft?.(pending[0]);
+        if (pending?.[0]) restoreDraft(pending[0]);
+    }
+
+    function restoreDraft(text: string): void {
+        chatStore.setDraft(opts.sessionId(), text);
+        input.value?.setDraft?.(text);
     }
 
     /**
@@ -272,7 +305,7 @@ export function useChatProviderBinding(opts: {
         providerBindingGuide.value = null;
         const pending = pendingProviderBindingSend.value;
         pendingProviderBindingSend.value = null;
-        if (pending?.[0]) input.value?.setDraft?.(pending[0]);
+        if (pending?.[0]) restoreDraft(pending[0]);
         try {
             await router.push(settingsDomainPath("user", "model-config"));
         } catch (cause) {

@@ -270,7 +270,7 @@ describe("ConfigLocksView · task-152 域选择器迁移", () => {
 
         const options = wrapper.findAll('[role="option"]');
         expect(options).toHaveLength(1);
-        expect(options[0]!.text()).toContain("任务运行时限");
+        expect(options[0]!.text()).toContain("任务执行时限");
         wrapper.unmount();
     });
 
@@ -288,7 +288,7 @@ describe("ConfigLocksView · task-152 域选择器迁移", () => {
 
         const target = wrapper
             .findAll('[role="option"]')
-            .find((option) => option.text().includes("任务运行时限"));
+            .find((option) => option.text().includes("任务执行时限"));
         expect(target).toBeTruthy();
         await target!.trigger("click");
         await flushPromises();
