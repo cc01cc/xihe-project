@@ -131,7 +131,6 @@
 @MockitoBean	com/cc01cc/p/xihe/cp/operation/WorkspaceJobStartIntegrationTest.java	bean-override
 @MockitoBean	com/cc01cc/p/xihe/cp/principal/service/AgentJudgeModelClientAuditIntegrationTest.java	bean-override
 @MockitoBean	com/cc01cc/p/xihe/cp/trigger/GuardDecisionFullChainTest.java	bean-override
-@MockitoSpyBean	com/cc01cc/p/xihe/cp/auth/RegistrationWorkspaceProvisioningIntegrationTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/auth/service/InstanceOwnerTransferAtomicityTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/chat/AgentSpawnPrincipalContractTest.java	bean-override
 @MockitoSpyBean	com/cc01cc/p/xihe/cp/chat/ApprovalHistoryIntegrationTest.java	bean-override
