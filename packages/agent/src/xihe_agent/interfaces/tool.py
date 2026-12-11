@@ -291,6 +291,41 @@ def projection_text(value: Any) -> str:
         return str(value)
 
 
+def checkpoint_safe_output_for_tool(tool_name: str, value: Any) -> tuple[Any, Any] | tuple[None, None]:
+    """Project a registered read tool's result into its declared safe object.
+
+    Kept in the interfaces layer so the adapter and the tool specifications
+    share one source without importing ``adapters`` from ``agent_runner``.
+    Unknown tools return ``(None, None)`` and keep the existing withhold path.
+    """
+    from xihe_agent.adapters.checkpoint_safe_tools import project_read_tool_output
+
+    if isinstance(value, str):
+        body: Any = value
+    else:
+        try:
+            body = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        except (TypeError, ValueError):
+            return None, None
+    projected = project_read_tool_output(tool_name, body)
+    if projected is None:
+        return None, None
+    try:
+        schema = _schema_for_tool(tool_name)
+        if schema is None:
+            return None, None
+        safe = schema.project_output(projected)
+        return safe, json.dumps(safe, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    except (TypeError, ValueError):
+        return None, None
+
+
+def _schema_for_tool(tool_name: str) -> "CheckpointSafeToolSchema | None":
+    from xihe_agent.adapters.checkpoint_safe_tools import schema_for_tool
+
+    return schema_for_tool(tool_name)
+
+
 def project_tool_result_for_presentation(
     value: Any,
     *,

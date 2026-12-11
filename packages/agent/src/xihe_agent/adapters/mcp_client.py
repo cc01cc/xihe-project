@@ -13,6 +13,7 @@ from xihe_agent.adapters.approval_tool import (
     ApprovalAgentTool,
     ApprovalTerminalError,
 )
+from xihe_agent.adapters.checkpoint_safe_tools import schema_for_tool
 from xihe_agent.adapters.mcp_wait import (
     _APPROVAL_PROBLEM_WRAPPER_KEYS,  # noqa: F401  re-exported
     _CHECKPOINT_RESUME_FIXTURE_SCHEMA,
@@ -219,7 +220,7 @@ class MCPAgentTool(MCPAgentToolWaitMixin, BaseAgentTool):
         checkpoint_safe_schema = (
             _CHECKPOINT_RESUME_FIXTURE_SCHEMA
             if self._tool.name == "remote_mutate" and _checkpoint_resume_fixture_enabled()
-            else None
+            else schema_for_tool(self._tool.name)
         )
         return ToolSpec(
             name=self._tool.name,

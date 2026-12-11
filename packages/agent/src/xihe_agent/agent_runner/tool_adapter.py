@@ -77,6 +77,7 @@ from xihe_agent.interfaces.tool import (
     TOOL_RESULT_REFUSAL_CODE_KEY,
     TOOL_RESULT_STATUS_KEY,
     BaseAgentTool,
+    checkpoint_safe_output_for_tool,
     normalize_tool_refusal_code,
     project_tool_result_for_presentation,
     strict_json_loads,
@@ -307,22 +308,31 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
             safe_output_content = None
             if safe_schema is not None and diagnostics is None and not pre_message:
                 try:
-                    safe_source = content
-                    if safe_schema is SPAWN_AGENT_CHECKPOINT_SAFE_SCHEMA:
-                        # The CP ack carries the child ids but not the MCP invocation key.
-                        # Pin it inside the checkpointed document so a later child result
-                        # can locate this exact ToolMessage.
-                        ack = strict_json_loads(content)
-                        if isinstance(ack, dict):
-                            ack = {**ack, SPAWN_TOOL_CALL_ID_KEY: call_id}
-                            safe_source = json.dumps(ack, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-                    safe_output = safe_schema.project_output(strict_json_loads(safe_source))
-                    safe_output_content = json.dumps(
-                        safe_output,
-                        ensure_ascii=False,
-                        sort_keys=True,
-                        separators=(",", ":"),
+                    normalized_output, normalized_content = checkpoint_safe_output_for_tool(
+                        tool_spec.name, content
                     )
+                    if normalized_content is not None:
+                        safe_output = normalized_output
+                        safe_output_content = normalized_content
+                    else:
+                        safe_source = content
+                        if safe_schema is SPAWN_AGENT_CHECKPOINT_SAFE_SCHEMA:
+                            # The CP ack carries the child ids but not the MCP invocation key.
+                            # Pin it inside the checkpointed document so a later child result
+                            # can locate this exact ToolMessage.
+                            ack = strict_json_loads(content)
+                            if isinstance(ack, dict):
+                                ack = {**ack, SPAWN_TOOL_CALL_ID_KEY: call_id}
+                                safe_source = json.dumps(
+                                    ack, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+                                )
+                        safe_output = safe_schema.project_output(strict_json_loads(safe_source))
+                        safe_output_content = json.dumps(
+                            safe_output,
+                            ensure_ascii=False,
+                            sort_keys=True,
+                            separators=(",", ":"),
+                        )
                 except (TypeError, ValueError):
                     # Never let malformed or duplicate-key JSON reach the model
                     # or durable ToolMessage. The generic result also ensures a

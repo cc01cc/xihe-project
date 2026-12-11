@@ -19,10 +19,12 @@ import java.util.Map;
  * prompt and rot the day the model or the copy changes.</p>
  *
  * <p>Wire: GET /internal/v1/chat/runs/{runId}/participants →
- * <code>{runId, sessionId, participants:[{participantId, displayName, principalKind, role,
- * respondPolicy, disabled}]}</code>. {@code displayName} is exactly what {@code MentionParser}
- * resolves against ({@code SessionParticipantService.list}); disabled rows are included with
- * {@code disabled=true} so the caller can see why a name is not a target instead of guessing.
+ * <code>{runId, participants:[{participantId, displayName, principalKind, role,
+ * respondPolicy, deliveryDefaults, disabled}]}</code>. {@code displayName} is exactly what
+ * {@code MentionParser} resolves against ({@code SessionParticipantService.list});
+ * {@code deliveryDefaults} carries the persisted TO/CC preference so an agent can answer who the
+ * default recipient is; disabled rows are included with {@code disabled=true} so the caller can
+ * see why a name is not a target instead of guessing.
  * Errors: 404 HANDOFF_RUN_NOT_FOUND (same token as the hand-off face).</p>
  */
 @RestController

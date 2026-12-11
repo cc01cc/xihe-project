@@ -102,9 +102,17 @@ public class AgentHandoffService {
                                  List<String> unresolvedNames) {
     }
 
-    /** One roster row as the agent-side tool reads it: names, not just ids. */
+    /**
+     * One roster row as the agent-side tool reads it: names, not just ids.
+     *
+     * <p>{@code deliveryDefaults} is the same persisted TO/CC preference the human-facing
+     * participant view exposes. The model needs it to answer "who is the default recipient";
+     * keeping it off this wire forced the agent to report an empty default list even after a
+     * successful PATCH.</p>
+     */
     public record RosterPeer(String participantId, String displayName, String principalKind,
-                             String role, String respondPolicy, boolean disabled) {
+                             String role, String respondPolicy, List<String> deliveryDefaults,
+                             boolean disabled) {
     }
 
     /**
@@ -348,6 +356,7 @@ public class AgentHandoffService {
                 .participants().stream()
                 .map(view -> new RosterPeer(view.participantId().toString(), view.displayName(),
                         view.principalKind(), view.role(), view.respondPolicy(),
+                        view.deliveryDefaults() == null ? List.of() : view.deliveryDefaults(),
                         view.disabledAt() != null))
                 .toList();
     }

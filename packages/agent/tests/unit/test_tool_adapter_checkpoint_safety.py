@@ -5,6 +5,9 @@ import json
 from xihe_agent.agent_runner.tool_adapter import LCToolAdapter, _build_args_schema
 from xihe_agent.interfaces.context import AgentContext
 from xihe_agent.interfaces.tool import (
+    CHECKPOINT_SAFE_OUTPUT_PREFIX,
+    CHECKPOINT_SAFE_OUTPUT_SCHEMA_KEY,
+    CHECKPOINT_SAFE_OUTPUT_SUFFIX,
     TOOL_RESULT_PRESENTATION_MARKER,
     CheckpointSafeToolSchema,
     ToolSpec,
@@ -84,6 +87,28 @@ class UnmarkedTool:
 
     async def execute(self, input: dict, context: AgentContext) -> dict:
         self.seen_originating_id = context.metadata.get("originatingToolCallId")
+        return {"content": self._content}
+
+
+class RegisteredReadTool:
+    """A tool that declares one of the reviewed read schemas."""
+
+    def __init__(self, name: str, content: str) -> None:
+        from xihe_agent.adapters.checkpoint_safe_tools import schema_for_tool
+
+        self._content = content
+        self._spec = ToolSpec(
+            name=name,
+            description="registered read tool",
+            input_schema={"type": "object", "properties": {}, "additionalProperties": False},
+            checkpoint_safe_schema=schema_for_tool(name),
+        )
+
+    @property
+    def spec(self) -> ToolSpec:
+        return self._spec
+
+    async def execute(self, input: dict, context: AgentContext) -> dict:
         return {"content": self._content}
 
 
@@ -180,3 +205,39 @@ def test_originating_tool_call_id_is_injected_and_separate_from_run_call_id() ->
     assert tool.seen_originating_id == origin_id
     assert "toolCallId" not in context.metadata
     assert "originatingToolCallId" not in context.metadata
+
+
+def test_registered_read_tool_emits_a_checkpoint_safe_message() -> None:
+    content = '{"status":"ok","participants":[]}'
+    adapter = LCToolAdapter(
+        RegisteredReadTool("list_session_participants", content),
+        AgentContext.empty("session-roster"),
+        None,
+    )
+
+    output, artifact = _run_immediate(adapter._arun(tool_call_id="origin-roster"))
+
+    from langchain_core.messages import ToolMessage
+
+    assert isinstance(output, ToolMessage)
+    assert artifact is None
+    assert output.content == (
+        f"{CHECKPOINT_SAFE_OUTPUT_PREFIX}"
+        '{"default_to":[],"isError":false,"participants":[],"status":"ok"}'
+        f"{CHECKPOINT_SAFE_OUTPUT_SUFFIX}"
+    )
+    assert output.additional_kwargs[CHECKPOINT_SAFE_OUTPUT_SCHEMA_KEY] == "xihe.read-tool-envelope.v1"
+
+
+def test_write_tool_still_has_no_checkpoint_safe_schema() -> None:
+    from xihe_agent.adapters.checkpoint_safe_tools import schema_for_tool
+
+    assert schema_for_tool("write_file") is None
+    adapter = LCToolAdapter(
+        UnmarkedTool("must-not-persist"),
+        AgentContext.empty("session-write-withheld"),
+        None,
+    )
+    output, _artifact = _run_immediate(adapter._arun())
+    assert isinstance(output, str)
+    assert "must-not-persist" in output

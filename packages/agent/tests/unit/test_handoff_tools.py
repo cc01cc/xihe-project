@@ -12,6 +12,7 @@ What these tests defend (each one is a real failure mode, not a shape check):
   whether it is assigning work or copying somebody.
 """
 
+import json
 from types import SimpleNamespace
 
 import httpx
@@ -140,6 +141,7 @@ async def test_roster_read_maps_display_names(httpx_mock):
                     "role": "PRIMARY",
                     "respondPolicy": "respond",
                     "disabled": False,
+                    "deliveryDefaults": ["to"],
                 },
                 {
                     "participantId": "p2",
@@ -156,6 +158,37 @@ async def test_roster_read_maps_display_names(httpx_mock):
     assert result["status"] == "ok"
     assert [peer["display_name"] for peer in result["participants"]] == ["ewLead", "owner"]
     assert result["participants"][1]["disabled"] is True
+    assert result["participants"][0]["default_to"] is True
+    assert result["default_to"] == ["ewLead"]
+
+
+@pytest.mark.asyncio
+async def test_roster_tool_returns_canonical_json_for_the_checkpoint(httpx_mock):
+    httpx_mock.add_response(
+        method="GET",
+        url=f"{CP}/internal/v1/chat/runs/{RUN_ID}/participants",
+        json={
+            "runId": RUN_ID,
+            "participants": [
+                {
+                    "participantId": "p1",
+                    "displayName": "ewLead",
+                    "principalKind": "AGENT",
+                    "role": "PRIMARY",
+                    "disabled": False,
+                    "deliveryDefaults": ["to"],
+                }
+            ],
+        },
+    )
+    result = await ListSessionParticipantsTool().execute(
+        {}, _context(client=_client())
+    )
+    assert result["status"] == "ok"
+    assert isinstance(result["content"], str)
+    assert json.loads(result["content"])["participants"][0]["display_name"] == "ewLead"
+    assert json.loads(result["content"])["participants"][0]["default_to"] is True
+    assert json.loads(result["content"])["default_to"] == ["ewLead"]
 
 
 @pytest.mark.asyncio

@@ -28,6 +28,7 @@ from typing import Any
 from loguru import logger
 
 from xihe_agent.adapters import tool_bridge_audit
+from xihe_agent.adapters.checkpoint_safe_tools import schema_for_tool
 from xihe_agent.interfaces.context import AgentContext
 from xihe_agent.interfaces.tool import BaseAgentTool, ToolSpec
 from xihe_agent.interfaces.tool_entity_refs import TOOL_RESULT_ENTITY_REFS_KEY
@@ -274,7 +275,12 @@ class ToolSearchBridge(BaseAgentTool):
 
     @property
     def spec(self) -> ToolSpec:
-        return ToolSpec(name=SEARCH_TOOL_NAME, description=self._DESCRIPTION, input_schema=self._SCHEMA)
+        return ToolSpec(
+            name=SEARCH_TOOL_NAME,
+            description=self._DESCRIPTION,
+            input_schema=self._SCHEMA,
+            checkpoint_safe_schema=schema_for_tool(SEARCH_TOOL_NAME),
+        )
 
     async def execute(self, input: dict[str, Any], context: AgentContext) -> dict[str, Any]:
         query = input.get("query")

@@ -131,9 +131,15 @@ def build_handoff_client(
                                 "kind": peer.get("principalKind"),
                                 "role": peer.get("role"),
                                 "disabled": bool(peer.get("disabled")),
+                                "default_to": "to" in (peer.get("deliveryDefaults") or []),
                             }
                             for peer in peers
                             if isinstance(peer, Mapping)
+                        ],
+                        "default_to": [
+                            peer.get("displayName")
+                            for peer in peers
+                            if isinstance(peer, Mapping) and "to" in (peer.get("deliveryDefaults") or [])
                         ],
                     }
 

@@ -23,8 +23,10 @@ answer ``HANDOFF_CLIENT_UNAVAILABLE``, which is exactly the pre-batch behavior.
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
+from xihe_agent.adapters.checkpoint_safe_tools import schema_for_tool
 from xihe_agent.interfaces.tool import BaseAgentTool, ToolSpec
 
 # Injected callable: async (tool_name, arguments) -> dict. Absent = not wired.
@@ -45,14 +47,17 @@ def _client(context: Any) -> Any | None:
 
 
 def _unavailable(tool: str) -> dict[str, Any]:
-    return {
+    result = {
         "status": "error",
         "code": CODE_CLIENT_UNAVAILABLE,
         "message": (
             f"{tool} is unavailable in this run: the CP hand-off client is not wired "
             "(XIHE_CP_URL unset or assembly failed). Nothing was dispatched."
         ),
+        "participants": [],
+        "default_to": [],
     }
+    return {**result, "content": json.dumps(result, ensure_ascii=False, sort_keys=True, separators=(",", ":"))}
 
 
 class ListSessionParticipantsTool(BaseAgentTool):
@@ -70,13 +75,31 @@ class ListSessionParticipantsTool(BaseAgentTool):
                 "them."
             ),
             input_schema={"type": "object", "properties": {}, "additionalProperties": False},
+            checkpoint_safe_schema=schema_for_tool(TOOL_LIST_PARTICIPANTS),
         )
 
     async def execute(self, input: dict[str, Any], context: Any) -> dict[str, Any]:
         client = _client(context)
         if client is None:
             return _unavailable(TOOL_LIST_PARTICIPANTS)
-        return await client(TOOL_LIST_PARTICIPANTS, dict(input or {}))
+        result = await client(TOOL_LIST_PARTICIPANTS, dict(input or {}))
+        if not isinstance(result, dict):
+            result = {"status": "error", "code": "HANDOFF_PROTOCOL_ERROR", "participants": []}
+        if "participants" not in result:
+            result = {**result, "participants": []}
+        if "default_to" not in result:
+            result = {
+                **result,
+                "default_to": [
+                    peer.get("display_name")
+                    for peer in result["participants"]
+                    if isinstance(peer, dict) and peer.get("default_to") and peer.get("display_name")
+                ],
+            }
+        return {
+            **result,
+            "content": json.dumps(result, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+        }
 
 
 class DispatchAgentTaskTool(BaseAgentTool):
