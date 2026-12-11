@@ -17,9 +17,9 @@ const PROD_ENV_NAME: &str = "prod";
 /// Internal service/operator credentials are never data-plane child env.
 ///
 /// The match is intentionally narrow: `XIHE_*_TOKEN` / `XIHE_*_SECRET`.
-/// Provider credentials with a product-specific name (for example
-/// `OPENAI_API_KEY`) remain governed by the existing env allowlists and
-/// secretRefs contract.
+/// Provider credentials with a vendor-specific name remain governed by the
+/// existing env allowlists and secretRefs contract; they are not internal
+/// service credentials.
 #[must_use]
 pub fn is_reserved_service_secret_key(key: &str) -> bool {
     let upper = key.to_ascii_uppercase();

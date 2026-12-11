@@ -23,7 +23,7 @@ from xihe_agent.context.injection_budget import InjectionLog
 from xihe_agent.context.nested_injection import log_for_context
 from xihe_agent.interfaces.context import AgentContext
 
-CHAT_MODULE = Path(__file__).resolve().parents[2] / "src" / "xihe_agent" / "api" / "chat.py"
+CHAT_MODULE = Path(__file__).resolve().parents[2] / "src" / "xihe_agent" / "api" / "chat_stream.py"
 
 
 def test_chat_carries_window_tokens_into_run_metadata():
