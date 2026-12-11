@@ -248,6 +248,8 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
         static final CaptureOutcome NONE = new CaptureOutcome(false, 0);
     }
 
+    private enum RootCaptureOutcome { CAPTURED, NO_CHANGE, FAILED, SKIPPED }
+
     private CaptureOutcome captureRun(String runId) {
         if (isBlank(runId)) {
             return CaptureOutcome.NONE;
@@ -273,26 +275,27 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
             int captured = 0;
             int failed = 0;
             int skipped = 0;
+            int noChange = 0;
             for (String rootId : roots) {
                 if (alreadyCaptured.contains(rootId)) {
                     skipped++;
                     continue;
                 }
-                boolean rootPersisted = captureOneRoot(run, rootId, abnormal);
-                if (rootPersisted) {
-                    captured++;
-                    if (rootId.equals(workingRootId)) {
-                        primaryPersisted = true;
+                switch (captureOneRoot(run, rootId, abnormal)) {
+                    case CAPTURED -> {
+                        captured++;
+                        if (rootId.equals(workingRootId)) {
+                            primaryPersisted = true;
+                        }
                     }
-                } else {
-                    failed++;
+                    case NO_CHANGE -> noChange++;
+                    case FAILED -> failed++;
+                    case SKIPPED -> skipped++;
                 }
             }
-            if (roots.size() > 1 || captured > 0 || failed > 0) {
-                logger.info("[LIFECYCLE] service=cp event=run_checkpoint_capture_summary runId={} "
-                                + "workspaceId={} roots={} captured={} failed={} skipped={}",
-                        runId, workspaceId, roots.size(), captured, failed, skipped);
-            }
+            logger.info("[LIFECYCLE] service=cp event=run_checkpoint_capture_summary runId={} "
+                            + "workspaceId={} roots={} captured={} failed={} skipped={} noChange={}",
+                    runId, workspaceId, roots.size(), captured, failed, skipped, noChange);
             return new CaptureOutcome(primaryPersisted, captured);
         } catch (Exception e) {
             logger.warn("[LIFECYCLE] service=cp event=run_checkpoint_capture_failed runId={} failureType={}",
@@ -307,7 +310,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
      * One root of one Run: capture, persist, and never throw upward so the caller's
      * loop can continue with the remaining roots.
      */
-    private boolean captureOneRoot(ChatRun run, String rootId, boolean abnormal) {
+    private RootCaptureOutcome captureOneRoot(ChatRun run, String rootId, boolean abnormal) {
         String runId = run.getId().toString();
         String workspaceId = run.getWorkspaceId();
         try {
@@ -322,7 +325,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
                 }
                 case INVALID_REQUEST -> {
                     persistDegraded(run, rootId, REASON_INVALID_REQUEST, result.reason());
-                    yield false;
+                    yield RootCaptureOutcome.FAILED;
                 }
                 case UNAVAILABLE -> {
                     String reason = result.reason();
@@ -330,13 +333,13 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
                             ? reason
                             : REASON_UNAVAILABLE;
                     persistDegraded(run, rootId, durable, reason);
-                    yield false;
+                    yield RootCaptureOutcome.FAILED;
                 }
                 default -> {
                     // Transport/404/unknown outcomes never propagate a capture reason,
                     // even if a proxy happens to echo an allowlisted token.
                     persistDegraded(run, rootId, REASON_UNAVAILABLE, result.reason());
-                    yield false;
+                    yield RootCaptureOutcome.FAILED;
                 }
             };
         } catch (Exception e) {
@@ -353,7 +356,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
                                 + "runId={} rootId={} failureType={}",
                         runId, rootId, persistError.getClass().getName());
             }
-            return false;
+            return RootCaptureOutcome.FAILED;
         }
     }
 
@@ -1250,17 +1253,17 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     }
 
     /** Persists a changed capture; no-change captures deliberately have no CP row. */
-    private boolean persistCaptured(ChatRun run, String rootId, RuntimeCheckpointClient.CaptureResult result, boolean abnormal) {
+    private RootCaptureOutcome persistCaptured(ChatRun run, String rootId, RuntimeCheckpointClient.CaptureResult result, boolean abnormal) {
         String runId = run.getId().toString();
         String workspaceId = run.getWorkspaceId();
         if (result.noChange()) {
             logger.info("[LIFECYCLE] service=cp event=run_checkpoint_capture_no_change "
-                            + "runId={} workspaceId={}", runId, workspaceId);
-            return false;
+                            + "runId={} workspaceId={} rootId={}", runId, workspaceId, rootId);
+            return RootCaptureOutcome.NO_CHANGE;
         }
         if (isBlank(result.sliceRef())) {
             persistDegraded(run, rootId, REASON_UNAVAILABLE, "missing_slice_ref");
-            return false;
+            return RootCaptureOutcome.FAILED;
         }
         Instant now = Instant.now();
         Instant capturedAt = parseInstant(result.capturedAt());
@@ -1291,13 +1294,13 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
         } catch (DataIntegrityViolationException e) {
             logger.info("[LIFECYCLE] service=cp event=run_checkpoint_capture_raced runId={} workspaceId={}",
                     runId, workspaceId);
-            return false;
+            return RootCaptureOutcome.SKIPPED;
         }
         logger.info("[LIFECYCLE] service=cp event=run_checkpoint_captured runId={} workspaceId={} state={} "
                         + "noChange={} changedFiles={}",
                 runId, workspaceId, state, result.noChange(), result.changedFiles().size());
         emitRunCheckpoint(row, null);
-        return true;
+        return RootCaptureOutcome.CAPTURED;
     }
 
     /** Records one failed capture as a degraded row; never overwrites a captured row. */

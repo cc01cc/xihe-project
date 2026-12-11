@@ -83,14 +83,26 @@ beforeEach(() => {
     setActivePinia(createPinia());
     vi.clearAllMocks();
     mockedApi.listWorkspaceCheckpoints.mockResolvedValue([]);
+    localStorage.clear();
+    sessionStorage.clear();
     localStorage.setItem("xihe-user", JSON.stringify({ id: "user-a", workspaceId: WORKSPACE_ID }));
-    localStorage.setItem(
+    sessionStorage.setItem(
         "xihe-workspace",
         JSON.stringify({ id: WORKSPACE_ID, name: "Workspace A" }),
     );
 });
 
 describe("RunCheckpointMarker", () => {
+    it("does not invent a snapshot when a successful run has no checkpoint record", () => {
+        const wrapper = mount(RunCheckpointMarker, {
+            props: { runId: RUN_ID, sessionId: SESSION_ID, runStatus: "succeeded" },
+            global: { plugins: [i18n] },
+        });
+        expect(wrapper.find('[data-testid="run-checkpoint-marker"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain("restore available");
+        expect(wrapper.text()).not.toContain("Snapshot #");
+    });
+
     it("renders a captured slice marker with restore entry", () => {
         useCheckpointStore().mergeEvent({
             runId: RUN_ID,

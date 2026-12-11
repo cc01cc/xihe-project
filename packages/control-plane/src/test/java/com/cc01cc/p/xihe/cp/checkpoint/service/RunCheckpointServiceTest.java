@@ -8,6 +8,10 @@ import com.cc01cc.p.xihe.cp.chat.SseEmitterManager;
 import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.checkpoint.repository.RunCheckpointRepository;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeCheckpointClient;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,9 +67,13 @@ class RunCheckpointServiceTest {
     private com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository workspaceRepository;
     private RunCheckpointService service;
     private final List<RunCheckpoint> rows = new CopyOnWriteArrayList<>();
+    private ListAppender<ILoggingEvent> captureLog;
 
     @BeforeEach
     void setUp() {
+        captureLog = new ListAppender<>();
+        captureLog.start();
+        ((Logger) LoggerFactory.getLogger(RunCheckpointService.class)).addAppender(captureLog);
         repository = mock(RunCheckpointRepository.class);
         client = mock(RuntimeCheckpointClient.class);
         chatRunRepository = mock(ChatRunRepository.class);
@@ -145,6 +153,14 @@ class RunCheckpointServiceTest {
     @AfterEach
     void tearDown() {
         service.shutdown();
+        ((Logger) LoggerFactory.getLogger(RunCheckpointService.class)).detachAppender(captureLog);
+        captureLog.stop();
+    }
+
+    private void assertCaptureSummary(String counts) {
+        assertTrue(captureLog.list.stream().map(ILoggingEvent::getFormattedMessage)
+                .anyMatch(message -> message.contains("event=run_checkpoint_capture_summary")
+                        && message.contains(counts)), "missing capture summary: " + counts);
     }
 
     private static boolean isCaptured(String state) {
@@ -388,7 +404,7 @@ class RunCheckpointServiceTest {
     }
 
     @Test
-    void noChangeCaptureWritesRowWithoutSliceRef() {
+    void noChangeCaptureDoesNotWriteRowOrCountAsFailure() {
         when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
                 .thenReturn(Optional.of(runWithStatus("succeeded")));
         when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
@@ -398,6 +414,30 @@ class RunCheckpointServiceTest {
 
         assertFalse(service.captureCheckpoint(RUN_ID));
         assertTrue(rows.isEmpty(), "a no-change capture must not create a slice row");
+        assertCaptureSummary("roots=1 captured=0 failed=0 skipped=0 noChange=1");
+    }
+
+    @Test
+    void captureSummaryDistinguishesMixedRootOutcomes() {
+        String captured = "77777777-7777-7777-7777-777777777777";
+        String failed = "88888888-8888-8888-8888-888888888888";
+        String skipped = "99999999-9999-9999-9999-999999999999";
+        when(chatRunRepository.findById(UUID.fromString(RUN_ID)))
+                .thenReturn(Optional.of(runWithStatus("succeeded", captured, failed, skipped)));
+        RunCheckpoint existing = seedCapturedRow();
+        existing.setRootId(skipped);
+        when(client.capture(WORKSPACE_ID, WORKING_ROOT_ID, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+                .thenReturn(new RuntimeCheckpointClient.CaptureResult(RuntimeCheckpointClient.Outcome.OK,
+                        RUN_ID, true, null, null, null, RunCheckpoint.STATE_CAPTURED,
+                        List.of(), List.of(), null, null));
+        when(client.capture(WORKSPACE_ID, captured, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+                .thenReturn(captureOk(SLICE_REF));
+        when(client.capture(WORKSPACE_ID, failed, RUN_ID, USER_ID, captureCallId(RUN_ID), false))
+                .thenThrow(new IllegalStateException("timeout"));
+
+        assertFalse(service.captureCheckpoint(RUN_ID), "secondary capture does not persist primary");
+        assertCaptureSummary("roots=4 captured=1 failed=1 skipped=1 noChange=1");
+        verify(client, never()).capture(eq(WORKSPACE_ID), eq(skipped), anyString(), any(), any(), anyBoolean());
     }
 
     @Test
@@ -410,6 +450,8 @@ class RunCheckpointServiceTest {
                         null, List.of(), List.of(), null, "git_unavailable"));
 
         assertFalse(service.captureCheckpoint(RUN_ID));
+
+        assertCaptureSummary("roots=1 captured=0 failed=1 skipped=0 noChange=0");
 
         assertEquals(1, rows.size());
         assertEquals(RunCheckpoint.STATE_DEGRADED, rows.get(0).getState());
