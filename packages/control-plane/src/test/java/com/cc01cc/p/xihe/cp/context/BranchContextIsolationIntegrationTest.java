@@ -3,6 +3,7 @@ package com.cc01cc.p.xihe.cp.context;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
+import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
@@ -23,6 +24,7 @@ import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.support.RunLeaseFixture;
 import com.cc01cc.p.xihe.cp.usage.UsageAggregator;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -95,8 +97,8 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
     private JdbcTemplate jdbcTemplate;
     @Autowired
     private ObjectMapper objectMapper;
-    @org.springframework.beans.factory.annotation.Value("${cp.agent-api-token:dev-token-not-secure}")
-    private String internalApiToken;
+    @Autowired
+    private AgentRunTokenService runTokens;
 
     private String userId;
     private String workspaceId;
@@ -403,10 +405,13 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
     @Test
     void internalSnapshotApiResolvesAndValidatesBranchSelector() throws Exception {
         Fixture fx = newFixture("iso-http");
+        ChatRun leaseRun = newChatRun(fx.sessionId, fx.branchB, "running");
+        String lease = leaseFor(leaseRun);
 
         // branchId selector (field-matrix §6): branch-filtered payload.
         ResponseEntity<String> byBranch = exchange(
-                "/internal/v1/context/" + fx.sessionId + "/snapshot?branchId=" + fx.branchA);
+                "/internal/v1/context/" + fx.sessionId + "/snapshot?branchId=" + fx.branchA,
+                lease);
         assertEquals(HttpStatus.OK, byBranch.getStatusCode());
         JsonNode payloadA = objectMapper.readTree(byBranch.getBody());
         assertEquals(fx.branchA, payloadA.path("branch_id").asText());
@@ -415,7 +420,8 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
 
         // runId selector: CP derives the same branch from the durable run.
         ResponseEntity<String> byRun = exchange(
-                "/internal/v1/context/" + fx.sessionId + "/snapshot?runId=" + fx.runBId);
+                "/internal/v1/context/" + fx.sessionId + "/snapshot?runId=" + leaseRun.getId(),
+                lease);
         assertEquals(HttpStatus.OK, byRun.getStatusCode());
         JsonNode payloadB = objectMapper.readTree(byRun.getBody());
         assertEquals(fx.branchB, payloadB.path("branch_id").asText());
@@ -425,22 +431,25 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
         // Both selectors must agree (409) — no silent precedence.
         ResponseEntity<String> mismatch = exchange(
                 "/internal/v1/context/" + fx.sessionId + "/snapshot?branchId=" + fx.branchA
-                        + "&runId=" + fx.runBId);
+                        + "&runId=" + leaseRun.getId(), lease);
         assertEquals(HttpStatus.CONFLICT, mismatch.getStatusCode());
 
         // Unknown/foreign branch fails closed (404), never the root snapshot.
         ResponseEntity<String> forged = exchange(
-                "/internal/v1/context/" + fx.sessionId + "/snapshot?branchId=" + UUID.randomUUID());
+                "/internal/v1/context/" + fx.sessionId + "/snapshot?branchId=" + UUID.randomUUID(),
+                lease);
         assertEquals(HttpStatus.NOT_FOUND, forged.getStatusCode());
     }
 
     @Test
     void internalCompactApiWritesOnlyTheRequestedBranch() throws Exception {
         Fixture fx = newFixture("iso-http-compact");
+        ChatRun leaseRun = newChatRun(fx.sessionId, fx.branchB, "running");
+        String lease = leaseFor(leaseRun);
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.set(HttpHeaders.AUTHORIZATION, "Bearer " + internalApiToken);
+        headers.setAll(RunLeaseFixture.headers(lease));
         Map<String, Object> body = new HashMap<>();
         body.put("branchId", fx.branchB);
 
@@ -550,7 +559,7 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
                 "branch-iso-" + UUID.randomUUID(), "a".repeat(64), "test-provider", "test-model",
                 "none", status);
         run.setBranchId(branchId);
-        return chatRunRepository.save(run);
+        return chatRunRepository.saveAndFlush(run);
     }
 
     private Message newMessage(String sessionId, MessageRole role, String runId) {
@@ -595,9 +604,13 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
     // helpers
     // ------------------------------------------------------------------
 
-    private ResponseEntity<String> exchange(String path) {
+    private String leaseFor(ChatRun run) {
+        return RunLeaseFixture.issue(runTokens, run);
+    }
+
+    private ResponseEntity<String> exchange(String path, String lease) {
         HttpHeaders headers = new HttpHeaders();
-        headers.set(HttpHeaders.AUTHORIZATION, "Bearer " + internalApiToken);
+        headers.setAll(RunLeaseFixture.headers(lease));
         return restClient.exchange(url(path), HttpMethod.GET, new HttpEntity<>(headers), String.class);
     }
 

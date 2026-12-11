@@ -30,6 +30,7 @@ import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -68,8 +69,8 @@ class AuditReadIntegrationTest extends AbstractReusableIntegrationTest {
     @Autowired
     private WorkspaceFixture workspaceFixture;
 
-    /** /internal/v1 only accepts the service Bearer (SecurityConfig hasRole INTERNAL_SERVICE). */
-    private static final String SERVICE_TOKEN = "dev-token-not-secure";
+    @Value("${cp.agent-api-token:}")
+    private String serviceToken;
 
     private static final int FIXTURE_ENTRIES = 9;
 
@@ -480,7 +481,7 @@ class AuditReadIntegrationTest extends AbstractReusableIntegrationTest {
     @Test
     void internalTierWidensReferencesButNeverRawArguments() {
         ResponseEntity<Map> detail = get(
-                "/internal/v1/audit/entries/mcp_invocation/" + settledInvocationId, SERVICE_TOKEN);
+                "/internal/v1/audit/entries/mcp_invocation/" + settledInvocationId, serviceToken);
         assertEquals(HttpStatus.OK, detail.getStatusCode());
         Map<String, Object> body = detail.getBody();
         @SuppressWarnings("unchecked")
@@ -502,7 +503,7 @@ class AuditReadIntegrationTest extends AbstractReusableIntegrationTest {
 
         // chat_run internal detail carries the chat idempotency key; user detail must not
         ResponseEntity<Map> internalChat =
-                get("/internal/v1/audit/entries/chat_run/" + chatRunId, SERVICE_TOKEN);
+                get("/internal/v1/audit/entries/chat_run/" + chatRunId, serviceToken);
         assertEquals(HttpStatus.OK, internalChat.getStatusCode());
         @SuppressWarnings("unchecked")
         Map<String, Object> chatEntry =

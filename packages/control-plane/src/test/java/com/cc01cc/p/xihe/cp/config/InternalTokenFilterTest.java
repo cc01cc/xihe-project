@@ -106,6 +106,26 @@ class InternalTokenFilterTest {
     }
 
     @Test
+    void agentServiceTokenReachesInternalAuditDetail() throws Exception {
+        var request = mock(HttpServletRequest.class);
+        var response = mock(HttpServletResponse.class);
+        var chain = mock(FilterChain.class);
+        when(request.getHeader("Authorization")).thenReturn("Bearer test-agent-api-token");
+        when(request.getMethod()).thenReturn("GET");
+        when(request.getRequestURI()).thenReturn(
+                "/internal/v1/audit/entries/chat_run/00000000-0000-0000-0000-000000000001");
+
+        filter.doFilterInternal(request, response, chain);
+
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        assertNotNull(auth);
+        assertEquals("agent-service", auth.getPrincipal());
+        assertTrue(auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("cap:agent_service")));
+        verify(chain).doFilter(request, response);
+    }
+
+    @Test
     void agentServiceTokenOutsideItsWhitelistIsForbidden() throws Exception {
         var request = mock(HttpServletRequest.class);
         var response = mock(HttpServletResponse.class);

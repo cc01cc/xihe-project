@@ -49,7 +49,7 @@ class WorkspaceSupportOutboundClientTest {
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(requestTo("http://runtime/internal/v1/runtime/workspaces/delete"))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(header("Authorization", "Bearer service-secret"))
+                .andExpect(header("X-Runtime-Inbound-Token", "service-secret"))
                 .andExpect(content().json(
                         "{\"workspaceId\":\"ws-1\",\"storageRef\":\"storage-1\"}", true))
                 .andRespond(withSuccess(
@@ -84,7 +84,7 @@ class WorkspaceSupportOutboundClientTest {
         server.expect(requestTo(
                         "http://runtime/internal/v1/runtime/capabilities/direct-attach/probe"))
                 .andExpect(method(HttpMethod.POST))
-                .andExpect(header("Authorization", "Bearer service-secret"))
+                .andExpect(header("X-Runtime-Inbound-Token", "service-secret"))
                 .andExpect(content().json(
                         "{\"storageMode\":\"direct_attach\",\"hostPath\":\"/host/ws\","
                                 + "\"executionMode\":\"windows-host\"}", true))

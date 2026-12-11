@@ -48,6 +48,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -127,6 +128,12 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
 
     @Autowired
     private com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository chatRunRepository;
+
+    @Value("${cp.agent-api-token:}")
+    private String agentApiToken;
+
+    @Value("${cp.runtime-inbound-token:}")
+    private String runtimeInboundToken;
 
     private String token;
     private String userId;
@@ -208,7 +215,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
         }
 
         wireMock.verify(postRequestedFor(urlEqualTo("/internal/v1/agent/chat"))
-                .withHeader("Authorization", containing("Bearer dev-token-not-secure"))
+                .withHeader("Authorization", equalTo("Bearer " + agentApiToken))
                 .withHeader("Content-Type", containing("application/json"))
                 .withRequestBody(matchingJsonPath("$.sessionId"))
                 .withRequestBody(matchingJsonPath("$.content"))
@@ -314,7 +321,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
         assertFalse(forwarded.contains("agentPrincipalId"));
         assertFalse(forwarded.contains("agent_permissions_snapshot"));
         wireMock.verify(postRequestedFor(urlPathMatching("/internal/v1/runtime/workspaces/.*/files/list"))
-                .withHeader("Authorization", equalTo("Bearer dev-token-not-secure")));
+                .withHeader("X-Runtime-Inbound-Token", equalTo(runtimeInboundToken)));
     }
 
     @Test
@@ -352,7 +359,7 @@ class AgentChatIntegrationTest extends AbstractWireMockPgTest {
             Thread.currentThread().interrupt();
         }
         wireMock.verify(postRequestedFor(urlEqualTo("/internal/v1/agent/chat"))
-                .withHeader("Authorization", containing("Bearer dev-token-not-secure"))
+                .withHeader("Authorization", equalTo("Bearer " + agentApiToken))
                 .withRequestBody(matchingJsonPath("$.stream", equalTo("true")))
                 .withRequestBody(matchingJsonPath("$.runId")));
     }

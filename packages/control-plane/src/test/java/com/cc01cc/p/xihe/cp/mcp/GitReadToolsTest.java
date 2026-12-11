@@ -166,6 +166,8 @@ class GitReadToolsTest {
                         false));
         // Unreachable by default: any accidental Runtime forward fails fast instead of hanging.
         ReflectionTestUtils.setField(controller, "runtimeBaseUrl", "http://127.0.0.1:1");
+        ReflectionTestUtils.setField(controller, "runtimeInboundToken",
+                "test-runtime-inbound-token");
 
         // Route seeds: the tool map already claims the three names, so tools/call dispatches as
         // CP-owned without a Runtime catalog probe (the same seeding skill_read uses).

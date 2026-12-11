@@ -188,16 +188,16 @@ class WorkspaceIsolationTest {
     }
 
     @Test
-    void registeredUserTokenHasDefaultWorkspace() throws Exception {
+    void registeredUserTokenHasUserLevelClaimAndDefaultWorkspace() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String email = "token-null-ws-" + suffix + "@test.com";
         AuthResponse response = registerAndExtractAuth(email, TestDataFactory.PASSWORD, "Token Test");
         assertNotNull(response.getAccessToken());
         assertTrue(TestDataFactory.tokenProvider().validateToken(response.getAccessToken()));
-        // PLAN-0559: new access tokens are user-level. PLAN-0614 blank start: registration no longer
-        // creates a workspace either, so the response carries no workspace id at all.
+        // PLAN-0559: new access tokens stay user-level even though registration now provisions a
+        // lightweight default workspace and reports its id in the response.
         assertNull(TestDataFactory.tokenProvider().getWorkspaceIdFromToken(response.getAccessToken()));
-        assertNull(response.getWorkspaceId(), "register never provisions a workspace (PLAN-0614 I1)");
+        assertNotNull(response.getWorkspaceId(), "registration provisions a lightweight default workspace");
     }
 
     @Test

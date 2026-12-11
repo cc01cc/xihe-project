@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>Three credentials exist and they are deliberately not interchangeable:</p>
  * <ul>
  *   <li>Runtime service token → only the enumerated infrastructure callbacks;</li>
- *   <li>Agent API token → only {@code GET /internal/v1/config/effective/{domain}};</li>
+ *   <li>Agent API token → exact read-only config and audit diagnostics;</li>
  *   <li>run Lease → the run-scoped business surface ({@code spawn}, {@code context},
  *       {@code llm}, {@code queries}, {@code /api/v1/mcp}, ...).</li>
  * </ul>
@@ -43,10 +43,12 @@ class InternalCredentialDirectionMatrixTest {
     }
 
     @Test
-    void agentTokenIsAcceptedOnlyOnEffectiveConfig() {
+    void agentTokenIsAcceptedOnlyOnItsExactReadSurface() {
         AgentServiceEndpointMatcher matcher = new AgentServiceEndpointMatcher();
 
         assertTrue(matcher.matches("GET", "/internal/v1/config/effective/model-config"));
+        assertTrue(matcher.matches("GET",
+                "/internal/v1/audit/entries/chat_run/00000000-0000-0000-0000-000000000001"));
 
         // Agent-named business routes are run-scoped, not the connection-scoped Agent token.
         assertFalse(matcher.matches("GET", "/internal/v1/agent/summarize"));
@@ -54,6 +56,7 @@ class InternalCredentialDirectionMatrixTest {
         assertFalse(matcher.matches("POST", "/internal/v1/agent/checkpoints"));
         // The Runtime-token surface is not an Agent-token surface either.
         assertFalse(matcher.matches("POST", "/internal/v1/runtime/heartbeat"));
+        assertFalse(matcher.matches("GET", "/internal/v1/audit/entries"));
     }
 
     @Test

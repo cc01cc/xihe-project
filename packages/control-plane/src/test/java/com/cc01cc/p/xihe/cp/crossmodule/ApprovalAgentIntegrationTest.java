@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -37,6 +38,7 @@ import java.util.UUID;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -62,6 +64,9 @@ class ApprovalAgentIntegrationTest extends AbstractWireMockTest {
 
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
+
+    @Value("${cp.agent-api-token:}")
+    private String agentApiToken;
 
     private String token;
     private String userId;
@@ -155,7 +160,7 @@ class ApprovalAgentIntegrationTest extends AbstractWireMockTest {
         org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5))
                 .untilAsserted(() -> wireMock.verify(
                         postRequestedFor(urlEqualTo("/internal/v1/agent/approval/respond"))
-                                .withHeader("Authorization", containing("Bearer dev-token-not-secure"))
+                                .withHeader("Authorization", equalTo("Bearer " + agentApiToken))
                                 .withHeader("Content-Type", containing("application/json"))
                                 .withRequestBody(equalToJson("{\"requestId\":\"" + requestId
                                         + "\",\"approved\":true,\"decision\":\"once\"}"))));

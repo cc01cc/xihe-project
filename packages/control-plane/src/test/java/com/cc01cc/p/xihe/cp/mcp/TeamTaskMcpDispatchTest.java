@@ -150,6 +150,8 @@ class TeamTaskMcpDispatchTest {
                                 com.cc01cc.p.xihe.cp.plugin.PluginRunCatalogSnapshotService.class),
                         false));
         ReflectionTestUtils.setField(controller, "runtimeBaseUrl", "http://localhost:9091");
+        ReflectionTestUtils.setField(controller, "runtimeInboundToken",
+                "test-runtime-inbound-token");
 
         // Route seeds: the tool map already knows the four names, so no Runtime probe is attempted
         // on the tools/call path (the tools/list test spins its own stub).

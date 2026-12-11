@@ -5,6 +5,7 @@ import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
+import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.context.service.EventStoreService;
@@ -19,6 +20,7 @@ import com.cc01cc.p.xihe.cp.chat.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.chat.repository.SessionBranchRepository;
 import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.support.RunLeaseFixture;
 import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -75,8 +77,8 @@ class BranchPathServiceIntegrationTest extends AbstractReusableIntegrationTest {
     private WorkspaceRepository workspaceRepository;
     @Autowired
     private JdbcTemplate jdbcTemplate;
-    @org.springframework.beans.factory.annotation.Value("${cp.agent-api-token:dev-token-not-secure}")
-    private String internalApiToken;
+    @Autowired
+    private AgentRunTokenService runTokens;
 
     private String userId;
     private String workspaceId;
@@ -301,7 +303,9 @@ class BranchPathServiceIntegrationTest extends AbstractReusableIntegrationTest {
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.set(HttpHeaders.AUTHORIZATION, "Bearer " + internalApiToken);
+        ChatRun run = RunLeaseFixture.ensureRun(chatRunRepository, sessionRepository,
+                sessionParticipantService, sessionId, userId, workspaceId);
+        headers.setAll(RunLeaseFixture.headers(RunLeaseFixture.issue(runTokens, run)));
         Map<String, Object> body = new HashMap<>();
         body.put("type", "prompt.admitted");
         body.put("payload", Map.of("message", Map.of("role", "human", "content", "hi")));

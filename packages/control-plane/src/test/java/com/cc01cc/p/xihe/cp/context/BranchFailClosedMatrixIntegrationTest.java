@@ -3,6 +3,7 @@ package com.cc01cc.p.xihe.cp.context;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
+import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
@@ -22,6 +23,7 @@ import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.support.RunLeaseFixture;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
@@ -91,8 +93,8 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
     private ObjectMapper objectMapper;
     @PersistenceContext
     private EntityManager entityManager;
-    @org.springframework.beans.factory.annotation.Value("${cp.agent-api-token:dev-token-not-secure}")
-    private String internalApiToken;
+    @Autowired
+    private AgentRunTokenService runTokens;
 
     private String userId;
     private String workspaceId;
@@ -118,36 +120,44 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
     @Test
     void snapshotSelectorMatrixFailsClosedWithoutSideEffects() throws Exception {
         Fixture fx = newFixture("fc-snapshot");
+        ChatRun leaseRun = ensureLeaseRun(fx.sessionId);
+        String lease = RunLeaseFixture.issue(runTokens, leaseRun);
         long eventsBefore = eventCount(fx.sessionId);
         long projectionsBefore = projectionCount(fx.sessionId);
 
         // Unknown + malformed branch → 404 BRANCH_NOT_FOUND (never a root fallback).
-        assertProblem(getSnapshot(fx.sessionId, "?branchId=" + UUID.randomUUID()),
+        assertProblem(getSnapshot(fx.sessionId, "?branchId=" + UUID.randomUUID(), lease),
                 HttpStatus.NOT_FOUND, "BRANCH_NOT_FOUND");
-        assertProblem(getSnapshot(fx.sessionId, "?branchId=not-a-uuid"),
+        assertProblem(getSnapshot(fx.sessionId, "?branchId=not-a-uuid", lease),
                 HttpStatus.NOT_FOUND, "BRANCH_NOT_FOUND");
 
         // Branch of another Session → 404 BRANCH_CROSS_SESSION (existence only, no data).
-        assertProblem(getSnapshot(fx.sessionId, "?branchId=" + fx.otherRootBranchId),
+        assertProblem(getSnapshot(fx.sessionId, "?branchId=" + fx.otherRootBranchId, lease),
                 HttpStatus.NOT_FOUND, "BRANCH_CROSS_SESSION");
 
-        // Unknown Run vs cross-Session Run → the SAME code: no existence leak.
-        JsonNode unknownRun = assertProblem(getSnapshot(fx.sessionId, "?runId=" + UUID.randomUUID()),
-                HttpStatus.NOT_FOUND, "RUN_NOT_FOUND");
-        JsonNode foreignRun = assertProblem(getSnapshot(fx.sessionId, "?runId=" + fx.otherRunId),
-                HttpStatus.NOT_FOUND, "RUN_NOT_FOUND");
+        // A run id outside the Lease is stopped before the controller. Both an
+        // unknown id and a foreign Run get the same lease-scope denial.
+        JsonNode unknownRun = assertProblem(
+                getSnapshot(fx.sessionId, "?runId=" + UUID.randomUUID(), lease),
+                HttpStatus.FORBIDDEN, "RUN_LEASE_SCOPE_DENIED");
+        JsonNode foreignRun = assertProblem(
+                getSnapshot(fx.sessionId, "?runId=" + fx.otherRunId, lease),
+                HttpStatus.FORBIDDEN, "RUN_LEASE_SCOPE_DENIED");
         assertEquals(code(unknownRun), code(foreignRun),
                 "an unknown Run and another Session's Run must be indistinguishable");
 
         // branchId/runId disagreement → 409 BRANCH_RUN_MISMATCH (no silent precedence).
-        assertProblem(getSnapshot(fx.sessionId, "?branchId=" + fx.branchA + "&runId=" + fx.rootRunId),
+        assertProblem(getSnapshot(fx.sessionId,
+                        "?branchId=" + fx.branchA + "&runId=" + leaseRun.getId(), lease),
                 HttpStatus.CONFLICT, "BRANCH_RUN_MISMATCH");
 
-        // Unknown Session on the internal face → 403 FORBIDDEN, no Session detail.
+        // An unknown Session contradicts the Lease's session and is refused there,
+        // without revealing whether the Session exists.
         ResponseEntity<String> unknownSession = getSnapshot(
-                UUID.randomUUID().toString(), "?branchId=" + UUID.randomUUID());
+                UUID.randomUUID().toString(), "?branchId=" + UUID.randomUUID(), lease);
         assertEquals(HttpStatus.FORBIDDEN, unknownSession.getStatusCode());
-        assertEquals("FORBIDDEN", code(objectMapper.readTree(unknownSession.getBody())));
+        assertEquals("RUN_LEASE_SCOPE_DENIED",
+                code(objectMapper.readTree(unknownSession.getBody())));
 
         // Zero side effects for the whole matrix.
         assertEquals(eventsBefore, eventCount(fx.sessionId),
@@ -165,6 +175,7 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
     @Test
     void internalAppendInjectionAndCorrelationMatrixFailsClosed() throws Exception {
         Fixture fx = newFixture("fc-append");
+        String lease = leaseFor(fx.sessionId);
         long eventsBefore = eventCount(fx.sessionId);
         long otherEventsBefore = eventCount(fx.otherSessionId);
 
@@ -173,7 +184,8 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
         branchOverride.put("type", "prompt.admitted");
         branchOverride.put("payload", Map.of("message", Map.of("role", "human", "content", "x")));
         branchOverride.put("branch_id", UUID.randomUUID().toString());
-        assertProblem(postEvent(fx.sessionId, branchOverride), HttpStatus.BAD_REQUEST, "INVALID_REQUEST");
+        assertProblem(postEvent(fx.sessionId, branchOverride, lease),
+                HttpStatus.BAD_REQUEST, "INVALID_REQUEST");
 
         // session_id/workspace_id injection is never read: the row lands on the
         // addressed Session with THAT Session's Workspace.
@@ -182,7 +194,7 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
         identityOverride.put("payload", Map.of("branch", "main", "head", "h", "is_repository", true));
         identityOverride.put("session_id", fx.otherSessionId);
         identityOverride.put("workspace_id", UUID.randomUUID().toString());
-        ResponseEntity<String> injected = postEvent(fx.sessionId, identityOverride);
+        ResponseEntity<String> injected = postEvent(fx.sessionId, identityOverride, lease);
         assertEquals(HttpStatus.OK, injected.getStatusCode(),
                 "un-read identity fields must not turn a valid append into an error");
         assertEquals(eventsBefore + 1, eventCount(fx.sessionId),
@@ -200,14 +212,16 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
         unknownCorrelation.put("type", "assistant.responded");
         unknownCorrelation.put("payload", Map.of("message", Map.of("role", "ai", "content", "x")));
         unknownCorrelation.put("correlation_id", UUID.randomUUID().toString());
-        assertProblem(postEvent(fx.sessionId, unknownCorrelation), HttpStatus.NOT_FOUND, "RUN_NOT_FOUND");
+        assertProblem(postEvent(fx.sessionId, unknownCorrelation, lease),
+                HttpStatus.NOT_FOUND, "RUN_NOT_FOUND");
 
         // Cross-Session correlation → the SAME code, zero rows.
         Map<String, Object> foreignCorrelation = new HashMap<>();
         foreignCorrelation.put("type", "assistant.responded");
         foreignCorrelation.put("payload", Map.of("message", Map.of("role", "ai", "content", "x")));
         foreignCorrelation.put("correlation_id", fx.otherRunId);
-        assertProblem(postEvent(fx.sessionId, foreignCorrelation), HttpStatus.NOT_FOUND, "RUN_NOT_FOUND");
+        assertProblem(postEvent(fx.sessionId, foreignCorrelation, lease),
+                HttpStatus.NOT_FOUND, "RUN_NOT_FOUND");
 
         // Batch with one bad correlation → the WHOLE batch is rejected, zero rows.
         Map<String, Object> good = new HashMap<>();
@@ -218,7 +232,7 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
         bad.put("type", "assistant.responded");
         bad.put("payload", Map.of("message", Map.of("role", "ai", "content", "batch-bad")));
         bad.put("correlation_id", UUID.randomUUID().toString());
-        HttpHeaders headers = internalHeaders();
+        HttpHeaders headers = internalHeaders(lease);
         ResponseEntity<String> batch = restClient.exchange(
                 url("/internal/v1/context/" + fx.sessionId + "/events/batch"),
                 HttpMethod.POST, new HttpEntity<>(List.of(good, bad), headers), String.class);
@@ -238,12 +252,13 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
     @Test
     void unregisteredEventTypeFailsClosedOnSingleAndBatch() throws Exception {
         Fixture fx = newFixture("fc-taxonomy");
+        String lease = leaseFor(fx.sessionId);
         long eventsBefore = eventCount(fx.sessionId);
 
         Map<String, Object> unknown = new HashMap<>();
         unknown.put("type", "legacy.test");
         unknown.put("payload", Map.of("message", Map.of("role", "human", "content", "x")));
-        assertProblem(postEvent(fx.sessionId, unknown), HttpStatus.BAD_REQUEST,
+        assertProblem(postEvent(fx.sessionId, unknown, lease), HttpStatus.BAD_REQUEST,
                 "INVALID_EVENT_TYPE");
         assertEquals(eventsBefore, eventCount(fx.sessionId),
                 "the rejected unregistered append must write zero rows");
@@ -251,7 +266,7 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
         Map<String, Object> prefixed = new HashMap<>();
         prefixed.put("type", "taskplan.created");
         prefixed.put("payload", Map.of("steps", java.util.List.of("s1")));
-        ResponseEntity<String> accepted = postEvent(fx.sessionId, prefixed);
+        ResponseEntity<String> accepted = postEvent(fx.sessionId, prefixed, lease);
         assertEquals(HttpStatus.OK, accepted.getStatusCode(),
                 "a registered prefix family must still be accepted");
         assertEquals(eventsBefore + 1, eventCount(fx.sessionId),
@@ -263,7 +278,7 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
         Map<String, Object> bad = new HashMap<>();
         bad.put("type", "legacy.test");
         bad.put("payload", Map.of("message", Map.of("role", "human", "content", "batch-bad")));
-        HttpHeaders headers = internalHeaders();
+        HttpHeaders headers = internalHeaders(lease);
         ResponseEntity<String> batch = restClient.exchange(
                 url("/internal/v1/context/" + fx.sessionId + "/events/batch"),
                 HttpMethod.POST, new HttpEntity<>(List.of(good, bad), headers), String.class);
@@ -641,23 +656,33 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
                 otherRun.getId().toString(), otherMessage.getId().toString());
     }
 
-    private HttpHeaders internalHeaders() {
+    private ChatRun ensureLeaseRun(String sessionId) {
+        return RunLeaseFixture.ensureRun(chatRunRepository, sessionRepository,
+                sessionParticipantService, sessionId, userId, workspaceId);
+    }
+
+    private String leaseFor(String sessionId) {
+        return RunLeaseFixture.issue(runTokens, ensureLeaseRun(sessionId));
+    }
+
+    private HttpHeaders internalHeaders(String lease) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.set(HttpHeaders.AUTHORIZATION, "Bearer " + internalApiToken);
+        headers.setAll(RunLeaseFixture.headers(lease));
         return headers;
     }
 
-    private ResponseEntity<String> getSnapshot(String sessionId, String query) {
+    private ResponseEntity<String> getSnapshot(String sessionId, String query, String lease) {
         return restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/snapshot" + query),
-                HttpMethod.GET, new HttpEntity<>(internalHeaders()), String.class);
+                HttpMethod.GET, new HttpEntity<>(internalHeaders(lease)), String.class);
     }
 
-    private ResponseEntity<String> postEvent(String sessionId, Map<String, Object> body) {
+    private ResponseEntity<String> postEvent(String sessionId, Map<String, Object> body,
+                                             String lease) {
         return restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/events"),
-                HttpMethod.POST, new HttpEntity<>(body, internalHeaders()), String.class);
+                HttpMethod.POST, new HttpEntity<>(body, internalHeaders(lease)), String.class);
     }
 
     private JsonNode assertProblem(ResponseEntity<String> response,

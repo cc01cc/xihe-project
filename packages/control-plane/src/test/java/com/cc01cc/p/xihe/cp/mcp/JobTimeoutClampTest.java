@@ -134,6 +134,8 @@ class JobTimeoutClampTest {
                         false)
         );
         ReflectionTestUtils.setField(controller, "runtimeBaseUrl", "http://localhost:9091");
+        ReflectionTestUtils.setField(controller, "runtimeInboundToken",
+                "test-runtime-inbound-token");
 
         when(policyEngine.loadContext(any(), any(), any())).thenReturn(PolicyContext.EMPTY);
         when(policyEngine.allowsByGrant(any(PolicyContext.class), anyString(), anyString(), anyString(),
@@ -532,6 +534,7 @@ class JobTimeoutClampTest {
     private ResponseEntity<String> dispatch(String body) {
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Chat-Run-Id", TEST_WS_UUID);
+        headers.set("x-xh-run-lease", "xhlease.v1.test.payload");
         return ReflectionTestUtils.invokeMethod(
                 controller, "handleToolsCall", TEST_WS_UUID, body, headers, "sess-1",
                 accessContext(TEST_WS_UUID, "u-1"));

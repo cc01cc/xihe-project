@@ -39,6 +39,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.annotation.DirtiesContext;
@@ -92,6 +93,9 @@ class OAuthBrokerIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Value("${cp.runtime-service-token:}")
+    private String runtimeServiceToken;
 
     private ProviderStub provider;
     private String userId;
@@ -148,7 +152,7 @@ class OAuthBrokerIntegrationTest {
     private RawResponse postTokenHttp(Map<String, String> body) throws Exception {
         java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder(
                         java.net.URI.create("http://localhost:" + port + "/internal/v1/oauth/token"))
-                .header("Authorization", "Bearer dev-token-not-secure")
+                .header("Authorization", "Bearer " + runtimeServiceToken)
                 .header("Content-Type", "application/json")
                 .POST(java.net.http.HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
                 .build();

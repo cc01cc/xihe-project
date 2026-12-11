@@ -3,6 +3,7 @@ package com.cc01cc.p.xihe.cp.context;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
+import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.context.repository.ContextProjectionRepository;
@@ -22,6 +23,7 @@ import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
 import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
+import com.cc01cc.p.xihe.cp.support.RunLeaseFixture;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -95,8 +97,8 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
     private JdbcTemplate jdbcTemplate;
     @Autowired
     private ObjectMapper objectMapper;
-    @org.springframework.beans.factory.annotation.Value("${cp.agent-api-token:dev-token-not-secure}")
-    private String internalApiToken;
+    @Autowired
+    private AgentRunTokenService runTokens;
 
     private String userId;
     private String workspaceId;
@@ -228,10 +230,11 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
                 Map.of("message", Map.of("role", "human", "content", "cc-projection-prompt")),
                 null, rootId);
         long eventsBefore = eventCount(sessionId);
+        String lease = leaseFor(sessionId);
 
         List<String> bodies = runConcurrently(THREADS, () -> {
             ResponseEntity<String> response = exchange(
-                    "/internal/v1/context/" + sessionId + "/snapshot?branchId=" + rootId);
+                    "/internal/v1/context/" + sessionId + "/snapshot?branchId=" + rootId, lease);
             assertEquals(HttpStatus.OK, response.getStatusCode(),
                     "concurrent snapshot reads must not surface a server error");
             return response.getBody();
@@ -411,9 +414,15 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
         return sessionBranchRepository.save(branch).getId().toString();
     }
 
-    private ResponseEntity<String> exchange(String path) {
+    private String leaseFor(String sessionId) {
+        ChatRun run = RunLeaseFixture.ensureRun(chatRunRepository, sessionRepository,
+                sessionParticipantService, sessionId, userId, workspaceId);
+        return RunLeaseFixture.issue(runTokens, run);
+    }
+
+    private ResponseEntity<String> exchange(String path, String lease) {
         HttpHeaders headers = new HttpHeaders();
-        headers.set(HttpHeaders.AUTHORIZATION, "Bearer " + internalApiToken);
+        headers.setAll(RunLeaseFixture.headers(lease));
         return restClient.exchange(url(path), HttpMethod.GET, new HttpEntity<>(headers), String.class);
     }
 

@@ -36,6 +36,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -91,6 +92,9 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @Value("${cp.runtime-service-token:}")
+    private String runtimeServiceToken;
 
     private ProviderStub provider;
     private String userId;
@@ -190,7 +194,7 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
         credential("refresh-1");
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth("dev-token-not-secure");
+        headers.setBearerAuth(runtimeServiceToken);
         Map<String, String> body = Map.of(
                 "userId", userId, "workspaceId", workspaceId, "serverId", serverId, "scope", SCOPE);
 

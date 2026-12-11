@@ -20,7 +20,7 @@ import java.util.UUID;
  * GET /internal/v1/audit/entries/{type}/{id}
  * </pre>
  *
- * <p>Authenticated as INTERNAL_SERVICE by SecurityConfig. The projection is
+ * <p>Authenticated by the connection-scoped Agent service credential. The projection is
  * {@link AuditViews#toInternalEntry} (user tier + identity/correlation keys) and
  * still never carries prompt content, credentials or raw arguments — the internal
  * tier widens references, not data.</p>

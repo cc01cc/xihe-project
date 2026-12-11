@@ -3,6 +3,11 @@ package com.cc01cc.p.xihe.cp.workspace;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
+import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
+import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
+import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.policy.entity.GrantPreset;
 import com.cc01cc.p.xihe.cp.policy.entity.GrantPresetBinding;
 import com.cc01cc.p.xihe.cp.policy.entity.GrantPresetAtom;
@@ -33,6 +38,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.DefaultResponseErrorHandler;
+import com.cc01cc.p.xihe.cp.support.RunLeaseFixture;
 import com.cc01cc.p.xihe.cp.support.TestRestClient;
 
 import java.io.IOException;
@@ -46,12 +52,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * V11 / design #13 (PLAN-0407 G2 Q4): an Agent-side caller only holds the internal service
- * bearer ({@code cp.agent-api-token} = {@code dev-token-not-secure}). The public
- * {@code PATCH /api/v1/workspaces/{id}/execution-mode} route is guarded by
- * {@code hasAnyRole('USER', 'ADMIN')}, so that credential must be rejected with 403 and the
- * workspace row's {@code executionMode} must stay untouched — the bare-execution choice is a
- * human decision, not an Agent capability.
+ * V11 / design #13 (PLAN-0407 G2 Q4): an Agent-side caller presents a run Lease, not a
+ * human JWT. The public {@code PATCH /api/v1/workspaces/{id}/execution-mode} route is
+ * outside every run-scoped surface, so the Lease must be rejected with 403 and the
+ * workspace row's {@code executionMode} must stay untouched — the bare-execution choice
+ * is a human decision, not an Agent capability.
  *
  * <p>The positive control proves the rejection is caused by the credential, not by a broken
  * route: the workspace owner's own JWT performs a real switch (the direct-attach capability probe
@@ -79,8 +84,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * (service level: {@code admin=true} opens it for a non-owner member, {@code admin=false} keeps 404).</p>
  */
 class ExecutionModeAuthorityTest extends AbstractIntegrationTest {
-
-    private static final String INTERNAL_SERVICE_TOKEN = "dev-token-not-secure";
 
     /** The host path only has to be lexically absolute; the switch below never touches the disk. */
     private static final String HOST_PATH = "C:\\work\\execution-mode-test";
@@ -139,8 +142,18 @@ class ExecutionModeAuthorityTest extends AbstractIntegrationTest {
     @Autowired
     private AuthzContext authzContext;
 
+    @Autowired
+    private AgentRunTokenService runTokens;
+
+    @Autowired
+    private SessionRepository sessionRepository;
+
+    @Autowired
+    private ChatRunRepository chatRunRepository;
+
     private String workspaceId;
     private String userToken;
+    private String agentLease;
     private TestRestClient patchClient;
 
     @BeforeEach
@@ -163,8 +176,15 @@ class ExecutionModeAuthorityTest extends AbstractIntegrationTest {
         assertNotNull(registration.getBody());
         userToken = (String) registration.getBody().get("accessToken");
         java.util.Map<?, ?> user = (java.util.Map<?, ?>) registration.getBody().get("user");
-        workspaceId = createWorkspaceViaApi((String) user.get("id"));
+        String ownerId = (String) user.get("id");
+        workspaceId = createWorkspaceViaApi(ownerId);
         assertNotNull(workspaceId, "PLAN-0614: the fixture creates the workspace explicitly");
+        Session session = new Session(workspaceId, ownerId, "execution-mode-agent");
+        session.setId(UUID.randomUUID());
+        sessionRepository.saveAndFlush(session);
+        ChatRun run = RunLeaseFixture.ensureRun(chatRunRepository, sessionRepository,
+                sessionParticipantService, session.getId().toString(), ownerId, workspaceId);
+        agentLease = RunLeaseFixture.issue(runTokens, run);
     }
 
     /**
@@ -181,22 +201,22 @@ class ExecutionModeAuthorityTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void internalServiceBearerIsRejectedAndExecutionModeStaysUnchanged() {
+    void runLeaseIsRejectedAndExecutionModeStaysUnchanged() {
         assertEquals("windows-host", workspaceRow().getExecutionMode(),
                 "fixture sanity: a fresh workspace starts on the direct_attach execution mode");
 
-        ResponseEntity<Map> rejected = exchangeExecutionMode(INTERNAL_SERVICE_TOKEN, "windows-host");
+        ResponseEntity<Map> rejected = exchangeExecutionModeAsLease(agentLease, "windows-host");
 
         assertEquals(HttpStatus.FORBIDDEN, rejected.getStatusCode(),
-                "the service bearer carries only cap:internal_service, never USER/ADMIN");
+                "a run Lease is outside the public workspace surface");
         assertNotNull(rejected.getBody());
-        assertEquals("FORBIDDEN", rejected.getBody().get("code"));
+        assertEquals("RUN_LEASE_SCOPE_DENIED", rejected.getBody().get("code"));
         assertEquals("windows-host", workspaceRow().getExecutionMode(),
                 "a rejected Agent-side PATCH must leave executionMode exactly as it was");
     }
 
     @Test
-    void ownerSwitchesToBareHostAndServiceBearerCannotChangeItBack() {
+    void ownerSwitchesToBareHostAndRunLeaseCannotChangeItBack() {
         Workspace workspace = workspaceRow();
         workspace.setStorageMode("direct_attach");
         workspace.setHostPath(HOST_PATH);
@@ -210,7 +230,7 @@ class ExecutionModeAuthorityTest extends AbstractIntegrationTest {
         assertEquals("windows-host", workspaceRow().getExecutionMode(),
                 "the human owner activates the bare carrier through their own credential");
 
-        ResponseEntity<Map> rejected = exchangeExecutionMode(INTERNAL_SERVICE_TOKEN, "docker");
+        ResponseEntity<Map> rejected = exchangeExecutionModeAsLease(agentLease, "docker");
 
         assertEquals(HttpStatus.FORBIDDEN, rejected.getStatusCode(),
                 "the Agent-side caller is stopped at the route guard, before any mode logic");
@@ -348,6 +368,17 @@ class ExecutionModeAuthorityTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(bearerToken);
+        return patchClient.exchange(
+                url("/api/v1/workspaces/" + workspaceId + "/execution-mode"),
+                HttpMethod.PATCH,
+                new HttpEntity<>(Map.of("executionMode", executionMode), headers),
+                Map.class);
+    }
+
+    private ResponseEntity<Map> exchangeExecutionModeAsLease(String lease, String executionMode) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setAll(RunLeaseFixture.headers(lease));
         return patchClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/execution-mode"),
                 HttpMethod.PATCH,
