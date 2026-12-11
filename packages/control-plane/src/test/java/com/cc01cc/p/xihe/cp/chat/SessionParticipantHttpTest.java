@@ -50,6 +50,7 @@ class SessionParticipantHttpTest extends AbstractIntegrationTest {
     private String ownerId;
     private String workspaceId;
     private String sessionId;
+    private String agentId;
 
     @BeforeEach
     void fixture() {
@@ -64,6 +65,7 @@ class SessionParticipantHttpTest extends AbstractIntegrationTest {
         principal.setName("P623 agent");
         principal.setCreatedByUserId(ownerId);
         principal = principals.saveAndFlush(principal);
+        agentId = principal.getId().toString();
 
         Session session = new Session();
         session.setId(UUID.randomUUID());
@@ -213,11 +215,28 @@ class SessionParticipantHttpTest extends AbstractIntegrationTest {
 
     @Test
     void speakAsIsTrueForTheOwnerAndFalseForEveryoneElse() throws Exception {
+        // D23-27: the owner is derived from the Session row and has no persisted HUMAN participant.
+        // speakAs is therefore false until a legal speak-as target exists; advertising true with no
+        // row would be a click-then-403. Add the fixture's own AGENT row as the legal target, then
+        // prove the reverse direction: another account, even a workspace OWNER, stays false.
+        JsonNode beforeAnyRow = send(ownerToken, "GET", participantsPath(), null).body();
+        assertFalse(beforeAnyRow.path("capabilities").path("speakAs").asBoolean(),
+                "no participant row means nothing to speak as, even for the conversation owner: "
+                        + beforeAnyRow);
+
+        Reply addedAgent = send(ownerToken, "POST", participantsPath(),
+                """
+                {"principalKind":"AGENT","principalId":"%s","role":"MEMBER"}"""
+                        .formatted(agentId));
+        assertEquals(201, addedAgent.status(), addedAgent.body().toString());
+
         JsonNode ownerView = send(ownerToken, "GET", participantsPath(), null).body();
         assertTrue(ownerView.path("capabilities").path("speakAs").asBoolean(),
-                "the owner can speak as themselves");
+                "the owner can speak for the agent row they own");
         assertNull(find(ownerView.path("participants"), ownerId),
                 "the owner is derived from the Session row and has no persisted HUMAN row: " + ownerView);
+        assertTrue(find(ownerView.path("participants"), agentId).path("selfOwned").asBoolean(),
+                "the agent row is the speak-as target: " + ownerView);
 
         // A workspace OWNER who does not own this conversation: manage may be true, speakAs is not.
         AuthResponse other = register("P623 Other Owner");

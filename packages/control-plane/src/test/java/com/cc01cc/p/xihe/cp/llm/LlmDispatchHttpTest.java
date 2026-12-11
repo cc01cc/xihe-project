@@ -30,7 +30,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
@@ -83,8 +82,8 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
     @Autowired private ProxyRegistryRepository proxyRegistry;
     @Autowired private JdbcTemplate jdbc;
 
-    @Value("${cp.agent-api-token:dev-token-not-secure}")
-    private String internalToken;
+    @Autowired
+    private com.cc01cc.p.xihe.cp.auth.AgentRunTokenService runTokens;
 
     private String userId;
     private String workspaceId;
@@ -369,10 +368,18 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
                 "connectionRevision", revision,
                 "bodyBase64", Base64.getEncoder().encodeToString(payload)));
         return HttpRequest.newBuilder(URI.create(baseUrl + "/internal/v1/llm/dispatch"))
-                .header("Authorization", "Bearer " + internalToken)
+                .header("x-xh-run-lease", leaseForRun())
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
+    }
+
+    /** {@code /internal/v1/llm/dispatch} is run-scoped: it accepts a Lease, not a static bearer. */
+    private String leaseForRun() {
+        ChatRun run = chatRuns.findById(UUID.fromString(runId)).orElseThrow();
+        return runTokens.issue(run.getId(), UUID.fromString(run.getSessionId()),
+                UUID.fromString(run.getWorkspaceId()), run.getAgentPrincipalId(),
+                com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.ISSUER_DISPATCH).token();
     }
 
     static String sha256(byte[] bytes) {

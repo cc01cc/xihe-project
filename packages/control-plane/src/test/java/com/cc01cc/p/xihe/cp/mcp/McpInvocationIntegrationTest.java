@@ -63,8 +63,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class McpInvocationIntegrationTest extends AbstractIntegrationTest {
 
-    /** /internal/v1 only accepts the service Bearer (SecurityConfig hasRole INTERNAL_SERVICE). */
-    private static final String SERVICE_TOKEN = "dev-token-not-secure";
+    /** Late termination is a Runtime infrastructure callback (RuntimeInfraEndpointMatcher). */
+    private static final String SERVICE_TOKEN = "test-runtime-service-token";
 
     @Autowired private UserRepository userRepository;
     @Autowired private WorkspaceRepository workspaceRepository;

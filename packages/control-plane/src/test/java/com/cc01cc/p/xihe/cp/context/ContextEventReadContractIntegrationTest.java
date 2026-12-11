@@ -69,6 +69,10 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
     private JdbcTemplate jdbcTemplate;
     @Autowired
     private ObjectMapper objectMapper;
+    @Autowired
+    private com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository chatRunRepository;
+    @Autowired
+    private com.cc01cc.p.xihe.cp.auth.AgentRunTokenService runTokens;
     @TempDir
     private Path tempDir;
 
@@ -76,6 +80,7 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
     private String workspaceId;
     private String sessionId;
     private String userToken;
+    private String serviceLease;
 
     @DynamicPropertySource
     static void serviceToken(DynamicPropertyRegistry registry) {
@@ -97,12 +102,16 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
         var session = new Session(workspaceId, userId, "Context read contract");
         session.setId(UUID.randomUUID());
         sessionId = sessionRepository.save(session).getId().toString();
+        var run = com.cc01cc.p.xihe.cp.support.RunLeaseFixture.ensureRun(
+                chatRunRepository, sessionRepository, sessionParticipantService,
+                sessionId, userId, workspaceId);
+        serviceLease = com.cc01cc.p.xihe.cp.support.RunLeaseFixture.issue(runTokens, run);
     }
 
     @Test
     void actualPythonAppendAndReadMatchesPersistedFields() throws Exception {
         assertThat(json(request("GET", eventsPath(), SERVICE_TOKEN, null)).isEmpty()).isTrue();
-        var summary = probe("success", SERVICE_TOKEN, 200);
+        var summary = probe("success", serviceLease, 200);
         assertThat(summary.path("sequence").asLong()).isEqualTo(1L);
         var wire = json(request("GET", eventsPath(), SERVICE_TOKEN, null));
         assertEvent(wire.get(0), 1L);
@@ -153,7 +162,7 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
         loggers.forEach(logger -> logger.addAppender(appender));
         try {
             assertProblem(request("GET", eventsPath(), SERVICE_TOKEN, null), 500, "INTERNAL_ERROR");
-            probe("expected500", SERVICE_TOKEN, 500);
+            probe("expected500", serviceLease, 500);
             assertProblem(request("POST", replayPath(), SERVICE_TOKEN, "{}"), 500, "INTERNAL_ERROR");
             var after = projectionRow();
             assertThat(after.get("id")).isEqualTo(before.get("id"));
@@ -198,16 +207,24 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
         assertProblem(request("GET", eventsPath(), null, null), 401, "AUTHORIZATION_REQUIRED");
         String wrongToken = UUID.randomUUID().toString();
         assertProblem(request("GET", eventsPath(), wrongToken, null), 401, "AUTHORIZATION_REQUIRED");
-        probe("expectedautherror", wrongToken, 401);
+        // The transport authenticates a Lease, not a bearer. A synthetic well-formed Lease that
+        // is not in agent_run_tokens must be answered 401 by CP before the controller.
+        probe("expectedautherror", forgedLease(), 401);
         assertProblem(request("GET", eventsPath(), userToken, null), 403, "FORBIDDEN");
+        // A user JWT is not a run credential: the transport refuses it on this business surface
+        // before the controller. There is no scope comparison to make with a non-Lease credential.
         var other = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest("other-" + UUID.randomUUID() + "@test.com", TestDataFactory.PASSWORD, "Other"),
                 AuthResponse.class);
         assertTrue(other.getStatusCode().is2xxSuccessful(), "second registration failed");
         assertThat(other.getBody()).isNotNull();
         assertProblem(request("GET", eventsPath(), other.getBody().getAccessToken(), null), 403, "FORBIDDEN");
-        assertProblem(request("GET", "/internal/v1/context/" + UUID.randomUUID() + "/events",
-                SERVICE_TOKEN, null), 403, "FORBIDDEN");
+        // A Lease that covers this run does not cover another Session: refused at the filter.
+        // The transport writer carries only status/code, not requestId, so assert only its boundary.
+        var foreignSession = request("GET", "/internal/v1/context/" + UUID.randomUUID() + "/events",
+                SERVICE_TOKEN, null);
+        assertThat(foreignSession.statusCode()).isEqualTo(403);
+        assertThat(json(foreignSession).path("code").asText()).isEqualTo("RUN_LEASE_SCOPE_DENIED");
     }
 
     private void assertEvent(JsonNode event, long sequence) throws Exception {
@@ -255,7 +272,9 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
     private HttpResponse<String> request(String method, String path, String token, String body) throws Exception {
         var builder = HttpRequest.newBuilder(URI.create(url(path))).timeout(Duration.ofSeconds(20))
                 .header("Accept", "application/json");
-        if (token != null) {
+        if (SERVICE_TOKEN.equals(token)) {
+            builder.header("x-xh-run-lease", serviceLease);
+        } else if (token != null) {
             builder.header("Authorization", "Bearer " + token);
         }
         builder.method(method, body == null ? HttpRequest.BodyPublishers.noBody()
@@ -331,7 +350,24 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
         return "/internal/v1/context/" + sessionId + "/events";
     }
 
+
     private String replayPath() {
         return "/internal/v1/context/" + sessionId + "/replay";
+    }
+
+    /**
+     * A structurally valid Lease whose signature no row backs (the 401 negative case).
+     * The Agent-side parse checks shape, not signature, so a malformed envelope would be
+     * rejected locally and never exercise the CP transport that this case is about.
+     */
+    private String forgedLease() {
+        String payload = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
+                ("{\"v\":1,\"jti\":\"00000000-0000-0000-0000-000000000001\","
+                        + "\"runId\":\"00000000-0000-0000-0000-000000000002\","
+                        + "\"sessionId\":\"00000000-0000-0000-0000-000000000003\","
+                        + "\"workspaceId\":null,\"aud\":\"xihe-run-bound\",\"ops\":1024,"
+                        + "\"iat\":\"2026-12-11T00:00:00Z\",\"exp\":\"2099-12-12T00:00:00Z\"}")
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return "xhlease.v1." + payload + ".AAAA";
     }
 }

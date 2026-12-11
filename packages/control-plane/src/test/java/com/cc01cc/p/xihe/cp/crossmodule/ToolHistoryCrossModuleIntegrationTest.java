@@ -20,8 +20,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -42,8 +45,6 @@ import java.util.UUID;
  */
 class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
 
-    /** /internal/v1 only accepts the service Bearer (SecurityConfig hasRole INTERNAL_SERVICE). */
-    private static final String SERVICE_TOKEN = "dev-token-not-secure";
 
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
@@ -58,11 +59,16 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
     @Autowired
     private SessionRepository sessionRepository;
     @Autowired
+    private com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository chatRuns;
+    @Autowired
+    private com.cc01cc.p.xihe.cp.auth.AgentRunTokenService runTokens;
+    @Autowired
     private JwtTokenProvider jwtTokenProvider;
 
     private String token;
     private String userId;
     private String workspaceId;
+    private final java.util.Map<String, String> leases = new java.util.concurrent.ConcurrentHashMap<>();
 
     @BeforeEach
     void setUpContext() {
@@ -81,14 +87,28 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
         Session session = new Session(workspaceId, userId, "tool history " + sessionId);
         session.setId(UUID.fromString(sessionId));
         sessionRepository.saveAndFlush(session);
+        String runId = UUID.randomUUID().toString();
+        chatRuns.saveAndFlush(new com.cc01cc.p.xihe.cp.chat.entity.ChatRun(
+                runId, sessionId, userId, workspaceId, "tool-history-" + runId,
+                "tool-history-hash", "provider", "model", "workspace", "running"));
+        leases.put(sessionId, runTokens.issue(UUID.fromString(runId), UUID.fromString(sessionId),
+                UUID.fromString(workspaceId), null,
+                com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.ISSUER_DISPATCH).token());
         return sessionId;
+    }
+
+    private HttpEntity<?> leaseEntity(String sessionId, Object body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("x-xh-run-lease", leases.get(sessionId));
+        return new HttpEntity<>(body, headers);
     }
 
     private void postEvent(String sessionId, String type, Map<String, Object> payload) {
         ResponseEntity<String> response = restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/events"),
                 HttpMethod.POST,
-                entityWithAuth(Map.of("type", type, "payload", payload), SERVICE_TOKEN),
+                leaseEntity(sessionId, Map.of("type", type, "payload", payload)),
                 String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode(), "event append must be accepted");
     }
@@ -97,7 +117,7 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
         ResponseEntity<String> response = restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/snapshot?afterSequence=0"),
                 HttpMethod.GET,
-                entityWithAuth(null, SERVICE_TOKEN),
+                leaseEntity(sessionId, null),
                 String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
         return objectMapper.readTree(response.getBody());
@@ -156,7 +176,7 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
         // V15: read DTO payload is an object even though the persistence column is JSON text.
         ResponseEntity<String> eventsResponse = restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/events?afterSequence=0"),
-                HttpMethod.GET, entityWithAuth(null, SERVICE_TOKEN), String.class);
+                HttpMethod.GET, leaseEntity(sessionId, null), String.class);
         JsonNode events = objectMapper.readTree(eventsResponse.getBody());
         assertEquals(2, events.size());
         assertEquals("tool.result", events.get(1).path("type").asText());
@@ -175,7 +195,7 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
         assertEquals(snapshot.get("messages").toString(), round2.get("messages").toString());
         ResponseEntity<String> eventsAgain = restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/events?afterSequence=0"),
-                HttpMethod.GET, entityWithAuth(null, SERVICE_TOKEN), String.class);
+                HttpMethod.GET, leaseEntity(sessionId, null), String.class);
         assertEquals(events.size(), objectMapper.readTree(eventsAgain.getBody()).size(),
                 "history read must never append events");
     }
@@ -207,7 +227,7 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
 
         ResponseEntity<String> eventsResponse = restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/events?afterSequence=0"),
-                HttpMethod.GET, entityWithAuth(null, SERVICE_TOKEN), String.class);
+                HttpMethod.GET, leaseEntity(sessionId, null), String.class);
         JsonNode stored = objectMapper.readTree(eventsResponse.getBody()).get(1).path("payload");
 
         assertEquals(2, stored.path("entityRefs").size());
@@ -277,7 +297,7 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
         // 正向：码与失败状态在 durable payload 与投影里都在。
         ResponseEntity<String> eventsResponse = restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/events?afterSequence=0"),
-                HttpMethod.GET, entityWithAuth(null, SERVICE_TOKEN), String.class);
+                HttpMethod.GET, leaseEntity(sessionId, null), String.class);
         assertEquals(HttpStatus.OK, eventsResponse.getStatusCode());
         JsonNode storedPayload = objectMapper.readTree(eventsResponse.getBody()).get(1).path("payload");
         assertEquals(refusalCode, storedPayload.path("refusalCode").asText(),
@@ -320,7 +340,7 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
 
             ResponseEntity<String> eventsResponse = restClient.exchange(
                     url("/internal/v1/context/" + sessionId + "/events?afterSequence=0"),
-                    HttpMethod.GET, entityWithAuth(null, SERVICE_TOKEN), String.class);
+                    HttpMethod.GET, leaseEntity(sessionId, null), String.class);
             JsonNode payload = objectMapper.readTree(eventsResponse.getBody()).get(0).path("payload");
             assertFalse(payload.has("refusalCode"),
                     "a malformed code must not be persisted: " + malformed);
@@ -359,7 +379,7 @@ class ToolHistoryCrossModuleIntegrationTest extends AbstractWireMockTest {
         // 事件层仍是 4 条（append 不去重）——幂等发生在 projection，对账可区分两层。
         ResponseEntity<String> eventsResponse = restClient.exchange(
                 url("/internal/v1/context/" + sessionId + "/events?afterSequence=0"),
-                HttpMethod.GET, entityWithAuth(null, SERVICE_TOKEN), String.class);
+                HttpMethod.GET, leaseEntity(sessionId, null), String.class);
         assertEquals(4, objectMapper.readTree(eventsResponse.getBody()).size());
     }
 

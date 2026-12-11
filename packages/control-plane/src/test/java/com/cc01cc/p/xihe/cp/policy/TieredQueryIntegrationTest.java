@@ -48,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
  */
 class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
 
-    private static final String SERVICE_TOKEN = "dev-token-not-secure";
+    private static final String SERVICE_TOKEN = "lease";
 
     @Autowired
     private SessionRepository sessionRepository;
@@ -76,6 +76,9 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private com.cc01cc.p.xihe.cp.auth.AgentRunTokenService runTokens;
 
     private String userId;
     private String workspaceId;
@@ -296,11 +299,26 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setAccept(List.of(MediaType.APPLICATION_JSON));
         if (bearer != null) {
-            headers.setBearerAuth(bearer);
+            headers.set("x-xh-run-lease", bearer.equals(SERVICE_TOKEN)
+                    ? leaseForRequester(requester) : bearer);
         }
         return restClient.exchange(url(path + "?requesterSessionId=" + requester
                         + "&targetSessionId=" + target),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+    }
+
+    /** Tiered queries are run-scoped: the credential is the requester session's own Lease. */
+    private String leaseForRequester(String requesterSessionId) {
+        ChatRun run = chatRunRepository
+                .findBySessionIdAndStatusIn(requesterSessionId, List.of("running", "streaming"))
+                .stream().findFirst()
+                .orElseGet(() -> chatRunRepository.saveAndFlush(new ChatRun(
+                        UUID.randomUUID().toString(), requesterSessionId, userId, workspaceId,
+                        "tier-lease-" + requesterSessionId, "tier-lease-hash",
+                        "provider", "model", "workspace", "running")));
+        return runTokens.issue(run.getId(), UUID.fromString(run.getSessionId()),
+                UUID.fromString(run.getWorkspaceId()), run.getAgentPrincipalId(),
+                com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.ISSUER_DISPATCH).token();
     }
 
     private void ensureWorkspace(boolean withPrincipal) {

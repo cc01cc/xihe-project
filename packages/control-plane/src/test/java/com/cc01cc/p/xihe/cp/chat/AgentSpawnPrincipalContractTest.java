@@ -78,7 +78,7 @@ import static org.mockito.Mockito.verify;
 
 class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
 
-    private static final String SERVICE_TOKEN = "dev-token-not-secure";
+    private static final String RUN_LEASE_HEADER = "x-xh-run-lease";
 
     @Autowired
     private com.cc01cc.p.xihe.cp.config.ConfigService configService;
@@ -142,6 +142,9 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private com.cc01cc.p.xihe.cp.auth.AgentRunTokenService runTokens;
 
     @MockitoSpyBean
     private ChatController chatController;
@@ -235,7 +238,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
             return ChatController.DispatchOutcome.ok();
         }).when(chatController).dispatchSpawnRunDetailed(anyString());
 
-        ResponseEntity<Map> response = spawnRequest(parent.parentRunId, parent.toolCallId, SERVICE_TOKEN);
+        ResponseEntity<Map> response = spawnWithLease(parent, parent.toolCallId);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         Map<String, Object> body = response.getBody();
@@ -301,15 +304,17 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         });
 
         assertNoWrites(() -> {
-            ResponseEntity<Map> unknownParent = spawnRequest(
-                    UUID.randomUUID().toString(), parent.toolCallId, SERVICE_TOKEN);
+            ResponseEntity<Map> unknownParent = postSpawnWithLease(
+                    Map.of("parentRunId", UUID.randomUUID().toString(), "toolCallId", parent.toolCallId),
+                    parent.lease(), null);
             assertEquals(HttpStatus.NOT_FOUND, unknownParent.getStatusCode());
             assertEquals("SPAWN_PARENT_RUN_NOT_FOUND", unknownParent.getBody().get("code"));
         });
 
         assertNoWrites(() -> {
-            ResponseEntity<Map> unknownItem = spawnRequest(
-                    parent.parentRunId, UUID.randomUUID().toString(), SERVICE_TOKEN);
+            ResponseEntity<Map> unknownItem = postSpawnWithLease(
+                    Map.of("parentRunId", parent.parentRunId, "toolCallId", UUID.randomUUID().toString()),
+                    parent.lease(), null);
             assertEquals(HttpStatus.NOT_FOUND, unknownItem.getStatusCode());
             assertEquals("SPAWN_EVENT_NOT_FOUND", unknownItem.getBody().get("code"));
         });
@@ -322,7 +327,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
                 "agent_principal", principalId));
 
         assertNoWrites(() -> {
-            ResponseEntity<Map> response = spawnRequest(parent.parentRunId, parent.toolCallId, SERVICE_TOKEN);
+            ResponseEntity<Map> response = spawnWithLease(parent, parent.toolCallId);
             assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
             assertEquals("FORBIDDEN", response.getBody().get("code"));
         });
@@ -343,7 +348,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
                 "agent_principal", principalId));
 
         assertNoWrites(() -> {
-            ResponseEntity<Map> response = spawnRequest(parent.parentRunId, parent.toolCallId, SERVICE_TOKEN);
+            ResponseEntity<Map> response = spawnWithLease(parent, parent.toolCallId);
             assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
             assertEquals("FORBIDDEN", response.getBody().get("code"));
         });
@@ -360,7 +365,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         int sessionsBefore = sessionCount();
         int runsBefore = runCount();
 
-        ResponseEntity<Map> pending = spawnRequest(parent.parentRunId, parent.toolCallId, SERVICE_TOKEN);
+        ResponseEntity<Map> pending = spawnWithLease(parent, parent.toolCallId);
         assertEquals(HttpStatus.CONFLICT, pending.getStatusCode());
         assertEquals("APPROVAL_REQUIRED", pending.getBody().get("code"));
         assertEquals(AgentSpawnAuthorizationService.APPROVAL_GRANT_HEADER, pending.getBody().get("retryHeader"));
@@ -375,9 +380,9 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         assertEquals("running", chatRunRepository.findById(UUID.fromString(parent.parentRunId))
                 .orElseThrow().getStatus());
 
-        ResponseEntity<Map> approved = postSpawn(
+        ResponseEntity<Map> approved = postSpawnWithLease(
                 Map.of("parentRunId", parent.parentRunId, "toolCallId", parent.toolCallId),
-                SERVICE_TOKEN, approvalId);
+                parent.lease(), approvalId);
         assertEquals(HttpStatus.OK, approved.getStatusCode());
         String childRunId = (String) approved.getBody().get("runId");
         String childSessionId = (String) approved.getBody().get("sessionId");
@@ -389,9 +394,9 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         assertNotNull(chatApprovalRepository.findById(UUID.fromString(approvalId)).orElseThrow()
                 .getGrantConsumedAt(), "the one-shot grant is consumed by the child transaction");
 
-        ResponseEntity<Map> replay = postSpawn(
+        ResponseEntity<Map> replay = postSpawnWithLease(
                 Map.of("parentRunId", parent.parentRunId, "toolCallId", parent.toolCallId),
-                SERVICE_TOKEN, approvalId);
+                parent.lease(), approvalId);
         assertEquals(HttpStatus.OK, replay.getStatusCode(), String.valueOf(replay.getBody()));
         assertEquals(childRunId, replay.getBody().get("runId"));
         assertEquals(childSessionId, replay.getBody().get("sessionId"));
@@ -405,7 +410,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
                 "{\"prompt\":\"" + "x".repeat(5000) + "\"}");
 
         assertNoWrites(() -> {
-            ResponseEntity<Map> response = spawnRequest(parent.parentRunId, parent.toolCallId, SERVICE_TOKEN);
+            ResponseEntity<Map> response = spawnWithLease(parent, parent.toolCallId);
             assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
             assertEquals("SPAWN_ARGUMENTS_INVALID", response.getBody().get("code"));
         });
@@ -452,8 +457,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"non spawn test\"}");
         String sameParentNonSpawnCallId = appendToolCall(parent, "read_file", "agent");
         assertNoWrites(() -> {
-            ResponseEntity<Map> nonSpawn = spawnRequest(
-                    parent.parentRunId, sameParentNonSpawnCallId, SERVICE_TOKEN);
+            ResponseEntity<Map> nonSpawn = spawnWithLease(parent, sameParentNonSpawnCallId);
             assertEquals(HttpStatus.FORBIDDEN, nonSpawn.getStatusCode());
             assertEquals("FORBIDDEN", nonSpawn.getBody().get("code"));
         });
@@ -461,8 +465,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         ParentFixture secondParent = fixture("spawn_agent", "{\"prompt\":\"cross parent test\"}");
         String crossParentCallId = secondParent.toolCallId;
         assertNoWrites(() -> {
-            ResponseEntity<Map> crossParent = spawnRequest(
-                    parent.parentRunId, crossParentCallId, SERVICE_TOKEN);
+            ResponseEntity<Map> crossParent = spawnWithLease(parent, crossParentCallId);
             assertEquals(HttpStatus.FORBIDDEN, crossParent.getStatusCode());
             assertEquals("FORBIDDEN", crossParent.getBody().get("code"));
         });
@@ -470,8 +473,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         ParentFixture userSourced = fixture("spawn_agent", "{}", "ui");
         String userSourcedCallId = userSourced.toolCallId;
         assertNoWrites(() -> {
-            ResponseEntity<Map> wrongSource = spawnRequest(
-                    userSourced.parentRunId, userSourcedCallId, SERVICE_TOKEN);
+            ResponseEntity<Map> wrongSource = spawnWithLease(userSourced, userSourcedCallId);
             // PLAN-0464 T2.1: a direct-user invocation never resolves as an agent
             // spawn call, so the lookup reports "not found", not "forbidden".
             assertEquals(HttpStatus.NOT_FOUND, wrongSource.getStatusCode());
@@ -493,21 +495,22 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
                     "sessionId", UUID.randomUUID().toString(),
                     "grants", List.of(Map.of("actionClass", "action:read"))
             );
-            ResponseEntity<Map> response = postSpawn(injected, SERVICE_TOKEN);
+            ResponseEntity<Map> response = postSpawnWithLease(injected, parent.lease(), null);
             assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
             assertEquals("INVALID_REQUEST", response.getBody().get("code"));
         });
 
         assertNoWrites(() -> {
-            ResponseEntity<Map> malformed = spawnRequest(
-                    "not-a-uuid", parent.toolCallId, SERVICE_TOKEN);
+            ResponseEntity<Map> malformed = postSpawnWithLease(
+                    Map.of("parentRunId", "not-a-uuid", "toolCallId", parent.toolCallId),
+                    parent.lease(), null);
             assertEquals(HttpStatus.BAD_REQUEST, malformed.getStatusCode());
             assertEquals("INVALID_REQUEST", malformed.getBody().get("code"));
         });
 
         assertNoWrites(() -> {
-            ResponseEntity<Map> missing = postSpawn(
-                    Map.of("parentRunId", parent.parentRunId), SERVICE_TOKEN);
+            ResponseEntity<Map> missing = postSpawnWithLease(
+                    Map.of("parentRunId", parent.parentRunId), parent.lease(), null);
             assertEquals(HttpStatus.BAD_REQUEST, missing.getStatusCode());
             assertEquals("INVALID_REQUEST", missing.getBody().get("code"));
         });
@@ -519,9 +522,9 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         int sessionsBefore = sessionCount();
         int runsBefore = runCount();
 
-        ResponseEntity<Map> first = spawnRequest(parent.parentRunId, parent.toolCallId, SERVICE_TOKEN);
+        ResponseEntity<Map> first = spawnWithLease(parent, parent.toolCallId);
         assertEquals(HttpStatus.OK, first.getStatusCode());
-        ResponseEntity<Map> second = spawnRequest(parent.parentRunId, parent.toolCallId, SERVICE_TOKEN);
+        ResponseEntity<Map> second = spawnWithLease(parent, parent.toolCallId);
         assertEquals(HttpStatus.OK, second.getStatusCode());
         assertEquals(first.getBody().get("sessionId"), second.getBody().get("sessionId"));
         assertEquals(first.getBody().get("runId"), second.getBody().get("runId"));
@@ -530,7 +533,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
 
         jdbcTemplate.update("UPDATE chat_runs SET request_hash = ? WHERE CAST(id AS VARCHAR) = ?",
                 "f".repeat(64), (String) first.getBody().get("runId"));
-        ResponseEntity<Map> conflicting = spawnRequest(parent.parentRunId, parent.toolCallId, SERVICE_TOKEN);
+        ResponseEntity<Map> conflicting = spawnWithLease(parent, parent.toolCallId);
         assertEquals(HttpStatus.CONFLICT, conflicting.getStatusCode());
         assertEquals("IDEMPOTENCY_KEY_CONFLICT", conflicting.getBody().get("code"));
         assertEquals(sessionsBefore + 1, sessionCount());
@@ -565,7 +568,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         int approvalsBefore = approvalCount(parent.parentSessionId);
         int refusedBefore = refusedAuditCount(toolCallId);
 
-        ResponseEntity<Map> response = spawnRequest(parent.parentRunId, toolCallId, SERVICE_TOKEN);
+        ResponseEntity<Map> response = spawnWithLease(parent, toolCallId);
 
         assertEquals(HttpStatus.CONFLICT, response.getStatusCode(), String.valueOf(response.getBody()));
         assertEquals("TARGET_REFUSED", response.getBody().get("code"));
@@ -606,7 +609,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
                 expectedSessionCapNode()));
         String toolCallId = spawnInvocationWithTarget(parent, target.getId().toString());
 
-        ResponseEntity<Map> response = spawnRequest(parent.parentRunId, toolCallId, SERVICE_TOKEN);
+        ResponseEntity<Map> response = spawnWithLease(parent, toolCallId);
 
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
         assertNotNull(response.getBody().get("sessionId"));
@@ -629,7 +632,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         sessionParticipantRepository.flush();
 
         assertNoWrites(() -> {
-            ResponseEntity<Map> response = spawnRequest(parent.parentRunId, parent.toolCallId, SERVICE_TOKEN);
+            ResponseEntity<Map> response = spawnWithLease(parent, parent.toolCallId);
             assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
             assertEquals("FORBIDDEN", response.getBody().get("code"));
         });
@@ -639,7 +642,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         workspaceAgentRepository.deleteById(new WorkspaceAgentId(principalId, UUID.fromString(workspaceId)));
 
         assertNoWrites(() -> {
-            ResponseEntity<Map> response = spawnRequest(parent.parentRunId, parent.toolCallId, SERVICE_TOKEN);
+            ResponseEntity<Map> response = spawnWithLease(parent, parent.toolCallId);
             assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
             assertEquals("FORBIDDEN", response.getBody().get("code"));
         });
@@ -659,14 +662,14 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
             if (!start.await(5, TimeUnit.SECONDS)) {
                 throw new IllegalStateException("concurrent spawn test did not release start barrier");
             }
-            return spawnRequest(parent.parentRunId, parent.toolCallId, SERVICE_TOKEN);
+            return spawnWithLease(parent, parent.toolCallId);
         });
         Future<ResponseEntity<Map>> secondFuture = executor.submit(() -> {
             ready.countDown();
             if (!start.await(5, TimeUnit.SECONDS)) {
                 throw new IllegalStateException("concurrent spawn test did not release start barrier");
             }
-            return spawnRequest(parent.parentRunId, parent.toolCallId, SERVICE_TOKEN);
+            return spawnWithLease(parent, parent.toolCallId);
         });
         assertTrue(ready.await(5, TimeUnit.SECONDS), "both spawn requests must reach the start barrier");
         start.countDown();
@@ -728,12 +731,22 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
 
             // Negative caller contexts fail closed through invocation scope.
 
-            // 1. invocation belongs to a different parent run's Session.
-            assertMcpCallRejectedWithCodedEnvelopeWithoutRuntime(authorized.parentSessionId, restricted.parentRunId,
-                    restricted.toolCallId, "read_file", runtimePath, runtime);
+            // 1. the named run belongs to a different parent Session: a Lease for that run can
+            //    never cover the declared Session, so the transport denies before the gate.
+            int restrictedAttemptsBefore = invocationAttemptCount(restricted.invocationId());
+            ResponseEntity<String> crossSession = mcpToolCallWithBearer(
+                    authorized.parentSessionId, restricted.parentRunId, restricted.toolCallId,
+                    "read_file", parentLeaseFor(restricted.parentRunId, restricted.parentSessionId));
+            assertEquals(HttpStatus.FORBIDDEN, crossSession.getStatusCode(), crossSession.getBody());
+            assertEquals("RUN_LEASE_SCOPE_DENIED",
+                    objectMapper.readTree(crossSession.getBody()).path("code").asText());
+            assertEquals(restrictedAttemptsBefore, invocationAttemptCount(restricted.invocationId()));
             // 2. no durable ChatRun ⇒ no invocation row ⇒ fail closed.
-            assertMcpCallRejectedWithCodedEnvelopeWithoutRuntime(authorized.parentSessionId, UUID.randomUUID().toString(),
-                    authorized.toolCallId, "read_file", runtimePath, runtime);
+            // 2. no durable ChatRun ⇒ no Lease can even be minted, so the call is stopped at the
+            //    transport with 401 instead of reaching the invocation gate.
+            ResponseEntity<String> noRun = mcpToolCallWithBearer(authorized.parentSessionId,
+                    UUID.randomUUID().toString(), authorized.toolCallId, "read_file", "no-such-run-lease");
+            assertEquals(HttpStatus.UNAUTHORIZED, noRun.getStatusCode(), noRun.getBody());
             // 3. tool name disagrees with the durable invocation row.
             assertMcpCallRejectedWithCodedEnvelopeWithoutRuntime(authorized.parentSessionId, authorized.parentRunId,
                     authorized.toolCallId, "list_directory", runtimePath, runtime);
@@ -744,9 +757,14 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
 
             ParentFixture otherWorkspace = fixtureInOtherWorkspace();
             int crossWorkspaceAttemptsBefore = invocationAttemptCount(otherWorkspace.invocationId());
-            assertMcpCallRejectedWithCodedEnvelopeWithoutRuntime(otherWorkspace.parentSessionId, otherWorkspace.parentRunId,
-                    otherWorkspace.toolCallId, "read_file", runtimePath,
-                    runtime, HttpStatus.NOT_FOUND, null);
+            // A run Lease pins workspace/session, so declaring the main workspace with a Lease
+            // minted for another workspace is refused at the transport, before any invocation row.
+            ResponseEntity<String> crossWorkspace = mcpToolCallWithBearer(
+                    authorized.parentSessionId, otherWorkspace.parentRunId, otherWorkspace.toolCallId,
+                    "read_file", leaseForRun(otherWorkspace.parentRunId, otherWorkspace.parentSessionId));
+            assertEquals(HttpStatus.FORBIDDEN, crossWorkspace.getStatusCode(), crossWorkspace.getBody());
+            assertEquals("RUN_LEASE_SCOPE_DENIED", objectMapper.readTree(crossWorkspace.getBody())
+                    .path("code").asText());
             assertEquals(crossWorkspaceAttemptsBefore, invocationAttemptCount(otherWorkspace.invocationId()),
                     "cross-workspace rejection must not create an attempt");
 
@@ -785,7 +803,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
 
 
     private record ParentFixture(String parentSessionId, String parentRunId,
-                                 String toolCallId, UUID invocationId) {}
+                                 String toolCallId, UUID invocationId, String lease) {}
 
     private ParentFixture restrictedFixture(String toolName, String argumentsPreview) {
         ensureWorkspace();
@@ -821,7 +839,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         UUID invocationId = seedInvocation(parentSession.getId().toString(), parentRunId, toolCallId, toolName,
                 argumentsPreview, "agent");
         return new ParentFixture(parentSession.getId().toString(), parentRunId,
-                toolCallId, invocationId);
+                toolCallId, invocationId, null);
     }
 
     private ParentFixture fixtureInOtherWorkspace() {
@@ -845,18 +863,53 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
                 "provider", "model", "workspace", "running");
         chatRunRepository.saveAndFlush(crossWorkspaceRun);
         sessionGrants.freezeForRun(parentRunId, parentSession.getId().toString(), null);
+        String lease = runTokens.issue(java.util.UUID.fromString(parentRunId),
+                parentSession.getId(), otherWorkspace.getId(), null,
+                com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.ISSUER_DISPATCH).token();
         String toolCallId = UUID.randomUUID().toString();
         UUID invocationId = seedInvocation(parentSession.getId().toString(), parentRunId,
                 otherWorkspaceId, userId, toolCallId, "read_file", "{\"path\":\"other.md\"}", "agent");
         return new ParentFixture(parentSession.getId().toString(), parentRunId,
-                toolCallId, invocationId);
+                toolCallId, invocationId, lease);
     }
 
     private ResponseEntity<String> mcpToolCall(String sessionId, String runId,
                                                String toolCallId, String toolName) throws Exception {
+        return mcpToolCallWithBearer(sessionId, runId, toolCallId, toolName, leaseForRun(runId, sessionId));
+    }
+
+    /**
+     * A Lease can only be minted for a durable run. Negative contexts that name a non-existent
+     * run therefore carry a Lease-shaped but unverifiable bearer, which the transport answers 401.
+     */
+    private String leaseForRun(String runId, String sessionId) {
+        if (runId == null) {
+            return null;
+        }
+        var run = chatRunRepository.findById(java.util.UUID.fromString(runId)).orElse(null);
+        if (run == null) {
+            return "xhlease.v1.not-a-lease.signature";
+        }
+        // A Lease must mirror the run exactly, including a NULL principal on a fixture run.
+        UUID runPrincipal = run.getAgentPrincipalId() == null ? null : java.util.UUID.fromString(
+                run.getAgentPrincipalId().toString());
+        return runTokens.issue(run.getId(), java.util.UUID.fromString(run.getSessionId()),
+                run.getWorkspaceId() == null ? null : java.util.UUID.fromString(run.getWorkspaceId()),
+                runPrincipal, com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.ISSUER_DISPATCH).token();
+    }
+
+    private ResponseEntity<String> mcpToolCallWithBearer(String sessionId, String runId,
+                                                         String toolCallId, String toolName,
+                                                         String bearer) throws Exception {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth(SERVICE_TOKEN);
+        if (bearer != null) {
+            headers.setBearerAuth(bearer);
+            if (bearer.startsWith("xhlease.")) {
+                headers.remove(HttpHeaders.AUTHORIZATION);
+                headers.set(RUN_LEASE_HEADER, bearer);
+            }
+        }
         headers.set("X-Workspace-Id", workspaceId);
         headers.set("X-Session-Id", sessionId);
         if (runId != null) {
@@ -869,6 +922,12 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
                 "jsonrpc", "2.0", "method", "tools/call", "id", 14,
                 "params", Map.of("name", toolName, "arguments", Map.of("path", "probe.md"))));
         return restClient.postForEntity(url("/api/v1/mcp"), new HttpEntity<>(body, headers), String.class);
+    }
+
+    private String parentLeaseFor(String runId, String sessionId) {
+        return runTokens.issue(java.util.UUID.fromString(runId), java.util.UUID.fromString(sessionId),
+                java.util.UUID.fromString(workspaceId), principalId,
+                com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.ISSUER_DISPATCH).token();
     }
 
     /**
@@ -996,6 +1055,9 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         parentRun.setAgentPrincipalId(principalId);
         chatRunRepository.saveAndFlush(parentRun);
         sessionGrants.freezeForRun(parentRunId, parentSession.getId().toString(), principalId);
+        String lease = runTokens.issue(java.util.UUID.fromString(parentRunId),
+                parentSession.getId(), java.util.UUID.fromString(workspaceId), principalId,
+                com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.ISSUER_DISPATCH).token();
         fixtureRunIds.add(parentRunId);
         bindPrimaryParticipant(parentSession.getId().toString(), principalId.toString());
         String toolCallId = UUID.randomUUID().toString();
@@ -1005,7 +1067,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
                     argumentsPreview, source);
         }
         return new ParentFixture(parentSession.getId().toString(), parentRunId,
-                toolCallId, invocationId);
+                toolCallId, invocationId, lease);
     }
 
     private String appendToolCall(ParentFixture parent, String toolName, String source) {
@@ -1115,6 +1177,11 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         return postSpawn(Map.of("parentRunId", parentRunId, "toolCallId", toolCallId), bearer, null);
     }
 
+    private ResponseEntity<Map> spawnWithLease(ParentFixture parent, String toolCallId) {
+        return postSpawnWithLease(Map.of("parentRunId", parent.parentRunId(), "toolCallId", toolCallId),
+                parent.lease(), null);
+    }
+
     private ResponseEntity<Map> postSpawn(Map<String, Object> body, String bearer) {
         return postSpawn(body, bearer, null);
     }
@@ -1124,6 +1191,20 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         if (bearer != null) {
             headers.setBearerAuth(bearer);
+        }
+        if (approvalRequestId != null) {
+            headers.set(AgentSpawnAuthorizationService.APPROVAL_GRANT_HEADER, approvalRequestId);
+        }
+        return restClient.exchange(url("/internal/v1/agents/spawn"), HttpMethod.POST,
+                new HttpEntity<>(body, headers), Map.class);
+    }
+
+    private ResponseEntity<Map> postSpawnWithLease(Map<String, Object> body, String lease,
+                                                   String approvalRequestId) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        if (lease != null) {
+            headers.set(RUN_LEASE_HEADER, lease);
         }
         if (approvalRequestId != null) {
             headers.set(AgentSpawnAuthorizationService.APPROVAL_GRANT_HEADER, approvalRequestId);

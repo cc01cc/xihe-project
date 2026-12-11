@@ -36,7 +36,7 @@ class E2eGuidanceBarrierAbsentOutsideE2eProfileTest extends AbstractIntegrationT
 
     @org.springframework.test.context.DynamicPropertySource
     static void configure(org.springframework.test.context.DynamicPropertyRegistry registry) {
-        registry.add("cp.agent-api-token", () -> SERVICE_TOKEN);
+        registry.add("cp.runtime-service-token", () -> SERVICE_TOKEN);
     }
 
     @Test

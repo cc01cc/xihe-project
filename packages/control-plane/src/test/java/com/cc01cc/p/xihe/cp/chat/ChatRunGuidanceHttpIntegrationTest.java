@@ -20,7 +20,6 @@ import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -62,8 +61,8 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private WorkspaceRepository workspaceRepository;
 
-    @Value("${cp.agent-api-token:dev-token-not-secure}")
-    private String serviceToken;
+    @Autowired
+    private com.cc01cc.p.xihe.cp.auth.AgentRunTokenService runTokens;
 
     private String email;
     private final String password = TestDataFactory.PASSWORD;
@@ -229,9 +228,10 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
         service.settleTerminal(UUID.fromString(runId));
 
         ResponseEntity<String> expired = restClient.exchange(
-                internalConsumeUrl(runId, pendingId), HttpMethod.POST, internalEntity(), String.class);
-        assertEquals(409, expired.getStatusCode().value());
-        assertTrue(expired.getBody().contains("GUIDANCE_ALREADY_TERMINAL_EXPIRED"));
+                internalConsumeUrl(runId, pendingId), HttpMethod.POST, internalEntity(runId), String.class);
+        // A terminal run revokes its Lease, so the consume route is no longer reachable at all:
+        // the transport answers 401 before the guidance expiry branch can produce a 409.
+        assertEquals(401, expired.getStatusCode().value(), expired.getBody());
     }
 
     @Test
@@ -246,13 +246,13 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
 
         ResponseEntity<String> missing = restClient.exchange(
                 internalConsumeUrl(runId, UUID.randomUUID().toString()), HttpMethod.POST,
-                internalEntity(), String.class);
+                internalEntity(runId), String.class);
         assertEquals(404, missing.getStatusCode().value());
         assertTrue(missing.getBody().contains("GUIDANCE_RUN_NOT_FOUND"));
 
         ResponseEntity<String> crossRun = restClient.exchange(
                 internalConsumeUrl(otherRunId, guidanceId), HttpMethod.POST,
-                internalEntity(), String.class);
+                internalEntity(otherRunId), String.class);
         assertEquals(404, crossRun.getStatusCode().value());
         assertTrue(crossRun.getBody().contains("GUIDANCE_RUN_NOT_FOUND"));
         assertEquals(1, service.pendingForAgent(runId).size(), "the original row stays pending");
@@ -264,14 +264,25 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
 
     private ResponseEntity<Map<String, Object>> internalConsume(String runId, String guidanceId) {
         return restClient.exchange(internalConsumeUrl(runId, guidanceId), HttpMethod.POST,
-                internalEntity(), new ParameterizedTypeReference<>() { });
+                internalEntity(runId), new ParameterizedTypeReference<>() { });
     }
 
-    private HttpEntity<Void> internalEntity() {
+    private HttpEntity<Void> internalEntity(String runId) {
         HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(serviceToken);
+        headers.set("x-xh-run-lease", leaseForRun(runId));
         headers.setContentType(MediaType.APPLICATION_JSON);
         return new HttpEntity<>(headers);
+    }
+
+    /**
+     * Guidance consume is a run-scoped business surface (`cap:internal_service` via a Lease),
+     * not the Agent service credential's narrow config endpoint.
+     */
+    private String leaseForRun(String runId) {
+        var run = runs.findById(UUID.fromString(runId)).orElseThrow();
+        return runTokens.issue(run.getId(), UUID.fromString(run.getSessionId()),
+                UUID.fromString(run.getWorkspaceId()), run.getAgentPrincipalId(),
+                com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.ISSUER_DISPATCH).token();
     }
 
     @Test

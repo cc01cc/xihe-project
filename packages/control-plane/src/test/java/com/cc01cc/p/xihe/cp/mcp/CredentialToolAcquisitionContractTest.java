@@ -87,7 +87,6 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    private static final String SERVICE_TOKEN = "dev-token-not-secure";
     private static final String ACQUIRE_TOOL = "acquire_credential";
     private static final String DELIVERED_SECRET = "acquire-contract-secret-424242";
 
@@ -143,6 +142,7 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
     @Autowired private WorkspaceAgentRepository workspaceAgentRepository;
     @Autowired private SessionRepository sessionRepository;
     @Autowired private ChatRunRepository chatRunRepository;
+    @Autowired private com.cc01cc.p.xihe.cp.auth.AgentRunTokenService runTokens;
     @Autowired private AuthorizationGrantRepository grantRepository;
     @Autowired private McpInvocationRepository mcpInvocationRepository;
     @Autowired private CredentialRepository credentialRepository;
@@ -432,7 +432,9 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
                                                String toolCallId) throws Exception {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth(SERVICE_TOKEN);
+        headers.set("x-xh-run-lease", runTokens.issue(UUID.fromString(runId),
+                UUID.fromString(sessionId), UUID.fromString(workspaceId), principalId,
+                com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.ISSUER_DISPATCH).token());
         headers.set("X-Workspace-Id", workspaceId);
         headers.set("X-Session-Id", sessionId);
         headers.set("X-Chat-Run-Id", runId);

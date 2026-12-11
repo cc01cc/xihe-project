@@ -70,6 +70,10 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockPgTest {
 
     @Autowired
     private McpToolTimeoutService toolTimeoutService;
+    @Autowired
+    private com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository chatRuns;
+    @Autowired
+    private com.cc01cc.p.xihe.cp.auth.AgentRunTokenService runTokens;
 
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
@@ -82,6 +86,7 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockPgTest {
     private String userId;
     private String token;
     private String sessionId;
+    private String runId;
 
     @BeforeEach
     void setUp() {
@@ -103,6 +108,10 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockPgTest {
         sessionId = UUID.randomUUID().toString();
         session.setId(UUID.fromString(sessionId));
         sessionRepository.saveAndFlush(session);
+        runId = UUID.randomUUID().toString();
+        chatRuns.saveAndFlush(new com.cc01cc.p.xihe.cp.chat.entity.ChatRun(
+                runId, sessionId, userId, wsId, "tool-map-" + runId, "tool-map-hash",
+                "provider", "model", "workspace", "running"));
         stubRuntime();
     }
 
@@ -144,7 +153,9 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockPgTest {
     private HttpEntity<String> agentEntity(String body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth("dev-token-not-secure");
+        headers.set("x-xh-run-lease", runTokens.issue(UUID.fromString(runId),
+                UUID.fromString(sessionId), UUID.fromString(wsId), null,
+                com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.ISSUER_DISPATCH).token());
         headers.set("X-Workspace-Id", wsId);
         headers.set("X-Session-Id", sessionId);
         return new HttpEntity<>(body, headers);

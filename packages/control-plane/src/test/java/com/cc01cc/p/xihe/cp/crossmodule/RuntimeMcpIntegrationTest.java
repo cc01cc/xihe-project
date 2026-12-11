@@ -64,6 +64,10 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
 
     @Autowired
     private WorkspaceService workspaceService;
+    @Autowired
+    private com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository chatRuns;
+    @Autowired
+    private com.cc01cc.p.xihe.cp.auth.AgentRunTokenService runTokens;
 
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
@@ -79,6 +83,22 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
 
     private String wsId;
     private String token;
+    private String agentSessionId;
+
+    private String agentLease(String sessionId, String principalId) {
+        String userId = jwtTokenProvider.getUserIdFromToken(token);
+        String runId = UUID.randomUUID().toString();
+        chatRuns.saveAndFlush(new com.cc01cc.p.xihe.cp.chat.entity.ChatRun(
+                runId, sessionId, userId, wsId, "runtime-mcp-" + runId, "runtime-mcp-hash",
+                "provider", "model", "workspace", "running"));
+        return runTokens.issue(UUID.fromString(runId), UUID.fromString(sessionId),
+                UUID.fromString(wsId), principalId == null ? null : UUID.fromString(principalId),
+                com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.ISSUER_DISPATCH).token();
+    }
+
+    private String agentLease(String sessionId) {
+        return agentLease(sessionId, null);
+    }
 
     @BeforeEach
     void setUp() {
@@ -87,6 +107,11 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         String userId = jwtTokenProvider.getUserIdFromToken(token);
         // PLAN-0614: register no longer creates a workspace; the fixture creates the caller's own.
         wsId = workspaceFixture.createOwnedWorkspace("Mcp runtime workspace", userId).getId().toString();
+        agentSessionId = UUID.randomUUID().toString();
+        com.cc01cc.p.xihe.cp.chat.entity.Session session =
+                new com.cc01cc.p.xihe.cp.chat.entity.Session(wsId, userId, "Agent MCP session");
+        session.setId(UUID.fromString(agentSessionId));
+        sessionRepository.saveAndFlush(session);
     }
 
     private HttpEntity<String> mcpEntity(String body) {
@@ -179,7 +204,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertTrue(response.getBody().contains("\"text\":\"[]\""), response.getBody());
         wireMock.verify(postRequestedFor(urlEqualTo(runtimePath))
-                .withHeader("Authorization", equalTo("Bearer dev-token-not-secure"))
+                .withHeader("X-Runtime-Inbound-Token", equalTo("test-runtime-inbound-token"))
                 .withRequestBody(containing("list_directory")));
 
         HttpHeaders forgedAgentContext = new HttpHeaders();
@@ -215,15 +240,15 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
 
         HttpHeaders serviceHeaders = new HttpHeaders();
         serviceHeaders.setContentType(MediaType.APPLICATION_JSON);
-        serviceHeaders.setBearerAuth("dev-token-not-secure");
+        serviceHeaders.set("x-xh-run-lease", agentLease(agentSessionId));
         serviceHeaders.set("X-Workspace-Id", wsId);
         String agentCall = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"read_file\",\"arguments\":{\"path\":\"README.md\"}},\"id\":42}";
         ResponseEntity<String> agentResponse = restClient.postForEntity(
                 url("/api/v1/mcp"), new HttpEntity<>(agentCall, serviceHeaders), String.class);
 
-        // The agent path needs an application Session before authorization can even be evaluated;
-        // the precise refusal is 400 MCP_BUDGET_SESSION_PATH_REQUIRED, not a blanket 403.
+        // The run Lease pins a session, so the agent call reaches the controller; without a
+        // body-declared application Session the budget gate fails closed with 400.
         assertEquals(HttpStatus.BAD_REQUEST, agentResponse.getStatusCode(),
                 String.valueOf(agentResponse.getBody()));
         assertTrue(agentResponse.getBody().contains("MCP_BUDGET_SESSION_PATH_REQUIRED"),
@@ -252,7 +277,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
 
         HttpHeaders agentHeaders = new HttpHeaders();
         agentHeaders.setContentType(MediaType.APPLICATION_JSON);
-        agentHeaders.setBearerAuth("dev-token-not-secure");
+        agentHeaders.set("x-xh-run-lease", agentLease(sessionId));
         agentHeaders.set("X-Workspace-Id", wsId);
         agentHeaders.set("X-Session-Id", sessionId);
         ResponseEntity<String> toolList = restClient.postForEntity(
@@ -301,7 +326,7 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         String runtimePath = "/internal/v1/runtime/workspaces/" + wsId + "/mcp";
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth("dev-token-not-secure");
+        headers.set("x-xh-run-lease", agentLease(agentSessionId));
         headers.set("X-Workspace-Id", wsId);
         headers.set("X-Session-Id", "not-a-uuid");
         String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
@@ -310,9 +335,11 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         ResponseEntity<String> response = restClient.postForEntity(
                 url("/api/v1/mcp"), new HttpEntity<>(body, headers), String.class);
 
-        assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
-        assertProblemRequestIdMatchesHeader(response);
-        assertEquals("SESSION_NOT_FOUND", objectMapper.readTree(response.getBody()).path("code").asText());
+        // A declared session outside the Lease's pinned run is a scope contradiction. The
+        // malformed value therefore fails at the Lease gate, not after a Runtime dispatch.
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+        assertEquals("RUN_LEASE_SCOPE_DENIED",
+                objectMapper.readTree(response.getBody()).path("code").asText());
         wireMock.verify(0, postRequestedFor(urlEqualTo(runtimePath)));
     }
 
@@ -380,8 +407,10 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
         assertEquals(MediaType.APPLICATION_JSON_VALUE, response.getHeaders().getFirst("Content-Type"));
         // 合并响应回显调用方 id（id=1），并携带 2026-07-28 modern 结果必填字段。
         assertEquals(
-                "{\"jsonrpc\":\"2.0\",\"result\":{\"tools\":[],\"resultType\":\"complete\","
-                        + "\"cacheScope\":\"private\",\"ttlMs\":0},\"id\":1}",
+                "{\"jsonrpc\":\"2.0\",\"result\":{\"tools\":[],\"catalog\":{\"kind\":\"tool_catalog\","
+                        + "\"total\":0,\"eager\":0,\"deferred\":0,\"alwaysLoad\":0,\"allTokens\":0,"
+                        + "\"declaredTokens\":0},\"resultType\":\"complete\",\"cacheScope\":\"private\","
+                        + "\"ttlMs\":0},\"id\":1}",
                 response.getBody(),
                 "SSE framing must be unwrapped before returning to the caller");
         assertNull(response.getHeaders().getFirst("mcp-session-id"));
@@ -470,17 +499,19 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
                         .withHeader("mcp-session-id", "service-runtime-session")
                         .withBody("{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":1}")));
 
+        String ownerPrincipal = jwtTokenProvider.getUserIdFromToken(token);
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBearerAuth("dev-token-not-secure");
+        headers.set("x-xh-run-lease", agentLease(agentSessionId, ownerPrincipal));
         headers.set("X-Workspace-Id", wsId);
+        headers.set("X-Session-Id", agentSessionId);
         ResponseEntity<String> response = restClient.postForEntity(
                 url("/api/v1/mcp"), new HttpEntity<>(INITIALIZE_BODY, headers), String.class);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNull(response.getHeaders().getFirst("mcp-session-id"));
         wireMock.verify(postRequestedFor(urlEqualTo(runtimePath))
-                .withHeader("Authorization", equalTo("Bearer dev-token-not-secure")));
+                .withHeader("X-Runtime-Inbound-Token", equalTo("test-runtime-inbound-token")));
 
         wireMock.stubFor(post(urlEqualTo(runtimePath))
                 .withRequestBody(containing("\"method\":\"tools/list\""))
@@ -490,8 +521,9 @@ class RuntimeMcpIntegrationTest extends AbstractWireMockTest {
                         .withBody("{\"jsonrpc\":\"2.0\",\"result\":{\"tools\":[]},\"id\":1}")));
         HttpHeaders followUpHeaders = new HttpHeaders();
         followUpHeaders.setContentType(MediaType.APPLICATION_JSON);
-        followUpHeaders.setBearerAuth("dev-token-not-secure");
+        followUpHeaders.set("x-xh-run-lease", agentLease(agentSessionId, ownerPrincipal));
         followUpHeaders.set("X-Workspace-Id", wsId);
+        followUpHeaders.set("X-Session-Id", agentSessionId);
         ResponseEntity<String> followUp = restClient.postForEntity(
                 url("/api/v1/mcp"), new HttpEntity<>(TOOLS_LIST_BODY, followUpHeaders), String.class);
         assertEquals(HttpStatus.OK, followUp.getStatusCode());

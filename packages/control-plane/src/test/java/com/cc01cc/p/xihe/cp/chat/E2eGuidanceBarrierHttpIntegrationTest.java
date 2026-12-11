@@ -71,7 +71,7 @@ class E2eGuidanceBarrierHttpIntegrationTest extends AbstractIntegrationTest {
 
     @DynamicPropertySource
     static void serviceToken(DynamicPropertyRegistry registry) {
-        registry.add("cp.agent-api-token", () -> SERVICE_TOKEN);
+        registry.add("cp.runtime-service-token", () -> SERVICE_TOKEN);
     }
 
     @BeforeEach

@@ -35,7 +35,7 @@ class ProviderAuditConfigIntegrationTest extends AbstractIntegrationTest {
 
     private static final String DOMAIN = "agent-config";
     private static final String KEY = "providerAudit";
-    private static final String SERVICE_TOKEN = "dev-token-not-secure";
+    private static final String SERVICE_TOKEN = "test-agent-api-token";
 
     @Autowired
     private ConfigService configService;
