@@ -15,7 +15,11 @@
 
 ## 目标输入
 
-CP 是授权决定和 durable 身份的权威。Chat admission 时 CP 从请求绑定/校验 AgentPrincipal，并将其写入 Session 持久状态；ChatRun 通过 `sessionId` 关联该身份。CP→Agent payload 不复制 principal/role/scope/capability/approval 决定。Agent 使用 CP 下发的 `sessionId`、`runId`、`workspaceId` 等必要关联键和运行输入；Agent 调用 CP 工具时，CP 从 durable parent Run/ToolCall 重新解析授权，不信任 Agent 自报主体或 scope。
+CP 是授权决定和 durable 身份的权威。Chat admission 时 CP 从请求绑定/校验 AgentPrincipal，并将其写入 Session 持久状态；ChatRun 通过 `sessionId` 关联该身份。
+
+CP→Agent payload 不复制 principal/role/scope/capability/approval 决定。Agent 使用 CP 下发的 `sessionId`、`runId`、`workspaceId` 等必要关联键和运行输入。
+
+Agent 调用 CP 工具时，CP 从 durable parent Run/ToolCall 重新解析授权，不信任 Agent 自报主体或 scope。
 
 | 权威输入 | 权威来源与处置 |
 |---|---|
@@ -33,7 +37,11 @@ CP 是授权决定和 durable 身份的权威。Chat admission 时 CP 从请求�
 | effective run configuration | CP | 只消费授权后下发的配置值，不反推 role/scope |
 | tool call identity | Agent/CP | 通过 `runId`/`toolCallId` 关联；CP 重新判权 |
 
-此映射不是要求 CP→Agent 携带 principal/role/scope 等 authority-bearing 字段。公开 Chat 不接受客户端 `agentPrincipalId`；CP admission 按显式 `toParticipantIds`（或正文 `@`）与会话 default TO 集合解析本 run 回应者并落 `chat_runs.agent_principal_id`；没有默认 TO 时不按角色回落。Agent 内部请求必须通过 Run/ToolCall 关联由 CP 反查身份。
+此映射不是要求 CP→Agent 携带 principal/role/scope 等 authority-bearing 字段。
+
+公开 Chat 不接受客户端 `agentPrincipalId`；CP admission 按显式 `toParticipantIds`（或正文 `@`）与会话 default TO 集合解析本 run 回应者，并落 `chat_runs.agent_principal_id`；没有默认 TO 时不按角色回落。
+
+Agent 内部请求必须通过 Run/ToolCall 关联由 CP 反查身份。
 
 ## 规范条款
 

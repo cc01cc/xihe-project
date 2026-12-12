@@ -85,19 +85,62 @@ Agent Run 相关护栏（Context 预算、工具超时/输出、循环与无进�
 
 ## provider 失败分类与 CONTEXT_OVERFLOW / LLM_OUTPUT_TRUNCATED 的可达性
 
-1. **单一实现**：provider 失败到错误码的映射只有一处 —— `packages/agent/src/xihe_agent/llm/error_classification.py` 里的**数据表**（`OVERFLOW_CODE_VALUES` / `OVERFLOW_PHRASES` / `OVERFLOW_PHRASE_GROUPS` / `EXCLUSION_*` / `SAFE_OVERFLOW_PARAMS` / `EXCEPTION_RULES`）。两条 transport 同源：raw-httpx 的真实聊天面 `ApiSender.stream` 非 2xx 分支调用 `classify_rejected_body(status, body)`；litellm 旁路（judge / worker / summarize）`app_state._classify_llm_exception` 调用 `classify_provider_exception(status_code, message, error_type)`。新增错误码 MUST 改这张表，MUST NOT 在调用点再写 if 链。
-2. **判定顺序**：状态优先级不变（401/403 ⇒ `LLM_CREDENTIALS_INVALID`，≥500 ⇒ `LLM_PROVIDER_UNREACHABLE`）；只有 400/413 进入白名单判定；排除规则（`string_above_max_length`、`invalid 'user'` + `string too long`、非 `messages/input/prompt` 的 `param`）先于 T1/T2；再比对 `error.code == context_length_exceeded`，再比对短语表；**未识别一律 fail closed 到 `LLM_REQUEST_REJECTED`**（一次误判要白压一次上下文并重跑）。422/429 恒不参与；错误体按 64 KiB 有界读取，超出即当解析失败。
-3. **CONTEXT_OVERFLOW 的产出点只有一个**：`packages/agent/src/xihe_agent/agent_runner/langgraph_runner.py:591`（litellm `ContextWindowExceededError` 分支），消费方是 CP 的压缩重试臂。第二条路径 —— `ApiRequestError`（非流式/流式发送失败）——只**转发** `e.terminal_code`，`retryable` 随分类带入（`ApiRequestError.retryable`，`packages/agent/src/xihe_agent/llm/api_request.py:33`），MUST NOT 在 runner 里写死 `False`；故 `CONTEXT_OVERFLOW` 字面在 runner 仍只出现一次。
-4. **200 + 静默截断只告知、不重试**：provider 返回 200、`finish_reason` 为 `length`/`max_tokens` 且正文为空、无工具调用 ⇒ `LLM_OUTPUT_TRUNCATED`（`retryable=False`）。MUST NOT 归为 `CONTEXT_OVERFLOW`：`length` 也可能是正常 `max_tokens` 截断，误触发会白压一次上下文。正文非空时不做判定（与正常截断不可区分）。`finish_reason` 由解析结果携带（`NativeResponse.finish_reason`）；流式判定 MUST 用 `StreamParser` 的 `finish`，不得读 `audit.response_bytes`（该字段流结束才完整）。
-5. **已知不覆盖（登记说明）**：流内截断（未收到收尾帧）仍归 `LLM_PROVIDER_STREAM_TRUNCATED`；工具调用参数被截断仍归 `LLM_TOOL_ARGUMENTS_TRUNCATED`；`openai-responses` 的非 `completed` 状态在解析层即 502，不进入截断判定。三者均不在本节判据内。
-6. **不变式**：MUST NOT 改变 `LLM_REQUEST_REJECTED` / `LLM_CREDENTIALS_INVALID` / `LLM_PROVIDER_UNREACHABLE` 的既有语义与文案；MUST NOT 让错误 detail 携带 provider 报文原文或凭据（分类只给安全 detail，报文只留在 `audit.error_bytes`）。
+### 判定源与顺序
 
-验证映射：`packages/agent/tests/unit/test_error_classification.py`（12 正例 + 8 反例矩阵、状态优先级、param 规则、64 KiB 有界、截断三态）、`packages/agent/tests/unit/test_context_overflow_reachability.py`（真实 loopback 400 报文 → 真 `ApiChatModel` → 真 `LangGraphRunner` 终态事件；普通 400 不可重试对照；200 截断不产 `CONTEXT_OVERFLOW`）、`packages/agent/tests/unit/test_main.py`（litellm 旁路映射不变）、`packages/agent/tests/unit/test_api_request_runtime.py`（发送面 400 映射不变）。
+provider 失败到错误码的映射只有一处：`packages/agent/src/xihe_agent/llm/error_classification.py` 里的数据表。
+
+- 数据键：`OVERFLOW_CODE_VALUES`、`OVERFLOW_PHRASES`、`OVERFLOW_PHRASE_GROUPS`、`EXCLUSION_*`、`SAFE_OVERFLOW_PARAMS`、`EXCEPTION_RULES`。
+- 真实聊天面由 `ApiSender.stream` 在非 2xx 分支调用 `classify_rejected_body(status, body)`。
+- litellm 旁路（judge、worker、summarize）由 `app_state._classify_llm_exception` 调用 `classify_provider_exception(status_code, message, error_type)`。
+- 新增错误码 MUST 改这张表，MUST NOT 在调用点再写 if 链。
+
+判定顺序：
+
+1. 401/403 ⇒ `LLM_CREDENTIALS_INVALID`。
+2. ≥500 ⇒ `LLM_PROVIDER_UNREACHABLE`。
+3. 只有 400/413 进入白名单判定。
+4. 先应用排除规则：`string_above_max_length`、`invalid 'user'` + `string too long`、非 `messages/input/prompt` 的 `param`。
+5. 再比对 `error.code == context_length_exceeded`。
+6. 再比对短语表。
+7. 未识别一律 fail closed 到 `LLM_REQUEST_REJECTED`。
+
+422/429 恒不参与；错误体按 64 KiB 有界读取，超出即当解析失败。
+
+### CONTEXT_OVERFLOW 与截断
+
+- `CONTEXT_OVERFLOW` 的唯一产出点是 `langgraph_runner.py` 的 litellm `ContextWindowExceededError` 分支；消费方是 CP 的压缩重试臂。
+- `ApiRequestError` 路径只转发 `e.terminal_code`，`retryable` 随分类带入；runner 不得写死 `False`。
+- provider 返回 200、`finish_reason` 为 `length`/`max_tokens`、正文为空且无工具调用 ⇒ `LLM_OUTPUT_TRUNCATED`（`retryable=False`）。
+- 该情形 MUST NOT 归为 `CONTEXT_OVERFLOW`：`length` 也可能是正常 `max_tokens` 截断，误触发会白压一次上下文。
+- 正文非空时不做判定，与正常截断不可区分。
+- `finish_reason` 由 `NativeResponse.finish_reason` 携带；流式判定 MUST 用 `StreamParser` 的 `finish`，不得读 `audit.response_bytes`。
+
+### 不覆盖与不变式
+
+- 流内截断（未收到收尾帧）归 `LLM_PROVIDER_STREAM_TRUNCATED`。
+- 工具调用参数被截断归 `LLM_TOOL_ARGUMENTS_TRUNCATED`。
+- `openai-responses` 的非 `completed` 状态在解析层即 502，不进入截断判定。
+- MUST NOT 改变 `LLM_REQUEST_REJECTED`、`LLM_CREDENTIALS_INVALID`、`LLM_PROVIDER_UNREACHABLE` 的语义与文案。
+- MUST NOT 让错误 detail 携带 provider 报文原文或凭据；报文只留在 `audit.error_bytes`。
+
+### 验证映射
+
+- `test_error_classification.py`：正反例矩阵、状态优先级、param 规则、64 KiB 有界、截断三态。
+- `test_context_overflow_reachability.py`：真实 loopback 400 → `ApiChatModel` → `LangGraphRunner` 终态；普通 400 不可重试对照；200 截断不产 `CONTEXT_OVERFLOW`。
+- `test_main.py`：litellm 旁路映射不变。
+- `test_api_request_runtime.py`：发送面 400 映射不变。
+
 ## Agent Run 语义重复与无进展检测
 
- 实现。与累计预算（上节）相互独立、可同时生效：预算约束「消耗总量」，本节约束「动作重复性与进展」，两类触发各自上报、各自终态归因（`RUN_BUDGET_EXHAUSTED` / `RUN_NO_PROGRESS`）。
+无进展检测在 Agent Runner 内实现，与累计预算相互独立、可同时生效。
 
-1. **判定窗口与签名**：Agent 进程内**per-Run 观察窗口**（`observation window`：最近 `loopWindowSize` 次工具调用，默认 20；有界淘汰最旧、非权威——重启/淘汰只损失检测状态，照 `DiagnosticsLedger` 约定）。三类**连续**信号：同签名的重复调用；同类连续失败（同 error name/code/HTTP status）；幂等/只读工具的同签名同结果。签名 = `sha256(tool_name + canonical_json(args))`（deep key sort、键大小写归一、字符串 trim、空参归一、易变字段剔除清单；不含 `toolCallId`）。
+预算约束「消耗总量」，本节约束「动作重复性与进展」。两类触发各自上报、各自终态归因（`RUN_BUDGET_EXHAUSTED` / `RUN_NO_PROGRESS`）。
+
+判定窗口是 Agent 进程内的 per-Run 观察窗口：最近 `loopWindowSize` 次工具调用，默认 20。窗口有界淘汰最旧记录，不是权威状态；重启只损失检测状态（`DiagnosticsLog`）。
+
+三类连续信号：同签名的重复调用；同类连续失败（同 error name/code/HTTP status）；幂等或只读工具的同签名同结果。
+
+签名 = `sha256(tool_name + canonical_json(args))`。规范化包含 deep key sort、键大小写归一、字符串 trim、空参归一与易变字段剔除；签名不含 `toolCallId`。
 2. **配置键**：值键 `loopRepeatWarn/Refuse/Escalate`（2/3/5）、`loopErrorRunWarn/Escalate`（3/5）、`loopStaleResultWarn/Escalate`（2/5）、`loopWindowSize`（20）在 user/workspace 层可写；`loopRepeatEscalateCeiling` / `loopErrorRunEscalateCeiling` / `loopStaleResultEscalateCeiling` / `loopWindowSizeCeiling`（10/10/10/50，`0` = 不钳制）仅 instance 层可写，钳制式同预算节并记 `loop_guard_clamp`。`loopExemptTools`（JSON 文本数组、禁通配符、≤64 项、items 1–128）只**追加**内置豁免清单（轮询/探活类），内置项恒并集不可移除；非法/缺失回落内置并记日志。默认值经真实观测校准（ `evidence/m0-observed-repeats.md`，全部维持）。
 3. **两级动作**：tier-1——达 warn 阈值（默认 2）随工具结果追加提示、调用照常执行；达 refuse 阈值（默认 3）**拒绝该次调用**并返回提示，**Run 继续**（拒绝不产生执行副作用，durable 事件对以失败状态闭合）。tier-2——达升级阈值（默认均 5）Agent MUST 停止执行并发结构化 `error` 事件 `code=RUN_NO_PROGRESS` + `signal`（`repeat | error | stale`），经 `{stop, interrupt}` 同一管道收敛，不新增动作/终态。
 4. **边界与终态**：审批等待点重置连续计数（经授权/审批的静默重试不计入重复）；排除表只豁免检测、不豁免累计预算；触发事实仅 `errorCode` 跨 wire，窗口内部结构与签名原文不出进程。CP 收敛 Run 为 `failed`（已有助手内容时 `partial`）；UI 呈现本地化原因——有助手内容经消息错误框，零内容停止经恢复横幅（`failed` 态：原因 + 接续提示），接管复用普通发送/Follow-up Queue，不恢复旧 Run 图状态。
