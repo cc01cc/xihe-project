@@ -70,7 +70,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parse } from "../../../devkit-core/src/kernel/index.mts";
+import { parse } from "../lib/kernel/index.mts";
 
 const DEFAULT_WORKSPACE = path.resolve(process.cwd(), "..");
 

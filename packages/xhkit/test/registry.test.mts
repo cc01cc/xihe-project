@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const workspaceRoot = path.resolve(root, "..", "..", "..");
 
 test("real gate registry loads and has unique gate ids", () => {
-    const registry = loadRegistry(path.join(root, "..", "devkit-core", "gates.registry.json"), workspaceRoot);
+    const registry = loadRegistry(path.join(root, "gates.registry.json"), workspaceRoot);
     assert.equal(registry.schema, "devkit-gates/2");
     assert.ok(registry.gates.length > 0);
     assert.equal(new Set(registry.gates.map((gate) => gate.id)).size, registry.gates.length);

@@ -24,7 +24,7 @@ export function createContext(overrides: ContextOverrides = {}): XhkitContext {
             (path.basename(path.dirname(path.resolve(a03Root))) === "one" ? parentRoot : a03Root),
     );
     const registryPath = path.resolve(
-        overrides.registryPath ?? path.join(a03Root, "packages", "devkit-core", "gates.registry.json"),
+        overrides.registryPath ?? path.join(a03Root, "packages", "xhkit", "gates.registry.json"),
     );
     return { a03Root, workspaceRoot, registryPath };
 }

@@ -134,7 +134,7 @@ import {
   planFreshReviewQuarantine,
   validateFreshReviewTarget,
 } from './lib/fresh-review-stack.mts';
-import { parse } from '../../devkit-core/src/kernel/index.mts';
+import { parse } from './lib/kernel/index.mts';
 // Windows + Node 24：`.mts`（类型剥离加载器）的异步句柄未收尾时 `process.exit()` 会撞
 // `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)`（实测，重定向输出必现）。
 // 先让一个 macrotask 收尾，后续同步早退（usage / 参数错误）就恢复正常退出码。

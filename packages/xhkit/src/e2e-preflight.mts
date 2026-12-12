@@ -123,7 +123,7 @@ import {
   sampleDisksViaPsDrive,
 } from './lib/e2e-preflight-disk.mts'
 import { inspectRuntimeBinaries, resolveRuntimeTargetDirs } from './lib/e2e-runtime-target.mts'
-import { parse } from '../../devkit-core/src/kernel/index.mts'
+import { parse } from './lib/kernel/index.mts'
 
 const projectDir = process.cwd()
 const isWindows = process.platform === 'win32'

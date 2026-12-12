@@ -64,7 +64,7 @@ compose E2E 车道已冻结，不得用于验收。
 
 ## 3. 门与执行者
 
-门的权威注册表是 `packages/devkit-core/gates.registry.json`。
+门的权威注册表是 `packages/xhkit/gates.registry.json`。
 只有脚本、没有执行入口、owner 与自测的门，按真孤儿处理。
 
 | 门 | 判据 | 执行面 |

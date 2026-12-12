@@ -263,7 +263,7 @@ mise run test:e2e:host        # host E2E; the dev stack may keep running; each r
 
 The full gate command list, per-gate semantics, and current readings are not maintained
 here: see [DEV-002](docs/i18n/en/DEV-002-developer-guide.md) and
-`packages/devkit-core/gates.registry.json` (the single source of truth for the gate list).
+`packages/xhkit/gates.registry.json` (the single source of truth for the gate list).
 Test strategy: DEV-020/021/022.
 
 Cargo tasks in this repository run through `scripts/cargo-run.mjs`.

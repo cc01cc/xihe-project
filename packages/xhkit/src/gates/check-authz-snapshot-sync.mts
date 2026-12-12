@@ -27,7 +27,7 @@
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { parse } from "../../../devkit-core/src/kernel/index.mts";
+import { parse } from "../lib/kernel/index.mts";
 
 const DEFAULT_ROOT = join(process.cwd(), "packages", "control-plane", "src", "main", "java");
 

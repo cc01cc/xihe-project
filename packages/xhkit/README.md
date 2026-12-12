@@ -10,7 +10,7 @@ A03 公开仓的开发与验证入口。一个 bin，五类命令：门、开发
 |---|---|
 | A03 门实现与执行（`src/gates/`） | xhkit |
 | A03 开发栈、E2E、L2、日志 | xhkit |
-| 门清单 | `packages/devkit-core/gates.registry.json`（唯一源） |
+| 门清单 | `packages/xhkit/gates.registry.json`（唯一源） |
 | ONE 工作区的提交与治理 | `onekit`（ONE 私有 CLI） |
 | A03 产品命令（API、登录、部署） | `@xihe/cli` |
 | 共享 markdown 判据 | `onekit check <id>`，xhkit 不复制实现 |
@@ -54,7 +54,7 @@ block-beta
 
 ## 4. 门怎么执行
 
-- 门清单只有一份：`packages/devkit-core/gates.registry.json`；`xhkit gate list` 现查。
+- 门清单只有一份：`packages/xhkit/gates.registry.json`；`xhkit gate list` 现查。
 - 每条门声明 `mode`（`enforce` / `report-only`）、`category`、`executor`、`dir`。
 - 加载时校验 `executor.file` 存在；缺失 exit 2，不出现「能 list 不能 run」。
 - 门在注册表 `dir` 指定的目录执行；门失败 exit 1，结构或启动错误 exit 2，用法错误 exit 4。

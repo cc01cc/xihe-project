@@ -131,7 +131,7 @@ import {
 // reader has to trust. `bootPhasePlan()` is the single source and `main()` must `enter()` each
 // phase — a gate-before-rebuild drift now throws instead of staying green.
 import { BOOT_PHASE, bootPhasePlan, createBootPhaseCursor } from './lib/e2e-host-boot-phases.mts'
-import { parse } from '../../devkit-core/src/kernel/index.mts'
+import { parse } from './lib/kernel/index.mts'
 if (typeof process.env.CARGO_TARGET_DIR !== 'string' || process.env.CARGO_TARGET_DIR.trim() === '') {
   process.env.CARGO_TARGET_DIR = join(cargoTargetBase(projectDir), 'e2e')
 }

@@ -57,7 +57,7 @@ import {
 } from './lib/file-lock.mts';
 import { processTable } from './lib/stack-identity.mts';
 import { pidIsAlive } from '../../xihe-cli/token-store.mts';
-import { parse } from '../../devkit-core/src/kernel/index.mts';
+import { parse } from './lib/kernel/index.mts';
 import { mavenTargetDirArg } from './lib/cp-build-info.mts';
 
 /** Resolve the A03 checkout from this module, not the caller's cwd: `src/` and `dist/` are both two

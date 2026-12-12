@@ -191,7 +191,7 @@ mise run test:e2e:host        # Host E2E：不要求停 dev 栈；每轮自举�
 ```
 
 全部门禁命令、逐门语义与当前读数不在本文件维护：见 [DEV-002](docs/i18n/zh-Hans/DEV-002-developer-guide.md)
-与 `packages/devkit-core/gates.registry.json`（门清单唯一真源）。
+与 `packages/xhkit/gates.registry.json`（门清单唯一真源）。
 测试策略见 DEV-020/021/022。
 
 本仓 cargo 任务经 `scripts/cargo-run.mjs` 调用：配了 `XH_CARGO_TARGET_ROOT` 时构建落该根，不占 H 盘；

@@ -21,7 +21,7 @@ Usage:
   xhkit log [--run <id> | --request <id> | --session <id>] [options]
   xhkit --help
 
-The gate list is read from packages/devkit-core/gates.registry.json.
+The gate list is read from packages/xhkit/gates.registry.json.
 `;
 
 interface ParsedArgs {

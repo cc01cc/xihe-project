@@ -64,7 +64,7 @@ The compose E2E lane is frozen; do not use it for acceptance.
 
 ## 3. Gates and executors
 
-The authoritative gate registry is `packages/devkit-core/gates.registry.json`.
+The authoritative gate registry is `packages/xhkit/gates.registry.json`.
 A gate is not delivered until it has an executor, an owner and a self-test.
 A script with no aggregate or explicit entry point is a true orphan.
 

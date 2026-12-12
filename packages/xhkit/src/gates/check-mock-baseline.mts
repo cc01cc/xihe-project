@@ -36,7 +36,7 @@ import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { parse } from "../../../devkit-core/src/kernel/index.mts";
+import { parse } from "../lib/kernel/index.mts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
