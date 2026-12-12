@@ -6,14 +6,13 @@ import {
 } from "./containers";
 
 /**
- * task-184（`BL-561` 扩展 / `D-1600`）：**容器页签行的键盘契约**。
+ * **容器页签行的键盘契约**。
  *
- * <p>为什么单独成纯函数模块：键盘判定要能在 jsdom 里单测（`D-1600` ①②③ 三条判据全部落在这层），
+ * <p>为什么单独成纯函数模块：键盘判定要能在 jsdom 里单测（三条判据全部落在这层），
  * 而「真的把焦点挪过去」只能在浏览器里读 `document.activeElement` ⇒ 逻辑与效果分开取证。</p>
  *
- * <p>键位来自 `workspace-shell-refresh-design.md` §4.3（accepted-design）+ `D-1600`：
- * `F6`/`Shift+F6` = 容器行之间循环焦点；`Ctrl+Alt+Arrow*` = 跨组移动/建组（**焦点限定在页签行内**，
- * 见 `resolveMoveKey` 注释）。</p>
+ * <p>键位：`F6`/`Shift+F6` = 容器行之间循环焦点；`Ctrl+Alt+Arrow*` = 跨组移动/建组
+ * （**焦点限定在页签行内**，见 `resolveMoveKey` 注释）。</p>
  */
 
 export type MoveDirection = "left" | "right" | "split";
@@ -25,7 +24,7 @@ export interface ContainerRow {
 }
 
 /**
- * 行内入口页签 = **激活页签**，没有则**首个**（`D-1600` ①）。
+ * 行内入口页签 = **激活页签**，没有则**首个**。
  *
  * <p>为什么不直接用「首个」：`F6` 进到一个容器时，用户期望落在**这个容器当前正在看的那个页签**上，
  * 而不是最左边那个 —— 否则每次跨容器都要再重新选一次。</p>
@@ -41,7 +40,7 @@ export function rowEntryTabId(row: ContainerRow): string | null {
  * 可遍历的行 = **真的渲染了页签行**的行（顺序 = 调用方给的渲染顺序）。
  *
  * <p>为什么必须过滤而不是直接用容器常量表：空容器**不一定渲染可聚焦的页签行**
- * （`WorkspaceContainerTabs` 的 `emptyRow` 只在需要行尾动作时打开，任务 1409），
+ * （`WorkspaceContainerTabs` 的 `emptyRow` 只在需要行尾动作时打开），
  * 所以 `CONTAINER_IDS` 里的两格与 DOM 里的行数不是一回事（右栏在 <1800 收起时就没有行）；
  * 照 DOM 顺序会「跳过一行跳到不相邻的容器」，照常量表会把焦点送到不存在的行上。</p>
  */
@@ -87,7 +86,7 @@ export type NavOutcome =
 /**
  * `F6` / `Shift+F6` 的判定。
  *
- * <p>三条硬约束（`D-1600`）：</p>
+ * <p>三条硬约束：</p>
  * <ol>
  *   <li>顺序取自**渲染出来的行**（`focusableRows`），落点 = 目标行入口页签；</li>
  *   <li>**只有一行时 no-op 且 `preventDefault: false`** —— 浏览器/OS 的 `F6` 本来有默认行为，
@@ -131,16 +130,16 @@ export type MoveOutcome = {
  * `Ctrl+Alt+ArrowLeft|Right|Down`（跨组移动 / 新建组）的判定。
  *
  * <p>**今天恒为 blocked，且这是有意的**：默认路径（手写 dock）的容器归属是
- * **`containerOf(tabId)` 的纯函数**（`lib/containers.ts`：`DOCK_TAB_IDS` ⇒ right，其余 ⇒ main；`D-1777`/`D-1778`），
+ * **`containerOf(tabId)` 的纯函数**（`lib/containers.ts`：`DOCK_TAB_IDS` ⇒ right，其余 ⇒ main），
  * 也就是「这个面板属于哪个容器」**不是可写状态** ⇒ 跨组移动在这个模型里**不可表达**。
- * 能表达它的是 S2c 的 `panels[].groups`（`workspace-shell-refresh-design.md` §3.4.2/§5），
- * 所以本卡只把**判定与理由**落地，键位与 UI 等模型到位再接线。</p>
+ * 能表达它的是分组布局模型（`panels[].groups`），所以这里只把**判定与理由**落地，
+ * 键位与 UI 等模型到位再接线。</p>
  *
- * <p>为什么现在就要这个函数：`D-1600` ③ 要求「无相邻组 ⇒ 置灰 + 播报，不做静默 no-op」。
- * 静默 no-op 与「没实现」不可区分，正是本卡现象（按了没反应）的成因。把理由做成返回值，
+ * <p>为什么现在就要这个函数：无相邻组 ⇒ 置灰 + 播报，不做静默 no-op。
+ * 静默 no-op 与「没实现」不可区分，正是「按了没反应」的成因。把理由做成返回值，
  * 调用方就**必须**给用户一句话，而不是什么都不发生。</p>
  *
- * <p>`Ctrl+Alt+Arrow*` 与 CodeMirror `defaultKeymap` 的关系（`D-1600` ①）：编辑器里
+ * <p>`Ctrl+Alt+Arrow*` 与 CodeMirror `defaultKeymap` 的关系：编辑器里
  * `Ctrl-Alt-ArrowUp/Down` = `addCursorAbove/Below`，所以这些键**只在页签行内**由我们接管；
  * 焦点在编辑器时不进这个函数。</p>
  */
@@ -152,14 +151,14 @@ export function resolveMoveKey(direction: MoveDirection, context: MoveContext): 
 }
 
 /**
- * task-174 / `D-1545`：**按形态筛出要渲染的行**（可见性只影响渲染，不影响归属）。
+ * **按形态筛出要渲染的行**（可见性只影响渲染，不影响归属）。
  *
- * <p>用户裁定原文：「两栏仍然是两栏，只是同时间只能显示单栏，可以进行切换」。所以：
+ * <p>规则：「两栏仍然是两栏，只是同一时间只能显示一栏，可以切换」。所以：
  * 桌面 ⇒ 全部行；窄屏 ⇒ 恰一个（`activeColumn` 指向的那一栏），而**归属不变** ——
  * 这条与 `containerOf` 的纯函数性是一对：`containerOf` 保证「页签不搬家」，
  * 本函数保证「不渲染 ≠ 不存在」。</p>
  *
- * <p>为什么要成一个函数而不是在模板里 `filter`：`D-1544` 第 3 条禁止模板自己判宽度/形态，
+ * <p>为什么要成一个函数而不是在模板里 `filter`：模板不自判宽度/形态，
  * 且这里有「空行不参与键盘遍历」的既有语义（`focusableRows`）——两件事分开测才不会互相掩盖。</p>
  */
 export function rowsForMode<T extends ContainerRow>(

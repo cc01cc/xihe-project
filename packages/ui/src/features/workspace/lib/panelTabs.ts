@@ -1,5 +1,5 @@
 /**
- * task-138 / `D-1907` rev7·rev8·rev10：**容器内页签 id** 的第三形态 `pane:<container>:<view>[:<sid>]`。
+ * **容器内页签 id** 的第三形态 `pane:<container>:<view>[:<sid>]`。
  *
  * <p>为什么需要它：`DOCK_TAB_IDS` 是**固定 7 值枚举**（`composables/useWorkspaceLayout.ts:101-110`），
  * 装不下「同一会话的配置页签在两栏各开一份」。而容器归属今天是**由 id 反推**的
@@ -10,17 +10,16 @@
  * `dockTabs`），本文件只负责「怎么把 id 写出来 / 怎么读回来」。多一份数组就是多一个 writer、
  * 多一处可能不同步的真源。</p>
  *
- * <p>**为什么前缀是 `pane:` 而不是 `panel:`**：`lib/workTabs.ts`（task-69）
+ * <p>**为什么前缀是 `pane:` 而不是 `panel:`**：`lib/workTabs.ts`
  * 已占用 `panel:<view>` 表示「与会话无关的工作区视图」，且它的 `parseWorkTab` 对
  * `panel:` 前缀只认三个 view（`workTabs.ts:80-83`）⇒ `panel:right:code` 会被它判非法。
  * 两个域用**不相交的前缀**，谁的载荷都不会被对方吃掉；本文件与 `workTabs.ts` 各有一条
  * 互斥守卫单测（`parseWorkTab("pane:right:code") === null` / `isPaneTabId("session:s1:chat") === false`）。</p>
  *
- * <p>**兼容**：旧载荷里的裸 8 值（`files` / `code` / …）**仍然是合法 id**，读侧等价于
- * `pane:right:<id>`，`parsePaneTab` 对它们返回 `null`（它们不是 pane id）——零迁移、
- * 不重写用户键。写侧只在新开关打开时才产 `pane:*`。</p>
+ * <p>**读侧兼容**：裸面板 id（`files` / `code` / …）**是合法 id**，读侧等价于 `pane:right:<id>`；
+ * `parsePaneTab` 对它们返回 `null`（它们不是 pane id）——不重写用户键。写侧只在新开关打开时才产 `pane:*`。</p>
  *
- * <p>**会话型 view 不进 `pane:`（`D-1912`）**：主栏会话页签的 id 是 `session:<sid>`（`workTabs.ts`），
+ * <p>**会话型 view 不进 `pane:`**：主栏会话页签的 id 是 `session:<sid>`（`workTabs.ts`），
  * 容器由 `containerOf` 反推（`session:*` ⇒ main），不需要容器进 id。给 `chat` 也加一个
  * `pane:main:chat:<sid>` 会让同一会话有两种身份，两种写法同时进 `dockTabs` 就是主栏两份页签 ——
  * 所以 `paneTabId` 对非 `session-config` 的 view 传 sid 一律返回 `null`（`panelTabs.spec.ts` 有守卫用例）。
@@ -31,13 +30,13 @@
  * <p>**与预览壳的关系（已知边界）**：`WorkspaceShellDockview.vue`（`__xhUseDockview`，默认 false）
  * 的面板身份是 `component: id`，组件按 `DOCK_TAB_IDS` 注册 ⇒ 它认得的只有 `view` 段
  * （`pane:<container>:<view>` ⇒ 面板 `view`），`session-config` 在该壳**没有对应组件**，
- * 与 `files` 同型静默忽略（见该文件 `:96-112` 的注释与 task-138 卡面「已知边界」）。</p>
+ * 与 `files` 同型静默忽略（见该文件 `:96-112` 的注释）。</p>
  */
 import { DOCK_TAB_IDS } from "../../../composables/useWorkspaceLayout";
 import type { ContainerId } from "./containers";
 
 /**
- * 摘要条快捷开关开出来的面板（`D-1907` rev10）。**不是** `DOCK_TAB_IDS` 的一员：
+ * 摘要条快捷开关开出来的面板。**不是** `DOCK_TAB_IDS` 的一员：
  * 它绑定一个会话（`pane:<container>:session-config:<sid>`），而 `DOCK_TAB_IDS` 里的
  * 面板与会话无关。也因此它不进 i18n 的 `DOCK_TAB_LABEL_KEYS`（那张表是 `Record<DockTabId, string>`），
  * 标签由 `workspace.panelSessionConfig` 单独给。
@@ -167,7 +166,7 @@ export function isPaneTabId(value: unknown): value is string {
     return parsePaneTab(value) !== null;
 }
 
-/** 从 id 读容器（`containerOf` 的 pane 分支用）；不是 pane id ⇒ `null`，由调用方走旧规则。 */
+/** 从 id 读容器（`containerOf` 的 pane 分支用）；不是 pane id ⇒ `null`，由调用方按裸 id 规则处理。 */
 export function paneTabContainer(id: string): ContainerId | null {
     return parsePaneTab(id)?.container ?? null;
 }

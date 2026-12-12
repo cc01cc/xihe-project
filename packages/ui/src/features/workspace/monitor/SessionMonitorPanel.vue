@@ -40,13 +40,13 @@ import {
 } from "../chat/transportLive";
 
 /**
- * PLAN-0507: right-panel Session monitor (activity / history / readiness).
+ * Right-panel Session monitor (activity / history / readiness).
  * Read-only aggregate of `GET /api/v1/chat/sessions/{id}/monitor`; refresh is
  * initial load + debounced invalidation from the shared chat SSE signals +
  * manual retry. It never opens a second SSE connection.
  */
 /**
- * task-83 第三腿：两个 fetch seam。生产恒用 `api.*`；dev-only UI 预览注入 mock fetcher，
+ * 两个 fetch seam。生产恒用 `api.*`；dev-only UI 预览注入 mock fetcher，
  * 面板用 fixture 渲染、不发请求（与 `ProviderRequestFingerprintPanel` 的 seam 同一模式）。
  * 只加 seam，不改渲染路径 —— 量出来的行宽才是产品的行宽。
  */
@@ -62,7 +62,7 @@ const props = withDefaults(
          */
         fingerprintFetcher?: typeof api.getRunProviderRequestFingerprint;
         /**
-         * task-112：回合用量/预算块（`RunBudgetSummary`）自己读 `GET /chat/runs/{runId}`，
+         * 回合用量/预算块（`RunBudgetSummary`）自己读 `GET /chat/runs/{runId}`，
          * 与上面四条不是同一个端点 —— 预览只挡四条时这一条仍会打到真 CP，所以单列一个 seam。
          */
         runStatusFetcher?: typeof api.getChatRunStatus;
@@ -90,7 +90,7 @@ const attemptsLoadFailed = ref(false);
 const selectedTraceRunId = ref<string | null>(null);
 const trace = ref<RunTraceResponse | null>(null);
 const traceLoading = ref(false);
-// task-602：上下文类型以**路由**为准（与 AppLayout 的 ws-less 门同一口径）。
+// 上下文类型以**路由**为准（与 AppLayout 的 ws-less 门同一口径）。
 // 面板自己的生命周期看不见路由语义，交给它就会在下一个人改面板时再漏回来。
 const route = useRoute();
 // 单测（jsdom、无 router）里 `useRoute()` 返回 undefined ⇒ 必须可选访问，否则面板整体崩。
@@ -188,7 +188,7 @@ function retry(): void {
 }
 
 /*
- * PLAN-0508: transport diagnostics for the most recent Run. Durable attempt
+ * Transport diagnostics for the most recent Run. Durable attempt
  * rows come from `GET /chat/runs/{runId}/attempts`; the live SSE mirror
  * (`transportLive`) overrides rows that are still running so the stage
  * timeline stays fresh between refetches. The durable `lastProgressStage`
@@ -240,7 +240,7 @@ const selectedTraceRunActive = computed(
 );
 
 /**
- * PLAN-0679 T3.1: same-session baseline candidates for the provider-fingerprint diff —
+ * Same-session baseline candidates for the provider-fingerprint diff —
  * every known turn except the one currently selected for the trace.
  */
 const fingerprintAgainstOptions = computed<ProviderFingerprintAgainstOption[]>(() =>
@@ -566,7 +566,7 @@ function llmReadyTone(value: string): StatusTone {
 }
 
 /**
- * task-2187：`READY`（连接可用性）与 `missing_credentials`（Agent 进程级 LLM 就绪）是两个维度。
+ * `READY`（连接可用性）与 `missing_credentials`（Agent 进程级 LLM 就绪）是两个维度。
  * 两者解码后语义不同 ⇒ 追加一行解释；相同时保持安静，避免制造新的噪音。
  */
 const readinessMismatch = computed(() => {
@@ -642,7 +642,7 @@ const readinessMismatch = computed(() => {
                     </div>
                 </section>
 
-                <!-- Transport (PLAN-0508) -->
+                <!-- Transport diagnostics -->
                 <section class="rounded border" data-testid="monitor-transport">
                     <header
                         class="flex items-center justify-between border-b px-2 py-1 text-xs text-muted-foreground"
@@ -785,7 +785,7 @@ const readinessMismatch = computed(() => {
                     </div>
                 </section>
 
-                <!-- PLAN-0509: select a real Run from Monitor data and load its durable trace. -->
+                <!-- Select a real Run from Monitor data and load its durable trace. -->
                 <section class="space-y-2" data-testid="monitor-run-trace">
                     <Field class="gap-1 text-xs">
                         <FieldLabel for="monitor-trace-run-select" class="text-xs">
@@ -820,7 +820,7 @@ const readinessMismatch = computed(() => {
                             </SelectContent>
                         </Select>
                     </Field>
-                    <!-- task-112: 选中回合的用量/预算读数（run 级，与 trace 事件级 usage 不同轴）。 -->
+                    <!-- 选中回合的用量/预算读数（run 级，与 trace 事件级 usage 不同轴）。 -->
                     <RunBudgetSummary :run-id="selectedTraceRunId" :fetcher="runStatusFetcher" />
                     <RunTraceTimeline
                         :trace="trace"
@@ -834,8 +834,8 @@ const readinessMismatch = computed(() => {
                     />
                 </section>
 
-                <!-- PLAN-0679 T3.1: provider-request fingerprint of the selected turn, with an
-                     optional same-session baseline for the two-run layer diff (design D7). -->
+                <!-- Provider-request fingerprint of the selected turn, with an optional
+                     same-session baseline for the two-run layer diff. -->
                 <section
                     v-if="selectedTraceRunId"
                     class="space-y-2"

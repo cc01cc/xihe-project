@@ -1,17 +1,11 @@
 /**
- * task-174（S2b）/ **task-65 A 段**：**容器归属**与**容器可见性**是两个问题，本文件把它们分开。
- *
- * 依据链：`D-1525`（用户导航四裁）→ `D-1532`（31A）→ `D-1538`（A2 两组预设）
- * → `D-1545`（窄屏「两栏仍是两栏，只是同时只显示一栏，可切换」）
- * → **`D-1777` / `D-1778`**（用户 2026-11-17 澄清：「两栏各自是一个容器哈 不是一个容器内两栏」
- * 「中栏容器和右栏容器几乎是等价的，中栏容器有的组件右栏容器也都有的」）。
+ * 容器归属与容器可见性是两个问题，本文件把它们分开。
  *
  * 1 **归属是数据**：`containerOf(tabId)` 只由 tab 决定，**与宽度/mode 无关** ——
  *    `main` / `right` 是不变式。同一个 tab 在宽窄两种形态下必须落在同一个容器里；
- *    否则宽窄一来回页签就「搬家」了（`D-1545` 明确禁止）。
+ *    否则宽窄一来回页签就「搬家」了。
  *
- *    **保留 `D-1545` 的「归属不因宽度变、页签不搬家」，只把 `tree` 移出值域**：
- *    文件树不再是一个容器，它是**右栏的一个普通面板** —— 面板 id `files`
+ *    文件树不是容器，它是**右栏的一个普通面板** —— 面板 id `files`
  *    （`DOCK_TAB_IDS` 的一员，见 `composables/useWorkspaceLayout.ts`），
  *    归属由同一条纯函数派生（不在本文件开特例）。
  * 2 **可见性是视图**：`visibleContainers(mode, activeColumn)` 只决定**渲染哪些容器行**：
@@ -25,11 +19,11 @@
  */
 
 import { DOCK_TAB_IDS } from "../../../composables/useWorkspaceLayout";
-// task-138：容器内页签 `pane:<container>:<view>[:<sid>]` 的解析（同一目录，纯函数无副作用）。
+// 容器内页签 `pane:<container>:<view>[:<sid>]` 的解析（同一目录，纯函数无副作用）。
 // 反向 import（panelTabs → containers）不存在 ⇒ 这里不会形成初始化期环。
 import { paneTabContainer } from "./panelTabs";
 
-/** 容器只剩两个（`D-1777`：树是右栏的面板，不是第三个容器）。顺序 = 渲染顺序。 */
+/** 容器只有两个（树是右栏的面板，不是第三个容器）。顺序 = 渲染顺序。 */
 export const CONTAINER_IDS = ["main", "right"] as const;
 
 export type ContainerId = (typeof CONTAINER_IDS)[number];
@@ -37,12 +31,12 @@ export type ContainerId = (typeof CONTAINER_IDS)[number];
 /** 形态：桌面两栏 / 窄屏单栏（宽度只影响**可见性**，不影响归属）。 */
 export type ContainerMode = "desktop" | "single";
 
-/** 窄屏下当前显示哪一栏（`D-1545`：两栏仍是两栏，可切换）。 */
+/** 窄屏下当前显示哪一栏（两栏仍是两栏，只是同时只显示一栏）。 */
 export type ActiveColumn = "main" | "right";
 
 /**
- * 文件树面板 id = **右栏的一个普通面板**（`D-1778`「两容器等价」的可判形式：
- * 任意面板都能投进任一容器 ⇒ 树必须先是「面板」，不能再是容器级特例）。
+ * 文件树面板 id = **右栏的一个普通面板**（两容器等价：任意面板都能投进任一容器
+ * ⇒ 树必须先是「面板」，不能再是容器级特例）。
  *
  * 它同时出现在 `DOCK_TAB_IDS`（`composables/useWorkspaceLayout.ts`）里 —— **单一值域**，
  * 本文件不复制清单。
@@ -58,9 +52,9 @@ const RIGHT_PANEL_IDS: ReadonlySet<string> = new Set(DOCK_TAB_IDS);
 /**
  * 面板/页签 → 所属容器。**唯一**映射实现，且与 mode 无关（不变式）。
  *
- * task-138（`D-1907` rev7/rev8）：容器内页签 `pane:<container>:<view>[:<sid>]` **自带容器** ——
- * 同一个 view 可以在两栏各开一份（会话配置页签），所以归属不能再由「view 是谁」反推。
- * 裸 7 值（`DOCK_TAB_IDS`）的规则不变：恒 right；其余（`session:*` 页面页签等）恒 main。
+ * 容器内页签 `pane:<container>:<view>[:<sid>]` **自带容器** —— 同一个 view 可以在两栏
+ * 各开一份（会话配置页签），所以归属不能再由「view 是谁」反推。
+ * 裸面板 id（`DOCK_TAB_IDS`）的规则不变：恒 right；其余（`session:*` 页面页签等）恒 main。
  */
 export function containerOf(tabId: string): ContainerId {
     const paneContainer = paneTabContainer(tabId);

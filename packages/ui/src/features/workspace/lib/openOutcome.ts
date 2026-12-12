@@ -2,11 +2,10 @@ import { FILE_SIZE_THRESHOLDS, MB } from "../../../lib/fileSize";
 import type { FileOpReason } from "./fileOpError";
 
 /**
- * task-78（Lead 裁定 Q-1116-21）：**不可读不是一件事，是三件**。
+ * **不可读不是一件事，是三件**。
  *
- * <p>用户在「文件打开逻辑」提案里写的是「不可读（类型不支持）⇒ 显示元数据 + 提示不能解析」。
- * 但这把三种不同处境压成了一个 —— 与 D-1703 / D-1708 同族的坑：<b>同一个结论掩盖不同原因</b>，
- * 用户会照着错误的结论去查错方向（把「没权限」当成「格式不支持」，于是去找转换工具）。</p>
+ * <p>把三种不同处境压成一个结论，用户会照着错误的结论去查错方向
+ * （把「没权限」当成「格式不支持」，于是去找转换工具）。</p>
  *
  * <p>判别线<b>不是措辞</b>，而是<b>有没有东西可以给用户</b>，再细分「给了多少」：</p>
  * <ul>
@@ -17,19 +16,18 @@ import type { FileOpReason } from "./fileOpError";
  *       （`files/stat` 可能同样被拒，或它给出的是快照而非此刻的真相）⇒ 必须停在错误态。</li>
  * </ul>
  *
- * <h3>⚠ 路标：`TRUNCATE_BYTES` 是死参数（Lead 2026-11-16 要求留在这里，因为改它的人不在本卡）</h3>
+ * <h3>⚠ 路标：`TRUNCATE_BYTES` 是死参数</h3>
  * <p><b>注意</b>：`lib/fileSize.ts` 的 `TRUNCATE_BYTES`（1 MiB）<b>目前无消费方</b>，实际预览上限是
  * `composables/fileService.ts` 的 `PREVIEW_BYTE_BUDGET`（8 MiB）。本分类器按<b>实际给了什么</b>判，
  * <b>不按 `decideReadMode` 的 `action` 判</b> —— 因为 action 与真实行为已脱节。</p>
  * <p><b>为什么这条注释在这里</b>：下一个人读 `decideReadMode` 会以为截断是 1 MiB（它甚至专门算了个
- * `maxBytes: 1MiB` 返回出来），而那个值一路没人用。修它要动 `fileService.ts`（本卡写面之外），
- * 所以本卡能做的极限就是<b>在旁边的文件里留一条能被 grep 到的路标</b>，让「声明当行为」这件事在
- * 下一个读者那里断掉。</p>
+ * `maxBytes: 1MiB` 返回出来），而那个值一路没人用。修它要动 `fileService.ts`（不在本文件范围），
+ * 这里只留一条能被 grep 到的路标，让「声明当行为」这件事在下一个读者那里断掉。</p>
  *
- * <h3>`oversized` 为什么要再分两档（Lead 2026-11-16 追加判据）</h3>
+ * <h3>`oversized` 为什么要再分两档</h3>
  * <p>「有东西可给」本身还分三种：<b>全给了</b> / <b>给了前 N 字节</b> / <b>一个字都没给</b>。
  * 三种必须能在 UI 上看出来，否则又是「不同原因压成一种」在文件大小这条轴上的同构。</p>
- * <p><b>[实测] 2026-11-16 这条轴今天的行为（读源码，不是猜）：</b></p>
+ * <p><b>[实测] 这条轴今天的行为（读源码，不是猜）：</b></p>
  * <ul>
  *   <li>`decideReadMode(size)`：`>=10MB` ⇒ `truncate`，`>=32MB` ⇒ `intercept`（`lib/fileSize.ts:28`）。</li>
  *   <li>`readFilePreview`（`composables/fileService.ts:84`）对 `truncate` 与 `full` 两支**逐字相同**，
@@ -43,7 +41,7 @@ import type { FileOpReason } from "./fileOpError";
  * <p>⇒ 所以本模块把「给了多少」分成 `partial` / `empty`：前者文案说「仅显示前 N 字节（共 M）」，
  * 后者必须换成「超出上限，正文未加载」——**同一句话不能同时描述「有前缀」和「什么都没有」**。</p>
  *
- * <p><b>为什么单开一个模块</b>：这是本卡第二个「唯一判据点」（第一个是 `fileOpError.visibleErrorSlot`）。
+ * <p><b>为什么单开一个模块</b>：这是第二个「唯一判据点」（第一个是 `fileOpError.visibleErrorSlot`）。
  * 纯函数 ⇒ 可表测、可变异证伪；组件/store 只消费结论，不各自复写 if 链（复写必然分叉）。</p>
  */
 export type OpenOutcomeState =
@@ -85,10 +83,10 @@ export function classifyOpenOutcome(
     actualTruncated = false,
 ): OpenOutcome {
     const totalBytes = size ?? null;
-    // ── 判据顺序：**失败优先于尺寸**（task-78 自查修正）───────────────────────────
+    // ── 判据顺序：**失败优先于尺寸** ─────────────────────────────────────────────
     // 先判尺寸会出一个致命错：40MiB 的文件权限被拒 ⇒ 尺寸条件成立 ⇒ 落 `oversized-empty`
     // 且 `metadataTrusted = true` ⇒ **「没权限」被显示成「文件在这儿，只是太大」**。
-    // 那正是本卡要防的错误方向（③ 必须保持错误态）。尺寸只是从树里读来的**提示**，
+    // 那正是要防的错误方向（③ 必须保持错误态）。尺寸只是从树里读来的**提示**，
     // 失败是**实际观测到的事实**；观测到的失败不能被提示推翻。
     if (failure) {
         // ① 不可解析：文件在那儿，只是内容不是可读文本 ⇒ 元信息照给。

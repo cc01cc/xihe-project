@@ -23,12 +23,12 @@ import WorkspaceSessionsIndex from "./WorkspaceSessionsIndex.vue";
 import { projectWorkspaceSessions, workspaceSessionSource } from "./workspaceSessionProjection";
 
 /**
- * 工作区根页：只读**概览**（task-1564 / D-1963）。
+ * 工作区根页：只读**概览**。
  *
  * <p><b>它回答三个问题</b>：这是什么工作区（名称/描述/身份）、里面有什么（成员数、会话数）、
  * 跑得好不好（环境状态一句话）。主 CTA 新建会话，最近会话只做可点击索引，其余明细各自跳原页。</p>
  *
- * <p><b>三条边界（卡面要求 3/4）</b>：</p>
+ * <p><b>三条边界</b>：</p>
  * <p>① **只读**：名称/描述不放编辑表单，编辑入口跳「设置」。概览不该是第二个可写面。</p>
  * <p>② **摘要即止**：环境只给状态徽标 + 一句话；成员区分人类、智能体和系统预置守卫（明细归「成员」页）；
  * 会话只给数量 + 最近一条时间，列表只保留最近会话索引。三处明细页保持各自权威，本页只做指针 ——

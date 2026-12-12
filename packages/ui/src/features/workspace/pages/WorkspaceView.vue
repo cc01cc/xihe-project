@@ -58,7 +58,7 @@ const routeWorkspaceId = computed(() => {
     return value && value !== "new" ? value : "";
 });
 const routeSessionId = computed(() => (route.params.sessionId as string | undefined) ?? "");
-// PLAN-0343: run-terminal usage line in the workspace conversation header.
+// run-terminal usage line in the workspace conversation header.
 // Page identity comes only from the route; this view is the session page.
 const usageLineSessionId = computed(() => routeSessionId.value);
 const lastUsage = computed(() =>
@@ -68,8 +68,8 @@ const usageInput = computed(() => lastUsage.value?.inputTokens);
 const usageOutput = computed(() => lastUsage.value?.outputTokens);
 
 /**
- * task-160 / `D-1527` ①：底部状态栏搬到壳层后，**用量**也和连接态一样是页面级读数，
- * 由本页发布、壳层只读。`0` 是有效读数（有 run 但 0 token），所以只在「无 run」时传 `null`。
+ * 底部状态栏搬到壳层后，**用量**也和连接态一样是页面级读数，由本页发布、壳层只读。
+ * `0` 是有效读数（有 run 但 0 token），所以只在「无 run」时传 `null`。
  */
 const connectionReadout = useWorkspaceConnectionStore();
 watch(
@@ -90,9 +90,9 @@ const showAgentSelection = ref(false),
 const selectedAgentPrincipalId = ref(""),
     creatingAgentSession = ref(false);
 
-// ── PLAN-0582 S2: the workbench owns the workspace layout ───────────────────────────────
-// The file tree and the right dock (code / changes / monitor) moved into
-// `WorkspaceWorkbench`; this page is now data assembly + dialogs + the routed
+// ── The workbench owns the workspace layout ─────────────────────────────────────────────
+// The file tree and the right dock (code / changes / monitor) live in
+// `WorkspaceWorkbench`; this page is data assembly + dialogs + the routed
 // center content. Dock state is per workspace and survives session switches.
 function handleToggleChanges() {
     if (isMobileViewport.value) {
@@ -116,7 +116,7 @@ function handleToggleNotes() {
     }
 }
 
-// PLAN-0507: the right-panel Monitor is the Chat default view (decision #4/#13).
+// the right-panel Monitor is the Chat default view.
 function handleToggleMonitor() {
     if (isMobileViewport.value) {
         if (showMobileChanges.value && mobileAuxTab.value === "monitor") {
@@ -129,11 +129,11 @@ function handleToggleMonitor() {
 }
 
 /**
- * BL-317 / D-198：溢出菜单的成员入口（**保留作兜底**，BL-317b 不改它的落点）。
+ * 溢出菜单的成员入口（**保留作兜底**，落点不变）。
  *
- * BL-317b 的新主入口是标题区的「头像堆叠 + 人数 + @N」→ `MobileMembersSheet`（独立高 sheet）。
- * 这里刻意仍走 aux tab：`e2e/mock/bl317-mobile-members.spec.ts` 覆盖了这条既有路径，
- * Lead 的验收口径要求它「跑通不改」——两个入口最终复用**同一个** `SessionParticipantsPanel`。
+ * 主入口是标题区的「头像堆叠 + 人数 + @N」→ `MobileMembersSheet`（独立高 sheet）。
+ * 这里仍走 aux tab：既有 e2e 覆盖这条路径，两个入口最终复用**同一个**
+ * `SessionParticipantsPanel`。
  */
 function handleToggleMembers() {
     if (isMobileViewport.value) {
@@ -151,11 +151,11 @@ function handleWorkspaceCreated(id: string) {
 }
 
 /**
- * D26/D27：只有**已绑定且未禁用**的 agent 才能建会话 ——
+ * 只有**已绑定且未禁用**的 agent 才能建会话 ——
  * 未绑定 → CP 403「not bound」；已禁用 → CP 409 `AGENT_PRINCIPAL_DISABLED`。
  * 把它们列出来等于把用户送进一个必然失败的点击。
  */
-/** D27 + task-1366：none-bound / all-disabled / no-default 三态（旧实现把后者误判成 all-disabled）。 */
+/** none-bound / all-disabled / no-default 三态（后者不能误判成 all-disabled）。 */
 const agentUnavailableReason = ref<"" | "none-bound" | "all-disabled" | "no-default">("");
 
 const agentUnavailableCopy = computed(() => {
@@ -164,8 +164,8 @@ const agentUnavailableCopy = computed(() => {
     return t("workspace.noBoundAgent");
 });
 /**
- * task-928：CP 对「解析不出可用默认智能体」的 400 带一句**可操作**文案（改默认的端点与配置键）。
- * task-1126：首屏只保留中文可执行文案；CP 原文进折叠区，避免把英文与端点直接上屏。
+ * CP 对「解析不出可用默认智能体」的 400 带一句**可操作**文案（改默认的端点与配置键）。
+ * 首屏只保留中文可执行文案；CP 原文进折叠区，避免把英文与端点直接上屏。
  */
 const agentSessionNotice = ref<ErrorPresentation | null>(null);
 const canManageProviderConnections = computed(() => auth.isAdmin);
@@ -185,18 +185,18 @@ const boundWorkspaceAgents = computed(() =>
     workspaceAgents.value.filter((agent) => agent.bound === true && agent.disabled !== true),
 );
 
-/** PLAN-0623：dock 参与者面板的「提及」→ composer 草稿（不发送）。 */
+/** dock 参与者面板的「提及」→ composer 草稿（不发送）。 */
 const chatPanelRef = ref<InstanceType<typeof ChatPanel> | null>(null);
 
 function handleParticipantMention(name: string): void {
     chatPanelRef.value?.insertMention?.(name);
 }
 
-/** D-1907 rev10：摘要行 = 会话配置页签快捷开关；事件名沿用 open-context-panel 契约。 */
+/** 摘要行 = 会话配置页签快捷开关；事件名沿用 open-context-panel 契约。 */
 const workbenchRef = ref<InstanceType<typeof WorkspaceWorkbench> | null>(null);
 const mobileChatSheetRef = ref<InstanceType<typeof MobileChatSheet> | null>(null);
 /**
- * task-1372：右栏开关的状态只有 `WorkspaceWorkbench#dockOpen` 一个来源（`layout.dockCollapsed`），
+ * 右栏开关的状态只有 `WorkspaceWorkbench#dockOpen` 一个来源（`layout.dockCollapsed`），
  * 这里经 `defineExpose` 读同一份；**不复制**第二个 ref，也不落第二把 localStorage 键。
  */
 const workbenchDockOpen = computed(() => workbenchRef.value?.dockOpen ?? false);
@@ -208,7 +208,7 @@ function handleOpenContextPanel(): void {
 }
 
 /**
- * task-1528：空会话没有默认智能体时，主按钮「添加智能体」落到右栏成员面板
+ * 空会话没有默认智能体时，主按钮「添加智能体」落到右栏成员面板
  * （名册与添加入口都在那里）。`openDockTab` 已含「已开则聚焦 + 展开右栏」。
  */
 function handleOpenMembersPanel(): void {
@@ -220,9 +220,8 @@ function handleOpenMembersPanel(): void {
 }
 
 /**
- * task-1409（用户 2026-11-28 裁 (a)）：工作区 Agent 管理的唯一宿主是
- * `/workbench/{id}/members` 的合并成员列表（`WorkspaceAgentsPanel`），dock 的 `agents`
- * 页签已退役。桌面入口一律落到成员页；手机本来就由成员页承载，不再走对话框。
+ * 工作区 Agent 管理只在 `/workbench/{id}/members` 的合并成员列表（`WorkspaceAgentsPanel`），
+ * dock 没有 `agents` 页签。桌面入口一律落到成员页；手机本来就由成员页承载，不走对话框。
  */
 function handleOpenAgentsPanel(): void {
     void router.push({
@@ -341,7 +340,7 @@ async function selectSessionForWorkspace() {
             await router.replace({ name: "workbench-home" });
             return null;
         }
-        // task-846：不再把 CP 英文 detail 当 toast 主文案；本地化文案 + 稳定错误码。
+        // CP 英文 detail 不当 toast 主文案；本地化文案 + 稳定错误码。
         const message = causeErrorToastText(t, cause, t("workspace.loadFailed"));
         logger.error("Load workspace failed", cause);
         toast.error(message);
@@ -350,12 +349,12 @@ async function selectSessionForWorkspace() {
 }
 
 /**
- * task-116（方案 A UI 侧）：用某个主体建会话。默认值路径与手动选择路径共用这一份，
+ * 用某个主体建会话。默认值路径与手动选择路径共用这一份，
  * 否则 400 回退与工作区上下文恢复很快就会只修好一边。
  *
  * <p>`fallbackOnMissingDefault` 只在「拿默认值直接进」这条路上为 true：CP 用 400 表示
  * 「没有可用的默认值」，那不是故障而是**回退信号**；手动选择路径上的 400 仍按普通失败 toast，
- * 否则用户会以为再选一次就能成功。其它状态码（403/409/5xx）一律照旧 toast + 上下文恢复。</p>
+ * 否则用户会以为再选一次就能成功。其它状态码（403/409/5xx）一律 toast + 上下文恢复。</p>
  */
 async function submitAgentSession(
     agentPrincipalId: string,
@@ -376,7 +375,7 @@ async function submitAgentSession(
         const status = cause instanceof ApiError ? cause.problem.status : undefined;
         if (fallbackOnMissingDefault && status === 400) {
             // 默认值失效（被取消/被禁用/尚无默认）⇒ 回到手动选择，不算失败。
-            // task-928 / task-1126：用户首层需要「选智能体或去管理」这句可执行文案；
+            // 用户首层需要「选智能体或去管理」这句可执行文案；
             // CP 原文（含端点）只作为技术详情保留，折叠态不渲染。
             const technicalDetail = problemDetailText(cause, "") || null;
             const missingDefault =
@@ -398,12 +397,12 @@ async function submitAgentSession(
         const message = causeErrorToastText(t, cause, t("workspace.createSessionFailed"));
         logger.error("Create session failed", cause);
         toast.error(message);
-        // PLAN-0608 (T1.5 / P0-2): a workspace-context rejection must be
+        // a workspace-context rejection must be
         // recoverable, not a dead-end toast — send the user to the picker.
         const code = cause instanceof ApiError ? cause.problem.code : "";
         if (code === "WORKSPACE_CONTEXT_REQUIRED" || code === "WORKSPACE_CONTEXT_CONFLICT") {
             showAgentSelection.value = false;
-            // BL-172: clear the tab context before going back to the picker. The router
+            // clear the tab context before going back to the picker. The router
             // guard's workbench-home branch re-redirects to `/workbench/<tabId>` whenever a
             // tab context exists, so leaving it set turned this recovery into a bounce loop
             // (and the picker's early-return branch then never cleared its loading state).
@@ -432,8 +431,8 @@ async function createSessionForWorkspace() {
     }
     agentUnavailableReason.value = "";
     agentSessionNotice.value = null;
-    // task-1669：默认标记只认服务端列表（`isDefault`）。列表没有默认时不发空字符串请求 ——
-    // CP 的 resolveOrNull 会合法地建出无默认 TO 的会话，这正是本卡要消掉的静默路径。
+    // 默认标记只认服务端列表（`isDefault`）。列表没有默认时不发空字符串请求 ——
+    // CP 的 resolveOrNull 会合法地建出无默认 TO 的会话，这正是要消掉的静默路径。
     const defaultAgent = boundWorkspaceAgents.value.find((agent) => agent.isDefault === true);
     if (!defaultAgent) {
         // `isDefault` is the effective config chain projected by CP, so this is the server's
@@ -471,7 +470,7 @@ function backToWorkspaceSessions(event: MouseEvent): void {
 }
 
 async function confirmCreateAgentSession() {
-    // task-1366：选择 agent 不是建会话的强制路径 —— 空选择 = 先建空会话，稍后发消息/再选 TO。
+    // 选择 agent 不是建会话的强制路径 —— 空选择 = 先建空会话，稍后发消息/再选 TO。
     const result = await submitAgentSession(selectedAgentPrincipalId.value, false);
     return result.id;
 }
@@ -501,8 +500,8 @@ watch([workspaceId, routeSessionId], () => {
     void selectSessionForWorkspace();
 });
 
-// 移动端宿主是 dock 的替身：结构上只在移动视口渲染；这里的 watch 只负责收起旧 sheet 状态。
-// task-56：changes/monitor 入口在溢出菜单里，关闭焦点需显式 @close-auto-focus 还给触发按钮。
+// 移动端宿主是 dock 的替身：结构上只在移动视口渲染；这里的 watch 只负责收起遗留的 sheet 状态。
+// changes/monitor 入口在溢出菜单里，关闭焦点需显式 @close-auto-focus 还给触发按钮。
 watch(isMobileViewport, (mobile) => {
     if (mobile) return;
     showMobileFiles.value = false;
@@ -512,7 +511,7 @@ watch(isMobileViewport, (mobile) => {
 </script>
 
 <template>
-    <!-- Empty state per PLAN-262 decision 11: only reachable when no active workspace.
+    <!-- Empty state: only reachable when no active workspace.
        The create dialog is the sole creation entry (409 makes it purely defensive). -->
     <div
         v-if="!auth.workspace && !workspaceId"
@@ -527,7 +526,7 @@ watch(isMobileViewport, (mobile) => {
         <p class="max-w-sm text-sm text-muted-foreground">
             {{ t("workspace.noWorkspaceBody") }}
         </p>
-        <!-- PLAN-0631 反馈②：低频可逆的「创建工作区」入口不配主按钮层级，中性 ghost。 -->
+        <!-- 低频可逆的「创建工作区」入口不配主按钮层级，中性 ghost。 -->
         <button
             class="px-4 py-2 text-sm rounded border text-foreground transition-colors hover:bg-accent"
             @click="showCreateDialog = true"
@@ -540,12 +539,12 @@ watch(isMobileViewport, (mobile) => {
     </div>
     <div v-else class="flex h-full min-w-0 flex-col">
         <!--
-            task-1372（用户裁定）：右栏开合开关放在**页级顶栏**，两栏之上 —— 它不再随中栏宽度
-            移动（旧形态挂在中栏第一行，右栏开合/侧栏折叠/窗口缩放都会改 x）。
+            右栏开合开关放在**页级顶栏**，两栏之上 —— 它不能随中栏宽度移动
+            （挂在中栏第一行时，右栏开合/侧栏折叠/窗口缩放都会改 x）。
             同一屏只有一颗 toggle：本行在会话页恒在，`WorkspaceWorkbench` 容器页签行那颗
-            `v-if="!onSessionRoute"` 从根页移出后不再出现。
-            状态仍只有 `WorkspaceWorkbench#dockOpen` 一个来源（`defineExpose` 读同一份）。
-            task-1437：移动壳（`isMobileViewport`）不渲染右栏开关 —— `WorkspaceWorkbench`
+            `v-if="!onSessionRoute"` 不再重复出现。
+            状态只有 `WorkspaceWorkbench#dockOpen` 一个来源（`defineExpose` 读同一份）。
+            移动壳（`isMobileViewport`）不渲染右栏开关 —— `WorkspaceWorkbench`
             在该形态渲染 `FileEditor` + sheets，右栏整列不存在；且壳层 `mobile-sidebar-toggle`
             是 `fixed right-3 top-3` 的 36px 按钮，与本按钮的顶右角直接重叠，真实指针点击
             落在导航键上（375×812 实测），aria 与图标都不会翻。移动端右栏的替身是
@@ -585,7 +584,7 @@ watch(isMobileViewport, (mobile) => {
             >
                 {{ t("workspace.viewerReadOnly") }}
             </span>
-            <!-- task-1381：会话配置摘要从聊天列的独立横条并入这里（SessionSettingsPanel 用 Teleport 落进来）。 -->
+            <!-- 会话配置摘要由 SessionSettingsPanel 用 Teleport 落进来。 -->
             <div id="session-topbar-actions" class="ml-auto flex min-w-0 items-center gap-1" />
             <button
                 v-if="!isMobileViewport"
@@ -638,13 +637,13 @@ watch(isMobileViewport, (mobile) => {
                         data-testid="workspace-conversation"
                     >
                         <!--
-                        task-1372：会话身份行与右栏开合开关都已上移到页级 topbar
-                        （`WorkspaceWorkbench` 的 `session-topbar`），本列不再渲染任何身份行。
+                        会话身份行与右栏开合开关在页级 topbar
+                        （`WorkspaceWorkbench` 的 `session-topbar`），本列不渲染任何身份行。
                         **状态不在这里**：连接态/沙箱读数仍在底部状态栏（WorkspaceStatusBar）。
                     -->
                         <!--
-                            task-1751 P0-01：两块通知抽成 `WorkspaceAgentSessionNotices`，
-                            与索引分支共用一份实现（PLAN-0622 D27 / task-928 的语义不变）。
+                            两块通知由 `WorkspaceAgentSessionNotices` 承载，
+                            与索引分支共用一份实现。
                         -->
                         <WorkspaceAgentSessionNotices
                             :notice="agentSessionNotice"
@@ -713,8 +712,8 @@ watch(isMobileViewport, (mobile) => {
         </div>
 
         <FileImportDialog v-if="ws.showImportDialog" />
-        <!-- task-124：结构性互斥 —— 桌面视口下这台替身**根本不存在**（原先只靠 `md:hidden`
-             藏触发器，已打开的内容仍会留在 DOM 里）。`showMobileFiles` 只作打开状态。 -->
+        <!-- 结构性互斥 —— 桌面视口下这台替身**根本不存在**（只靠 `md:hidden`
+             藏触发器会把已打开的内容留在 DOM 里）。`showMobileFiles` 只作打开状态。 -->
         <MobileWorkspaceSheet
             v-if="isMobileViewport"
             :open="showMobileFiles"
@@ -751,7 +750,7 @@ watch(isMobileViewport, (mobile) => {
                 <label for="workspace-agent-principal" class="block text-sm text-foreground">
                     {{ t("workspace.chooseAgentLabel") }}
                 </label>
-                <!-- task-928：没有可选的已绑定主体时给明确空态（不是死路：右侧有打开管理入口）。 -->
+                <!-- 没有可选的已绑定主体时给明确空态（不是死路：右侧有打开管理入口）。 -->
                 <div
                     v-if="boundWorkspaceAgents.length === 0"
                     data-testid="workspace-agent-picker-empty"
@@ -796,7 +795,7 @@ watch(isMobileViewport, (mobile) => {
                     >
                         {{ t("workspace.cancel") }}
                     </button>
-                    <!-- task-1366：TO 可选 —— 不选 agent 也能建会话并直接发消息。 -->
+                    <!-- TO 可选 —— 不选 agent 也能建会话并直接发消息。 -->
                     <button
                         type="button"
                         data-testid="workspace-create-agentless-session"
@@ -820,7 +819,7 @@ watch(isMobileViewport, (mobile) => {
         </BaseModal>
     </div>
 
-    <!-- PLAN-0384 T1.1: one creation entry for both the empty state and existing workspaces. -->
+    <!-- one creation entry for both the empty state and existing workspaces. -->
     <WorkspaceCreateDialog
         :open="showCreateDialog"
         @close="showCreateDialog = false"

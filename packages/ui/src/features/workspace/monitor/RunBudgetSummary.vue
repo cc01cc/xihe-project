@@ -13,13 +13,13 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import LoadingSurface from "@/components/LoadingSurface.vue";
 
 /**
- * task-112（旧 task-101 / B-2 的 UI 交付面）：回合的**用量与预算**读数。
+ * 回合的**用量与预算**读数。
  *
- * <p>两个数必须同屏且不同口径（D-1869 ①，CP `ChatRunReadService.putBudgetFace` 原样投影）：</p>
+ * <p>两个数必须同屏且不同口径（CP `ChatRunReadService.putBudgetFace` 原样投影）：</p>
  * <ul>
  *   <li>`tokenCount` —— provider 报的**真实累计**，语义与控制面无关；</li>
- *   <li>`budgetConsumed` —— 按 `budgetAccounting` 口径**记账**的量。落库列可空（V174），
- *       `null` = 「未记录」（历史回合），`0` = **真实的 0**。两者在屏上必须一眼可分辨，
+ *   <li>`budgetConsumed` —— 按 `budgetAccounting` 口径**记账**的量。落库列可空，
+ *       `null` = 「未记录」（该列尚未写入的回合），`0` = **真实的 0**。两者在屏上必须一眼可分辨，
  *       所以 null 走虚线 outline 徽标写「未记录」，0 走正常等宽数字 + 「真实 0」徽标。</li>
  * </ul>
  *

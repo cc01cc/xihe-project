@@ -21,16 +21,11 @@ import type { WorkspaceJob } from "../../../types";
 type Environment = Awaited<ReturnType<typeof api.getWorkspaceEnvironment>>;
 
 /**
- * 工作区环境页（task-1069 拆分后）。
+ * 工作区环境页。
  *
- * <p>**本页现在只负责三件事**：取数与轮询、写动作（准备 / 释放 / 换执行模式）、
+ * <p>**本页只负责三件事**：取数与轮询、写动作（准备 / 释放 / 换执行模式）、
  * 以及把这些状态分派给 `components/environment/` 下的五段视图。枚举 → 人话的映射
- * 收敛在 `lib/environmentLabels.ts`（原样搬移，判定未改）。</p>
- *
- * <p>拆分是**纯搬运**：模板区间、判定顺序、`data-testid` 与注释逐字保留，
- * 行为零变化。原先写在「本文件」层面的判据出处（PLAN-0345 / 0391 / 0396 / 0551 /
- * 0612 M4.3 / task-31 / 46 / 49 / 51 / 53 / 57 / 59 / 79 / 91 / 1026）随各自代码
- * 一起落到了对应的子组件与 lib 文件里。</p>
+ * 收敛在 `lib/environmentLabels.ts`（判定不变）。</p>
  */
 const route = useRoute(),
     auth = useAuthStore(),
@@ -56,7 +51,7 @@ const showPrepare = computed(() => {
     return s === "unbound" || s === "pending" || s === "blocked";
 });
 
-// PLAN-0391: release is offered while the runtime holds resources.
+// release is offered while the runtime holds resources.
 const releasing = ref(false),
     releaseError = ref(""),
     releaseConfirmOpen = ref(false),
@@ -96,8 +91,8 @@ async function handleRelease() {
     }
 }
 
-// PLAN-0396：Job 可用性来自 Runtime capabilities（CP 透出），不再与
-// `executionMode === 'docker'` 绑定；不可用/未知时给显式原因并禁用入口。
+// Job 可用性来自 Runtime capabilities（CP 透出），与 `executionMode === 'docker'` 无关；
+// 不可用/未知时给显式原因并禁用入口。
 const jobCapability = computed(() => environment.value?.jobCapability),
     jobStartAvailable = computed(
         () => Boolean(jobCapability.value?.canStart) && jobCapability.value?.available === true,
@@ -112,7 +107,7 @@ const jobStartReason = computed(() => {
                 t("workspace.environmentJobCapabilityReasonMissing"),
         });
     }
-    // task-59：提示语里的后端名也不能是 wire 值（原来可能直接拼出 "windows-mxc"）。
+    // 提示语里的后端名也不能是 wire 值（不能直接拼出 "windows-mxc"）。
     const rawBackend = capability.backendKind || environment.value?.executionMode || "";
     const backend = rawBackend
         ? executionModeLabel(rawBackend)
@@ -130,7 +125,7 @@ const jobStartReason = computed(() => {
 // replaced with a locally cached path, and a raw path is only shown to an
 // instance admin or the workspace owner. The rule itself lives in
 // `lib/hostPathDisclosure` so the workspace settings page ("物理目录" row) reads
-// exactly the same thing as this page — task-51 / batch-02.
+// exactly the same thing as this page.
 const hostPathPrincipal = computed<HostPathPrincipal>(() => ({
     userId: auth.user?.id,
     isInstanceAdmin: auth.isAdmin,
@@ -140,15 +135,15 @@ const disclosedHostPath = computed(() =>
     discloseHostPath(environment.value?.hostPath, hostPathPrincipal.value),
 );
 
-// PLAN-0551: managed_import is docker-only and direct_attach only switches between
+// managed_import is docker-only and direct_attach only switches between
 // MXC and host. The page must never offer a combination CP rejects with 400.
 const currentExecutionMode = computed(() => environment.value?.executionMode ?? "");
 const isDirectAttachStorage = computed(() => environment.value?.storageMode === "direct_attach");
 const managedExecutionModeIsDocker = computed(() => currentExecutionMode.value === "docker");
 /**
- * PLAN-0612 M4.3: the workspace Docker execution backend is frozen (2026-10-31 ruling). Any
- * workspace still on it — either a `managed_import` workspace (docker-only) or a direct_attach one
- * that was switched to docker — gets the banner.
+ * The workspace Docker execution backend is frozen. Any workspace still on it — either a
+ * `managed_import` workspace (docker-only) or a direct_attach one that was switched to docker —
+ * gets the banner.
  */
 const executionBackendFrozen = computed(
     () => managedExecutionModeIsDocker.value || environment.value?.storageMode === "managed_import",
@@ -172,7 +167,7 @@ const storageModeText = computed(() =>
     storageModeLabel(String(environment.value?.storageMode ?? "")),
 );
 /**
- * managed_import 固定绑 Docker 执行后端，而该后端已冻结（PLAN-0618 完全冻结）
+ * managed_import 固定绑 Docker 执行后端，而该后端已冻结
  * ⇒ 换词之外还要给一句「为什么不可用」，否则「托管副本」看起来像个正常选项。
  */
 const storageModeFrozen = computed(() => environment.value?.storageMode === "managed_import");
@@ -219,7 +214,7 @@ async function handleExecutionModeChange(value: string) {
         logger.error("Execution mode update failed", cause);
         const code = cause instanceof ApiError ? cause.problem.code : null;
         if (code === "WORKSPACE_BUSY") {
-            // PLAN-0384 T2.4: an active Job blocks the switch; guide the user to stop it first.
+            // an active Job blocks the switch; guide the user to stop it first.
             toast.error(t("workspace.executionModeBusy"));
         } else if (nextMode === "windows-mxc" && isExecutionModeSwitchProbeFailure(code)) {
             // MXC probe failure: offer an explicit switch to host; never fall back automatically.

@@ -1,12 +1,12 @@
 /**
- * task-1527：容器页签拖拽 / 键盘移位的**纯函数层**。
+ * 容器页签拖拽 / 键盘移位的**纯函数层**。
  *
  * <p>`dockTabs` 是一份持久化数组，容器归属由 id 派生（`pane:<container>:…` 自带容器，
  * 裸静态 id 恒右栏）。**同容器排序 = 重排数组里属于该容器的槽位**（其它容器的条目原位不动），
  * 跨容器迁移 = 重写 id 里的容器段并在目标容器槽位插入 —— 仍是同一份数组、同一个 writer。</p>
  *
  * <p>纯函数的好处：可判形式与「面板实例重建」无关，读数只落在数组上。重排/迁移的结果由
- * `WorkspaceWorkbench` 写回内存中的 `layout.dockTabs`；task-1868 owns durable tab storage.</p>
+ * `WorkspaceWorkbench` 写回内存中的 `layout.dockTabs`；持久化存储由布局层负责。</p>
  */
 import type { DockTabId } from "../../../composables/useWorkspaceLayout";
 import { paneTabId, parsePaneTab, type PaneView } from "./panelTabs";

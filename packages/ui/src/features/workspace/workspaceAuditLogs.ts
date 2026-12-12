@@ -3,8 +3,8 @@ import { request, workspaceHeaders } from "../../composables/api";
 export type WorkspaceAuditScope = "workspace" | "unattributed";
 
 /**
- * task-2286: one workspace governance-log row from
- * `GET /api/v1/workspaces/{workspaceId}/audit-logs` (task-2275).
+ * One workspace governance-log row from
+ * `GET /api/v1/workspaces/{workspaceId}/audit-logs`.
  *
  * <p>The DTO is intentionally narrower than the four-domain `AuditEntry`: it carries the
  * persisted action/resource/actor pair plus a server-sanitized `detail`. The UI renders the

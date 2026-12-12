@@ -41,7 +41,7 @@ const { t } = useI18n();
 
 const workspaceId = computed(() => String(route.params.workspaceId ?? "").trim());
 
-/** task-1409 深链 `?agent=<pid>`：工作区页既有落点，交给智能体面板展开目标主体。 */
+/** 深链 `?agent=<pid>`：交给智能体面板展开目标主体。 */
 const agentFromQuery = computed<string | null>(() => {
     const value = route.query.agent;
     return typeof value === "string" && value.length > 0 ? value : null;
@@ -53,7 +53,7 @@ const panelReadonly = computed(() =>
     auth.workspace?.workspaceRole === undefined ? undefined : !auth.canManageWorkspace,
 );
 
-/** task-470：管理面读 `/me/permissions` 原子投影；单飞、失败 fail-closed。 */
+/** 管理面读 `/me/permissions` 原子投影；单飞、失败 fail-closed。 */
 onMounted(() => {
     void auth.ensureSelfPermissions();
 });
@@ -102,8 +102,7 @@ async function loadMembers() {
 }
 
 /**
- * task-2175: the POST already returned the durable row. Append it immediately instead of
- * relying on a follow-up list read (which can race a stale cache and leave only the toast).
+ * 新增成功后重拉成员列表：只依赖 POST 返回值会让陈旧缓存把新行吞掉，用户只剩一条 toast。
  */
 function onMemberAdded(): void {
     void loadMembers();
@@ -111,8 +110,8 @@ function onMemberAdded(): void {
 
 /* ------------------------------------------------------------------ 智能体读面 */
 /**
- * 智能体状态仍由 `WorkspaceAgentsPanel` 持有（task-1098 的拆法，写域外文件不改）；
- * 本页通过它的 `expose` 读状态、调动作，并在合并表里按行渲染。
+ * 智能体状态仍由 `WorkspaceAgentsPanel` 持有；本页通过它的 `expose` 读状态、调动作，
+ * 并在合并表里按行渲染。
  */
 const agentsPanelRef = ref<{ panel: WorkspaceAgentsPanelReactive } | null>(null);
 const membersPanelRef = ref<InstanceType<typeof WorkspaceMembersPanel> | null>(null);
@@ -265,7 +264,7 @@ onMounted(() => {
     void loadMembers();
 });
 
-/* --------------------------------------------- 主体维度：只读技能列表（裁定丙） */
+/* --------------------------------------------- 主体维度：只读技能列表 */
 interface SkillPanelState {
     state: "idle" | "loading" | "ready" | "failed";
     rows: AgentSkillBinding[];
@@ -306,7 +305,7 @@ async function ensureRoles(agent: WorkspaceAgentBinding): Promise<void> {
     }
 }
 
-/** task-44：深链主体要展开；同时 watch 行数据，避免空列表时直接返回。 */
+/** 深链主体要展开；同时 watch 行数据，避免空列表时直接返回。 */
 watch(
     [agentFromQuery, agentRows],
     ([target]) => {
@@ -340,7 +339,7 @@ const permissionDefaultsTarget = ref<{
     name: string;
 } | null>(null);
 
-/** task-1942 P1-01：空态主行动先滚动路由容器再聚焦，让 390 首屏可执行。 */
+/** 空态主行动先滚动路由容器再聚焦，让 390 首屏可执行。 */
 function focusAddMemberInput(): void {
     const input = membersPanelRef.value?.addInputElement?.();
     input?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -371,7 +370,7 @@ function openPermissionDefaults(row: MemberRow): void {
     <section class="min-h-full min-w-0 max-w-full" data-testid="workspace-members-page">
         <header class="border-b">
             <div class="mx-auto w-full max-w-6xl px-6 pt-4 pb-3">
-                <!-- 全屏只剩这一层标题（task-1561 要求 2：区块标题与卡片内标题都删除）。 -->
+                <!-- 全屏只剩这一层标题：区块标题与卡片内标题都删除。 -->
                 <h1
                     data-testid="workspace-members-title"
                     class="text-2xl leading-tight font-semibold tracking-tight"
@@ -385,11 +384,10 @@ function openPermissionDefaults(row: MemberRow): void {
         </header>
         <div class="mx-auto w-full min-w-0 max-w-6xl px-6 py-6">
             <!--
-                task-1942 P1-01：加人表单必须在成员表之前。修前它排在 1481px 高的成员表
-                之后：390×844 首屏 `Add Member` 在 y=1408.5，指针到不了，页面 scrollHeight
-                仍只有 844（滚动发生在外层未命名的 DIV）。把同一份表单提到首屏并保持
-                成员表在下，既保留「识别成员 → 看角色 → 操作」的主序，也让新增动作无需
-                先滚过整张表。
+                加人表单必须在成员表之前：若排在 1481px 高的成员表之后，390×844 首屏
+                `Add Member` 在 y=1408.5，指针到不了，页面 scrollHeight 仍只有 844
+                （滚动发生在外层未命名的 DIV）。表单在首屏、成员表在下，既保留
+                「识别成员 → 看角色 → 操作」的主序，也让新增动作无需先滚过整张表。
             -->
             <div class="mb-4 border-b pb-4 md:mb-6 md:pb-6" data-testid="ws-members-add-region">
                 <WorkspaceMembersPanel
@@ -400,9 +398,9 @@ function openPermissionDefaults(row: MemberRow): void {
                 />
             </div>
             <!--
-                task-1561：一份合并的成员表。`workspace-members-list` 保留原 testid 作为整张表的容器；
-                「类型」列由列定义给出（不再有外层手写的 list-header 行）。
-                `?agent=<pid>` 仍由本页展开该主体的行内区；`/members` 的深链是 task-1574。
+                一份合并的成员表。`workspace-members-list` 是整张表的容器；
+                「类型」列由列定义给出（没有外层手写的 list-header 行）。
+                `?agent=<pid>` 由本页展开该主体的行内区；`/members` 路由同样支持该参数。
             -->
             <div v-if="auth.canViewMembers !== false" data-testid="workspace-members-list">
                 <WorkspaceAgentsPanel
@@ -630,7 +628,7 @@ function openPermissionDefaults(row: MemberRow): void {
                         </div>
                     </template>
 
-                    <!-- 智能体的工作区维度与主体维度：行内展开区，不再是并列卡片。 -->
+                    <!-- 智能体的工作区维度与主体维度：行内展开区，不是并列卡片。 -->
                     <template #row-expanded="{ row }">
                         <WorkspaceAgentMemberExpanded
                             v-if="row.agent"

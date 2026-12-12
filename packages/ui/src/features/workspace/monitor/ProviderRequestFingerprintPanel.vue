@@ -26,7 +26,7 @@ import type {
 } from "../../../types";
 
 /**
- * PLAN-0679 T3.1: provider-request fingerprint block of the Session monitor (design D7).
+ * Provider-request fingerprint block of the Session monitor.
  *
  * Sits next to the run trace: without a baseline it renders the run's six-layer fingerprint
  * envelope; with a same-session baseline selected it renders the two-run layer diff
@@ -101,7 +101,7 @@ function layerDiffOf(
     return diffView.layers?.[layer];
 }
 
-// task-1533：对外截断只留 `lib/shortId.ts` 一处实现（摘要是非 UUID 形状，走 shortDigest）。
+// 对外截断只留 `lib/shortId.ts` 一处实现（摘要是非 UUID 形状，走 shortDigest）。
 const hashShort = (hash: string | undefined): string => shortDigest(hash, "—");
 
 function roleEntries(meta: ProviderRequestFingerprintRequestMeta): [string, number][] {

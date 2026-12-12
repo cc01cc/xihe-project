@@ -91,10 +91,10 @@ const STATUS_BADGE_CLS: Record<ScheduledTaskStatus, string> = {
     firing: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
     missed: "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
     expired: "border-destructive/40 bg-background text-destructive",
-    // task-86：本档底面是 bg-muted（oklch 0.93），muted-foreground 在其上 4.286 不达标。
+    // 本档底面是 bg-muted（oklch 0.93），muted-foreground 在其上 4.286 不达标。
     // 与 CodeBlock / ProcessRow 同一族：--muted-foreground 对 --background(4.816)、--card(5.031)
     // 都合格，只与 --muted 这一对不够；换 token 要动 5 个调色板 + 暗色，属设计系统级，
-    // 超出本卡 write_scopes ⇒ 只做用法侧换成 text-foreground/60（对 muted 4.903）。
+    // 因此只做用法侧换成 text-foreground/60（对 muted 4.903）。
     completed: "border-border bg-muted text-foreground/60",
     cancelled: "border-border bg-transparent text-muted-foreground line-through",
 };
@@ -125,7 +125,7 @@ function formatInZone(iso: string | null, timeZone: string): string {
         // 指定时区渲染（其余面一律本地时区）；locale 仍走当前界面语言。
         return formatDateTime(date, undefined, { timeZone, seconds: false });
     } catch {
-        // 无效 IANA 时区（后端已拒创建；历史行防御）→ 回退本地时间。
+        // 无效 IANA 时区（后端已拒创建；存量行防御）→ 回退本地时间。
         return formatDateTime(date, undefined, { seconds: false });
     }
 }
@@ -156,7 +156,7 @@ function triggerText(task: ScheduledTask): string {
         const prefix = t("workspace.scheduledTasks.triggerCron");
         return task.cronExpr ? `${prefix} · ${task.cronExpr}` : prefix;
     }
-    // D-1706 ②: interval is a first-class kind. The read DTO is the frozen 17-field contract and
+    // interval is a first-class kind. The read DTO is the frozen 17-field contract and
     // therefore carries no intervalSeconds, so the period itself is not rendered here — only the
     // kind. (The create form is where the period is chosen.)
     if (task.triggerKind === "interval") {
@@ -313,9 +313,9 @@ function openCreate() {
             </header>
 
             <!--
-                task-43（ui-2 batch-2 S 维）：这四颗 chip 是**单选筛选开关**。改前选中态只由
-                class 表达（border-ring + bg-accent），`ariaSnapshot` 里它们全是 `- button "全部 3"`
-                ⇒ 读屏用户听不出当前在哪个筛选（WCAG 4.1.2）。
+                这四颗 chip 是**单选筛选开关**：选中态不能只由 class 表达（border-ring + bg-accent），
+                否则 `ariaSnapshot` 里它们全是 `- button "全部 3"`，读屏用户听不出当前在哪个筛选
+                （WCAG 4.1.2）。
 
                 形态选 `aria-pressed`，**不选 tablist**：本页筛选不切换 panel，只是过滤同一个
                 列表（没有 `aria-controls` 指向的 tabpanel），与仓内既有的单选按下集合同一写法
@@ -359,9 +359,9 @@ function openCreate() {
                     @click="filter = option.key"
                 >
                     {{ option.label }}
-                    <!-- task-42：计数原先用 opacity-70 压暗淡。opacity 不是背景层，而是把**前景**按 alpha
-                         与背后已合成结果混合 ⇒ 未选中态实测 2.740:1（8-bit 量化 2.748，ui-2 探针 2.75）< 4.5。
-                         改为实色继承（未选中 muted 实色 4.820、选中 accent-foreground 实色 14.630）：
+                    <!-- 计数不得用 opacity 压暗淡：opacity 不是背景层，而是把**前景**按 alpha
+                         与背后已合成结果混合 ⇒ 未选中态实测 2.740:1（8-bit 量化 2.748，探针 2.75）< 4.5。
+                         用实色继承（未选中 muted 实色 4.820、选中 accent-foreground 实色 14.630）：
                          层级由「选中/未选中」的颜色差承担，不再用 opacity 制造不可预测的二次合成。
                          spec 侧按 chip 结构锁住「这里不得再出现 opacity-*」。 -->
                     <span>{{ option.count }}</span>
@@ -378,13 +378,12 @@ function openCreate() {
             </div>
 
             <!--
-                task-67：本卡是**诊断面**（持久在屏的错误条，AGENTS.md「错误面：错误码 → 文案」）。
-                改前只渲染 `store.error`（= presentCauseError 的 copy），而 copy 的兜底一句正是
+                本页错误条是**诊断面**（持久在屏的错误条，AGENTS.md「错误面：错误码 → 文案」）。
+                只渲染 `store.error`（= presentCauseError 的 copy）不够：copy 的兜底一句正是
                 「…请联系管理员并提供错误码」⇒ 文案要求用户做一件界面没提供的事（实测
-                `main.innerText` 里 hasCode=false）。修法按诊断面走：copy 照常渲染；错误码单独给出
-                Lead 裁 ②（总账 §十四 `fc327a318`，`task-64`）把「可见可复制」改成**展开后可复制**：码收进折叠区，折叠态不渲染该节点。 原始 detail 与码同在 vendor Collapsible 内，
-                默认折叠、**两者都空时不渲染空壳**（`v-if="code || technicalDetail"`）。
-                改前的读数（`main.innerText` 里 hasCode=false）已由 `task-67` 记录，形态照 task-61。
+                `main.innerText` 里 hasCode=false）。所以 copy 照常渲染，错误码单独给出；
+                码收进折叠区，折叠态不渲染该节点，展开后可复制。原始 detail 与码同在 vendor
+                Collapsible 内，默认折叠、**两者都空时不渲染空壳**（`v-if="code || technicalDetail"`）。
             -->
             <div
                 v-else-if="store.error && store.tasks.length === 0"
@@ -602,9 +601,9 @@ function openCreate() {
                                                 {{ t("workspace.scheduledTasks.actionPostpone") }}
                                             </Button>
                                             <!--
-                                                task-85（DEV-011 §10:153「红，只在确认时出现」）：行内「移除」是入口，
-                                                真正不可恢复的移除在 scheduled-task-remove-confirm-btn（:820 destructive）——
-                                                红只该在那里。可发现性按 :168-169 靠位置固定 + 文字标签「移除」+ 禁用时 title 给原因。
+                                                「红只在确认时出现」：行内「移除」是入口，真正不可恢复的移除在
+                                                scheduled-task-remove-confirm-btn（destructive）—— 红只该在那里。
+                                                可发现性靠位置固定 + 文字标签「移除」+ 禁用时 title 给原因。
                                             -->
                                             <Button
                                                 variant="outline"

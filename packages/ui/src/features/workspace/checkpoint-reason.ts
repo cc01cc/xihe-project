@@ -1,5 +1,5 @@
 /**
- * Shared checkpoint reason mapping (BL-119).
+ * Checkpoint reason → i18n key mapping, shared by every surface that shows a capture reason.
  *
  * Known capture/durable reasons get a localized label. Unknown or missing
  * reasons fall back to a generic label; the raw code is only exposed as a

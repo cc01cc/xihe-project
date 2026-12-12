@@ -1,13 +1,12 @@
 /**
- * task-69 · 页签三元组（S1 纯函数层，本卡**不接线**：TabBar/Workbench/Dock 的消费者改造在 task-140）。
+ * 页签三元组（纯函数层；消费者是 TabBar / Workbench / Dock）。
  *
  * 页签 id = `(workspaceId 命名空间, sessionId 可空, view)` 的三元组：workspace 由持久键承担，
  * id 字符串里只带 session 与 view。`container` **不进 id**，由 view 派生（chat ⇒ main，其余 ⇒ right），
  * 保住 `lib/containers.ts` 的不变式「归属是数据、与宽度无关、不落盘」。
  *
- * 旧格式 `session:<sid>`（无 view 段）= chat，**只在读侧迁移**；写侧只产三元组。
- * 这条旧格式读规则是为 task-69 之后的持久键拆分（task-140 S2）留的迁移口，
- * 现在没有任何 writer 消费它 —— 本文件零副作用，纯派生。
+ * `session:<sid>`（无 view 段）= chat，**只在读侧解析**；写侧只产三元组。
+ * 本文件零副作用，纯派生。
  */
 import { DOCK_MAX_TABS } from "../../../composables/useWorkspaceLayout";
 import { shortId } from "../../../lib/shortId";
@@ -64,7 +63,7 @@ export function workTabIdForPanel(view: PanelView): WorkTabId {
  *
  * - `session:<sid>:<view>` ⇒ 三元组；
  * - `session:<sid>`（旧载荷，无 view 段）⇒ 视作 chat，返回**新格式 id**（迁移读）；
- * - `panel:<view>` ⇒ 工作区视图；其余（含 C3 之前的页面 id `environment` / `settings`）⇒ null。
+ * - `panel:<view>` ⇒ 工作区视图；其余（含已不存在的页面 id `environment` / `settings`）⇒ null。
  *
  * 用 `lastIndexOf(":")` 切 view 段：session id 万一含冒号，也只会把最后一段当视图，
  * 且该段必须命中清单，否则整串回落到旧格式判定。
@@ -112,7 +111,7 @@ export function containerOfWorkTab(id: WorkTabId): ContainerId {
 /**
  * 每个容器的页签上限：main 8（`MAIN_MAX_TABS`）/ right 6（`DOCK_MAX_TABS`，右栏页签额度同源）。
  *
- * 导出给 `composables/useWorkspaceLayout.ts` 的 dock 页签净化共用（task-138）：
+ * 导出给 `composables/useWorkspaceLayout.ts` 的 dock 页签净化共用：
  * route 页签与 dock 面板是两套 id 空间，但「按容器计额度」这条规则必须只有一份实现。
  */
 export function capFor(container: ContainerId): number {
@@ -142,7 +141,7 @@ export function normalizeWorkTabs(value: unknown): WorkTabId[] {
 }
 
 /**
- * 旧载荷迁移：`openTabs: ["session:a", ...]` ⇒ `["session:a:chat", ...]`。
+ * 读侧解析 `openTabs: ["session:a", ...]` ⇒ `["session:a:chat", ...]`。
  * 与 `normalizeWorkTabs` 同一实现是刻意的 —— 迁移不是第二条规则，只是「旧格式能被解析」。
  */
 export function migrateLegacyOpenTabs(value: unknown): WorkTabId[] {
@@ -150,10 +149,10 @@ export function migrateLegacyOpenTabs(value: unknown): WorkTabId[] {
 }
 
 /**
- * task-1645 / D-1978：主区页签是工作台级窗口，右栏页签是当前会话的辅助面板。
+ * 主区页签是工作台级窗口，右栏页签是当前会话的辅助面板。
  *
  * 两个页签组件只共享这一份视觉契约：外层只负责布局，选中底色、正文色与指示条都落在
- * `TabsTrigger[data-active]` 上，并且只消费 task-1642 定义的 `--selected-*` token。
+ * `TabsTrigger[data-active]` 上，并且只消费 `--selected-*` token。
  * 右栏选中的底色更轻、指示条更细，避免两套作用域看起来是同一层容器。
  */
 export type WorkspaceTabScope = "workbench" | "session";
@@ -169,7 +168,7 @@ const TAB_SCOPE_CLASS: Record<WorkspaceTabScope, string> = {
 };
 
 /**
- * 右栏页签行的紧凑基线（task-2165 / WUI-009）。
+ * 右栏页签行的紧凑基线。
  *
  * <p>右栏在 1366、默认 360px 宽时，页签行要同时容纳页签列表与行尾「+ / 聚焦 / 关闭」
  * 三枚 28px 动作。原形态给每个页签预留 `pr-8`（32px）关闭位，再叠加
@@ -186,7 +185,7 @@ export function workspaceTabItemClass(extra = ""): string {
 }
 
 export function workspaceTabTriggerClass(scope: WorkspaceTabScope, extra = ""): string {
-    // The close button is a sibling absolutely positioned inside the tab item (task-1687),
+    // The close button is a sibling absolutely positioned inside the tab item,
     // so the trigger reserves its hit box on the right instead of shrinking underneath it.
     return `${TAB_TRIGGER_BASE} pr-8 ${TAB_SCOPE_CLASS[scope]} ${extra}`.trim();
 }
