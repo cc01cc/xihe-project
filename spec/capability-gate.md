@@ -5,7 +5,6 @@
 > Profile：`protocol`
 > Owner：CP Provider catalog 与 Agent LLM 发送路径
 > 消费者：CP Provider catalog / Connection、Agent LLM 发送路径、UI ProviderHub
-> 更新日期：2026-12-12
 
 本契约定义：一条 LLM 请求能否带工具或图像发往某个 provider 路由。判定粒度是
 `(providerId, apiTypeId, version)`，不是模型名，也不是 provider 整体。
@@ -23,12 +22,12 @@
 
 Agent 发送路径 MUST 按以下顺序执行：
 
-1. 模板渲染。
-2. `validate_body`。
-3. 工具门：渲染后的 `tools` 非空但该路由不支持工具时失败。
-4. 图像门：渲染后的请求含图像 part 但该路由不支持图像，或本构建没有该 apiType 的渲染器时失败。
-5. `begin_attempt`。
-6. provider 出网。
+- 模板渲染。
+- `validate_body`。
+- 工具门：渲染后的 `tools` 非空但该路由不支持工具时失败。
+- 图像门：渲染后的请求含图像 part 但该路由不支持图像，或本构建没有该 apiType 的渲染器时失败。
+- `begin_attempt`。
+- provider 出网。
 
 两道门都在 attempt 之前；被拒绝的请求不得计为一次出网尝试。
 
@@ -48,12 +47,12 @@ Agent 发送路径 MUST 按以下顺序执行：
 
 图像 part 只在本轮请求带 `images[]` 引用时生成：
 
-1. Agent 校验 CP 下发的 `images[]`：`attachmentId` 必须存在，MIME 只接受 `image/png`、`image/jpeg`、`image/webp`。
-2. 每张图不得超过 10 MiB，每条消息最多 4 张。
-3. Agent 凭 `runId` 调 CP 内部路由 `GET /internal/v1/attachments/{id}/content?runId=` 取字节。
-4. 字节只在内存中组装为 data URL，MUST NOT 落盘、进日志、进 SSE 或写数据库。
-5. 模板渲染后，渲染器把本轮最后一条 `role=user` 消息的字符串 content 改写为 text + image parts。
-6. 原文本 MUST 逐字保留为第一个 text part；其他消息与字段 MUST 原样透传。
+- Agent 校验 CP 下发的 `images[]`：`attachmentId` 必须存在，MIME 只接受 `image/png`、`image/jpeg`、`image/webp`。
+- 每张图不得超过 10 MiB，每条消息最多 4 张。
+- Agent 凭 `runId` 调 CP 内部路由 `GET /internal/v1/attachments/{id}/content?runId=` 取字节。
+- 字节只在内存中组装为 data URL，MUST NOT 落盘、进日志、进 SSE 或写数据库。
+- 模板渲染后，渲染器把本轮最后一条 `role=user` 消息的字符串 content 改写为 text + image parts。
+- 原文本 MUST 逐字保留为第一个 text part；其他消息与字段 MUST 原样透传。
 
 渲染器只对 `api-input-types.json` 中声明了 `visionRenderer` 的 apiType 生效。
 

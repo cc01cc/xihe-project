@@ -4,8 +4,7 @@
 > 实现状态：`partial`  
 > Profile：`protocol`  
 > Owner：CP Context/Projection + Agent Context consumer  
-> 消费者：Agent、CP、Runtime、UI  
-> 更新日期：2026-12-12
+> 消费者：Agent、CP、Runtime、UI
 
 ## 范围
 
@@ -35,14 +34,14 @@ CP 在写入前校验，未登记类型直接拒绝，不会默认归入 session
 
 ## 规范条款
 
-1. Context snapshot MUST 与 Chat Session/Workspace binding 一致；Agent 不得把另一个 Session 的 snapshot 合入当前 run。
-2. Tool call/result MUST 以同一 `toolCallId` 配对；未匹配结果不得被合成为成功调用。
-3. 工具结果进入模型上下文前 MUST 有界，并显式区分 `available`、`expired`、`unavailable` 的 artifact 状态、`truncated` 标记与工具终态；完整内容经 artifact ref 按需读取。
-4. source/env 失败 MUST 保留失败状态与来源，不得用未知旧值静默覆盖。
-5. tool result 中的原始 secret、Bearer 凭据与未脱敏 arguments MUST NOT 进入模型历史、UI projection 或 audit log。
-6. `acquire_credential` MUST 只返回 run 绑定的 `xhcred_` 变量令牌；明文只在 CP 向 Runtime/MCP 派发前替换进业务字段。
-7. 需要明文驻留的场景（使用、泄漏排查、轮换）MUST 在对应 SPEC 显式约定；本规则不构成对明文持久化的全局禁令。
-8. Context、diagnostic、checkpoint 与 approval 是不同域；工具结果可以引用它们，MUST NOT 合并为一个通用 payload。
+- Context snapshot MUST 与 Chat Session/Workspace binding 一致；Agent 不得把另一个 Session 的 snapshot 合入当前 run。
+- Tool call/result MUST 以同一 `toolCallId` 配对；未匹配结果不得被合成为成功调用。
+- 工具结果进入模型上下文前 MUST 有界，并显式区分 `available`、`expired`、`unavailable` 的 artifact 状态、`truncated` 标记与工具终态；完整内容经 artifact ref 按需读取。
+- source/env 失败 MUST 保留失败状态与来源，不得用未知旧值静默覆盖。
+- tool result 中的原始 secret、Bearer 凭据与未脱敏 arguments MUST NOT 进入模型历史、UI projection 或 audit log。
+- `acquire_credential` MUST 只返回 run 绑定的 `xhcred_` 变量令牌；明文只在 CP 向 Runtime/MCP 派发前替换进业务字段。
+- 需要明文驻留的场景（使用、泄漏排查、轮换）MUST 在对应 SPEC 显式约定；本规则不构成对明文持久化的全局禁令。
+- Context、diagnostic、checkpoint 与 approval 是不同域；工具结果可以引用它们，MUST NOT 合并为一个通用 payload。
 
 ## 指令基线
 
@@ -148,10 +147,10 @@ Agent Owner 读取 `agent_user` 正文受 `content_visibility_policy` 四档约�
 - artifact 的存储位置与生命周期；
 - Runtime source/env provenance 的字段。
 
-## 当前实现差距
+## 实现边界
 
-- 跨层 artifact 生命周期与 TTL 尚未冻结：CP 投影只透传 `artifact_ref`、`size_bytes`、`error_code`、`truncated` 等白名单字段，`expired` 与 `unavailable` 由产生方判定。
-- 用户记忆注入的 opt-out 只有 `user-preference.memoryInjectionOptOut` 配置键，没有用户侧写入路由。
+- CP 投影只透传 `artifact_ref`、`size_bytes`、`error_code`、`truncated` 等白名单字段；`expired` 与 `unavailable` 由产生方判定。
+- 用户记忆注入的 opt-out 使用 `user-preference.memoryInjectionOptOut` 配置键；用户侧通过 `PUT /api/v1/config/user/user-preference` 写入，不另设专用路由。
 
 ## 验证映射
 

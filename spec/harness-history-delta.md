@@ -1,11 +1,8 @@
-# Harness History Import API Delta
+# Harness History Import HTTP API
 
-Status: proposed backend contract slice for /.
-Scope: minimal generic slice only; the versioned-domain target is defined in
-`spec/files/harness-history-import.md` and is not implemented here.
-
-This file records the public route delta that is implemented by CP but has not yet been
-projected into `spec/protocol/http/openapi.yaml` or generated UI types.
+The route is defined in `spec/protocol/http/src/paths/harness.yaml` and
+`spec/protocol/http/src/schemas/harness.yaml`.
+This page records the route, report shape, issue codes, and runtime boundary.
 
 ## Endpoint
 
@@ -18,7 +15,7 @@ Query parameters:
 
 | Name | Required | Rule |
 | --- | --- | --- |
-| `sourceKind` | no | Adapter id. Required only when more than one adapter is configured. |
+| `sourceKind` | no | Adapter id. Required when more than one adapter is configured; missing value returns `400 HARNESS_SOURCE_KIND_REQUIRED`. |
 | `dryRun` | no | `false` by default. `true` lists and previews without writing any row. |
 
 The endpoint requires `action:WRITE_WORKSPACE_CONTENT` in the current workspace.
@@ -60,18 +57,18 @@ The endpoint requires `action:WRITE_WORKSPACE_CONTENT` in the current workspace.
 }
 ```
 
-`SessionOutcome.status` is one of `IMPORTED`, `WOULD_IMPORT`, `SKIPPED`
-`WOULD_SKIP`, or `FAILED`.
+`SessionOutcome.status` is one of `IMPORTED`, `WOULD_IMPORT`, `SKIPPED`,
+`WOULD_SKIP`, `METADATA_ONLY`, or `FAILED`.
 
-`ImportIssue.code` values currently include `SOURCE_LIST_FAILED`
-`SESSION_SCAN_LIMIT`, `SESSION_IMPORT_FAILED`, `EVENT_INVALID`
-`EVENT_CONTENT_LIMIT`, `EVENT_SCAN_LIMIT`, `ATTACHMENT_INVALID`
-`ATTACHMENT_SCAN_LIMIT`, `ATTACHMENT_FILE_REJECTED`, and
-`ATTACHMENT_FILE_IGNORED`, `ATTACHMENT_QUOTA_EXCEEDED`
-`EVENT_BLOB_UNAVAILABLE`, `EVENT_BLOB_QUOTA_EXCEEDED`, `EVENT_BLOB_FAILED`
-`EVENT_BLOB_DISCARD_FAILED`, and `ATTACHMENT_QUOTA_CHECK_FAILED`.
-Issue entries never contain message body
-attachment bytes, credentials, or absolute source paths.
+Current `ImportIssue.code` values:
+
+- Source: `SOURCE_LIST_FAILED`.
+- Session: `SESSION_SCAN_LIMIT`, `SESSION_IMPORT_FAILED`, `IMPORT_TIME_BUDGET_EXCEEDED`, `HARNESS_FORMAT_UNSUPPORTED`.
+- Event: `EVENT_INVALID`, `EVENT_CONTENT_LIMIT`, `EVENT_SCAN_LIMIT`, `EVENT_BLOB_UNAVAILABLE`, `EVENT_BLOB_QUOTA_EXCEEDED`, `EVENT_BLOB_FAILED`, `EVENT_BLOB_DISCARD_FAILED`.
+- Attachment: `ATTACHMENT_INVALID`, `ATTACHMENT_SCAN_LIMIT`, `ATTACHMENT_FILE_REJECTED`, `ATTACHMENT_FILE_IGNORED`.
+- Attachment materialization: `ATTACHMENT_CONTENT_UNAVAILABLE`, `ATTACHMENT_TOO_LARGE`, `ATTACHMENT_QUOTA_EXCEEDED`, `ATTACHMENT_QUOTA_CHECK_FAILED`, `ATTACHMENT_MATERIALIZE_FAILED`.
+
+Issue entries never contain message body, attachment bytes, credentials, or absolute source paths.
 
 Adapter availability is explicit:
 
@@ -85,50 +82,18 @@ Errors use the existing Problem Details shape:
 
 | Status | Code | Meaning |
 | --- | --- | --- |
-| 400 | `WORKSPACE_CONTEXT_REQUIRED`, `INVALID_WORKSPACE_ID` | Missing or malformed request workspace |
+| 400 | `WORKSPACE_CONTEXT_REQUIRED`, `INVALID_WORKSPACE_ID`, `HARNESS_SOURCE_KIND_REQUIRED` | Missing or malformed request workspace, or missing `sourceKind` with multiple adapters |
+| 401 | `AUTHORIZATION_REQUIRED` | No authenticated principal |
 | 403 | `FORBIDDEN` | Caller lacks the workspace write atom |
 | 404 | `HARNESS_SOURCE_UNAVAILABLE` | Requested adapter is not configured |
 | 501 | `HARNESS_ADAPTER_UNAVAILABLE` | No harness adapter is installed |
+| 503 | `HARNESS_IMPORT_BUSY` | Import executor is saturated |
 
-## Deferred
+## Runtime boundary
 
-- OpenAPI projection and generated TypeScript types.
-- A durable import job/status endpoint. The current route is MVC async: the request
-  thread validates the caller, and the scan runs on a bounded virtual-thread worker
-  with a 60s budget. Cross-process recovery is still deferred.
-- History browse, search/read tool faces, OCR, semantic retrieval, sharing, and GC.
-
-## Versioned domain delta (planned, not implemented)
-
-The current `ImportReport` is source-agnostic and does not expose format or
-projection versions. The target contract adds these fields in the same response:
-
-| Field | Level | Meaning |
-| --- | --- | --- |
-| `harnessKind` | report | Source product, for example `dsh` |
-| `formatFamily` | report/session | Source storage family, for example `dsh.session` |
-| `formatVersion` | report/session | Detected source major/minor, for example `v4` |
-| `detectionConfidence` | report/session | `high`, `low`, or `unverified` |
-| `adapterVersion` | report/session | Parser/adapter build identity |
-| `normalizedSchemaVersion` | report/session | Projection table family version |
-| `completeness` | session | `full`, `partial`, or `metadata_only` |
-
-Planned routes, not present in the minimal slice:
-
-- `GET /api/v1/harness/sources` returns registered sources and detected versions.
-- `GET /api/v1/harness/sources/{sourceId}/sessions` returns session-level
-  completeness, detected version, and raw snapshot availability.
-- `POST /api/v1/harness/sessions/{sessionId}/replay` rebuilds projections from
-  the stored raw snapshot without reading the user source directory.
-
-Planned failure codes:
-
-| Status | Code | Meaning |
-| --- | --- | --- |
-| 422 | `HARNESS_FORMAT_UNSUPPORTED` | Detected major version has no registered domain |
-| 422 | `HARNESS_FORMAT_UNVERIFIED` | Detection confidence is too low to import |
-| 409 | `HARNESS_RAW_MISSING` | Replay requested but no raw snapshot is available |
-| 409 | `HARNESS_REPLAY_MISMATCH` | Replay output differs from the recorded projection |
-
-`HARNESS_FORMAT_UNSUPPORTED` and `HARNESS_FORMAT_UNVERIFIED` MUST be fail-closed:
-the importer records detection evidence but writes no projection rows.
+- The route is MVC async: the request thread validates the caller; the scan runs on a bounded virtual-thread executor with at most 2 concurrent runs and a 60s budget.
+- Saturation returns `503 HARNESS_IMPORT_BUSY`.
+- The route returns the completed report; it has no durable job/status endpoint and no cross-process recovery.
+- Format detection, history browse/search/read, and replay are exposed by
+  `/api/v1/harness/history*` and `POST /api/v1/harness/sessions/{sourceSessionId}/replay`;
+  see `spec/files/harness-history-import.md`.

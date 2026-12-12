@@ -1,11 +1,10 @@
 # Agent Run 护栏总览
 
 > 契约状态：`proposed`
-> 实现状态：`partial`。预算、无进展检测、停止与 Guidance 已接线；显式规划器尚未落地。
+> 实现状态：`partial`。预算、无进展检测、停止与 Guidance 已接线。
 > Profile：`architecture`
 > Owner：Agent owner（总览索引；各领域规则由对应 canonical owner 唯一拥有）
 > 消费者：Agent、CP、Runtime、Security、UI
-> 更新日期：2026-12-12
 
 ## 1 范围
 
@@ -23,20 +22,20 @@
 | 取消、失败、partial/ambiguous 与恢复 | CP ChatRun + MCP invocation + Agent stream | [Agent execution](./execution.md)、[ChatRun lifecycle](../session/chat-run-operation.md) | implemented：cancel 全链路、幂等 409、recovery/reconciliation |
 | ChatRun 内图状态 checkpoint/恢复 | Agent Runner + CP-owned 存储 | [ChatRun lifecycle](../session/chat-run-operation.md)、[Agent execution](./execution.md) | implemented：CP-owned `BaseCheckpointSaver`、受控续跑、已完成工具调用对账 |
 | 授权、能力与人工审批 | CP/Security + Runtime capability | [Authorization](../security/authorization.md)、[Approval](../security/approval.md)、[Capability Boundary](../security/capability-boundary.md) | implemented：每个 MCP 工具调用过 gate |
-| 进程资源、隔离与清理 | Runtime backend | [Sandbox](../workspace/sandbox-backend.md)、[Execution Job](../workspace/execution-job.md) | partial：job 运行时限已交付；Docker 后端能力线未完成 |
+| 进程资源、隔离与清理 | Runtime backend | [Sandbox](../workspace/sandbox-backend.md)、[Execution Job](../workspace/execution-job.md) | partial：job 运行时限已交付；Docker 后端仅覆盖受限路径 |
 | 事件、操作审计与敏感信息 | CP owner-domain history + Agent event adapter | [Audit](../security/audit.md)、[Event Stream](../protocol/event-stream.md) | implemented：owner-domain durable history、allowlisted event fields、paired audit projections |
 | 人类停止与运行中接管 | UI → CP → Agent cancel | stop 归 [Agent execution](./execution.md)；排队 Follow-up 与 Run Guidance 归 [ChatRun lifecycle](../session/chat-run-operation.md) | implemented：停止、durable Follow-up 队列、Run Guidance、预算耗尽处置 |
-| 显式规划器的步数、进度与重规划预算 | 无生产者 | 计划工具目标态 | unimplemented：`taskplan.*` 事件、表与投影为脚手架，无真实生产者与 UI 消费者 |
+| 显式规划器的步数、进度与重规划预算 | 无生产者 | 计划工具 | 脚手架：`taskplan.*` 事件、表与投影已登记，无真实生产者与 UI 消费者 |
 
 ## 3 不变式
 
-1. Run 限额 MUST NOT 替代授权、审批、沙盒、单次工具超时或 CP 的 ChatRun durable 终态。
-2. 达到限额时的停止、失败与接管语义由 [Agent execution](./execution.md) 定义；本文 MUST NOT 预设阈值或新增 wire 状态。
-3. 按 `toolCallId` 的事件去重/配对 MUST NOT 被表述为阻止相同语义操作再次执行；两者必须分开陈述。
-4. Context 输入窗口预算与 Run 累计模型/工具/时间预算是不同契约，MUST NOT 由同一 owner 条款承载。
-5. ChatRun 图状态 checkpoint/恢复、ExecutionJob 进程续跑、进程 Job 挂起/恢复是三种不同语义，MUST 分别表述。
-6. 只有产品真实存在显式规划器与持久计划生产者时，计划步数、进度与重规划限制才登记为实现债务。
-7. 本文只链接既有 owner 规则；新增跨域策略条款 MUST 在对应 owner SPEC 生效，本文不直接产生裁决效力。
+- Run 限额 MUST NOT 替代授权、审批、沙盒、单次工具超时或 CP 的 ChatRun durable 终态。
+- 达到限额时的停止、失败与接管语义由 [Agent execution](./execution.md) 定义；本文 MUST NOT 预设阈值或新增 wire 状态。
+- 按 `toolCallId` 的事件去重/配对 MUST NOT 被表述为阻止相同语义操作再次执行；两者必须分开陈述。
+- Context 输入窗口预算与 Run 累计模型/工具/时间预算是不同契约，MUST NOT 由同一 owner 条款承载。
+- ChatRun 图状态 checkpoint/恢复、ExecutionJob 进程续跑、进程 Job 挂起/恢复是三种不同语义，MUST 分别表述。
+- 显式规划器没有真实生产者；计划步数、进度与重规划限制不是当前护栏，只保留 `taskplan.*` 脚手架。
+- 本文只链接既有 owner 规则；新增跨域策略条款 MUST 在对应 owner SPEC 生效，本文不直接产生裁决效力。
 
 ## 4 边界区分
 
