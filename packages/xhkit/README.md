@@ -1,6 +1,6 @@
 # @xihe/xhkit
 
-A03 公开仓的开发与验证入口。一个 bin，五类命令：门、开发栈、E2E、L2、日志。
+A03 公开仓的开发与验证入口。一个 bin，三类命令：门、开发栈、E2E。
 
 ## 1. 定位
 
@@ -9,7 +9,7 @@ A03 公开仓的开发与验证入口。一个 bin，五类命令：门、开发
 | 对象 | 归属 |
 |---|---|
 | A03 门实现与执行（`src/gates/`） | xhkit |
-| A03 开发栈、E2E、L2、日志 | xhkit |
+| A03 开发栈与 E2E | xhkit |
 | 门清单 | `packages/xhkit/gates.registry.json`（唯一源） |
 | ONE 工作区的提交与治理 | `onekit`（ONE 私有 CLI） |
 | A03 产品命令（API、登录、部署） | `@xihe/cli` |
@@ -21,16 +21,14 @@ A03 公开仓的开发与验证入口。一个 bin，五类命令：门、开发
 
 ```text
 src/
-  cli.mts         命令分发：gate / dev / e2e / l2 / log
+  cli.mts         命令分发：gate / dev / e2e
   gate.mts        门执行壳：list / run
   registry.mts    注册表加载与校验
   runner.mts      子进程执行、并发、退出码聚合
   gates/          门实现 + 聚合器 + 基线
   dev/            开发栈：start / status / stop / acquire / release / gc
-  e2e/            host E2E：host / preflight / detached / first-install
-  l2/             L2 阶段、分片、报告
+  e2e/            host E2E：host / preflight
   lib/            共享原语：端口、租约、密钥、构建信息
-  log.mts         日志关联工具
 ```
 
 现状：`dev-*.mts`、`e2e-*.mts` 仍在 `src/` 顶层扁平。按域收进 `dev/` 与 `e2e/` 是独立批次，不顺手做。
@@ -43,12 +41,12 @@ src/
 block-beta
   columns 2
   cli["cli<br/>命令分发"]:2
-  gate["gate<br/>执行壳"] dev["dev / e2e / l2 / log"]
+  gate["gate<br/>执行壳"] dev["dev / e2e"]
   gates["gates<br/>门实现"] lib["lib<br/>共享原语"]
 ```
 
 - `cli` 只登记命令面，不含判据。
-- `gate`、`dev`、`e2e`、`l2`、`log` 互不 import。
+- `gate`、`dev`、`e2e` 互不 import。
 - `gates/` 的门自包含，只 import `lib/`。
 - `lib/` 是叶子，不 import 上层。
 
@@ -69,9 +67,7 @@ xhkit gate list [--json]
 xhkit gate run <id>... [--json] [--concurrency <n>] [--fail-fast]
 xhkit gate run --all [--json] [--concurrency <n>] [--fail-fast]
 xhkit dev <stack|host|ui|agent|cp|runtime|watch|stop|reset|...>
-xhkit e2e <host|preflight|detached|real-stack|first-install-packaged>
-xhkit l2 <stages|stages-run|batch-plan|run-shards|...>
-xhkit log [--run <id> | --request <id> | --session <id>]
+xhkit e2e <host|preflight>
 ```
 
 `xhkit --help` 是命令面唯一真相；帮助文本与本表同批改。

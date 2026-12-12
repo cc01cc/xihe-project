@@ -63,8 +63,8 @@ import {
   planHostShard,
   sanitizeShardToken,
   type HostShardPlan,
-} from './l2/host-shard.mts'
-import { loadW3Keypath, type W3KeypathSummary } from './l2/w3-keypath.mts'
+} from './lib/host-shard.mts'
+import { loadW3Keypath, type W3KeypathSummary } from './lib/w3-keypath.mts'
 import {
   SIGNAL_EXIT_CODE,
   WATCHDOG_EXIT_CODE,
@@ -72,7 +72,7 @@ import {
   createWatchdog,
   installSignalShutdown,
   parseWatchdogMinutes,
-} from './l2/host-watchdog.mts'
+} from './lib/host-watchdog.mts'
 
 const projectDir = process.cwd()
 const uiDir = join(projectDir, 'packages', 'ui')
