@@ -42,10 +42,11 @@ public class RuntimeExecutionSpecController {
             Map<String, Object> sandboxSpec = objectMapper.readValue(
                     spec.getSandboxSpec(), new TypeReference<>() { });
             var workspace = workspaceService.requireActiveWorkspace(workspaceId);
-            // PLAN-0641 T7.5：roots 是 Runtime declared-root 的唯一真相（绝对 hostPath）。
-            // BL-415：V104 加列时未回填，legacy spec 的 roots 为 NULL（或空数组）——空根表不是
-            // 合法声明，Runtime 会把它当有效列表索引 root[0] 而 panic。此时用工作区 hostPath
-            // 合成主根（rootId=workspaceId，与 Runtime 的 legacy 合成约定一致），不下发 roots:[]。
+            // Roots 是 Runtime declared-root 的唯一真相（绝对 hostPath）。
+            // A spec row can carry NULL/empty roots (the column was added without a
+            // backfill). An empty root list is not a legal declaration — Runtime would index
+            // root[0] and panic — so synthesize the primary root here (rootId=workspaceId) and
+            // never send roots:[].
             java.util.List<java.util.Map<String, Object>> roots = spec.getRoots() == null
                     ? java.util.List.of()
                     : objectMapper.readValue(spec.getRoots(), new TypeReference<>() { });
@@ -54,7 +55,7 @@ public class RuntimeExecutionSpecController {
                         "rootId", workspaceId,
                         "hostPath", PathKey.runtimeHostPath(workspace.getHostPath())));
             } else {
-                // task-1164: this route is the Runtime's declared-root truth, and the persisted
+                // This route is the Runtime's declared-root truth, and the persisted
                 // JSON is the lexical form (a drive-root workspace is stored as "c:"). Normalise on
                 // the way OUT rather than in createExecutionSpec, so already-persisted spec rows and
                 // the empty-roots fallback above are covered too. Non-root values are unchanged.
@@ -77,7 +78,7 @@ public class RuntimeExecutionSpecController {
                     spec.getStorageBackend(),
                     spec.getStorageRef(),
                     workspace.getStorageMode(),
-                    // task-1164: same outbound boundary — Runtime falls back to this field as a
+                    // Same outbound boundary — Runtime falls back to this field as a
                     // root when roots is absent (hydrate.rs:88), so it must not leave as "c:".
                     PathKey.runtimeHostPath(workspace.getHostPath()),
                     workspace.getExecutionMode(),

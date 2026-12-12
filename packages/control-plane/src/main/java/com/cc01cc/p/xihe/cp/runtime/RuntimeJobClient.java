@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * PLAN-0344 T1.2：CP → Runtime 的内部 job 读/取消通道
+ * CP → Runtime 的内部 job 读/取消通道
  * （{@code /internal/v1/runtime/workspaces/{ws}/jobs/...}）。
  *
  * <p>与 MCP 工具面分离：字节游标分页协议与对账轮询不暴露给 Agent。
@@ -164,7 +164,7 @@ public class RuntimeJobClient {
     }
 
     /**
-     * PLAN-0366 T1.3：取消单个 job（Runtime internal `jobs/cancel`，复用四阶段终止）。
+     * 取消单个 job（Runtime internal `jobs/cancel`，复用四阶段终止）。
      * 找不到 job → notFound（由 CP 决定落 orphaned，不臆造已取消）。
      */
     public JobCancelResult cancelJob(String workspaceId, String jobId) {
@@ -193,7 +193,7 @@ public class RuntimeJobClient {
     }
 
     /**
-     * PLAN-0390 M2：启动一个 durable Job（Runtime internal `jobs/start`）。
+     * 启动一个 durable Job（Runtime internal `jobs/start`）。
      *
      * <p>`launched=true` 表示 Runtime 返回 2xx 且带 jobId；`backendPending=true`
      * 表示 backend 无 launcher（direct-attach，Runtime 501 `JOB_BACKEND_LAUNCH_PENDING`），
@@ -220,7 +220,7 @@ public class RuntimeJobClient {
                 null);
     }
 
-    /** task-1723: pass the CP-frozen scoped root set for this run. */
+    /** Pass the CP-frozen scoped root set for this run. */
     public JobStartResult startJob(String workspaceId, String jobId, String command,
                                    List<String> args, String cwd, Long timeoutSecs,
                                    Map<String, String> env, List<String> envAllowlist,
@@ -229,7 +229,7 @@ public class RuntimeJobClient {
                 envAllowlist, rootGrants, null);
     }
 
-    /** task-2089: a Run-scoped job must name the frozen working root. */
+    /** A Run-scoped job must name the frozen working root. */
     public JobStartResult startJob(String workspaceId, String jobId, String command,
                                    List<String> args, String cwd, Long timeoutSecs,
                                    Map<String, String> env, List<String> envAllowlist,
@@ -287,7 +287,7 @@ public class RuntimeJobClient {
     }
 
     /**
-     * PLAN-0396：Runtime `jobs/capabilities` 的三态结果。
+     * Runtime `jobs/capabilities` 的三态结果。
      *
      * <p>`reachable=false` 表示 Runtime 不可达/超时；`containerJobs=true` 表示
      * Runtime 明确回答「容器 Job 由 Docker 路径服务」（501）。两种情况下
@@ -339,7 +339,7 @@ public class RuntimeJobClient {
     }
 
     /**
-     * PLAN-0390 决策 #11：Runtime 进程 bootId（每次启动重新生成）。
+     * Runtime 进程 bootId（每次启动重新生成）。
      * 经 internal diagnostics 通道读取（`/health` 的 body 契约保持 `OK` 不变）。
      * 读不到（不可达/字段缺失）返回 null，调用方按「未知」处理而不误判重启。
      */

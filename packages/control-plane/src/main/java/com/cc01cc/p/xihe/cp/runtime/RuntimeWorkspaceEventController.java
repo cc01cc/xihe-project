@@ -102,12 +102,11 @@ public class RuntimeWorkspaceEventController {
     }
 
     /**
-     * PLAN-0639 M7 (VM14): {@code rootId} carries the Runtime's
+     * {@code rootId} carries the Runtime's
      * deepest-declared-root attribution of the relative {@code path}. Absent means
-     * the primary root (legacy single-root senders), so the ingress stays
-     * backward compatible.
+     * the primary root, so a single-root sender keeps working.
      *
-     * <p>task-1713: {@code sourceEventId} is the Runtime's durable identity for a
+     * <p>{@code sourceEventId} is the Runtime's durable identity for a
      * {@code file_changed} fact and must stay stable across every retry.</p>
      */
     public record PublishWorkspaceEventRequest(

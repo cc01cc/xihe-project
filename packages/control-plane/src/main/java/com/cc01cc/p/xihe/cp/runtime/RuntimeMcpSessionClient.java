@@ -12,7 +12,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 
 /**
- * PLAN-0366 T1.1：CP → Runtime 的 stdio MCP 会话状态读通道
+ * CP → Runtime 的 stdio MCP 会话状态读通道
  * （{@code GET /internal/v1/runtime/workspaces/{ws}/mcp/servers}）。
  *
  * <p>只做传输：状态折叠（白名单错误码 / 不可达）在调用方

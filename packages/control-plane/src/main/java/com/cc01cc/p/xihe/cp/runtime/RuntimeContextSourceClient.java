@@ -22,13 +22,13 @@ public class RuntimeContextSourceClient {
     private static final Logger logger = LoggerFactory.getLogger(RuntimeContextSourceClient.class);
 
     /**
-     * PLAN-0382 T1.2 (spec §3 wire table): three-state source read.
+     * Three-state source read.
      *
      * <ul>
      *   <li>{@link SourceReadKind#CONTENT} — HTTP 200 with file content (an empty
      *       string is a legal empty file, {@code l1_status=ok});</li>
      *   <li>{@link SourceReadKind#ABSENT} — HTTP 200 {@code found:false}, the
-     *       PLAN-0427 absence fact ({@code l1_status=missing}, legal, never an error);</li>
+     *       absence fact ({@code l1_status=missing}, legal, never an error);</li>
      *   <li>{@link SourceReadKind#ERROR} — transport failure ({@code httpStatus == null})
      *       or an HTTP/parse failure. Per the frozen wire table: transport or 5xx map to
      *       {@code unavailable}, 4xx (and malformed 200 bodies) map to {@code failed}.</li>
@@ -49,7 +49,7 @@ public class RuntimeContextSourceClient {
             return new SourceRead(SourceReadKind.ERROR, "", status);
         }
 
-        /** spec §3 wire→status mapping for the two failure branches. */
+        /** Wire→status mapping for the two failure branches. */
         public String failureStatus() {
             return (httpStatus == null || httpStatus >= 500) ? "unavailable" : "failed";
         }
@@ -64,14 +64,14 @@ public class RuntimeContextSourceClient {
     }
 
     /**
-     * PLAN-0382 T1.2/T1.4: bounded retry — at most ONE immediate retry, only for
+     * Bounded retry — at most ONE immediate retry, only for
      * transport failures and 5xx (4xx never retried). No backoff sleep: the CP
      * package rule forbids new {@code Thread.sleep}/fixed waits, so the retry is
-     * immediate and logged (see review/ruling-2026-10-01.md addendum).
+     * immediate and logged.
      */
     private static final int MAX_ATTEMPTS = 2;
 
-    /** Frozen single-file source path for the workspace-root AGENTS.md (PLAN-0340). */
+    /** Frozen single-file source path for the workspace-root AGENTS.md. */
     static final String AGENTS_FILE_PATH = "AGENTS.md";
 
     private final RestClient restClient;
@@ -86,13 +86,13 @@ public class RuntimeContextSourceClient {
         this.serviceToken = serviceToken;
     }
 
-    /** task-2090: read the working-root AGENTS.md from one explicit declared root. */
+    /** Read the working-root AGENTS.md from one explicit declared root. */
     public SourceRead readAgents(String workspaceId, String rootId) {
         return readFile(workspaceId, rootId, AGENTS_FILE_PATH);
     }
 
     /**
-     * PLAN-0627 M1: generalized bounded workspace-relative text read.
+     * Generalized bounded workspace-relative text read.
      *
      * <p>Same three-state wire contract and retry policy as {@link #readAgents}
      * (it is the same Runtime route, only the path is parameterized). The nested
@@ -101,7 +101,7 @@ public class RuntimeContextSourceClient {
      * {@code ..} segment, no drive letter).
      */
     /**
-     * task-2090: root-scoped bounded read. The Runtime route requires {@code rootId}; an absent
+     * Root-scoped bounded read. The Runtime route requires {@code rootId}; an absent
      * identifier fails closed in CP before any workspace-scoped fallback can occur.
      */
     public SourceRead readFile(String workspaceId, String rootId, String relativePath) {
@@ -151,8 +151,7 @@ public class RuntimeContextSourceClient {
                 }
                 if (content != null) {
                     // 200 with content: found=true (new Runtime) or the found key
-                    // absent (Runtime < PLAN-0427, mixed deployment) — both are
-                    // a legal read (spec §5 mixed rule: content ⇒ ok).
+                    // absent (mixed deployment) — both are a legal read (content ⇒ ok).
                     return SourceRead.content(content.toString());
                 }
                 if (Boolean.TRUE.equals(found)) {
@@ -242,7 +241,7 @@ public class RuntimeContextSourceClient {
         return new DirectoryRead(List.of(), "unavailable", null);
     }
 
-    /** task-2090: list one directory inside an explicit declared root. */
+    /** List one directory inside an explicit declared root. */
     public DirectoryRead listDirectory(String workspaceId, String rootId, String relativePath) {
         if (rootId == null || rootId.isBlank()) {
             return new DirectoryRead(List.of(), "failed", 400);
@@ -308,7 +307,7 @@ public class RuntimeContextSourceClient {
         return new DirectoryRead(List.of(), "unavailable", null);
     }
 
-    /** PLAN-0340: branch + short HEAD for L1b; empty when non-git or unreachable. Same bounded retry as {@link #readAgents}. */
+    /** Branch + short HEAD for L1b; empty when non-git or unreachable. Same bounded retry as {@link #readAgents}. */
     public java.util.Optional<Map<String, Object>> readGitFacts(String workspaceId) {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
@@ -349,7 +348,7 @@ public class RuntimeContextSourceClient {
     }
 
     /**
-     * task-2090: root-scoped environment/Git facts.
+     * Root-scoped environment/Git facts.
      *
      * <p>The existing {@code git-facts} route is workspace-scoped and must not be relabelled as a
      * different root. This method derives the Git facts from the explicit root's own files through

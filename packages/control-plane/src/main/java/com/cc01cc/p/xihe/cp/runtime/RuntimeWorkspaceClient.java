@@ -64,7 +64,7 @@ public class RuntimeWorkspaceClient {
     }
 
     /**
-     * PLAN-0470: richer status outcome for the environment adapter — 404/null
+     * Richer status outcome for the environment adapter — 404/null
      * is an explicit {@code unbound}, transport/unknown failure is
      * {@code unreachable}, everything else carries the Runtime body.
      */
@@ -95,7 +95,7 @@ public class RuntimeWorkspaceClient {
     }
 
     /**
-     * PLAN-0470: async materialize trigger. Runtime Problem {@code code/detail}
+     * Async materialize trigger. Runtime Problem {@code code/detail}
      * are preserved verbatim so callers can pass 409 conflicts through.
      */
     public record MaterializeResult(Integer httpStatus, Map<String, Object> body,
@@ -138,7 +138,7 @@ public class RuntimeWorkspaceClient {
     }
 
     /**
-     * PLAN-0391: release the Workspace's execution resources over the Runtime
+     * Release the Workspace's execution resources over the Runtime
      * internal channel. Returns backend-neutral facts
      * ({@code released}/{@code cleaned}/{@code cleanupFailed}); Runtime Problem
      * {@code code/detail} are preserved so 409 conflicts pass through unchanged.
@@ -185,7 +185,7 @@ public class RuntimeWorkspaceClient {
     }
 
     /**
-     * PLAN-0641 T7.5 (BL-260) 方向 (a)：CP 把 direct_attach 工作区的 hostPath + roots
+     * CP 把 direct_attach 工作区的 hostPath + roots
      * 推给 Runtime 登记（幂等覆盖；不 materialize 沙盒）。失败只 WARN 并返回 false，
      * 由调用方按 best-effort 处理（绝不因运行期路由元数据失败而回滚业务事务）。
      */

@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * PLAN-0338: client for the Runtime slice-checkpoint contract
+ * Client for the Runtime slice-checkpoint contract
  * ({@code /internal/v1/runtime/workspaces/{ws}/checkpoints...}).
  *
  * <p>Slice model: a Run is captured exactly once at its terminal transition
@@ -47,7 +47,7 @@ public class RuntimeCheckpointClient {
     /** Read-only revert dry-run re-diffs the target slice against the current tree. */
     private static final Duration PREVIEW_TIMEOUT = Duration.ofSeconds(12);
     /**
-     * Revert budget: the Runtime restores per file (V17 budget ≤ 50ms/file, 100
+     * Revert budget: the Runtime restores per file (budget ≤ 50ms/file, 100
      * files P95 ≤ 5s); 60s bounds even a few thousand changed paths without
      * letting the CP request hang.
      */
@@ -56,7 +56,7 @@ public class RuntimeCheckpointClient {
     private static final Duration BLOB_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration GIT_STATUS_TIMEOUT = Duration.ofSeconds(5);
     /**
-     * PLAN-0686 G8: the working-tree diff has its own budget instead of reusing the 5 s status
+     * The working-tree diff has its own budget instead of reusing the 5 s status
      * timeout. The Runtime caps the response at 256 KiB, but producing it still walks the change
      * set of a possibly large work tree, so it is the expensive half of the pair. 15 s leaves room
      * for that first cold diff while staying far below the Runtime engine's own
@@ -65,7 +65,7 @@ public class RuntimeCheckpointClient {
      */
     private static final Duration GIT_DIFF_TIMEOUT = Duration.ofSeconds(15);
     /**
-     * PLAN-0686 G8: the commit log is bounded by {@code limit} (1..=200), so the Runtime runs one
+     * The commit log is bounded by {@code limit} (1..=200), so the Runtime runs one
      * bounded rev-list walk. 10 s covers a cold repository without inheriting the diff budget; the
      * point of a separate constant is that the two reads fail on their own budgets.
      */
@@ -73,9 +73,9 @@ public class RuntimeCheckpointClient {
     private static final Duration GC_TIMEOUT = Duration.ofSeconds(10);
     private static final Duration CLEANUP_TIMEOUT = Duration.ofSeconds(10);
     /**
-     * PLAN-0641 F3: read-only discovery over the work tree. task-9 made the Runtime probe index-free,
-     * measured 0.3-0.9 s on a 1.6 GB tree, so 15 s is comfortable headroom for the call itself rather
-     * than a budget the probe had to fit into.
+     * Read-only discovery over the work tree. The Runtime probe is index-free, measured 0.3-0.9 s
+     * on a 1.6 GB tree, so 15 s is comfortable headroom for the call itself rather than a budget
+     * the probe had to fit into.
      */
     private static final Duration NESTED_REPOS_TIMEOUT = Duration.ofSeconds(15);
 
@@ -83,16 +83,16 @@ public class RuntimeCheckpointClient {
      * Typed call outcome; never an exception at the call site. The 409 codes of the
      * revert surface map to their own values ({@code TYPE_CHANGES_UNACKNOWLEDGED},
      * {@code RESTORE_LOCKED}); unrecognized non-2xx responses stay {@code TRANSPORT}.
-     * {@code NOT_SEALED} is retained for callers that still distinguish the legacy
-     * Runtime code, the slice contract itself never emits it.
+     * {@code NOT_SEALED} is only a caller-side compatibility value; the slice contract never
+     * emits it.
      */
     public enum Outcome {
         OK, NOT_FOUND, UNAVAILABLE, TRANSPORT,
         NOT_SEALED, TYPE_CHANGES_UNACKNOWLEDGED, RESTORE_LOCKED, CLEANUP_BUSY,
         INVALID_REQUEST, TOO_LARGE,
-        /** PLAN-0641 M3 (T4.2): undeclared nested repos with uncommitted changes; force overrides. */
+        /** Undeclared nested repos with uncommitted changes; force overrides. */
         NESTED_REPO_DIRTY,
-        /** PLAN-0641 M3 (T4.2): head-drifted nested repos missing from acknowledgeNestedRepos. */
+        /** Head-drifted nested repos missing from acknowledgeNestedRepos. */
         NESTED_REPO_UNCONFIRMED
     }
 
@@ -105,20 +105,19 @@ public class RuntimeCheckpointClient {
      * {@code captured|abnormal-captured}, {@code predecessor} is the previous
      * slice ref when the workspace chain is not empty.
      *
-     * <p>PLAN-0639 M7 (VM11): {@code rootId} is the declared root the Runtime
-     * actually captured. {@code null} means the Runtime build predates M7 (or the
-     * response carried no root), in which case the caller keeps the historical
-     * {@code root_id = workspaceId} attribution.</p>
+     * <p>{@code rootId} is the declared root the Runtime actually captured. {@code null} means the
+     * response carried no root, in which case the caller attributes the capture to
+     * {@code root_id = workspaceId}.</p>
      */
     public record CaptureResult(Outcome outcome, String runId, boolean noChange, String sliceRef,
                                 String commit, String capturedAt, String state,
                                 List<ChangedFile> changedFiles, List<String> opaqueNestedRepos,
                                 String predecessor, String reason, String rootId,
-                                /** PLAN-0641 F1: nested repos this capture discovered (internal
-                                 * wire only — never persisted, contract-draft §3 / D41-24). */
+                                /** Nested repos this capture discovered (internal
+                                 * wire only — never persisted). */
                                 List<String> nestedRepos) {
 
-        /** Pre-M7 shape: a result that reports no captured root. */
+        /** A result that reports no captured root. */
         public CaptureResult(Outcome outcome, String runId, boolean noChange, String sliceRef,
                              String commit, String capturedAt, String state,
                              List<ChangedFile> changedFiles, List<String> opaqueNestedRepos,
@@ -128,7 +127,7 @@ public class RuntimeCheckpointClient {
         }
     }
 
-    /** PLAN-0641 F4: one discovery entry ({@code type} = nested|gitdir|submodule|bare|symlink). */
+    /** One discovery entry ({@code type} = nested|gitdir|submodule|bare|symlink). */
     public record NestedRepoItem(String path, String type, boolean declared) {}
 
     public record GcResult(Outcome outcome, Map<String, Object> counts, String reason) {}
@@ -141,7 +140,7 @@ public class RuntimeCheckpointClient {
 
     public record PreviewCounts(int restore, int delete, int typeConflict) {}
 
-    /** PLAN-0641 M3: one undeclared nested repo touched by a revert (T4.3). */
+    /** One undeclared nested repo touched by a revert. */
     public record NestedRepoAffected(String repoPath, String kind, boolean dirty,
                                      boolean headMoved) {}
 
@@ -162,7 +161,7 @@ public class RuntimeCheckpointClient {
 
     /**
      * `revert` execution result; {@code suspects} lists paths whose result was
-     * detected as concurrent-moved during the restore (PLAN-0338).
+     * detected as concurrent-moved during the restore.
      */
     public record RevertResult(Outcome outcome, String sliceRef, ExecuteCounts counts,
                                List<ExecuteEntry> entries, long durationMs, List<String> suspects,
@@ -180,14 +179,14 @@ public class RuntimeCheckpointClient {
                                   List<GitStatusEntry> entries, String reason) {}
 
     /**
-     * PLAN-0686 G8: one commit of the workspace user-repository log. {@code committedAt} is the
+     * One commit of the workspace user-repository log. {@code committedAt} is the
      * Runtime's ISO-8601 string, {@code subject} already flattened to one line by the Runtime.
      */
     public record GitLogEntry(String hash, String shortHash, String author, String committedAt,
                               String subject) {}
 
     /**
-     * PLAN-0686 G8: {@code git-diff} result. {@code patch} is the Runtime's UTF-8 bounded patch
+     * {@code git-diff} result. {@code patch} is the Runtime's UTF-8 bounded patch
      * ({@code patchBytes} = its size in bytes); {@code truncated} says the Runtime cut it at the
      * 256 KiB cap, so a caller must never treat a truncated patch as complete.
      */
@@ -195,7 +194,7 @@ public class RuntimeCheckpointClient {
                                 boolean truncated, int patchBytes, String reason) {}
 
     /**
-     * PLAN-0686 G8: {@code git-log} result. {@code truncated} means <b>more commits matched than
+     * {@code git-log} result. {@code truncated} means <b>more commits matched than
      * {@code limit}</b> — never "this is the whole repository history".
      */
     public record GitLogResult(Outcome outcome, boolean isRepository, List<GitLogEntry> entries,
@@ -365,8 +364,8 @@ public class RuntimeCheckpointClient {
         payload.put("rootId", rootId);
         payload.put("acknowledgeTypeChanges",
                 acknowledgeTypeChanges == null ? List.of() : acknowledgeTypeChanges);
-        // PLAN-0641 M3 (T4.2): force overrides the dirty gate; the acknowledgement
-        // list must cover every head-drifted nested repo (lead ruling (a)).
+        // Force overrides the dirty gate; the acknowledgement
+        // list must cover every head-drifted nested repo.
         if (force) {
             payload.put("force", true);
         }
@@ -457,7 +456,7 @@ public class RuntimeCheckpointClient {
     }
 
     /**
-     * PLAN-0686 G8: read-only working-tree patch for the {@code git_diff} MCP tool.
+     * Read-only working-tree patch for the {@code git_diff} MCP tool.
      *
      * <p>{@code paths} narrows the diff to explicit workspace-relative paths and is sent as the
      * repeated {@code ?path=} query the Runtime contract names; empty/null means "whole work tree".
@@ -500,7 +499,7 @@ public class RuntimeCheckpointClient {
     }
 
     /**
-     * PLAN-0686 G8: bounded commit log for the {@code git_log} MCP tool.
+     * Bounded commit log for the {@code git_log} MCP tool.
      *
      * <p>{@code limit} is already validated by the caller against the Runtime's 1..=200 window;
      * {@code range} is an optional two-dot range and {@code paths} the repeated {@code ?path=}
@@ -540,7 +539,7 @@ public class RuntimeCheckpointClient {
     }
 
     /**
-     * PLAN-0686 G8: repeated {@code ?path=} plus the optional log parameters, in one place so the
+     * Repeated {@code ?path=} plus the optional log parameters, in one place so the
      * two reads cannot drift on encoding. Blank entries are dropped rather than sent as
      * {@code ?path=} (the Runtime would reject the empty path with 400).
      */
@@ -564,7 +563,7 @@ public class RuntimeCheckpointClient {
     }
 
     /**
-     * PLAN-0641 F3: cold probe — `{path,type,declared}` items for nested git repos
+     * Cold probe — `{path,type,declared}` items for nested git repos
      * of the workspace. Empty = runtime unreachable / non-2xx (the caller maps
      * that to 503; unknown-workspace 404 is decided CP-side before calling).
      */
@@ -599,8 +598,8 @@ public class RuntimeCheckpointClient {
     }
 
     /**
-     * T2.3 classify-only (contract F1 warm path): classify explicit workspace-relative
-     * paths without staging. Empty = runtime unreachable / non-2xx (warm is best-effort).
+     * Classify-only warm path: classify explicit workspace-relative paths without staging.
+     * Empty = runtime unreachable / non-2xx (warm is best-effort).
      */
     public Optional<List<NestedRepoItem>> classifyNestedRepos(String workspaceId, List<String> paths) {
         if (isBlank(workspaceId) || paths == null || paths.isEmpty()) {
@@ -672,7 +671,7 @@ public class RuntimeCheckpointClient {
                 Map.of(), reason);
     }
 
-    /** PLAN-0641 M3: parse the `nestedRepoAffected` array of preview/execute bodies. */
+    /** Parse the `nestedRepoAffected` array of preview/execute bodies. */
     private List<NestedRepoAffected> parseNestedRepoAffected(Object raw) {
         if (!(raw instanceof List<?> items)) {
             return List.of();
@@ -712,7 +711,7 @@ public class RuntimeCheckpointClient {
                 case "CHECKPOINT_NOT_SEALED" -> Outcome.NOT_SEALED;
                 case "CHECKPOINT_TYPE_CHANGES_UNACKNOWLEDGED" -> Outcome.TYPE_CHANGES_UNACKNOWLEDGED;
                 case "CHECKPOINT_RESTORE_LOCKED" -> Outcome.RESTORE_LOCKED;
-                // PLAN-0641 M3 (T4.2): the Runtime names the affected repo roots in `nestedRepos`.
+                // The Runtime names the affected repo roots in `nestedRepos`.
                 case "NESTED_REPO_DIRTY" -> Outcome.NESTED_REPO_DIRTY;
                 case "NESTED_REPO_UNCONFIRMED" -> Outcome.NESTED_REPO_UNCONFIRMED;
                 default -> Outcome.TRANSPORT;
@@ -789,7 +788,7 @@ public class RuntimeCheckpointClient {
     }
 
     /**
-     * PLAN-0686 G8: Runtime log entries are passed through field by field instead of being
+     * Runtime log entries are passed through field by field instead of being
      * deserialized wholesale, so a newer Runtime adding a field cannot make an older CP fail the
      * whole read (and no Runtime-internal field leaks into the MCP payload).
      */

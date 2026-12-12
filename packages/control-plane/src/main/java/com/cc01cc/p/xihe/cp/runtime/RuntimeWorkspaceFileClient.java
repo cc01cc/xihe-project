@@ -59,7 +59,7 @@ public class RuntimeWorkspaceFileClient {
         }
     }
 
-    /** task-2089: write into one explicit declared root (Runtime requires rootId). */
+    /** Write into one explicit declared root (Runtime requires rootId). */
     public boolean writeBinary(String workspaceId, String rootId, String path, byte[] data) {
         if (rootId == null || rootId.isBlank()) {
             logger.warn("Runtime file write rejected without rootId workspaceId={} path={}",

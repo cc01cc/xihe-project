@@ -27,7 +27,7 @@ import java.time.Duration;
 import java.util.UUID;
 
 /**
- * task-1990 / D-2004 §5: the managed Node download's proxy decision.
+ * The managed Node download's proxy decision.
  *
  * <p>Node download is an instance-scoped egress: it has no workspace or session. This resolver
  * therefore reads only the instance policy for {@link ProxyExitKind#NODE_DOWNLOAD}. A missing row
@@ -171,7 +171,7 @@ public class NodeDownloadProxyResolver {
                 entry.getNoProxy());
     }
 
-    /** Settings read: the effective decision plus the instance boundary and legacy sources. */
+    /** Settings read: the effective decision, the instance boundary, and the compatibility config value. */
     @Transactional(readOnly = true)
     public View view() {
         var policy = policies.instancePolicies().stream()
@@ -205,8 +205,8 @@ public class NodeDownloadProxyResolver {
     }
 
     /**
-     * Saves the instance default and boundary through the task-1989 service. No second store and
-     * no legacy double-write; an empty/blank default means direct.
+     * Saves the instance default and boundary through the proxy-policy service. One store only,
+     * with no second write path; an empty/blank default means direct.
      */
     public View saveDefault(String actorId, String defaultSelection,
                             java.util.List<String> approvedProxyKeys, Boolean allowDirect) {
@@ -222,9 +222,9 @@ public class NodeDownloadProxyResolver {
     }
 
     /**
-     * task-1990 product form: upsert the node_download registry entry, then write the instance
-     * policy that selects it. One call keeps the entry and the selection consistent, and still
-     * uses task-1989's registry as the only store.
+     * Product form: upsert the node_download registry entry, then write the instance policy that
+     * selects it. One call keeps the entry and the selection consistent, and the registry is the
+     * only store.
      */
     @Transactional
     public View saveEntryAndDefault(String actorId, String proxyKey, String label,
