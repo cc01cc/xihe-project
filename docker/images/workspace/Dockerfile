@@ -1,6 +1,6 @@
 # =============================================================================
 # xihe/workspace — 多阶段构建
-# Stage 1: 编译 xihe-container-runtime（PLAN-0347：xihe-mcp-bridge 已退役）
+# Stage 1: 编译 xihe-container-runtime
 # Stage 2: 运行时镜像 (node:22-slim + python3 + xihe binaries)
 # =============================================================================
 
@@ -31,7 +31,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 ca-certificates curl wget procps \
     && rm -rf /var/lib/apt/lists/*
 
-# Create independent executor/job users for defense-in-depth (PLAN-235)
+# Create independent executor/job users for defense-in-depth
 RUN groupadd -r xihe-executor && useradd -r -g xihe-executor -m -d /home/xihe-executor xihe-executor \
  && groupadd -r xihe-job && useradd -r -g xihe-job -m -d /home/xihe-job xihe-job \
  && mkdir -p /tmp/xihe-jobs && chmod 1777 /tmp/xihe-jobs
