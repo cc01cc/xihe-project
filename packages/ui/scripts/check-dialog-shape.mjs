@@ -42,7 +42,7 @@ import {
     judge as judgeRatchet,
     loadBaseline,
     writeBaseline,
-} from "../../devkit-core/src/ratchet/index.mts";
+} from "./lib/ratchet/index.mts";
 import { DIALOG_WIDTH_TIERS, isDialogWidthTier } from "../src/components/ui/dialog/dialogWidths.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");

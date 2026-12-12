@@ -8,16 +8,10 @@
     "./kernel": {
       "types": "./dist/kernel/index.d.mts",
       "default": "./src/kernel/index.mts"
-    },
-    "./ratchet": {
-      "types": "./dist/ratchet/index.d.mts",
-      "default": "./src/ratchet/index.mts"
     }
   },
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",
-    "check:boundary": "node scripts/check-devkit-boundary.mjs",
-    "check:typed-surface": "node --test test/typed-surface.test.mjs",
     "build:types": "tsc -p tsconfig.json"
   },
   "engines": {

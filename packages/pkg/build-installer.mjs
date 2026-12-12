@@ -45,7 +45,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_STACK_ID } from '../../packages/xhkit/src/lib/stack-ports.mts';
 import { PORTS_JSON_KEYS, parsePortsJson, renderPortsJson } from './ports-json.mjs';
-import { parse } from '../../packages/devkit-core/src/kernel/index.mts';
+import { parseArgs as parseNodeArgs } from 'node:util';
 
 const PKG_DIR = resolve(dirname(fileURLToPath(import.meta.url)));
 const REPO = resolve(PKG_DIR, '..', '..');
@@ -138,23 +138,29 @@ function parseArgs(argv) {
   const parsed = { stageOnly: false, skipJre: false, allowStaleCpJar: false, empiricalPgvector: null };
   let values;
   try {
-    ({ values } = parse(argv, {
-      strings: [
-        'version',
-        'cp-jar',
-        'agent-dir',
-        'runtime-exe',
-        'ui-dist',
-        'pgvector',
-        'empirical-pgvector',
-        'makensis',
-        'jobs',
-        'port-base',
-        'ports-json',
-        'work-root',
-      ],
-      booleans: ['stage-only', 'pgvector-only', 'skip-jre', 'allow-stale-cp-jar', 'help'],
-      aliases: { h: 'help' },
+    ({ values } = parseNodeArgs({
+      args: argv,
+      options: {
+        'version': { type: 'string' },
+        'cp-jar': { type: 'string' },
+        'agent-dir': { type: 'string' },
+        'runtime-exe': { type: 'string' },
+        'ui-dist': { type: 'string' },
+        'pgvector': { type: 'string' },
+        'empirical-pgvector': { type: 'string' },
+        'makensis': { type: 'string' },
+        'jobs': { type: 'string' },
+        'port-base': { type: 'string' },
+        'ports-json': { type: 'string' },
+        'work-root': { type: 'string' },
+        'stage-only': { type: 'boolean' },
+        'pgvector-only': { type: 'boolean' },
+        'skip-jre': { type: 'boolean' },
+        'allow-stale-cp-jar': { type: 'boolean' },
+        'help': { type: 'boolean', short: 'h' },
+      },
+      strict: true,
+      allowPositionals: true,
     }));
   } catch (error) {
     throw new Error(`unknown argument ${JSON.stringify(error.flag ?? error.message)}`);

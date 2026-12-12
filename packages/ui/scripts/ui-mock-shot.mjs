@@ -47,7 +47,7 @@ import path from "node:path";
 import process from "node:process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { parse } from "../../devkit-core/src/kernel/index.mts";
+import { parseArgs as parseNodeArgs } from "node:util";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const uiRoot = path.resolve(scriptDir, "..");
@@ -562,11 +562,34 @@ function parseArgs(argv) {
         // 同调用跑两遍逐镜比 sha（默认关 ⇒ 日常出图零开销；发布/交付批次必跑）。
         verifyStable: false,
     };
-    const { values } = parse(argv, {
-        strings: ["url", "out", "channel", "only", "dirty-proof"],
-        booleans: ["selftest", "verify-stable", "allow-dirty", "help"],
-        repeat: ["chromium-arg", "extra-shot"],
-        aliases: { h: "help" },
+    const normalized = [];
+    for (let i = 0; i < argv.length; i += 1) {
+        const token = argv[i];
+        const next = argv[i + 1];
+        if ((token === "--chromium-arg" || token === "--extra-shot") && next !== undefined && next.startsWith("-") && next !== "-") {
+            normalized.push(`${token}=${next}`);
+            i += 1;
+        } else {
+            normalized.push(token);
+        }
+    }
+    const { values } = parseNodeArgs({
+        args: normalized,
+        options: {
+            url: { type: "string" },
+            out: { type: "string" },
+            channel: { type: "string" },
+            only: { type: "string" },
+            "dirty-proof": { type: "string" },
+            selftest: { type: "boolean" },
+            "verify-stable": { type: "boolean" },
+            "allow-dirty": { type: "boolean" },
+            help: { type: "boolean", short: "h" },
+            "chromium-arg": { type: "string", multiple: true },
+            "extra-shot": { type: "string", multiple: true },
+        },
+        strict: true,
+        allowPositionals: true,
     });
     const listOf = (value) =>
         value === undefined ? [] : (Array.isArray(value) ? value : [value]).map(String);

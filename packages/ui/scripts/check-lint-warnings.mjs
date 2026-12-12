@@ -31,15 +31,28 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { parse } from "../../devkit-core/src/kernel/index.mts";
+import { parseArgs } from "node:util";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const BASELINE = join(ROOT, "oxlint-warning-baseline.json");
-const CLI = parse(process.argv.slice(2), {
-    strings: ["from-json", "list", "area"],
-    booleans: ["selftest", "write-baseline", "allow-foreign", "enforce", "enforce-total"],
-    repeat: ["scope"],
-});
+const CLI = {
+    values: parseArgs({
+        args: process.argv.slice(2),
+        options: {
+            "from-json": { type: "string" },
+            list: { type: "string" },
+            area: { type: "string" },
+            selftest: { type: "boolean" },
+            "write-baseline": { type: "boolean" },
+            "allow-foreign": { type: "boolean" },
+            enforce: { type: "boolean" },
+            "enforce-total": { type: "boolean" },
+            scope: { type: "string", multiple: true },
+        },
+        strict: true,
+        allowPositionals: true,
+    }).values,
+};
 const has = (flag) => CLI.values[flag.slice(2)] === true;
 
 /** `--from-json <path>`：用已存盘的 oxlint JSON（自检与「修前真实输出」红样本用）。 */

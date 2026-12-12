@@ -39,7 +39,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
-import { parse } from "../../devkit-core/src/kernel/index.mts";
+import { parseArgs as parseNodeArgs } from "node:util";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const UI_ROOT = resolve(HERE, "..");
@@ -95,27 +95,28 @@ export function classify({
 function parseArgs(argv) {
     let CLI;
     try {
-        CLI = parse(argv, {
-            strings: [
-                "url",
-                "api",
-                "matrix",
-                "json",
-                "identifier",
-                "language",
-                "channel",
-                "viewport",
-                "out",
-            ],
-            booleans: [
-                "enforce",
-                "require-stack",
-                "selftest",
-                "survey-roots",
-                "anchor",
-                "portals-enforce",
-                "help",
-            ],
+        CLI = parseNodeArgs({
+            args: argv,
+            options: {
+                url: { type: "string" },
+                api: { type: "string" },
+                matrix: { type: "string" },
+                json: { type: "string" },
+                identifier: { type: "string" },
+                language: { type: "string" },
+                channel: { type: "string" },
+                viewport: { type: "string" },
+                out: { type: "string" },
+                enforce: { type: "boolean" },
+                "require-stack": { type: "boolean" },
+                selftest: { type: "boolean" },
+                "survey-roots": { type: "boolean" },
+                anchor: { type: "boolean" },
+                "portals-enforce": { type: "boolean" },
+                help: { type: "boolean" },
+            },
+            strict: true,
+            allowPositionals: true,
         }).values;
     } catch (error) {
         console.error("[copy-leak] " + error.message);
