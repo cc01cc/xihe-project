@@ -37,9 +37,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0346 (gap E): context_events sequence allocation runs under the session
- * row lock. These tests use the real PostgreSQL container (not H2) because the
- * behaviour under test is exactly the row-lock/unique-index interaction.
+ * context_events sequence allocation runs under the session row lock. These
+ * tests use the real PostgreSQL container (not H2) because the behaviour under
+ * test is exactly the row-lock/unique-index interaction.
  */
 class EventStoreServiceIntegrationTest extends AbstractIntegrationTest {
 
@@ -233,8 +233,7 @@ class EventStoreServiceIntegrationTest extends AbstractIntegrationTest {
     void concurrentAppendsToSameSessionAllocateDistinctSequences() throws Exception {
         // Four writers race append() on one session; the session row lock
         // serialises sequence allocation, so every event lands with a distinct
-        // sequence (previously an INSERT could die on
-        // uq_context_events_session_sequence and the event was lost).
+        // sequence instead of dying on uq_context_events_session_sequence.
         int writers = 4;
         var executor = Executors.newFixedThreadPool(writers);
         var latch = new CountDownLatch(1);

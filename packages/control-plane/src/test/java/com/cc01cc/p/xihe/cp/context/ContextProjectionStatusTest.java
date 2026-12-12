@@ -12,13 +12,13 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PLAN-0382 T3.1: projection-side status/fact contract.
+ * Projection-side status/fact contract.
  *
  * <ul>
- *   <li>legacy source events derive the frozen {@code l1_status} (created/updated→ok);</li>
- *   <li>clear statuses drop the legacy {@code sources} array too (BL-48 — no
- *       unmarked fallback survives in any reader);</li>
- *   <li>legacy env events leave {@code env_status} key-absent (spec §5 → unknown)
+ *   <li>source events without an explicit status derive {@code l1_status} (created/updated→ok);</li>
+ *   <li>clear statuses drop the {@code sources} array too: no unmarked fallback survives
+ *       in any reader;</li>
+ *   <li>env events without status facts leave {@code env_status} key-absent (unknown)
  *       while new events populate the five fact/state keys.</li>
  * </ul>
  */
@@ -69,7 +69,7 @@ class ContextProjectionStatusTest extends AbstractH2Test {
         assertThat(epoch.get("l1_status").asText()).isEqualTo("missing");
         assertThat(epoch.get("source_hash").asText()).isEmpty();
         assertThat(epoch.get("l1_rendered").asText()).isEmpty();
-        // BL-48: the legacy `sources` array must be gone, not merely unrendered.
+        // The `sources` array must be gone, not merely unrendered.
         assertThat(epoch.get("sources")).isEmpty();
     }
 
@@ -101,7 +101,7 @@ class ContextProjectionStatusTest extends AbstractH2Test {
 
         ObjectNode epoch = epoch();
         assertThat(epoch.get("env_branch").asText()).isEqualTo("main");
-        // spec §5: absence, not a fabricated value → readers infer unknown.
+        // Absence, not a fabricated value → readers infer unknown.
         assertThat(epoch.has("env_status")).isFalse();
         assertThat(epoch.has("env_cwd")).isFalse();
     }

@@ -22,7 +22,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0627 M1: the internal-only nested AGENTS.md route (D27-06).
+ * The internal-only nested AGENTS.md route.
  *
  * <p>Only the thin controller contract is asserted here: access gate, body validation and
  * the response shape. Resolution semantics live in {@link NestedAgentsMdResolverTest}.

@@ -30,11 +30,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0340: per-session first inject + replace semantics (workspace hash must not suppress).
+ * Per-session first inject and replace semantics: a workspace-wide hash must not
+ * suppress a second session's first inject.
  *
- * <p>PLAN-0382: readAgents is three-state (content/absent/error); projections
- * assert the frozen {@code l1_status} enum end-to-end, env facts emit with
- * {@code env_status}, and failure states are fail-closed with explicit marks.
+ * <p>readAgents is three-state (content/absent/error); projections assert the
+ * {@code l1_status} enum end-to-end, env facts emit with {@code env_status}, and
+ * failure states are fail-closed with explicit marks.
  */
 class ContextSourceRefreshServiceTest extends AbstractH2Test {
 
@@ -78,7 +79,7 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         return ws;
     }
 
-    /** PLAN-0382 upgraded git-facts response (has observedAt → env_status computable). */
+    /** git-facts response carrying observedAt, which makes env_status computable. */
     private void stubFacts(boolean repository) {
         when(runtimeContextSourceClient.readGitFacts(anyString(), anyString())).thenReturn(Optional.of(Map.of(
                 "isRepository", repository,
@@ -191,7 +192,7 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
                 .contains("\"root_id\"")
                 .doesNotContain("baseline_hash")
                 .doesNotContain("working_root_id");
-        // PLAN-0382: content read projects l1_status=ok end-to-end.
+        // The content read projects l1_status=ok end-to-end.
         assertThat(projectedEpochText(sessionId, "l1_status")).isEqualTo("ok");
         // Env facts recorded with the frozen status enum (non-repo here).
         assertThat(projectedEpochText(sessionId, "env_status")).isEqualTo("not_repository");
@@ -209,7 +210,7 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
 
         String status = refresh(sessionId, ws.getId().toString(), userId);
 
-        // spec §3: found:false is a legal absence — recorded as missing, not an error.
+        // found:false is a legal absence — recorded as missing, not an error.
         assertThat(status).isEqualTo(ContextSourceRefreshService.L1_MISSING);
         assertThat(sourceEventCount(sessionId)).isEqualTo(1);
         assertThat(projectedEpochText(sessionId, "l1_status")).isEqualTo("missing");
@@ -279,7 +280,7 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         stubFacts(false);
         refresh(sessionId, ws.getId().toString(), userId);
 
-        // T0.5/B6: ChatController catch path records the failure state explicitly.
+        // The ChatController catch path records the failure state explicitly.
         refreshService.markSourceUnavailable(sessionId, ws.getId().toString(), userId, ROOT);
 
         assertThat(projectedEpochText(sessionId, "l1_status")).isEqualTo("unavailable");
@@ -378,7 +379,7 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         refresh(sessionId, ws.getId().toString(), userId);
         assertThat(projectedEpochText(sessionId, "env_status")).isEqualTo("unavailable");
 
-        // T3.4: Runtime comes back → status recovers (idempotent flip-back).
+        // Runtime comes back → status recovers (idempotent flip-back).
         stubFacts(true);
         refresh(sessionId, ws.getId().toString(), userId);
         assertThat(projectedEpochText(sessionId, "env_status")).isEqualTo("ok");
@@ -394,7 +395,7 @@ class ContextSourceRefreshServiceTest extends AbstractH2Test {
         stubFacts(false);
         refresh(sessionId, ws.getId().toString(), userId);
 
-        // T3.4: projection rebuild (event replay) is deterministic for the
+        // Projection rebuild (event replay) is deterministic for the
         // epoch/env/source state — metadata.updated_at is a per-call clock
         // (pre-existing design), so compare the epoch subtree only.
         String first = projectionService.project(sessionId, 0L).get("epoch").toString();

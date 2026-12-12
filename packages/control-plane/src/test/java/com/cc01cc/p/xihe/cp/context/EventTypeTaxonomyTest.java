@@ -6,8 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 /**
- * PLAN-0410 T0.3 — field-matrix §4 frozen taxonomy: registration drives the
- * append fail-closed gate (design #7 step 2).
+ * The event-type taxonomy: registration drives the append fail-closed gate.
  */
 class EventTypeTaxonomyTest {
 
@@ -45,8 +44,7 @@ class EventTypeTaxonomyTest {
 
     @Test
     void registersBranchTargetedManualCompaction() {
-        // PLAN-0410 D7-B1=C: third category — no Run, correlation NULL,
-        // CP-validated explicit branch (field-matrix §4 row 3).
+        // Third category: no Run, correlation NULL, CP-validated explicit branch.
         assertTrue(EventTypeTaxonomy.isBranchTargeted("compaction.manual_applied"));
         assertTrue(EventTypeTaxonomy.isRegistered("compaction.manual_applied"));
         assertFalse(EventTypeTaxonomy.isRunScoped("compaction.manual_applied"));

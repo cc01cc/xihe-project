@@ -13,14 +13,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0649 M2 (T2.2, spec §1/§3): durable {@code tool.result} may keep a <b>shape-checked</b>
- * refusal code, and nothing else may change.
+ * Durable {@code tool.result} may keep a <b>shape-checked</b> refusal code, and nothing else
+ * may change.
  *
  * <p>Both directions matter and both run through {@link ContextEventPayloadSafety#sanitize}: the
  * inbound write and the read projection share this one implementation, so sanitizing twice is the
  * honest way to assert the read path without a second code path. The negative cases are the point
  * of the class: a code is an enum-shaped token, and anything that could carry content (spaces,
- * colons, newlines, non-ASCII, over-long) is dropped exactly like it was before this field existed.</p>
+ * colons, newlines, non-ASCII, over-long) falls back to the same placeholder as any other
+ * unsafe body.</p>
  */
 class ContextEventPayloadSafetyRefusalCodeTest {
 

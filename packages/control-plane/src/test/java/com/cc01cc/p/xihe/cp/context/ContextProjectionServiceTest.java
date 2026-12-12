@@ -86,7 +86,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
         assertThat(live.get("latest_sequence").asLong()).isEqualTo(3L);
         assertThat(live.get("messages")).hasSize(2);
-        // PLAN-0416 T2.4: the cursor is a hint, never a read filter — a resumed
+        // The cursor is a hint, never a read filter — a resumed
         // read must return the whole visible state, not an orphaned suffix.
         assertThat(projectionService.project(sessionId, 1L)).isEqualTo(live);
         assertThat(projectionService.project(sessionId, 2L)).isEqualTo(live);
@@ -117,7 +117,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
         ObjectNode live = projectionService.project(sessionId, 0L);
 
-        // PLAN-0416 T2.4 battery: every recovery path — plain projection, a
+        // Every recovery path — plain projection, a
         // projection resumed from a mid-history cursor, and the snapshot read
         // that upserts the durable cache — must return the identical state.
         assertThat(projectionService.project(sessionId, 2L)).isEqualTo(live);
@@ -140,9 +140,8 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
     @Test
     void projectAssistantRespondedCarriesAiMessage() {
-        // PLAN-294 M1 (decisions #2/#6): assistant.responded must land in the
-        // projection as an ai-role message — the durable history half that
-        // was missing before M1.
+        // assistant.responded lands in the projection as an ai-role message: the
+        // durable history half must exist for the model to see its own answer.
         String sessionId = "aaaaaaa6-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
             "message", Map.of("role", "human", "content", "hi there")
@@ -242,7 +241,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
     @Test
     void compactionThenNewMessagesKeepsSummaryAndNewTurns() {
-        // PLAN-294 appendix D.4-1: compaction replaces pre-cursor history;
+        // Compaction replaces pre-cursor history;
         // messages arriving after the compaction event must survive replay.
         String sessionId = "aaaaaaa7-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
@@ -256,12 +255,12 @@ class ContextProjectionServiceTest extends AbstractH2Test {
         ObjectNode ctx = projectionService.project(sessionId, 0L);
 
         var messages = ctx.get("messages");
-        // PLAN-0341 T1.4 (V4): summary is SUM-only. messages keeps recent turns
+        // Summary is SUM-only. messages keeps recent turns
         // verbatim (old + new both inside K=10) with no summary system message.
         assertThat(messages).hasSize(2);
         assertThat(messages.get(0).get("content").asText()).isEqualTo("old turn");
         assertThat(messages.get(1).get("content").asText()).isEqualTo("new turn after compaction");
-        // PLAN-294 M2 fix: the epoch must surface for the runner.
+        // The epoch must surface for the runner.
         assertThat(ctx.get("epoch").get("epoch_id").asText()).isNotBlank();
         assertThat(ctx.get("epoch").get("system_messages").toString()).contains("[Goal] old turn");
         assertThat(ctx.get("epoch").get("summary_hash").asText()).isNotBlank();
@@ -269,7 +268,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
     @Test
     void pruneTombstonesReplaceMatchingToolResults() {
-        // PLAN-0341 T1.2 / I5: context.prune tombstones must replace the
+        // context.prune tombstones must replace the
         // matching tool result in-place so replay cannot resurrect content.
         String sessionId = "aaaaaaa9-0000-0000-0000-000000000000";
         String toolContent = "giant tool output that was pruned";
@@ -322,7 +321,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
     @Test
     void precisePruneBySequenceKeepsEqualContentInOtherEvents() {
-        // PLAN-0416 T2.2: the tombstone names the origin sequence, so an equal
+        // The tombstone names the origin sequence, so an equal
         // payload in a different event must survive independently.
         String sessionId = "aaaaaaab-0000-0000-0000-000000000000";
         String shared = "duplicated tool output";
@@ -415,11 +414,11 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
     @Test
     void legacyHashOnlyTombstoneIsIgnoredFailClosed() {
-        // Pre-0416 tombstones carry only content_hash. The current format is
-        // sequence/tool_call_id; an occurrence-less row must not guess a target.
+        // A tombstone that carries only content_hash names no occurrence. The current
+        // format is sequence/tool_call_id; an occurrence-less row must not guess a target.
         String sessionId = "aaaaaaad-0000-0000-0000-000000000000";
         String content = "legacy prune target";
-        // A real legacy database still has the raw result, so write the raw row
+        // A row written before the sanitizer still holds the raw result, so write the raw row
         // directly (same pattern as EventStoreServiceIntegrationTest).
         eventStoreRepository.save(new ContextEvent(sessionId, TEST_WS, TEST_USER, "tool.result", 1L,
                 "{\"toolCallId\":\"legacy-call-1\",\"result\":\"" + content + "\"}"));
@@ -490,10 +489,8 @@ class ContextProjectionServiceTest extends AbstractH2Test {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0381 M1 (contract: PLAN-0381/evidence/m1-contract.md): tool
-    // history projection — assistant declarations pair by call id, shape-
-    // based result reading (B1), dual-read legacy/v2 payloads, explicit
-    // degradation, frozen argument bounds.
+    // Tool history projection — assistant declarations pair by call id,
+    // shape-based result reading, explicit degradation, frozen argument bounds.
     // ------------------------------------------------------------------
 
     @Test
@@ -566,7 +563,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
     @Test
     void toolResultObjectContentProjectsContent() {
-        // PLAN-0381 B1 regression: object results used to collapse to "".
+        // An object result must project its content instead of collapsing to "".
         String sessionId = "aaaaab00-0000-0000-0000-000000000005";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
                 "toolCallId", "c1",
@@ -636,7 +633,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
     @Test
     void toolResultM2PreviewShapeCarriesWhitelistFields() {
-        // Legacy preview metadata and content are withheld from later Provider history.
+        // Preview metadata and the body are withheld from later Provider history.
         String sessionId = "aaaaab00-0000-0000-0000-000000000009";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
                 "toolCallId", "c1",
@@ -665,9 +662,9 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
     @Test
     void failedToolResultWithoutRefusalCodeProjectsAsFailedAndStaysMasked() {
-        // PLAN-0649 M2 (Lead 2026-11-03 ruling): the durable `status` widens from "refusal only" to
-        // every `is_error`, so a plain failed call must reach the projection as failed even though it
-        // carries no refusal code — the body stays the CP placeholder either way (I1).
+        // The durable `status` covers every `is_error`, not only refusals, so a plain failed call
+        // must reach the projection as failed even though it carries no refusal code — the body
+        // stays the CP placeholder either way.
         String sessionId = "aaaaab00-0000-0000-0000-00000000001a";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
                 "toolCallId", "c-failed", "toolName", "spawn_agent", "arguments", Map.of("prompt", "x")
@@ -692,7 +689,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
     @Test
     void failedToolResultReplaysIdenticallyFromACursorAndTheDurableSnapshot() {
-        // Cross-turn replay regression (design decision #11 + Lead ruling): a failed tool result must
+        // Cross-turn replay: a failed tool result must
         // replay as the same projection whether it is rebuilt live, resumed from a mid-history
         // cursor, or served from the upserted durable snapshot. No new model-wire field rides along.
         String sessionId = "aaaaab00-0000-0000-0000-00000000001b";
@@ -798,7 +795,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
     @Test
     void astralArgumentPrefixNeverSplitsSurrogatePairs() {
-        // review P1-3 / contract §4：UTF-16 截断（含收缩切点）不得劈开代理对。
+        // UTF-16 truncation (including the shrink cut point) must never split a surrogate pair.
         String sessionId = "aaaaab00-0000-0000-0000-00000000000e";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
                 "toolCallId", "c1",
@@ -819,9 +816,9 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
     @Test
     void toolHistoryWriteOnceUnderRedeliveryWithoutRecordInjection() {
-        // PLAN-0381 T3.4（m3-contract §3 + 机制记录）：同一轮工具事实在历史侧
-        // 重投只写一次；操作记录字段绝不注入模型历史（消息键白名单 =
-        // 注入防护）；runId/toolCallId 关联贯穿声明与结果。
+        // A tool fact redelivered in the same turn is written to history once; record
+        // fields are never injected into model history (the message-key whitelist is the
+        // injection guard); runId/toolCallId correlation spans declaration and result.
         String sessionId = "aaaaab00-0000-0000-0000-000000000014";
         for (int delivery = 0; delivery < 2; delivery++) { // 第二次 = relay 重投
             contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
@@ -850,9 +847,9 @@ class ContextProjectionServiceTest extends AbstractH2Test {
         assertThat(messages.get(1).path("tool_call_id").asText()).isEqualTo("c-cor");
         assertThat(messages.get(1).path("status").asText()).isEqualTo("completed");
 
-        // 注入防护：消息顶层键 ⊆ 白名单（operation_id/itemId/requestId/source 等
-        // 记录字段一旦出现即为跨机制注入）。PLAN-0416 T2.2 增加投影自有的
-        // sequence（事件来源序号，供精确 prune 定位），非记录字段。
+        // Injection guard: top-level message keys stay inside the whitelist — any record
+        // field (operation_id/itemId/requestId/source) would be a cross-mechanism injection.
+        // `sequence` is projection-owned (event order for precise prune), not a record field.
         java.util.Set<String> allowed = java.util.Set.of(
                 "role", "content", "tool_calls", "tool_call_id", "tool_name", "status",
                 "truncated", "artifact_ref", "size_bytes", "error_code", "degraded",
@@ -867,12 +864,12 @@ class ContextProjectionServiceTest extends AbstractH2Test {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0381 M3 (contract: PLAN-0381/evidence/m3-contract.md): §2.1 the
-    // keep-recent window never opens on an orphan tool result, §2.2 fork
-    // seeds carry the pairing fields, §3 projection idempotency per call id.
+    // Tool-history window: the keep-recent window never opens on an orphan
+    // tool result, fork seeds carry the pairing fields, and projection is
+    // idempotent per call id.
     // ------------------------------------------------------------------
 
-    /** m3-contract §2.1/§2.3: every kept tool result keeps its declaration. */
+    /** Every kept tool result keeps its declaration. */
     private static void assertNoOrphanToolResults(JsonNode messages) {
         java.util.Set<String> declared = new java.util.HashSet<>();
         for (JsonNode message : messages) {
@@ -904,7 +901,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
     @Test
     void compactionKeepRecentWindowNeverOpensOnToolResult() {
-        // m3-contract §2.1: 12 projected messages put the naive cut (size-10)
+        // 12 projected messages put the naive cut (size-10)
         // exactly on the c1 tool result — the fuse must not leave it head-first.
         String sessionId = "aaaaab00-0000-0000-0000-00000000000f";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "prompt.admitted", Map.of(
@@ -942,8 +939,8 @@ class ContextProjectionServiceTest extends AbstractH2Test {
                 "up_to_sequence", 13L));
 
         JsonNode messages = projectionService.project(sessionId, 0L).get("messages");
-        // §2.1: the window never opens on a tool result; the fuse walks back to
-        // the c1 declaration so the pair enters together (§6: kept may exceed 10).
+        // The window never opens on a tool result: the fuse walks back to the c1
+        // declaration so the pair enters together, and the window may exceed 10.
         assertThat(messages.size()).isGreaterThanOrEqualTo(10);
         assertThat(messages.get(0).path("role").asText()).isNotEqualTo("tool");
         assertThat(messages.get(0).path("tool_calls").get(0).path("call_id").asText())
@@ -957,7 +954,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
     @Test
     void duplicateToolCalledProjectsSingleDeclarationPerCallId() {
-        // m3-contract §3: a replayed tool.called is the same fact — first wins.
+        // A replayed tool.called is the same fact — first wins.
         String sessionId = "aaaaab00-0000-0000-0000-000000000010";
         for (int i = 0; i < 2; i++) {
             contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
@@ -975,7 +972,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
     @Test
     void duplicateToolResultProjectsSingleResultPerCallId() {
-        // m3-contract §3: first-wins on tool_call_id — no second tool message.
+        // first-wins on tool_call_id — no second tool message.
         String sessionId = "aaaaab00-0000-0000-0000-000000000011";
         for (int i = 0; i < 2; i++) {
             contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.result", Map.of(
@@ -993,7 +990,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
     @Test
     void duplicateToolCalledOnlySkipsTheRepeatedCallId() {
-        // m3-contract §3: distinct ids must never be collapsed by a duplicate.
+        // distinct ids must never be collapsed by a duplicate.
         String sessionId = "aaaaab00-0000-0000-0000-000000000012";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "tool.called", Map.of(
                 "toolCallId", "id-a", "toolName", "read_file", "arguments", Map.of("path", "a")));
@@ -1016,7 +1013,7 @@ class ContextProjectionServiceTest extends AbstractH2Test {
 
     @Test
     void forkSeedCarriesToolPairingFieldsIntoChildProjection() {
-        // m3-contract §2.2: recordFork copies whole seed messages — pairing
+        // recordFork copies whole seed messages — pairing
         // fields (tool_calls / tool_call_id / tool_name / status / refs)
         // must survive into the child projection, not only role + content.
         String sessionId = "aaaaab00-0000-0000-0000-000000000013";

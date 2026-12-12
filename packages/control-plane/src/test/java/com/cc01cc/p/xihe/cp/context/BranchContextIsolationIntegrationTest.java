@@ -54,14 +54,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0410 T2.1–T2.4: branch-scoped projection / compaction / usage /
- * circuit / snapshot isolation on real PostgreSQL.
+ * Branch-scoped projection, compaction, usage, recovery circuit and snapshot
+ * isolation on real PostgreSQL.
  *
  * <p>Two sibling branches (A/B) are constructed directly through
- * {@link SessionBranchRepository} + the anchor primitives of
- * {@link BranchPathService} (fork/public branch creation API belongs to
- * PLAN-0409 — this PLAN does not build it). Every isolation assertion runs in
- * BOTH directions: A's facts never appear on B's path and vice versa.
+ * {@link SessionBranchRepository} plus the anchor primitives of
+ * {@link BranchPathService}; the public fork API is out of scope here. Every
+ * isolation assertion runs in BOTH directions: A's facts never appear on B's
+ * path and vice versa.
  */
 class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationTest {
 
@@ -118,7 +118,7 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
     }
 
     // ------------------------------------------------------------------
-    // T2.1/T2.3: per-branch projection + snapshot isolation (both ways)
+    // Per-branch projection and snapshot isolation, asserted in both directions
     // ------------------------------------------------------------------
 
     @Test
@@ -147,11 +147,11 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
         assertFalse(contains(b, MARKER_A), "branch B must not see branch A messages");
         assertFalse(contains(b, "A-only-tool-result"), "branch B must not see branch A tool results");
 
-        // CP-given branch rides the snapshot payload (Agent-side T2.3 input).
+        // A CP-supplied branch rides the snapshot payload instead of the Session default.
         assertEquals(fx.branchA, snapshotA.get("branch_id").asText());
         assertEquals(fx.branchB, snapshotB.get("branch_id").asText());
 
-        // Session/global facts stay visible on BOTH paths (frozen taxonomy §5).
+        // Session/global facts stay visible on BOTH paths: only branch facts branch.
         assertEquals("main", snapshotA.path("epoch").path("env_branch").asText());
         assertEquals("main", snapshotB.path("epoch").path("env_branch").asText());
         // Root-baseline (uncorrelated) content is shared baseline on both paths.
@@ -174,7 +174,7 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
     }
 
     // ------------------------------------------------------------------
-    // T2.2: compaction summary on the same branch path (both ways)
+    // Compaction summary stays on its own branch path, in both directions
     // ------------------------------------------------------------------
 
     @Test
@@ -212,7 +212,7 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
         assertTrue(contains(contents(snapshotB), MARKER_B),
                 "B's own history survives its own keep-recent window");
 
-        // Every compaction.applied row is branch-tagged (spec §3: never global).
+        // Every compaction.applied row is branch-tagged and never global.
         List<String> compactionBranches = jdbcTemplate.queryForList(
                 "select branch_id::text from context_events "
                         + "where session_id = ?::uuid and event_type = 'compaction.applied' "
@@ -307,7 +307,7 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
     }
 
     // ------------------------------------------------------------------
-    // T2.2: usage aggregation + recovery circuit on the same branch path
+    // Usage aggregation and the recovery circuit on the same branch path
     // ------------------------------------------------------------------
 
     @Test
@@ -367,14 +367,14 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
     }
 
     // ------------------------------------------------------------------
-    // T2.3 (spec §7): uncorrelated prompt.admitted is explicitly unanchorable
+    // An uncorrelated prompt.admitted is explicitly unanchorable
     // ------------------------------------------------------------------
 
     @Test
     void promptAdmittedWithoutRunCorrelationIsExplicitlyUnanchorable() {
         String sessionId = newSession("anchor-failclosed");
 
-        // Legacy/pre-writer row: prompt.admitted WITHOUT correlation_id.
+        // Uncorrelated row: prompt.admitted without a correlation_id.
         ChatRun legacyRun = newChatRun(sessionId, rootBranchId(sessionId), "succeeded");
         Message legacyMessage = newMessage(sessionId, MessageRole.USER, legacyRun.getId().toString());
         eventStoreService.append(sessionId, workspaceId, userId, "prompt.admitted", Map.of(
@@ -387,7 +387,7 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
                 "an uncorrelated prompt.admitted must be explicitly unanchorable, never a root guess");
         assertEquals(HttpStatus.CONFLICT, failure.getStatus());
 
-        // Contrast: the V43 writer contract (correlation_id=runId) anchors.
+        // Contrast: the writer contract (correlation_id=runId) is anchorable.
         ChatRun wiredRun = newChatRun(sessionId, rootBranchId(sessionId), "succeeded");
         Message wiredMessage = newMessage(sessionId, MessageRole.USER, wiredRun.getId().toString());
         long admitted = eventStoreService.append(sessionId, workspaceId, userId, "prompt.admitted", Map.of(
@@ -399,7 +399,7 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
     }
 
     // ------------------------------------------------------------------
-    // T2.3: internal snapshot/compact API carries the branch selector
+    // The internal snapshot/compact API carries the branch selector
     // ------------------------------------------------------------------
 
     @Test
@@ -408,7 +408,7 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
         ChatRun leaseRun = newChatRun(fx.sessionId, fx.branchB, "running");
         String lease = leaseFor(leaseRun);
 
-        // branchId selector (field-matrix §6): branch-filtered payload.
+        // branchId selector: the payload is filtered to that branch.
         ResponseEntity<String> byBranch = exchange(
                 "/internal/v1/context/" + fx.sessionId + "/snapshot?branchId=" + fx.branchA,
                 lease);
@@ -498,25 +498,25 @@ class BranchContextIsolationIntegrationTest extends AbstractReusableIntegrationT
         String sessionId = newSession(title);
         String rootId = rootBranchId(sessionId);
 
-        // Shared root baseline BEFORE the fork cursor — models a V43-backfilled
-        // root row (branch=root, correlation NULL): visible on both children
+        // Shared root baseline BEFORE the fork cursor — a root row written by the
+        // current writer (branch=root, correlation NULL): visible on both children
         // only through the ancestor segment (sequence <= fork_point_sequence).
         eventStoreService.append(sessionId, workspaceId, userId, "prompt.admitted", Map.of(
                 "message", Map.of("role", "human", "content", "root-baseline-message")), null, rootId);
 
         // Anchor on the root path: terminal run + USER message + the run's
-        // unique prompt.admitted cursor (spec §2).
+        // unique prompt.admitted cursor.
         ChatRun anchorRun = newChatRun(sessionId, rootId, "succeeded");
         Message anchorMessage = newMessage(sessionId, MessageRole.USER, anchorRun.getId().toString());
         long cursor = eventStoreService.append(sessionId, workspaceId, userId, "prompt.admitted", Map.of(
                 "message", Map.of("role", "human", "content", "anchor prompt")),
                 anchorRun.getId().toString()).getSequence();
 
-        // Session/global fact (visible on every path per frozen taxonomy §5).
+        // Session/global fact: visible on every branch path.
         eventStoreService.append(sessionId, workspaceId, userId, "context.env_updated", Map.of(
                 "branch", "main", "head", "abc123", "is_repository", true));
 
-        // Sibling branches from the same anchor (0409 fork API not built here).
+        // Sibling branches from the same anchor; the public fork API is out of scope.
         String branchA = newChildBranch(sessionId, rootId, anchorMessage, anchorRun, cursor, "sib-a");
         String branchB = newChildBranch(sessionId, rootId, anchorMessage, anchorRun, cursor, "sib-b");
 

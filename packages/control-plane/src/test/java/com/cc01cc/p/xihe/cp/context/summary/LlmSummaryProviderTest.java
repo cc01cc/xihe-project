@@ -25,7 +25,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0354 V1/V3: provider selection and the frozen fallback-reason enum.
+ * Provider selection and the fixed fallback-reason enum.
  * Pure unit tests (no Spring context, no HTTP).
  */
 class LlmSummaryProviderTest {
@@ -51,8 +51,8 @@ class LlmSummaryProviderTest {
         when(configService.resolveDomain("model-config", UUID.fromString(USER_ID), UUID.fromString(WORKSPACE_ID)))
                 .thenReturn(Map.of(
                 "defaults", "{\"summaryProvider\":\"llm\",\"summaryTimeoutMs\":15000,\"pruneWindowChars\":80000}"));
-        // PLAN-0504: the default identity comes from the resolved profile unit
-        // (legacy defaultProvider/defaultModel reads are retired).
+        // The default identity comes from the resolved profile unit; there is no
+        // separate defaultProvider/defaultModel read.
         when(configService.effectiveLlmProfile(UUID.fromString(USER_ID), UUID.fromString(WORKSPACE_ID)))
                 .thenReturn(new ConfigService.EffectiveLlmProfile(
                         new ConfigService.LlmProfile("deepseek", "default", "m1"), "user"));
@@ -62,7 +62,7 @@ class LlmSummaryProviderTest {
 
     @Test
     void profileSuppliesProviderAndModelWhenRoutingCarriesNoModel() {
-        // PLAN-0504 V6: the summary path and the UI resolve the same profile;
+        // The summary path and the UI resolve the same profile;
         // the session routing only needs to carry the connection.
         Session session = new Session(WORKSPACE_ID, USER_ID, "t");
         session.setId(UUID.fromString(SESSION_ID));
@@ -231,7 +231,7 @@ class LlmSummaryProviderTest {
 
         org.mockito.ArgumentCaptor<Map<String, Object>> captor = org.mockito.ArgumentCaptor.forClass(Map.class);
         verify(agentClient).summarize(captor.capture(), anyLong());
-        // PLAN-0590: the Agent must resolve run config from these identity keys.
+        // The Agent must resolve run config from these identity keys.
         assertThat(captor.getValue().get("workspaceId")).isEqualTo(WORKSPACE_ID);
         assertThat(captor.getValue().get("userId")).isEqualTo(USER_ID);
     }

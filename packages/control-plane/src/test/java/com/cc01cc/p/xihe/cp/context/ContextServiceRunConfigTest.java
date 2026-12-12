@@ -19,7 +19,7 @@ import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** task-2093: both Run-scoped compaction entries carry the frozen summary config. */
+/** Both Run-scoped compaction entries carry the frozen summary config. */
 class ContextServiceRunConfigTest extends AbstractH2Test {
 
     private static final String TEST_WS = "aaaaaaa3-0000-0000-0000-000000000000";

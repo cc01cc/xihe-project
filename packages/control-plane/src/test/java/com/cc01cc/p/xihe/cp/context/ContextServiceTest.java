@@ -13,27 +13,16 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * L2 Phase 3 (2026-11-03) — KEEP THIS NOTE, DROP THE ANNOTATION.
+ * The fixed session ids below keep the expected sequence numbers readable, so this class must
+ * start on a schema no sibling class has written to.
  *
- * <p>While the base {@code @DirtiesContext} was temporarily removed (that experiment was rolled back,
- * see {@code .local/xh-d28/l2-phase3-report.md} §10), this class needed its OWN
- * {@code @DirtiesContext(BEFORE_CLASS)}: with a shared H2 context three tests failed —
- * {@code forkCreatesNewSessionWithForkedEvent} expected sequence 3,
- * {@code compactAppendsCompactionEventAndClearsMessages} expected sequence 4, and
- * {@code replayReturnsSnapshotAndEvents} expected exactly 2 events. The cause is visible right below: the
- * class uses FIXED session ids, so a sibling class writing to the same ids in a shared in-memory schema
- * shifts this class's sequence numbers.</p>
+ * <p>The base class supplies that isolation: it dirties the context per class, so every class gets
+ * a fresh H2 schema and the sequence assertions below stay stable. The ids are fixed rather than
+ * random on purpose — replacing them is a test rewrite, not a performance change.</p>
  *
- * <p><b>The BEFORE_CLASS / AFTER_CLASS distinction (a real finding, worth remembering):</b> an
- * AFTER_CLASS dirty on this class was NOT enough — the poisoning happens in the context it *inherits*, so
- * closing it afterwards changes nothing; only BEFORE_CLASS guarantees a class starts on a schema nobody
- * has written to. Rule of thumb: <b>AFTER_CLASS is "close when done" (cleanup), BEFORE_CLASS is "give me
- * an untouched start" (isolation)</b> — an isolation need cannot be satisfied by AFTER_CLASS.</p>
- *
- * <p><b>Why no annotation now:</b> the base dirties is back, so every class already gets a fresh context
- * and a fresh H2 schema; adding BEFORE_CLASS here would only cost an extra context. The structural fix,
- * if this lane is ever made context-sharing, is to replace these fixed ids with random ones — that is a
- * test rewrite and is deliberately not bundled into a perf change.</p>
+ * <p>If this lane ever runs on a shared context, the isolation must come from
+ * {@code @DirtiesContext(BEFORE_CLASS)}: poisoning happens in the context a class inherits, so
+ * closing it afterwards changes nothing. AFTER_CLASS is cleanup, BEFORE_CLASS is isolation.</p>
  */
 class ContextServiceTest extends AbstractH2Test {
 
@@ -161,7 +150,7 @@ class ContextServiceTest extends AbstractH2Test {
         var snapshot = projectionService.project(sessionId, 0L);
         assertThat(snapshot.get("latest_sequence").asLong()).isEqualTo(4L);
         var messages = snapshot.get("messages");
-        // PLAN-0341 T1.4 (V4): summary lives only in SUM (epoch.system_messages).
+        // Summary lives only in SUM (epoch.system_messages).
         // messages is keep-recent only — no summary system message.
         assertThat(messages).hasSize(2);
         assertThat(messages.get(0).get("content").asText()).isEqualTo("hello");
@@ -172,10 +161,10 @@ class ContextServiceTest extends AbstractH2Test {
     }
 
     /**
-     * PLAN-0410 D7-B1=C (2026-09-26 用户裁定): manual compaction (no Run) writes
-     * the branch-targeted type — correlation NULL, explicit branch — while the
-     * summary-chain reader resolves BOTH compaction types so the next auto
-     * compaction still resumes from the manual cursor (chain must not break).
+     * Manual compaction (no Run) writes the branch-targeted type — correlation
+     * NULL, explicit branch — while the summary-chain reader resolves BOTH
+     * compaction types, so the next auto compaction still resumes from the manual
+     * cursor and the chain never breaks.
      */
     @Test
     void manualCompactionWritesBranchTargetedTypeAndKeepsSummaryChain() {
@@ -203,7 +192,7 @@ class ContextServiceTest extends AbstractH2Test {
 
     @Test
     void autoCompactGate_respectsCooldownWindow() {
-        // PLAN-294 decision #18: a compaction must be followed by at least
+        // A compaction must be followed by at least
         // COMPACTION_COOLDOWN_EVENTS new events before the gate re-arms.
         String sessionId = "aaaaaaad-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
@@ -242,7 +231,7 @@ class ContextServiceTest extends AbstractH2Test {
 
     @Test
     void overflowCompaction_clearsCooldownGate() {
-        // PLAN-0341 decision #3: overflow-forced compaction tags trigger=overflow
+        // Overflow-forced compaction tags trigger=overflow
         // and the next shouldAutoCompact must not be blocked by cooldown.
         String sessionId = "aaaaaaaf-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
@@ -293,7 +282,7 @@ class ContextServiceTest extends AbstractH2Test {
 
     @Test
     void preflightRetryAfterOverflow_usesConfiguredWindow() {
-        // PLAN-0341 T1.1: preflight must respect configured maxInputTokens.
+        // Preflight must respect the configured maxInputTokens.
         // Tiny window → estimate still over the limit → do not retry.
         String sessionId = "aaaaaabb-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
@@ -316,7 +305,7 @@ class ContextServiceTest extends AbstractH2Test {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0341 T1.3: carry-forward, shrink validation, recovery band
+    // Carry-forward, shrink validation and the recovery band
     // ------------------------------------------------------------------
 
     @Test
@@ -388,7 +377,7 @@ class ContextServiceTest extends AbstractH2Test {
 
     @org.junit.jupiter.api.Test
     void shrinkFailed_truncationKeepsConstraints() {
-        // PLAN-0367 F1 (0354 I3): when shrink validation fails, the truncation
+        // When shrink validation fails, the truncation
         // degradation must still carry [Constraints]. The constraint message is
         // outside the keep-recent tail after the first compaction, so the phrase
         // can only survive through prior carry-forward.
@@ -436,7 +425,7 @@ class ContextServiceTest extends AbstractH2Test {
 
     @org.junit.jupiter.api.Test
     void constraints_extractedVerbatimFromUserMessagesAndApprovals() {
-        // PLAN-0341 T1.5 (I6): explicit user constraints + decided approvals
+        // Explicit user constraints and decided approvals
         // land in [Constraints] verbatim; hardcoded [Decisions] is gone.
         String sessionId = "aaaaaaff-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(
@@ -477,7 +466,7 @@ class ContextServiceTest extends AbstractH2Test {
 
     @Test
     void recoveryBand_opensCircuitWhenResidualStaysHigh() {
-        // PLAN-0341 T1.3 I3: when keep-recent itself is huge, residual stays
+        // When keep-recent itself is huge, residual stays
         // above recoveryBand × soft threshold → circuit opens and auto is paused.
         String sessionId = "aaaaaaee-0000-0000-0000-000000000000";
         contextService.appendEvent(sessionId, TEST_WS, TEST_USER, "session.created", Map.of(

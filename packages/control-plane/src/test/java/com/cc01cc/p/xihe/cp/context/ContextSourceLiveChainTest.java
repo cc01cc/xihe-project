@@ -28,16 +28,15 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PLAN-0382 T3.3: real Runtime → CP chain evidence (verify V11).
+ * End-to-end Runtime → CP context chain, asserted against live dependencies.
  *
- * <p>Runs against the LIVE Runtime at localhost:12645 (facts + files routes,
- * PLAN-0427 found semantics) and the LIVE dev CP at 12631 (workspace
- * registration + execution-spec), while the refresh/projection code under test
- * is this branch's Spring context on an isolated H2 database.
+ * <p>Runs against the LIVE Runtime (facts + files routes) and the LIVE dev CP
+ * (workspace registration + execution-spec), while the refresh/projection code
+ * under test is this Spring context on an isolated H2 database.
  *
- * <p>Gated by JUnit assumptions: when either live dependency is unreachable the
- * class reports SKIPPED (never a silent pass); the captured chain evidence is
- * persisted to the evidence directory so V11 is judged from artifacts.
+ * <p>Gated by JUnit assumptions: when either live dependency is unreachable this
+ * reports SKIPPED (never a silent pass); the captured chain evidence is persisted
+ * to the evidence directory so the reading is judged from artifacts.
  */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -85,7 +84,7 @@ class ContextSourceLiveChainTest extends AbstractH2Test {
         ResponseEntity<Map> response = cp.postForEntity(
                 DEV_CP_URL + "/api/v1/auth/register", body, Map.class);
         assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
-        // PLAN-0614: registration no longer creates a workspace; the live lane creates one explicitly.
+        // Registration does not create a workspace; the live lane creates one explicitly.
         Object registered = response.getBody().get("workspaceId");
         String workspaceId = registered instanceof String value
                 ? value : createWorkspace(String.valueOf(response.getBody().get("accessToken")));
@@ -94,8 +93,8 @@ class ContextSourceLiveChainTest extends AbstractH2Test {
     }
 
     /**
-     * PLAN-0614: the CP under test no longer creates a workspace on register, so the live lane creates
-     * one explicitly (local-mode-style direct_attach under a temp dir). Fails closed with the response
+     * The CP under test does not create a workspace on register, so the live lane creates one
+     * explicitly (local-mode-style direct_attach under a temp dir). Fails closed with the response
      * body when the live CP refuses — never a silent skip of the chain below.
      */
     private String createWorkspace(String token) {
@@ -180,7 +179,7 @@ class ContextSourceLiveChainTest extends AbstractH2Test {
         assertThat(statusOk).isIn("created", "updated");
         assertThat(epochOk.get("l1_status").asText()).isEqualTo("ok");
         assertThat(epochOk.get("l1_rendered").asText()).contains("live chain rules");
-        // Real facts (docker mode value-source table, spec §2.1). The fresh
+        // Real facts (docker mode value-source table). The fresh
         // workspace is intentionally NOT a git repo → the frozen enum value
         // not_repository is the correct live reading (repo-ok is covered by
         // the hermetic stubFacts(true) test).
@@ -207,7 +206,7 @@ class ContextSourceLiveChainTest extends AbstractH2Test {
         assertThat(epochMissing.get("l1_status").asText()).isEqualTo("missing");
         assertThat(epochMissing.get("l1_rendered").asText()).isEmpty();
 
-        // --- Persist workspace-scoped evidence for verify V11 ---------------
+        // --- Persist workspace-scoped evidence -----------------------------
         ObjectNode evidence = objectMapper.createObjectNode();
         evidence.put("capturedAt", java.time.Instant.now().toString());
         evidence.put("workspaceIdOk", wsOk);

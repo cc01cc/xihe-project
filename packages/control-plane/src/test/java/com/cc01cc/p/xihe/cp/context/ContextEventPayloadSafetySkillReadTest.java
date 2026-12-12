@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0628 M2b (#6): a {@code skill_read} body must not reach durable history.
+ * A {@code skill_read} body must not reach durable history.
  *
  * <p>Why this is asserted at the sanitizer and not only end to end: the body is <b>workspace-private
  * content</b> and can be hundreds of kilobytes, while the event table is a long-lived asset. The
@@ -110,7 +110,7 @@ class ContextEventPayloadSafetySkillReadTest {
 
     @Test
     void unmarkedLegacyBodyIsStillWithheld() {
-        // Fail-closed: an arbitrary legacy string is not a projection, so it keeps the placeholder.
+        // Fail-closed: a string that is not a projection keeps the placeholder.
         ObjectNode payload = MAPPER.createObjectNode();
         payload.put("toolName", "read_file");
         payload.put("toolCallId", "call-2");

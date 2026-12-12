@@ -19,12 +19,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * task-2090 (V288): context source hashes must be keyed by the declared root.
+ * Context source hashes must be keyed by the declared root.
  *
- * <p>The old table only knew {@code (workspace_id, source_key)}. That shape cannot
- * distinguish two declared roots, so V288 clears the rebuildable cache and installs
- * the real {@code root_id} column plus the three-column uniqueness key. The H2 lane
- * cannot prove Flyway/PostgreSQL constraint behavior; this class does.</p>
+ * <p>A {@code (workspace_id, source_key)} key cannot distinguish two declared roots,
+ * so the schema carries a real {@code root_id} column plus the three-column
+ * uniqueness key. The H2 lane cannot prove Flyway/PostgreSQL constraint behavior;
+ * this class does.</p>
  */
 class ContextSourceHashRootMigrationPostgresTest {
 

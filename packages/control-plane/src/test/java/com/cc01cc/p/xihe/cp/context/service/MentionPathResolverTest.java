@@ -28,7 +28,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0635 M2: `@文件/目录` resolution.
+ * `@文件/目录` mention resolution.
  *
  * <p>The tests that matter most here are the "reuse" ones: path rejection must be
  * {@link NestedAgentsMdResolver#normalizeTouchedPath} (asserted directly, not just through the
@@ -137,7 +137,7 @@ class MentionPathResolverTest {
 
     /**
      * Participant-first: the roster match is delegated to the real {@link MentionParser}, exactly
-     * as {@code ChatController} wires it. A member whose name looks like a path keeps M1 semantics.
+     * as {@code ChatController} wires it. A member whose name looks like a path keeps its roster meaning.
      */
     @Test
     void aTokenTheRosterClaimsIsNeverTreatedAsAPath() {

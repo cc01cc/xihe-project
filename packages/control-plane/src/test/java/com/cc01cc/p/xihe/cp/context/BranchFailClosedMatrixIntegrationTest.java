@@ -53,14 +53,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0410 T3.2: error and security fail-closed matrix on real PostgreSQL.
+ * Error and security fail-closed matrix on real PostgreSQL.
  *
- * <p>Every error face named by tasks T3.2 and spec §7 is asserted with its
- * frozen status/code, and EVERY failure additionally proves zero side effects:
- * no {@code context_events} row, no {@code session_branches} row, no
- * {@code context_projections} row may appear because of a rejected call.
- * Codes that must not leak existence (unknown vs cross-Session/cross-Workspace)
- * are asserted equal.
+ * <p>Every error face is asserted with its fixed status and code, and EVERY
+ * failure additionally proves zero side effects: no {@code context_events} row,
+ * no {@code session_branches} row, no {@code context_projections} row may appear
+ * because of a rejected call. Codes that must not leak existence (unknown vs
+ * cross-Session/cross-Workspace) are asserted equal.
  */
 class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationTest {
 
@@ -243,11 +242,10 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
     }
 
     /**
-     * PLAN-0410 T0.3 / design #7 step 2: an unregistered EventType is rejected
-     * at the append choke point with 400 INVALID_EVENT_TYPE and zero rows, on
-     * both the single and the batch path — unregistered types never default to
-     * Session/global (field-matrix §4 row 3). Registered prefix families
-     * ({@code taskplan.*}) keep writing normally.
+     * An unregistered EventType is rejected at the append choke point with 400
+     * INVALID_EVENT_TYPE and zero rows, on both the single and the batch path:
+     * an unregistered type never defaults to Session scope. Registered prefix
+     * families ({@code taskplan.*}) keep writing normally.
      */
     @Test
     void unregisteredEventTypeFailsClosedOnSingleAndBatch() throws Exception {
@@ -342,7 +340,7 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
     }
 
     // ------------------------------------------------------------------
-    // (4) anchor error faces (spec §2 / §7, 0409 hand-off contract)
+    // (4) anchor error faces
     // ------------------------------------------------------------------
 
     @Test
@@ -383,7 +381,7 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
         assertEquals("BRANCH_ANCHOR_ROLE_UNSUPPORTED", roleFailure.getCode());
         assertEquals(HttpStatus.CONFLICT, roleFailure.getStatus());
 
-        // Legacy runless message → 409 (no trusted cursor, never wall-clock).
+        // A runless message → 409 (no trusted cursor, never wall-clock).
         Message runless = newMessage(fx.sessionId, MessageRole.USER, null);
         CpApiException runlessFailure = assertThrows(CpApiException.class,
                 () -> branchPathService.resolveAnchor(
@@ -400,7 +398,7 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
         assertEquals("BRANCH_ANCHOR_RUN_ACTIVE", activeFailure.getCode());
         assertEquals(HttpStatus.CONFLICT, activeFailure.getStatus());
 
-        // prompt.admitted written WITHOUT correlation (spec §7) is unanchorable.
+        // prompt.admitted written WITHOUT correlation is unanchorable.
         ChatRun uncorrelatedRun = newChatRun(fx.sessionId, fx.rootBranchId, "succeeded");
         Message uncorrelatedMessage = newMessage(fx.sessionId, MessageRole.USER,
                 uncorrelatedRun.getId().toString());
@@ -443,17 +441,17 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
     }
 
     // ------------------------------------------------------------------
-    // (6) V3: injected mid-transaction failure → zero half-written rows
+    // (6) Injected mid-transaction failure → zero half-written rows
     // ------------------------------------------------------------------
 
     /**
-     * PLAN-0410 V3: "any failure ⇒ zero partial writes".
+     * Any failure ⇒ zero partial writes.
      *
-     * <p>The M1/M2 write path is replayed inside ONE explicit transaction and
-     * aborted after every INSERT has physically landed — the in-transaction
-     * counts prove the partial rows existed, so the clean post-state below can
-     * only be explained by a real rollback. The failure must also reach the
-     * caller: a swallowed exception would fake a pass. Every assertion after
+     * <p>The Session/Branch/Message/Run write path is replayed inside ONE explicit
+     * transaction and aborted after every INSERT has physically landed — the
+     * in-transaction counts prove the partial rows existed, so the clean post-state
+     * below can only be explained by a real rollback. The failure must also reach
+     * the caller: a swallowed exception would fake a pass. Every assertion after
      * the throw is read OUTSIDE the transaction.
      */
     @Test
@@ -475,14 +473,14 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         RuntimeException injected = assertThrows(RuntimeException.class, () ->
                 transaction.executeWithoutResult(status -> {
-                    // M1 write path: Session row + root Branch bootstrap hook.
+                    // Session write path: the row plus its root Branch bootstrap hook.
                     Session doomed = new Session(workspaceId, userId, "fc-rollback-doomed");
                     doomed.setId(doomedSessionId);
                     sessionRepository.saveAndFlush(doomed);
                     assertNotNull(rootBranchId(doomedSessionId.toString()),
                             "the Session must bootstrap its root Branch in this transaction");
 
-                    // M2 write path: Message + ChatRun bound to the fixture root branch.
+                    // Run write path: a Message and a ChatRun bound to the fixture root branch.
                     Message message = new Message(fx.sessionId, MessageRole.USER, marker);
                     message.setBranchId(fx.rootBranchId);
                     messageRepository.saveAndFlush(message);
@@ -532,11 +530,11 @@ class BranchFailClosedMatrixIntegrationTest extends AbstractReusableIntegrationT
     }
 
     // ------------------------------------------------------------------
-    // (7) V8: Run.branchId immutable after creation (ORM level)
+    // (7) Run.branchId is immutable after creation (ORM level)
     // ------------------------------------------------------------------
 
     /**
-     * PLAN-0410 V8: "Run.branchId 创建后不可更新".
+     * Run.branchId is immutable after creation.
      *
      * <p>The mapping carries {@code updatable=false}, so the UPDATE generated
      * for a dirty run never contains the branch column. The probe targets a

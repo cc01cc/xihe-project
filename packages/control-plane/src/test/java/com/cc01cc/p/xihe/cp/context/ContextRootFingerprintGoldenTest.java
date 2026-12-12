@@ -11,7 +11,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * task-2090 cross-language golden vector: root-scoped environment facts enter the existing memory
+ * Cross-language golden vector: root-scoped environment facts enter the existing memory
  * layer without changing the fingerprint layer order or canonical hash rules.
  */
 class ContextRootFingerprintGoldenTest {

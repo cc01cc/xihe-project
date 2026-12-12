@@ -97,7 +97,7 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
         assertThat(registration.getBody()).isNotNull();
         userToken = registration.getBody().getAccessToken();
         userId = userRepository.findByEmail(email).orElseThrow().getId().toString();
-        // PLAN-0614: register no longer creates a workspace; the fixture creates the caller's own.
+        // Register does not create a workspace; the fixture creates the caller's own.
         workspaceId = workspaceFixture.ensureOwnedWorkspace(UUID.fromString(userId)).getId().toString();
         var session = new Session(workspaceId, userId, "Context read contract");
         session.setId(UUID.randomUUID());
@@ -134,10 +134,10 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
         assertThat(filtered.size()).isEqualTo(1);
         assertEvent(filtered.get(0), 2L);
         var expectedSnapshot = projectionService.projectAndSave(sessionId, workspaceId, userId, 0L);
-        // PLAN-0416 T2.4: the replay snapshot travels as the projected JSON
-        // object itself. It used to be bean-serialized by the Boot 4 Jackson 3
-        // converter into isInt/nodeType/pojo/... metadata, which made the
-        // replay projection unrecoverable for the real Python client.
+        // The replay snapshot travels as the projected JSON object itself. The
+        // Boot 4 Jackson 3 converter bean-serializes a Jackson 2 JsonNode into
+        // isInt/nodeType/pojo/... metadata, which makes the replay projection
+        // unrecoverable for the real Python client.
         var snapshotWire = objectMapper.readTree(expectedSnapshot.toString());
         var replay = json(request("POST", replayPath(), SERVICE_TOKEN, "{}"));
         assertThat(replay.path("events")).isEqualTo(all);

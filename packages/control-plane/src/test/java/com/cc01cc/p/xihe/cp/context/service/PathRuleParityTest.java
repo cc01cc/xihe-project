@@ -10,10 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0628 M1 (D28-29 follow-up): <b>parity tripwire</b> between the two copies of the workspace
- * path rule family.
+ * <b>Parity tripwire</b> between the two copies of the workspace path rule family.
  *
- * <p>PLAN-0627's {@code NestedAgentsMdResolver.normalizeTouchedPath} lives in {@code cp.context};
+ * <p>{@code NestedAgentsMdResolver.normalizeTouchedPath} lives in {@code cp.context};
  * {@code cp.skill} may not depend on that slice (it would create a cycle that
  * {@code CpArchitectureTest} rejects), so {@code SkillImportValidator.normalizePath} is a
  * deliberate re-spelling. "Deliberate duplication" is one refactor away from "different semantics",

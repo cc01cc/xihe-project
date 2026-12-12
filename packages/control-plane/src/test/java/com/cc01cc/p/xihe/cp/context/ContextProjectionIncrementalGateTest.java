@@ -20,7 +20,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * BL-305 safety gates for the incremental snapshot path, exercised without a database: the gates
+ * Safety gates for the incremental snapshot path, exercised without a database: the gates
  * that must fall back to the full replay (stored carrier, carrier suffix, rewriting suffix, ahead
  * projection, missing projection) and the one that must not (append-only suffix).
  */

@@ -196,9 +196,9 @@ class ContextEventResponseMapperTest {
         assertThat(response.get("snapshot")).isSameAs(snapshot);
         assertThat(response.get("events")).hasSize(1);
         assertThat(response.get("events").get(0).get("sequence")).isNotNull();
-        // PLAN-0416 T2.4: the Spring Boot 4 converter runs Jackson 3, which
-        // bean-serializes the Jackson 2 JsonNode into isInt/nodeType/pojo/...
-        // metadata. The tree must travel as JSON, never as bean properties.
+        // The Spring Boot 4 converter runs Jackson 3, which bean-serializes a
+        // Jackson 2 JsonNode into isInt/nodeType/pojo/... metadata. The tree must
+        // travel as JSON, never as bean properties.
         assertThat(response.toString())
                 .doesNotContain("nodeType", "bigDecimal", "\"pojo\"", "\"valueNode\"", "\"isInt\"");
         assertThat(original.get("events")).isSameAs(originalEvents);

@@ -12,7 +12,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * BL-302 ② (D-163): build-side conversation window.
+ * Build-side conversation window.
  *
  * <p>The window must be the largest whole-turn suffix within budget, must never split a tool pair,
  * and its kept rows must be byte-identical to the same suffix of the full (unwindowed) projection.

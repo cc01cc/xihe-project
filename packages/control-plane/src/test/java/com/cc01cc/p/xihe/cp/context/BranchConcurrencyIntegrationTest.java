@@ -55,7 +55,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0410 T3.1: PostgreSQL concurrency matrix for the branch data plane.
+ * PostgreSQL concurrency matrix for the branch data plane.
  *
  * <p>Every scenario runs real threads against the real PostgreSQL container
  * synchronized by {@link CyclicBarrier} and bounded {@code Future.get}
@@ -118,7 +118,7 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
     }
 
     // ------------------------------------------------------------------
-    // T3.1 (a): concurrent appends — correlation derivation + sequence lock
+    // Concurrent appends: correlation derivation and the sequence lock
     // ------------------------------------------------------------------
 
     @Test
@@ -176,7 +176,7 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
     }
 
     // ------------------------------------------------------------------
-    // T3.1 (b): concurrent first root binding
+    // Concurrent first root binding
     // ------------------------------------------------------------------
 
     @Test
@@ -219,7 +219,7 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
     }
 
     // ------------------------------------------------------------------
-    // T3.1 (c): concurrent three-key projection upsert (HTTP → no 5xx)
+    // Concurrent three-key projection upsert over HTTP, never a 5xx
     // ------------------------------------------------------------------
 
     @Test
@@ -262,7 +262,7 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
     }
 
     // ------------------------------------------------------------------
-    // T3.1 (d): concurrent cursor reads while writers append
+    // Concurrent cursor reads while writers append
     // ------------------------------------------------------------------
 
     @Test

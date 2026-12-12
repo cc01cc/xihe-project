@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** Legacy event rows are ignored instead of being guessed into the current projection. */
+/** A row in an unrecognised format is ignored, never guessed into the current projection. */
 class ContextLegacyFormatRejectionTest {
     private final ObjectMapper json = new ObjectMapper();
     private final EventStoreService events = mock(EventStoreService.class);

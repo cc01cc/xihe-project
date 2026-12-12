@@ -19,9 +19,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Performance smoke test for the CP Event Store.
  *
- * <p>The goal is to decide whether synchronous batch writes are fast enough
- * for M3 or whether an async write path is required. Results are logged so the
- * decision is data-driven.
+ * <p>The goal is to decide whether synchronous batch writes are fast enough, or
+ * whether an async write path is required. Results are logged so the decision is
+ * data-driven.
  */
 class EventStoreServicePerformanceTest extends AbstractH2Test {
 
@@ -34,7 +34,7 @@ class EventStoreServicePerformanceTest extends AbstractH2Test {
     @Autowired
     private SessionRepository sessionRepository;
 
-    /** PLAN-0346 (gap E): appends now lock the owning session row, so the row must exist. */
+    /** Appends lock the owning session row, so the row must exist first. */
     private String newSession(String workspaceId, String userId) {
         Session session = new Session(workspaceId, userId, "Event Store Perf Session");
         session.setId(UUID.randomUUID());

@@ -29,7 +29,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0627 M1: ancestor-chain resolution contract (D27-01/D27-21/D27-10).
+ * Ancestor-chain resolution contract for nested AGENTS.md files.
  */
 class NestedAgentsMdResolverTest {
     private static final String USER = UUID.randomUUID().toString();
@@ -62,7 +62,7 @@ class NestedAgentsMdResolverTest {
                 result.entries().stream().map(NestedAgentsMdResolver.Entry::path).toList());
         assertEquals(List.of("src rules", "deep rules"),
                 result.entries().stream().map(NestedAgentsMdResolver.Entry::content).toList());
-        // D27-21: the root file belongs to the eager L1 source and must never enter the chain.
+        // The root file belongs to the eager L1 source and must never enter the chain.
         verify(runtime, never()).readFile(WORKSPACE, ROOT, "AGENTS.md");
     }
 

@@ -22,10 +22,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * BL-284: the built-in context template must carry the {@code agent_memory} component, otherwise a
+ * The built-in context template must carry the {@code agent_memory} component, otherwise a
  * brand-new stack resolves an empty component manifest and memory never reaches the prompt even
- * when the principal is correct (the second half of BL-281). Also pins the deterministic
- * workspace → user → instance → built-in resolution order and the fail-hard rule for broken refs.
+ * when the principal is correct. Also pins the deterministic workspace → user → instance →
+ * built-in resolution order and the fail-hard rule for broken refs.
  */
 class ContextTemplateServiceDefaultBindingTest {
 
@@ -77,7 +77,7 @@ class ContextTemplateServiceDefaultBindingTest {
         assertThat(binding.snapshot().path("template").path("document").asText())
                 .contains(memory.path("instanceId").asText());
 
-        // BL-285: the skills listing belongs to the same built-in manifest; without it the
+        // The skills listing belongs to the same built-in manifest; without it the
         // ${xh.skill_catalog} slot stays empty on a fresh install.
         JsonNode skills = null;
         for (JsonNode component : components) {

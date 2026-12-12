@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PLAN-0354 V2 spec §4: bounded summarizer input — per-message cap, prune-window
+ * Bounded summarizer input — per-message cap, prune-window
  * budget with an explicit omission marker, blank messages skipped.
  */
 class SummaryInputBudgetTest {

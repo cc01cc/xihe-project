@@ -52,7 +52,7 @@ class ContextTemplateSourceServiceTest {
     private final AgentMemoryInjectionService memoryInjection = mock(AgentMemoryInjectionService.class);
     private final AgentActingUserContextResolver actingUsers = mock(AgentActingUserContextResolver.class);
     private final AgentPrincipalRepository principals = mock(AgentPrincipalRepository.class);
-    /** PLAN-0628: only the delegation is asserted here; the listing logic has its own test. */
+    /** Only the delegation is asserted here; the listing logic has its own test. */
     private final SkillCatalogSourceService skillCatalog = mock(SkillCatalogSourceService.class);
 
     @Test
@@ -168,9 +168,9 @@ class ContextTemplateSourceServiceTest {
     }
 
     /**
-     * PLAN-0678 V4：**没有 components 时必须说 `no_components`，不能静默**。
-     * 迁移期会话（D-215 不迁移）的 `context_template_snapshot` 没有 components 数组，
-     * 旧行为是"返回空 map 就完事"—— 排查时看起来像"记忆没生效"而不是"快照缺清单"。
+     * A snapshot without a components array must log `no_components` instead of staying silent:
+     * an empty map alone reads like "memory did not take effect" rather than "the manifest is
+     * missing", which is what the diagnostic states.
      */
     @Test
     void noComponentsSnapshotLogsTheDiagnosticInsteadOfStayingSilent() throws Exception {
@@ -201,7 +201,7 @@ class ContextTemplateSourceServiceTest {
     }
     @Test
     void agentMemoryComponentResolvesForTheRunPrincipal() throws Exception {
-        // BL-284: once the admission snapshot carries the context template's components, the memory
+        // Once the admission snapshot carries the context template's components, the memory
         // component must resolve with the RUN's principal (not the session owner) and echo the
         // snapshot CP built — this is the CP half of "memory reaches outbound".
         Map<String, Object> snapshot = Map.of(
@@ -317,8 +317,8 @@ class ContextTemplateSourceServiceTest {
     }
 
     /**
-     * D28-39, asserted the strong way: with a snapshot present the live resolver is <b>never</b>
-     * called. "The row did not change" would be too weak — the invariant is about the rendered block.
+     * With a snapshot present the live resolver is <b>never</b> called. "The row did not change"
+     * would be too weak — the invariant is about the rendered block.
      */
     @Test
     void aFrozenSnapshotIsTheOnlyReadSourceAndLiveBindingsAreNeverConsulted() throws Exception {
@@ -334,7 +334,7 @@ class ContextTemplateSourceServiceTest {
         Map<String, Object> source = resolve("skill_catalog",
                 "{\"maxSkills\":40,\"includeDescriptions\":true,\"sort\":\"binding\"}", frozen);
 
-        // D-1277 (F-11): the rendered row ends with the [skillId=...] token (skill_read is
+        // The rendered row ends with the [skillId=...] token (skill_read is
         // uuid-only); the SUFFIX keeps the agent budget pool's dedupe key (text before " — ") intact.
         assertEquals(List.of("alpha — from the snapshot [skillId=" + frozenSkillId + "]"),
                 source.get("items"));
@@ -343,7 +343,7 @@ class ContextTemplateSourceServiceTest {
         verifyNoInteractions(skillCatalog);
     }
 
-    /** D28-40: a pre-M2a Run still resolves live, but the view and the log must say it did. */
+    /** A Run without a frozen snapshot still resolves live, but the view and the log must say so. */
     @Test
     void aLegacyRunWithoutASnapshotFallsBackToLiveAndSaysSo() throws Exception {
         when(skillCatalog.resolve(any())).thenReturn(new SkillCatalogSourceService.ComponentView(

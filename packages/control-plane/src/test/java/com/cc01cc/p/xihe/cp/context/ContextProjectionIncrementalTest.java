@@ -20,7 +20,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * BL-305 (P1): the snapshot read path reuses the stored projection and replays only the event
+ * The snapshot read path reuses the stored projection and replays only the event
  * suffix when that is provably equivalent to a full replay.
  *
  * <p>The contract under test has three states — projection missing (full build), projection behind
@@ -210,7 +210,7 @@ class ContextProjectionIncrementalTest extends AbstractH2Test {
 
     /**
      * Full replay as the HTTP/internal snapshot would serialize it: replay + resolved branch id,
-     * then the BL-302 ② window (the stored/served snapshot is the windowed view, so the incremental
+     * then the conversation window (the stored/served snapshot is the windowed view, so the incremental
      * catch-up must equal the windowed full replay byte for byte).
      */
     private String expected(String sessionId, String branchId) {
