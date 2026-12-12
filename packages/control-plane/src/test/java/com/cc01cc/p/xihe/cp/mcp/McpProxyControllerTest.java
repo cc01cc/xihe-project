@@ -72,7 +72,7 @@ class McpProxyControllerTest {
     }
 
     /**
-     * PLAN-0610 W1b-2a put {@code @PreAuthorize} on the controller methods, so the autowired bean is a
+     * {@code @PreAuthorize} sits on the controller methods, so the autowired bean is a
      * CGLIB proxy. Spring builds that proxy without running the constructor, so every instance field
      * on the proxy is null — reflecting a <i>private</i> method on it dereferences a null
      * {@code objectMapper}. Private members belong to the target, so unwrap first.
@@ -119,10 +119,10 @@ class McpProxyControllerTest {
         }
     }
 
-    // PLAN-0537: the logical MCP is stateless; CP no longer signs or verifies
-    // session ids, so the former signSessionId/verifySessionId cases are gone.
+    // The logical MCP is stateless: CP does not sign or verify session ids, so no
+    // signSessionId/verifySessionId case exists here.
 
-    // PLAN-242 M2: sticky naming is conflict-only and deterministic.
+    // Sticky naming is conflict-only and deterministic.
     @Test
     void stickyIssuedName_bareWhenFree() {
         assertEquals("read_file", McpProxyController.stickyIssuedName("github", "read_file", true));
@@ -140,8 +140,8 @@ class McpProxyControllerTest {
         assertNull(McpProxyController.backendFromIssued(null));
     }
 
-    // PLAN-242 M2.4: alias rows persist (sticky source of truth) and bare +
-    // prefixed issues for one backend coexist without promotion.
+    // Alias rows persist (sticky source of truth) and bare + prefixed issues for one
+    // backend coexist without promotion.
     @Test
     void aliasRepository_roundTrip() {
         String owner = java.util.UUID.randomUUID().toString();
@@ -157,7 +157,7 @@ class McpProxyControllerTest {
         assertEquals(2, aliasRepository.findByWorkspaceId(wsUuid).size());
     }
 
-    // ── PLAN-0366 T1.2：toolServerCache 非 2xx 失效 ────────────────────────
+    // ── toolServerCache invalidation on a non-2xx ─────────────────────────
 
     @Test
     void stdioToolsFailureEvictsOnlyThatServerMappings() {
@@ -198,10 +198,10 @@ class McpProxyControllerTest {
         assertEquals("a_new", allTools.get(0).get("name"));
     }
 
-    // ── PLAN-0630 M4 T4.1：CP-owned spawn_agent 工具 schema 快照 ─────────────
+    // ── CP-owned spawn_agent tool schema snapshot ─────────────────────────
 
     /**
-     * PLAN-0630 M4 T4.1: the CP-owned {@code spawn_agent} tool definition is a frozen wire contract
+     * The CP-owned {@code spawn_agent} tool definition is a frozen wire contract
      * with the Agent consumer face. The two stable description phrases (delegation budget enforced
      * by CP; do not retry the same subtask after a budget refusal) are part of that contract — any
      * wording or shape change must update this snapshot deliberately, not silently.

@@ -23,8 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1231, HTTP half: the MCP face must take its identity from the run credential, not from the
- * request (Lead review of 2026-11-27: "token(W1) + X-Workspace-Id: W2 => 403").
+ * The MCP face must take its identity from the run credential, not from the request:
+ * a token scoped to one workspace plus a different {@code X-Workspace-Id} is a 403.
  *
  * <p>These run against the live servlet stack (random port), so {@code InternalTokenFilter} and
  * {@code McpProxyController.authorize()} are the real ones. The guard runs before any workspace or
@@ -72,7 +72,7 @@ class McpProxyRunContextTest extends AbstractH2Test {
         runToken = runTokens.issue(runId, sessionId, workspaceId, null, null).token();
     }
 
-    /** ① lease(W1) + X-Workspace-Id: W2 => 403 RUN_LEASE_SCOPE_DENIED at the Lease gate. */
+    /** A lease for one workspace plus a foreign X-Workspace-Id => 403 RUN_LEASE_SCOPE_DENIED at the Lease gate. */
     @Test
     void declaringAnotherWorkspaceIsRefused() {
         ResponseEntity<String> response = callMcpWithLease(runToken,
@@ -101,7 +101,7 @@ class McpProxyRunContextTest extends AbstractH2Test {
 
         assertFalse(response.getBody() != null && response.getBody().contains("RUN_CONTEXT_MISMATCH"),
                 "the guard must not reject an undeclared request; body was: " + response.getBody());
-        // W1 exists only as a token claim in this fixture, so the next stage answers "no such
+        // The workspace exists only as a token claim in this fixture, so the next stage answers "no such
         // workspace" -- which is the proof that the request reached that stage at all.
         assertEquals(404, response.getStatusCode().value());
         assertTrue(response.getBody() != null && response.getBody().contains("WORKSPACE_NOT_FOUND"),

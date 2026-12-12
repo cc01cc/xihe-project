@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** task-2207: descriptor parameters are defaults on the real call, not a screen-only value. */
+/** Descriptor parameters are defaults on the real call, not a screen-only value. */
 class ToolRuntimeSettingsTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();

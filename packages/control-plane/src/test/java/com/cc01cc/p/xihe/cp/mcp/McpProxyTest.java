@@ -88,12 +88,12 @@ class McpProxyTest {
     private LineageInvocationService lineageInvocationService;
     private com.cc01cc.p.xihe.cp.credentials.CredentialLeaseService credentialLeaseService;
     private AgentSpawnExecutionService agentSpawnExecutionService;
-    /** PLAN-0663: pre-approval budget precheck collaborator. */
+    /** Pre-approval budget precheck collaborator. */
     private com.cc01cc.p.xihe.cp.chat.DelegationBudgetService delegationBudgetService;
     /**
-     * PLAN-0689 A3b (design §3-A): the CP-owned tool branches (skill_read, acquire_credential) now
-     * resolve the Run's own principal stamp instead of the Session column. Left unstubbed by
-     * default so the deny tests below can pin the fail-closed path.
+     * The CP-owned tool branches (skill_read, acquire_credential) resolve the Run's own principal
+     * stamp instead of the Session column. Left unstubbed by default so the deny tests below can
+     * pin the fail-closed path.
      */
     private final com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService chatRunStatusReadService =
             mock(com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService.class);
@@ -206,9 +206,9 @@ class McpProxyTest {
     }
 
     /**
-     * PLAN-0663 M1: a spawn the current budget snapshot already forbids must be refused BEFORE an
-     * approval request exists — the human is never asked, no modal can be opened for it, and the
-     * durable audit says {@code phase=precheck} (BL-240 step4 residue).
+     * A spawn the current budget snapshot already forbids must be refused BEFORE an approval
+     * request exists — the human is never asked, no modal can be opened for it, and the durable
+     * audit says {@code phase=precheck}.
      */
     @Test
     @SuppressWarnings("unchecked")
@@ -289,8 +289,8 @@ class McpProxyTest {
         mcpInvocationService = mock(McpInvocationService.class);
         lineageInvocationService = mock(LineageInvocationService.class);
         credentialLeaseService = mock(com.cc01cc.p.xihe.cp.credentials.CredentialLeaseService.class);
-        // PLAN-0510：handleToolsCall 现在总会调用 reserve；legacy（非 lineage）Run 的正常语义
-        // 是 NOT_LINEAGED，本类多数用例与该语义无关，故给一个 lenient 默认桩，专项用例可覆盖。
+        // handleToolsCall always calls reserve; a non-lineaged Run correctly answers NOT_LINEAGED,
+        // which most cases here do not care about, so the stub is lenient and specific cases override it.
         org.mockito.Mockito.lenient()
                 .when(lineageInvocationService.reserve(
                         any(), any(), any(), any(), any(), any()))
@@ -336,7 +336,7 @@ class McpProxyTest {
         ReflectionTestUtils.setField(controller, "runtimeInboundToken", "test-runtime-inbound-token");
 
         when(policyEngine.loadContext(any(), any(), any())).thenReturn(PolicyContext.EMPTY);
-        // task-1591: the internal MCP path resolves the Run's responder before authorization.
+        // The internal MCP path resolves the Run's responder before authorization.
         // Unit fixtures have no persisted run unless a test overrides this.
         org.mockito.Mockito.lenient()
                 .when(chatRunStatusReadService.agentPrincipalIdByRunId(anyString()))
@@ -349,7 +349,7 @@ class McpProxyTest {
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ALLOW, null, PolicyLayer.BUILTIN, "manual", "auto_allow"));
         when(policyEngine.faceOf(any(PolicyContext.class), anyString()))
                 .thenReturn(new ToolFaceRegistry.Face("read", ToolShape.STRUCTURED));
-        // task-870: a catalog-resolvable external server adds `mcp:<sid>` and asks the same engine
+        // A catalog-resolvable external server adds `mcp:<sid>` and asks the same engine
         // for `read × mcp:<sid>` on tools/list. These routing tests hold the grant by construction.
         when(policyEngine.allowsByGrant(any(PolicyContext.class), anyString(), anyString(),
                 anyString(), anyString(), anyString(), anyBoolean(),
@@ -600,7 +600,7 @@ class McpProxyTest {
                 controller, "handleToolsCall", TEST_WS_UUID, body, new HttpHeaders(), "mcp-init",
                 accessContext(TEST_WS_UUID, "u-1"));
 
-        // PLAN-0649 follow-up: the grant deny also answers with the coded envelope.
+        // The grant deny also answers with the coded envelope.
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         assertTrue(response.getBody().contains("\"code\":\"TOOL_GRANT_DENIED\""),
@@ -633,14 +633,13 @@ class McpProxyTest {
     }
 
     /**
-     * task-86 ② + ④: a USER token must get PAST the user-token gate for `get_file_info`.
+     * A USER token must get PAST the user-token gate for `get_file_info`.
      *
-     * <p>The proof is that the grant/policy path runs at all: before the fix the call was
-     * rejected at the allow-list check (`caller_tool_denied`) and neither `allowsByGrant` nor
-     * any audit row naming `request` was ever reached. The verdict is stubbed DENY so the test
-     * stops before dispatch — reaching policy with ALLOW would really call the Runtime.
-     * {@code request} is the allow-side trace the card asks to confirm (④): it is written for
-     * every call that clears the gate, in addition to the `deny` row that follows a DENY.
+     * <p>The proof is that the grant/policy path runs at all: a call rejected at the allow-list
+     * check (`caller_tool_denied`) never reaches `allowsByGrant` and writes no audit row naming
+     * `request`. The verdict is stubbed DENY so the test stops before dispatch — reaching policy
+     * with ALLOW would really call the Runtime. {@code request} is the allow-side trace: it is
+     * written for every call that clears the gate, in addition to the `deny` row after a DENY.
      */
     @Test
     @SuppressWarnings("unchecked")
@@ -671,7 +670,7 @@ class McpProxyTest {
     }
 
     /**
-     * task-86 ③: a read-only tool that is NOT on the user-token allow-list stays denied.
+     * A read-only tool that is NOT on the user-token allow-list stays denied.
      *
      * <p>`glob` is the sharpest witness: it is read-only and `VIEWER_READ_ONLY_TOOLS` admits it,
      * yet it can walk a whole workspace tree, so it must not be user-direct callable. This pins
@@ -694,13 +693,13 @@ class McpProxyTest {
     }
 
     /**
-     * task-86 ③ (inventory half): the user-direct workspace tool surface is a SECURITY boundary,
+     * The user-direct workspace tool surface is a SECURITY boundary,
      * so it is asserted as an exact set rather than "contains get_file_info".
      *
      * <p>RATIONALE FOR THE BRITTLENESS: this is deliberately a change-detector. `get_file_info`
      * came to be missing here precisely because the three lists (this one, VIEWER_READ_ONLY_TOOLS,
      * GATEWAY_PUBLIC_TOOLS) drifted apart with nobody comparing them. Adding `glob`, `grep` or
-     * `watch_directory` must cost a failing test and an explicit argument on a card, not a silent
+     * `watch_directory` must cost a failing test and an explicit argument, not a silent
      * one-word diff inside an unrelated change.
      */
     @Test
@@ -751,8 +750,9 @@ class McpProxyTest {
         ReflectionTestUtils.invokeMethod(controller, "handleToolsCall", TEST_WS_UUID, body, headers,
                 "sess-1", internalAccessContext(TEST_WS_UUID, "u-1", "sess-1"));
 
-        // BL-220: preview 必须是纯参数对象（与 Agent 事件侧 McpRelayToolRecorder 一致），
-        // 不得是整条 JSON-RPC 信封 —— 双形状会让 deriveSpawnContent 永远到不了预算闸。
+        // The preview must be a pure argument object (matching McpRelayToolRecorder on the Agent
+        // event side), never the whole JSON-RPC envelope — two shapes would keep deriveSpawnContent
+        // from ever reaching the budget gate.
         ArgumentCaptor<String> previewCaptor = ArgumentCaptor.forClass(String.class);
         verify(mcpInvocationService).openAgentInvocation(eq(runId), eq(toolCallId), eq("read_file"),
                 isNull(), previewCaptor.capture());
@@ -834,12 +834,12 @@ class McpProxyTest {
         assertEquals("not allowed", decision.getReason());
     }
 
-    // PLAN-0537: the logical MCP is stateless; CP no longer signs or verifies
-    // session ids, so the former signSessionId/verifySessionId cases are gone.
+    // The logical MCP is stateless: CP does not sign or verify session ids, so no
+    // signSessionId/verifySessionId case exists here.
 
-    // PLAN-242 M2: table-backed serverIds take the remote path. An id that is
-    // neither a remote row nor an enabled stdio row must fail before dispatch;
-    // a stale Runtime cache is not a registration authority.
+    // Table-backed serverIds take the remote path. An id that is neither a remote
+    // row nor an enabled stdio row must fail before dispatch; a stale Runtime cache
+    // is not a registration authority.
     @Test
     @SuppressWarnings("unchecked")
     void forwardToRuntime_remoteServer_usesRemotePath() throws Exception {
@@ -904,9 +904,9 @@ class McpProxyTest {
                 objectMapper.readTree(resp.getBody()).path("code").asText());
     }
 
-    // task-785: `initialize` no longer exists in the 2026-07-28 generation, so the body
-    // negotiates 2025-11-25. The response header must echo that body version instead of
-    // the stateless surface constant.
+    // `initialize` does not exist in the 2026-07-28 generation, so the body negotiates
+    // 2025-11-25. The response header must echo that body version instead of the stateless
+    // surface constant.
     @Test
     @SuppressWarnings("unchecked")
     void forwardToRuntime_initialize_echoesNegotiatedVersionInHeader() throws Exception {
@@ -934,8 +934,8 @@ class McpProxyTest {
         }
     }
 
-    // task-785: `server/discover` advertises the stateless generation in
-    // `result.supportedVersions` (newest first); the header must use that same value.
+    // `server/discover` advertises the stateless generation in `result.supportedVersions`
+    // (newest first); the header must use that same value.
     @Test
     @SuppressWarnings("unchecked")
     void forwardToRuntime_serverDiscover_echoesNewestSupportedVersionInHeader() throws Exception {
@@ -994,8 +994,8 @@ class McpProxyTest {
         return constructor.newInstance(wsId, userId, sessionId, true);
     }
 
-    // PLAN-242 M2.5 (CP 侧 Fake 门): tools/list 合并 remote 工具并落别名，
-    // tools/call 按别名以后端名直达 Fake。Runtime 由 JDK 内置 HttpServer 桩承担。
+    // tools/list merges remote tools and records the alias; tools/call resolves the alias to the
+    // backend name and reaches the fake directly. The Runtime is stubbed by a JDK HttpServer.
     @Test
     @SuppressWarnings("unchecked")
     void handleToolsList_mergesRemoteToolsAndCallReachesFake() throws Exception {
@@ -1004,8 +1004,8 @@ class McpProxyTest {
 
         com.sun.net.httpserver.HttpServer stub = com.sun.net.httpserver.HttpServer.create(
                 new java.net.InetSocketAddress("127.0.0.1", 0), 0);
-        // PLAN-0557: tools/list now fails closed when the system catalog is unreachable,
-        // so this merge test must serve a valid (empty) system catalog.
+        // tools/list fails closed when the system catalog is unreachable, so this merge test
+        // must serve a valid (empty) system catalog.
         stub.createContext("/internal/v1/runtime/workspaces/" + TEST_WS_UUID + "/mcp", exchange -> {
             byte[] bytes = "{\"jsonrpc\":\"2.0\",\"result\":{\"tools\":[]},\"id\":1}"
                     .getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -1056,17 +1056,17 @@ class McpProxyTest {
             assertNotNull(listResp);
             assertTrue(listResp.getBody().contains("fake_echo"),
                     "merged list must contain the remote tool");
-            // 无会话世代：合并响应必须回显调用方 id，并携带 modern 结果必填字段，
-            // 否则客户端按「未知/迟到 id」丢弃该响应并永久等待（T2.4④ 实测根因）。
+            // Stateless generation: the merged response must echo the caller's id and carry the
+            // required modern result fields, or the client drops it as an unknown/late id and waits forever.
             assertTrue(listResp.getBody().contains("\"id\":2"),
                     "merged list must echo the caller's JSON-RPC id, got: " + listResp.getBody());
             assertTrue(listResp.getBody().contains("\"resultType\":\"complete\""),
                     "modern result must carry resultType, got: " + listResp.getBody());
             assertTrue(listResp.getBody().contains("\"cacheScope\":\"private\""),
                     "modern result must carry cacheScope, got: " + listResp.getBody());
-            // PLAN-0540 T3.3 regression: the first merge persists the alias into the
-            // timeout mapping; a later tools/list must keep publishing the remote tool
-            // instead of treating the cached mapping as "already in this response".
+            // The first merge persists the alias into the timeout mapping; a later tools/list must
+            // keep publishing the remote tool instead of treating the cached mapping as
+            // "already in this response".
             org.springframework.http.ResponseEntity<String> secondListResp =
                     (org.springframework.http.ResponseEntity<String>) ReflectionTestUtils.invokeMethod(
                             controller, "handleToolsList", TEST_WS_UUID, listBody,
@@ -1105,7 +1105,7 @@ class McpProxyTest {
 
         com.sun.net.httpserver.HttpServer stub = com.sun.net.httpserver.HttpServer.create(
                 new java.net.InetSocketAddress("127.0.0.1", 0), 0);
-        // PLAN-0557: the system catalog must stay reachable or tools/list fails closed.
+        // The system catalog must stay reachable or tools/list fails closed.
         stub.createContext("/internal/v1/runtime/workspaces/" + TEST_WS_UUID + "/mcp", exchange -> {
             byte[] bytes = "{\"jsonrpc\":\"2.0\",\"result\":{\"tools\":[]},\"id\":1}"
                     .getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -1114,7 +1114,7 @@ class McpProxyTest {
             exchange.getResponseBody().write(bytes);
             exchange.close();
         });
-        // A remote server whose Runtime forward reports the new PLAN-0654 protocol code.
+        // A remote server whose Runtime forward reports the protocol-not-acceptable code.
         stub.createContext("/internal/v1/runtime/remote-mcp/" + TEST_WS_UUID + "/"
                 + java.util.UUID.nameUUIDFromBytes("deepwiki".getBytes()) + "/call", exchange -> {
             String body = "{\"type\":\"https://xihe.dev/problems/remote_mcp_protocol_not_acceptable\","
@@ -1263,9 +1263,8 @@ class McpProxyTest {
         timestamps.put(TEST_WS_UUID, Instant.now());
 
         Object access = internalAccessContext(TEST_WS_UUID, "u-1", "sess-1");
-        // PLAN-292 fix-up: PLAN-290 B2 lets user-direct calls (no agent headers)
-        // bypass the approval gate, so an EMPTY header set no longer 409s. This
-        // test guards the Agent path — it must carry the run header like the
+        // User-direct calls (no agent headers) bypass the approval gate, so an EMPTY header set
+        // does not 409. This test guards the Agent path — it must carry the run header the way the
         // real Agent does (mcp_client ApprovalMCPInterceptor).
         HttpHeaders agentHeaders = new HttpHeaders();
         agentHeaders.set("X-Chat-Run-Id", TEST_WS_UUID);
@@ -1277,7 +1276,7 @@ class McpProxyTest {
         assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
         assertTrue(response.getBody().contains("\"code\":\"APPROVAL_REQUIRED\""));
         verify(sseEmitterManager).send(eq("sess-1"), eq("tool_exec_approval_required"), any());
-        // PLAN-0328 T1.15: an undecided ASK dispatch must not invent a verdict snapshot.
+        // An undecided ASK dispatch must not invent a verdict snapshot.
         verifyNoInteractions(mcpInvocationService);
         verifyNoInteractions(mcpServerRepository);
     }
@@ -1399,9 +1398,9 @@ class McpProxyTest {
     @Test
     @SuppressWarnings("unchecked")
     void handleToolsCall_gateAnswererRejectReturnsTerminalJsonRpcDenialWithoutCard() throws Exception {
-        // T1.9: a row the chain rejected at creation can never be answered — the gate must not
-        // emit the -32003 approval signal (Agent would register a waiter nobody can answer),
-        // must not push a card, and must answer with a plain fail-closed JSON-RPC denial.
+        // A row the chain rejected at creation can never be answered — the gate must not emit the
+        // -32003 approval signal (the Agent would register a waiter nobody can answer), must not
+        // push a card, and must answer with a plain fail-closed JSON-RPC denial.
         String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"write_file\",\"arguments\":{\"path\":\"a.md\"}},\"id\":7}";
         when(requestRewriter.rewrite(anyString(), eq(body), anyString())).thenReturn(body);
@@ -1454,9 +1453,9 @@ class McpProxyTest {
     @Test
     @SuppressWarnings("unchecked")
     void handleToolsCall_userDirectWorkspaceMutation_bypassesApprovalGate() throws Exception {
-        // PLAN-290 B2 / Decision 17: a workspace user mutation without any agent
-        // headers is UI-confirmed, not Agent-gated — the gate must let it pass
-        // (MCP invocation records the direct-user source); no APPROVAL_REQUIRED 409.
+        // A workspace user mutation without any agent headers is UI-confirmed, not Agent-gated —
+        // the gate must let it pass (the MCP invocation records the direct-user source); no
+        // APPROVAL_REQUIRED 409.
         String body = "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"write_file\",\"arguments\":{}},\"id\":9}";
         when(requestRewriter.rewrite(anyString(), eq(body), anyString())).thenReturn(body);
@@ -1504,9 +1503,9 @@ class McpProxyTest {
                 controller, "handleToolsCall", TEST_WS_UUID, body,
                 new HttpHeaders(), "sess-1", accessContext(TEST_WS_UUID, "u-1"));
 
-        // PLAN-0649 follow-up (2026-11-04): the authorization deny answers with the tool-result
-        // envelope (HTTP 200 + isError + code), not a bare 403 — the SDK turns a bare HTTP error into
-        // the generic "Server returned an error response", which leaves the card without a code.
+        // The authorization deny answers with the tool-result envelope (HTTP 200 + isError + code),
+        // not a bare 403 — the SDK turns a bare HTTP error into the generic "Server returned an
+        // error response", which leaves the caller without a code.
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         assertTrue(response.getBody().contains("\"code\":\"TOOL_GRANT_DENIED\""),
@@ -1517,12 +1516,12 @@ class McpProxyTest {
                 anyString(), any(), any(), any(), anyList(), any(), any(), any());
         verify(approvalService, never()).recordGatePending(any(), any(), any(), any(), any(), any(), any());
         verify(sseEmitterManager, never()).send(eq("sess-1"), eq("tool_exec_approval_required"), any());
-        // spec/protocol/mcp.md §3.4 ①: the deny is announced on the session stream, with the
+        // First leg: the deny is announced on the session stream, with the
         // {tool, reason} payload as part of the contract. "never approval_required" alone cannot
         // tell "denied" from "no SSE at all", so the positive half is pinned with its literals.
         verify(sseEmitterManager).send(eq("sess-1"), eq("tool_exec_denied"),
                 eq(Map.of("tool", "write_file", "reason", "authorization grant denied")));
-        // §3.4 ② + the "grant 未命中" row of the audit table: the detail is a literal, not
+        // Second leg plus the grant-miss row of the audit table: the detail is a literal, not
         // "some string" — a reader of the record uses it to tell this refusal from a policy deny.
         verify(auditLogger).record(eq("sess-1"), eq("write_file"),
                 eq("authorization_grant_denied"), eq("no matching grant or workspace membership"));
@@ -1558,9 +1557,9 @@ class McpProxyTest {
         verify(approvalService).recordGatePending(any(), any(), any(), any(), any(), any(), any());
     }
 
-    // PLAN-0689 A3b (design §2): attribution falls back run → NULL, never onto the Session's
-    // PRIMARY row. A run without a stamp therefore has no identity to authorize with, so the
-    // CP-owned tool branches must refuse instead of borrowing the column A7 deletes.
+    // Attribution falls back run → NULL, never onto the Session's PRIMARY row. A run without a
+    // stamp therefore has no identity to authorize with, so the CP-owned tool branches must refuse
+    // instead of borrowing the Session column.
 
     @Test
     void skillReadIsRefusedWhenTheRunCarriesNoAgentPrincipal() throws Exception {
@@ -1777,8 +1776,8 @@ class McpProxyTest {
                 controller, "handleToolsCall", TEST_WS_UUID, body, headers, "sess-1",
                 internalAccessContext(TEST_WS_UUID, "u-1", "sess-1"));
 
-        // PLAN-0649 follow-up: a policy DENY answers with the coded tool-result envelope, not a bare
-        // 403 (the SDK would turn that into an opaque "Server returned an error response").
+        // A policy DENY answers with the coded tool-result envelope, not a bare 403 (the SDK would
+        // turn that into an opaque "Server returned an error response").
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(response.getBody());
         assertTrue(response.getBody().contains("Tool error: TOOL_GRANT_DENIED"),
@@ -1907,7 +1906,7 @@ class McpProxyTest {
         }
     }
 
-    // ── PLAN-0308 M1 T1.9：per-call 生产方（run payload + 入站头采纳/剥离） ──────────
+    // ── per-call producer (run payload + inbound header adopt/strip) ──────────
 
     @SuppressWarnings("unchecked")
     private void seedToolCache(String tool, String serverId) {
@@ -1970,8 +1969,9 @@ class McpProxyTest {
     @Test
     @SuppressWarnings("unchecked")
     void toolTimeoutPayload_oversizedLegacyConfigFallsBackToDefault() {
-        // T3.1：数据库预算与 per-call 同顶 30s；旧上限时代的 90s 配置不再生效，
-        // 告警后回落代码默认（30s），而不是静默截断成 30 再署名 config=90。
+        // The database budget and the per-call value share the same 30s ceiling; a 90s value from a
+        // larger ceiling does not apply — it warns and falls back to the 30s code default rather
+        // than silently truncating to 30 while still naming source=90.
         com.cc01cc.p.xihe.cp.mcp.entity.McpServer server =
                 new com.cc01cc.p.xihe.cp.mcp.entity.McpServer(TEST_WS_UUID, "deepwiki", "https://mcp.deepwiki.com/mcp");
         server.setId(java.util.UUID.nameUUIDFromBytes("deepwiki".getBytes()));
@@ -2073,7 +2073,7 @@ class McpProxyTest {
         }
     }
 
-    // ── PLAN-0308 T3.4②（决策 #31）：输出上限授权 → 出站头 ───────────────────────
+    // ── output-cap grant → outbound header ───────────────────────────────────
 
     @Test
     @SuppressWarnings("unchecked")
@@ -2165,7 +2165,7 @@ class McpProxyTest {
         }
     }
 
-    // ── PLAN-0308 M1（spec S1/S2 三条判断 + S5.1 关联键）：CP 本跳 ENV / 透传 ──────────
+    // ── CP hop: ENV or pass-through, with the three verdicts and the correlation key ──
 
     @Test
     void cpForwardWait_usesDerivedValueWithoutEnv() {
@@ -2261,7 +2261,7 @@ class McpProxyTest {
         }
     }
 
-    // ── PLAN-0346 gap A: mcp 行成功路径的三段终态判定 ────────────────────
+    // ── mcp row success path: the three-stage terminal verdict ────────────
 
     private Fixture installDlpService(
             com.cc01cc.p.xihe.cp.egress.EgressDlpPolicy.Mode mode,
@@ -2443,7 +2443,7 @@ class McpProxyTest {
         }
     }
 
-    // PLAN-0557/BL-109: dependency failures must never surface as UNKNOWN_TOOL.
+    // Dependency failures must never surface as UNKNOWN_TOOL.
     @Test
     void handleToolsCall_runtimeUnreachable_returnsDependencyUnavailableNotUnknownTool() throws Exception {
         ReflectionTestUtils.setField(controller, "runtimeBaseUrl", "http://127.0.0.1:1");
@@ -2485,11 +2485,11 @@ class McpProxyTest {
         }
     }
 
-    // ── PLAN-0583 M0/T0.2 复现：空映射 + 新鲜时间戳（真实时序同态） ────────────
-    // 真实时序见 evidence/m0-recon.md §T0.2：Run 派发的 toolTimeoutPayload 已经把
-    // 过期表清空并把时间戳刷成 now，因此 tools/call 到达时唯一可见的事实是「表为空」。
-    // 用 putMapping 造这个状态（而不是直接改两个 Map 字段），保证映射世代也随之前进，
-    // 与生产路径（TTL 清空 / tools/list 固化）同态。
+    // ── reproduction: empty mapping + fresh timestamp (same shape as the real sequence) ──
+    // In the real sequence the Run-dispatched toolTimeoutPayload has already emptied the expired
+    // table and refreshed the timestamp to now, so the only visible fact when tools/call arrives is
+    // "the table is empty". putMapping builds that state (instead of mutating the two map fields)
+    // so the mapping generation advances too, matching the production paths (TTL clear / tools/list).
     private void seedEmptyMappingFreshTimestamp() {
         toolTimeoutService.putMapping(TEST_WS_UUID, new ConcurrentHashMap<>());
     }
@@ -2506,8 +2506,7 @@ class McpProxyTest {
         timestamps.put(TEST_WS_UUID, Instant.now().minusSeconds(301));
     }
 
-    // T0.2 红证据（修复前）：同一构造返回 400 UNKNOWN_TOOL，见 evidence/m1-red-green.md。
-    // 修复后该断言反转为 Z3（200 + 路由到 stdio）。
+    // The same construction must answer 200 and route to stdio, never 400 UNKNOWN_TOOL.
     @Test
     void handleToolsCall_missingStdioToolRebuildsAndRoutes200() throws Exception {
         java.util.concurrent.atomic.AtomicInteger stdioListHits =
@@ -2664,8 +2663,8 @@ class McpProxyTest {
         }
     }
 
-    // Z5（V4）：目录重建成功但名字确实缺席 → 仍 400 UNKNOWN_TOOL，审计 reason 标 after_refresh，
-    // 且 stdio 目录确实被拉过一次（证明确实重建过，而非又一次空跑）。
+    // A successful directory rebuild that still lacks the name → 400 UNKNOWN_TOOL with the audit
+    // reason after_refresh, and the stdio directory was really listed once (a rebuild happened).
     @Test
     void handleToolsCall_absentAfterRebuild_returnsUnknownToolAfterRefresh() throws Exception {
         java.util.concurrent.atomic.AtomicInteger stdioListHits =
@@ -2693,7 +2692,8 @@ class McpProxyTest {
         }
     }
 
-    // Z6（V3/I2）：重建期间依赖不可用 → 依赖问题体（503），不得退化成 UNKNOWN_TOOL。
+    // A dependency that is unavailable during the rebuild → the dependency problem body (503),
+    // never a degraded UNKNOWN_TOOL.
     @Test
     void handleToolsCall_rebuildDependencyFailure_returnsServiceUnavailable() throws Exception {
         var stub = stubRuntimeWith(null, null, 500, "{\"name\":\"e2e_echo\"}");
@@ -2719,7 +2719,7 @@ class McpProxyTest {
         }
     }
 
-    // Z7（I6/V5）：同一工作区并发 8 次未命中 → 只重建一次，全部路由成功。
+    // Eight concurrent misses in one workspace → exactly one rebuild, and every call routes.
     @Test
     void concurrentMissesRebuildOncePerWorkspace() throws Exception {
         java.util.concurrent.atomic.AtomicInteger stdioListHits =
@@ -2771,7 +2771,7 @@ class McpProxyTest {
         }
     }
 
-    // Z8（T1.2 放大抑制）：同一世代内重复的真缺席不再全量扇出。
+    // Repeated true absence inside one generation must not fan out the full rebuild again.
     @Test
     void repeatedUnknownToolDoesNotRebuildPerCall() throws Exception {
         java.util.concurrent.atomic.AtomicInteger stdioListHits =
@@ -2909,8 +2909,8 @@ class McpProxyTest {
         return stub;
     }
 
-    // ── PLAN-0583：stdio 侧 Fake Runtime（系统目录 + 一个 stdio server） ─────────
-    // 计数用于断言「重建扇出次数」：stdio tools/list = 重建扇出，stdio tools/call = 实际派发。
+    // ── stdio-side fake Runtime (system catalog + one stdio server) ─────────────
+    // The counters assert rebuild fan-out: stdio tools/list = one rebuild, stdio tools/call = a real dispatch.
 
     private static final String STDIO_SERVER_NAME = "e2e-stdio";
 

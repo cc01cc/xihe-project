@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** task-2207: the runtime gate removes tools the Session did not grant, built-ins excepted. */
+/** The runtime gate removes tools the Session did not grant, built-ins excepted. */
 class SessionToolGrantGateTest {
 
     private static final String WS = UUID.randomUUID().toString();

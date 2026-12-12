@@ -26,9 +26,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0464 T2.2: the SSE-relay half of the MCP execution domain.
+ * The SSE-relay half of the MCP execution domain.
  *
- * <p>Replaces the retired tool-recorder test: the relay writes the invocation and
+ * <p>The relay writes the invocation and
  * the {@code agent_tool} attempt only — no {@code operation_*} rows exist any
  * more, so the assertions are the execution-domain ones (open / start / finish,
  * source isolation, cancel guard, best-effort failures).</p>
@@ -168,7 +168,7 @@ class McpRelayToolRecorderTest {
     @Test
     void toolResult_completedStatusIgnoresAnErrorLookingBody() {
         // Authority check: once `status` is present it decides, so a body that merely *looks* like
-        // an error (e.g. a legacy relay or a tool echoing that text) cannot flip the record.
+        // an error (e.g. a relay or a tool echoing that text) cannot flip the record.
         stubRunLookup("running");
         UUID invocationId = UUID.randomUUID();
         UUID attemptId = UUID.randomUUID();
@@ -185,7 +185,7 @@ class McpRelayToolRecorderTest {
 
     @Test
     void toolResult_legacyEventWithoutStatusKeepsTheTextPrefixFallback() {
-        // An Agent from before PLAN-0649 never sends `status`; the record must keep its old answer.
+        // An Agent that sends no `status` must still get the text-prefix answer.
         stubRunLookup("running");
         UUID failedInvocation = UUID.randomUUID();
         UUID failedAttempt = UUID.randomUUID();
@@ -249,7 +249,7 @@ class McpRelayToolRecorderTest {
         McpRelayToolRecorder.RunState state = newState();
         recorder.record("llm_usage", Map.of("inputTokens", 1), TEST_RUN_ID, null, state);
         recorder.record("token", Map.of("content", "hi"), TEST_RUN_ID, null, state);
-        // PLAN-0508: provider transport telemetry is relayed by the chat stream,
+        // Provider transport telemetry is relayed by the chat stream,
         // never recorded as MCP execution-domain facts.
         recorder.record("transport_progress", Map.of("stage", "first_chunk"), TEST_RUN_ID, null, state);
         recorder.record("transport_attempt", Map.of("outcome", "success"), TEST_RUN_ID, null, state);

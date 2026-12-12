@@ -11,13 +11,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0649 M2 (T2.1, spec §1/§2 I2): the CP-owned tool error envelope carries a structured code
+ * The CP-owned tool error envelope carries a structured code
  * <b>beside</b> the byte-identical model-visible text, so the Agent classifies a refusal without
  * parsing {@code "Tool error:"}. Every CP call site (spawn / acquire / generic
  * {@code cpToolErrorResponse}) funnels through the one builder exercised here.
  *
  * <p>Code-only is the contract: {@code detail}/{@code status} would put CP internals (quota numbers,
- * HTTP status) on the wire, which spec §5 keeps off it. This is a plain unit test on purpose — the
+ * HTTP status) on the wire, which the transport keeps off it. This is a plain unit test on purpose — the
  * envelope shape must not need a Spring context to be asserted.</p>
  */
 class McpToolErrorEnvelopeTest {

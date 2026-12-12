@@ -27,14 +27,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 /**
- * task-1356 回归：{@code task-1264} 把 {@code McpProxyController} 拆成多个 segment 后，
- * 构造末尾只调了 {@code bind(...)}（填本类字段），**没有**调各段的 {@code wire(...)}，
- * 于是 {@code McpProxyInvoke.catalog} / {@code McpProxyApproval.transport} 等一直是 null，
- * 第一次 {@code tools/call} 就在 {@code McpProxyInvoke:165} 抛 NPE，对外是
- * {@code POST /api/v1/mcp} 500、{@code /api/v1/approvals/pending} 502。
+ * {@code McpProxyController} is split into segments; if the constructor only calls
+ * {@code bind(...)} (filling this class's fields) and never {@code wire(...)} on each segment,
+ * {@code McpProxyInvoke.catalog} / {@code McpProxyApproval.transport} stay null, the first
+ * {@code tools/call} throws an NPE, and the faces answer {@code POST /api/v1/mcp} 500 and
+ * {@code /api/v1/approvals/pending} 502.
  *
- * <p>本类只钉两件事：① 构造完成后每段对协作段的引用都非 null；② 无下游时
- * {@code tools/call} 走结构化错误，不再抛 NPE。不改 {@code McpProxyTest}（task-1267 在用）。
+ * <p>This class pins two things: every segment's reference to its collaborators is non-null after
+ * construction, and {@code tools/call} answers a structured error (not an NPE) when a downstream is
+ * missing. {@code McpProxyTest} is left untouched.
  */
 class McpProxyWiringTest {
 
@@ -97,9 +98,9 @@ class McpProxyWiringTest {
         assertNotNull(controller.attempt, "attempt 段未构造");
         assertNotNull(controller.transport, "transport 段未构造");
 
-        // catalog：populateSystemTools 依赖 transport（task-1356 的 NPE 现场）
+        // catalog: populateSystemTools depends on transport (the other NPE site)
         assertNotNull(privateField(controller.catalog, "transport"), "McpProxyCatalog.transport 为 null");
-        // approval：/api/v1/approvals/pending 的 502 现场
+        // approval: the 502 site on /api/v1/approvals/pending
         assertNotNull(privateField(controller.approval, "transport"), "McpProxyApproval.transport 为 null");
         // dispatch
         assertNotNull(privateField(controller.dispatch, "transport"), "McpProxyDispatch.transport 为 null");

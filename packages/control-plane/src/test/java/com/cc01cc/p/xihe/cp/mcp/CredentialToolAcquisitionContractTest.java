@@ -73,10 +73,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0497 M2 (T2.1 的 CP 契约面; contract: 0497 verify V3/V5 + design §方案 2):
- * the acquire_credential MCP path over the real HTTP tool surface —
- * - V3: a principal without credential_use is denied before any approval is created;
- * - V5: with askActionClasses=credential_use (manual) the call parks as
+ * The acquire_credential MCP path over the real HTTP tool surface:
+ * - a principal without credential_use is denied before any approval is created;
+ * - with askActionClasses=credential_use (manual) the call parks as
  *   APPROVAL_REQUIRED (payload carries no value), the decision approves it, and
  *   the replayed call delivers;
  * - delivery: the response carries the value exactly once while every durable
@@ -234,7 +233,7 @@ class CredentialToolAcquisitionContractTest extends AbstractIntegrationTest {
                 .filter(approval -> sessionId.equals(approval.getSessionId()))
                 .forEach(chatApprovalRepository::delete);
         // mcp_invocations are kept: each fixture seeds its own run/toolCall pair,
-        // and their dispatch history rows would block the delete anyway (V65-era
+        // and their dispatch history rows would block the delete anyway (fixture isolation
         // fixture isolation relies on run scoping instead).
         if (runId != null) {
             chatRunRepository.deleteById(UUID.fromString(runId));

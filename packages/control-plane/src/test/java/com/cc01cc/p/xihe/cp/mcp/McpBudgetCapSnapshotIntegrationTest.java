@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1866: the budget-caps snapshot face over real HTTP. The instance layer has no scopeId
+ * The budget-caps snapshot face over real HTTP. The instance layer has no scopeId
  * (there is no row id to send), while workspace/session/run keep the UUID address. Every case
  * pins status and code, so a random failure cannot masquerade as the contract rule.
  */

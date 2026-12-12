@@ -31,7 +31,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** task-1677: catalog metadata rules and the one-click add face. */
+/** Catalog metadata rules and the one-click add face. */
 class McpCatalogServiceTest {
 
     @TempDir

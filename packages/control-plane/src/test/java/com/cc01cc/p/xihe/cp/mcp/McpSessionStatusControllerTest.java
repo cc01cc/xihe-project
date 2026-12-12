@@ -23,8 +23,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0366 T1.1/T0.3：`mcp/servers` 查询端点的公开契约
- * （字段映射 camelCase + 小写 state、错误表、鉴权）。
+ * The public contract of the `mcp/servers` query endpoint: camelCase field mapping with a
+ * lowercase state, the error table, and authentication.
  */
 class McpSessionStatusControllerTest {
 
@@ -196,7 +196,7 @@ class McpSessionStatusControllerTest {
 
     @Test
     void rejectsMissingAuthenticationContext() {
-        // PLAN-0615 (BL-182): the guard is an invariant fuse — @PreAuthorize guarantees a principal —
+        // The guard is an invariant fuse — @PreAuthorize guarantees a principal —
         // so it answers 403 FORBIDDEN (a permission outcome) instead of the 401 clients read as
         // "session expired" and log out on.
         TenantContext.clear();

@@ -48,11 +48,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0373 T3.1：job 运行时限钳制——P2 矩阵、三分支出口体一致性
- * （__system__ 原 body / remote envelope / stdio rewritten）、job_timeout_clamp
- * 日志来源回填（四级）、四级来源判定，以及决策 #9 注入面反证
- * （非 job 工具不注入、不产 clamp 日志）。配置面（DOMAINS/写层/schema/env overlay）
- * 由 {@code ConfigServiceTest} / {@code EnvOverlayRegistryTest} 覆盖。
+ * Job run-time timeout clamping: the P2 matrix, exit-body consistency across the three branches
+ * (__system__ original body / remote envelope / stdio rewritten), the job_timeout_clamp log's
+ * four-level source backfill, the four-level source verdict, and the injection-surface
+ * counter-proof (a non-job tool injects nothing and emits no clamp log). The configuration face
+ * (DOMAINS / write layers / schema / env overlay) is covered by {@code ConfigServiceTest} /
+ * {@code EnvOverlayRegistryTest}.
  */
 class JobTimeoutClampTest {
 
@@ -96,8 +97,8 @@ class JobTimeoutClampTest {
 
         toolTimeoutService = new McpToolTimeoutService(mcpServerRepository, configService, new ToolTimeoutPolicy());
 
-        // PLAN-0510：handleToolsCall 现在总会调用 reserve()。本类用例关注超时钳制，
-        // 与 lineage 分支无关，故给 lenient 默认桩（legacy 非 lineage Run 的语义）。
+        // handleToolsCall always calls reserve(). These cases are about timeout clamping and not
+        // about the lineage branch, so the stub is lenient and answers for a non-lineaged Run.
         lineageInvocationService = mock(com.cc01cc.p.xihe.cp.mcp.LineageInvocationService.class);
         org.mockito.Mockito.lenient()
                 .when(lineageInvocationService.reserve(
@@ -152,7 +153,7 @@ class JobTimeoutClampTest {
                 .thenReturn(PolicyVerdict.of(PolicyEffect.ALLOW, null, PolicyLayer.BUILTIN,
                         "manual", "auto_allow"));
         when(policyEngine.hasCurrentAgentToolCall(any(), any(), any(), any(), any(), any())).thenReturn(true);
-        // task-870: a table-backed server adds `mcp:<sid>`; these routing tests hold that grant.
+        // A table-backed server adds `mcp:<sid>`; these routing tests hold that grant.
         when(policyEngine.allowsByGrant(any(PolicyContext.class), anyString(), anyString(), anyString(),
                 anyString(), anyString(), anyBoolean(),
                 org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyList(),
@@ -194,7 +195,7 @@ class JobTimeoutClampTest {
     }
 
     // ------------------------------------------------------------------
-    // 三分支注入一致性（T3.1 / 评审 P1-2）：三个出口携带同一覆写值
+    // Three-branch injection consistency: every exit carries the same override value
     // ------------------------------------------------------------------
 
     @Test
@@ -410,7 +411,7 @@ class JobTimeoutClampTest {
     }
 
     // ------------------------------------------------------------------
-    // job_timeout_clamp 日志：生效值 + 来源四级回填（T2.3 / V3）
+    // job_timeout_clamp log: effective value plus the four-level source backfill
     // ------------------------------------------------------------------
 
     @Test

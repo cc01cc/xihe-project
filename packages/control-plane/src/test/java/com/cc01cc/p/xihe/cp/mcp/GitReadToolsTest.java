@@ -50,16 +50,16 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0686 G8: the three read-only Git tools on the CP side — registration, dispatch, and the
+ * The three read-only Git tools on the CP side — registration, dispatch, and the
  * failure shapes.
  *
- * <p>What this class exists to pin, in the order the D-64 rulings rank the risks:</p>
+ * <p>What this class exists to pin, in risk order:</p>
  *
  * <ul>
- *   <li><b>Unreachable Runtime is a 503, never an empty answer</b> (D-64 ④). A read tool that
+ *   <li><b>Unreachable Runtime is a 503, never an empty answer</b>. A read tool that
  *       returns "no changes" when git or the Runtime is gone is the failure mode the whole feature
  *       is judged on, so it is asserted for all three tools in one method.</li>
- *   <li><b>Runtime refusals keep the Runtime's reason</b> (D-64 ③): they ride {@code isError=true}
+ *   <li><b>Runtime refusals keep the Runtime's reason</b>: they ride {@code isError=true}
  *       tool-results carrying {@code reason}, not a new {@code ToolRefusalCodes} entry and not a
  *       silent success.</li>
  *   <li><b>Not a repository is a success</b>: {@code isRepository=false} on a normal result.</li>
@@ -251,7 +251,7 @@ class GitReadToolsTest {
     // ---------------------------------------------------------------- authorization deny
 
     /**
-     * spec/protocol/mcp.md §3.4 (拒绝三件套) + the P-b row of the verification table: a caller
+     * The refusal triple in the MCP protocol spec: a caller
      * whose grant resolution misses gets all three signals — SSE {@code tool_exec_denied} with its
      * literal {@code {tool, reason}} payload, the literal {@code authorization_grant_denied} audit
      * row, and the coded {@code TOOL_GRANT_DENIED} tool-result — plus no approval row and no
@@ -283,10 +283,10 @@ class GitReadToolsTest {
         assertEquals("Tool error: TOOL_GRANT_DENIED",
                 result.path("content").get(0).path("text").asText());
 
-        // §3.4 ① — the event and its payload, not just "some SSE".
+        // First leg — the event and its payload, not just "some SSE".
         verify(sseEmitterManager).send(eq(SESSION_ID), eq("tool_exec_denied"),
                 eq(Map.of("tool", "git_status", "reason", "authorization grant denied")));
-        // §3.4 ② — the audit detail is the frozen literal, not any().
+        // Second leg — the audit detail is the frozen literal, not any().
         verify(audit).record(eq(SESSION_ID), eq("git_status"), eq("authorization_grant_denied"),
                 eq("no matching grant or workspace membership"));
         verify(approvalService, never()).recordGatePending(anyString(), anyString(), anyString(),

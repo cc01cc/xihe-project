@@ -27,7 +27,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1992: URL MCP packages use the same restart-safe downloader as the Node runtime. The
+ * URL MCP packages use the same restart-safe downloader as the Node runtime. The
  * endpoint allow-list stays mandatory for the initial URL and every redirect hop.
  */
 class McpPackageSourceServiceTest {

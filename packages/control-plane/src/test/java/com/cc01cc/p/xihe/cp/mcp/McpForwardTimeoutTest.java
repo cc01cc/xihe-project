@@ -23,7 +23,7 @@ class McpForwardTimeoutTest {
 
     @Test
     void forwardTimeoutDefaultsTo30() throws Exception {
-        // PLAN-301 M1: forward-hop timeout defaults to 30s and is
+        // The forward-hop timeout defaults to 30s and is
         // independently configurable via xihe.mcp.forward-timeout-s.
         assertThat(forwardTimeout()).isEqualTo(30L);
     }

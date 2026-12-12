@@ -28,7 +28,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** task-1676: directory install -> manifest validation -> bind resolution. */
+/** Directory install -> manifest validation -> bind resolution. */
 class McpPackageInstallerServiceTest {
 
     @TempDir

@@ -42,12 +42,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1493: the five instance MCP registry endpoints over real HTTP (real Tomcat + real PG +
- * Flyway V197), including the three probe outcomes.
+ * The five instance MCP registry endpoints over real HTTP (real Tomcat + real PG with the
+ * migrated schema), including the three probe outcomes.
  *
  * <p>Every assertion pins both the status and the problem code, so "it failed somehow" cannot pass
- * for "the contract's rule fired". The probe cases use a JDK {@link HttpServer} on loopback (the
- * outbound gate allows plain http only for loopback) and a closed port for the unreachable case.</p>
+ * as "the contract's rule fired". The probe cases use a JDK {@link HttpServer} on loopback — the
+ * outbound gate allows plain http only there — and a closed port for the unreachable case.</p>
  */
 class InstanceMcpControllerIntegrationTest extends AbstractReusableIntegrationTest {
 

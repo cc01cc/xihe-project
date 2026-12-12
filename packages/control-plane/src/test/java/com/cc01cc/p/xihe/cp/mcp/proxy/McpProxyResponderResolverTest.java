@@ -12,7 +12,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/** task-1595: a missing run responder is a deny, never a Session PRIMARY fallback. */
+/** A missing run responder is a deny, never a Session PRIMARY fallback. */
 class McpProxyResponderResolverTest {
 
     @Test

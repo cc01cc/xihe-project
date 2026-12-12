@@ -58,8 +58,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0463 T2.3 / verify V1-V4: MCP execution-domain write paths and the
- * switched Grant tool-call context check against a real PostgreSQL schema.
+ * MCP execution-domain write paths and the switched Grant tool-call context check against a
+ * real PostgreSQL schema.
  */
 class McpInvocationIntegrationTest extends AbstractIntegrationTest {
 
@@ -226,8 +226,8 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
         LineageInvocationService.ReservationDecision replay = lineageInvocationService.reserve(
                 childRunId, secondToolCallId, childMcpInvocationId, originId, "write_file", body);
         assertEquals(LineageInvocationService.DecisionKind.REPLAY_BLOCKED, replay.kind());
-        // PLAN-0510 准入语义：未进入 CP 派发尝试（无 cp_forward）的 relay 记账不算外部副作用，
-        // 因此这里的"未决"场景必须让该调用真实派发过，才能真正落入守卫。
+        // Admission rule: a relay record that never reached a CP dispatch attempt (no cp_forward)
+        // carries no external side effect, so this "undecided" case must dispatch for real to reach the guard.
         mcpInvocationService.startDispatchAttempt(childMcpInvocationId, UUID.randomUUID().toString())
                 .orElseThrow();
         CpApiException blocked = assertThrows(CpApiException.class,
@@ -236,9 +236,9 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0510（2026-10-16 用户裁定）：SSE relay 记账半会为"计划中"的 tool call 先建
-     * source=agent invocation（PLAN-0464 T2.2），此时 MCP gate 尚未运行。未进入 CP 派发
-     * 尝试（无 cp_forward attempt）的 mutation invocation 没有外部副作用，不得阻塞续跑。
+     * The SSE relay half opens a source=agent invocation for a planned tool call before the MCP
+     * gate runs. A mutation invocation that never reached a CP dispatch attempt (no cp_forward
+     * attempt) has no external side effect and must not block the continuation.
      */
     @Test
     void relayOnlyMutationInvocationDoesNotBlockContinuation() {
@@ -275,8 +275,9 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0510 A类修复：并发 relay/gate 对同一 (run, toolCallId) 双写时，唯一约束违规会把
-     * 事务标记为 aborted；恢复必须在新事务里回读赢家，绝不能复用被污染的事务（否则 500）。
+     * When a concurrent relay/gate pair double-writes the same (run, toolCallId), the unique
+     * constraint violation marks the transaction aborted; recovery must re-read the winner in a new
+     * transaction and never reuse the poisoned one (that answers 500).
      */
     @Test
     void concurrentOpenForOneToolCallRecoversTheWinner() throws Exception {
@@ -302,8 +303,8 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0510（2026-10-16 用户裁定 甲）：中止于 ambiguous 的 Run 必须把搁置副作用记为
-     * {@code unknown}（"是否发生未知"），不能记成 {@code failed}；服务层需接受该收敛值。
+     * A Run that aborts as ambiguous must record the parked side effect as {@code unknown} ("whether
+     * it happened is unknown"), never {@code failed}; the service layer must accept that terminal value.
      */
     @Test
     void settleStrandedRecordsUnknownSoAmbiguousRunsAreNotReportedAsFailed() {
@@ -531,7 +532,7 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * verify V1: an active in-scope invocation opens idempotently at the gate and
+     * Reading 1: an active in-scope invocation opens idempotently at the gate and
      * authorizes the tool call from its MCP invocation owner row.
      */
     @Test
@@ -551,7 +552,7 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, invocationRepository.findByRunIdOrderByCreatedAtAsc(runId).size(),
                 "the MCP invocation is the durable fact for this tool call");
 
-        // verify V4 negative authorization: a session outside the invocation scope fails closed.
+        // Reading 4, negative authorization: a session outside the invocation scope fails closed.
         assertFalse(grantAuthorizationService.hasCurrentAgentToolCall(
                 otherUserId, workspaceId, sessionId, runId, toolCallId, "read_file"),
                 "a foreign user must fail closed");
@@ -561,7 +562,7 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * verify V2: dispatch finishes {@code unknown} on a transport failure, and the
+     * Reading 2: dispatch finishes {@code unknown} on a transport failure, and the
      * new late-termination route settles it (append-only history) — replay safe.
      */
     @Test
@@ -614,7 +615,7 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
         assertTrue(missing.getBody().contains("MCP_INVOCATION_NOT_FOUND"), missing.getBody());
     }
 
-    /** T1.2 (review round-1 #1): the SSE relay's agent_tool attempt lands in mcp_attempts. */
+    /** The SSE relay's agent_tool attempt lands in mcp_attempts. */
     @Test
     void relayToolCallWritesAgentToolAttemptInTheExecutionDomain() {
         String toolCallId = UUID.randomUUID().toString();
@@ -656,7 +657,7 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
                 "the run cursor must release the invocation after settlement");
     }
 
-    /** T1.2 (review round-1 #2): user-direct mutations record an invocation best-effort. */
+    /** User-direct mutations record an invocation best-effort. */
     @Test
     void deletingApprovalClearsOptionalInvocationReferenceWithoutDeletingInvocation() {
         UUID requestId = UUID.randomUUID();
@@ -710,9 +711,8 @@ class McpInvocationIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0464 T2.2: the relay now records only the MCP execution domain —
- side of the former dual write is gone with
-     * the operation-record recorder.
+     * The relay records only the MCP execution domain; the operation-record side of the write is
+     * gone, so no operation row is created from a relayed tool call.
      */
     @Test
     void relayRecordsOnlyTheMcpExecutionDomainForTheSameCall() {

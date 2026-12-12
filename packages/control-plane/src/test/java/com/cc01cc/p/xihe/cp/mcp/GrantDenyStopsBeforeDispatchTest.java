@@ -43,7 +43,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * V10 / design #16 (PLAN-0407 G2 Q5): gate order authorization → capability → approval. The
+ * Gate order is authorization → capability → approval. The
  * existing {@code McpProxyTest#handleToolsCall_grantDenied_doesNotEvaluateApproval} proves an
  * authorization deny never evaluates approval; this class adds the missing other half — the deny
  * also never reaches the capability/execution plane (no Runtime dispatch attempt at all), and it
@@ -158,7 +158,7 @@ class GrantDenyStopsBeforeDispatchTest {
                 controller, "handleToolsCall", TEST_WS_UUID, body, headers, "sess-1",
                 accessContext(TEST_WS_UUID, "u-1", "sess-1"));
 
-        // PLAN-0649 follow-up (2026-11-04): the deny answers with the tool-result envelope — HTTP 200,
+        // The deny answers with the tool-result envelope — HTTP 200,
         // isError, and a machine-readable code — so the model gets "Tool error: TOOL_GRANT_DENIED"
         // instead of the SDK's opaque "Server returned an error response".
         assertEquals(HttpStatus.OK, response.getStatusCode());
@@ -177,12 +177,12 @@ class GrantDenyStopsBeforeDispatchTest {
         verify(approvalService, never()).recordGatePending(anyString(), anyString(), anyString(),
                 anyString(), anyString(), anyString(), any(Instant.class));
         verify(sseEmitterManager, never()).send(eq("sess-1"), eq("tool_exec_approval_required"), any());
-        // spec/protocol/mcp.md §3.4 ①: a deny that leaves no trace on the session stream is the
+        // A deny that leaves no trace on the session stream is the
         // same failure shape as a silent allow. Assert the event AND its {tool, reason} payload —
         // "never approval_required" only proves the call did not take the approval path.
         verify(sseEmitterManager).send(eq("sess-1"), eq("tool_exec_denied"),
                 eq(Map.of("tool", "write_file", "reason", "authorization grant denied")));
-        // §3.4 ② + the "grant 未命中" audit-table row: the detail is a literal string, not any().
+        // Second leg plus the grant-miss audit row: the detail is a literal string, not any().
         verify(auditLogger).record(eq("sess-1"), eq("write_file"),
                 eq("authorization_grant_denied"), eq("no matching grant or workspace membership"));
     }

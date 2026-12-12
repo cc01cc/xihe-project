@@ -15,10 +15,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-71: the bounded-preview rule has exactly one declared source per carrier, and the six call
+ * The bounded-preview rule has exactly one declared source per carrier, and the six call
  * sites cannot drift back to an inline literal.
  *
- * <p>The audit that produced task-71 recorded that the existing tests only pinned the <em>value</em>
+ * <p>The existing tests only pinned the <em>value</em>
  * ({@code <= 4096} asserted as a literal), so a regression to six hand-copied bounds would stay
  * green. The last test here is the missing half: it fails if any site keeps the inline truncation,
  * which is the shape the duplication came back through. Scanning sources is not a new idea in this
@@ -27,14 +27,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class PreviewLimitsTest {
 
-    /** The six write points of task-71 (three of them live in {@code McpProxyController}). */
+    /** The six write points (three of them live in {@code McpProxyController}). */
     private static final List<String> PREVIEW_SITES = List.of(
             "src/main/java/com/cc01cc/p/xihe/cp/chat/ApprovalService.java",
             "src/main/java/com/cc01cc/p/xihe/cp/mcp/McpInvocationService.java",
             "src/main/java/com/cc01cc/p/xihe/cp/mcp/McpProxyController.java",
             "src/main/java/com/cc01cc/p/xihe/cp/mcp/McpRelayToolRecorder.java");
 
-    /** The shape task-71 removed; reappearing means the bound drifted out of {@link PreviewLimits}. */
+    /** The removed inline shape; reappearing means the bound drifted out of {@link PreviewLimits}. */
     private static final Pattern INLINE_PREVIEW_LITERAL = Pattern.compile("substring\\(0, 4096\\)|<= 4096");
 
     @Test

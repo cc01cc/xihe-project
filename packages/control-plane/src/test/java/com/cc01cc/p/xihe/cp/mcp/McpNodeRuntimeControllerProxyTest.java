@@ -18,7 +18,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1990: controller-level mapping for the three Node proxy endpoints.
+ * Controller-level mapping for the three Node proxy endpoints.
  *
  * <p>Deliberately calls the controller directly: standalone MockMvc would bypass
  * {@code @PreAuthorize}/{@code @PolicyChecked}, so it could only fake parity with the real gate.

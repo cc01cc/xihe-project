@@ -55,19 +55,19 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0628 M2b: the {@code skill_read} tool end to end on the CP side — route, dispatch, the (A)
- * decision chain, and the three absence semantics.
+ * The {@code skill_read} tool end to end on the CP side — route, dispatch, the decision chain,
+ * and the three absence semantics.
  *
  * <p>What this class exists to pin, in the order the design ranks the risks:</p>
  *
  * <ul>
- *   <li><b>No existence oracle</b> (#9): "invisible to the caller", "visible but not bound to this
+ *   <li><b>No existence oracle</b>: "invisible to the caller", "visible but not bound to this
  *       Run" and "does not exist" are asserted <b>in one test method</b>, against full response
  *       bodies. Comparing them apart would not prove that they agree.</li>
- *   <li><b>Silence is the failure mode</b> (D28-38 ②③): a skill deleted or updated mid-Run must say
+ *   <li><b>Silence is the failure mode</b>: a skill deleted or updated mid-Run must say
  *       so in the text the model reads, not only in a field or a log line.</li>
- *   <li><b>Snapshot is the read credential</b> (D28-39): the read of an absent entry must never
- *       touch live bindings, and the legacy {@code {}} path must be visibly a fallback (D28-40)
+ *   <li><b>Snapshot is the read credential</b>: the read of an absent entry must never
+ *       touch live bindings, and the {@code {}} path must be visibly a fallback
  *       with no write-back.</li>
  * </ul>
  *
@@ -90,7 +90,7 @@ class SkillReadToolTest {
     private PolicyEngine policyEngine;
     private McpToolTimeoutService toolTimeoutService;
     private SessionService sessionService;
-    /** PLAN-0689 A3b: skill_read now resolves the Run's own stamp (design §3-A). */
+    /** skill_read resolves the Run's own principal stamp. */
     private ChatRunStatusReadService chatRunStatusReadService;
     private ChatRunRepository chatRunRepository;
     private SkillRepository skillRepository;
@@ -134,7 +134,7 @@ class SkillReadToolTest {
         ApprovalService approvalService = mock(ApprovalService.class);
         SseEmitterManager sse = mock(SseEmitterManager.class);
         sessionService = mock(SessionService.class);
-        // PLAN-0689 A3b: skill_read resolves the Run's own stamp now (design §3-A), so the
+        // skill_read resolves the Run's own stamp, so the
         // fixture stubs the run read instead of the Session column.
         chatRunStatusReadService = mock(ChatRunStatusReadService.class);
         lenient().when(chatRunStatusReadService.agentPrincipalIdByRunId(anyString()))
@@ -158,7 +158,7 @@ class SkillReadToolTest {
                         LineageInvocationService.DecisionKind.NOT_LINEAGED, null));
         mcpInvocationService = mock(McpInvocationService.class);
         // The dispatch record is not what this class is about; every call settles as "no durable
-        // invocation row", which is the legacy non-lineaged shape.
+        // invocation row", which is the non-lineaged shape.
         lenient().when(mcpInvocationService.findAgentInvocation(any(), any()))
                 .thenReturn(Optional.empty());
 
@@ -247,7 +247,7 @@ class SkillReadToolTest {
 
     @Test
     void skillDeletedBeforeTheRunIsSimplyAbsentWithNoDeletionClaim() throws Exception {
-        // D28-38 ①: the listing never contained it, so the model has nothing to misread. The answer
+        // The listing never contained it, so the model has nothing to misread. The answer
         // is the plain absence text — claiming "deleted" here would invent history.
         UUID neverBound = UUID.randomUUID();
         seedRun(snapshotWith());
@@ -271,7 +271,7 @@ class SkillReadToolTest {
         JsonNode structured = structured(response);
 
         assertEquals("SKILL_NOT_FOUND", structured.path("code").asText());
-        // D28-38 ②: silence would let the model conclude the skill never existed.
+        // Silence would let the model conclude the skill never existed.
         assertTrue(structured.path("detail").asText().contains("在你看到清单之后被删除"),
                 "deleted-during-run must be stated, not implied");
         assertTrue(visibleText(response).contains("在你看到清单之后被删除"),
@@ -288,7 +288,7 @@ class SkillReadToolTest {
         ResponseEntity<String> response = callSkillRead(alphaId.toString());
         JsonNode structured = structured(response);
 
-        // Current content wins; the snapshot only supplies the comparison baseline (§4).
+        // Current content wins; the snapshot only supplies the comparison baseline.
         assertEquals("alpha body v3", structured.path("body").asText());
         assertEquals(3, structured.path("version").asInt());
         assertEquals(3, structured.path("currentVersion").asInt());
@@ -344,7 +344,7 @@ class SkillReadToolTest {
         verify(skillRepository, never()).findById(any());
     }
 
-    // ---------------------------------------------------------------- #5 legacy fallback
+    // ---------------------------------------------------------------- no-snapshot fallback
 
     @Test
     void runWithoutASnapshotResolvesLiveAndClaimsNothing() throws Exception {
@@ -356,7 +356,7 @@ class SkillReadToolTest {
                         "alpha description", 2, "hash-v2", false, "user", "instance", "instance")),
                 false, List.of(), SkillCatalogSourceService.DEFAULT_MAX_SKILLS, true, false));
         // The live row has moved on (v3) — with no snapshot there is nothing to compare against, so
-        // the response must stay silent about a change it cannot prove (D28-40, design §4).
+        // the response must stay silent about a change it cannot prove.
         when(skillRepository.findById(alphaId))
                 .thenReturn(Optional.of(skill(alphaId, "alpha", 3, "hash-v3", "alpha body v3")));
 
@@ -367,7 +367,7 @@ class SkillReadToolTest {
                 "no snapshot means no change claim and no 'unchanged' claim either");
         assertTrue(structured.path("diagnostics").toString().contains("snapshot_absent"),
                 "the fallback must be visible, not silent");
-        // D28-40 ③: writing the fallback result back would forge history.
+        // Writing the fallback result back would forge history.
         verify(chatRunRepository, never()).save(any());
     }
 
@@ -380,7 +380,7 @@ class SkillReadToolTest {
 
         callSkillRead(alphaId.toString());
 
-        // D28-39: the Run's capability set is the snapshot, full stop. A live resolve here would
+        // The Run's capability set is the snapshot, full stop. A live resolve here would
         // reintroduce exactly the drift the snapshot exists to remove.
         verify(catalog, never()).resolveListing(any());
         verify(catalog, never()).resolve(any());
@@ -438,7 +438,7 @@ class SkillReadToolTest {
         // Input A: exists, and the caller cannot see it.
         when(skillRepository.findById(invisibleElsewhere))
                 .thenReturn(Optional.of(skill(invisibleElsewhere, "elsewhere", 1, "h", "secret")));
-        // Input B: visible to the caller, but this Run was never bound to it (#10 可见≠可读).
+        // Input B: visible to the caller, but this Run was never bound to it — visible is not readable.
         when(skillRepository.findById(visibleButUnbound))
                 .thenReturn(Optional.of(skill(visibleButUnbound, "visible", 1, "h", "body")));
         // Input C: nothing at all behind the uuid.
@@ -450,7 +450,7 @@ class SkillReadToolTest {
 
         // Weakest assertion that is still complete: the three responses are byte-identical, so no
         // field — code, detail, model-visible text, status, anything added later — can differentiate
-        // them. This is what makes the tool not an existence oracle (D28-33).
+        // them. This is what keeps the tool from being an existence oracle.
         assertEquals(invisible.getBody(), unbound.getBody());
         assertEquals(unbound.getBody(), missing.getBody());
 

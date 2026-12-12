@@ -48,10 +48,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-188 MVP5: the four CP-owned team_task_* tools end to end on the CP side — tools/list
+ * The four CP-owned team_task_* tools end to end on the CP side — tools/list
  * definitions, tools/call dispatch into TeamTaskService, and the failure envelopes.
  *
- * <p>The face under evaluation is the PRODUCTION registry's (TEAM_TASK_MANAGE / STRUCTURED, V172)
+ * <p>The face under evaluation is the PRODUCTION registry's (TEAM_TASK_MANAGE / STRUCTURED)
  * — the same resolution the outer MCP gate runs, so authorization-by-face is asserted against the
  * shipped classification, not a fixture's opinion. TeamTaskService itself is mocked: the
  * grant gate and row-local rules have their own suite (TeamTaskServiceTest); this class pins the
