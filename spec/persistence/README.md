@@ -3,10 +3,9 @@
 > Contract status: `active`; implementation status: `partial`.
 > Canonical owner: CP persistence owner.
 > Consumers: CP Flyway/runtime, Java/Go/MoonBit conformance runners, review agents.
-> Updated: 2026-12-12.
 
 本目录把 PostgreSQL 作为 XH 契约的一部分，冻结语言无关的表清单、所有权、workspace 边界
-RLS 目标态、事务边界和 RAG seed 样例。
+RLS 契约目标、事务边界和 RAG seed 样例。
 它不复制生产 schema，也不替代 Flyway。
 
 ## 1. 文件
@@ -24,7 +23,7 @@ RLS 目标态、事务边界和 RAG seed 样例。
 
 ## 2. 读取约定
 
-- manifest 是当前事实与目标态的组合；`rls.current` 是迁移事实，`rls.target` 是契约目标。
+- manifest 是当前事实与契约目标的组合；`rls.current` 是迁移事实，`rls.target` 是契约目标。
 - `createdIn` 是首次创建该表的迁移；后续列、索引和约束的迁移记在各自条目。
 - `renamedFrom`/`renamedIn` 保留改名链；旧表名不得作为新的查询入口。
 - `versioning` 记录表内声明的 domain/format/adapter/normalized-schema 版本列，不表示运行时已完成版本切换。
@@ -35,7 +34,7 @@ RLS 目标态、事务边界和 RAG seed 样例。
 - `workspaceScope.kind=owner` 表示按 owner tuple 授权，不得由调用方补一个 workspace 放大。
 - `workspaceScope.kind=mixed` 表示同一表内存在多层行，必须按 `keys` 的层字段分支求值。
 - `workspaceScope.kind=instance` 表示实例级数据，不是租户私有数据。
-- `rls.target=force` 表示目标态必须拥有 `ENABLE`、`FORCE` 与 workspace policy。
+- `rls.target=force` 表示契约目标必须拥有 `ENABLE`、`FORCE` 与 workspace policy。
 - `rls.target=parent` 表示隔离由父表执行；子表不能单独作为跨 workspace 查询入口。
 - `rls.target=not-applicable` 不豁免 CP atom 授权、审批和审计。
 - `transactionBoundaries` 只引用 `invariants.transactionBoundaries` 中已登记的边界。
@@ -56,7 +55,7 @@ RLS 目标态、事务边界和 RAG seed 样例。
 `xihe_migrator` 与 `xihe_cp_app` 都是 `NOSUPERUSER NOBYPASSRLS`。
 迁移 owner 与运行账号分离，CP 不靠 owner 身份绕过 RLS。
 
-## 4. RLS 目标态
+## 4. RLS 契约目标
 
 当前已对 `document_chunks` 与全部 harness 接入、DSH v4 投影和 raw replay 表执行
 `ENABLE + FORCE ROW LEVEL SECURITY`。其他 workspace 表仍主要依赖 CP 应用层过滤；
@@ -64,12 +63,12 @@ RLS 目标态、事务边界和 RAG seed 样例。
 
 RLS 不变式：
 
-1. 每次 RAG 事务先执行 `set_config('app.workspace_id', <uuid>, true)`。
-2. 缺失或空 workspace 设置时，policy 必须 fail closed：可见 0 行、写入拒绝。
-3. `document_chunks` 的 policy 必须同时覆盖 `USING` 与 `WITH CHECK`。
-4. 跨 workspace 查询返回空集合；跨 workspace 删除返回 `RAG_DOCUMENT_NOT_FOUND`。
-5. 表 owner 是 `xihe_migrator`；`FORCE RLS` 不能靠 owner 豁免。
-6. CP 运行账号必须是 `xihe_cp_app`，不能是 superuser 或 `BYPASSRLS`。
+- 每次 RAG 事务先执行 `set_config('app.workspace_id', <uuid>, true)`。
+- 缺失或空 workspace 设置时，policy 必须 fail closed：可见 0 行、写入拒绝。
+- `document_chunks` 的 policy 必须同时覆盖 `USING` 与 `WITH CHECK`。
+- 跨 workspace 查询返回空集合；跨 workspace 删除返回 `RAG_DOCUMENT_NOT_FOUND`。
+- 表 owner 是 `xihe_migrator`；`FORCE RLS` 不能靠 owner 豁免。
+- CP 运行账号必须是 `xihe_cp_app`，不能是 superuser 或 `BYPASSRLS`。
 
 ### 主体数据分区目标
 
@@ -86,7 +85,7 @@ Agent 数据分区目标为 `principal | acting_user | workspace`：
 
 统一记忆目标归属为 `user | agent | agent_user`。其身份键、生命周期和 refs
 由 [Agent Context 与 Tool 边界](../agent/context-tool.md) 定义；本文件只约束
-持久化隔离，不复制记忆业务 schema。上述 RLS/所有权规则仍是目标态；
+持久化隔离，不复制记忆业务 schema。上述 RLS/所有权规则仍属 `rls.target`；
 除 manifest 已列明的表外，不代表当前已对所有表启用 FORCE RLS。
 
 不要用 `scheduled_tasks`、`calendar_events` 或任何业务表充当通用事件总线。
@@ -146,7 +145,7 @@ node spec/persistence/verify.mjs
 
 - `embedding.profile` 只允许 instance/user 层；embedding 契约描述了 workspace 层，
   但 fixture 固定使用 user 层，不把未落地层写成事实。
-- 除 `document_chunks` 与全部 harness 表外，其他 workspace 表的 `FORCE RLS` 仍是目标态；
+- 除 `document_chunks` 与全部 harness 表外，其他 workspace 表的 `FORCE RLS` 仍属 `rls.target`；
   在双 workspace 探针落地前，不得宣称表级 RLS 已全覆盖。
 
 这些差集不阻塞 manifest/fixture 作为跨语言基线，但改变任一条都属于契约变更。

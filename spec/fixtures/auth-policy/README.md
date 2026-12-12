@@ -32,14 +32,14 @@ canonical JSON 规则以 `manifest.json` 的 `readContract.canonicalJson` 为准
 
 实现只消费 fixture，不反读 Java 测试代码。
 
-1. 读取 `manifest.json` 的 `version` 与 `files`，版本不匹配时显式失败。
-2. 按 `gate` 分派 case；未知 `gate` 或未知字段一律失败。
-3. JWT 只接受与现有 XH 相同的签名算法族；`alg=none`、错误密钥、`HS512` 都拒绝。
-4. access token 必须检查 `sub` 是 UUID、用户行存在且 `ACTIVE`、`deleted_at` 为空、`tv` 等于 `users.token_version`。
-5. refresh token 必须检查签名、`type=refresh`、用户行可用、`sv` 等于 `users.session_version`。
-6. Atom 求值按 `(actionClass, resource)` 的全路径合取；任一级缺一对即 deny。
-7. capability atom 不是 action atom，不得写入 grants。
-8. `credential_use` 等凭据原子的 resource 只接受 `credential:*` 或 `credential:<uuid>`。
+- 读取 `manifest.json` 的 `version` 与 `files`，版本不匹配时显式失败。
+- 按 `gate` 分派 case；未知 `gate` 或未知字段一律失败。
+- JWT 只接受与现有 XH 相同的签名算法族；`alg=none`、错误密钥、`HS512` 都拒绝。
+- access token 必须检查 `sub` 是 UUID、用户行存在且 `ACTIVE`、`deleted_at` 为空、`tv` 等于 `users.token_version`。
+- refresh token 必须检查签名、`type=refresh`、用户行可用、`sv` 等于 `users.session_version`。
+- Atom 求值按 `(actionClass, resource)` 的全路径合取；任一级缺一对即 deny。
+- capability atom 不是 action atom，不得写入 grants。
+- `credential_use` 等凭据原子的 resource 只接受 `credential:*` 或 `credential:<uuid>`。
 
 ## 运行
 
@@ -58,7 +58,7 @@ mvn -o -q test -Dtest=AuthPolicyFixtureContractTest
 
 ## 已知差集
 
-`manifest.json` 的 `knownGaps` 是当前实现事实，不是目标态背书。
+`manifest.json` 的 `knownGaps` 是当前实现事实，不是实现承诺。
 
 - `iss`/`aud` 未校验。
 - `exp` 缺失时解析器仍接受。

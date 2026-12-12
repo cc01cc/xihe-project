@@ -5,18 +5,17 @@
 > Profile：`files/harness`
 > Owner：CP files / harness history owner
 > 消费者：CP harness importer、历史浏览 UI、Agent 历史检索工具面
-> 更新日期：2026-12-12
 
 本目录只做入口与命名索引；规范条款归 `spec/files/harness-history-import.md`
-HTTP delta 归 `spec/harness-history-delta.md`。本文件不复制第二份正文。
+HTTP 导入契约归 `spec/harness-history-delta.md`。本文件不复制第二份正文。
 
 ## 文档地图
 
 | 文档 | 职责 |
 | --- | --- |
 | `../files/harness-history-import.md` | 三层模型、版本轴、投影域、raw replay、导入协议 |
-| `../harness-history-delta.md` | 已实现最小 HTTP delta 与待实现版本化字段 |
-| `history-read-face.md` | 浏览/搜索/读取契约草稿 |
+| `../harness-history-delta.md` | 导入路由、报告、issue 码与运行边界 |
+| `history-read-face.md` | 浏览/搜索/读取契约 |
 
 ## 域命名
 
@@ -92,7 +91,7 @@ import item，不写 `harness_sessions`/`harness_events`；低置信度只写
 | `harness_dsh_v4_tasks` | `team/task` 按 `(teamId, task.id)` 折叠后的任务板 |
 | `harness_dsh_v4_todos` | `todo/write` 最新全量快照 |
 | `harness_dsh_v4_subagents` | `subagent/catalog` / `subagent/descriptor` |
-| `harness_dsh_v4_attachments` | 附件引用；当前无真实样本字段，保持空表 |
+| `harness_dsh_v4_attachments` | 附件引用；当前 reader 不产出附件行，保持空表 |
 
 语义约束：
 
@@ -182,18 +181,5 @@ POST /api/v1/harness/sessions/{sourceSessionId}/replay
 搜索读面：
 
 - `HarnessHistoryReader.SessionSearchHit` 必须同时返回
-  `sourceKind`、`formatFamily`、`formatVersion`；搜索结果仍不包含正文
+  `sourceKind`、`formatFamily`、`formatVersion`；搜索结果仍不包含正文，
   正文只能经显式 `read` 获取。
-
-## 相关卡
-
-| 卡 | 范围 |
-| --- | --- |
-| `` | 最小 importer 与五表切片，部分交付 |
-| `` | 六个优先 adapter 的最小只读读取，部分交付 |
-| `` | 版本化投影域与 adapter/format registry |
-| `` | DSH `session.v4` 完整域 |
-| `` | raw snapshot 与 replay |
-| `` | 版本化外部历史只读验收 |
-| `` | 历史浏览 UI 与 Agent search/read 工具面 |
-| `` | 其余 adapter、OCR/语义检索与显式分享 |

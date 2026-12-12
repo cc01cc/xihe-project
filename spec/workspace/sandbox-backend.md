@@ -1,12 +1,7 @@
 # Sandbox backend 与 capability
 
-> 契约状态：`proposed`  
-> 实现状态：`partial`。Docker seam 与 Windows 一次性执行已落地；Job 归属、MXC policy 与能力透出已接线。
-> `root + access` 与 `scoped/workspace` 已落地；MXC Rust SDK 一次性执行与 `terminal_*` PTY 面已接线，PTY 仅落在 IsolationSession。
-> release/resume 与 Docker Job adapter 尚未实现。
-> Owner：Runtime SandboxBackend
-> 消费者：CP preflight、Workspace UI、Agent tool path、Runtime executor  
-> 更新日期：2026-12-12
+> 契约状态：`proposed`；实现状态：`partial`。
+> Owner：Runtime SandboxBackend；消费者：CP preflight、Workspace UI、Agent tool path、Runtime executor
 
 ## 公共能力快照
 
@@ -35,7 +30,6 @@
 - Docker 是当前 Runtime backend 实现；Docker transport、container IP/port/pid、network_mode 不出现在 seam 之上。
 - `windows-mxc` 是受限、experimental backend；能力不可用时显示 reason，由用户显式选择 `windows-host` 作为可用性兜底。
 - `windows-host/unrestricted` 是用户明确选择的不受限宿主执行，不是 sandbox fallback，不提供 Workspace 外写保护；必须有权限、确认、审计、超时和取消。
-- 0389 不实现 MXC、Docker guard 或 host runner；是 backend implementation owner，0384 是 UI/mode confirmation owner。
 
 ## 长驻 session
 
@@ -64,7 +58,7 @@ MXC 的两档能力不得混写：
 - `ephemeralWorkspacePath` 是 calling user 与 sandbox agent user 的共享暂存目录；caller 能访问所有并发 sandbox 的 workspace，所以 per-sandbox OS 边界不是 per-XH-member 文件边界。
 - 多 agent 各自 provision 独立 sandbox 可并发；每个 `ChatRun` 最多一个 state-aware sandbox。
 - 每 workspace 默认同时 8 个 sandbox（`XIHE_TERMINAL_WORKSPACE_LIMIT` 可调）
-  达上限显式拒绝或 deferred，不静默排队/串行；能力声明同时报告生效上限。
+  达上限显式拒绝，不静默排队/串行；能力声明同时报告生效上限。
 - 路径冲突/写冲突检测归 agent/CP 编排层，不归沙箱。
 - CP 在 `terminal_sandboxes` 记录 `terminal_start` / `terminal_close` 观察到的
   `run`、`sandboxId`、`ephemeralWorkspacePath` 与 `active/released`；
@@ -94,6 +88,6 @@ Job 生命周期、输出留存与重启对账见 `spec/workspace/execution-job.
 
 ## 验证映射
 
-- Runtime seam：`packages/runtime/src/backend.rs`、`DEV-031`。
-- Windows backend：一次性执行、Job 引擎、MXC/Host adapter 与 one-shot 收敛由 host E2E 覆盖，入口见 `DEV-020`。
+- Runtime seam：`packages/runtime/src/backend.rs`。
+- Windows backend：一次性执行、Job 引擎、MXC/Host adapter 与 one-shot 收敛由 host E2E 覆盖，入口在 `packages/ui/e2e/real/`。
 - fail-closed、capability mismatch 与 explicit host 的 backend 证据由 host E2E 覆盖。

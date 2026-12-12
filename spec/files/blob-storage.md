@@ -4,8 +4,7 @@
 > 实现状态：`partial`  
 > Profile：`files`  
 > Owner：CP files owner  
-> 消费者：CP 聊天附件、harness 导入、CP 生成证据、统一文件下载面  
-> 更新：2026-12-11
+> 消费者：CP 聊天附件、harness 导入、CP 生成证据、统一文件下载面
 
 ## 1. 范围
 
@@ -39,8 +38,8 @@ Host 文件、Runtime 工作区文件与 CP 托管文件 MUST 保持不同命名
 | `sha256` | 64 位小写十六进制，全局唯一 |
 | `size_bytes` | 已提交字节数 |
 | `mime_type` | canonical MIME，可为空 |
-| `storage_backend` | `local`；后续允许 `s3` / `r2` |
-| `storage_root_id` | 当前实例内稳定本地 root id，旧行回填 `default` |
+| `storage_backend` | `local` |
+| `storage_root_id` | 当前实例内稳定本地 root id，默认 `default` |
 | `storage_key` | backend 相对 key，不含绝对路径 |
 | `storage_format` | 内容格式版本，首版为 `1` |
 | `status` | `pending` / `committed` / `missing` / `quarantined` / `deleted` |
@@ -65,8 +64,7 @@ Host 文件、Runtime 工作区文件与 CP 托管文件 MUST 保持不同命名
 | `created_at` / `deleted_at` | 生命周期时间 |
 
 canonical `files` 表 MUST NOT 包含 `storage_path`。
-canonical `files` shape 由 Flyway 基线 schema 建立；基线中不存在旧聊天附件表
-`legacy_chat_attachment_files`。该表不属于本契约，不做回填、双读、双写或兼容。
+canonical `files` shape 由 Flyway 基线 schema 建立。
 
 ### 3.3 typed bindings
 
@@ -76,13 +74,11 @@ canonical `files` shape 由 Flyway 基线 schema 建立；基线中不存在旧�
 - `session_draft_files(session_id, file_id, position)`；
 - `harness_attachment_links(...)`。
 
-`harness_attachment_links` 当前以 `workspace_id + harness_event_id` 为父子范围；
-`workspace_id`、`harness_event_id` 均已 NOT NULL，且分别受
-`fk_harness_attachment_links_workspace` 与 `fk_harness_attachment_links_event` 约束。
-`ck_harness_attachment_links_file` 约束要求 `status='materialized'` 时
-`file_id` 非空，其他状态为空。
-其 manifest scope MUST 为 `workspace`，不能从 `file_id` 伪造 workspace 关系。
-授权链由 harness event 所有者与导入者共同承载。
+- `harness_attachment_links` 以 `workspace_id + harness_event_id` 为父子范围。
+- `workspace_id`、`harness_event_id` 均 NOT NULL，分别受 `fk_harness_attachment_links_workspace` 与 `fk_harness_attachment_links_event` 约束。
+- `ck_harness_attachment_links_file` 要求 `status='materialized'` 时 `file_id` 非空，其他状态为空。
+- 其 manifest scope MUST 为 `workspace`；不得从 `file_id` 伪造 workspace 关系。
+- 授权链由 harness event 所有者与导入者共同承载。
 
 Session fork MUST 复制 binding，不复制 blob 字节。
 同一 file 的重复字节只在物理层去重；逻辑绑定各自保留来源与顺序。
@@ -210,13 +206,11 @@ orphan sweep，并保留 `blob_objects` 元数据；不能把离线误判成可�
 每个 XH 实例使用独立 PostgreSQL cluster 与独立物理 blob root，不共享可写 blob store。
 本契约不增加 `instance_id` schema 列；实例边界由实例数据库与 dataRoot 共同承载。
 
-未配置 `quotaBytes` 时，CP 使用默认每实例配额
-（`FileStorageConfiguration.DEFAULT_INSTANCE_QUOTA_BYTES`）；配额按实例独立计算，
-不跨实例合并。
-GC、orphan sweep 与 quarantine 只扫描当前实例 root。
-备份、恢复与卸载 MUST 按实例执行，不得把两个实例的 blob root 合并成一份备份。
-备份 manifest MUST 记录每个 `rootId` 与相对路径映射；恢复可映射新盘符/新目录，
-但 `rootId` 不改变。任一 root 离线时备份 MUST 失败或明确标记不完整。
+- 未配置 `quotaBytes` 时，CP 使用默认每实例配额 `FileStorageConfiguration.DEFAULT_INSTANCE_QUOTA_BYTES`；配额按实例独立计算，不跨实例合并。
+- GC、orphan sweep 与 quarantine 只扫描当前实例 root。
+- 备份、恢复与卸载 MUST 按实例执行，不得把两个实例的 blob root 合并成一份备份。
+- 备份 manifest MUST 记录每个 `rootId` 与相对路径映射；恢复可映射新盘符/新目录，但 `rootId` 不改变。
+- 任一 root 离线时备份 MUST 失败或明确标记不完整。
 
 ### 4.9 备份与恢复
 
@@ -256,24 +250,24 @@ SHA-256。重复恢复 MUST 幂等，不得因已有同内容对象而产生第�
 - 公共上传入口 MUST 在 domain service 内创建绑定，不创建无业务绑定的孤儿文件。
 - 所有文件写入、下载、删除与 GC 必须可审计；审计不记录正文或绝对路径。
 
-本阶段只在 CP service 层声明权限边界。
-`files`、`message_attachments`、`session_draft_files` 的 RLS 尚未启用；
+当前只在 CP service 层声明权限边界。
+`files`、`message_attachments`、`session_draft_files` 未启用 RLS；
 `harness_attachment_links` 已启用并 force workspace RLS（policy
 `harness_attachment_links_workspace_isolation`）。
-不得把本阶段实现声明为表级隔离完成。
+不得把当前实现声明为表级隔离完成。
 
-## 6. 当前实现与后续
+## 6. 实现边界
 
-已实现：
+当前能力：
 
 - `blob_objects`、`files` 与三张 typed binding 的 PostgreSQL schema；
 - local backend 的 streaming、SHA-256、fsync、原子 move、去重、配额、路径约束与 GC sweep；
 - 同一实例多 local root：`BlobStoreRegistry` / `FileStorageRouter`、`storage_root_id`、
-  `uq_blob_objects_root_key`、旧行回填 `default`、default 优先与容量 fallback；
+  `uq_blob_objects_root_key`、`default` 优先与容量 fallback；
 - 离线 root fail closed、逐 root GC、引用保护、复制校验后更新元数据的显式迁移；
 - 多 root 备份清单与恢复入口：`rootId` + 相对 `storageKey`、逐对象 SHA-256 校验、
   离线失败、目标配额预检与新目录映射；
-- 聊天附件上传改走 `session_draft_files`，消息提交改走 `message_attachments`；
+- 聊天附件上传使用 `session_draft_files`，消息提交使用 `message_attachments`；
 - Session fork 复制逻辑文件与 binding，共享同一个物理 blob；
 - `/api/v1/files/{fileId}` 从 blob 流式提供，保留单段 Range、ETag、MIME、
   Content-Disposition、nosniff 与 sandbox CSP；
@@ -283,24 +277,13 @@ SHA-256。重复恢复 MUST 幂等，不得因已有同内容对象而产生第�
 - packaged launcher 把 `instance.json.storageRoots[]` 投影为 `XIHE_BLOB_STORAGE_ROOTS`；
 - harness 历史浏览 UI、Agent `harness_history_search` / `harness_history_read`
   工具面与附件 `fileId` 读取入口；
-- 基线 schema 中不存在 `legacy_chat_attachment_files`；
 - 数据库失败孤儿、软删除、GC、实例 root 隔离的定向用例。
 
-尚未实现 / 未验收：
+当前边界：
 
-- `files` / `message_attachments` / `session_draft_files` 表的 workspace RLS；
-  `harness_attachment_links` 已启用并 force workspace RLS。
-- 文件写入、下载、删除与 GC 的持久审计接线；当前 CP files 包没有 AuditLogger 调用。
-- 主动内容防护只强制 SVG attachment；其他 HTML 系 MIME 仍 inline，但所有下载响应
-  已带 `X-Content-Type-Options: nosniff` 与
-  `Content-Security-Policy: default-src 'none'; sandbox`。
-  主动内容 MIME 清单化与 HTML 系负例仍 `UNVERIFIED`。
-- `storageRoots[]` 的临时目录与 Runtime 工作区排除尚未在 launcher/CP 完整执行；
-  当前只显式拒绝安装目录、共享 runtime cache、其他实例 root 与相互重叠 root。
-- WebUI 仍不能原地编辑现有 root 的 `kind` / `quotaBytes` / `priority` / `enabled`；
-  新增 root 由 launcher 填默认值。typed patch 当前写面只覆盖 `rootId` / `path`。
-- harness importer 的真导入链、DSH 真实样本/高级视图与首次空态多 adapter 选择仍未验收；OpenAPI/generated 由单窗口合并。
-- 跨实例 fileId 负例（B 用 A 的 fileId 读取）仍 `UNVERIFIED`；A/B workspace 互读 404、五服务、CORS 与同 instanceId backup/restore 已覆盖。
-- manager 侧 backup-v1 / DB restore 已由 packaged A/B 读数覆盖；
-  跨版本、跨实例恢复按本契约拒绝，后续升级迁移不在本契约范围。
+- `files` / `message_attachments` / `session_draft_files` 只有 CP 应用层过滤，未启用 RLS；`harness_attachment_links` 已 ENABLE/FORCE workspace RLS。
+- CP files 包没有持久审计接线；审计要求见 §5。
+- 主动内容只强制 SVG 下载；其他 HTML 系 MIME 仍 inline，但下载响应带 `X-Content-Type-Options: nosniff` 与 `Content-Security-Policy: default-src 'none'; sandbox`。
+- `storageRoots[]` 的临时目录与 Runtime 工作区排除未在 CP 全量强制；配置校验拒绝相互重叠的 root。
+- WebUI 只能新增/删除非 default root；typed patch 只覆盖 `rootId` / `path`，不能原地编辑 `kind` / `quotaBytes` / `priority` / `enabled`。
 

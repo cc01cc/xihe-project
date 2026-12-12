@@ -4,8 +4,7 @@
 > 实现状态：`partial`  
 > Profile：`protocol`  
 > Owner：CP Session owner  
-> 消费者：CP Session/Chat API、UI、Context projection 读模型、Agent Context  
-> 更新日期：2026-09-29
+> 消费者：CP Session/Chat API、UI、Context projection 读模型、Agent Context
 
 ## 范围
 
@@ -42,14 +41,15 @@ Child 通过现有 `session.forked` Session/global root event 接收生成的 an
 }
 ```
 
-- Event row retains the 0410 Session/global envelope: `branch_id=NULL`, `correlation_id=NULL`; its child-assigned Session sequence is the child compaction cursor.
+- Event row retains the Session/global envelope: `branch_id=NULL`, `correlation_id=NULL`; its child-assigned Session sequence is the child compaction cursor.
 - `messages` is the CP read model visible on the requested source branch through the terminal anchor cursor. It is required whether or not a summary exists. `summary` and `summaryHash` appear together only when the anchor-bounded read model has SUM state. `contextEpoch` is always new and child-owned.
 - Source Session and anchor message IDs are lineage only. Do not copy source sequence/cursor, branch ID, source Run/correlation, usage/provider accounting, runtime state, parent L1, or audit/execution rows into child context. L1/environment context is rebuilt for the child by the existing pre-run refresh.
 - Source branch filtering and anchor sequence cutoff apply before selecting messages or summary. A later compaction after the anchor cannot enter the seed. CP and Agent apply the event to equivalent `messages`/SUM read models; later child compaction uses the child event sequence as `up_to_sequence`.
 
 ## Copy and Publication
 
-- Copy source path messages through anchor; copy attachment bytes into the child Session namespace and create independent File rows/IDs/URLs. Child `Message.run_id` may retain a source Run UUID only as internal lineage while that Run exists; Session deletion explicitly sets such child references to NULL, and Message API/UI only exposes Run status when the Run belongs to the same Message Session.
+- Copy source path messages through anchor; copy attachment bytes into the child Session namespace and create independent File rows/IDs/URLs.
+- Child `Message.run_id` may retain a source Run UUID only as internal lineage while that Run exists; Session deletion explicitly sets such child references to NULL, and Message API/UI only exposes Run status when the Run belongs to the same Message Session.
 - Do not copy ChatRun, operation, ledger, tool audit or runtime execution events. The existing child `session.forked` seed is the only new root event for projected conversation memory.
 - The child is externally visible only after the final database transaction commits its Session, root branch, permission snapshot, provenance, messages, File rows, seed event and `completed` fork-request state together.
 - Fork and every physical attachment-delete path use per-File row locks in stable File-ID order. Fork does not hold a source Session lock through byte copying. Cleanup uses strict namespace deletion and verifies absence; best-effort log-and-continue deletion is not sufficient for fork recovery.
@@ -58,7 +58,10 @@ Child 通过现有 `session.forked` Session/global root event 接收生成的 an
 
 - `Idempotency-Key` is required and limited to 128 characters; missing/blank returns `400 IDEMPOTENCY_KEY_REQUIRED`, malformed branch/anchor fields return `400 INVALID_REQUEST`.
 - Same source Session + same `Idempotency-Key` identifies one logical fork request. Store a canonical request hash over source branch, anchor message and effective options. Same key/hash replays the same child; same key/different hash returns `409 IDEMPOTENCY_KEY_CONFLICT` with no side effects.
-- `session_fork_requests` is the sole durable idempotency/recovery record: child Session UUID primary key, source Session UUID, key, canonical hash, state (`copying`, `cleanup_pending`, `retryable`, `completed`), relative child cleanup namespace, timestamps and optional sanitized error code. Add a unique constraint on `(source_session_id,idempotency_key)`. It has no cascading FK to source or child Session; pending rows never expire.
+- `session_fork_requests` is the sole durable idempotency/recovery record.
+  Columns: child Session UUID primary key, source Session UUID, key, canonical hash, state (`copying`, `cleanup_pending`, `retryable`, `completed`), relative child cleanup namespace, timestamps and optional sanitized error code.
+- Unique constraint on `(source_session_id,idempotency_key)`.
+- No cascading FK to source or child Session; pending rows never expire.
 - Commit the `copying` request row before the first filesystem write. The request-row lock serializes same-key work; a concurrent duplicate that cannot acquire the row receives retryable `409 IDEMPOTENCY_REQUEST_IN_PROGRESS` without a child identifier.
 - The final transaction publishes all child database rows and `completed` state atomically. On failure, rollback child rows and strictly clean the reserved child namespace. Verified cleanup changes state to `retryable`; failed cleanup persists `cleanup_pending`, keeps the child unavailable, and returns retryable `503 FORK_CLEANUP_PENDING` without a child identifier.
 - A startup/periodic recovery scan uses the same request table and `FOR UPDATE SKIP LOCKED` to clean abandoned `copying` or `cleanup_pending` namespaces. It only cleans and verifies absence; it never automatically replays the fork. A same-key/hash retry after cleanup reuses the reserved child Session UUID; a completed request returns the same child.
