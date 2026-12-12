@@ -6,7 +6,7 @@ sidebar_group: "开发指南"
 sidebar_order: 41
 status: active
 created: 2026-11-24
-updated: 2026-12-12
+updated: 2026-12-13
 doc_type: standard
 ---
 
@@ -27,18 +27,21 @@ doc_type: standard
 
 ## 2. 文件长度门
 
-长度门按文件类型分档。
+长度门按语言用各自的成熟工具，不再有一个跨语言自建引擎。四格口径一致：
+源文件 ≤ 500 行，测试文件 ≤ 800 行；存量登记进基线，只许变小。
 
-| 文件类型 | warn | error | 执行者 |
-|---|---:|---:|---|
-| 产品 `.vue` / `.ts` | 400 行 | 500 行 | `check-file-size.mjs` |
-| 测试 spec | 600 行 | 800 行 | 同上 |
-| 共享判定引擎 | — | — | `scripts/file-size-shared.mjs` |
+| 语言 | 执行者 | 产品 / 测试 | 语义 |
+|---|---|---|---|
+| TS / Vue | oxlint `max-lines` | 500 / 800 | 绝对阈值（`overrides` 放宽测试目录） |
+| Java | checkstyle `FileLength` | 500 / 800 | 绝对阈值 + per-file `baseline:` 抑制 |
+| Python | pylint `too-many-lines` | 500 | 绝对阈值（只启用这一条，其余 `disable=all`） |
+| Rust | `check-rust-length.mts`（rust-code-analysis） | 500 / 800 | 绝对阈值 + 基线只许变小 |
 
-- 超限文件登记在 per-file 基线，基线只减不增。
-- 新代码超出 error 线直接判红；拆分文件后同批删除对应基线条目。
-- 单文件超过 32 KiB 或 400 行要拆册或拆文件。
-- 函数级长度不归本门：CP 走 checkstyle，Runtime 走 clippy，Agent 走 ruff。
+- 行数 = 源码总行数（含空行与注释）；Rust 取解析树根节点的 `end_line`。
+- 函数级长度各归其主：Rust `clippy::too_many_lines`、Python `C901`/`PLR0915`、Java `MethodLength`；TS / Vue 无函数级规则。
+- Rust 依赖工具 `rust-code-analysis-cli`（`cargo install rust-code-analysis-cli --locked`），`mise [tools]` 已钉 `cargo:rust-code-analysis-cli = "0.0.25"`。
+- 基线只由各门的 `--write-baseline` 生成或收紧，禁止手改，也禁止借收账吸收新增长。
+- 原 xhkit 的 `file-size-shared.mts` 家族（2026-12 删除）不恢复；跨语言口径以本表为准。
 
 ## 3. lint 豁免与棘轮
 

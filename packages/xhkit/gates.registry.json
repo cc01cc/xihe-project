@@ -47,11 +47,11 @@
         ]
       },
       "mode": "enforce",
-      "command": "uv run ruff check && uv run mypy src/ && node ../../packages/xhkit/src/gates/file-size-shared.mts --config ../../packages/xhkit/src/gates/length-gates.config.json --profile agent",
+      "command": "uv run ruff check && uv run mypy src/ && uv run pylint src",
       "commands": [
         "uv run ruff check",
         "uv run mypy src/",
-        "node ../../packages/xhkit/src/gates/file-size-shared.mts --config ../../packages/xhkit/src/gates/length-gates.config.json --profile agent"
+        "uv run pylint src"
       ]
     },
     {
@@ -86,11 +86,11 @@
         ]
       },
       "mode": "enforce",
-      "command": "node ../../packages/xhkit/src/gates/cargo-run.mts fmt --check && node ../../packages/xhkit/src/gates/cargo-run.mts clippy --all-targets -- -D warnings && node ../../packages/xhkit/src/gates/file-size-shared.mts --config ../../packages/xhkit/src/gates/length-gates.config.json --profile runtime",
+      "command": "node ../../packages/xhkit/src/gates/cargo-run.mts fmt --check && node ../../packages/xhkit/src/gates/cargo-run.mts clippy --all-targets -- -D warnings && node ../../packages/xhkit/src/gates/check-rust-length.mts",
       "commands": [
         "node ../../packages/xhkit/src/gates/cargo-run.mts fmt --check",
         "node ../../packages/xhkit/src/gates/cargo-run.mts clippy --all-targets -- -D warnings",
-        "node ../../packages/xhkit/src/gates/file-size-shared.mts --config ../../packages/xhkit/src/gates/length-gates.config.json --profile runtime"
+        "node ../../packages/xhkit/src/gates/check-rust-length.mts"
       ]
     },
     {

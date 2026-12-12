@@ -151,3 +151,8 @@ packages/.tmp-ignore
 !packages/control-plane-moonbit/conformance/results/raw/**/*.json
 packages/control-plane-go/conformance/results/raw/**/*.jsonl
 packages/control-plane-moonbit/conformance/results/raw/**/*.jsonl
+
+# rust-code-analysis 的每源文件指标转储：命令不带 -o 时会写在源文件旁边
+# （foo.rs → foo.rs.json）。门 packages/xhkit/src/gates/check-rust-length.mts 自带临时目录，
+# 正常跑不会产生；这里是防手滑的双保险。
+**/src/**/*.rs.json
