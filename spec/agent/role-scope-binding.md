@@ -9,7 +9,9 @@
 
 ## 范围与非目标
 
-本文只定义 Agent 如何接收、传播和消费 Security 计算结果。principal、role、scope、resource、action、authorization decision 的 canonical 正文归 `spec/security/`；Agent 不复制这些模型。
+本文只定义 Agent 如何接收、传播和消费 Security 计算结果。
+
+principal、role、scope、resource、action、authorization decision 的 canonical 正文归 `spec/security/`；Agent 不复制这些模型。
 
 独立 Agent principal、Workspace binding 与 grant 模型由各自的 security SPEC 定义；账户、成员扩展与凭据模型按各自范围处理。本文不把 `Session.user_id` 当作 Agent principal，也不将 Agent-specific metadata 提升为授权来源。
 
@@ -39,18 +41,24 @@ Agent 调用 CP 工具时，CP 从 durable parent Run/ToolCall 重新解析授�
 
 此映射不是要求 CP→Agent 携带 principal/role/scope 等 authority-bearing 字段。
 
-公开 Chat 不接受客户端 `agentPrincipalId`；CP admission 按显式 `toParticipantIds`（或正文 `@`）与会话 default TO 集合解析本 run 回应者，并落 `chat_runs.agent_principal_id`；没有默认 TO 时不按角色回落。
+公开 Chat 不接受客户端 `agentPrincipalId`。
+
+CP admission 按显式 `toParticipantIds`（或正文 `@`）与会话 default TO 集合解析本 run 回应者，并落 `chat_runs.agent_principal_id`。
+
+没有默认 TO 时不按角色回落。
 
 Agent 内部请求必须通过 Run/ToolCall 关联由 CP 反查身份。
 
 ## 规范条款
 
-1. Agent MUST NOT 因“代表 User”或“属于子代理”获得隐式授权。
-2. Agent MUST NOT 从工具名、Workspace 路径或模型输出推导 role/scope。
-3. Agent MUST 保持 CP 下发的 Session/Run 关联键不变；工具调用由 CP 按 durable Run/ToolCall 重新解析 principal、Workspace 和 grant。Agent MUST NOT 把关联键改造成授权证明或向下游复制一份独立授权决定。
-4. 一个 ChatRun MUST 只有一个 effective Workspace；跨 Workspace 使用必须创建独立 Session/Worker。
-5. Security authorization、Runtime capability policy、operation approval 和 audit MUST 保持四个可区分的决策来源。
-6. 授权撤销、scope 过期、capability 不支持或 approval 过期时，Agent MUST fail-closed，不得退回到 User-only 或默认 Workspace。
+- Agent 不因“代表 User”或“属于子代理”获得隐式授权。
+- Agent 不从工具名、Workspace 路径或模型输出推导 role / scope。
+- Agent 保持 CP 下发的 Session / Run 关联键不变。
+- 工具调用由 CP 按 durable Run / ToolCall 重新解析 principal、Workspace 和 grant。
+- Agent 不得把关联键改造成授权证明，也不得向下游复制一份独立授权决定。
+- 一个 ChatRun 只有一个 effective Workspace；跨 Workspace 使用必须创建独立 Session / Worker。
+- Security authorization、Runtime capability policy、operation approval 与 audit 必须保持四个可区分的决策来源。
+- 授权撤销、scope 过期、capability 不支持或 approval 过期时，Agent 必须 fail-closed，不得退回 User-only 或默认 Workspace。
 
 ## 边界图
 
