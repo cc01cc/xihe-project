@@ -1,29 +1,23 @@
 """LangGraph-based AgentRunner implementation."""
 
 import asyncio
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
-from langchain.agents.middleware import InputAgentState
-from langchain_core.messages import (
-    AnyMessage,
-)
 from langchain_core.tools import BaseTool
-from langgraph.types import Command
 from loguru import logger
 
 from xihe_agent import event_keys as event_key
 from xihe_agent.adapters.approval_tool import APPROVAL_EVENT_SINK_KEY, ApprovalTerminalError
 from xihe_agent.adapters.sse_adapter import LangGraphEventAdapter
 from xihe_agent.adapters.user_question_tool import USER_QUESTION_EVENT_SINK_KEY
-from xihe_agent.agent_runner.conditional_faces import attach_conditional_faces, detach_conditional_faces
+from xihe_agent.agent_runner.conditional_faces import attach_conditional_faces
 from xihe_agent.agent_runner.credential_handoff import RunScopedCredentialHandoff
 from xihe_agent.agent_runner.graph_builder import build_react_graph
-from xihe_agent.agent_runner.guidance import GuidanceInjectionModel
 from xihe_agent.agent_runner.langgraph_support import (
-    DEFAULT_PRUNE_WINDOW_CHARS,
+    DEFAULT_PRUNE_WINDOW_CHARS,  # noqa: F401  re-export
     KEEP_RECENT_TAIL,  # noqa: F401  re-export
     MASK_PLACEHOLDER,  # noqa: F401  re-export
     MISSING_TOOL_RESULT_CONTENT,  # noqa: F401  re-export
@@ -31,60 +25,59 @@ from xihe_agent.agent_runner.langgraph_support import (
     LangGraphRunnerSupport,
     PruneResult,  # noqa: F401  re-export
     PruneTombstone,  # noqa: F401  re-export
-    _align_truncation_start,
+    _align_truncation_start,  # noqa: F401  re-export
     _attach_terminal_truncation,
     _content_head_tail,  # noqa: F401  re-export
     _langchain_tool_status,  # noqa: F401  re-export
     _mask_history_tool_results,  # noqa: F401  re-export
     _render_env_block,  # noqa: F401  re-export
-    prune_history_tool_results,
-    to_langchain_messages,
+    prune_history_tool_results,  # noqa: F401  re-export
+    to_langchain_messages,  # noqa: F401  re-export
+)
+from xihe_agent.agent_runner.runner_budget import _budget_charge, _exceeded_budget_dimension
+from xihe_agent.agent_runner.runner_outcome import (
+    budget_terminal_events,
+    error_event_for_api_request,
+    error_event_for_approval,
+    error_event_for_exception,
+    finish_after_barrier,
+    persist_assistant_reply,
+    release_run_bindings,
+    should_persist_assistant_reply,
+)
+from xihe_agent.agent_runner.runner_setup import (
+    ASSEMBLY_FUSE_LIMIT,  # noqa: F401  re-export
+    _to_langchain_messages,  # noqa: F401  re-export
+    assemble_history,
+    build_stream_plan,
+    prepare_model_and_tools,
+    resolve_run_mode,
 )
 from xihe_agent.agent_runner.spawn_join import (
-    SPAWN_BARRIER_NODE_NAME,
+    SPAWN_BARRIER_NODE_NAME,  # noqa: F401  re-export
     SPAWN_TOOL_NAME,
     SpawnJoinBarrier,
-    SpawnJoinError,
-    _checkpoint_unavailable,
-    plan_child_result_messages,
-    validate_child_results,
+    SpawnJoinError,  # noqa: F401  re-export
+    _checkpoint_unavailable,  # noqa: F401  re-export
+    plan_child_result_messages,  # noqa: F401  re-export
+    validate_child_results,  # noqa: F401  re-export
 )
 from xihe_agent.agent_runner.tool_adapter import (
-    EVENT_STORE_FAILURES_KEY,
+    EVENT_STORE_FAILURES_KEY,  # noqa: F401  re-export
     LCToolAdapter,
     _raise_if_event_store_failed,
-    _record_event_store_failure,
-    _run_correlation,
+    _record_event_store_failure,  # noqa: F401  re-export
+    _run_correlation,  # noqa: F401  re-export
 )
-from xihe_agent.context.compaction import render_fact_stub
 from xihe_agent.context.loop_detection import LOOP_WINDOW_KEY, NO_PROGRESS_SIGNAL_KEY, LoopObservationWindow
 from xihe_agent.interfaces.agent_runner import AgentEvent, AgentRunner, RunBudget, RunnerConfig
 from xihe_agent.interfaces.context import AgentContext
-from xihe_agent.interfaces.event import Event
 from xihe_agent.interfaces.event_adapter import EventAdapter
 from xihe_agent.interfaces.event_store import EventStore
 from xihe_agent.interfaces.message import Message, TextMessage
 from xihe_agent.interfaces.tool import BaseAgentTool
 from xihe_agent.interfaces.usage import RunUsage
 from xihe_agent.llm.api_request import ApiRequestError
-from xihe_agent.llm.error_classification import CONTEXT_OVERFLOW, classify_provider_exception
-
-# The runner uses the shared history mapper under its own private alias; this is
-# the only production caller.
-_to_langchain_messages = to_langchain_messages
-
-# Assembly-layer fuse only; prune is the real governance. Truncation must never
-# orphan a tool result: when the window start lands on a tool message, walk back
-# so the preceding call stays paired, and the graph never assembles an unbounded
-# list. `inbound_limits.truncate_for_run` (called by `api/chat.py` before the
-# runner) is the governance cap: count plus bytes over the whole inbound history,
-# newest kept, warned and reported on the terminal payload. The fuse is
-# intentionally tighter (20) and therefore binds the runner's own history first;
-# the inbound cap still binds what the process materialised and what
-# `native_history(...)` puts in the provider body. Order: prune, inbound cap,
-# this fuse, token budget. If the fuse ever becomes redundant, retire it here
-# rather than lowering the governance cap.
-ASSEMBLY_FUSE_LIMIT = 20
 
 
 class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
@@ -111,51 +104,8 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
         config: RunnerConfig,
     ) -> AsyncIterator[AgentEvent]:
         context = config.context or AgentContext.empty(aggregate_id=str(uuid4()))
-        # The prompt is assembled only from the branch CP gave this run: a
-        # config/context branch mismatch fails closed instead of silently building
-        # a prompt from a different path.
-        config_branch = (getattr(config, "branch_id", "") or "").strip()
-        context_branch = (context.branch_id or "").strip()
-        if config_branch and context_branch and config_branch != context_branch:
-            raise RuntimeError(
-                f"runner branch {config_branch} does not match the CP-given context branch {context_branch}"
-            )
         continuation = config.continuation
-        continuation_mode: str | None = None
-        child_results: list[dict[str, Any]] | None = None
-        if continuation is not None:
-            if not isinstance(continuation, dict):
-                raise RuntimeError("continuation metadata is invalid")
-            continuation_mode = continuation.get("mode")
-            if continuation_mode not in {"resume_pending", "append_user_turn"}:
-                raise RuntimeError("continuation mode is invalid")
-            saver = config.checkpoint_saver
-            preflight = getattr(saver, "preflight_completed_tool_calls", None)
-            if not callable(preflight):
-                raise RuntimeError("continuation checkpoint preflight is unavailable")
-            trace = getattr(saver, "trace_metadata", {})
-            if (
-                getattr(saver, "thread_id", None) != continuation.get("threadId")
-                or getattr(saver, "lineage_id", None) != continuation.get("lineageId")
-                or not isinstance(trace, dict)
-                or trace.get("sourceRunId") != continuation.get("sourceRunId")
-                or trace.get("branchId") != continuation.get("branchId")
-            ):
-                raise RuntimeError("continuation checkpoint lineage does not match CP admission")
-            await preflight(
-                checkpoint_id=continuation.get("checkpointId"),
-                completed_tool_call_ids=continuation.get("completedToolCallIds", []),
-                event_sequence=continuation.get("eventSequence"),
-            )
-            if continuation_mode == "resume_pending" and config.admitted_prompt is not None:
-                raise RuntimeError("resume_pending cannot append a user prompt")
-            if continuation_mode == "append_user_turn" and not config.admitted_prompt:
-                raise RuntimeError("append_user_turn requires one admitted user prompt")
-            if continuation_mode == "resume_pending" and continuation is not None and "childResults" in continuation:
-                try:
-                    child_results = validate_child_results(continuation.get("childResults"))
-                except SpawnJoinError as exc:
-                    raise RuntimeError("continuation childResults are invalid") from exc
+        continuation_mode, child_results = await resolve_run_mode(config, context, continuation)
         prompt_events = (
             [TextMessage(role="human", content=config.admitted_prompt)]
             if config.admitted_prompt is not None
@@ -215,85 +165,27 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
         context.metadata[LOOP_WINDOW_KEY] = LoopObservationWindow(config.loop, config.loop_exempt_tools)
 
         credential_handoff = RunScopedCredentialHandoff()
-        model = self._model_factory(config.model)
-        # Wrap the model with Guidance pre-injection when a consumer is wired (chat
-        # dispatch with a runId). The wrapper's invocation moment IS the consumption
-        # point: the previous tool batch fully resolved and this planning step has
-        # not produced anything yet.
-        if config.guidance is not None:
-            model = GuidanceInjectionModel(consumer=config.guidance, inner=model)
-        handoff_setter = getattr(model, "set_credential_handoff", None)
-        if callable(handoff_setter):
-            handoff_setter(credential_handoff)
-        tools = [self._adapt_tool(t, context, credential_handoff) for t in run_tool_faces]
-        # Observable on purpose: when the model reports "I have no tools", this line
-        # is the only reading that separates "tools never entered the table" from
-        # "tools entered but the model did not call them" — the two fixes are
-        # opposite.
-        logger.info(
-            "[LIFECYCLE] service=agent event=run_tool_table runId={} count={} names={}",
-            context.metadata.get("runId"),
-            len(run_tool_faces),
-            ",".join(sorted(t.spec.name for t in run_tool_faces)),
+        model, tools = prepare_model_and_tools(
+            runner=self,
+            config=config,
+            context=context,
+            credential_handoff=credential_handoff,
+            run_tool_faces=run_tool_faces,
         )
-
-        # The projection snapshot is the canonical conversation history (CP already
-        # applied compaction). The caller's `messages` list carries only the current
-        # turn's prompt; historical turns come from the snapshot so multi-turn
-        # context reaches the LLM.
-        history: Sequence[Message] = [] if config.template_context else list(context.messages)
-        # Assembly fuse only; the rule is to never orphan a tool result. The inbound
-        # cap in api/chat.py is the governance layer, while this fuse is the binding
-        # limit for the runner's own history (see the constant's comment).
-        if len(history) > ASSEMBLY_FUSE_LIMIT:
-            fuse_start = _align_truncation_start(history, ASSEMBLY_FUSE_LIMIT)
-            logger.debug(
-                "event=agent_history_fuse_applied kept={} dropped={} limit={}",
-                len(history) - fuse_start,
-                fuse_start,
-                ASSEMBLY_FUSE_LIMIT,
-            )
-            history = history[fuse_start:]
-        # Prune is the real shrinkage; tombstones are written as durable facts so a
-        # replay cannot resurrect pruned content. `contextCompaction=off` is a real
-        # rollback switch, so the assembly-fuse prune obeys it too. Both `budget` and
-        # `overflow` prune here: ASSEMBLY_FUSE_LIMIT already bounded this list, so the
-        # token trigger lives at the production truncation point in api/chat.py.
-        prune_result = None
-        if getattr(config, "compaction_mode", "overflow") != "off":
-            prune_result = prune_history_tool_results(
-                history,
-                prune_window_chars=getattr(config, "prune_window_chars", DEFAULT_PRUNE_WINDOW_CHARS),
-                fact_stub=render_fact_stub,
-            )
-            history = prune_result.messages
-        if prune_result is not None and prune_result.tombstones:
-            await self._append_prune_event(context, prune_result.tombstones)
-        assembled = list(messages) if config.template_context else [*history, *messages]
-
-        system_messages = [] if config.template_context else self._build_system_messages(config, context)
-        langchain_messages: list[AnyMessage | dict[str, Any]] = [*system_messages]
-        langchain_messages.extend(_to_langchain_messages(assembled))
+        langchain_messages = await assemble_history(
+            runner=self, config=config, context=context, messages=messages
+        )
 
         # The chat runner builds its graph through `graph_builder`, the single owner
         # of `create_react_agent`; no name or system_prompt is passed so graph
-        # behavior stays unchanged.
+        # behavior stays unchanged. The call stays in this module on purpose: the
+        # test lanes substitute `build_react_graph` here.
         agent = build_react_graph(
             model,
             tools,
             checkpointer=config.checkpoint_saver,
             middleware=[SpawnJoinBarrier(config.checkpoint_saver)] if spawn_barrier else None,
         )
-
-        inputs: InputAgentState | Command | None = {"messages": langchain_messages}
-        if continuation_mode == "resume_pending":
-            inputs = None
-        seen_tool_ids: set[str] = set()
-        cancel_event = config.cancel_event
-        cancelled = False
-        suspended = False
-        failed = False
-        assistant_parts: list[str] = []
 
         # Cumulative budget (CP-resolved; 0 = dimension off).
         budget = config.budget or RunBudget()
@@ -302,57 +194,21 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
         paused_seconds = 0.0
         pause_started_at: datetime | None = None
         budget_started_at = datetime.now(UTC)
-        # Keep our budget ahead of the framework's implicit super-step ceiling
-        # (default 25 super-steps, roughly 12 LLM calls), so exhaustion converges to
-        # a CP terminal instead of a GraphRecursionError.
-        stream_config: dict[str, Any] = {}
-        if budget.max_turns > 0:
-            stream_config["recursion_limit"] = 2 * budget.max_turns + 4
-        if config.checkpoint_saver is not None:
-            thread_id = getattr(config.checkpoint_saver, "thread_id", None)
-            if not isinstance(thread_id, str) or not thread_id:
-                raise RuntimeError("checkpoint saver thread is unavailable")
-            stream_config["configurable"] = {
-                "thread_id": thread_id,
-                "checkpoint_ns": "",
-            }
-        if continuation is not None:
-            thread_id = getattr(config.checkpoint_saver, "thread_id", None)
-            if not isinstance(thread_id, str) or thread_id != continuation.get("threadId"):
-                raise RuntimeError("continuation checkpoint thread does not match the CP lineage")
-            stream_config["configurable"]["checkpoint_id"] = continuation.get("checkpointId")
-
-        if continuation_mode == "resume_pending":
-            if continuation is None:
-                raise RuntimeError("continuation metadata is unavailable")
-            if agent is None:
-                raise RuntimeError("failed to build the LangGraph agent graph")
-            snapshot_config = {
-                "configurable": {
-                    "thread_id": stream_config["configurable"]["thread_id"],
-                    "checkpoint_ns": "",
-                    "checkpoint_id": continuation.get("checkpointId"),
-                }
-            }
-            snapshot = await agent.aget_state(snapshot_config)
-            if snapshot is None:
-                raise RuntimeError("continuation checkpoint is unavailable")
-            next_nodes = tuple(snapshot.next or ())
-            try:
-                if child_results is not None:
-                    # Only the barrier checkpoint (after tools, before the next model
-                    # call) is a legal resume point; anything else would re-run tools
-                    # or append a stray result after an assistant turn.
-                    if next_nodes != (SPAWN_BARRIER_NODE_NAME,):
-                        raise RuntimeError("spawn join requires a post-tools checkpoint")
-                    # Validate before the graph runs: a malformed set must surface as a
-                    # request-level failure, not an error frame mid-stream.
-                    plan_child_result_messages(list((snapshot.values or {}).get("messages") or []), child_results)
-                    inputs = Command(resume={"childResults": child_results})
-                elif next_nodes == (SPAWN_BARRIER_NODE_NAME,):
-                    raise RuntimeError("spawn join continuation requires childResults")
-            except SpawnJoinError as exc:
-                raise RuntimeError("spawn join childResults do not match the checkpoint") from exc
+        inputs, stream_config = await build_stream_plan(
+            agent=agent,
+            config=config,
+            budget=budget,
+            langchain_messages=langchain_messages,
+            continuation=continuation,
+            continuation_mode=continuation_mode,
+            child_results=child_results,
+        )
+        seen_tool_ids: set[str] = set()
+        cancel_event = config.cancel_event
+        cancelled = False
+        suspended = False
+        failed = False
+        assistant_parts: list[str] = []
 
         # One pass: the spawn barrier pauses inside the graph (before the next model call);
         # there is no runner-side re-entry to a static breakpoint.
@@ -494,111 +350,30 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
                     if aclose is not None:
                         await aclose()
 
-                if (
-                    not spawn_barrier
-                    or cancelled
-                    or failed
-                    or budget_dimension
-                    or context.metadata.get(NO_PROGRESS_SIGNAL_KEY)
-                ):
-                    if done_event is not None:
-                        yield done_event
-                    break
-                latest_config = {
-                    "configurable": {
-                        "thread_id": stream_config["configurable"]["thread_id"],
-                        "checkpoint_ns": "",
-                    }
-                }
-                if _checkpoint_unavailable(config.checkpoint_saver):
-                    # The saver refused a checkpoint write for this run (a tool result or
-                    # channel has no checkpoint-safe projection), so the store still holds
-                    # the pre-run checkpoint. Reading it would report next=("model",) and
-                    # turn a normally finished run into a false "parked mid-graph" failure
-                    # (real run c14fb4d1 after tool_search). Without durable checkpoints the
-                    # barrier already fails closed on a real spawn, so a finished stream is
-                    # the whole truth this run can have.
-                    logger.info(
-                        "LangGraph run finished without durable checkpoints: runId={} reason=unsafe_state_seen",
-                        context.metadata.get("runId"),
-                    )
-                    if done_event is not None:
-                        yield done_event
-                    break
-                snapshot = await agent.aget_state(latest_config)
-                next_nodes = tuple(snapshot.next or ()) if snapshot is not None else ()
-                if next_nodes == (SPAWN_BARRIER_NODE_NAME,):
-                    suspended = True
-                    logger.info(
-                        "LangGraph run suspended after spawn_agent: runId={}",
-                        context.metadata.get("runId"),
-                    )
-                    break
-                if next_nodes:
-                    # Diagnostic for the end-of-stream state check: the node set alone does not
-                    # say whether the graph is parked mid-tool-batch or on a middleware node.
-                    last_message = ((snapshot.values or {}).get("messages") or [None])[-1]
-                    logger.error(
-                        "LangGraph ended with pending nodes: runId={} next={} lastType={} lastToolCalls={}",
-                        context.metadata.get("runId"),
-                        next_nodes,
-                        type(last_message).__name__ if last_message is not None else None,
-                        len(getattr(last_message, "tool_calls", None) or ()),
-                    )
-                    raise RuntimeError("LangGraph run stopped at an unsupported checkpoint")
+                done_event, still_suspended = await finish_after_barrier(
+                    agent=agent,
+                    config=config,
+                    context=context,
+                    stream_config=stream_config,
+                    done_event=done_event,
+                    spawn_barrier=spawn_barrier,
+                    cancelled=cancelled,
+                    failed=failed,
+                    budget_dimension=budget_dimension,
+                )
+                suspended = suspended or still_suspended
                 if done_event is not None:
                     yield done_event
                 break
         except ApprovalTerminalError as e:
             failed = True
-            # Approval gate terminations (rejected/expired) are structured
-            # terminal outcomes, not stream failures: propagate the code so the
-            # SSE relay can emit error(APPROVAL_REJECTED|APPROVAL_EXPIRED).
-            logger.info("LangGraph stream terminated by approval gate: code={}", e.code)
-            yield AgentEvent(type=event_key.ERROR.key, data={"error": str(e), "code": e.code})
+            yield error_event_for_approval(e)
         except ApiRequestError as e:
             failed = True
-            # opt(exception=True) attaches the `raise ... from` cause chain
-            # (a classified ApiRequestError never includes provider body or
-            # credentials); the code alone cannot distinguish stream truncation
-            # from a pre-send failure.
-            logger.opt(exception=True).warning("API request failed code={}", e.code)
-            context.metadata.pop(EVENT_STORE_FAILURES_KEY, None)
-            # Retryability is part of the classification, not a constant;
-            # CONTEXT_OVERFLOW reaches here as a retryable ApiRequestError.
-            error_data: dict[str, Any] = {"error": e.code, "code": e.terminal_code, "retryable": e.retryable}
-            if e.detail:
-                error_data["detail"] = e.detail
-            yield AgentEvent(type=event_key.ERROR.key, data=error_data)
+            yield error_event_for_api_request(e, context)
         except Exception as e:
             failed = True
-            # The overflow shape is decided by the shared classifier, not by a vendor
-            # exception class. Provider-side overflow must stay a structured terminal
-            # outcome: the CP compaction gate consumes CONTEXT_OVERFLOW as the reactive
-            # trigger and the retry then passes the pre-run gate after compaction.
-            # Without this branch the same provider body would surface as an
-            # uncaught-looking stream failure.
-            overflow = classify_provider_exception(
-                status_code=getattr(e, "status_code", None),
-                message=str(e),
-                error_type=type(e).__name__,
-            )
-            if overflow.code == CONTEXT_OVERFLOW:
-                logger.info("LangGraph stream hit context window overflow: {}", overflow.detail)
-                yield AgentEvent(
-                    type=event_key.ERROR.key,
-                    data={"error": overflow.detail, "code": overflow.code, "retryable": overflow.retryable},
-                )
-            else:
-                # loguru only honours opt(exception=...) or exception=; a plain
-                # exc_info=e never reaches the stacktrace, which would violate the
-                # rule that every catch logs with a stacktrace.
-                logger.opt(exception=e).error("LangGraph stream failed")
-                # This error already surfaces as the terminal outcome, so drop the
-                # failure record and let the post-run check below avoid re-raising a
-                # duplicate of the same failure.
-                context.metadata.pop(EVENT_STORE_FAILURES_KEY, None)
-                yield AgentEvent(type=event_key.ERROR.key, data={"error": str(e)})
+            yield error_event_for_exception(e, context)
         finally:
             credential_handoff.clear()
             # Flush telemetry left over by teardown (for example the sender's aborted
@@ -611,90 +386,35 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
                     yield transport_task.result()
                 while not transport_events.empty():
                     yield transport_events.get_nowait()
-            context.metadata.pop(APPROVAL_EVENT_SINK_KEY, None)
-            context.metadata.pop(USER_QUESTION_EVENT_SINK_KEY, None)
-            detach_conditional_faces(context)
-            context.metadata.pop(LOOP_WINDOW_KEY, None)
+            release_run_bindings(context)
             usage.finish()
-            # Persist the assistant reply into the context event store, so the
-            # UI-facing messages table (CP side) and the event-sourced projection
-            # share one history. Only successful, non-cancelled runs carry a durable
-            # reply; a budget-exhausted or no-progress run is a failure and must not
-            # leave a durable reply that makes it look successful.
             no_progress_signal = str(context.metadata.pop(NO_PROGRESS_SIGNAL_KEY, "") or "")
-            if (
-                not cancelled
-                and not suspended
-                and not failed
-                and not budget_dimension
-                and not no_progress_signal
-                and (assistant_parts or getattr(model, "native_records", None))
-                and self._event_store is not None
+            if should_persist_assistant_reply(
+                cancelled=cancelled,
+                suspended=suspended,
+                failed=failed,
+                budget_dimension=budget_dimension,
+                no_progress_signal=no_progress_signal,
+                assistant_parts=assistant_parts,
+                model=model,
+                event_store=self._event_store,
             ):
-                try:
-                    message: dict[str, Any] = {"role": "ai", "content": "".join(assistant_parts)}
-                    from xihe_agent.adapters.api_chat_model import ApiChatModel, durable_native_carrier
-
-                    if isinstance(model, ApiChatModel):
-                        message.update(durable_native_carrier(model, config.prune_window_chars))
-                    persisted = await self._event_store.append(
-                        Event(
-                            aggregate_id=context.aggregate_id,
-                            sequence=0,
-                            type=event_key.ASSISTANT_RESPONDED.key,
-                            payload={
-                                "message": message,
-                                "runId": context.metadata.get("runId"),
-                            },
-                            created_at=datetime.now(UTC),
-                            correlation_id=_run_correlation(context),
-                        )
-                    )
-                    if isinstance(getattr(persisted, "sequence", None), int):
-                        context.set_latest_sequence(max(context.latest_sequence, persisted.sequence))
-                except ApiRequestError as e:
-                    logger.warning("Native history persistence rejected code={}", e.terminal_code)
-                    error_data = {"error": e.terminal_code, "code": e.terminal_code, "retryable": False}
-                    if e.detail:
-                        error_data["detail"] = e.detail
-                    yield AgentEvent(type=event_key.ERROR.key, data=error_data)
-                except Exception as e:
-                    # A required assistant event: recorded here and converged to a
-                    # failing run by the post-run check below. Raising inside `finally`
-                    # would mask the original outcome and break GeneratorExit cleanup.
-                    logger.error("Failed to append assistant.responded event: {}", e, exc_info=True)
-                    _record_event_store_failure(context, "assistant.responded", e)
-            if budget_dimension:
-                # Converge to a CP `failed` terminal carrying the exhausted dimension —
-                # never a silent stop or a local success.
-                yield AgentEvent(
-                    type=event_key.ERROR.key,
-                    data={
-                        "error": f"Run budget exhausted ({budget_dimension})",
-                        "code": "RUN_BUDGET_EXHAUSTED",
-                        "dimension": budget_dimension,
-                        "retryable": False,
-                    },
+                reply_event = await persist_assistant_reply(
+                    event_store=self._event_store,
+                    context=context,
+                    model=model,
+                    config=config,
+                    assistant_parts=assistant_parts,
                 )
-            elif no_progress_signal:
-                # Tier-2 converges through the same error-event pipe: a CP `failed`
-                # terminal carrying the trigger fact only, never the window internals
-                # or signatures.
-                yield AgentEvent(
-                    type=event_key.ERROR.key,
-                    data={
-                        "error": f"No progress detected ({no_progress_signal})",
-                        "code": "RUN_NO_PROGRESS",
-                        "signal": no_progress_signal,
-                        "retryable": False,
-                    },
-                )
-            if cancelled:
-                yield AgentEvent(
-                    type=event_key.ERROR.key,
-                    data={"error": "Run cancelled", "code": "cancelled"},
-                )
-            yield AgentEvent(type=event_key.USAGE.key, data=usage.to_event_payload())
+                if reply_event is not None:
+                    yield reply_event
+            for terminal_event in budget_terminal_events(
+                budget_dimension=budget_dimension,
+                no_progress_signal=no_progress_signal,
+                cancelled=cancelled,
+                usage=usage,
+            ):
+                yield terminal_event
 
         # Required prompt/assistant/tool appends that failed (including ones a
         # downstream framework absorbed) converge the run to failure — never a
@@ -715,36 +435,3 @@ class LangGraphRunner(LangGraphRunnerSupport, AgentRunner):
         credential_handoff: RunScopedCredentialHandoff | None = None,
     ) -> BaseTool:
         return LCToolAdapter(tool, context, self._event_store, credential_handoff)
-
-def _budget_charge(usage: RunUsage) -> int:
-    """The number the tokens dimension is compared against.
-
-    growth -> ``RunUsage.budget_consumed``; cumulative -> ``RunUsage.total_tokens``.
-    Both numbers are always recorded; only the comparison target moves, so
-    switching the accounting mode cannot change what is reported.
-    """
-    if usage.budget_accounting == "cumulative":
-        return usage.total_tokens
-    return usage.budget_consumed
-
-
-def _exceeded_budget_dimension(
-    budget: RunBudget,
-    *,
-    llm_calls: int,
-    total_tokens: int,
-    elapsed_seconds: float,
-) -> str:
-    """First exhausted dimension name, or ``""`` when within budget.
-
-    Failures and retries count like any other event; approval and human waits are
-    already excluded from ``elapsed_seconds`` by the caller. A zero budget
-    disables that dimension (observation only).
-    """
-    if budget.max_turns > 0 and llm_calls >= budget.max_turns:
-        return "turns"
-    if budget.max_elapsed_seconds > 0 and elapsed_seconds >= budget.max_elapsed_seconds:
-        return "elapsed"
-    if budget.max_tokens > 0 and total_tokens >= budget.max_tokens:
-        return "tokens"
-    return ""

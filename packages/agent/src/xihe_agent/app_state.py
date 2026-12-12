@@ -347,6 +347,8 @@ async def _get_tools_for_mode(
         raise RuntimeError("workspaceId is required for workspace tool mode")
     if run_headers:
         # Discovery happens under this Run's grant, not the shard's unscoped catalog.
+        # `tool_mode="workspace"` rejected a missing workspace above, so the shard id is present.
+        assert workspace_id is not None
         try:
             return await mcp_shard_registry.discover_for_run(workspace_id, run_headers)
         except Exception as e:

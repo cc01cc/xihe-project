@@ -31,6 +31,7 @@ packages = ["src/xihe_agent"]
 [dependency-groups]
 dev = [
     "mypy>=2.4.0",
+    "pylint>=4.1.4",
     "pytest>=9.1.1",
     "pytest-asyncio>=1.4.1",
     "pytest-httpx>=0.36.2",
@@ -64,8 +65,9 @@ line-length = 120
 # Existing offenders are registered per file in `lint.per-file-ignores` below -- that table is a
 # ratchet, not a blanket exemption: remove a file only after all of its functions/lines are within
 # the thresholds. Measured stock at wiring: E501=36 hits / 12 files, C901=49 hits / 25 files,
-# PLR0915=17 hits / 13 files. Ruff has no file-length rule (documented fact); file length is gated
-# by the shared ratchet profile `agent` in A03-xihe/packages/xhkit/src/gates/length-gates.config.json.
+# PLR0915=17 hits / 13 files. Ruff has no file-length rule (documented fact); the shared ratchet
+# profile `agent` (length-gates.config.json) was dropped with xhkit's file-size gate in 4c67bbb2a,
+# so these function-level proxies are the only length pressure left in this package.
 #
 # Test-area widening MUST be configured in packages/agent/tests/ruff.toml with
 # `extend = "../pyproject.toml"`, NOT here: per-file-ignores can switch a rule off but cannot move
@@ -189,3 +191,15 @@ markers = [
     "integration: CP integration tests (require running CP)",
     "docker: tests that require Docker",
 ]
+
+# 文件长度门（pylint C0302）：ruff 没有文件级行数规则，用 pylint 补这一格。
+# 只启用 too-many-lines；其它 pylint 检查一律不参与，避免与 ruff 重复。
+[tool.pylint.main]
+py-version = "3.14"
+disable = "all"
+
+[tool.pylint.format]
+max-module-lines = 500
+
+[tool.pylint.messages_control]
+enable = "too-many-lines"

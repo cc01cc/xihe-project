@@ -388,6 +388,8 @@ class ToolCallBridge(BaseAgentTool):
             "[LIFECYCLE] service=agent event=tool_call runId={} name={} namespace={} risk={} schemaFingerprint={}",
             context.metadata.get("runId"), name, target.namespace, target.risk, target.fingerprint,
         )
+        # `_refusal` returned None, so it already validated the inputs: arguments is an object.
+        assert isinstance(arguments, dict)
         result = await target.tool.execute(dict(arguments), context)
         content = result.get("content") if isinstance(result, dict) else result
         bridged: dict[str, Any] = {"content": str(content if content is not None else "")}
@@ -397,13 +399,13 @@ class ToolCallBridge(BaseAgentTool):
                     bridged[key] = result[key]
         return bridged
 
-    async def _refused(self, context: AgentContext, name: str, target: CatalogEntry | None,
+    async def _refused(self, context: AgentContext, name: str | None, target: CatalogEntry | None,
                        reason: str) -> dict[str, Any]:
         await tool_bridge_audit.report(
             context,
             event=CALL_TOOL_NAME,
             result="rejected",
-            tool_name=name if isinstance(name, str) else None,
+            tool_name=name,
             namespace=target.namespace if target is not None else None,
             risk=target.risk if target is not None else None,
             schema_fingerprint=target.fingerprint if target is not None else None,

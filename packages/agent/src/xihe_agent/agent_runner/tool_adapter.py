@@ -7,7 +7,6 @@ importing runner internals, and the dependency runs one way: runner →
 tool_adapter. Module boundaries: ``spec/agent/agent-module-boundaries.md``.
 """
 
-import json
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -23,10 +22,10 @@ from xihe_agent.agent_runner.credential_handoff import (
 )
 from xihe_agent.agent_runner.spawn_join import (
     SPAWN_AGENT_CHECKPOINT_SAFE_SCHEMA,
-    SPAWN_TOOL_CALL_ID_KEY,
     SPAWN_TOOL_NAME,
     is_spawn_ack,
 )
+from xihe_agent.agent_runner.tool_adapter_output import project_checkpoint_safe_output
 from xihe_agent.agent_runner.tool_adapter_support import (
     _JSON_SCHEMA_TYPES,  # noqa: F401
     EVENT_STORE_FAILURES_KEY,  # noqa: F401
@@ -76,10 +75,8 @@ from xihe_agent.interfaces.tool import (
     TOOL_RESULT_REFUSAL_CODE_KEY,
     TOOL_RESULT_STATUS_KEY,
     BaseAgentTool,
-    checkpoint_safe_output_for_tool,
     normalize_tool_refusal_code,
     project_tool_result_for_presentation,
-    strict_json_loads,
 )
 from xihe_agent.interfaces.tool_entity_refs import (
     TOOL_RESULT_ENTITY_REFS_KEY,
@@ -307,41 +304,14 @@ class LCToolAdapter(LCToolAdapterSupport, BaseTool):
                         exc_info=True,
                     )
                     diagnostics = None
-            safe_output = None
-            safe_output_content = None
-            if safe_schema is not None and diagnostics is None and not pre_message:
-                try:
-                    normalized_output, normalized_content = checkpoint_safe_output_for_tool(
-                        tool_spec.name, content
-                    )
-                    if normalized_content is not None:
-                        safe_output = normalized_output
-                        safe_output_content = normalized_content
-                    else:
-                        safe_source = content
-                        if safe_schema is SPAWN_AGENT_CHECKPOINT_SAFE_SCHEMA:
-                            # The CP ack carries the child ids but not the MCP invocation key.
-                            # Pin it inside the checkpointed document so a later child result
-                            # can locate this exact ToolMessage.
-                            ack = strict_json_loads(content)
-                            if isinstance(ack, dict):
-                                ack = {**ack, SPAWN_TOOL_CALL_ID_KEY: call_id}
-                                safe_source = json.dumps(
-                                    ack, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-                                )
-                        safe_output = safe_schema.project_output(strict_json_loads(safe_source))
-                        safe_output_content = json.dumps(
-                            safe_output,
-                            ensure_ascii=False,
-                            sort_keys=True,
-                            separators=(",", ":"),
-                        )
-                except (TypeError, ValueError):
-                    # Never let malformed or duplicate-key JSON reach the model
-                    # or durable ToolMessage. The generic result also ensures a
-                    # failed schema check cannot echo the original content.
-                    safe_output = None
-                    safe_output_content = None
+            safe_output, safe_output_content = project_checkpoint_safe_output(
+                name=tool_spec.name,
+                call_id=call_id,
+                content=content,
+                safe_schema=safe_schema,
+                diagnostics=diagnostics,
+                pre_message=pre_message,
+            )
             safe_output_rejected = safe_schema is not None and safe_output_content is None
             safe_output_rejected_text = (
                 "Tool result withheld: checkpoint-safe output validation failed."
