@@ -57,7 +57,7 @@ public record McpPackageManifest(
             throw invalid("manifest must be a JSON object");
         }
         if (raw.has("env") || raw.path("server").has("env")) {
-            throw invalid("env is not supported for stdio MCP packages (task-1666)");
+            throw invalid("env is not supported for stdio MCP packages");
         }
         McpPackageManifest manifest;
         try {

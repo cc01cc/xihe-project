@@ -260,7 +260,7 @@ public class InstanceMcpRegistryService {
     private void applyCredential(InstanceMcpServer row, String rawCredentialId, String rawScope) {
         if (rawScope != null && !rawScope.isBlank()
                 && !InstanceMcpServer.SCOPE_INSTANCE.equals(rawScope.trim())) {
-            throw badRequest("MCP credentials are instance-scoped in the MVP; credentialScope must be 'instance'");
+            throw badRequest("MCP credentials are instance-scoped; credentialScope must be 'instance'");
         }
         if (rawCredentialId == null || rawCredentialId.isBlank()) {
             row.setCredentialId(null);
