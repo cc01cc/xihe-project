@@ -1,10 +1,10 @@
-//! stdio MCP spec fetch split out of `mcp_session.rs`.
+//! stdio MCP spec fetch: one CP lookup that returns a hash plus the server specs.
 
 use serde_json::Value;
 
 use super::StdioServerSpec;
 
-/// CP stdio 配置拉取：`Err` 与「空配置」必须可区分（CHN-2），调用方在错误时保留现有会话。
+/// CP stdio 配置拉取：`Err` 与「空配置」必须可区分，调用方在错误时保留现有会话。
 pub async fn fetch_stdio_specs(
     cp_url: &str,
     api_token: &str,

@@ -1,7 +1,8 @@
-//! workspace 生命周期路由族（自 `main.rs` 原样搬移，task-1262 刀 6）。
+//! workspace 生命周期路由族。
 //!
 //! 含 create / status / materialize / release / delete / imports（start / status / cancel）、
-//! source-directory 列举，以及该族的请求/响应类型。函数体零改动。
+//! source-directory 列举，以及该族的请求/响应类型。
+//! 契约见 `spec/workspace/lifecycle.md` 与 `spec/workspace/working-root-model.md`。
 
 use std::sync::Arc;
 
@@ -29,17 +30,17 @@ pub(crate) struct CreateWorkspaceRequest {
     pub(crate) storage_ref: Option<String>,
     #[allow(dead_code)]
     pub(crate) profile: Option<String>,
-    /// PLAN-0641 T7.5 (BL-260)：CP 推送的 direct_attach 注册。handler 只接受与路径形态
-    /// 一致的模式（宿主路径 ⇒ windows-host / windows-mxc），客户端不能借此绕过托管校验。
+    /// CP 推送的 direct_attach 注册。handler 只接受与路径形态一致的模式
+    /// （宿主路径 ⇒ windows-host / windows-mxc），客户端不能借此绕过托管校验。
     #[serde(rename = "executionMode")]
     pub(crate) execution_mode: Option<String>,
-    /// PLAN-0641 T7.5 / task-2089：显式声明根集合；注册必须至少包含一项，
-    /// 根之间的路由只按 `rootId`，不再把首项视为主根。
+    /// 显式声明根集合；注册必须至少包含一项，根之间的路由只按 `rootId`，
+    /// 首项没有主根特权。
     #[serde(default)]
     pub(crate) roots: Option<Vec<RegisterRoot>>,
 }
 
-/// PLAN-0641 T7.5 (BL-260)：CP 为 direct_attach 工作区推送的一条根记录。
+/// CP 为 direct_attach 工作区推送的一条根记录。
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct RegisterRoot {
     #[serde(rename = "rootId")]
@@ -66,8 +67,8 @@ pub(crate) struct DeleteWorkspaceResponse {
     pub(crate) status: String,
     #[serde(rename = "workspaceId")]
     pub(crate) ws_id: String,
-    /// PLAN-0344 T1.3：destroy 窗口内枚举到的存活 jobId（CP 据此把对应
-    /// running 档案落 orphaned；枚举失败时为 null，CP 走 fail-closed）。
+    /// destroy 窗口内枚举到的存活 jobId（CP 据此把对应 running 档案落
+    /// orphaned；枚举失败时为 null，CP 走 fail-closed）。
     #[serde(rename = "jobIds")]
     pub(crate) job_ids: Option<Vec<String>>,
     #[serde(rename = "jobsEnumerationFailed")]
@@ -151,7 +152,7 @@ pub(crate) async fn workspace_import_cancel_handler(
     })?;
     Ok(AxumJson(serde_json::to_value(status).unwrap_or_default()))
 }
-/// PLAN-262 M4 (decision 12): explicit async materialization trigger.
+/// Explicit async materialization trigger.
 /// Returns 202 immediately with the current materialization state; the caller
 /// polls GET .../status for progress. Reuses the idempotent per-workspace
 /// ensure path without blocking on Sandbox creation or image pulls.
@@ -190,10 +191,10 @@ pub(crate) async fn workspace_materialize_handler(
     if let Some(status) = status.as_ref()
         && status.state == xihe_runtime::gateway::MaterializationState::Ready
     {
-        // PLAN-0365 (root cause D): the C0 baseline is part of a complete
-        // materialization. After a checkpoint cleanup the shadow refs are gone
-        // while the workspace stays Ready, so this fast path must still
-        // bootstrap a fresh C0 slice (best-effort, same as the spawn path).
+        // The C0 baseline is part of a complete materialization. After a
+        // checkpoint cleanup the shadow refs are gone while the workspace stays
+        // Ready, so this fast path must still bootstrap a fresh C0 slice
+        // (best-effort, same as the spawn path).
         app.refresh_checkpoint_work_tree(&ws_id).await;
         capture_c0_roots(&app, &ws_id).await;
         return Ok((
@@ -221,11 +222,10 @@ pub(crate) async fn workspace_materialize_handler(
         match app_clone.ensure_workspace_with_guard(operation_guard).await {
             Ok(_) => {
                 tracing::info!("Explicit materialization completed: ws_id={}", ws_id_clone);
-                // PLAN-0338 T0.5 ⑧: C0 initial slice, best-effort. A capture
-                // failure (host git missing or below the minimum version, git
-                // error, ...) only logs and never blocks or fails
-                // materialization; the reserved run id `c0` passes the regular
-                // run-id validation unchanged.
+                // C0 initial slice, best-effort. A capture failure (host git
+                // missing or below the minimum version, git error, ...) only
+                // logs and never blocks or fails materialization; the reserved
+                // run id `c0` passes the regular run-id validation unchanged.
                 app_clone.refresh_checkpoint_work_tree(&ws_id_clone).await;
                 capture_c0_roots(&app_clone, &ws_id_clone).await;
             }
@@ -303,9 +303,9 @@ pub(crate) async fn create_workspace_handler(
     State(app): State<Arc<AppState>>,
     AxumJson(req): AxumJson<CreateWorkspaceRequest>,
 ) -> Result<AxumJson<CreateWorkspaceResponse>, (StatusCode, AxumJson<serde_json::Value>)> {
-    // PLAN-0641 T7.5 (BL-260) 方向 (a)：CP 为 direct_attach 工作区下发 hostPath + roots，
-    // Runtime 只登记「id → hostPath」映射（不建容器、不改 lifecycle），使发现/切片面不再
-    // 猜测托管目录。与既有 storageRef 路径互斥；幂等 = 覆盖。
+    // CP 为 direct_attach 工作区下发 hostPath + roots，Runtime 只登记
+    // 「id → hostPath」映射（不建容器、不改 lifecycle），让发现/切片面不必
+    // 猜测托管目录。与 storageRef 路径互斥；幂等 = 覆盖。
     let workspace_path = req
         .workspace_path
         .as_deref()
@@ -317,10 +317,10 @@ pub(crate) async fn create_workspace_handler(
             "storageRef and workspacePath are mutually exclusive",
         ));
     }
-    // task-791: the storageRef branch below registers a managed workspace and
-    // never materializes host roots, so accepting non-empty roots here would
-    // silently drop caller intent. Roots are a direct_attach-only concept and
-    // require workspacePath; reject instead of acknowledging with a no-op.
+    // The storageRef branch below registers a managed workspace and never
+    // materializes host roots, so accepting non-empty roots here would silently
+    // drop caller intent. Roots are a direct_attach-only concept and require
+    // workspacePath; reject instead of acknowledging with a no-op.
     if req.storage_ref.is_some() && req.roots.as_deref().is_some_and(|roots| !roots.is_empty()) {
         return Err(registration_invalid(
             &req.ws_id,
@@ -459,9 +459,8 @@ pub(crate) async fn delete_workspace_handler(
         )
         .await
         .map_err(runtime_problem)?;
-    // PLAN-0344 T1.3（round-1 P1-2）：destroying 标记后、容器 stop 前枚举
-    // 仍存活的 job。枚举失败不回滚 destroy（fail-closed：CP 侧把该 workspace
-    // 全部 running 档案落 orphaned）。
+    // destroying 标记后、容器 stop 前枚举仍存活的 job。枚举失败不回滚
+    // destroy（fail-closed：CP 侧把该 workspace 全部 running 档案落 orphaned）。
     let (job_ids, jobs_enumeration_failed) = match app.router.list_running_job_ids(ws_id).await {
         Ok(ids) => (Some(ids), false),
         Err(error) => {
@@ -486,8 +485,8 @@ pub(crate) async fn delete_workspace_handler(
         result => result,
     };
     if let Err(error) = cleanup_result {
-        // 0329 §4: distinguishable cleanup failure; leave destroying window open
-        // (state -> failed) so operators can retry the destroy.
+        // Cleanup failures must stay distinguishable: leave the destroying
+        // window open (state -> failed) so operators can retry the destroy.
         app.lifecycle
             .transition(
                 ws_id,
@@ -499,7 +498,7 @@ pub(crate) async fn delete_workspace_handler(
         return Err(runtime_problem(error));
     }
     app.workspace_event_watchers.stop_workspace(ws_id).await;
-    // F2: no resident `destroyed` state — unregister + released marker.
+    // No resident `destroyed` state: unregister + released marker.
     app.lifecycle.complete_destroy(ws_id).await;
     tracing::info!(
         "Sandbox deleted: ws_id={}, temporary execution resources cleaned; WorkspaceStorage preserved",
@@ -513,8 +512,8 @@ pub(crate) async fn delete_workspace_handler(
     }))
 }
 
-/// PLAN-0391: body of the internal release request. `releaseOperationId` is the
-/// CP durable operation id (echoed for correlation; Runtime owns no CP state).
+/// Body of the internal release request. `releaseOperationId` is the CP durable
+/// operation id (echoed for correlation; Runtime owns no CP state).
 #[derive(Debug, Deserialize)]
 pub(crate) struct WorkspaceReleaseRequest {
     #[serde(rename = "releaseOperationId")]
@@ -532,12 +531,12 @@ pub(crate) struct WorkspaceReleaseResponse {
     pub(crate) reason: String,
 }
 
-/// PLAN-0391 (decisions #28/#30/#31): user-triggered release of a Workspace's
-/// execution resources. Acquires the shared operation lock (busy → 409
-/// `WORKSPACE_BUSY`), re-checks active Job / `Destroying` under the lock,
-/// then reclaims the direct-attach resources: stop the event watcher, terminate
-/// the Job process tree, drop MCP sessions, and unregister the in-memory
-/// instance. Docker containers are never stopped or deleted (decision #22).
+/// User-triggered release of a Workspace's execution resources. Acquires the
+/// shared operation lock (busy → 409 `WORKSPACE_BUSY`), re-checks active Job /
+/// `Destroying` under the lock, then reclaims the direct-attach resources: stop
+/// the event watcher, terminate the Job process tree, drop MCP sessions, and
+/// unregister the in-memory instance. Docker containers are never stopped or
+/// deleted. Contract: `spec/workspace/lifecycle.md`.
 pub(crate) async fn workspace_release_handler(
     Path(ws_id): Path<String>,
     State(app): State<Arc<AppState>>,
@@ -549,7 +548,7 @@ pub(crate) async fn workspace_release_handler(
             detail: "workspaceId contains invalid route characters".to_string(),
         }));
     }
-    // Shared operation lock (decision #30): materialize/delete cannot interleave.
+    // Shared operation lock: materialize/delete cannot interleave.
     let _operation_guard = match app.lifecycle.operation_lock().try_lock(&ws_id) {
         Ok(guard) => guard,
         Err(error) => {
@@ -573,7 +572,7 @@ pub(crate) async fn workspace_release_handler(
     }
     // Backend-agnostic active-Job probe: the Job engine records the owning
     // workspace for every backend (host/MXC), unlike the Docker `exec` path
-    // which only exists for container workspaces (PLAN-0391 wave-3 fix).
+    // which only exists for container workspaces.
     if !app
         .job_engine
         .running_job_ids_for_workspace(&ws_id)
@@ -583,8 +582,8 @@ pub(crate) async fn workspace_release_handler(
             workspace_id: ws_id.clone(),
         }));
     }
-    // Reclaim the execution-resource set (decision #28): watcher + Job process
-    // tree + MCP sessions + in-memory instance. No container touches (decision #22).
+    // Reclaim the execution-resource set: watcher + Job process tree + MCP
+    // sessions + in-memory instance. No container touches.
     app.workspace_event_watchers.stop_workspace(&ws_id).await;
     let terminated = app.job_engine.terminate_workspace(&ws_id);
     app.mcp_sessions.cleanup_workspace(&ws_id).await;

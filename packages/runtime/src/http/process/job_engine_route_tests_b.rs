@@ -1,7 +1,6 @@
-// job_engine_route_tests 的第 二 段（自 `main.rs` 原样搬移，task-1262 刀 7）。
-//
-// 由 `main.rs` 的 `mod job_engine_route_tests` 内 `include!` 拼接 ⇒ 作用域不变
-// （`use super::*` 仍指 crate 根），用例体零改动。
+// job_engine_route_tests, second segment: spliced with `include!` inside the
+// `mod job_engine_route_tests` block, so the scope is unchanged and `use super::*`
+// still resolves to the crate root.
 
     #[tokio::test]
     async fn mxc_job_route_is_probe_gated() {
@@ -21,9 +20,9 @@
         assert_eq!(capability_body["canIsolateFilesystem"], true);
         assert_eq!(capability_body["backendKind"], "windows-mxc");
 
-        // D-1985: production capability is the compiled mxc-sdk probe, not
-        // `XIHE_MXC_EXECUTABLE`. Assert the branch the real probe selected on
-        // this host instead of pinning a legacy exe the product no longer consults.
+        // Production capability is the compiled mxc-sdk probe, not
+        // `XIHE_MXC_EXECUTABLE`. Assert the branch the real probe selected on this
+        // host instead of pinning an exe the product never consults.
         let sdk_available = xihe_runtime::mxc_sdk::probe_backend(
             xihe_runtime::job_engine::MxcContainment::ProcessContainer,
         )
@@ -119,15 +118,15 @@
         drop(dir);
     }
 
-    // ---- PLAN-0390 fixture 一致性（PLAN-0393/0394/0395 M2） ----
+    // Job conformance fixture: one shared case set across adapters.
 
     /// Fixture 驱动的 10 条一致性用例；`XIHE_JOB_CONFORMANCE_BACKEND`
     /// （缺省 `windows-host`）选择适配器。
     ///
-    /// task-1337: 解析顺序为「仓内优先」——
+    /// 解析顺序为「仓内优先」——
     /// `XIHE_JOB_CONFORMANCE_FIXTURE` → `<CARGO_MANIFEST_DIR>/fixtures/…` → 都没有则 panic。
-    /// 仓内那份是 one 侧原文的逐字节副本（`fixtures/README.md` 记 sha256），
-    /// 这样 A03 单独 `git archive` 出来的树也能跑这条一致性面。
+    /// 仓内那份是共享原文的逐字节副本（`fixtures/README.md` 记 sha256），
+    /// 这样单独 `git archive` 出来的树也能跑这条一致性面。
     fn conformance_fixture() -> serde_json::Value {
         let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let path = std::env::var("XIHE_JOB_CONFORMANCE_FIXTURE")
@@ -260,7 +259,7 @@
     #[tokio::test]
     async fn conf_start_unsupported_backend() {
         // 契约：后备不可用/进程创建失败时不产生任何进程。
-        // 路由级两支（501 / 202）由 `mxc_job_route_is_probe_gated` 显式驱动（BL-568）。
+        // 路由级两支（501 / 202）由 `mxc_job_route_is_probe_gated` 显式驱动。
         let DirectAttachApp {
             app,
             ws_id: _ws_id,
@@ -435,7 +434,7 @@
     #[tokio::test]
     async fn conf_cancel_process_tree_unconfirmed_contract() {
         // fixture 要求「树未确认 → unconfirmed」。构造真实残留会让 Job Object
-        // 语义失效，故此处断言分类契约，真实场景见 0393 manual-verification §6。
+        // 语义失效，故此处只断言分类契约；真实残留场景需在宿主机上手工验证。
         let fixture = conformance_fixture();
         let case = fixture["cases"]
             .as_array()
@@ -528,8 +527,8 @@
             "PROCESS_BACKEND_LAUNCH_PENDING"
         );
 
-        // 两支都必须真跑一次（BL-568）：旧版按 "env 是否设置" 猜分支，本机装了 MXC
-        // 后只跑得到一支，且断言的是另一支的期望 —— 于是恒红。
+        // 两支都必须真跑一次：按 "env 是否设置" 猜分支时，本机装了 MXC 后只跑得到
+        // 一支，且断言的是另一支的期望 —— 于是恒红。
         let DirectAttachApp {
             app,
             ws_id,
@@ -581,7 +580,7 @@
     #[tokio::test]
     async fn host_job_honors_env_and_readonly_cwd() {
         // 边界矩阵：env 生效；cwd 落在只读 grant 内也允许（Host 无写保护，
-        // grants 只是引擎的 cwd 规则——见 PLAN-0395 spec §3）。
+        // grants 只是引擎的 cwd 规则）。
         let DirectAttachApp {
             app,
             ws_id,
@@ -638,7 +637,7 @@
     }
     #[tokio::test]
     async fn oneshot_command_runs_through_the_engine_with_the_same_contract() {
-        // PLAN-0397 V1/V2/V5/V8：直连 execute_command 走引擎，返回契约与旧实现逐字一致。
+        // 直连 execute_command 走引擎，返回契约与容器路径保持同一形状。
         let DirectAttachApp {
             app,
             ws_id,
@@ -675,7 +674,7 @@
             .unwrap_or(0);
         assert_eq!(leftovers, 0, "one-shot jobs must be reclaimed immediately");
 
-        // PLAN-0397 V4：取消请求经 in-flight token 命中直连命令。
+        // 取消请求经 in-flight token 命中直连命令。
         let registrations = app.router.in_flight();
         let tool_call_id = "oneshot-cancel-call".to_string();
         let signal_tool_call = tool_call_id.clone();
@@ -716,7 +715,7 @@
         );
         assert_eq!(app.job_engine.active_count(), 0);
 
-        // PLAN-0397 V3：超时由引擎终止并映射回既有错误面。
+        // 超时由引擎终止并映射回既有错误面。
         let timeout = app
             .router
             .execute_command(

@@ -1,7 +1,6 @@
-// remote_handler_tests 的第 二 段（自 `main.rs` 原样搬移，task-1262 刀 7）。
-//
-// 由 `main.rs` 的 `mod remote_handler_tests` 内 `include!` 拼接 ⇒ 作用域不变
-// （`use super::*` 仍指 crate 根），用例体零改动。
+// remote_handler_tests, second segment: spliced with `include!` inside the
+// `mod remote_handler_tests` block, so the scope is unchanged and `use super::*`
+// still resolves to the crate root.
 
     #[tokio::test]
     async fn delete_treats_missing_execution_entity_as_idempotent_success() {
@@ -133,8 +132,7 @@
         }
     }
 
-    /// PLAN-242 M2.5 (Fake 门): tools/call 经身份校验直达 Fake，
-    /// 且不建容器、不写注册表。
+    /// tools/call 经身份校验直达 Fake，且不建容器、不写注册表。
     #[tokio::test]
     async fn remote_call_reaches_fake_without_container() {
         allow_local_http();
@@ -156,7 +154,7 @@
         assert!(app.manager.lock().await.list_workspaces().is_empty());
     }
 
-    /// PLAN-242 M2.5 (Fake 门): listTools 返回工具表，同样不建容器。
+    /// listTools 返回工具表，同样不建容器。
     #[tokio::test]
     async fn remote_list_returns_tools_without_container() {
         allow_local_http();
@@ -177,7 +175,7 @@
         assert!(app.registry.status(TEST_WS).await.is_none());
     }
 
-    /// PLAN-242 M2.3: 未知 workspace fail-closed（404），不建容器。
+    /// 未知 workspace fail-closed（404），不建容器。
     #[tokio::test]
     async fn remote_call_unknown_workspace_fails_closed() {
         allow_local_http();
@@ -198,8 +196,8 @@
         assert!(app.manager.lock().await.list_workspaces().is_empty());
     }
 
-    /// PLAN-0349 T1.4/T2.1: Runtime classifies broker failures by HTTP status at
-    /// each call site (no problem-code parsing). First fetch: 401/403 →
+    /// Runtime classifies broker failures by HTTP status at each call site (no
+    /// problem-code parsing). First fetch: 401/403 →
     /// authorization_required, other non-2xx → token_broker_unavailable. The
     /// refetch after a remote 401 goes through remote_mcp_error_response:
     /// non-2xx → remote_mcp_unavailable.
@@ -316,8 +314,9 @@
         .await
         .expect_err("broker 503 on the refetch must fail");
         assert_eq!(error.0, StatusCode::BAD_GATEWAY);
-        // PLAN-0654: the refetch-path 503 is now a distinct upstream-status code (502 + category);
-        // the generic REMOTE_MCP_UNAVAILABLE bucket only survives for unparsable/transport cases.
+        // The refetch-path 503 maps to a distinct upstream-status code (502 +
+        // category); the generic REMOTE_MCP_UNAVAILABLE bucket only survives for
+        // unparsable/transport cases.
         assert_eq!(error.2.0["code"], "REMOTE_MCP_UPSTREAM_STATUS_ERROR");
     }
 

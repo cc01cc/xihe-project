@@ -1,7 +1,8 @@
-//! checkpoint / git / nested-repo 路由族（自 `main.rs` 原样搬移，task-1262 刀 5）。
+//! checkpoint / git / nested-repo 路由族。
 //!
 //! 含 capture/gc/cleanup、revert preview/execute、blob 读取、workspace git status/diff/log/facts、
-//! nested-repo 判定与分类，以及该族的请求类型与 CP 投影函数。函数体零改动。
+//! nested-repo 判定与分类，以及该族的请求类型与 CP 投影函数。
+//! 契约见 `spec/workspace/storage-checkpoint.md`。
 
 use std::sync::Arc;
 
@@ -27,7 +28,7 @@ mod routes_tests_b;
 #[cfg(test)]
 mod support;
 
-/// PLAN-0338: Run-checkpoint slice host API (capture / preview / restore / blob / gc).
+/// Run-checkpoint slice host API (capture / preview / restore / blob / gc).
 ///
 /// The service lives in `xihe_runtime::checkpoint_api` and
 /// `xihe_runtime::checkpoint_revert_api`; these handlers only map its outcomes to
@@ -114,8 +115,8 @@ pub(crate) fn checkpoint_problem_response_with(
 /// `POST .../checkpoints/capture` — the single capture point (Run terminal,
 /// abnormal re-capture and the C0 baseline). `noChange` responses carry no ref.
 ///
-/// task-2089: `rootId` is required and names the declared root to capture.
-/// Missing/blank values fail closed; there is no `workspaceId` fallback.
+/// `rootId` is required and names the declared root to capture. Missing/blank
+/// values fail closed; there is no `workspaceId` fallback.
 pub(crate) async fn capture_checkpoint_handler(
     Path(ws_id): Path<String>,
     State(app): State<Arc<AppState>>,
@@ -178,8 +179,8 @@ pub(crate) async fn checkpoint_gc_handler(
             &detail,
         ),
         Err(GcFailure::Unavailable { reason, detail }) => {
-            // STORE_BUSY keeps the frozen 409 contract (P2.4 token table);
-            // every other GC failure stays 503.
+            // STORE_BUSY keeps the frozen 409 contract; every other GC failure
+            // stays 503.
             let status = if reason.as_ref() == "STORE_BUSY" {
                 StatusCode::CONFLICT
             } else {
@@ -195,10 +196,10 @@ pub(crate) async fn checkpoint_gc_handler(
     }
 }
 
-/// `POST .../checkpoints/cleanup` — explicit plan-B cleanup (Runtime side):
-/// removes the whole shadow repository of one workspace; a capture or restore
-/// in progress answers 409 `CHECKPOINT_BUSY` (no queueing). CP-side projection
-/// invalidation and the user confirmation flow are PLAN-0339.
+/// `POST .../checkpoints/cleanup` — explicit cleanup (Runtime side): removes the
+/// whole shadow repository of one workspace; a capture or restore in progress
+/// answers 409 `CHECKPOINT_BUSY` (no queueing). CP-side projection invalidation
+/// and the user confirmation flow live in the Control Plane.
 pub(crate) fn checkpoint_cleanup_failure_response(failure: CleanupFailure) -> Response {
     match failure {
         CleanupFailure::Validation { detail } => checkpoint_problem_response(
@@ -250,7 +251,7 @@ struct CleanupRequest {
     root_ids: Vec<String>,
 }
 
-/// PLAN-0338: restore + slice-blob host API.
+/// Restore + slice-blob host API.
 ///
 /// `revert/preview` is read-only; `revert` executes per path after an explicit
 /// acknowledgement of every type change and fails fast while another restore
@@ -281,8 +282,8 @@ pub(crate) fn restore_failure_response(failure: RestoreFailure) -> Response {
             None,
             "another checkpoint restore is already running for this workspace",
         ),
-        // PLAN-0641 M3 (T4.2): undeclared nested-repo gates. The repo roots travel
-        // in `nestedRepos` so a client can list them without parsing prose.
+        // Undeclared nested-repo gates. The repo roots travel in `nestedRepos`
+        // so a client can list them without parsing prose.
         RestoreFailure::NestedRepoDirty { repos } => {
             let mut extra = serde_json::Map::new();
             extra.insert("nestedRepos".to_string(), serde_json::json!(repos));
@@ -321,10 +322,10 @@ pub(crate) struct RestorePreviewRequest {
     /// Slice of one explicit declared root.
     #[serde(default, rename = "rootId")]
     root_id: Option<String>,
-    /// T2.2 self-only literal path/subtree scope.
+    /// Self-only literal path/subtree scope.
     #[serde(default, rename = "pathPrefix")]
     path_prefix: Option<String>,
-    /// T2.2 self-only batch literal paths; chunked at 64 by the store.
+    /// Self-only batch literal paths; chunked at 64 by the store.
     #[serde(default)]
     paths: Vec<String>,
 }
@@ -382,19 +383,19 @@ pub(crate) struct RestoreExecuteRequest {
     slice_ref: String,
     #[serde(rename = "acknowledgeTypeChanges", default)]
     acknowledge_type_changes: Vec<String>,
-    /// PLAN-0641 M3 (T4.2): dirty undeclared nested repos block unless forced.
+    /// Dirty undeclared nested repos block unless forced.
     #[serde(default)]
     force: bool,
-    /// PLAN-0641 M3 (T4.2): every head-drifted nested repo path must be listed.
+    /// Every head-drifted nested repo path must be listed.
     #[serde(rename = "acknowledgeNestedRepos", default)]
     acknowledge_nested_repos: Vec<String>,
     /// Slice of one explicit declared root.
     #[serde(default, rename = "rootId")]
     root_id: Option<String>,
-    /// T2.2 self-only literal path/subtree scope.
+    /// Self-only literal path/subtree scope.
     #[serde(default, rename = "pathPrefix")]
     path_prefix: Option<String>,
-    /// T2.2 self-only batch literal paths; chunked at 64 by the store.
+    /// Self-only batch literal paths; chunked at 64 by the store.
     #[serde(default)]
     paths: Vec<String>,
 }
@@ -583,7 +584,7 @@ pub(crate) async fn workspace_git_status_handler(
     }
 }
 
-/// Parse repeated `?path=` values for the read-only G8 git tools (PLAN-0686).
+/// Parse repeated `?path=` values for the read-only git tools.
 ///
 /// Repeated keys are the agreed wire shape (no comma-joined list); unknown query
 /// keys are rejected so a typo cannot be silently ignored. Validation of each
@@ -688,14 +689,14 @@ pub(crate) async fn workspace_git_log_handler(
     }
 }
 
-/// PLAN-0641 T2.3 (contract F3): discovery response body `{items:[…]}`.
+/// Discovery response body `{items:[…]}`.
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct NestedReposBody {
     items: Vec<xihe_runtime::nested_repo_kind::NestedRepoItem>,
 }
 
-/// T2.3 classify-only request (contract F1 warm path): explicit paths, no staging.
+/// Classify-only request (warm path): explicit paths, no staging.
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ClassifyNestedReposRequest {
@@ -731,8 +732,8 @@ pub(crate) fn nested_repos_failure_response(
     }
 }
 
-/// PLAN-0641 T2.3: cold probe — one throwaway staging pass + bare readdir,
-/// five-kind classification. The TTL cache lives CP-side (contract §3).
+/// Cold probe: one throwaway staging pass + bare readdir, five-kind
+/// classification. The TTL cache lives CP-side.
 pub(crate) async fn nested_repos_handler(
     Path(ws_id): Path<String>,
     State(app): State<Arc<AppState>>,
@@ -744,8 +745,8 @@ pub(crate) async fn nested_repos_handler(
     }
 }
 
-/// T2.3 classify-only: warm the CP cache from a capture's `nestedRepos`
-/// without staging (contract F1 + §3.1).
+/// Classify-only: warm the CP cache from a capture's `nestedRepos` without
+/// staging.
 pub(crate) async fn classify_nested_repos_handler(
     Path(ws_id): Path<String>,
     State(app): State<Arc<AppState>>,
@@ -761,20 +762,20 @@ pub(crate) async fn classify_nested_repos_handler(
     }
 }
 
-/// PLAN-0382 T1.1: workspace facts = git half (owned by the checkpoint
-/// engine) + execution env half composed here per the frozen value-source
-/// table (spec §2.1). `null` env fields mean "unknown, do not guess":
-/// host/mxc modes never report a host-absolute `cwd` or a shell layer that
-/// does not exist; an unknown mode (never materialized in this Runtime
-/// lifetime) reports all three as unknown. `observedAt` is report-time only
-/// and never an idempotency key (spec §2.1 double rule).
+/// Workspace facts = git half (owned by the checkpoint engine) + execution env
+/// half composed here per the value-source table in
+/// `spec/workspace/working-root-model.md` (WR-12). `null` env fields mean
+/// "unknown, do not guess": host/mxc modes never report a host-absolute `cwd` or
+/// a shell layer that does not exist; an unknown mode (never materialized in
+/// this Runtime lifetime) reports all three as unknown. `observedAt` is
+/// report-time only and never an idempotency key.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceFactsResult {
     #[serde(flatten)]
     git: WorkspaceGitFacts,
     /// Logical in-sandbox cwd; `null` = unknown (host/mxc must not leak a
-    /// host-absolute path — §4 model-visible boundary).
+    /// host-absolute path across the model-visible boundary).
     cwd: Option<String>,
     /// Execution-face platform (container OS / Runtime host OS).
     platform: Option<String>,
@@ -784,7 +785,7 @@ pub struct WorkspaceFactsResult {
     observed_at: String,
 }
 
-/// PLAN-0382 T1.1 value-source table (spec §2.1): mode → (cwd, platform, shell).
+/// Value-source table: mode → (cwd, platform, shell).
 pub(crate) fn facts_env_half(
     mode: Option<&str>,
 ) -> (Option<String>, Option<String>, Option<String>) {
@@ -795,9 +796,9 @@ pub(crate) fn facts_env_half(
             Some("xihe-shell".to_string()),
         ),
         Some("windows-host") | Some("windows-mxc") => (
-            // Host-absolute cwd is model-invisible (§4) → unknown; platform is
-            // the real execution face (no path involved); host direct launch
-            // has no shell layer → unknown.
+            // Host-absolute cwd is model-invisible → unknown; platform is the
+            // real execution face (no path involved); host direct launch has no
+            // shell layer → unknown.
             None,
             Some(std::env::consts::OS.to_string()),
             None,
@@ -806,8 +807,8 @@ pub(crate) fn facts_env_half(
     }
 }
 
-/// PLAN-0340 L1b: branch + short HEAD (no dirty); PLAN-0382 T1.1 extends the
-/// response with execution env facts (cwd/platform/shell/observedAt).
+/// Branch + short HEAD (no dirty); the response also carries execution env
+/// facts (cwd/platform/shell/observedAt).
 pub(crate) async fn workspace_git_facts_handler(
     Path(ws_id): Path<String>,
     State(app): State<Arc<AppState>>,
@@ -834,7 +835,7 @@ pub(crate) async fn workspace_git_facts_handler(
 mod workspace_facts_tests {
     use super::facts_env_half;
 
-    // spec §2.1 value-source table: docker reports the three container facts.
+    // Value-source table: docker reports the three container facts.
     #[test]
     fn docker_mode_reports_container_facts() {
         let (cwd, platform, shell) = facts_env_half(Some("docker"));

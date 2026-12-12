@@ -1,7 +1,7 @@
 //! Idle reaper: 3-tier lifecycle ladder, job-file cleanup cadence and
-//! late-termination callbacks (PLAN-0317 / PLAN-0345 / PLAN-0347 T1.4).
+//! late-termination callbacks.
 //!
-//! 自 `main.rs` 原样搬移（task-1262），函数体零改动。
+//! Tier rules and timings live in `spec/workspace/lifecycle.md`.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,7 +18,7 @@ use xihe_runtime::workspace::WorkspaceManager;
 use crate::workspace_events::WorkspaceEventWatchers;
 
 /// Job cleanup cadence: the idle reaper ticks every minute; job-file cleanup
-/// runs on the first tick and then every 5th (PLAN-0317 decision #3, J-1).
+/// runs on the first tick and then every 5th.
 const JOB_CLEANUP_EVERY_TICKS: u64 = 5;
 
 /// Report a confirmed late termination to the CP owner of the MCP invocation.
@@ -78,7 +78,7 @@ fn should_cleanup_jobs(ticks: u64) -> bool {
     ticks == 1 || ticks.is_multiple_of(JOB_CLEANUP_EVERY_TICKS)
 }
 
-/// PLAN-0347 T1.4: idle reaper dependency bundle (keeps the loop signature sane).
+/// Idle reaper dependency bundle (keeps the loop signature sane).
 pub(crate) struct ReaperContext {
     pub(crate) registry: Arc<WorkspaceRegistry>,
     pub(crate) lifecycle: Arc<xihe_runtime::lifecycle::Lifecycle>,
@@ -136,10 +136,9 @@ pub(crate) async fn idle_reaper_loop(ctx: ReaperContext, ct: tokio_util::sync::C
                     };
                     let ws_id = &instance.ws_id;
 
-                    // PLAN-0345 T1.4 (decision #17/F4): 3-tier ladder. The
-                    // legacy Tier 4 (7d `Released`) is deleted — Tier 3 already
-                    // unregisters, so no Suspended/Released value is ever
-                    // written. `reaper::target_tier` is the tested SSOT.
+                    // 3-tier ladder: Tier 3 already unregisters, so no
+                    // Suspended/Released value is ever written from here.
+                    // `reaper::target_tier` is the tested SSOT.
                     use xihe_runtime::lifecycle::reaper::{target_tier, ReapTier};
                     let tier = match target_tier(elapsed) {
                         Some(t) => t,
@@ -236,8 +235,8 @@ pub(crate) async fn idle_reaper_loop(ctx: ReaperContext, ct: tokio_util::sync::C
                         // Tier 1: 15 minutes idle — Active → Paused
                         ReapTier::Pause => {
                             if instance.state == InstanceState::Active {
-                                // PLAN-0344 T1.3（决策 #3）：暂停生效前登记 job 暂停
-                                // 起点，恢复后折算进累计运行时间（避免解冻即 timeout）。
+                                // 暂停生效前登记 job 暂停起点，恢复后折算进累计运行时间，
+                                // 避免解冻即 timeout。
                                 if let Err(error) = router.mark_jobs_paused(ws_id).await {
                                     tracing::warn!(
                                         workspace_id = %ws_id,
@@ -275,19 +274,18 @@ pub(crate) async fn idle_reaper_loop(ctx: ReaperContext, ct: tokio_util::sync::C
                     }
                 }
 
-                // J-1 (PLAN-0317 T1.1): reclaim expired job files inside
-                // already-active containers only. `cleanup_jobs` deliberately
-                // skips materialization and the activity timestamp, so this
-                // maintenance pass cannot start or keep alive an idle
-                // workspace.
+                // Reclaim expired job files inside already-active containers
+                // only. `cleanup_jobs` deliberately skips materialization and
+                // the activity timestamp, so this maintenance pass cannot start
+                // or keep alive an idle workspace.
                 if should_cleanup_jobs(ticks) {
-                    // PLAN-0393: engine jobs live outside containers; their
-                    // output TTL is reclaimed independently of Docker.
+                    // Engine jobs live outside containers; their output TTL is
+                    // reclaimed independently of Docker.
                     let reclaimed = job_engine.reap_expired();
                     if reclaimed > 0 {
                         tracing::info!(
                             reclaimed,
-                            "PLAN-0393: reclaimed expired process job outputs"
+                            "reclaimed expired process job outputs"
                         );
                     }
                     for instance in &instances {
@@ -324,8 +322,8 @@ pub(crate) async fn idle_reaper_loop(ctx: ReaperContext, ct: tokio_util::sync::C
                     }
                 }
 
-                // PLAN-0317 T2.9（决策 #14）：追偿未确认终止的执行；确认结束
-                // 后回调 CP 追加 item.terminated.late（记录不改终态）。
+                // 追偿未确认终止的执行；确认结束后回调 CP 追加
+                // item.terminated.late（只补记录，不改终态）。
                 for late in router.retry_unconfirmed_terminations().await {
                     report_late_termination(&cp_url, &api_token, &late).await;
                 }

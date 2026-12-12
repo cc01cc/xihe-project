@@ -1,4 +1,4 @@
-//! workspace git status/diff/log/facts 与鉴权的端点级用例（自 `checkpoint_handler_tests` 原样搬移，task-1262 刀 5）。
+//! workspace git status/diff/log/facts 与鉴权的端点级用例。
 #![allow(dead_code)]
 
 use super::support::*;
@@ -156,7 +156,7 @@ async fn workspace_git_diff_returns_patch_and_rejects_escape_paths() {
     let state = state_with(service).await;
     let uri = format!("/internal/v1/runtime/workspaces/{WS}/git-diff");
 
-    // Non-Git workspace ⇒ 200 with an explicit empty diff, never a 503 (D-64 ④).
+    // Non-Git workspace ⇒ 200 with an explicit empty diff, never a 503.
     let (status, body) = send(&state, Method::GET, &uri, None).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["isRepository"], false, "{body}");
@@ -304,7 +304,7 @@ async fn workspace_git_log_returns_bounded_entries_and_validates_range() {
     let state = state_with(service).await;
     let uri = format!("/internal/v1/runtime/workspaces/{WS}/git-log");
 
-    // Non-Git workspace ⇒ 200 with an empty window, never a 503 (D-64 ④).
+    // Non-Git workspace ⇒ 200 with an empty window, never a 503.
     let (status, body) = send(&state, Method::GET, &uri, None).await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["isRepository"], false, "{body}");

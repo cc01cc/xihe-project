@@ -1,7 +1,5 @@
-// remote_mcp_error_map_tests（自 `main.rs` 原样搬移，task-1262 刀 9；由 `mod remote_mcp_error_map_tests` 的 include! 拼接）。
-
-    //! PLAN-0654 T1.4: the outward mapping keeps HTTP 502 for every upstream/transport
-    //! class (user ruling) while `code`/`category`/`upstreamStatus` carry the diagnosis.
+    //! The outward mapping keeps HTTP 502 for every upstream/transport class while
+    //! `code`/`category`/`upstreamStatus` carry the diagnosis.
 
     use super::remote_mcp_error_response;
     use axum::http::StatusCode;

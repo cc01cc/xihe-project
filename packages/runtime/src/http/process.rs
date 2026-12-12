@@ -1,8 +1,8 @@
-//! process / job 路由族（自 `main.rs` 原样搬移，task-1262 刀 4）。
+//! process / job 路由族。
 //!
 //! 含 Workspace job 的 status/output/cancel/cleanup/capabilities/start、直连 job 的启动与
-//! 上下文推导、job 快照与输出的 CP 投影，以及该族的请求类型。函数体零改动；仅把顶层项
-//! 改为 `pub(crate)` 并补齐 use。
+//! 上下文推导、job 快照与输出的 CP 投影，以及该族的请求类型。
+//! 契约见 `spec/workspace/execution-job.md`。
 
 use std::sync::Arc;
 
@@ -19,7 +19,7 @@ use xihe_runtime::process_guard::DirectAttachProbeRequest;
 use crate::AppState;
 use crate::runtime_problem;
 
-/// PLAN-0344 T1.2：CP 续看/对账用的内部 job 读路径（不经 MCP 工具面，
+/// CP 续看/对账用的内部 job 读路径（不经 MCP 工具面，
 /// 避免向 Agent 暴露字节游标协议）。
 #[derive(Debug, Deserialize)]
 pub struct JobStatusRequest {
@@ -67,7 +67,7 @@ pub struct JobStartRequest {
     /// derives the policy from the values it is asked to inject.
     #[serde(default)]
     pub env_allowlist: Vec<String>,
-    /// D-1982: the CP-frozen root set for a `scoped` run. Absent = workspace mode.
+    /// The CP-frozen root set for a `scoped` run. Absent = workspace mode.
     #[serde(default)]
     pub root_grants: Option<Vec<xihe_runtime::run_scope::RootGrant>>,
     /// The Run's frozen working root. Required when `cwd` is omitted; a
@@ -162,8 +162,8 @@ pub(crate) async fn workspace_job_output_handler(
     }
 }
 
-/// PLAN-0366 T1.3：CP 取消端点直连的 internal 取消通道（与 `/jobs/status` 同形）。
-/// 复用既有四阶段终止（SIGTERM → ≤3s 等待 → SIGKILL → 复核）；`failed` = 复核仍存活
+/// CP 取消端点直连的 internal 取消通道（与 `/jobs/status` 同形）。
+/// 终止走四阶段（SIGTERM → ≤3s 等待 → SIGKILL → 复核）；`failed` = 复核仍存活
 /// （终止未确认），由 CP 折叠为 502 `JOB_CANCEL_UNCONFIRMED`，不臆造成功。
 pub(crate) async fn workspace_job_cancel_handler(
     Path(ws_id): Path<String>,
@@ -176,7 +176,7 @@ pub(crate) async fn workspace_job_cancel_handler(
                 Ok(result) => Ok(AxumJson(serde_json::json!({
                     "jobId": req.job_id,
                     // Wire fold kept for CP (`cancelled`/`failed` only); the
-                    // 0390 outcome travels additively.
+                    // richer outcome travels additively.
                     "status": match result.outcome {
                         CancelOutcome::Cancelled => "cancelled",
                         _ => "failed",
@@ -202,8 +202,8 @@ pub(crate) async fn workspace_job_cancel_handler(
     }
 }
 
-/// PLAN-0393: `.../jobs/cleanup` — reclaims one engine job (terminate when
-/// needed, remove output, report `processes`); PLAN-0390 `CleanupResult` shape.
+/// `.../jobs/cleanup` reclaims one engine job: terminate when needed, remove the
+/// output, report `processes`; the body uses the `CleanupResult` shape.
 pub(crate) async fn workspace_job_cleanup_handler(
     Path(ws_id): Path<String>,
     State(app): State<Arc<AppState>>,
@@ -222,8 +222,8 @@ pub(crate) async fn workspace_job_cleanup_handler(
     }
 }
 
-/// PLAN-0393 decision #15/#16: engine capabilities in the 0390
-/// `BackendCapability` shape, keeping the probe's legacy `reason` key.
+/// Engine capabilities in the `BackendCapability` shape, keeping the probe's
+/// `reason` key.
 pub(crate) async fn workspace_job_capabilities_handler(
     Path(ws_id): Path<String>,
     State(app): State<Arc<AppState>>,
@@ -234,7 +234,7 @@ pub(crate) async fn workspace_job_capabilities_handler(
         .map_err(runtime_problem)?;
     if instance.execution_mode == "docker" {
         return Err(job_backend_launch_pending_problem(
-            "container jobs are served by the Docker backend (PLAN-0392)",
+            "container jobs are served by the Docker backend",
         ));
     }
     let probe = process_guard::probe_direct_attach(process_guard::DirectAttachProbeRequest {
@@ -244,9 +244,9 @@ pub(crate) async fn workspace_job_capabilities_handler(
     })
     .await
     .map_err(runtime_problem)?;
-    // Capability content is adapter-owned (PLAN-0393 decision #15); the host
-    // adapter carries `canIsolateFilesystem=false` as the machine-readable
-    // "unrestricted" marker.
+    // Capability content is adapter-owned; the host adapter carries
+    // `canIsolateFilesystem=false` as the machine-readable "unrestricted"
+    // marker.
     let mut capability = if instance.execution_mode == "windows-mxc" {
         xihe_runtime::job_mxc_adapter::mxc_capability(&probe)
     } else {
@@ -298,7 +298,7 @@ pub(crate) fn job_engine_not_found(error: &JobEngineError) -> bool {
     matches!(error, JobEngineError::NotFound)
 }
 
-/// `timed_out` is the engine/0390 word; the wire keeps `timeout` for CP.
+/// The engine's `TimedOut` status is projected as the wire word `timeout` for CP.
 pub(crate) fn job_wire_status(status: JobStatus) -> &'static str {
     match status {
         JobStatus::TimedOut => "timeout",
@@ -306,9 +306,9 @@ pub(crate) fn job_wire_status(status: JobStatus) -> &'static str {
     }
 }
 
-/// PLAN-0390/0393 §路由投影表: keep the keys CP already reads (`jobId`,
-/// `status`, `exitCode`, `createdAt`) and add the 0390 keys additively.
-/// Transport details (pid, policy path, tier) are never projected.
+/// Keep the keys CP already reads (`jobId`, `status`, `exitCode`,
+/// `createdAt`) and add the engine keys additively. Transport details (pid,
+/// policy path, tier) are never projected.
 pub(crate) fn job_snapshot_projection(job_id: &str, snapshot: &JobSnapshot) -> serde_json::Value {
     serde_json::json!({
         "jobId": job_id,
@@ -348,8 +348,8 @@ pub(crate) fn job_engine_problem(
         | JobEngineError::InvalidPath(_)
         | JobEngineError::OutputMissing(_)
         | JobEngineError::Unsupported(_) => StatusCode::BAD_GATEWAY,
-        // task-204: a policy refusal is a deliberate "not allowed with this artifact",
-        // not a broken backend, so it must not read as 502 RUNTIME_UNAVAILABLE.
+        // A policy refusal is a deliberate "not allowed with this artifact", not
+        // a broken backend, so it must not read as 502 RUNTIME_UNAVAILABLE.
         JobEngineError::PolicyDenied(_) => StatusCode::CONFLICT,
     };
     (
@@ -375,11 +375,11 @@ pub(crate) fn job_cancel_response(job_id: &str, value: &serde_json::Value) -> se
     serde_json::json!({"jobId": job_id, "status": status})
 }
 
-/// PLAN-0390: normalize the `start_background_process` result into the opaque
-/// job id string. The executor currently returns a bare `String`, but the
-/// contract allows a future object payload, so accept a string `Value`, an
-/// object with `jobId`, or an object with snake_case `job_id`; anything else
-/// falls back to the raw `Value` rendering.
+/// Normalize the `start_background_process` result into the opaque job id
+/// string. The executor returns a bare `String`, but the contract allows an
+/// object payload, so accept a string `Value`, an object with `jobId`, or an
+/// object with snake_case `job_id`; anything else falls back to the raw `Value`
+/// rendering.
 pub(crate) fn normalize_job_id(value: &serde_json::Value) -> String {
     if let Some(id) = value.as_str() {
         return id.to_string();
@@ -394,9 +394,9 @@ pub(crate) fn normalize_job_id(value: &serde_json::Value) -> String {
     value.to_string()
 }
 
-/// PLAN-0390: `PROCESS_BACKEND_LAUNCH_PENDING` is not a client error — the
-/// direct-attach backend adapter is not implemented yet. Map it to 501 with the
-/// same Problem-Details shape as `runtime_problem`, carrying the reason as the
+/// `PROCESS_BACKEND_LAUNCH_PENDING` is not a client error: the direct-attach
+/// backend adapter is not available yet. Map it to 501 with the same
+/// Problem-Details shape as `runtime_problem`, carrying the reason as the
 /// `detail` message.
 pub(crate) fn job_backend_launch_pending_problem(
     reason: &str,
@@ -415,8 +415,8 @@ pub(crate) fn job_backend_launch_pending_problem(
     )
 }
 
-/// PLAN-0390: CP-facing job start path. Reuses the MCP background-process
-/// launcher; the workspace's backend decides whether the job can actually run.
+/// CP-facing job start path. Reuses the MCP background-process launcher; the
+/// workspace's backend decides whether the job can actually run.
 pub(crate) async fn workspace_job_start_handler(
     Path(ws_id): Path<String>,
     State(app): State<Arc<AppState>>,
@@ -433,8 +433,8 @@ pub(crate) async fn workspace_job_start_handler(
         root_grants,
         working_root_id,
     } = req;
-    // PLAN-0393 T1.8: non-Docker workspaces start through the process job
-    // engine; Docker keeps the container launcher.
+    // Non-Docker workspaces start through the process job engine; Docker keeps
+    // the container launcher.
     if let Some(context) = direct_attach_job_context(&app, &ws_id).await? {
         // Workspace-scoped jobs have no Run snapshot to resolve; they keep the
         // established workspace-path cwd. Run-scoped jobs must name the frozen
@@ -584,9 +584,9 @@ pub(crate) async fn workspace_job_start_handler(
     }
 }
 
-/// PLAN-0393 T1.8: start a job on a non-Docker workspace through the process
-/// job engine. `windows-mxc` stays fail-closed until PLAN-0394 assembles the
-/// MXC policy artifact; it never downgrades to bare host execution.
+/// Start a job on a non-Docker workspace through the process job engine.
+/// `windows-mxc` stays fail-closed until the MXC policy artifact can be
+/// assembled; it never downgrades to bare host execution.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn start_direct_attach_job(
     app: &Arc<AppState>,
@@ -602,9 +602,9 @@ pub(crate) async fn start_direct_attach_job(
     timeout_secs: u64,
 ) -> Result<(StatusCode, AxumJson<serde_json::Value>), (StatusCode, AxumJson<serde_json::Value>)> {
     if mode == "windows-mxc" {
-        // PLAN-0394: probe first; the policy artifact is assembled by the MXC
-        // adapter into this job's output directory. A missing or unavailable
-        // backend stays fail-closed (never downgrades to bare host execution).
+        // Probe first; the policy artifact is assembled by the MXC adapter into
+        // this job's output directory. A missing or unavailable backend stays
+        // fail-closed (never downgrades to bare host execution).
         let probe = process_guard::probe_direct_attach(DirectAttachProbeRequest {
             storage_mode: "direct_attach".to_string(),
             host_path: workspace_path.to_string(),
@@ -646,9 +646,9 @@ pub(crate) async fn start_direct_attach_job(
             Err(error) => Err(job_engine_problem(error)),
         };
     }
-    // PLAN-0395: unrestricted host plan; the adapter owns the mapping and the
-    // "not an isolation boundary" marker. Switching to this mode is the
-    // owner/admin decision CP records; the Runtime adds an audit line.
+    // Unrestricted host plan; the adapter owns the mapping and the "not an
+    // isolation boundary" marker. Switching to this mode is the owner/admin
+    // decision CP records; the Runtime adds an audit line.
     let plan = xihe_runtime::job_host_adapter::build_host_job(
         xihe_runtime::job_host_adapter::HostJobRequest {
             workspace_path: workspace_path.to_string(),
@@ -667,7 +667,7 @@ pub(crate) async fn start_direct_attach_job(
         job_id = %job_id,
         backend_kind = plan.backend_kind,
         policy_artifact = ?plan.policy_artifact,
-        "PLAN-0395: starting an unrestricted host job (no filesystem isolation)"
+        "starting an unrestricted host job (no filesystem isolation)"
     );
     match app.job_engine.start_in_workspace(Some(ws_id), job_id, plan) {
         Ok(_handle) => Ok((
@@ -683,9 +683,9 @@ pub(crate) async fn start_direct_attach_job(
     }
 }
 
-/// Resolve the root declarations before building the policy. A fetch failure
-/// is a policy denial: falling back to the legacy whole-workspace grant would
-/// turn an unavailable `scoped` declaration into a writable workspace.
+/// Resolve the root declarations before building the policy. A fetch failure is
+/// a policy denial: falling back to a whole-workspace grant would turn an
+/// unavailable `scoped` declaration into a writable workspace.
 #[allow(clippy::too_many_arguments)]
 async fn build_direct_attach_mxc_plan(
     app: &Arc<AppState>,

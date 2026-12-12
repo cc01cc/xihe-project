@@ -1,5 +1,3 @@
-// cancel_endpoint_tests（自 `main.rs` 原样搬移，task-1262 刀 9；由 `mod cancel_endpoint_tests` 的 include! 拼接）。
-
     use super::{ExecutionEnd, cancel_status};
     use axum::extract::{Path, State};
     use axum::http::StatusCode;
@@ -22,8 +20,8 @@
         assert_eq!(cancel_status(None), ("unconfirmed", false));
     }
 
-    /// PLAN-0317 T2.3：端点级证据（无需 Docker）——未知 item 返回 404；
-    /// 已登记执行触发后由执行侧回报确认，端点返回 cancelled/confirmed。
+    /// 未知 item 返回 404；已登记执行触发后由执行侧回报确认，端点返回 cancelled/confirmed。
+    /// 纯内存 router 驱动，不需要容器后端。
     #[tokio::test]
     async fn cancel_endpoint_returns_404_for_unknown_and_cancelled_for_registered() {
         let state = super::remote_handler_tests::test_state("http://127.0.0.1:1").await;

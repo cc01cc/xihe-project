@@ -8,8 +8,8 @@ use xihe_runtime::{fs, tool_timeout};
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ReadFileRequest {
     pub path: String,
-    /// task-2089: declared root that owns `path`. An omitted value uses the
-    /// trusted Run working-root header and otherwise fails closed.
+    /// Declared root that owns `path`. An omitted value uses the trusted Run
+    /// working-root header and otherwise fails closed.
     #[serde(default, rename = "rootId")]
     pub root_id: Option<String>,
 }
@@ -29,8 +29,8 @@ pub struct WriteFileRequest {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ListDirectoryRequest {
     pub path: String,
-    /// task-2089: declared root that owns `path`. An omitted value uses the
-    /// trusted Run working-root header and otherwise fails closed.
+    /// Declared root that owns `path`. An omitted value uses the trusted Run
+    /// working-root header and otherwise fails closed.
     #[serde(default, rename = "rootId")]
     pub root_id: Option<String>,
 }
@@ -39,8 +39,8 @@ pub struct ListDirectoryRequest {
 pub struct GlobRequest {
     pub pattern: String,
     pub path: String,
-    /// task-2089: declared root that owns `path`. An omitted value uses the
-    /// trusted Run working-root header and otherwise fails closed.
+    /// Declared root that owns `path`. An omitted value uses the trusted Run
+    /// working-root header and otherwise fails closed.
     #[serde(default, rename = "rootId")]
     pub root_id: Option<String>,
 }
@@ -49,8 +49,8 @@ pub struct GlobRequest {
 pub struct GrepRequest {
     pub pattern: String,
     pub path: String,
-    /// task-2089: declared root that owns `path`. An omitted value uses the
-    /// trusted Run working-root header and otherwise fails closed.
+    /// Declared root that owns `path`. An omitted value uses the trusted Run
+    /// working-root header and otherwise fails closed.
     #[serde(default, rename = "rootId")]
     pub root_id: Option<String>,
 }
@@ -113,7 +113,7 @@ pub struct ExecuteCommandRequest {
     pub root_id: Option<String>,
 }
 
-/// Background-process parameters (task-241, PLAN-0763 follow-up).
+/// Background-process parameters.
 ///
 /// Deliberately a separate type from [`ExecuteCommandRequest`]: `truncate_limit` sizes the
 /// **inline wire preview** of a *foreground* result, while this tool returns no output at all —
@@ -137,7 +137,7 @@ pub struct StartBackgroundProcessRequest {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct ReadCommandOutputRequest {
     pub artifact_id: String,
-    /// PLAN-0381 T2.2：stdout（缺省）或 stderr——不把 stderr 默默并入 stdout。
+    /// stdout（缺省）或 stderr：不把 stderr 默默并入 stdout。
     pub stream: Option<String>,
     pub offset: Option<usize>,
     pub limit: Option<usize>,
@@ -146,15 +146,14 @@ pub struct ReadCommandOutputRequest {
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct GetFileInfoRequest {
     pub path: String,
-    /// task-2089: declared root that owns `path`. An omitted value uses the
-    /// trusted Run working-root header and otherwise fails closed.
+    /// Declared root that owns `path`. An omitted value uses the trusted Run
+    /// working-root header and otherwise fails closed.
     #[serde(default, rename = "rootId")]
     pub root_id: Option<String>,
 }
 
-/// Background-process tool parameter: the caller-facing key is `jobId`
-/// (PLAN-0317 T1.2); it is the opaque id returned by
-/// `start_background_process`, not a process id.
+/// Background-process tool parameter: the caller-facing key is `jobId`, the
+/// opaque id returned by `start_background_process`, not a process id.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct JobIdRequest {
     #[serde(rename = "jobId")]
@@ -261,8 +260,8 @@ pub struct ReadFileRangeRequest {
     pub path: String,
     pub offset: Option<usize>,
     pub limit: Option<usize>,
-    /// task-2089: declared root that owns `path`. An omitted value uses the
-    /// trusted Run working-root header and otherwise fails closed.
+    /// Declared root that owns `path`. An omitted value uses the trusted Run
+    /// working-root header and otherwise fails closed.
     #[serde(default, rename = "rootId")]
     pub root_id: Option<String>,
 }

@@ -1,7 +1,6 @@
-// job_engine_route_tests 的第 一 段（自 `main.rs` 原样搬移，task-1262 刀 7）。
-//
-// 由 `main.rs` 的 `mod job_engine_route_tests` 内 `include!` 拼接 ⇒ 作用域不变
-// （`use super::*` 仍指 crate 根），用例体零改动。
+// job_engine_route_tests, first segment: spliced with `include!` inside the
+// `mod job_engine_route_tests` block, so the scope is unchanged and `use super::*`
+// still resolves to the crate root.
 
     use super::{
         AppState, GetFileInfoRequest, GlobRequest, GrepRequest, JobStartRequest, JobStatusRequest,
@@ -136,7 +135,7 @@
         _dir: tempfile::TempDir,
     }
 
-    /// task-85: boots a direct-attach (`windows-host`) workspace whose spec
+    /// Boots a direct-attach (`windows-host`) workspace whose spec
     /// declares MULTIPLE roots, so MCP file tools have a non-primary root to
     /// resolve. `windows-host` is deliberate: it is the only execution mode with
     /// a per-root read surface, so a routed non-primary read actually executes
@@ -232,11 +231,10 @@
         }
     }
 
-    // ---- task-85: MCP file tools must honour rootId (D39-5 boundary) ----
+    // MCP file tools must honour rootId; there is no primary-root fallback.
 
-    /// State ①: no rootId and no frozen working root fails closed. The
-    /// pre-0639 "fall back to the primary root" wire is gone in c8add79cc; this
-    /// asserts the new contract instead of silently reading root[0].
+    /// No rootId and no frozen working root fails closed: there is no "fall back
+    /// to the primary root" wire, and root[0] is never read implicitly.
     #[tokio::test]
     async fn test_mcp_list_directory_without_root_id_fails_closed() {
         let primary = tempfile::tempdir().expect("primary root");
@@ -271,9 +269,8 @@
         );
     }
 
-    /// State ②: an UNKNOWN rootId must FAIL, never degrade to the primary root.
-    /// This is the regression that made the ui-10 e2e red: silently serving the
-    /// primary root under a second-root tab is a boundary lie (D39-5).
+    /// An UNKNOWN rootId must fail, never degrade to the primary root: silently
+    /// serving the primary root under a second-root tab is a boundary lie.
     #[tokio::test]
     async fn test_mcp_list_directory_unknown_root_id_fails_closed() {
         let primary = tempfile::tempdir().expect("primary root");
@@ -335,7 +332,7 @@
         );
         assert!(
             !names.contains(&"primary-only.txt"),
-            "root-b must not be served from the primary root (D39-5): {names:?}"
+            "root-b must not be served from the primary root: {names:?}"
         );
     }
 
@@ -371,8 +368,7 @@
     }
 
     /// Guard: every rootId-aware wire struct must actually expose the field.
-    /// A tool added later without it would silently drop the caller root hint,
-    /// which is exactly the defect task-85 fixed.
+    /// A tool added without it would silently drop the caller's root hint.
     #[test]
     fn test_every_file_tool_request_accepts_root_id() {
         let samples = [serde_json::json!({"path": "p", "rootId": "r"})];
@@ -416,7 +412,7 @@
         );
     }
 
-    /// Backward compatibility: the field is optional on the wire.
+    /// The field is optional on the wire.
     #[test]
     fn test_file_tool_requests_still_parse_without_root_id() {
         let parsed: ListDirectoryRequest = serde_json::from_value(serde_json::json!({"path": "p"}))

@@ -1,5 +1,4 @@
-//! checkpoint_handler_tests 的 fixture / 请求辅助（自 main.rs 原样搬移，task-1262 刀 5）。
-//! 函数体零改动；仅把 fn 改为 pub(crate)，以便同族两个用例文件共用。
+//! checkpoint 端点用例的 fixture / 请求辅助，供同族两个用例文件共用。
 
 #![allow(dead_code)]
 
@@ -31,8 +30,8 @@ pub(crate) async fn state_with(service: CheckpointService) -> Arc<AppState> {
 
 /// Test app whose targeted ExecutionSpec declares one root for `ws-checkpoint`.
 /// `refresh_checkpoint_work_tree` re-fetches the spec before every checkpoint
-/// request (task-2089), so the fixture needs a reachable CP stub; otherwise it
-/// clears the manually registered roots and every capture fails closed.
+/// request, so the fixture needs a reachable CP stub; otherwise it clears the
+/// manually registered roots and every capture fails closed.
 pub(crate) async fn state_with_root(
     service: CheckpointService,
     root_path: &std::path::Path,

@@ -1,7 +1,7 @@
-//! Runtime 启动序列（自 `main.rs` 原样搬移，task-1262 刀 9）。
+//! Runtime 启动序列。
 //!
 //! `main()` 只保留参数解析、dotenv 加载与 tokio runtime 构建；
-//! 监听、状态装配、后台任务与优雅停机都在本模块。函数体零改动。
+//! 监听、状态装配、后台任务与优雅停机都在本模块。
 
 use crate::*;
 
@@ -65,19 +65,19 @@ pub(crate) async fn run() -> anyhow::Result<()> {
             std::env::temp_dir().join("xihe-runtime-router-job-output"),
         )),
     ));
-    // PLAN-0347 T1.3: stdio MCP sessions (exec attach directly into the
-    // workspace container; no in-container HTTP bridge).
+    // stdio MCP sessions: exec attaches directly into the workspace container;
+    // no in-container HTTP bridge.
     let mcp_sessions = Arc::new(
         McpSessionManager::new()
             .map_err(|error| anyhow::anyhow!("mcp session manager init failed: {error}"))?,
     );
-    // PLAN-0347 T1.1/T1.2: execution seam object (single Docker implementation).
+    // Execution seam object (single Docker implementation).
     let sandbox_backend: Arc<dyn SandboxBackend> = Arc::new(DockerBackend::new(
         workspace_ensurer.clone(),
         manager.clone(),
         router.clone(),
     ));
-    // M2-3.1: device_id persistence (grill A random UUID file)
+    // device_id persistence: a random UUID kept in a file under the state dir.
     let state_dir = device::resolve_state_dir();
     let device_id = match device::ensure_device_id(&state_dir).await {
         Ok(id) => id,
@@ -103,9 +103,9 @@ pub(crate) async fn run() -> anyhow::Result<()> {
     }
 
     let readiness = Arc::new(AtomicBool::new(true));
-    // PLAN-0393: job output lives under the Runtime state dir; a previous
-    // process's directories are unreachable (handles are not persisted), so
-    // they are reaped on startup.
+    // Job output lives under the Runtime state dir; a previous process's
+    // directories are unreachable (handles are not persisted), so they are
+    // reaped on startup.
     let job_boot_id = uuid::Uuid::new_v4().to_string();
     let job_engine = Arc::new(xihe_runtime::job_engine::JobEngine::new(
         job_boot_id.clone(),
@@ -115,7 +115,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
     if orphan_job_dirs > 0 {
         tracing::info!(
             dirs = orphan_job_dirs,
-            "PLAN-0393: reclaimed orphan job output directories"
+            "reclaimed orphan job output directories"
         );
     }
     let checkpoint_host_root = runtime_checkpoint_host_root();
@@ -169,7 +169,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
 
     let ct = tokio_util::sync::CancellationToken::new();
 
-    // XH Channel (PLAN-245): when XIHE_CHANNEL_URL is set, run the outbound
+    // XH Channel: when XIHE_CHANNEL_URL is set, run the outbound
     // WebSocket control channel. Connection liveness drives the single-sink
     // rule (channel up → HTTP heartbeat idle; down → HTTP fallback).
     let channel_client =
@@ -302,8 +302,8 @@ pub(crate) async fn run() -> anyhow::Result<()> {
                 }
             };
             let profile = instance.profile;
-            // task-1008: share one page per (workspace, Xihe session) across every MCP
-            // protocol session — CP opens a fresh one per tool call (decision #34).
+            // Share one page per (workspace, Xihe session) across every MCP
+            // protocol session; CP opens a fresh one per tool call.
             let session_id = CURRENT_SESSION_ID
                 .try_with(|id| id.clone())
                 .unwrap_or_default();
@@ -360,7 +360,7 @@ pub(crate) async fn run() -> anyhow::Result<()> {
     })
     .await?;
 
-    // Cold shutdown: stop all managed sandboxes (keep host storage). PLAN-201 M2.6 / M3.6.
+    // Cold shutdown: stop all managed sandboxes, keep host storage.
     // This is bounded: each stop has 10s timeout inside WorkspaceManager::stop_container.
     tracing::info!("runtime_shutdown_started: draining and stopping managed sandboxes");
     app_state.mcp_sessions.shutdown_all().await;

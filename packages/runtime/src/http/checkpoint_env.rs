@@ -1,7 +1,7 @@
-//! checkpoint 启动期环境解析（自 `main.rs` 原样搬移，task-1262 刀 8）。
+//! checkpoint 启动期环境解析。
 //!
 //! 含宿主根、存储模式、GC 开关与嵌套仓策略四个 `run()` 启动期读取器。
-//! 只是 env → 配置的映射，不承载路由；函数体零改动。
+//! 只是 env → 配置的映射，不承载路由。
 
 use std::path::PathBuf;
 
@@ -9,9 +9,9 @@ use xihe_runtime::checkpoint::{CheckpointStorageMode, NestedRepoPolicy};
 use xihe_runtime::storage;
 
 /// Host root for the Run-checkpoint shadow repositories. Mirrors the hydrate
-/// contract: `XIHE_WORKSPACE_HOST_ROOT` is the only source; a relative legacy
-/// value is absolutized once, and the fallback keeps a misconfigured process
-/// from writing to an absolute system path.
+/// contract: `XIHE_WORKSPACE_HOST_ROOT` is the only source; a relative value is
+/// absolutized once, and the fallback keeps a misconfigured process from
+/// writing to an absolute system path.
 pub(crate) fn runtime_checkpoint_host_root() -> PathBuf {
     match storage::host_root_from_env() {
         Ok(root) => root,
@@ -27,8 +27,8 @@ pub(crate) fn runtime_checkpoint_host_root() -> PathBuf {
     }
 }
 
-/// P1 dual-write configuration. `git` is the default and must not create a
-/// store; `dual` requires a valid store and fails startup on bad VERSION.
+/// Checkpoint storage selection. `git` is the default and must not create a
+/// store; `dual` requires a valid store and fails startup on a bad VERSION.
 pub(crate) fn runtime_checkpoint_storage(
     host_root: &std::path::Path,
 ) -> anyhow::Result<(CheckpointStorageMode, PathBuf)> {
@@ -65,10 +65,10 @@ pub(crate) fn runtime_checkpoint_gc_enabled() -> anyhow::Result<bool> {
     }
 }
 
-/// Nested-repository capture policy (PLAN-0361). Default `flatten` (L1): nested
-/// repositories are captured file-by-file and restorable. `opaque` restores the
-/// legacy PLAN-0338 gitlink behavior; `reject` refuses such captures with an
-/// explicit `NESTED_REPO_LIMIT` degraded reason.
+/// Nested-repository capture policy. Default `flatten`: nested repositories are
+/// captured file-by-file and restorable. `opaque` records a gitlink only;
+/// `reject` refuses such captures with an explicit `NESTED_REPO_LIMIT` degraded
+/// reason.
 ///
 /// `XIHE_CHECKPOINT_NESTED_POLICY` is the only selector.
 pub(crate) fn runtime_checkpoint_nested_repo_policy() -> NestedRepoPolicy {

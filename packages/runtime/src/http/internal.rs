@@ -1,8 +1,8 @@
-//! internal / MCP / remote-mcp 路由族（自 `main.rs` 原样搬移，task-1262 刀 3）。
+//! internal / MCP / remote-mcp 路由族。
 //!
 //! 含：远程 MCP 调用 handler 与其错误映射、stdio MCP 会话、workspace MCP 端点、
 //! CP 的 MCP 配置轮询循环，以及该族的请求类型 `RemoteMcpCallRequest`。
-//! 函数体零改动；仅把顶层项改为 `pub(crate)` 并补齐 use。
+//! 契约见 `spec/protocol/mcp.md` 与 `spec/session/mcp-session.md`。
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -52,11 +52,11 @@ pub(crate) struct RemoteMcpCallRequest {
     pub(crate) scope: String,
     #[serde(rename = "requestState")]
     pub(crate) request_state: Option<serde_json::Value>,
-    /// PLAN-242 M2: "no-auth" skips the CP token broker (public servers such
-    /// as deepwiki ignore the placeholder Bearer, verified M1.3).
+    /// "no-auth" skips the CP token broker: public servers such as deepwiki
+    /// ignore the placeholder Bearer.
     #[serde(rename = "authMode", default)]
     pub(crate) auth_mode: String,
-    /// PLAN-242 M2: when true, return tools/list instead of tools/call.
+    /// When true, return tools/list instead of tools/call.
     #[serde(rename = "listTools", default)]
     pub(crate) list_tools: bool,
 }
@@ -68,13 +68,13 @@ pub(crate) fn remote_mcp_error_response(
     [(axum::http::HeaderName, &'static str); 1],
     AxumJson<serde_json::Value>,
 ) {
-    // PLAN-0654 T1.1–T1.3: keep the upstream status and a closed error category on the
-    // wire so callers can tell "protocol rejected" / "not found" / "invalid response" /
-    // "dns" / "refused" / "tls" / "generic transport" apart. User ruling (unchangeable):
-    // the outward HTTP status stays 502 for every upstream/transport class — only
-    // `code`/`category`/`upstreamStatus` carry the diagnosis (CP classify + agent retry
-    // semantics depend on 5xx here). The upstream response body is never copied: a 401
-    // body may contain token hints or internal hosts, so `detail` stays constant.
+    // Keep the upstream status and a closed error category on the wire so callers
+    // can tell "protocol rejected" / "not found" / "invalid response" / "dns" /
+    // "refused" / "tls" / "generic transport" apart. The outward HTTP status stays
+    // 502 for every upstream/transport class — only `code`/`category`/`upstreamStatus`
+    // carry the diagnosis (CP classify and agent retry semantics depend on 5xx here).
+    // The upstream response body is never copied: a 401 body may contain token hints
+    // or internal hosts, so `detail` stays constant.
     let (status, code, category, upstream_status): (
         StatusCode,
         &'static str,
@@ -203,8 +203,8 @@ pub(crate) async fn remote_mcp_call_handler(
             ),
         ));
     }
-    // PLAN-242 M2: identity check only — remote execution lives outside the
-    // sandbox, so no container is materialized. Unknown ids fail closed.
+    // Identity check only: remote execution lives outside the sandbox, so no
+    // container is materialized. Unknown ids fail closed.
     app.ensure_workspace_identity(&workspace_id)
         .await
         .map_err(runtime_problem_with_header)?;
@@ -252,8 +252,8 @@ pub(crate) async fn remote_mcp_call_handler(
         server_id: server_id.clone(),
         scope: request.scope.clone(),
     };
-    // PLAN-242 M2: no-auth servers skip the CP token broker entirely; the
-    // placeholder Bearer is ignored by public servers (verified M1.3).
+    // no-auth servers skip the CP token broker entirely; the placeholder Bearer
+    // is ignored by public servers.
     let no_auth = request.auth_mode.eq_ignore_ascii_case("no-auth");
     let store = REMOTE_REQUEST_STATES
         .get_or_init(RequestStateStore::default)
@@ -431,7 +431,7 @@ pub(crate) async fn fetch_remote_mcp_token(
         .ok_or_else(|| RemoteMcpError::JsonRpc("token broker response has no access token".into()))
 }
 
-/// PLAN-0347 T1.3（spec §6）：会话状态查询（只读宿主注册表）。
+/// 会话状态查询（只读宿主注册表）。
 pub(crate) async fn mcp_servers_handler(
     Path(ws_id): Path<String>,
     State(app): State<Arc<AppState>>,
@@ -450,7 +450,7 @@ pub(crate) async fn mcp_servers_handler(
     })))
 }
 
-/// PLAN-0347 T1.3：停止单个 stdio 会话（配置删除/排障入口）。
+/// 停止单个 stdio 会话（配置删除/排障入口）。
 pub(crate) async fn mcp_session_stop_handler(
     Path((ws_id, server_id)): Path<(String, String)>,
     State(app): State<Arc<AppState>>,
@@ -507,7 +507,7 @@ pub(crate) async fn stdio_spec_for(
         })
 }
 
-/// PLAN-0347 T1.3：stdio 调用直达会话（不再经容器内 HTTP bridge）。
+/// stdio 调用直达会话，不经容器内 HTTP bridge。
 pub(crate) async fn mcp_stdio_handler(
     Path((ws_id, server_id)): Path<(String, String)>,
     State(app): State<Arc<AppState>>,
@@ -560,7 +560,7 @@ pub(crate) async fn workspace_mcp_handler(
     if let Err(error) = app.ensure_workspace(&ws_id).await {
         return runtime_problem(error).into_response();
     }
-    // task-1008: the browser page is keyed by the Xihe session, so the factory needs the
+    // The browser page is keyed by the Xihe session, so the factory needs the
     // `X-Session-Id` of *this* call. Read it before the request is consumed by the service.
     let session_id = req
         .headers()
@@ -605,9 +605,9 @@ pub(crate) async fn workspace_mcp_handler(
         .await
 }
 
-/// PLAN-0347 T1.3/T1.4：配置轮询改为会话 reconcile（不再管理 bridge）。
-/// - 仅处理 `Active`（ready）实例：暂停/停止态跳过，避免轮询解除暂停（Q5 缺口 D）；
-/// - 拉取失败保持现状（CHN-2：Err ≠ 空配置），不动已有会话；
+/// 配置轮询：按会话 reconcile，不管理容器内 bridge。
+/// - 仅处理 `Active`（ready）实例：暂停/停止态跳过，避免轮询解除暂停；
+/// - 拉取失败保持现状（Err ≠ 空配置），不动已有会话；
 /// - spec 变化/删除 → 停对应会话（下次调用惰性重建）。
 pub(crate) async fn mcp_config_poll_loop(
     sessions: Arc<McpSessionManager>,
@@ -652,7 +652,7 @@ pub(crate) async fn mcp_config_poll_loop(
                         }
                         continue;
                     }
-                    // CHN-2: a failed poll must never be mistaken for "no servers
+                    // A failed poll must never be mistaken for "no servers
                     // configured". On error, keep the currently running sessions.
                     let (_hash, specs) =
                         match mcp_session::fetch_stdio_specs(&cp_url, &service_token, ws_id).await {

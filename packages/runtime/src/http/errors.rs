@@ -1,4 +1,4 @@
-//! 错误映射与内部鉴权中间件（自 `main.rs` 原样搬移，task-1262 刀 8）。
+//! 错误映射与内部鉴权中间件。
 //!
 //! 含 `RuntimeError` → Problem+JSON 的三层映射（status / code / body）、
 //! 入站凭据校验与 `internal_auth_middleware`。
@@ -40,8 +40,7 @@ pub(crate) fn runtime_error_status(error: &RuntimeError) -> StatusCode {
         }
         RuntimeError::FileConflict { .. } => StatusCode::CONFLICT,
         RuntimeError::InvalidPath(_) => StatusCode::BAD_REQUEST,
-        // PLAN-0345 (decision #7/#11): explicit destroy conflict surfaces as 409,
-        // never as 502 collapse.
+        // 显式 destroy 冲突落 409，不折叠成 502：调用方需要区分可重试的窗口期。
         RuntimeError::WorkspaceDestroying { .. } => StatusCode::CONFLICT,
         RuntimeError::WorkspaceBusy { .. } => StatusCode::CONFLICT,
         _ => StatusCode::INTERNAL_SERVER_ERROR,

@@ -1,7 +1,7 @@
-//! 运行期诊断与直连探测（自 `main.rs` 原样搬移，task-1262 刀 8）。
+//! 运行期诊断与直连探测。
 //!
 //! 含 `runtime_diagnostics_handler`（ops 投影，不含密钥与工作区内容）与
-//! `direct_attach_probe_handler`（仅报告后端可用性，不物化、不回传宿主路径）。函数体零改动。
+//! `direct_attach_probe_handler`（仅报告后端可用性，不物化、不回传宿主路径）。
 
 use std::sync::Arc;
 

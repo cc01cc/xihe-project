@@ -1,7 +1,7 @@
-//! `tracing` 过滤器解析（自 `main.rs` 原样搬移，task-1262 刀 8）。
+//! `tracing` 过滤器解析。
 //!
 //! 含 `normalize_runtime_log_level` / `resolve_runtime_log_filter_with` /
-//! `with_timeout_target`；`timeout` target 必须显式放行（PLAN-0308 S5.1/V10）。函数体零改动。
+//! `with_timeout_target`；`timeout` target 必须显式放行。
 
 use tracing_subscriber::EnvFilter;
 
@@ -37,8 +37,8 @@ pub(crate) fn resolve_runtime_log_filter_with(
     )))
 }
 
-/// PLAN-0308 M1（spec S5.1/V10）：工具超时署名日志用独立 target `timeout`，
-/// 不在 `xihe_runtime` 前缀下——必须显式放行，否则三跳时间线缺 Runtime 一层。
+/// 工具超时署名日志用独立 target `timeout`，不在 `xihe_runtime` 前缀下；
+/// 必须显式放行，否则三跳时间线缺 Runtime 一层。
 pub(crate) fn with_timeout_target(filter: &str) -> String {
     if filter
         .split(',')

@@ -324,9 +324,9 @@ fn response_parser_returns_result_or_sanitized_rpc_error() {
 
 #[tokio::test]
 async fn initialize_adopts_server_negotiated_protocol_version() {
-    // PLAN-242 live runbook finding: DeepWiki caps at 2025-11-25 and
-    // rejects later calls carrying 2026-07-28. The connector must adopt
-    // the initialize result version for subsequent calls.
+    // DeepWiki caps at 2025-11-25 and rejects later calls carrying
+    // 2026-07-28, so the connector must adopt the initialize result version
+    // for subsequent calls.
     let seen: SeenVersions = Arc::new(Mutex::new(Vec::new()));
     let app = Router::new()
         .fallback(any(versioned_handler))

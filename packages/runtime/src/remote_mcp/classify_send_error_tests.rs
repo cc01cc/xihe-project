@@ -1,8 +1,8 @@
-//! Split out of `remote_mcp.rs` to keep the file-size gate green.
-
-//! PLAN-0654 T1.2: the transport classifier is `pub(crate)`, so its tests live next
-//! to it. A real connection to a closed loopback port yields a genuine
-//! `reqwest::Error` without any network beyond loopback.
+//! Transport-error classification tests.
+//!
+//! The classifier is `pub(crate)`, so its tests live next to it. A real
+//! connection to a closed loopback port yields a genuine `reqwest::Error`
+//! without any network beyond loopback.
 
 use super::{RemoteMcpError, classify_send_error};
 

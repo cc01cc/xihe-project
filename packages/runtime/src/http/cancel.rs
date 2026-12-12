@@ -1,6 +1,6 @@
-//! 内部取消端点（自 `main.rs` 原样搬移，task-1262 刀 8）。
+//! 内部取消端点：按工作区与工具调用定位在途执行并触发中止。
 //!
-//! 含 `CANCEL_CONFIRM_WAIT`、`cancel_status` 纯函数与 `cancel_execution_handler`。函数体零改动。
+//! 契约见 `spec/workspace/execution-job.md`。
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,8 +15,8 @@ use xihe_runtime::request_id;
 
 use crate::AppState;
 
-/// PLAN-0317 T2.3（决策 #13）：取消的有界等待——容器回帧后 CP 才能落
-/// `cancelled`；未确认则由 CP 落 `aborted` 并交给追偿（决策 #14）。
+/// 取消的有界等待：容器回帧后控制面才能落 `cancelled`。
+/// 超时未确认则由控制面落 `aborted`，交给追偿扫描闭环。
 pub(crate) const CANCEL_CONFIRM_WAIT: Duration = Duration::from_secs(6);
 
 /// 取消端点状态映射（纯函数，便于单测）。

@@ -1,8 +1,8 @@
 //! MCP 工具面：`#[tool_router]` / `#[tool_handler]` 实现与工具参数类型。
 //!
-//! 自 `main.rs` 原样搬移（task-1262 刀 2），宏属性、函数体与 struct 定义零改动。
-//! 命名说明：这是 MCP 工具面而非 HTTP 路由族；因本卡写域限定在 `src/http/`，
-//! 以文件名标明归属，避免与同目录下的路由族（workspace / checkpoint / process / internal）混淆。
+//! 命名说明：这是 MCP 工具面而非 HTTP 路由族；与同目录下的路由族
+//! （workspace / checkpoint / process / internal）分文件存放，便于区分。
+//! 工具契约见 `spec/protocol/mcp.md`。
 
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -81,8 +81,8 @@ impl XiheRuntime {
         )
     }
 
-    /// task-1008: the browser handle is supplied by the caller so a page survives across
-    /// the per-tool-call MCP sessions (see `browser_tools::BrowserSessionRegistry`).
+    /// The browser handle is supplied by the caller so a page survives across the
+    /// per-tool-call MCP sessions (see `browser_tools::BrowserSessionRegistry`).
     pub fn with_browser(
         ws_id: &str,
         workspace_path: &str,
@@ -101,7 +101,7 @@ impl XiheRuntime {
         }
     }
 
-    /// task-85: resolve the root boundary for a file tool call.
+    /// Resolve the root boundary for a file tool call.
     ///
     /// Every file tool goes through here so root policy lives in one place. An
     /// explicit `rootId` wins; otherwise the trusted Run working-root header is
@@ -158,9 +158,8 @@ impl XiheRuntime {
             root_id,
         }): Parameters<ReadFileRangeRequest>,
     ) -> Result<Json<ReadFileRangeResult>, String> {
-        // PLAN-292 T6: wire the tool to the sandbox's binary-safe
-        // fs::read_file_range instead of the text-only duplicate that
-        // hardcoded is_binary=false and failed on binary content.
+        // Use the sandbox's binary-safe fs::read_file_range: a text-only reader
+        // cannot report is_binary and fails on binary content.
         let root_id = self.tool_root_id(root_id.as_deref())?;
         let boundary = self.root_boundary_for(&root_id).await?;
         let val = self
@@ -302,8 +301,8 @@ impl XiheRuntime {
             limit,
         }): Parameters<ReadCommandOutputRequest>,
     ) -> Result<Json<serde_json::Value>, String> {
-        // PLAN-0381 T2.2：结构化分页页直出（不再是行数组），stream 与
-        // workspace 归属校验在容器侧 fail-closed（m2-contract.md §2）。
+        // 结构化分页页直出，不是行数组；stream 与 workspace 归属校验在容器侧
+        // fail-closed，见 `spec/protocol/mcp.md` 的工具表。
         let stream = stream.as_deref().unwrap_or("stdout");
         let val = self
             .router
@@ -501,9 +500,9 @@ impl XiheRuntime {
         .map(Json)
     }
 
-    // === task-993 / verdict-989 option B: the four-tool browser surface ===
-    // Everything outside these four names (evaluate / run_code_unsafe / cookies / tabs /
-    // routes / uploads) is deliberately absent, so the model cannot reach it at all.
+    // The four-tool browser surface: everything outside these four names
+    // (evaluate / run_code_unsafe / cookies / tabs / routes / uploads) is
+    // deliberately absent, so the model cannot reach it at all.
     #[tool(
         description = "Open an http/https page in a headless system browser. Runs on the host (not inside the MXC sandbox): not isolated by default. First install allows http loopback (localhost / 127.0.0.1) on any local port; other origins must be added in Settings > Instance > Browser Tools."
     )]
@@ -830,8 +829,8 @@ impl ServerHandler for XiheRuntime {
         xihe_runtime::mcp_protocol::server_supported_versions()
     }
 
-    // PLAN-0308 M1（spec S1/S2）：读取 CP 随请求下发的等待值（含性质标记），
-    // 按三条判断得出生效值并以 task_local 传给 executor；无头时退回本模块 ENV / 默认。
+    // 读取 CP 随请求下发的等待值（含性质标记），按三条判断得出生效值并以
+    // task_local 传给 executor；无头时退回本模块 ENV / 默认。
     async fn call_tool(
         &self,
         request: rmcp::model::CallToolRequestParams,
@@ -839,17 +838,17 @@ impl ServerHandler for XiheRuntime {
     ) -> Result<rmcp::model::CallToolResponse, rmcp::ErrorData> {
         let effective = tool_timeout::resolve_from_extensions(&context.extensions)
             .unwrap_or_else(tool_timeout::current_or_resolve);
-        // PLAN-0308 M1 T1.8（spec S5.1）：关联键随请求透传，exec 日志与超时错误携带同一 toolCallId。
+        // 关联键随请求透传：exec 日志与超时错误携带同一 toolCallId。
         let correlation = tool_timeout::correlation_from_extensions(&context.extensions);
-        // T3.4（决策 #31 ②）：CP 下发的输出上限授权（调用方只可收窄）。
+        // CP 下发的输出上限授权：调用方只可收窄。
         let output_limit = tool_timeout::output_limit_from_extensions(&context.extensions);
         let request_headers = context
             .extensions
             .get::<axum::http::request::Parts>()
             .map(|parts| parts.headers.clone())
             .unwrap_or_default();
-        // D-1982: CP freezes the scoped root set per run. A malformed header is a
-        // protocol error, never a silent fallback to the whole workspace.
+        // CP freezes the scoped root set per run. A malformed header is a protocol
+        // error, never a silent fallback to the whole workspace.
         let root_grants = match context
             .extensions
             .get::<axum::http::request::Parts>()

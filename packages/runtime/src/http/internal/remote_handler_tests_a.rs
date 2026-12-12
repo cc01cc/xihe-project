@@ -1,7 +1,6 @@
-// remote_handler_tests 的第 一 段（自 `main.rs` 原样搬移，task-1262 刀 7）。
-//
-// 由 `main.rs` 的 `mod remote_handler_tests` 内 `include!` 拼接 ⇒ 作用域不变
-// （`use super::*` 仍指 crate 根），用例体零改动。
+// remote_handler_tests, first segment: spliced with `include!` inside the
+// `mod remote_handler_tests` block, so the scope is unchanged and `use super::*`
+// still resolves to the crate root.
 
     use super::*;
     use axum::body::{Body, to_bytes};
@@ -26,9 +25,10 @@
         }
     }
 
-    /// BL-262/task-45: `XIHE_CP_URL` is read by the OAuth-mode handler under test, so one test
-    /// pins it to its own fake control plane. Serialise the mutators, and restore on drop — the
-    /// old version left a dead stub URL behind for every *later* test in the process.
+    /// `XIHE_CP_URL` is read by the OAuth-mode handler under test, so one test
+    /// pins it to its own fake control plane. Serialise the mutators, and restore on
+    /// drop: a dead stub URL would otherwise leak into every *later* test in the
+    /// process.
     static PROCESS_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
     struct CpUrlPin {
@@ -62,7 +62,7 @@
         }
     }
 
-    /// task-791: the storageRef create branch reads `XIHE_WORKSPACE_HOST_ROOT`.
+    /// The storageRef create branch reads `XIHE_WORKSPACE_HOST_ROOT`.
     /// Pin it for the regression that storageRef-only registration still returns 200.
     struct HostRootPin {
         previous: Option<std::ffi::OsString>,
@@ -261,7 +261,7 @@
         format!("http://{addr}/mcp")
     }
 
-    // PLAN-0641 T7.5 (BL-260)：CP 推送的 direct_attach 注册（方向 (a)）。
+    // CP 推送的 direct_attach 注册。
     fn registration_request(
         ws_id: &str,
         workspace_path: Option<String>,
@@ -411,9 +411,9 @@
             .await
             .expect("single overwritten instance");
         assert_eq!(instance.workspace_path, second_path);
-        // PK: a real declaring root is listed and stale work-tree overrides leak;
-        // c8add79cc requires every declared root (including the primary) to be a
-        // routable root, so the re-registration must keep both entries.
+        // A real declaring root is listed and stale work-tree overrides leak:
+        // every declared root (including the primary) must be a routable root,
+        // so the re-registration must keep both entries.
         assert_eq!(
             state.checkpoints.declared_roots("ws-idem"),
             vec![
@@ -487,8 +487,8 @@
         );
     }
 
-    /// task-791: storageRef + roots is a typed 400, not a 200 that silently
-    /// drops the roots. The managed storageRef branch has no host roots to apply.
+    /// storageRef + roots is a typed 400, not a 200 that silently drops the
+    /// roots. The managed storageRef branch has no host roots to apply.
     #[tokio::test]
     async fn registration_rejects_roots_without_workspace_path() {
         let state = test_state("http://127.0.0.1:9").await;
@@ -514,8 +514,8 @@
         );
     }
 
-    /// task-791 regression: storageRef alone still registers with 200 and never
-    /// touches roots (no materialization, no declared roots).
+    /// storageRef alone still registers with 200 and never touches roots (no
+    /// materialization, no declared roots).
     #[tokio::test]
     async fn registration_accepts_storage_ref_without_roots() {
         let _serial = PROCESS_LOCK.lock().await;

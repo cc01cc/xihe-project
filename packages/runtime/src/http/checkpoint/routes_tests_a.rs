@@ -1,4 +1,4 @@
-//! capture / gc / cleanup / revert / blob 的端点级用例（自 `checkpoint_handler_tests` 原样搬移，task-1262 刀 5）。
+//! capture / gc / cleanup / revert / blob 的端点级用例。
 #![allow(dead_code)]
 
 use super::checkpoint_problem_response;
@@ -188,8 +188,8 @@ async fn checkpoint_capture_uses_registered_workspace_path() {
         .await
         .expect("register direct-attach workspace");
 
-    // The legacy `<hostRoot>/<workspaceId>` directory intentionally does not
-    // exist, so only the registered direct-attach path can produce a slice.
+    // No `<hostRoot>/<workspaceId>` directory exists, so only the registered
+    // direct-attach path can produce a slice.
     assert!(!temp.path().join(WS).is_dir());
     let (status, body) = capture_checkpoint(&state, WS, "run-1", false).await;
     assert_eq!(status, StatusCode::OK, "{body}");

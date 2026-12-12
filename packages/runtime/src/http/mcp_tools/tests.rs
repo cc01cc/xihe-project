@@ -1,8 +1,8 @@
-//! `tool_router` 回归用例（自 `main.rs` 的 `mod tool_router_regression_tests` 原样搬移）。
+//! `tool_router` 回归用例。
 use super::*;
 use crate::resolve_runtime_log_filter_with;
 
-/// PLAN-0308 T1.2：自定义 `call_tool` 不得影响宏生成的其余方法
+/// 自定义 `call_tool` 不得影响宏生成的其余方法
 /// （宏按方法名逐个判断，见 rmcp-macros tool_handler.rs:44/64/88/98）。
 #[test]
 fn tool_router_lists_builtin_tools() {
@@ -22,8 +22,8 @@ fn tool_router_lists_builtin_tools() {
     );
 }
 
-/// D-1985: the PTY face is independent from `execute_command` and must be
-/// visible even when the backend is unavailable; the call itself fails closed.
+/// The PTY face is independent from `execute_command` and must be visible even
+/// when the backend is unavailable; the call itself fails closed.
 #[test]
 fn tool_router_lists_the_six_terminal_tools() {
     let tools = XiheRuntime::tool_router().list_all();
@@ -47,7 +47,7 @@ fn tool_router_lists_the_six_terminal_tools() {
     );
 }
 
-/// task-993: the browser slice is exactly the four native tools; the unsafe ones stay absent.
+/// The browser slice is exactly the four native tools; the unsafe ones stay absent.
 #[test]
 fn tool_router_exposes_exactly_the_four_browser_tools() {
     let tools = XiheRuntime::tool_router().list_all();
@@ -146,8 +146,7 @@ fn file_conflict_tool_result_is_structured_and_coded() {
     assert!(file_conflict_tool_result(&rmcp::ErrorData::internal_error("other", None)).is_none());
 }
 
-/// PLAN-0317 T1.2（V2）：后台任务工具的参数与描述统一为 `jobId`；
-/// 旧的 `path` 参数写法不得残留。
+/// 后台任务工具的参数与描述统一为 `jobId`；`path` 参数写法不得残留。
 #[test]
 fn background_job_tools_use_job_id() {
     let tools = XiheRuntime::tool_router().list_all();
@@ -186,9 +185,9 @@ fn background_job_tools_use_job_id() {
     );
 }
 
-/// task-241：`start_background_process` 曾声明 `truncate_limit` 却把参数丢弃。后台路径
-/// 不返回输出（只回 jobId），输出由 `read_command_output` 分页读、截断由 1 MiB 保留预算
-/// 决定。因此该参数必须从 wire schema 消失：契约与实现一致，且调用方看得到即代表生效。
+/// `start_background_process` 不返回输出（只回 `jobId`），输出由 `read_command_output`
+/// 分页读、截断由 1 MiB 保留预算决定。因此 `truncate_limit` 必须从 wire schema 消失：
+/// 调用方看得到参数就代表它生效，声明一个被丢弃的参数会误导调用方。
 #[test]
 fn start_background_process_schema_drops_the_inert_truncate_limit() {
     let tools = XiheRuntime::tool_router().list_all();
@@ -272,8 +271,8 @@ fn background_request_accepts_the_minimal_wire_form() {
     assert_eq!(parsed.timeout, None);
 }
 
-/// PLAN-0308 M1（V10）：超时署名日志的 `timeout` target 必须在默认过滤器内可见，
-/// 否则三跳时间线缺 Runtime 一层（预存缺陷：过滤器只放行 xihe_runtime/rmcp 前缀）。
+/// 超时署名日志的 `timeout` target 必须在默认过滤器内可见，否则三跳时间线缺
+/// Runtime 一层（只放行 xihe_runtime/rmcp 前缀的过滤器会漏掉它）。
 #[test]
 fn timeout_log_target_is_always_enabled() {
     let default_filter = resolve_runtime_log_filter_with(None, None, None);
